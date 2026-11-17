@@ -125,9 +125,9 @@ export function MasonryGrid({
   })
 
   return (
-    <div ref={containerRef} className="px-6 py-5">
+    <div ref={containerRef} className="px-3 py-3 md:px-6 md:py-5">
       <div
-        className={`grid gap-4 ${
+        className={`grid gap-3 md:gap-4 ${
           layoutMode === 'single' ? 'mx-auto max-w-3xl' : ''
         }`}
         style={{
@@ -135,7 +135,7 @@ export function MasonryGrid({
         }}
       >
         {columns.map((colChains, colIndex) => (
-          <div key={colIndex} className="flex flex-col gap-4">
+          <div key={colIndex} className="flex flex-col gap-3 md:gap-4">
             {colChains.map((chain) => {
               const id = chain[0].id
               return (

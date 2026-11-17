@@ -1,4 +1,4 @@
-import { ChevronRight, X } from 'lucide-react'
+import { ChevronRight, Menu, Plus, X } from 'lucide-react'
 import type { Tag } from '../../types'
 
 interface BreadcrumbBarProps {
@@ -7,6 +7,8 @@ interface BreadcrumbBarProps {
   onNavigateBreadcrumb: (index: number) => void
   onRemoveTag: (tagId: string) => void
   onClearUntagged: () => void
+  onOpenMobileSidebar?: () => void
+  onOpenCreateModal?: () => void
 }
 
 export function BreadcrumbBar({
@@ -15,10 +17,24 @@ export function BreadcrumbBar({
   onNavigateBreadcrumb,
   onRemoveTag,
   onClearUntagged,
+  onOpenMobileSidebar,
+  onOpenCreateModal,
 }: BreadcrumbBarProps) {
   return (
-    <div className="flex flex-wrap items-center border-b border-[#dbdbdc] bg-white px-6 py-3 dark:border-[#3e4451] dark:bg-[#21252b]">
-      <nav aria-label="パンくずリスト" className="flex flex-wrap items-center gap-1.5 text-sm">
+    <div className="flex items-center gap-2 border-b border-[#dbdbdc] bg-white px-3 py-2.5 md:px-6 md:py-3 dark:border-[#3e4451] dark:bg-[#21252b]">
+      {onOpenMobileSidebar && (
+        <button
+          type="button"
+          onClick={onOpenMobileSidebar}
+          title="メニューを開く"
+          aria-label="メニューを開く"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#696c77] transition-colors hover:bg-[#f0f0f2] hover:text-[#383a42] md:hidden dark:text-[#9da5b4] dark:hover:bg-[#2c313c] dark:hover:text-[#d7dae0]"
+        >
+          <Menu className="h-5 w-5" />
+        </button>
+      )}
+
+      <nav aria-label="パンくずリスト" className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 text-sm">
         <button
           type="button"
           onClick={() => onNavigateBreadcrumb(-1)}
@@ -71,6 +87,18 @@ export function BreadcrumbBar({
           </div>
         ))}
       </nav>
+
+      {onOpenCreateModal && (
+        <button
+          type="button"
+          onClick={onOpenCreateModal}
+          title="新しい付箋を作成"
+          aria-label="新しい付箋を作成"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#4078f2] text-white shadow-xs transition-colors hover:bg-[#3265d6] md:hidden dark:bg-[#61afef] dark:text-[#21252b] dark:hover:bg-[#74b9f2]"
+        >
+          <Plus className="h-4.5 w-4.5" />
+        </button>
+      )}
     </div>
   )
 }

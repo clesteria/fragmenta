@@ -45,6 +45,7 @@ export function App() {
 
   const [modalState, setModalState] = useState<ModalState>(null)
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false)
+  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false)
   const [layoutMode, setLayoutMode] = useState<LayoutMode>(() => {
     try {
       const saved = localStorage.getItem('knowledge_husen_layout_v1')
@@ -73,8 +74,8 @@ export function App() {
     (modalState?.mode === 'edit' && activeNote !== null)
 
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-[#fafafa] text-[#383a42] dark:bg-[#282c34] dark:text-[#abb2bf]">
-      {/* 左サイドバー */}
+    <div className="flex h-dvh w-screen overflow-hidden bg-[#fafafa] text-[#383a42] dark:bg-[#282c34] dark:text-[#abb2bf]">
+      {/* 左サイドバー（PC: 常設ペイン / モバイル: ドロワー） */}
       <Sidebar
         totalNotesCount={notes.length}
         untaggedCount={untaggedCount}
@@ -85,6 +86,8 @@ export function App() {
         themePreference={preference}
         layoutMode={layoutMode}
         isCollapsed={isSidebarCollapsed}
+        isMobileOpen={isMobileSidebarOpen}
+        onCloseMobile={() => setIsMobileSidebarOpen(false)}
         onToggleCollapse={() => setIsSidebarCollapsed((prev) => !prev)}
         onToggleLayoutMode={handleToggleLayoutMode}
         onThemeChange={setPreference}
@@ -103,6 +106,8 @@ export function App() {
           onNavigateBreadcrumb={navigateBreadcrumb}
           onRemoveTag={removeTag}
           onClearUntagged={clearFilters}
+          onOpenMobileSidebar={() => setIsMobileSidebarOpen(true)}
+          onOpenCreateModal={() => setModalState({ mode: 'create' })}
         />
 
         <div className="flex-1 overflow-y-auto">

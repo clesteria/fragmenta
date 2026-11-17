@@ -240,18 +240,18 @@ export function NoteDetailModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-[1px]"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 backdrop-blur-[1px] sm:items-center sm:p-4"
       onClick={onClose}
     >
       <div
-        className={`flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border shadow-2xl ${getNoteColorClass(
+        className={`flex h-[92dvh] w-full max-w-3xl flex-col overflow-hidden rounded-t-2xl border shadow-2xl sm:h-auto sm:max-h-[90vh] sm:rounded-2xl ${getNoteColorClass(
           color,
         )}`}
         onClick={(e) => e.stopPropagation()}
       >
         {/* ヘッダー */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-black/10 px-5 py-3 dark:border-white/10">
-          <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-black/10 px-4 py-3 sm:px-5 dark:border-white/10">
+          <div className="flex flex-wrap items-center gap-2">
             {/* ピン留めトグル */}
             <button
               type="button"
@@ -272,7 +272,7 @@ export function NoteDetailModal({
             </button>
 
             {/* 背景色パレット */}
-            <div className="ml-2 flex items-center gap-1.5">
+            <div className="ml-1 flex items-center gap-1.5 sm:ml-2">
               {NOTE_COLORS.map((c) => (
                 <button
                   key={c.id}
@@ -317,7 +317,7 @@ export function NoteDetailModal({
         </div>
 
         {/* スクロール可能なボディ＋メタデータ＋関連付箋 */}
-        <div className="flex-1 overflow-y-auto px-6 py-5">
+        <div className="flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">
           {/* タイトル入力 */}
           <input
             type="text"
@@ -468,18 +468,18 @@ export function NoteDetailModal({
                   </button>
                 )}
 
-                <div className="flex flex-1 flex-wrap items-center gap-2">
+                <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
                   <input
                     type="text"
                     value={nextSearch}
                     onChange={(e) => setNextSearch(e.target.value)}
                     placeholder="候補を絞り込み..."
-                    className="w-36 rounded-lg border border-[#dbdbdc] bg-white/80 px-2.5 py-1.5 text-xs text-[#383a42] placeholder:text-[#a0a1a7] focus:border-[#4078f2] focus:outline-none dark:border-[#3e4451] dark:bg-[#21252b] dark:text-[#abb2bf] dark:placeholder:text-[#5c6370] dark:focus:border-[#61afef]"
+                    className="w-full rounded-lg border border-[#dbdbdc] bg-white/80 px-2.5 py-1.5 text-xs text-[#383a42] placeholder:text-[#a0a1a7] focus:border-[#4078f2] focus:outline-none sm:w-36 dark:border-[#3e4451] dark:bg-[#21252b] dark:text-[#abb2bf] dark:placeholder:text-[#5c6370] dark:focus:border-[#61afef]"
                   />
                   <select
                     value={nextNoteId ?? ''}
                     onChange={(e) => handleNextNoteChange(e.target.value)}
-                    className="min-w-[200px] flex-1 rounded-lg border border-[#dbdbdc] bg-white/90 px-2.5 py-1.5 text-xs text-[#383a42] focus:border-[#4078f2] focus:outline-none dark:border-[#3e4451] dark:bg-[#21252b] dark:text-[#abb2bf] dark:focus:border-[#61afef]"
+                    className="w-full min-w-0 flex-1 rounded-lg border border-[#dbdbdc] bg-white/90 px-2.5 py-1.5 text-xs text-[#383a42] focus:border-[#4078f2] focus:outline-none sm:w-auto sm:min-w-[200px] dark:border-[#3e4451] dark:bg-[#21252b] dark:text-[#abb2bf] dark:focus:border-[#61afef]"
                   >
                     <option value="">（続きを設定しない）</option>
                     {nextCandidates.map((c) => (

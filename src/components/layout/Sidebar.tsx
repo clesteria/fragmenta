@@ -27,6 +27,8 @@ interface SidebarProps {
   themePreference: ThemePreference
   layoutMode: LayoutMode
   isCollapsed: boolean
+  isMobileOpen?: boolean
+  onCloseMobile?: () => void
   onToggleCollapse: () => void
   onToggleLayoutMode: (mode: LayoutMode) => void
   onThemeChange: (preference: ThemePreference) => void
@@ -70,6 +72,8 @@ export function Sidebar({
   themePreference,
   layoutMode,
   isCollapsed,
+  isMobileOpen = false,
+  onCloseMobile,
   onToggleCollapse,
   onToggleLayoutMode,
   onThemeChange,
@@ -81,100 +85,149 @@ export function Sidebar({
 }: SidebarProps) {
   const isAllActive = !untaggedOnly && selectedTagIds.length === 0
 
-  if (isCollapsed) {
-    return (
-      <aside className="flex h-full w-14 shrink-0 flex-col items-center border-r border-[#dbdbdc] bg-[#f0f0f2] py-3 transition-all duration-200 dark:border-[#3e4451] dark:bg-[#21252b]">
-        <button
-          type="button"
-          onClick={onToggleCollapse}
-          title="サイドバーを開く"
-          aria-label="サイドバーを開く"
-          className="flex h-9 w-9 items-center justify-center rounded-lg text-[#696c77] transition-colors hover:bg-black/6 hover:text-[#383a42] dark:text-[#9da5b4] dark:hover:bg-[#2c313c] dark:hover:text-[#d7dae0]"
-        >
-          <PanelLeftOpen className="h-4.5 w-4.5" />
-        </button>
+  const handleSelectAll = () => {
+    onSelectAll()
+    onCloseMobile?.()
+  }
 
-        <button
-          type="button"
-          onClick={onOpenCreateModal}
-          title="新しい付箋を作成"
-          aria-label="新しい付箋を作成"
-          className="mt-3 flex h-9 w-9 items-center justify-center rounded-lg bg-[#4078f2] text-white shadow-xs transition-colors hover:bg-[#3265d6] dark:bg-[#61afef] dark:text-[#21252b] dark:hover:bg-[#74b9f2]"
-        >
-          <Plus className="h-4.5 w-4.5" />
-        </button>
+  const handleSelectUntagged = () => {
+    onSelectUntagged()
+    onCloseMobile?.()
+  }
 
-        {/* 折りたたみ時の表示切替ボタン */}
-        <div
-          role="group"
-          aria-label="表示レイアウト切替"
-          className="mt-auto flex flex-col gap-1 rounded-lg bg-black/5 p-1 dark:bg-[#181a1f]"
-        >
-          {LAYOUT_OPTIONS.map(({ value, title, icon: Icon }) => {
-            const active = layoutMode === value
-            return (
-              <button
-                key={value}
-                type="button"
-                onClick={() => onToggleLayoutMode(value)}
-                title={title}
-                aria-label={title}
-                aria-pressed={active}
-                className={`flex h-7 w-7 items-center justify-center rounded-md transition-colors ${
-                  active
-                    ? 'bg-white text-[#383a42] shadow-2xs dark:bg-[#2c313c] dark:text-[#e5c07b]'
-                    : 'text-[#696c77] hover:text-[#383a42] dark:text-[#7f848e] dark:hover:text-[#abb2bf]'
-                }`}
-              >
-                <Icon className="h-3.5 w-3.5" />
-              </button>
-            )
-          })}
-        </div>
-      </aside>
-    )
+  const handleSelectTag = (tagId: string) => {
+    onSelectTag(tagId)
+    onCloseMobile?.()
+  }
+
+  const handleOpenCreateModal = () => {
+    onOpenCreateModal()
+    onCloseMobile?.()
   }
 
   return (
-    <aside className="flex h-full w-68 shrink-0 flex-col border-r border-[#dbdbdc] bg-[#f0f0f2] transition-all duration-200 dark:border-[#3e4451] dark:bg-[#21252b]">
-      {/* ヘッダー */}
-      <div className="flex items-center justify-between gap-2 border-b border-[#dbdbdc] px-4 py-3.5 dark:border-[#3e4451]">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#c18401] text-white shadow-xs dark:bg-[#e5c07b] dark:text-[#21252b]">
-            <StickyNote className="h-4.5 w-4.5" />
-          </div>
-          <div className="min-w-0">
-            <h1 className="truncate text-sm font-bold tracking-tight text-[#383a42] dark:text-[#d7dae0]">
-              {APP_TITLE}
-            </h1>
-            {APP_SUBTITLE && (
-              <p className="truncate text-[11px] text-[#696c77] dark:text-[#7f848e]">
-                {APP_SUBTITLE}
-              </p>
-            )}
-          </div>
-        </div>
-        <button
-          type="button"
-          onClick={onToggleCollapse}
-          title="サイドバーを閉じる"
-          aria-label="サイドバーを閉じる"
-          className="shrink-0 rounded-lg p-1.5 text-[#696c77] transition-colors hover:bg-black/6 hover:text-[#383a42] dark:text-[#9da5b4] dark:hover:bg-[#2c313c] dark:hover:text-[#d7dae0]"
-        >
-          <PanelLeftClose className="h-4 w-4" />
-        </button>
-      </div>
+    <>
+      {/* PC折りたたみ時のミニサイドバー */}
+      {isCollapsed && (
+        <aside className="hidden h-full w-14 shrink-0 flex-col items-center border-r border-[#dbdbdc] bg-[#f0f0f2] py-3 transition-all duration-200 md:flex dark:border-[#3e4451] dark:bg-[#21252b]">
+          <button
+            type="button"
+            onClick={onToggleCollapse}
+            title="サイドバーを開く"
+            aria-label="サイドバーを開く"
+            className="flex h-9 w-9 items-center justify-center rounded-lg text-[#696c77] transition-colors hover:bg-black/6 hover:text-[#383a42] dark:text-[#9da5b4] dark:hover:bg-[#2c313c] dark:hover:text-[#d7dae0]"
+          >
+            <PanelLeftOpen className="h-4.5 w-4.5" />
+          </button>
 
-      {/* 新規付箋作成ボタン + キーワード検索 */}
-      <div className="space-y-2.5 p-3">
-        <button
-          type="button"
-          onClick={onOpenCreateModal}
-          className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#4078f2] px-3 py-2 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-[#3265d6] dark:bg-[#61afef] dark:text-[#21252b] dark:hover:bg-[#74b9f2]"
-        >
-          <Plus className="h-4 w-4" />
-          <span>新しい付箋を作成</span>
-        </button>
+          <button
+            type="button"
+            onClick={onOpenCreateModal}
+            title="新しい付箋を作成"
+            aria-label="新しい付箋を作成"
+            className="mt-3 flex h-9 w-9 items-center justify-center rounded-lg bg-[#4078f2] text-white shadow-xs transition-colors hover:bg-[#3265d6] dark:bg-[#61afef] dark:text-[#21252b] dark:hover:bg-[#74b9f2]"
+          >
+            <Plus className="h-4.5 w-4.5" />
+          </button>
+
+          {/* 折りたたみ時の表示切替ボタン */}
+          <div
+            role="group"
+            aria-label="表示レイアウト切替"
+            className="mt-auto flex flex-col gap-1 rounded-lg bg-black/5 p-1 dark:bg-[#181a1f]"
+          >
+            {LAYOUT_OPTIONS.map(({ value, title, icon: Icon }) => {
+              const active = layoutMode === value
+              return (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => onToggleLayoutMode(value)}
+                  title={title}
+                  aria-label={title}
+                  aria-pressed={active}
+                  className={`flex h-7 w-7 items-center justify-center rounded-md transition-colors ${
+                    active
+                      ? 'bg-white text-[#383a42] shadow-2xs dark:bg-[#2c313c] dark:text-[#e5c07b]'
+                      : 'text-[#696c77] hover:text-[#383a42] dark:text-[#7f848e] dark:hover:text-[#abb2bf]'
+                  }`}
+                >
+                  <Icon className="h-3.5 w-3.5" />
+                </button>
+              )
+            })}
+          </div>
+        </aside>
+      )}
+
+      {/* モバイルドロワー用バックドロップ */}
+      {isMobileOpen && (
+        <div
+          className="fixed inset-0 z-40 bg-black/45 backdrop-blur-[1px] md:hidden"
+          onClick={onCloseMobile}
+          aria-hidden="true"
+        />
+      )}
+
+      {/* 通常サイドバー（PC: 常設ペイン / モバイル: スライドオーバードロワー） */}
+      <aside
+        className={`${
+          isMobileOpen
+            ? 'fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] shadow-2xl'
+            : 'hidden'
+        } ${
+          isCollapsed ? 'md:hidden' : 'md:static md:flex md:w-68 md:shadow-none'
+        } h-full shrink-0 flex-col border-r border-[#dbdbdc] bg-[#f0f0f2] transition-all duration-200 dark:border-[#3e4451] dark:bg-[#21252b]`}
+      >
+        {/* ヘッダー */}
+        <div className="flex items-center justify-between gap-2 border-b border-[#dbdbdc] px-4 py-3.5 dark:border-[#3e4451]">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#c18401] text-white shadow-xs dark:bg-[#e5c07b] dark:text-[#21252b]">
+              <StickyNote className="h-4.5 w-4.5" />
+            </div>
+            <div className="min-w-0">
+              <h1 className="truncate text-sm font-bold tracking-tight text-[#383a42] dark:text-[#d7dae0]">
+                {APP_TITLE}
+              </h1>
+              {APP_SUBTITLE && (
+                <p className="truncate text-[11px] text-[#696c77] dark:text-[#7f848e]">
+                  {APP_SUBTITLE}
+                </p>
+              )}
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onToggleCollapse}
+            title="サイドバーを閉じる"
+            aria-label="サイドバーを閉じる"
+            className="hidden shrink-0 rounded-lg p-1.5 text-[#696c77] transition-colors hover:bg-black/6 hover:text-[#383a42] md:inline-flex dark:text-[#9da5b4] dark:hover:bg-[#2c313c] dark:hover:text-[#d7dae0]"
+          >
+            <PanelLeftClose className="h-4 w-4" />
+          </button>
+          {onCloseMobile && (
+            <button
+              type="button"
+              onClick={onCloseMobile}
+              title="メニューを閉じる"
+              aria-label="メニューを閉じる"
+              className="shrink-0 rounded-lg p-1.5 text-[#696c77] transition-colors hover:bg-black/6 hover:text-[#383a42] md:hidden dark:text-[#9da5b4] dark:hover:bg-[#2c313c] dark:hover:text-[#d7dae0]"
+            >
+              <X className="h-4.5 w-4.5" />
+            </button>
+          )}
+        </div>
+
+        {/* 新規付箋作成ボタン + キーワード検索 */}
+        <div className="space-y-2.5 p-3">
+          <button
+            type="button"
+            onClick={handleOpenCreateModal}
+            className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#4078f2] px-3 py-2 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-[#3265d6] dark:bg-[#61afef] dark:text-[#21252b] dark:hover:bg-[#74b9f2]"
+          >
+            <Plus className="h-4 w-4" />
+            <span>新しい付箋を作成</span>
+          </button>
 
         <div className="relative">
           <Search className="pointer-events-none absolute top-1/2 left-2.5 h-4 w-4 -translate-y-1/2 text-[#a0a1a7] dark:text-[#5c6370]" />
@@ -202,7 +255,7 @@ export function Sidebar({
       <div className="space-y-1 px-2">
         <button
           type="button"
-          onClick={onSelectAll}
+          onClick={handleSelectAll}
           className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
             isAllActive
               ? 'bg-[#e2e8f8] text-[#2850a7] dark:bg-[#2c313c] dark:text-[#e5c07b]'
@@ -220,7 +273,7 @@ export function Sidebar({
 
         <button
           type="button"
-          onClick={onSelectUntagged}
+          onClick={handleSelectUntagged}
           className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
             untaggedOnly
               ? 'bg-[#e2e8f8] text-[#2850a7] dark:bg-[#2c313c] dark:text-[#e5c07b]'
@@ -254,7 +307,7 @@ export function Sidebar({
               <button
                 key={tag.id}
                 type="button"
-                onClick={() => onSelectTag(tag.id)}
+                onClick={() => handleSelectTag(tag.id)}
                 className="flex w-full items-center justify-between rounded-lg px-3 py-1.5 text-sm text-[#383a42] transition-colors hover:bg-black/5 dark:text-[#abb2bf] dark:hover:bg-[#2c313c]/70"
               >
                 <span className="flex items-center gap-2 truncate">
@@ -327,6 +380,7 @@ export function Sidebar({
           ローカル保存モード（localStorage）
         </div>
       </div>
-    </aside>
+      </aside>
+    </>
   )
 }
