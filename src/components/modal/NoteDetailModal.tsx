@@ -13,7 +13,7 @@ import {
 } from 'lucide-react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import { findRelatedNotes } from '../../domain'
+import { findRelatedNotes, getExcludedNextNoteIds } from '../../domain'
 import type {
   CreateNoteInput,
   Note,
@@ -109,18 +109,23 @@ export function NoteDetailModal({
     [allNotes, nextNoteId],
   )
 
-  // Next付箋の選択肢（自身を除外、検索フィルタ対応）
+  // Next付箋の選択肢（循環参照となる自身・先祖付箋を除外、検索フィルタ対応）
+  const excludedNextIds = useMemo(
+    () => (note ? getExcludedNextNoteIds(note.id, allNotes) : new Set<string>()),
+    [note, allNotes],
+  )
+
   const nextCandidates = useMemo(() => {
     const q = nextSearch.trim().toLowerCase()
     return allNotes.filter((n) => {
-      if (note && n.id === note.id) return false
+      if (excludedNextIds.has(n.id)) return false
       if (!q) return true
       return (
         n.title.toLowerCase().includes(q) ||
         n.content.toLowerCase().includes(q)
       )
     })
-  }, [allNotes, note, nextSearch])
+  }, [allNotes, excludedNextIds, nextSearch])
 
   // 2ホップ関連付箋（編集モード時）
   const relatedNotes = useMemo(
@@ -240,11 +245,11 @@ export function NoteDetailModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 backdrop-blur-[1px] sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 px-2 pt-2 pb-0 backdrop-blur-[1px] sm:items-center sm:p-4"
       onClick={onClose}
     >
       <div
-        className={`flex h-[92dvh] w-full max-w-3xl flex-col overflow-hidden rounded-t-2xl border shadow-2xl sm:h-auto sm:max-h-[90vh] sm:rounded-2xl ${getNoteColorClass(
+        className={`flex h-full w-full max-w-3xl flex-col overflow-hidden rounded-t-2xl border shadow-2xl sm:h-auto sm:max-h-[90vh] sm:rounded-2xl ${getNoteColorClass(
           color,
         )}`}
         onClick={(e) => e.stopPropagation()}

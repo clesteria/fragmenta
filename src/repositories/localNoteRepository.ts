@@ -1,3 +1,4 @@
+import { wouldCreateCycle } from '../domain'
 import type { CreateNoteInput, Note, Tag, UpdateNoteInput } from '../types'
 import type { NoteRepository } from './noteRepository'
 import { SAMPLE_NOTES, SAMPLE_TAGS } from './sampleData'
@@ -175,6 +176,13 @@ export class LocalNoteRepository implements NoteRepository {
     }
 
     const existing = storedNotes[index]
+    if (
+      input.next_note_id !== undefined &&
+      wouldCreateCycle(id, input.next_note_id, storedNotes)
+    ) {
+      throw new Error('循環参照となるため、この付箋を続きに設定できません')
+    }
+
     const nextTagIds =
       input.tagNames !== undefined
         ? this.resolveTagIds(input.tagNames)
@@ -205,9 +213,23 @@ export class LocalNoteRepository implements NoteRepository {
 
   async deleteNote(id: string): Promise<void> {
     const storedNotes = this.readStoredNotes()
+    const target = storedNotes.find((n) => n.id === id)
+    if (!target) return
+
+    const nextAfterTarget = target.next_note_id ?? null
+    const now = new Date().toISOString()
+
+    // 中間付箋の削除時、参照元 A の next_note_id を削除対象 B の next_note_id（C または null）へ繋ぎ直す
     const filtered = storedNotes
       .filter((n) => n.id !== id)
-      .map((n) => (n.next_note_id === id ? { ...n, next_note_id: null } : n))
+      .map((n) => {
+        if (n.next_note_id !== id) return n
+        return {
+          ...n,
+          next_note_id: nextAfterTarget === n.id ? null : nextAfterTarget,
+          updated_at: now,
+        }
+      })
 
     this.writeStoredNotes(filtered)
     this.cleanupUnusedTags(filtered)

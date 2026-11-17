@@ -1,4 +1,5 @@
 import {
+  Download,
   FolderX,
   Hash,
   Layers,
@@ -37,6 +38,8 @@ interface SidebarProps {
   onSelectUntagged: () => void
   onSelectTag: (tagId: string) => void
   onOpenCreateModal: () => void
+  onExportMarkdownZip: () => void
+  onExportJson: () => void
 }
 
 const APP_TITLE = import.meta.env.VITE_APP_TITLE || 'fragmenta'
@@ -82,6 +85,8 @@ export function Sidebar({
   onSelectUntagged,
   onSelectTag,
   onOpenCreateModal,
+  onExportMarkdownZip,
+  onExportJson,
 }: SidebarProps) {
   const isAllActive = !untaggedOnly && selectedTagIds.length === 0
 
@@ -376,6 +381,29 @@ export function Sidebar({
             )
           })}
         </div>
+        <div className="grid grid-cols-2 gap-1.5">
+          <button
+            type="button"
+            disabled={totalNotesCount === 0}
+            onClick={onExportMarkdownZip}
+            title="全付箋をMarkdown ZIPでエクスポート"
+            className="flex items-center justify-center gap-1 rounded-lg border border-[#dbdbdc] bg-white px-2 py-1.5 text-[11px] font-medium text-[#383a42] transition-colors hover:bg-black/4 disabled:cursor-not-allowed disabled:opacity-45 dark:border-[#3e4451] dark:bg-[#282c34] dark:text-[#abb2bf] dark:hover:bg-[#2c313c]"
+          >
+            <Download className="h-3 w-3 shrink-0" />
+            <span>Archive</span>
+          </button>
+          <button
+            type="button"
+            disabled={totalNotesCount === 0}
+            onClick={onExportJson}
+            title="全付箋をJSONでエクスポート"
+            className="flex items-center justify-center gap-1 rounded-lg border border-[#dbdbdc] bg-white px-2 py-1.5 text-[11px] font-medium text-[#383a42] transition-colors hover:bg-black/4 disabled:cursor-not-allowed disabled:opacity-45 dark:border-[#3e4451] dark:bg-[#282c34] dark:text-[#abb2bf] dark:hover:bg-[#2c313c]"
+          >
+            <Download className="h-3 w-3 shrink-0" />
+            <span>JSON</span>
+          </button>
+        </div>
+
         <div className="px-1 text-[11px] text-[#696c77] dark:text-[#7f848e]">
           ローカル保存モード（localStorage）
         </div>

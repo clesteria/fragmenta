@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { buildNoteChains } from './chain'
+import {
+  buildNoteChains,
+  getExcludedNextNoteIds,
+  wouldCreateCycle,
+} from './chain'
 import type { Note } from '../types'
 
 const makeNote = (
@@ -70,5 +74,37 @@ describe('buildNoteChains', () => {
       ['p1', 'p2'],
       ['normal'],
     ])
+  })
+})
+
+describe('getExcludedNextNoteIds / wouldCreateCycle', () => {
+  it('自身および上流の先祖付箋をすべて除外対象として返す', () => {
+    // n1 -> n2 -> n3 -> n4, other は独立
+    const n1 = makeNote('n1', { next_note_id: 'n2' })
+    const n2 = makeNote('n2', { next_note_id: 'n3' })
+    const n3 = makeNote('n3', { next_note_id: 'n4' })
+    const n4 = makeNote('n4')
+    const other = makeNote('other')
+    const notes = [n1, n2, n3, n4, other]
+
+    const excludedForN3 = getExcludedNextNoteIds('n3', notes)
+    expect(excludedForN3).toEqual(new Set(['n3', 'n2', 'n1']))
+    expect(excludedForN3.has('n4')).toBe(false)
+    expect(excludedForN3.has('other')).toBe(false)
+
+    expect(wouldCreateCycle('n3', 'n1', notes)).toBe(true)
+    expect(wouldCreateCycle('n3', 'n2', notes)).toBe(true)
+    expect(wouldCreateCycle('n3', 'n3', notes)).toBe(true)
+    expect(wouldCreateCycle('n3', 'n4', notes)).toBe(false)
+    expect(wouldCreateCycle('n3', 'other', notes)).toBe(false)
+    expect(wouldCreateCycle('n3', null, notes)).toBe(false)
+  })
+
+  it('既存の閉路がある場合でも無限ループせず先祖を収集できる', () => {
+    const n1 = makeNote('n1', { next_note_id: 'n2' })
+    const n2 = makeNote('n2', { next_note_id: 'n1' })
+
+    const excluded = getExcludedNextNoteIds('n2', [n1, n2])
+    expect(excluded).toEqual(new Set(['n2', 'n1']))
   })
 })

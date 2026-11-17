@@ -3,9 +3,25 @@ import { BreadcrumbBar } from './components/layout/BreadcrumbBar'
 import { Sidebar } from './components/layout/Sidebar'
 import { MasonryGrid } from './components/masonry/MasonryGrid'
 import { NoteDetailModal } from './components/modal/NoteDetailModal'
+import { buildJsonExport, createMarkdownZipBlob } from './domain'
 import { useNotes, useTheme } from './hooks'
 import { LocalNoteRepository } from './repositories'
 import type { LayoutMode } from './types'
+
+function triggerDownload(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = filename
+  document.body.appendChild(link)
+  link.click()
+  document.body.removeChild(link)
+  URL.revokeObjectURL(url)
+}
+
+function getDateStamp(): string {
+  return new Date().toISOString().slice(0, 10).replace(/-/g, '')
+}
 
 type ModalState =
   | { mode: 'create' }
@@ -64,6 +80,17 @@ export function App() {
     }
   }
 
+  const handleExportJson = () => {
+    const json = buildJsonExport(notes)
+    const blob = new Blob([json], { type: 'application/json;charset=utf-8' })
+    triggerDownload(blob, `fragmenta-notes-${getDateStamp()}.json`)
+  }
+
+  const handleExportMarkdownZip = async () => {
+    const blob = await createMarkdownZipBlob(notes)
+    triggerDownload(blob, `fragmenta-notes-${getDateStamp()}.zip`)
+  }
+
   const activeNote = useMemo(() => {
     if (modalState?.mode !== 'edit') return null
     return notes.find((n) => n.id === modalState.noteId) ?? null
@@ -96,6 +123,8 @@ export function App() {
         onSelectUntagged={selectUntagged}
         onSelectTag={selectTag}
         onOpenCreateModal={() => setModalState({ mode: 'create' })}
+        onExportMarkdownZip={() => void handleExportMarkdownZip()}
+        onExportJson={handleExportJson}
       />
 
       {/* 右メインエリア */}

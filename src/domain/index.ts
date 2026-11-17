@@ -1,3 +1,15 @@
 export { extractTagFacets, filterNotes, type FilterNotesOptions } from './facet'
-export { buildNoteChains } from './chain'
+export {
+  buildNoteChains,
+  getExcludedNextNoteIds,
+  wouldCreateCycle,
+} from './chain'
 export { findRelatedNotes } from './related'
+export {
+  buildJsonExport,
+  buildMarkdownZipFiles,
+  createMarkdownZipBlob,
+  formatNoteMarkdown,
+  sanitizeFilename,
+  type ExportedNote,
+} from './export'

@@ -80,3 +80,57 @@ export function buildNoteChains(notes: Note[]): NoteChain[] {
 
   return chains
 }
+
+/**
+ * 付箋 targetNoteId の next_note_id を選択する際、循環参照を防ぐために
+ * 選択肢から除外すべき付箋ID集合を返す。
+ * - targetNoteId 自身
+ * - targetNoteId から next_note_id を逆向き（上流）に辿って到達可能なすべての先祖付箋
+ */
+export function getExcludedNextNoteIds(
+  targetNoteId: string,
+  allNotes: Pick<Note, 'id' | 'next_note_id'>[],
+): Set<string> {
+  const excluded = new Set<string>([targetNoteId])
+
+  // next_note_id -> それを参照している親付箋ID配列 の逆引きマップを構築
+  const parentsMap = new Map<string, string[]>()
+  for (const note of allNotes) {
+    if (!note.next_note_id) continue
+    const list = parentsMap.get(note.next_note_id)
+    if (list) {
+      list.push(note.id)
+    } else {
+      parentsMap.set(note.next_note_id, [note.id])
+    }
+  }
+
+  const queue: string[] = [targetNoteId]
+  while (queue.length > 0) {
+    const currentId = queue.shift()!
+    const parents = parentsMap.get(currentId)
+    if (!parents) continue
+
+    for (const parentId of parents) {
+      if (!excluded.has(parentId)) {
+        excluded.add(parentId)
+        queue.push(parentId)
+      }
+    }
+  }
+
+  return excluded
+}
+
+/**
+ * sourceNoteId の next_note_id を candidateNextId に設定したとき、
+ * 循環参照が発生するかどうかを判定する。
+ */
+export function wouldCreateCycle(
+  sourceNoteId: string,
+  candidateNextId: string | null,
+  allNotes: Pick<Note, 'id' | 'next_note_id'>[],
+): boolean {
+  if (!candidateNextId) return false
+  return getExcludedNextNoteIds(sourceNoteId, allNotes).has(candidateNextId)
+}
