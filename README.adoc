@@ -1,0 +1,75 @@
+= fragmenta
+:toc: macro
+:toc-title: Table of Contents
+
+A personal knowledge base for accumulating, linking, and exploring fragments of ideas without being bound by a hierarchy.
+
+toc::[]
+
+== Features
+
+* **Folderless & Dynamic Tag Drill-Down**: Classify notes with many-to-many tags instead of forcing them into a single parent folder. The sidebar dynamically aggregates and displays only co-occurring tags from the currently filtered notes (breadcrumb trail).
+* **Context Chaining (Next Note)**: Link notes sequentially via `next_note_id`. Chains display only their starting card by default, expand on hover, and can be pinned open per chain.
+* **Automatic 2-Hop Related Notes**: The detail modal automatically surfaces other notes that share tags with the current note.
+* **Tile / List View Toggle**: Switch between a responsive masonry tile layout and a focused single-column list layout from the sidebar.
+* **Themes**: Includes One Light and One Dark Pro themes with system preference tracking and manual override. Note body boxes use fixed high-contrast colors independent of the note card tint.
+* **Markdown Support**: Renders Markdown on cards and supports toggling between preview and editing modes inside the modal.
+
+== Tech Stack
+
+* **Frontend**: React 19 + TypeScript + Vite
+* **Styling**: Tailwind CSS v4 + Lucide React
+* **Markdown**: `react-markdown` + `remark-gfm`
+* **Testing**: Vitest
+* **Persistence (Phase 1)**: Browser `localStorage` (abstracted behind `src/repositories/` for future backend swap)
+
+== Getting Started
+
+=== Install Dependencies
+
+[source,sh]
+----
+npm install
+----
+
+=== Environment Variables
+
+Copy `.env.example` to `.env` and customize the title or subtitle if needed.
+
+[source,sh]
+----
+cp .env.example .env
+----
+
+[cols="1,2",options="header"]
+|===
+|Variable |Description
+
+|`VITE_APP_TITLE`
+|Application title shown in the sidebar header and browser tab
+
+|`VITE_APP_SUBTITLE`
+|Subtitle displayed below the title
+|===
+
+=== Start Development Server
+
+[source,sh]
+----
+npm run dev
+----
+
+== Testing & Build
+
+[source,sh]
+----
+# Run domain logic unit tests
+npm test
+
+# Type-check and build for production
+npm run build
+----
+
+== License
+
+link:LICENSE[GNU Affero General Public License v3.0 (AGPL-3.0)]
