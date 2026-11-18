@@ -643,42 +643,31 @@ export function NoteDetailModal({
               <div className="mb-1.5 text-xs font-semibold text-[#696c77] dark:text-[#9da5b4]">
                 タグ
               </div>
-              <div className="flex flex-wrap items-center gap-1.5">
-                {tagNames.map((name) => (
-                  <span
-                    key={name}
-                    className="inline-flex items-center gap-1 rounded-full bg-black/8 px-2.5 py-0.5 text-xs font-medium text-[#383a42] dark:bg-white/10 dark:text-[#abb2bf]"
-                  >
-                    {name}
-                    <button
-                      type="button"
-                      onClick={() => handleRemoveTag(name)}
-                      className="rounded-full p-0.5 hover:bg-black/10 dark:hover:bg-white/10"
-                    >
-                      <X className="h-3 w-3" />
-                    </button>
-                  </span>
-                ))}
-
-                <div className="relative">
-                  <div className="flex items-center gap-1 rounded-full border border-[#dbdbdc] bg-white/80 px-2.5 py-0.5 dark:border-[#3e4451] dark:bg-[#21252b]/80">
-                    <TagIcon className="h-3 w-3 text-[#a0a1a7] dark:text-[#5c6370]" />
+              <div className="space-y-2">
+                {/* 1段目: タグ入力欄 */}
+                <div className="relative w-full sm:w-56">
+                  <div className="flex items-center gap-1.5 rounded-lg border border-[#dbdbdc] bg-white/80 px-2.5 py-1.5 dark:border-[#3e4451] dark:bg-[#21252b]/80">
+                    <TagIcon className="h-3.5 w-3.5 shrink-0 text-[#a0a1a7] dark:text-[#5c6370]" />
                     <input
                       type="text"
                       value={tagInput}
                       onChange={(e) => setTagInput(e.target.value)}
                       onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
+                        if (
+                          e.key === 'Enter' &&
+                          !e.nativeEvent.isComposing &&
+                          e.keyCode !== 229
+                        ) {
                           e.preventDefault()
-                          void handleAddTag(tagInput)
+                          handleAddTag(tagInput)
                         }
                       }}
                       placeholder="タグを追加..."
-                      className="w-28 bg-transparent text-xs text-[#383a42] placeholder:text-[#a0a1a7] focus:outline-none dark:text-[#abb2bf] dark:placeholder:text-[#5c6370]"
+                      className="w-full bg-transparent text-xs text-[#383a42] placeholder:text-[#a0a1a7] focus:outline-none dark:text-[#abb2bf] dark:placeholder:text-[#5c6370]"
                     />
                   </div>
                   {tagSuggestions.length > 0 && (
-                    <div className="absolute top-full left-0 z-10 mt-1 max-h-40 w-44 overflow-y-auto rounded-lg border border-[#dbdbdc] bg-white py-1 shadow-lg dark:border-[#3e4451] dark:bg-[#21252b]">
+                    <div className="absolute top-full left-0 z-10 mt-1 max-h-40 w-full overflow-y-auto rounded-lg border border-[#dbdbdc] bg-white py-1 shadow-lg dark:border-[#3e4451] dark:bg-[#21252b]">
                       {tagSuggestions.map((s) => (
                         <button
                           key={s.id}
@@ -692,6 +681,27 @@ export function NoteDetailModal({
                     </div>
                   )}
                 </div>
+
+                {/* 2段目: 確定済みタグ一覧 */}
+                {tagNames.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {tagNames.map((name) => (
+                      <span
+                        key={name}
+                        className="inline-flex items-center gap-1 rounded-full bg-black/8 px-2.5 py-0.5 text-xs font-medium text-[#383a42] dark:bg-white/10 dark:text-[#abb2bf]"
+                      >
+                        {name}
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveTag(name)}
+                          className="rounded-full p-0.5 hover:bg-black/10 dark:hover:bg-white/10"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
 
