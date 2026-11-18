@@ -158,7 +158,7 @@ export function App() {
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false)
   const [layoutMode, setLayoutMode] = useState<LayoutMode>(() => {
     try {
-      const saved = localStorage.getItem('knowledge_husen_layout_v1')
+      const saved = localStorage.getItem('fragmenta_layout_v1')
       return saved === 'single' ? 'single' : 'masonry'
     } catch {
       return 'masonry'
@@ -179,7 +179,7 @@ export function App() {
   const handleToggleLayoutMode = (mode: LayoutMode) => {
     setLayoutMode(mode)
     try {
-      localStorage.setItem('knowledge_husen_layout_v1', mode)
+      localStorage.setItem('fragmenta_layout_v1', mode)
     } catch {
       // ignore
     }

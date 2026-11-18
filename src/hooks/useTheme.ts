@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react'
 export type ThemePreference = 'system' | 'light' | 'dark'
 export type ResolvedTheme = 'light' | 'dark'
 
-const THEME_STORAGE_KEY = 'knowledge_husen_theme_v1'
+const THEME_STORAGE_KEY = 'fragmenta_theme_v1'
 
 function readStoredPreference(): ThemePreference {
   try {

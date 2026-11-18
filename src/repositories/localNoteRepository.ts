@@ -3,8 +3,8 @@ import type { CreateNoteInput, Note, Tag, UpdateNoteInput } from '../types'
 import type { NoteRepository } from './noteRepository'
 import { SAMPLE_NOTES, SAMPLE_TAGS } from './sampleData'
 
-const STORAGE_KEY_NOTES = 'knowledge_husen_notes_v1'
-const STORAGE_KEY_TAGS = 'knowledge_husen_tags_v1'
+const STORAGE_KEY_NOTES = 'fragmenta_notes_v1'
+const STORAGE_KEY_TAGS = 'fragmenta_tags_v1'
 const LOCAL_USER_ID = 'local-user'
 
 interface StoredNote {
