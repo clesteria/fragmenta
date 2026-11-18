@@ -9,19 +9,26 @@ toc::[]
 == Features
 
 * **Folderless & Dynamic Tag Drill-Down**: Classify notes with many-to-many tags instead of forcing them into a single parent folder. The sidebar dynamically aggregates and displays only co-occurring tags from the currently filtered notes (breadcrumb trail).
-* **Context Chaining (Next Note)**: Link notes sequentially via `next_note_id`. Chains display only their starting card by default, expand on hover, and can be pinned open per chain.
+* **Context Chaining (Next Note)**: Link notes sequentially via `next_note_id`. Chains display only their starting card by default, expand on hover, and can be pinned open per chain. Circular references are prevented and intermediate deletions automatically relink adjacent notes.
 * **Automatic 2-Hop Related Notes**: The detail modal automatically surfaces other notes that share tags with the current note.
 * **Tile / List View Toggle**: Switch between a responsive masonry tile layout and a focused single-column list layout from the sidebar.
 * **Themes**: Includes One Light and One Dark Pro themes with system preference tracking and manual override. Note body boxes use fixed high-contrast colors independent of the note card tint.
 * **Markdown Support**: Renders Markdown on cards and supports toggling between preview and editing modes inside the modal.
+* **Data Portability (Export)**: Export all notes at any time as a denormalized JSON file or a ZIP archive of Markdown files with YAML Frontmatter.
+* **GitLab Sync & Read-Only Public Mode**: Optionally store and sync notes as a single JSON file in your own GitLab repository, cached locally in `IndexedDB`. Unauthenticated visitors can browse in read-only mode (creation and editing modals are disabled), while signing in via SPA-only OAuth 2.0 PKCE unlocks editing.
+* **Modal-Scoped Transactions & Conflict Resolution**: Edits are buffered inside the modal and committed when closing or navigating to another note. Before pushing, the app pulls the latest revision to detect conflicts and lets you either discard local changes or overwrite the remote file.
+* **Lightweight Polling**: When GitLab sync is enabled, periodic polling with `If-None-Match` detects remote updates without unnecessary data transfers.
 
 == Tech Stack
 
 * **Frontend**: React 19 + TypeScript + Vite
 * **Styling**: Tailwind CSS v4 + Lucide React
 * **Markdown**: `react-markdown` + `remark-gfm`
+* **Export**: `JSZip`
 * **Testing**: Vitest
-* **Persistence (Phase 1)**: Browser `localStorage` (abstracted behind `src/repositories/` for future backend swap)
+* **Persistence**:
+  * **Local Mode**: Browser `localStorage`
+  * **GitLab Sync Mode**: Browser `IndexedDB` cache + GitLab Repository Files API + OAuth 2.0 PKCE (no backend server required)
 
 == Getting Started
 
@@ -34,7 +41,7 @@ npm install
 
 === Environment Variables
 
-Copy `.env.example` to `.env` and customize the title or subtitle if needed.
+Copy `.env.example` to `.env` and customize the values as needed.
 
 [source,sh]
 ----
@@ -50,6 +57,27 @@ cp .env.example .env
 
 |`VITE_APP_SUBTITLE`
 |Subtitle displayed below the title
+
+|`VITE_BYOS_MODE`
+|Default storage mode: `local` (browser `localStorage`) or `byos` (GitLab sync)
+
+|`VITE_BYOS_PUBLIC_URL`
+|Optional public JSON URL used for unauthenticated read-only viewing
+
+|`VITE_BYOS_GITLAB_URL`
+|GitLab base URL (default: `https://gitlab.com`)
+
+|`VITE_BYOS_PROJECT_ID`
+|Target GitLab project ID or `username/repository` path
+
+|`VITE_BYOS_BRANCH`
+|Target branch name (default: `main`)
+
+|`VITE_BYOS_FILE_PATH`
+|Path to the JSON file inside the repository (default: `notes.json`)
+
+|`VITE_BYOS_CLIENT_ID`
+|GitLab OAuth Application ID for PKCE sign-in
 |===
 
 === Start Development Server
@@ -59,11 +87,38 @@ cp .env.example .env
 npm run dev
 ----
 
+== GitLab Sync Setup
+
+You can run `fragmenta` on purely static hosting (such as GitLab Pages) and use your own GitLab repository as the data store.
+
+=== 1. Prepare a GitLab Repository
+
+1. Create a GitLab project (or use an existing one).
+   * Set visibility to **Public** if you want unauthenticated visitors to browse your notes, or **Private** for personal use only.
+2. Ensure the target branch (e.g., `main`) exists.
+3. The JSON file (e.g., `notes.json`) will be created automatically on first save, or you can pre-populate it with `[]` if you want read-only browsing right away.
+
+=== 2. Register an OAuth Application (Required for Editing)
+
+Skip this step if you only need read-only browsing.
+
+1. Open GitLab **Preferences** (設定) -> **Applications** (アプリケーション) -> **Add new application** (新しいアプリケーションを追加).
+2. Configure the fields as follows:
+   * **Name**: Any name (e.g., `fragmenta`)
+   * **Redirect URI**: Exact URL where `fragmenta` is hosted, including the trailing slash (e.g., `http://localhost:5173/` for local dev, or `https://<username>.gitlab.io/<repo>/` for GitLab Pages).
+   * **Confidential** (非公開): **Uncheck (must be disabled)**. Browser-based PKCE flows do not use a client secret.
+   * **Scopes**: Check `api`.
+3. Click **Save application** and copy the generated **Application ID** (Client ID). Do not use the Secret.
+
+=== 3. Configure in fragmenta
+
+Open the storage settings modal from the sidebar gear icon (or configure `VITE_BYOS_*` environment variables), select GitLab sync, enter your repository details and Client ID, save the settings, and click the sign-in button in the sidebar.
+
 == Testing & Build
 
 [source,sh]
 ----
-# Run domain logic unit tests
+# Run unit tests
 npm test
 
 # Type-check and build for production
