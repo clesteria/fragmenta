@@ -4,6 +4,24 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>fragmenta</title>
+    <script>
+      ;(function () {
+        try {
+          var pref = localStorage.getItem('fragmenta_theme_v1')
+          var isDark =
+            pref === 'dark' ||
+            (pref !== 'light' &&
+              window.matchMedia &&
+              window.matchMedia('(prefers-color-scheme: dark)').matches)
+          if (isDark) {
+            document.documentElement.classList.add('dark')
+            document.documentElement.dataset.theme = 'dark'
+          } else {
+            document.documentElement.dataset.theme = 'light'
+          }
+        } catch (e) {}
+      })()
+    </script>
   </head>
   <body class="bg-[#fafafa] text-[#383a42] antialiased dark:bg-[#282c34] dark:text-[#abb2bf]">
     <div id="root"></div>
