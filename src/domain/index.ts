@@ -10,6 +10,9 @@ export {
   buildMarkdownZipFiles,
   createMarkdownZipBlob,
   formatNoteMarkdown,
+  hydrateExportedNotes,
+  parseExportedNotesJson,
   sanitizeFilename,
+  toExportedNotes,
   type ExportedNote,
 } from './export'

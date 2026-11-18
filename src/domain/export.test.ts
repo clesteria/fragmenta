@@ -6,6 +6,8 @@ import {
   buildMarkdownZipFiles,
   createMarkdownZipBlob,
   formatNoteMarkdown,
+  hydrateExportedNotes,
+  parseExportedNotesJson,
 } from './export'
 
 const makeNote = (
@@ -104,5 +106,18 @@ describe('export domain', () => {
       '帝国_軍制_メモ.md',
       '帝国_軍制_メモ_22222222.md',
     ])
+  })
+
+  it('非正規化 JSON から Note[] と Tag[] を復元できる', () => {
+    const n1 = makeNote('n1', { title: 'A', tagNames: ['帝国', '魔法'] })
+    const n2 = makeNote('n2', { title: 'B', tagNames: ['魔法'] })
+    const json = buildJsonExport([n1, n2])
+
+    const parsed = parseExportedNotesJson(json)
+    const hydrated = hydrateExportedNotes(parsed)
+
+    expect(hydrated.notes).toHaveLength(2)
+    expect(hydrated.tags.map((t) => t.name)).toEqual(['帝国', '魔法'])
+    expect(hydrated.notes[0].tags[1].id).toBe(hydrated.notes[1].tags[0].id)
   })
 })

@@ -8,7 +8,8 @@ interface NoteCardProps {
   note: Note
   onClick: (note: Note) => void
   onTagClick?: (tagId: string) => void
-  onTogglePin?: (note: Note) => void
+  /** 閲覧専用モード時はカードクリックによる編集モーダル起動を無効化する */
+  isReadOnly?: boolean
   /** 連結チェーンの始点カードである場合、チェーン全体の件数を渡す */
   chainCount?: number
   /** 連結チェーンの展開状態が固定されているか */
@@ -21,7 +22,7 @@ export function NoteCard({
   note,
   onClick,
   onTagClick,
-  onTogglePin,
+  isReadOnly = false,
   chainCount,
   isChainLocked = false,
   onToggleChainLock,
@@ -30,33 +31,26 @@ export function NoteCard({
 
   return (
     <article
-      onClick={() => onClick(note)}
-      className={`group cursor-pointer rounded-xl border p-2 shadow-xs transition-all hover:-translate-y-0.5 hover:shadow-md ${getNoteColorClass(
-        note.color,
-      )}`}
+      onClick={isReadOnly ? undefined : () => onClick(note)}
+      className={`group rounded-xl border p-2 shadow-xs transition-all ${
+        isReadOnly
+          ? ''
+          : 'cursor-pointer hover:-translate-y-0.5 hover:shadow-md'
+      } ${getNoteColorClass(note.color)}`}
     >
       {/* タイトル・タグ領域（付箋の背景色が反映されるエリア） */}
       <div className="px-1.5 pt-0.5 pb-2">
         <div className="flex items-start justify-between gap-2">
           <div className="flex min-w-0 items-start gap-1.5">
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation()
-                onTogglePin?.(note)
-              }}
-              title={note.is_pinned ? 'ピン留め解除' : 'ピン留め'}
-              aria-label={note.is_pinned ? 'ピン留め解除' : 'ピン留め'}
-              className="mt-0.5 shrink-0 rounded p-0.5 transition-colors hover:bg-black/8 dark:hover:bg-white/10"
-            >
-              <Pin
-                className={`h-3.5 w-3.5 transition-colors ${
-                  note.is_pinned
-                    ? 'fill-[#c18401] text-[#c18401] dark:fill-[#e5c07b] dark:text-[#e5c07b]'
-                    : 'text-[#a0a1a7] hover:text-[#383a42] dark:text-[#5c6370] dark:hover:text-[#abb2bf]'
-                }`}
-              />
-            </button>
+            {note.is_pinned && (
+              <span
+                title="ピン留め"
+                aria-label="ピン留め"
+                className="mt-0.5 shrink-0 p-0.5"
+              >
+                <Pin className="h-3.5 w-3.5 fill-[#c18401] text-[#c18401] dark:fill-[#e5c07b] dark:text-[#e5c07b]" />
+              </span>
+            )}
             <h3 className="min-w-0 text-sm font-semibold leading-snug text-[#383a42] dark:text-[#d7dae0]">
               {note.title || (
                 <span className="text-[#a0a1a7] dark:text-[#5c6370]">

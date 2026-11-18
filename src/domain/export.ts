@@ -1,5 +1,5 @@
 import JSZip from 'jszip'
-import type { Note, NoteColor } from '../types'
+import type { Note, NoteColor, Tag } from '../types'
 
 /** JSON エクスポート時の非正規化付箋オブジェクト */
 export interface ExportedNote {
@@ -26,10 +26,10 @@ export function sanitizeFilename(raw: string): string {
 }
 
 /**
- * 付箋配列を非正規化JSON文字列へ変換する。
+ * 付箋配列を非正規化JSONオブジェクト配列へ変換する。
  */
-export function buildJsonExport(notes: Note[]): string {
-  const exported: ExportedNote[] = notes.map((note) => ({
+export function toExportedNotes(notes: Note[]): ExportedNote[] {
+  return notes.map((note) => ({
     id: note.id,
     user_id: note.user_id,
     title: note.title,
@@ -41,7 +41,83 @@ export function buildJsonExport(notes: Note[]): string {
     created_at: note.created_at,
     updated_at: note.updated_at,
   }))
-  return JSON.stringify(exported, null, 2)
+}
+
+/**
+ * 付箋配列を非正規化JSON文字列へ変換する。
+ */
+export function buildJsonExport(notes: Note[]): string {
+  return JSON.stringify(toExportedNotes(notes), null, 2)
+}
+
+/**
+ * 非正規化JSONオブジェクト配列からドメインの Note[] と Tag[] を復元する。
+ * タグIDはタグ名（小文字正規化キー）に対して決定的に割り当てる。
+ */
+export function hydrateExportedNotes(exported: ExportedNote[]): {
+  notes: Note[]
+  tags: Tag[]
+} {
+  const tagMap = new Map<string, Tag>()
+
+  const notes: Note[] = exported.map((item) => {
+    const noteTags: Tag[] = []
+    const seenNames = new Set<string>()
+    const userId = item.user_id || 'byos-user'
+
+    for (const rawName of item.tags ?? []) {
+      const name = rawName.trim()
+      if (!name) continue
+      const key = name.toLowerCase()
+      if (seenNames.has(key)) continue
+      seenNames.add(key)
+
+      let tag = tagMap.get(key)
+      if (!tag) {
+        tag = {
+          id: `tag:${key}`,
+          user_id: userId,
+          name,
+        }
+        tagMap.set(key, tag)
+      }
+      noteTags.push(tag)
+    }
+
+    return {
+      id: item.id,
+      user_id: userId,
+      next_note_id: item.next_note_id ?? null,
+      title: item.title ?? '',
+      content: item.content ?? '',
+      color: item.color ?? null,
+      is_pinned: Boolean(item.is_pinned),
+      created_at: item.created_at,
+      updated_at: item.updated_at,
+      tags: noteTags,
+    }
+  })
+
+  return {
+    notes,
+    tags: Array.from(tagMap.values()),
+  }
+}
+
+/**
+ * 非正規化JSON文字列をパースして ExportedNote[] を返す。
+ */
+export function parseExportedNotesJson(rawJson: string): ExportedNote[] {
+  const parsed: unknown = JSON.parse(rawJson)
+  if (!Array.isArray(parsed)) {
+    throw new Error('JSONデータの形式が不正です（配列ではありません）')
+  }
+  return parsed.map((item) => {
+    if (typeof item !== 'object' || item === null || typeof (item as ExportedNote).id !== 'string') {
+      throw new Error('付箋オブジェクトの形式が不正です')
+    }
+    return item as ExportedNote
+  })
 }
 
 /**

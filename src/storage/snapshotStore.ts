@@ -1,0 +1,113 @@
+import type { ExportedNote } from '../domain'
+
+/**
+ * IndexedDB / メモリに保存する BYOS スナップショット構造。
+ */
+export interface SnapshotRecord {
+  notes: ExportedNote[]
+  revision: string | null
+  updatedAt: string
+}
+
+/**
+ * スナップショット永続化ストアの抽象インターフェース。
+ */
+export interface SnapshotStore {
+  load(key: string): Promise<SnapshotRecord | null>
+  save(key: string, record: SnapshotRecord): Promise<void>
+  clear(key: string): Promise<void>
+}
+
+const DB_NAME = 'fragmenta_byos_v1'
+const DB_VERSION = 1
+const STORE_NAME = 'snapshots'
+
+function openDatabase(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(DB_NAME, DB_VERSION)
+    request.onupgradeneeded = () => {
+      const db = request.result
+      if (!db.objectStoreNames.contains(STORE_NAME)) {
+        db.createObjectStore(STORE_NAME)
+      }
+    }
+    request.onsuccess = () => resolve(request.result)
+    request.onerror = () =>
+      reject(request.error ?? new Error('IndexedDB のオープンに失敗しました'))
+  })
+}
+
+/**
+ * ブラウザの IndexedDB を用いたスナップショット永続化ストア。
+ */
+export class IndexedDbSnapshotStore implements SnapshotStore {
+  async load(key: string): Promise<SnapshotRecord | null> {
+    const db = await openDatabase()
+    try {
+      return await new Promise<SnapshotRecord | null>((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, 'readonly')
+        const store = tx.objectStore(STORE_NAME)
+        const req = store.get(key)
+        req.onsuccess = () => {
+          resolve((req.result as SnapshotRecord | undefined) ?? null)
+        }
+        req.onerror = () =>
+          reject(req.error ?? new Error('IndexedDB の読み込みに失敗しました'))
+      })
+    } finally {
+      db.close()
+    }
+  }
+
+  async save(key: string, record: SnapshotRecord): Promise<void> {
+    const db = await openDatabase()
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, 'readwrite')
+        const store = tx.objectStore(STORE_NAME)
+        const req = store.put(record, key)
+        req.onsuccess = () => resolve()
+        req.onerror = () =>
+          reject(req.error ?? new Error('IndexedDB への保存に失敗しました'))
+      })
+    } finally {
+      db.close()
+    }
+  }
+
+  async clear(key: string): Promise<void> {
+    const db = await openDatabase()
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, 'readwrite')
+        const store = tx.objectStore(STORE_NAME)
+        const req = store.delete(key)
+        req.onsuccess = () => resolve()
+        req.onerror = () =>
+          reject(req.error ?? new Error('IndexedDB の削除に失敗しました'))
+      })
+    } finally {
+      db.close()
+    }
+  }
+}
+
+/**
+ * 単体テスト用のインメモリスナップショットストア。
+ */
+export class InMemorySnapshotStore implements SnapshotStore {
+  private readonly records = new Map<string, SnapshotRecord>()
+
+  async load(key: string): Promise<SnapshotRecord | null> {
+    const found = this.records.get(key)
+    return found ? structuredClone(found) : null
+  }
+
+  async save(key: string, record: SnapshotRecord): Promise<void> {
+    this.records.set(key, structuredClone(record))
+  }
+
+  async clear(key: string): Promise<void> {
+    this.records.delete(key)
+  }
+}

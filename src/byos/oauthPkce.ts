@@ -1,0 +1,225 @@
+import type { ByosConfig } from './config'
+
+export interface OAuthToken {
+  access_token: string
+  refresh_token?: string
+  token_type: string
+  expires_at: number | null
+}
+
+interface PendingPkceState {
+  codeVerifier: string
+  state: string
+  redirectUri: string
+}
+
+const TOKEN_STORAGE_KEY = 'fragmenta_byos_oauth_token_v1'
+const PKCE_PENDING_KEY = 'fragmenta_byos_pkce_pending_v1'
+
+function base64UrlEncode(bytes: Uint8Array): string {
+  let binary = ''
+  for (let i = 0; i < bytes.length; i += 1) {
+    binary += String.fromCharCode(bytes[i])
+  }
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+}
+
+export function generateCodeVerifier(length = 64): string {
+  const bytes = new Uint8Array(length)
+  crypto.getRandomValues(bytes)
+  return base64UrlEncode(bytes)
+}
+
+export async function computeCodeChallenge(verifier: string): Promise<string> {
+  const encoded = new TextEncoder().encode(verifier)
+  const digest = await crypto.subtle.digest('SHA-256', encoded)
+  return base64UrlEncode(new Uint8Array(digest))
+}
+
+export function getRedirectUri(): string {
+  return `${window.location.origin}${window.location.pathname}`
+}
+
+export function getStoredAuthToken(): OAuthToken | null {
+  try {
+    const raw = localStorage.getItem(TOKEN_STORAGE_KEY)
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as Partial<OAuthToken>
+    if (!parsed.access_token) return null
+    return {
+      access_token: parsed.access_token,
+      refresh_token: parsed.refresh_token,
+      token_type: parsed.token_type || 'Bearer',
+      expires_at: parsed.expires_at ?? null,
+    }
+  } catch {
+    return null
+  }
+}
+
+export function saveAuthToken(token: OAuthToken): void {
+  localStorage.setItem(TOKEN_STORAGE_KEY, JSON.stringify(token))
+}
+
+export function clearAuthToken(): void {
+  localStorage.removeItem(TOKEN_STORAGE_KEY)
+  sessionStorage.removeItem(PKCE_PENDING_KEY)
+}
+
+export function isTokenExpired(token: OAuthToken, bufferSeconds = 60): boolean {
+  if (token.expires_at === null) return false
+  return Date.now() >= token.expires_at - bufferSeconds * 1000
+}
+
+/**
+ * GitLab OAuth 2.0 PKCE 認可画面へリダイレクトする。
+ */
+export async function startPkceLogin(config: ByosConfig): Promise<void> {
+  if (!config.clientId) {
+    throw new Error('OAuth Client ID が設定されていません')
+  }
+
+  const codeVerifier = generateCodeVerifier()
+  const codeChallenge = await computeCodeChallenge(codeVerifier)
+  const state = generateCodeVerifier(24)
+  const redirectUri = getRedirectUri()
+
+  const pending: PendingPkceState = { codeVerifier, state, redirectUri }
+  sessionStorage.setItem(PKCE_PENDING_KEY, JSON.stringify(pending))
+
+  const params = new URLSearchParams({
+    client_id: config.clientId,
+    redirect_uri: redirectUri,
+    response_type: 'code',
+    state,
+    scope: 'api',
+    code_challenge: codeChallenge,
+    code_challenge_method: 'S256',
+  })
+
+  const authorizeUrl = `${config.gitlabUrl}/oauth/authorize?${params.toString()}`
+  window.location.assign(authorizeUrl)
+}
+
+async function requestToken(
+  gitlabUrl: string,
+  body: URLSearchParams,
+  fetchFn: typeof fetch = fetch,
+): Promise<OAuthToken> {
+  const response = await fetchFn(`${gitlabUrl}/oauth/token`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/x-www-form-urlencoded',
+      Accept: 'application/json',
+    },
+    body: body.toString(),
+  })
+
+  if (!response.ok) {
+    const text = await response.text().catch(() => '')
+    throw new Error(`OAuth トークン取得に失敗しました (${response.status}): ${text}`)
+  }
+
+  const data = (await response.json()) as {
+    access_token: string
+    refresh_token?: string
+    token_type?: string
+    expires_in?: number
+  }
+
+  const expiresAt =
+    typeof data.expires_in === 'number'
+      ? Date.now() + data.expires_in * 1000
+      : null
+
+  const token: OAuthToken = {
+    access_token: data.access_token,
+    refresh_token: data.refresh_token,
+    token_type: data.token_type ?? 'Bearer',
+    expires_at: expiresAt,
+  }
+  saveAuthToken(token)
+  return token
+}
+
+/**
+ * OAuth コールバック URL の code / state を検証し、アクセストークンへ交換する。
+ * コールバックでない場合は null を返す。
+ */
+export async function handlePkceCallback(
+  config: ByosConfig,
+  fetchFn: typeof fetch = fetch,
+): Promise<OAuthToken | null> {
+  const params = new URLSearchParams(window.location.search)
+  const error = params.get('error')
+  const errorDescription = params.get('error_description')
+  const code = params.get('code')
+  const state = params.get('state')
+
+  if (!error && !code) {
+    return null
+  }
+
+  const cleanUrl = () => {
+    params.delete('code')
+    params.delete('state')
+    params.delete('error')
+    params.delete('error_description')
+    const nextSearch = params.toString()
+    const nextUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}${window.location.hash}`
+    window.history.replaceState(null, '', nextUrl)
+  }
+
+  if (error) {
+    cleanUrl()
+    throw new Error(errorDescription || `OAuth 認証エラー: ${error}`)
+  }
+
+  const pendingRaw = sessionStorage.getItem(PKCE_PENDING_KEY)
+  sessionStorage.removeItem(PKCE_PENDING_KEY)
+  cleanUrl()
+
+  if (!pendingRaw) {
+    throw new Error('PKCE 認証セッションが見つかりません。再度ログインしてください')
+  }
+
+  const pending = JSON.parse(pendingRaw) as PendingPkceState
+  if (!state || state !== pending.state) {
+    throw new Error('OAuth state が一致しません（CSRF 検証エラー）')
+  }
+  if (!code) {
+    throw new Error('認可コードが見つかりません')
+  }
+
+  const body = new URLSearchParams({
+    client_id: config.clientId,
+    code,
+    grant_type: 'authorization_code',
+    redirect_uri: pending.redirectUri,
+    code_verifier: pending.codeVerifier,
+  })
+
+  return requestToken(config.gitlabUrl, body, fetchFn)
+}
+
+/**
+ * リフレッシュトークンを使ってアクセストークンを更新する。
+ */
+export async function refreshAccessToken(
+  config: ByosConfig,
+  token: OAuthToken,
+  fetchFn: typeof fetch = fetch,
+): Promise<OAuthToken> {
+  if (!token.refresh_token) {
+    throw new Error('リフレッシュトークンがありません。再ログインしてください')
+  }
+
+  const body = new URLSearchParams({
+    client_id: config.clientId,
+    refresh_token: token.refresh_token,
+    grant_type: 'refresh_token',
+    redirect_uri: getRedirectUri(),
+  })
+
+  return requestToken(config.gitlabUrl, body, fetchFn)
+}

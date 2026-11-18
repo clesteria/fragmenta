@@ -1,11 +1,27 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  clearAuthToken,
+  getByosSnapshotKey,
+  getStoredAuthToken,
+  GitLabStorageProvider,
+  handlePkceCallback,
+  isTokenExpired,
+  loadByosConfig,
+  refreshAccessToken,
+  saveByosConfig,
+  startPkceLogin,
+  type ByosConfig,
+  type OAuthToken,
+} from './byos'
 import { BreadcrumbBar } from './components/layout/BreadcrumbBar'
 import { Sidebar } from './components/layout/Sidebar'
 import { MasonryGrid } from './components/masonry/MasonryGrid'
+import { ByosSettingsModal } from './components/modal/ByosSettingsModal'
 import { NoteDetailModal } from './components/modal/NoteDetailModal'
 import { buildJsonExport, createMarkdownZipBlob } from './domain'
 import { useNotes, useTheme } from './hooks'
-import { LocalNoteRepository } from './repositories'
+import { ByosNoteRepository, LocalNoteRepository } from './repositories'
+import { IndexedDbSnapshotStore } from './storage/snapshotStore'
 import type { LayoutMode } from './types'
 
 function triggerDownload(blob: Blob, filename: string): void {
@@ -28,8 +44,78 @@ type ModalState =
   | { mode: 'edit'; noteId: string }
   | null
 
+const POLLING_INTERVAL_MS = 30_000
+
 export function App() {
-  const repository = useMemo(() => new LocalNoteRepository(), [])
+  const [byosConfig, setByosConfig] = useState<ByosConfig>(() =>
+    loadByosConfig(),
+  )
+  const [authToken, setAuthToken] = useState<OAuthToken | null>(() =>
+    getStoredAuthToken(),
+  )
+  const [authError, setAuthError] = useState<string | null>(null)
+  const [isByosSettingsOpen, setIsByosSettingsOpen] = useState(false)
+
+  const authTokenRef = useRef<OAuthToken | null>(authToken)
+  authTokenRef.current = authToken
+
+  // OAuth 2.0 PKCE コールバック処理
+  useEffect(() => {
+    let active = true
+    const processCallback = async () => {
+      try {
+        const token = await handlePkceCallback(byosConfig)
+        if (active && token) {
+          setAuthToken(token)
+          setAuthError(null)
+        }
+      } catch (e) {
+        if (active) {
+          setAuthError(
+            e instanceof Error ? e.message : 'OAuth 認証に失敗しました',
+          )
+        }
+      }
+    }
+    void processCallback()
+    return () => {
+      active = false
+    }
+    // 初回マウント時の URL コールバックのみ処理する
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  const getValidToken = useCallback(async (): Promise<string | null> => {
+    const current = authTokenRef.current
+    if (!current) return null
+    if (!isTokenExpired(current)) {
+      return current.access_token
+    }
+    try {
+      const refreshed = await refreshAccessToken(byosConfig, current)
+      setAuthToken(refreshed)
+      return refreshed.access_token
+    } catch {
+      clearAuthToken()
+      setAuthToken(null)
+      return null
+    }
+  }, [byosConfig])
+
+  const snapshotStore = useMemo(() => new IndexedDbSnapshotStore(), [])
+
+  const repository = useMemo(() => {
+    if (byosConfig.mode === 'byos') {
+      return new ByosNoteRepository({
+        snapshotKey: getByosSnapshotKey(byosConfig),
+        snapshotStore,
+        remoteProvider: new GitLabStorageProvider(byosConfig),
+        getToken: getValidToken,
+      })
+    }
+    return new LocalNoteRepository()
+  }, [byosConfig, snapshotStore, getValidToken])
+
   const { preference, setPreference } = useTheme()
   const {
     notes,
@@ -42,6 +128,9 @@ export function App() {
     untaggedCount,
     searchQuery,
     isLoading,
+    isSyncing,
+    isByos,
+    revision,
     error,
     setSearchQuery,
     selectTag,
@@ -49,10 +138,15 @@ export function App() {
     navigateBreadcrumb,
     selectUntagged,
     clearFilters,
-    createNote,
-    updateNote,
-    deleteNote,
+    syncFromRemote,
+    commitCreateNote,
+    commitUpdateNote,
+    commitDeleteNote,
+    acceptRemoteConflict,
   } = useNotes(repository)
+
+  const isAuthenticated = authToken !== null
+  const isReadOnly = byosConfig.mode === 'byos' && !isAuthenticated
 
   useEffect(() => {
     const appTitle = import.meta.env.VITE_APP_TITLE || 'fragmenta'
@@ -70,6 +164,17 @@ export function App() {
       return 'masonry'
     }
   })
+
+  // BYOS モード有効時の軽量定期ポーリング（If-None-Match）
+  useEffect(() => {
+    if (!isByos) return
+    const timer = window.setInterval(() => {
+      if (document.visibilityState !== 'visible') return
+      if (modalState !== null) return
+      void syncFromRemote(false)
+    }, POLLING_INTERVAL_MS)
+    return () => window.clearInterval(timer)
+  }, [isByos, modalState, syncFromRemote])
 
   const handleToggleLayoutMode = (mode: LayoutMode) => {
     setLayoutMode(mode)
@@ -91,14 +196,41 @@ export function App() {
     triggerDownload(blob, `fragmenta-notes-${getDateStamp()}.zip`)
   }
 
+  const handleSaveByosConfig = (nextConfig: ByosConfig) => {
+    const saved = saveByosConfig(nextConfig)
+    setByosConfig(saved)
+    setModalState(null)
+  }
+
+  const handleLogin = () => {
+    if (!byosConfig.clientId) {
+      setIsByosSettingsOpen(true)
+      return
+    }
+    void startPkceLogin(byosConfig).catch((e) => {
+      setAuthError(
+        e instanceof Error ? e.message : 'ログインの開始に失敗しました',
+      )
+    })
+  }
+
+  const handleLogout = () => {
+    clearAuthToken()
+    setAuthToken(null)
+    setModalState(null)
+  }
+
   const activeNote = useMemo(() => {
     if (modalState?.mode !== 'edit') return null
     return notes.find((n) => n.id === modalState.noteId) ?? null
   }, [notes, modalState])
 
   const isModalOpen =
-    modalState?.mode === 'create' ||
-    (modalState?.mode === 'edit' && activeNote !== null)
+    !isReadOnly &&
+    (modalState?.mode === 'create' ||
+      (modalState?.mode === 'edit' && activeNote !== null))
+
+  const displayError = authError ?? error
 
   return (
     <div className="flex h-dvh w-screen overflow-hidden bg-[#fafafa] text-[#383a42] dark:bg-[#282c34] dark:text-[#abb2bf]">
@@ -114,6 +246,10 @@ export function App() {
         layoutMode={layoutMode}
         isCollapsed={isSidebarCollapsed}
         isMobileOpen={isMobileSidebarOpen}
+        storageMode={byosConfig.mode}
+        isAuthenticated={isAuthenticated}
+        isReadOnly={isReadOnly}
+        isSyncing={isSyncing}
         onCloseMobile={() => setIsMobileSidebarOpen(false)}
         onToggleCollapse={() => setIsSidebarCollapsed((prev) => !prev)}
         onToggleLayoutMode={handleToggleLayoutMode}
@@ -125,6 +261,10 @@ export function App() {
         onOpenCreateModal={() => setModalState({ mode: 'create' })}
         onExportMarkdownZip={() => void handleExportMarkdownZip()}
         onExportJson={handleExportJson}
+        onOpenByosSettings={() => setIsByosSettingsOpen(true)}
+        onSyncNow={() => void syncFromRemote(false)}
+        onLogin={handleLogin}
+        onLogout={handleLogout}
       />
 
       {/* 右メインエリア */}
@@ -136,13 +276,15 @@ export function App() {
           onRemoveTag={removeTag}
           onClearUntagged={clearFilters}
           onOpenMobileSidebar={() => setIsMobileSidebarOpen(true)}
-          onOpenCreateModal={() => setModalState({ mode: 'create' })}
+          onOpenCreateModal={
+            isReadOnly ? undefined : () => setModalState({ mode: 'create' })
+          }
         />
 
         <div className="flex-1 overflow-y-auto">
-          {error && (
+          {displayError && (
             <div className="mx-6 mt-4 rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm text-rose-800 dark:border-[#6e424a] dark:bg-[#3f292e] dark:text-[#e06c75]">
-              {error}
+              {displayError}
             </div>
           )}
 
@@ -154,13 +296,13 @@ export function App() {
             <MasonryGrid
               chains={chains}
               layoutMode={layoutMode}
-              onNoteClick={(note) =>
-                setModalState({ mode: 'edit', noteId: note.id })
-              }
+              isReadOnly={isReadOnly}
+              onNoteClick={(note) => {
+                if (!isReadOnly) {
+                  setModalState({ mode: 'edit', noteId: note.id })
+                }
+              }}
               onTagClick={selectTag}
-              onTogglePin={(note) =>
-                void updateNote(note.id, { is_pinned: !note.is_pinned })
-              }
             />
           )}
         </div>
@@ -173,13 +315,27 @@ export function App() {
           defaultTags={selectedTags}
           allNotes={notes}
           allTags={tags}
+          currentRevision={revision}
           onClose={() => setModalState(null)}
           onSelectNote={(note) =>
             setModalState({ mode: 'edit', noteId: note.id })
           }
-          onCreateNote={createNote}
-          onUpdateNote={updateNote}
-          onDeleteNote={deleteNote}
+          onCommitCreate={commitCreateNote}
+          onCommitUpdate={commitUpdateNote}
+          onCommitDelete={commitDeleteNote}
+          onAcceptRemoteConflict={acceptRemoteConflict}
+        />
+      )}
+
+      {/* BYOS 設定モーダル */}
+      {isByosSettingsOpen && (
+        <ByosSettingsModal
+          config={byosConfig}
+          isAuthenticated={isAuthenticated}
+          onSave={handleSaveByosConfig}
+          onLogin={handleLogin}
+          onLogout={handleLogout}
+          onClose={() => setIsByosSettingsOpen(false)}
         />
       )}
     </div>

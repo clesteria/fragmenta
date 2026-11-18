@@ -4,17 +4,22 @@ import {
   Hash,
   Layers,
   LayoutGrid,
+  LogIn,
+  LogOut,
   Monitor,
   Moon,
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
+  RefreshCw,
   Rows3,
   Search,
+  Settings,
   StickyNote,
   Sun,
   X,
 } from 'lucide-react'
+import type { StorageMode } from '../../byos'
 import type { ThemePreference } from '../../hooks'
 import type { LayoutMode, TagFacet } from '../../types'
 
@@ -29,6 +34,10 @@ interface SidebarProps {
   layoutMode: LayoutMode
   isCollapsed: boolean
   isMobileOpen?: boolean
+  storageMode: StorageMode
+  isAuthenticated: boolean
+  isReadOnly: boolean
+  isSyncing: boolean
   onCloseMobile?: () => void
   onToggleCollapse: () => void
   onToggleLayoutMode: (mode: LayoutMode) => void
@@ -40,6 +49,10 @@ interface SidebarProps {
   onOpenCreateModal: () => void
   onExportMarkdownZip: () => void
   onExportJson: () => void
+  onOpenByosSettings: () => void
+  onSyncNow: () => void
+  onLogin: () => void
+  onLogout: () => void
 }
 
 const APP_TITLE = import.meta.env.VITE_APP_TITLE || 'fragmenta'
@@ -76,6 +89,10 @@ export function Sidebar({
   layoutMode,
   isCollapsed,
   isMobileOpen = false,
+  storageMode,
+  isAuthenticated,
+  isReadOnly,
+  isSyncing,
   onCloseMobile,
   onToggleCollapse,
   onToggleLayoutMode,
@@ -87,6 +104,10 @@ export function Sidebar({
   onOpenCreateModal,
   onExportMarkdownZip,
   onExportJson,
+  onOpenByosSettings,
+  onSyncNow,
+  onLogin,
+  onLogout,
 }: SidebarProps) {
   const isAllActive = !untaggedOnly && selectedTagIds.length === 0
 
@@ -125,15 +146,17 @@ export function Sidebar({
             <PanelLeftOpen className="h-4.5 w-4.5" />
           </button>
 
-          <button
-            type="button"
-            onClick={onOpenCreateModal}
-            title="新しい付箋を作成"
-            aria-label="新しい付箋を作成"
-            className="mt-3 flex h-9 w-9 items-center justify-center rounded-lg bg-[#4078f2] text-white shadow-xs transition-colors hover:bg-[#3265d6] dark:bg-[#61afef] dark:text-[#21252b] dark:hover:bg-[#74b9f2]"
-          >
-            <Plus className="h-4.5 w-4.5" />
-          </button>
+          {!isReadOnly && (
+            <button
+              type="button"
+              onClick={onOpenCreateModal}
+              title="新しい付箋を作成"
+              aria-label="新しい付箋を作成"
+              className="mt-3 flex h-9 w-9 items-center justify-center rounded-lg bg-[#4078f2] text-white shadow-xs transition-colors hover:bg-[#3265d6] dark:bg-[#61afef] dark:text-[#21252b] dark:hover:bg-[#74b9f2]"
+            >
+              <Plus className="h-4.5 w-4.5" />
+            </button>
+          )}
 
           {/* 折りたたみ時の表示切替ボタン */}
           <div
@@ -225,14 +248,16 @@ export function Sidebar({
 
         {/* 新規付箋作成ボタン + キーワード検索 */}
         <div className="space-y-2.5 p-3">
-          <button
-            type="button"
-            onClick={handleOpenCreateModal}
-            className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#4078f2] px-3 py-2 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-[#3265d6] dark:bg-[#61afef] dark:text-[#21252b] dark:hover:bg-[#74b9f2]"
-          >
-            <Plus className="h-4 w-4" />
-            <span>新しい付箋を作成</span>
-          </button>
+          {!isReadOnly && (
+            <button
+              type="button"
+              onClick={handleOpenCreateModal}
+              className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#4078f2] px-3 py-2 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-[#3265d6] dark:bg-[#61afef] dark:text-[#21252b] dark:hover:bg-[#74b9f2]"
+            >
+              <Plus className="h-4 w-4" />
+              <span>新しい付箋を作成</span>
+            </button>
+          )}
 
         <div className="relative">
           <Search className="pointer-events-none absolute top-1/2 left-2.5 h-4 w-4 -translate-y-1/2 text-[#a0a1a7] dark:text-[#5c6370]" />
@@ -404,8 +429,65 @@ export function Sidebar({
           </button>
         </div>
 
-        <div className="px-1 text-[11px] text-[#696c77] dark:text-[#7f848e]">
-          ローカル保存モード（localStorage）
+        <div className="space-y-1.5 border-t border-[#dbdbdc]/70 pt-2 dark:border-[#3e4451]/70">
+          <div className="flex items-center justify-between gap-1 px-1 text-[11px] text-[#696c77] dark:text-[#7f848e]">
+            <span className="truncate">
+              {storageMode === 'local'
+                ? 'このブラウザに保存'
+                : isAuthenticated
+                  ? 'GitLab連携（編集可能）'
+                  : 'GitLab連携（閲覧専用）'}
+            </span>
+            <div className="flex shrink-0 items-center gap-1">
+              {storageMode === 'byos' && (
+                <button
+                  type="button"
+                  disabled={isSyncing}
+                  onClick={onSyncNow}
+                  title="最新の状態に更新"
+                  aria-label="最新の状態に更新"
+                  className="rounded p-1 hover:bg-black/6 disabled:opacity-45 dark:hover:bg-white/10"
+                >
+                  <RefreshCw
+                    className={`h-3.5 w-3.5 ${isSyncing ? 'animate-spin' : ''}`}
+                  />
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onOpenByosSettings}
+                title="データの保存先設定"
+                aria-label="データの保存先設定"
+                className="rounded p-1 hover:bg-black/6 dark:hover:bg-white/10"
+              >
+                <Settings className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+
+          {storageMode === 'byos' && (
+            <div>
+              {isAuthenticated ? (
+                <button
+                  type="button"
+                  onClick={onLogout}
+                  className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-[#dbdbdc] bg-white px-2.5 py-1.5 text-[11px] font-medium text-[#383a42] transition-colors hover:bg-black/4 dark:border-[#3e4451] dark:bg-[#282c34] dark:text-[#abb2bf] dark:hover:bg-[#2c313c]"
+                >
+                  <LogOut className="h-3 w-3" />
+                  <span>ログアウト（閲覧専用へ）</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={onLogin}
+                  className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-[#4078f2] px-2.5 py-1.5 text-[11px] font-semibold text-white shadow-xs transition-colors hover:bg-[#3265d6] dark:bg-[#61afef] dark:text-[#21252b] dark:hover:bg-[#74b9f2]"
+                >
+                  <LogIn className="h-3 w-3" />
+                  <span>ログインして編集</span>
+                </button>
+              )}
+            </div>
+          )}
         </div>
       </div>
       </aside>

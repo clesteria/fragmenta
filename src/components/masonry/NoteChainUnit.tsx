@@ -7,14 +7,14 @@ interface NoteChainUnitProps {
   chain: NoteChain
   onNoteClick: (note: Note) => void
   onTagClick?: (tagId: string) => void
-  onTogglePin?: (note: Note) => void
+  isReadOnly?: boolean
 }
 
 export function NoteChainUnit({
   chain,
   onNoteClick,
   onTagClick,
-  onTogglePin,
+  isReadOnly = false,
 }: NoteChainUnitProps) {
   const [isHovered, setIsHovered] = useState(false)
   const [isLocked, setIsLocked] = useState(false)
@@ -25,7 +25,7 @@ export function NoteChainUnit({
         note={chain[0]}
         onClick={onNoteClick}
         onTagClick={onTagClick}
-        onTogglePin={onTogglePin}
+        isReadOnly={isReadOnly}
       />
     )
   }
@@ -44,7 +44,7 @@ export function NoteChainUnit({
         note={head}
         onClick={onNoteClick}
         onTagClick={onTagClick}
-        onTogglePin={onTogglePin}
+        isReadOnly={isReadOnly}
         chainCount={chain.length}
         isChainLocked={isLocked}
         onToggleChainLock={() => setIsLocked((prev) => !prev)}
@@ -65,7 +65,7 @@ export function NoteChainUnit({
                 note={note}
                 onClick={onNoteClick}
                 onTagClick={onTagClick}
-                onTogglePin={onTogglePin}
+                isReadOnly={isReadOnly}
               />
             </div>
           ))}

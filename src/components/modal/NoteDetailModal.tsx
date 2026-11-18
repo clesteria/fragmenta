@@ -1,11 +1,13 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
+  AlertTriangle,
   ArrowLeft,
   ArrowRight,
   Edit3,
   Eye,
   Link2,
   Pin,
+  RefreshCw,
   Sparkles,
   Tag as TagIcon,
   Trash2,
@@ -14,6 +16,7 @@ import {
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { findRelatedNotes, getExcludedNextNoteIds } from '../../domain'
+import type { TransactionResult } from '../../repositories'
 import type {
   CreateNoteInput,
   Note,
@@ -23,17 +26,49 @@ import type {
 } from '../../types'
 import { NOTE_COLORS, getNoteColorClass } from '../noteColors'
 
+type PendingAction =
+  | { type: 'close' }
+  | { type: 'select'; note: Note }
+  | { type: 'create' }
+  | { type: 'delete' }
+
+interface ConflictState {
+  remoteNotes: Note[]
+  remoteTags: Tag[]
+  remoteRevision: string | null
+  pendingAction: PendingAction
+}
+
 interface NoteDetailModalProps {
   /** null の場合は新規作成モード、Note が渡された場合は編集モード */
   note: Note | null
   defaultTags?: Tag[]
   allNotes: Note[]
   allTags: Tag[]
+  currentRevision: string | null
   onClose: () => void
   onSelectNote: (note: Note) => void
-  onCreateNote: (input: CreateNoteInput) => Promise<Note>
-  onUpdateNote: (id: string, input: UpdateNoteInput) => Promise<Note>
-  onDeleteNote: (id: string) => Promise<void>
+  onCommitCreate: (
+    input: CreateNoteInput,
+    baseRevision: string | null,
+    options?: { forceOverwrite?: boolean },
+  ) => Promise<TransactionResult>
+  onCommitUpdate: (
+    id: string,
+    input: UpdateNoteInput,
+    baseRevision: string | null,
+    options?: { forceOverwrite?: boolean },
+  ) => Promise<TransactionResult>
+  onCommitDelete: (
+    id: string,
+    baseRevision: string | null,
+    options?: { forceOverwrite?: boolean },
+  ) => Promise<TransactionResult>
+  onAcceptRemoteConflict: (
+    remoteNotes: Note[],
+    remoteTags: Tag[],
+    remoteRevision: string | null,
+  ) => Promise<void>
 }
 
 export function NoteDetailModal({
@@ -41,11 +76,13 @@ export function NoteDetailModal({
   defaultTags = [],
   allNotes,
   allTags,
+  currentRevision,
   onClose,
   onSelectNote,
-  onCreateNote,
-  onUpdateNote,
-  onDeleteNote,
+  onCommitCreate,
+  onCommitUpdate,
+  onCommitDelete,
+  onAcceptRemoteConflict,
 }: NoteDetailModalProps) {
   const isCreateMode = note === null
 
@@ -59,13 +96,18 @@ export function NoteDetailModal({
   const [tagNames, setTagNames] = useState<string[]>(
     note ? note.tags.map((t) => t.name) : defaultTags.map((t) => t.name),
   )
+  const [baseRevision, setBaseRevision] = useState<string | null>(
+    currentRevision,
+  )
 
   const [isEditingBody, setIsEditingBody] = useState(isCreateMode)
   const [tagInput, setTagInput] = useState('')
   const [nextSearch, setNextSearch] = useState('')
   const [isSaving, setIsSaving] = useState(false)
+  const [txError, setTxError] = useState<string | null>(null)
+  const [conflictState, setConflictState] = useState<ConflictState | null>(null)
 
-  // 表示対象付箋（または新規作成モード）が切り替わった際にフォーム状態を同期
+  // 表示対象付箋（または新規作成モード）が切り替わった際にフォーム状態と baseRevision を同期
   useEffect(() => {
     if (note) {
       setTitle(note.title)
@@ -84,20 +126,191 @@ export function NoteDetailModal({
       setTagNames(defaultTags.map((t) => t.name))
       setIsEditingBody(true)
     }
+    setBaseRevision(currentRevision)
     setTagInput('')
     setNextSearch('')
-  }, [note, defaultTags])
+    setTxError(null)
+    setConflictState(null)
+    // note.id と isCreateMode が切り替わったタイミングで初期化する
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [note?.id, isCreateMode])
 
-  // Escapeキーで閉じる
+  const isDirty = useMemo(() => {
+    if (!note) return false
+    const origColor = note.color ?? 'default'
+    const origTags = note.tags.map((t) => t.name)
+    const tagsChanged =
+      origTags.length !== tagNames.length ||
+      origTags.some((t, idx) => t !== tagNames[idx])
+
+    return (
+      title !== note.title ||
+      content !== note.content ||
+      color !== origColor ||
+      isPinned !== note.is_pinned ||
+      nextNoteId !== note.next_note_id ||
+      tagsChanged
+    )
+  }, [note, title, content, color, isPinned, nextNoteId, tagNames])
+
+  const runPendingAction = useCallback(
+    async (action: PendingAction, forceOverwrite = false) => {
+      setTxError(null)
+      setConflictState(null)
+
+      if (action.type === 'create') {
+        if (!title.trim() && !content.trim()) {
+          onClose()
+          return
+        }
+        setIsSaving(true)
+        try {
+          const result = await onCommitCreate(
+            {
+              title: title.trim(),
+              content: content.trim(),
+              color,
+              is_pinned: isPinned,
+              next_note_id: nextNoteId,
+              tagNames,
+            },
+            baseRevision,
+            { forceOverwrite },
+          )
+          if (result.status === 'conflict') {
+            setConflictState({
+              remoteNotes: result.remoteNotes,
+              remoteTags: result.remoteTags,
+              remoteRevision: result.remoteRevision,
+              pendingAction: action,
+            })
+            return
+          }
+          onClose()
+        } catch (e) {
+          setTxError(
+            e instanceof Error ? e.message : '付箋の作成に失敗しました',
+          )
+        } finally {
+          setIsSaving(false)
+        }
+        return
+      }
+
+      if (action.type === 'delete') {
+        if (!note) return
+        setIsSaving(true)
+        try {
+          const result = await onCommitDelete(note.id, baseRevision, {
+            forceOverwrite,
+          })
+          if (result.status === 'conflict') {
+            setConflictState({
+              remoteNotes: result.remoteNotes,
+              remoteTags: result.remoteTags,
+              remoteRevision: result.remoteRevision,
+              pendingAction: action,
+            })
+            return
+          }
+          onClose()
+        } catch (e) {
+          setTxError(
+            e instanceof Error ? e.message : '付箋の削除に失敗しました',
+          )
+        } finally {
+          setIsSaving(false)
+        }
+        return
+      }
+
+      // close または select（編集モードの Dirty チェック＆保存）
+      if (note && isDirty) {
+        setIsSaving(true)
+        try {
+          const result = await onCommitUpdate(
+            note.id,
+            {
+              title,
+              content,
+              color,
+              is_pinned: isPinned,
+              next_note_id: nextNoteId,
+              tagNames,
+            },
+            baseRevision,
+            { forceOverwrite },
+          )
+          if (result.status === 'conflict') {
+            setConflictState({
+              remoteNotes: result.remoteNotes,
+              remoteTags: result.remoteTags,
+              remoteRevision: result.remoteRevision,
+              pendingAction: action,
+            })
+            return
+          }
+        } catch (e) {
+          setTxError(
+            e instanceof Error ? e.message : '変更の保存に失敗しました',
+          )
+          return
+        } finally {
+          setIsSaving(false)
+        }
+      }
+
+      if (action.type === 'close') {
+        onClose()
+      } else {
+        onSelectNote(action.note)
+      }
+    },
+    [
+      note,
+      isDirty,
+      title,
+      content,
+      color,
+      isPinned,
+      nextNoteId,
+      tagNames,
+      baseRevision,
+      onClose,
+      onSelectNote,
+      onCommitCreate,
+      onCommitUpdate,
+      onCommitDelete,
+    ],
+  )
+
+  const attemptClose = useCallback(() => {
+    if (isSaving) return
+    if (isCreateMode) {
+      onClose()
+      return
+    }
+    void runPendingAction({ type: 'close' })
+  }, [isSaving, isCreateMode, onClose, runPendingAction])
+
+  const attemptSelectNote = useCallback(
+    (target: Note) => {
+      if (isSaving) return
+      void runPendingAction({ type: 'select', note: target })
+    },
+    [isSaving, runPendingAction],
+  )
+
+  // Escapeキーで閉じる（編集中かつDirtyならトランザクション実行）
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        onClose()
+        attemptClose()
       }
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [onClose])
+  }, [attemptClose])
 
   // 前後の連結付箋（編集モード時）
   const prevNote = useMemo(
@@ -144,109 +357,84 @@ export function NoteDetailModal({
     )
   }, [allTags, tagInput, tagNames])
 
-  const persistEditChanges = async (overrides: Partial<UpdateNoteInput> = {}) => {
-    if (!note) return
-    setIsSaving(true)
-    try {
-      await onUpdateNote(note.id, {
-        title,
-        content,
-        color,
-        is_pinned: isPinned,
-        next_note_id: nextNoteId,
-        tagNames,
-        ...overrides,
-      })
-    } finally {
-      setIsSaving(false)
-    }
+  const handleTogglePin = () => {
+    setIsPinned((prev) => !prev)
   }
 
-  const handleTogglePin = async () => {
-    const next = !isPinned
-    setIsPinned(next)
-    if (!isCreateMode) {
-      await persistEditChanges({ is_pinned: next })
-    }
-  }
-
-  const handleColorChange = async (newColor: NoteColor) => {
+  const handleColorChange = (newColor: NoteColor) => {
     setColor(newColor)
-    if (!isCreateMode) {
-      await persistEditChanges({ color: newColor })
-    }
   }
 
-  const handleAddTag = async (rawName: string) => {
+  const handleAddTag = (rawName: string) => {
     const trimmed = rawName.trim()
     if (!trimmed) return
     if (tagNames.some((t) => t.toLowerCase() === trimmed.toLowerCase())) {
       setTagInput('')
       return
     }
-    const nextTags = [...tagNames, trimmed]
-    setTagNames(nextTags)
+    setTagNames((prev) => [...prev, trimmed])
     setTagInput('')
-    if (!isCreateMode) {
-      await persistEditChanges({ tagNames: nextTags })
-    }
   }
 
-  const handleRemoveTag = async (name: string) => {
-    const nextTags = tagNames.filter((t) => t !== name)
-    setTagNames(nextTags)
-    if (!isCreateMode) {
-      await persistEditChanges({ tagNames: nextTags })
-    }
+  const handleRemoveTag = (name: string) => {
+    setTagNames((prev) => prev.filter((t) => t !== name))
   }
 
-  const handleNextNoteChange = async (newNextId: string) => {
-    const value = newNextId === '' ? null : newNextId
-    setNextNoteId(value)
-    if (!isCreateMode) {
-      await persistEditChanges({ next_note_id: value })
-    }
+  const handleNextNoteChange = (newNextId: string) => {
+    setNextNoteId(newNextId === '' ? null : newNextId)
   }
 
-  const handleSaveText = async () => {
-    await persistEditChanges()
-    setIsEditingBody(false)
+  const handleCreateSubmit = () => {
+    if (isSaving) return
+    void runPendingAction({ type: 'create' })
   }
 
-  const handleCreateSubmit = async () => {
-    if (!title.trim() && !content.trim()) {
-      onClose()
-      return
-    }
+  const handleDelete = () => {
+    if (!note || isSaving) return
+    void runPendingAction({ type: 'delete' })
+  }
+
+  const handleResolveAcceptRemote = async () => {
+    if (!conflictState) return
     setIsSaving(true)
+    setTxError(null)
     try {
-      await onCreateNote({
-        title: title.trim(),
-        content: content.trim(),
-        color,
-        is_pinned: isPinned,
-        next_note_id: nextNoteId,
-        tagNames,
-      })
-      onClose()
+      const { remoteNotes, remoteTags, remoteRevision } = conflictState
+      await onAcceptRemoteConflict(remoteNotes, remoteTags, remoteRevision)
+      setConflictState(null)
+      setBaseRevision(remoteRevision)
+
+      if (note) {
+        const refreshed = remoteNotes.find((n) => n.id === note.id)
+        if (!refreshed) {
+          onClose()
+          return
+        }
+        setTitle(refreshed.title)
+        setContent(refreshed.content)
+        setColor(refreshed.color ?? 'default')
+        setIsPinned(refreshed.is_pinned)
+        setNextNoteId(refreshed.next_note_id)
+        setTagNames(refreshed.tags.map((t) => t.name))
+      }
+    } catch (e) {
+      setTxError(
+        e instanceof Error ? e.message : '最新データの反映に失敗しました',
+      )
     } finally {
       setIsSaving(false)
     }
   }
 
-  const handleDelete = async () => {
-    if (!note) return
-    await onDeleteNote(note.id)
-    onClose()
+  const handleResolveForceOverwrite = () => {
+    if (!conflictState || isSaving) return
+    void runPendingAction(conflictState.pendingAction, true)
   }
-
-  const hasTextChanges =
-    note !== null && (title !== note.title || content !== note.content)
 
   return (
     <div
       className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 px-2 pt-2 pb-0 backdrop-blur-[1px] sm:items-center sm:p-4"
-      onClick={onClose}
+      onClick={attemptClose}
     >
       <div
         className={`flex h-full w-full max-w-3xl flex-col overflow-hidden rounded-t-2xl border shadow-2xl sm:h-auto sm:max-h-[90vh] sm:rounded-2xl ${getNoteColorClass(
@@ -296,30 +484,92 @@ export function NoteDetailModal({
 
           <div className="flex items-center gap-2">
             {isSaving && (
-              <span className="text-xs text-[#696c77] dark:text-[#7f848e]">
-                保存中...
+              <span className="inline-flex items-center gap-1 text-xs text-[#696c77] dark:text-[#7f848e]">
+                <RefreshCw className="h-3 w-3 animate-spin" />
+                同期中...
               </span>
+            )}
+            {!isCreateMode && isDirty && !isSaving && (
+              <button
+                type="button"
+                onClick={attemptClose}
+                className="rounded-lg bg-[#4078f2] px-2.5 py-1 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#3265d6] dark:bg-[#61afef] dark:text-[#21252b] dark:hover:bg-[#74b9f2]"
+              >
+                保存して閉じる
+              </button>
             )}
             {!isCreateMode && (
               <button
                 type="button"
+                disabled={isSaving}
                 onClick={handleDelete}
                 title="付箋を削除"
-                className="rounded-lg p-1.5 text-[#696c77] transition-colors hover:bg-rose-500/15 hover:text-rose-600 dark:text-[#9da5b4] dark:hover:text-[#e06c75]"
+                className="rounded-lg p-1.5 text-[#696c77] transition-colors hover:bg-rose-500/15 hover:text-rose-600 disabled:opacity-45 dark:text-[#9da5b4] dark:hover:text-[#e06c75]"
               >
                 <Trash2 className="h-4 w-4" />
               </button>
             )}
             <button
               type="button"
-              onClick={onClose}
+              disabled={isSaving}
+              onClick={attemptClose}
               title="閉じる"
-              className="rounded-lg p-1.5 text-[#696c77] transition-colors hover:bg-black/8 hover:text-[#383a42] dark:text-[#9da5b4] dark:hover:bg-white/10 dark:hover:text-[#d7dae0]"
+              className="rounded-lg p-1.5 text-[#696c77] transition-colors hover:bg-black/8 hover:text-[#383a42] disabled:opacity-45 dark:text-[#9da5b4] dark:hover:bg-white/10 dark:hover:text-[#d7dae0]"
             >
               <X className="h-4 w-4" />
             </button>
           </div>
         </div>
+
+        {/* 競合・同期エラー通知バナー */}
+        {conflictState && (
+          <div className="border-b border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-900 sm:px-6 dark:border-[#6e5a33] dark:bg-[#3b3325] dark:text-[#e5c07b]">
+            <div className="flex items-start gap-2">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+              <div className="min-w-0 flex-1">
+                <p className="font-semibold">
+                  他の端末やブラウザでデータが更新されています
+                </p>
+                <p className="mt-0.5 opacity-90">
+                  最新のデータを読み込んで編集内容を破棄するか、この編集内容で上書きするかを選択してください。
+                </p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    disabled={isSaving}
+                    onClick={() => void handleResolveAcceptRemote()}
+                    className="rounded-md border border-amber-400 bg-white px-2.5 py-1 font-medium text-amber-900 hover:bg-amber-100 disabled:opacity-50 dark:border-[#e5c07b]/50 dark:bg-[#21252b] dark:text-[#e5c07b] dark:hover:bg-[#2c313c]"
+                  >
+                    最新を読み込む（編集を破棄）
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isSaving}
+                    onClick={handleResolveForceOverwrite}
+                    className="rounded-md bg-amber-600 px-2.5 py-1 font-semibold text-white hover:bg-amber-700 disabled:opacity-50 dark:bg-[#e5c07b] dark:text-[#21252b] dark:hover:bg-[#ebd09a]"
+                  >
+                    この内容で上書きする
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {txError && (
+          <div className="border-b border-rose-300 bg-rose-50 px-4 py-2.5 text-xs text-rose-800 sm:px-6 dark:border-[#6e424a] dark:bg-[#3f292e] dark:text-[#e06c75]">
+            <div className="flex items-center justify-between gap-2">
+              <span>{txError}</span>
+              <button
+                type="button"
+                onClick={() => setTxError(null)}
+                className="rounded px-1.5 py-0.5 font-medium hover:bg-black/8 dark:hover:bg-white/10"
+              >
+                閉じる
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* スクロール可能なボディ＋メタデータ＋関連付箋 */}
         <div className="flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">
@@ -339,15 +589,6 @@ export function NoteDetailModal({
                 本文（Markdown）
               </span>
               <div className="flex items-center gap-2">
-                {hasTextChanges && (
-                  <button
-                    type="button"
-                    onClick={handleSaveText}
-                    className="rounded-md bg-[#4078f2] px-2.5 py-1 text-xs font-semibold text-white hover:bg-[#3265d6] dark:bg-[#61afef] dark:text-[#21252b] dark:hover:bg-[#74b9f2]"
-                  >
-                    変更を保存
-                  </button>
-                )}
                 <button
                   type="button"
                   onClick={() => setIsEditingBody((v) => !v)}
@@ -465,7 +706,7 @@ export function NoteDetailModal({
                 {prevNote && (
                   <button
                     type="button"
-                    onClick={() => onSelectNote(prevNote)}
+                    onClick={() => attemptSelectNote(prevNote)}
                     className="inline-flex items-center gap-1 rounded-lg border border-[#dbdbdc] bg-white/80 px-2.5 py-1.5 text-xs font-medium text-[#383a42] hover:bg-white dark:border-[#3e4451] dark:bg-[#21252b] dark:text-[#abb2bf] dark:hover:bg-[#2c313c]"
                   >
                     <ArrowLeft className="h-3.5 w-3.5" />
@@ -498,7 +739,7 @@ export function NoteDetailModal({
                 {nextNote && !isCreateMode && (
                   <button
                     type="button"
-                    onClick={() => onSelectNote(nextNote)}
+                    onClick={() => attemptSelectNote(nextNote)}
                     className="inline-flex items-center gap-1 rounded-lg border border-[#c18401]/40 bg-[#fdf4df] px-2.5 py-1.5 text-xs font-medium text-[#986801] hover:bg-[#faeac4] dark:border-[#e5c07b]/40 dark:bg-[#3b3325] dark:text-[#e5c07b] dark:hover:bg-[#4a3f2d]"
                   >
                     次の付箋: {nextNote.title || '無題の付箋'}
@@ -545,7 +786,7 @@ export function NoteDetailModal({
                     <button
                       key={rel.id}
                       type="button"
-                      onClick={() => onSelectNote(rel)}
+                      onClick={() => attemptSelectNote(rel)}
                       className={`rounded-xl border p-3 text-left transition-shadow hover:shadow-sm ${getNoteColorClass(
                         rel.color,
                       )}`}

@@ -1,20 +1,29 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { buildNoteChains, extractTagFacets, filterNotes } from '../domain'
-import type { NoteRepository } from '../repositories'
+import {
+  ByosNoteRepository,
+  type NoteRepository,
+  type TransactionResult,
+} from '../repositories'
 import type { CreateNoteInput, Note, Tag, UpdateNoteInput } from '../types'
 
 /**
- * 付箋・タグのメモリ内キャッシュ、動的タグドリルダウン、CRUD操作を提供するカスタムフック。
+ * 付箋・タグのメモリ内キャッシュ、動的タグドリルダウン、CRUD・同期トランザクションを提供するカスタムフック。
  */
 export function useNotes(repository: NoteRepository) {
   const [notes, setNotes] = useState<Note[]>([])
   const [tags, setTags] = useState<Tag[]>([])
   const [isLoading, setIsLoading] = useState(true)
+  const [isSyncing, setIsSyncing] = useState(false)
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null)
+  const [revision, setRevision] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   const [selectedTagIds, setSelectedTagIds] = useState<string[]>([])
   const [untaggedOnly, setUntaggedOnly] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
+
+  const isByos = repository instanceof ByosNoteRepository
 
   const reload = useCallback(async () => {
     try {
@@ -24,6 +33,11 @@ export function useNotes(repository: NoteRepository) {
       ])
       setNotes(loadedNotes)
       setTags(loadedTags)
+      if (repository instanceof ByosNoteRepository) {
+        setRevision(repository.getRevision())
+      } else {
+        setRevision(null)
+      }
       setError(null)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'データの読み込みに失敗しました')
@@ -32,9 +46,42 @@ export function useNotes(repository: NoteRepository) {
     }
   }, [repository])
 
+  const syncFromRemote = useCallback(
+    async (force = false) => {
+      if (!(repository instanceof ByosNoteRepository)) return
+      setIsSyncing(true)
+      try {
+        const result = await repository.syncFromRemote(force)
+        if (result.updated) {
+          setNotes(result.notes)
+          setTags(result.tags)
+        }
+        setRevision(result.revision)
+        setLastSyncedAt(new Date().toISOString())
+        setError(null)
+      } catch (e) {
+        setError(e instanceof Error ? e.message : 'リモート同期に失敗しました')
+      } finally {
+        setIsSyncing(false)
+      }
+    },
+    [repository],
+  )
+
   useEffect(() => {
-    void reload()
-  }, [reload])
+    let cancelled = false
+    const init = async () => {
+      setIsLoading(true)
+      await reload()
+      if (!cancelled && repository instanceof ByosNoteRepository) {
+        await syncFromRemote(false)
+      }
+    }
+    void init()
+    return () => {
+      cancelled = true
+    }
+  }, [reload, syncFromRemote, repository])
 
   const filteredNotes = useMemo(
     () =>
@@ -93,30 +140,140 @@ export function useNotes(repository: NoteRepository) {
     setUntaggedOnly(false)
   }, [])
 
-  const createNote = useCallback(
-    async (input: CreateNoteInput) => {
-      const created = await repository.createNote(input)
-      await reload()
-      return created
+  const applyCommittedResult = useCallback(
+    (result: Extract<TransactionResult, { status: 'committed' }>) => {
+      setNotes(result.notes)
+      setTags(result.tags)
+      setRevision(result.revision)
+      setLastSyncedAt(new Date().toISOString())
+      setError(null)
     },
-    [repository, reload],
+    [],
   )
 
-  const updateNote = useCallback(
-    async (id: string, input: UpdateNoteInput) => {
-      const updated = await repository.updateNote(id, input)
-      await reload()
-      return updated
+  const commitCreateNote = useCallback(
+    async (
+      input: CreateNoteInput,
+      baseRevision: string | null,
+      options?: { forceOverwrite?: boolean },
+    ): Promise<TransactionResult> => {
+      if (repository instanceof ByosNoteRepository) {
+        const { result } = await repository.commitCreateNote(
+          input,
+          baseRevision,
+          options,
+        )
+        if (result.status === 'committed') {
+          applyCommittedResult(result)
+        }
+        return result
+      }
+
+      await repository.createNote(input)
+      const [loadedNotes, loadedTags] = await Promise.all([
+        repository.getAllNotes(),
+        repository.getAllTags(),
+      ])
+      setNotes(loadedNotes)
+      setTags(loadedTags)
+      return {
+        status: 'committed',
+        notes: loadedNotes,
+        tags: loadedTags,
+        revision: null,
+      }
     },
-    [repository, reload],
+    [repository, applyCommittedResult],
   )
 
-  const deleteNote = useCallback(
-    async (id: string) => {
+  const commitUpdateNote = useCallback(
+    async (
+      id: string,
+      input: UpdateNoteInput,
+      baseRevision: string | null,
+      options?: { forceOverwrite?: boolean },
+    ): Promise<TransactionResult> => {
+      if (repository instanceof ByosNoteRepository) {
+        const result = await repository.commitUpdateNote(
+          id,
+          input,
+          baseRevision,
+          options,
+        )
+        if (result.status === 'committed') {
+          applyCommittedResult(result)
+        }
+        return result
+      }
+
+      await repository.updateNote(id, input)
+      const [loadedNotes, loadedTags] = await Promise.all([
+        repository.getAllNotes(),
+        repository.getAllTags(),
+      ])
+      setNotes(loadedNotes)
+      setTags(loadedTags)
+      return {
+        status: 'committed',
+        notes: loadedNotes,
+        tags: loadedTags,
+        revision: null,
+      }
+    },
+    [repository, applyCommittedResult],
+  )
+
+  const commitDeleteNote = useCallback(
+    async (
+      id: string,
+      baseRevision: string | null,
+      options?: { forceOverwrite?: boolean },
+    ): Promise<TransactionResult> => {
+      if (repository instanceof ByosNoteRepository) {
+        const result = await repository.commitDeleteNote(
+          id,
+          baseRevision,
+          options,
+        )
+        if (result.status === 'committed') {
+          applyCommittedResult(result)
+        }
+        return result
+      }
+
       await repository.deleteNote(id)
-      await reload()
+      const [loadedNotes, loadedTags] = await Promise.all([
+        repository.getAllNotes(),
+        repository.getAllTags(),
+      ])
+      setNotes(loadedNotes)
+      setTags(loadedTags)
+      return {
+        status: 'committed',
+        notes: loadedNotes,
+        tags: loadedTags,
+        revision: null,
+      }
     },
-    [repository, reload],
+    [repository, applyCommittedResult],
+  )
+
+  const acceptRemoteConflict = useCallback(
+    async (
+      remoteNotes: Note[],
+      remoteTags: Tag[],
+      remoteRevision: string | null,
+    ) => {
+      if (repository instanceof ByosNoteRepository) {
+        await repository.acceptRemoteSnapshot(remoteNotes, remoteRevision)
+      }
+      setNotes(remoteNotes)
+      setTags(remoteTags)
+      setRevision(remoteRevision)
+      setLastSyncedAt(new Date().toISOString())
+      setError(null)
+    },
+    [repository],
   )
 
   return {
@@ -131,6 +288,10 @@ export function useNotes(repository: NoteRepository) {
     untaggedCount,
     searchQuery,
     isLoading,
+    isSyncing,
+    isByos,
+    revision,
+    lastSyncedAt,
     error,
     setSearchQuery,
     selectTag,
@@ -138,8 +299,10 @@ export function useNotes(repository: NoteRepository) {
     navigateBreadcrumb,
     selectUntagged,
     clearFilters,
-    createNote,
-    updateNote,
-    deleteNote,
+    syncFromRemote,
+    commitCreateNote,
+    commitUpdateNote,
+    commitDeleteNote,
+    acceptRemoteConflict,
   }
 }

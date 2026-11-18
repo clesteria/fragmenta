@@ -1,0 +1,295 @@
+import { parseExportedNotesJson, type ExportedNote } from '../domain'
+import type { ByosConfig } from './config'
+
+export interface RemotePullResult {
+  notes: ExportedNote[]
+  revision: string | null
+  etag: string | null
+  notModified: boolean
+}
+
+/**
+ * 外部リモートストレージへの pull / push を抽象化するインターフェース。
+ */
+export interface RemoteStorageProvider {
+  pull(options?: {
+    token?: string | null
+    ifNoneMatch?: string | null
+  }): Promise<RemotePullResult>
+
+  push(options: {
+    token: string
+    notes: ExportedNote[]
+    expectedRevision: string | null
+    commitMessage?: string
+  }): Promise<{ revision: string | null; etag: string | null }>
+}
+
+/**
+ * UTF-8 文字列を Base64 にエンコードする。
+ */
+export function encodeUtf8Base64(text: string): string {
+  const bytes = new TextEncoder().encode(text)
+  let binary = ''
+  for (let i = 0; i < bytes.length; i += 1) {
+    binary += String.fromCharCode(bytes[i])
+  }
+  return btoa(binary)
+}
+
+/**
+ * Base64 文字列を UTF-8 文字列にデコードする（改行を含む Base64 にも対応）。
+ */
+export function decodeUtf8Base64(base64: string): string {
+  const cleaned = base64.replace(/\s+/g, '')
+  const binary = atob(cleaned)
+  const bytes = new Uint8Array(binary.length)
+  for (let i = 0; i < binary.length; i += 1) {
+    bytes[i] = binary.charCodeAt(i)
+  }
+  return new TextDecoder().decode(bytes)
+}
+
+export class RemoteConflictError extends Error {
+  constructor(message = 'リモートデータが他の変更によって更新されています') {
+    super(message)
+    this.name = 'RemoteConflictError'
+  }
+}
+
+export class RemoteAuthError extends Error {
+  constructor(message = '認証エラーが発生しました。再ログインしてください') {
+    super(message)
+    this.name = 'RemoteAuthError'
+  }
+}
+
+interface GitLabFileApiResponse {
+  file_name: string
+  file_path: string
+  content: string
+  encoding: string
+  last_commit_id?: string
+  commit_id?: string
+}
+
+/**
+ * GitLab Repository Files API および公開 JSON URL を扱うリモートストレージ実装。
+ */
+export class GitLabStorageProvider implements RemoteStorageProvider {
+  private readonly config: ByosConfig
+  private readonly fetchFn: typeof fetch
+
+  constructor(config: ByosConfig, fetchFn: typeof fetch = fetch) {
+    this.config = config
+    // window.fetch をクラスプロパティから直接呼ぶと Illegal invocation になるためラップする
+    this.fetchFn = (...args) => fetchFn(...args)
+  }
+
+  private getFileApiUrl(): string {
+    const encodedProject = encodeURIComponent(this.config.projectId)
+    const encodedPath = encodeURIComponent(this.config.filePath)
+    const encodedBranch = encodeURIComponent(this.config.branch)
+    return `${this.config.gitlabUrl}/api/v4/projects/${encodedProject}/repository/files/${encodedPath}?ref=${encodedBranch}`
+  }
+
+  private getWriteApiUrl(): string {
+    const encodedProject = encodeURIComponent(this.config.projectId)
+    const encodedPath = encodeURIComponent(this.config.filePath)
+    return `${this.config.gitlabUrl}/api/v4/projects/${encodedProject}/repository/files/${encodedPath}`
+  }
+
+  async pull(options?: {
+    token?: string | null
+    ifNoneMatch?: string | null
+  }): Promise<RemotePullResult> {
+    const token = options?.token ?? null
+    const ifNoneMatch = options?.ifNoneMatch ?? null
+
+    // 未認証かつ公開 JSON URL が明示されている場合はそちらから取得
+    if (!token && this.config.publicJsonUrl) {
+      return this.pullFromPublicUrl(this.config.publicJsonUrl, ifNoneMatch)
+    }
+
+    if (!this.config.projectId) {
+      throw new Error('GitLab プロジェクト ID が設定されていません')
+    }
+
+    const headers: Record<string, string> = {
+      Accept: 'application/json',
+    }
+    if (token) {
+      headers.Authorization = `Bearer ${token}`
+    }
+    if (ifNoneMatch) {
+      headers['If-None-Match'] = ifNoneMatch
+    }
+
+    const response = await this.fetchFn(this.getFileApiUrl(), {
+      method: 'GET',
+      headers,
+    })
+
+    if (response.status === 304) {
+      return {
+        notes: [],
+        revision: null,
+        etag: ifNoneMatch,
+        notModified: true,
+      }
+    }
+
+    if (response.status === 401 || response.status === 403) {
+      throw new RemoteAuthError(
+        `リモートデータの取得権限がありません (${response.status})`,
+      )
+    }
+
+    if (response.status === 404) {
+      return {
+        notes: [],
+        revision: null,
+        etag: null,
+        notModified: false,
+      }
+    }
+
+    if (!response.ok) {
+      const text = await response.text().catch(() => '')
+      throw new Error(`リモート取得に失敗しました (${response.status}): ${text}`)
+    }
+
+    const payload = (await response.json()) as GitLabFileApiResponse
+    const rawJson =
+      payload.encoding === 'base64'
+        ? decodeUtf8Base64(payload.content)
+        : payload.content
+    const notes = rawJson.trim() ? parseExportedNotesJson(rawJson) : []
+    const revision =
+      response.headers.get('X-Gitlab-Last-Commit-Id') ??
+      payload.last_commit_id ??
+      payload.commit_id ??
+      response.headers.get('ETag') ??
+      null
+    const etag = response.headers.get('ETag') ?? revision
+
+    return {
+      notes,
+      revision,
+      etag,
+      notModified: false,
+    }
+  }
+
+  private async pullFromPublicUrl(
+    url: string,
+    ifNoneMatch: string | null,
+  ): Promise<RemotePullResult> {
+    const headers: Record<string, string> = {
+      Accept: 'application/json',
+    }
+    if (ifNoneMatch) {
+      headers['If-None-Match'] = ifNoneMatch
+    }
+
+    const response = await this.fetchFn(url, {
+      method: 'GET',
+      headers,
+    })
+
+    if (response.status === 304) {
+      return {
+        notes: [],
+        revision: null,
+        etag: ifNoneMatch,
+        notModified: true,
+      }
+    }
+
+    if (!response.ok) {
+      throw new Error(`公開 JSON の取得に失敗しました (${response.status})`)
+    }
+
+    const rawJson = await response.text()
+    const notes = rawJson.trim() ? parseExportedNotesJson(rawJson) : []
+    const etag = response.headers.get('ETag')
+    const lastModified = response.headers.get('Last-Modified')
+    const revision = etag ?? lastModified ?? null
+
+    return {
+      notes,
+      revision,
+      etag,
+      notModified: false,
+    }
+  }
+
+  async push(options: {
+    token: string
+    notes: ExportedNote[]
+    expectedRevision: string | null
+    commitMessage?: string
+  }): Promise<{ revision: string | null; etag: string | null }> {
+    if (!this.config.projectId) {
+      throw new Error('GitLab プロジェクト ID が設定されていません')
+    }
+
+    const jsonText = JSON.stringify(options.notes, null, 2)
+    const encodedContent = encodeUtf8Base64(jsonText)
+    const method = options.expectedRevision === null ? 'POST' : 'PUT'
+
+    const body: Record<string, unknown> = {
+      branch: this.config.branch,
+      content: encodedContent,
+      encoding: 'base64',
+      commit_message:
+        options.commitMessage ??
+        `fragmenta: update notes (${new Date().toISOString()})`,
+    }
+
+    if (method === 'PUT' && options.expectedRevision) {
+      body.last_commit_id = options.expectedRevision
+    }
+
+    const response = await this.fetchFn(this.getWriteApiUrl(), {
+      method,
+      headers: {
+        Authorization: `Bearer ${options.token}`,
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify(body),
+    })
+
+    if (response.status === 401 || response.status === 403) {
+      throw new RemoteAuthError(
+        `リモートへの書き込み権限がありません (${response.status})`,
+      )
+    }
+
+    if (response.status === 409) {
+      throw new RemoteConflictError()
+    }
+
+    if (!response.ok) {
+      const text = await response.text().catch(() => '')
+      // GitLab PUT で last_commit_id 不一致時は 400 を返す場合がある
+      if (
+        response.status === 400 &&
+        (text.includes('last_commit_id') ||
+          text.includes('changed since you started'))
+      ) {
+        throw new RemoteConflictError()
+      }
+      throw new Error(`リモート保存に失敗しました (${response.status}): ${text}`)
+    }
+
+    // PUT/POST のレスポンスには last_commit_id が返らないため、続けて最新メタデータを軽く取得するか
+    // レスポンスヘッダを参照し、確実な revision を得るため再取得する
+    const pulled = await this.pull({ token: options.token })
+    return {
+      revision: pulled.revision,
+      etag: pulled.etag,
+    }
+  }
+}
