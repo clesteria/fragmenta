@@ -1,47 +1,47 @@
 = fragmenta
 :toc: macro
-:toc-title: Table of Contents
+:toc-title: 目次
 
-A personal knowledge base for accumulating, linking, and exploring fragments of ideas without being bound by a hierarchy.
+フォルダなどの単一階層に縛られず、アイデアや設定の断片を蓄積・連結・探索できるパーソナルナレッジベース。
 
 toc::[]
 
-== Features
+== 主な機能
 
-* **Folderless & Dynamic Tag Drill-Down**: Classify notes with many-to-many tags instead of forcing them into a single parent folder. The sidebar dynamically aggregates and displays only co-occurring tags from the currently filtered notes (breadcrumb trail).
-* **Context Chaining (Next Note)**: Link notes sequentially via `next_note_id`. Chains display only their starting card by default, expand on hover, and can be pinned open per chain. Circular references are prevented and intermediate deletions automatically relink adjacent notes.
-* **Automatic 2-Hop Related Notes**: The detail modal automatically surfaces other notes that share tags with the current note.
-* **Tile / List View Toggle**: Switch between a responsive masonry tile layout and a focused single-column list layout from the sidebar.
-* **Themes**: Includes One Light and One Dark Pro themes with system preference tracking and manual override. Note body boxes use fixed high-contrast colors independent of the note card tint.
-* **Markdown Support**: Renders Markdown on cards and supports toggling between preview and editing modes inside the modal.
-* **Data Portability (Export)**: Export all notes at any time as a denormalized JSON file or a ZIP archive of Markdown files with YAML Frontmatter.
-* **GitLab Sync & Read-Only Public Mode**: Optionally store and sync notes as a single JSON file in your own GitLab repository, cached locally in `IndexedDB`. Unauthenticated visitors can browse in read-only mode (creation and editing modals are disabled), while signing in via SPA-only OAuth 2.0 PKCE unlocks editing.
-* **Modal-Scoped Transactions & Conflict Resolution**: Edits are buffered inside the modal and committed when closing or navigating to another note. Before pushing, the app pulls the latest revision to detect conflicts and lets you either discard local changes or overwrite the remote file.
-* **Lightweight Polling**: When GitLab sync is enabled, periodic polling with `If-None-Match` detects remote updates without unnecessary data transfers.
+* **フォルダレス＆動的タグドリルダウン**: 付箋を単一の親フォルダに閉じ込めず、多対多のタグで分類する。左サイドバーには、現在選択中のタグ（パンくずリスト）で絞り込まれた付箋群に共起するタグだけを動的に集計して表示する。
+* **文脈の連結（次の付箋）**: `next_note_id` によって付箋同士を順序付きで連結できる。一覧では原則として先頭カードのみを表示し、ホバーで展開、チェーンごとの展開固定にも対応する。循環参照は防止され、中間付箋を削除した場合は前後の付箋が自動的に繋ぎ直される。
+* **2ホップ関連付箋の自動提示**: 付箋詳細モーダル内に、共通のタグを持つ別の付箋を自動で抽出・表示する。
+* **タイル / リスト表示切替**: 画面幅に応じたメイソンリータイル表示と、1列集中のリスト表示をサイドバーから切り替えられる。
+* **テーマ対応**: One Light / One Dark Pro ベースの配色に対応し、システム設定への追従と手動切替が可能。本文ボックスは付箋カードの背景色に左右されない高コントラストな固定色で描画される。
+* **Markdown 対応**: カード上での Markdown レンダリングと、モーダル内でのプレビュー／編集モード切替に対応する。
+* **高いデータ可搬性（エクスポート）**: 全付箋データを非正規化 JSON または YAML Frontmatter 付き Markdown の ZIP アーカイブとしていつでも一括エクスポートできる。
+* **GitLab 連携と閲覧専用公開モード**: ブラウザ内の `IndexedDB` をキャッシュとして、ユーザー自身の GitLab リポジトリ上の単一 JSON ファイルと同期できる。未ログイン時は閲覧専用（作成・編集モーダル無効）として公開閲覧でき、SPA 完結型の OAuth 2.0 PKCE でログインした場合のみ編集が可能になる。
+* **モーダル完結型の保存・競合解決**: 編集内容はモーダル内で一時保持し、モーダルを閉じるか別の付箋へ移動するタイミングで保存処理を実行する。保存前にリモートの最新リビジョンを取得して競合をチェックし、競合時は「最新を読み込む（編集を破棄）」か「この内容で上書きする」を選択できる。
+* **軽量ポーリング**: GitLab 連携有効時は、`If-None-Match` を用いた定期ポーリングで外部からの更新を軽量に検知・反映する。
 
-== Tech Stack
+== 技術スタック
 
-* **Frontend**: React 19 + TypeScript + Vite
-* **Styling**: Tailwind CSS v4 + Lucide React
-* **Markdown**: `react-markdown` + `remark-gfm`
-* **Export**: `JSZip`
-* **Testing**: Vitest
-* **Persistence**:
-  * **Local Mode**: Browser `localStorage`
-  * **GitLab Sync Mode**: Browser `IndexedDB` cache + GitLab Repository Files API + OAuth 2.0 PKCE (no backend server required)
+* **フロントエンド**: React 19 + TypeScript + Vite
+* **スタイリング**: Tailwind CSS v4 + Lucide React
+* **Markdown 描画**: `react-markdown` + `remark-gfm`
+* **エクスポート**: `JSZip`
+* **テスト**: Vitest
+* **データ永続化**:
+  * **ローカル保存モード**: ブラウザ `localStorage`
+  * **GitLab 連携モード**: ブラウザ `IndexedDB` キャッシュ + GitLab Repository Files API + OAuth 2.0 PKCE（バックエンドサーバー不要）
 
-== Getting Started
+== セットアップ
 
-=== Install Dependencies
+=== 依存関係のインストール
 
 [source,sh]
 ----
 npm install
 ----
 
-=== Environment Variables
+=== 環境変数
 
-Copy `.env.example` to `.env` and customize the values as needed.
+必要に応じて `.env.example` を `.env` にコピーし、タイトルやデフォルト設定を調整する。
 
 [source,sh]
 ----
@@ -50,81 +50,81 @@ cp .env.example .env
 
 [cols="1,2",options="header"]
 |===
-|Variable |Description
+|変数名 |説明
 
 |`VITE_APP_TITLE`
-|Application title shown in the sidebar header and browser tab
+|サイドバー上部およびブラウザタブに表示するアプリ名
 
 |`VITE_APP_SUBTITLE`
-|Subtitle displayed below the title
+|アプリ名の下に表示するサブタイトル
 
 |`VITE_BYOS_MODE`
-|Default storage mode: `local` (browser `localStorage`) or `byos` (GitLab sync)
+|デフォルトの保存先モード（`local`: このブラウザのみ / `byos`: GitLab 連携）
 
 |`VITE_BYOS_PUBLIC_URL`
-|Optional public JSON URL used for unauthenticated read-only viewing
+|未ログイン時の閲覧専用モードで読み込む公開 JSON URL（任意）
 
 |`VITE_BYOS_GITLAB_URL`
-|GitLab base URL (default: `https://gitlab.com`)
+|GitLab のベース URL（デフォルト: `https://gitlab.com`）
 
 |`VITE_BYOS_PROJECT_ID`
-|Target GitLab project ID or `username/repository` path
+|保存先の GitLab プロジェクト ID または `ユーザー名/リポジトリ名`
 
 |`VITE_BYOS_BRANCH`
-|Target branch name (default: `main`)
+|対象ブランチ名（デフォルト: `main`）
 
 |`VITE_BYOS_FILE_PATH`
-|Path to the JSON file inside the repository (default: `notes.json`)
+|リポジトリ内の JSON ファイルパス（デフォルト: `notes.json`）
 
 |`VITE_BYOS_CLIENT_ID`
-|GitLab OAuth Application ID for PKCE sign-in
+|PKCE ログイン用の GitLab OAuth Application ID
 |===
 
-=== Start Development Server
+=== 開発サーバーの起動
 
 [source,sh]
 ----
 npm run dev
 ----
 
-== GitLab Sync Setup
+== GitLab 連携の設定手順
 
-You can run `fragmenta` on purely static hosting (such as GitLab Pages) and use your own GitLab repository as the data store.
+GitLab Pages などの完全静的ホスティング上に配置し、自身の GitLab リポジトリをデータ保存先として利用する場合の手順は以下の通り。
 
-=== 1. Prepare a GitLab Repository
+=== 1. 保存用 GitLab リポジトリの準備
 
-1. Create a GitLab project (or use an existing one).
-   * Set visibility to **Public** if you want unauthenticated visitors to browse your notes, or **Private** for personal use only.
-2. Ensure the target branch (e.g., `main`) exists.
-3. The JSON file (e.g., `notes.json`) will be created automatically on first save, or you can pre-populate it with `[]` if you want read-only browsing right away.
+1. GitLab 上にプロジェクトを作成する（既存のものでも可）。
+   * 未ログイン状態でも公開閲覧させたい場合は公開範囲を **Public** に、自分専用にする場合は **Private** に設定する。
+2. 対象ブランチ（例: `main`）が存在する状態にしておく。
+3. 保存先の JSON ファイル（例: `notes.json`）は初回保存時に自動作成されるが、最初から閲覧専用で読み込ませたい場合は `[]` を記載したファイルを作成しておく。
 
-=== 2. Register an OAuth Application (Required for Editing)
+=== 2. OAuth アプリケーションの登録（編集する場合のみ必須）
 
-Skip this step if you only need read-only browsing.
+閲覧専用のみで運用する場合はこの手順は不要。
 
-1. Open GitLab **Preferences** (設定) -> **Applications** (アプリケーション) -> **Add new application** (新しいアプリケーションを追加).
-2. Configure the fields as follows:
-   * **Name**: Any name (e.g., `fragmenta`)
-   * **Redirect URI**: Exact URL where `fragmenta` is hosted, including the trailing slash (e.g., `http://localhost:5173/` for local dev, or `https://<username>.gitlab.io/<repo>/` for GitLab Pages).
-   * **Confidential** (非公開): **Uncheck (must be disabled)**. Browser-based PKCE flows do not use a client secret.
-   * **Scopes**: Check `api`.
-3. Click **Save application** and copy the generated **Application ID** (Client ID). Do not use the Secret.
+1. GitLab の **Preferences（設定）** -> **Applications（アプリケーション）** -> **Add new application（新しいアプリケーションを追加）** を開く。
+2. 各項目を以下の通り入力する。
+   * **Name**: 任意の名前（例: `fragmenta`）
+   * **Redirect URI**: `fragmenta` を開く URL を末尾のスラッシュまで含めて正確に入力する（例: ローカル開発は `http://localhost:5173/`、GitLab Pages は `https://<ユーザー名>.gitlab.io/<リポジトリ名>/`）。
+   * **Confidential（非公開）**: **必ずチェックを外す（オフ）**。ブラウザ単体の PKCE 認証ではクライアントシークレットを使用しないため。
+   * **Scopes**: `api` にチェックを入れる。
+3. **Save application** を押して保存し、発行された **Application ID**（Client ID）をコピーする（Secret は使用しない）。
 
-=== 3. Configure in fragmenta
+=== 3. fragmenta 側での設定
 
-Open the storage settings modal from the sidebar gear icon (or configure `VITE_BYOS_*` environment variables), select GitLab sync, enter your repository details and Client ID, save the settings, and click the sign-in button in the sidebar.
+サイドバーの歯車アイコンから「データの保存先設定」を開く（または `VITE_BYOS_*` 環境変数を設定する）。保存先に「GitLab に保存（外部連携）」を選び、プロジェクト情報と Client ID を入力して保存した後、サイドバーの「ログインして編集」から認可を行う。
 
-== Testing & Build
+== テスト・ビルド
 
 [source,sh]
 ----
-# Run unit tests
+# 単体テストの実行
 npm test
 
-# Type-check and build for production
+# 型チェックと本番用ビルド
 npm run build
 ----
 
-== License
+== ライセンス
 
 link:LICENSE[GNU Affero General Public License v3.0 (AGPL-3.0)]
