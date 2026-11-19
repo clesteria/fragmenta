@@ -819,7 +819,7 @@ export function NoteDetailModal({
                 className="inline-flex items-center gap-1.5 rounded-full bg-black/45 px-3 py-1 text-xs font-semibold text-white/90 backdrop-blur-xs"
               >
                 <Link2 className="h-3.5 w-3.5 text-[#61afef]" />
-                <span>文脈の連結</span>
+                <span>つながる付箋</span>
               </div>
               <button
                 type="button"
@@ -831,7 +831,7 @@ export function NoteDetailModal({
                 className="inline-flex items-center gap-1 rounded-lg bg-[#4078f2] px-2.5 py-1 text-xs font-semibold text-white shadow-md transition-colors hover:bg-[#3265d6] disabled:opacity-45 dark:bg-[#61afef] dark:text-[#21252b] dark:hover:bg-[#74b9f2]"
               >
                 <Plus className="h-3.5 w-3.5" />
-                <span>次のノートを作成する</span>
+                <span>次の付箋を作成する</span>
               </button>
             </div>
 
@@ -842,7 +842,7 @@ export function NoteDetailModal({
                   <button
                     key={`prev-${prev.id}`}
                     type="button"
-                    title="前のノートへ移動"
+                    title="前の付箋へ移動"
                     onClick={(e) => {
                       e.stopPropagation()
                       attemptSelectNote(prev)
@@ -873,7 +873,7 @@ export function NoteDetailModal({
                     </span>
                     <button
                       type="button"
-                      title="次のノートへ移動"
+                      title="次の付箋へ移動"
                       onClick={() => attemptSelectNote(next)}
                       className="min-w-0 flex-1 text-left hover:underline"
                     >
@@ -904,7 +904,7 @@ export function NoteDetailModal({
                 type="text"
                 value={nextSearch}
                 onChange={(e) => setNextSearch(e.target.value)}
-                placeholder="既存ノートを検索して連結..."
+                placeholder="既存の付箋を検索して連結..."
                 className="w-full rounded-lg border border-[#dbdbdc] bg-white/95 px-2.5 py-1.5 text-xs text-[#383a42] shadow-md placeholder:text-[#a0a1a7] focus:border-[#4078f2] focus:outline-none sm:w-44 dark:border-[#3e4451] dark:bg-[#21252b] dark:text-[#abb2bf] dark:placeholder:text-[#5c6370] dark:focus:border-[#61afef]"
               />
               <select
@@ -912,7 +912,7 @@ export function NoteDetailModal({
                 onChange={(e) => handleAddNextNote(e.target.value)}
                 className="w-full min-w-0 flex-1 rounded-lg border border-[#dbdbdc] bg-white/95 px-2.5 py-1.5 text-xs text-[#383a42] shadow-md focus:border-[#4078f2] focus:outline-none sm:w-auto sm:min-w-[200px] dark:border-[#3e4451] dark:bg-[#21252b] dark:text-[#abb2bf] dark:focus:border-[#61afef]"
               >
-                <option value="">（次のノートを追加...）</option>
+                <option value="">（次の付箋を追加...）</option>
                 {nextCandidates.map((c) => (
                   <option key={c.id} value={c.id}>
                     {getNoteSummary(c.content, 36) || c.id}

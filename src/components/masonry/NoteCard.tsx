@@ -63,7 +63,7 @@ export function NoteCard({
 
           {linkedCount > 0 && (
             <span
-              title={`連結ノート ${linkedCount} 件`}
+              title={`つながる付箋 ${linkedCount} 件`}
               className="inline-flex shrink-0 items-center gap-1 rounded-md bg-[#fdf4df] px-1.5 py-0.5 text-[11px] font-medium text-[#986801] dark:bg-[#3b3325] dark:text-[#e5c07b]"
             >
               <Link2 className="h-3 w-3" />

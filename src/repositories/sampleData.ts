@@ -48,7 +48,7 @@ export const SAMPLE_NOTES: Note[] = [
     user_id: LOCAL_USER_ID,
     next_note_ids: [],
     content:
-      '**使い方 2：文脈を連結・分岐する**\n\n付箋の詳細モーダルから「次のノートを作成する」またはリンク設定を使うと、連続・分岐するカードとして辿れる。',
+      '**使い方 2：付箋をつなげて広げる**\n\n付箋の詳細モーダルから「次の付箋を作成する」またはリンク設定を使うと、連続・分岐するカードとして辿れる。',
     color: 'amber',
     is_pinned: false,
     created_at: '2026-11-11T10:30:00.000Z',
