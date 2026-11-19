@@ -931,7 +931,7 @@ export function NoteDetailModal({
               onClick={(e) => e.stopPropagation()}
             >
               <Sparkles className="h-3.5 w-3.5 text-[#e5c07b]" />
-              <span>関連する付箋（2ホップ: {relatedNotes.length}件）</span>
+              <span>関連する付箋（{relatedNotes.length}件）</span>
             </div>
 
             {relatedNotes.length > 0 && (
