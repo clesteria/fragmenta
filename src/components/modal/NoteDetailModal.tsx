@@ -969,55 +969,57 @@ export function NoteDetailModal({
             </div>
 
             {relatedNotes.length > 0 && (
-              <div className="grid grid-cols-1 items-start gap-2.5 sm:grid-cols-2">
-                {relatedNotes.map(({ note: rel, sharedTags }) => {
-                  const sharedIdSet = new Set(sharedTags.map((t) => t.id))
-                  return (
-                    <button
-                      key={rel.id}
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        attemptSelectNote(rel)
-                      }}
-                      className={`flex flex-col items-stretch justify-start rounded-xl border p-2 text-left shadow-lg transition-all hover:-translate-y-0.5 hover:shadow-xl ${getNoteColorClass(
-                        rel.color,
-                      )}`}
-                    >
-                      {/* 上部メタデータ領域（一覧カードと同等: ピン・タグ一覧） */}
-                      {(rel.is_pinned || rel.tags.length > 0) && (
-                        <div className="flex flex-wrap items-center gap-1 px-1.5 pt-0.5 pb-2">
-                          {rel.is_pinned && (
-                            <span className="mr-0.5 inline-flex shrink-0 items-center">
-                              <Pin className="h-3.5 w-3.5 fill-[#c18401] text-[#c18401] dark:fill-[#e5c07b] dark:text-[#e5c07b]" />
-                            </span>
-                          )}
-                          {rel.tags.map((t) => (
-                            <span
-                              key={t.id}
-                              className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
-                                sharedIdSet.has(t.id)
-                                  ? 'bg-[#e2e8f8] text-[#2850a7] dark:bg-[#2c313c] dark:text-[#61afef]'
-                                  : 'bg-black/6 text-[#383a42] dark:bg-white/8 dark:text-[#abb2bf]'
-                              }`}
-                            >
-                              {t.name}
-                            </span>
-                          ))}
-                        </div>
-                      )}
+              <div className="max-h-[38vh] overflow-y-auto pt-1 pr-1 pb-1">
+                <div className="grid grid-cols-1 items-start gap-2.5 sm:grid-cols-2">
+                  {relatedNotes.map(({ note: rel, sharedTags }) => {
+                    const sharedIdSet = new Set(sharedTags.map((t) => t.id))
+                    return (
+                      <button
+                        key={rel.id}
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          attemptSelectNote(rel)
+                        }}
+                        className={`flex flex-col items-stretch justify-start rounded-xl border p-2 text-left shadow-lg transition-all hover:-translate-y-0.5 hover:shadow-xl ${getNoteColorClass(
+                          rel.color,
+                        )}`}
+                      >
+                        {/* 上部メタデータ領域（一覧カードと同等: ピン・タグ一覧） */}
+                        {(rel.is_pinned || rel.tags.length > 0) && (
+                          <div className="flex flex-wrap items-center gap-1 px-1.5 pt-0.5 pb-2">
+                            {rel.is_pinned && (
+                              <span className="mr-0.5 inline-flex shrink-0 items-center">
+                                <Pin className="h-3.5 w-3.5 fill-[#c18401] text-[#c18401] dark:fill-[#e5c07b] dark:text-[#e5c07b]" />
+                              </span>
+                            )}
+                            {rel.tags.map((t) => (
+                              <span
+                                key={t.id}
+                                className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                                  sharedIdSet.has(t.id)
+                                    ? 'bg-[#e2e8f8] text-[#2850a7] dark:bg-[#2c313c] dark:text-[#61afef]'
+                                    : 'bg-black/6 text-[#383a42] dark:bg-white/8 dark:text-[#abb2bf]'
+                                }`}
+                              >
+                                {t.name}
+                              </span>
+                            ))}
+                          </div>
+                        )}
 
-                      {/* 本文（一覧カードと同等: 固定高コントラスト枠 + Markdownレンダリング） */}
-                      {rel.content && (
-                        <div className="markdown-body line-clamp-6 rounded-lg border border-black/8 bg-white/95 px-3 py-2 text-[#383a42] dark:border-white/8 dark:bg-[#21252b]/95 dark:text-[#abb2bf]">
-                          <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                            {rel.content}
-                          </ReactMarkdown>
-                        </div>
-                      )}
-                    </button>
-                  )
-                })}
+                        {/* 本文（一覧カードと同等: 固定高コントラスト枠 + Markdownレンダリング） */}
+                        {rel.content && (
+                          <div className="markdown-body line-clamp-6 rounded-lg border border-black/8 bg-white/95 px-3 py-2 text-[#383a42] dark:border-white/8 dark:bg-[#21252b]/95 dark:text-[#abb2bf]">
+                            <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                              {rel.content}
+                            </ReactMarkdown>
+                          </div>
+                        )}
+                      </button>
+                    )
+                  })}
+                </div>
               </div>
             )}
           </div>
