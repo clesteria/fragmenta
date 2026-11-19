@@ -48,5 +48,12 @@ describe('findRelatedNotes', () => {
       'match1Old',
     ])
     expect(result[0].sharedTags.map((t) => t.name)).toEqual(['帝国', '軍隊'])
+
+    const limited = findRelatedNotes(
+      target,
+      [target, match1Old, noMatch, match2, match1New],
+      2,
+    )
+    expect(limited.map((r) => r.note.id)).toEqual(['match2', 'match1New'])
   })
 })

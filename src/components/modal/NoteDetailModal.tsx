@@ -402,9 +402,9 @@ export function NoteDetailModal({
     })
   }, [allNotes, excludedNextIds, nextNoteIds, nextSearch])
 
-  // 2ホップ関連付箋（編集モード時）
+  // 2ホップ関連付箋（編集モード時・最大10件）
   const relatedNotes = useMemo(
-    () => (note ? findRelatedNotes(note, allNotes) : []),
+    () => (note ? findRelatedNotes(note, allNotes, 10) : []),
     [note, allNotes],
   )
 

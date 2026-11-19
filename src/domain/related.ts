@@ -4,7 +4,11 @@ import type { Note, RelatedNote, Tag } from '../types'
  * 対象付箋と共通のタグを持つ2ホップ関連付箋を抽出し、
  * 「共通タグ数降順 → updated_at 降順」でソートして返す。
  */
-export function findRelatedNotes(targetNote: Note, allNotes: Note[]): RelatedNote[] {
+export function findRelatedNotes(
+  targetNote: Note,
+  allNotes: Note[],
+  limit?: number,
+): RelatedNote[] {
   if (targetNote.tags.length === 0) {
     return []
   }
@@ -31,5 +35,5 @@ export function findRelatedNotes(targetNote: Note, allNotes: Note[]): RelatedNot
     return Date.parse(b.note.updated_at) - Date.parse(a.note.updated_at)
   })
 
-  return related
+  return limit !== undefined && limit >= 0 ? related.slice(0, limit) : related
 }
