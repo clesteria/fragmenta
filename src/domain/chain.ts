@@ -15,39 +15,45 @@ function getChainLatestUpdatedAt(chain: NoteChain): number {
 }
 
 /**
- * 表示対象の付箋集合から、next_note_id に基づく連結チェーン（NoteChain[]）を構築する。
- * - 表示対象内で他から next_note_id として参照されていない付箋をヘッド（先頭）とみなす
- * - 循環参照検知用の訪問済み Set により無限ループを防止する
- * - 結果のチェーン配列は「ピン留め優先 → チェーン内最新 updated_at 降順」でソートする
+ * 表示対象の付箋集合から、next_note_ids（DAG）に基づく連結群（NoteChain[]）を構築する。
+ * - 表示対象内で他から next_note_ids として参照されていない付箋をヘッド（先頭）とみなす
+ * - 各ヘッドから BFS で到達可能な子孫付箋を収集し、[head, ...descendants] を返す
+ * - 訪問済み Set により循環参照による無限ループを防止する
+ * - 結果の配列は「ピン留め優先 → 連結群内の最新 updated_at 降順」でソートする
  */
 export function buildNoteChains(notes: Note[]): NoteChain[] {
   const noteMap = new Map<string, Note>(notes.map((n) => [n.id, n]))
 
-  // 表示対象内で誰かの next_note_id として参照されているIDを収集
+  // 表示対象内で誰かの next_note_ids として参照されているIDを収集
   const referencedIds = new Set<string>()
   for (const note of notes) {
-    if (note.next_note_id && noteMap.has(note.next_note_id)) {
-      referencedIds.add(note.next_note_id)
+    for (const nextId of note.next_note_ids) {
+      if (noteMap.has(nextId)) {
+        referencedIds.add(nextId)
+      }
     }
   }
 
-  const globalVisited = new Set<string>()
   const chains: NoteChain[] = []
+  const placedAsHeadOrDescendant = new Set<string>()
 
-  const collectChainFromHead = (head: Note) => {
+  const collectDagFromHead = (head: Note) => {
     const chain: NoteChain = []
-    const localVisited = new Set<string>()
-    let current: Note | undefined = head
+    const visited = new Set<string>()
+    const queue: Note[] = [head]
 
-    while (current && !localVisited.has(current.id) && !globalVisited.has(current.id)) {
-      localVisited.add(current.id)
-      globalVisited.add(current.id)
+    while (queue.length > 0) {
+      const current = queue.shift()!
+      if (visited.has(current.id)) continue
+      visited.add(current.id)
+      placedAsHeadOrDescendant.add(current.id)
       chain.push(current)
 
-      if (current.next_note_id) {
-        current = noteMap.get(current.next_note_id)
-      } else {
-        current = undefined
+      for (const nextId of current.next_note_ids) {
+        const nextNote = noteMap.get(nextId)
+        if (nextNote && !visited.has(nextNote.id)) {
+          queue.push(nextNote)
+        }
       }
     }
 
@@ -56,17 +62,17 @@ export function buildNoteChains(notes: Note[]): NoteChain[] {
     }
   }
 
-  // 1. 通常のヘッド（非参照ノード）からチェーンを構築
+  // 1. 通常のヘッド（表示対象内で非参照のノード）から連結群を構築
   for (const note of notes) {
-    if (!referencedIds.has(note.id) && !globalVisited.has(note.id)) {
-      collectChainFromHead(note)
+    if (!referencedIds.has(note.id)) {
+      collectDagFromHead(note)
     }
   }
 
-  // 2. 万が一表示対象内に閉路（全ノードが相互参照）が存在する場合のフォールバック
+  // 2. 万が一表示対象内に閉路のみが残った場合のフォールバック
   for (const note of notes) {
-    if (!globalVisited.has(note.id)) {
-      collectChainFromHead(note)
+    if (!placedAsHeadOrDescendant.has(note.id)) {
+      collectDagFromHead(note)
     }
   }
 
@@ -82,26 +88,27 @@ export function buildNoteChains(notes: Note[]): NoteChain[] {
 }
 
 /**
- * 付箋 targetNoteId の next_note_id を選択する際、循環参照を防ぐために
+ * 付箋 targetNoteId の next_note_ids を選択する際、循環参照を防ぐために
  * 選択肢から除外すべき付箋ID集合を返す。
  * - targetNoteId 自身
- * - targetNoteId から next_note_id を逆向き（上流）に辿って到達可能なすべての先祖付箋
+ * - targetNoteId から next_note_ids を逆向き（上流）に辿って到達可能なすべての先祖付箋
  */
 export function getExcludedNextNoteIds(
   targetNoteId: string,
-  allNotes: Pick<Note, 'id' | 'next_note_id'>[],
+  allNotes: Pick<Note, 'id' | 'next_note_ids'>[],
 ): Set<string> {
   const excluded = new Set<string>([targetNoteId])
 
-  // next_note_id -> それを参照している親付箋ID配列 の逆引きマップを構築
+  // nextId -> それを参照している親付箋ID配列 の逆引きマップを構築
   const parentsMap = new Map<string, string[]>()
   for (const note of allNotes) {
-    if (!note.next_note_id) continue
-    const list = parentsMap.get(note.next_note_id)
-    if (list) {
-      list.push(note.id)
-    } else {
-      parentsMap.set(note.next_note_id, [note.id])
+    for (const nextId of note.next_note_ids) {
+      const list = parentsMap.get(nextId)
+      if (list) {
+        list.push(note.id)
+      } else {
+        parentsMap.set(nextId, [note.id])
+      }
     }
   }
 
@@ -123,14 +130,56 @@ export function getExcludedNextNoteIds(
 }
 
 /**
- * sourceNoteId の next_note_id を candidateNextId に設定したとき、
- * 循環参照が発生するかどうかを判定する。
+ * sourceNoteId の next_note_ids を candidateNextIds に設定したとき、
+ * いずれかのリンクで循環参照が発生するかどうかを判定する。
  */
 export function wouldCreateCycle(
   sourceNoteId: string,
-  candidateNextId: string | null,
-  allNotes: Pick<Note, 'id' | 'next_note_id'>[],
+  candidateNextIds: string[],
+  allNotes: Pick<Note, 'id' | 'next_note_ids'>[],
 ): boolean {
-  if (!candidateNextId) return false
-  return getExcludedNextNoteIds(sourceNoteId, allNotes).has(candidateNextId)
+  if (candidateNextIds.length === 0) return false
+  const excluded = getExcludedNextNoteIds(sourceNoteId, allNotes)
+  return candidateNextIds.some((id) => excluded.has(id))
+}
+
+/**
+ * 中間付箋 deletedId を削除する際、deletedId を参照していた親付箋の next_note_ids から
+ * deletedId を取り除き、deletedId が持っていた next_note_ids を重複なくマージして繋ぎ直す。
+ */
+export function relinkNotesOnDelete<
+  T extends { id: string; next_note_ids: string[]; updated_at: string },
+>(notes: T[], deletedId: string, now: string): T[] {
+  const target = notes.find((n) => n.id === deletedId)
+  if (!target) return notes
+
+  const inheritedIds = target.next_note_ids.filter((id) => id !== deletedId)
+
+  return notes
+    .filter((n) => n.id !== deletedId)
+    .map((n) => {
+      if (!n.next_note_ids.includes(deletedId)) return n
+      const merged: string[] = []
+      const seen = new Set<string>([n.id])
+
+      for (const id of n.next_note_ids) {
+        if (id === deletedId) {
+          for (const childId of inheritedIds) {
+            if (!seen.has(childId)) {
+              seen.add(childId)
+              merged.push(childId)
+            }
+          }
+        } else if (!seen.has(id)) {
+          seen.add(id)
+          merged.push(id)
+        }
+      }
+
+      return {
+        ...n,
+        next_note_ids: merged,
+        updated_at: now,
+      }
+    })
 }

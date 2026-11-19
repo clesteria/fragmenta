@@ -1,4 +1,8 @@
-import { wouldCreateCycle } from '../domain'
+import {
+  relinkNotesOnDelete,
+  validateNoteContent,
+  wouldCreateCycle,
+} from '../domain'
 import type { CreateNoteInput, Note, Tag, UpdateNoteInput } from '../types'
 import type { NoteRepository } from './noteRepository'
 import { SAMPLE_NOTES, SAMPLE_TAGS } from './sampleData'
@@ -10,14 +14,25 @@ const LOCAL_USER_ID = 'local-user'
 interface StoredNote {
   id: string
   user_id: string
-  next_note_id: string | null
-  title: string
+  next_note_ids: string[]
   content: string
   color: Note['color']
   is_pinned: boolean
   created_at: string
   updated_at: string
   tagIds: string[]
+}
+
+function deduplicateIds(ids: string[]): string[] {
+  const seen = new Set<string>()
+  const result: string[] = []
+  for (const id of ids) {
+    if (id && !seen.has(id)) {
+      seen.add(id)
+      result.push(id)
+    }
+  }
+  return result
 }
 
 /**
@@ -30,8 +45,7 @@ export class LocalNoteRepository implements NoteRepository {
       const initialNotes: StoredNote[] = SAMPLE_NOTES.map((n) => ({
         id: n.id,
         user_id: n.user_id,
-        next_note_id: n.next_note_id,
-        title: n.title,
+        next_note_ids: [...n.next_note_ids],
         content: n.content,
         color: n.color,
         is_pinned: n.is_pinned,
@@ -106,8 +120,7 @@ export class LocalNoteRepository implements NoteRepository {
     return storedNotes.map((sn) => ({
       id: sn.id,
       user_id: sn.user_id,
-      next_note_id: sn.next_note_id,
-      title: sn.title,
+      next_note_ids: Array.isArray(sn.next_note_ids) ? sn.next_note_ids : [],
       content: sn.content,
       color: sn.color,
       is_pinned: sn.is_pinned,
@@ -144,15 +157,16 @@ export class LocalNoteRepository implements NoteRepository {
   }
 
   async createNote(input: CreateNoteInput): Promise<Note> {
+    validateNoteContent(input.content)
     const now = new Date().toISOString()
     const tagIds = this.resolveTagIds(input.tagNames)
     const storedNotes = this.readStoredNotes()
+    const nextIds = deduplicateIds(input.next_note_ids ?? [])
 
     const newNote: StoredNote = {
       id: crypto.randomUUID(),
       user_id: LOCAL_USER_ID,
-      next_note_id: input.next_note_id ?? null,
-      title: input.title ?? '',
+      next_note_ids: nextIds,
       content: input.content,
       color: input.color ?? 'default',
       is_pinned: input.is_pinned ?? false,
@@ -168,7 +182,54 @@ export class LocalNoteRepository implements NoteRepository {
     return this.hydrateNotes([newNote], allTags)[0]
   }
 
+  /**
+   * 新規ノートを作成し、同時に親ノート parentId の next_note_ids へ新規ノート ID を追加する。
+   */
+  async createLinkedNote(
+    parentId: string,
+    input: CreateNoteInput,
+  ): Promise<Note> {
+    validateNoteContent(input.content)
+    const storedNotes = this.readStoredNotes()
+    const parentIndex = storedNotes.findIndex((n) => n.id === parentId)
+    if (parentIndex === -1) {
+      throw new Error(`親付箋が見つかりません: ${parentId}`)
+    }
+
+    const now = new Date().toISOString()
+    const tagIds = this.resolveTagIds(input.tagNames)
+    const newId = crypto.randomUUID()
+
+    const newNote: StoredNote = {
+      id: newId,
+      user_id: LOCAL_USER_ID,
+      next_note_ids: deduplicateIds(input.next_note_ids ?? []),
+      content: input.content,
+      color: input.color ?? 'default',
+      is_pinned: input.is_pinned ?? false,
+      created_at: now,
+      updated_at: now,
+      tagIds,
+    }
+
+    const parent = storedNotes[parentIndex]
+    storedNotes[parentIndex] = {
+      ...parent,
+      next_note_ids: deduplicateIds([...parent.next_note_ids, newId]),
+      updated_at: now,
+    }
+    storedNotes.unshift(newNote)
+    this.writeStoredNotes(storedNotes)
+
+    const allTags = this.readTags()
+    return this.hydrateNotes([newNote], allTags)[0]
+  }
+
   async updateNote(id: string, input: UpdateNoteInput): Promise<Note> {
+    if (input.content !== undefined) {
+      validateNoteContent(input.content)
+    }
+
     const storedNotes = this.readStoredNotes()
     const index = storedNotes.findIndex((n) => n.id === id)
     if (index === -1) {
@@ -176,9 +237,14 @@ export class LocalNoteRepository implements NoteRepository {
     }
 
     const existing = storedNotes[index]
+    const nextIds =
+      input.next_note_ids !== undefined
+        ? deduplicateIds(input.next_note_ids)
+        : existing.next_note_ids
+
     if (
-      input.next_note_id !== undefined &&
-      wouldCreateCycle(id, input.next_note_id, storedNotes)
+      input.next_note_ids !== undefined &&
+      wouldCreateCycle(id, nextIds, storedNotes)
     ) {
       throw new Error('循環参照となるため、この付箋を続きに設定できません')
     }
@@ -190,15 +256,11 @@ export class LocalNoteRepository implements NoteRepository {
 
     const updated: StoredNote = {
       ...existing,
-      title: input.title !== undefined ? input.title : existing.title,
       content: input.content !== undefined ? input.content : existing.content,
       color: input.color !== undefined ? input.color : existing.color,
       is_pinned:
         input.is_pinned !== undefined ? input.is_pinned : existing.is_pinned,
-      next_note_id:
-        input.next_note_id !== undefined
-          ? input.next_note_id
-          : existing.next_note_id,
+      next_note_ids: nextIds,
       updated_at: new Date().toISOString(),
       tagIds: nextTagIds,
     }
@@ -213,23 +275,9 @@ export class LocalNoteRepository implements NoteRepository {
 
   async deleteNote(id: string): Promise<void> {
     const storedNotes = this.readStoredNotes()
-    const target = storedNotes.find((n) => n.id === id)
-    if (!target) return
-
-    const nextAfterTarget = target.next_note_id ?? null
     const now = new Date().toISOString()
-
-    // 中間付箋の削除時、参照元 A の next_note_id を削除対象 B の next_note_id（C または null）へ繋ぎ直す
-    const filtered = storedNotes
-      .filter((n) => n.id !== id)
-      .map((n) => {
-        if (n.next_note_id !== id) return n
-        return {
-          ...n,
-          next_note_id: nextAfterTarget === n.id ? null : nextAfterTarget,
-          updated_at: now,
-        }
-      })
+    const filtered = relinkNotesOnDelete(storedNotes, id, now)
+    if (filtered === storedNotes) return
 
     this.writeStoredNotes(filtered)
     this.cleanupUnusedTags(filtered)

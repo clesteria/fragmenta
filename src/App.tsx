@@ -15,6 +15,7 @@ import {
 } from './byos'
 import { BreadcrumbBar } from './components/layout/BreadcrumbBar'
 import { Sidebar } from './components/layout/Sidebar'
+import { ViewControlsFloating } from './components/layout/ViewControlsFloating'
 import { MasonryGrid } from './components/masonry/MasonryGrid'
 import { ByosSettingsModal } from './components/modal/ByosSettingsModal'
 import { NoteDetailModal } from './components/modal/NoteDetailModal'
@@ -22,7 +23,7 @@ import { buildJsonExport, createMarkdownZipBlob } from './domain'
 import { useNotes, useTheme } from './hooks'
 import { ByosNoteRepository, LocalNoteRepository } from './repositories'
 import { IndexedDbSnapshotStore } from './storage/snapshotStore'
-import type { LayoutMode } from './types'
+import type { LayoutMode, Note } from './types'
 
 function triggerDownload(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob)
@@ -40,7 +41,7 @@ function getDateStamp(): string {
 }
 
 type ModalState =
-  | { mode: 'create' }
+  | { mode: 'create'; parentNote?: Note }
   | { mode: 'edit'; noteId: string }
   | null
 
@@ -140,6 +141,7 @@ export function App() {
     clearFilters,
     syncFromRemote,
     commitCreateNote,
+    commitCreateLinkedNote,
     commitUpdateNote,
     commitDeleteNote,
     acceptRemoteConflict,
@@ -242,8 +244,6 @@ export function App() {
         untaggedOnly={untaggedOnly}
         tagFacets={tagFacets}
         searchQuery={searchQuery}
-        themePreference={preference}
-        layoutMode={layoutMode}
         isCollapsed={isSidebarCollapsed}
         isMobileOpen={isMobileSidebarOpen}
         storageMode={byosConfig.mode}
@@ -252,8 +252,6 @@ export function App() {
         isSyncing={isSyncing}
         onCloseMobile={() => setIsMobileSidebarOpen(false)}
         onToggleCollapse={() => setIsSidebarCollapsed((prev) => !prev)}
-        onToggleLayoutMode={handleToggleLayoutMode}
-        onThemeChange={setPreference}
         onSearchChange={setSearchQuery}
         onSelectAll={clearFilters}
         onSelectUntagged={selectUntagged}
@@ -268,7 +266,7 @@ export function App() {
       />
 
       {/* 右メインエリア */}
-      <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
+      <main className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
         <BreadcrumbBar
           selectedTags={selectedTags}
           untaggedOnly={untaggedOnly}
@@ -306,12 +304,22 @@ export function App() {
             />
           )}
         </div>
+
+        <ViewControlsFloating
+          layoutMode={layoutMode}
+          themePreference={preference}
+          onToggleLayoutMode={handleToggleLayoutMode}
+          onThemeChange={setPreference}
+        />
       </main>
 
       {/* 付箋作成・詳細編集モーダル */}
       {isModalOpen && (
         <NoteDetailModal
           note={modalState.mode === 'edit' ? activeNote : null}
+          parentNote={
+            modalState.mode === 'create' ? (modalState.parentNote ?? null) : null
+          }
           defaultTags={selectedTags}
           allNotes={notes}
           allTags={tags}
@@ -320,7 +328,11 @@ export function App() {
           onSelectNote={(note) =>
             setModalState({ mode: 'edit', noteId: note.id })
           }
+          onStartCreateLinkedNote={(parentNote) =>
+            setModalState({ mode: 'create', parentNote })
+          }
           onCommitCreate={commitCreateNote}
+          onCommitCreateLinked={commitCreateLinkedNote}
           onCommitUpdate={commitUpdateNote}
           onCommitDelete={commitDeleteNote}
           onAcceptRemoteConflict={acceptRemoteConflict}

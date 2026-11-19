@@ -1,3 +1,6 @@
+/** 付箋本文の最大文字数（Unicode コードポイント数） */
+export const MAX_NOTE_CONTENT_LENGTH = 200
+
 /** メインカラムの表示レイアウト */
 export type LayoutMode = 'masonry' | 'single'
 
@@ -22,8 +25,7 @@ export interface Tag {
 export interface Note {
   id: string
   user_id: string
-  next_note_id: string | null
-  title: string
+  next_note_ids: string[]
   content: string
   color: NoteColor | null
   is_pinned: boolean
@@ -38,7 +40,7 @@ export interface TagFacet {
   count: number
 }
 
-/** 連結リスト（next_note_id）で繋がれた付箋列 */
+/** 連結リスト／DAGで繋がれた付箋群（先頭要素がヘッド） */
 export type NoteChain = Note[]
 
 /** 2ホップ関連付箋の抽出結果 */
@@ -49,20 +51,18 @@ export interface RelatedNote {
 
 /** 付箋作成時の入力データ */
 export interface CreateNoteInput {
-  title?: string
   content: string
   color?: NoteColor | null
   is_pinned?: boolean
-  next_note_id?: string | null
+  next_note_ids?: string[]
   tagNames?: string[]
 }
 
 /** 付箋更新時の入力データ */
 export interface UpdateNoteInput {
-  title?: string
   content?: string
   color?: NoteColor | null
   is_pinned?: boolean
-  next_note_id?: string | null
+  next_note_ids?: string[]
   tagNames?: string[]
 }

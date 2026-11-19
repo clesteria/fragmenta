@@ -24,58 +24,84 @@ describe('LocalNoteRepository', () => {
     vi.stubGlobal('localStorage', createMemoryStorage())
   })
 
-  it('中間付箋 B を削除したとき、A.next_note_id を B.next_note_id (C) に繋ぎ直す', async () => {
+  it('中間付箋 B を削除したとき、A.next_note_ids に B の子リンクをマージして繋ぎ直す', async () => {
     const repo = new LocalNoteRepository()
-    const c = await repo.createNote({ title: 'C', content: 'note C' })
+    const c = await repo.createNote({ content: 'note C' })
+    const d = await repo.createNote({ content: 'note D' })
     const b = await repo.createNote({
-      title: 'B',
       content: 'note B',
-      next_note_id: c.id,
+      next_note_ids: [c.id, d.id],
     })
     const a = await repo.createNote({
-      title: 'A',
       content: 'note A',
-      next_note_id: b.id,
+      next_note_ids: [b.id],
     })
 
     await repo.deleteNote(b.id)
 
     const all = await repo.getAllNotes()
     const updatedA = all.find((n) => n.id === a.id)
-    expect(updatedA?.next_note_id).toBe(c.id)
+    expect(updatedA?.next_note_ids).toEqual([c.id, d.id])
     expect(all.find((n) => n.id === b.id)).toBeUndefined()
   })
 
-  it('末尾付箋を削除したとき、先行付箋の next_note_id を null にする', async () => {
+  it('末尾付箋を削除したとき、先行付箋の next_note_ids から除外する', async () => {
     const repo = new LocalNoteRepository()
-    const b = await repo.createNote({ title: 'B', content: 'note B' })
+    const b = await repo.createNote({ content: 'note B' })
     const a = await repo.createNote({
-      title: 'A',
       content: 'note A',
-      next_note_id: b.id,
+      next_note_ids: [b.id],
     })
 
     await repo.deleteNote(b.id)
 
     const all = await repo.getAllNotes()
     const updatedA = all.find((n) => n.id === a.id)
-    expect(updatedA?.next_note_id).toBeNull()
+    expect(updatedA?.next_note_ids).toEqual([])
   })
 
-  it('循環参照となる next_note_id の更新を拒否する', async () => {
+  it('循環参照となる next_note_ids の更新を拒否する', async () => {
     const repo = new LocalNoteRepository()
-    const b = await repo.createNote({ title: 'B', content: 'note B' })
+    const b = await repo.createNote({ content: 'note B' })
     const a = await repo.createNote({
-      title: 'A',
       content: 'note A',
-      next_note_id: b.id,
+      next_note_ids: [b.id],
     })
 
     await expect(
-      repo.updateNote(b.id, { next_note_id: a.id }),
+      repo.updateNote(b.id, { next_note_ids: [a.id] }),
     ).rejects.toThrow()
     await expect(
-      repo.updateNote(a.id, { next_note_id: a.id }),
+      repo.updateNote(a.id, { next_note_ids: [a.id] }),
     ).rejects.toThrow()
+  })
+
+  it('200文字を超える本文の作成・更新を拒否する', async () => {
+    const repo = new LocalNoteRepository()
+    const over = 'あ'.repeat(201)
+
+    await expect(repo.createNote({ content: over })).rejects.toThrow(/200/)
+
+    const valid = await repo.createNote({ content: 'あ'.repeat(200) })
+    await expect(
+      repo.updateNote(valid.id, { content: over }),
+    ).rejects.toThrow(/200/)
+  })
+
+  it('createLinkedNote で親の next_note_ids へ新規ノートを追加できる', async () => {
+    const repo = new LocalNoteRepository()
+    const parent = await repo.createNote({
+      content: '親ノート',
+      tagNames: ['設計'],
+    })
+
+    const child = await repo.createLinkedNote(parent.id, {
+      content: '子ノート',
+      tagNames: ['設計'],
+    })
+
+    const all = await repo.getAllNotes()
+    const updatedParent = all.find((n) => n.id === parent.id)
+    expect(updatedParent?.next_note_ids).toEqual([child.id])
   })
 })

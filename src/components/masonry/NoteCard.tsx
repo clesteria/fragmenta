@@ -1,4 +1,4 @@
-import { Link2, Lock, LockOpen, Pin } from 'lucide-react'
+import { Link2, Pin } from 'lucide-react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import type { Note } from '../../types'
@@ -10,12 +10,8 @@ interface NoteCardProps {
   onTagClick?: (tagId: string) => void
   /** 閲覧専用モード時はカードクリックによる編集モーダル起動を無効化する */
   isReadOnly?: boolean
-  /** 連結チェーンの始点カードである場合、チェーン全体の件数を渡す */
-  chainCount?: number
-  /** 連結チェーンの展開状態が固定されているか */
-  isChainLocked?: boolean
-  /** 連結チェーンの展開固定を切り替えるハンドラ */
-  onToggleChainLock?: () => void
+  /** このヘッドから連結している後続ノートの件数 */
+  linkedCount?: number
 }
 
 export function NoteCard({
@@ -23,11 +19,10 @@ export function NoteCard({
   onClick,
   onTagClick,
   isReadOnly = false,
-  chainCount,
-  isChainLocked = false,
-  onToggleChainLock,
+  linkedCount = 0,
 }: NoteCardProps) {
-  const hasChainBadge = chainCount !== undefined && chainCount > 1
+  const hasMetadataRow =
+    note.is_pinned || note.tags.length > 0 || linkedCount > 0
 
   return (
     <article
@@ -38,61 +33,19 @@ export function NoteCard({
           : 'cursor-pointer hover:-translate-y-0.5 hover:shadow-md'
       } ${getNoteColorClass(note.color)}`}
     >
-      {/* タイトル・タグ領域（付箋の背景色が反映されるエリア） */}
-      <div className="px-1.5 pt-0.5 pb-2">
-        <div className="flex items-start justify-between gap-2">
-          <div className="flex min-w-0 items-start gap-1.5">
+      {/* メタデータ領域（ピン・タグ・連結バッジ） */}
+      {hasMetadataRow && (
+        <div className="flex items-start justify-between gap-2 px-1.5 pt-0.5 pb-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-1">
             {note.is_pinned && (
               <span
                 title="ピン留め"
                 aria-label="ピン留め"
-                className="mt-0.5 shrink-0 p-0.5"
+                className="mr-0.5 inline-flex shrink-0 items-center"
               >
                 <Pin className="h-3.5 w-3.5 fill-[#c18401] text-[#c18401] dark:fill-[#e5c07b] dark:text-[#e5c07b]" />
               </span>
             )}
-            <h3 className="min-w-0 text-sm font-semibold leading-snug text-[#383a42] dark:text-[#d7dae0]">
-              {note.title || (
-                <span className="text-[#a0a1a7] dark:text-[#5c6370]">
-                  無題の付箋
-                </span>
-              )}
-            </h3>
-          </div>
-
-          {hasChainBadge && (
-            <div className="inline-flex shrink-0 items-center gap-0.5 rounded-md bg-[#fdf4df] px-1.5 py-0.5 text-[11px] font-medium text-[#986801] dark:bg-[#3b3325] dark:text-[#e5c07b]">
-              <Link2 className="h-3 w-3" />
-              <span>連結（{chainCount}）</span>
-              {onToggleChainLock && (
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    onToggleChainLock()
-                  }}
-                  title={isChainLocked ? '展開の固定を解除' : '展開を固定'}
-                  aria-label={isChainLocked ? '展開の固定を解除' : '展開を固定'}
-                  className={`ml-0.5 rounded p-0.5 transition-colors ${
-                    isChainLocked
-                      ? 'bg-[#c18401]/20 text-[#7d5300] dark:bg-[#e5c07b]/25 dark:text-[#f0d399]'
-                      : 'text-[#986801]/70 hover:bg-black/10 hover:text-[#986801] dark:text-[#e5c07b]/70 dark:hover:bg-white/10 dark:hover:text-[#e5c07b]'
-                  }`}
-                >
-                  {isChainLocked ? (
-                    <Lock className="h-3 w-3" />
-                  ) : (
-                    <LockOpen className="h-3 w-3" />
-                  )}
-                </button>
-              )}
-            </div>
-          )}
-        </div>
-
-        {/* タグ一覧（タイトルのすぐ下） */}
-        {note.tags.length > 0 && (
-          <div className="mt-1.5 flex flex-wrap gap-1">
             {note.tags.map((tag) => (
               <button
                 key={tag.id}
@@ -107,8 +60,18 @@ export function NoteCard({
               </button>
             ))}
           </div>
-        )}
-      </div>
+
+          {linkedCount > 0 && (
+            <span
+              title={`連結ノート ${linkedCount} 件`}
+              className="inline-flex shrink-0 items-center gap-1 rounded-md bg-[#fdf4df] px-1.5 py-0.5 text-[11px] font-medium text-[#986801] dark:bg-[#3b3325] dark:text-[#e5c07b]"
+            >
+              <Link2 className="h-3 w-3" />
+              <span>+{linkedCount}</span>
+            </span>
+          )}
+        </div>
+      )}
 
       {/* 本文（付箋色に左右されない固定色枠 + Markdownレンダリング） */}
       {note.content && (

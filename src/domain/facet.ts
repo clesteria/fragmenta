@@ -30,9 +30,8 @@ export function filterNotes(allNotes: Note[], options: FilterNotesOptions): Note
 
     // 検索クエリによる部分一致フィルタ
     if (normalizedQuery.length > 0) {
-      const titleMatch = note.title.toLowerCase().includes(normalizedQuery)
       const contentMatch = note.content.toLowerCase().includes(normalizedQuery)
-      if (!titleMatch && !contentMatch) return false
+      if (!contentMatch) return false
     }
 
     return true

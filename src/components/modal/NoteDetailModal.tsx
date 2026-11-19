@@ -7,6 +7,7 @@ import {
   Eye,
   Link2,
   Pin,
+  Plus,
   RefreshCw,
   Sparkles,
   Tag as TagIcon,
@@ -15,20 +16,28 @@ import {
 } from 'lucide-react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import { findRelatedNotes, getExcludedNextNoteIds } from '../../domain'
+import {
+  countNoteChars,
+  findRelatedNotes,
+  getExcludedNextNoteIds,
+  getNoteSummary,
+  sliceNoteChars,
+} from '../../domain'
 import type { TransactionResult } from '../../repositories'
-import type {
-  CreateNoteInput,
-  Note,
-  NoteColor,
-  Tag,
-  UpdateNoteInput,
+import {
+  MAX_NOTE_CONTENT_LENGTH,
+  type CreateNoteInput,
+  type Note,
+  type NoteColor,
+  type Tag,
+  type UpdateNoteInput,
 } from '../../types'
 import { NOTE_COLORS, getNoteColorClass } from '../noteColors'
 
 type PendingAction =
   | { type: 'close' }
   | { type: 'select'; note: Note }
+  | { type: 'createNext'; parentNote: Note }
   | { type: 'create' }
   | { type: 'delete' }
 
@@ -42,13 +51,22 @@ interface ConflictState {
 interface NoteDetailModalProps {
   /** null の場合は新規作成モード、Note が渡された場合は編集モード */
   note: Note | null
+  /** 「次のノートを作成する」から遷移した場合の親ノート */
+  parentNote?: Note | null
   defaultTags?: Tag[]
   allNotes: Note[]
   allTags: Tag[]
   currentRevision: string | null
   onClose: () => void
   onSelectNote: (note: Note) => void
+  onStartCreateLinkedNote: (parentNote: Note) => void
   onCommitCreate: (
+    input: CreateNoteInput,
+    baseRevision: string | null,
+    options?: { forceOverwrite?: boolean },
+  ) => Promise<TransactionResult>
+  onCommitCreateLinked: (
+    parentId: string,
     input: CreateNoteInput,
     baseRevision: string | null,
     options?: { forceOverwrite?: boolean },
@@ -73,29 +91,35 @@ interface NoteDetailModalProps {
 
 export function NoteDetailModal({
   note,
+  parentNote = null,
   defaultTags = [],
   allNotes,
   allTags,
   currentRevision,
   onClose,
   onSelectNote,
+  onStartCreateLinkedNote,
   onCommitCreate,
+  onCommitCreateLinked,
   onCommitUpdate,
   onCommitDelete,
   onAcceptRemoteConflict,
 }: NoteDetailModalProps) {
   const isCreateMode = note === null
 
-  const [title, setTitle] = useState(note?.title ?? '')
+  const initialTags = useMemo(() => {
+    if (note) return note.tags.map((t) => t.name)
+    if (parentNote) return parentNote.tags.map((t) => t.name)
+    return defaultTags.map((t) => t.name)
+  }, [note, parentNote, defaultTags])
+
   const [content, setContent] = useState(note?.content ?? '')
   const [color, setColor] = useState<NoteColor>(note?.color ?? 'default')
   const [isPinned, setIsPinned] = useState(note?.is_pinned ?? false)
-  const [nextNoteId, setNextNoteId] = useState<string | null>(
-    note?.next_note_id ?? null,
+  const [nextNoteIds, setNextNoteIds] = useState<string[]>(
+    note?.next_note_ids ?? [],
   )
-  const [tagNames, setTagNames] = useState<string[]>(
-    note ? note.tags.map((t) => t.name) : defaultTags.map((t) => t.name),
-  )
+  const [tagNames, setTagNames] = useState<string[]>(initialTags)
   const [baseRevision, setBaseRevision] = useState<string | null>(
     currentRevision,
   )
@@ -107,23 +131,25 @@ export function NoteDetailModal({
   const [txError, setTxError] = useState<string | null>(null)
   const [conflictState, setConflictState] = useState<ConflictState | null>(null)
 
-  // 表示対象付箋（または新規作成モード）が切り替わった際にフォーム状態と baseRevision を同期
+  // 表示対象付箋（または新規作成モード・親ノート）が切り替わった際にフォーム状態と baseRevision を同期
   useEffect(() => {
     if (note) {
-      setTitle(note.title)
       setContent(note.content)
       setColor(note.color ?? 'default')
       setIsPinned(note.is_pinned)
-      setNextNoteId(note.next_note_id)
+      setNextNoteIds(note.next_note_ids)
       setTagNames(note.tags.map((t) => t.name))
       setIsEditingBody(false)
     } else {
-      setTitle('')
       setContent('')
-      setColor('default')
+      setColor(parentNote?.color ?? 'default')
       setIsPinned(false)
-      setNextNoteId(null)
-      setTagNames(defaultTags.map((t) => t.name))
+      setNextNoteIds([])
+      setTagNames(
+        parentNote
+          ? parentNote.tags.map((t) => t.name)
+          : defaultTags.map((t) => t.name),
+      )
       setIsEditingBody(true)
     }
     setBaseRevision(currentRevision)
@@ -131,9 +157,11 @@ export function NoteDetailModal({
     setNextSearch('')
     setTxError(null)
     setConflictState(null)
-    // note.id と isCreateMode が切り替わったタイミングで初期化する
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [note?.id, isCreateMode])
+  }, [note?.id, isCreateMode, parentNote?.id])
+
+  const charCount = useMemo(() => countNoteChars(content), [content])
+  const isOverLimit = charCount > MAX_NOTE_CONTENT_LENGTH
 
   const isDirty = useMemo(() => {
     if (!note) return false
@@ -142,16 +170,18 @@ export function NoteDetailModal({
     const tagsChanged =
       origTags.length !== tagNames.length ||
       origTags.some((t, idx) => t !== tagNames[idx])
+    const nextChanged =
+      note.next_note_ids.length !== nextNoteIds.length ||
+      note.next_note_ids.some((id, idx) => id !== nextNoteIds[idx])
 
     return (
-      title !== note.title ||
       content !== note.content ||
       color !== origColor ||
       isPinned !== note.is_pinned ||
-      nextNoteId !== note.next_note_id ||
+      nextChanged ||
       tagsChanged
     )
-  }, [note, title, content, color, isPinned, nextNoteId, tagNames])
+  }, [note, content, color, isPinned, nextNoteIds, tagNames])
 
   const runPendingAction = useCallback(
     async (action: PendingAction, forceOverwrite = false) => {
@@ -159,24 +189,32 @@ export function NoteDetailModal({
       setConflictState(null)
 
       if (action.type === 'create') {
-        if (!title.trim() && !content.trim()) {
+        const trimmed = content.trim()
+        if (!trimmed) {
           onClose()
+          return
+        }
+        if (countNoteChars(trimmed) > MAX_NOTE_CONTENT_LENGTH) {
+          setTxError(
+            `本文は ${MAX_NOTE_CONTENT_LENGTH} 文字以内で入力してください`,
+          )
           return
         }
         setIsSaving(true)
         try {
-          const result = await onCommitCreate(
-            {
-              title: title.trim(),
-              content: content.trim(),
-              color,
-              is_pinned: isPinned,
-              next_note_id: nextNoteId,
-              tagNames,
-            },
-            baseRevision,
-            { forceOverwrite },
-          )
+          const input: CreateNoteInput = {
+            content: trimmed,
+            color,
+            is_pinned: isPinned,
+            next_note_ids: nextNoteIds,
+            tagNames,
+          }
+          const result = parentNote
+            ? await onCommitCreateLinked(parentNote.id, input, baseRevision, {
+                forceOverwrite,
+              })
+            : await onCommitCreate(input, baseRevision, { forceOverwrite })
+
           if (result.status === 'conflict') {
             setConflictState({
               remoteNotes: result.remoteNotes,
@@ -224,18 +262,23 @@ export function NoteDetailModal({
         return
       }
 
-      // close または select（編集モードの Dirty チェック＆保存）
+      // close / select / createNext（編集モードの Dirty チェック＆保存）
       if (note && isDirty) {
+        if (countNoteChars(content) > MAX_NOTE_CONTENT_LENGTH) {
+          setTxError(
+            `本文は ${MAX_NOTE_CONTENT_LENGTH} 文字以内で入力してください`,
+          )
+          return
+        }
         setIsSaving(true)
         try {
           const result = await onCommitUpdate(
             note.id,
             {
-              title,
               content,
               color,
               is_pinned: isPinned,
-              next_note_id: nextNoteId,
+              next_note_ids: nextNoteIds,
               tagNames,
             },
             baseRevision,
@@ -250,6 +293,12 @@ export function NoteDetailModal({
             })
             return
           }
+          if (action.type === 'createNext') {
+            const updatedParent =
+              result.notes.find((n) => n.id === note.id) ?? action.parentNote
+            onStartCreateLinkedNote(updatedParent)
+            return
+          }
         } catch (e) {
           setTxError(
             e instanceof Error ? e.message : '変更の保存に失敗しました',
@@ -262,23 +311,27 @@ export function NoteDetailModal({
 
       if (action.type === 'close') {
         onClose()
-      } else {
+      } else if (action.type === 'select') {
         onSelectNote(action.note)
+      } else if (action.type === 'createNext') {
+        onStartCreateLinkedNote(action.parentNote)
       }
     },
     [
       note,
+      parentNote,
       isDirty,
-      title,
       content,
       color,
       isPinned,
-      nextNoteId,
+      nextNoteIds,
       tagNames,
       baseRevision,
       onClose,
       onSelectNote,
+      onStartCreateLinkedNote,
       onCommitCreate,
+      onCommitCreateLinked,
       onCommitUpdate,
       onCommitDelete,
     ],
@@ -301,7 +354,12 @@ export function NoteDetailModal({
     [isSaving, runPendingAction],
   )
 
-  // Escapeキーで閉じる（編集中かつDirtyならトランザクション実行）
+  const attemptCreateNextNote = useCallback(() => {
+    if (isSaving || !note) return
+    void runPendingAction({ type: 'createNext', parentNote: note })
+  }, [isSaving, note, runPendingAction])
+
+  // Escapeキーで閉じる
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -313,32 +371,35 @@ export function NoteDetailModal({
   }, [attemptClose])
 
   // 前後の連結付箋（編集モード時）
-  const prevNote = useMemo(
-    () => (note ? allNotes.find((n) => n.next_note_id === note.id) ?? null : null),
+  const prevNotes = useMemo(
+    () =>
+      note
+        ? allNotes.filter((n) => n.next_note_ids.includes(note.id))
+        : [],
     [allNotes, note],
   )
-  const nextNote = useMemo(
-    () => (nextNoteId ? allNotes.find((n) => n.id === nextNoteId) ?? null : null),
-    [allNotes, nextNoteId],
-  )
+  const nextNotes = useMemo(() => {
+    const map = new Map(allNotes.map((n) => [n.id, n]))
+    return nextNoteIds
+      .map((id) => map.get(id))
+      .filter((n): n is Note => n !== undefined)
+  }, [allNotes, nextNoteIds])
 
-  // Next付箋の選択肢（循環参照となる自身・先祖付箋を除外、検索フィルタ対応）
+  // リンク追加候補（循環参照・既にリンク済みを除外）
   const excludedNextIds = useMemo(
     () => (note ? getExcludedNextNoteIds(note.id, allNotes) : new Set<string>()),
     [note, allNotes],
   )
 
   const nextCandidates = useMemo(() => {
+    const selectedSet = new Set(nextNoteIds)
     const q = nextSearch.trim().toLowerCase()
     return allNotes.filter((n) => {
-      if (excludedNextIds.has(n.id)) return false
+      if (excludedNextIds.has(n.id) || selectedSet.has(n.id)) return false
       if (!q) return true
-      return (
-        n.title.toLowerCase().includes(q) ||
-        n.content.toLowerCase().includes(q)
-      )
+      return n.content.toLowerCase().includes(q)
     })
-  }, [allNotes, excludedNextIds, nextSearch])
+  }, [allNotes, excludedNextIds, nextNoteIds, nextSearch])
 
   // 2ホップ関連付箋（編集モード時）
   const relatedNotes = useMemo(
@@ -356,6 +417,10 @@ export function NoteDetailModal({
         !tagNames.some((n) => n.toLowerCase() === t.name.toLowerCase()),
     )
   }, [allTags, tagInput, tagNames])
+
+  const handleContentChange = (value: string) => {
+    setContent(sliceNoteChars(value, MAX_NOTE_CONTENT_LENGTH))
+  }
 
   const handleTogglePin = () => {
     setIsPinned((prev) => !prev)
@@ -380,8 +445,13 @@ export function NoteDetailModal({
     setTagNames((prev) => prev.filter((t) => t !== name))
   }
 
-  const handleNextNoteChange = (newNextId: string) => {
-    setNextNoteId(newNextId === '' ? null : newNextId)
+  const handleAddNextNote = (nextId: string) => {
+    if (!nextId || nextNoteIds.includes(nextId)) return
+    setNextNoteIds((prev) => [...prev, nextId])
+  }
+
+  const handleRemoveNextNote = (nextId: string) => {
+    setNextNoteIds((prev) => prev.filter((id) => id !== nextId))
   }
 
   const handleCreateSubmit = () => {
@@ -410,11 +480,10 @@ export function NoteDetailModal({
           onClose()
           return
         }
-        setTitle(refreshed.title)
         setContent(refreshed.content)
         setColor(refreshed.color ?? 'default')
         setIsPinned(refreshed.is_pinned)
-        setNextNoteId(refreshed.next_note_id)
+        setNextNoteIds(refreshed.next_note_ids)
         setTagNames(refreshed.tags.map((t) => t.name))
       }
     } catch (e) {
@@ -433,162 +502,174 @@ export function NoteDetailModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 px-2 pt-2 pb-0 backdrop-blur-[1px] sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 overflow-y-auto bg-black/50 p-2 backdrop-blur-[1px] sm:p-6"
       onClick={attemptClose}
     >
-      <div
-        className={`flex h-full w-full max-w-3xl flex-col overflow-hidden rounded-t-2xl border shadow-2xl sm:h-auto sm:max-h-[90vh] sm:rounded-2xl ${getNoteColorClass(
-          color,
-        )}`}
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* ヘッダー */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-black/10 px-4 py-3 sm:px-5 dark:border-white/10">
-          <div className="flex flex-wrap items-center gap-2">
-            {/* ピン留めトグル */}
-            <button
-              type="button"
-              onClick={handleTogglePin}
-              title={isPinned ? 'ピン留め解除' : 'ピン留め'}
-              className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium transition-colors ${
-                isPinned
-                  ? 'bg-[#fdf4df] text-[#986801] dark:bg-[#4a3e28] dark:text-[#e5c07b]'
-                  : 'text-[#696c77] hover:bg-black/6 dark:text-[#9da5b4] dark:hover:bg-white/10'
-              }`}
-            >
-              <Pin
-                className={`h-3.5 w-3.5 ${
-                  isPinned ? 'fill-[#c18401] dark:fill-[#e5c07b]' : ''
-                }`}
-              />
-              <span>{isPinned ? 'ピン留め中' : 'ピン留め'}</span>
-            </button>
-
-            {/* 背景色パレット */}
-            <div className="ml-1 flex items-center gap-1.5 sm:ml-2">
-              {NOTE_COLORS.map((c) => (
-                <button
-                  key={c.id}
-                  type="button"
-                  onClick={() => handleColorChange(c.id)}
-                  title={c.label}
-                  className={`h-5 w-5 rounded-full border transition-transform ${c.swatchClass} ${
-                    color === c.id
-                      ? 'scale-110 ring-2 ring-[#4078f2] dark:ring-[#61afef]'
-                      : ''
-                  }`}
-                />
-              ))}
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            {isSaving && (
-              <span className="inline-flex items-center gap-1 text-xs text-[#696c77] dark:text-[#7f848e]">
-                <RefreshCw className="h-3 w-3 animate-spin" />
-                同期中...
-              </span>
-            )}
-            {!isCreateMode && isDirty && !isSaving && (
+      <div className="mx-auto flex min-h-full w-full max-w-3xl flex-col items-center justify-center gap-4 py-2">
+        {/* モーダル本体 */}
+        <div
+          className={`flex w-full flex-col overflow-hidden rounded-2xl border shadow-2xl ${getNoteColorClass(
+            color,
+          )}`}
+          onClick={(e) => e.stopPropagation()}
+        >
+          {/* ヘッダー */}
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-black/10 px-4 py-3 sm:px-5 dark:border-white/10">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                onClick={attemptClose}
-                className="rounded-lg bg-[#4078f2] px-2.5 py-1 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#3265d6] dark:bg-[#61afef] dark:text-[#21252b] dark:hover:bg-[#74b9f2]"
+                onClick={handleTogglePin}
+                title={isPinned ? 'ピン留め解除' : 'ピン留め'}
+                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium transition-colors ${
+                  isPinned
+                    ? 'bg-[#fdf4df] text-[#986801] dark:bg-[#4a3e28] dark:text-[#e5c07b]'
+                    : 'text-[#696c77] hover:bg-black/6 dark:text-[#9da5b4] dark:hover:bg-white/10'
+                }`}
               >
-                保存して閉じる
+                <Pin
+                  className={`h-3.5 w-3.5 ${
+                    isPinned ? 'fill-[#c18401] dark:fill-[#e5c07b]' : ''
+                  }`}
+                />
+                <span>{isPinned ? 'ピン留め中' : 'ピン留め'}</span>
               </button>
-            )}
-            {!isCreateMode && (
+
+              {/* 背景色パレット */}
+              <div className="ml-1 flex items-center gap-1.5 sm:ml-2">
+                {NOTE_COLORS.map((c) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => handleColorChange(c.id)}
+                    title={c.label}
+                    className={`h-5 w-5 rounded-full border transition-transform ${c.swatchClass} ${
+                      color === c.id
+                        ? 'scale-110 ring-2 ring-[#4078f2] dark:ring-[#61afef]'
+                        : ''
+                    }`}
+                  />
+                ))}
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              {isSaving && (
+                <span className="inline-flex items-center gap-1 text-xs text-[#696c77] dark:text-[#7f848e]">
+                  <RefreshCw className="h-3 w-3 animate-spin" />
+                  同期中...
+                </span>
+              )}
+              {!isCreateMode && isDirty && !isSaving && (
+                <button
+                  type="button"
+                  onClick={attemptClose}
+                  className="rounded-lg bg-[#4078f2] px-2.5 py-1 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#3265d6] dark:bg-[#61afef] dark:text-[#21252b] dark:hover:bg-[#74b9f2]"
+                >
+                  保存して閉じる
+                </button>
+              )}
+              {!isCreateMode && (
+                <button
+                  type="button"
+                  disabled={isSaving}
+                  onClick={handleDelete}
+                  title="付箋を削除"
+                  className="rounded-lg p-1.5 text-[#696c77] transition-colors hover:bg-rose-500/15 hover:text-rose-600 disabled:opacity-45 dark:text-[#9da5b4] dark:hover:text-[#e06c75]"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              )}
               <button
                 type="button"
                 disabled={isSaving}
-                onClick={handleDelete}
-                title="付箋を削除"
-                className="rounded-lg p-1.5 text-[#696c77] transition-colors hover:bg-rose-500/15 hover:text-rose-600 disabled:opacity-45 dark:text-[#9da5b4] dark:hover:text-[#e06c75]"
+                onClick={attemptClose}
+                title="閉じる"
+                className="rounded-lg p-1.5 text-[#696c77] transition-colors hover:bg-black/8 hover:text-[#383a42] disabled:opacity-45 dark:text-[#9da5b4] dark:hover:bg-white/10 dark:hover:text-[#d7dae0]"
               >
-                <Trash2 className="h-4 w-4" />
+                <X className="h-4 w-4" />
               </button>
-            )}
-            <button
-              type="button"
-              disabled={isSaving}
-              onClick={attemptClose}
-              title="閉じる"
-              className="rounded-lg p-1.5 text-[#696c77] transition-colors hover:bg-black/8 hover:text-[#383a42] disabled:opacity-45 dark:text-[#9da5b4] dark:hover:bg-white/10 dark:hover:text-[#d7dae0]"
-            >
-              <X className="h-4 w-4" />
-            </button>
+            </div>
           </div>
-        </div>
 
-        {/* 競合・同期エラー通知バナー */}
-        {conflictState && (
-          <div className="border-b border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-900 sm:px-6 dark:border-[#6e5a33] dark:bg-[#3b3325] dark:text-[#e5c07b]">
-            <div className="flex items-start gap-2">
-              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-              <div className="min-w-0 flex-1">
-                <p className="font-semibold">
-                  他の端末やブラウザでデータが更新されています
-                </p>
-                <p className="mt-0.5 opacity-90">
-                  最新のデータを読み込んで編集内容を破棄するか、この編集内容で上書きするかを選択してください。
-                </p>
-                <div className="mt-2 flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    disabled={isSaving}
-                    onClick={() => void handleResolveAcceptRemote()}
-                    className="rounded-md border border-amber-400 bg-white px-2.5 py-1 font-medium text-amber-900 hover:bg-amber-100 disabled:opacity-50 dark:border-[#e5c07b]/50 dark:bg-[#21252b] dark:text-[#e5c07b] dark:hover:bg-[#2c313c]"
-                  >
-                    最新を読み込む（編集を破棄）
-                  </button>
-                  <button
-                    type="button"
-                    disabled={isSaving}
-                    onClick={handleResolveForceOverwrite}
-                    className="rounded-md bg-amber-600 px-2.5 py-1 font-semibold text-white hover:bg-amber-700 disabled:opacity-50 dark:bg-[#e5c07b] dark:text-[#21252b] dark:hover:bg-[#ebd09a]"
-                  >
-                    この内容で上書きする
-                  </button>
+          {/* 連続作成時の親ノート案内 */}
+          {isCreateMode && parentNote && (
+            <div className="border-b border-[#c18401]/30 bg-[#fdf4df]/70 px-4 py-2 text-xs text-[#986801] sm:px-6 dark:border-[#e5c07b]/25 dark:bg-[#3b3325]/70 dark:text-[#e5c07b]">
+              <span className="font-medium">連結先として作成: </span>
+              <span>
+                「{getNoteSummary(parentNote.content, 30) || parentNote.id}」
+              </span>
+            </div>
+          )}
+
+          {/* 競合・同期エラー通知バナー */}
+          {conflictState && (
+            <div className="border-b border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-900 sm:px-6 dark:border-[#6e5a33] dark:bg-[#3b3325] dark:text-[#e5c07b]">
+              <div className="flex items-start gap-2">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                <div className="min-w-0 flex-1">
+                  <p className="font-semibold">
+                    他の端末やブラウザでデータが更新されています
+                  </p>
+                  <p className="mt-0.5 opacity-90">
+                    最新のデータを読み込んで編集内容を破棄するか、この編集内容で上書きするかを選択してください。
+                  </p>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      disabled={isSaving}
+                      onClick={() => void handleResolveAcceptRemote()}
+                      className="rounded-md border border-amber-400 bg-white px-2.5 py-1 font-medium text-amber-900 hover:bg-amber-100 disabled:opacity-50 dark:border-[#e5c07b]/50 dark:bg-[#21252b] dark:text-[#e5c07b] dark:hover:bg-[#2c313c]"
+                    >
+                      最新を読み込む（編集を破棄）
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isSaving}
+                      onClick={handleResolveForceOverwrite}
+                      className="rounded-md bg-amber-600 px-2.5 py-1 font-semibold text-white hover:bg-amber-700 disabled:opacity-50 dark:bg-[#e5c07b] dark:text-[#21252b] dark:hover:bg-[#ebd09a]"
+                    >
+                      この内容で上書きする
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
-          </div>
-        )}
+          )}
 
-        {txError && (
-          <div className="border-b border-rose-300 bg-rose-50 px-4 py-2.5 text-xs text-rose-800 sm:px-6 dark:border-[#6e424a] dark:bg-[#3f292e] dark:text-[#e06c75]">
-            <div className="flex items-center justify-between gap-2">
-              <span>{txError}</span>
-              <button
-                type="button"
-                onClick={() => setTxError(null)}
-                className="rounded px-1.5 py-0.5 font-medium hover:bg-black/8 dark:hover:bg-white/10"
-              >
-                閉じる
-              </button>
+          {txError && (
+            <div className="border-b border-rose-300 bg-rose-50 px-4 py-2.5 text-xs text-rose-800 sm:px-6 dark:border-[#6e424a] dark:bg-[#3f292e] dark:text-[#e06c75]">
+              <div className="flex items-center justify-between gap-2">
+                <span>{txError}</span>
+                <button
+                  type="button"
+                  onClick={() => setTxError(null)}
+                  className="rounded px-1.5 py-0.5 font-medium hover:bg-black/8 dark:hover:bg-white/10"
+                >
+                  閉じる
+                </button>
+              </div>
             </div>
-          </div>
-        )}
+          )}
 
-        {/* スクロール可能なボディ＋メタデータ＋関連付箋 */}
-        <div className="flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">
-          {/* タイトル入力 */}
-          <input
-            type="text"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            placeholder="タイトル（任意）"
-            className="w-full bg-transparent text-xl font-bold text-[#383a42] placeholder:text-[#a0a1a7] focus:outline-none dark:text-[#d7dae0] dark:placeholder:text-[#5c6370]"
-          />
-
-          {/* 本文（閲覧モード / 編集モード切替） */}
-          <div className="mt-3">
-            <div className="mb-1.5 flex items-center justify-between">
-              <span className="text-xs font-medium text-[#696c77] dark:text-[#7f848e]">
-                本文（Markdown）
-              </span>
-              <div className="flex items-center gap-2">
+          {/* ボディ＋メタデータ */}
+          <div className="px-4 py-4 sm:px-6 sm:py-5">
+            {/* 本文（閲覧モード / 編集モード切替） */}
+            <div>
+              <div className="mb-1.5 flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-medium text-[#696c77] dark:text-[#7f848e]">
+                    本文（Markdown）
+                  </span>
+                  <span
+                    className={`text-xs font-medium ${
+                      isOverLimit
+                        ? 'text-rose-600 dark:text-[#e06c75]'
+                        : 'text-[#a0a1a7] dark:text-[#5c6370]'
+                    }`}
+                  >
+                    {charCount} / {MAX_NOTE_CONTENT_LENGTH}
+                  </span>
+                </div>
                 <button
                   type="button"
                   onClick={() => setIsEditingBody((v) => !v)}
@@ -607,225 +688,287 @@ export function NoteDetailModal({
                   )}
                 </button>
               </div>
+
+              {isEditingBody ? (
+                <textarea
+                  value={content}
+                  onChange={(e) => handleContentChange(e.target.value)}
+                  rows={6}
+                  autoFocus={isCreateMode}
+                  placeholder="Markdown で本文を入力（200文字以内）..."
+                  className="w-full resize-y rounded-xl border border-[#dbdbdc] bg-white/90 p-3 text-sm leading-relaxed text-[#383a42] placeholder:text-[#a0a1a7] focus:border-[#4078f2] focus:ring-2 focus:ring-[#4078f2]/20 focus:outline-none dark:border-[#3e4451] dark:bg-[#21252b] dark:text-[#abb2bf] dark:placeholder:text-[#5c6370] dark:focus:border-[#61afef] dark:focus:ring-[#61afef]/20"
+                />
+              ) : (
+                <div
+                  onClick={() => setIsEditingBody(true)}
+                  title="クリックして編集"
+                  className="markdown-body min-h-[100px] cursor-text rounded-xl border border-black/8 bg-white/90 p-3.5 text-[#383a42] transition-colors hover:border-black/20 dark:border-white/10 dark:bg-[#21252b] dark:text-[#abb2bf] dark:hover:border-white/20"
+                >
+                  {content ? (
+                    <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                      {content}
+                    </ReactMarkdown>
+                  ) : (
+                    <span className="text-sm text-[#a0a1a7] dark:text-[#5c6370]">
+                      本文なし（クリックして入力）
+                    </span>
+                  )}
+                </div>
+              )}
             </div>
 
-            {isEditingBody ? (
-              <textarea
-                autoFocus
-                rows={7}
-                value={content}
-                onChange={(e) => setContent(e.target.value)}
-                placeholder="Markdownで設定を記述..."
-                className="w-full resize-y rounded-xl border border-[#dbdbdc] bg-white p-3.5 text-sm leading-relaxed text-[#383a42] placeholder:text-[#a0a1a7] focus:border-[#4078f2] focus:outline-none dark:border-[#3e4451] dark:bg-[#21252b] dark:text-[#abb2bf] dark:placeholder:text-[#5c6370] dark:focus:border-[#61afef]"
-              />
-            ) : (
-              <div
-                onClick={() => setIsEditingBody(true)}
-                className="markdown-body min-h-[110px] cursor-text rounded-xl border border-black/10 bg-white/95 p-3.5 text-[#383a42] transition-colors hover:border-[#4078f2]/50 dark:border-white/10 dark:bg-[#21252b]/95 dark:text-[#abb2bf] dark:hover:border-[#61afef]/50"
-              >
-                {content.trim() ? (
-                  <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                    {content}
-                  </ReactMarkdown>
-                ) : (
-                  <p className="text-sm text-[#a0a1a7] dark:text-[#5c6370]">
-                    クリックして本文を入力...
-                  </p>
-                )}
-              </div>
-            )}
-          </div>
-
-          {/* メタデータ設定領域 */}
-          <div className="mt-6 space-y-4 border-t border-black/10 pt-4 dark:border-white/10">
-            {/* タグ編集 */}
-            <div>
-              <div className="mb-1.5 text-xs font-semibold text-[#696c77] dark:text-[#9da5b4]">
-                タグ
-              </div>
-              <div className="space-y-2">
-                {/* 1段目: タグ入力欄 */}
-                <div className="relative w-full sm:w-56">
-                  <div className="flex items-center gap-1.5 rounded-lg border border-[#dbdbdc] bg-white/80 px-2.5 py-1.5 dark:border-[#3e4451] dark:bg-[#21252b]/80">
-                    <TagIcon className="h-3.5 w-3.5 shrink-0 text-[#a0a1a7] dark:text-[#5c6370]" />
-                    <input
-                      type="text"
-                      value={tagInput}
-                      onChange={(e) => setTagInput(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (
-                          e.key === 'Enter' &&
-                          !e.nativeEvent.isComposing &&
-                          e.keyCode !== 229
-                        ) {
-                          e.preventDefault()
-                          handleAddTag(tagInput)
-                        }
-                      }}
-                      placeholder="タグを追加..."
-                      className="w-full bg-transparent text-xs text-[#383a42] placeholder:text-[#a0a1a7] focus:outline-none dark:text-[#abb2bf] dark:placeholder:text-[#5c6370]"
-                    />
+            {/* メタデータ設定領域 */}
+            <div className="mt-5 space-y-4 border-t border-black/10 pt-4 dark:border-white/10">
+              {/* タグ編集 */}
+              <div>
+                <div className="mb-1.5 text-xs font-semibold text-[#696c77] dark:text-[#9da5b4]">
+                  タグ
+                </div>
+                <div className="space-y-2">
+                  {/* 1段目: タグ入力欄 */}
+                  <div className="relative w-full sm:w-56">
+                    <div className="flex items-center gap-1.5 rounded-lg border border-[#dbdbdc] bg-white/80 px-2.5 py-1.5 dark:border-[#3e4451] dark:bg-[#21252b]/80">
+                      <TagIcon className="h-3.5 w-3.5 shrink-0 text-[#a0a1a7] dark:text-[#5c6370]" />
+                      <input
+                        type="text"
+                        value={tagInput}
+                        onChange={(e) => setTagInput(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (
+                            e.key === 'Enter' &&
+                            !e.nativeEvent.isComposing &&
+                            e.keyCode !== 229
+                          ) {
+                            e.preventDefault()
+                            handleAddTag(tagInput)
+                          }
+                        }}
+                        placeholder="タグを追加..."
+                        className="w-full bg-transparent text-xs text-[#383a42] placeholder:text-[#a0a1a7] focus:outline-none dark:text-[#abb2bf] dark:placeholder:text-[#5c6370]"
+                      />
+                    </div>
+                    {tagSuggestions.length > 0 && (
+                      <div className="absolute top-full left-0 z-10 mt-1 max-h-40 w-full overflow-y-auto rounded-lg border border-[#dbdbdc] bg-white py-1 shadow-lg dark:border-[#3e4451] dark:bg-[#21252b]">
+                        {tagSuggestions.map((s) => (
+                          <button
+                            key={s.id}
+                            type="button"
+                            onClick={() => handleAddTag(s.name)}
+                            className="block w-full px-3 py-1 text-left text-xs text-[#383a42] hover:bg-[#e2e8f8] dark:text-[#abb2bf] dark:hover:bg-[#2c313c]"
+                          >
+                            {s.name}
+                          </button>
+                        ))}
+                      </div>
+                    )}
                   </div>
-                  {tagSuggestions.length > 0 && (
-                    <div className="absolute top-full left-0 z-10 mt-1 max-h-40 w-full overflow-y-auto rounded-lg border border-[#dbdbdc] bg-white py-1 shadow-lg dark:border-[#3e4451] dark:bg-[#21252b]">
-                      {tagSuggestions.map((s) => (
-                        <button
-                          key={s.id}
-                          type="button"
-                          onClick={() => handleAddTag(s.name)}
-                          className="block w-full px-3 py-1 text-left text-xs text-[#383a42] hover:bg-[#e2e8f8] dark:text-[#abb2bf] dark:hover:bg-[#2c313c]"
+
+                  {/* 2段目: 確定済みタグ一覧 */}
+                  {tagNames.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {tagNames.map((name) => (
+                        <span
+                          key={name}
+                          className="inline-flex items-center gap-1 rounded-full bg-black/8 px-2.5 py-0.5 text-xs font-medium text-[#383a42] dark:bg-white/10 dark:text-[#abb2bf]"
                         >
-                          {s.name}
-                        </button>
+                          {name}
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveTag(name)}
+                            className="rounded-full p-0.5 hover:bg-black/10 dark:hover:bg-white/10"
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        </span>
                       ))}
                     </div>
                   )}
                 </div>
+              </div>
 
-                {/* 2段目: 確定済みタグ一覧 */}
-                {tagNames.length > 0 && (
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {tagNames.map((name) => (
-                      <span
-                        key={name}
-                        className="inline-flex items-center gap-1 rounded-full bg-black/8 px-2.5 py-0.5 text-xs font-medium text-[#383a42] dark:bg-white/10 dark:text-[#abb2bf]"
-                      >
-                        {name}
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveTag(name)}
-                          className="rounded-full p-0.5 hover:bg-black/10 dark:hover:bg-white/10"
-                        >
-                          <X className="h-3 w-3" />
-                        </button>
-                      </span>
-                    ))}
+              {/* 文脈の連結（前後ミニカードビュー + リンク追加 + 次のノート作成） */}
+              <div>
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 text-xs font-semibold text-[#696c77] dark:text-[#9da5b4]">
+                    <Link2 className="h-3.5 w-3.5" />
+                    <span>文脈の連結</span>
                   </div>
-                )}
-              </div>
-            </div>
+                  {!isCreateMode && (
+                    <button
+                      type="button"
+                      disabled={isSaving}
+                      onClick={attemptCreateNextNote}
+                      className="inline-flex items-center gap-1 rounded-lg bg-[#4078f2] px-2.5 py-1 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#3265d6] disabled:opacity-45 dark:bg-[#61afef] dark:text-[#21252b] dark:hover:bg-[#74b9f2]"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      <span>次のノートを作成する</span>
+                    </button>
+                  )}
+                </div>
 
-            {/* 続きの付箋（連結リスト）設定 */}
-            <div>
-              <div className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-[#696c77] dark:text-[#9da5b4]">
-                <Link2 className="h-3.5 w-3.5" />
-                <span>続きの付箋</span>
-              </div>
+                {/* 前後の繋がり（ミニカード） */}
+                {(!isCreateMode && prevNotes.length > 0) ||
+                nextNotes.length > 0 ? (
+                  <div className="mb-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    {/* 前のノート群 */}
+                    {!isCreateMode && prevNotes.length > 0 && (
+                      <div className="space-y-1.5">
+                        <div className="flex items-center gap-1 text-[11px] font-medium text-[#696c77] dark:text-[#9da5b4]">
+                          <ArrowLeft className="h-3 w-3" />
+                          <span>前のノート（{prevNotes.length}件）</span>
+                        </div>
+                        <div className="space-y-1.5">
+                          {prevNotes.map((prev) => (
+                            <button
+                              key={prev.id}
+                              type="button"
+                              onClick={() => attemptSelectNote(prev)}
+                              className={`block w-full rounded-lg border p-2 text-left text-xs transition-shadow hover:shadow-sm ${getNoteColorClass(
+                                prev.color,
+                              )}`}
+                            >
+                              <p className="line-clamp-2 text-[#383a42] dark:text-[#abb2bf]">
+                                {getNoteSummary(prev.content, 60) || prev.id}
+                              </p>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
 
-              <div className="flex flex-wrap items-center gap-2">
-                {prevNote && (
-                  <button
-                    type="button"
-                    onClick={() => attemptSelectNote(prevNote)}
-                    className="inline-flex items-center gap-1 rounded-lg border border-[#dbdbdc] bg-white/80 px-2.5 py-1.5 text-xs font-medium text-[#383a42] hover:bg-white dark:border-[#3e4451] dark:bg-[#21252b] dark:text-[#abb2bf] dark:hover:bg-[#2c313c]"
-                  >
-                    <ArrowLeft className="h-3.5 w-3.5" />
-                    前の付箋: {prevNote.title || '無題の付箋'}
-                  </button>
-                )}
+                    {/* 次のノート群 */}
+                    {nextNotes.length > 0 && (
+                      <div className="space-y-1.5">
+                        <div className="flex items-center gap-1 text-[11px] font-medium text-[#986801] dark:text-[#e5c07b]">
+                          <ArrowRight className="h-3 w-3" />
+                          <span>次のノート（{nextNotes.length}件）</span>
+                        </div>
+                        <div className="space-y-1.5">
+                          {nextNotes.map((next) => (
+                            <div
+                              key={next.id}
+                              className={`flex items-start justify-between gap-2 rounded-lg border p-2 text-xs ${getNoteColorClass(
+                                next.color,
+                              )}`}
+                            >
+                              <button
+                                type="button"
+                                onClick={() => attemptSelectNote(next)}
+                                className="min-w-0 flex-1 text-left hover:underline"
+                              >
+                                <p className="line-clamp-2 text-[#383a42] dark:text-[#abb2bf]">
+                                  {getNoteSummary(next.content, 60) || next.id}
+                                </p>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleRemoveNextNote(next.id)}
+                                title="連結を解除"
+                                aria-label="連結を解除"
+                                className="shrink-0 rounded p-0.5 text-[#696c77] hover:bg-black/10 hover:text-[#383a42] dark:text-[#9da5b4] dark:hover:bg-white/10"
+                              >
+                                <X className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                ) : null}
 
-                <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+                {/* 既存ノートのリンク追加 */}
+                <div className="flex flex-wrap items-center gap-2">
                   <input
                     type="text"
                     value={nextSearch}
                     onChange={(e) => setNextSearch(e.target.value)}
-                    placeholder="候補を絞り込み..."
-                    className="w-full rounded-lg border border-[#dbdbdc] bg-white/80 px-2.5 py-1.5 text-xs text-[#383a42] placeholder:text-[#a0a1a7] focus:border-[#4078f2] focus:outline-none sm:w-36 dark:border-[#3e4451] dark:bg-[#21252b] dark:text-[#abb2bf] dark:placeholder:text-[#5c6370] dark:focus:border-[#61afef]"
+                    placeholder="既存ノートを検索して連結..."
+                    className="w-full rounded-lg border border-[#dbdbdc] bg-white/80 px-2.5 py-1.5 text-xs text-[#383a42] placeholder:text-[#a0a1a7] focus:border-[#4078f2] focus:outline-none sm:w-44 dark:border-[#3e4451] dark:bg-[#21252b] dark:text-[#abb2bf] dark:placeholder:text-[#5c6370] dark:focus:border-[#61afef]"
                   />
                   <select
-                    value={nextNoteId ?? ''}
-                    onChange={(e) => handleNextNoteChange(e.target.value)}
+                    value=""
+                    onChange={(e) => handleAddNextNote(e.target.value)}
                     className="w-full min-w-0 flex-1 rounded-lg border border-[#dbdbdc] bg-white/90 px-2.5 py-1.5 text-xs text-[#383a42] focus:border-[#4078f2] focus:outline-none sm:w-auto sm:min-w-[200px] dark:border-[#3e4451] dark:bg-[#21252b] dark:text-[#abb2bf] dark:focus:border-[#61afef]"
                   >
-                    <option value="">（続きを設定しない）</option>
+                    <option value="">（次のノートを追加...）</option>
                     {nextCandidates.map((c) => (
                       <option key={c.id} value={c.id}>
-                        {c.title || c.content.slice(0, 30) || c.id}
+                        {getNoteSummary(c.content, 36) || c.id}
                       </option>
                     ))}
                   </select>
                 </div>
-
-                {nextNote && !isCreateMode && (
-                  <button
-                    type="button"
-                    onClick={() => attemptSelectNote(nextNote)}
-                    className="inline-flex items-center gap-1 rounded-lg border border-[#c18401]/40 bg-[#fdf4df] px-2.5 py-1.5 text-xs font-medium text-[#986801] hover:bg-[#faeac4] dark:border-[#e5c07b]/40 dark:bg-[#3b3325] dark:text-[#e5c07b] dark:hover:bg-[#4a3f2d]"
-                  >
-                    次の付箋: {nextNote.title || '無題の付箋'}
-                    <ArrowRight className="h-3.5 w-3.5" />
-                  </button>
-                )}
               </div>
             </div>
+
+            {/* 新規作成モードの確定ボタン */}
+            {isCreateMode && (
+              <div className="mt-6 flex items-center justify-end gap-2 border-t border-black/10 pt-4 dark:border-white/10">
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="rounded-lg px-4 py-2 text-xs font-medium text-[#696c77] hover:bg-black/6 dark:text-[#9da5b4] dark:hover:bg-white/10"
+                >
+                  キャンセル
+                </button>
+                <button
+                  type="button"
+                  disabled={isSaving || isOverLimit}
+                  onClick={handleCreateSubmit}
+                  className="rounded-lg bg-[#4078f2] px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-[#3265d6] disabled:opacity-50 dark:bg-[#61afef] dark:text-[#21252b] dark:hover:bg-[#74b9f2]"
+                >
+                  {isSaving ? '作成中...' : '付箋を作成'}
+                </button>
+              </div>
+            )}
           </div>
-
-          {/* フッター: 新規作成時はアクションボタン、編集時は2ホップ関連付箋 */}
-          {isCreateMode ? (
-            <div className="mt-6 flex items-center justify-end gap-2 border-t border-black/10 pt-4 dark:border-white/10">
-              <button
-                type="button"
-                onClick={onClose}
-                className="rounded-lg px-4 py-2 text-xs font-medium text-[#696c77] hover:bg-black/6 dark:text-[#9da5b4] dark:hover:bg-white/10"
-              >
-                キャンセル
-              </button>
-              <button
-                type="button"
-                disabled={isSaving}
-                onClick={handleCreateSubmit}
-                className="rounded-lg bg-[#4078f2] px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-[#3265d6] disabled:opacity-50 dark:bg-[#61afef] dark:text-[#21252b] dark:hover:bg-[#74b9f2]"
-              >
-                {isSaving ? '作成中...' : '付箋を作成'}
-              </button>
-            </div>
-          ) : (
-            <div className="mt-6 border-t border-black/10 pt-4 dark:border-white/10">
-              <div className="mb-2.5 flex items-center gap-1.5 text-xs font-semibold text-[#696c77] dark:text-[#9da5b4]">
-                <Sparkles className="h-3.5 w-3.5 text-[#c18401] dark:text-[#e5c07b]" />
-                <span>関連する付箋（2ホップ: {relatedNotes.length}件）</span>
-              </div>
-
-              {relatedNotes.length === 0 ? (
-                <p className="text-xs text-[#a0a1a7] dark:text-[#5c6370]">
-                  共通のタグを持つ他の付箋はありません。
-                </p>
-              ) : (
-                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                  {relatedNotes.map(({ note: rel, sharedTags }) => (
-                    <button
-                      key={rel.id}
-                      type="button"
-                      onClick={() => attemptSelectNote(rel)}
-                      className={`rounded-xl border p-3 text-left transition-shadow hover:shadow-sm ${getNoteColorClass(
-                        rel.color,
-                      )}`}
-                    >
-                      <div className="truncate text-xs font-semibold text-[#383a42] dark:text-[#d7dae0]">
-                        {rel.title || '無題の付箋'}
-                      </div>
-                      {rel.content && (
-                        <p className="mt-1 line-clamp-2 text-[11px] text-[#696c77] dark:text-[#9da5b4]">
-                          {rel.content}
-                        </p>
-                      )}
-                      <div className="mt-2 flex flex-wrap gap-1">
-                        {sharedTags.map((t) => (
-                          <span
-                            key={t.id}
-                            className="rounded-full bg-[#e2e8f8] px-1.5 py-0.5 text-[10px] font-medium text-[#2850a7] dark:bg-[#21252b] dark:text-[#61afef]"
-                          >
-                            {t.name}
-                          </span>
-                        ))}
-                      </div>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
         </div>
+
+        {/* モーダル枠外: 2ホップ関連付箋エリア（位置・幅はそのまま、余白クリックは背景へ伝播して閉じる） */}
+        {!isCreateMode && (
+          <div className="w-full px-1 pt-1">
+            <div
+              className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-black/45 px-3 py-1 text-xs font-semibold text-white/90 backdrop-blur-xs"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <Sparkles className="h-3.5 w-3.5 text-[#e5c07b]" />
+              <span>関連する付箋（2ホップ: {relatedNotes.length}件）</span>
+            </div>
+
+            {relatedNotes.length > 0 && (
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                {relatedNotes.map(({ note: rel, sharedTags }) => (
+                  <button
+                    key={rel.id}
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      attemptSelectNote(rel)
+                    }}
+                    className={`rounded-xl border p-3 text-left shadow-lg transition-all hover:-translate-y-0.5 hover:shadow-xl ${getNoteColorClass(
+                      rel.color,
+                    )}`}
+                  >
+                    <p className="line-clamp-3 text-xs leading-relaxed text-[#383a42] dark:text-[#abb2bf]">
+                      {rel.content || rel.id}
+                    </p>
+                    <div className="mt-2 flex flex-wrap gap-1">
+                      {sharedTags.map((t) => (
+                        <span
+                          key={t.id}
+                          className="rounded-full bg-[#e2e8f8] px-1.5 py-0.5 text-[10px] font-medium text-[#2850a7] dark:bg-[#21252b] dark:text-[#61afef]"
+                        >
+                          {t.name}
+                        </span>
+                      ))}
+                    </div>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
       </div>
     </div>
   )

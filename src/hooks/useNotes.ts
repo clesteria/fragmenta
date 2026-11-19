@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { buildNoteChains, extractTagFacets, filterNotes } from '../domain'
 import {
   ByosNoteRepository,
+  LocalNoteRepository,
   type NoteRepository,
   type TransactionResult,
 } from '../repositories'
@@ -186,6 +187,55 @@ export function useNotes(repository: NoteRepository) {
     [repository, applyCommittedResult],
   )
 
+  const commitCreateLinkedNote = useCallback(
+    async (
+      parentId: string,
+      input: CreateNoteInput,
+      baseRevision: string | null,
+      options?: { forceOverwrite?: boolean },
+    ): Promise<TransactionResult> => {
+      if (repository instanceof ByosNoteRepository) {
+        const { result } = await repository.commitCreateLinkedNote(
+          parentId,
+          input,
+          baseRevision,
+          options,
+        )
+        if (result.status === 'committed') {
+          applyCommittedResult(result)
+        }
+        return result
+      }
+
+      if (repository instanceof LocalNoteRepository) {
+        await repository.createLinkedNote(parentId, input)
+      } else {
+        const created = await repository.createNote(input)
+        const all = await repository.getAllNotes()
+        const parent = all.find((n) => n.id === parentId)
+        if (parent) {
+          await repository.updateNote(parentId, {
+            next_note_ids: [...parent.next_note_ids, created.id],
+          })
+        }
+      }
+
+      const [loadedNotes, loadedTags] = await Promise.all([
+        repository.getAllNotes(),
+        repository.getAllTags(),
+      ])
+      setNotes(loadedNotes)
+      setTags(loadedTags)
+      return {
+        status: 'committed',
+        notes: loadedNotes,
+        tags: loadedTags,
+        revision: null,
+      }
+    },
+    [repository, applyCommittedResult],
+  )
+
   const commitUpdateNote = useCallback(
     async (
       id: string,
@@ -301,6 +351,7 @@ export function useNotes(repository: NoteRepository) {
     clearFilters,
     syncFromRemote,
     commitCreateNote,
+    commitCreateLinkedNote,
     commitUpdateNote,
     commitDeleteNote,
     acceptRemoteConflict,

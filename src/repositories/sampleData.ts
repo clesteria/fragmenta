@@ -22,10 +22,9 @@ export const SAMPLE_NOTES: Note[] = [
   {
     id: 'note-overview',
     user_id: LOCAL_USER_ID,
-    next_note_id: null,
-    title: 'fragmenta の基本概念',
+    next_note_ids: [],
     content:
-      'フォルダによる単一階層を持たず、**多対多のタグ**と**カードの連結**で知識の断片を整理するナレッジベース。\n\n- 1枚の付箋は短い単位で独立させる\n- 必要なときだけタグで絞り込んで俯瞰する',
+      '**fragmenta の基本概念**\n\nフォルダによる単一階層を持たず、多対多のタグとカードの連結で知識の断片を整理する。\n- 1枚の付箋は200文字以内で独立させる\n- 必要なときだけタグで絞り込んで俯瞰する',
     color: 'blue',
     is_pinned: true,
     created_at: '2026-11-10T09:00:00.000Z',
@@ -35,10 +34,9 @@ export const SAMPLE_NOTES: Note[] = [
   {
     id: 'note-guide-1',
     user_id: LOCAL_USER_ID,
-    next_note_id: 'note-guide-2',
-    title: '使い方 1：タグで絞り込む',
+    next_note_ids: ['note-guide-2', 'note-guide-3'],
     content:
-      '左サイドバーのタグを選ぶと、**現在表示中の付箋に共起するタグだけ**が動的に残る。パンくずリストから途中の階層へ戻ることもできる。',
+      '**使い方 1：タグで絞り込む**\n\n左サイドバーのタグを選ぶと、現在表示中の付箋に共起するタグだけが動的に残る。パンくずリストから途中の階層へ戻ることもできる。',
     color: 'amber',
     is_pinned: false,
     created_at: '2026-11-11T10:00:00.000Z',
@@ -48,10 +46,9 @@ export const SAMPLE_NOTES: Note[] = [
   {
     id: 'note-guide-2',
     user_id: LOCAL_USER_ID,
-    next_note_id: 'note-guide-3',
-    title: '使い方 2：文脈を連結する',
+    next_note_ids: [],
     content:
-      '付箋の詳細モーダルから**「続きの付箋」**を設定すると、連続したカード列としてまとまる。一覧では先頭カードのみが表示され、ホバーで展開できる。',
+      '**使い方 2：文脈を連結・分岐する**\n\n付箋の詳細モーダルから「次のノートを作成する」またはリンク設定を使うと、連続・分岐するカードとして辿れる。',
     color: 'amber',
     is_pinned: false,
     created_at: '2026-11-11T10:30:00.000Z',
@@ -61,10 +58,9 @@ export const SAMPLE_NOTES: Note[] = [
   {
     id: 'note-guide-3',
     user_id: LOCAL_USER_ID,
-    next_note_id: null,
-    title: '使い方 3：関連から見つける',
+    next_note_ids: [],
     content:
-      '詳細モーダルの下部には、共通のタグを持つ別付箋が自動で並ぶ。フォルダを掘り返さなくても、思考の繋がりを辿れる。',
+      '**使い方 3：関連から見つける**\n\n編集モーダルの枠外下部には、共通のタグを持つ別付箋が自動で並ぶ。フォルダを掘り返さなくても思考の繋がりを辿れる。',
     color: 'amber',
     is_pinned: false,
     created_at: '2026-11-11T11:00:00.000Z',
@@ -74,10 +70,9 @@ export const SAMPLE_NOTES: Note[] = [
   {
     id: 'note-info-arch',
     user_id: LOCAL_USER_ID,
-    next_note_id: null,
-    title: '情報整理のメモ：分類より再発見性',
+    next_note_ids: [],
     content:
-      '最初から完璧なディレクトリ構造を作ろうとすると、記録すること自体が重くなる。\n\n> 「どこに置くか」ではなく「どう引き出せるか」を優先する',
+      '**情報整理のメモ：分類より再発見性**\n\n最初から完璧なディレクトリ構造を作ろうとすると記録が重くなる。\n\n> 「どこに置くか」ではなく「どう引き出せるか」を優先する',
     color: 'red',
     is_pinned: true,
     created_at: '2026-11-12T08:00:00.000Z',
@@ -87,10 +82,9 @@ export const SAMPLE_NOTES: Note[] = [
   {
     id: 'note-portability',
     user_id: LOCAL_USER_ID,
-    next_note_id: null,
-    title: 'データ可搬性と外部連携',
+    next_note_ids: [],
     content:
-      '左下のエクスポートから、YAML Frontmatter 付き Markdown（ZIP）または JSON として全データをいつでも持ち出せる。GitLab 連携を使えば公開閲覧用サイトとしても運用可能。',
+      '**データ可搬性と外部連携**\n\n左下のエクスポートから Markdown（ZIP）または JSON として全データを持ち出せる。GitLab 連携を使えば公開閲覧サイトとしても運用可能。',
     color: 'default',
     is_pinned: false,
     created_at: '2026-11-13T09:00:00.000Z',
@@ -100,10 +94,9 @@ export const SAMPLE_NOTES: Note[] = [
   {
     id: 'note-contrast',
     user_id: LOCAL_USER_ID,
-    next_note_id: null,
-    title: 'カードの視認性について',
+    next_note_ids: [],
     content:
-      'カードの背景色を変えても本文ボックスは固定の高コントラスト配色を保つため、長文や Markdown の見出しが読みにくくなりにくい。',
+      '**カードの視認性について**\n\nカードの背景色を変えても本文ボックスは固定の高コントラスト配色を保つため、Markdown の見出しや強調が読みにくくなりにくい。',
     color: 'purple',
     is_pinned: false,
     created_at: '2026-11-14T13:00:00.000Z',
@@ -113,10 +106,9 @@ export const SAMPLE_NOTES: Note[] = [
   {
     id: 'note-untagged-idea',
     user_id: LOCAL_USER_ID,
-    next_note_id: null,
-    title: 'メモの断片（未分類）',
+    next_note_ids: [],
     content:
-      'あとで整理したいリンクや思いつきは、まずタグなしで置いておき、サイドバーの「未分類」からまとめて見直す。',
+      '**メモの断片（未分類）**\n\nあとで整理したいリンクや思いつきは、まずタグなしで置いておき、サイドバーの「未分類」からまとめて見直す。',
     color: 'green',
     is_pinned: false,
     created_at: '2026-11-16T20:00:00.000Z',

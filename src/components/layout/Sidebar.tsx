@@ -3,25 +3,19 @@ import {
   FolderX,
   Hash,
   Layers,
-  LayoutGrid,
   LogIn,
   LogOut,
-  Monitor,
-  Moon,
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
   RefreshCw,
-  Rows3,
   Search,
   Settings,
   StickyNote,
-  Sun,
   X,
 } from 'lucide-react'
 import type { StorageMode } from '../../byos'
-import type { ThemePreference } from '../../hooks'
-import type { LayoutMode, TagFacet } from '../../types'
+import type { TagFacet } from '../../types'
 
 interface SidebarProps {
   totalNotesCount: number
@@ -30,8 +24,6 @@ interface SidebarProps {
   untaggedOnly: boolean
   tagFacets: TagFacet[]
   searchQuery: string
-  themePreference: ThemePreference
-  layoutMode: LayoutMode
   isCollapsed: boolean
   isMobileOpen?: boolean
   storageMode: StorageMode
@@ -40,8 +32,6 @@ interface SidebarProps {
   isSyncing: boolean
   onCloseMobile?: () => void
   onToggleCollapse: () => void
-  onToggleLayoutMode: (mode: LayoutMode) => void
-  onThemeChange: (preference: ThemePreference) => void
   onSearchChange: (query: string) => void
   onSelectAll: () => void
   onSelectUntagged: () => void
@@ -58,26 +48,6 @@ interface SidebarProps {
 const APP_TITLE = import.meta.env.VITE_APP_TITLE || 'fragmenta'
 const APP_SUBTITLE = import.meta.env.VITE_APP_SUBTITLE || '付箋型ナレッジベース'
 
-const LAYOUT_OPTIONS: {
-  value: LayoutMode
-  label: string
-  title: string
-  icon: typeof LayoutGrid
-}[] = [
-  { value: 'masonry', label: 'タイル', title: 'タイル表示', icon: LayoutGrid },
-  { value: 'single', label: 'リスト', title: 'リスト表示', icon: Rows3 },
-]
-
-const THEME_OPTIONS: {
-  value: ThemePreference
-  label: string
-  icon: typeof Monitor
-}[] = [
-  { value: 'system', label: 'システム', icon: Monitor },
-  { value: 'light', label: 'Light', icon: Sun },
-  { value: 'dark', label: 'Dark', icon: Moon },
-]
-
 export function Sidebar({
   totalNotesCount,
   untaggedCount,
@@ -85,8 +55,6 @@ export function Sidebar({
   untaggedOnly,
   tagFacets,
   searchQuery,
-  themePreference,
-  layoutMode,
   isCollapsed,
   isMobileOpen = false,
   storageMode,
@@ -95,8 +63,6 @@ export function Sidebar({
   isSyncing,
   onCloseMobile,
   onToggleCollapse,
-  onToggleLayoutMode,
-  onThemeChange,
   onSearchChange,
   onSelectAll,
   onSelectUntagged,
@@ -157,34 +123,6 @@ export function Sidebar({
               <Plus className="h-4.5 w-4.5" />
             </button>
           )}
-
-          {/* 折りたたみ時の表示切替ボタン */}
-          <div
-            role="group"
-            aria-label="表示レイアウト切替"
-            className="mt-auto flex flex-col gap-1 rounded-lg bg-black/5 p-1 dark:bg-[#181a1f]"
-          >
-            {LAYOUT_OPTIONS.map(({ value, title, icon: Icon }) => {
-              const active = layoutMode === value
-              return (
-                <button
-                  key={value}
-                  type="button"
-                  onClick={() => onToggleLayoutMode(value)}
-                  title={title}
-                  aria-label={title}
-                  aria-pressed={active}
-                  className={`flex h-7 w-7 items-center justify-center rounded-md transition-colors ${
-                    active
-                      ? 'bg-white text-[#383a42] shadow-2xs dark:bg-[#2c313c] dark:text-[#e5c07b]'
-                      : 'text-[#696c77] hover:text-[#383a42] dark:text-[#7f848e] dark:hover:text-[#abb2bf]'
-                  }`}
-                >
-                  <Icon className="h-3.5 w-3.5" />
-                </button>
-              )
-            })}
-          </div>
         </aside>
       )}
 
@@ -353,59 +291,8 @@ export function Sidebar({
         </div>
       </div>
 
-      {/* フッター領域（表示切替・テーマ切替） */}
+      {/* フッター領域（エクスポート・保存先・認証） */}
       <div className="space-y-2 border-t border-[#dbdbdc] px-3 py-3 dark:border-[#3e4451]">
-        <div
-          role="group"
-          aria-label="表示レイアウト切替"
-          className="grid grid-cols-2 gap-1 rounded-lg bg-black/5 p-1 dark:bg-[#181a1f]"
-        >
-          {LAYOUT_OPTIONS.map(({ value, label, title, icon: Icon }) => {
-            const active = layoutMode === value
-            return (
-              <button
-                key={value}
-                type="button"
-                onClick={() => onToggleLayoutMode(value)}
-                title={title}
-                aria-pressed={active}
-                className={`flex items-center justify-center gap-1.5 rounded-md px-2 py-1 text-[11px] font-medium transition-colors ${
-                  active
-                    ? 'bg-white text-[#383a42] shadow-2xs dark:bg-[#2c313c] dark:text-[#e5c07b]'
-                    : 'text-[#696c77] hover:text-[#383a42] dark:text-[#7f848e] dark:hover:text-[#abb2bf]'
-                }`}
-              >
-                <Icon className="h-3 w-3" />
-                <span>{label}</span>
-              </button>
-            )
-          })}
-        </div>
-
-        <div
-          role="group"
-          aria-label="テーマ設定"
-          className="grid grid-cols-3 gap-1 rounded-lg bg-black/5 p-1 dark:bg-[#181a1f]"
-        >
-          {THEME_OPTIONS.map(({ value, label, icon: Icon }) => {
-            const active = themePreference === value
-            return (
-              <button
-                key={value}
-                type="button"
-                onClick={() => onThemeChange(value)}
-                className={`flex items-center justify-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium transition-colors ${
-                  active
-                    ? 'bg-white text-[#383a42] shadow-2xs dark:bg-[#2c313c] dark:text-[#e5c07b]'
-                    : 'text-[#696c77] hover:text-[#383a42] dark:text-[#7f848e] dark:hover:text-[#abb2bf]'
-                }`}
-              >
-                <Icon className="h-3 w-3" />
-                <span>{label}</span>
-              </button>
-            )
-          })}
-        </div>
         <div className="grid grid-cols-2 gap-1.5">
           <button
             type="button"

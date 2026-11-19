@@ -125,7 +125,7 @@ export function MasonryGrid({
   })
 
   return (
-    <div ref={containerRef} className="px-3 py-3 md:px-6 md:py-5">
+    <div ref={containerRef} className="px-3 pt-3 pb-24 md:px-6 md:pt-5 md:pb-24">
       <div
         className={`grid gap-3 md:gap-4 ${
           layoutMode === 'single' ? 'mx-auto max-w-3xl' : ''

@@ -16,7 +16,10 @@ class MockRemoteStorageProvider implements RemoteStorageProvider {
   failNextPush = false
   lastIfNoneMatch: string | null = null
 
-  constructor(initialNotes: ExportedNote[] = [], revision: string | null = 'rev-1') {
+  constructor(
+    initialNotes: ExportedNote[] = [],
+    revision: string | null = 'rev-1',
+  ) {
     this.notes = structuredClone(initialNotes)
     this.revision = revision
     this.etag = revision
@@ -66,11 +69,10 @@ const sampleExported: ExportedNote[] = [
   {
     id: 'n1',
     user_id: 'u1',
-    title: '帝国',
     content: '帝国の概要',
     color: 'blue',
     is_pinned: true,
-    next_note_id: 'n2',
+    next_note_ids: ['n2'],
     tags: ['世界観', '国家'],
     created_at: '2026-11-18T00:00:00Z',
     updated_at: '2026-11-18T00:00:00Z',
@@ -78,11 +80,10 @@ const sampleExported: ExportedNote[] = [
   {
     id: 'n2',
     user_id: 'u1',
-    title: '帝国軍',
     content: '軍事組織',
     color: 'default',
     is_pinned: false,
-    next_note_id: 'n3',
+    next_note_ids: ['n3'],
     tags: ['国家', '軍事'],
     created_at: '2026-11-18T00:00:00Z',
     updated_at: '2026-11-18T00:00:00Z',
@@ -90,11 +91,10 @@ const sampleExported: ExportedNote[] = [
   {
     id: 'n3',
     user_id: 'u1',
-    title: '首都',
     content: '帝都',
     color: 'default',
     is_pinned: false,
-    next_note_id: null,
+    next_note_ids: [],
     tags: ['世界観'],
     created_at: '2026-11-18T00:00:00Z',
     updated_at: '2026-11-18T00:00:00Z',
@@ -152,16 +152,20 @@ describe('ByosNoteRepository', () => {
     await repo.syncFromRemote(true)
     const result = await repo.commitUpdateNote(
       'n1',
-      { title: '新帝国', tagNames: ['世界観', '歴史'] },
+      { content: '新帝国の概要', tagNames: ['世界観', '歴史'] },
       'rev-1',
     )
 
     expect(result.status).toBe('committed')
     if (result.status === 'committed') {
       expect(result.revision).toBe('rev-2')
-      expect(result.notes.find((n) => n.id === 'n1')?.title).toBe('新帝国')
+      expect(result.notes.find((n) => n.id === 'n1')?.content).toBe(
+        '新帝国の概要',
+      )
     }
-    expect(remote.notes.find((n) => n.id === 'n1')?.title).toBe('新帝国')
+    expect(remote.notes.find((n) => n.id === 'n1')?.content).toBe(
+      '新帝国の概要',
+    )
     const cached = await store.load('test')
     expect(cached?.revision).toBe('rev-2')
   })
@@ -178,26 +182,24 @@ describe('ByosNoteRepository', () => {
 
     await repo.syncFromRemote(true)
 
-    // 他端末がリモートを更新した想定
-    remote.notes[0].title = '他端末の更新'
+    remote.notes[0].content = '他端末の更新'
     remote.revision = 'rev-2'
     remote.etag = 'rev-2'
 
     const result = await repo.commitUpdateNote(
       'n1',
-      { title: '自分の更新' },
+      { content: '自分の更新' },
       'rev-1',
     )
 
     expect(result.status).toBe('conflict')
     if (result.status === 'conflict') {
       expect(result.remoteRevision).toBe('rev-2')
-      expect(result.remoteNotes.find((n) => n.id === 'n1')?.title).toBe(
+      expect(result.remoteNotes.find((n) => n.id === 'n1')?.content).toBe(
         '他端末の更新',
       )
     }
-    // リモートもローカルキャッシュも上書きされていないこと
-    expect(remote.notes[0].title).toBe('他端末の更新')
+    expect(remote.notes[0].content).toBe('他端末の更新')
     const cached = await store.load('test')
     expect(cached?.revision).toBe('rev-1')
   })
@@ -214,16 +216,16 @@ describe('ByosNoteRepository', () => {
 
     const result = await repo.commitUpdateNote(
       'n1',
-      { title: '強制上書き' },
+      { content: '強制上書き' },
       'rev-1',
       { forceOverwrite: true },
     )
 
     expect(result.status).toBe('committed')
-    expect(remote.notes.find((n) => n.id === 'n1')?.title).toBe('強制上書き')
+    expect(remote.notes.find((n) => n.id === 'n1')?.content).toBe('強制上書き')
   })
 
-  it('中間付箋削除時に next_note_id を自動繋ぎ直しする', async () => {
+  it('中間付箋削除時に next_note_ids を自動繋ぎ直しする', async () => {
     const store = new InMemorySnapshotStore()
     const remote = new MockRemoteStorageProvider(sampleExported, 'rev-1')
     const repo = new ByosNoteRepository({
@@ -239,7 +241,34 @@ describe('ByosNoteRepository', () => {
     expect(result.status).toBe('committed')
     if (result.status === 'committed') {
       expect(result.notes.map((n) => n.id)).toEqual(['n1', 'n3'])
-      expect(result.notes.find((n) => n.id === 'n1')?.next_note_id).toBe('n3')
+      expect(result.notes.find((n) => n.id === 'n1')?.next_note_ids).toEqual([
+        'n3',
+      ])
+    }
+  })
+
+  it('commitCreateLinkedNote で新規作成と親ノートの next_note_ids 更新を1トランザクションで実行する', async () => {
+    const store = new InMemorySnapshotStore()
+    const remote = new MockRemoteStorageProvider(sampleExported, 'rev-1')
+    const repo = new ByosNoteRepository({
+      snapshotKey: 'test',
+      snapshotStore: store,
+      remoteProvider: remote,
+      getToken: async () => 'token-1',
+    })
+
+    await repo.syncFromRemote(true)
+    const { result, createdId } = await repo.commitCreateLinkedNote(
+      'n1',
+      { content: '分岐ノート', tagNames: ['世界観', '国家'] },
+      'rev-1',
+    )
+
+    expect(result.status).toBe('committed')
+    if (result.status === 'committed') {
+      const parent = result.notes.find((n) => n.id === 'n1')
+      expect(parent?.next_note_ids).toEqual(['n2', createdId])
+      expect(result.notes.some((n) => n.id === createdId)).toBe(true)
     }
   })
 
@@ -257,12 +286,12 @@ describe('ByosNoteRepository', () => {
     remote.failNextPush = true
 
     await expect(
-      repo.commitUpdateNote('n1', { title: '失敗する更新' }, 'rev-1'),
+      repo.commitUpdateNote('n1', { content: '失敗する更新' }, 'rev-1'),
     ).rejects.toThrow('Network error')
 
     const cached = await store.load('test')
     expect(cached?.revision).toBe('rev-1')
-    expect(cached?.notes[0].title).toBe('帝国')
+    expect(cached?.notes[0].content).toBe('帝国の概要')
   })
 
   it('UTF-8 Base64 エンコード・デコードがマルチバイト文字を保持する', () => {

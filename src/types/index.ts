@@ -1,3 +1,4 @@
+export { MAX_NOTE_CONTENT_LENGTH } from './note'
 export type {
   CreateNoteInput,
   LayoutMode,

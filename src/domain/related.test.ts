@@ -7,9 +7,8 @@ const tag = (id: string, name: string): Tag => ({ id, user_id: 'u1', name })
 const makeNote = (id: string, tags: Tag[], updated_at: string): Note => ({
   id,
   user_id: 'u1',
-  next_note_id: null,
-  title: id,
-  content: '',
+  next_note_ids: [],
+  content: id,
   color: 'default',
   is_pinned: false,
   created_at: '2026-11-17T00:00:00Z',

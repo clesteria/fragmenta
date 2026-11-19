@@ -1,15 +1,15 @@
 import JSZip from 'jszip'
 import type { Note, NoteColor, Tag } from '../types'
+import { getNoteSummary } from './content'
 
 /** JSON エクスポート時の非正規化付箋オブジェクト */
 export interface ExportedNote {
   id: string
   user_id: string
-  title: string
   content: string
   color: NoteColor | null
   is_pinned: boolean
-  next_note_id: string | null
+  next_note_ids: string[]
   tags: string[]
   created_at: string
   updated_at: string
@@ -32,11 +32,10 @@ export function toExportedNotes(notes: Note[]): ExportedNote[] {
   return notes.map((note) => ({
     id: note.id,
     user_id: note.user_id,
-    title: note.title,
     content: note.content,
     color: note.color,
     is_pinned: note.is_pinned,
-    next_note_id: note.next_note_id,
+    next_note_ids: [...note.next_note_ids],
     tags: note.tags.map((t) => t.name),
     created_at: note.created_at,
     updated_at: note.updated_at,
@@ -87,8 +86,9 @@ export function hydrateExportedNotes(exported: ExportedNote[]): {
     return {
       id: item.id,
       user_id: userId,
-      next_note_id: item.next_note_id ?? null,
-      title: item.title ?? '',
+      next_note_ids: Array.isArray(item.next_note_ids)
+        ? [...item.next_note_ids]
+        : [],
       content: item.content ?? '',
       color: item.color ?? null,
       is_pinned: Boolean(item.is_pinned),
@@ -113,7 +113,11 @@ export function parseExportedNotesJson(rawJson: string): ExportedNote[] {
     throw new Error('JSONデータの形式が不正です（配列ではありません）')
   }
   return parsed.map((item) => {
-    if (typeof item !== 'object' || item === null || typeof (item as ExportedNote).id !== 'string') {
+    if (
+      typeof item !== 'object' ||
+      item === null ||
+      typeof (item as ExportedNote).id !== 'string'
+    ) {
       throw new Error('付箋オブジェクトの形式が不正です')
     }
     return item as ExportedNote
@@ -125,15 +129,15 @@ export function parseExportedNotesJson(rawJson: string): ExportedNote[] {
  */
 export function formatNoteMarkdown(note: Note): string {
   const tagList = note.tags.map((t) => JSON.stringify(t.name)).join(', ')
-  const nextNoteField =
-    note.next_note_id !== null ? JSON.stringify(note.next_note_id) : 'null'
+  const nextNoteList = note.next_note_ids
+    .map((id) => JSON.stringify(id))
+    .join(', ')
 
   const lines = [
     '---',
     `id: ${JSON.stringify(note.id)}`,
-    `title: ${JSON.stringify(note.title)}`,
     `tags: [${tagList}]`,
-    `next_note_id: ${nextNoteField}`,
+    `next_note_ids: [${nextNoteList}]`,
     `created_at: ${JSON.stringify(note.created_at)}`,
     `updated_at: ${JSON.stringify(note.updated_at)}`,
     '---',
@@ -145,7 +149,7 @@ export function formatNoteMarkdown(note: Note): string {
 
 /**
  * ZIP 内に格納するファイル名と Markdown 本文のペア配列を生成する。
- * 同名タイトルが重複する場合は ID 先頭8文字を付与して衝突を回避する。
+ * 同名ファイルが重複する場合は ID 先頭8文字を付与して衝突を回避する。
  */
 export function buildMarkdownZipFiles(
   notes: Note[],
@@ -153,7 +157,8 @@ export function buildMarkdownZipFiles(
   const usedNames = new Set<string>()
 
   return notes.map((note) => {
-    const baseName = sanitizeFilename(note.title) || note.id
+    const summary = getNoteSummary(note.content, 24).replace(/…$/, '')
+    const baseName = sanitizeFilename(summary) || note.id
     let candidate = `${baseName}.md`
     if (usedNames.has(candidate.toLowerCase())) {
       candidate = `${baseName}_${note.id.slice(0, 8)}.md`
