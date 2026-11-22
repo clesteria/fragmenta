@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { RemoteAuthError } from '../byos'
 import { buildNoteChains, extractTagFacets, filterNotes } from '../domain'
 import {
   ByosNoteRepository,
@@ -16,6 +17,7 @@ export function useNotes(repository: NoteRepository) {
   const [tags, setTags] = useState<Tag[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [isSyncing, setIsSyncing] = useState(false)
+  const [hasPendingChanges, setHasPendingChanges] = useState(false)
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null)
   const [revision, setRevision] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -36,8 +38,10 @@ export function useNotes(repository: NoteRepository) {
       setTags(loadedTags)
       if (repository instanceof ByosNoteRepository) {
         setRevision(repository.getRevision())
+        setHasPendingChanges(repository.hasPendingChanges())
       } else {
         setRevision(null)
+        setHasPendingChanges(false)
       }
       setError(null)
     } catch (e) {
@@ -48,7 +52,7 @@ export function useNotes(repository: NoteRepository) {
   }, [repository])
 
   const syncFromRemote = useCallback(
-    async (force = false) => {
+    async (force = false, options?: { silent?: boolean }) => {
       if (!(repository instanceof ByosNoteRepository)) return
       setIsSyncing(true)
       try {
@@ -58,10 +62,17 @@ export function useNotes(repository: NoteRepository) {
           setTags(result.tags)
         }
         setRevision(result.revision)
-        setLastSyncedAt(new Date().toISOString())
+        setHasPendingChanges(result.hasPendingChanges)
+        if (!result.hasPendingChanges) {
+          setLastSyncedAt(new Date().toISOString())
+        }
         setError(null)
       } catch (e) {
-        setError(e instanceof Error ? e.message : 'リモート同期に失敗しました')
+        if (!options?.silent || e instanceof RemoteAuthError) {
+          setError(
+            e instanceof Error ? e.message : 'リモート同期に失敗しました',
+          )
+        }
       } finally {
         setIsSyncing(false)
       }
@@ -74,8 +85,12 @@ export function useNotes(repository: NoteRepository) {
     const init = async () => {
       setIsLoading(true)
       await reload()
-      if (!cancelled && repository instanceof ByosNoteRepository) {
-        await syncFromRemote(false)
+      if (
+        !cancelled &&
+        repository instanceof ByosNoteRepository &&
+        (typeof navigator === 'undefined' || navigator.onLine)
+      ) {
+        await syncFromRemote(false, { silent: true })
       }
     }
     void init()
@@ -146,10 +161,18 @@ export function useNotes(repository: NoteRepository) {
       setNotes(result.notes)
       setTags(result.tags)
       setRevision(result.revision)
-      setLastSyncedAt(new Date().toISOString())
+      if (repository instanceof ByosNoteRepository) {
+        setHasPendingChanges(repository.hasPendingChanges())
+        if (!repository.hasPendingChanges()) {
+          setLastSyncedAt(new Date().toISOString())
+        }
+      } else {
+        setHasPendingChanges(false)
+        setLastSyncedAt(new Date().toISOString())
+      }
       setError(null)
     },
-    [],
+    [repository],
   )
 
   const commitCreateNote = useCallback(
@@ -308,6 +331,35 @@ export function useNotes(repository: NoteRepository) {
     [repository, applyCommittedResult],
   )
 
+  const pushPendingChanges = useCallback(
+    async (options?: { forceOverwrite?: boolean }): Promise<TransactionResult> => {
+      if (!(repository instanceof ByosNoteRepository)) {
+        return {
+          status: 'committed',
+          notes,
+          tags,
+          revision: null,
+        }
+      }
+      setIsSyncing(true)
+      try {
+        const result = await repository.pushPendingChanges(options)
+        if (result.status === 'committed') {
+          applyCommittedResult(result)
+        }
+        return result
+      } catch (e) {
+        const message =
+          e instanceof Error ? e.message : 'リモートへの同期に失敗しました'
+        setError(message)
+        throw e
+      } finally {
+        setIsSyncing(false)
+      }
+    },
+    [repository, notes, tags, applyCommittedResult],
+  )
+
   const acceptRemoteConflict = useCallback(
     async (
       remoteNotes: Note[],
@@ -320,6 +372,7 @@ export function useNotes(repository: NoteRepository) {
       setNotes(remoteNotes)
       setTags(remoteTags)
       setRevision(remoteRevision)
+      setHasPendingChanges(false)
       setLastSyncedAt(new Date().toISOString())
       setError(null)
     },
@@ -339,6 +392,7 @@ export function useNotes(repository: NoteRepository) {
     searchQuery,
     isLoading,
     isSyncing,
+    hasPendingChanges,
     isByos,
     revision,
     lastSyncedAt,
@@ -350,6 +404,7 @@ export function useNotes(repository: NoteRepository) {
     selectUntagged,
     clearFilters,
     syncFromRemote,
+    pushPendingChanges,
     commitCreateNote,
     commitCreateLinkedNote,
     commitUpdateNote,

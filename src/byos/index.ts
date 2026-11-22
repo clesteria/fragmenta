@@ -25,6 +25,7 @@ export {
   RemoteConflictError,
   decodeUtf8Base64,
   encodeUtf8Base64,
+  type BatchCommitAction,
   type RemotePullResult,
   type RemoteStorageProvider,
 } from './remoteStorage'

@@ -7,6 +7,10 @@ export interface SnapshotRecord {
   notes: ExportedNote[]
   revision: string | null
   updatedAt: string
+  /** 未同期変更がある場合に、編集開始時点のリモートリビジョンを保持する */
+  baseRevision?: string | null
+  /** ローカルに未同期の編集・作成・削除があるか */
+  hasPendingChanges?: boolean
 }
 
 /**

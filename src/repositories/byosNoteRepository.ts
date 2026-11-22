@@ -31,6 +31,7 @@ export interface SyncResult {
   notes: Note[]
   tags: Tag[]
   revision: string | null
+  hasPendingChanges: boolean
 }
 
 function deduplicateIds(ids: string[]): string[] {
@@ -79,27 +80,32 @@ export interface ByosNoteRepositoryOptions {
   snapshotStore: SnapshotStore
   remoteProvider: RemoteStorageProvider
   getToken: () => Promise<string | null>
+  filePath?: string
   userId?: string
 }
 
 /**
- * IndexedDB をローカルキャッシュ兼作業領域とし、リモート JSON と同期する NoteRepository 実装。
+ * IndexedDB をローカルキャッシュ兼作業領域とし、変更をローカルに蓄積した上で
+ * GitLab Commits API 等によりまとめてリモート同期する NoteRepository 実装。
  */
 export class ByosNoteRepository implements NoteRepository {
   private readonly snapshotKey: string
   private readonly snapshotStore: SnapshotStore
   private readonly remoteProvider: RemoteStorageProvider
   private readonly getToken: () => Promise<string | null>
+  private readonly filePath: string
   private readonly userId: string
 
   private currentRevision: string | null = null
   private currentEtag: string | null = null
+  private pendingChanges = false
 
   constructor(options: ByosNoteRepositoryOptions) {
     this.snapshotKey = options.snapshotKey
     this.snapshotStore = options.snapshotStore
     this.remoteProvider = options.remoteProvider
     this.getToken = options.getToken
+    this.filePath = options.filePath ?? 'notes.json'
     this.userId = options.userId ?? 'byos-user'
   }
 
@@ -107,23 +113,45 @@ export class ByosNoteRepository implements NoteRepository {
     return this.currentRevision
   }
 
+  hasPendingChanges(): boolean {
+    return this.pendingChanges
+  }
+
   async loadFromLocalCache(): Promise<{
     notes: Note[]
     tags: Tag[]
     revision: string | null
+    hasPendingChanges: boolean
   } | null> {
     const record = await this.snapshotStore.load(this.snapshotKey)
     if (!record) return null
     this.currentRevision = record.revision
+    this.pendingChanges = Boolean(record.hasPendingChanges)
     const hydrated = hydrateExportedNotes(record.notes)
     return {
       notes: hydrated.notes,
       tags: hydrated.tags,
       revision: record.revision,
+      hasPendingChanges: this.pendingChanges,
     }
   }
 
+  /**
+   * リモートから最新データを取得し、変更があれば IndexedDB を更新する。
+   * 未同期のローカル変更がある場合（hasPendingChanges === true）は上書きを抑止する。
+   */
   async syncFromRemote(force = false): Promise<SyncResult> {
+    if (this.pendingChanges) {
+      const cached = await this.loadFromLocalCache()
+      return {
+        updated: false,
+        notes: cached?.notes ?? [],
+        tags: cached?.tags ?? [],
+        revision: this.currentRevision,
+        hasPendingChanges: true,
+      }
+    }
+
     const token = await this.getToken()
     const pulled = await this.remoteProvider.pull({
       token,
@@ -137,6 +165,7 @@ export class ByosNoteRepository implements NoteRepository {
         notes: cached?.notes ?? [],
         tags: cached?.tags ?? [],
         revision: this.currentRevision,
+        hasPendingChanges: false,
       }
     }
 
@@ -144,10 +173,13 @@ export class ByosNoteRepository implements NoteRepository {
     const isRevisionChanged = pulled.revision !== this.currentRevision
     this.currentRevision = pulled.revision
     this.currentEtag = pulled.etag
+    this.pendingChanges = false
 
     await this.snapshotStore.save(this.snapshotKey, {
       notes: pulled.notes,
       revision: pulled.revision,
+      baseRevision: pulled.revision,
+      hasPendingChanges: false,
       updatedAt: new Date().toISOString(),
     })
 
@@ -156,6 +188,7 @@ export class ByosNoteRepository implements NoteRepository {
       notes: hydrated.notes,
       tags: hydrated.tags,
       revision: pulled.revision,
+      hasPendingChanges: false,
     }
   }
 
@@ -177,20 +210,75 @@ export class ByosNoteRepository implements NoteRepository {
     return synced.tags
   }
 
-  async executeTransaction(
+  /**
+   * ローカル作業領域（IndexedDB）に変更を蓄積する。リモート通信は発生しない。
+   */
+  private async applyLocalMutation(
     mutate: (currentNotes: Note[], currentTags: Tag[]) => Note[],
-    baseRevision: string | null,
-    options?: { forceOverwrite?: boolean; commitMessage?: string },
-  ): Promise<TransactionResult> {
+  ): Promise<Extract<TransactionResult, { status: 'committed' }>> {
+    const record = await this.snapshotStore.load(this.snapshotKey)
+    const currentExported = record?.notes ?? []
+    const currentHydrated = hydrateExportedNotes(currentExported)
+
+    const baseRev = record?.hasPendingChanges
+      ? (record.baseRevision ?? record.revision)
+      : (record?.revision ?? this.currentRevision)
+
+    const nextNotes = mutate(currentHydrated.notes, currentHydrated.tags)
+    const nextExported: ExportedNote[] = toExportedNotes(nextNotes)
+    const nextHydrated = hydrateExportedNotes(nextExported)
+
+    this.pendingChanges = true
+
+    await this.snapshotStore.save(this.snapshotKey, {
+      notes: nextExported,
+      revision: this.currentRevision,
+      baseRevision: baseRev,
+      hasPendingChanges: true,
+      updatedAt: new Date().toISOString(),
+    })
+
+    return {
+      status: 'committed',
+      notes: nextHydrated.notes,
+      tags: nextHydrated.tags,
+      revision: this.currentRevision,
+    }
+  }
+
+  /**
+   * IndexedDB に蓄積された未同期変更をリモートへ 1 コミットとして push する。
+   * 1. リモートから最新データとリビジョンを pull
+   * 2. baseRevision との競合チェック（不一致時は conflict を返却しローカル変更を保持）
+   * 3. GitLab Commits API (commitBatch) で push
+   * 4. 成功後に IndexedDB の hasPendingChanges を false に更新
+   */
+  async pushPendingChanges(options?: {
+    forceOverwrite?: boolean
+    commitMessage?: string
+  }): Promise<TransactionResult> {
     const token = await this.getToken()
     if (!token) {
-      throw new Error('編集を行うにはログインが必要です')
+      throw new Error('同期を行うにはログインが必要です')
     }
 
+    const record = await this.snapshotStore.load(this.snapshotKey)
+    if (!record || !record.hasPendingChanges) {
+      const synced = await this.syncFromRemote(true)
+      return {
+        status: 'committed',
+        notes: synced.notes,
+        tags: synced.tags,
+        revision: synced.revision,
+      }
+    }
+
+    const expectedBase =
+      record.baseRevision !== undefined ? record.baseRevision : record.revision
     const pulled = await this.remoteProvider.pull({ token })
     const remoteHydrated = hydrateExportedNotes(pulled.notes)
 
-    if (!options?.forceOverwrite && baseRevision !== pulled.revision) {
+    if (!options?.forceOverwrite && expectedBase !== pulled.revision) {
       return {
         status: 'conflict',
         remoteNotes: remoteHydrated.notes,
@@ -199,31 +287,40 @@ export class ByosNoteRepository implements NoteRepository {
       }
     }
 
-    const nextNotes = mutate(remoteHydrated.notes, remoteHydrated.tags)
-    const nextExported: ExportedNote[] = toExportedNotes(nextNotes)
-
     try {
-      const pushed = await this.remoteProvider.push({
+      const actionType = pulled.revision === null ? 'create' : 'update'
+      const pushed = await this.remoteProvider.commitBatch({
         token,
-        notes: nextExported,
-        expectedRevision: pulled.revision,
-        commitMessage: options?.commitMessage,
+        actions: [
+          {
+            action: actionType,
+            filePath: this.filePath,
+            content: JSON.stringify(record.notes, null, 2),
+            lastCommitId: pulled.revision,
+          },
+        ],
+        commitMessage:
+          options?.commitMessage ??
+          `fragmenta: sync notes (${new Date().toISOString()})`,
       })
 
       this.currentRevision = pushed.revision
       this.currentEtag = pushed.etag
+      this.pendingChanges = false
 
       await this.snapshotStore.save(this.snapshotKey, {
-        notes: nextExported,
+        notes: record.notes,
         revision: pushed.revision,
+        baseRevision: pushed.revision,
+        hasPendingChanges: false,
         updatedAt: new Date().toISOString(),
       })
 
-      const nextHydrated = hydrateExportedNotes(nextExported)
+      const hydrated = hydrateExportedNotes(record.notes)
       return {
         status: 'committed',
-        notes: nextHydrated.notes,
-        tags: nextHydrated.tags,
+        notes: hydrated.notes,
+        tags: hydrated.tags,
         revision: pushed.revision,
       }
     } catch (error) {
@@ -241,6 +338,9 @@ export class ByosNoteRepository implements NoteRepository {
     }
   }
 
+  /**
+   * ローカルの未同期変更を破棄し、リモートスナップショットで IndexedDB を上書き同期する。
+   */
   async acceptRemoteSnapshot(
     remoteNotes: Note[],
     remoteRevision: string | null,
@@ -248,106 +348,92 @@ export class ByosNoteRepository implements NoteRepository {
     const exported = toExportedNotes(remoteNotes)
     this.currentRevision = remoteRevision
     this.currentEtag = remoteRevision
+    this.pendingChanges = false
     await this.snapshotStore.save(this.snapshotKey, {
       notes: exported,
       revision: remoteRevision,
+      baseRevision: remoteRevision,
+      hasPendingChanges: false,
       updatedAt: new Date().toISOString(),
     })
   }
 
   async commitCreateNote(
     input: CreateNoteInput,
-    baseRevision: string | null,
-    options?: { forceOverwrite?: boolean },
+    _baseRevision?: string | null,
+    _options?: { forceOverwrite?: boolean },
   ): Promise<{ result: TransactionResult; createdId: string }> {
     validateNoteContent(input.content)
     const now = new Date().toISOString()
     const createdId = crypto.randomUUID()
 
-    const result = await this.executeTransaction(
-      (currentNotes, currentTags) => {
-        const nextIds = deduplicateIds(input.next_note_ids ?? [])
-        for (const nextId of nextIds) {
-          if (!currentNotes.some((n) => n.id === nextId)) {
-            throw new Error('指定されたリンク先の付箋が存在しません')
-          }
+    const result = await this.applyLocalMutation((currentNotes, currentTags) => {
+      const nextIds = deduplicateIds(input.next_note_ids ?? [])
+      for (const nextId of nextIds) {
+        if (!currentNotes.some((n) => n.id === nextId)) {
+          throw new Error('指定されたリンク先の付箋が存在しません')
         }
+      }
 
-        const newNote: Note = {
-          id: createdId,
-          user_id: this.userId,
-          next_note_ids: nextIds,
-          content: input.content,
-          color: input.color ?? 'default',
-          is_pinned: input.is_pinned ?? false,
-          created_at: now,
-          updated_at: now,
-          tags: buildTagsForNote(input.tagNames, currentTags, this.userId),
-        }
+      const newNote: Note = {
+        id: createdId,
+        user_id: this.userId,
+        next_note_ids: nextIds,
+        content: input.content,
+        color: input.color ?? 'default',
+        is_pinned: input.is_pinned ?? false,
+        created_at: now,
+        updated_at: now,
+        tags: buildTagsForNote(input.tagNames, currentTags, this.userId),
+      }
 
-        return [newNote, ...currentNotes]
-      },
-      baseRevision,
-      {
-        forceOverwrite: options?.forceOverwrite,
-        commitMessage: `fragmenta: create note ${getNoteSummary(input.content, 20) || createdId}`,
-      },
-    )
+      return [newNote, ...currentNotes]
+    })
 
     return { result, createdId }
   }
 
-  /**
-   * 新規ノートを作成し、同時に親ノート parentId の next_note_ids へ新規ノート ID を追加する。
-   */
   async commitCreateLinkedNote(
     parentId: string,
     input: CreateNoteInput,
-    baseRevision: string | null,
-    options?: { forceOverwrite?: boolean },
+    _baseRevision?: string | null,
+    _options?: { forceOverwrite?: boolean },
   ): Promise<{ result: TransactionResult; createdId: string }> {
     validateNoteContent(input.content)
     const now = new Date().toISOString()
     const createdId = crypto.randomUUID()
 
-    const result = await this.executeTransaction(
-      (currentNotes, currentTags) => {
-        const parentExists = currentNotes.some((n) => n.id === parentId)
-        if (!parentExists) {
-          throw new Error(`親付箋が見つかりません: ${parentId}`)
-        }
+    const result = await this.applyLocalMutation((currentNotes, currentTags) => {
+      const parentExists = currentNotes.some((n) => n.id === parentId)
+      if (!parentExists) {
+        throw new Error(`親付箋が見つかりません: ${parentId}`)
+      }
 
-        const nextIds = deduplicateIds(input.next_note_ids ?? [])
-        const newNote: Note = {
-          id: createdId,
-          user_id: this.userId,
-          next_note_ids: nextIds,
-          content: input.content,
-          color: input.color ?? 'default',
-          is_pinned: input.is_pinned ?? false,
-          created_at: now,
-          updated_at: now,
-          tags: buildTagsForNote(input.tagNames, currentTags, this.userId),
-        }
+      const nextIds = deduplicateIds(input.next_note_ids ?? [])
+      const newNote: Note = {
+        id: createdId,
+        user_id: this.userId,
+        next_note_ids: nextIds,
+        content: input.content,
+        color: input.color ?? 'default',
+        is_pinned: input.is_pinned ?? false,
+        created_at: now,
+        updated_at: now,
+        tags: buildTagsForNote(input.tagNames, currentTags, this.userId),
+      }
 
-        const updatedNotes = currentNotes.map((n) =>
-          n.id === parentId
-            ? {
-                ...n,
-                next_note_ids: deduplicateIds([...n.next_note_ids, createdId]),
-                updated_at: now,
-              }
-            : n,
-        )
+      const updatedNotes = currentNotes.map((n) =>
+        n.id === parentId
+          ? {
+              ...n,
+              next_note_ids: deduplicateIds([...n.next_note_ids, createdId]),
+              updated_at: now,
+            }
+          : n,
+      )
 
-        return [newNote, ...updatedNotes]
-      },
-      baseRevision,
-      {
-        forceOverwrite: options?.forceOverwrite,
-        commitMessage: `fragmenta: create linked note from ${parentId}`,
-      },
-    )
+      return [newNote, ...updatedNotes]
+    })
 
     return { result, createdId }
   }
@@ -355,94 +441,79 @@ export class ByosNoteRepository implements NoteRepository {
   async commitUpdateNote(
     id: string,
     input: UpdateNoteInput,
-    baseRevision: string | null,
-    options?: { forceOverwrite?: boolean },
+    _baseRevision?: string | null,
+    _options?: { forceOverwrite?: boolean },
   ): Promise<TransactionResult> {
     if (input.content !== undefined) {
       validateNoteContent(input.content)
     }
     const now = new Date().toISOString()
 
-    return this.executeTransaction(
-      (currentNotes, currentTags) => {
-        const target = currentNotes.find((n) => n.id === id)
-        if (!target) {
-          throw new Error(`付箋が見つかりません: ${id}`)
-        }
+    return this.applyLocalMutation((currentNotes, currentTags) => {
+      const target = currentNotes.find((n) => n.id === id)
+      if (!target) {
+        throw new Error(`付箋が見つかりません: ${id}`)
+      }
 
-        const nextIds =
-          input.next_note_ids !== undefined
-            ? deduplicateIds(input.next_note_ids)
-            : target.next_note_ids
+      const nextIds =
+        input.next_note_ids !== undefined
+          ? deduplicateIds(input.next_note_ids)
+          : target.next_note_ids
 
-        if (input.next_note_ids !== undefined) {
-          for (const nextId of nextIds) {
-            if (!currentNotes.some((n) => n.id === nextId)) {
-              throw new Error('指定されたリンク先の付箋が存在しません')
-            }
-          }
-          if (wouldCreateCycle(id, nextIds, currentNotes)) {
-            throw new Error('循環参照となる連結設定はできません')
+      if (input.next_note_ids !== undefined) {
+        for (const nextId of nextIds) {
+          if (!currentNotes.some((n) => n.id === nextId)) {
+            throw new Error('指定されたリンク先の付箋が存在しません')
           }
         }
-
-        const updated: Note = {
-          ...target,
-          content: input.content !== undefined ? input.content : target.content,
-          color: input.color !== undefined ? input.color : target.color,
-          is_pinned:
-            input.is_pinned !== undefined ? input.is_pinned : target.is_pinned,
-          next_note_ids: nextIds,
-          updated_at: now,
-          tags:
-            input.tagNames !== undefined
-              ? buildTagsForNote(input.tagNames, currentTags, this.userId)
-              : target.tags,
+        if (wouldCreateCycle(id, nextIds, currentNotes)) {
+          throw new Error('循環参照となる連結設定はできません')
         }
+      }
 
-        return currentNotes.map((n) => (n.id === id ? updated : n))
-      },
-      baseRevision,
-      {
-        forceOverwrite: options?.forceOverwrite,
-        commitMessage: `fragmenta: update note ${id}`,
-      },
-    )
+      const updated: Note = {
+        ...target,
+        content: input.content !== undefined ? input.content : target.content,
+        color: input.color !== undefined ? input.color : target.color,
+        is_pinned:
+          input.is_pinned !== undefined ? input.is_pinned : target.is_pinned,
+        next_note_ids: nextIds,
+        updated_at: now,
+        tags:
+          input.tagNames !== undefined
+            ? buildTagsForNote(input.tagNames, currentTags, this.userId)
+            : target.tags,
+      }
+
+      return currentNotes.map((n) => (n.id === id ? updated : n))
+    })
   }
 
   async commitDeleteNote(
     id: string,
-    baseRevision: string | null,
-    options?: { forceOverwrite?: boolean },
+    _baseRevision?: string | null,
+    _options?: { forceOverwrite?: boolean },
   ): Promise<TransactionResult> {
     const now = new Date().toISOString()
-    return this.executeTransaction(
-      (currentNotes) => relinkNotesOnDelete(currentNotes, id, now),
-      baseRevision,
-      {
-        forceOverwrite: options?.forceOverwrite,
-        commitMessage: `fragmenta: delete note ${id}`,
-      },
+    return this.applyLocalMutation((currentNotes) =>
+      relinkNotesOnDelete(currentNotes, id, now),
     )
   }
 
   async createNote(input: CreateNoteInput): Promise<Note> {
-    const { result, createdId } = await this.commitCreateNote(
-      input,
-      this.currentRevision,
-    )
+    const { result, createdId } = await this.commitCreateNote(input)
     if (result.status === 'conflict') {
       throw new RemoteConflictError()
     }
     const created = result.notes.find((n) => n.id === createdId)
     if (!created) {
-      throw new Error('作成した付箋が見つかりません')
+      throw new Error(`作成した付箋が見つかりません: ${getNoteSummary(input.content, 20)}`)
     }
     return created
   }
 
   async updateNote(id: string, input: UpdateNoteInput): Promise<Note> {
-    const result = await this.commitUpdateNote(id, input, this.currentRevision)
+    const result = await this.commitUpdateNote(id, input)
     if (result.status === 'conflict') {
       throw new RemoteConflictError()
     }
@@ -454,7 +525,7 @@ export class ByosNoteRepository implements NoteRepository {
   }
 
   async deleteNote(id: string): Promise<void> {
-    const result = await this.commitDeleteNote(id, this.currentRevision)
+    const result = await this.commitDeleteNote(id)
     if (result.status === 'conflict') {
       throw new RemoteConflictError()
     }

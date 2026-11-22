@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { AlertTriangle } from 'lucide-react'
 import {
   clearAuthToken,
   getByosSnapshotKey,
@@ -23,7 +24,7 @@ import { buildJsonExport, createMarkdownZipBlob } from './domain'
 import { useNotes, useTheme } from './hooks'
 import { ByosNoteRepository, LocalNoteRepository } from './repositories'
 import { IndexedDbSnapshotStore } from './storage/snapshotStore'
-import type { LayoutMode, Note } from './types'
+import type { LayoutMode, Note, Tag } from './types'
 
 function triggerDownload(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob)
@@ -112,6 +113,7 @@ export function App() {
         snapshotStore,
         remoteProvider: new GitLabStorageProvider(byosConfig),
         getToken: getValidToken,
+        filePath: byosConfig.filePath,
       })
     }
     return new LocalNoteRepository()
@@ -130,6 +132,7 @@ export function App() {
     searchQuery,
     isLoading,
     isSyncing,
+    hasPendingChanges,
     isByos,
     revision,
     error,
@@ -140,12 +143,19 @@ export function App() {
     selectUntagged,
     clearFilters,
     syncFromRemote,
+    pushPendingChanges,
     commitCreateNote,
     commitCreateLinkedNote,
     commitUpdateNote,
     commitDeleteNote,
     acceptRemoteConflict,
   } = useNotes(repository)
+
+  const [syncConflict, setSyncConflict] = useState<{
+    remoteNotes: Note[]
+    remoteTags: Tag[]
+    remoteRevision: string | null
+  } | null>(null)
 
   const isAuthenticated = authToken !== null
   const isReadOnly = byosConfig.mode === 'byos' && !isAuthenticated
@@ -167,16 +177,75 @@ export function App() {
     }
   })
 
-  // BYOS モード有効時の軽量定期ポーリング（If-None-Match）
+  // BYOS モード有効時の軽量定期ポーリング（If-None-Match、未同期変更・オフライン時はスキップ）
   useEffect(() => {
-    if (!isByos) return
+    if (!isByos || hasPendingChanges) return
     const timer = window.setInterval(() => {
       if (document.visibilityState !== 'visible') return
+      if (typeof navigator !== 'undefined' && !navigator.onLine) return
       if (modalState !== null) return
-      void syncFromRemote(false)
+      void syncFromRemote(false, { silent: true })
     }, POLLING_INTERVAL_MS)
     return () => window.clearInterval(timer)
-  }, [isByos, modalState, syncFromRemote])
+  }, [isByos, hasPendingChanges, modalState, syncFromRemote])
+
+  // 未同期変更がある状態でページを離脱しようとした場合の警告
+  useEffect(() => {
+    if (!isByos || !hasPendingChanges) return
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault()
+      e.returnValue = ''
+    }
+    window.addEventListener('beforeunload', handleBeforeUnload)
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload)
+  }, [isByos, hasPendingChanges])
+
+  const handleSyncNow = async () => {
+    if (!isByos) return
+    setSyncConflict(null)
+    if (isAuthenticated && hasPendingChanges) {
+      try {
+        const result = await pushPendingChanges()
+        if (result.status === 'conflict') {
+          setSyncConflict({
+            remoteNotes: result.remoteNotes,
+            remoteTags: result.remoteTags,
+            remoteRevision: result.remoteRevision,
+          })
+        }
+      } catch {
+        // エラーメッセージは useNotes 側の error に設定される
+      }
+      return
+    }
+    await syncFromRemote(false)
+  }
+
+  const handleResolveSyncAcceptRemote = async () => {
+    if (!syncConflict) return
+    await acceptRemoteConflict(
+      syncConflict.remoteNotes,
+      syncConflict.remoteTags,
+      syncConflict.remoteRevision,
+    )
+    setSyncConflict(null)
+  }
+
+  const handleResolveSyncForceOverwrite = async () => {
+    setSyncConflict(null)
+    try {
+      const result = await pushPendingChanges({ forceOverwrite: true })
+      if (result.status === 'conflict') {
+        setSyncConflict({
+          remoteNotes: result.remoteNotes,
+          remoteTags: result.remoteTags,
+          remoteRevision: result.remoteRevision,
+        })
+      }
+    } catch {
+      // エラーメッセージは useNotes 側の error に設定される
+    }
+  }
 
   const handleToggleLayoutMode = (mode: LayoutMode) => {
     setLayoutMode(mode)
@@ -250,6 +319,7 @@ export function App() {
         isAuthenticated={isAuthenticated}
         isReadOnly={isReadOnly}
         isSyncing={isSyncing}
+        hasPendingChanges={hasPendingChanges}
         onCloseMobile={() => setIsMobileSidebarOpen(false)}
         onToggleCollapse={() => setIsSidebarCollapsed((prev) => !prev)}
         onSearchChange={setSearchQuery}
@@ -260,7 +330,7 @@ export function App() {
         onExportMarkdownZip={() => void handleExportMarkdownZip()}
         onExportJson={handleExportJson}
         onOpenByosSettings={() => setIsByosSettingsOpen(true)}
-        onSyncNow={() => void syncFromRemote(false)}
+        onSyncNow={() => void handleSyncNow()}
         onLogin={handleLogin}
         onLogout={handleLogout}
       />
@@ -280,6 +350,40 @@ export function App() {
         />
 
         <div className="flex-1 overflow-y-auto">
+          {syncConflict && (
+            <div className="mx-6 mt-4 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-900 dark:border-[#6e5a33] dark:bg-[#3b3325] dark:text-[#e5c07b]">
+              <div className="flex items-start gap-2.5">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                <div className="min-w-0 flex-1">
+                  <p className="font-semibold">
+                    他の端末やブラウザでデータが更新されています
+                  </p>
+                  <p className="mt-0.5 opacity-90">
+                    最新のデータを読み込んで未同期の変更を破棄するか、ローカルの変更で上書きするかを選択してください。
+                  </p>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      disabled={isSyncing}
+                      onClick={() => void handleResolveSyncAcceptRemote()}
+                      className="rounded-md border border-amber-400 bg-white px-2.5 py-1 font-medium text-amber-900 hover:bg-amber-100 disabled:opacity-50 dark:border-[#e5c07b]/50 dark:bg-[#21252b] dark:text-[#e5c07b] dark:hover:bg-[#2c313c]"
+                    >
+                      最新を読み込む（ローカル変更を破棄）
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isSyncing}
+                      onClick={() => void handleResolveSyncForceOverwrite()}
+                      className="rounded-md bg-amber-600 px-2.5 py-1 font-semibold text-white hover:bg-amber-700 disabled:opacity-50 dark:bg-[#e5c07b] dark:text-[#21252b] dark:hover:bg-[#ebd09a]"
+                    >
+                      ローカルの変更で上書きする
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
           {displayError && (
             <div className="mx-6 mt-4 rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm text-rose-800 dark:border-[#6e424a] dark:bg-[#3f292e] dark:text-[#e06c75]">
               {displayError}

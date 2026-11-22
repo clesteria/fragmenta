@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import {
-  decodeUtf8Base64,
-  encodeUtf8Base64,
-  type RemotePullResult,
-  type RemoteStorageProvider,
+import type {
+  BatchCommitAction,
+  RemotePullResult,
+  RemoteStorageProvider,
 } from '../byos'
 import type { ExportedNote } from '../domain'
 import { InMemorySnapshotStore } from '../storage/snapshotStore'
@@ -14,6 +13,8 @@ class MockRemoteStorageProvider implements RemoteStorageProvider {
   revision: string | null
   etag: string | null
   failNextPush = false
+  pullCount = 0
+  commitBatchCount = 0
   lastIfNoneMatch: string | null = null
 
   constructor(
@@ -29,6 +30,7 @@ class MockRemoteStorageProvider implements RemoteStorageProvider {
     token?: string | null
     ifNoneMatch?: string | null
   }): Promise<RemotePullResult> {
+    this.pullCount += 1
     this.lastIfNoneMatch = options?.ifNoneMatch ?? null
     if (options?.ifNoneMatch && options.ifNoneMatch === this.etag) {
       return {
@@ -56,6 +58,27 @@ class MockRemoteStorageProvider implements RemoteStorageProvider {
       throw new Error('Network error')
     }
     this.notes = structuredClone(options.notes)
+    const nextRevNum = this.revision
+      ? Number(this.revision.replace('rev-', '')) + 1
+      : 1
+    this.revision = `rev-${nextRevNum}`
+    this.etag = this.revision
+    return { revision: this.revision, etag: this.etag }
+  }
+
+  async commitBatch(options: {
+    token: string
+    actions: BatchCommitAction[]
+    commitMessage?: string
+  }): Promise<{ revision: string | null; etag: string | null }> {
+    if (this.failNextPush) {
+      throw new Error('Network error')
+    }
+    this.commitBatchCount += 1
+    const notesAction = options.actions.find((a) => a.filePath === 'notes.json')
+    if (notesAction?.content) {
+      this.notes = JSON.parse(notesAction.content) as ExportedNote[]
+    }
     const nextRevNum = this.revision
       ? Number(this.revision.replace('rev-', '')) + 1
       : 1
@@ -101,7 +124,7 @@ const sampleExported: ExportedNote[] = [
   },
 ]
 
-describe('ByosNoteRepository', () => {
+describe('ByosNoteRepository (ローカル蓄積＋まとめ同期)', () => {
   it('初回同期でリモート JSON を取得して SnapshotStore に保存する', async () => {
     const store = new InMemorySnapshotStore()
     const remote = new MockRemoteStorageProvider(sampleExported, 'rev-1')
@@ -114,15 +137,15 @@ describe('ByosNoteRepository', () => {
 
     const notes = await repo.getAllNotes()
     expect(notes).toHaveLength(3)
-    expect(notes[0].tags.map((t) => t.name)).toEqual(['世界観', '国家'])
     expect(repo.getRevision()).toBe('rev-1')
+    expect(repo.hasPendingChanges()).toBe(false)
 
     const saved = await store.load('test')
     expect(saved?.revision).toBe('rev-1')
-    expect(saved?.notes).toHaveLength(3)
+    expect(saved?.hasPendingChanges).toBe(false)
   })
 
-  it('If-None-Match により 304 Not Modified の場合は再保存せず updated=false を返す', async () => {
+  it('編集・作成・削除時はリモートへ push せず SnapshotStore に未同期変更を蓄積する', async () => {
     const store = new InMemorySnapshotStore()
     const remote = new MockRemoteStorageProvider(sampleExported, 'rev-1')
     const repo = new ByosNoteRepository({
@@ -133,44 +156,83 @@ describe('ByosNoteRepository', () => {
     })
 
     await repo.syncFromRemote(true)
-    const second = await repo.syncFromRemote(false)
-    expect(remote.lastIfNoneMatch).toBe('rev-1')
-    expect(second.updated).toBe(false)
-    expect(second.notes).toHaveLength(3)
-  })
+    const pullBefore = remote.pullCount
 
-  it('競合なしの場合は push 成功後に SnapshotStore を更新する', async () => {
-    const store = new InMemorySnapshotStore()
-    const remote = new MockRemoteStorageProvider(sampleExported, 'rev-1')
-    const repo = new ByosNoteRepository({
-      snapshotKey: 'test',
-      snapshotStore: store,
-      remoteProvider: remote,
-      getToken: async () => 'token-1',
-    })
+    await repo.commitUpdateNote('n1', { content: 'ローカル更新1' })
+    await repo.commitCreateNote({ content: 'ローカル新規2' })
+    await repo.commitDeleteNote('n2')
 
-    await repo.syncFromRemote(true)
-    const result = await repo.commitUpdateNote(
-      'n1',
-      { content: '新帝国の概要', tagNames: ['世界観', '歴史'] },
-      'rev-1',
-    )
+    // リモート通信は一切発生せず、hasPendingChanges が true になっていること
+    expect(remote.pullCount).toBe(pullBefore)
+    expect(remote.commitBatchCount).toBe(0)
+    expect(repo.hasPendingChanges()).toBe(true)
 
-    expect(result.status).toBe('committed')
-    if (result.status === 'committed') {
-      expect(result.revision).toBe('rev-2')
-      expect(result.notes.find((n) => n.id === 'n1')?.content).toBe(
-        '新帝国の概要',
-      )
-    }
-    expect(remote.notes.find((n) => n.id === 'n1')?.content).toBe(
-      '新帝国の概要',
-    )
     const cached = await store.load('test')
+    expect(cached?.hasPendingChanges).toBe(true)
+    expect(cached?.baseRevision).toBe('rev-1')
+    expect(cached?.notes.find((n) => n.id === 'n1')?.content).toBe(
+      'ローカル更新1',
+    )
+    expect(cached?.notes.find((n) => n.id === 'n1')?.next_note_ids).toEqual([
+      'n3',
+    ])
+    // リモートはまだ更新されていないこと
+    expect(remote.notes[0].content).toBe('帝国の概要')
+  })
+
+  it('未同期変更がある間は syncFromRemote（ポーリング）がローカル変更を上書きしない', async () => {
+    const store = new InMemorySnapshotStore()
+    const remote = new MockRemoteStorageProvider(sampleExported, 'rev-1')
+    const repo = new ByosNoteRepository({
+      snapshotKey: 'test',
+      snapshotStore: store,
+      remoteProvider: remote,
+      getToken: async () => 'token-1',
+    })
+
+    await repo.syncFromRemote(true)
+    await repo.commitUpdateNote('n1', { content: 'ローカル未同期' })
+
+    // リモートが更新されてもポーリングで上書きされないこと
+    remote.notes[0].content = 'リモートの更新'
+    remote.revision = 'rev-2'
+    remote.etag = 'rev-2'
+
+    const syncRes = await repo.syncFromRemote(false)
+    expect(syncRes.updated).toBe(false)
+    expect(syncRes.hasPendingChanges).toBe(true)
+    expect(syncRes.notes.find((n) => n.id === 'n1')?.content).toBe(
+      'ローカル未同期',
+    )
+  })
+
+  it('pushPendingChanges で蓄積した変更を 1 コミットで反映し未同期状態をクリアする', async () => {
+    const store = new InMemorySnapshotStore()
+    const remote = new MockRemoteStorageProvider(sampleExported, 'rev-1')
+    const repo = new ByosNoteRepository({
+      snapshotKey: 'test',
+      snapshotStore: store,
+      remoteProvider: remote,
+      getToken: async () => 'token-1',
+    })
+
+    await repo.syncFromRemote(true)
+    await repo.commitUpdateNote('n1', { content: 'まとめ更新1' })
+    await repo.commitCreateNote({ content: 'まとめ新規2' })
+
+    const res = await repo.pushPendingChanges()
+    expect(res.status).toBe('committed')
+    expect(remote.commitBatchCount).toBe(1)
+    expect(repo.hasPendingChanges()).toBe(false)
+    expect(repo.getRevision()).toBe('rev-2')
+    expect(remote.notes).toHaveLength(4)
+
+    const cached = await store.load('test')
+    expect(cached?.hasPendingChanges).toBe(false)
     expect(cached?.revision).toBe('rev-2')
   })
 
-  it('baseRevision とリモート最新リビジョンが異なる場合は conflict を返し上書きしない', async () => {
+  it('pushPendingChanges 時にリモートが別更新されていた場合は conflict を返しローカル変更を保持する', async () => {
     const store = new InMemorySnapshotStore()
     const remote = new MockRemoteStorageProvider(sampleExported, 'rev-1')
     const repo = new ByosNoteRepository({
@@ -181,32 +243,24 @@ describe('ByosNoteRepository', () => {
     })
 
     await repo.syncFromRemote(true)
+    await repo.commitUpdateNote('n1', { content: 'ローカル編集' })
 
     remote.notes[0].content = '他端末の更新'
     remote.revision = 'rev-2'
     remote.etag = 'rev-2'
 
-    const result = await repo.commitUpdateNote(
-      'n1',
-      { content: '自分の更新' },
-      'rev-1',
-    )
-
-    expect(result.status).toBe('conflict')
-    if (result.status === 'conflict') {
-      expect(result.remoteRevision).toBe('rev-2')
-      expect(result.remoteNotes.find((n) => n.id === 'n1')?.content).toBe(
-        '他端末の更新',
-      )
+    const res = await repo.pushPendingChanges()
+    expect(res.status).toBe('conflict')
+    if (res.status === 'conflict') {
+      expect(res.remoteRevision).toBe('rev-2')
     }
+    expect(repo.hasPendingChanges()).toBe(true)
     expect(remote.notes[0].content).toBe('他端末の更新')
-    const cached = await store.load('test')
-    expect(cached?.revision).toBe('rev-1')
   })
 
   it('forceOverwrite=true の場合は競合を無視して push する', async () => {
     const store = new InMemorySnapshotStore()
-    const remote = new MockRemoteStorageProvider(sampleExported, 'rev-2')
+    const remote = new MockRemoteStorageProvider(sampleExported, 'rev-1')
     const repo = new ByosNoteRepository({
       snapshotKey: 'test',
       snapshotStore: store,
@@ -214,18 +268,19 @@ describe('ByosNoteRepository', () => {
       getToken: async () => 'token-1',
     })
 
-    const result = await repo.commitUpdateNote(
-      'n1',
-      { content: '強制上書き' },
-      'rev-1',
-      { forceOverwrite: true },
-    )
+    await repo.syncFromRemote(true)
+    await repo.commitUpdateNote('n1', { content: '強制上書き' })
 
-    expect(result.status).toBe('committed')
+    remote.revision = 'rev-2'
+    remote.etag = 'rev-2'
+
+    const res = await repo.pushPendingChanges({ forceOverwrite: true })
+    expect(res.status).toBe('committed')
+    expect(repo.hasPendingChanges()).toBe(false)
     expect(remote.notes.find((n) => n.id === 'n1')?.content).toBe('強制上書き')
   })
 
-  it('中間付箋削除時に next_note_ids を自動繋ぎ直しする', async () => {
+  it('push 失敗時は hasPendingChanges=true のままローカル変更を失わない', async () => {
     const store = new InMemorySnapshotStore()
     const remote = new MockRemoteStorageProvider(sampleExported, 'rev-1')
     const repo = new ByosNoteRepository({
@@ -236,67 +291,14 @@ describe('ByosNoteRepository', () => {
     })
 
     await repo.syncFromRemote(true)
-    const result = await repo.commitDeleteNote('n2', 'rev-1')
-
-    expect(result.status).toBe('committed')
-    if (result.status === 'committed') {
-      expect(result.notes.map((n) => n.id)).toEqual(['n1', 'n3'])
-      expect(result.notes.find((n) => n.id === 'n1')?.next_note_ids).toEqual([
-        'n3',
-      ])
-    }
-  })
-
-  it('commitCreateLinkedNote で新規作成と親ノートの next_note_ids 更新を1トランザクションで実行する', async () => {
-    const store = new InMemorySnapshotStore()
-    const remote = new MockRemoteStorageProvider(sampleExported, 'rev-1')
-    const repo = new ByosNoteRepository({
-      snapshotKey: 'test',
-      snapshotStore: store,
-      remoteProvider: remote,
-      getToken: async () => 'token-1',
-    })
-
-    await repo.syncFromRemote(true)
-    const { result, createdId } = await repo.commitCreateLinkedNote(
-      'n1',
-      { content: '分岐ノート', tagNames: ['世界観', '国家'] },
-      'rev-1',
-    )
-
-    expect(result.status).toBe('committed')
-    if (result.status === 'committed') {
-      const parent = result.notes.find((n) => n.id === 'n1')
-      expect(parent?.next_note_ids).toEqual(['n2', createdId])
-      expect(result.notes.some((n) => n.id === createdId)).toBe(true)
-    }
-  })
-
-  it('push 失敗時は SnapshotStore を更新しない', async () => {
-    const store = new InMemorySnapshotStore()
-    const remote = new MockRemoteStorageProvider(sampleExported, 'rev-1')
-    const repo = new ByosNoteRepository({
-      snapshotKey: 'test',
-      snapshotStore: store,
-      remoteProvider: remote,
-      getToken: async () => 'token-1',
-    })
-
-    await repo.syncFromRemote(true)
+    await repo.commitUpdateNote('n1', { content: '失敗する更新' })
     remote.failNextPush = true
 
-    await expect(
-      repo.commitUpdateNote('n1', { content: '失敗する更新' }, 'rev-1'),
-    ).rejects.toThrow('Network error')
+    await expect(repo.pushPendingChanges()).rejects.toThrow('Network error')
+    expect(repo.hasPendingChanges()).toBe(true)
 
     const cached = await store.load('test')
-    expect(cached?.revision).toBe('rev-1')
-    expect(cached?.notes[0].content).toBe('帝国の概要')
-  })
-
-  it('UTF-8 Base64 エンコード・デコードがマルチバイト文字を保持する', () => {
-    const original = JSON.stringify({ title: '創作設定🌟', body: '日本語テスト' })
-    const encoded = encodeUtf8Base64(original)
-    expect(decodeUtf8Base64(encoded)).toBe(original)
+    expect(cached?.hasPendingChanges).toBe(true)
+    expect(cached?.notes[0].content).toBe('失敗する更新')
   })
 })

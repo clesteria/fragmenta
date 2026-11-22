@@ -8,8 +8,18 @@ export interface RemotePullResult {
   notModified: boolean
 }
 
+export interface BatchCommitAction {
+  action: 'create' | 'update' | 'delete' | 'move'
+  filePath: string
+  previousPath?: string
+  /** create / update 時のファイル内容（UTF-8文字列） */
+  content?: string
+  /** update / delete / move 時の楽観的ロック用コミット ID */
+  lastCommitId?: string | null
+}
+
 /**
- * 外部リモートストレージへの pull / push を抽象化するインターフェース。
+ * 外部リモートストレージへの pull / push / 一括コミットを抽象化するインターフェース。
  */
 export interface RemoteStorageProvider {
   pull(options?: {
@@ -21,6 +31,12 @@ export interface RemoteStorageProvider {
     token: string
     notes: ExportedNote[]
     expectedRevision: string | null
+    commitMessage?: string
+  }): Promise<{ revision: string | null; etag: string | null }>
+
+  commitBatch(options: {
+    token: string
+    actions: BatchCommitAction[]
     commitMessage?: string
   }): Promise<{ revision: string | null; etag: string | null }>
 }
@@ -91,6 +107,11 @@ export class GitLabStorageProvider implements RemoteStorageProvider {
     const encodedPath = encodeURIComponent(this.config.filePath)
     const encodedBranch = encodeURIComponent(this.config.branch)
     return `${this.config.gitlabUrl}/api/v4/projects/${encodedProject}/repository/files/${encodedPath}?ref=${encodedBranch}`
+  }
+
+  private getCommitsApiUrl(): string {
+    const encodedProject = encodeURIComponent(this.config.projectId)
+    return `${this.config.gitlabUrl}/api/v4/projects/${encodedProject}/repository/commits`
   }
 
   private getWriteApiUrl(): string {
@@ -290,6 +311,88 @@ export class GitLabStorageProvider implements RemoteStorageProvider {
     return {
       revision: pulled.revision,
       etag: pulled.etag,
+    }
+  }
+
+  async commitBatch(options: {
+    token: string
+    actions: BatchCommitAction[]
+    commitMessage?: string
+  }): Promise<{ revision: string | null; etag: string | null }> {
+    if (!this.config.projectId) {
+      throw new Error('GitLab プロジェクト ID が設定されていません')
+    }
+    if (options.actions.length === 0) {
+      return { revision: null, etag: null }
+    }
+
+    const formattedActions = options.actions.map((item) => {
+      const payload: Record<string, unknown> = {
+        action: item.action,
+        file_path: item.filePath,
+      }
+      if (item.previousPath) {
+        payload.previous_path = item.previousPath
+      }
+      if (item.action === 'create' || item.action === 'update') {
+        payload.content = encodeUtf8Base64(item.content ?? '')
+        payload.encoding = 'base64'
+      }
+      if (
+        (item.action === 'update' ||
+          item.action === 'delete' ||
+          item.action === 'move') &&
+        item.lastCommitId
+      ) {
+        payload.last_commit_id = item.lastCommitId
+      }
+      return payload
+    })
+
+    const response = await this.fetchFn(this.getCommitsApiUrl(), {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${options.token}`,
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify({
+        branch: this.config.branch,
+        commit_message:
+          options.commitMessage ??
+          `fragmenta: batch update (${new Date().toISOString()})`,
+        actions: formattedActions,
+      }),
+    })
+
+    if (response.status === 401 || response.status === 403) {
+      throw new RemoteAuthError(
+        `リモートへの書き込み権限がありません (${response.status})`,
+      )
+    }
+
+    if (response.status === 409) {
+      throw new RemoteConflictError()
+    }
+
+    if (!response.ok) {
+      const text = await response.text().catch(() => '')
+      if (
+        response.status === 400 &&
+        (text.includes('last_commit_id') ||
+          text.includes('changed since you started') ||
+          text.includes('already exists'))
+      ) {
+        throw new RemoteConflictError()
+      }
+      throw new Error(`リモート保存に失敗しました (${response.status}): ${text}`)
+    }
+
+    const commitData = (await response.json()) as { id?: string }
+    const newRevision = commitData.id ?? null
+    return {
+      revision: newRevision,
+      etag: null,
     }
   }
 }

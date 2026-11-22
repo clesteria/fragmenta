@@ -32,6 +32,7 @@ interface SidebarProps {
   isAuthenticated: boolean
   isReadOnly: boolean
   isSyncing: boolean
+  hasPendingChanges: boolean
   onCloseMobile?: () => void
   onToggleCollapse: () => void
   onSearchChange: (query: string) => void
@@ -63,6 +64,7 @@ export function Sidebar({
   isAuthenticated,
   isReadOnly,
   isSyncing,
+  hasPendingChanges,
   onCloseMobile,
   onToggleCollapse,
   onSearchChange,
@@ -334,13 +336,31 @@ export function Sidebar({
                   type="button"
                   disabled={isSyncing}
                   onClick={onSyncNow}
-                  title="最新の状態に更新"
-                  aria-label="最新の状態に更新"
-                  className="rounded p-1 hover:bg-black/6 disabled:opacity-45 dark:hover:bg-white/10"
+                  title={
+                    isAuthenticated && hasPendingChanges
+                      ? '未同期の変更を GitLab へ保存'
+                      : '最新の状態に更新'
+                  }
+                  aria-label={
+                    isAuthenticated && hasPendingChanges
+                      ? '未同期の変更を GitLab へ保存'
+                      : '最新の状態に更新'
+                  }
+                  className={`relative rounded p-1 hover:bg-black/6 disabled:opacity-45 dark:hover:bg-white/10 ${
+                    isAuthenticated && hasPendingChanges
+                      ? 'text-[#c18401] dark:text-[#e5c07b]'
+                      : ''
+                  }`}
                 >
                   <RefreshCw
                     className={`h-3.5 w-3.5 ${isSyncing ? 'animate-spin' : ''}`}
                   />
+                  {isAuthenticated && hasPendingChanges && !isSyncing && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute top-0.5 right-0.5 h-1.5 w-1.5 rounded-full bg-[#c18401] dark:bg-[#e5c07b]"
+                    />
+                  )}
                 </button>
               )}
               <button
@@ -354,6 +374,20 @@ export function Sidebar({
               </button>
             </div>
           </div>
+
+          {storageMode === 'byos' && isAuthenticated && hasPendingChanges && (
+            <button
+              type="button"
+              disabled={isSyncing}
+              onClick={onSyncNow}
+              className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-[#c18401] px-2.5 py-1.5 text-[11px] font-semibold text-white shadow-xs transition-colors hover:bg-[#a67000] disabled:opacity-50 dark:bg-[#e5c07b] dark:text-[#21252b] dark:hover:bg-[#ebd09a]"
+            >
+              <RefreshCw
+                className={`h-3 w-3 ${isSyncing ? 'animate-spin' : ''}`}
+              />
+              <span>{isSyncing ? '同期中...' : '変更を GitLab へ保存'}</span>
+            </button>
+          )}
 
           {storageMode === 'byos' && (
             <div>
