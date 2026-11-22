@@ -151,4 +151,38 @@ describe('LocalNoteRepository', () => {
     expect(notes.find((n) => n.content === 'ノート2')?.tags).toEqual([])
     expect(await repo.getTagConfigs()).toEqual([])
   })
+
+  it('一括編集（タグ追加/解除・色変更・一括削除）とリンククリーンアップが動作する', async () => {
+    const repo = new LocalNoteRepository('ws-bulk-test')
+    const c = await repo.createNote({ content: 'C', tagNames: ['既存'] })
+    const b = await repo.createNote({
+      content: 'B',
+      next_note_ids: [c.id],
+      tagNames: ['既存'],
+    })
+    const a = await repo.createNote({
+      content: 'A',
+      next_note_ids: [b.id, c.id],
+    })
+
+    await repo.bulkAddTag([a.id, b.id], '既存')
+    await repo.bulkUpdateColor([a.id, b.id], 'blue')
+    let all = await repo.getAllNotes()
+    expect(all.find((n) => n.id === a.id)?.tags.map((t) => t.name)).toEqual([
+      '既存',
+    ])
+    expect(all.find((n) => n.id === b.id)?.tags.map((t) => t.name)).toEqual([
+      '既存',
+    ])
+    expect(all.find((n) => n.id === a.id)?.color).toBe('blue')
+
+    await repo.bulkRemoveTag([a.id], '既存')
+    all = await repo.getAllNotes()
+    expect(all.find((n) => n.id === a.id)?.tags).toEqual([])
+
+    await repo.bulkDeleteNotes([b.id])
+    all = await repo.getAllNotes()
+    expect(all.map((n) => n.id)).not.toContain(b.id)
+    expect(all.find((n) => n.id === a.id)?.next_note_ids).toEqual([c.id])
+  })
 })

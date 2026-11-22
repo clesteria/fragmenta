@@ -15,6 +15,7 @@ import {
   type OAuthToken,
 } from './byos'
 import { BreadcrumbBar } from './components/layout/BreadcrumbBar'
+import { BulkActionBar } from './components/layout/BulkActionBar'
 import { Sidebar } from './components/layout/Sidebar'
 import { ViewControlsFloating } from './components/layout/ViewControlsFloating'
 import { MasonryGrid } from './components/masonry/MasonryGrid'
@@ -175,6 +176,10 @@ export function App() {
     pinTags,
     movePinnedTag,
     deleteTags,
+    bulkAddTag,
+    bulkRemoveTag,
+    bulkUpdateColor,
+    bulkDeleteNotes,
   } = useNotes(repository)
 
   const [syncConflict, setSyncConflict] = useState<{
@@ -193,6 +198,8 @@ export function App() {
 
   const [modalState, setModalState] = useState<ModalState>(null)
   const [isWorkspaceModalOpen, setIsWorkspaceModalOpen] = useState(false)
+  const [isSelectionMode, setIsSelectionMode] = useState(false)
+  const [selectedNoteIds, setSelectedNoteIds] = useState<string[]>([])
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false)
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false)
   const [layoutMode, setLayoutMode] = useState<LayoutMode>(() => {
@@ -212,8 +219,17 @@ export function App() {
       setSearchQuery('')
       setModalState(null)
       setSyncConflict(null)
+      setIsSelectionMode(false)
+      setSelectedNoteIds([])
     }
   }, [activeWorkspaceId, clearFilters, setSearchQuery])
+
+  useEffect(() => {
+    if (isReadOnly) {
+      setIsSelectionMode(false)
+      setSelectedNoteIds([])
+    }
+  }, [isReadOnly])
 
   // BYOS モード有効時の軽量定期ポーリング（If-None-Match、未同期変更・オフライン時はスキップ）
   useEffect(() => {
@@ -339,6 +355,42 @@ export function App() {
     (modalState?.mode === 'create' ||
       (modalState?.mode === 'edit' && activeNote !== null))
 
+  const visibleNoteIds = useMemo(
+    () => chains.map((c) => c[0].id),
+    [chains],
+  )
+  const selectedNoteIdSet = useMemo(
+    () => new Set(selectedNoteIds),
+    [selectedNoteIds],
+  )
+  const selectedNotesTags = useMemo(() => {
+    const tagMap = new Map<string, Tag>()
+    for (const note of notes) {
+      if (!selectedNoteIdSet.has(note.id)) continue
+      for (const tag of note.tags) {
+        if (!tagMap.has(tag.id)) {
+          tagMap.set(tag.id, tag)
+        }
+      }
+    }
+    return Array.from(tagMap.values()).sort((a, b) =>
+      a.name.localeCompare(b.name, 'ja'),
+    )
+  }, [notes, selectedNoteIdSet])
+
+  const handleToggleNoteSelection = (noteId: string) => {
+    setSelectedNoteIds((prev) =>
+      prev.includes(noteId)
+        ? prev.filter((id) => id !== noteId)
+        : [...prev, noteId],
+    )
+  }
+
+  const handleExitSelectionMode = () => {
+    setIsSelectionMode(false)
+    setSelectedNoteIds([])
+  }
+
   const displayError = authError ?? workspaceError ?? error
 
   return (
@@ -385,6 +437,10 @@ export function App() {
         <BreadcrumbBar
           selectedTags={selectedTags}
           untaggedOnly={untaggedOnly}
+          isReadOnly={isReadOnly}
+          isSelectionMode={isSelectionMode}
+          selectedCount={selectedNoteIds.length}
+          visibleNotesCount={visibleNoteIds.length}
           onNavigateBreadcrumb={navigateBreadcrumb}
           onRemoveTag={removeTag}
           onClearUntagged={clearFilters}
@@ -392,6 +448,13 @@ export function App() {
           onOpenCreateModal={
             isReadOnly ? undefined : () => setModalState({ mode: 'create' })
           }
+          onEnterSelectionMode={() => {
+            setIsSelectionMode(true)
+            setSelectedNoteIds([])
+          }}
+          onSelectAllVisible={() => setSelectedNoteIds(visibleNoteIds)}
+          onClearSelection={() => setSelectedNoteIds([])}
+          onExitSelectionMode={handleExitSelectionMode}
         />
 
         <div className="flex-1 overflow-y-auto">
@@ -444,8 +507,13 @@ export function App() {
               chains={chains}
               layoutMode={layoutMode}
               isReadOnly={isReadOnly}
+              isSelectionMode={isSelectionMode}
+              selectedNoteIds={selectedNoteIdSet}
               onNoteClick={(note) => {
-                if (!isReadOnly) {
+                if (isReadOnly) return
+                if (isSelectionMode) {
+                  handleToggleNoteSelection(note.id)
+                } else {
                   setModalState({ mode: 'edit', noteId: note.id })
                 }
               }}
@@ -454,12 +522,29 @@ export function App() {
           )}
         </div>
 
-        <ViewControlsFloating
-          layoutMode={layoutMode}
-          themePreference={preference}
-          onToggleLayoutMode={handleToggleLayoutMode}
-          onThemeChange={setPreference}
-        />
+        {!isReadOnly && isSelectionMode && selectedNoteIds.length > 0 && (
+          <BulkActionBar
+            selectedCount={selectedNoteIds.length}
+            allTags={tags}
+            selectedNotesTags={selectedNotesTags}
+            onAddTag={(tagName) => bulkAddTag(selectedNoteIds, tagName)}
+            onRemoveTag={(tagName) => bulkRemoveTag(selectedNoteIds, tagName)}
+            onUpdateColor={(color) => bulkUpdateColor(selectedNoteIds, color)}
+            onDeleteSelected={async () => {
+              await bulkDeleteNotes(selectedNoteIds)
+              setSelectedNoteIds([])
+            }}
+          />
+        )}
+
+        {!(isSelectionMode && selectedNoteIds.length > 0) && (
+          <ViewControlsFloating
+            layoutMode={layoutMode}
+            themePreference={preference}
+            onToggleLayoutMode={handleToggleLayoutMode}
+            onThemeChange={setPreference}
+          />
+        )}
       </main>
 
       {/* 付箋作成・詳細編集モーダル */}

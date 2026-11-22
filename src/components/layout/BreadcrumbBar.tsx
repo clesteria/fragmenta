@@ -1,24 +1,40 @@
-import { ChevronRight, Menu, Plus, X } from 'lucide-react'
+import { CheckSquare, ChevronRight, Menu, Plus, X } from 'lucide-react'
 import type { Tag } from '../../types'
 
 interface BreadcrumbBarProps {
   selectedTags: Tag[]
   untaggedOnly: boolean
+  isReadOnly?: boolean
+  isSelectionMode?: boolean
+  selectedCount?: number
+  visibleNotesCount?: number
   onNavigateBreadcrumb: (index: number) => void
   onRemoveTag: (tagId: string) => void
   onClearUntagged: () => void
   onOpenMobileSidebar?: () => void
   onOpenCreateModal?: () => void
+  onEnterSelectionMode?: () => void
+  onSelectAllVisible?: () => void
+  onClearSelection?: () => void
+  onExitSelectionMode?: () => void
 }
 
 export function BreadcrumbBar({
   selectedTags,
   untaggedOnly,
+  isReadOnly = false,
+  isSelectionMode = false,
+  selectedCount = 0,
+  visibleNotesCount = 0,
   onNavigateBreadcrumb,
   onRemoveTag,
   onClearUntagged,
   onOpenMobileSidebar,
   onOpenCreateModal,
+  onEnterSelectionMode,
+  onSelectAllVisible,
+  onClearSelection,
+  onExitSelectionMode,
 }: BreadcrumbBarProps) {
   return (
     <div className="flex items-center gap-2 border-b border-[#dbdbdc] bg-white px-3 py-2.5 md:px-6 md:py-3 dark:border-[#3e4451] dark:bg-[#21252b]">
@@ -88,7 +104,51 @@ export function BreadcrumbBar({
         ))}
       </nav>
 
-      {onOpenCreateModal && (
+      {!isReadOnly && (
+        <div className="flex shrink-0 items-center gap-1.5">
+          {isSelectionMode ? (
+            <>
+              <button
+                type="button"
+                disabled={visibleNotesCount === 0}
+                onClick={onSelectAllVisible}
+                className="rounded-lg border border-[#dbdbdc] bg-white px-2.5 py-1 text-xs font-medium text-[#383a42] transition-colors hover:bg-black/5 disabled:opacity-45 dark:border-[#3e4451] dark:bg-[#282c34] dark:text-[#abb2bf] dark:hover:bg-[#2c313c]"
+              >
+                すべて選択
+              </button>
+              <button
+                type="button"
+                disabled={selectedCount === 0}
+                onClick={onClearSelection}
+                className="rounded-lg border border-[#dbdbdc] bg-white px-2.5 py-1 text-xs font-medium text-[#383a42] transition-colors hover:bg-black/5 disabled:opacity-45 dark:border-[#3e4451] dark:bg-[#282c34] dark:text-[#abb2bf] dark:hover:bg-[#2c313c]"
+              >
+                選択解除
+              </button>
+              <button
+                type="button"
+                onClick={onExitSelectionMode}
+                className="rounded-lg bg-[#4078f2] px-2.5 py-1 text-xs font-semibold text-white transition-colors hover:bg-[#3265d6] dark:bg-[#61afef] dark:text-[#21252b] dark:hover:bg-[#74b9f2]"
+              >
+                選択終了
+              </button>
+            </>
+          ) : (
+            visibleNotesCount > 0 &&
+            onEnterSelectionMode && (
+              <button
+                type="button"
+                onClick={onEnterSelectionMode}
+                className="inline-flex items-center gap-1 rounded-lg border border-[#dbdbdc] bg-white px-2.5 py-1 text-xs font-medium text-[#383a42] transition-colors hover:bg-black/5 dark:border-[#3e4451] dark:bg-[#282c34] dark:text-[#abb2bf] dark:hover:bg-[#2c313c]"
+              >
+                <CheckSquare className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>選択</span>
+              </button>
+            )
+          )}
+        </div>
+      )}
+
+      {onOpenCreateModal && !isSelectionMode && (
         <button
           type="button"
           onClick={onOpenCreateModal}

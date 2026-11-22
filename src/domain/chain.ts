@@ -183,3 +183,26 @@ export function relinkNotesOnDelete<
       }
     })
 }
+
+/**
+ * 複数ノートを一括削除する際、削除対象ノートを除外するとともに、
+ * 残存するすべてのノートの next_note_ids から削除されたノート ID を除去する。
+ */
+export function deleteNotesAndCleanLinks<
+  T extends { id: string; next_note_ids: string[]; updated_at: string },
+>(notes: T[], deletedIds: string[], now: string): T[] {
+  const deletedSet = new Set(deletedIds)
+  if (deletedSet.size === 0) return notes
+
+  return notes
+    .filter((n) => !deletedSet.has(n.id))
+    .map((n) => {
+      const hasRemoved = n.next_note_ids.some((id) => deletedSet.has(id))
+      if (!hasRemoved) return n
+      return {
+        ...n,
+        next_note_ids: n.next_note_ids.filter((id) => !deletedSet.has(id)),
+        updated_at: now,
+      }
+    })
+}

@@ -6,6 +6,8 @@ interface NoteChainUnitProps {
   onNoteClick: (note: Note) => void
   onTagClick?: (tagId: string) => void
   isReadOnly?: boolean
+  isSelectionMode?: boolean
+  isSelected?: boolean
 }
 
 export function NoteChainUnit({
@@ -13,6 +15,8 @@ export function NoteChainUnit({
   onNoteClick,
   onTagClick,
   isReadOnly = false,
+  isSelectionMode = false,
+  isSelected = false,
 }: NoteChainUnitProps) {
   const head = chain[0]
   const linkedCount = Math.max(0, chain.length - 1)
@@ -23,6 +27,8 @@ export function NoteChainUnit({
       onClick={onNoteClick}
       onTagClick={onTagClick}
       isReadOnly={isReadOnly}
+      isSelectionMode={isSelectionMode}
+      isSelected={isSelected}
       linkedCount={linkedCount}
     />
   )

@@ -16,6 +16,7 @@ import {
 import type {
   CreateNoteInput,
   Note,
+  NoteColor,
   Tag,
   TagConfig,
   UpdateNoteInput,
@@ -469,6 +470,51 @@ export function useNotes(repository: NoteRepository) {
     [repository, tags],
   )
 
+  const refreshAfterBulkMutation = useCallback(async () => {
+    const [loadedNotes, loadedTags] = await Promise.all([
+      repository.getAllNotes(),
+      repository.getAllTags(),
+    ])
+    setNotes(loadedNotes)
+    setTags(loadedTags)
+    if (repository instanceof ByosNoteRepository) {
+      setHasPendingChanges(repository.hasPendingChanges())
+    }
+    setError(null)
+  }, [repository])
+
+  const bulkAddTag = useCallback(
+    async (noteIds: string[], tagName: string) => {
+      await repository.bulkAddTag(noteIds, tagName)
+      await refreshAfterBulkMutation()
+    },
+    [repository, refreshAfterBulkMutation],
+  )
+
+  const bulkRemoveTag = useCallback(
+    async (noteIds: string[], tagName: string) => {
+      await repository.bulkRemoveTag(noteIds, tagName)
+      await refreshAfterBulkMutation()
+    },
+    [repository, refreshAfterBulkMutation],
+  )
+
+  const bulkUpdateColor = useCallback(
+    async (noteIds: string[], color: NoteColor) => {
+      await repository.bulkUpdateColor(noteIds, color)
+      await refreshAfterBulkMutation()
+    },
+    [repository, refreshAfterBulkMutation],
+  )
+
+  const bulkDeleteNotes = useCallback(
+    async (noteIds: string[]) => {
+      await repository.bulkDeleteNotes(noteIds)
+      await refreshAfterBulkMutation()
+    },
+    [repository, refreshAfterBulkMutation],
+  )
+
   return {
     notes,
     tags,
@@ -504,5 +550,9 @@ export function useNotes(repository: NoteRepository) {
     pinTags,
     movePinnedTag,
     deleteTags,
+    bulkAddTag,
+    bulkRemoveTag,
+    bulkUpdateColor,
+    bulkDeleteNotes,
   }
 }

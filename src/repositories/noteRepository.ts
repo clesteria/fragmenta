@@ -1,6 +1,7 @@
 import type {
   CreateNoteInput,
   Note,
+  NoteColor,
   Tag,
   TagConfig,
   UpdateNoteInput,
@@ -34,4 +35,16 @@ export interface NoteRepository {
 
   /** 付箋を削除する */
   deleteNote(id: string): Promise<void>
+
+  /** 複数付箋へタグを一括付与する */
+  bulkAddTag(noteIds: string[], tagName: string): Promise<void>
+
+  /** 複数付箋からタグを一括解除する */
+  bulkRemoveTag(noteIds: string[], tagName: string): Promise<void>
+
+  /** 複数付箋の色を一括変更する */
+  bulkUpdateColor(noteIds: string[], color: NoteColor): Promise<void>
+
+  /** 複数付箋を一括削除し、残存ノートのリンク整合性を保つ */
+  bulkDeleteNotes(noteIds: string[]): Promise<void>
 }

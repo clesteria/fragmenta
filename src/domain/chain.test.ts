@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   buildNoteChains,
+  deleteNotesAndCleanLinks,
   getExcludedNextNoteIds,
   relinkNotesOnDelete,
   wouldCreateCycle,
@@ -119,5 +120,18 @@ describe('relinkNotesOnDelete', () => {
     )
     expect(result.map((n) => n.id)).toEqual(['a', 'c', 'd'])
     expect(result.find((n) => n.id === 'a')?.next_note_ids).toEqual(['c', 'd'])
+  })
+
+  it('deleteNotesAndCleanLinks で一括削除時に残存ノートの next_note_ids から削除IDを除去する', () => {
+    const notes = [
+      makeNote('a', { next_note_ids: ['b', 'c'] }),
+      makeNote('b', { next_note_ids: ['d'] }),
+      makeNote('c', { next_note_ids: [] }),
+      makeNote('d', { next_note_ids: ['b'] }),
+    ]
+    const result = deleteNotesAndCleanLinks(notes, ['b', 'c'], '2026-11-22T00:00:00Z')
+    expect(result.map((n) => n.id)).toEqual(['a', 'd'])
+    expect(result.find((n) => n.id === 'a')?.next_note_ids).toEqual([])
+    expect(result.find((n) => n.id === 'd')?.next_note_ids).toEqual([])
   })
 })

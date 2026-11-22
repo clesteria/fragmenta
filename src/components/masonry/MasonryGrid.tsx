@@ -8,6 +8,8 @@ interface MasonryGridProps {
   onNoteClick: (note: Note) => void
   onTagClick?: (tagId: string) => void
   isReadOnly?: boolean
+  isSelectionMode?: boolean
+  selectedNoteIds?: Set<string>
 }
 
 function getColumnCount(width: number): number {
@@ -23,6 +25,8 @@ export function MasonryGrid({
   onNoteClick,
   onTagClick,
   isReadOnly = false,
+  isSelectionMode = false,
+  selectedNoteIds,
 }: MasonryGridProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const itemRefs = useRef<Map<string, HTMLDivElement>>(new Map())
@@ -145,6 +149,8 @@ export function MasonryGrid({
                     onNoteClick={onNoteClick}
                     onTagClick={onTagClick}
                     isReadOnly={isReadOnly}
+                    isSelectionMode={isSelectionMode}
+                    isSelected={selectedNoteIds?.has(id) ?? false}
                   />
                 </div>
               )

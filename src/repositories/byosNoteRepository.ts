@@ -1,4 +1,5 @@
 import {
+  deleteNotesAndCleanLinks,
   getNoteSummary,
   hydrateExportedNotes,
   normalizeTagConfigs,
@@ -15,6 +16,7 @@ import type { SnapshotStore } from '../storage/snapshotStore'
 import type {
   CreateNoteInput,
   Note,
+  NoteColor,
   Tag,
   TagConfig,
   UpdateNoteInput,
@@ -615,5 +617,69 @@ export class ByosNoteRepository implements NoteRepository {
     if (result.status === 'conflict') {
       throw new RemoteConflictError()
     }
+  }
+
+  async bulkAddTag(noteIds: string[], tagName: string): Promise<void> {
+    const targetIds = new Set(noteIds)
+    const trimmed = tagName.trim()
+    if (targetIds.size === 0 || !trimmed) return
+
+    const now = new Date().toISOString()
+    await this.applyLocalMutation((currentNotes, currentTags) => {
+      const [tagToAdd] = buildTagsForNote([trimmed], currentTags, this.userId)
+      if (!tagToAdd) return currentNotes
+      const key = tagToAdd.name.trim().toLowerCase()
+      return currentNotes.map((n) => {
+        if (!targetIds.has(n.id)) return n
+        if (n.tags.some((t) => t.name.trim().toLowerCase() === key)) return n
+        return {
+          ...n,
+          tags: [...n.tags, tagToAdd],
+          updated_at: now,
+        }
+      })
+    })
+  }
+
+  async bulkRemoveTag(noteIds: string[], tagName: string): Promise<void> {
+    const targetIds = new Set(noteIds)
+    const key = tagName.trim().toLowerCase()
+    if (targetIds.size === 0 || !key) return
+
+    const now = new Date().toISOString()
+    await this.applyLocalMutation((currentNotes) =>
+      currentNotes.map((n) => {
+        if (!targetIds.has(n.id)) return n
+        const nextTags = n.tags.filter(
+          (t) => t.name.trim().toLowerCase() !== key,
+        )
+        if (nextTags.length === n.tags.length) return n
+        return {
+          ...n,
+          tags: nextTags,
+          updated_at: now,
+        }
+      }),
+    )
+  }
+
+  async bulkUpdateColor(noteIds: string[], color: NoteColor): Promise<void> {
+    const targetIds = new Set(noteIds)
+    if (targetIds.size === 0) return
+
+    const now = new Date().toISOString()
+    await this.applyLocalMutation((currentNotes) =>
+      currentNotes.map((n) =>
+        targetIds.has(n.id) ? { ...n, color, updated_at: now } : n,
+      ),
+    )
+  }
+
+  async bulkDeleteNotes(noteIds: string[]): Promise<void> {
+    if (noteIds.length === 0) return
+    const now = new Date().toISOString()
+    await this.applyLocalMutation((currentNotes) =>
+      deleteNotesAndCleanLinks(currentNotes, noteIds, now),
+    )
   }
 }

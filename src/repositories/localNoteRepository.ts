@@ -1,4 +1,5 @@
 import {
+  deleteNotesAndCleanLinks,
   normalizeTagConfigs,
   relinkNotesOnDelete,
   removeTagConfigs,
@@ -8,6 +9,7 @@ import {
 import type {
   CreateNoteInput,
   Note,
+  NoteColor,
   Tag,
   TagConfig,
   UpdateNoteInput,
@@ -370,5 +372,75 @@ export class LocalNoteRepository implements NoteRepository {
 
     this.writeStoredNotes(filtered)
     this.cleanupUnusedTags(filtered)
+  }
+
+  async bulkAddTag(noteIds: string[], tagName: string): Promise<void> {
+    const targetIds = new Set(noteIds)
+    const trimmed = tagName.trim()
+    if (targetIds.size === 0 || !trimmed) return
+
+    const [resolvedTagId] = this.resolveTagIds([trimmed])
+    if (!resolvedTagId) return
+
+    const now = new Date().toISOString()
+    const storedNotes = this.readStoredNotes()
+    const updated = storedNotes.map((n) => {
+      if (!targetIds.has(n.id) || n.tagIds.includes(resolvedTagId)) return n
+      return {
+        ...n,
+        tagIds: [...n.tagIds, resolvedTagId],
+        updated_at: now,
+      }
+    })
+    this.writeStoredNotes(updated)
+  }
+
+  async bulkRemoveTag(noteIds: string[], tagName: string): Promise<void> {
+    const targetIds = new Set(noteIds)
+    const key = tagName.trim().toLowerCase()
+    if (targetIds.size === 0 || !key) return
+
+    const targetTagIds = new Set(
+      this.readTags()
+        .filter((t) => t.name.trim().toLowerCase() === key)
+        .map((t) => t.id),
+    )
+    if (targetTagIds.size === 0) return
+
+    const now = new Date().toISOString()
+    const storedNotes = this.readStoredNotes()
+    const updated = storedNotes.map((n) => {
+      if (!targetIds.has(n.id)) return n
+      const nextTagIds = n.tagIds.filter((tid) => !targetTagIds.has(tid))
+      if (nextTagIds.length === n.tagIds.length) return n
+      return {
+        ...n,
+        tagIds: nextTagIds,
+        updated_at: now,
+      }
+    })
+    this.writeStoredNotes(updated)
+    this.cleanupUnusedTags(updated)
+  }
+
+  async bulkUpdateColor(noteIds: string[], color: NoteColor): Promise<void> {
+    const targetIds = new Set(noteIds)
+    if (targetIds.size === 0) return
+
+    const now = new Date().toISOString()
+    const storedNotes = this.readStoredNotes()
+    const updated = storedNotes.map((n) =>
+      targetIds.has(n.id) ? { ...n, color, updated_at: now } : n,
+    )
+    this.writeStoredNotes(updated)
+  }
+
+  async bulkDeleteNotes(noteIds: string[]): Promise<void> {
+    if (noteIds.length === 0) return
+    const storedNotes = this.readStoredNotes()
+    const now = new Date().toISOString()
+    const cleaned = deleteNotesAndCleanLinks(storedNotes, noteIds, now)
+    this.writeStoredNotes(cleaned)
+    this.cleanupUnusedTags(cleaned)
   }
 }

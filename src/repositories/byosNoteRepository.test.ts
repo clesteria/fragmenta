@@ -350,4 +350,31 @@ describe('ByosNoteRepository (ローカル蓄積＋まとめ同期)', () => {
     expect(res.status).toBe('committed')
     expect(repo.hasPendingChanges()).toBe(false)
   })
+
+  it('一括編集（タグ追加/解除・色変更・一括削除）がローカル蓄積される', async () => {
+    const store = new InMemorySnapshotStore()
+    const remote = new MockRemoteStorageProvider(sampleExported, 'rev-1')
+    const repo = new ByosNoteRepository({
+      snapshotKey: 'test',
+      snapshotStore: store,
+      remoteProvider: remote,
+      getToken: async () => 'token-1',
+    })
+
+    await repo.syncFromRemote(true)
+    const created = await repo.createNote({ content: '追加ノート' })
+    await repo.bulkAddTag(['n1', created.id], '共通')
+    await repo.bulkUpdateColor(['n1', created.id], 'green')
+    let notes = await repo.getAllNotes()
+    expect(notes.find((n) => n.id === 'n1')?.color).toBe('green')
+    expect(
+      notes.find((n) => n.id === created.id)?.tags.map((t) => t.name),
+    ).toContain('共通')
+
+    await repo.bulkRemoveTag([created.id], '共通')
+    await repo.bulkDeleteNotes([created.id])
+    notes = await repo.getAllNotes()
+    expect(notes.map((n) => n.id)).not.toContain(created.id)
+    expect(repo.hasPendingChanges()).toBe(true)
+  })
 })

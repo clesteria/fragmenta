@@ -10,6 +10,10 @@ interface NoteCardProps {
   onTagClick?: (tagId: string) => void
   /** 閲覧専用モード時はカードクリックによる編集モーダル起動を無効化する */
   isReadOnly?: boolean
+  /** 一括編集用の複数選択モード中か */
+  isSelectionMode?: boolean
+  /** 選択状態か */
+  isSelected?: boolean
   /** このヘッドから連結している後続ノートの件数 */
   linkedCount?: number
 }
@@ -19,6 +23,8 @@ export function NoteCard({
   onClick,
   onTagClick,
   isReadOnly = false,
+  isSelectionMode = false,
+  isSelected = false,
   linkedCount = 0,
 }: NoteCardProps) {
   const hasMetadataRow =
@@ -27,11 +33,18 @@ export function NoteCard({
   return (
     <article
       onClick={isReadOnly ? undefined : () => onClick(note)}
+      aria-selected={isSelectionMode ? isSelected : undefined}
       className={`group rounded-xl border p-2 shadow-xs transition-all ${
         isReadOnly
           ? ''
           : 'cursor-pointer hover:-translate-y-0.5 hover:shadow-md'
-      } ${getNoteColorClass(note.color)}`}
+      } ${getNoteColorClass(note.color)} ${
+        isSelectionMode && isSelected
+          ? 'border-[#4078f2]! shadow-md ring-2 ring-[#4078f2] dark:border-[#61afef]! dark:ring-[#61afef]'
+          : isSelectionMode
+            ? 'hover:ring-2 hover:ring-[#4078f2]/40 dark:hover:ring-[#61afef]/40'
+            : ''
+      }`}
     >
       {/* メタデータ領域（ピン・タグ・連結バッジ） */}
       {hasMetadataRow && (
@@ -51,6 +64,7 @@ export function NoteCard({
                 key={tag.id}
                 type="button"
                 onClick={(e) => {
+                  if (isSelectionMode) return
                   e.stopPropagation()
                   onTagClick?.(tag.id)
                 }}
