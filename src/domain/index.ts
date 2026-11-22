@@ -1,7 +1,4 @@
-export {
-  formatBuildInfoLabel,
-  formatBuildTimestamp,
-} from './buildInfo'
+export { buildCommitUrl, normalizeRepositoryUrl } from './buildInfo'
 export { extractTagFacets, filterNotes, type FilterNotesOptions } from './facet'
 export {
   buildNoteChains,

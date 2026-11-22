@@ -1,30 +1,48 @@
 /**
- * ISO 8601 タイムスタンプ文字列をシステムのローカルタイムゾーンで
- * `YYYY-MM-DD HH:mm` 形式に整形する。
+ * Git リモート URL（SSH / HTTPS / 認証情報付き）から、
+ * 認証情報を除去した安全な HTTPS リポジトリ URL を生成する。
  */
-export function formatBuildTimestamp(isoString: string): string {
-  const date = new Date(isoString)
-  if (Number.isNaN(date.getTime())) {
-    return isoString || 'unknown'
+export function normalizeRepositoryUrl(rawUrl: string): string {
+  const trimmed = rawUrl.trim()
+  if (!trimmed) return ''
+
+  // SCP 形式の SSH URL (例: git@gitlab.com:owner/repo.git)
+  const scpMatch = /^[^@]+@([^:]+):(.+)$/.exec(trimmed)
+  if (scpMatch) {
+    const host = scpMatch[1]
+    const path = scpMatch[2].replace(/\.git$/i, '').replace(/^\/+/, '')
+    return path ? `https://${host}/${path}` : ''
   }
 
-  const pad = (n: number) => String(n).padStart(2, '0')
-  const year = date.getFullYear()
-  const month = pad(date.getMonth() + 1)
-  const day = pad(date.getDate())
-  const hours = pad(date.getHours())
-  const minutes = pad(date.getMinutes())
-  return `${year}-${month}-${day} ${hours}:${minutes}`
+  try {
+    const parsed = new URL(trimmed)
+    if (
+      parsed.protocol !== 'https:' &&
+      parsed.protocol !== 'http:' &&
+      parsed.protocol !== 'ssh:'
+    ) {
+      return ''
+    }
+    const protocol = parsed.protocol === 'ssh:' ? 'https:' : parsed.protocol
+    const cleanPath = parsed.pathname.replace(/\.git$/i, '').replace(/\/+$/, '')
+    return `${protocol}//${parsed.host}${cleanPath}`
+  } catch {
+    return ''
+  }
 }
 
 /**
- * 画面表示・クリップボードコピー用のビルド情報文字列を組み立てる。
+ * リポジトリ URL とフルコミットハッシュから、GitLab のコミット詳細ページ URL を生成する。
+ * いずれかが無効な場合は null を返す。
  */
-export function formatBuildInfoLabel(
+export function buildCommitUrl(
+  repoUrl: string,
   commitHash: string,
-  isoTimestamp: string,
-): string {
-  const hash = commitHash.trim() || 'unknown'
-  const formattedTime = formatBuildTimestamp(isoTimestamp)
-  return `Build: ${hash} (${formattedTime})`
+): string | null {
+  const normalizedRepo = repoUrl.trim().replace(/\/+$/, '')
+  const hash = commitHash.trim()
+  if (!normalizedRepo || !hash || hash === 'unknown') {
+    return null
+  }
+  return `${normalizedRepo}/-/commit/${encodeURIComponent(hash)}`
 }

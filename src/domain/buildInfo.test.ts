@@ -1,20 +1,37 @@
 import { describe, expect, it } from 'vitest'
-import { formatBuildInfoLabel, formatBuildTimestamp } from './buildInfo'
+import { buildCommitUrl, normalizeRepositoryUrl } from './buildInfo'
 
 describe('buildInfo', () => {
-  it('ISO 8601 文字列をローカル時刻の YYYY-MM-DD HH:mm 形式に整形する', () => {
-    const iso = '2026-11-22T00:00:00.000Z'
-    const formatted = formatBuildTimestamp(iso)
-    expect(formatted).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/)
+  it('SSH / HTTPS / トークン付き URL から認証情報を除去した HTTPS URL を生成する', () => {
+    expect(
+      normalizeRepositoryUrl('git@github.com:clesteria/fragmenta.git'),
+    ).toBe('https://github.com/clesteria/fragmenta')
+
+    expect(
+      normalizeRepositoryUrl(
+        'https://gitlab-ci-token:secret123@github.com/clesteria/fragmenta.git',
+      ),
+    ).toBe('https://github.com/clesteria/fragmenta')
+
+    expect(
+      normalizeRepositoryUrl('ssh://git@github.com/clesteria/fragmenta.git'),
+    ).toBe('https://github.com/clesteria/fragmenta')
   })
 
-  it('不正な日時文字列の場合はそのまま（空文字時は unknown）を返す', () => {
-    expect(formatBuildTimestamp('invalid-date')).toBe('invalid-date')
-    expect(formatBuildTimestamp('')).toBe('unknown')
+  it('不正な URL や空文字では空文字を返す', () => {
+    expect(normalizeRepositoryUrl('')).toBe('')
+    expect(normalizeRepositoryUrl('javascript:alert(1)')).toBe('')
   })
 
-  it('Build: <hash> (<timestamp>) 形式の表示文字列を生成する', () => {
-    const label = formatBuildInfoLabel('a1b2c3d', '2026-11-22T00:00:00.000Z')
-    expect(label).toMatch(/^Build: a1b2c3d \(\d{4}-\d{2}-\d{2} \d{2}:\d{2}\)$/)
+  it('有効なリポジトリ URL とハッシュから GitLab コミット URL を生成する', () => {
+    const hash = '0123456789abcdef0123456789abcdef01234567'
+    expect(
+      buildCommitUrl('https://github.com/clesteria/fragmenta', hash),
+    ).toBe(`https://github.com/clesteria/fragmenta/-/commit/${hash}`)
+
+    expect(
+      buildCommitUrl('https://github.com/clesteria/fragmenta', 'unknown'),
+    ).toBeNull()
+    expect(buildCommitUrl('', hash)).toBeNull()
   })
 })
