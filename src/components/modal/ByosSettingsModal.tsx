@@ -62,7 +62,7 @@ export function ByosSettingsModal({
             aria-label="閉じる"
             className="rounded-lg p-1.5 text-[#696c77] hover:bg-black/6 dark:text-[#9da5b4] dark:hover:bg-white/10"
           >
-            <X className="h-4 w-4" />
+            <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
 
@@ -82,7 +82,7 @@ export function ByosSettingsModal({
                     : 'border-[#dbdbdc] text-[#696c77] hover:bg-black/4 dark:border-[#3e4451] dark:text-[#9da5b4]'
                 }`}
               >
-                <HardDrive className="h-3.5 w-3.5" />
+                <HardDrive className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>このブラウザのみ</span>
               </button>
               <button
@@ -94,7 +94,7 @@ export function ByosSettingsModal({
                     : 'border-[#dbdbdc] text-[#696c77] hover:bg-black/4 dark:border-[#3e4451] dark:text-[#9da5b4]'
                 }`}
               >
-                <Cloud className="h-3.5 w-3.5" />
+                <Cloud className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>GitLab に保存（外部連携）</span>
               </button>
             </div>
@@ -215,7 +215,7 @@ export function ByosSettingsModal({
                     }}
                     className="inline-flex items-center gap-1 rounded-md bg-[#4078f2] px-2.5 py-1 font-semibold text-white hover:bg-[#3265d6] disabled:opacity-45 dark:bg-[#61afef] dark:text-[#21252b]"
                   >
-                    <KeyRound className="h-3 w-3" />
+                    <KeyRound className="h-3 w-3" aria-hidden="true" />
                     <span>GitLab でログイン</span>
                   </button>
                 )}

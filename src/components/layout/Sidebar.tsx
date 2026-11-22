@@ -2,7 +2,6 @@ import {
   Download,
   ExternalLink,
   FolderX,
-  Hash,
   Layers,
   LogIn,
   LogOut,
@@ -13,6 +12,7 @@ import {
   Search,
   Settings,
   StickyNote,
+  Tag as TagIcon,
   X,
 } from 'lucide-react'
 import type { StorageMode } from '../../byos'
@@ -122,7 +122,7 @@ export function Sidebar({
             aria-label="サイドバーを開く"
             className="flex h-9 w-9 items-center justify-center rounded-lg text-[#696c77] transition-colors hover:bg-black/6 hover:text-[#383a42] dark:text-[#9da5b4] dark:hover:bg-[#2c313c] dark:hover:text-[#d7dae0]"
           >
-            <PanelLeftOpen className="h-4.5 w-4.5" />
+            <PanelLeftOpen className="h-4.5 w-4.5" aria-hidden="true" />
           </button>
 
           {!isReadOnly && (
@@ -133,7 +133,7 @@ export function Sidebar({
               aria-label="新しい付箋を作成"
               className="mt-3 flex h-9 w-9 items-center justify-center rounded-lg bg-[#4078f2] text-white shadow-xs transition-colors hover:bg-[#3265d6] dark:bg-[#61afef] dark:text-[#21252b] dark:hover:bg-[#74b9f2]"
             >
-              <Plus className="h-4.5 w-4.5" />
+              <Plus className="h-4.5 w-4.5" aria-hidden="true" />
             </button>
           )}
         </aside>
@@ -162,7 +162,7 @@ export function Sidebar({
         <div className="flex items-center justify-between gap-2 border-b border-[#dbdbdc] px-4 py-3.5 dark:border-[#3e4451]">
           <div className="flex min-w-0 items-center gap-2.5">
             <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#c18401] text-white shadow-xs dark:bg-[#e5c07b] dark:text-[#21252b]">
-              <StickyNote className="h-4.5 w-4.5" />
+              <StickyNote className="h-4.5 w-4.5" aria-hidden="true" />
             </div>
             <div className="min-w-0">
               <h1 className="truncate text-sm font-bold tracking-tight text-[#383a42] dark:text-[#d7dae0]">
@@ -182,7 +182,7 @@ export function Sidebar({
             aria-label="サイドバーを閉じる"
             className="hidden shrink-0 rounded-lg p-1.5 text-[#696c77] transition-colors hover:bg-black/6 hover:text-[#383a42] md:inline-flex dark:text-[#9da5b4] dark:hover:bg-[#2c313c] dark:hover:text-[#d7dae0]"
           >
-            <PanelLeftClose className="h-4 w-4" />
+            <PanelLeftClose className="h-4 w-4" aria-hidden="true" />
           </button>
           {onCloseMobile && (
             <button
@@ -192,7 +192,7 @@ export function Sidebar({
               aria-label="メニューを閉じる"
               className="shrink-0 rounded-lg p-1.5 text-[#696c77] transition-colors hover:bg-black/6 hover:text-[#383a42] md:hidden dark:text-[#9da5b4] dark:hover:bg-[#2c313c] dark:hover:text-[#d7dae0]"
             >
-              <X className="h-4.5 w-4.5" />
+              <X className="h-4.5 w-4.5" aria-hidden="true" />
             </button>
           )}
         </div>
@@ -231,7 +231,7 @@ export function Sidebar({
                 aria-label="ワークスペースを管理"
                 className="shrink-0 rounded-lg border border-[#dbdbdc] bg-white p-1.5 text-[#696c77] transition-colors hover:bg-black/5 hover:text-[#383a42] dark:border-[#3e4451] dark:bg-[#282c34] dark:text-[#9da5b4] dark:hover:bg-[#2c313c] dark:hover:text-[#d7dae0]"
               >
-                <Settings className="h-4 w-4" />
+                <Settings className="h-4 w-4" aria-hidden="true" />
               </button>
             )}
           </div>
@@ -245,13 +245,13 @@ export function Sidebar({
               onClick={handleOpenCreateModal}
               className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#4078f2] px-3 py-2 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-[#3265d6] dark:bg-[#61afef] dark:text-[#21252b] dark:hover:bg-[#74b9f2]"
             >
-              <Plus className="h-4 w-4" />
+              <Plus className="h-4 w-4" aria-hidden="true" />
               <span>新しい付箋を作成</span>
             </button>
           )}
 
         <div className="relative">
-          <Search className="pointer-events-none absolute top-1/2 left-2.5 h-4 w-4 -translate-y-1/2 text-[#a0a1a7] dark:text-[#5c6370]" />
+          <Search className="pointer-events-none absolute top-1/2 left-2.5 h-4 w-4 -translate-y-1/2 text-[#a0a1a7] dark:text-[#5c6370]" aria-hidden="true" />
           <input
             type="text"
             value={searchQuery}
@@ -266,7 +266,7 @@ export function Sidebar({
               aria-label="検索をクリア"
               className="absolute top-1/2 right-2 -translate-y-1/2 rounded p-0.5 text-[#696c77] hover:bg-black/5 hover:text-[#383a42] dark:text-[#7f848e] dark:hover:bg-white/10 dark:hover:text-[#d7dae0]"
             >
-              <X className="h-3.5 w-3.5" />
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
           )}
         </div>
@@ -284,7 +284,7 @@ export function Sidebar({
           }`}
         >
           <span className="flex items-center gap-2">
-            <Layers className="h-4 w-4" />
+            <Layers className="h-4 w-4" aria-hidden="true" />
             すべての付箋
           </span>
           <span className="rounded-full bg-black/7 px-2 py-0.5 text-xs font-semibold text-[#696c77] dark:bg-white/8 dark:text-[#9da5b4]">
@@ -302,7 +302,7 @@ export function Sidebar({
           }`}
         >
           <span className="flex items-center gap-2">
-            <FolderX className="h-4 w-4" />
+            <FolderX className="h-4 w-4" aria-hidden="true" />
             未分類（タグなし）
           </span>
           <span className="rounded-full bg-black/7 px-2 py-0.5 text-xs font-semibold text-[#696c77] dark:bg-white/8 dark:text-[#9da5b4]">
@@ -332,7 +332,7 @@ export function Sidebar({
                 className="flex w-full items-center justify-between rounded-lg px-3 py-1.5 text-sm text-[#383a42] transition-colors hover:bg-black/5 dark:text-[#abb2bf] dark:hover:bg-[#2c313c]/70"
               >
                 <span className="flex items-center gap-2 truncate">
-                  <Hash className="h-3.5 w-3.5 shrink-0 text-[#a0a1a7] dark:text-[#5c6370]" />
+                  <TagIcon className="h-4 w-4 shrink-0 text-[#a0a1a7] dark:text-[#5c6370]" aria-hidden="true" />
                   <span className="truncate">{tag.name}</span>
                 </span>
                 <span className="ml-2 shrink-0 rounded-full bg-white px-2 py-0.5 text-xs font-medium text-[#696c77] shadow-2xs dark:bg-[#2c313c] dark:text-[#9da5b4]">
@@ -354,7 +354,7 @@ export function Sidebar({
             title="全付箋をMarkdown ZIPでエクスポート"
             className="flex items-center justify-center gap-1 rounded-lg border border-[#dbdbdc] bg-white px-2 py-1.5 text-[11px] font-medium text-[#383a42] transition-colors hover:bg-black/4 disabled:cursor-not-allowed disabled:opacity-45 dark:border-[#3e4451] dark:bg-[#282c34] dark:text-[#abb2bf] dark:hover:bg-[#2c313c]"
           >
-            <Download className="h-3 w-3 shrink-0" />
+            <Download className="h-3 w-3 shrink-0" aria-hidden="true" />
             <span>Archive</span>
           </button>
           <button
@@ -364,7 +364,7 @@ export function Sidebar({
             title="全付箋をJSONでエクスポート"
             className="flex items-center justify-center gap-1 rounded-lg border border-[#dbdbdc] bg-white px-2 py-1.5 text-[11px] font-medium text-[#383a42] transition-colors hover:bg-black/4 disabled:cursor-not-allowed disabled:opacity-45 dark:border-[#3e4451] dark:bg-[#282c34] dark:text-[#abb2bf] dark:hover:bg-[#2c313c]"
           >
-            <Download className="h-3 w-3 shrink-0" />
+            <Download className="h-3 w-3 shrink-0" aria-hidden="true" />
             <span>JSON</span>
           </button>
         </div>
@@ -402,6 +402,7 @@ export function Sidebar({
                 >
                   <RefreshCw
                     className={`h-3.5 w-3.5 ${isSyncing ? 'animate-spin' : ''}`}
+                    aria-hidden="true"
                   />
                   {isAuthenticated && hasPendingChanges && !isSyncing && (
                     <span
@@ -418,7 +419,7 @@ export function Sidebar({
                 aria-label="データの保存先設定"
                 className="rounded p-1 hover:bg-black/6 dark:hover:bg-white/10"
               >
-                <Settings className="h-3.5 w-3.5" />
+                <Settings className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
             </div>
           </div>
@@ -432,6 +433,7 @@ export function Sidebar({
             >
               <RefreshCw
                 className={`h-3 w-3 ${isSyncing ? 'animate-spin' : ''}`}
+                aria-hidden="true"
               />
               <span>{isSyncing ? '同期中...' : '変更を GitLab へ保存'}</span>
             </button>
@@ -445,7 +447,7 @@ export function Sidebar({
                   onClick={onLogout}
                   className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-[#dbdbdc] bg-white px-2.5 py-1.5 text-[11px] font-medium text-[#383a42] transition-colors hover:bg-black/4 dark:border-[#3e4451] dark:bg-[#282c34] dark:text-[#abb2bf] dark:hover:bg-[#2c313c]"
                 >
-                  <LogOut className="h-3 w-3" />
+                  <LogOut className="h-3 w-3" aria-hidden="true" />
                   <span>ログアウト（閲覧専用へ）</span>
                 </button>
               ) : (
@@ -454,7 +456,7 @@ export function Sidebar({
                   onClick={onLogin}
                   className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-[#4078f2] px-2.5 py-1.5 text-[11px] font-semibold text-white shadow-xs transition-colors hover:bg-[#3265d6] dark:bg-[#61afef] dark:text-[#21252b] dark:hover:bg-[#74b9f2]"
                 >
-                  <LogIn className="h-3 w-3" />
+                  <LogIn className="h-3 w-3" aria-hidden="true" />
                   <span>ログインして編集</span>
                 </button>
               )}
@@ -470,7 +472,7 @@ export function Sidebar({
               className="flex w-full items-center justify-between gap-1.5 rounded px-1 py-0.5 font-mono text-[10px] text-[#a0a1a7] transition-colors hover:bg-black/5 hover:text-[#4078f2] dark:text-[#5c6370] dark:hover:bg-white/5 dark:hover:text-[#61afef]"
             >
               <span className="truncate">Build: {__APP_COMMIT_HASH__}</span>
-              <ExternalLink className="h-3 w-3 shrink-0" />
+              <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
             </a>
           ) : (
             <div

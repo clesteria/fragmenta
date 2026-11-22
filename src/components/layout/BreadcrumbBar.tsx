@@ -30,7 +30,7 @@ export function BreadcrumbBar({
           aria-label="メニューを開く"
           className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#696c77] transition-colors hover:bg-[#f0f0f2] hover:text-[#383a42] md:hidden dark:text-[#9da5b4] dark:hover:bg-[#2c313c] dark:hover:text-[#d7dae0]"
         >
-          <Menu className="h-5 w-5" />
+          <Menu className="h-5 w-5" aria-hidden="true" />
         </button>
       )}
 
@@ -49,7 +49,7 @@ export function BreadcrumbBar({
 
         {untaggedOnly && (
           <>
-            <ChevronRight className="h-4 w-4 text-[#a0a1a7] dark:text-[#5c6370]" />
+            <ChevronRight className="h-4 w-4 text-[#a0a1a7] dark:text-[#5c6370]" aria-hidden="true" />
             <span className="inline-flex items-center gap-1 rounded-full bg-[#fdf4df] px-2.5 py-0.5 text-xs font-medium text-[#986801] dark:bg-[#3b3325] dark:text-[#e5c07b]">
               未分類
               <button
@@ -58,7 +58,7 @@ export function BreadcrumbBar({
                 aria-label="未分類フィルタを解除"
                 className="rounded-full p-0.5 hover:bg-black/10 dark:hover:bg-white/10"
               >
-                <X className="h-3 w-3" />
+                <X className="h-3 w-3" aria-hidden="true" />
               </button>
             </span>
           </>
@@ -66,7 +66,7 @@ export function BreadcrumbBar({
 
         {selectedTags.map((tag, index) => (
           <div key={tag.id} className="flex items-center gap-1.5">
-            <ChevronRight className="h-4 w-4 text-[#a0a1a7] dark:text-[#5c6370]" />
+            <ChevronRight className="h-4 w-4 text-[#a0a1a7] dark:text-[#5c6370]" aria-hidden="true" />
             <span className="inline-flex items-center gap-1 rounded-full bg-[#e2e8f8] px-2.5 py-0.5 text-xs font-medium text-[#2850a7] dark:bg-[#2c313c] dark:text-[#61afef]">
               <button
                 type="button"
@@ -81,7 +81,7 @@ export function BreadcrumbBar({
                 aria-label={`${tag.name}を解除`}
                 className="rounded-full p-0.5 hover:bg-black/10 dark:hover:bg-white/10"
               >
-                <X className="h-3 w-3" />
+                <X className="h-3 w-3" aria-hidden="true" />
               </button>
             </span>
           </div>
@@ -96,7 +96,7 @@ export function BreadcrumbBar({
           aria-label="新しい付箋を作成"
           className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#4078f2] text-white shadow-xs transition-colors hover:bg-[#3265d6] md:hidden dark:bg-[#61afef] dark:text-[#21252b] dark:hover:bg-[#74b9f2]"
         >
-          <Plus className="h-4.5 w-4.5" />
+          <Plus className="h-4.5 w-4.5" aria-hidden="true" />
         </button>
       )}
     </div>

@@ -111,7 +111,7 @@ export function ViewControlsFloating({
                           : 'text-[#696c77] hover:text-[#383a42] dark:text-[#7f848e] dark:hover:text-[#abb2bf]'
                       }`}
                     >
-                      <Icon className="h-3 w-3" />
+                      <Icon className="h-3 w-3" aria-hidden="true" />
                       <span>{label}</span>
                     </button>
                   )
@@ -142,7 +142,7 @@ export function ViewControlsFloating({
                           : 'text-[#696c77] hover:text-[#383a42] dark:text-[#7f848e] dark:hover:text-[#abb2bf]'
                       }`}
                     >
-                      <Icon className="h-3 w-3" />
+                      <Icon className="h-3 w-3" aria-hidden="true" />
                       <span>{label}</span>
                     </button>
                   )
@@ -161,9 +161,9 @@ export function ViewControlsFloating({
         title="View & Theme"
         className="flex h-10 items-center gap-1.5 rounded-full border border-[#dbdbdc] bg-white/95 px-3 text-[#383a42] shadow-md backdrop-blur-sm transition-all hover:bg-white hover:shadow-lg dark:border-[#3e4451] dark:bg-[#21252b]/95 dark:text-[#abb2bf] dark:hover:bg-[#2c313c]"
       >
-        <ActiveLayoutIcon className="h-4 w-4" />
-        <ActiveThemeIcon className="h-4 w-4" />
-        <SlidersHorizontal className="h-3.5 w-3.5 text-[#a0a1a7] dark:text-[#5c6370]" />
+        <ActiveLayoutIcon className="h-4 w-4" aria-hidden="true" />
+        <ActiveThemeIcon className="h-4 w-4" aria-hidden="true" />
+        <SlidersHorizontal className="h-3.5 w-3.5 text-[#a0a1a7] dark:text-[#5c6370]" aria-hidden="true" />
       </button>
     </div>
   )

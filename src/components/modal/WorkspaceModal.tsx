@@ -143,7 +143,7 @@ export function WorkspaceModal({
             aria-label="閉じる"
             className="rounded-lg p-1.5 text-[#696c77] hover:bg-black/5 hover:text-[#383a42] dark:text-[#9da5b4] dark:hover:bg-[#2c313c] dark:hover:text-[#d7dae0]"
           >
-            <X className="h-4.5 w-4.5" />
+            <X className="h-4.5 w-4.5" aria-hidden="true" />
           </button>
         </div>
 
@@ -217,7 +217,7 @@ export function WorkspaceModal({
                             onClick={() => void handleUpdate(ws.id)}
                             className="inline-flex items-center gap-1 rounded-lg bg-[#4078f2] px-3 py-1 text-xs font-semibold text-white hover:bg-[#3265d6] disabled:opacity-50 dark:bg-[#61afef] dark:text-[#21252b] dark:hover:bg-[#74b9f2]"
                           >
-                            <Check className="h-3.5 w-3.5" />
+                            <Check className="h-3.5 w-3.5" aria-hidden="true" />
                             <span>保存</span>
                           </button>
                         </div>
@@ -274,7 +274,7 @@ export function WorkspaceModal({
                                 aria-label={`${ws.name} を編集`}
                                 className="rounded-lg p-1.5 text-[#696c77] hover:bg-black/5 hover:text-[#383a42] disabled:opacity-50 dark:text-[#9da5b4] dark:hover:bg-[#2c313c] dark:hover:text-[#d7dae0]"
                               >
-                                <Pencil className="h-3.5 w-3.5" />
+                                <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                               </button>
                               <button
                                 type="button"
@@ -291,7 +291,7 @@ export function WorkspaceModal({
                                 aria-label={`${ws.name} を削除`}
                                 className="rounded-lg p-1.5 text-[#696c77] hover:bg-rose-50 hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-40 dark:text-[#9da5b4] dark:hover:bg-[#3f292e] dark:hover:text-[#e06c75]"
                               >
-                                <Trash2 className="h-3.5 w-3.5" />
+                                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                               </button>
                             </>
                           )}
@@ -346,7 +346,7 @@ export function WorkspaceModal({
                 disabled={isSubmitting}
                 className="inline-flex items-center gap-1.5 rounded-lg bg-[#4078f2] px-4 py-1.5 text-sm font-semibold text-white transition-colors hover:bg-[#3265d6] disabled:opacity-50 dark:bg-[#61afef] dark:text-[#21252b] dark:hover:bg-[#74b9f2]"
               >
-                <Plus className="h-4 w-4" />
+                <Plus className="h-4 w-4" aria-hidden="true" />
                 <span>作成する</span>
               </button>
             </div>

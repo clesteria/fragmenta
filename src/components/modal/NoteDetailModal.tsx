@@ -531,6 +531,7 @@ export function NoteDetailModal({
                   className={`h-3.5 w-3.5 ${
                     isPinned ? 'fill-[#c18401] dark:fill-[#e5c07b]' : ''
                   }`}
+                  aria-hidden="true"
                 />
                 <span>{isPinned ? 'ピン留め中' : 'ピン留め'}</span>
               </button>
@@ -556,7 +557,7 @@ export function NoteDetailModal({
             <div className="flex items-center gap-2">
               {isSaving && (
                 <span className="inline-flex items-center gap-1 text-xs text-[#696c77] dark:text-[#7f848e]">
-                  <RefreshCw className="h-3 w-3 animate-spin" />
+                  <RefreshCw className="h-3 w-3 animate-spin" aria-hidden="true" />
                   同期中...
                 </span>
               )}
@@ -575,9 +576,10 @@ export function NoteDetailModal({
                   disabled={isSaving}
                   onClick={handleDelete}
                   title="付箋を削除"
+                  aria-label="付箋を削除"
                   className="rounded-lg p-1.5 text-[#696c77] transition-colors hover:bg-rose-500/15 hover:text-rose-600 disabled:opacity-45 dark:text-[#9da5b4] dark:hover:text-[#e06c75]"
                 >
-                  <Trash2 className="h-4 w-4" />
+                  <Trash2 className="h-4 w-4" aria-hidden="true" />
                 </button>
               )}
               <button
@@ -585,9 +587,10 @@ export function NoteDetailModal({
                 disabled={isSaving}
                 onClick={attemptClose}
                 title="閉じる"
+                aria-label="閉じる"
                 className="rounded-lg p-1.5 text-[#696c77] transition-colors hover:bg-black/8 hover:text-[#383a42] disabled:opacity-45 dark:text-[#9da5b4] dark:hover:bg-white/10 dark:hover:text-[#d7dae0]"
               >
-                <X className="h-4 w-4" />
+                <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
           </div>
@@ -606,7 +609,7 @@ export function NoteDetailModal({
           {conflictState && (
             <div className="border-b border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-900 sm:px-6 dark:border-[#6e5a33] dark:bg-[#3b3325] dark:text-[#e5c07b]">
               <div className="flex items-start gap-2">
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                 <div className="min-w-0 flex-1">
                   <p className="font-semibold">
                     他の端末やブラウザでデータが更新されています
@@ -678,12 +681,12 @@ export function NoteDetailModal({
                 >
                   {isEditingBody ? (
                     <>
-                      <Eye className="h-3.5 w-3.5" />
+                      <Eye className="h-3.5 w-3.5" aria-hidden="true" />
                       プレビュー
                     </>
                   ) : (
                     <>
-                      <Edit3 className="h-3.5 w-3.5" />
+                      <Edit3 className="h-3.5 w-3.5" aria-hidden="true" />
                       編集
                     </>
                   )}
@@ -729,7 +732,7 @@ export function NoteDetailModal({
                   {/* 1段目: タグ入力欄 */}
                   <div className="relative w-full sm:w-56">
                     <div className="flex items-center gap-1.5 rounded-lg border border-[#dbdbdc] bg-white/80 px-2.5 py-1.5 dark:border-[#3e4451] dark:bg-[#21252b]/80">
-                      <TagIcon className="h-3.5 w-3.5 shrink-0 text-[#a0a1a7] dark:text-[#5c6370]" />
+                      <TagIcon className="h-3.5 w-3.5 shrink-0 text-[#a0a1a7] dark:text-[#5c6370]" aria-hidden="true" />
                       <input
                         type="text"
                         value={tagInput}
@@ -776,9 +779,10 @@ export function NoteDetailModal({
                           <button
                             type="button"
                             onClick={() => handleRemoveTag(name)}
+                            aria-label={`${name}を削除`}
                             className="rounded-full p-0.5 hover:bg-black/10 dark:hover:bg-white/10"
                           >
-                            <X className="h-3 w-3" />
+                            <X className="h-3 w-3" aria-hidden="true" />
                           </button>
                         </span>
                       ))}
@@ -819,7 +823,7 @@ export function NoteDetailModal({
                 onClick={(e) => e.stopPropagation()}
                 className="inline-flex items-center gap-1.5 rounded-full bg-black/45 px-3 py-1 text-xs font-semibold text-white/90 backdrop-blur-xs"
               >
-                <Link2 className="h-3.5 w-3.5 text-[#61afef]" />
+                <Link2 className="h-3.5 w-3.5 text-[#61afef]" aria-hidden="true" />
                 <span>つながる付箋</span>
               </div>
             </div>
@@ -841,7 +845,7 @@ export function NoteDetailModal({
                     )}`}
                   >
                     <span className="mt-0.5 inline-flex shrink-0 items-center rounded-md bg-black/8 px-1.5 py-0.5 text-[10px] font-semibold text-[#696c77] dark:bg-white/10 dark:text-[#9da5b4]">
-                      <ArrowLeft className="h-3 w-3" />
+                      <ArrowLeft className="h-3 w-3" aria-hidden="true" />
                     </span>
                     <p className="line-clamp-2 min-w-0 flex-1 text-[#383a42] dark:text-[#abb2bf]">
                       {getNoteSummary(prev.content, 60) || prev.id}
@@ -858,7 +862,7 @@ export function NoteDetailModal({
                     )}`}
                   >
                     <span className="mt-0.5 inline-flex shrink-0 items-center rounded-md bg-[#fdf4df] px-1.5 py-0.5 text-[10px] font-semibold text-[#986801] dark:bg-[#3b3325] dark:text-[#e5c07b]">
-                      <ArrowRight className="h-3 w-3" />
+                      <ArrowRight className="h-3 w-3" aria-hidden="true" />
                     </span>
                     <button
                       type="button"
@@ -877,7 +881,7 @@ export function NoteDetailModal({
                       aria-label="連結を解除"
                       className="shrink-0 rounded p-0.5 text-[#696c77] hover:bg-black/10 hover:text-[#383a42] dark:text-[#9da5b4] dark:hover:bg-white/10"
                     >
-                      <X className="h-3.5 w-3.5" />
+                      <X className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
                   </div>
                 ))}
@@ -895,7 +899,7 @@ export function NoteDetailModal({
                 onClick={attemptCreateNextNote}
                 className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-[#4078f2] px-3 py-1.5 text-xs font-semibold text-white shadow-md transition-colors hover:bg-[#3265d6] disabled:opacity-45 dark:bg-[#61afef] dark:text-[#21252b] dark:hover:bg-[#74b9f2]"
               >
-                <Plus className="h-3.5 w-3.5" />
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>次の付箋を作成する</span>
               </button>
 
@@ -906,7 +910,7 @@ export function NoteDetailModal({
 
               <div className="relative min-w-0 flex-1">
                 <div className="flex items-center gap-1.5 rounded-lg border border-[#dbdbdc] bg-white/95 px-2.5 py-1.5 shadow-md dark:border-[#3e4451] dark:bg-[#21252b]">
-                  <Search className="h-3.5 w-3.5 shrink-0 text-[#a0a1a7] dark:text-[#5c6370]" />
+                  <Search className="h-3.5 w-3.5 shrink-0 text-[#a0a1a7] dark:text-[#5c6370]" aria-hidden="true" />
                   <input
                     type="text"
                     value={nextSearch}
@@ -921,7 +925,7 @@ export function NoteDetailModal({
                       aria-label="検索をクリア"
                       className="rounded p-0.5 text-[#a0a1a7] hover:text-[#383a42] dark:text-[#5c6370] dark:hover:text-[#abb2bf]"
                     >
-                      <X className="h-3 w-3" />
+                      <X className="h-3 w-3" aria-hidden="true" />
                     </button>
                   )}
                 </div>
@@ -943,7 +947,7 @@ export function NoteDetailModal({
                           }}
                           className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs text-[#383a42] hover:bg-[#e2e8f8] dark:text-[#abb2bf] dark:hover:bg-[#2c313c]"
                         >
-                          <Plus className="h-3 w-3 shrink-0 text-[#4078f2] dark:text-[#61afef]" />
+                          <Plus className="h-3 w-3 shrink-0 text-[#4078f2] dark:text-[#61afef]" aria-hidden="true" />
                           <span className="truncate">
                             {getNoteSummary(c.content, 48) || c.id}
                           </span>
@@ -964,7 +968,7 @@ export function NoteDetailModal({
               className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-black/45 px-3 py-1 text-xs font-semibold text-white/90 backdrop-blur-xs"
               onClick={(e) => e.stopPropagation()}
             >
-              <Sparkles className="h-3.5 w-3.5 text-[#e5c07b]" />
+              <Sparkles className="h-3.5 w-3.5 text-[#e5c07b]" aria-hidden="true" />
               <span>関連する付箋（{relatedNotes.length}件）</span>
             </div>
 
@@ -990,7 +994,7 @@ export function NoteDetailModal({
                           <div className="flex flex-wrap items-center gap-1 px-1.5 pt-0.5 pb-2">
                             {rel.is_pinned && (
                               <span className="mr-0.5 inline-flex shrink-0 items-center">
-                                <Pin className="h-3.5 w-3.5 fill-[#c18401] text-[#c18401] dark:fill-[#e5c07b] dark:text-[#e5c07b]" />
+                                <Pin className="h-3.5 w-3.5 fill-[#c18401] text-[#c18401] dark:fill-[#e5c07b] dark:text-[#e5c07b]" aria-hidden="true" />
                               </span>
                             )}
                             {rel.tags.map((t) => (
