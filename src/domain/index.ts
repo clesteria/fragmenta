@@ -4,7 +4,9 @@ export {
   buildNoteChains,
   deleteNotesAndCleanLinks,
   getExcludedNextNoteIds,
+  getNextMinSortOrder,
   relinkNotesOnDelete,
+  splitAndSortNoteChains,
   wouldCreateCycle,
 } from './chain'
 export { findRelatedNotes } from './related'

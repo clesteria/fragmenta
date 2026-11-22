@@ -10,6 +10,8 @@ export interface ExportedNote {
   content: string
   color: NoteColor | null
   is_pinned: boolean
+  sort_order?: number
+  pinned_sort_order?: number
   next_note_ids: string[]
   tags: string[]
   created_at: string
@@ -36,6 +38,12 @@ export function toExportedNotes(notes: Note[]): ExportedNote[] {
     content: note.content,
     color: note.color,
     is_pinned: note.is_pinned,
+    ...(typeof note.sort_order === 'number'
+      ? { sort_order: note.sort_order }
+      : {}),
+    ...(typeof note.pinned_sort_order === 'number'
+      ? { pinned_sort_order: note.pinned_sort_order }
+      : {}),
     next_note_ids: [...note.next_note_ids],
     tags: note.tags.map((t) => t.name),
     created_at: note.created_at,
@@ -93,6 +101,12 @@ export function hydrateExportedNotes(exported: ExportedNote[]): {
       content: item.content ?? '',
       color: item.color ?? null,
       is_pinned: Boolean(item.is_pinned),
+      ...(typeof item.sort_order === 'number'
+        ? { sort_order: item.sort_order }
+        : {}),
+      ...(typeof item.pinned_sort_order === 'number'
+        ? { pinned_sort_order: item.pinned_sort_order }
+        : {}),
       created_at: item.created_at,
       updated_at: item.updated_at,
       tags: noteTags,

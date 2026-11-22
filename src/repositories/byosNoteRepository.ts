@@ -1,5 +1,6 @@
 import {
   deleteNotesAndCleanLinks,
+  getNextMinSortOrder,
   getNoteSummary,
   hydrateExportedNotes,
   normalizeTagConfigs,
@@ -470,6 +471,10 @@ export class ByosNoteRepository implements NoteRepository {
         content: input.content,
         color: input.color ?? 'default',
         is_pinned: input.is_pinned ?? false,
+        sort_order: getNextMinSortOrder(currentNotes, 'sort_order'),
+        ...(input.is_pinned
+          ? { pinned_sort_order: getNextMinSortOrder(currentNotes, 'pinned_sort_order') }
+          : {}),
         created_at: now,
         updated_at: now,
         tags: buildTagsForNote(input.tagNames, currentTags, this.userId),
@@ -505,6 +510,10 @@ export class ByosNoteRepository implements NoteRepository {
         content: input.content,
         color: input.color ?? 'default',
         is_pinned: input.is_pinned ?? false,
+        sort_order: getNextMinSortOrder(currentNotes, 'sort_order'),
+        ...(input.is_pinned
+          ? { pinned_sort_order: getNextMinSortOrder(currentNotes, 'pinned_sort_order') }
+          : {}),
         created_at: now,
         updated_at: now,
         tags: buildTagsForNote(input.tagNames, currentTags, this.userId),
@@ -680,6 +689,30 @@ export class ByosNoteRepository implements NoteRepository {
     const now = new Date().toISOString()
     await this.applyLocalMutation((currentNotes) =>
       deleteNotesAndCleanLinks(currentNotes, noteIds, now),
+    )
+  }
+
+  async updateNoteOrders(
+    updates: Array<{
+      id: string
+      sort_order?: number
+      pinned_sort_order?: number
+    }>,
+  ): Promise<void> {
+    if (updates.length === 0) return
+    const updateMap = new Map(updates.map((u) => [u.id, u]))
+    await this.applyLocalMutation((currentNotes) =>
+      currentNotes.map((n) => {
+        const patch = updateMap.get(n.id)
+        if (!patch) return n
+        return {
+          ...n,
+          ...(patch.sort_order !== undefined ? { sort_order: patch.sort_order } : {}),
+          ...(patch.pinned_sort_order !== undefined
+            ? { pinned_sort_order: patch.pinned_sort_order }
+            : {}),
+        }
+      }),
     )
   }
 }

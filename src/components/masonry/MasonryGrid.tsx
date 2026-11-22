@@ -1,16 +1,29 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import type { LayoutMode, Note, NoteChain } from '../../types'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { ArrowUpDown, ChevronDown, ChevronRight, Pin } from 'lucide-react'
+import type { LayoutMode, Note, NoteChain, NoteSortBy } from '../../types'
 import { NoteChainUnit } from './NoteChainUnit'
 
 interface MasonryGridProps {
-  chains: NoteChain[]
+  pinnedChains: NoteChain[]
+  normalChains: NoteChain[]
   layoutMode: LayoutMode
+  pinnedSortBy: NoteSortBy
+  normalSortBy: NoteSortBy
+  onPinnedSortByChange: (sort: NoteSortBy) => void
+  onNormalSortByChange: (sort: NoteSortBy) => void
+  onOpenSortModal: (group: 'pinned' | 'normal') => void
   onNoteClick: (note: Note) => void
   onTagClick?: (tagId: string) => void
   isReadOnly?: boolean
   isSelectionMode?: boolean
   selectedNoteIds?: Set<string>
 }
+
+const SORT_OPTIONS: Array<{ value: NoteSortBy; label: string }> = [
+  { value: 'updated_at', label: '更新日時順' },
+  { value: 'created_at', label: '作成日時順' },
+  { value: 'custom', label: 'カスタム順' },
+]
 
 function getColumnCount(width: number): number {
   if (width >= 1280) return 4
@@ -20,8 +33,14 @@ function getColumnCount(width: number): number {
 }
 
 export function MasonryGrid({
-  chains,
+  pinnedChains,
+  normalChains,
   layoutMode,
+  pinnedSortBy,
+  normalSortBy,
+  onPinnedSortByChange,
+  onNormalSortByChange,
+  onOpenSortModal,
   onNoteClick,
   onTagClick,
   isReadOnly = false,
@@ -33,8 +52,14 @@ export function MasonryGrid({
   const prevRectsRef = useRef<Map<string, DOMRect>>(new Map())
   const hasRenderedOnceRef = useRef(false)
   const [responsiveColumns, setResponsiveColumns] = useState(3)
+  const [isPinnedCollapsed, setIsPinnedCollapsed] = useState(false)
+  const [isNormalCollapsed, setIsNormalCollapsed] = useState(false)
 
   const columnCount = layoutMode === 'single' ? 1 : responsiveColumns
+  const allChains = useMemo(
+    () => [...pinnedChains, ...normalChains],
+    [pinnedChains, normalChains],
+  )
 
   useEffect(() => {
     const el = containerRef.current
@@ -102,7 +127,7 @@ export function MasonryGrid({
 
     prevRectsRef.current = nextRects
     hasRenderedOnceRef.current = true
-  }, [chains, columnCount])
+  }, [allChains, columnCount, isPinnedCollapsed, isNormalCollapsed])
 
   const setItemRef = (id: string) => (el: HTMLDivElement | null) => {
     if (el) {
@@ -112,7 +137,7 @@ export function MasonryGrid({
     }
   }
 
-  if (chains.length === 0) {
+  if (pinnedChains.length === 0 && normalChains.length === 0) {
     return (
       <div ref={containerRef} className="px-6 py-16 text-center">
         <p className="text-sm text-[#696c77] dark:text-[#7f848e]">
@@ -122,14 +147,14 @@ export function MasonryGrid({
     )
   }
 
-  // 左から右への視覚的順序を維持するため、列数に応じてラウンドロビンで振り分ける
-  const columns: NoteChain[][] = Array.from({ length: columnCount }, () => [])
-  chains.forEach((chain, idx) => {
-    columns[idx % columnCount].push(chain)
-  })
+  const renderChainGrid = (chains: NoteChain[]) => {
+    // 左から右への視覚的順序を維持するため、列数に応じてラウンドロビンで振り分ける
+    const columns: NoteChain[][] = Array.from({ length: columnCount }, () => [])
+    chains.forEach((chain, idx) => {
+      columns[idx % columnCount].push(chain)
+    })
 
-  return (
-    <div ref={containerRef} className="px-3 pt-3 pb-24 md:px-6 md:pt-5 md:pb-24">
+    return (
       <div
         className={`grid gap-3 md:gap-4 ${
           layoutMode === 'single' ? 'mx-auto max-w-3xl' : ''
@@ -158,6 +183,135 @@ export function MasonryGrid({
           </div>
         ))}
       </div>
+    )
+  }
+
+  const renderGroupControls = (
+    group: 'pinned' | 'normal',
+    sortBy: NoteSortBy,
+    onSortChange: (sort: NoteSortBy) => void,
+    count: number,
+  ) => (
+    <div className="flex items-center gap-2">
+      <select
+        aria-label={
+          group === 'pinned' ? 'ピン留め付箋の並び順' : '通常付箋の並び順'
+        }
+        value={sortBy}
+        onChange={(e) => onSortChange(e.target.value as NoteSortBy)}
+        className="rounded-lg border border-[#dbdbdc] bg-white px-2 py-1 text-xs font-medium text-[#383a42] focus:border-[#4078f2] focus:outline-none dark:border-[#3e4451] dark:bg-[#21252b] dark:text-[#abb2bf] dark:focus:border-[#61afef]"
+      >
+        {SORT_OPTIONS.map((opt) => (
+          <option key={opt.value} value={opt.value}>
+            {opt.label}
+          </option>
+        ))}
+      </select>
+
+      {!isReadOnly && sortBy === 'custom' && count > 1 && (
+        <button
+          type="button"
+          onClick={() => onOpenSortModal(group)}
+          className="inline-flex items-center gap-1 rounded-lg border border-[#dbdbdc] bg-white px-2.5 py-1 text-xs font-medium text-[#383a42] transition-colors hover:bg-black/5 dark:border-[#3e4451] dark:bg-[#21252b] dark:text-[#abb2bf] dark:hover:bg-[#2c313c]"
+        >
+          <ArrowUpDown className="h-3 w-3" aria-hidden="true" />
+          <span>順序を編集</span>
+        </button>
+      )}
+    </div>
+  )
+
+  const hasPinned = pinnedChains.length > 0
+
+  return (
+    <div
+      ref={containerRef}
+      className="space-y-6 px-3 pt-3 pb-24 md:px-6 md:pt-5 md:pb-24"
+    >
+      {/* ピン留めグループ（1件以上ある場合のみ上側に表示） */}
+      {hasPinned && (
+        <section aria-label="ピン留めされた付箋">
+          <div
+            className={`mb-3 flex flex-wrap items-center justify-between gap-2 ${
+              layoutMode === 'single' ? 'mx-auto max-w-3xl' : ''
+            }`}
+          >
+            <button
+              type="button"
+              onClick={() => setIsPinnedCollapsed((v) => !v)}
+              aria-expanded={!isPinnedCollapsed}
+              className="inline-flex items-center gap-1.5 rounded-lg px-1.5 py-1 text-xs font-semibold tracking-wider text-[#986801] uppercase transition-colors hover:bg-black/5 dark:text-[#e5c07b] dark:hover:bg-white/5"
+            >
+              {isPinnedCollapsed ? (
+                <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+              ) : (
+                <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+              <Pin
+                className="h-3.5 w-3.5 fill-[#c18401] text-[#c18401] dark:fill-[#e5c07b] dark:text-[#e5c07b]"
+                aria-hidden="true"
+              />
+              <span>ピン留め（{pinnedChains.length}）</span>
+            </button>
+
+            {renderGroupControls(
+              'pinned',
+              pinnedSortBy,
+              onPinnedSortByChange,
+              pinnedChains.length,
+            )}
+          </div>
+
+          {!isPinnedCollapsed && renderChainGrid(pinnedChains)}
+        </section>
+      )}
+
+      {/* 通常グループ */}
+      {normalChains.length > 0 && (
+        <section
+          aria-label="通常の付箋"
+          className={
+            hasPinned
+              ? 'border-t border-[#dbdbdc]/80 pt-5 dark:border-[#3e4451]/80'
+              : ''
+          }
+        >
+          <div
+            className={`mb-3 flex flex-wrap items-center justify-between gap-2 ${
+              layoutMode === 'single' ? 'mx-auto max-w-3xl' : ''
+            }`}
+          >
+            {hasPinned ? (
+              <button
+                type="button"
+                onClick={() => setIsNormalCollapsed((v) => !v)}
+                aria-expanded={!isNormalCollapsed}
+                className="inline-flex items-center gap-1.5 rounded-lg px-1.5 py-1 text-xs font-semibold tracking-wider text-[#696c77] uppercase transition-colors hover:bg-black/5 dark:text-[#9da5b4] dark:hover:bg-white/5"
+              >
+                {isNormalCollapsed ? (
+                  <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                ) : (
+                  <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+                <span>その他（{normalChains.length}）</span>
+              </button>
+            ) : (
+              <span className="px-1 text-xs font-medium text-[#696c77] dark:text-[#7f848e]">
+                {normalChains.length}件の付箋
+              </span>
+            )}
+
+            {renderGroupControls(
+              'normal',
+              normalSortBy,
+              onNormalSortByChange,
+              normalChains.length,
+            )}
+          </div>
+
+          {(!hasPinned || !isNormalCollapsed) && renderChainGrid(normalChains)}
+        </section>
+      )}
     </div>
   )
 }

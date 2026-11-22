@@ -47,4 +47,13 @@ export interface NoteRepository {
 
   /** 複数付箋を一括削除し、残存ノートのリンク整合性を保つ */
   bulkDeleteNotes(noteIds: string[]): Promise<void>
+
+  /** 付箋の並び順（sort_order / pinned_sort_order）を一括更新する */
+  updateNoteOrders(
+    updates: Array<{
+      id: string
+      sort_order?: number
+      pinned_sort_order?: number
+    }>,
+  ): Promise<void>
 }

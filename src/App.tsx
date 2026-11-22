@@ -21,12 +21,13 @@ import { ViewControlsFloating } from './components/layout/ViewControlsFloating'
 import { MasonryGrid } from './components/masonry/MasonryGrid'
 import { ByosSettingsModal } from './components/modal/ByosSettingsModal'
 import { NoteDetailModal } from './components/modal/NoteDetailModal'
+import { NoteSortOrderModal } from './components/modal/NoteSortOrderModal'
 import { WorkspaceModal } from './components/modal/WorkspaceModal'
 import { buildJsonExport, createMarkdownZipBlob } from './domain'
 import { useNotes, useTheme, useWorkspaces } from './hooks'
 import { ByosNoteRepository, LocalNoteRepository } from './repositories'
 import { IndexedDbSnapshotStore } from './storage/snapshotStore'
-import type { LayoutMode, Note, Tag } from './types'
+import type { LayoutMode, Note, NoteSortBy, Tag } from './types'
 
 function triggerDownload(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob)
@@ -49,6 +50,29 @@ type ModalState =
   | null
 
 const POLLING_INTERVAL_MS = 30_000
+
+interface SortPrefs {
+  pinned: NoteSortBy
+  normal: NoteSortBy
+}
+
+function isNoteSortBy(value: unknown): value is NoteSortBy {
+  return value === 'updated_at' || value === 'created_at' || value === 'custom'
+}
+
+function loadSortPrefs(scopeKey: string): SortPrefs {
+  try {
+    const raw = localStorage.getItem(`fragmenta_sort_prefs_${scopeKey}_v1`)
+    if (!raw) return { pinned: 'updated_at', normal: 'updated_at' }
+    const parsed = JSON.parse(raw) as Partial<SortPrefs>
+    return {
+      pinned: isNoteSortBy(parsed.pinned) ? parsed.pinned : 'updated_at',
+      normal: isNoteSortBy(parsed.normal) ? parsed.normal : 'updated_at',
+    }
+  } catch {
+    return { pinned: 'updated_at', normal: 'updated_at' }
+  }
+}
 
 export function App() {
   const [byosConfig, setByosConfig] = useState<ByosConfig>(() =>
@@ -143,11 +167,40 @@ export function App() {
     getValidToken,
   ])
 
+  const sortScopeKey =
+    byosConfig.mode === 'byos'
+      ? `byos_${activeWorkspace.syncFilePath}`
+      : `local_${activeWorkspace.id}`
+  const [sortPrefs, setSortPrefs] = useState<SortPrefs>(() =>
+    loadSortPrefs(sortScopeKey),
+  )
+
+  useEffect(() => {
+    setSortPrefs(loadSortPrefs(sortScopeKey))
+  }, [sortScopeKey])
+
+  const updateSortPrefs = (patch: Partial<SortPrefs>) => {
+    setSortPrefs((prev) => {
+      const next = { ...prev, ...patch }
+      try {
+        localStorage.setItem(
+          `fragmenta_sort_prefs_${sortScopeKey}_v1`,
+          JSON.stringify(next),
+        )
+      } catch {
+        // ignore
+      }
+      return next
+    })
+  }
+
   const { preference, setPreference } = useTheme()
   const {
     notes,
     tags,
     chains,
+    pinnedChains,
+    normalChains,
     tagFacets,
     selectedTags,
     selectedTagIds,
@@ -180,7 +233,11 @@ export function App() {
     bulkRemoveTag,
     bulkUpdateColor,
     bulkDeleteNotes,
-  } = useNotes(repository)
+    updateNoteOrders,
+  } = useNotes(repository, {
+    pinnedSortBy: sortPrefs.pinned,
+    normalSortBy: sortPrefs.normal,
+  })
 
   const [syncConflict, setSyncConflict] = useState<{
     remoteNotes: Note[]
@@ -197,6 +254,9 @@ export function App() {
   }, [])
 
   const [modalState, setModalState] = useState<ModalState>(null)
+  const [sortModalGroup, setSortModalGroup] = useState<
+    'pinned' | 'normal' | null
+  >(null)
   const [isWorkspaceModalOpen, setIsWorkspaceModalOpen] = useState(false)
   const [isSelectionMode, setIsSelectionMode] = useState(false)
   const [selectedNoteIds, setSelectedNoteIds] = useState<string[]>([])
@@ -504,8 +564,14 @@ export function App() {
             </div>
           ) : (
             <MasonryGrid
-              chains={chains}
+              pinnedChains={pinnedChains}
+              normalChains={normalChains}
               layoutMode={layoutMode}
+              pinnedSortBy={sortPrefs.pinned}
+              normalSortBy={sortPrefs.normal}
+              onPinnedSortByChange={(pinned) => updateSortPrefs({ pinned })}
+              onNormalSortByChange={(normal) => updateSortPrefs({ normal })}
+              onOpenSortModal={(group) => setSortModalGroup(group)}
               isReadOnly={isReadOnly}
               isSelectionMode={isSelectionMode}
               selectedNoteIds={selectedNoteIdSet}
@@ -595,6 +661,22 @@ export function App() {
           onUpdateWorkspace={updateWorkspace}
           onDeleteWorkspace={deleteWorkspace}
           onClose={() => setIsWorkspaceModalOpen(false)}
+        />
+      )}
+
+      {/* カスタム並び替えモーダル */}
+      {!isReadOnly && sortModalGroup !== null && (
+        <NoteSortOrderModal
+          title={
+            sortModalGroup === 'pinned'
+              ? 'ピン留め付箋の並び順を編集'
+              : '通常付箋の並び順を編集'
+          }
+          notes={(sortModalGroup === 'pinned' ? pinnedChains : normalChains).map(
+            (c) => c[0],
+          )}
+          onSave={(orderedIds) => updateNoteOrders(sortModalGroup, orderedIds)}
+          onClose={() => setSortModalGroup(null)}
         />
       )}
     </div>

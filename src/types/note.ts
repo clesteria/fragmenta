@@ -4,6 +4,9 @@ export const MAX_NOTE_CONTENT_LENGTH = 200
 /** メインカラムの表示レイアウト */
 export type LayoutMode = 'masonry' | 'single'
 
+/** 付箋一覧のソート基準 */
+export type NoteSortBy = 'updated_at' | 'created_at' | 'custom'
+
 /** 付箋カードの背景色識別子 */
 export type NoteColor =
   | 'default'
@@ -29,6 +32,8 @@ export interface Note {
   content: string
   color: NoteColor | null
   is_pinned: boolean
+  sort_order?: number
+  pinned_sort_order?: number
   created_at: string
   updated_at: string
   tags: Tag[]

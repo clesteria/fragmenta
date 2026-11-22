@@ -1,5 +1,6 @@
 import {
   deleteNotesAndCleanLinks,
+  getNextMinSortOrder,
   normalizeTagConfigs,
   relinkNotesOnDelete,
   removeTagConfigs,
@@ -39,6 +40,8 @@ interface StoredNote {
   content: string
   color: Note['color']
   is_pinned: boolean
+  sort_order?: number
+  pinned_sort_order?: number
   created_at: string
   updated_at: string
   tagIds: string[]
@@ -171,6 +174,10 @@ export class LocalNoteRepository implements NoteRepository {
       content: sn.content,
       color: sn.color,
       is_pinned: sn.is_pinned,
+      ...(typeof sn.sort_order === 'number' ? { sort_order: sn.sort_order } : {}),
+      ...(typeof sn.pinned_sort_order === 'number'
+        ? { pinned_sort_order: sn.pinned_sort_order }
+        : {}),
       created_at: sn.created_at,
       updated_at: sn.updated_at,
       tags: sn.tagIds
@@ -261,6 +268,10 @@ export class LocalNoteRepository implements NoteRepository {
       content: input.content,
       color: input.color ?? 'default',
       is_pinned: input.is_pinned ?? false,
+      sort_order: getNextMinSortOrder(storedNotes, 'sort_order'),
+      ...(input.is_pinned
+        ? { pinned_sort_order: getNextMinSortOrder(storedNotes, 'pinned_sort_order') }
+        : {}),
       created_at: now,
       updated_at: now,
       tagIds,
@@ -298,6 +309,10 @@ export class LocalNoteRepository implements NoteRepository {
       content: input.content,
       color: input.color ?? 'default',
       is_pinned: input.is_pinned ?? false,
+      sort_order: getNextMinSortOrder(storedNotes, 'sort_order'),
+      ...(input.is_pinned
+        ? { pinned_sort_order: getNextMinSortOrder(storedNotes, 'pinned_sort_order') }
+        : {}),
       created_at: now,
       updated_at: now,
       tagIds,
@@ -442,5 +457,29 @@ export class LocalNoteRepository implements NoteRepository {
     const cleaned = deleteNotesAndCleanLinks(storedNotes, noteIds, now)
     this.writeStoredNotes(cleaned)
     this.cleanupUnusedTags(cleaned)
+  }
+
+  async updateNoteOrders(
+    updates: Array<{
+      id: string
+      sort_order?: number
+      pinned_sort_order?: number
+    }>,
+  ): Promise<void> {
+    if (updates.length === 0) return
+    const updateMap = new Map(updates.map((u) => [u.id, u]))
+    const storedNotes = this.readStoredNotes()
+    const updated = storedNotes.map((n) => {
+      const patch = updateMap.get(n.id)
+      if (!patch) return n
+      return {
+        ...n,
+        ...(patch.sort_order !== undefined ? { sort_order: patch.sort_order } : {}),
+        ...(patch.pinned_sort_order !== undefined
+          ? { pinned_sort_order: patch.pinned_sort_order }
+          : {}),
+      }
+    })
+    this.writeStoredNotes(updated)
   }
 }

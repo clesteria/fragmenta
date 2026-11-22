@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { RemoteAuthError } from '../byos'
 import {
-  buildNoteChains,
   extractTagFacets,
   filterNotes,
   movePinnedTagOrder,
   setTagsPinned,
+  splitAndSortNoteChains,
 } from '../domain'
 import {
   ByosNoteRepository,
@@ -17,6 +17,7 @@ import type {
   CreateNoteInput,
   Note,
   NoteColor,
+  NoteSortBy,
   Tag,
   TagConfig,
   UpdateNoteInput,
@@ -25,7 +26,10 @@ import type {
 /**
  * 付箋・タグのメモリ内キャッシュ、動的タグドリルダウン、CRUD・同期トランザクションを提供するカスタムフック。
  */
-export function useNotes(repository: NoteRepository) {
+export function useNotes(
+  repository: NoteRepository,
+  sortOptions?: { pinnedSortBy?: NoteSortBy; normalSortBy?: NoteSortBy },
+) {
   const [notes, setNotes] = useState<Note[]>([])
   const [tags, setTags] = useState<Tag[]>([])
   const [tagConfigs, setTagConfigs] = useState<TagConfig[]>([])
@@ -136,7 +140,19 @@ export function useNotes(repository: NoteRepository) {
     [filteredNotes, selectedTagIds, untaggedOnly, tagConfigs],
   )
 
-  const chains = useMemo(() => buildNoteChains(filteredNotes), [filteredNotes])
+  const { pinnedChains, normalChains } = useMemo(
+    () =>
+      splitAndSortNoteChains(filteredNotes, {
+        pinnedSortBy: sortOptions?.pinnedSortBy,
+        normalSortBy: sortOptions?.normalSortBy,
+      }),
+    [filteredNotes, sortOptions?.pinnedSortBy, sortOptions?.normalSortBy],
+  )
+
+  const chains = useMemo(
+    () => [...pinnedChains, ...normalChains],
+    [pinnedChains, normalChains],
+  )
 
   const selectedTags = useMemo(() => {
     const tagMap = new Map(tags.map((t) => [t.id, t]))
@@ -515,12 +531,27 @@ export function useNotes(repository: NoteRepository) {
     [repository, refreshAfterBulkMutation],
   )
 
+  const updateNoteOrders = useCallback(
+    async (group: 'pinned' | 'normal', orderedHeadIds: string[]) => {
+      const updates = orderedHeadIds.map((id, index) =>
+        group === 'pinned'
+          ? { id, pinned_sort_order: index }
+          : { id, sort_order: index },
+      )
+      await repository.updateNoteOrders(updates)
+      await refreshAfterBulkMutation()
+    },
+    [repository, refreshAfterBulkMutation],
+  )
+
   return {
     notes,
     tags,
     tagConfigs,
     filteredNotes,
     chains,
+    pinnedChains,
+    normalChains,
     tagFacets,
     selectedTags,
     selectedTagIds,
@@ -554,5 +585,6 @@ export function useNotes(repository: NoteRepository) {
     bulkRemoveTag,
     bulkUpdateColor,
     bulkDeleteNotes,
+    updateNoteOrders,
   }
 }

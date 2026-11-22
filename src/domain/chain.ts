@@ -1,4 +1,4 @@
-import type { Note, NoteChain } from '../types'
+import type { Note, NoteChain, NoteSortBy } from '../types'
 
 /**
  * チェーン内の最新更新日時（UNIXミリ秒）を取得する。
@@ -12,6 +12,42 @@ function getChainLatestUpdatedAt(chain: NoteChain): number {
     }
   }
   return latest
+}
+
+function getHeadCreatedAt(chain: NoteChain): number {
+  const head = chain[0]
+  if (!head) return 0
+  const time = Date.parse(head.created_at)
+  return Number.isNaN(time) ? 0 : time
+}
+
+function sortChainsBy(
+  chains: NoteChain[],
+  sortBy: NoteSortBy,
+  isPinnedGroup: boolean,
+): NoteChain[] {
+  return [...chains].sort((a, b) => {
+    if (sortBy === 'created_at') {
+      const diff = getHeadCreatedAt(b) - getHeadCreatedAt(a)
+      if (diff !== 0) return diff
+      return getChainLatestUpdatedAt(b) - getChainLatestUpdatedAt(a)
+    }
+
+    if (sortBy === 'custom') {
+      const headA = a[0]
+      const headB = b[0]
+      const orderA = isPinnedGroup
+        ? (headA?.pinned_sort_order ?? Number.MAX_SAFE_INTEGER)
+        : (headA?.sort_order ?? Number.MAX_SAFE_INTEGER)
+      const orderB = isPinnedGroup
+        ? (headB?.pinned_sort_order ?? Number.MAX_SAFE_INTEGER)
+        : (headB?.sort_order ?? Number.MAX_SAFE_INTEGER)
+      if (orderA !== orderB) return orderA - orderB
+      return getChainLatestUpdatedAt(b) - getChainLatestUpdatedAt(a)
+    }
+
+    return getChainLatestUpdatedAt(b) - getChainLatestUpdatedAt(a)
+  })
 }
 
 /**
@@ -85,6 +121,53 @@ export function buildNoteChains(notes: Note[]): NoteChain[] {
   })
 
   return chains
+}
+
+/**
+ * 表示対象の付箋集合から連結群を構築し、ピン留めグループと通常グループへ分割した上で
+ * それぞれ独立したソート基準（updated_at / created_at / custom）で並べて返す。
+ */
+export function splitAndSortNoteChains(
+  notes: Note[],
+  options: { pinnedSortBy?: NoteSortBy; normalSortBy?: NoteSortBy } = {},
+): { pinnedChains: NoteChain[]; normalChains: NoteChain[] } {
+  const { pinnedSortBy = 'updated_at', normalSortBy = 'updated_at' } = options
+  const allChains = buildNoteChains(notes)
+
+  const pinnedRaw: NoteChain[] = []
+  const normalRaw: NoteChain[] = []
+
+  for (const chain of allChains) {
+    if (chain.some((n) => n.is_pinned)) {
+      pinnedRaw.push(chain)
+    } else {
+      normalRaw.push(chain)
+    }
+  }
+
+  return {
+    pinnedChains: sortChainsBy(pinnedRaw, pinnedSortBy, true),
+    normalChains: sortChainsBy(normalRaw, normalSortBy, false),
+  }
+}
+
+/**
+ * 新規付箋作成時に先頭へ配置するための sort_order / pinned_sort_order を自動採番する。
+ */
+export function getNextMinSortOrder(
+  notes: Array<{ sort_order?: number; pinned_sort_order?: number }>,
+  field: 'sort_order' | 'pinned_sort_order' = 'sort_order',
+): number {
+  let min: number | null = null
+  for (const note of notes) {
+    const val = note[field]
+    if (typeof val === 'number' && Number.isFinite(val)) {
+      if (min === null || val < min) {
+        min = val
+      }
+    }
+  }
+  return min === null ? 0 : min - 1
 }
 
 /**

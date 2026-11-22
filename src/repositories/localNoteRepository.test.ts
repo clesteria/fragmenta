@@ -185,4 +185,22 @@ describe('LocalNoteRepository', () => {
     expect(all.map((n) => n.id)).not.toContain(b.id)
     expect(all.find((n) => n.id === a.id)?.next_note_ids).toEqual([c.id])
   })
+
+  it('updateNoteOrders で sort_order と pinned_sort_order を独立更新でき、新規作成時は先頭採番される', async () => {
+    const repo = new LocalNoteRepository('ws-sort-test')
+    const first = await repo.createNote({ content: '1番目' })
+    const second = await repo.createNote({ content: '2番目', is_pinned: true })
+    expect(first.sort_order).toBe(0)
+    expect(second.sort_order).toBe(-1)
+    expect(second.pinned_sort_order).toBe(0)
+
+    await repo.updateNoteOrders([
+      { id: first.id, sort_order: 10 },
+      { id: second.id, pinned_sort_order: 5 },
+    ])
+    const all = await repo.getAllNotes()
+    expect(all.find((n) => n.id === first.id)?.sort_order).toBe(10)
+    expect(all.find((n) => n.id === second.id)?.pinned_sort_order).toBe(5)
+    expect(all.find((n) => n.id === second.id)?.sort_order).toBe(-1)
+  })
 })

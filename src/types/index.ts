@@ -10,6 +10,7 @@ export type {
   Note,
   NoteChain,
   NoteColor,
+  NoteSortBy,
   RelatedNote,
   Tag,
   TagConfig,

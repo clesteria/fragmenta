@@ -377,4 +377,22 @@ describe('ByosNoteRepository (ローカル蓄積＋まとめ同期)', () => {
     expect(notes.map((n) => n.id)).not.toContain(created.id)
     expect(repo.hasPendingChanges()).toBe(true)
   })
+
+  it('updateNoteOrders で sort_order と pinned_sort_order をローカル蓄積できる', async () => {
+    const store = new InMemorySnapshotStore()
+    const remote = new MockRemoteStorageProvider(sampleExported, 'rev-1')
+    const repo = new ByosNoteRepository({
+      snapshotKey: 'test',
+      snapshotStore: store,
+      remoteProvider: remote,
+      getToken: async () => 'token-1',
+    })
+
+    await repo.syncFromRemote(true)
+    await repo.updateNoteOrders([{ id: 'n1', sort_order: 3, pinned_sort_order: 1 }])
+    const notes = await repo.getAllNotes()
+    expect(notes.find((n) => n.id === 'n1')?.sort_order).toBe(3)
+    expect(notes.find((n) => n.id === 'n1')?.pinned_sort_order).toBe(1)
+    expect(repo.hasPendingChanges()).toBe(true)
+  })
 })
