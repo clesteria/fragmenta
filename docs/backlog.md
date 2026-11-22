@@ -77,3 +77,15 @@
 * **その他のクラウドストレージ・ローカルファイル対応**:
   * **クラウドストレージ対応**: `RemoteStorageProvider` インターフェースを活かし、Google Drive、Dropbox、OneDrive、WebDAV、S3 互換ストレージ（Presigned URL / CORS 設定済み環境）等へのアダプタ追加を検討する（各サービスの SPA 完結型 OAuth / PKCE および CORS 対応可否の精査を含む）。
   * **ローカルの File System Access API 対応**: ブラウザの File System Access API を用いて、ローカル PC 上の JSON ファイルへ直接読み書きできる保存先モードを検討する（Chromium 系以外のブラウザやモバイル環境でのフォールバック設計が課題となる）。
+
+---
+
+## フロントエンドバンドルサイズの最適化
+
+現在 `npm run build` 時にチャンクサイズ警告（500 kB 超過、gzip 後 約 182 kB）が出ているが、実利用上の支障はないため緊急の対応は不要。
+今後機能追加でサイズが増加した際に最適化を行う場合は、以下の優先度で検討する。
+
+* **`dynamic import()` による遅延読み込み（優先）**:
+  * `src/domain/export.ts` 内の `JSZip`（`await import('jszip')`）や、初回表示に不要なモーダル群を動的インポートに切り替え、閲覧のみのユーザーの初回通信量を削減する。
+* **`manualChunks` によるベンダー分割（必要に応じて）**:
+  * 1 ファイルあたりの上限に収めたい場合や、アプリコード更新時のベンダーライブラリキャッシュ効率を上げたい場合に `vite.config.ts` へ設定する（`chunkSizeWarningLimit` の引き上げのみによる警告抑制は行わない）。
