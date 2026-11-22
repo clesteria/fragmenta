@@ -1,4 +1,7 @@
+import { useEffect, useMemo, useState } from 'react'
 import {
+  Check,
+  Copy,
   Download,
   FolderX,
   Hash,
@@ -15,6 +18,7 @@ import {
   X,
 } from 'lucide-react'
 import type { StorageMode } from '../../byos'
+import { formatBuildInfoLabel } from '../../domain'
 import type { TagFacet } from '../../types'
 
 interface SidebarProps {
@@ -76,6 +80,27 @@ export function Sidebar({
   onLogout,
 }: SidebarProps) {
   const isAllActive = !untaggedOnly && selectedTagIds.length === 0
+  const [copiedBuildInfo, setCopiedBuildInfo] = useState(false)
+
+  const buildInfoLabel = useMemo(
+    () => formatBuildInfoLabel(__APP_COMMIT_HASH__, __APP_BUILD_TIMESTAMP__),
+    [],
+  )
+
+  useEffect(() => {
+    if (!copiedBuildInfo) return
+    const timer = window.setTimeout(() => setCopiedBuildInfo(false), 1800)
+    return () => window.clearTimeout(timer)
+  }, [copiedBuildInfo])
+
+  const handleCopyBuildInfo = async () => {
+    try {
+      await navigator.clipboard?.writeText(buildInfoLabel)
+      setCopiedBuildInfo(true)
+    } catch {
+      // クリップボードAPIが使えない環境では無視する
+    }
+  }
 
   const handleSelectAll = () => {
     onSelectAll()
@@ -375,6 +400,22 @@ export function Sidebar({
               )}
             </div>
           )}
+
+          <button
+            type="button"
+            onClick={() => void handleCopyBuildInfo()}
+            title="クリックしてビルド情報をコピー"
+            className="flex w-full items-center justify-between gap-1.5 rounded px-1 py-0.5 font-mono text-[10px] text-[#a0a1a7] transition-colors hover:bg-black/5 hover:text-[#696c77] dark:text-[#5c6370] dark:hover:bg-white/5 dark:hover:text-[#9da5b4]"
+          >
+            <span className="truncate">
+              {copiedBuildInfo ? 'Copied!' : buildInfoLabel}
+            </span>
+            {copiedBuildInfo ? (
+              <Check className="h-3 w-3 shrink-0 text-emerald-600 dark:text-[#98c379]" />
+            ) : (
+              <Copy className="h-3 w-3 shrink-0" />
+            )}
+          </button>
         </div>
       </div>
       </aside>
