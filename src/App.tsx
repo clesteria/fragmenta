@@ -20,8 +20,9 @@ import { ViewControlsFloating } from './components/layout/ViewControlsFloating'
 import { MasonryGrid } from './components/masonry/MasonryGrid'
 import { ByosSettingsModal } from './components/modal/ByosSettingsModal'
 import { NoteDetailModal } from './components/modal/NoteDetailModal'
+import { WorkspaceModal } from './components/modal/WorkspaceModal'
 import { buildJsonExport, createMarkdownZipBlob } from './domain'
-import { useNotes, useTheme } from './hooks'
+import { useNotes, useTheme, useWorkspaces } from './hooks'
 import { ByosNoteRepository, LocalNoteRepository } from './repositories'
 import { IndexedDbSnapshotStore } from './storage/snapshotStore'
 import type { LayoutMode, Note, Tag } from './types'
@@ -106,18 +107,40 @@ export function App() {
 
   const snapshotStore = useMemo(() => new IndexedDbSnapshotStore(), [])
 
+  const {
+    workspaces,
+    activeWorkspace,
+    activeWorkspaceId,
+    workspaceError,
+    selectWorkspace,
+    createWorkspace,
+    updateWorkspace,
+    deleteWorkspace,
+  } = useWorkspaces({
+    mode: byosConfig.mode,
+    byosConfig,
+    byosToken: authToken?.access_token ?? null,
+    snapshotStore,
+  })
+
   const repository = useMemo(() => {
     if (byosConfig.mode === 'byos') {
       return new ByosNoteRepository({
-        snapshotKey: getByosSnapshotKey(byosConfig),
+        snapshotKey: getByosSnapshotKey(byosConfig, activeWorkspace.syncFilePath),
         snapshotStore,
         remoteProvider: new GitLabStorageProvider(byosConfig),
         getToken: getValidToken,
-        filePath: byosConfig.filePath,
+        filePath: activeWorkspace.syncFilePath,
       })
     }
-    return new LocalNoteRepository()
-  }, [byosConfig, snapshotStore, getValidToken])
+    return new LocalNoteRepository(activeWorkspace.id)
+  }, [
+    byosConfig,
+    activeWorkspace.id,
+    activeWorkspace.syncFilePath,
+    snapshotStore,
+    getValidToken,
+  ])
 
   const { preference, setPreference } = useTheme()
   const {
@@ -166,6 +189,7 @@ export function App() {
   }, [])
 
   const [modalState, setModalState] = useState<ModalState>(null)
+  const [isWorkspaceModalOpen, setIsWorkspaceModalOpen] = useState(false)
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false)
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false)
   const [layoutMode, setLayoutMode] = useState<LayoutMode>(() => {
@@ -176,6 +200,17 @@ export function App() {
       return 'masonry'
     }
   })
+
+  const prevWorkspaceIdRef = useRef(activeWorkspaceId)
+  useEffect(() => {
+    if (prevWorkspaceIdRef.current !== activeWorkspaceId) {
+      prevWorkspaceIdRef.current = activeWorkspaceId
+      clearFilters()
+      setSearchQuery('')
+      setModalState(null)
+      setSyncConflict(null)
+    }
+  }, [activeWorkspaceId, clearFilters, setSearchQuery])
 
   // BYOS モード有効時の軽量定期ポーリング（If-None-Match、未同期変更・オフライン時はスキップ）
   useEffect(() => {
@@ -301,7 +336,7 @@ export function App() {
     (modalState?.mode === 'create' ||
       (modalState?.mode === 'edit' && activeNote !== null))
 
-  const displayError = authError ?? error
+  const displayError = authError ?? workspaceError ?? error
 
   return (
     <div className="flex h-dvh w-screen overflow-hidden bg-[#fafafa] text-[#383a42] dark:bg-[#282c34] dark:text-[#abb2bf]">
@@ -320,6 +355,10 @@ export function App() {
         isReadOnly={isReadOnly}
         isSyncing={isSyncing}
         hasPendingChanges={hasPendingChanges}
+        workspaces={workspaces}
+        activeWorkspaceId={activeWorkspaceId}
+        onSelectWorkspace={selectWorkspace}
+        onOpenWorkspaceModal={() => setIsWorkspaceModalOpen(true)}
         onCloseMobile={() => setIsMobileSidebarOpen(false)}
         onToggleCollapse={() => setIsSidebarCollapsed((prev) => !prev)}
         onSearchChange={setSearchQuery}
@@ -452,6 +491,19 @@ export function App() {
           onLogin={handleLogin}
           onLogout={handleLogout}
           onClose={() => setIsByosSettingsOpen(false)}
+        />
+      )}
+
+      {/* ワークスペース管理モーダル */}
+      {!isReadOnly && isWorkspaceModalOpen && (
+        <WorkspaceModal
+          workspaces={workspaces}
+          activeWorkspaceId={activeWorkspaceId}
+          onSelectWorkspace={selectWorkspace}
+          onCreateWorkspace={createWorkspace}
+          onUpdateWorkspace={updateWorkspace}
+          onDeleteWorkspace={deleteWorkspace}
+          onClose={() => setIsWorkspaceModalOpen(false)}
         />
       )}
     </div>

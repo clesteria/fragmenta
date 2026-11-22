@@ -1,5 +1,9 @@
 export type { NoteRepository } from './noteRepository'
-export { LocalNoteRepository } from './localNoteRepository'
+export {
+  LocalNoteRepository,
+  getLocalWorkspaceStorageKeys,
+} from './localNoteRepository'
+export { SAMPLE_WORKSPACES } from './sampleData'
 export {
   ByosNoteRepository,
   type ByosNoteRepositoryOptions,

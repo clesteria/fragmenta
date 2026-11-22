@@ -26,6 +26,7 @@ export {
   decodeUtf8Base64,
   encodeUtf8Base64,
   type BatchCommitAction,
+  type RemotePullRawResult,
   type RemotePullResult,
   type RemoteStorageProvider,
 } from './remoteStorage'

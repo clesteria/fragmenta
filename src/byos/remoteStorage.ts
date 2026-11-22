@@ -1,11 +1,24 @@
-import { parseExportedNotesJson, type ExportedNote } from '../domain'
+import {
+  parseExportedNotesJson,
+  parseWorkspaceDataJson,
+  type ExportedNote,
+} from '../domain'
 import type { ByosConfig } from './config'
 
 export interface RemotePullResult {
   notes: ExportedNote[]
+  tagConfigs: unknown[]
   revision: string | null
   etag: string | null
   notModified: boolean
+}
+
+export interface RemotePullRawResult {
+  content: string
+  revision: string | null
+  etag: string | null
+  notModified: boolean
+  exists: boolean
 }
 
 export interface BatchCommitAction {
@@ -25,7 +38,14 @@ export interface RemoteStorageProvider {
   pull(options?: {
     token?: string | null
     ifNoneMatch?: string | null
+    filePath?: string
   }): Promise<RemotePullResult>
+
+  pullRawFile(options: {
+    filePath: string
+    token?: string | null
+    ifNoneMatch?: string | null
+  }): Promise<RemotePullRawResult>
 
   push(options: {
     token: string
@@ -102,9 +122,9 @@ export class GitLabStorageProvider implements RemoteStorageProvider {
     this.fetchFn = (...args) => fetchFn(...args)
   }
 
-  private getFileApiUrl(): string {
+  private getFileApiUrl(filePath = this.config.filePath): string {
     const encodedProject = encodeURIComponent(this.config.projectId)
-    const encodedPath = encodeURIComponent(this.config.filePath)
+    const encodedPath = encodeURIComponent(filePath)
     const encodedBranch = encodeURIComponent(this.config.branch)
     return `${this.config.gitlabUrl}/api/v4/projects/${encodedProject}/repository/files/${encodedPath}?ref=${encodedBranch}`
   }
@@ -114,23 +134,19 @@ export class GitLabStorageProvider implements RemoteStorageProvider {
     return `${this.config.gitlabUrl}/api/v4/projects/${encodedProject}/repository/commits`
   }
 
-  private getWriteApiUrl(): string {
+  private getWriteApiUrl(filePath = this.config.filePath): string {
     const encodedProject = encodeURIComponent(this.config.projectId)
-    const encodedPath = encodeURIComponent(this.config.filePath)
+    const encodedPath = encodeURIComponent(filePath)
     return `${this.config.gitlabUrl}/api/v4/projects/${encodedProject}/repository/files/${encodedPath}`
   }
 
-  async pull(options?: {
+  async pullRawFile(options: {
+    filePath: string
     token?: string | null
     ifNoneMatch?: string | null
-  }): Promise<RemotePullResult> {
-    const token = options?.token ?? null
-    const ifNoneMatch = options?.ifNoneMatch ?? null
-
-    // 未認証かつ公開 JSON URL が明示されている場合はそちらから取得
-    if (!token && this.config.publicJsonUrl) {
-      return this.pullFromPublicUrl(this.config.publicJsonUrl, ifNoneMatch)
-    }
+  }): Promise<RemotePullRawResult> {
+    const token = options.token ?? null
+    const ifNoneMatch = options.ifNoneMatch ?? null
 
     if (!this.config.projectId) {
       throw new Error('GitLab プロジェクト ID が設定されていません')
@@ -146,17 +162,18 @@ export class GitLabStorageProvider implements RemoteStorageProvider {
       headers['If-None-Match'] = ifNoneMatch
     }
 
-    const response = await this.fetchFn(this.getFileApiUrl(), {
+    const response = await this.fetchFn(this.getFileApiUrl(options.filePath), {
       method: 'GET',
       headers,
     })
 
     if (response.status === 304) {
       return {
-        notes: [],
+        content: '',
         revision: null,
         etag: ifNoneMatch,
         notModified: true,
+        exists: true,
       }
     }
 
@@ -168,10 +185,11 @@ export class GitLabStorageProvider implements RemoteStorageProvider {
 
     if (response.status === 404) {
       return {
-        notes: [],
+        content: '',
         revision: null,
         etag: null,
         notModified: false,
+        exists: false,
       }
     }
 
@@ -181,11 +199,10 @@ export class GitLabStorageProvider implements RemoteStorageProvider {
     }
 
     const payload = (await response.json()) as GitLabFileApiResponse
-    const rawJson =
+    const content =
       payload.encoding === 'base64'
         ? decodeUtf8Base64(payload.content)
         : payload.content
-    const notes = rawJson.trim() ? parseExportedNotesJson(rawJson) : []
     const revision =
       response.headers.get('X-Gitlab-Last-Commit-Id') ??
       payload.last_commit_id ??
@@ -195,9 +212,69 @@ export class GitLabStorageProvider implements RemoteStorageProvider {
     const etag = response.headers.get('ETag') ?? revision
 
     return {
-      notes,
+      content,
       revision,
       etag,
+      notModified: false,
+      exists: true,
+    }
+  }
+
+  async pull(options?: {
+    token?: string | null
+    ifNoneMatch?: string | null
+    filePath?: string
+  }): Promise<RemotePullResult> {
+    const token = options?.token ?? null
+    const ifNoneMatch = options?.ifNoneMatch ?? null
+
+    // 未認証かつ公開 JSON URL が明示されている場合はそちらから取得
+    if (!token && !options?.filePath && this.config.publicJsonUrl) {
+      return this.pullFromPublicUrl(this.config.publicJsonUrl, ifNoneMatch)
+    }
+
+    const raw = await this.pullRawFile({
+      filePath: options?.filePath ?? this.config.filePath,
+      token,
+      ifNoneMatch,
+    })
+
+    if (raw.notModified) {
+      return {
+        notes: [],
+        tagConfigs: [],
+        revision: null,
+        etag: raw.etag,
+        notModified: true,
+      }
+    }
+
+    if (!raw.exists || !raw.content.trim()) {
+      return {
+        notes: [],
+        tagConfigs: [],
+        revision: raw.revision,
+        etag: raw.etag,
+        notModified: false,
+      }
+    }
+
+    const parsed = JSON.parse(raw.content) as unknown
+    if (Array.isArray(parsed)) {
+      return {
+        notes: parseExportedNotesJson(raw.content),
+        tagConfigs: [],
+        revision: raw.revision,
+        etag: raw.etag,
+        notModified: false,
+      }
+    }
+    const wsData = parseWorkspaceDataJson(raw.content)
+    return {
+      notes: wsData.notes,
+      tagConfigs: wsData.tag_configs,
+      revision: raw.revision,
+      etag: raw.etag,
       notModified: false,
     }
   }
@@ -221,6 +298,7 @@ export class GitLabStorageProvider implements RemoteStorageProvider {
     if (response.status === 304) {
       return {
         notes: [],
+        tagConfigs: [],
         revision: null,
         etag: ifNoneMatch,
         notModified: true,
@@ -232,13 +310,34 @@ export class GitLabStorageProvider implements RemoteStorageProvider {
     }
 
     const rawJson = await response.text()
-    const notes = rawJson.trim() ? parseExportedNotesJson(rawJson) : []
     const etag = response.headers.get('ETag')
     const lastModified = response.headers.get('Last-Modified')
     const revision = etag ?? lastModified ?? null
 
+    if (!rawJson.trim()) {
+      return {
+        notes: [],
+        tagConfigs: [],
+        revision,
+        etag,
+        notModified: false,
+      }
+    }
+
+    const parsed = JSON.parse(rawJson) as unknown
+    if (Array.isArray(parsed)) {
+      return {
+        notes: parseExportedNotesJson(rawJson),
+        tagConfigs: [],
+        revision,
+        etag,
+        notModified: false,
+      }
+    }
+    const wsData = parseWorkspaceDataJson(rawJson)
     return {
-      notes,
+      notes: wsData.notes,
+      tagConfigs: wsData.tag_configs,
       revision,
       etag,
       notModified: false,

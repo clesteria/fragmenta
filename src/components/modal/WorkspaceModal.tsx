@@ -1,0 +1,358 @@
+import { useState } from 'react'
+import { Check, Pencil, Plus, Trash2, X } from 'lucide-react'
+import { validateWorkspaceId } from '../../domain'
+import type { WorkspaceMeta } from '../../types'
+
+interface WorkspaceModalProps {
+  workspaces: WorkspaceMeta[]
+  activeWorkspaceId: string
+  onSelectWorkspace: (id: string) => void
+  onCreateWorkspace: (input: { name: string; id?: string }) => Promise<WorkspaceMeta>
+  onUpdateWorkspace: (
+    oldId: string,
+    input: { name: string; id: string },
+  ) => Promise<WorkspaceMeta>
+  onDeleteWorkspace: (id: string) => Promise<void>
+  onClose: () => void
+}
+
+/**
+ * ワークスペースの作成・名前/ID変更・削除を行うモーダル。
+ */
+export function WorkspaceModal({
+  workspaces,
+  activeWorkspaceId,
+  onSelectWorkspace,
+  onCreateWorkspace,
+  onUpdateWorkspace,
+  onDeleteWorkspace,
+  onClose,
+}: WorkspaceModalProps) {
+  const [newName, setNewName] = useState('')
+  const [newId, setNewId] = useState('')
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const [editName, setEditName] = useState('')
+  const [editId, setEditId] = useState('')
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
+  const [formError, setFormError] = useState<string | null>(null)
+  const [isSubmitting, setIsSubmitting] = useState(false)
+
+  const existingIds = workspaces.map((w) => w.id)
+
+  const handleCreate = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setFormError(null)
+    const trimmedName = newName.trim()
+    if (!trimmedName) {
+      setFormError('ワークスペース名を入力してください')
+      return
+    }
+    const trimmedId = newId.trim()
+    if (trimmedId) {
+      const idErr = validateWorkspaceId(trimmedId, existingIds)
+      if (idErr) {
+        setFormError(idErr)
+        return
+      }
+    }
+
+    setIsSubmitting(true)
+    try {
+      await onCreateWorkspace({
+        name: trimmedName,
+        id: trimmedId || undefined,
+      })
+      setNewName('')
+      setNewId('')
+    } catch (err) {
+      setFormError(
+        err instanceof Error ? err.message : 'ワークスペースの作成に失敗しました',
+      )
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  const startEdit = (ws: WorkspaceMeta) => {
+    setFormError(null)
+    setConfirmDeleteId(null)
+    setEditingId(ws.id)
+    setEditName(ws.name)
+    setEditId(ws.id)
+  }
+
+  const handleUpdate = async (oldId: string) => {
+    setFormError(null)
+    const trimmedName = editName.trim()
+    if (!trimmedName) {
+      setFormError('ワークスペース名を入力してください')
+      return
+    }
+    const trimmedId = editId.trim()
+    const idErr = validateWorkspaceId(trimmedId, existingIds, oldId)
+    if (idErr) {
+      setFormError(idErr)
+      return
+    }
+
+    setIsSubmitting(true)
+    try {
+      await onUpdateWorkspace(oldId, { name: trimmedName, id: trimmedId })
+      setEditingId(null)
+    } catch (err) {
+      setFormError(
+        err instanceof Error ? err.message : 'ワークスペースの更新に失敗しました',
+      )
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  const handleDelete = async (id: string) => {
+    setFormError(null)
+    setIsSubmitting(true)
+    try {
+      await onDeleteWorkspace(id)
+      setConfirmDeleteId(null)
+    } catch (err) {
+      setFormError(
+        err instanceof Error ? err.message : 'ワークスペースの削除に失敗しました',
+      )
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-[2px]"
+      onClick={onClose}
+    >
+      <div
+        className="flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-[#e5e5e6] bg-[#fafafa] shadow-2xl dark:border-[#181a1f] dark:bg-[#21252b]"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* ヘッダー */}
+        <div className="flex items-center justify-between border-b border-[#e5e5e6] px-5 py-4 dark:border-[#181a1f]">
+          <h2 className="text-base font-bold text-[#383a42] dark:text-[#d7dae0]">
+            ワークスペースの管理
+          </h2>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="閉じる"
+            className="rounded-lg p-1.5 text-[#696c77] hover:bg-black/5 hover:text-[#383a42] dark:text-[#9da5b4] dark:hover:bg-[#2c313c] dark:hover:text-[#d7dae0]"
+          >
+            <X className="h-4.5 w-4.5" />
+          </button>
+        </div>
+
+        <div className="space-y-5 overflow-y-auto p-5">
+          {formError && (
+            <div className="rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-xs text-rose-800 dark:border-[#6e424a] dark:bg-[#3f292e] dark:text-[#e06c75]">
+              {formError}
+            </div>
+          )}
+
+          {/* 既存ワークスペース一覧 */}
+          <div className="space-y-2">
+            <h3 className="text-xs font-semibold tracking-wider text-[#696c77] uppercase dark:text-[#7f848e]">
+              ワークスペース一覧
+            </h3>
+            <div className="space-y-2">
+              {workspaces.map((ws) => {
+                const isActive = ws.id === activeWorkspaceId
+                const isEditing = editingId === ws.id
+                const isConfirmingDelete = confirmDeleteId === ws.id
+
+                return (
+                  <div
+                    key={ws.id}
+                    className={`rounded-xl border p-3 transition-colors ${
+                      isActive
+                        ? 'border-[#4078f2] bg-[#4078f2]/5 dark:border-[#61afef] dark:bg-[#61afef]/10'
+                        : 'border-[#dbdbdc] bg-white dark:border-[#3e4451] dark:bg-[#282c34]'
+                    }`}
+                  >
+                    {isEditing ? (
+                      <div className="space-y-2.5">
+                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                          <div>
+                            <label className="mb-1 block text-[11px] font-medium text-[#696c77] dark:text-[#9da5b4]">
+                              ワークスペース名
+                            </label>
+                            <input
+                              type="text"
+                              value={editName}
+                              onChange={(e) => setEditName(e.target.value)}
+                              disabled={isSubmitting}
+                              className="w-full rounded-lg border border-[#dbdbdc] bg-white px-2.5 py-1.5 text-sm text-[#383a42] focus:border-[#4078f2] focus:outline-none dark:border-[#3e4451] dark:bg-[#21252b] dark:text-[#d7dae0] dark:focus:border-[#61afef]"
+                            />
+                          </div>
+                          <div>
+                            <label className="mb-1 block text-[11px] font-medium text-[#696c77] dark:text-[#9da5b4]">
+                              ID（英数字・ハイフン・アンダースコア）
+                            </label>
+                            <input
+                              type="text"
+                              value={editId}
+                              onChange={(e) => setEditId(e.target.value)}
+                              disabled={isSubmitting}
+                              className="w-full rounded-lg border border-[#dbdbdc] bg-white px-2.5 py-1.5 font-mono text-xs text-[#383a42] focus:border-[#4078f2] focus:outline-none dark:border-[#3e4451] dark:bg-[#21252b] dark:text-[#d7dae0] dark:focus:border-[#61afef]"
+                            />
+                          </div>
+                        </div>
+                        <div className="flex justify-end gap-2">
+                          <button
+                            type="button"
+                            disabled={isSubmitting}
+                            onClick={() => setEditingId(null)}
+                            className="rounded-lg border border-[#dbdbdc] px-2.5 py-1 text-xs font-medium text-[#383a42] hover:bg-black/5 disabled:opacity-50 dark:border-[#3e4451] dark:text-[#abb2bf] dark:hover:bg-[#2c313c]"
+                          >
+                            キャンセル
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isSubmitting}
+                            onClick={() => void handleUpdate(ws.id)}
+                            className="inline-flex items-center gap-1 rounded-lg bg-[#4078f2] px-3 py-1 text-xs font-semibold text-white hover:bg-[#3265d6] disabled:opacity-50 dark:bg-[#61afef] dark:text-[#21252b] dark:hover:bg-[#74b9f2]"
+                          >
+                            <Check className="h-3.5 w-3.5" />
+                            <span>保存</span>
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="flex items-center justify-between gap-2">
+                        <button
+                          type="button"
+                          onClick={() => onSelectWorkspace(ws.id)}
+                          className="min-w-0 flex-1 text-left"
+                        >
+                          <div className="flex items-center gap-2">
+                            <span className="truncate text-sm font-semibold text-[#383a42] dark:text-[#d7dae0]">
+                              {ws.name}
+                            </span>
+                            {isActive && (
+                              <span className="shrink-0 rounded-full bg-[#4078f2]/15 px-2 py-0.5 text-[10px] font-semibold text-[#4078f2] dark:bg-[#61afef]/20 dark:text-[#61afef]">
+                                使用中
+                              </span>
+                            )}
+                          </div>
+                          <div className="mt-0.5 truncate font-mono text-[11px] text-[#696c77] dark:text-[#7f848e]">
+                            {ws.id}
+                          </div>
+                        </button>
+
+                        <div className="flex shrink-0 items-center gap-1">
+                          {isConfirmingDelete ? (
+                            <>
+                              <button
+                                type="button"
+                                disabled={isSubmitting}
+                                onClick={() => void handleDelete(ws.id)}
+                                className="rounded-lg bg-rose-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
+                              >
+                                削除する
+                              </button>
+                              <button
+                                type="button"
+                                disabled={isSubmitting}
+                                onClick={() => setConfirmDeleteId(null)}
+                                className="rounded-lg border border-[#dbdbdc] px-2 py-1 text-xs text-[#696c77] hover:bg-black/5 dark:border-[#3e4451] dark:text-[#9da5b4]"
+                              >
+                                戻る
+                              </button>
+                            </>
+                          ) : (
+                            <>
+                              <button
+                                type="button"
+                                disabled={isSubmitting}
+                                onClick={() => startEdit(ws)}
+                                title="名前・IDを編集"
+                                aria-label={`${ws.name} を編集`}
+                                className="rounded-lg p-1.5 text-[#696c77] hover:bg-black/5 hover:text-[#383a42] disabled:opacity-50 dark:text-[#9da5b4] dark:hover:bg-[#2c313c] dark:hover:text-[#d7dae0]"
+                              >
+                                <Pencil className="h-3.5 w-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                disabled={isSubmitting || workspaces.length <= 1}
+                                onClick={() => {
+                                  setEditingId(null)
+                                  setConfirmDeleteId(ws.id)
+                                }}
+                                title={
+                                  workspaces.length <= 1
+                                    ? '最後のワークスペースは削除できません'
+                                    : 'ワークスペースを削除'
+                                }
+                                aria-label={`${ws.name} を削除`}
+                                className="rounded-lg p-1.5 text-[#696c77] hover:bg-rose-50 hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-40 dark:text-[#9da5b4] dark:hover:bg-[#3f292e] dark:hover:text-[#e06c75]"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+
+          {/* 新規作成フォーム */}
+          <form
+            onSubmit={(e) => void handleCreate(e)}
+            className="space-y-3 rounded-xl border border-[#dbdbdc] bg-white p-4 dark:border-[#3e4451] dark:bg-[#282c34]"
+          >
+            <h3 className="text-xs font-semibold tracking-wider text-[#696c77] uppercase dark:text-[#7f848e]">
+              新規ワークスペースを作成
+            </h3>
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              <div>
+                <label className="mb-1 block text-xs font-medium text-[#383a42] dark:text-[#d7dae0]">
+                  ワークスペース名 <span className="text-rose-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  value={newName}
+                  onChange={(e) => setNewName(e.target.value)}
+                  placeholder="例: 設計メモ"
+                  disabled={isSubmitting}
+                  className="w-full rounded-lg border border-[#dbdbdc] bg-white px-3 py-1.5 text-sm text-[#383a42] placeholder:text-[#a0a1a7] focus:border-[#4078f2] focus:outline-none dark:border-[#3e4451] dark:bg-[#21252b] dark:text-[#d7dae0] dark:placeholder:text-[#5c6370] dark:focus:border-[#61afef]"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-[#383a42] dark:text-[#d7dae0]">
+                  ID（任意・空欄で自動生成）
+                </label>
+                <input
+                  type="text"
+                  value={newId}
+                  onChange={(e) => setNewId(e.target.value)}
+                  placeholder="例: design-notes"
+                  disabled={isSubmitting}
+                  className="w-full rounded-lg border border-[#dbdbdc] bg-white px-3 py-1.5 font-mono text-xs text-[#383a42] placeholder:text-[#a0a1a7] focus:border-[#4078f2] focus:outline-none dark:border-[#3e4451] dark:bg-[#21252b] dark:text-[#d7dae0] dark:placeholder:text-[#5c6370] dark:focus:border-[#61afef]"
+                />
+              </div>
+            </div>
+            <div className="flex justify-end">
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#4078f2] px-4 py-1.5 text-sm font-semibold text-white transition-colors hover:bg-[#3265d6] disabled:opacity-50 dark:bg-[#61afef] dark:text-[#21252b] dark:hover:bg-[#74b9f2]"
+              >
+                <Plus className="h-4 w-4" />
+                <span>作成する</span>
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  )
+}

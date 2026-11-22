@@ -104,4 +104,29 @@ describe('LocalNoteRepository', () => {
     const updatedParent = all.find((n) => n.id === parent.id)
     expect(updatedParent?.next_note_ids).toEqual([child.id])
   })
+
+  it('ワークスペースIDごとに localStorage のデータが分離される', async () => {
+    const guideRepo = new LocalNoteRepository('ws-guide')
+    const devRepo = new LocalNoteRepository('ws-dev')
+    const customRepo = new LocalNoteRepository('ws-custom')
+
+    const guideNotes = await guideRepo.getAllNotes()
+    const devNotes = await devRepo.getAllNotes()
+    const customNotes = await customRepo.getAllNotes()
+
+    expect(guideNotes.length).toBeGreaterThan(0)
+    expect(devNotes.length).toBeGreaterThan(0)
+    expect(guideNotes[0]?.id).not.toBe(devNotes[0]?.id)
+    expect(customNotes).toEqual([])
+
+    await customRepo.createNote({ content: 'カスタム専用ノート' })
+    expect((await customRepo.getAllNotes()).map((n) => n.content)).toEqual([
+      'カスタム専用ノート',
+    ])
+    expect(
+      (await guideRepo.getAllNotes()).some(
+        (n) => n.content === 'カスタム専用ノート',
+      ),
+    ).toBe(false)
+  })
 })

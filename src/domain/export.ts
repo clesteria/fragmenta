@@ -1,5 +1,5 @@
 import JSZip from 'jszip'
-import type { Note, NoteColor, Tag } from '../types'
+import type { Note, NoteColor, Tag, WorkspaceDataFile } from '../types'
 import { getNoteSummary } from './content'
 
 /** JSON エクスポート時の非正規化付箋オブジェクト */
@@ -122,6 +122,50 @@ export function parseExportedNotesJson(rawJson: string): ExportedNote[] {
     }
     return item as ExportedNote
   })
+}
+
+/**
+ * ワークスペース実体ファイル（{ version: 2, notes, tag_configs }）をパースする。
+ */
+export function parseWorkspaceDataJson(rawJson: string): WorkspaceDataFile {
+  const parsed: unknown = JSON.parse(rawJson)
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+    throw new Error('ワークスペースデータの形式が不正です')
+  }
+  const obj = parsed as Partial<WorkspaceDataFile>
+  const notes = Array.isArray(obj.notes)
+    ? obj.notes.map((item) => {
+        if (
+          typeof item !== 'object' ||
+          item === null ||
+          typeof (item as ExportedNote).id !== 'string'
+        ) {
+          throw new Error('付箋オブジェクトの形式が不正です')
+        }
+        return item as ExportedNote
+      })
+    : []
+
+  return {
+    version: 2,
+    notes,
+    tag_configs: Array.isArray(obj.tag_configs) ? obj.tag_configs : [],
+  }
+}
+
+/**
+ * ワークスペース実体ファイルを JSON 文字列へシリアライズする。
+ */
+export function serializeWorkspaceData(
+  notes: ExportedNote[],
+  tagConfigs: unknown[] = [],
+): string {
+  const payload: WorkspaceDataFile = {
+    version: 2,
+    notes,
+    tag_configs: tagConfigs,
+  }
+  return JSON.stringify(payload, null, 2)
 }
 
 /**

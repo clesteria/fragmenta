@@ -5,11 +5,21 @@ import {
 } from '../domain'
 import type { CreateNoteInput, Note, Tag, UpdateNoteInput } from '../types'
 import type { NoteRepository } from './noteRepository'
-import { SAMPLE_NOTES, SAMPLE_TAGS } from './sampleData'
+import {
+  SAMPLE_DEV_NOTES,
+  SAMPLE_DEV_TAGS,
+  SAMPLE_NOTES,
+  SAMPLE_TAGS,
+} from './sampleData'
 
-const STORAGE_KEY_NOTES = 'fragmenta_notes_v1'
-const STORAGE_KEY_TAGS = 'fragmenta_tags_v1'
 const LOCAL_USER_ID = 'local-user'
+
+export function getLocalWorkspaceStorageKeys(workspaceId: string) {
+  return {
+    notesKey: `fragmenta_notes_${workspaceId}_v1`,
+    tagsKey: `fragmenta_tags_${workspaceId}_v1`,
+  }
+}
 
 interface StoredNote {
   id: string
@@ -39,10 +49,34 @@ function deduplicateIds(ids: string[]): string[] {
  * ブラウザの localStorage を永続化先とする NoteRepository 実装。
  */
 export class LocalNoteRepository implements NoteRepository {
+  private readonly notesKey: string
+  private readonly tagsKey: string
+  private readonly workspaceId: string
+
+  constructor(workspaceId = 'ws-guide') {
+    this.workspaceId = workspaceId
+    const keys = getLocalWorkspaceStorageKeys(workspaceId)
+    this.notesKey = keys.notesKey
+    this.tagsKey = keys.tagsKey
+  }
+
   private ensureInitialized(): void {
-    if (localStorage.getItem(STORAGE_KEY_NOTES) === null) {
-      const initialTags: Tag[] = SAMPLE_TAGS.map((t) => ({ ...t }))
-      const initialNotes: StoredNote[] = SAMPLE_NOTES.map((n) => ({
+    if (localStorage.getItem(this.notesKey) === null) {
+      const seedTags =
+        this.workspaceId === 'ws-guide'
+          ? SAMPLE_TAGS
+          : this.workspaceId === 'ws-dev'
+            ? SAMPLE_DEV_TAGS
+            : []
+      const seedNotes =
+        this.workspaceId === 'ws-guide'
+          ? SAMPLE_NOTES
+          : this.workspaceId === 'ws-dev'
+            ? SAMPLE_DEV_NOTES
+            : []
+
+      const initialTags: Tag[] = seedTags.map((t) => ({ ...t }))
+      const initialNotes: StoredNote[] = seedNotes.map((n) => ({
         id: n.id,
         user_id: n.user_id,
         next_note_ids: [...n.next_note_ids],
@@ -53,31 +87,31 @@ export class LocalNoteRepository implements NoteRepository {
         updated_at: n.updated_at,
         tagIds: n.tags.map((t) => t.id),
       }))
-      localStorage.setItem(STORAGE_KEY_TAGS, JSON.stringify(initialTags))
-      localStorage.setItem(STORAGE_KEY_NOTES, JSON.stringify(initialNotes))
+      localStorage.setItem(this.tagsKey, JSON.stringify(initialTags))
+      localStorage.setItem(this.notesKey, JSON.stringify(initialNotes))
     }
   }
 
   private readTags(): Tag[] {
     this.ensureInitialized()
-    const raw = localStorage.getItem(STORAGE_KEY_TAGS)
+    const raw = localStorage.getItem(this.tagsKey)
     if (!raw) return []
     return JSON.parse(raw) as Tag[]
   }
 
   private writeTags(tags: Tag[]): void {
-    localStorage.setItem(STORAGE_KEY_TAGS, JSON.stringify(tags))
+    localStorage.setItem(this.tagsKey, JSON.stringify(tags))
   }
 
   private readStoredNotes(): StoredNote[] {
     this.ensureInitialized()
-    const raw = localStorage.getItem(STORAGE_KEY_NOTES)
+    const raw = localStorage.getItem(this.notesKey)
     if (!raw) return []
     return JSON.parse(raw) as StoredNote[]
   }
 
   private writeStoredNotes(notes: StoredNote[]): void {
-    localStorage.setItem(STORAGE_KEY_NOTES, JSON.stringify(notes))
+    localStorage.setItem(this.notesKey, JSON.stringify(notes))
   }
 
   private resolveTagIds(tagNames: string[] | undefined): string[] {

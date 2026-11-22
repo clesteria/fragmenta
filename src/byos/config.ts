@@ -75,6 +75,10 @@ export function saveByosConfig(config: ByosConfig): ByosConfig {
   return normalized
 }
 
-export function getByosSnapshotKey(config: ByosConfig): string {
-  return `gitlab:${config.gitlabUrl}:${config.projectId}:${config.branch}:${config.filePath}`
+export function getByosSnapshotKey(
+  config: ByosConfig,
+  filePathOverride?: string,
+): string {
+  const path = filePathOverride ?? config.filePath
+  return `gitlab:${config.gitlabUrl}:${config.projectId}:${config.branch}:${path}`
 }

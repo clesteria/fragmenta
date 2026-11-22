@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import type {
   BatchCommitAction,
+  RemotePullRawResult,
   RemotePullResult,
   RemoteStorageProvider,
 } from '../byos'
-import type { ExportedNote } from '../domain'
+import { parseWorkspaceDataJson, type ExportedNote } from '../domain'
 import { InMemorySnapshotStore } from '../storage/snapshotStore'
 import { ByosNoteRepository } from './byosNoteRepository'
 
@@ -27,6 +28,7 @@ class MockRemoteStorageProvider implements RemoteStorageProvider {
   }
 
   async pull(options?: {
+    filePath?: string
     token?: string | null
     ifNoneMatch?: string | null
   }): Promise<RemotePullResult> {
@@ -35,6 +37,7 @@ class MockRemoteStorageProvider implements RemoteStorageProvider {
     if (options?.ifNoneMatch && options.ifNoneMatch === this.etag) {
       return {
         notes: [],
+        tagConfigs: [],
         revision: null,
         etag: this.etag,
         notModified: true,
@@ -42,9 +45,24 @@ class MockRemoteStorageProvider implements RemoteStorageProvider {
     }
     return {
       notes: structuredClone(this.notes),
+      tagConfigs: [],
       revision: this.revision,
       etag: this.etag,
       notModified: false,
+    }
+  }
+
+  async pullRawFile(_options: {
+    filePath: string
+    token?: string | null
+    ifNoneMatch?: string | null
+  }): Promise<RemotePullRawResult> {
+    return {
+      content: '',
+      revision: this.revision,
+      etag: this.etag,
+      notModified: false,
+      exists: false,
     }
   }
 
@@ -75,9 +93,11 @@ class MockRemoteStorageProvider implements RemoteStorageProvider {
       throw new Error('Network error')
     }
     this.commitBatchCount += 1
-    const notesAction = options.actions.find((a) => a.filePath === 'notes.json')
+    const notesAction = options.actions.find(
+      (a) => a.filePath === 'notes.json' || a.filePath.startsWith('data/'),
+    )
     if (notesAction?.content) {
-      this.notes = JSON.parse(notesAction.content) as ExportedNote[]
+      this.notes = parseWorkspaceDataJson(notesAction.content).notes
     }
     const nextRevNum = this.revision
       ? Number(this.revision.replace('rev-', '')) + 1

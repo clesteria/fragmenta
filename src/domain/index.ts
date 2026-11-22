@@ -14,13 +14,20 @@ export {
   validateNoteContent,
 } from './content'
 export {
+  buildWorkspaceFilePath,
+  generateWorkspaceId,
+  validateWorkspaceId,
+} from './workspace'
+export {
   buildJsonExport,
   buildMarkdownZipFiles,
   createMarkdownZipBlob,
   formatNoteMarkdown,
   hydrateExportedNotes,
   parseExportedNotesJson,
+  parseWorkspaceDataJson,
   sanitizeFilename,
+  serializeWorkspaceData,
   toExportedNotes,
   type ExportedNote,
 } from './export'

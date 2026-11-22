@@ -2,6 +2,7 @@ import {
   getNoteSummary,
   hydrateExportedNotes,
   relinkNotesOnDelete,
+  serializeWorkspaceData,
   toExportedNotes,
   validateNoteContent,
   wouldCreateCycle,
@@ -154,6 +155,7 @@ export class ByosNoteRepository implements NoteRepository {
 
     const token = await this.getToken()
     const pulled = await this.remoteProvider.pull({
+      filePath: this.filePath,
       token,
       ifNoneMatch: force ? null : this.currentEtag,
     })
@@ -177,6 +179,7 @@ export class ByosNoteRepository implements NoteRepository {
 
     await this.snapshotStore.save(this.snapshotKey, {
       notes: pulled.notes,
+      tagConfigs: pulled.tagConfigs,
       revision: pulled.revision,
       baseRevision: pulled.revision,
       hasPendingChanges: false,
@@ -232,6 +235,7 @@ export class ByosNoteRepository implements NoteRepository {
 
     await this.snapshotStore.save(this.snapshotKey, {
       notes: nextExported,
+      tagConfigs: record?.tagConfigs ?? [],
       revision: this.currentRevision,
       baseRevision: baseRev,
       hasPendingChanges: true,
@@ -275,7 +279,10 @@ export class ByosNoteRepository implements NoteRepository {
 
     const expectedBase =
       record.baseRevision !== undefined ? record.baseRevision : record.revision
-    const pulled = await this.remoteProvider.pull({ token })
+    const pulled = await this.remoteProvider.pull({
+      filePath: this.filePath,
+      token,
+    })
     const remoteHydrated = hydrateExportedNotes(pulled.notes)
 
     if (!options?.forceOverwrite && expectedBase !== pulled.revision) {
@@ -295,7 +302,10 @@ export class ByosNoteRepository implements NoteRepository {
           {
             action: actionType,
             filePath: this.filePath,
-            content: JSON.stringify(record.notes, null, 2),
+            content: serializeWorkspaceData(
+              record.notes,
+              record.tagConfigs ?? [],
+            ),
             lastCommitId: pulled.revision,
           },
         ],
@@ -310,6 +320,7 @@ export class ByosNoteRepository implements NoteRepository {
 
       await this.snapshotStore.save(this.snapshotKey, {
         notes: record.notes,
+        tagConfigs: record.tagConfigs ?? [],
         revision: pushed.revision,
         baseRevision: pushed.revision,
         hasPendingChanges: false,

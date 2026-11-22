@@ -1,0 +1,458 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  GitLabStorageProvider,
+  getByosSnapshotKey,
+  type BatchCommitAction,
+  type ByosConfig,
+} from '../byos'
+import {
+  buildWorkspaceFilePath,
+  generateWorkspaceId,
+  serializeWorkspaceData,
+  validateWorkspaceId,
+} from '../domain'
+import {
+  SAMPLE_WORKSPACES,
+  getLocalWorkspaceStorageKeys,
+} from '../repositories'
+import type { SnapshotStore } from '../storage/snapshotStore'
+import type { WorkspaceMeta, WorkspacesManifest } from '../types'
+
+const LOCAL_WORKSPACES_KEY = 'fragmenta_workspaces_v1'
+const LOCAL_ACTIVE_WORKSPACE_KEY = 'fragmenta_active_workspace_v1'
+const BYOS_ACTIVE_WORKSPACE_KEY = 'fragmenta_byos_active_workspace_v1'
+const MANIFEST_FILE_PATH = 'workspaces.json'
+
+function createFallbackWorkspace(): WorkspaceMeta {
+  return {
+    id: 'default',
+    name: 'デフォルト',
+    syncFilePath: buildWorkspaceFilePath('default'),
+    updatedAt: new Date().toISOString(),
+  }
+}
+
+function readLocalWorkspaces(): WorkspaceMeta[] {
+  const raw = localStorage.getItem(LOCAL_WORKSPACES_KEY)
+  if (!raw) {
+    localStorage.setItem(LOCAL_WORKSPACES_KEY, JSON.stringify(SAMPLE_WORKSPACES))
+    return SAMPLE_WORKSPACES
+  }
+  try {
+    const parsed = JSON.parse(raw) as unknown
+    if (Array.isArray(parsed) && parsed.length > 0) {
+      return parsed as WorkspaceMeta[]
+    }
+  } catch {
+    // 破損時はサンプルデータで再初期化する
+  }
+  localStorage.setItem(LOCAL_WORKSPACES_KEY, JSON.stringify(SAMPLE_WORKSPACES))
+  return SAMPLE_WORKSPACES
+}
+
+function writeLocalWorkspaces(list: WorkspaceMeta[]): void {
+  localStorage.setItem(LOCAL_WORKSPACES_KEY, JSON.stringify(list))
+}
+
+function readActiveWorkspaceId(storageKey: string, list: WorkspaceMeta[]): string {
+  const saved = localStorage.getItem(storageKey)
+  if (saved && list.some((w) => w.id === saved)) {
+    return saved
+  }
+  const fallbackId = list[0]?.id ?? 'default'
+  localStorage.setItem(storageKey, fallbackId)
+  return fallbackId
+}
+
+export interface UseWorkspacesOptions {
+  mode: 'local' | 'byos'
+  byosConfig: ByosConfig
+  byosToken: string | null
+  snapshotStore: SnapshotStore
+}
+
+/**
+ * ワークスペース一覧・選択・CRUD（ローカル / GitLab 同期）を管理するフック。
+ */
+export function useWorkspaces({
+  mode,
+  byosConfig,
+  byosToken,
+  snapshotStore,
+}: UseWorkspacesOptions) {
+  const [workspaces, setWorkspaces] = useState<WorkspaceMeta[]>(() =>
+    mode === 'local' ? readLocalWorkspaces() : [createFallbackWorkspace()],
+  )
+  const [activeWorkspaceId, setActiveWorkspaceId] = useState<string>(() => {
+    if (mode === 'local') {
+      const list = readLocalWorkspaces()
+      return readActiveWorkspaceId(LOCAL_ACTIVE_WORKSPACE_KEY, list)
+    }
+    return (
+      localStorage.getItem(BYOS_ACTIVE_WORKSPACE_KEY) ?? 'default'
+    )
+  })
+  const [isLoadingWorkspaces, setIsLoadingWorkspaces] = useState(false)
+  const [workspaceError, setWorkspaceError] = useState<string | null>(null)
+
+  const manifestExistsRef = useRef(false)
+  const manifestRevisionRef = useRef<string | null>(null)
+
+  const provider = useMemo(
+    () => (mode === 'byos' ? new GitLabStorageProvider(byosConfig) : null),
+    [mode, byosConfig],
+  )
+
+  const selectWorkspace = useCallback(
+    (id: string) => {
+      const key =
+        mode === 'local' ? LOCAL_ACTIVE_WORKSPACE_KEY : BYOS_ACTIVE_WORKSPACE_KEY
+      localStorage.setItem(key, id)
+      setActiveWorkspaceId(id)
+    },
+    [mode],
+  )
+
+  const reloadWorkspaces = useCallback(async () => {
+    if (mode === 'local') {
+      const list = readLocalWorkspaces()
+      setWorkspaces(list)
+      setActiveWorkspaceId(readActiveWorkspaceId(LOCAL_ACTIVE_WORKSPACE_KEY, list))
+      setWorkspaceError(null)
+      return
+    }
+
+    if (!provider) return
+    setIsLoadingWorkspaces(true)
+    setWorkspaceError(null)
+    try {
+      const res = await provider.pullRawFile({
+        filePath: MANIFEST_FILE_PATH,
+        token: byosToken,
+      })
+
+      let nextList: WorkspaceMeta[]
+      if (!res.exists) {
+        manifestExistsRef.current = false
+        manifestRevisionRef.current = null
+        nextList = [createFallbackWorkspace()]
+      } else {
+        manifestExistsRef.current = true
+        manifestRevisionRef.current = res.revision
+        const parsed = JSON.parse(res.content) as Partial<WorkspacesManifest>
+        if (Array.isArray(parsed.workspaces) && parsed.workspaces.length > 0) {
+          nextList = parsed.workspaces
+        } else {
+          nextList = [createFallbackWorkspace()]
+        }
+      }
+
+      setWorkspaces(nextList)
+      setActiveWorkspaceId(
+        readActiveWorkspaceId(BYOS_ACTIVE_WORKSPACE_KEY, nextList),
+      )
+    } catch (err) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : 'ワークスペース一覧の読み込みに失敗しました'
+      setWorkspaceError(msg)
+    } finally {
+      setIsLoadingWorkspaces(false)
+    }
+  }, [mode, provider, byosToken])
+
+  useEffect(() => {
+    void reloadWorkspaces()
+  }, [reloadWorkspaces])
+
+  const createWorkspace = useCallback(
+    async (input: { name: string; id?: string }): Promise<WorkspaceMeta> => {
+      const name = input.name.trim()
+      if (!name) {
+        throw new Error('ワークスペース名を入力してください')
+      }
+
+      const id = input.id?.trim() || generateWorkspaceId()
+      const existingIds = workspaces.map((w) => w.id)
+      const idError = validateWorkspaceId(id, existingIds)
+      if (idError) {
+        throw new Error(idError)
+      }
+
+      const newMeta: WorkspaceMeta = {
+        id,
+        name,
+        syncFilePath: buildWorkspaceFilePath(id),
+        updatedAt: new Date().toISOString(),
+      }
+      const nextList = [...workspaces, newMeta]
+
+      if (mode === 'local') {
+        writeLocalWorkspaces(nextList)
+        setWorkspaces(nextList)
+        selectWorkspace(newMeta.id)
+        return newMeta
+      }
+
+      if (!provider || !byosToken) {
+        throw new Error('ワークスペースの作成には認証が必要です')
+      }
+
+      const actions: BatchCommitAction[] = [
+        {
+          action: manifestExistsRef.current ? 'update' : 'create',
+          filePath: MANIFEST_FILE_PATH,
+          content: JSON.stringify({ workspaces: nextList }, null, 2),
+          lastCommitId: manifestExistsRef.current
+            ? manifestRevisionRef.current
+            : undefined,
+        },
+        {
+          action: 'create',
+          filePath: newMeta.syncFilePath,
+          content: serializeWorkspaceData([], []),
+        },
+      ]
+
+      const res = await provider.commitBatch({
+        token: byosToken,
+        actions,
+        commitMessage: `chore: ワークスペース「${name}」を作成`,
+      })
+
+      manifestExistsRef.current = true
+      manifestRevisionRef.current = res.revision
+      setWorkspaces(nextList)
+      selectWorkspace(newMeta.id)
+      return newMeta
+    },
+    [workspaces, mode, provider, byosToken, selectWorkspace],
+  )
+
+  const updateWorkspace = useCallback(
+    async (
+      oldId: string,
+      input: { name: string; id: string },
+    ): Promise<WorkspaceMeta> => {
+      const target = workspaces.find((w) => w.id === oldId)
+      if (!target) {
+        throw new Error('対象のワークスペースが見つかりません')
+      }
+
+      const name = input.name.trim()
+      if (!name) {
+        throw new Error('ワークスペース名を入力してください')
+      }
+
+      const newId = input.id.trim()
+      const existingIds = workspaces.map((w) => w.id)
+      const idError = validateWorkspaceId(newId, existingIds, oldId)
+      if (idError) {
+        throw new Error(idError)
+      }
+
+      const newPath = buildWorkspaceFilePath(newId)
+      const updatedMeta: WorkspaceMeta = {
+        id: newId,
+        name,
+        syncFilePath: newPath,
+        updatedAt: new Date().toISOString(),
+      }
+      const nextList = workspaces.map((w) => (w.id === oldId ? updatedMeta : w))
+      const idChanged = oldId !== newId
+
+      if (mode === 'local') {
+        if (idChanged) {
+          const oldKeys = getLocalWorkspaceStorageKeys(oldId)
+          const newKeys = getLocalWorkspaceStorageKeys(newId)
+          const oldNotes = localStorage.getItem(oldKeys.notesKey)
+          const oldTags = localStorage.getItem(oldKeys.tagsKey)
+          if (oldNotes !== null) {
+            localStorage.setItem(newKeys.notesKey, oldNotes)
+          }
+          if (oldTags !== null) {
+            localStorage.setItem(newKeys.tagsKey, oldTags)
+          }
+          localStorage.removeItem(oldKeys.notesKey)
+          localStorage.removeItem(oldKeys.tagsKey)
+        }
+        writeLocalWorkspaces(nextList)
+        setWorkspaces(nextList)
+        if (idChanged && activeWorkspaceId === oldId) {
+          selectWorkspace(newId)
+        }
+        return updatedMeta
+      }
+
+      if (!provider || !byosToken) {
+        throw new Error('ワークスペースの編集には認証が必要です')
+      }
+
+      const actions: BatchCommitAction[] = [
+        {
+          action: manifestExistsRef.current ? 'update' : 'create',
+          filePath: MANIFEST_FILE_PATH,
+          content: JSON.stringify({ workspaces: nextList }, null, 2),
+          lastCommitId: manifestExistsRef.current
+            ? manifestRevisionRef.current
+            : undefined,
+        },
+      ]
+
+      if (idChanged) {
+        const oldFile = await provider.pullRawFile({
+          filePath: target.syncFilePath,
+          token: byosToken,
+        })
+        if (oldFile.exists) {
+          actions.push({
+            action: 'move',
+            filePath: newPath,
+            previousPath: target.syncFilePath,
+          })
+        } else {
+          actions.push({
+            action: 'create',
+            filePath: newPath,
+            content: serializeWorkspaceData([], []),
+          })
+        }
+      }
+
+      const res = await provider.commitBatch({
+        token: byosToken,
+        actions,
+        commitMessage: `chore: ワークスペース「${name}」を更新`,
+      })
+
+      manifestExistsRef.current = true
+      manifestRevisionRef.current = res.revision
+
+      if (idChanged) {
+        const oldSnapKey = getByosSnapshotKey(byosConfig, target.syncFilePath)
+        const newSnapKey = getByosSnapshotKey(byosConfig, newPath)
+        const snap = await snapshotStore.load(oldSnapKey)
+        if (snap) {
+          await snapshotStore.save(newSnapKey, snap)
+          await snapshotStore.clear(oldSnapKey)
+        }
+      }
+
+      setWorkspaces(nextList)
+      if (idChanged && activeWorkspaceId === oldId) {
+        selectWorkspace(newId)
+      }
+      return updatedMeta
+    },
+    [
+      workspaces,
+      mode,
+      activeWorkspaceId,
+      selectWorkspace,
+      provider,
+      byosToken,
+      byosConfig,
+      snapshotStore,
+    ],
+  )
+
+  const deleteWorkspace = useCallback(
+    async (id: string): Promise<void> => {
+      if (workspaces.length <= 1) {
+        throw new Error('最後のワークスペースは削除できません')
+      }
+      const target = workspaces.find((w) => w.id === id)
+      if (!target) {
+        throw new Error('対象のワークスペースが見つかりません')
+      }
+
+      const nextList = workspaces.filter((w) => w.id !== id)
+
+      if (mode === 'local') {
+        const keys = getLocalWorkspaceStorageKeys(id)
+        localStorage.removeItem(keys.notesKey)
+        localStorage.removeItem(keys.tagsKey)
+        writeLocalWorkspaces(nextList)
+        setWorkspaces(nextList)
+        if (activeWorkspaceId === id) {
+          selectWorkspace(nextList[0].id)
+        }
+        return
+      }
+
+      if (!provider || !byosToken) {
+        throw new Error('ワークスペースの削除には認証が必要です')
+      }
+
+      const remoteFile = await provider.pullRawFile({
+        filePath: target.syncFilePath,
+        token: byosToken,
+      })
+
+      const actions: BatchCommitAction[] = [
+        {
+          action: manifestExistsRef.current ? 'update' : 'create',
+          filePath: MANIFEST_FILE_PATH,
+          content: JSON.stringify({ workspaces: nextList }, null, 2),
+          lastCommitId: manifestExistsRef.current
+            ? manifestRevisionRef.current
+            : undefined,
+        },
+      ]
+
+      if (remoteFile.exists) {
+        actions.push({
+          action: 'delete',
+          filePath: target.syncFilePath,
+        })
+      }
+
+      const res = await provider.commitBatch({
+        token: byosToken,
+        actions,
+        commitMessage: `chore: ワークスペース「${target.name}」を削除`,
+      })
+
+      manifestExistsRef.current = true
+      manifestRevisionRef.current = res.revision
+
+      await snapshotStore.clear(getByosSnapshotKey(byosConfig, target.syncFilePath))
+      setWorkspaces(nextList)
+      if (activeWorkspaceId === id) {
+        selectWorkspace(nextList[0].id)
+      }
+    },
+    [
+      workspaces,
+      mode,
+      activeWorkspaceId,
+      selectWorkspace,
+      provider,
+      byosToken,
+      byosConfig,
+      snapshotStore,
+    ],
+  )
+
+  const activeWorkspace = useMemo(
+    () =>
+      workspaces.find((w) => w.id === activeWorkspaceId) ??
+      workspaces[0] ??
+      createFallbackWorkspace(),
+    [workspaces, activeWorkspaceId],
+  )
+
+  return {
+    workspaces,
+    activeWorkspace,
+    activeWorkspaceId: activeWorkspace.id,
+    isLoadingWorkspaces,
+    workspaceError,
+    selectWorkspace,
+    createWorkspace,
+    updateWorkspace,
+    deleteWorkspace,
+    reloadWorkspaces,
+  }
+}

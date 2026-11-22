@@ -1,4 +1,4 @@
-import type { Note, Tag } from '../types'
+import type { Note, Tag, WorkspaceMeta } from '../types'
 
 const LOCAL_USER_ID = 'local-user'
 
@@ -12,8 +12,8 @@ export const SAMPLE_TAGS: Tag[] = [
   { id: 'tag-ops', user_id: LOCAL_USER_ID, name: '運用' },
 ]
 
-const tagById = (id: string): Tag => {
-  const found = SAMPLE_TAGS.find((t) => t.id === id)
+const tagById = (id: string, source: Tag[] = SAMPLE_TAGS): Tag => {
+  const found = source.find((t) => t.id === id)
   if (!found) throw new Error(`Unknown sample tag: ${id}`)
   return found
 }
@@ -114,5 +114,139 @@ export const SAMPLE_NOTES: Note[] = [
     created_at: '2026-11-16T20:00:00.000Z',
     updated_at: '2026-11-16T20:00:00.000Z',
     tags: [],
+  },
+]
+
+export const SAMPLE_DEV_TAGS: Tag[] = [
+  { id: 'dev-tag-api', user_id: LOCAL_USER_ID, name: 'API設計' },
+  { id: 'dev-tag-db', user_id: LOCAL_USER_ID, name: 'DB' },
+  { id: 'dev-tag-cli', user_id: LOCAL_USER_ID, name: 'CLI' },
+  { id: 'dev-tag-ops', user_id: LOCAL_USER_ID, name: '運用' },
+  { id: 'dev-tag-todo', user_id: LOCAL_USER_ID, name: 'TODO' },
+]
+
+export const SAMPLE_DEV_NOTES: Note[] = [
+  {
+    id: 'dev-note-1',
+    user_id: LOCAL_USER_ID,
+    next_note_ids: ['dev-note-2', 'dev-note-3'],
+    content:
+      '**レート制限の方針**\n\n公開エンドポイントはトークンバケット方式で `100 req/min` に制限する。超過時は `429` と `Retry-After` ヘッダを返す。',
+    color: 'blue',
+    is_pinned: true,
+    created_at: '2026-11-18T09:00:00.000Z',
+    updated_at: '2026-11-22T10:00:00.000Z',
+    tags: [tagById('dev-tag-api', SAMPLE_DEV_TAGS)],
+  },
+  {
+    id: 'dev-note-2',
+    user_id: LOCAL_USER_ID,
+    next_note_ids: [],
+    content:
+      '**エラーレスポンス統一**\n\n全エンドポイントで `{ code, message, requestId }` 形式に揃える。内部スタックトレースは本番環境で返却しない。',
+    color: 'default',
+    is_pinned: false,
+    created_at: '2026-11-18T11:30:00.000Z',
+    updated_at: '2026-11-21T14:00:00.000Z',
+    tags: [
+      tagById('dev-tag-api', SAMPLE_DEV_TAGS),
+      tagById('dev-tag-ops', SAMPLE_DEV_TAGS),
+    ],
+  },
+  {
+    id: 'dev-note-3',
+    user_id: LOCAL_USER_ID,
+    next_note_ids: ['dev-note-4'],
+    content:
+      '**冪等性キーの導入**\n\n注文確定 `POST /orders` には `Idempotency-Key` ヘッダを必須化し、24時間以内の再送時は同一結果を返す。',
+    color: 'green',
+    is_pinned: false,
+    created_at: '2026-11-19T08:15:00.000Z',
+    updated_at: '2026-11-22T09:20:00.000Z',
+    tags: [
+      tagById('dev-tag-api', SAMPLE_DEV_TAGS),
+      tagById('dev-tag-todo', SAMPLE_DEV_TAGS),
+    ],
+  },
+  {
+    id: 'dev-note-4',
+    user_id: LOCAL_USER_ID,
+    next_note_ids: [],
+    content:
+      '**冪等性テーブルのクリーンアップ**\n\n有効期限切れのキーを毎日 03:00 のバッチで削除する。レコード増加に備えてパーティション分割も検討。',
+    color: 'amber',
+    is_pinned: false,
+    created_at: '2026-11-19T10:00:00.000Z',
+    updated_at: '2026-11-22T09:30:00.000Z',
+    tags: [
+      tagById('dev-tag-db', SAMPLE_DEV_TAGS),
+      tagById('dev-tag-todo', SAMPLE_DEV_TAGS),
+    ],
+  },
+  {
+    id: 'dev-note-5',
+    user_id: LOCAL_USER_ID,
+    next_note_ids: [],
+    content:
+      '**複合インデックスの順序**\n\n検索条件は `tenant_id` の後に `created_at DESC` を並べる。カーソルページネーションで `OFFSET` を排除する。',
+    color: 'purple',
+    is_pinned: false,
+    created_at: '2026-11-20T07:45:00.000Z',
+    updated_at: '2026-11-20T16:10:00.000Z',
+    tags: [tagById('dev-tag-db', SAMPLE_DEV_TAGS)],
+  },
+  {
+    id: 'dev-note-6',
+    user_id: LOCAL_USER_ID,
+    next_note_ids: ['dev-note-7'],
+    content:
+      '**設定ファイルの探索順**\n\nCLI はカレントディレクトリの `.toolrc.toml` を最優先し、未配置時は `~/.config/tool/config.toml` を読み込む。',
+    color: 'default',
+    is_pinned: false,
+    created_at: '2026-11-21T06:30:00.000Z',
+    updated_at: '2026-11-21T12:00:00.000Z',
+    tags: [tagById('dev-tag-cli', SAMPLE_DEV_TAGS)],
+  },
+  {
+    id: 'dev-note-7',
+    user_id: LOCAL_USER_ID,
+    next_note_ids: [],
+    content:
+      '**終了コードの規約**\n\n正常 `0`、引数不正 `2`、通信エラー `10` に固定し、CI パイプライン側でリトライ可否を自動判定できるようにする。',
+    color: 'green',
+    is_pinned: false,
+    created_at: '2026-11-21T13:00:00.000Z',
+    updated_at: '2026-11-22T08:40:00.000Z',
+    tags: [
+      tagById('dev-tag-cli', SAMPLE_DEV_TAGS),
+      tagById('dev-tag-ops', SAMPLE_DEV_TAGS),
+    ],
+  },
+  {
+    id: 'dev-note-8',
+    user_id: LOCAL_USER_ID,
+    next_note_ids: [],
+    content:
+      '**来週のスプリント確認事項**\n\nステージング環境の証明書更新手順をドキュメント化して、オンコール担当へ共有しておく。',
+    color: 'red',
+    is_pinned: false,
+    created_at: '2026-11-22T08:00:00.000Z',
+    updated_at: '2026-11-22T11:15:00.000Z',
+    tags: [],
+  },
+]
+
+export const SAMPLE_WORKSPACES: WorkspaceMeta[] = [
+  {
+    id: 'ws-guide',
+    name: '使い方・基本メモ',
+    syncFilePath: 'data/ws-guide.json',
+    updatedAt: '2026-11-22T00:00:00.000Z',
+  },
+  {
+    id: 'ws-dev',
+    name: '開発メモ（サンプル）',
+    syncFilePath: 'data/ws-dev.json',
+    updatedAt: '2026-11-22T00:00:00.000Z',
   },
 ]
