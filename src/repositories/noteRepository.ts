@@ -56,4 +56,7 @@ export interface NoteRepository {
       pinned_sort_order?: number
     }>,
   ): Promise<void>
+
+  /** 付箋添付画像の Blob を取得する（BYOS 時は必要に応じてリモートからフェッチ） */
+  getImageBlob(imageId: string): Promise<Blob | null>
 }

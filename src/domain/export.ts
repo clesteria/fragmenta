@@ -12,6 +12,7 @@ export interface ExportedNote {
   is_pinned: boolean
   sort_order?: number
   pinned_sort_order?: number
+  image_id?: string | null
   next_note_ids: string[]
   tags: string[]
   created_at: string
@@ -44,6 +45,7 @@ export function toExportedNotes(notes: Note[]): ExportedNote[] {
     ...(typeof note.pinned_sort_order === 'number'
       ? { pinned_sort_order: note.pinned_sort_order }
       : {}),
+    ...(note.image_id ? { image_id: note.image_id } : {}),
     next_note_ids: [...note.next_note_ids],
     tags: note.tags.map((t) => t.name),
     created_at: note.created_at,
@@ -106,6 +108,9 @@ export function hydrateExportedNotes(exported: ExportedNote[]): {
         : {}),
       ...(typeof item.pinned_sort_order === 'number'
         ? { pinned_sort_order: item.pinned_sort_order }
+        : {}),
+      ...(typeof item.image_id === 'string' && item.image_id
+        ? { image_id: item.image_id }
         : {}),
       created_at: item.created_at,
       updated_at: item.updated_at,

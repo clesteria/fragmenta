@@ -34,6 +34,7 @@ export interface Note {
   is_pinned: boolean
   sort_order?: number
   pinned_sort_order?: number
+  image_id?: string | null
   created_at: string
   updated_at: string
   tags: Tag[]
@@ -70,6 +71,7 @@ export interface CreateNoteInput {
   is_pinned?: boolean
   next_note_ids?: string[]
   tagNames?: string[]
+  image_id?: string | null
 }
 
 /** 付箋更新時の入力データ */
@@ -79,4 +81,5 @@ export interface UpdateNoteInput {
   is_pinned?: boolean
   next_note_ids?: string[]
   tagNames?: string[]
+  image_id?: string | null
 }

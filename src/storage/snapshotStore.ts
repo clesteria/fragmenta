@@ -10,6 +10,8 @@ export interface SnapshotRecord {
   updatedAt: string
   /** ワークスペース JSON 内の tag_configs */
   tagConfigs?: TagConfig[]
+  /** 最後にリモート同期した時点でリモートに存在していた image_id 一覧 */
+  syncedImageIds?: string[]
   /** 未同期変更がある場合に、編集開始時点のリモートリビジョンを保持する */
   baseRevision?: string | null
   /** ローカルに未同期の編集・作成・削除があるか */

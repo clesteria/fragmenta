@@ -6,8 +6,10 @@ import {
   type ByosConfig,
 } from '../byos'
 import {
+  buildImageFilePath,
   buildWorkspaceFilePath,
   generateWorkspaceId,
+  parseWorkspaceDataJson,
   serializeWorkspaceData,
   validateWorkspaceId,
 } from '../domain'
@@ -15,6 +17,7 @@ import {
   SAMPLE_WORKSPACES,
   getLocalWorkspaceStorageKeys,
 } from '../repositories'
+import { IndexedDbImageStore, type ImageStore } from '../storage/imageStore'
 import type { SnapshotStore } from '../storage/snapshotStore'
 import type { WorkspaceMeta, WorkspacesManifest } from '../types'
 
@@ -69,6 +72,7 @@ export interface UseWorkspacesOptions {
   byosConfig: ByosConfig
   byosToken: string | null
   snapshotStore: SnapshotStore
+  imageStore?: ImageStore
 }
 
 /**
@@ -79,6 +83,7 @@ export function useWorkspaces({
   byosConfig,
   byosToken,
   snapshotStore,
+  imageStore = new IndexedDbImageStore(),
 }: UseWorkspacesOptions) {
   const [workspaces, setWorkspaces] = useState<WorkspaceMeta[]>(() =>
     mode === 'local' ? readLocalWorkspaces() : [createFallbackWorkspace()],
@@ -359,6 +364,7 @@ export function useWorkspaces({
       byosToken,
       byosConfig,
       snapshotStore,
+      imageStore,
     ],
   )
 
@@ -376,6 +382,23 @@ export function useWorkspaces({
 
       if (mode === 'local') {
         const keys = getLocalWorkspaceStorageKeys(id)
+        const rawNotes = localStorage.getItem(keys.notesKey)
+        if (rawNotes) {
+          try {
+            const parsed = JSON.parse(rawNotes) as Array<{
+              image_id?: string | null
+            }>
+            if (Array.isArray(parsed)) {
+              for (const note of parsed) {
+                if (typeof note?.image_id === 'string' && note.image_id) {
+                  await imageStore.delete(note.image_id)
+                }
+              }
+            }
+          } catch {
+            // ignore
+          }
+        }
         localStorage.removeItem(keys.notesKey)
         localStorage.removeItem(keys.tagsKey)
         localStorage.removeItem(keys.tagConfigsKey)
@@ -407,11 +430,28 @@ export function useWorkspaces({
         },
       ]
 
+      const deletedImageIds: string[] = []
       if (remoteFile.exists) {
         actions.push({
           action: 'delete',
           filePath: target.syncFilePath,
         })
+        try {
+          const parsedData = parseWorkspaceDataJson(remoteFile.content)
+          const seenImages = new Set<string>()
+          for (const note of parsedData.notes) {
+            if (note.image_id && !seenImages.has(note.image_id)) {
+              seenImages.add(note.image_id)
+              deletedImageIds.push(note.image_id)
+              actions.push({
+                action: 'delete',
+                filePath: buildImageFilePath(id, note.image_id),
+              })
+            }
+          }
+        } catch {
+          // 旧形式や破損時は JSON のみ削除
+        }
       }
 
       const res = await provider.commitBatch({
@@ -423,6 +463,9 @@ export function useWorkspaces({
       manifestExistsRef.current = true
       manifestRevisionRef.current = res.revision
 
+      for (const imgId of deletedImageIds) {
+        await imageStore.delete(imgId)
+      }
       await snapshotStore.clear(getByosSnapshotKey(byosConfig, target.syncFilePath))
       setWorkspaces(nextList)
       if (activeWorkspaceId === id) {
@@ -438,6 +481,7 @@ export function useWorkspaces({
       byosToken,
       byosConfig,
       snapshotStore,
+      imageStore,
     ],
   )
 

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { InMemoryImageStore } from '../storage/imageStore'
 import { LocalNoteRepository } from './localNoteRepository'
 
 function createMemoryStorage(): Storage {
@@ -202,5 +203,22 @@ describe('LocalNoteRepository', () => {
     expect(all.find((n) => n.id === first.id)?.sort_order).toBe(10)
     expect(all.find((n) => n.id === second.id)?.pinned_sort_order).toBe(5)
     expect(all.find((n) => n.id === second.id)?.sort_order).toBe(-1)
+  })
+
+  it('付箋の画像差し替え・削除時に孤立画像データが ImageStore から削除される', async () => {
+    const imageStore = new InMemoryImageStore()
+    const repo = new LocalNoteRepository('ws-img-test', imageStore)
+    await imageStore.save('img-1', new Blob(['a'], { type: 'image/webp' }))
+    await imageStore.save('img-2', new Blob(['b'], { type: 'image/webp' }))
+
+    const note = await repo.createNote({ content: '画像あり', image_id: 'img-1' })
+    expect(await imageStore.get('img-1')).not.toBeNull()
+
+    await repo.updateNote(note.id, { image_id: 'img-2' })
+    expect(await imageStore.get('img-1')).toBeNull()
+    expect(await imageStore.get('img-2')).not.toBeNull()
+
+    await repo.deleteNote(note.id)
+    expect(await imageStore.get('img-2')).toBeNull()
   })
 })

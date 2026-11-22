@@ -6,6 +6,7 @@ import type {
   RemoteStorageProvider,
 } from '../byos'
 import { parseWorkspaceDataJson, type ExportedNote } from '../domain'
+import { InMemoryImageStore } from '../storage/imageStore'
 import { InMemorySnapshotStore } from '../storage/snapshotStore'
 import { ByosNoteRepository } from './byosNoteRepository'
 
@@ -16,6 +17,7 @@ class MockRemoteStorageProvider implements RemoteStorageProvider {
   failNextPush = false
   pullCount = 0
   commitBatchCount = 0
+  lastCommitActions: BatchCommitAction[] = []
   lastIfNoneMatch: string | null = null
 
   constructor(
@@ -66,6 +68,13 @@ class MockRemoteStorageProvider implements RemoteStorageProvider {
     }
   }
 
+  async pullBinaryFile(_options: {
+    filePath: string
+    token?: string | null
+  }): Promise<Blob | null> {
+    return null
+  }
+
   async push(options: {
     token: string
     notes: ExportedNote[]
@@ -93,6 +102,7 @@ class MockRemoteStorageProvider implements RemoteStorageProvider {
       throw new Error('Network error')
     }
     this.commitBatchCount += 1
+    this.lastCommitActions = options.actions
     const notesAction = options.actions.find(
       (a) => a.filePath === 'notes.json' || a.filePath.startsWith('data/'),
     )
@@ -394,5 +404,55 @@ describe('ByosNoteRepository (ローカル蓄積＋まとめ同期)', () => {
     expect(notes.find((n) => n.id === 'n1')?.sort_order).toBe(3)
     expect(notes.find((n) => n.id === 'n1')?.pinned_sort_order).toBe(1)
     expect(repo.hasPendingChanges()).toBe(true)
+  })
+
+  it('未同期画像の削除では delete を送らず、同期済み画像の削除時のみリモート delete を送る', async () => {
+    const store = new InMemorySnapshotStore()
+    const imageStore = new InMemoryImageStore()
+    const remote = new MockRemoteStorageProvider(sampleExported, 'rev-1')
+    const repo = new ByosNoteRepository({
+      snapshotKey: 'test',
+      snapshotStore: store,
+      remoteProvider: remote,
+      getToken: async () => 'token-1',
+      workspaceId: 'ws-1',
+      imageStore,
+    })
+
+    await repo.syncFromRemote(true)
+
+    // 未同期のまま追加して削除
+    await imageStore.save('img-unsynced', new Blob(['u'], { type: 'image/webp' }))
+    const temp = await repo.createNote({ content: '一時', image_id: 'img-unsynced' })
+    await repo.updateNote(temp.id, { image_id: null })
+    expect(await imageStore.get('img-unsynced')).toBeNull()
+
+    await repo.pushPendingChanges()
+    expect(
+      remote.lastCommitActions.some((a) => a.action === 'delete'),
+    ).toBe(false)
+
+    // 同期済み画像の追加と後続削除
+    await imageStore.save('img-synced', new Blob(['s'], { type: 'image/webp' }))
+    await repo.updateNote(temp.id, { image_id: 'img-synced' })
+    await repo.pushPendingChanges()
+    expect(
+      remote.lastCommitActions.some(
+        (a) =>
+          a.action === 'create' &&
+          a.filePath === 'images/ws-1/img-synced.webp' &&
+          a.encoding === 'base64',
+      ),
+    ).toBe(true)
+
+    await repo.deleteNote(temp.id)
+    await repo.pushPendingChanges()
+    expect(
+      remote.lastCommitActions.some(
+        (a) =>
+          a.action === 'delete' &&
+          a.filePath === 'images/ws-1/img-synced.webp',
+      ),
+    ).toBe(true)
   })
 })

@@ -14,6 +14,8 @@ interface MasonryGridProps {
   onOpenSortModal: (group: 'pinned' | 'normal') => void
   onNoteClick: (note: Note) => void
   onTagClick?: (tagId: string) => void
+  loadImageBlob?: (imageId: string) => Promise<Blob | null>
+  onImageClick?: (imageId: string) => void
   isReadOnly?: boolean
   isSelectionMode?: boolean
   selectedNoteIds?: Set<string>
@@ -43,6 +45,8 @@ export function MasonryGrid({
   onOpenSortModal,
   onNoteClick,
   onTagClick,
+  loadImageBlob,
+  onImageClick,
   isReadOnly = false,
   isSelectionMode = false,
   selectedNoteIds,
@@ -173,6 +177,8 @@ export function MasonryGrid({
                     chain={chain}
                     onNoteClick={onNoteClick}
                     onTagClick={onTagClick}
+                    loadImageBlob={loadImageBlob}
+                    onImageClick={onImageClick}
                     isReadOnly={isReadOnly}
                     isSelectionMode={isSelectionMode}
                     isSelected={selectedNoteIds?.has(id) ?? false}

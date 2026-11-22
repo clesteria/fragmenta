@@ -544,6 +544,11 @@ export function useNotes(
     [repository, refreshAfterBulkMutation],
   )
 
+  const getImageBlob = useCallback(
+    (imageId: string) => repository.getImageBlob(imageId),
+    [repository],
+  )
+
   return {
     notes,
     tags,
@@ -586,5 +591,6 @@ export function useNotes(
     bulkUpdateColor,
     bulkDeleteNotes,
     updateNoteOrders,
+    getImageBlob,
   }
 }

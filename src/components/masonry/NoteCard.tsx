@@ -1,6 +1,7 @@
 import { Link2, Pin } from 'lucide-react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
+import { useNoteImage } from '../../hooks'
 import type { Note } from '../../types'
 import { getNoteColorClass } from '../noteColors'
 
@@ -8,6 +9,8 @@ interface NoteCardProps {
   note: Note
   onClick: (note: Note) => void
   onTagClick?: (tagId: string) => void
+  loadImageBlob?: (imageId: string) => Promise<Blob | null>
+  onImageClick?: (imageId: string) => void
   /** 閲覧専用モード時はカードクリックによる編集モーダル起動を無効化する */
   isReadOnly?: boolean
   /** 一括編集用の複数選択モード中か */
@@ -18,15 +21,23 @@ interface NoteCardProps {
   linkedCount?: number
 }
 
+const EMPTY_IMAGE_LOADER = async () => null
+
 export function NoteCard({
   note,
   onClick,
   onTagClick,
+  loadImageBlob,
+  onImageClick,
   isReadOnly = false,
   isSelectionMode = false,
   isSelected = false,
   linkedCount = 0,
 }: NoteCardProps) {
+  const imageUrl = useNoteImage(
+    note.image_id,
+    loadImageBlob ?? EMPTY_IMAGE_LOADER,
+  )
   const hasMetadataRow =
     note.is_pinned || note.tags.length > 0 || linkedCount > 0
 
@@ -93,6 +104,33 @@ export function NoteCard({
           <ReactMarkdown remarkPlugins={[remarkGfm]}>
             {note.content}
           </ReactMarkdown>
+        </div>
+      )}
+
+      {/* 添付画像サムネイル（固定高さでレイアウト崩れを防止） */}
+      {note.image_id && (
+        <div className={note.content ? 'mt-2' : ''}>
+          {imageUrl ? (
+            <button
+              type="button"
+              onClick={(e) => {
+                if (isSelectionMode) return
+                e.stopPropagation()
+                onImageClick?.(note.image_id!)
+              }}
+              title="クリックして画像を拡大表示"
+              aria-label="添付画像を拡大表示"
+              className="block h-32 w-full overflow-hidden rounded-lg border border-black/8 bg-black/5 dark:border-white/8 dark:bg-black/20"
+            >
+              <img
+                src={imageUrl}
+                alt="添付画像"
+                className="h-full w-full object-cover transition-transform duration-200 hover:scale-[1.02]"
+              />
+            </button>
+          ) : (
+            <div className="h-32 w-full animate-pulse rounded-lg bg-black/6 dark:bg-white/6" />
+          )}
         </div>
       )}
     </article>

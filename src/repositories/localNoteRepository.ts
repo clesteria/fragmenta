@@ -15,6 +15,7 @@ import type {
   TagConfig,
   UpdateNoteInput,
 } from '../types'
+import { IndexedDbImageStore, type ImageStore } from '../storage/imageStore'
 import type { NoteRepository } from './noteRepository'
 import {
   SAMPLE_DEV_NOTES,
@@ -42,6 +43,7 @@ interface StoredNote {
   is_pinned: boolean
   sort_order?: number
   pinned_sort_order?: number
+  image_id?: string | null
   created_at: string
   updated_at: string
   tagIds: string[]
@@ -67,9 +69,14 @@ export class LocalNoteRepository implements NoteRepository {
   private readonly tagsKey: string
   private readonly tagConfigsKey: string
   private readonly workspaceId: string
+  private readonly imageStore: ImageStore
 
-  constructor(workspaceId = 'ws-guide') {
+  constructor(
+    workspaceId = 'ws-guide',
+    imageStore: ImageStore = new IndexedDbImageStore(),
+  ) {
     this.workspaceId = workspaceId
+    this.imageStore = imageStore
     const keys = getLocalWorkspaceStorageKeys(workspaceId)
     this.notesKey = keys.notesKey
     this.tagsKey = keys.tagsKey
@@ -178,6 +185,9 @@ export class LocalNoteRepository implements NoteRepository {
       ...(typeof sn.pinned_sort_order === 'number'
         ? { pinned_sort_order: sn.pinned_sort_order }
         : {}),
+      ...(typeof sn.image_id === 'string' && sn.image_id
+        ? { image_id: sn.image_id }
+        : {}),
       created_at: sn.created_at,
       updated_at: sn.updated_at,
       tags: sn.tagIds
@@ -197,6 +207,22 @@ export class LocalNoteRepository implements NoteRepository {
     const remaining = allTags.filter((t) => usedTagIds.has(t.id))
     if (remaining.length !== allTags.length) {
       this.writeTags(remaining)
+    }
+  }
+
+  private async cleanupOrphanedImages(
+    candidateIds: Array<string | null | undefined>,
+    storedNotes: StoredNote[],
+  ): Promise<void> {
+    const referenced = new Set(
+      storedNotes
+        .map((n) => n.image_id)
+        .filter((id): id is string => typeof id === 'string' && id.length > 0),
+    )
+    for (const id of candidateIds) {
+      if (id && !referenced.has(id)) {
+        await this.imageStore.delete(id)
+      }
     }
   }
 
@@ -272,6 +298,7 @@ export class LocalNoteRepository implements NoteRepository {
       ...(input.is_pinned
         ? { pinned_sort_order: getNextMinSortOrder(storedNotes, 'pinned_sort_order') }
         : {}),
+      ...(input.image_id ? { image_id: input.image_id } : {}),
       created_at: now,
       updated_at: now,
       tagIds,
@@ -313,6 +340,7 @@ export class LocalNoteRepository implements NoteRepository {
       ...(input.is_pinned
         ? { pinned_sort_order: getNextMinSortOrder(storedNotes, 'pinned_sort_order') }
         : {}),
+      ...(input.image_id ? { image_id: input.image_id } : {}),
       created_at: now,
       updated_at: now,
       tagIds,
@@ -367,6 +395,11 @@ export class LocalNoteRepository implements NoteRepository {
       is_pinned:
         input.is_pinned !== undefined ? input.is_pinned : existing.is_pinned,
       next_note_ids: nextIds,
+      ...(input.image_id !== undefined
+        ? { image_id: input.image_id }
+        : existing.image_id
+          ? { image_id: existing.image_id }
+          : {}),
       updated_at: new Date().toISOString(),
       tagIds: nextTagIds,
     }
@@ -374,6 +407,9 @@ export class LocalNoteRepository implements NoteRepository {
     storedNotes[index] = updated
     this.writeStoredNotes(storedNotes)
     this.cleanupUnusedTags(storedNotes)
+    if (existing.image_id && existing.image_id !== updated.image_id) {
+      await this.cleanupOrphanedImages([existing.image_id], storedNotes)
+    }
 
     const allTags = this.readTags()
     return this.hydrateNotes([updated], allTags)[0]
@@ -381,12 +417,14 @@ export class LocalNoteRepository implements NoteRepository {
 
   async deleteNote(id: string): Promise<void> {
     const storedNotes = this.readStoredNotes()
+    const targetImageId = storedNotes.find((n) => n.id === id)?.image_id
     const now = new Date().toISOString()
     const filtered = relinkNotesOnDelete(storedNotes, id, now)
     if (filtered === storedNotes) return
 
     this.writeStoredNotes(filtered)
     this.cleanupUnusedTags(filtered)
+    await this.cleanupOrphanedImages([targetImageId], filtered)
   }
 
   async bulkAddTag(noteIds: string[], tagName: string): Promise<void> {
@@ -453,10 +491,15 @@ export class LocalNoteRepository implements NoteRepository {
   async bulkDeleteNotes(noteIds: string[]): Promise<void> {
     if (noteIds.length === 0) return
     const storedNotes = this.readStoredNotes()
+    const deletedSet = new Set(noteIds)
+    const candidateImageIds = storedNotes
+      .filter((n) => deletedSet.has(n.id))
+      .map((n) => n.image_id)
     const now = new Date().toISOString()
     const cleaned = deleteNotesAndCleanLinks(storedNotes, noteIds, now)
     this.writeStoredNotes(cleaned)
     this.cleanupUnusedTags(cleaned)
+    await this.cleanupOrphanedImages(candidateImageIds, cleaned)
   }
 
   async updateNoteOrders(
@@ -481,5 +524,9 @@ export class LocalNoteRepository implements NoteRepository {
       }
     })
     this.writeStoredNotes(updated)
+  }
+
+  async getImageBlob(imageId: string): Promise<Blob | null> {
+    return this.imageStore.get(imageId)
   }
 }

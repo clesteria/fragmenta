@@ -17,6 +17,14 @@ export {
   validateNoteContent,
 } from './content'
 export {
+  ALLOWED_IMAGE_MIME_TYPES,
+  blobToBase64,
+  buildImageFilePath,
+  calculateResizedDimensions,
+  processImageToWebp,
+  validateImageFile,
+} from './image'
+export {
   movePinnedTagOrder,
   normalizeTagConfigs,
   removeTagConfigs,

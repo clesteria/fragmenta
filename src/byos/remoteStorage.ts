@@ -26,8 +26,10 @@ export interface BatchCommitAction {
   action: 'create' | 'update' | 'delete' | 'move'
   filePath: string
   previousPath?: string
-  /** create / update 時のファイル内容（UTF-8文字列） */
+  /** create / update 時のファイル内容（UTF-8文字列 または Base64文字列） */
   content?: string
+  /** content のエンコーディング（未指定時は 'text'） */
+  encoding?: 'text' | 'base64'
   /** update / delete / move 時の楽観的ロック用コミット ID */
   lastCommitId?: string | null
 }
@@ -47,6 +49,11 @@ export interface RemoteStorageProvider {
     token?: string | null
     ifNoneMatch?: string | null
   }): Promise<RemotePullRawResult>
+
+  pullBinaryFile(options: {
+    filePath: string
+    token?: string | null
+  }): Promise<Blob | null>
 
   push(options: {
     token: string
@@ -130,6 +137,13 @@ export class GitLabStorageProvider implements RemoteStorageProvider {
     return `${this.config.gitlabUrl}/api/v4/projects/${encodedProject}/repository/files/${encodedPath}?ref=${encodedBranch}`
   }
 
+  private getFileRawApiUrl(filePath: string): string {
+    const encodedProject = encodeURIComponent(this.config.projectId)
+    const encodedPath = encodeURIComponent(filePath)
+    const encodedBranch = encodeURIComponent(this.config.branch)
+    return `${this.config.gitlabUrl}/api/v4/projects/${encodedProject}/repository/files/${encodedPath}/raw?ref=${encodedBranch}`
+  }
+
   private getCommitsApiUrl(): string {
     const encodedProject = encodeURIComponent(this.config.projectId)
     return `${this.config.gitlabUrl}/api/v4/projects/${encodedProject}/repository/commits`
@@ -139,6 +153,40 @@ export class GitLabStorageProvider implements RemoteStorageProvider {
     const encodedProject = encodeURIComponent(this.config.projectId)
     const encodedPath = encodeURIComponent(filePath)
     return `${this.config.gitlabUrl}/api/v4/projects/${encodedProject}/repository/files/${encodedPath}`
+  }
+
+  async pullBinaryFile(options: {
+    filePath: string
+    token?: string | null
+  }): Promise<Blob | null> {
+    const token = options.token ?? null
+    const headers: Record<string, string> = {}
+    let url: string
+
+    if (this.config.projectId) {
+      url = this.getFileRawApiUrl(options.filePath)
+      if (token) {
+        headers.Authorization = `Bearer ${token}`
+      }
+    } else if (this.config.publicJsonUrl) {
+      url = new URL(options.filePath, this.config.publicJsonUrl).toString()
+    } else {
+      return null
+    }
+
+    const response = await this.fetchFn(url, { method: 'GET', headers })
+    if (response.status === 404) {
+      return null
+    }
+    if (response.status === 401 || response.status === 403) {
+      throw new RemoteAuthError(
+        `リモート画像の取得権限がありません (${response.status})`,
+      )
+    }
+    if (!response.ok) {
+      throw new Error(`リモート画像の取得に失敗しました (${response.status})`)
+    }
+    return response.blob()
   }
 
   async pullRawFile(options: {
@@ -435,7 +483,10 @@ export class GitLabStorageProvider implements RemoteStorageProvider {
         payload.previous_path = item.previousPath
       }
       if (item.action === 'create' || item.action === 'update') {
-        payload.content = encodeUtf8Base64(item.content ?? '')
+        payload.content =
+          item.encoding === 'base64'
+            ? (item.content ?? '')
+            : encodeUtf8Base64(item.content ?? '')
         payload.encoding = 'base64'
       }
       if (

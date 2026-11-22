@@ -1,4 +1,6 @@
 import {
+  blobToBase64,
+  buildImageFilePath,
   deleteNotesAndCleanLinks,
   getNextMinSortOrder,
   getNoteSummary,
@@ -12,7 +14,12 @@ import {
   wouldCreateCycle,
   type ExportedNote,
 } from '../domain'
-import { RemoteConflictError, type RemoteStorageProvider } from '../byos'
+import {
+  RemoteConflictError,
+  type BatchCommitAction,
+  type RemoteStorageProvider,
+} from '../byos'
+import { IndexedDbImageStore, type ImageStore } from '../storage/imageStore'
 import type { SnapshotStore } from '../storage/snapshotStore'
 import type {
   CreateNoteInput,
@@ -89,12 +96,26 @@ function buildTagsForNote(
   return resolved
 }
 
+function collectReferencedImageIds(
+  notes: Array<{ image_id?: string | null }>,
+): string[] {
+  const seen = new Set<string>()
+  for (const n of notes) {
+    if (typeof n.image_id === 'string' && n.image_id.length > 0) {
+      seen.add(n.image_id)
+    }
+  }
+  return Array.from(seen)
+}
+
 export interface ByosNoteRepositoryOptions {
   snapshotKey: string
   snapshotStore: SnapshotStore
   remoteProvider: RemoteStorageProvider
   getToken: () => Promise<string | null>
   filePath?: string
+  workspaceId?: string
+  imageStore?: ImageStore
   userId?: string
 }
 
@@ -108,6 +129,8 @@ export class ByosNoteRepository implements NoteRepository {
   private readonly remoteProvider: RemoteStorageProvider
   private readonly getToken: () => Promise<string | null>
   private readonly filePath: string
+  private readonly workspaceId: string
+  private readonly imageStore: ImageStore
   private readonly userId: string
 
   private currentRevision: string | null = null
@@ -120,6 +143,8 @@ export class ByosNoteRepository implements NoteRepository {
     this.remoteProvider = options.remoteProvider
     this.getToken = options.getToken
     this.filePath = options.filePath ?? 'notes.json'
+    this.workspaceId = options.workspaceId ?? 'default'
+    this.imageStore = options.imageStore ?? new IndexedDbImageStore()
     this.userId = options.userId ?? 'byos-user'
   }
 
@@ -198,6 +223,7 @@ export class ByosNoteRepository implements NoteRepository {
     await this.snapshotStore.save(this.snapshotKey, {
       notes: pulled.notes,
       tagConfigs: normalizedTagConfigs,
+      syncedImageIds: collectReferencedImageIds(pulled.notes),
       revision: pulled.revision,
       baseRevision: pulled.revision,
       hasPendingChanges: false,
@@ -252,6 +278,7 @@ export class ByosNoteRepository implements NoteRepository {
     await this.snapshotStore.save(this.snapshotKey, {
       notes: record?.notes ?? [],
       tagConfigs: normalized,
+      syncedImageIds: record?.syncedImageIds,
       revision: this.currentRevision,
       baseRevision: baseRev,
       hasPendingChanges: true,
@@ -284,6 +311,7 @@ export class ByosNoteRepository implements NoteRepository {
     await this.snapshotStore.save(this.snapshotKey, {
       notes: nextExported,
       tagConfigs: nextTagConfigs,
+      syncedImageIds: record?.syncedImageIds,
       revision: this.currentRevision,
       baseRevision: baseRev,
       hasPendingChanges: true,
@@ -309,11 +337,20 @@ export class ByosNoteRepository implements NoteRepository {
     const nextExported: ExportedNote[] = toExportedNotes(nextNotes)
     const nextHydrated = hydrateExportedNotes(nextExported)
 
+    const prevImageIds = collectReferencedImageIds(currentExported)
+    const nextImageIdSet = new Set(collectReferencedImageIds(nextExported))
+    for (const prevId of prevImageIds) {
+      if (!nextImageIdSet.has(prevId)) {
+        await this.imageStore.delete(prevId)
+      }
+    }
+
     this.pendingChanges = true
 
     await this.snapshotStore.save(this.snapshotKey, {
       notes: nextExported,
       tagConfigs: record?.tagConfigs ?? [],
+      syncedImageIds: record?.syncedImageIds,
       revision: this.currentRevision,
       baseRevision: baseRev,
       hasPendingChanges: true,
@@ -374,19 +411,47 @@ export class ByosNoteRepository implements NoteRepository {
 
     try {
       const actionType = pulled.revision === null ? 'create' : 'update'
+      const actions: BatchCommitAction[] = [
+        {
+          action: actionType,
+          filePath: this.filePath,
+          content: serializeWorkspaceData(
+            record.notes,
+            record.tagConfigs ?? [],
+          ),
+          lastCommitId: pulled.revision,
+        },
+      ]
+
+      const localImageIds = collectReferencedImageIds(record.notes)
+      const localImageSet = new Set(localImageIds)
+      const remoteImageSet = new Set(record.syncedImageIds ?? [])
+
+      for (const imageId of localImageIds) {
+        if (remoteImageSet.has(imageId)) continue
+        const blob = await this.imageStore.get(imageId)
+        if (!blob) continue
+        const base64 = await blobToBase64(blob)
+        actions.push({
+          action: 'create',
+          filePath: buildImageFilePath(this.workspaceId, imageId),
+          content: base64,
+          encoding: 'base64',
+        })
+      }
+
+      for (const remoteId of remoteImageSet) {
+        if (!localImageSet.has(remoteId)) {
+          actions.push({
+            action: 'delete',
+            filePath: buildImageFilePath(this.workspaceId, remoteId),
+          })
+        }
+      }
+
       const pushed = await this.remoteProvider.commitBatch({
         token,
-        actions: [
-          {
-            action: actionType,
-            filePath: this.filePath,
-            content: serializeWorkspaceData(
-              record.notes,
-              record.tagConfigs ?? [],
-            ),
-            lastCommitId: pulled.revision,
-          },
-        ],
+        actions,
         commitMessage:
           options?.commitMessage ??
           `fragmenta: sync notes (${new Date().toISOString()})`,
@@ -399,6 +464,7 @@ export class ByosNoteRepository implements NoteRepository {
       await this.snapshotStore.save(this.snapshotKey, {
         notes: record.notes,
         tagConfigs: record.tagConfigs ?? [],
+        syncedImageIds: localImageIds,
         revision: pushed.revision,
         baseRevision: pushed.revision,
         hasPendingChanges: false,
@@ -440,6 +506,7 @@ export class ByosNoteRepository implements NoteRepository {
     this.pendingChanges = false
     await this.snapshotStore.save(this.snapshotKey, {
       notes: exported,
+      syncedImageIds: collectReferencedImageIds(exported),
       revision: remoteRevision,
       baseRevision: remoteRevision,
       hasPendingChanges: false,
@@ -475,6 +542,7 @@ export class ByosNoteRepository implements NoteRepository {
         ...(input.is_pinned
           ? { pinned_sort_order: getNextMinSortOrder(currentNotes, 'pinned_sort_order') }
           : {}),
+        ...(input.image_id ? { image_id: input.image_id } : {}),
         created_at: now,
         updated_at: now,
         tags: buildTagsForNote(input.tagNames, currentTags, this.userId),
@@ -514,6 +582,7 @@ export class ByosNoteRepository implements NoteRepository {
         ...(input.is_pinned
           ? { pinned_sort_order: getNextMinSortOrder(currentNotes, 'pinned_sort_order') }
           : {}),
+        ...(input.image_id ? { image_id: input.image_id } : {}),
         created_at: now,
         updated_at: now,
         tags: buildTagsForNote(input.tagNames, currentTags, this.userId),
@@ -574,6 +643,11 @@ export class ByosNoteRepository implements NoteRepository {
         color: input.color !== undefined ? input.color : target.color,
         is_pinned:
           input.is_pinned !== undefined ? input.is_pinned : target.is_pinned,
+        ...(input.image_id !== undefined
+          ? { image_id: input.image_id }
+          : target.image_id
+            ? { image_id: target.image_id }
+            : {}),
         next_note_ids: nextIds,
         updated_at: now,
         tags:
@@ -714,5 +788,22 @@ export class ByosNoteRepository implements NoteRepository {
         }
       }),
     )
+  }
+
+  async getImageBlob(imageId: string): Promise<Blob | null> {
+    const localBlob = await this.imageStore.get(imageId)
+    if (localBlob) {
+      return localBlob
+    }
+
+    const token = await this.getToken()
+    const remoteBlob = await this.remoteProvider.pullBinaryFile({
+      filePath: buildImageFilePath(this.workspaceId, imageId),
+      token,
+    })
+    if (remoteBlob) {
+      await this.imageStore.save(imageId, remoteBlob)
+    }
+    return remoteBlob
   }
 }

@@ -20,12 +20,14 @@ import { Sidebar } from './components/layout/Sidebar'
 import { ViewControlsFloating } from './components/layout/ViewControlsFloating'
 import { MasonryGrid } from './components/masonry/MasonryGrid'
 import { ByosSettingsModal } from './components/modal/ByosSettingsModal'
+import { ImageLightboxModal } from './components/modal/ImageLightboxModal'
 import { NoteDetailModal } from './components/modal/NoteDetailModal'
 import { NoteSortOrderModal } from './components/modal/NoteSortOrderModal'
 import { WorkspaceModal } from './components/modal/WorkspaceModal'
 import { buildJsonExport, createMarkdownZipBlob } from './domain'
 import { useNotes, useTheme, useWorkspaces } from './hooks'
 import { ByosNoteRepository, LocalNoteRepository } from './repositories'
+import { IndexedDbImageStore } from './storage/imageStore'
 import { IndexedDbSnapshotStore } from './storage/snapshotStore'
 import type { LayoutMode, Note, NoteSortBy, Tag } from './types'
 
@@ -131,6 +133,7 @@ export function App() {
   }, [byosConfig])
 
   const snapshotStore = useMemo(() => new IndexedDbSnapshotStore(), [])
+  const imageStore = useMemo(() => new IndexedDbImageStore(), [])
 
   const {
     workspaces,
@@ -146,6 +149,7 @@ export function App() {
     byosConfig,
     byosToken: authToken?.access_token ?? null,
     snapshotStore,
+    imageStore,
   })
 
   const repository = useMemo(() => {
@@ -156,14 +160,17 @@ export function App() {
         remoteProvider: new GitLabStorageProvider(byosConfig),
         getToken: getValidToken,
         filePath: activeWorkspace.syncFilePath,
+        workspaceId: activeWorkspace.id,
+        imageStore,
       })
     }
-    return new LocalNoteRepository(activeWorkspace.id)
+    return new LocalNoteRepository(activeWorkspace.id, imageStore)
   }, [
     byosConfig,
     activeWorkspace.id,
     activeWorkspace.syncFilePath,
     snapshotStore,
+    imageStore,
     getValidToken,
   ])
 
@@ -234,6 +241,7 @@ export function App() {
     bulkUpdateColor,
     bulkDeleteNotes,
     updateNoteOrders,
+    getImageBlob,
   } = useNotes(repository, {
     pinnedSortBy: sortPrefs.pinned,
     normalSortBy: sortPrefs.normal,
@@ -257,6 +265,7 @@ export function App() {
   const [sortModalGroup, setSortModalGroup] = useState<
     'pinned' | 'normal' | null
   >(null)
+  const [lightboxImageId, setLightboxImageId] = useState<string | null>(null)
   const [isWorkspaceModalOpen, setIsWorkspaceModalOpen] = useState(false)
   const [isSelectionMode, setIsSelectionMode] = useState(false)
   const [selectedNoteIds, setSelectedNoteIds] = useState<string[]>([])
@@ -546,22 +555,70 @@ export function App() {
                     >
                       ローカルの変更で上書きする
                     </button>
-                  </div>
-                </div>
-              </div>
-            </div>
+                    {/* 添付画像ライトボックス */}
+      {lightboxImageId && (
+        <ImageLightboxModal
+          imageId={lightboxImageId}
+          loadImageBlob={getImageBlob}
+          onClose={() => setLightboxImageId(null)}
+        />
+      )}
+    </div>
+                  {/* 添付画像ライトボックス */}
+      {lightboxImageId && (
+        <ImageLightboxModal
+          imageId={lightboxImageId}
+          loadImageBlob={getImageBlob}
+          onClose={() => setLightboxImageId(null)}
+        />
+      )}
+    </div>
+                {/* 添付画像ライトボックス */}
+      {lightboxImageId && (
+        <ImageLightboxModal
+          imageId={lightboxImageId}
+          loadImageBlob={getImageBlob}
+          onClose={() => setLightboxImageId(null)}
+        />
+      )}
+    </div>
+              {/* 添付画像ライトボックス */}
+      {lightboxImageId && (
+        <ImageLightboxModal
+          imageId={lightboxImageId}
+          loadImageBlob={getImageBlob}
+          onClose={() => setLightboxImageId(null)}
+        />
+      )}
+    </div>
           )}
 
           {displayError && (
             <div className="mx-6 mt-4 rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm text-rose-800 dark:border-[#6e424a] dark:bg-[#3f292e] dark:text-[#e06c75]">
               {displayError}
-            </div>
+              {/* 添付画像ライトボックス */}
+      {lightboxImageId && (
+        <ImageLightboxModal
+          imageId={lightboxImageId}
+          loadImageBlob={getImageBlob}
+          onClose={() => setLightboxImageId(null)}
+        />
+      )}
+    </div>
           )}
 
           {isLoading ? (
             <div className="px-6 py-16 text-center text-sm text-[#696c77] dark:text-[#7f848e]">
               読み込み中...
-            </div>
+              {/* 添付画像ライトボックス */}
+      {lightboxImageId && (
+        <ImageLightboxModal
+          imageId={lightboxImageId}
+          loadImageBlob={getImageBlob}
+          onClose={() => setLightboxImageId(null)}
+        />
+      )}
+    </div>
           ) : (
             <MasonryGrid
               pinnedChains={pinnedChains}
@@ -584,9 +641,19 @@ export function App() {
                 }
               }}
               onTagClick={selectTag}
+              loadImageBlob={getImageBlob}
+              onImageClick={(imageId) => setLightboxImageId(imageId)}
             />
           )}
-        </div>
+          {/* 添付画像ライトボックス */}
+      {lightboxImageId && (
+        <ImageLightboxModal
+          imageId={lightboxImageId}
+          loadImageBlob={getImageBlob}
+          onClose={() => setLightboxImageId(null)}
+        />
+      )}
+    </div>
 
         {!isReadOnly && isSelectionMode && selectedNoteIds.length > 0 && (
           <BulkActionBar
@@ -624,6 +691,8 @@ export function App() {
           allNotes={notes}
           allTags={tags}
           currentRevision={revision}
+          imageStore={imageStore}
+          loadImageBlob={getImageBlob}
           onClose={() => setModalState(null)}
           onSelectNote={(note) =>
             setModalState({ mode: 'edit', noteId: note.id })
@@ -677,6 +746,14 @@ export function App() {
           )}
           onSave={(orderedIds) => updateNoteOrders(sortModalGroup, orderedIds)}
           onClose={() => setSortModalGroup(null)}
+        />
+      )}
+      {/* 添付画像ライトボックス */}
+      {lightboxImageId && (
+        <ImageLightboxModal
+          imageId={lightboxImageId}
+          loadImageBlob={getImageBlob}
+          onClose={() => setLightboxImageId(null)}
         />
       )}
     </div>
