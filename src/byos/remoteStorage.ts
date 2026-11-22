@@ -3,11 +3,12 @@ import {
   parseWorkspaceDataJson,
   type ExportedNote,
 } from '../domain'
+import type { TagConfig } from '../types'
 import type { ByosConfig } from './config'
 
 export interface RemotePullResult {
   notes: ExportedNote[]
-  tagConfigs: unknown[]
+  tagConfigs: TagConfig[]
   revision: string | null
   etag: string | null
   notModified: boolean

@@ -172,6 +172,9 @@ export function App() {
     commitUpdateNote,
     commitDeleteNote,
     acceptRemoteConflict,
+    pinTags,
+    movePinnedTag,
+    deleteTags,
   } = useNotes(repository)
 
   const [syncConflict, setSyncConflict] = useState<{
@@ -365,6 +368,9 @@ export function App() {
         onSelectAll={clearFilters}
         onSelectUntagged={selectUntagged}
         onSelectTag={selectTag}
+        onPinTags={pinTags}
+        onMovePinnedTag={movePinnedTag}
+        onDeleteTags={deleteTags}
         onOpenCreateModal={() => setModalState({ mode: 'create' })}
         onExportMarkdownZip={() => void handleExportMarkdownZip()}
         onExportJson={handleExportJson}

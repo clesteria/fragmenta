@@ -321,4 +321,33 @@ describe('ByosNoteRepository (ローカル蓄積＋まとめ同期)', () => {
     expect(cached?.hasPendingChanges).toBe(true)
     expect(cached?.notes[0].content).toBe('失敗する更新')
   })
+
+  it('saveTagConfigs と deleteTags がローカル蓄積され push で同期される', async () => {
+    const store = new InMemorySnapshotStore()
+    const remote = new MockRemoteStorageProvider(sampleExported, 'rev-1')
+    const repo = new ByosNoteRepository({
+      snapshotKey: 'test',
+      snapshotStore: store,
+      remoteProvider: remote,
+      getToken: async () => 'token-1',
+    })
+
+    await repo.syncFromRemote(true)
+    await repo.saveTagConfigs([
+      { name: '世界観', is_pinned: true, sort_order: 0 },
+      { name: '歴史', is_pinned: true, sort_order: 1 },
+    ])
+    expect(repo.hasPendingChanges()).toBe(true)
+
+    await repo.deleteTags(['世界観'])
+    const notesAfter = await repo.getAllNotes()
+    expect(notesAfter[0].tags.map((t) => t.name)).not.toContain('世界観')
+    expect(await repo.getTagConfigs()).toEqual([
+      { name: '歴史', is_pinned: true, sort_order: 0 },
+    ])
+
+    const res = await repo.pushPendingChanges()
+    expect(res.status).toBe('committed')
+    expect(repo.hasPendingChanges()).toBe(false)
+  })
 })

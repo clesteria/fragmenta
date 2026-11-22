@@ -1,4 +1,5 @@
 import type { ExportedNote } from '../domain'
+import type { TagConfig } from '../types'
 
 /**
  * IndexedDB / メモリに保存する BYOS スナップショット構造。
@@ -7,8 +8,8 @@ export interface SnapshotRecord {
   notes: ExportedNote[]
   revision: string | null
   updatedAt: string
-  /** Task 04 用にワークスペース JSON 内の tag_configs を素通し保持する */
-  tagConfigs?: unknown[]
+  /** ワークスペース JSON 内の tag_configs */
+  tagConfigs?: TagConfig[]
   /** 未同期変更がある場合に、編集開始時点のリモートリビジョンを保持する */
   baseRevision?: string | null
   /** ローカルに未同期の編集・作成・削除があるか */

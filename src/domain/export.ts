@@ -1,6 +1,7 @@
 import JSZip from 'jszip'
-import type { Note, NoteColor, Tag, WorkspaceDataFile } from '../types'
+import type { Note, NoteColor, Tag, TagConfig, WorkspaceDataFile } from '../types'
 import { getNoteSummary } from './content'
+import { normalizeTagConfigs } from './tagConfig'
 
 /** JSON エクスポート時の非正規化付箋オブジェクト */
 export interface ExportedNote {
@@ -149,7 +150,9 @@ export function parseWorkspaceDataJson(rawJson: string): WorkspaceDataFile {
   return {
     version: 2,
     notes,
-    tag_configs: Array.isArray(obj.tag_configs) ? obj.tag_configs : [],
+    tag_configs: Array.isArray(obj.tag_configs)
+      ? normalizeTagConfigs(obj.tag_configs)
+      : [],
   }
 }
 
@@ -158,12 +161,12 @@ export function parseWorkspaceDataJson(rawJson: string): WorkspaceDataFile {
  */
 export function serializeWorkspaceData(
   notes: ExportedNote[],
-  tagConfigs: unknown[] = [],
+  tagConfigs: TagConfig[] = [],
 ): string {
   const payload: WorkspaceDataFile = {
     version: 2,
     notes,
-    tag_configs: tagConfigs,
+    tag_configs: normalizeTagConfigs(tagConfigs),
   }
   return JSON.stringify(payload, null, 2)
 }

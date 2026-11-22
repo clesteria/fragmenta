@@ -1,4 +1,5 @@
 import type { ExportedNote } from '../domain/export'
+import type { TagConfig } from './note'
 
 /** ワークスペース定義メタデータ */
 export interface WorkspaceMeta {
@@ -17,5 +18,5 @@ export interface WorkspacesManifest {
 export interface WorkspaceDataFile {
   version: 2
   notes: ExportedNote[]
-  tag_configs: unknown[]
+  tag_configs: TagConfig[]
 }

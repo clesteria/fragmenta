@@ -1,9 +1,17 @@
 import {
+  normalizeTagConfigs,
   relinkNotesOnDelete,
+  removeTagConfigs,
   validateNoteContent,
   wouldCreateCycle,
 } from '../domain'
-import type { CreateNoteInput, Note, Tag, UpdateNoteInput } from '../types'
+import type {
+  CreateNoteInput,
+  Note,
+  Tag,
+  TagConfig,
+  UpdateNoteInput,
+} from '../types'
 import type { NoteRepository } from './noteRepository'
 import {
   SAMPLE_DEV_NOTES,
@@ -18,6 +26,7 @@ export function getLocalWorkspaceStorageKeys(workspaceId: string) {
   return {
     notesKey: `fragmenta_notes_${workspaceId}_v1`,
     tagsKey: `fragmenta_tags_${workspaceId}_v1`,
+    tagConfigsKey: `fragmenta_tag_configs_${workspaceId}_v1`,
   }
 }
 
@@ -51,6 +60,7 @@ function deduplicateIds(ids: string[]): string[] {
 export class LocalNoteRepository implements NoteRepository {
   private readonly notesKey: string
   private readonly tagsKey: string
+  private readonly tagConfigsKey: string
   private readonly workspaceId: string
 
   constructor(workspaceId = 'ws-guide') {
@@ -58,6 +68,7 @@ export class LocalNoteRepository implements NoteRepository {
     const keys = getLocalWorkspaceStorageKeys(workspaceId)
     this.notesKey = keys.notesKey
     this.tagsKey = keys.tagsKey
+    this.tagConfigsKey = keys.tagConfigsKey
   }
 
   private ensureInitialized(): void {
@@ -188,6 +199,50 @@ export class LocalNoteRepository implements NoteRepository {
 
   async getAllTags(): Promise<Tag[]> {
     return this.readTags()
+  }
+
+  async getTagConfigs(): Promise<TagConfig[]> {
+    const raw = localStorage.getItem(this.tagConfigsKey)
+    if (!raw) return []
+    try {
+      const parsed: unknown = JSON.parse(raw)
+      return Array.isArray(parsed) ? normalizeTagConfigs(parsed) : []
+    } catch {
+      return []
+    }
+  }
+
+  async saveTagConfigs(configs: TagConfig[]): Promise<TagConfig[]> {
+    const normalized = normalizeTagConfigs(configs)
+    localStorage.setItem(this.tagConfigsKey, JSON.stringify(normalized))
+    return normalized
+  }
+
+  async deleteTags(tagNames: string[]): Promise<void> {
+    const targetKeys = new Set(
+      tagNames.map((n) => n.trim().toLowerCase()).filter(Boolean),
+    )
+    if (targetKeys.size === 0) return
+
+    const allTags = this.readTags()
+    const targetTagIds = new Set(
+      allTags
+        .filter((t) => targetKeys.has(t.name.trim().toLowerCase()))
+        .map((t) => t.id),
+    )
+
+    if (targetTagIds.size > 0) {
+      const storedNotes = this.readStoredNotes()
+      const updatedNotes = storedNotes.map((n) => ({
+        ...n,
+        tagIds: n.tagIds.filter((tid) => !targetTagIds.has(tid)),
+      }))
+      this.writeStoredNotes(updatedNotes)
+      this.writeTags(allTags.filter((t) => !targetTagIds.has(t.id)))
+    }
+
+    const currentConfigs = await this.getTagConfigs()
+    await this.saveTagConfigs(removeTagConfigs(currentConfigs, tagNames))
   }
 
   async createNote(input: CreateNoteInput): Promise<Note> {

@@ -12,6 +12,7 @@ export type {
   NoteColor,
   RelatedNote,
   Tag,
+  TagConfig,
   TagFacet,
   UpdateNoteInput,
 } from './note'

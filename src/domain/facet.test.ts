@@ -89,4 +89,22 @@ describe('extractTagFacets', () => {
       { name: '調査', count: 1 },
     ])
   })
+
+  it('ピン留め済みタグを最上部に優先表示し、sort_order 昇順で並べる', () => {
+    const facets = extractTagFacets(notes, ['t1'], [
+      { name: '調査', is_pinned: true, sort_order: 0 },
+      { name: '運用', is_pinned: true, sort_order: 1 },
+    ])
+    expect(
+      facets.map((f) => ({
+        name: f.tag.name,
+        isPinned: f.isPinned,
+        sortOrder: f.sortOrder,
+      })),
+    ).toEqual([
+      { name: '調査', isPinned: true, sortOrder: 0 },
+      { name: '運用', isPinned: true, sortOrder: 1 },
+      { name: 'UI', isPinned: false, sortOrder: undefined },
+    ])
+  })
 })

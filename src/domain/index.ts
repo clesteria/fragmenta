@@ -14,6 +14,12 @@ export {
   validateNoteContent,
 } from './content'
 export {
+  movePinnedTagOrder,
+  normalizeTagConfigs,
+  removeTagConfigs,
+  setTagsPinned,
+} from './tagConfig'
+export {
   buildWorkspaceFilePath,
   generateWorkspaceId,
   validateWorkspaceId,

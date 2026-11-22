@@ -34,10 +34,19 @@ export interface Note {
   tags: Tag[]
 }
 
+/** タグ設定（ワークスペースデータの tag_configs に保存） */
+export interface TagConfig {
+  name: string
+  is_pinned: boolean
+  sort_order?: number
+}
+
 /** サイドバー表示用の共起タグ集計結果 */
 export interface TagFacet {
   tag: Tag
   count: number
+  isPinned: boolean
+  sortOrder?: number
 }
 
 /** 連結リスト／DAGで繋がれた付箋群（先頭要素がヘッド） */

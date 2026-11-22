@@ -1,7 +1,9 @@
 import {
   getNoteSummary,
   hydrateExportedNotes,
+  normalizeTagConfigs,
   relinkNotesOnDelete,
+  removeTagConfigs,
   serializeWorkspaceData,
   toExportedNotes,
   validateNoteContent,
@@ -10,7 +12,13 @@ import {
 } from '../domain'
 import { RemoteConflictError, type RemoteStorageProvider } from '../byos'
 import type { SnapshotStore } from '../storage/snapshotStore'
-import type { CreateNoteInput, Note, Tag, UpdateNoteInput } from '../types'
+import type {
+  CreateNoteInput,
+  Note,
+  Tag,
+  TagConfig,
+  UpdateNoteInput,
+} from '../types'
 import type { NoteRepository } from './noteRepository'
 
 export type TransactionResult =
@@ -18,6 +26,7 @@ export type TransactionResult =
       status: 'committed'
       notes: Note[]
       tags: Tag[]
+      tagConfigs?: TagConfig[]
       revision: string | null
     }
   | {
@@ -31,6 +40,7 @@ export interface SyncResult {
   updated: boolean
   notes: Note[]
   tags: Tag[]
+  tagConfigs?: TagConfig[]
   revision: string | null
   hasPendingChanges: boolean
 }
@@ -144,10 +154,12 @@ export class ByosNoteRepository implements NoteRepository {
   async syncFromRemote(force = false): Promise<SyncResult> {
     if (this.pendingChanges) {
       const cached = await this.loadFromLocalCache()
+      const record = await this.snapshotStore.load(this.snapshotKey)
       return {
         updated: false,
         notes: cached?.notes ?? [],
         tags: cached?.tags ?? [],
+        tagConfigs: normalizeTagConfigs(record?.tagConfigs ?? []),
         revision: this.currentRevision,
         hasPendingChanges: true,
       }
@@ -162,16 +174,19 @@ export class ByosNoteRepository implements NoteRepository {
 
     if (pulled.notModified) {
       const cached = await this.loadFromLocalCache()
+      const record = await this.snapshotStore.load(this.snapshotKey)
       return {
         updated: false,
         notes: cached?.notes ?? [],
         tags: cached?.tags ?? [],
+        tagConfigs: normalizeTagConfigs(record?.tagConfigs ?? []),
         revision: this.currentRevision,
         hasPendingChanges: false,
       }
     }
 
     const hydrated = hydrateExportedNotes(pulled.notes)
+    const normalizedTagConfigs = normalizeTagConfigs(pulled.tagConfigs)
     const isRevisionChanged = pulled.revision !== this.currentRevision
     this.currentRevision = pulled.revision
     this.currentEtag = pulled.etag
@@ -179,7 +194,7 @@ export class ByosNoteRepository implements NoteRepository {
 
     await this.snapshotStore.save(this.snapshotKey, {
       notes: pulled.notes,
-      tagConfigs: pulled.tagConfigs,
+      tagConfigs: normalizedTagConfigs,
       revision: pulled.revision,
       baseRevision: pulled.revision,
       hasPendingChanges: false,
@@ -190,6 +205,7 @@ export class ByosNoteRepository implements NoteRepository {
       updated: isRevisionChanged || force,
       notes: hydrated.notes,
       tags: hydrated.tags,
+      tagConfigs: normalizedTagConfigs,
       revision: pulled.revision,
       hasPendingChanges: false,
     }
@@ -211,6 +227,65 @@ export class ByosNoteRepository implements NoteRepository {
     }
     const synced = await this.syncFromRemote(true)
     return synced.tags
+  }
+
+  async getTagConfigs(): Promise<TagConfig[]> {
+    const record = await this.snapshotStore.load(this.snapshotKey)
+    if (record) {
+      return normalizeTagConfigs(record.tagConfigs ?? [])
+    }
+    const synced = await this.syncFromRemote(true)
+    return synced.tagConfigs ?? []
+  }
+
+  async saveTagConfigs(configs: TagConfig[]): Promise<TagConfig[]> {
+    const record = await this.snapshotStore.load(this.snapshotKey)
+    const baseRev = record?.hasPendingChanges
+      ? (record.baseRevision ?? record.revision)
+      : (record?.revision ?? this.currentRevision)
+    const normalized = normalizeTagConfigs(configs)
+
+    this.pendingChanges = true
+    await this.snapshotStore.save(this.snapshotKey, {
+      notes: record?.notes ?? [],
+      tagConfigs: normalized,
+      revision: this.currentRevision,
+      baseRevision: baseRev,
+      hasPendingChanges: true,
+      updatedAt: new Date().toISOString(),
+    })
+
+    return normalized
+  }
+
+  async deleteTags(tagNames: string[]): Promise<void> {
+    const targetKeys = new Set(
+      tagNames.map((n) => n.trim().toLowerCase()).filter(Boolean),
+    )
+    if (targetKeys.size === 0) return
+
+    const record = await this.snapshotStore.load(this.snapshotKey)
+    const currentHydrated = hydrateExportedNotes(record?.notes ?? [])
+    const baseRev = record?.hasPendingChanges
+      ? (record.baseRevision ?? record.revision)
+      : (record?.revision ?? this.currentRevision)
+
+    const nextNotes = currentHydrated.notes.map((n) => ({
+      ...n,
+      tags: n.tags.filter((t) => !targetKeys.has(t.name.trim().toLowerCase())),
+    }))
+    const nextTagConfigs = removeTagConfigs(record?.tagConfigs ?? [], tagNames)
+    const nextExported = toExportedNotes(nextNotes)
+
+    this.pendingChanges = true
+    await this.snapshotStore.save(this.snapshotKey, {
+      notes: nextExported,
+      tagConfigs: nextTagConfigs,
+      revision: this.currentRevision,
+      baseRevision: baseRev,
+      hasPendingChanges: true,
+      updatedAt: new Date().toISOString(),
+    })
   }
 
   /**

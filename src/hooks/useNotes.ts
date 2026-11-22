@@ -1,13 +1,25 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { RemoteAuthError } from '../byos'
-import { buildNoteChains, extractTagFacets, filterNotes } from '../domain'
+import {
+  buildNoteChains,
+  extractTagFacets,
+  filterNotes,
+  movePinnedTagOrder,
+  setTagsPinned,
+} from '../domain'
 import {
   ByosNoteRepository,
   LocalNoteRepository,
   type NoteRepository,
   type TransactionResult,
 } from '../repositories'
-import type { CreateNoteInput, Note, Tag, UpdateNoteInput } from '../types'
+import type {
+  CreateNoteInput,
+  Note,
+  Tag,
+  TagConfig,
+  UpdateNoteInput,
+} from '../types'
 
 /**
  * 付箋・タグのメモリ内キャッシュ、動的タグドリルダウン、CRUD・同期トランザクションを提供するカスタムフック。
@@ -15,6 +27,7 @@ import type { CreateNoteInput, Note, Tag, UpdateNoteInput } from '../types'
 export function useNotes(repository: NoteRepository) {
   const [notes, setNotes] = useState<Note[]>([])
   const [tags, setTags] = useState<Tag[]>([])
+  const [tagConfigs, setTagConfigs] = useState<TagConfig[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [isSyncing, setIsSyncing] = useState(false)
   const [hasPendingChanges, setHasPendingChanges] = useState(false)
@@ -30,12 +43,14 @@ export function useNotes(repository: NoteRepository) {
 
   const reload = useCallback(async () => {
     try {
-      const [loadedNotes, loadedTags] = await Promise.all([
+      const [loadedNotes, loadedTags, loadedTagConfigs] = await Promise.all([
         repository.getAllNotes(),
         repository.getAllTags(),
+        repository.getTagConfigs(),
       ])
       setNotes(loadedNotes)
       setTags(loadedTags)
+      setTagConfigs(loadedTagConfigs)
       if (repository instanceof ByosNoteRepository) {
         setRevision(repository.getRevision())
         setHasPendingChanges(repository.hasPendingChanges())
@@ -60,6 +75,9 @@ export function useNotes(repository: NoteRepository) {
         if (result.updated) {
           setNotes(result.notes)
           setTags(result.tags)
+          if (result.tagConfigs) {
+            setTagConfigs(result.tagConfigs)
+          }
         }
         setRevision(result.revision)
         setHasPendingChanges(result.hasPendingChanges)
@@ -110,8 +128,11 @@ export function useNotes(repository: NoteRepository) {
   )
 
   const tagFacets = useMemo(
-    () => (untaggedOnly ? [] : extractTagFacets(filteredNotes, selectedTagIds)),
-    [filteredNotes, selectedTagIds, untaggedOnly],
+    () =>
+      untaggedOnly
+        ? []
+        : extractTagFacets(filteredNotes, selectedTagIds, tagConfigs),
+    [filteredNotes, selectedTagIds, untaggedOnly, tagConfigs],
   )
 
   const chains = useMemo(() => buildNoteChains(filteredNotes), [filteredNotes])
@@ -160,6 +181,9 @@ export function useNotes(repository: NoteRepository) {
     (result: Extract<TransactionResult, { status: 'committed' }>) => {
       setNotes(result.notes)
       setTags(result.tags)
+      if (result.tagConfigs) {
+        setTagConfigs(result.tagConfigs)
+      }
       setRevision(result.revision)
       if (repository instanceof ByosNoteRepository) {
         setHasPendingChanges(repository.hasPendingChanges())
@@ -194,12 +218,14 @@ export function useNotes(repository: NoteRepository) {
       }
 
       await repository.createNote(input)
-      const [loadedNotes, loadedTags] = await Promise.all([
+      const [loadedNotes, loadedTags, loadedTagConfigs] = await Promise.all([
         repository.getAllNotes(),
         repository.getAllTags(),
+        repository.getTagConfigs(),
       ])
       setNotes(loadedNotes)
       setTags(loadedTags)
+      setTagConfigs(loadedTagConfigs)
       return {
         status: 'committed',
         notes: loadedNotes,
@@ -243,12 +269,14 @@ export function useNotes(repository: NoteRepository) {
         }
       }
 
-      const [loadedNotes, loadedTags] = await Promise.all([
+      const [loadedNotes, loadedTags, loadedTagConfigs] = await Promise.all([
         repository.getAllNotes(),
         repository.getAllTags(),
+        repository.getTagConfigs(),
       ])
       setNotes(loadedNotes)
       setTags(loadedTags)
+      setTagConfigs(loadedTagConfigs)
       return {
         status: 'committed',
         notes: loadedNotes,
@@ -280,12 +308,14 @@ export function useNotes(repository: NoteRepository) {
       }
 
       await repository.updateNote(id, input)
-      const [loadedNotes, loadedTags] = await Promise.all([
+      const [loadedNotes, loadedTags, loadedTagConfigs] = await Promise.all([
         repository.getAllNotes(),
         repository.getAllTags(),
+        repository.getTagConfigs(),
       ])
       setNotes(loadedNotes)
       setTags(loadedTags)
+      setTagConfigs(loadedTagConfigs)
       return {
         status: 'committed',
         notes: loadedNotes,
@@ -315,12 +345,14 @@ export function useNotes(repository: NoteRepository) {
       }
 
       await repository.deleteNote(id)
-      const [loadedNotes, loadedTags] = await Promise.all([
+      const [loadedNotes, loadedTags, loadedTagConfigs] = await Promise.all([
         repository.getAllNotes(),
         repository.getAllTags(),
+        repository.getTagConfigs(),
       ])
       setNotes(loadedNotes)
       setTags(loadedTags)
+      setTagConfigs(loadedTagConfigs)
       return {
         status: 'committed',
         notes: loadedNotes,
@@ -379,9 +411,68 @@ export function useNotes(repository: NoteRepository) {
     [repository],
   )
 
+  const pinTags = useCallback(
+    async (tagNames: string[], pinned: boolean) => {
+      const next = setTagsPinned(tagConfigs, tagNames, pinned)
+      const saved = await repository.saveTagConfigs(next)
+      setTagConfigs(saved)
+      if (repository instanceof ByosNoteRepository) {
+        setHasPendingChanges(repository.hasPendingChanges())
+      }
+      setError(null)
+    },
+    [repository, tagConfigs],
+  )
+
+  const movePinnedTag = useCallback(
+    async (tagName: string, direction: 'up' | 'down') => {
+      const next = movePinnedTagOrder(tagConfigs, tagName, direction)
+      const saved = await repository.saveTagConfigs(next)
+      setTagConfigs(saved)
+      if (repository instanceof ByosNoteRepository) {
+        setHasPendingChanges(repository.hasPendingChanges())
+      }
+      setError(null)
+    },
+    [repository, tagConfigs],
+  )
+
+  const deleteTags = useCallback(
+    async (tagNames: string[]) => {
+      const deletedKeys = new Set(
+        tagNames.map((n) => n.trim().toLowerCase()).filter(Boolean),
+      )
+      const deletedIds = new Set(
+        tags
+          .filter((t) => deletedKeys.has(t.name.trim().toLowerCase()))
+          .map((t) => t.id),
+      )
+
+      await repository.deleteTags(tagNames)
+      const [loadedNotes, loadedTags, loadedTagConfigs] = await Promise.all([
+        repository.getAllNotes(),
+        repository.getAllTags(),
+        repository.getTagConfigs(),
+      ])
+      setNotes(loadedNotes)
+      setTags(loadedTags)
+      setTagConfigs(loadedTagConfigs)
+
+      if (deletedIds.size > 0) {
+        setSelectedTagIds((prev) => prev.filter((id) => !deletedIds.has(id)))
+      }
+      if (repository instanceof ByosNoteRepository) {
+        setHasPendingChanges(repository.hasPendingChanges())
+      }
+      setError(null)
+    },
+    [repository, tags],
+  )
+
   return {
     notes,
     tags,
+    tagConfigs,
     filteredNotes,
     chains,
     tagFacets,
@@ -410,5 +501,8 @@ export function useNotes(repository: NoteRepository) {
     commitUpdateNote,
     commitDeleteNote,
     acceptRemoteConflict,
+    pinTags,
+    movePinnedTag,
+    deleteTags,
   }
 }

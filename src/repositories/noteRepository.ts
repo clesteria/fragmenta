@@ -1,4 +1,10 @@
-import type { CreateNoteInput, Note, Tag, UpdateNoteInput } from '../types'
+import type {
+  CreateNoteInput,
+  Note,
+  Tag,
+  TagConfig,
+  UpdateNoteInput,
+} from '../types'
 
 /**
  * 付箋・タグのデータ永続化を抽象化するリポジトリインターフェース。
@@ -10,6 +16,15 @@ export interface NoteRepository {
 
   /** ユーザーの全タグを取得する */
   getAllTags(): Promise<Tag[]>
+
+  /** タグ設定（ピン留め・並び順）を取得する */
+  getTagConfigs(): Promise<TagConfig[]>
+
+  /** タグ設定（ピン留め・並び順）を保存する */
+  saveTagConfigs(configs: TagConfig[]): Promise<TagConfig[]>
+
+  /** 指定タグを全付箋およびタグ設定から削除する */
+  deleteTags(tagNames: string[]): Promise<void>
 
   /** 新規付箋を作成する */
   createNote(input: CreateNoteInput): Promise<Note>

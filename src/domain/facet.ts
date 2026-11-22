@@ -1,4 +1,4 @@
-import type { Note, Tag, TagFacet } from '../types'
+import type { Note, Tag, TagConfig, TagFacet } from '../types'
 
 /** 付箋フィルタリングの条件 */
 export interface FilterNotesOptions {
@@ -39,16 +39,25 @@ export function filterNotes(allNotes: Note[], options: FilterNotesOptions): Note
 }
 
 /**
- * 絞り込まれた付箋群から、未選択の共起タグを集計し、
- * 「出現付箋数降順 → タグ名昇順」でソートして返す。
+ * 絞り込まれた付箋群から、未選択の共起タグを集計する。
+ * - ピン留め済みタグ（is_pinned: true）を最上部に優先表示し、sort_order 昇順で並べる
+ * - 未ピン留めタグは「出現付箋数降順 → タグ名昇順」で並べる
  */
 export function extractTagFacets(
   filteredNotes: Note[],
   selectedTagIds: string[],
+  tagConfigs: TagConfig[] = [],
 ): TagFacet[] {
   const selectedSet = new Set(selectedTagIds)
   const tagMap = new Map<string, Tag>()
   const countMap = new Map<string, number>()
+  const configMap = new Map<string, TagConfig>()
+
+  for (const cfg of tagConfigs) {
+    if (cfg.is_pinned) {
+      configMap.set(cfg.name.trim().toLowerCase(), cfg)
+    }
+  }
 
   for (const note of filteredNotes) {
     // 1つの付箋内で同一タグが重複しても1回としてカウントする
@@ -67,11 +76,25 @@ export function extractTagFacets(
   for (const [tagId, count] of countMap.entries()) {
     const tag = tagMap.get(tagId)
     if (tag) {
-      facets.push({ tag, count })
+      const cfg = configMap.get(tag.name.trim().toLowerCase())
+      facets.push({
+        tag,
+        count,
+        isPinned: Boolean(cfg?.is_pinned),
+        sortOrder: cfg?.sort_order,
+      })
     }
   }
 
   facets.sort((a, b) => {
+    if (a.isPinned !== b.isPinned) {
+      return a.isPinned ? -1 : 1
+    }
+    if (a.isPinned && b.isPinned) {
+      const orderA = a.sortOrder ?? Number.MAX_SAFE_INTEGER
+      const orderB = b.sortOrder ?? Number.MAX_SAFE_INTEGER
+      if (orderA !== orderB) return orderA - orderB
+    }
     if (b.count !== a.count) return b.count - a.count
     return a.tag.name.localeCompare(b.tag.name, 'ja')
   })

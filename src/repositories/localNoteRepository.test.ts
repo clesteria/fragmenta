@@ -129,4 +129,26 @@ describe('LocalNoteRepository', () => {
       ),
     ).toBe(false)
   })
+
+  it('saveTagConfigs と deleteTags でタグ設定の保存と全ノートからのタグ削除ができる', async () => {
+    const repo = new LocalNoteRepository('ws-tag-test')
+    await repo.createNote({ content: 'ノート1', tagNames: ['帝国', '設計'] })
+    await repo.createNote({ content: 'ノート2', tagNames: ['帝国'] })
+
+    const saved = await repo.saveTagConfigs([
+      { name: '帝国', is_pinned: true, sort_order: 0 },
+      { name: '設計', is_pinned: false },
+    ])
+    expect(saved).toEqual([{ name: '帝国', is_pinned: true, sort_order: 0 }])
+
+    await repo.deleteTags(['帝国'])
+
+    const notes = await repo.getAllNotes()
+    expect(notes).toHaveLength(2)
+    expect(notes.find((n) => n.content === 'ノート1')?.tags.map((t) => t.name)).toEqual([
+      '設計',
+    ])
+    expect(notes.find((n) => n.content === 'ノート2')?.tags).toEqual([])
+    expect(await repo.getTagConfigs()).toEqual([])
+  })
 })

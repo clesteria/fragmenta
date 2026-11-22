@@ -268,14 +268,19 @@ export function useWorkspaces({
           const newKeys = getLocalWorkspaceStorageKeys(newId)
           const oldNotes = localStorage.getItem(oldKeys.notesKey)
           const oldTags = localStorage.getItem(oldKeys.tagsKey)
+          const oldTagConfigs = localStorage.getItem(oldKeys.tagConfigsKey)
           if (oldNotes !== null) {
             localStorage.setItem(newKeys.notesKey, oldNotes)
           }
           if (oldTags !== null) {
             localStorage.setItem(newKeys.tagsKey, oldTags)
           }
+          if (oldTagConfigs !== null) {
+            localStorage.setItem(newKeys.tagConfigsKey, oldTagConfigs)
+          }
           localStorage.removeItem(oldKeys.notesKey)
           localStorage.removeItem(oldKeys.tagsKey)
+          localStorage.removeItem(oldKeys.tagConfigsKey)
         }
         writeLocalWorkspaces(nextList)
         setWorkspaces(nextList)
@@ -373,6 +378,7 @@ export function useWorkspaces({
         const keys = getLocalWorkspaceStorageKeys(id)
         localStorage.removeItem(keys.notesKey)
         localStorage.removeItem(keys.tagsKey)
+        localStorage.removeItem(keys.tagConfigsKey)
         writeLocalWorkspaces(nextList)
         setWorkspaces(nextList)
         if (activeWorkspaceId === id) {
