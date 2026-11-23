@@ -23,6 +23,15 @@ import type {
   UpdateNoteInput,
 } from '../types'
 
+export interface DeleteUndoState {
+  label: string
+  notes: Note[]
+  tagConfigs: TagConfig[]
+  images: Array<{ id: string; blob: Blob }>
+}
+
+const UNDO_TIMEOUT_MS = 6000
+
 /**
  * 付箋・タグのメモリ内キャッシュ、動的タグドリルダウン、CRUD・同期トランザクションを提供するカスタムフック。
  */
@@ -39,12 +48,63 @@ export function useNotes(
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null)
   const [revision, setRevision] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [deleteUndo, setDeleteUndo] = useState<DeleteUndoState | null>(null)
 
   const [selectedTagIds, setSelectedTagIds] = useState<string[]>([])
   const [untaggedOnly, setUntaggedOnly] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
 
   const isByos = repository instanceof ByosNoteRepository
+
+  useEffect(() => {
+    setDeleteUndo(null)
+  }, [repository])
+
+  useEffect(() => {
+    if (!deleteUndo) return
+    const timer = window.setTimeout(() => {
+      setDeleteUndo(null)
+    }, UNDO_TIMEOUT_MS)
+    return () => {
+      window.clearTimeout(timer)
+    }
+  }, [deleteUndo])
+
+  const captureDeleteUndo = useCallback(
+    async (label: string, targetNoteIds?: string[]): Promise<DeleteUndoState> => {
+      const images: Array<{ id: string; blob: Blob }> = []
+      if (targetNoteIds && targetNoteIds.length > 0) {
+        const targetSet = new Set(targetNoteIds)
+        const imageIds = Array.from(
+          new Set(
+            notes
+              .filter((n) => targetSet.has(n.id) && Boolean(n.image_id))
+              .map((n) => n.image_id as string),
+          ),
+        )
+        const fetched = await Promise.all(
+          imageIds.map(async (id) => {
+            const blob = await repository.getImageBlob(id)
+            return blob ? { id, blob } : null
+          }),
+        )
+        for (const item of fetched) {
+          if (item) images.push(item)
+        }
+      }
+      return {
+        label,
+        notes: structuredClone(notes),
+        tagConfigs: structuredClone(tagConfigs),
+        images,
+      }
+    },
+    [notes, tagConfigs, repository],
+  )
+
+  const dismissDeleteUndo = useCallback(() => {
+    setDeleteUndo(null)
+  }, [])
 
   const reload = useCallback(async () => {
     try {
@@ -70,6 +130,18 @@ export function useNotes(
       setIsLoading(false)
     }
   }, [repository])
+
+  const undoDelete = useCallback(async () => {
+    if (!deleteUndo) return
+    const target = deleteUndo
+    setDeleteUndo(null)
+    await repository.restoreSnapshot({
+      notes: target.notes,
+      tagConfigs: target.tagConfigs,
+      images: target.images,
+    })
+    await reload()
+  }, [deleteUndo, repository, reload])
 
   const syncFromRemote = useCallback(
     async (force = false, options?: { silent?: boolean }) => {
@@ -246,6 +318,7 @@ export function useNotes(
       byosAction: (repo: ByosNoteRepository) => Promise<TransactionResult>,
       localAction: () => Promise<void>,
     ): Promise<TransactionResult> => {
+      setDeleteUndo(null)
       if (repository instanceof ByosNoteRepository) {
         const result = await byosAction(repository)
         if (result.status === 'committed') {
@@ -347,16 +420,22 @@ export function useNotes(
   )
 
   const commitDeleteNote = useCallback(
-    (
+    async (
       id: string,
       baseRevision: string | null,
       options?: { forceOverwrite?: boolean },
-    ): Promise<TransactionResult> =>
-      runNoteTransaction(
+    ): Promise<TransactionResult> => {
+      const undo = await captureDeleteUndo('付箋を削除しました', [id])
+      const res = await runNoteTransaction(
         (repo) => repo.commitDeleteNote(id, baseRevision, options),
         () => repository.deleteNote(id),
-      ),
-    [repository, runNoteTransaction],
+      )
+      if (res.status === 'committed') {
+        setDeleteUndo(undo)
+      }
+      return res
+    },
+    [repository, runNoteTransaction, captureDeleteUndo],
   )
 
   const pushPendingChanges = useCallback(
@@ -435,6 +514,12 @@ export function useNotes(
 
   const deleteTags = useCallback(
     async (tagNames: string[]) => {
+      const label =
+        tagNames.length === 1
+          ? `タグ「${tagNames[0]}」を削除しました`
+          : `${tagNames.length}件のタグを削除しました`
+      const undo = await captureDeleteUndo(label)
+
       const deletedKeys = new Set(
         tagNames.map((n) => n.trim().toLowerCase()).filter(Boolean),
       )
@@ -461,11 +546,13 @@ export function useNotes(
         setHasPendingChanges(repository.hasPendingChanges())
       }
       setError(null)
+      setDeleteUndo(undo)
     },
-    [repository, tags],
+    [repository, tags, captureDeleteUndo],
   )
 
   const refreshAfterBulkMutation = useCallback(async () => {
+    setDeleteUndo(null)
     const [loadedNotes, loadedTags] = await Promise.all([
       repository.getAllNotes(),
       repository.getAllTags(),
@@ -512,10 +599,16 @@ export function useNotes(
 
   const bulkDeleteNotes = useCallback(
     async (noteIds: string[]) => {
+      if (noteIds.length === 0) return
+      const undo = await captureDeleteUndo(
+        `${noteIds.length}件の付箋を削除しました`,
+        noteIds,
+      )
       await repository.bulkDeleteNotes(noteIds)
       await refreshAfterBulkMutation()
+      setDeleteUndo(undo)
     },
-    [repository, refreshAfterBulkMutation],
+    [repository, refreshAfterBulkMutation, captureDeleteUndo],
   )
 
   const updateNoteOrders = useCallback(
@@ -557,6 +650,9 @@ export function useNotes(
     revision,
     lastSyncedAt,
     error,
+    deleteUndo,
+    undoDelete,
+    dismissDeleteUndo,
     setSearchQuery,
     selectTag,
     removeTag,

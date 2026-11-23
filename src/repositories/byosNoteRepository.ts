@@ -840,4 +840,22 @@ export class ByosNoteRepository implements NoteRepository {
     }
     return remoteBlob
   }
+
+  async restoreSnapshot(snapshot: {
+    notes: Note[]
+    tagConfigs: TagConfig[]
+    images?: Array<{ id: string; blob: Blob }>
+  }): Promise<void> {
+    if (snapshot.images) {
+      for (const { id, blob } of snapshot.images) {
+        await this.imageStore.save(id, blob)
+      }
+    }
+    const record = await this.snapshotStore.load(this.snapshotKey)
+    await this.savePendingSnapshot(
+      record,
+      toExportedNotes(snapshot.notes),
+      normalizeTagConfigs(snapshot.tagConfigs),
+    )
+  }
 }

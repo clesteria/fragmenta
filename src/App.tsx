@@ -17,6 +17,7 @@ import {
 import { BreadcrumbBar } from './components/layout/BreadcrumbBar'
 import { BulkActionBar } from './components/layout/BulkActionBar'
 import { Sidebar } from './components/layout/Sidebar'
+import { UndoToast } from './components/layout/UndoToast'
 import { MasonryGrid } from './components/masonry/MasonryGrid'
 import { ConfirmDialog } from './components/modal/ConfirmDialog'
 import { ImageLightboxModal } from './components/modal/ImageLightboxModal'
@@ -227,6 +228,9 @@ export function App() {
     isByos,
     revision,
     error,
+    deleteUndo,
+    undoDelete,
+    dismissDeleteUndo,
     setSearchQuery,
     selectTag,
     removeTag,
@@ -853,6 +857,16 @@ export function App() {
           imageId={lightboxImageId}
           loadImageBlob={getImageBlob}
           onClose={() => setLightboxImageId(null)}
+        />
+      )}
+
+      {/* 削除操作の Undo トースト */}
+      {!isReadOnly && deleteUndo && (
+        <UndoToast
+          label={deleteUndo.label}
+          liftAboveBulkBar={isSelectionMode && selectedNoteIds.length > 0}
+          onUndo={() => void undoDelete()}
+          onDismiss={dismissDeleteUndo}
         />
       )}
 

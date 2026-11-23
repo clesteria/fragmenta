@@ -1,5 +1,5 @@
 export { useNoteImage } from './useNoteImage'
-export { useNotes } from './useNotes'
+export { useNotes, type DeleteUndoState } from './useNotes'
 export { useTheme, type ResolvedTheme, type ThemePreference } from './useTheme'
 export {
   collectPendingWorkspaceIds,

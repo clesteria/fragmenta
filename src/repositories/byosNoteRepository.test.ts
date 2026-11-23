@@ -661,4 +661,50 @@ describe('ByosNoteRepository (ローカル蓄積＋まとめ同期)', () => {
       ),
     ).toBe(true)
   })
+
+  it('restoreSnapshot で削除前のノート・タグ設定・画像を復元できる', async () => {
+    const store = new InMemorySnapshotStore()
+    const imageStore = new InMemoryImageStore()
+    const remote = new MockRemoteStorageProvider(sampleExported, 'rev-1')
+    const repo = new ByosNoteRepository({
+      snapshotKey: 'undo-test',
+      snapshotStore: store,
+      remoteProvider: remote,
+      getToken: async () => 'token-1',
+      workspaceId: 'ws-1',
+      imageStore,
+    })
+
+    await repo.syncFromRemote(true)
+    await imageStore.save('img-byos-undo', new Blob(['b'], { type: 'image/webp' }))
+    const created = await repo.createNote({
+      content: '画像付き削除対象',
+      tagNames: ['重要'],
+      image_id: 'img-byos-undo',
+    })
+    await repo.saveTagConfigs([{ name: '重要', is_pinned: true, sort_order: 0 }])
+
+    const beforeNotes = await repo.getAllNotes()
+    const beforeTagConfigs = await repo.getTagConfigs()
+    const savedBlob = await repo.getImageBlob('img-byos-undo')
+    expect(savedBlob).not.toBeNull()
+
+    await repo.deleteNote(created.id)
+    expect((await repo.getAllNotes()).map((n) => n.id)).not.toContain(created.id)
+    expect(await imageStore.get('img-byos-undo')).toBeNull()
+
+    await repo.restoreSnapshot({
+      notes: beforeNotes,
+      tagConfigs: beforeTagConfigs,
+      images: savedBlob ? [{ id: 'img-byos-undo', blob: savedBlob }] : [],
+    })
+
+    const restored = await repo.getAllNotes()
+    expect(restored.map((n) => n.id)).toContain(created.id)
+    expect(await repo.getTagConfigs()).toEqual([
+      { name: '重要', is_pinned: true, sort_order: 0 },
+    ])
+    expect(await imageStore.get('img-byos-undo')).not.toBeNull()
+    expect(repo.hasPendingChanges()).toBe(true)
+  })
 })

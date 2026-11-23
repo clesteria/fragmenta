@@ -530,4 +530,45 @@ export class LocalNoteRepository implements NoteRepository {
   async getImageBlob(imageId: string): Promise<Blob | null> {
     return this.imageStore.get(imageId)
   }
+
+  async restoreSnapshot(snapshot: {
+    notes: Note[]
+    tagConfigs: TagConfig[]
+    images?: Array<{ id: string; blob: Blob }>
+  }): Promise<void> {
+    if (snapshot.images) {
+      for (const { id, blob } of snapshot.images) {
+        await this.imageStore.save(id, blob)
+      }
+    }
+
+    const tagMap = new Map<string, Tag>()
+    const storedNotes: StoredNote[] = snapshot.notes.map((n) => {
+      for (const t of n.tags) {
+        if (!tagMap.has(t.id)) {
+          tagMap.set(t.id, { ...t })
+        }
+      }
+      return {
+        id: n.id,
+        user_id: n.user_id,
+        next_note_ids: [...n.next_note_ids],
+        content: n.content,
+        color: n.color,
+        is_pinned: n.is_pinned,
+        ...(typeof n.sort_order === 'number' ? { sort_order: n.sort_order } : {}),
+        ...(typeof n.pinned_sort_order === 'number'
+          ? { pinned_sort_order: n.pinned_sort_order }
+          : {}),
+        ...(n.image_id ? { image_id: n.image_id } : {}),
+        created_at: n.created_at,
+        updated_at: n.updated_at,
+        tagIds: n.tags.map((t) => t.id),
+      }
+    })
+
+    this.writeTags(Array.from(tagMap.values()))
+    this.writeStoredNotes(storedNotes)
+    await this.saveTagConfigs(snapshot.tagConfigs)
+  }
 }
