@@ -1,9 +1,19 @@
-import { CheckSquare, ChevronRight, Menu, Plus, X } from 'lucide-react'
+import { useRef, useState } from 'react'
+import {
+  CheckSquare,
+  ChevronRight,
+  Menu,
+  Plus,
+  Search,
+  X,
+} from 'lucide-react'
 import type { Tag } from '../../types'
 
 interface BreadcrumbBarProps {
   selectedTags: Tag[]
   untaggedOnly: boolean
+  searchQuery: string
+  onSearchChange: (query: string) => void
   isReadOnly?: boolean
   isSelectionMode?: boolean
   selectedCount?: number
@@ -22,6 +32,8 @@ interface BreadcrumbBarProps {
 export function BreadcrumbBar({
   selectedTags,
   untaggedOnly,
+  searchQuery,
+  onSearchChange,
   isReadOnly = false,
   isSelectionMode = false,
   selectedCount = 0,
@@ -36,8 +48,24 @@ export function BreadcrumbBar({
   onClearSelection,
   onExitSelectionMode,
 }: BreadcrumbBarProps) {
+  const [isSearchOpen, setIsSearchOpen] = useState(false)
+  const searchInputRef = useRef<HTMLInputElement>(null)
+  const isSearchExpanded = isSearchOpen || searchQuery.length > 0
+
+  const handleOpenSearch = () => {
+    setIsSearchOpen(true)
+    window.requestAnimationFrame(() => {
+      searchInputRef.current?.focus()
+    })
+  }
+
+  const handleCloseOrClearSearch = () => {
+    onSearchChange('')
+    setIsSearchOpen(false)
+  }
+
   return (
-    <div className="flex items-center gap-2 border-b border-[#dbdbdc] bg-white px-3 py-2.5 md:px-6 md:py-3 dark:border-[#3e4451] dark:bg-[#21252b]">
+    <div className="flex flex-wrap items-center gap-2 border-b border-[#dbdbdc] bg-white px-3 py-2.5 md:px-6 md:py-3 dark:border-[#3e4451] dark:bg-[#21252b]">
       {onOpenMobileSidebar && (
         <button
           type="button"
@@ -49,6 +77,63 @@ export function BreadcrumbBar({
           <Menu className="h-5 w-5" aria-hidden="true" />
         </button>
       )}
+
+      {/* 展開式キーワード検索 */}
+      <div
+        className={`relative flex h-8 shrink-0 items-center overflow-hidden rounded-full border border-[#dbdbdc] bg-[#fafafa] transition-[width] duration-200 ease-out dark:border-[#3e4451] dark:bg-[#282c34] ${
+          isSearchExpanded
+            ? 'w-44 focus-within:border-[#4078f2] focus-within:ring-2 focus-within:ring-[#4078f2]/20 sm:w-56 dark:focus-within:border-[#61afef] dark:focus-within:ring-[#61afef]/20'
+            : 'w-8 hover:bg-[#f0f0f2] dark:hover:bg-[#2c313c]'
+        }`}
+      >
+        <button
+          type="button"
+          onClick={handleOpenSearch}
+          title={isSearchExpanded ? undefined : 'キーワード検索'}
+          aria-label={isSearchExpanded ? 'キーワード検索にフォーカス' : 'キーワード検索を開く'}
+          className={`flex h-full w-[30px] shrink-0 items-center justify-center transition-colors ${
+            isSearchExpanded
+              ? 'text-[#a0a1a7] dark:text-[#5c6370]'
+              : 'text-[#696c77] hover:text-[#383a42] dark:text-[#9da5b4] dark:hover:text-[#d7dae0]'
+          }`}
+        >
+          <Search className="h-4 w-4" aria-hidden="true" />
+        </button>
+
+        {isSearchExpanded && (
+          <>
+            <input
+              ref={searchInputRef}
+              type="text"
+              value={searchQuery}
+              onChange={(e) => onSearchChange(e.target.value)}
+              onBlur={() => {
+                if (!searchQuery) {
+                  setIsSearchOpen(false)
+                }
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') {
+                  handleCloseOrClearSearch()
+                }
+              }}
+              placeholder="キーワード検索..."
+              aria-label="キーワード検索"
+              className="min-w-0 flex-1 bg-transparent py-1 pr-7 text-base text-[#383a42] placeholder:text-[#a0a1a7] focus:outline-none md:text-sm dark:text-[#abb2bf] dark:placeholder:text-[#5c6370]"
+            />
+            <button
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={handleCloseOrClearSearch}
+              title="検索をクリアして閉じる"
+              aria-label="検索をクリアして閉じる"
+              className="absolute top-1/2 right-1.5 -translate-y-1/2 rounded-full p-0.5 text-[#696c77] hover:bg-black/6 hover:text-[#383a42] dark:text-[#7f848e] dark:hover:bg-white/10 dark:hover:text-[#d7dae0]"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </>
+        )}
+      </div>
 
       <nav aria-label="パンくずリスト" className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 text-sm">
         <button
@@ -127,9 +212,11 @@ export function BreadcrumbBar({
               <button
                 type="button"
                 onClick={onExitSelectionMode}
-                className="rounded-lg bg-[#4078f2] px-2.5 py-1 text-xs font-semibold text-white transition-colors hover:bg-[#3265d6] dark:bg-[#61afef] dark:text-[#21252b] dark:hover:bg-[#74b9f2]"
+                title="選択終了"
+                aria-label="選択モードを終了"
+                className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#4078f2] text-white transition-colors hover:bg-[#3265d6] dark:bg-[#61afef] dark:text-[#21252b] dark:hover:bg-[#74b9f2]"
               >
-                選択終了
+                <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </>
           ) : (
@@ -138,10 +225,11 @@ export function BreadcrumbBar({
               <button
                 type="button"
                 onClick={onEnterSelectionMode}
-                className="inline-flex items-center gap-1 rounded-lg border border-[#dbdbdc] bg-white px-2.5 py-1 text-xs font-medium text-[#383a42] transition-colors hover:bg-black/5 dark:border-[#3e4451] dark:bg-[#282c34] dark:text-[#abb2bf] dark:hover:bg-[#2c313c]"
+                title="選択"
+                aria-label="選択モードを開始"
+                className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#dbdbdc] bg-white text-[#383a42] transition-colors hover:bg-black/5 dark:border-[#3e4451] dark:bg-[#282c34] dark:text-[#abb2bf] dark:hover:bg-[#2c313c]"
               >
-                <CheckSquare className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>選択</span>
+                <CheckSquare className="h-4 w-4" aria-hidden="true" />
               </button>
             )
           )}

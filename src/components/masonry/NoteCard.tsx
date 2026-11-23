@@ -45,13 +45,13 @@ export function NoteCard({
     <article
       onClick={isReadOnly ? undefined : () => onClick(note)}
       aria-selected={isSelectionMode ? isSelected : undefined}
-      className={`group rounded-xl border p-2 shadow-xs transition-all ${
+      className={`group rounded-sm border p-2.5 shadow-xs transition-all ${
         isReadOnly
           ? ''
           : 'cursor-pointer hover:-translate-y-0.5 hover:shadow-md'
       } ${getNoteColorClass(note.color)} ${
         isSelectionMode && isSelected
-          ? 'border-[#4078f2]! shadow-md ring-2 ring-[#4078f2] dark:border-[#61afef]! dark:ring-[#61afef]'
+          ? 'bg-[#eef3fe]! shadow-md ring-2 ring-[#4078f2] dark:bg-[#2a3444]! dark:ring-[#61afef]'
           : isSelectionMode
             ? 'hover:ring-2 hover:ring-[#4078f2]/40 dark:hover:ring-[#61afef]/40'
             : ''
@@ -59,7 +59,7 @@ export function NoteCard({
     >
       {/* メタデータ領域（ピン・タグ・連結バッジ） */}
       {hasMetadataRow && (
-        <div className="flex items-start justify-between gap-2 px-1.5 pt-0.5 pb-2">
+        <div className="flex items-start justify-between gap-2 px-1 pb-2">
           <div className="flex min-w-0 flex-wrap items-center gap-1">
             {note.is_pinned && (
               <span
@@ -98,9 +98,9 @@ export function NoteCard({
         </div>
       )}
 
-      {/* 本文（付箋色に左右されない固定色枠 + Markdownレンダリング） */}
+      {/* 本文（カード本体と一体化した高コントラスト表示 + Markdownレンダリング） */}
       {note.content && (
-        <div className="markdown-body line-clamp-12 rounded-lg border border-black/8 bg-white/95 px-3 py-2 text-[#383a42] dark:border-white/8 dark:bg-[#21252b]/95 dark:text-[#abb2bf]">
+        <div className="markdown-body line-clamp-12 px-1 py-0.5 text-[#383a42] dark:text-[#abb2bf]">
           <ReactMarkdown remarkPlugins={[remarkGfm]}>
             {note.content}
           </ReactMarkdown>

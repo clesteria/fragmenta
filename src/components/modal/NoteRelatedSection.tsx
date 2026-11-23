@@ -39,12 +39,12 @@ export function NoteRelatedSection({
                     e.stopPropagation()
                     onSelectNote(rel)
                   }}
-                  className={`flex flex-col items-stretch justify-start rounded-xl border p-2 text-left shadow-lg transition-all hover:-translate-y-0.5 hover:shadow-xl ${getNoteColorClass(
+                  className={`flex flex-col items-stretch justify-start rounded-sm border p-2.5 text-left shadow-lg transition-all hover:-translate-y-0.5 hover:shadow-xl ${getNoteColorClass(
                     rel.color,
                   )}`}
                 >
                   {(rel.is_pinned || rel.tags.length > 0) && (
-                    <div className="flex flex-wrap items-center gap-1 px-1.5 pt-0.5 pb-2">
+                    <div className="flex flex-wrap items-center gap-1 px-1 pb-2">
                       {rel.is_pinned && (
                         <span className="mr-0.5 inline-flex shrink-0 items-center">
                           <Pin
@@ -69,7 +69,7 @@ export function NoteRelatedSection({
                   )}
 
                   {rel.content && (
-                    <div className="markdown-body line-clamp-6 rounded-lg border border-black/8 bg-white/95 px-2.5 py-2 text-[#383a42] dark:border-white/8 dark:bg-[#21252b]/95 dark:text-[#abb2bf]">
+                    <div className="markdown-body line-clamp-6 px-1 py-0.5 text-[#383a42] dark:text-[#abb2bf]">
                       <ReactMarkdown remarkPlugins={[remarkGfm]}>
                         {rel.content}
                       </ReactMarkdown>

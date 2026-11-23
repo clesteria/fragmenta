@@ -54,7 +54,7 @@ export function NoteLinksSection({
                 e.stopPropagation()
                 onSelectNote(prev)
               }}
-              className={`flex items-start gap-2 rounded-xl border p-2.5 text-left text-xs shadow-lg transition-all hover:-translate-y-0.5 hover:shadow-xl ${getNoteColorClass(
+              className={`flex items-start gap-2 rounded-sm border p-2.5 text-left text-xs shadow-lg transition-all hover:-translate-y-0.5 hover:shadow-xl ${getNoteColorClass(
                 prev.color,
               )}`}
             >
@@ -71,7 +71,7 @@ export function NoteLinksSection({
             <div
               key={`next-${next.id}`}
               onClick={(e) => e.stopPropagation()}
-              className={`flex items-start gap-2 rounded-xl border p-2.5 text-xs shadow-lg ${getNoteColorClass(
+              className={`flex items-start gap-2 rounded-sm border p-2.5 text-xs shadow-lg ${getNoteColorClass(
                 next.color,
               )}`}
             >
@@ -132,7 +132,7 @@ export function NoteLinksSection({
               value={nextSearch}
               onChange={(e) => onNextSearchChange(e.target.value)}
               placeholder="既存の付箋を検索して連結..."
-              className="w-full bg-transparent text-xs text-[#383a42] placeholder:text-[#a0a1a7] focus:outline-none dark:text-[#abb2bf] dark:placeholder:text-[#5c6370]"
+              className="w-full bg-transparent text-base text-[#383a42] placeholder:text-[#a0a1a7] focus:outline-none md:text-xs dark:text-[#abb2bf] dark:placeholder:text-[#5c6370]"
             />
             {nextSearch && (
               <button

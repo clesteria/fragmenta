@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { AlertTriangle } from 'lucide-react'
+import { AlertTriangle, LayoutGrid, Rows3 } from 'lucide-react'
 import {
   clearAuthToken,
   getByosSnapshotKey,
@@ -17,12 +17,11 @@ import {
 import { BreadcrumbBar } from './components/layout/BreadcrumbBar'
 import { BulkActionBar } from './components/layout/BulkActionBar'
 import { Sidebar } from './components/layout/Sidebar'
-import { ViewControlsFloating } from './components/layout/ViewControlsFloating'
 import { MasonryGrid } from './components/masonry/MasonryGrid'
-import { ByosSettingsModal } from './components/modal/ByosSettingsModal'
 import { ImageLightboxModal } from './components/modal/ImageLightboxModal'
 import { NoteDetailModal } from './components/modal/NoteDetailModal'
 import { NoteSortOrderModal } from './components/modal/NoteSortOrderModal'
+import { SettingsModal } from './components/modal/SettingsModal'
 import { WorkspaceModal } from './components/modal/WorkspaceModal'
 import { buildJsonExport, createMarkdownZipBlob } from './domain'
 import { useNotes, useTheme, useWorkspaces } from './hooks'
@@ -210,7 +209,6 @@ export function App() {
     normalChains,
     tagFacets,
     selectedTags,
-    selectedTagIds,
     untaggedOnly,
     untaggedCount,
     searchQuery,
@@ -258,8 +256,9 @@ export function App() {
 
   useEffect(() => {
     const appTitle = import.meta.env.VITE_APP_TITLE || 'fragmenta'
-    document.title = appTitle
-  }, [])
+    const workspaceName = activeWorkspace?.name?.trim()
+    document.title = workspaceName ? `${workspaceName} | ${appTitle}` : appTitle
+  }, [activeWorkspace?.name])
 
   const [modalState, setModalState] = useState<ModalState>(null)
   const [sortModalGroup, setSortModalGroup] = useState<
@@ -466,12 +465,9 @@ export function App() {
     <div className="flex h-dvh w-screen overflow-hidden bg-[#fafafa] text-[#383a42] dark:bg-[#282c34] dark:text-[#abb2bf]">
       {/* 左サイドバー（PC: 常設ペイン / モバイル: ドロワー） */}
       <Sidebar
-        totalNotesCount={notes.length}
         untaggedCount={untaggedCount}
-        selectedTagIds={selectedTagIds}
         untaggedOnly={untaggedOnly}
         tagFacets={tagFacets}
-        searchQuery={searchQuery}
         isCollapsed={isSidebarCollapsed}
         isMobileOpen={isMobileSidebarOpen}
         storageMode={byosConfig.mode}
@@ -485,20 +481,15 @@ export function App() {
         onOpenWorkspaceModal={() => setIsWorkspaceModalOpen(true)}
         onCloseMobile={() => setIsMobileSidebarOpen(false)}
         onToggleCollapse={() => setIsSidebarCollapsed((prev) => !prev)}
-        onSearchChange={setSearchQuery}
-        onSelectAll={clearFilters}
         onSelectUntagged={selectUntagged}
         onSelectTag={selectTag}
         onPinTags={pinTags}
         onMovePinnedTag={movePinnedTag}
         onDeleteTags={deleteTags}
         onOpenCreateModal={() => setModalState({ mode: 'create' })}
-        onExportMarkdownZip={() => void handleExportMarkdownZip()}
-        onExportJson={handleExportJson}
-        onOpenByosSettings={() => setIsByosSettingsOpen(true)}
+        onOpenSettings={() => setIsByosSettingsOpen(true)}
         onSyncNow={() => void handleSyncNow()}
         onLogin={handleLogin}
-        onLogout={handleLogout}
       />
 
       {/* 右メインエリア */}
@@ -506,6 +497,8 @@ export function App() {
         <BreadcrumbBar
           selectedTags={selectedTags}
           untaggedOnly={untaggedOnly}
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
           isReadOnly={isReadOnly}
           isSelectionMode={isSelectionMode}
           selectedCount={selectedNoteIds.length}
@@ -671,12 +664,40 @@ export function App() {
         )}
 
         {!(isSelectionMode && selectedNoteIds.length > 0) && (
-          <ViewControlsFloating
-            layoutMode={layoutMode}
-            themePreference={preference}
-            onToggleLayoutMode={handleToggleLayoutMode}
-            onThemeChange={setPreference}
-          />
+          <div
+            role="group"
+            aria-label="表示レイアウト"
+            className="absolute right-6 bottom-6 z-30 hidden items-center rounded-lg border border-[#dbdbdc] bg-white/95 p-0.5 shadow-md backdrop-blur-sm sm:inline-flex dark:border-[#3e4451] dark:bg-[#21252b]/95"
+          >
+            <button
+              type="button"
+              onClick={() => handleToggleLayoutMode('masonry')}
+              aria-pressed={layoutMode === 'masonry'}
+              title="タイル表示"
+              aria-label="タイル表示"
+              className={`rounded-md p-1.5 transition-colors ${
+                layoutMode === 'masonry'
+                  ? 'bg-black/6 text-[#383a42] shadow-2xs dark:bg-[#2c313c] dark:text-[#e5c07b]'
+                  : 'text-[#696c77] hover:text-[#383a42] dark:text-[#7f848e] dark:hover:text-[#abb2bf]'
+              }`}
+            >
+              <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={() => handleToggleLayoutMode('single')}
+              aria-pressed={layoutMode === 'single'}
+              title="リスト表示"
+              aria-label="リスト表示"
+              className={`rounded-md p-1.5 transition-colors ${
+                layoutMode === 'single'
+                  ? 'bg-black/6 text-[#383a42] shadow-2xs dark:bg-[#2c313c] dark:text-[#e5c07b]'
+                  : 'text-[#696c77] hover:text-[#383a42] dark:text-[#7f848e] dark:hover:text-[#abb2bf]'
+              }`}
+            >
+              <Rows3 className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </div>
         )}
       </main>
 
@@ -708,12 +729,17 @@ export function App() {
         />
       )}
 
-      {/* BYOS 設定モーダル */}
+      {/* 統合設定モーダル */}
       {isByosSettingsOpen && (
-        <ByosSettingsModal
+        <SettingsModal
           config={byosConfig}
           isAuthenticated={isAuthenticated}
-          onSave={handleSaveByosConfig}
+          themePreference={preference}
+          totalNotesCount={notes.length}
+          onThemeChange={setPreference}
+          onExportMarkdownZip={() => void handleExportMarkdownZip()}
+          onExportJson={handleExportJson}
+          onSaveByosConfig={handleSaveByosConfig}
           onLogin={handleLogin}
           onLogout={handleLogout}
           onClose={() => setIsByosSettingsOpen(false)}

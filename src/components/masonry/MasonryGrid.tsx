@@ -205,7 +205,7 @@ export function MasonryGrid({
         }
         value={sortBy}
         onChange={(e) => onSortChange(e.target.value as NoteSortBy)}
-        className="rounded-lg border border-[#dbdbdc] bg-white px-2 py-1 text-xs font-medium text-[#383a42] focus:border-[#4078f2] focus:outline-none dark:border-[#3e4451] dark:bg-[#21252b] dark:text-[#abb2bf] dark:focus:border-[#61afef]"
+        className="rounded-lg border border-[#dbdbdc] bg-white px-2 py-1 text-base font-medium text-[#383a42] focus:border-[#4078f2] focus:outline-none md:text-xs dark:border-[#3e4451] dark:bg-[#21252b] dark:text-[#abb2bf] dark:focus:border-[#61afef]"
       >
         {SORT_OPTIONS.map((opt) => (
           <option key={opt.value} value={opt.value}>

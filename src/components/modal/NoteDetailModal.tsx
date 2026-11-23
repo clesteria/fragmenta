@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   AlertTriangle,
   Edit3,
@@ -137,6 +137,8 @@ export function NoteDetailModal({
   const [isProcessingImage, setIsProcessingImage] = useState(false)
   const [imageError, setImageError] = useState<string | null>(null)
   const [txError, setTxError] = useState<string | null>(null)
+  const [pasteTruncatedNotice, setPasteTruncatedNotice] = useState(false)
+  const isPastingRef = useRef(false)
   const [conflictState, setConflictState] = useState<ConflictState | null>(null)
   const previewUrl = useNoteImage(imageId, loadImageBlob)
 
@@ -168,6 +170,8 @@ export function NoteDetailModal({
     setNextSearch('')
     setImageError(null)
     setTxError(null)
+    setPasteTruncatedNotice(false)
+    isPastingRef.current = false
     setConflictState(null)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [note?.id, isCreateMode, parentNote?.id])
@@ -434,7 +438,37 @@ export function NoteDetailModal({
   }, [allTags, tagInput, tagNames])
 
   const handleContentChange = (value: string) => {
-    setContent(sliceNoteChars(value, MAX_NOTE_CONTENT_LENGTH))
+    const sliced = sliceNoteChars(value, MAX_NOTE_CONTENT_LENGTH)
+    setContent(sliced)
+
+    if (isPastingRef.current) {
+      isPastingRef.current = false
+      if (countNoteChars(value) > MAX_NOTE_CONTENT_LENGTH) {
+        setPasteTruncatedNotice(true)
+        return
+      }
+    }
+
+    if (countNoteChars(sliced) < MAX_NOTE_CONTENT_LENGTH) {
+      setPasteTruncatedNotice(false)
+    }
+  }
+
+  const handleContentPaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
+    isPastingRef.current = true
+    const pastedText = e.clipboardData?.getData('text/plain')
+    if (pastedText === undefined) return
+
+    const { selectionStart, selectionEnd } = e.currentTarget
+    const before = content.slice(0, selectionStart ?? content.length)
+    const after = content.slice(selectionEnd ?? content.length)
+    const nextRaw = `${before}${pastedText}${after}`
+
+    if (countNoteChars(nextRaw) > MAX_NOTE_CONTENT_LENGTH) {
+      setPasteTruncatedNotice(true)
+    } else if (countNoteChars(nextRaw) < MAX_NOTE_CONTENT_LENGTH) {
+      setPasteTruncatedNotice(false)
+    }
   }
 
   const handleTogglePin = () => {
@@ -555,7 +589,7 @@ export function NoteDetailModal({
       <div className="mx-auto flex min-h-full w-full max-w-3xl flex-col items-center justify-center gap-4 py-2">
         {/* モーダル本体 */}
         <div
-          className={`flex w-full flex-col overflow-hidden rounded-2xl border shadow-2xl ${getNoteColorClass(
+          className={`flex w-full flex-col overflow-hidden rounded-md border shadow-2xl ${getNoteColorClass(
             color,
           )}`}
           onClick={(e) => e.stopPropagation()}
@@ -607,15 +641,6 @@ export function NoteDetailModal({
                   <RefreshCw className="h-3 w-3 animate-spin" aria-hidden="true" />
                   同期中...
                 </span>
-              )}
-              {!isCreateMode && isDirty && !isSaving && (
-                <button
-                  type="button"
-                  onClick={attemptClose}
-                  className="rounded-lg bg-[#4078f2] px-2.5 py-1 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#3265d6] dark:bg-[#61afef] dark:text-[#21252b] dark:hover:bg-[#74b9f2]"
-                >
-                  保存して閉じる
-                </button>
               )}
               {!isCreateMode && (
                 <button
@@ -741,14 +766,42 @@ export function NoteDetailModal({
               </div>
 
               {isEditingBody ? (
-                <textarea
-                  value={content}
-                  onChange={(e) => handleContentChange(e.target.value)}
-                  rows={6}
-                  autoFocus={isCreateMode}
-                  placeholder="Markdown で本文を入力（200文字以内）..."
-                  className="w-full resize-y rounded-xl border border-[#dbdbdc] bg-white/90 p-3 text-sm leading-relaxed text-[#383a42] placeholder:text-[#a0a1a7] focus:border-[#4078f2] focus:ring-2 focus:ring-[#4078f2]/20 focus:outline-none dark:border-[#3e4451] dark:bg-[#21252b] dark:text-[#abb2bf] dark:placeholder:text-[#5c6370] dark:focus:border-[#61afef] dark:focus:ring-[#61afef]/20"
-                />
+                <>
+                  <textarea
+                    value={content}
+                    onChange={(e) => handleContentChange(e.target.value)}
+                    onPaste={handleContentPaste}
+                    rows={6}
+                    autoFocus={isCreateMode}
+                    placeholder="Markdown で本文を入力（200文字以内）..."
+                    className="w-full resize-y rounded-xl border border-[#dbdbdc] bg-white/90 p-3 text-base leading-relaxed text-[#383a42] placeholder:text-[#a0a1a7] focus:border-[#4078f2] focus:ring-2 focus:ring-[#4078f2]/20 focus:outline-none md:text-sm dark:border-[#3e4451] dark:bg-[#21252b] dark:text-[#abb2bf] dark:placeholder:text-[#5c6370] dark:focus:border-[#61afef] dark:focus:ring-[#61afef]/20"
+                  />
+                  {pasteTruncatedNotice && (
+                    <div
+                      role="status"
+                      aria-live="polite"
+                      className="mt-2 flex items-start justify-between gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-[#6e5a33] dark:bg-[#3b3325] dark:text-[#e5c07b]"
+                    >
+                      <div className="flex items-start gap-2">
+                        <AlertTriangle
+                          className="mt-0.5 h-3.5 w-3.5 shrink-0"
+                          aria-hidden="true"
+                        />
+                        <span>
+                          200文字の上限を超えたため末尾が切り捨てられました（続きは次の付箋として連結作成できます）
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setPasteTruncatedNotice(false)}
+                        aria-label="通知を閉じる"
+                        className="shrink-0 rounded p-0.5 hover:bg-amber-200/50 dark:hover:bg-white/10"
+                      >
+                        <X className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
+                  )}
+                </>
               ) : (
                 <div
                   onClick={() => setIsEditingBody(true)}
@@ -795,7 +848,7 @@ export function NoteDetailModal({
                           }
                         }}
                         placeholder="タグを追加..."
-                        className="w-full bg-transparent text-xs text-[#383a42] placeholder:text-[#a0a1a7] focus:outline-none dark:text-[#abb2bf] dark:placeholder:text-[#5c6370]"
+                        className="w-full bg-transparent text-base text-[#383a42] placeholder:text-[#a0a1a7] focus:outline-none md:text-xs dark:text-[#abb2bf] dark:placeholder:text-[#5c6370]"
                       />
                     </div>
                     {tagSuggestions.length > 0 && (
