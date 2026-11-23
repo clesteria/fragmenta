@@ -29,6 +29,7 @@ import {
   buildWorkspaceJsonExport,
   createRepositoryZipBlob,
   toExportedNotes,
+  type ImportedData,
 } from './domain'
 import {
   collectPendingWorkspaceIds,
@@ -36,7 +37,11 @@ import {
   useTheme,
   useWorkspaces,
 } from './hooks'
-import { ByosNoteRepository, LocalNoteRepository } from './repositories'
+import {
+  ByosNoteRepository,
+  LocalNoteRepository,
+  getLocalWorkspaceStorageKeys,
+} from './repositories'
 import { IndexedDbImageStore } from './storage/imageStore'
 import { IndexedDbSnapshotStore } from './storage/snapshotStore'
 import type { LayoutMode, Note, NoteSortBy, Tag } from './types'
@@ -155,6 +160,7 @@ export function App() {
     createWorkspace,
     updateWorkspace,
     deleteWorkspace,
+    reloadWorkspaces,
     acceptRemoteWorkspaceConflict,
     overwriteWorkspaceConflict,
   } = useWorkspaces({
@@ -237,6 +243,7 @@ export function App() {
     undoDelete,
     dismissDeleteUndo,
     setSearchQuery,
+    reload,
     selectTag,
     removeTag,
     navigateBreadcrumb,
@@ -501,6 +508,85 @@ export function App() {
       },
     })
     triggerDownload(blob, `fragmenta-backup-${getDateStamp()}.zip`)
+  }
+
+  const handleImportData = async (data: ImportedData) => {
+    const LOCAL_WORKSPACES_KEY = 'fragmenta_workspaces_v1'
+    const LOCAL_ACTIVE_WORKSPACE_KEY = 'fragmenta_active_workspace_v1'
+    const wasByos = byosConfig.mode === 'byos'
+
+    if (wasByos) {
+      const localConfig = saveByosConfig({ ...byosConfig, mode: 'local' })
+      setByosConfig(localConfig)
+    }
+
+    if (data.kind === 'workspace') {
+      let existingList: typeof workspaces = []
+      try {
+        const raw = localStorage.getItem(LOCAL_WORKSPACES_KEY)
+        const parsed: unknown = raw ? JSON.parse(raw) : null
+        if (Array.isArray(parsed)) {
+          existingList = parsed as typeof workspaces
+        }
+      } catch {
+        existingList = []
+      }
+
+      const exists = existingList.some((w) => w.id === data.workspace.meta.id)
+      const nextList = exists
+        ? existingList.map((w) =>
+            w.id === data.workspace.meta.id ? data.workspace.meta : w,
+          )
+        : [...existingList, data.workspace.meta]
+
+      localStorage.setItem(LOCAL_WORKSPACES_KEY, JSON.stringify(nextList))
+      localStorage.setItem(LOCAL_ACTIVE_WORKSPACE_KEY, data.workspace.meta.id)
+
+      const repo = new LocalNoteRepository(data.workspace.meta.id, imageStore)
+      await repo.restoreSnapshot({
+        notes: data.workspace.notes,
+        tagConfigs: data.workspace.tagConfigs,
+        images: data.workspace.images,
+      })
+    } else {
+      try {
+        const raw = localStorage.getItem(LOCAL_WORKSPACES_KEY)
+        const oldList: unknown = raw ? JSON.parse(raw) : null
+        if (Array.isArray(oldList)) {
+          for (const ws of oldList as Array<{ id?: string }>) {
+            if (!ws?.id) continue
+            const keys = getLocalWorkspaceStorageKeys(ws.id)
+            localStorage.removeItem(keys.notesKey)
+            localStorage.removeItem(keys.tagsKey)
+            localStorage.removeItem(keys.tagConfigsKey)
+          }
+        }
+      } catch {
+        // ignore
+      }
+
+      const nextList = data.workspaces.map((w) => w.meta)
+      localStorage.setItem(LOCAL_WORKSPACES_KEY, JSON.stringify(nextList))
+      localStorage.setItem(LOCAL_ACTIVE_WORKSPACE_KEY, nextList[0].id)
+
+      for (const bundle of data.workspaces) {
+        const repo = new LocalNoteRepository(bundle.meta.id, imageStore)
+        await repo.restoreSnapshot({
+          notes: bundle.notes,
+          tagConfigs: bundle.tagConfigs,
+          images: bundle.images,
+        })
+      }
+    }
+
+    setModalState(null)
+    setIsSelectionMode(false)
+    setSelectedNoteIds([])
+
+    if (!wasByos) {
+      await reloadWorkspaces()
+      await reload()
+    }
   }
 
   const handleSaveByosConfig = (nextConfig: ByosConfig) => {
@@ -866,6 +952,7 @@ export function App() {
           onThemeChange={setPreference}
           onExportRepositoryZip={handleExportRepositoryZip}
           onExportWorkspaceJson={handleExportWorkspaceJson}
+          onImportData={handleImportData}
           onSaveByosConfig={handleSaveByosConfig}
           onLogin={handleLogin}
           onLogout={handleLogout}

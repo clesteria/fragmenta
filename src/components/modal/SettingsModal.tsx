@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import {
   Cloud,
   Download,
@@ -8,11 +8,18 @@ import {
   Monitor,
   Moon,
   Sun,
+  Upload,
   X,
 } from 'lucide-react'
 import { getRedirectUri, type ByosConfig, type StorageMode } from '../../byos'
-import { buildCommitUrl } from '../../domain'
+import {
+  buildCommitUrl,
+  parseImportedRepositoryZip,
+  parseImportedWorkspaceJson,
+  type ImportedData,
+} from '../../domain'
 import type { ThemePreference } from '../../hooks'
+import { ConfirmDialog } from './ConfirmDialog'
 
 type SettingsTab = 'general' | 'storage'
 
@@ -24,6 +31,7 @@ interface SettingsModalProps {
   onThemeChange: (preference: ThemePreference) => void
   onExportRepositoryZip: () => Promise<void>
   onExportWorkspaceJson: () => Promise<void>
+  onImportData: (data: ImportedData) => Promise<void>
   onSaveByosConfig: (nextConfig: ByosConfig) => void
   onLogin: () => void
   onLogout: () => void
@@ -51,6 +59,7 @@ export function SettingsModal({
   onThemeChange,
   onExportRepositoryZip,
   onExportWorkspaceJson,
+  onImportData,
   onSaveByosConfig,
   onLogin,
   onLogout,
@@ -64,6 +73,50 @@ export function SettingsModal({
   const [filePath, setFilePath] = useState(config.filePath)
   const [clientId, setClientId] = useState(config.clientId)
   const [isExporting, setIsExporting] = useState(false)
+  const [isImporting, setIsImporting] = useState(false)
+  const [importError, setImportError] = useState<string | null>(null)
+  const [pendingImport, setPendingImport] = useState<ImportedData | null>(null)
+  const importInputRef = useRef<HTMLInputElement>(null)
+
+  const handleSelectImportFile = async (file: File) => {
+    setImportError(null)
+    try {
+      const lowerName = file.name.toLowerCase()
+      if (lowerName.endsWith('.zip')) {
+        const buffer = await file.arrayBuffer()
+        const parsed = await parseImportedRepositoryZip(buffer)
+        setPendingImport(parsed)
+      } else {
+        const text = await file.text()
+        const parsed = parseImportedWorkspaceJson(text)
+        setPendingImport(parsed)
+      }
+    } catch (err) {
+      setImportError(
+        err instanceof Error
+          ? err.message
+          : 'インポートファイルの読み込みに失敗しました',
+      )
+    }
+  }
+
+  const handleConfirmImport = async () => {
+    if (!pendingImport || isImporting) return
+    setIsImporting(true)
+    setImportError(null)
+    try {
+      await onImportData(pendingImport)
+      setPendingImport(null)
+      onClose()
+    } catch (err) {
+      setImportError(
+        err instanceof Error ? err.message : 'データのインポートに失敗しました',
+      )
+      setPendingImport(null)
+    } finally {
+      setIsImporting(false)
+    }
+  }
 
   const redirectUri = getRedirectUri()
   const commitUrl = buildCommitUrl(__APP_REPO_URL__, __APP_COMMIT_HASH__)
@@ -204,6 +257,40 @@ export function SettingsModal({
                     <span>ワークスペース JSON</span>
                   </button>
                 </div>
+              </div>
+
+              {/* データインポート */}
+              <div>
+                <div className="mb-2 font-semibold text-[#383a42] dark:text-[#abb2bf]">
+                  データインポート
+                </div>
+                <input
+                  ref={importInputRef}
+                  type="file"
+                  accept=".json,.zip,application/json,application/zip"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0]
+                    if (file) {
+                      void handleSelectImportFile(file)
+                    }
+                    e.target.value = ''
+                  }}
+                />
+                <button
+                  type="button"
+                  disabled={isImporting}
+                  onClick={() => importInputRef.current?.click()}
+                  className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-[#dbdbdc] bg-[#fafafa] px-3 py-2 font-medium text-[#383a42] transition-colors hover:bg-black/4 disabled:cursor-not-allowed disabled:opacity-45 dark:border-[#3e4451] dark:bg-[#21252b] dark:text-[#abb2bf] dark:hover:bg-[#2c313c]"
+                >
+                  <Upload className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>JSON / ZIP ファイルからインポート</span>
+                </button>
+                {importError && (
+                  <p className="mt-2 rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-[11px] text-rose-800 dark:border-[#6e424a] dark:bg-[#3f292e] dark:text-[#e06c75]">
+                    {importError}
+                  </p>
+                )}
               </div>
 
               {/* アプリ・ビルド情報 */}
@@ -395,6 +482,29 @@ export function SettingsModal({
           )}
         </div>
       </div>
+
+      {pendingImport && (
+        <ConfirmDialog
+          title={
+            config.mode === 'byos'
+              ? 'GitLab 連携を解除してインポートしますか？'
+              : 'データをインポートしますか？'
+          }
+          description={
+            config.mode === 'byos'
+              ? 'インポートを実行すると GitLab 連携を解除してローカル保存モードへ切り替え、ブラウザ内のローカルデータをこのファイルの内容で上書きします。GitLab 上のデータは変更されません。'
+              : pendingImport.kind === 'repository'
+                ? '現在のローカルワークスペースと付箋データをすべてこのバックアップの内容で上書きします。この操作は取り消せません。'
+                : `ワークスペース「${pendingImport.workspace.meta.name}」の内容をローカル保存領域へ取り込みます（同 ID のワークスペースがある場合は上書きされます）。`
+          }
+          confirmLabel={
+            config.mode === 'byos' ? '連携解除してインポート' : 'インポートを実行'
+          }
+          isSubmitting={isImporting}
+          onConfirm={() => void handleConfirmImport()}
+          onCancel={() => setPendingImport(null)}
+        />
+      )}
     </div>
   )
 }

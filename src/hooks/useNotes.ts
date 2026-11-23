@@ -654,6 +654,7 @@ export function useNotes(
     undoDelete,
     dismissDeleteUndo,
     setSearchQuery,
+    reload,
     selectTag,
     removeTag,
     navigateBreadcrumb,

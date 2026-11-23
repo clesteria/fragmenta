@@ -47,3 +47,9 @@ export {
   type ExportedNote,
   type WorkspaceJsonExport,
 } from './export'
+export {
+  parseImportedRepositoryZip,
+  parseImportedWorkspaceJson,
+  type ImportedData,
+  type ImportedWorkspaceBundle,
+} from './importData'
