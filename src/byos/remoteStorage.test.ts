@@ -9,7 +9,6 @@ import {
 
 const baseConfig: ByosConfig = {
   mode: 'byos',
-  publicJsonUrl: '',
   gitlabUrl: 'https://gitlab.com',
   projectId: 'example-user/fragmenta-data',
   branch: 'main',

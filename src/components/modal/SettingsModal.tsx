@@ -63,7 +63,6 @@ export function SettingsModal({
   const [branch, setBranch] = useState(config.branch)
   const [filePath, setFilePath] = useState(config.filePath)
   const [clientId, setClientId] = useState(config.clientId)
-  const [publicJsonUrl, setPublicJsonUrl] = useState(config.publicJsonUrl)
 
   const redirectUri = getRedirectUri()
   const commitUrl = buildCommitUrl(__APP_REPO_URL__, __APP_COMMIT_HASH__)
@@ -77,7 +76,6 @@ export function SettingsModal({
       branch,
       filePath,
       clientId,
-      publicJsonUrl,
     })
     onClose()
   }
@@ -330,19 +328,6 @@ export function SettingsModal({
                     </p>
                   </div>
 
-                  <div>
-                    <label className="mb-1 block font-medium text-[#696c77] dark:text-[#9da5b4]">
-                      公開データの URL（未ログインで閲覧する場合・任意）
-                    </label>
-                    <input
-                      type="text"
-                      value={publicJsonUrl}
-                      onChange={(e) => setPublicJsonUrl(e.target.value)}
-                      placeholder="例: ./notes.json（空欄時は GitLab から直接読み込み）"
-                      className="w-full rounded-lg border border-[#dbdbdc] bg-white px-2.5 py-1.5 text-base text-[#383a42] focus:border-[#4078f2] focus:outline-none md:text-xs dark:border-[#3e4451] dark:bg-[#282c34] dark:text-[#abb2bf] dark:focus:border-[#61afef]"
-                    />
-                  </div>
-
                   <div className="flex items-center justify-between border-t border-[#dbdbdc] pt-2.5 dark:border-[#3e4451]">
                     <span className="text-[11px] text-[#696c77] dark:text-[#9da5b4]">
                       ログイン状態: {isAuthenticated ? 'ログイン済み（編集可能）' : '未ログイン（閲覧のみ）'}
@@ -367,7 +352,6 @@ export function SettingsModal({
                             branch,
                             filePath,
                             clientId,
-                            publicJsonUrl,
                           })
                           onLogin()
                         }}

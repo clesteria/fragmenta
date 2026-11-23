@@ -5,8 +5,6 @@ export type StorageMode = 'local' | 'byos'
  */
 export interface ByosConfig {
   mode: StorageMode
-  /** 未認証の閲覧専用モードで読み取る公開 JSON URL（任意） */
-  publicJsonUrl: string
   /** GitLab サーバーベース URL（例: https://gitlab.com） */
   gitlabUrl: string
   /** GitLab プロジェクト ID または group/project パス */
@@ -25,7 +23,6 @@ export function getDefaultByosConfig(): ByosConfig {
   const envMode = import.meta.env.VITE_BYOS_MODE
   return {
     mode: envMode === 'byos' ? 'byos' : 'local',
-    publicJsonUrl: import.meta.env.VITE_BYOS_PUBLIC_URL || '',
     gitlabUrl: import.meta.env.VITE_BYOS_GITLAB_URL || 'https://gitlab.com',
     projectId: import.meta.env.VITE_BYOS_PROJECT_ID || '',
     branch: import.meta.env.VITE_BYOS_BRANCH || 'main',
@@ -45,7 +42,6 @@ export function loadByosConfig(): ByosConfig {
         parsed.mode === 'byos' || parsed.mode === 'local'
           ? parsed.mode
           : defaults.mode,
-      publicJsonUrl: parsed.publicJsonUrl ?? defaults.publicJsonUrl,
       gitlabUrl: (parsed.gitlabUrl ?? defaults.gitlabUrl).replace(/\/+$/, ''),
       projectId: parsed.projectId ?? defaults.projectId,
       branch: parsed.branch ?? defaults.branch,
@@ -65,7 +61,6 @@ export function saveByosConfig(config: ByosConfig): ByosConfig {
     branch: config.branch.trim() || 'main',
     filePath: config.filePath.trim().replace(/^\/+/, '') || 'notes.json',
     clientId: config.clientId.trim(),
-    publicJsonUrl: config.publicJsonUrl.trim(),
   }
   try {
     localStorage.setItem(BYOS_CONFIG_STORAGE_KEY, JSON.stringify(normalized))

@@ -61,10 +61,6 @@ cp .env.example .env
 |`local`
 |保存先モード（`local`: このブラウザのみ / `byos`: GitLab 連携）
 
-|`VITE_BYOS_PUBLIC_URL`
-|なし
-|未ログイン時の閲覧専用モードで読み込む公開 JSON URL（任意）
-
 |`VITE_BYOS_GITLAB_URL`
 |`https://gitlab.com`
 |GitLab のベース URL
