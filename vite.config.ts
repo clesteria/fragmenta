@@ -72,6 +72,33 @@ export default defineConfig({
     __APP_REPO_URL__: JSON.stringify(getRepositoryUrl()),
   },
   plugins: [react(), tailwindcss(), cspMetaPlugin()],
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return
+          if (id.includes('/react/') || id.includes('/react-dom/')) {
+            return 'vendor-react'
+          }
+          if (id.includes('/lucide-react/')) {
+            return 'vendor-icons'
+          }
+          if (
+            id.includes('react-markdown') ||
+            id.includes('remark') ||
+            id.includes('rehype') ||
+            id.includes('unified') ||
+            id.includes('mdast') ||
+            id.includes('micromark') ||
+            id.includes('hast') ||
+            id.includes('unist')
+          ) {
+            return 'vendor-markdown'
+          }
+        },
+      },
+    },
+  },
   test: {
     environment: 'node',
     include: ['src/**/*.test.ts'],

@@ -1,4 +1,3 @@
-import JSZip from 'jszip'
 import type { Note, TagConfig, WorkspaceMeta } from '../types'
 import {
   hydrateExportedNotes,
@@ -163,7 +162,8 @@ export function parseImportedWorkspaceJson(rawJson: string): ImportedData {
 export async function parseImportedRepositoryZip(
   buffer: ArrayBuffer,
 ): Promise<ImportedData> {
-  let zip: JSZip
+  const { default: JSZip } = await import('jszip')
+  let zip: InstanceType<typeof JSZip>
   try {
     zip = await JSZip.loadAsync(buffer)
   } catch {

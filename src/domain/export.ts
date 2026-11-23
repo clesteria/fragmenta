@@ -1,4 +1,3 @@
-import JSZip from 'jszip'
 import type {
   Note,
   NoteColor,
@@ -246,6 +245,7 @@ export async function createRepositoryZipBlob(options: {
   }>
   loadImageBlob: (workspaceId: string, imageId: string) => Promise<Blob | null>
 }): Promise<Blob> {
+  const { default: JSZip } = await import('jszip')
   const zip = new JSZip()
   zip.file(
     'workspaces.json',

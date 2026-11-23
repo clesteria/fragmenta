@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  Suspense,
+  lazy,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import { AlertTriangle, LayoutGrid, Rows3 } from 'lucide-react'
 import {
   clearAuthToken,
@@ -20,11 +28,32 @@ import { Sidebar } from './components/layout/Sidebar'
 import { UndoToast } from './components/layout/UndoToast'
 import { MasonryGrid } from './components/masonry/MasonryGrid'
 import { ConfirmDialog } from './components/modal/ConfirmDialog'
-import { ImageLightboxModal } from './components/modal/ImageLightboxModal'
-import { NoteDetailModal } from './components/modal/NoteDetailModal'
-import { NoteSortOrderModal } from './components/modal/NoteSortOrderModal'
-import { SettingsModal } from './components/modal/SettingsModal'
-import { WorkspaceModal } from './components/modal/WorkspaceModal'
+
+const ImageLightboxModal = lazy(() =>
+  import('./components/modal/ImageLightboxModal').then((m) => ({
+    default: m.ImageLightboxModal,
+  })),
+)
+const NoteDetailModal = lazy(() =>
+  import('./components/modal/NoteDetailModal').then((m) => ({
+    default: m.NoteDetailModal,
+  })),
+)
+const NoteSortOrderModal = lazy(() =>
+  import('./components/modal/NoteSortOrderModal').then((m) => ({
+    default: m.NoteSortOrderModal,
+  })),
+)
+const SettingsModal = lazy(() =>
+  import('./components/modal/SettingsModal').then((m) => ({
+    default: m.SettingsModal,
+  })),
+)
+const WorkspaceModal = lazy(() =>
+  import('./components/modal/WorkspaceModal').then((m) => ({
+    default: m.WorkspaceModal,
+  })),
+)
 import {
   buildWorkspaceJsonExport,
   createRepositoryZipBlob,
@@ -914,8 +943,9 @@ export function App() {
         )}
       </main>
 
-      {/* 付箋作成・詳細編集モーダル */}
-      {isModalOpen && (
+      <Suspense fallback={null}>
+        {/* 付箋作成・詳細編集モーダル */}
+        {isModalOpen && (
         <NoteDetailModal
           note={modalState.mode === 'edit' ? activeNote : null}
           parentNote={
@@ -991,14 +1021,15 @@ export function App() {
           onClose={() => setSortModalGroup(null)}
         />
       )}
-      {/* 添付画像ライトボックス */}
-      {lightboxImageId && (
-        <ImageLightboxModal
-          imageId={lightboxImageId}
-          loadImageBlob={getImageBlob}
-          onClose={() => setLightboxImageId(null)}
-        />
-      )}
+        {/* 添付画像ライトボックス */}
+        {lightboxImageId && (
+          <ImageLightboxModal
+            imageId={lightboxImageId}
+            loadImageBlob={getImageBlob}
+            onClose={() => setLightboxImageId(null)}
+          />
+        )}
+      </Suspense>
 
       {/* 削除操作の Undo トースト */}
       {!isReadOnly && deleteUndo && (
