@@ -3,68 +3,64 @@ import type { NoteColor } from '../types'
 export interface NoteColorOption {
   id: NoteColor
   label: string
-  /** One Light / One Dark Pro それぞれで彩度・明度を調整したカード配色 */
+  /** テーマ標準背景 + 左端アクセントボーダーによる付箋カード配色 */
   cardClass: string
   /** カラーパレット選択用のスウォッチ配色 */
   swatchClass: string
 }
 
+const BASE_CARD_CLASS =
+  'bg-white border-[#dbdbdc] border-l-[6px] dark:bg-[#2c313c] dark:border-[#3e4451]'
+
 export const NOTE_COLORS: NoteColorOption[] = [
   {
     id: 'default',
     label: 'デフォルト',
-    cardClass:
-      'bg-white border-[#dbdbdc] dark:bg-[#2c313c] dark:border-[#3e4451]',
+    cardClass: `${BASE_CARD_CLASS} border-l-[#c8c8cc] dark:border-l-[#4b5263]`,
     swatchClass:
       'bg-white border-[#c8c8cc] dark:bg-[#2c313c] dark:border-[#5c6370]',
   },
   {
     id: 'red',
     label: 'レッド',
-    cardClass:
-      'bg-[#fdecef] border-[#f2c6ce] dark:bg-[#3f292e] dark:border-[#6e424a]',
+    cardClass: `${BASE_CARD_CLASS} border-l-[#e06c75] dark:border-l-[#e06c75]`,
     swatchClass:
-      'bg-[#f6cbd3] border-[#e49aa7] dark:bg-[#6e3a42] dark:border-[#9e5560]',
+      'bg-[#e06c75] border-[#c4555e] dark:bg-[#e06c75] dark:border-[#f08b93]',
   },
   {
     id: 'amber',
     label: 'アンバー',
-    cardClass:
-      'bg-[#fdf4df] border-[#edd6a4] dark:bg-[#3b3325] dark:border-[#695738]',
+    cardClass: `${BASE_CARD_CLASS} border-l-[#d19a66] dark:border-l-[#e5c07b]`,
     swatchClass:
-      'bg-[#f6e0ae] border-[#dfb96c] dark:bg-[#6b5732] dark:border-[#a0814b]',
+      'bg-[#d19a66] border-[#b8824e] dark:bg-[#e5c07b] dark:border-[#f0d29c]',
   },
   {
     id: 'green',
     label: 'グリーン',
-    cardClass:
-      'bg-[#eaf7ec] border-[#bde3c4] dark:bg-[#26382c] dark:border-[#3f624b]',
+    cardClass: `${BASE_CARD_CLASS} border-l-[#50a14f] dark:border-l-[#98c379]`,
     swatchClass:
-      'bg-[#c4ebd0] border-[#88cc99] dark:bg-[#33573f] dark:border-[#4f8761]',
+      'bg-[#50a14f] border-[#3d853c] dark:bg-[#98c379] dark:border-[#b3d699]',
   },
   {
     id: 'blue',
     label: 'ブルー',
-    cardClass:
-      'bg-[#ebf3fe] border-[#bfd7fa] dark:bg-[#263344] dark:border-[#3f5978]',
+    cardClass: `${BASE_CARD_CLASS} border-l-[#4078f2] dark:border-l-[#61afef]`,
     swatchClass:
-      'bg-[#c5dcfb] border-[#8bb4f2] dark:bg-[#314c6e] dark:border-[#4d78ad]',
+      'bg-[#4078f2] border-[#2c5fd1] dark:bg-[#61afef] dark:border-[#8cc7f5]',
   },
   {
     id: 'purple',
     label: 'パープル',
-    cardClass:
-      'bg-[#f4ecfd] border-[#d9c2f6] dark:bg-[#352a42] dark:border-[#5a4573]',
+    cardClass: `${BASE_CARD_CLASS} border-l-[#a626a4] dark:border-l-[#c678dd]`,
     swatchClass:
-      'bg-[#dfc9fa] border-[#b892ec] dark:bg-[#523d6b] dark:border-[#7d5ea3]',
+      'bg-[#a626a4] border-[#871b85] dark:bg-[#c678dd] dark:border-[#d89ce8]',
   },
   {
     id: 'gray',
     label: 'グレー',
-    cardClass:
-      'bg-[#f0f0f2] border-[#d1d1d6] dark:bg-[#323640] dark:border-[#4b5263]',
+    cardClass: `${BASE_CARD_CLASS} border-l-[#8c8f99] dark:border-l-[#7f848e]`,
     swatchClass:
-      'bg-[#d8d8de] border-[#b4b4be] dark:bg-[#494f5c] dark:border-[#6c7385]',
+      'bg-[#8c8f99] border-[#71747d] dark:bg-[#7f848e] dark:border-[#9da3ad]',
   },
 ]
 

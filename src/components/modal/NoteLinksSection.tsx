@@ -54,7 +54,7 @@ export function NoteLinksSection({
                 e.stopPropagation()
                 onSelectNote(prev)
               }}
-              className={`flex items-start gap-2 rounded-xl border p-2.5 text-left text-xs shadow-lg transition-all hover:-translate-y-0.5 hover:shadow-xl ${getNoteColorClass(
+              className={`flex items-start gap-2 rounded-sm border p-2.5 text-left text-xs shadow-lg transition-all hover:-translate-y-0.5 hover:shadow-xl ${getNoteColorClass(
                 prev.color,
               )}`}
             >
@@ -71,7 +71,7 @@ export function NoteLinksSection({
             <div
               key={`next-${next.id}`}
               onClick={(e) => e.stopPropagation()}
-              className={`flex items-start gap-2 rounded-xl border p-2.5 text-xs shadow-lg ${getNoteColorClass(
+              className={`flex items-start gap-2 rounded-sm border p-2.5 text-xs shadow-lg ${getNoteColorClass(
                 next.color,
               )}`}
             >
