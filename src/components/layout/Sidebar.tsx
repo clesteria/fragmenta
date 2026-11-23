@@ -20,6 +20,7 @@ interface SidebarProps {
   isCollapsed: boolean
   isMobileOpen?: boolean
   storageMode: StorageMode
+  storageProviderLabel?: string
   isAuthenticated: boolean
   isReadOnly: boolean
   isSyncing: boolean
@@ -50,6 +51,7 @@ export function Sidebar({
   isCollapsed,
   isMobileOpen = false,
   storageMode,
+  storageProviderLabel = '外部ストレージ',
   isAuthenticated,
   isReadOnly,
   isSyncing,
@@ -203,8 +205,8 @@ export function Sidebar({
               {storageMode === 'local'
                 ? 'このブラウザに保存'
                 : isAuthenticated
-                  ? 'GitLab連携（編集可能）'
-                  : 'GitLab連携（閲覧専用）'}
+                  ? `${storageProviderLabel}連携（編集可能）`
+                  : `${storageProviderLabel}連携（閲覧専用）`}
             </span>
             <div className="flex shrink-0 items-center gap-1">
               {storageMode === 'byos' && (
@@ -227,12 +229,12 @@ export function Sidebar({
                     onClick={onSyncNow}
                     title={
                       isAuthenticated && hasPendingChanges
-                        ? '未同期の変更を GitLab へ保存'
+                        ? `未同期の変更を ${storageProviderLabel} へ保存`
                         : '最新の状態に更新'
                     }
                     aria-label={
                       isAuthenticated && hasPendingChanges
-                        ? '未同期の変更を GitLab へ保存'
+                        ? `未同期の変更を ${storageProviderLabel} へ保存`
                         : '最新の状態に更新'
                     }
                     className={`rounded p-1 transition-colors disabled:opacity-45 ${

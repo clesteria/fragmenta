@@ -9,16 +9,12 @@ import {
 } from 'react'
 import { AlertTriangle, LayoutGrid, Rows3 } from 'lucide-react'
 import {
-  clearAuthToken,
+  createAuthClient,
+  createRemoteStorageProvider,
   getByosSnapshotKey,
-  getStoredAuthToken,
-  GitLabStorageProvider,
-  handlePkceCallback,
-  isTokenExpired,
+  getStorageProviderMeta,
   loadByosConfig,
-  refreshAccessToken,
   saveByosConfig,
-  startPkceLogin,
   type ByosConfig,
   type OAuthToken,
 } from './byos'
@@ -124,8 +120,16 @@ export function App() {
   const [byosConfig, setByosConfig] = useState<ByosConfig>(() =>
     loadByosConfig(),
   )
+  const providerMeta = useMemo(
+    () => getStorageProviderMeta(byosConfig.provider),
+    [byosConfig.provider],
+  )
+  const authClient = useMemo(
+    () => createAuthClient(byosConfig.provider),
+    [byosConfig.provider],
+  )
   const [authToken, setAuthToken] = useState<OAuthToken | null>(() =>
-    getStoredAuthToken(),
+    createAuthClient(loadByosConfig().provider).loadSession(),
   )
   const [authError, setAuthError] = useState<string | null>(null)
   const [isByosSettingsOpen, setIsByosSettingsOpen] = useState(false)
@@ -133,12 +137,12 @@ export function App() {
   const authTokenRef = useRef<OAuthToken | null>(authToken)
   authTokenRef.current = authToken
 
-  // OAuth 2.0 PKCE コールバック処理
+  // OAuth 2.0 PKCE 等の認証リダイレクトコールバック処理
   useEffect(() => {
     let active = true
     const processCallback = async () => {
       try {
-        const token = await handlePkceCallback(byosConfig)
+        const token = await authClient.completeRedirectCallback(byosConfig)
         if (active && token) {
           setAuthToken(token)
           setAuthError(null)
@@ -160,21 +164,20 @@ export function App() {
   }, [])
 
   const getValidToken = useCallback(async (): Promise<string | null> => {
-    const current = authTokenRef.current
-    if (!current) return null
-    if (!isTokenExpired(current)) {
-      return current.access_token
-    }
-    try {
-      const refreshed = await refreshAccessToken(byosConfig, current)
-      setAuthToken(refreshed)
-      return refreshed.access_token
-    } catch {
-      clearAuthToken()
+    const resolved = await authClient.resolveValidToken(
+      byosConfig,
+      authTokenRef.current,
+    )
+    if (resolved.cleared) {
       setAuthToken(null)
-      return null
+    } else if (
+      resolved.updatedSession &&
+      resolved.updatedSession !== authTokenRef.current
+    ) {
+      setAuthToken(resolved.updatedSession)
     }
-  }, [byosConfig])
+    return resolved.token
+  }, [authClient, byosConfig])
 
   const snapshotStore = useMemo(() => new IndexedDbSnapshotStore(), [])
   const imageStore = useMemo(() => new IndexedDbImageStore(), [])
@@ -205,7 +208,7 @@ export function App() {
       return new ByosNoteRepository({
         snapshotKey: getByosSnapshotKey(byosConfig, activeWorkspace.syncFilePath),
         snapshotStore,
-        remoteProvider: new GitLabStorageProvider(byosConfig),
+        remoteProvider: createRemoteStorageProvider(byosConfig),
         getToken: getValidToken,
         filePath: activeWorkspace.syncFilePath,
         workspaceId: activeWorkspace.id,
@@ -500,7 +503,7 @@ export function App() {
         ? new ByosNoteRepository({
             snapshotKey: getByosSnapshotKey(byosConfig, ws.syncFilePath),
             snapshotStore,
-            remoteProvider: new GitLabStorageProvider(byosConfig),
+            remoteProvider: createRemoteStorageProvider(byosConfig),
             getToken: getValidToken,
             filePath: ws.syncFilePath,
             workspaceId: ws.id,
@@ -625,11 +628,11 @@ export function App() {
   }
 
   const handleLogin = () => {
-    if (!byosConfig.clientId) {
+    if (providerMeta.requiresClientId && !byosConfig.clientId) {
       setIsByosSettingsOpen(true)
       return
     }
-    void startPkceLogin(byosConfig).catch((e) => {
+    void authClient.startLogin(byosConfig).catch((e) => {
       setAuthError(
         e instanceof Error ? e.message : 'ログインの開始に失敗しました',
       )
@@ -637,7 +640,7 @@ export function App() {
   }
 
   const handleLogout = () => {
-    clearAuthToken()
+    authClient.clearSession()
     setAuthToken(null)
     setModalState(null)
   }
@@ -707,6 +710,7 @@ export function App() {
         isCollapsed={isSidebarCollapsed}
         isMobileOpen={isMobileSidebarOpen}
         storageMode={byosConfig.mode}
+        storageProviderLabel={providerMeta.label}
         isAuthenticated={isAuthenticated}
         isReadOnly={isReadOnly}
         isSyncing={isSyncing}
@@ -1045,7 +1049,7 @@ export function App() {
       {!isReadOnly && isConfirmingDiscard && (
         <ConfirmDialog
           title="未同期のローカル変更を破棄しますか？"
-          description="現在の未同期変更をすべて取り消し、GitLab 上の最新データで上書きします。この操作は取り消せません。"
+          description={`現在の未同期変更をすべて取り消し、${providerMeta.label} 上の最新データで上書きします。この操作は取り消せません。`}
           confirmLabel="破棄して最新を読み込む"
           isSubmitting={isSyncing}
           onConfirm={async () => {

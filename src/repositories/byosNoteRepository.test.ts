@@ -11,6 +11,7 @@ import { InMemorySnapshotStore } from '../storage/snapshotStore'
 import { ByosNoteRepository } from './byosNoteRepository'
 
 class MockRemoteStorageProvider implements RemoteStorageProvider {
+  readonly providerType = 'gitlab' as const
   notes: ExportedNote[]
   revision: string | null
   etag: string | null

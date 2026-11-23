@@ -4,7 +4,7 @@ import {
   type ExportedNote,
 } from '../domain'
 import type { TagConfig } from '../types'
-import type { ByosConfig } from './config'
+import type { ByosConfig, RemoteProviderType } from './config'
 
 export interface RemotePullResult {
   notes: ExportedNote[]
@@ -30,7 +30,7 @@ export interface BatchCommitAction {
   content?: string
   /** content のエンコーディング（未指定時は 'text'） */
   encoding?: 'text' | 'base64'
-  /** update / delete / move 時の楽観的ロック用コミット ID */
+  /** update / delete / move 時の楽観的ロック用ベースリビジョン（コミット ID / SHA 等） */
   lastCommitId?: string | null
 }
 
@@ -38,6 +38,8 @@ export interface BatchCommitAction {
  * 外部リモートストレージへの pull / push / 一括コミットを抽象化するインターフェース。
  */
 export interface RemoteStorageProvider {
+  readonly providerType: RemoteProviderType
+
   pull(options?: {
     token?: string | null
     ifNoneMatch?: string | null
@@ -114,6 +116,7 @@ interface GitLabFileApiResponse {
  * GitLab Repository Files API および公開 JSON URL を扱うリモートストレージ実装。
  */
 export class GitLabStorageProvider implements RemoteStorageProvider {
+  readonly providerType: RemoteProviderType = 'gitlab'
   private readonly config: ByosConfig
   private readonly fetchFn: typeof fetch
 

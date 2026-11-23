@@ -21,6 +21,7 @@ const workspaces: WorkspaceMeta[] = [
 
 const byosConfig: ByosConfig = {
   mode: 'byos',
+  provider: 'gitlab',
   gitlabUrl: 'https://gitlab.com',
   projectId: 'user/repo',
   branch: 'main',

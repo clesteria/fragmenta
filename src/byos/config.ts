@@ -1,19 +1,45 @@
 export type StorageMode = 'local' | 'byos'
+export type RemoteProviderType = 'gitlab'
+export type AuthMethod = 'oauth_pkce' | 'pat'
+
+export interface StorageProviderMeta {
+  id: RemoteProviderType
+  label: string
+  authMethod: AuthMethod
+  requiresClientId: boolean
+}
+
+const STORAGE_PROVIDER_METAS: Record<RemoteProviderType, StorageProviderMeta> = {
+  gitlab: {
+    id: 'gitlab',
+    label: 'GitLab',
+    authMethod: 'oauth_pkce',
+    requiresClientId: true,
+  },
+}
+
+export function getStorageProviderMeta(
+  provider: RemoteProviderType = 'gitlab',
+): StorageProviderMeta {
+  return STORAGE_PROVIDER_METAS[provider] ?? STORAGE_PROVIDER_METAS.gitlab
+}
 
 /**
  * BYOS（Bring Your Own Storage）接続設定。
  */
 export interface ByosConfig {
   mode: StorageMode
-  /** GitLab サーバーベース URL（例: https://gitlab.com） */
+  /** 外部ストレージプロバイダ種別（旧設定からの移行時は 'gitlab' へフォールバック） */
+  provider: RemoteProviderType
+  /** リモートサーバーベース URL（例: https://gitlab.com） */
   gitlabUrl: string
-  /** GitLab プロジェクト ID または group/project パス */
+  /** リポジトリ / プロジェクト ID または owner/repo パス */
   projectId: string
   /** 対象ブランチ名 */
   branch: string
   /** リポジトリ内の JSON ファイルパス */
   filePath: string
-  /** GitLab OAuth Application の Client ID（PKCE 用） */
+  /** OAuth Application の Client ID（PKCE 用） */
   clientId: string
 }
 
@@ -23,6 +49,7 @@ export function getDefaultByosConfig(): ByosConfig {
   const envMode = import.meta.env.VITE_BYOS_MODE
   return {
     mode: envMode === 'byos' ? 'byos' : 'local',
+    provider: 'gitlab',
     gitlabUrl: import.meta.env.VITE_BYOS_GITLAB_URL || 'https://gitlab.com',
     projectId: import.meta.env.VITE_BYOS_PROJECT_ID || '',
     branch: import.meta.env.VITE_BYOS_BRANCH || 'main',
@@ -42,6 +69,7 @@ export function loadByosConfig(): ByosConfig {
         parsed.mode === 'byos' || parsed.mode === 'local'
           ? parsed.mode
           : defaults.mode,
+      provider: parsed.provider === 'gitlab' ? parsed.provider : defaults.provider,
       gitlabUrl: (parsed.gitlabUrl ?? defaults.gitlabUrl).replace(/\/+$/, ''),
       projectId: parsed.projectId ?? defaults.projectId,
       branch: parsed.branch ?? defaults.branch,
@@ -56,6 +84,7 @@ export function loadByosConfig(): ByosConfig {
 export function saveByosConfig(config: ByosConfig): ByosConfig {
   const normalized: ByosConfig = {
     ...config,
+    provider: config.provider ?? 'gitlab',
     gitlabUrl: config.gitlabUrl.trim().replace(/\/+$/, '') || 'https://gitlab.com',
     projectId: config.projectId.trim(),
     branch: config.branch.trim() || 'main',
@@ -75,5 +104,5 @@ export function getByosSnapshotKey(
   filePathOverride?: string,
 ): string {
   const path = filePathOverride ?? config.filePath
-  return `gitlab:${config.gitlabUrl}:${config.projectId}:${config.branch}:${path}`
+  return `${config.provider}:${config.gitlabUrl}:${config.projectId}:${config.branch}:${path}`
 }

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  GitLabStorageProvider,
   RemoteConflictError,
+  createRemoteStorageProvider,
   getByosSnapshotKey,
   type BatchCommitAction,
   type ByosConfig,
@@ -135,7 +135,7 @@ export function useWorkspaces({
   const manifestRevisionRef = useRef<string | null>(null)
 
   const provider = useMemo(
-    () => (mode === 'byos' ? new GitLabStorageProvider(byosConfig) : null),
+    () => (mode === 'byos' ? createRemoteStorageProvider(byosConfig) : null),
     [mode, byosConfig],
   )
 

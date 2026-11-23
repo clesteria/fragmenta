@@ -11,7 +11,12 @@ import {
   Upload,
   X,
 } from 'lucide-react'
-import { getRedirectUri, type ByosConfig, type StorageMode } from '../../byos'
+import {
+  getRedirectUri,
+  getStorageProviderMeta,
+  type ByosConfig,
+  type StorageMode,
+} from '../../byos'
 import {
   buildCommitUrl,
   parseImportedRepositoryZip,
@@ -118,12 +123,14 @@ export function SettingsModal({
     }
   }
 
+  const providerMeta = getStorageProviderMeta(config.provider)
   const redirectUri = getRedirectUri()
   const commitUrl = buildCommitUrl(__APP_REPO_URL__, __APP_COMMIT_HASH__)
 
   const handleStorageSubmit = (e: React.FormEvent) => {
     e.preventDefault()
     onSaveByosConfig({
+      ...config,
       mode,
       gitlabUrl,
       projectId,
@@ -349,7 +356,7 @@ export function SettingsModal({
                     }`}
                   >
                     <Cloud className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>GitLab に保存（外部連携）</span>
+                    <span>{providerMeta.label} に保存（外部連携）</span>
                   </button>
                 </div>
               </div>
@@ -359,7 +366,7 @@ export function SettingsModal({
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div>
                       <label className="mb-1 block font-medium text-[#696c77] dark:text-[#9da5b4]">
-                        GitLab の URL
+                        {providerMeta.label} の URL
                       </label>
                       <input
                         type="url"
@@ -418,7 +425,7 @@ export function SettingsModal({
                       type="text"
                       value={clientId}
                       onChange={(e) => setClientId(e.target.value)}
-                      placeholder="GitLab で発行した Client ID"
+                      placeholder={`${providerMeta.label} で発行した Client ID`}
                       className="w-full rounded-lg border border-[#dbdbdc] bg-white px-2.5 py-1.5 text-base text-[#383a42] focus:border-[#4078f2] focus:outline-none md:text-xs dark:border-[#3e4451] dark:bg-[#282c34] dark:text-[#abb2bf] dark:focus:border-[#61afef]"
                     />
                     <p className="mt-1 text-[11px] text-[#696c77] dark:text-[#7f848e]">
@@ -444,6 +451,7 @@ export function SettingsModal({
                         disabled={!clientId.trim()}
                         onClick={() => {
                           onSaveByosConfig({
+                            ...config,
                             mode,
                             gitlabUrl,
                             projectId,
@@ -456,7 +464,7 @@ export function SettingsModal({
                         className="inline-flex items-center gap-1 rounded-md bg-[#4078f2] px-2.5 py-1 font-semibold text-white hover:bg-[#3265d6] disabled:opacity-45 dark:bg-[#61afef] dark:text-[#21252b]"
                       >
                         <KeyRound className="h-3 w-3" aria-hidden="true" />
-                        <span>GitLab でログイン</span>
+                        <span>{providerMeta.label} でログイン</span>
                       </button>
                     )}
                   </div>
@@ -487,12 +495,12 @@ export function SettingsModal({
         <ConfirmDialog
           title={
             config.mode === 'byos'
-              ? 'GitLab 連携を解除してインポートしますか？'
+              ? `${providerMeta.label} 連携を解除してインポートしますか？`
               : 'データをインポートしますか？'
           }
           description={
             config.mode === 'byos'
-              ? 'インポートを実行すると GitLab 連携を解除してローカル保存モードへ切り替え、ブラウザ内のローカルデータをこのファイルの内容で上書きします。GitLab 上のデータは変更されません。'
+              ? `インポートを実行すると ${providerMeta.label} 連携を解除してローカル保存モードへ切り替え、ブラウザ内のローカルデータをこのファイルの内容で上書きします。${providerMeta.label} 上のデータは変更されません。`
               : pendingImport.kind === 'repository'
                 ? '現在のローカルワークスペースと付箋データをすべてこのバックアップの内容で上書きします。この操作は取り消せません。'
                 : `ワークスペース「${pendingImport.workspace.meta.name}」の内容をローカル保存領域へ取り込みます（同 ID のワークスペースがある場合は上書きされます）。`

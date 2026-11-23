@@ -1,11 +1,17 @@
 export {
   getByosSnapshotKey,
   getDefaultByosConfig,
+  getStorageProviderMeta,
   loadByosConfig,
   saveByosConfig,
+  type AuthMethod,
   type ByosConfig,
+  type RemoteProviderType,
   type StorageMode,
+  type StorageProviderMeta,
 } from './config'
+export { createAuthClient, type ByosAuthClient } from './authClient'
+export { createRemoteStorageProvider } from './providerFactory'
 export {
   clearAuthToken,
   computeCodeChallenge,
