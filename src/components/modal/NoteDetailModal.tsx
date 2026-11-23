@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   AlertTriangle,
-  Edit3,
-  Eye,
+  Check,
   Pin,
   RefreshCw,
   Tag as TagIcon,
@@ -11,7 +10,6 @@ import {
 } from 'lucide-react'
 import {
   countNoteChars,
-  findRelatedNotes,
   getExcludedNextNoteIds,
   getNoteSummary,
   processImageToWebp,
@@ -28,18 +26,20 @@ import {
   type Tag,
   type UpdateNoteInput,
 } from '../../types'
-import { MarkdownRenderer } from '../MarkdownRenderer'
 import { NOTE_COLORS, getNoteColorClass } from '../noteColors'
+import { ConfirmDialog } from './ConfirmDialog'
 import { NoteImageSection } from './NoteImageSection'
 import { NoteLinksSection } from './NoteLinksSection'
-import { NoteRelatedSection } from './NoteRelatedSection'
 
 type PendingAction =
+  | { type: 'create' }
+  | { type: 'save' }
+  | { type: 'delete' }
+
+type DiscardAction =
   | { type: 'close' }
   | { type: 'select'; note: Note }
   | { type: 'createNext'; parentNote: Note }
-  | { type: 'create' }
-  | { type: 'delete' }
 
 interface ConflictState {
   remoteNotes: Note[]
@@ -129,7 +129,6 @@ export function NoteDetailModal({
     currentRevision,
   )
 
-  const [isEditingBody, setIsEditingBody] = useState(isCreateMode)
   const [tagInput, setTagInput] = useState('')
   const [nextSearch, setNextSearch] = useState('')
   const [isSaving, setIsSaving] = useState(false)
@@ -139,6 +138,8 @@ export function NoteDetailModal({
   const [pasteTruncatedNotice, setPasteTruncatedNotice] = useState(false)
   const isPastingRef = useRef(false)
   const [conflictState, setConflictState] = useState<ConflictState | null>(null)
+  const [pendingDiscardAction, setPendingDiscardAction] =
+    useState<DiscardAction | null>(null)
   const previewUrl = useNoteImage(imageId, loadImageBlob)
 
   // 表示対象付箋（または新規作成モード・親ノート）が切り替わった際にフォーム状態と baseRevision を同期
@@ -150,7 +151,6 @@ export function NoteDetailModal({
       setNextNoteIds(note.next_note_ids)
       setTagNames(note.tags.map((t) => t.name))
       setImageId(note.image_id ?? null)
-      setIsEditingBody(false)
     } else {
       setContent('')
       setColor(parentNote?.color ?? 'default')
@@ -162,7 +162,6 @@ export function NoteDetailModal({
           : defaultTags.map((t) => t.name),
       )
       setImageId(null)
-      setIsEditingBody(true)
     }
     setBaseRevision(currentRevision)
     setTagInput('')
@@ -172,6 +171,7 @@ export function NoteDetailModal({
     setPasteTruncatedNotice(false)
     isPastingRef.current = false
     setConflictState(null)
+    setPendingDiscardAction(null)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [note?.id, isCreateMode, parentNote?.id])
 
@@ -179,7 +179,24 @@ export function NoteDetailModal({
   const isOverLimit = charCount > MAX_NOTE_CONTENT_LENGTH
 
   const isDirty = useMemo(() => {
-    if (!note) return false
+    if (!note) {
+      const origColor = parentNote?.color ?? 'default'
+      const origTags = parentNote
+        ? parentNote.tags.map((t) => t.name)
+        : defaultTags.map((t) => t.name)
+      const tagsChanged =
+        origTags.length !== tagNames.length ||
+        origTags.some((t, idx) => t !== tagNames[idx])
+
+      return (
+        content.length > 0 ||
+        color !== origColor ||
+        isPinned ||
+        imageId !== null ||
+        nextNoteIds.length > 0 ||
+        tagsChanged
+      )
+    }
     const origColor = note.color ?? 'default'
     const origTags = note.tags.map((t) => t.name)
     const tagsChanged =
@@ -197,7 +214,17 @@ export function NoteDetailModal({
       nextChanged ||
       tagsChanged
     )
-  }, [note, content, color, isPinned, imageId, nextNoteIds, tagNames])
+  }, [
+    note,
+    parentNote,
+    defaultTags,
+    content,
+    color,
+    isPinned,
+    imageId,
+    nextNoteIds,
+    tagNames,
+  ])
 
   const runPendingAction = useCallback(
     async (action: PendingAction, forceOverwrite = false) => {
@@ -279,7 +306,7 @@ export function NoteDetailModal({
         return
       }
 
-      // close / select / createNext（編集モードの Dirty チェック＆保存）
+      // save（編集モードの確定保存）
       if (note && isDirty) {
         if (countNoteChars(content) > MAX_NOTE_CONTENT_LENGTH) {
           setTxError(
@@ -311,12 +338,6 @@ export function NoteDetailModal({
             })
             return
           }
-          if (action.type === 'createNext') {
-            const updatedParent =
-              result.notes.find((n) => n.id === note.id) ?? action.parentNote
-            onStartCreateLinkedNote(updatedParent)
-            return
-          }
         } catch (e) {
           setTxError(
             e instanceof Error ? e.message : '変更の保存に失敗しました',
@@ -327,13 +348,7 @@ export function NoteDetailModal({
         }
       }
 
-      if (action.type === 'close') {
-        onClose()
-      } else if (action.type === 'select') {
-        onSelectNote(action.note)
-      } else if (action.type === 'createNext') {
-        onStartCreateLinkedNote(action.parentNote)
-      }
+      onClose()
     },
     [
       note,
@@ -342,12 +357,11 @@ export function NoteDetailModal({
       content,
       color,
       isPinned,
+      imageId,
       nextNoteIds,
       tagNames,
       baseRevision,
       onClose,
-      onSelectNote,
-      onStartCreateLinkedNote,
       onCommitCreate,
       onCommitCreateLinked,
       onCommitUpdate,
@@ -355,38 +369,60 @@ export function NoteDetailModal({
     ],
   )
 
+  const executeDiscardAction = useCallback(
+    (action: DiscardAction) => {
+      if (action.type === 'close') {
+        onClose()
+      } else if (action.type === 'select') {
+        onSelectNote(action.note)
+      } else if (action.type === 'createNext') {
+        onStartCreateLinkedNote(action.parentNote)
+      }
+    },
+    [onClose, onSelectNote, onStartCreateLinkedNote],
+  )
+
+  const attemptDiscardAction = useCallback(
+    (action: DiscardAction) => {
+      if (isSaving) return
+      if (!isDirty) {
+        executeDiscardAction(action)
+        return
+      }
+      setPendingDiscardAction(action)
+    },
+    [isSaving, isDirty, executeDiscardAction],
+  )
+
   const attemptClose = useCallback(() => {
-    if (isSaving) return
-    if (isCreateMode) {
-      onClose()
-      return
-    }
-    void runPendingAction({ type: 'close' })
-  }, [isSaving, isCreateMode, onClose, runPendingAction])
+    attemptDiscardAction({ type: 'close' })
+  }, [attemptDiscardAction])
 
   const attemptSelectNote = useCallback(
     (target: Note) => {
-      if (isSaving) return
-      void runPendingAction({ type: 'select', note: target })
+      attemptDiscardAction({ type: 'select', note: target })
     },
-    [isSaving, runPendingAction],
+    [attemptDiscardAction],
   )
 
   const attemptCreateNextNote = useCallback(() => {
-    if (isSaving || !note) return
-    void runPendingAction({ type: 'createNext', parentNote: note })
-  }, [isSaving, note, runPendingAction])
+    if (!note) return
+    attemptDiscardAction({ type: 'createNext', parentNote: note })
+  }, [note, attemptDiscardAction])
 
-  // Escapeキーで閉じる
+  // Escapeキーで閉じる（確認ダイアログ表示中はダイアログのみ閉じる）
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        attemptClose()
+      if (e.key !== 'Escape') return
+      if (pendingDiscardAction) {
+        if (!isSaving) setPendingDiscardAction(null)
+        return
       }
+      attemptClose()
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [attemptClose])
+  }, [pendingDiscardAction, isSaving, attemptClose])
 
   // 前後の連結付箋（編集モード時）
   const prevNotes = useMemo(
@@ -418,12 +454,6 @@ export function NoteDetailModal({
       return n.content.toLowerCase().includes(q)
     })
   }, [allNotes, excludedNextIds, nextNoteIds, nextSearch])
-
-  // 2ホップ関連付箋（編集モード時・最大10件）
-  const relatedNotes = useMemo(
-    () => (note ? findRelatedNotes(note, allNotes, 10) : []),
-    [note, allNotes],
-  )
 
   // タグオートコンプリート候補
   const tagSuggestions = useMemo(() => {
@@ -537,6 +567,11 @@ export function NoteDetailModal({
   const handleCreateSubmit = () => {
     if (isSaving) return
     void runPendingAction({ type: 'create' })
+  }
+
+  const handleSaveSubmit = () => {
+    if (isSaving) return
+    void runPendingAction({ type: 'save' })
   }
 
   const handleDelete = () => {
@@ -655,9 +690,19 @@ export function NoteDetailModal({
               )}
               <button
                 type="button"
+                disabled={isSaving || isOverLimit}
+                onClick={isCreateMode ? handleCreateSubmit : handleSaveSubmit}
+                title={isCreateMode ? '付箋を作成' : '変更を保存'}
+                aria-label={isCreateMode ? '付箋を作成' : '変更を保存'}
+                className="rounded-lg bg-[#4078f2] p-1.5 text-white shadow-xs transition-colors hover:bg-[#3265d6] disabled:opacity-45 dark:bg-[#61afef] dark:text-[#21252b] dark:hover:bg-[#74b9f2]"
+              >
+                <Check className="h-4 w-4" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
                 disabled={isSaving}
                 onClick={attemptClose}
-                title="閉じる"
+                title="破棄して閉じる"
                 aria-label="閉じる"
                 className="rounded-lg p-1.5 text-[#696c77] transition-colors hover:bg-black/8 hover:text-[#383a42] disabled:opacity-45 dark:text-[#9da5b4] dark:hover:bg-white/10 dark:hover:text-[#d7dae0]"
               >
@@ -728,92 +773,55 @@ export function NoteDetailModal({
 
           {/* ボディ＋メタデータ */}
           <div className="px-4 py-4 sm:px-6 sm:py-5">
-            {/* 本文（閲覧モード / 編集モード切替） */}
+            {/* 本文（編集専用） */}
             <div>
-              <div className="mb-1.5 flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-medium text-[#696c77] dark:text-[#7f848e]">
-                    本文（Markdown）
-                  </span>
-                  <span
-                    className={`text-xs font-medium ${
-                      isOverLimit
-                        ? 'text-rose-600 dark:text-[#e06c75]'
-                        : 'text-[#a0a1a7] dark:text-[#5c6370]'
-                    }`}
-                  >
-                    {charCount} / {MAX_NOTE_CONTENT_LENGTH}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setIsEditingBody((v) => !v)}
-                  className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-[#696c77] hover:bg-black/6 dark:text-[#9da5b4] dark:hover:bg-white/10"
+              <div className="mb-1.5 flex items-center gap-2">
+                <span className="text-xs font-medium text-[#696c77] dark:text-[#7f848e]">
+                  本文（Markdown）
+                </span>
+                <span
+                  className={`text-xs font-medium ${
+                    isOverLimit
+                      ? 'text-rose-600 dark:text-[#e06c75]'
+                      : 'text-[#a0a1a7] dark:text-[#5c6370]'
+                  }`}
                 >
-                  {isEditingBody ? (
-                    <>
-                      <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-                      プレビュー
-                    </>
-                  ) : (
-                    <>
-                      <Edit3 className="h-3.5 w-3.5" aria-hidden="true" />
-                      編集
-                    </>
-                  )}
-                </button>
+                  {charCount} / {MAX_NOTE_CONTENT_LENGTH}
+                </span>
               </div>
 
-              {isEditingBody ? (
-                <>
-                  <textarea
-                    value={content}
-                    onChange={(e) => handleContentChange(e.target.value)}
-                    onPaste={handleContentPaste}
-                    rows={6}
-                    autoFocus={isCreateMode}
-                    placeholder="Markdown で本文を入力（200文字以内）..."
-                    className="w-full resize-y rounded-xl border border-[#dbdbdc] bg-white/90 p-3 text-base leading-relaxed text-[#383a42] placeholder:text-[#a0a1a7] focus:border-[#4078f2] focus:ring-2 focus:ring-[#4078f2]/20 focus:outline-none md:text-sm dark:border-[#3e4451] dark:bg-[#21252b] dark:text-[#abb2bf] dark:placeholder:text-[#5c6370] dark:focus:border-[#61afef] dark:focus:ring-[#61afef]/20"
-                  />
-                  {pasteTruncatedNotice && (
-                    <div
-                      role="status"
-                      aria-live="polite"
-                      className="mt-2 flex items-start justify-between gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-[#6e5a33] dark:bg-[#3b3325] dark:text-[#e5c07b]"
-                    >
-                      <div className="flex items-start gap-2">
-                        <AlertTriangle
-                          className="mt-0.5 h-3.5 w-3.5 shrink-0"
-                          aria-hidden="true"
-                        />
-                        <span>
-                          200文字の上限を超えたため末尾が切り捨てられました（続きは次の付箋として連結作成できます）
-                        </span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => setPasteTruncatedNotice(false)}
-                        aria-label="通知を閉じる"
-                        className="shrink-0 rounded p-0.5 hover:bg-amber-200/50 dark:hover:bg-white/10"
-                      >
-                        <X className="h-3.5 w-3.5" aria-hidden="true" />
-                      </button>
-                    </div>
-                  )}
-                </>
-              ) : (
+              <textarea
+                value={content}
+                onChange={(e) => handleContentChange(e.target.value)}
+                onPaste={handleContentPaste}
+                rows={6}
+                autoFocus={isCreateMode}
+                placeholder="Markdown で本文を入力（200文字以内）..."
+                className="w-full resize-y rounded-xl border border-[#dbdbdc] bg-white/90 p-3 text-base leading-relaxed text-[#383a42] placeholder:text-[#a0a1a7] focus:border-[#4078f2] focus:ring-2 focus:ring-[#4078f2]/20 focus:outline-none md:text-sm dark:border-[#3e4451] dark:bg-[#21252b] dark:text-[#abb2bf] dark:placeholder:text-[#5c6370] dark:focus:border-[#61afef] dark:focus:ring-[#61afef]/20"
+              />
+              {pasteTruncatedNotice && (
                 <div
-                  onClick={() => setIsEditingBody(true)}
-                  title="クリックして編集"
-                  className="markdown-body min-h-[100px] cursor-text rounded-xl border border-black/8 bg-white/90 p-3.5 text-[#383a42] transition-colors hover:border-black/20 dark:border-white/10 dark:bg-[#21252b] dark:text-[#abb2bf] dark:hover:border-white/20"
+                  role="status"
+                  aria-live="polite"
+                  className="mt-2 flex items-start justify-between gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-[#6e5a33] dark:bg-[#3b3325] dark:text-[#e5c07b]"
                 >
-                  {content ? (
-                    <MarkdownRenderer content={content} />
-                  ) : (
-                    <span className="text-sm text-[#a0a1a7] dark:text-[#5c6370]">
-                      本文なし（クリックして入力）
+                  <div className="flex items-start gap-2">
+                    <AlertTriangle
+                      className="mt-0.5 h-3.5 w-3.5 shrink-0"
+                      aria-hidden="true"
+                    />
+                    <span>
+                      200文字の上限を超えたため末尾が切り捨てられました（続きは次の付箋として連結作成できます）
                     </span>
-                  )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setPasteTruncatedNotice(false)}
+                    aria-label="通知を閉じる"
+                    className="shrink-0 rounded p-0.5 hover:bg-amber-200/50 dark:hover:bg-white/10"
+                  >
+                    <X className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
                 </div>
               )}
             </div>
@@ -898,55 +906,43 @@ export function NoteDetailModal({
                 onAttachFile={handleAttachImageFile}
                 onRemoveImage={() => setImageId(null)}
               />
-            </div>
 
-            {/* 新規作成モードの確定ボタン */}
-            {isCreateMode && (
-              <div className="mt-6 flex items-center justify-end gap-2 border-t border-black/10 pt-4 dark:border-white/10">
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="rounded-lg px-4 py-2 text-xs font-medium text-[#696c77] hover:bg-black/6 dark:text-[#9da5b4] dark:hover:bg-white/10"
-                >
-                  キャンセル
-                </button>
-                <button
-                  type="button"
-                  disabled={isSaving || isOverLimit}
-                  onClick={handleCreateSubmit}
-                  className="rounded-lg bg-[#4078f2] px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-[#3265d6] disabled:opacity-50 dark:bg-[#61afef] dark:text-[#21252b] dark:hover:bg-[#74b9f2]"
-                >
-                  {isSaving ? '作成中...' : '付箋を作成'}
-                </button>
-              </div>
-            )}
+              {/* モーダル枠内: つながる付箋セクション（編集時のみ） */}
+              {!isCreateMode && (
+                <div className="border-t border-black/10 pt-4 dark:border-white/10">
+                  <NoteLinksSection
+                    prevNotes={prevNotes}
+                    nextNotes={nextNotes}
+                    nextCandidates={nextCandidates}
+                    nextSearch={nextSearch}
+                    isSaving={isSaving}
+                    onNextSearchChange={setNextSearch}
+                    onSelectNote={attemptSelectNote}
+                    onCreateNextNote={attemptCreateNextNote}
+                    onAddNextNote={handleAddNextNote}
+                    onRemoveNextNote={handleRemoveNextNote}
+                  />
+                </div>
+              )}
+            </div>
           </div>
         </div>
-
-        {/* モーダル枠外: つながる付箋セクション（関連する付箋の上） */}
-        {!isCreateMode && (
-          <NoteLinksSection
-            prevNotes={prevNotes}
-            nextNotes={nextNotes}
-            nextCandidates={nextCandidates}
-            nextSearch={nextSearch}
-            isSaving={isSaving}
-            onNextSearchChange={setNextSearch}
-            onSelectNote={attemptSelectNote}
-            onCreateNextNote={attemptCreateNextNote}
-            onAddNextNote={handleAddNextNote}
-            onRemoveNextNote={handleRemoveNextNote}
-          />
-        )}
-
-        {/* モーダル枠外: 2ホップ関連付箋エリア（位置・幅はそのまま、余白クリックは背景へ伝播して閉じる） */}
-        {!isCreateMode && (
-          <NoteRelatedSection
-            relatedNotes={relatedNotes}
-            onSelectNote={attemptSelectNote}
-          />
-        )}
       </div>
+
+      {pendingDiscardAction && (
+        <ConfirmDialog
+          title="変更を破棄しますか？"
+          description="保存されていない変更があります。このまま閉じると変更内容は失われます。"
+          confirmLabel="破棄して閉じる"
+          cancelLabel="編集に戻る"
+          onConfirm={() => {
+            const action = pendingDiscardAction
+            setPendingDiscardAction(null)
+            executeDiscardAction(action)
+          }}
+          onCancel={() => setPendingDiscardAction(null)}
+        />
+      )}
     </div>
   )
 }

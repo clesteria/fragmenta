@@ -35,6 +35,11 @@ const NoteDetailModal = lazy(() =>
     default: m.NoteDetailModal,
   })),
 )
+const NoteChainFocusModal = lazy(() =>
+  import('./components/modal/NoteChainFocusModal').then((m) => ({
+    default: m.NoteChainFocusModal,
+  })),
+)
 const NoteSortOrderModal = lazy(() =>
   import('./components/modal/NoteSortOrderModal').then((m) => ({
     default: m.NoteSortOrderModal,
@@ -89,6 +94,7 @@ function getDateStamp(): string {
 type ModalState =
   | { mode: 'create'; parentNote?: Note }
   | { mode: 'edit'; noteId: string }
+  | { mode: 'focus'; noteId: string }
   | null
 
 const POLLING_INTERVAL_MS = 30_000
@@ -650,10 +656,18 @@ export function App() {
     return notes.find((n) => n.id === modalState.noteId) ?? null
   }, [notes, modalState])
 
+  const activeFocusNote = useMemo(() => {
+    if (modalState?.mode !== 'focus') return null
+    return notes.find((n) => n.id === modalState.noteId) ?? null
+  }, [notes, modalState])
+
   const isModalOpen =
     !isReadOnly &&
     (modalState?.mode === 'create' ||
       (modalState?.mode === 'edit' && activeNote !== null))
+
+  const isFocusModalOpen =
+    !isReadOnly && modalState?.mode === 'focus' && activeFocusNote !== null
 
   const visibleNoteIds = useMemo(
     () => chains.map((c) => c[0].id),
@@ -872,8 +886,16 @@ export function App() {
                 if (isSelectionMode) {
                   handleToggleNoteSelection(note.id)
                 } else {
-                  setModalState({ mode: 'edit', noteId: note.id })
+                  setModalState({ mode: 'focus', noteId: note.id })
                 }
+              }}
+              onEditNote={(note) => {
+                if (isReadOnly) return
+                setModalState({ mode: 'edit', noteId: note.id })
+              }}
+              onTogglePinNote={(note) => {
+                if (isReadOnly) return
+                void bulkUpdatePinned([note.id], !note.is_pinned)
               }}
               onTagClick={selectTag}
               loadImageBlob={getImageBlob}
@@ -948,6 +970,29 @@ export function App() {
       </main>
 
       <Suspense fallback={null}>
+        {/* 付箋クリック時: 連結フォーカスビュー */}
+        {isFocusModalOpen && activeFocusNote && (
+          <NoteChainFocusModal
+            note={activeFocusNote}
+            allNotes={notes}
+            loadImageBlob={getImageBlob}
+            isReadOnly={isReadOnly}
+            onClose={() => setModalState(null)}
+            onSelectNote={(target) =>
+              setModalState({ mode: 'focus', noteId: target.id })
+            }
+            onEditNote={(target) =>
+              setModalState({ mode: 'edit', noteId: target.id })
+            }
+            onTogglePinNote={(target) => {
+              if (isReadOnly) return
+              void bulkUpdatePinned([target.id], !target.is_pinned)
+            }}
+            onTagClick={selectTag}
+            onImageClick={(imageId) => setLightboxImageId(imageId)}
+          />
+        )}
+
         {/* 付箋作成・詳細編集モーダル */}
         {isModalOpen && (
         <NoteDetailModal
