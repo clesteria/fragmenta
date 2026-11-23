@@ -216,22 +216,16 @@ export function Sidebar({
                       ? '未同期の変更を GitLab へ保存'
                       : '最新の状態に更新'
                   }
-                  className={`relative rounded p-1 hover:bg-black/6 disabled:opacity-45 dark:hover:bg-white/10 ${
+                  className={`rounded p-1 transition-colors disabled:opacity-45 ${
                     isAuthenticated && hasPendingChanges
-                      ? 'text-[#c18401] dark:text-[#e5c07b]'
-                      : ''
+                      ? 'bg-[#c18401] text-white shadow-xs hover:bg-[#a67000] dark:bg-[#e5c07b] dark:text-[#21252b] dark:hover:bg-[#ebd09a]'
+                      : 'hover:bg-black/6 dark:hover:bg-white/10'
                   }`}
                 >
                   <RefreshCw
                     className={`h-3.5 w-3.5 ${isSyncing ? 'animate-spin' : ''}`}
                     aria-hidden="true"
                   />
-                  {isAuthenticated && hasPendingChanges && !isSyncing && (
-                    <span
-                      aria-hidden="true"
-                      className="absolute top-0.5 right-0.5 h-1.5 w-1.5 rounded-full bg-[#c18401] dark:bg-[#e5c07b]"
-                    />
-                  )}
                 </button>
               )}
               <button
@@ -248,21 +242,6 @@ export function Sidebar({
               </button>
             </div>
           </div>
-
-          {storageMode === 'byos' && isAuthenticated && hasPendingChanges && (
-            <button
-              type="button"
-              disabled={isSyncing}
-              onClick={onSyncNow}
-              className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-[#c18401] px-2.5 py-1.5 text-[11px] font-semibold text-white shadow-xs transition-colors hover:bg-[#a67000] disabled:opacity-50 dark:bg-[#e5c07b] dark:text-[#21252b] dark:hover:bg-[#ebd09a]"
-            >
-              <RefreshCw
-                className={`h-3 w-3 ${isSyncing ? 'animate-spin' : ''}`}
-                aria-hidden="true"
-              />
-              <span>{isSyncing ? '同期中...' : '変更を GitLab へ保存'}</span>
-            </button>
-          )}
 
           {storageMode === 'byos' && !isAuthenticated && (
             <div>
