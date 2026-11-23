@@ -66,6 +66,7 @@ export function NoteCard({
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.stopPropagation()
+        e.stopImmediatePropagation()
         setIsMenuOpen(false)
       }
     }
