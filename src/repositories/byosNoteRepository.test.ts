@@ -498,4 +498,167 @@ describe('ByosNoteRepository (ローカル蓄積＋まとめ同期)', () => {
     expect(repo.hasPendingChanges()).toBe(false)
     expect((await repo.getAllNotes())[0].content).toBe('リモート原本')
   })
+
+  it('ローカル変更破棄時（acceptRemoteSnapshot / discardPendingChanges）に未同期画像がクリーンアップされる', async () => {
+    const store = new InMemorySnapshotStore()
+    const imageStore = new InMemoryImageStore()
+    const remote = new MockRemoteStorageProvider(
+      [
+        {
+          id: 'n1',
+          user_id: 'u1',
+          content: 'リモート原本',
+          color: null,
+          is_pinned: false,
+          image_id: 'img-remote',
+          next_note_ids: [],
+          tags: [],
+          created_at: '2026-01-01T00:00:00.000Z',
+          updated_at: '2026-01-01T00:00:00.000Z',
+        },
+      ],
+      'rev-1',
+    )
+    const repo = new ByosNoteRepository({
+      snapshotKey: 'img-cleanup-test',
+      snapshotStore: store,
+      remoteProvider: remote,
+      getToken: async () => 'token-1',
+      workspaceId: 'ws-1',
+      imageStore,
+    })
+
+    await repo.syncFromRemote(true)
+    await imageStore.save('img-remote', new Blob(['r'], { type: 'image/webp' }))
+    await imageStore.save('img-other-ws', new Blob(['o'], { type: 'image/webp' }))
+
+    // ローカルで未同期画像を作成して別ノートに添付
+    await imageStore.save('img-local-only', new Blob(['l'], { type: 'image/webp' }))
+    await repo.createNote({ content: 'ローカル新規', image_id: 'img-local-only' })
+
+    // 1. discardPendingChanges で破棄すると img-local-only だけ削除され、img-remote / img-other-ws は残る
+    await repo.discardPendingChanges()
+    expect(await imageStore.get('img-local-only')).toBeNull()
+    expect(await imageStore.get('img-remote')).not.toBeNull()
+    expect(await imageStore.get('img-other-ws')).not.toBeNull()
+
+    // 2. コンフリクト解決の acceptRemoteSnapshot でも同様に未同期画像が削除される
+    await imageStore.save('img-conflict-local', new Blob(['c'], { type: 'image/webp' }))
+    await repo.createNote({ content: '競合ローカル', image_id: 'img-conflict-local' })
+    await repo.acceptRemoteSnapshot(
+      [
+        {
+          id: 'n1',
+          user_id: 'u1',
+          content: 'リモート最新',
+          color: null,
+          is_pinned: false,
+          image_id: 'img-remote',
+          next_note_ids: [],
+          tags: [],
+          created_at: '2026-01-01T00:00:00.000Z',
+          updated_at: '2026-01-02T00:00:00.000Z',
+        },
+      ],
+      'rev-2',
+    )
+    expect(await imageStore.get('img-conflict-local')).toBeNull()
+    expect(await imageStore.get('img-remote')).not.toBeNull()
+    expect(await imageStore.get('img-other-ws')).not.toBeNull()
+  })
+
+  it('強制上書き時はリモート最新データの画像参照を基準に差分を計算し、削除済み画像の delete を送らない', async () => {
+    const store = new InMemorySnapshotStore()
+    const imageStore = new InMemoryImageStore()
+    const remote = new MockRemoteStorageProvider(
+      [
+        {
+          id: 'n1',
+          user_id: 'u1',
+          content: '画像1付き',
+          color: null,
+          is_pinned: false,
+          image_id: 'img-already-deleted-remotely',
+          next_note_ids: [],
+          tags: [],
+          created_at: '2026-01-01T00:00:00.000Z',
+          updated_at: '2026-01-01T00:00:00.000Z',
+        },
+        {
+          id: 'n2',
+          user_id: 'u1',
+          content: '画像2付き',
+          color: null,
+          is_pinned: false,
+          image_id: 'img-keep-local',
+          next_note_ids: [],
+          tags: [],
+          created_at: '2026-01-01T00:00:00.000Z',
+          updated_at: '2026-01-01T00:00:00.000Z',
+        },
+      ],
+      'rev-1',
+    )
+    const repo = new ByosNoteRepository({
+      snapshotKey: 'force-img-test',
+      snapshotStore: store,
+      remoteProvider: remote,
+      getToken: async () => 'token-1',
+      workspaceId: 'ws-1',
+      imageStore,
+    })
+
+    await repo.syncFromRemote(true)
+    await imageStore.save('img-keep-local', new Blob(['k'], { type: 'image/webp' }))
+
+    // ローカルでは n1 の画像を削除（n2 の img-keep-local は維持）
+    await repo.updateNote('n1', { image_id: null })
+
+    // 一方リモートでは他端末が両方の画像を削除し、新しい img-remote-added を追加して rev-2 になっていたとする
+    remote.revision = 'rev-2'
+    remote.notes = [
+      {
+        id: 'n1',
+        user_id: 'u1',
+        content: '他端末更新',
+        color: null,
+        is_pinned: false,
+        image_id: 'img-remote-added',
+        next_note_ids: [],
+        tags: [],
+        created_at: '2026-01-01T00:00:00.000Z',
+        updated_at: '2026-01-02T00:00:00.000Z',
+      },
+    ]
+
+    const res = await repo.pushPendingChanges({ forceOverwrite: true })
+    expect(res.status).toBe('committed')
+
+    // すでにリモートから消えている img-already-deleted-remotely に対して delete は送られない
+    expect(
+      remote.lastCommitActions.some(
+        (a) =>
+          a.action === 'delete' &&
+          a.filePath === 'images/ws-1/img-already-deleted-remotely.webp',
+      ),
+    ).toBe(false)
+
+    // リモートで削除されていたがローカルで保持している img-keep-local は create で再アップロードされる
+    expect(
+      remote.lastCommitActions.some(
+        (a) =>
+          a.action === 'create' &&
+          a.filePath === 'images/ws-1/img-keep-local.webp',
+      ),
+    ).toBe(true)
+
+    // リモートのみに追加されていた img-remote-added は上書きにより delete される
+    expect(
+      remote.lastCommitActions.some(
+        (a) =>
+          a.action === 'delete' &&
+          a.filePath === 'images/ws-1/img-remote-added.webp',
+      ),
+    ).toBe(true)
+  })
 })
