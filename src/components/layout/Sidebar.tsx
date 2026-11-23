@@ -1,8 +1,6 @@
 import {
   Download,
   ExternalLink,
-  FolderX,
-  Layers,
   LogIn,
   LogOut,
   PanelLeftClose,
@@ -23,7 +21,6 @@ import { SidebarWorkspaceSection } from './SidebarWorkspaceSection'
 interface SidebarProps {
   totalNotesCount: number
   untaggedCount: number
-  selectedTagIds: string[]
   untaggedOnly: boolean
   tagFacets: TagFacet[]
   searchQuery: string
@@ -41,7 +38,6 @@ interface SidebarProps {
   onCloseMobile?: () => void
   onToggleCollapse: () => void
   onSearchChange: (query: string) => void
-  onSelectAll: () => void
   onSelectUntagged: () => void
   onSelectTag: (tagId: string) => void
   onPinTags: (tagNames: string[], pinned: boolean) => Promise<void>
@@ -62,7 +58,6 @@ const APP_SUBTITLE = import.meta.env.VITE_APP_SUBTITLE || '付箋型ナレッジ
 export function Sidebar({
   totalNotesCount,
   untaggedCount,
-  selectedTagIds,
   untaggedOnly,
   tagFacets,
   searchQuery,
@@ -80,7 +75,6 @@ export function Sidebar({
   onCloseMobile,
   onToggleCollapse,
   onSearchChange,
-  onSelectAll,
   onSelectUntagged,
   onSelectTag,
   onPinTags,
@@ -94,13 +88,7 @@ export function Sidebar({
   onLogin,
   onLogout,
 }: SidebarProps) {
-  const isAllActive = !untaggedOnly && selectedTagIds.length === 0
   const commitUrl = buildCommitUrl(__APP_REPO_URL__, __APP_COMMIT_HASH__)
-
-  const handleSelectAll = () => {
-    onSelectAll()
-    onCloseMobile?.()
-  }
 
   const handleSelectUntagged = () => {
     onSelectUntagged()
@@ -249,50 +237,13 @@ export function Sidebar({
         </div>
       </div>
 
-      {/* 固定フィルタ */}
-      <div className="space-y-1 px-2">
-        <button
-          type="button"
-          onClick={handleSelectAll}
-          className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
-            isAllActive
-              ? 'bg-[#e2e8f8] text-[#2850a7] dark:bg-[#2c313c] dark:text-[#e5c07b]'
-              : 'text-[#383a42] hover:bg-black/5 dark:text-[#abb2bf] dark:hover:bg-[#2c313c]/70'
-          }`}
-        >
-          <span className="flex items-center gap-2">
-            <Layers className="h-4 w-4" aria-hidden="true" />
-            すべての付箋
-          </span>
-          <span className="rounded-full bg-black/7 px-2 py-0.5 text-xs font-semibold text-[#696c77] dark:bg-white/8 dark:text-[#9da5b4]">
-            {totalNotesCount}
-          </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={handleSelectUntagged}
-          className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
-            untaggedOnly
-              ? 'bg-[#e2e8f8] text-[#2850a7] dark:bg-[#2c313c] dark:text-[#e5c07b]'
-              : 'text-[#383a42] hover:bg-black/5 dark:text-[#abb2bf] dark:hover:bg-[#2c313c]/70'
-          }`}
-        >
-          <span className="flex items-center gap-2">
-            <FolderX className="h-4 w-4" aria-hidden="true" />
-            未分類（タグなし）
-          </span>
-          <span className="rounded-full bg-black/7 px-2 py-0.5 text-xs font-semibold text-[#696c77] dark:bg-white/8 dark:text-[#9da5b4]">
-            {untaggedCount}
-          </span>
-        </button>
-      </div>
-
       {/* 動的タグリスト */}
       <SidebarTagList
         tagFacets={tagFacets}
+        untaggedCount={untaggedCount}
         untaggedOnly={untaggedOnly}
         isReadOnly={isReadOnly}
+        onSelectUntagged={handleSelectUntagged}
         onSelectTag={handleSelectTag}
         onPinTags={onPinTags}
         onMovePinnedTag={onMovePinnedTag}

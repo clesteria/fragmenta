@@ -3,6 +3,8 @@ import {
   ArrowDown,
   ArrowUp,
   Check,
+  FolderX,
+  ListChecks,
   Pin,
   PinOff,
   Tag as TagIcon,
@@ -13,8 +15,10 @@ import { ConfirmDialog } from '../modal/ConfirmDialog'
 
 interface SidebarTagListProps {
   tagFacets: TagFacet[]
+  untaggedCount: number
   untaggedOnly: boolean
   isReadOnly: boolean
+  onSelectUntagged: () => void
   onSelectTag: (tagId: string) => void
   onPinTags: (tagNames: string[], pinned: boolean) => Promise<void>
   onMovePinnedTag: (tagName: string, direction: 'up' | 'down') => Promise<void>
@@ -26,8 +30,10 @@ interface SidebarTagListProps {
  */
 export function SidebarTagList({
   tagFacets,
+  untaggedCount,
   untaggedOnly,
   isReadOnly,
+  onSelectUntagged,
   onSelectTag,
   onPinTags,
   onMovePinnedTag,
@@ -80,10 +86,10 @@ export function SidebarTagList({
 
   return (
     <>
-      <div className="mt-4 flex min-h-0 flex-1 flex-col">
+      <div className="mt-2 flex min-h-0 flex-1 flex-col">
         <div className="flex items-center justify-between px-4 pb-1.5">
           <span className="text-xs font-semibold tracking-wider text-[#696c77] uppercase dark:text-[#7f848e]">
-            共起タグで絞り込み
+            タグ
           </span>
           {!isReadOnly && tagFacets.length > 0 && (
             <button
@@ -92,13 +98,15 @@ export function SidebarTagList({
                 setIsManagingTags((v) => !v)
                 setSelectedManageTagNames([])
               }}
-              className={`rounded px-1.5 py-0.5 text-[11px] font-medium transition-colors ${
+              title={isManagingTags ? 'タグ整理を完了' : 'タグを整理'}
+              aria-label={isManagingTags ? 'タグ整理を完了' : 'タグを整理'}
+              className={`inline-flex items-center gap-1 rounded-md p-1 transition-colors ${
                 isManagingTags
                   ? 'bg-[#4078f2] text-white dark:bg-[#61afef] dark:text-[#21252b]'
                   : 'text-[#696c77] hover:bg-black/6 hover:text-[#383a42] dark:text-[#9da5b4] dark:hover:bg-[#2c313c] dark:hover:text-[#d7dae0]'
               }`}
             >
-              {isManagingTags ? '完了' : '整理'}
+              <ListChecks className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
           )}
         </div>
@@ -153,6 +161,28 @@ export function SidebarTagList({
         )}
 
         <div className="flex-1 space-y-0.5 overflow-y-auto px-2 pb-4">
+          {!isManagingTags && (
+            <div className="mb-1.5 border-b border-[#dbdbdc]/70 pb-1.5 dark:border-[#3e4451]/70">
+              <button
+                type="button"
+                onClick={onSelectUntagged}
+                className={`flex w-full items-center justify-between rounded-lg px-3 py-1 text-sm transition-colors ${
+                  untaggedOnly
+                    ? 'bg-[#e2e8f8] font-medium text-[#2850a7] dark:bg-[#2c313c] dark:text-[#e5c07b]'
+                    : 'text-[#696c77] hover:bg-black/5 hover:text-[#383a42] dark:text-[#9da5b4] dark:hover:bg-[#2c313c]/70 dark:hover:text-[#abb2bf]'
+                }`}
+              >
+                <span className="flex items-center gap-2 truncate">
+                  <FolderX className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span className="truncate">未分類</span>
+                </span>
+                <span className="ml-1 shrink-0 rounded-full bg-white px-2 py-0.5 text-xs font-medium text-[#696c77] shadow-2xs dark:bg-[#2c313c] dark:text-[#9da5b4]">
+                  {untaggedCount}
+                </span>
+              </button>
+            </div>
+          )}
+
           {tagFacets.length === 0 ? (
             <p className="px-3 py-2 text-xs text-[#a0a1a7] dark:text-[#5c6370]">
               {untaggedOnly

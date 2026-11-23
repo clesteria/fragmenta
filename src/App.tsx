@@ -210,7 +210,6 @@ export function App() {
     normalChains,
     tagFacets,
     selectedTags,
-    selectedTagIds,
     untaggedOnly,
     untaggedCount,
     searchQuery,
@@ -468,7 +467,6 @@ export function App() {
       <Sidebar
         totalNotesCount={notes.length}
         untaggedCount={untaggedCount}
-        selectedTagIds={selectedTagIds}
         untaggedOnly={untaggedOnly}
         tagFacets={tagFacets}
         searchQuery={searchQuery}
@@ -486,7 +484,6 @@ export function App() {
         onCloseMobile={() => setIsMobileSidebarOpen(false)}
         onToggleCollapse={() => setIsSidebarCollapsed((prev) => !prev)}
         onSearchChange={setSearchQuery}
-        onSelectAll={clearFilters}
         onSelectUntagged={selectUntagged}
         onSelectTag={selectTag}
         onPinTags={pinTags}
