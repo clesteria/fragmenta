@@ -4,7 +4,6 @@ import {
   PanelLeftOpen,
   Plus,
   RefreshCw,
-  Search,
   Settings,
   StickyNote,
   X,
@@ -18,7 +17,6 @@ interface SidebarProps {
   untaggedCount: number
   untaggedOnly: boolean
   tagFacets: TagFacet[]
-  searchQuery: string
   isCollapsed: boolean
   isMobileOpen?: boolean
   storageMode: StorageMode
@@ -32,7 +30,6 @@ interface SidebarProps {
   onOpenWorkspaceModal: () => void
   onCloseMobile?: () => void
   onToggleCollapse: () => void
-  onSearchChange: (query: string) => void
   onSelectUntagged: () => void
   onSelectTag: (tagId: string) => void
   onPinTags: (tagNames: string[], pinned: boolean) => Promise<void>
@@ -51,7 +48,6 @@ export function Sidebar({
   untaggedCount,
   untaggedOnly,
   tagFacets,
-  searchQuery,
   isCollapsed,
   isMobileOpen = false,
   storageMode,
@@ -65,7 +61,6 @@ export function Sidebar({
   onOpenWorkspaceModal,
   onCloseMobile,
   onToggleCollapse,
-  onSearchChange,
   onSelectUntagged,
   onSelectTag,
   onPinTags,
@@ -188,9 +183,9 @@ export function Sidebar({
           onCloseMobile={onCloseMobile}
         />
 
-        {/* 新規付箋作成ボタン + キーワード検索 */}
-        <div className="space-y-2.5 p-3">
-          {!isReadOnly && (
+        {/* 新規付箋作成ボタン */}
+        {!isReadOnly && (
+          <div className="p-3">
             <button
               type="button"
               onClick={handleOpenCreateModal}
@@ -199,29 +194,8 @@ export function Sidebar({
               <Plus className="h-4 w-4" aria-hidden="true" />
               <span>新しい付箋を作成</span>
             </button>
-          )}
-
-        <div className="relative">
-          <Search className="pointer-events-none absolute top-1/2 left-2.5 h-4 w-4 -translate-y-1/2 text-[#a0a1a7] dark:text-[#5c6370]" aria-hidden="true" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="キーワード検索..."
-            className="w-full rounded-lg border border-[#dbdbdc] bg-white py-1.5 pr-8 pl-8 text-sm text-[#383a42] placeholder:text-[#a0a1a7] focus:border-[#4078f2] focus:ring-2 focus:ring-[#4078f2]/20 focus:outline-none dark:border-[#3e4451] dark:bg-[#282c34] dark:text-[#abb2bf] dark:placeholder:text-[#5c6370] dark:focus:border-[#61afef] dark:focus:ring-[#61afef]/20"
-          />
-          {searchQuery && (
-            <button
-              type="button"
-              onClick={() => onSearchChange('')}
-              aria-label="検索をクリア"
-              className="absolute top-1/2 right-2 -translate-y-1/2 rounded p-0.5 text-[#696c77] hover:bg-black/5 hover:text-[#383a42] dark:text-[#7f848e] dark:hover:bg-white/10 dark:hover:text-[#d7dae0]"
-            >
-              <X className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
-          )}
-        </div>
-      </div>
+          </div>
+        )}
 
       {/* 動的タグリスト */}
       <SidebarTagList

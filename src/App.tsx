@@ -467,7 +467,6 @@ export function App() {
         untaggedCount={untaggedCount}
         untaggedOnly={untaggedOnly}
         tagFacets={tagFacets}
-        searchQuery={searchQuery}
         isCollapsed={isSidebarCollapsed}
         isMobileOpen={isMobileSidebarOpen}
         storageMode={byosConfig.mode}
@@ -481,7 +480,6 @@ export function App() {
         onOpenWorkspaceModal={() => setIsWorkspaceModalOpen(true)}
         onCloseMobile={() => setIsMobileSidebarOpen(false)}
         onToggleCollapse={() => setIsSidebarCollapsed((prev) => !prev)}
-        onSearchChange={setSearchQuery}
         onSelectUntagged={selectUntagged}
         onSelectTag={selectTag}
         onPinTags={pinTags}
@@ -498,6 +496,8 @@ export function App() {
         <BreadcrumbBar
           selectedTags={selectedTags}
           untaggedOnly={untaggedOnly}
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
           isReadOnly={isReadOnly}
           isSelectionMode={isSelectionMode}
           selectedCount={selectedNoteIds.length}
