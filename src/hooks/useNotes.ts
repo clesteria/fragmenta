@@ -216,25 +216,20 @@ export function useNotes(
     [repository],
   )
 
-  const commitCreateNote = useCallback(
+  const runNoteTransaction = useCallback(
     async (
-      input: CreateNoteInput,
-      baseRevision: string | null,
-      options?: { forceOverwrite?: boolean },
+      byosAction: (repo: ByosNoteRepository) => Promise<TransactionResult>,
+      localAction: () => Promise<void>,
     ): Promise<TransactionResult> => {
       if (repository instanceof ByosNoteRepository) {
-        const { result } = await repository.commitCreateNote(
-          input,
-          baseRevision,
-          options,
-        )
+        const result = await byosAction(repository)
         if (result.status === 'committed') {
           applyCommittedResult(result)
         }
         return result
       }
 
-      await repository.createNote(input)
+      await localAction()
       const [loadedNotes, loadedTags, loadedTagConfigs] = await Promise.all([
         repository.getAllNotes(),
         repository.getAllTags(),
@@ -253,131 +248,90 @@ export function useNotes(
     [repository, applyCommittedResult],
   )
 
+  const commitCreateNote = useCallback(
+    (
+      input: CreateNoteInput,
+      baseRevision: string | null,
+      options?: { forceOverwrite?: boolean },
+    ): Promise<TransactionResult> =>
+      runNoteTransaction(
+        async (repo) => {
+          const { result } = await repo.commitCreateNote(
+            input,
+            baseRevision,
+            options,
+          )
+          return result
+        },
+        async () => {
+          await repository.createNote(input)
+        },
+      ),
+    [repository, runNoteTransaction],
+  )
+
   const commitCreateLinkedNote = useCallback(
-    async (
+    (
       parentId: string,
       input: CreateNoteInput,
       baseRevision: string | null,
       options?: { forceOverwrite?: boolean },
-    ): Promise<TransactionResult> => {
-      if (repository instanceof ByosNoteRepository) {
-        const { result } = await repository.commitCreateLinkedNote(
-          parentId,
-          input,
-          baseRevision,
-          options,
-        )
-        if (result.status === 'committed') {
-          applyCommittedResult(result)
-        }
-        return result
-      }
-
-      if (repository instanceof LocalNoteRepository) {
-        await repository.createLinkedNote(parentId, input)
-      } else {
-        const created = await repository.createNote(input)
-        const all = await repository.getAllNotes()
-        const parent = all.find((n) => n.id === parentId)
-        if (parent) {
-          await repository.updateNote(parentId, {
-            next_note_ids: [...parent.next_note_ids, created.id],
-          })
-        }
-      }
-
-      const [loadedNotes, loadedTags, loadedTagConfigs] = await Promise.all([
-        repository.getAllNotes(),
-        repository.getAllTags(),
-        repository.getTagConfigs(),
-      ])
-      setNotes(loadedNotes)
-      setTags(loadedTags)
-      setTagConfigs(loadedTagConfigs)
-      return {
-        status: 'committed',
-        notes: loadedNotes,
-        tags: loadedTags,
-        revision: null,
-      }
-    },
-    [repository, applyCommittedResult],
+    ): Promise<TransactionResult> =>
+      runNoteTransaction(
+        async (repo) => {
+          const { result } = await repo.commitCreateLinkedNote(
+            parentId,
+            input,
+            baseRevision,
+            options,
+          )
+          return result
+        },
+        async () => {
+          if (repository instanceof LocalNoteRepository) {
+            await repository.createLinkedNote(parentId, input)
+          } else {
+            const created = await repository.createNote(input)
+            const all = await repository.getAllNotes()
+            const parent = all.find((n) => n.id === parentId)
+            if (parent) {
+              await repository.updateNote(parentId, {
+                next_note_ids: [...parent.next_note_ids, created.id],
+              })
+            }
+          }
+        },
+      ),
+    [repository, runNoteTransaction],
   )
 
   const commitUpdateNote = useCallback(
-    async (
+    (
       id: string,
       input: UpdateNoteInput,
       baseRevision: string | null,
       options?: { forceOverwrite?: boolean },
-    ): Promise<TransactionResult> => {
-      if (repository instanceof ByosNoteRepository) {
-        const result = await repository.commitUpdateNote(
-          id,
-          input,
-          baseRevision,
-          options,
-        )
-        if (result.status === 'committed') {
-          applyCommittedResult(result)
-        }
-        return result
-      }
-
-      await repository.updateNote(id, input)
-      const [loadedNotes, loadedTags, loadedTagConfigs] = await Promise.all([
-        repository.getAllNotes(),
-        repository.getAllTags(),
-        repository.getTagConfigs(),
-      ])
-      setNotes(loadedNotes)
-      setTags(loadedTags)
-      setTagConfigs(loadedTagConfigs)
-      return {
-        status: 'committed',
-        notes: loadedNotes,
-        tags: loadedTags,
-        revision: null,
-      }
-    },
-    [repository, applyCommittedResult],
+    ): Promise<TransactionResult> =>
+      runNoteTransaction(
+        (repo) => repo.commitUpdateNote(id, input, baseRevision, options),
+        async () => {
+          await repository.updateNote(id, input)
+        },
+      ),
+    [repository, runNoteTransaction],
   )
 
   const commitDeleteNote = useCallback(
-    async (
+    (
       id: string,
       baseRevision: string | null,
       options?: { forceOverwrite?: boolean },
-    ): Promise<TransactionResult> => {
-      if (repository instanceof ByosNoteRepository) {
-        const result = await repository.commitDeleteNote(
-          id,
-          baseRevision,
-          options,
-        )
-        if (result.status === 'committed') {
-          applyCommittedResult(result)
-        }
-        return result
-      }
-
-      await repository.deleteNote(id)
-      const [loadedNotes, loadedTags, loadedTagConfigs] = await Promise.all([
-        repository.getAllNotes(),
-        repository.getAllTags(),
-        repository.getTagConfigs(),
-      ])
-      setNotes(loadedNotes)
-      setTags(loadedTags)
-      setTagConfigs(loadedTagConfigs)
-      return {
-        status: 'committed',
-        notes: loadedNotes,
-        tags: loadedTags,
-        revision: null,
-      }
-    },
-    [repository, applyCommittedResult],
+    ): Promise<TransactionResult> =>
+      runNoteTransaction(
+        (repo) => repo.commitDeleteNote(id, baseRevision, options),
+        () => repository.deleteNote(id),
+      ),
+    [repository, runNoteTransaction],
   )
 
   const pushPendingChanges = useCallback(

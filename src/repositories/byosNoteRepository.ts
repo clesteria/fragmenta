@@ -1,6 +1,7 @@
 import {
   blobToBase64,
   buildImageFilePath,
+  deduplicateIds,
   deleteNotesAndCleanLinks,
   getNextMinSortOrder,
   getNoteSummary,
@@ -53,18 +54,6 @@ export interface SyncResult {
   tagConfigs?: TagConfig[]
   revision: string | null
   hasPendingChanges: boolean
-}
-
-function deduplicateIds(ids: string[]): string[] {
-  const seen = new Set<string>()
-  const result: string[] = []
-  for (const id of ids) {
-    if (id && !seen.has(id)) {
-      seen.add(id)
-      result.push(id)
-    }
-  }
-  return result
 }
 
 function buildTagsForNote(
@@ -267,24 +256,31 @@ export class ByosNoteRepository implements NoteRepository {
     return synced.tagConfigs ?? []
   }
 
-  async saveTagConfigs(configs: TagConfig[]): Promise<TagConfig[]> {
-    const record = await this.snapshotStore.load(this.snapshotKey)
+  private async savePendingSnapshot(
+    record: Awaited<ReturnType<SnapshotStore['load']>>,
+    notes: ExportedNote[],
+    tagConfigs: TagConfig[],
+  ): Promise<void> {
     const baseRev = record?.hasPendingChanges
       ? (record.baseRevision ?? record.revision)
       : (record?.revision ?? this.currentRevision)
-    const normalized = normalizeTagConfigs(configs)
 
     this.pendingChanges = true
     await this.snapshotStore.save(this.snapshotKey, {
-      notes: record?.notes ?? [],
-      tagConfigs: normalized,
+      notes,
+      tagConfigs,
       syncedImageIds: record?.syncedImageIds,
       revision: this.currentRevision,
       baseRevision: baseRev,
       hasPendingChanges: true,
       updatedAt: new Date().toISOString(),
     })
+  }
 
+  async saveTagConfigs(configs: TagConfig[]): Promise<TagConfig[]> {
+    const record = await this.snapshotStore.load(this.snapshotKey)
+    const normalized = normalizeTagConfigs(configs)
+    await this.savePendingSnapshot(record, record?.notes ?? [], normalized)
     return normalized
   }
 
@@ -296,27 +292,16 @@ export class ByosNoteRepository implements NoteRepository {
 
     const record = await this.snapshotStore.load(this.snapshotKey)
     const currentHydrated = hydrateExportedNotes(record?.notes ?? [])
-    const baseRev = record?.hasPendingChanges
-      ? (record.baseRevision ?? record.revision)
-      : (record?.revision ?? this.currentRevision)
-
     const nextNotes = currentHydrated.notes.map((n) => ({
       ...n,
       tags: n.tags.filter((t) => !targetKeys.has(t.name.trim().toLowerCase())),
     }))
     const nextTagConfigs = removeTagConfigs(record?.tagConfigs ?? [], tagNames)
-    const nextExported = toExportedNotes(nextNotes)
-
-    this.pendingChanges = true
-    await this.snapshotStore.save(this.snapshotKey, {
-      notes: nextExported,
-      tagConfigs: nextTagConfigs,
-      syncedImageIds: record?.syncedImageIds,
-      revision: this.currentRevision,
-      baseRevision: baseRev,
-      hasPendingChanges: true,
-      updatedAt: new Date().toISOString(),
-    })
+    await this.savePendingSnapshot(
+      record,
+      toExportedNotes(nextNotes),
+      nextTagConfigs,
+    )
   }
 
   /**
@@ -328,10 +313,6 @@ export class ByosNoteRepository implements NoteRepository {
     const record = await this.snapshotStore.load(this.snapshotKey)
     const currentExported = record?.notes ?? []
     const currentHydrated = hydrateExportedNotes(currentExported)
-
-    const baseRev = record?.hasPendingChanges
-      ? (record.baseRevision ?? record.revision)
-      : (record?.revision ?? this.currentRevision)
 
     const nextNotes = mutate(currentHydrated.notes, currentHydrated.tags)
     const nextExported: ExportedNote[] = toExportedNotes(nextNotes)
@@ -345,17 +326,11 @@ export class ByosNoteRepository implements NoteRepository {
       }
     }
 
-    this.pendingChanges = true
-
-    await this.snapshotStore.save(this.snapshotKey, {
-      notes: nextExported,
-      tagConfigs: record?.tagConfigs ?? [],
-      syncedImageIds: record?.syncedImageIds,
-      revision: this.currentRevision,
-      baseRevision: baseRev,
-      hasPendingChanges: true,
-      updatedAt: new Date().toISOString(),
-    })
+    await this.savePendingSnapshot(
+      record,
+      nextExported,
+      record?.tagConfigs ?? [],
+    )
 
     return {
       status: 'committed',

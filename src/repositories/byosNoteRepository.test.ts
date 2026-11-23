@@ -75,24 +75,6 @@ class MockRemoteStorageProvider implements RemoteStorageProvider {
     return null
   }
 
-  async push(options: {
-    token: string
-    notes: ExportedNote[]
-    expectedRevision: string | null
-    commitMessage?: string
-  }): Promise<{ revision: string | null; etag: string | null }> {
-    if (this.failNextPush) {
-      throw new Error('Network error')
-    }
-    this.notes = structuredClone(options.notes)
-    const nextRevNum = this.revision
-      ? Number(this.revision.replace('rev-', '')) + 1
-      : 1
-    this.revision = `rev-${nextRevNum}`
-    this.etag = this.revision
-    return { revision: this.revision, etag: this.etag }
-  }
-
   async commitBatch(options: {
     token: string
     actions: BatchCommitAction[]

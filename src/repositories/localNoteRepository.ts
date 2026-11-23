@@ -1,4 +1,5 @@
 import {
+  deduplicateIds,
   deleteNotesAndCleanLinks,
   getNextMinSortOrder,
   normalizeTagConfigs,
@@ -47,18 +48,6 @@ interface StoredNote {
   created_at: string
   updated_at: string
   tagIds: string[]
-}
-
-function deduplicateIds(ids: string[]): string[] {
-  const seen = new Set<string>()
-  const result: string[] = []
-  for (const id of ids) {
-    if (id && !seen.has(id)) {
-      seen.add(id)
-      result.push(id)
-    }
-  }
-  return result
 }
 
 /**

@@ -2,6 +2,7 @@ export { buildCommitUrl, normalizeRepositoryUrl } from './buildInfo'
 export { extractTagFacets, filterNotes, type FilterNotesOptions } from './facet'
 export {
   buildNoteChains,
+  deduplicateIds,
   deleteNotesAndCleanLinks,
   getExcludedNextNoteIds,
   getNextMinSortOrder,

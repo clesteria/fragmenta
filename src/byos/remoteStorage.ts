@@ -55,13 +55,6 @@ export interface RemoteStorageProvider {
     token?: string | null
   }): Promise<Blob | null>
 
-  push(options: {
-    token: string
-    notes: ExportedNote[]
-    expectedRevision: string | null
-    commitMessage?: string
-  }): Promise<{ revision: string | null; etag: string | null }>
-
   commitBatch(options: {
     token: string
     actions: BatchCommitAction[]
@@ -147,12 +140,6 @@ export class GitLabStorageProvider implements RemoteStorageProvider {
   private getCommitsApiUrl(): string {
     const encodedProject = encodeURIComponent(this.config.projectId)
     return `${this.config.gitlabUrl}/api/v4/projects/${encodedProject}/repository/commits`
-  }
-
-  private getWriteApiUrl(filePath = this.config.filePath): string {
-    const encodedProject = encodeURIComponent(this.config.projectId)
-    const encodedPath = encodeURIComponent(filePath)
-    return `${this.config.gitlabUrl}/api/v4/projects/${encodedProject}/repository/files/${encodedPath}`
   }
 
   async pullBinaryFile(options: {
@@ -390,75 +377,6 @@ export class GitLabStorageProvider implements RemoteStorageProvider {
       revision,
       etag,
       notModified: false,
-    }
-  }
-
-  async push(options: {
-    token: string
-    notes: ExportedNote[]
-    expectedRevision: string | null
-    commitMessage?: string
-  }): Promise<{ revision: string | null; etag: string | null }> {
-    if (!this.config.projectId) {
-      throw new Error('GitLab プロジェクト ID が設定されていません')
-    }
-
-    const jsonText = JSON.stringify(options.notes, null, 2)
-    const encodedContent = encodeUtf8Base64(jsonText)
-    const method = options.expectedRevision === null ? 'POST' : 'PUT'
-
-    const body: Record<string, unknown> = {
-      branch: this.config.branch,
-      content: encodedContent,
-      encoding: 'base64',
-      commit_message:
-        options.commitMessage ??
-        `fragmenta: update notes (${new Date().toISOString()})`,
-    }
-
-    if (method === 'PUT' && options.expectedRevision) {
-      body.last_commit_id = options.expectedRevision
-    }
-
-    const response = await this.fetchFn(this.getWriteApiUrl(), {
-      method,
-      headers: {
-        Authorization: `Bearer ${options.token}`,
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
-      },
-      body: JSON.stringify(body),
-    })
-
-    if (response.status === 401 || response.status === 403) {
-      throw new RemoteAuthError(
-        `リモートへの書き込み権限がありません (${response.status})`,
-      )
-    }
-
-    if (response.status === 409) {
-      throw new RemoteConflictError()
-    }
-
-    if (!response.ok) {
-      const text = await response.text().catch(() => '')
-      // GitLab PUT で last_commit_id 不一致時は 400 を返す場合がある
-      if (
-        response.status === 400 &&
-        (text.includes('last_commit_id') ||
-          text.includes('changed since you started'))
-      ) {
-        throw new RemoteConflictError()
-      }
-      throw new Error(`リモート保存に失敗しました (${response.status}): ${text}`)
-    }
-
-    // PUT/POST のレスポンスには last_commit_id が返らないため、続けて最新メタデータを軽く取得するか
-    // レスポンスヘッダを参照し、確実な revision を得るため再取得する
-    const pulled = await this.pull({ token: options.token })
-    return {
-      revision: pulled.revision,
-      etag: pulled.etag,
     }
   }
 

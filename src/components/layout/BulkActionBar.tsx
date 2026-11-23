@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Palette, Plus, Tag as TagIcon, Trash2, X } from 'lucide-react'
 import type { NoteColor, Tag } from '../../types'
+import { ConfirmDialog } from '../modal/ConfirmDialog'
 import { NOTE_COLORS } from '../noteColors'
 
 type ActivePopover = 'addTag' | 'removeTag' | 'color' | null
@@ -288,43 +289,13 @@ export function BulkActionBar({
 
       {/* 一括削除確認ダイアログ */}
       {isConfirmingDelete && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-[2px]"
-          onClick={() => !isSubmitting && setIsConfirmingDelete(false)}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="一括削除の確認"
-            className="w-full max-w-sm rounded-2xl border border-[#dbdbdc] bg-white p-5 shadow-2xl dark:border-[#3e4451] dark:bg-[#21252b]"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h3 className="text-sm font-bold text-[#383a42] dark:text-[#d7dae0]">
-              選択した {selectedCount} 件の付箋を削除しますか？
-            </h3>
-            <p className="mt-2 text-xs leading-relaxed text-[#696c77] dark:text-[#9da5b4]">
-              削除した付箋への連結リンクも残存付箋から自動的に解除されます。この操作は取り消せません。
-            </p>
-            <div className="mt-4 flex justify-end gap-2">
-              <button
-                type="button"
-                disabled={isSubmitting}
-                onClick={() => setIsConfirmingDelete(false)}
-                className="rounded-lg border border-[#dbdbdc] px-3 py-1.5 text-xs font-medium text-[#383a42] hover:bg-black/5 disabled:opacity-50 dark:border-[#3e4451] dark:text-[#abb2bf] dark:hover:bg-[#2c313c]"
-              >
-                キャンセル
-              </button>
-              <button
-                type="button"
-                disabled={isSubmitting}
-                onClick={() => void handleConfirmDelete()}
-                className="rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
-              >
-                削除する
-              </button>
-            </div>
-          </div>
-        </div>
+        <ConfirmDialog
+          title={`選択した ${selectedCount} 件の付箋を削除しますか？`}
+          description="削除した付箋への連結リンクも残存付箋から自動的に解除されます。この操作は取り消せません。"
+          isSubmitting={isSubmitting}
+          onConfirm={() => void handleConfirmDelete()}
+          onCancel={() => setIsConfirmingDelete(false)}
+        />
       )}
     </>
   )

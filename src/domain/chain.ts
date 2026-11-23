@@ -1,6 +1,21 @@
 import type { Note, NoteChain, NoteSortBy } from '../types'
 
 /**
+ * ID 配列から空文字と重複を順序を保ったまま除去する。
+ */
+export function deduplicateIds(ids: string[]): string[] {
+  const seen = new Set<string>()
+  const result: string[] = []
+  for (const id of ids) {
+    if (id && !seen.has(id)) {
+      seen.add(id)
+      result.push(id)
+    }
+  }
+  return result
+}
+
+/**
  * チェーン内の最新更新日時（UNIXミリ秒）を取得する。
  */
 function getChainLatestUpdatedAt(chain: NoteChain): number {
