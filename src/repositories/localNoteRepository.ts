@@ -477,6 +477,18 @@ export class LocalNoteRepository implements NoteRepository {
     this.writeStoredNotes(updated)
   }
 
+  async bulkUpdatePinned(noteIds: string[], isPinned: boolean): Promise<void> {
+    const targetIds = new Set(noteIds)
+    if (targetIds.size === 0) return
+
+    const now = new Date().toISOString()
+    const storedNotes = this.readStoredNotes()
+    const updated = storedNotes.map((n) =>
+      targetIds.has(n.id) ? { ...n, is_pinned: isPinned, updated_at: now } : n,
+    )
+    this.writeStoredNotes(updated)
+  }
+
   async bulkDeleteNotes(noteIds: string[]): Promise<void> {
     if (noteIds.length === 0) return
     const storedNotes = this.readStoredNotes()

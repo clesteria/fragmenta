@@ -237,6 +237,7 @@ export function App() {
     bulkAddTag,
     bulkRemoveTag,
     bulkUpdateColor,
+    bulkUpdatePinned,
     bulkDeleteNotes,
     updateNoteOrders,
     getImageBlob,
@@ -431,6 +432,13 @@ export function App() {
     () => new Set(selectedNoteIds),
     [selectedNoteIds],
   )
+  const areAllSelectedPinned = useMemo(() => {
+    const selectedNotes = notes.filter((note) => selectedNoteIdSet.has(note.id))
+    return (
+      selectedNotes.length > 0 &&
+      selectedNotes.every((note) => note.is_pinned)
+    )
+  }, [notes, selectedNoteIdSet])
   const selectedNotesTags = useMemo(() => {
     const tagMap = new Map<string, Tag>()
     for (const note of notes) {
@@ -651,11 +659,15 @@ export function App() {
         {!isReadOnly && isSelectionMode && selectedNoteIds.length > 0 && (
           <BulkActionBar
             selectedCount={selectedNoteIds.length}
+            allSelectedPinned={areAllSelectedPinned}
             allTags={tags}
             selectedNotesTags={selectedNotesTags}
             onAddTag={(tagName) => bulkAddTag(selectedNoteIds, tagName)}
             onRemoveTag={(tagName) => bulkRemoveTag(selectedNoteIds, tagName)}
             onUpdateColor={(color) => bulkUpdateColor(selectedNoteIds, color)}
+            onUpdatePinned={(isPinned) =>
+              bulkUpdatePinned(selectedNoteIds, isPinned)
+            }
             onDeleteSelected={async () => {
               await bulkDeleteNotes(selectedNoteIds)
               setSelectedNoteIds([])

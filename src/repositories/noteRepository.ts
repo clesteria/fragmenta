@@ -45,6 +45,9 @@ export interface NoteRepository {
   /** 複数付箋の色を一括変更する */
   bulkUpdateColor(noteIds: string[], color: NoteColor): Promise<void>
 
+  /** 複数付箋のピン留め状態を一括変更する */
+  bulkUpdatePinned(noteIds: string[], isPinned: boolean): Promise<void>
+
   /** 複数付箋を一括削除し、残存ノートのリンク整合性を保つ */
   bulkDeleteNotes(noteIds: string[]): Promise<void>
 

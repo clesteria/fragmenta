@@ -733,6 +733,18 @@ export class ByosNoteRepository implements NoteRepository {
     )
   }
 
+  async bulkUpdatePinned(noteIds: string[], isPinned: boolean): Promise<void> {
+    const targetIds = new Set(noteIds)
+    if (targetIds.size === 0) return
+
+    const now = new Date().toISOString()
+    await this.applyLocalMutation((currentNotes) =>
+      currentNotes.map((n) =>
+        targetIds.has(n.id) ? { ...n, is_pinned: isPinned, updated_at: now } : n,
+      ),
+    )
+  }
+
   async bulkDeleteNotes(noteIds: string[]): Promise<void> {
     if (noteIds.length === 0) return
     const now = new Date().toISOString()

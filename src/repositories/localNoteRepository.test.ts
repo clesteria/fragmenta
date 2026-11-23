@@ -177,6 +177,16 @@ describe('LocalNoteRepository', () => {
     ])
     expect(all.find((n) => n.id === a.id)?.color).toBe('blue')
 
+    await repo.bulkUpdatePinned([a.id, b.id], true)
+    all = await repo.getAllNotes()
+    expect(all.find((n) => n.id === a.id)?.is_pinned).toBe(true)
+    expect(all.find((n) => n.id === b.id)?.is_pinned).toBe(true)
+
+    await repo.bulkUpdatePinned([a.id], false)
+    all = await repo.getAllNotes()
+    expect(all.find((n) => n.id === a.id)?.is_pinned).toBe(false)
+    expect(all.find((n) => n.id === b.id)?.is_pinned).toBe(true)
+
     await repo.bulkRemoveTag([a.id], '既存')
     all = await repo.getAllNotes()
     expect(all.find((n) => n.id === a.id)?.tags).toEqual([])

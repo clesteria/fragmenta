@@ -477,6 +477,14 @@ export function useNotes(
     [repository, refreshAfterBulkMutation],
   )
 
+  const bulkUpdatePinned = useCallback(
+    async (noteIds: string[], isPinned: boolean) => {
+      await repository.bulkUpdatePinned(noteIds, isPinned)
+      await refreshAfterBulkMutation()
+    },
+    [repository, refreshAfterBulkMutation],
+  )
+
   const bulkDeleteNotes = useCallback(
     async (noteIds: string[]) => {
       await repository.bulkDeleteNotes(noteIds)
@@ -543,6 +551,7 @@ export function useNotes(
     bulkAddTag,
     bulkRemoveTag,
     bulkUpdateColor,
+    bulkUpdatePinned,
     bulkDeleteNotes,
     updateNoteOrders,
     getImageBlob,
