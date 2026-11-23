@@ -1,4 +1,4 @@
-import { Link2, Pin } from 'lucide-react'
+import { Pin } from 'lucide-react'
 import { useNoteImage } from '../../hooks'
 import type { Note } from '../../types'
 import { MarkdownRenderer } from '../MarkdownRenderer'
@@ -37,14 +37,14 @@ export function NoteCard({
     note.image_id,
     loadImageBlob ?? EMPTY_IMAGE_LOADER,
   )
-  const hasMetadataRow =
-    note.is_pinned || note.tags.length > 0 || linkedCount > 0
+  const hasMetadataRow = note.is_pinned || note.tags.length > 0
+  const hasLinkedNotes = linkedCount > 0
 
-  return (
+  const cardElement = (
     <article
       onClick={isReadOnly ? undefined : () => onClick(note)}
       aria-selected={isSelectionMode ? isSelected : undefined}
-      className={`group rounded-sm border p-2.5 shadow-xs transition-all ${
+      className={`group relative z-10 rounded-sm border p-2.5 shadow-xs transition-all ${
         isReadOnly
           ? ''
           : 'cursor-pointer hover:-translate-y-0.5 hover:shadow-md'
@@ -56,7 +56,7 @@ export function NoteCard({
             : ''
       }`}
     >
-      {/* メタデータ領域（ピン・タグ・連結バッジ） */}
+      {/* メタデータ領域（ピン・タグ） */}
       {hasMetadataRow && (
         <div className="flex items-start justify-between gap-2 px-1 pb-2">
           <div className="flex min-w-0 flex-wrap items-center gap-1">
@@ -84,16 +84,6 @@ export function NoteCard({
               </button>
             ))}
           </div>
-
-          {linkedCount > 0 && (
-            <span
-              title={`つながる付箋 ${linkedCount} 件`}
-              className="inline-flex shrink-0 items-center gap-1 rounded-md bg-[#fdf4df] px-1.5 py-0.5 text-[11px] font-medium text-[#986801] dark:bg-[#3b3325] dark:text-[#e5c07b]"
-            >
-              <Link2 className="h-3 w-3" aria-hidden="true" />
-              <span>+{linkedCount}</span>
-            </span>
-          )}
         </div>
       )}
 
@@ -131,5 +121,31 @@ export function NoteCard({
         </div>
       )}
     </article>
+  )
+
+  if (!hasLinkedNotes) {
+    return cardElement
+  }
+
+  return (
+    <div
+      className={`relative ${linkedCount >= 2 ? 'pr-2 pb-2' : 'pr-1 pb-1'}`}
+    >
+      {linkedCount >= 2 && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute top-2 right-0 bottom-0 left-2 rounded-sm border border-[#dbdbdc] bg-[#f4f4f6] shadow-2xs dark:border-[#3e4451] dark:bg-[#21252b]"
+        />
+      )}
+      <div
+        aria-hidden="true"
+        className={`pointer-events-none absolute rounded-sm border border-[#dbdbdc] bg-[#fafafa] shadow-2xs dark:border-[#3e4451] dark:bg-[#272c36] ${
+          linkedCount >= 2
+            ? 'top-1 right-1 bottom-1 left-1'
+            : 'top-1 right-0 bottom-0 left-1'
+        }`}
+      />
+      {cardElement}
+    </div>
   )
 }
