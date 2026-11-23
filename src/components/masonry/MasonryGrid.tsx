@@ -13,6 +13,8 @@ interface MasonryGridProps {
   onNormalSortByChange: (sort: NoteSortBy) => void
   onOpenSortModal: (group: 'pinned' | 'normal') => void
   onNoteClick: (note: Note) => void
+  onEditNote?: (note: Note) => void
+  onTogglePinNote?: (note: Note) => void
   onTagClick?: (tagId: string) => void
   loadImageBlob?: (imageId: string) => Promise<Blob | null>
   onImageClick?: (imageId: string) => void
@@ -44,6 +46,8 @@ export function MasonryGrid({
   onNormalSortByChange,
   onOpenSortModal,
   onNoteClick,
+  onEditNote,
+  onTogglePinNote,
   onTagClick,
   loadImageBlob,
   onImageClick,
@@ -176,6 +180,8 @@ export function MasonryGrid({
                   <NoteChainUnit
                     chain={chain}
                     onNoteClick={onNoteClick}
+                    onEditNote={onEditNote}
+                    onTogglePinNote={onTogglePinNote}
                     onTagClick={onTagClick}
                     loadImageBlob={loadImageBlob}
                     onImageClick={onImageClick}

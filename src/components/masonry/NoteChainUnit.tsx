@@ -4,6 +4,8 @@ import { NoteCard } from './NoteCard'
 interface NoteChainUnitProps {
   chain: NoteChain
   onNoteClick: (note: Note) => void
+  onEditNote?: (note: Note) => void
+  onTogglePinNote?: (note: Note) => void
   onTagClick?: (tagId: string) => void
   loadImageBlob?: (imageId: string) => Promise<Blob | null>
   onImageClick?: (imageId: string) => void
@@ -15,6 +17,8 @@ interface NoteChainUnitProps {
 export function NoteChainUnit({
   chain,
   onNoteClick,
+  onEditNote,
+  onTogglePinNote,
   onTagClick,
   loadImageBlob,
   onImageClick,
@@ -29,6 +33,8 @@ export function NoteChainUnit({
     <NoteCard
       note={head}
       onClick={onNoteClick}
+      onEdit={onEditNote}
+      onTogglePin={onTogglePinNote}
       onTagClick={onTagClick}
       loadImageBlob={loadImageBlob}
       onImageClick={onImageClick}

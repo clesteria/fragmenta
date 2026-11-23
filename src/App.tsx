@@ -875,6 +875,14 @@ export function App() {
                   setModalState({ mode: 'edit', noteId: note.id })
                 }
               }}
+              onEditNote={(note) => {
+                if (isReadOnly) return
+                setModalState({ mode: 'edit', noteId: note.id })
+              }}
+              onTogglePinNote={(note) => {
+                if (isReadOnly) return
+                void bulkUpdatePinned([note.id], !note.is_pinned)
+              }}
               onTagClick={selectTag}
               loadImageBlob={getImageBlob}
               onImageClick={(imageId) => setLightboxImageId(imageId)}
