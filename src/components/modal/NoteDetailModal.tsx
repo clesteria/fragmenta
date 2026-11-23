@@ -642,15 +642,6 @@ export function NoteDetailModal({
                   同期中...
                 </span>
               )}
-              {!isCreateMode && isDirty && !isSaving && (
-                <button
-                  type="button"
-                  onClick={attemptClose}
-                  className="rounded-lg bg-[#4078f2] px-2.5 py-1 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#3265d6] dark:bg-[#61afef] dark:text-[#21252b] dark:hover:bg-[#74b9f2]"
-                >
-                  保存して閉じる
-                </button>
-              )}
               {!isCreateMode && (
                 <button
                   type="button"
