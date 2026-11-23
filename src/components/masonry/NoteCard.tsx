@@ -1,8 +1,7 @@
 import { Link2, Pin } from 'lucide-react'
-import ReactMarkdown from 'react-markdown'
-import remarkGfm from 'remark-gfm'
 import { useNoteImage } from '../../hooks'
 import type { Note } from '../../types'
+import { MarkdownRenderer } from '../MarkdownRenderer'
 import { getNoteColorClass } from '../noteColors'
 
 interface NoteCardProps {
@@ -101,9 +100,7 @@ export function NoteCard({
       {/* 本文（カード本体と一体化した高コントラスト表示 + Markdownレンダリング） */}
       {note.content && (
         <div className="markdown-body line-clamp-12 px-1 py-0.5 text-[#383a42] dark:text-[#abb2bf]">
-          <ReactMarkdown remarkPlugins={[remarkGfm]}>
-            {note.content}
-          </ReactMarkdown>
+          <MarkdownRenderer content={note.content} />
         </div>
       )}
 

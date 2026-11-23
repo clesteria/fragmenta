@@ -9,8 +9,6 @@ import {
   Trash2,
   X,
 } from 'lucide-react'
-import ReactMarkdown from 'react-markdown'
-import remarkGfm from 'remark-gfm'
 import {
   countNoteChars,
   findRelatedNotes,
@@ -30,6 +28,7 @@ import {
   type Tag,
   type UpdateNoteInput,
 } from '../../types'
+import { MarkdownRenderer } from '../MarkdownRenderer'
 import { NOTE_COLORS, getNoteColorClass } from '../noteColors'
 import { NoteImageSection } from './NoteImageSection'
 import { NoteLinksSection } from './NoteLinksSection'
@@ -809,9 +808,7 @@ export function NoteDetailModal({
                   className="markdown-body min-h-[100px] cursor-text rounded-xl border border-black/8 bg-white/90 p-3.5 text-[#383a42] transition-colors hover:border-black/20 dark:border-white/10 dark:bg-[#21252b] dark:text-[#abb2bf] dark:hover:border-white/20"
                 >
                   {content ? (
-                    <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                      {content}
-                    </ReactMarkdown>
+                    <MarkdownRenderer content={content} />
                   ) : (
                     <span className="text-sm text-[#a0a1a7] dark:text-[#5c6370]">
                       本文なし（クリックして入力）
