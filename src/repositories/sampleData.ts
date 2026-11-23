@@ -48,7 +48,7 @@ export const SAMPLE_NOTES: Note[] = [
     user_id: LOCAL_USER_ID,
     next_note_ids: [],
     content:
-      '**使い方 2：付箋をつなげて広げる**\n\n付箋の詳細モーダルから「次の付箋を作成する」またはリンク設定を使うと、連続・分岐するカードとして辿れる。',
+      '**使い方 2：付箋をつなげて広げる**\n\n付箋をクリックすると連結構造をワイヤー表示で確認でき、カード右上メニューの「編集」から「次の付箋を作成する」等で連結を広げられる。',
     color: 'amber',
     is_pinned: false,
     created_at: '2026-11-11T10:30:00.000Z',
@@ -60,7 +60,7 @@ export const SAMPLE_NOTES: Note[] = [
     user_id: LOCAL_USER_ID,
     next_note_ids: [],
     content:
-      '**使い方 3：関連から見つける**\n\n編集モーダルの枠外下部には、共通のタグを持つ別付箋が自動で並ぶ。フォルダを掘り返さなくても思考の繋がりを辿れる。',
+      '**使い方 3：関連から見つける**\n\n付箋をクリックして開くビュー下部の「関連する付箋」バーを開くと、共通タグを持つ別付箋が自動で並び、思考の繋がりを辿れる。',
     color: 'amber',
     is_pinned: false,
     created_at: '2026-11-11T11:00:00.000Z',
@@ -84,7 +84,7 @@ export const SAMPLE_NOTES: Note[] = [
     user_id: LOCAL_USER_ID,
     next_note_ids: [],
     content:
-      '**データ可搬性と外部連携**\n\n左下のエクスポートから Markdown（ZIP）または JSON として全データを持ち出せる。GitLab 連携を使えば公開閲覧サイトとしても運用可能。',
+      '**データ可搬性と外部連携**\n\n左下の設定内にある「一般・データ」から Markdown（ZIP）または JSON として全データを持ち出せる。GitLab 連携で公開閲覧もできる。',
     color: 'default',
     is_pinned: false,
     created_at: '2026-11-13T09:00:00.000Z',
@@ -96,7 +96,7 @@ export const SAMPLE_NOTES: Note[] = [
     user_id: LOCAL_USER_ID,
     next_note_ids: [],
     content:
-      '**カードの視認性について**\n\nカードの背景色を変えても本文ボックスは固定の高コントラスト配色を保つため、Markdown の見出しや強調が読みにくくなりにくい。',
+      '**カードの視認性について**\n\n付箋の色を変えても左端のカラーボーダーで識別しつつ本文はテーマ標準の高コントラスト配色を保つため、Markdown の見出しや強調が読みやすい。',
     color: 'purple',
     is_pinned: false,
     created_at: '2026-11-14T13:00:00.000Z',
