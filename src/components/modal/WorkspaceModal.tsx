@@ -1,11 +1,14 @@
 import { useState } from 'react'
-import { Check, Pencil, Plus, Trash2, X } from 'lucide-react'
+import { AlertTriangle, Check, Pencil, Plus, Trash2, X } from 'lucide-react'
+import { RemoteConflictError } from '../../byos'
 import { validateWorkspaceId } from '../../domain'
+import type { WorkspaceConflictState } from '../../hooks'
 import type { WorkspaceMeta } from '../../types'
 
 interface WorkspaceModalProps {
   workspaces: WorkspaceMeta[]
   activeWorkspaceId: string
+  workspaceConflict?: WorkspaceConflictState | null
   onSelectWorkspace: (id: string) => void
   onCreateWorkspace: (input: { name: string; id?: string }) => Promise<WorkspaceMeta>
   onUpdateWorkspace: (
@@ -13,6 +16,8 @@ interface WorkspaceModalProps {
     input: { name: string; id: string },
   ) => Promise<WorkspaceMeta>
   onDeleteWorkspace: (id: string) => Promise<void>
+  onAcceptRemoteConflict?: () => Promise<void>
+  onOverwriteConflict?: () => Promise<void>
   onClose: () => void
 }
 
@@ -22,10 +27,13 @@ interface WorkspaceModalProps {
 export function WorkspaceModal({
   workspaces,
   activeWorkspaceId,
+  workspaceConflict = null,
   onSelectWorkspace,
   onCreateWorkspace,
   onUpdateWorkspace,
   onDeleteWorkspace,
+  onAcceptRemoteConflict,
+  onOverwriteConflict,
   onClose,
 }: WorkspaceModalProps) {
   const [newName, setNewName] = useState('')
@@ -65,6 +73,7 @@ export function WorkspaceModal({
       setNewName('')
       setNewId('')
     } catch (err) {
+      if (err instanceof RemoteConflictError) return
       setFormError(
         err instanceof Error ? err.message : 'ワークスペースの作成に失敗しました',
       )
@@ -100,6 +109,7 @@ export function WorkspaceModal({
       await onUpdateWorkspace(oldId, { name: trimmedName, id: trimmedId })
       setEditingId(null)
     } catch (err) {
+      if (err instanceof RemoteConflictError) return
       setFormError(
         err instanceof Error ? err.message : 'ワークスペースの更新に失敗しました',
       )
@@ -115,8 +125,50 @@ export function WorkspaceModal({
       await onDeleteWorkspace(id)
       setConfirmDeleteId(null)
     } catch (err) {
+      if (err instanceof RemoteConflictError) return
       setFormError(
         err instanceof Error ? err.message : 'ワークスペースの削除に失敗しました',
+      )
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  const handleAcceptRemote = async () => {
+    if (!onAcceptRemoteConflict || isSubmitting) return
+    setFormError(null)
+    setIsSubmitting(true)
+    try {
+      await onAcceptRemoteConflict()
+      setEditingId(null)
+      setConfirmDeleteId(null)
+      setNewName('')
+      setNewId('')
+    } catch (err) {
+      setFormError(
+        err instanceof Error
+          ? err.message
+          : '最新データの読み込みに失敗しました',
+      )
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  const handleForceOverwrite = async () => {
+    if (!onOverwriteConflict || isSubmitting) return
+    setFormError(null)
+    setIsSubmitting(true)
+    try {
+      await onOverwriteConflict()
+      setEditingId(null)
+      setConfirmDeleteId(null)
+      setNewName('')
+      setNewId('')
+    } catch (err) {
+      if (err instanceof RemoteConflictError) return
+      setFormError(
+        err instanceof Error ? err.message : '上書き保存に失敗しました',
       )
     } finally {
       setIsSubmitting(false)
@@ -148,6 +200,44 @@ export function WorkspaceModal({
         </div>
 
         <div className="space-y-5 overflow-y-auto p-5">
+          {workspaceConflict && (
+            <div className="rounded-xl border border-amber-300 bg-amber-50 p-3.5 text-xs text-amber-900 dark:border-[#6e5a33] dark:bg-[#3b3325] dark:text-[#e5c07b]">
+              <div className="flex items-start gap-2">
+                <AlertTriangle
+                  className="mt-0.5 h-4 w-4 shrink-0"
+                  aria-hidden="true"
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="font-semibold">
+                    他の端末やブラウザでワークスペース一覧が更新されています
+                  </p>
+                  <p className="mt-0.5 opacity-90">
+                    {workspaceConflict.operationLabel}
+                    の反映中に競合が発生しました。最新の一覧を読み込むか、現在の操作で上書きするかを選択してください。
+                  </p>
+                  <div className="mt-2.5 flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      disabled={isSubmitting}
+                      onClick={() => void handleAcceptRemote()}
+                      className="rounded-md border border-amber-400 bg-white px-2.5 py-1 font-medium text-amber-900 hover:bg-amber-100 disabled:opacity-50 dark:border-[#e5c07b]/50 dark:bg-[#21252b] dark:text-[#e5c07b] dark:hover:bg-[#2c313c]"
+                    >
+                      最新を読み込む（変更を破棄）
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isSubmitting}
+                      onClick={() => void handleForceOverwrite()}
+                      className="rounded-md bg-amber-600 px-2.5 py-1 font-semibold text-white hover:bg-amber-700 disabled:opacity-50 dark:bg-[#e5c07b] dark:text-[#21252b] dark:hover:bg-[#ebd09a]"
+                    >
+                      この内容で上書きする
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
           {formError && (
             <div className="rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-xs text-rose-800 dark:border-[#6e424a] dark:bg-[#3f292e] dark:text-[#e06c75]">
               {formError}

@@ -140,10 +140,13 @@ export function App() {
     activeWorkspace,
     activeWorkspaceId,
     workspaceError,
+    workspaceConflict,
     selectWorkspace,
     createWorkspace,
     updateWorkspace,
     deleteWorkspace,
+    acceptRemoteWorkspaceConflict,
+    overwriteWorkspaceConflict,
   } = useWorkspaces({
     mode: byosConfig.mode,
     byosConfig,
@@ -767,10 +770,13 @@ export function App() {
         <WorkspaceModal
           workspaces={workspaces}
           activeWorkspaceId={activeWorkspaceId}
+          workspaceConflict={workspaceConflict}
           onSelectWorkspace={selectWorkspace}
           onCreateWorkspace={createWorkspace}
           onUpdateWorkspace={updateWorkspace}
           onDeleteWorkspace={deleteWorkspace}
+          onAcceptRemoteConflict={acceptRemoteWorkspaceConflict}
+          onOverwriteConflict={overwriteWorkspaceConflict}
           onClose={() => setIsWorkspaceModalOpen(false)}
         />
       )}
