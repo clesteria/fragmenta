@@ -17,7 +17,7 @@ interface NoteLinksSectionProps {
 }
 
 /**
- * 付箋詳細モーダル枠外の「つながる付箋」操作・一覧エリア。
+ * 付箋作成・編集モーダル枠内の「つながる付箋」操作・一覧エリア。
  */
 export function NoteLinksSection({
   prevNotes,
@@ -32,15 +32,10 @@ export function NoteLinksSection({
   onRemoveNextNote,
 }: NoteLinksSectionProps) {
   return (
-    <div className="w-full px-1 pt-1">
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <div
-          onClick={(e) => e.stopPropagation()}
-          className="inline-flex items-center gap-1.5 rounded-full bg-black/45 px-3 py-1 text-xs font-semibold text-white/90 backdrop-blur-xs"
-        >
-          <Link2 className="h-3.5 w-3.5 text-[#61afef]" aria-hidden="true" />
-          <span>つながる付箋</span>
-        </div>
+    <div>
+      <div className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-[#696c77] dark:text-[#9da5b4]">
+        <Link2 className="h-3.5 w-3.5 text-[#4078f2] dark:text-[#61afef]" aria-hidden="true" />
+        <span>つながる付箋</span>
       </div>
 
       {(prevNotes.length > 0 || nextNotes.length > 0) && (
@@ -50,11 +45,8 @@ export function NoteLinksSection({
               key={`prev-${prev.id}`}
               type="button"
               title="前の付箋へ移動"
-              onClick={(e) => {
-                e.stopPropagation()
-                onSelectNote(prev)
-              }}
-              className={`flex items-start gap-2 rounded-sm border p-2.5 text-left text-xs shadow-lg transition-all hover:-translate-y-0.5 hover:shadow-xl ${getNoteColorClass(
+              onClick={() => onSelectNote(prev)}
+              className={`flex items-start gap-2 rounded-sm border p-2.5 text-left text-xs shadow-xs transition-all hover:-translate-y-0.5 hover:shadow-sm ${getNoteColorClass(
                 prev.color,
               )}`}
             >
@@ -70,8 +62,7 @@ export function NoteLinksSection({
           {nextNotes.map((next) => (
             <div
               key={`next-${next.id}`}
-              onClick={(e) => e.stopPropagation()}
-              className={`flex items-start gap-2 rounded-sm border p-2.5 text-xs shadow-lg ${getNoteColorClass(
+              className={`flex items-start gap-2 rounded-sm border p-2.5 text-xs shadow-xs ${getNoteColorClass(
                 next.color,
               )}`}
             >
@@ -102,15 +93,12 @@ export function NoteLinksSection({
         </div>
       )}
 
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3"
-      >
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
         <button
           type="button"
           disabled={isSaving}
           onClick={onCreateNextNote}
-          className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-[#4078f2] px-3 py-1.5 text-xs font-semibold text-white shadow-md transition-colors hover:bg-[#3265d6] disabled:opacity-45 dark:bg-[#61afef] dark:text-[#21252b] dark:hover:bg-[#74b9f2]"
+          className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-[#4078f2] px-3 py-1.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#3265d6] disabled:opacity-45 dark:bg-[#61afef] dark:text-[#21252b] dark:hover:bg-[#74b9f2]"
         >
           <Plus className="h-3.5 w-3.5" aria-hidden="true" />
           <span>次の付箋を作成する</span>
@@ -118,11 +106,11 @@ export function NoteLinksSection({
 
         <span
           aria-hidden="true"
-          className="hidden h-5 w-px shrink-0 bg-white/30 sm:block"
+          className="hidden h-5 w-px shrink-0 bg-black/10 sm:block dark:bg-white/10"
         />
 
         <div className="relative min-w-0 flex-1">
-          <div className="flex items-center gap-1.5 rounded-lg border border-[#dbdbdc] bg-white/95 px-2.5 py-1.5 shadow-md dark:border-[#3e4451] dark:bg-[#21252b]">
+          <div className="flex items-center gap-1.5 rounded-lg border border-[#dbdbdc] bg-white/80 px-2.5 py-1.5 dark:border-[#3e4451] dark:bg-[#21252b]/80">
             <Search
               className="h-3.5 w-3.5 shrink-0 text-[#a0a1a7] dark:text-[#5c6370]"
               aria-hidden="true"
