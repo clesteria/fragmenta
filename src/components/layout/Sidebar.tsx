@@ -1,8 +1,5 @@
 import {
-  Download,
-  ExternalLink,
   LogIn,
-  LogOut,
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
@@ -13,13 +10,11 @@ import {
   X,
 } from 'lucide-react'
 import type { StorageMode } from '../../byos'
-import { buildCommitUrl } from '../../domain'
 import type { TagFacet, WorkspaceMeta } from '../../types'
 import { SidebarTagList } from './SidebarTagList'
 import { SidebarWorkspaceSection } from './SidebarWorkspaceSection'
 
 interface SidebarProps {
-  totalNotesCount: number
   untaggedCount: number
   untaggedOnly: boolean
   tagFacets: TagFacet[]
@@ -44,19 +39,15 @@ interface SidebarProps {
   onMovePinnedTag: (tagName: string, direction: 'up' | 'down') => Promise<void>
   onDeleteTags: (tagNames: string[]) => Promise<void>
   onOpenCreateModal: () => void
-  onExportMarkdownZip: () => void
-  onExportJson: () => void
-  onOpenByosSettings: () => void
+  onOpenSettings: () => void
   onSyncNow: () => void
   onLogin: () => void
-  onLogout: () => void
 }
 
 const APP_TITLE = import.meta.env.VITE_APP_TITLE || 'fragmenta'
 const APP_SUBTITLE = import.meta.env.VITE_APP_SUBTITLE || '付箋型ナレッジベース'
 
 export function Sidebar({
-  totalNotesCount,
   untaggedCount,
   untaggedOnly,
   tagFacets,
@@ -81,15 +72,10 @@ export function Sidebar({
   onMovePinnedTag,
   onDeleteTags,
   onOpenCreateModal,
-  onExportMarkdownZip,
-  onExportJson,
-  onOpenByosSettings,
+  onOpenSettings,
   onSyncNow,
   onLogin,
-  onLogout,
 }: SidebarProps) {
-  const commitUrl = buildCommitUrl(__APP_REPO_URL__, __APP_COMMIT_HASH__)
-
   const handleSelectUntagged = () => {
     onSelectUntagged()
     onCloseMobile?.()
@@ -250,32 +236,9 @@ export function Sidebar({
         onDeleteTags={onDeleteTags}
       />
 
-      {/* フッター領域（エクスポート・保存先・認証） */}
+      {/* フッター領域（保存先状態・同期・設定・認証） */}
       <div className="space-y-2 border-t border-[#dbdbdc] px-3 py-3 dark:border-[#3e4451]">
-        <div className="grid grid-cols-2 gap-1.5">
-          <button
-            type="button"
-            disabled={totalNotesCount === 0}
-            onClick={onExportMarkdownZip}
-            title="全付箋をMarkdown ZIPでエクスポート"
-            className="flex items-center justify-center gap-1 rounded-lg border border-[#dbdbdc] bg-white px-2 py-1.5 text-[11px] font-medium text-[#383a42] transition-colors hover:bg-black/4 disabled:cursor-not-allowed disabled:opacity-45 dark:border-[#3e4451] dark:bg-[#282c34] dark:text-[#abb2bf] dark:hover:bg-[#2c313c]"
-          >
-            <Download className="h-3 w-3 shrink-0" aria-hidden="true" />
-            <span>Archive</span>
-          </button>
-          <button
-            type="button"
-            disabled={totalNotesCount === 0}
-            onClick={onExportJson}
-            title="全付箋をJSONでエクスポート"
-            className="flex items-center justify-center gap-1 rounded-lg border border-[#dbdbdc] bg-white px-2 py-1.5 text-[11px] font-medium text-[#383a42] transition-colors hover:bg-black/4 disabled:cursor-not-allowed disabled:opacity-45 dark:border-[#3e4451] dark:bg-[#282c34] dark:text-[#abb2bf] dark:hover:bg-[#2c313c]"
-          >
-            <Download className="h-3 w-3 shrink-0" aria-hidden="true" />
-            <span>JSON</span>
-          </button>
-        </div>
-
-        <div className="space-y-1.5 border-t border-[#dbdbdc]/70 pt-2 dark:border-[#3e4451]/70">
+        <div className="space-y-1.5">
           <div className="flex items-center justify-between gap-1 px-1 text-[11px] text-[#696c77] dark:text-[#7f848e]">
             <span className="truncate">
               {storageMode === 'local'
@@ -320,9 +283,12 @@ export function Sidebar({
               )}
               <button
                 type="button"
-                onClick={onOpenByosSettings}
-                title="データの保存先設定"
-                aria-label="データの保存先設定"
+                onClick={() => {
+                  onOpenSettings()
+                  onCloseMobile?.()
+                }}
+                title="設定"
+                aria-label="設定"
                 className="rounded p-1 hover:bg-black/6 dark:hover:bg-white/10"
               >
                 <Settings className="h-3.5 w-3.5" aria-hidden="true" />
@@ -345,47 +311,16 @@ export function Sidebar({
             </button>
           )}
 
-          {storageMode === 'byos' && (
+          {storageMode === 'byos' && !isAuthenticated && (
             <div>
-              {isAuthenticated ? (
-                <button
-                  type="button"
-                  onClick={onLogout}
-                  className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-[#dbdbdc] bg-white px-2.5 py-1.5 text-[11px] font-medium text-[#383a42] transition-colors hover:bg-black/4 dark:border-[#3e4451] dark:bg-[#282c34] dark:text-[#abb2bf] dark:hover:bg-[#2c313c]"
-                >
-                  <LogOut className="h-3 w-3" aria-hidden="true" />
-                  <span>ログアウト（閲覧専用へ）</span>
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={onLogin}
-                  className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-[#4078f2] px-2.5 py-1.5 text-[11px] font-semibold text-white shadow-xs transition-colors hover:bg-[#3265d6] dark:bg-[#61afef] dark:text-[#21252b] dark:hover:bg-[#74b9f2]"
-                >
-                  <LogIn className="h-3 w-3" aria-hidden="true" />
-                  <span>ログインして編集</span>
-                </button>
-              )}
-            </div>
-          )}
-
-          {commitUrl ? (
-            <a
-              href={commitUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              title={__APP_COMMIT_HASH__}
-              className="flex w-full items-center justify-between gap-1.5 rounded px-1 py-0.5 font-mono text-[10px] text-[#a0a1a7] transition-colors hover:bg-black/5 hover:text-[#4078f2] dark:text-[#5c6370] dark:hover:bg-white/5 dark:hover:text-[#61afef]"
-            >
-              <span className="truncate">Build: {__APP_COMMIT_HASH__}</span>
-              <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
-            </a>
-          ) : (
-            <div
-              title={__APP_COMMIT_HASH__}
-              className="truncate px-1 py-0.5 font-mono text-[10px] text-[#a0a1a7] dark:text-[#5c6370]"
-            >
-              Build: {__APP_COMMIT_HASH__}
+              <button
+                type="button"
+                onClick={onLogin}
+                className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-[#4078f2] px-2.5 py-1.5 text-[11px] font-semibold text-white shadow-xs transition-colors hover:bg-[#3265d6] dark:bg-[#61afef] dark:text-[#21252b] dark:hover:bg-[#74b9f2]"
+              >
+                <LogIn className="h-3 w-3" aria-hidden="true" />
+                <span>ログインして編集</span>
+              </button>
             </div>
           )}
         </div>

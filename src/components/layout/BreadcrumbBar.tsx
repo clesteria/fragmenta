@@ -1,4 +1,10 @@
-import { CheckSquare, ChevronRight, Menu, Plus, X } from 'lucide-react'
+import {
+  CheckSquare,
+  ChevronRight,
+  Menu,
+  Plus,
+  X,
+} from 'lucide-react'
 import type { Tag } from '../../types'
 
 interface BreadcrumbBarProps {
