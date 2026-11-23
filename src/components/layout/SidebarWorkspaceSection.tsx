@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { Check, ChevronDown, Settings, StickyNote } from 'lucide-react'
+import { Check, ChevronDown, Settings } from 'lucide-react'
 import type { WorkspaceMeta } from '../../types'
+import { WorkspaceIcon } from '../workspaceIcons'
 
 interface SidebarWorkspaceSectionProps {
   workspaces: WorkspaceMeta[]
@@ -71,7 +72,7 @@ export function SidebarWorkspaceSection({
         className="flex w-full min-w-0 items-center gap-2.5 rounded-lg px-1.5 py-1 text-left transition-colors hover:bg-black/5 dark:hover:bg-white/6"
       >
         <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#c18401] text-white shadow-xs dark:bg-[#e5c07b] dark:text-[#21252b]">
-          <StickyNote className="h-4.5 w-4.5" aria-hidden="true" />
+          <WorkspaceIcon icon={activeWorkspace?.icon} className="h-4.5 w-4.5" />
         </div>
         <span className="min-w-0 flex-1 truncate text-sm font-bold tracking-tight text-[#383a42] dark:text-[#d7dae0]">
           {activeWorkspace?.name ?? 'ワークスペース'}
@@ -118,9 +119,9 @@ export function SidebarWorkspaceSection({
                       : 'text-[#383a42] hover:bg-black/5 dark:text-[#abb2bf] dark:hover:bg-white/6'
                   }`}
                 >
-                  <StickyNote
+                  <WorkspaceIcon
+                    icon={ws.icon}
                     className="h-3.5 w-3.5 shrink-0 opacity-75"
-                    aria-hidden="true"
                   />
                   <span className="min-w-0 flex-1 truncate">{ws.name}</span>
                   {isPending && (

@@ -3,17 +3,22 @@ import { AlertTriangle, Check, Pencil, Plus, Trash2, X } from 'lucide-react'
 import { RemoteConflictError } from '../../byos'
 import { validateWorkspaceId } from '../../domain'
 import type { WorkspaceConflictState } from '../../hooks'
-import type { WorkspaceMeta } from '../../types'
+import type { WorkspaceIconKey, WorkspaceMeta } from '../../types'
+import { WORKSPACE_ICONS, WorkspaceIcon } from '../workspaceIcons'
 
 interface WorkspaceModalProps {
   workspaces: WorkspaceMeta[]
   activeWorkspaceId: string
   workspaceConflict?: WorkspaceConflictState | null
   onSelectWorkspace: (id: string) => void
-  onCreateWorkspace: (input: { name: string; id?: string }) => Promise<WorkspaceMeta>
+  onCreateWorkspace: (input: {
+    name: string
+    id?: string
+    icon?: WorkspaceIconKey
+  }) => Promise<WorkspaceMeta>
   onUpdateWorkspace: (
     oldId: string,
-    input: { name: string; id: string },
+    input: { name: string; id: string; icon?: WorkspaceIconKey },
   ) => Promise<WorkspaceMeta>
   onDeleteWorkspace: (id: string) => Promise<void>
   onAcceptRemoteConflict?: () => Promise<void>
@@ -38,9 +43,11 @@ export function WorkspaceModal({
 }: WorkspaceModalProps) {
   const [newName, setNewName] = useState('')
   const [newId, setNewId] = useState('')
+  const [newIcon, setNewIcon] = useState<WorkspaceIconKey>('sticky-note')
   const [editingId, setEditingId] = useState<string | null>(null)
   const [editName, setEditName] = useState('')
   const [editId, setEditId] = useState('')
+  const [editIcon, setEditIcon] = useState<WorkspaceIconKey>('sticky-note')
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -69,9 +76,11 @@ export function WorkspaceModal({
       await onCreateWorkspace({
         name: trimmedName,
         id: trimmedId || undefined,
+        icon: newIcon,
       })
       setNewName('')
       setNewId('')
+      setNewIcon('sticky-note')
     } catch (err) {
       if (err instanceof RemoteConflictError) return
       setFormError(
@@ -88,6 +97,11 @@ export function WorkspaceModal({
     setEditingId(ws.id)
     setEditName(ws.name)
     setEditId(ws.id)
+    setEditIcon(
+      WORKSPACE_ICONS.some((item) => item.id === ws.icon)
+        ? (ws.icon as WorkspaceIconKey)
+        : 'sticky-note',
+    )
   }
 
   const handleUpdate = async (oldId: string) => {
@@ -106,7 +120,11 @@ export function WorkspaceModal({
 
     setIsSubmitting(true)
     try {
-      await onUpdateWorkspace(oldId, { name: trimmedName, id: trimmedId })
+      await onUpdateWorkspace(oldId, {
+        name: trimmedName,
+        id: trimmedId,
+        icon: editIcon,
+      })
       setEditingId(null)
     } catch (err) {
       if (err instanceof RemoteConflictError) return
@@ -174,6 +192,40 @@ export function WorkspaceModal({
       setIsSubmitting(false)
     }
   }
+
+  const renderIconPicker = (
+    selected: WorkspaceIconKey,
+    onSelect: (icon: WorkspaceIconKey) => void,
+  ) => (
+    <div>
+      <label className="mb-1.5 block text-[11px] font-medium text-[#696c77] dark:text-[#9da5b4]">
+        アイコン
+      </label>
+      <div className="flex flex-wrap gap-1.5">
+        {WORKSPACE_ICONS.map(({ id, label, Icon }) => {
+          const isSelected = selected === id
+          return (
+            <button
+              key={id}
+              type="button"
+              disabled={isSubmitting}
+              onClick={() => onSelect(id)}
+              title={label}
+              aria-label={label}
+              aria-pressed={isSelected}
+              className={`flex h-8 w-8 items-center justify-center rounded-lg border transition-colors disabled:opacity-50 ${
+                isSelected
+                  ? 'border-[#4078f2] bg-[#4078f2]/12 text-[#4078f2] dark:border-[#61afef] dark:bg-[#61afef]/15 dark:text-[#61afef]'
+                  : 'border-[#dbdbdc] bg-white text-[#696c77] hover:bg-black/5 hover:text-[#383a42] dark:border-[#3e4451] dark:bg-[#21252b] dark:text-[#9da5b4] dark:hover:bg-[#2c313c] dark:hover:text-[#d7dae0]'
+              }`}
+            >
+              <Icon className="h-4 w-4" aria-hidden="true" />
+            </button>
+          )
+        })}
+      </div>
+    </div>
+  )
 
   return (
     <div
@@ -292,6 +344,7 @@ export function WorkspaceModal({
                             />
                           </div>
                         </div>
+                        {renderIconPicker(editIcon, setEditIcon)}
                         <div className="flex justify-end gap-2">
                           <button
                             type="button"
@@ -320,6 +373,9 @@ export function WorkspaceModal({
                           className="min-w-0 flex-1 text-left"
                         >
                           <div className="flex items-center gap-2">
+                            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[#c18401] text-white dark:bg-[#e5c07b] dark:text-[#21252b]">
+                              <WorkspaceIcon icon={ws.icon} className="h-3.5 w-3.5" />
+                            </span>
                             <span className="truncate text-sm font-semibold text-[#383a42] dark:text-[#d7dae0]">
                               {ws.name}
                             </span>
@@ -430,6 +486,7 @@ export function WorkspaceModal({
                 />
               </div>
             </div>
+            {renderIconPicker(newIcon, setNewIcon)}
             <div className="flex justify-end">
               <button
                 type="submit"

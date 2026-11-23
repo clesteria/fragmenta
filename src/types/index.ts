@@ -1,5 +1,6 @@
 export type {
   WorkspaceDataFile,
+  WorkspaceIconKey,
   WorkspaceMeta,
   WorkspacesManifest,
 } from './workspace'

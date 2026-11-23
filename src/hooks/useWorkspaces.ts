@@ -20,7 +20,7 @@ import {
 } from '../repositories'
 import { IndexedDbImageStore, type ImageStore } from '../storage/imageStore'
 import type { SnapshotStore } from '../storage/snapshotStore'
-import type { WorkspaceMeta, WorkspacesManifest } from '../types'
+import type { WorkspaceIconKey, WorkspaceMeta, WorkspacesManifest } from '../types'
 
 const LOCAL_WORKSPACES_KEY = 'fragmenta_workspaces_v1'
 const LOCAL_ACTIVE_WORKSPACE_KEY = 'fragmenta_active_workspace_v1'
@@ -276,7 +276,11 @@ export function useWorkspaces({
   }, [workspaceConflict])
 
   const createWorkspace = useCallback(
-    async (input: { name: string; id?: string }): Promise<WorkspaceMeta> => {
+    async (input: {
+      name: string
+      id?: string
+      icon?: WorkspaceIconKey
+    }): Promise<WorkspaceMeta> => {
       const name = input.name.trim()
       if (!name) {
         throw new Error('ワークスペース名を入力してください')
@@ -294,6 +298,9 @@ export function useWorkspaces({
         name,
         syncFilePath: buildWorkspaceFilePath(id),
         updatedAt: new Date().toISOString(),
+        ...(input.icon && input.icon !== 'sticky-note'
+          ? { icon: input.icon }
+          : {}),
       }
       const nextList = [...workspaces, newMeta]
 
@@ -341,7 +348,7 @@ export function useWorkspaces({
   const updateWorkspace = useCallback(
     async (
       oldId: string,
-      input: { name: string; id: string },
+      input: { name: string; id: string; icon?: WorkspaceIconKey },
     ): Promise<WorkspaceMeta> => {
       const target = workspaces.find((w) => w.id === oldId)
       if (!target) {
@@ -361,11 +368,13 @@ export function useWorkspaces({
       }
 
       const newPath = buildWorkspaceFilePath(newId)
+      const nextIcon = input.icon !== undefined ? input.icon : target.icon
       const updatedMeta: WorkspaceMeta = {
         id: newId,
         name,
         syncFilePath: newPath,
         updatedAt: new Date().toISOString(),
+        ...(nextIcon && nextIcon !== 'sticky-note' ? { icon: nextIcon } : {}),
       }
       const nextList = workspaces.map((w) => (w.id === oldId ? updatedMeta : w))
       const idChanged = oldId !== newId
