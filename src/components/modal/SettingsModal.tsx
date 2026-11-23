@@ -22,8 +22,8 @@ interface SettingsModalProps {
   themePreference: ThemePreference
   totalNotesCount: number
   onThemeChange: (preference: ThemePreference) => void
-  onExportMarkdownZip: () => void
-  onExportJson: () => void
+  onExportRepositoryZip: () => Promise<void>
+  onExportWorkspaceJson: () => Promise<void>
   onSaveByosConfig: (nextConfig: ByosConfig) => void
   onLogin: () => void
   onLogout: () => void
@@ -49,8 +49,8 @@ export function SettingsModal({
   themePreference,
   totalNotesCount,
   onThemeChange,
-  onExportMarkdownZip,
-  onExportJson,
+  onExportRepositoryZip,
+  onExportWorkspaceJson,
   onSaveByosConfig,
   onLogin,
   onLogout,
@@ -63,6 +63,7 @@ export function SettingsModal({
   const [branch, setBranch] = useState(config.branch)
   const [filePath, setFilePath] = useState(config.filePath)
   const [clientId, setClientId] = useState(config.clientId)
+  const [isExporting, setIsExporting] = useState(false)
 
   const redirectUri = getRedirectUri()
   const commitUrl = buildCommitUrl(__APP_REPO_URL__, __APP_COMMIT_HASH__)
@@ -176,21 +177,31 @@ export function SettingsModal({
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
-                    disabled={totalNotesCount === 0}
-                    onClick={onExportMarkdownZip}
+                    disabled={isExporting}
+                    onClick={() => {
+                      setIsExporting(true)
+                      void onExportRepositoryZip().finally(() =>
+                        setIsExporting(false),
+                      )
+                    }}
                     className="flex items-center justify-center gap-1.5 rounded-lg border border-[#dbdbdc] bg-[#fafafa] px-3 py-2 font-medium text-[#383a42] transition-colors hover:bg-black/4 disabled:cursor-not-allowed disabled:opacity-45 dark:border-[#3e4451] dark:bg-[#21252b] dark:text-[#abb2bf] dark:hover:bg-[#2c313c]"
                   >
                     <Download className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    <span>Markdown ZIP</span>
+                    <span>完全バックアップ ZIP</span>
                   </button>
                   <button
                     type="button"
-                    disabled={totalNotesCount === 0}
-                    onClick={onExportJson}
+                    disabled={totalNotesCount === 0 || isExporting}
+                    onClick={() => {
+                      setIsExporting(true)
+                      void onExportWorkspaceJson().finally(() =>
+                        setIsExporting(false),
+                      )
+                    }}
                     className="flex items-center justify-center gap-1.5 rounded-lg border border-[#dbdbdc] bg-[#fafafa] px-3 py-2 font-medium text-[#383a42] transition-colors hover:bg-black/4 disabled:cursor-not-allowed disabled:opacity-45 dark:border-[#3e4451] dark:bg-[#21252b] dark:text-[#abb2bf] dark:hover:bg-[#2c313c]"
                   >
                     <Download className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    <span>JSON</span>
+                    <span>ワークスペース JSON</span>
                   </button>
                 </div>
               </div>

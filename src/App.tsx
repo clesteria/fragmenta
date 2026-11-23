@@ -25,7 +25,11 @@ import { NoteDetailModal } from './components/modal/NoteDetailModal'
 import { NoteSortOrderModal } from './components/modal/NoteSortOrderModal'
 import { SettingsModal } from './components/modal/SettingsModal'
 import { WorkspaceModal } from './components/modal/WorkspaceModal'
-import { buildJsonExport, createMarkdownZipBlob } from './domain'
+import {
+  buildWorkspaceJsonExport,
+  createRepositoryZipBlob,
+  toExportedNotes,
+} from './domain'
 import {
   collectPendingWorkspaceIds,
   useNotes,
@@ -214,6 +218,7 @@ export function App() {
   const {
     notes,
     tags,
+    tagConfigs,
     chains,
     pinnedChains,
     normalChains,
@@ -439,15 +444,63 @@ export function App() {
     }
   }
 
-  const handleExportJson = () => {
-    const json = buildJsonExport(notes)
+  const handleExportWorkspaceJson = async () => {
+    const json = await buildWorkspaceJsonExport({
+      workspace: activeWorkspace,
+      notes,
+      tagConfigs,
+      getImageBlob,
+    })
     const blob = new Blob([json], { type: 'application/json;charset=utf-8' })
-    triggerDownload(blob, `fragmenta-notes-${getDateStamp()}.json`)
+    triggerDownload(
+      blob,
+      `fragmenta-${activeWorkspace.id}-${getDateStamp()}.json`,
+    )
   }
 
-  const handleExportMarkdownZip = async () => {
-    const blob = await createMarkdownZipBlob(notes)
-    triggerDownload(blob, `fragmenta-notes-${getDateStamp()}.zip`)
+  const handleExportRepositoryZip = async () => {
+    const createRepoForWorkspace = (ws: (typeof workspaces)[number]) =>
+      byosConfig.mode === 'byos'
+        ? new ByosNoteRepository({
+            snapshotKey: getByosSnapshotKey(byosConfig, ws.syncFilePath),
+            snapshotStore,
+            remoteProvider: new GitLabStorageProvider(byosConfig),
+            getToken: getValidToken,
+            filePath: ws.syncFilePath,
+            workspaceId: ws.id,
+            imageStore,
+          })
+        : new LocalNoteRepository(ws.id, imageStore)
+
+    const blob = await createRepositoryZipBlob({
+      workspaces,
+      loadWorkspaceData: async (ws) => {
+        if (ws.id === activeWorkspaceId) {
+          return {
+            notes: toExportedNotes(notes),
+            tagConfigs,
+          }
+        }
+        const repo = createRepoForWorkspace(ws)
+        const [wsNotes, wsTagConfigs] = await Promise.all([
+          repo.getAllNotes(),
+          repo.getTagConfigs(),
+        ])
+        return {
+          notes: toExportedNotes(wsNotes),
+          tagConfigs: wsTagConfigs,
+        }
+      },
+      loadImageBlob: async (wsId, imageId) => {
+        if (wsId === activeWorkspaceId) {
+          return getImageBlob(imageId)
+        }
+        const ws = workspaces.find((w) => w.id === wsId)
+        if (!ws) return null
+        return createRepoForWorkspace(ws).getImageBlob(imageId)
+      },
+    })
+    triggerDownload(blob, `fragmenta-backup-${getDateStamp()}.zip`)
   }
 
   const handleSaveByosConfig = (nextConfig: ByosConfig) => {
@@ -811,8 +864,8 @@ export function App() {
           themePreference={preference}
           totalNotesCount={notes.length}
           onThemeChange={setPreference}
-          onExportMarkdownZip={() => void handleExportMarkdownZip()}
-          onExportJson={handleExportJson}
+          onExportRepositoryZip={handleExportRepositoryZip}
+          onExportWorkspaceJson={handleExportWorkspaceJson}
           onSaveByosConfig={handleSaveByosConfig}
           onLogin={handleLogin}
           onLogout={handleLogout}
