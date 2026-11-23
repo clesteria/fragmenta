@@ -37,15 +37,19 @@ export {
   validateWorkspaceId,
 } from './workspace'
 export {
-  buildJsonExport,
-  buildMarkdownZipFiles,
-  createMarkdownZipBlob,
-  formatNoteMarkdown,
+  buildWorkspaceJsonExport,
+  createRepositoryZipBlob,
   hydrateExportedNotes,
   parseExportedNotesJson,
   parseWorkspaceDataJson,
-  sanitizeFilename,
   serializeWorkspaceData,
   toExportedNotes,
   type ExportedNote,
+  type WorkspaceJsonExport,
 } from './export'
+export {
+  parseImportedRepositoryZip,
+  parseImportedWorkspaceJson,
+  type ImportedData,
+  type ImportedWorkspaceBundle,
+} from './importData'

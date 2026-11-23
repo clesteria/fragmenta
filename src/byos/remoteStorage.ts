@@ -4,7 +4,7 @@ import {
   type ExportedNote,
 } from '../domain'
 import type { TagConfig } from '../types'
-import type { ByosConfig } from './config'
+import type { ByosConfig, RemoteProviderType } from './config'
 
 export interface RemotePullResult {
   notes: ExportedNote[]
@@ -30,7 +30,7 @@ export interface BatchCommitAction {
   content?: string
   /** content のエンコーディング（未指定時は 'text'） */
   encoding?: 'text' | 'base64'
-  /** update / delete / move 時の楽観的ロック用コミット ID */
+  /** update / delete / move 時の楽観的ロック用ベースリビジョン（コミット ID / SHA 等） */
   lastCommitId?: string | null
 }
 
@@ -38,6 +38,8 @@ export interface BatchCommitAction {
  * 外部リモートストレージへの pull / push / 一括コミットを抽象化するインターフェース。
  */
 export interface RemoteStorageProvider {
+  readonly providerType: RemoteProviderType
+
   pull(options?: {
     token?: string | null
     ifNoneMatch?: string | null
@@ -114,6 +116,7 @@ interface GitLabFileApiResponse {
  * GitLab Repository Files API および公開 JSON URL を扱うリモートストレージ実装。
  */
 export class GitLabStorageProvider implements RemoteStorageProvider {
+  readonly providerType: RemoteProviderType = 'gitlab'
   private readonly config: ByosConfig
   private readonly fetchFn: typeof fetch
 
@@ -155,8 +158,6 @@ export class GitLabStorageProvider implements RemoteStorageProvider {
       if (token) {
         headers.Authorization = `Bearer ${token}`
       }
-    } else if (this.config.publicJsonUrl) {
-      url = new URL(options.filePath, this.config.publicJsonUrl).toString()
     } else {
       return null
     }
@@ -264,11 +265,6 @@ export class GitLabStorageProvider implements RemoteStorageProvider {
     const token = options?.token ?? null
     const ifNoneMatch = options?.ifNoneMatch ?? null
 
-    // 未認証かつ公開 JSON URL が明示されている場合はそちらから取得
-    if (!token && !options?.filePath && this.config.publicJsonUrl) {
-      return this.pullFromPublicUrl(this.config.publicJsonUrl, ifNoneMatch)
-    }
-
     const raw = await this.pullRawFile({
       filePath: options?.filePath ?? this.config.filePath,
       token,
@@ -311,71 +307,6 @@ export class GitLabStorageProvider implements RemoteStorageProvider {
       tagConfigs: wsData.tag_configs,
       revision: raw.revision,
       etag: raw.etag,
-      notModified: false,
-    }
-  }
-
-  private async pullFromPublicUrl(
-    url: string,
-    ifNoneMatch: string | null,
-  ): Promise<RemotePullResult> {
-    const headers: Record<string, string> = {
-      Accept: 'application/json',
-    }
-    if (ifNoneMatch) {
-      headers['If-None-Match'] = ifNoneMatch
-    }
-
-    const response = await this.fetchFn(url, {
-      method: 'GET',
-      headers,
-    })
-
-    if (response.status === 304) {
-      return {
-        notes: [],
-        tagConfigs: [],
-        revision: null,
-        etag: ifNoneMatch,
-        notModified: true,
-      }
-    }
-
-    if (!response.ok) {
-      throw new Error(`公開 JSON の取得に失敗しました (${response.status})`)
-    }
-
-    const rawJson = await response.text()
-    const etag = response.headers.get('ETag')
-    const lastModified = response.headers.get('Last-Modified')
-    const revision = etag ?? lastModified ?? null
-
-    if (!rawJson.trim()) {
-      return {
-        notes: [],
-        tagConfigs: [],
-        revision,
-        etag,
-        notModified: false,
-      }
-    }
-
-    const parsed = JSON.parse(rawJson) as unknown
-    if (Array.isArray(parsed)) {
-      return {
-        notes: parseExportedNotesJson(rawJson),
-        tagConfigs: [],
-        revision,
-        etag,
-        notModified: false,
-      }
-    }
-    const wsData = parseWorkspaceDataJson(rawJson)
-    return {
-      notes: wsData.notes,
-      tagConfigs: wsData.tag_configs,
-      revision,
-      etag,
       notModified: false,
     }
   }

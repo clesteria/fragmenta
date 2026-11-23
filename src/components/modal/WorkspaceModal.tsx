@@ -1,18 +1,28 @@
 import { useState } from 'react'
-import { Check, Pencil, Plus, Trash2, X } from 'lucide-react'
+import { AlertTriangle, Check, Pencil, Plus, Trash2, X } from 'lucide-react'
+import { RemoteConflictError } from '../../byos'
 import { validateWorkspaceId } from '../../domain'
-import type { WorkspaceMeta } from '../../types'
+import type { WorkspaceConflictState } from '../../hooks'
+import type { WorkspaceIconKey, WorkspaceMeta } from '../../types'
+import { WORKSPACE_ICONS, WorkspaceIcon } from '../workspaceIcons'
 
 interface WorkspaceModalProps {
   workspaces: WorkspaceMeta[]
   activeWorkspaceId: string
+  workspaceConflict?: WorkspaceConflictState | null
   onSelectWorkspace: (id: string) => void
-  onCreateWorkspace: (input: { name: string; id?: string }) => Promise<WorkspaceMeta>
+  onCreateWorkspace: (input: {
+    name: string
+    id?: string
+    icon?: WorkspaceIconKey
+  }) => Promise<WorkspaceMeta>
   onUpdateWorkspace: (
     oldId: string,
-    input: { name: string; id: string },
+    input: { name: string; id: string; icon?: WorkspaceIconKey },
   ) => Promise<WorkspaceMeta>
   onDeleteWorkspace: (id: string) => Promise<void>
+  onAcceptRemoteConflict?: () => Promise<void>
+  onOverwriteConflict?: () => Promise<void>
   onClose: () => void
 }
 
@@ -22,17 +32,22 @@ interface WorkspaceModalProps {
 export function WorkspaceModal({
   workspaces,
   activeWorkspaceId,
+  workspaceConflict = null,
   onSelectWorkspace,
   onCreateWorkspace,
   onUpdateWorkspace,
   onDeleteWorkspace,
+  onAcceptRemoteConflict,
+  onOverwriteConflict,
   onClose,
 }: WorkspaceModalProps) {
   const [newName, setNewName] = useState('')
   const [newId, setNewId] = useState('')
+  const [newIcon, setNewIcon] = useState<WorkspaceIconKey>('sticky-note')
   const [editingId, setEditingId] = useState<string | null>(null)
   const [editName, setEditName] = useState('')
   const [editId, setEditId] = useState('')
+  const [editIcon, setEditIcon] = useState<WorkspaceIconKey>('sticky-note')
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -61,10 +76,13 @@ export function WorkspaceModal({
       await onCreateWorkspace({
         name: trimmedName,
         id: trimmedId || undefined,
+        icon: newIcon,
       })
       setNewName('')
       setNewId('')
+      setNewIcon('sticky-note')
     } catch (err) {
+      if (err instanceof RemoteConflictError) return
       setFormError(
         err instanceof Error ? err.message : 'ワークスペースの作成に失敗しました',
       )
@@ -79,6 +97,11 @@ export function WorkspaceModal({
     setEditingId(ws.id)
     setEditName(ws.name)
     setEditId(ws.id)
+    setEditIcon(
+      WORKSPACE_ICONS.some((item) => item.id === ws.icon)
+        ? (ws.icon as WorkspaceIconKey)
+        : 'sticky-note',
+    )
   }
 
   const handleUpdate = async (oldId: string) => {
@@ -97,9 +120,14 @@ export function WorkspaceModal({
 
     setIsSubmitting(true)
     try {
-      await onUpdateWorkspace(oldId, { name: trimmedName, id: trimmedId })
+      await onUpdateWorkspace(oldId, {
+        name: trimmedName,
+        id: trimmedId,
+        icon: editIcon,
+      })
       setEditingId(null)
     } catch (err) {
+      if (err instanceof RemoteConflictError) return
       setFormError(
         err instanceof Error ? err.message : 'ワークスペースの更新に失敗しました',
       )
@@ -115,6 +143,7 @@ export function WorkspaceModal({
       await onDeleteWorkspace(id)
       setConfirmDeleteId(null)
     } catch (err) {
+      if (err instanceof RemoteConflictError) return
       setFormError(
         err instanceof Error ? err.message : 'ワークスペースの削除に失敗しました',
       )
@@ -122,6 +151,81 @@ export function WorkspaceModal({
       setIsSubmitting(false)
     }
   }
+
+  const handleAcceptRemote = async () => {
+    if (!onAcceptRemoteConflict || isSubmitting) return
+    setFormError(null)
+    setIsSubmitting(true)
+    try {
+      await onAcceptRemoteConflict()
+      setEditingId(null)
+      setConfirmDeleteId(null)
+      setNewName('')
+      setNewId('')
+    } catch (err) {
+      setFormError(
+        err instanceof Error
+          ? err.message
+          : '最新データの読み込みに失敗しました',
+      )
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  const handleForceOverwrite = async () => {
+    if (!onOverwriteConflict || isSubmitting) return
+    setFormError(null)
+    setIsSubmitting(true)
+    try {
+      await onOverwriteConflict()
+      setEditingId(null)
+      setConfirmDeleteId(null)
+      setNewName('')
+      setNewId('')
+    } catch (err) {
+      if (err instanceof RemoteConflictError) return
+      setFormError(
+        err instanceof Error ? err.message : '上書き保存に失敗しました',
+      )
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  const renderIconPicker = (
+    selected: WorkspaceIconKey,
+    onSelect: (icon: WorkspaceIconKey) => void,
+  ) => (
+    <div>
+      <label className="mb-1.5 block text-[11px] font-medium text-[#696c77] dark:text-[#9da5b4]">
+        アイコン
+      </label>
+      <div className="flex flex-wrap gap-1.5">
+        {WORKSPACE_ICONS.map(({ id, label, Icon }) => {
+          const isSelected = selected === id
+          return (
+            <button
+              key={id}
+              type="button"
+              disabled={isSubmitting}
+              onClick={() => onSelect(id)}
+              title={label}
+              aria-label={label}
+              aria-pressed={isSelected}
+              className={`flex h-8 w-8 items-center justify-center rounded-lg border transition-colors disabled:opacity-50 ${
+                isSelected
+                  ? 'border-[#4078f2] bg-[#4078f2]/12 text-[#4078f2] dark:border-[#61afef] dark:bg-[#61afef]/15 dark:text-[#61afef]'
+                  : 'border-[#dbdbdc] bg-white text-[#696c77] hover:bg-black/5 hover:text-[#383a42] dark:border-[#3e4451] dark:bg-[#21252b] dark:text-[#9da5b4] dark:hover:bg-[#2c313c] dark:hover:text-[#d7dae0]'
+              }`}
+            >
+              <Icon className="h-4 w-4" aria-hidden="true" />
+            </button>
+          )
+        })}
+      </div>
+    </div>
+  )
 
   return (
     <div
@@ -148,6 +252,44 @@ export function WorkspaceModal({
         </div>
 
         <div className="space-y-5 overflow-y-auto p-5">
+          {workspaceConflict && (
+            <div className="rounded-xl border border-amber-300 bg-amber-50 p-3.5 text-xs text-amber-900 dark:border-[#6e5a33] dark:bg-[#3b3325] dark:text-[#e5c07b]">
+              <div className="flex items-start gap-2">
+                <AlertTriangle
+                  className="mt-0.5 h-4 w-4 shrink-0"
+                  aria-hidden="true"
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="font-semibold">
+                    他の端末やブラウザでワークスペース一覧が更新されています
+                  </p>
+                  <p className="mt-0.5 opacity-90">
+                    {workspaceConflict.operationLabel}
+                    の反映中に競合が発生しました。最新の一覧を読み込むか、現在の操作で上書きするかを選択してください。
+                  </p>
+                  <div className="mt-2.5 flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      disabled={isSubmitting}
+                      onClick={() => void handleAcceptRemote()}
+                      className="rounded-md border border-amber-400 bg-white px-2.5 py-1 font-medium text-amber-900 hover:bg-amber-100 disabled:opacity-50 dark:border-[#e5c07b]/50 dark:bg-[#21252b] dark:text-[#e5c07b] dark:hover:bg-[#2c313c]"
+                    >
+                      最新を読み込む（変更を破棄）
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isSubmitting}
+                      onClick={() => void handleForceOverwrite()}
+                      className="rounded-md bg-amber-600 px-2.5 py-1 font-semibold text-white hover:bg-amber-700 disabled:opacity-50 dark:bg-[#e5c07b] dark:text-[#21252b] dark:hover:bg-[#ebd09a]"
+                    >
+                      この内容で上書きする
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
           {formError && (
             <div className="rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-xs text-rose-800 dark:border-[#6e424a] dark:bg-[#3f292e] dark:text-[#e06c75]">
               {formError}
@@ -202,6 +344,7 @@ export function WorkspaceModal({
                             />
                           </div>
                         </div>
+                        {renderIconPicker(editIcon, setEditIcon)}
                         <div className="flex justify-end gap-2">
                           <button
                             type="button"
@@ -230,6 +373,9 @@ export function WorkspaceModal({
                           className="min-w-0 flex-1 text-left"
                         >
                           <div className="flex items-center gap-2">
+                            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[#c18401] text-white dark:bg-[#e5c07b] dark:text-[#21252b]">
+                              <WorkspaceIcon icon={ws.icon} className="h-3.5 w-3.5" />
+                            </span>
                             <span className="truncate text-sm font-semibold text-[#383a42] dark:text-[#d7dae0]">
                               {ws.name}
                             </span>
@@ -340,6 +486,7 @@ export function WorkspaceModal({
                 />
               </div>
             </div>
+            {renderIconPicker(newIcon, setNewIcon)}
             <div className="flex justify-end">
               <button
                 type="submit"

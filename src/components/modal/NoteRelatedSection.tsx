@@ -1,7 +1,6 @@
 import { Pin, Sparkles } from 'lucide-react'
-import ReactMarkdown from 'react-markdown'
-import remarkGfm from 'remark-gfm'
 import type { Note, RelatedNote } from '../../types'
+import { MarkdownRenderer } from '../MarkdownRenderer'
 import { getNoteColorClass } from '../noteColors'
 
 interface NoteRelatedSectionProps {
@@ -70,9 +69,7 @@ export function NoteRelatedSection({
 
                   {rel.content && (
                     <div className="markdown-body line-clamp-6 px-1 py-0.5 text-[#383a42] dark:text-[#abb2bf]">
-                      <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                        {rel.content}
-                      </ReactMarkdown>
+                      <MarkdownRenderer content={rel.content} />
                     </div>
                   )}
                 </button>

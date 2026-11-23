@@ -4,6 +4,7 @@ import {
   PanelLeftOpen,
   Plus,
   RefreshCw,
+  RotateCcw,
   Settings,
   X,
 } from 'lucide-react'
@@ -19,12 +20,14 @@ interface SidebarProps {
   isCollapsed: boolean
   isMobileOpen?: boolean
   storageMode: StorageMode
+  storageProviderLabel?: string
   isAuthenticated: boolean
   isReadOnly: boolean
   isSyncing: boolean
   hasPendingChanges: boolean
   workspaces: WorkspaceMeta[]
   activeWorkspaceId: string
+  pendingWorkspaceIds?: string[]
   onSelectWorkspace: (id: string) => void
   onOpenWorkspaceModal: () => void
   onCloseMobile?: () => void
@@ -37,6 +40,7 @@ interface SidebarProps {
   onOpenCreateModal: () => void
   onOpenSettings: () => void
   onSyncNow: () => void
+  onDiscardPendingChanges: () => void
   onLogin: () => void
 }
 
@@ -47,12 +51,14 @@ export function Sidebar({
   isCollapsed,
   isMobileOpen = false,
   storageMode,
+  storageProviderLabel = '外部ストレージ',
   isAuthenticated,
   isReadOnly,
   isSyncing,
   hasPendingChanges,
   workspaces,
   activeWorkspaceId,
+  pendingWorkspaceIds = [],
   onSelectWorkspace,
   onOpenWorkspaceModal,
   onCloseMobile,
@@ -65,6 +71,7 @@ export function Sidebar({
   onOpenCreateModal,
   onOpenSettings,
   onSyncNow,
+  onDiscardPendingChanges,
   onLogin,
 }: SidebarProps) {
   const handleSelectUntagged = () => {
@@ -135,6 +142,7 @@ export function Sidebar({
           <SidebarWorkspaceSection
             workspaces={workspaces}
             activeWorkspaceId={activeWorkspaceId}
+            pendingWorkspaceIds={pendingWorkspaceIds}
             isReadOnly={isReadOnly}
             onSelectWorkspace={onSelectWorkspace}
             onOpenWorkspaceModal={onOpenWorkspaceModal}
@@ -197,36 +205,50 @@ export function Sidebar({
               {storageMode === 'local'
                 ? 'このブラウザに保存'
                 : isAuthenticated
-                  ? 'GitLab連携（編集可能）'
-                  : 'GitLab連携（閲覧専用）'}
+                  ? `${storageProviderLabel}連携（編集可能）`
+                  : `${storageProviderLabel}連携（閲覧専用）`}
             </span>
             <div className="flex shrink-0 items-center gap-1">
               {storageMode === 'byos' && (
-                <button
-                  type="button"
-                  disabled={isSyncing}
-                  onClick={onSyncNow}
-                  title={
-                    isAuthenticated && hasPendingChanges
-                      ? '未同期の変更を GitLab へ保存'
-                      : '最新の状態に更新'
-                  }
-                  aria-label={
-                    isAuthenticated && hasPendingChanges
-                      ? '未同期の変更を GitLab へ保存'
-                      : '最新の状態に更新'
-                  }
-                  className={`rounded p-1 transition-colors disabled:opacity-45 ${
-                    isAuthenticated && hasPendingChanges
-                      ? 'bg-[#c18401] text-white shadow-xs hover:bg-[#a67000] dark:bg-[#e5c07b] dark:text-[#21252b] dark:hover:bg-[#ebd09a]'
-                      : 'hover:bg-black/6 dark:hover:bg-white/10'
-                  }`}
-                >
-                  <RefreshCw
-                    className={`h-3.5 w-3.5 ${isSyncing ? 'animate-spin' : ''}`}
-                    aria-hidden="true"
-                  />
-                </button>
+                <>
+                  {isAuthenticated && hasPendingChanges && (
+                    <button
+                      type="button"
+                      disabled={isSyncing}
+                      onClick={onDiscardPendingChanges}
+                      title="未同期の変更を破棄"
+                      aria-label="未同期の変更を破棄"
+                      className="rounded p-1 text-[#696c77] transition-colors hover:bg-rose-500/15 hover:text-rose-600 disabled:opacity-45 dark:text-[#9da5b4] dark:hover:text-[#e06c75]"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    disabled={isSyncing}
+                    onClick={onSyncNow}
+                    title={
+                      isAuthenticated && hasPendingChanges
+                        ? `未同期の変更を ${storageProviderLabel} へ保存`
+                        : '最新の状態に更新'
+                    }
+                    aria-label={
+                      isAuthenticated && hasPendingChanges
+                        ? `未同期の変更を ${storageProviderLabel} へ保存`
+                        : '最新の状態に更新'
+                    }
+                    className={`rounded p-1 transition-colors disabled:opacity-45 ${
+                      isAuthenticated && hasPendingChanges
+                        ? 'bg-[#c18401] text-white shadow-xs hover:bg-[#a67000] dark:bg-[#e5c07b] dark:text-[#21252b] dark:hover:bg-[#ebd09a]'
+                        : 'hover:bg-black/6 dark:hover:bg-white/10'
+                    }`}
+                  >
+                    <RefreshCw
+                      className={`h-3.5 w-3.5 ${isSyncing ? 'animate-spin' : ''}`}
+                      aria-hidden="true"
+                    />
+                  </button>
+                </>
               )}
               <button
                 type="button"

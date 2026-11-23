@@ -182,6 +182,18 @@ export class ByosNoteRepository implements NoteRepository {
       }
     }
 
+    return this.pullAndOverwriteSnapshot(force)
+  }
+
+  /**
+   * 未同期のローカル変更を破棄し、リモートから最新データを再取得してスナップショットを上書きする。
+   * リモート取得に失敗した場合は既存のローカル変更と pendingChanges 状態を保持する。
+   */
+  async discardPendingChanges(): Promise<SyncResult> {
+    return this.pullAndOverwriteSnapshot(true)
+  }
+
+  private async pullAndOverwriteSnapshot(force: boolean): Promise<SyncResult> {
     const token = await this.getToken()
     const pulled = await this.remoteProvider.pull({
       filePath: this.filePath,
@@ -202,6 +214,7 @@ export class ByosNoteRepository implements NoteRepository {
       }
     }
 
+    const previousRecord = await this.snapshotStore.load(this.snapshotKey)
     const hydrated = hydrateExportedNotes(pulled.notes)
     const normalizedTagConfigs = normalizeTagConfigs(pulled.tagConfigs)
     const isRevisionChanged = pulled.revision !== this.currentRevision
@@ -218,6 +231,11 @@ export class ByosNoteRepository implements NoteRepository {
       hasPendingChanges: false,
       updatedAt: new Date().toISOString(),
     })
+
+    await this.cleanupOrphanedLocalImages(
+      previousRecord?.notes ?? [],
+      pulled.notes,
+    )
 
     return {
       updated: isRevisionChanged || force,
@@ -400,7 +418,11 @@ export class ByosNoteRepository implements NoteRepository {
 
       const localImageIds = collectReferencedImageIds(record.notes)
       const localImageSet = new Set(localImageIds)
-      const remoteImageSet = new Set(record.syncedImageIds ?? [])
+      const remoteImageSet = new Set(
+        pulled.revision !== null
+          ? collectReferencedImageIds(pulled.notes)
+          : (record.syncedImageIds ?? []),
+      )
 
       for (const imageId of localImageIds) {
         if (remoteImageSet.has(imageId)) continue
@@ -475,6 +497,7 @@ export class ByosNoteRepository implements NoteRepository {
     remoteNotes: Note[],
     remoteRevision: string | null,
   ): Promise<void> {
+    const previousRecord = await this.snapshotStore.load(this.snapshotKey)
     const exported = toExportedNotes(remoteNotes)
     this.currentRevision = remoteRevision
     this.currentEtag = remoteRevision
@@ -487,6 +510,30 @@ export class ByosNoteRepository implements NoteRepository {
       hasPendingChanges: false,
       updatedAt: new Date().toISOString(),
     })
+
+    await this.cleanupOrphanedLocalImages(
+      previousRecord?.notes ?? [],
+      exported,
+    )
+  }
+
+  /**
+   * 上書き前のこのワークスペースのローカルスナップショットが参照していた画像のうち、
+   * 上書き後のデータで参照されなくなった画像を ImageStore から削除する。
+   */
+  private async cleanupOrphanedLocalImages(
+    previousNotes: ExportedNote[],
+    nextNotes: ExportedNote[],
+  ): Promise<void> {
+    const prevIds = collectReferencedImageIds(previousNotes)
+    if (prevIds.length === 0) return
+
+    const nextSet = new Set(collectReferencedImageIds(nextNotes))
+    for (const prevId of prevIds) {
+      if (!nextSet.has(prevId)) {
+        await this.imageStore.delete(prevId)
+      }
+    }
   }
 
   async commitCreateNote(
@@ -792,5 +839,23 @@ export class ByosNoteRepository implements NoteRepository {
       await this.imageStore.save(imageId, remoteBlob)
     }
     return remoteBlob
+  }
+
+  async restoreSnapshot(snapshot: {
+    notes: Note[]
+    tagConfigs: TagConfig[]
+    images?: Array<{ id: string; blob: Blob }>
+  }): Promise<void> {
+    if (snapshot.images) {
+      for (const { id, blob } of snapshot.images) {
+        await this.imageStore.save(id, blob)
+      }
+    }
+    const record = await this.snapshotStore.load(this.snapshotKey)
+    await this.savePendingSnapshot(
+      record,
+      toExportedNotes(snapshot.notes),
+      normalizeTagConfigs(snapshot.tagConfigs),
+    )
   }
 }

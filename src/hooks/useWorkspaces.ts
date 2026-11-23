@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  GitLabStorageProvider,
+  RemoteConflictError,
+  createRemoteStorageProvider,
   getByosSnapshotKey,
   type BatchCommitAction,
   type ByosConfig,
@@ -19,7 +20,7 @@ import {
 } from '../repositories'
 import { IndexedDbImageStore, type ImageStore } from '../storage/imageStore'
 import type { SnapshotStore } from '../storage/snapshotStore'
-import type { WorkspaceMeta, WorkspacesManifest } from '../types'
+import type { WorkspaceIconKey, WorkspaceMeta, WorkspacesManifest } from '../types'
 
 const LOCAL_WORKSPACES_KEY = 'fragmenta_workspaces_v1'
 const LOCAL_ACTIVE_WORKSPACE_KEY = 'fragmenta_active_workspace_v1'
@@ -67,6 +68,34 @@ function readActiveWorkspaceId(storageKey: string, list: WorkspaceMeta[]): strin
   return fallbackId
 }
 
+export interface WorkspaceConflictState {
+  operationLabel: string
+  forceOverwrite: () => Promise<void>
+}
+
+/**
+ * BYOS モードにおいて、未同期変更（hasPendingChanges）を保持しているワークスペース ID 一覧を収集する。
+ */
+export async function collectPendingWorkspaceIds(
+  workspaces: WorkspaceMeta[],
+  byosConfig: ByosConfig,
+  snapshotStore: SnapshotStore,
+): Promise<string[]> {
+  if (byosConfig.mode !== 'byos' || workspaces.length === 0) {
+    return []
+  }
+
+  const results = await Promise.all(
+    workspaces.map(async (ws) => {
+      const key = getByosSnapshotKey(byosConfig, ws.syncFilePath)
+      const record = await snapshotStore.load(key)
+      return record?.hasPendingChanges ? ws.id : null
+    }),
+  )
+
+  return results.filter((id): id is string => id !== null)
+}
+
 export interface UseWorkspacesOptions {
   mode: 'local' | 'byos'
   byosConfig: ByosConfig
@@ -99,12 +128,14 @@ export function useWorkspaces({
   })
   const [isLoadingWorkspaces, setIsLoadingWorkspaces] = useState(false)
   const [workspaceError, setWorkspaceError] = useState<string | null>(null)
+  const [workspaceConflict, setWorkspaceConflict] =
+    useState<WorkspaceConflictState | null>(null)
 
   const manifestExistsRef = useRef(false)
   const manifestRevisionRef = useRef<string | null>(null)
 
   const provider = useMemo(
-    () => (mode === 'byos' ? new GitLabStorageProvider(byosConfig) : null),
+    () => (mode === 'byos' ? createRemoteStorageProvider(byosConfig) : null),
     [mode, byosConfig],
   )
 
@@ -171,8 +202,85 @@ export function useWorkspaces({
     void reloadWorkspaces()
   }, [reloadWorkspaces])
 
+  const commitManifestBatch = useCallback(
+    async (options: {
+      operationLabel: string
+      actions: BatchCommitAction[]
+      commitMessage: string
+      onCommitted: () => Promise<void> | void
+    }) => {
+      if (!provider || !byosToken) {
+        throw new Error('認証が必要です')
+      }
+
+      const runCommit = async (useLatestRevision: boolean) => {
+        if (useLatestRevision) {
+          const latest = await provider.pullRawFile({
+            filePath: MANIFEST_FILE_PATH,
+            token: byosToken,
+          })
+          manifestExistsRef.current = latest.exists
+          manifestRevisionRef.current = latest.revision
+        }
+
+        const resolvedActions = options.actions.map((act) =>
+          act.filePath === MANIFEST_FILE_PATH
+            ? {
+                ...act,
+                action: (manifestExistsRef.current
+                  ? 'update'
+                  : 'create') as BatchCommitAction['action'],
+                lastCommitId: manifestExistsRef.current
+                  ? manifestRevisionRef.current
+                  : undefined,
+              }
+            : act,
+        )
+
+        const res = await provider.commitBatch({
+          token: byosToken,
+          actions: resolvedActions,
+          commitMessage: options.commitMessage,
+        })
+        manifestExistsRef.current = true
+        manifestRevisionRef.current = res.revision
+        await options.onCommitted()
+        setWorkspaceConflict(null)
+      }
+
+      try {
+        await runCommit(false)
+      } catch (err) {
+        if (err instanceof RemoteConflictError) {
+          setWorkspaceConflict({
+            operationLabel: options.operationLabel,
+            forceOverwrite: async () => {
+              await runCommit(true)
+            },
+          })
+        }
+        throw err
+      }
+    },
+    [provider, byosToken],
+  )
+
+  const acceptRemoteWorkspaceConflict = useCallback(async () => {
+    setWorkspaceConflict(null)
+    await reloadWorkspaces()
+  }, [reloadWorkspaces])
+
+  const overwriteWorkspaceConflict = useCallback(async () => {
+    if (!workspaceConflict) return
+    await workspaceConflict.forceOverwrite()
+  }, [workspaceConflict])
+
   const createWorkspace = useCallback(
-    async (input: { name: string; id?: string }): Promise<WorkspaceMeta> => {
+    async (input: {
+      name: string
+      id?: string
+      icon?: WorkspaceIconKey
+    }): Promise<WorkspaceMeta> => {
       const name = input.name.trim()
       if (!name) {
         throw new Error('ワークスペース名を入力してください')
@@ -190,6 +298,9 @@ export function useWorkspaces({
         name,
         syncFilePath: buildWorkspaceFilePath(id),
         updatedAt: new Date().toISOString(),
+        ...(input.icon && input.icon !== 'sticky-note'
+          ? { icon: input.icon }
+          : {}),
       }
       const nextList = [...workspaces, newMeta]
 
@@ -220,25 +331,24 @@ export function useWorkspaces({
         },
       ]
 
-      const res = await provider.commitBatch({
-        token: byosToken,
+      await commitManifestBatch({
+        operationLabel: `ワークスペース「${name}」の作成`,
         actions,
         commitMessage: `chore: ワークスペース「${name}」を作成`,
+        onCommitted: () => {
+          setWorkspaces(nextList)
+          selectWorkspace(newMeta.id)
+        },
       })
-
-      manifestExistsRef.current = true
-      manifestRevisionRef.current = res.revision
-      setWorkspaces(nextList)
-      selectWorkspace(newMeta.id)
       return newMeta
     },
-    [workspaces, mode, provider, byosToken, selectWorkspace],
+    [workspaces, mode, provider, byosToken, selectWorkspace, commitManifestBatch],
   )
 
   const updateWorkspace = useCallback(
     async (
       oldId: string,
-      input: { name: string; id: string },
+      input: { name: string; id: string; icon?: WorkspaceIconKey },
     ): Promise<WorkspaceMeta> => {
       const target = workspaces.find((w) => w.id === oldId)
       if (!target) {
@@ -258,11 +368,13 @@ export function useWorkspaces({
       }
 
       const newPath = buildWorkspaceFilePath(newId)
+      const nextIcon = input.icon !== undefined ? input.icon : target.icon
       const updatedMeta: WorkspaceMeta = {
         id: newId,
         name,
         syncFilePath: newPath,
         updatedAt: new Date().toISOString(),
+        ...(nextIcon && nextIcon !== 'sticky-note' ? { icon: nextIcon } : {}),
       }
       const nextList = workspaces.map((w) => (w.id === oldId ? updatedMeta : w))
       const idChanged = oldId !== newId
@@ -330,29 +442,27 @@ export function useWorkspaces({
         }
       }
 
-      const res = await provider.commitBatch({
-        token: byosToken,
+      await commitManifestBatch({
+        operationLabel: `ワークスペース「${name}」の更新`,
         actions,
         commitMessage: `chore: ワークスペース「${name}」を更新`,
+        onCommitted: async () => {
+          if (idChanged) {
+            const oldSnapKey = getByosSnapshotKey(byosConfig, target.syncFilePath)
+            const newSnapKey = getByosSnapshotKey(byosConfig, newPath)
+            const snap = await snapshotStore.load(oldSnapKey)
+            if (snap) {
+              await snapshotStore.save(newSnapKey, snap)
+              await snapshotStore.clear(oldSnapKey)
+            }
+          }
+
+          setWorkspaces(nextList)
+          if (idChanged && activeWorkspaceId === oldId) {
+            selectWorkspace(newId)
+          }
+        },
       })
-
-      manifestExistsRef.current = true
-      manifestRevisionRef.current = res.revision
-
-      if (idChanged) {
-        const oldSnapKey = getByosSnapshotKey(byosConfig, target.syncFilePath)
-        const newSnapKey = getByosSnapshotKey(byosConfig, newPath)
-        const snap = await snapshotStore.load(oldSnapKey)
-        if (snap) {
-          await snapshotStore.save(newSnapKey, snap)
-          await snapshotStore.clear(oldSnapKey)
-        }
-      }
-
-      setWorkspaces(nextList)
-      if (idChanged && activeWorkspaceId === oldId) {
-        selectWorkspace(newId)
-      }
       return updatedMeta
     },
     [
@@ -365,6 +475,7 @@ export function useWorkspaces({
       byosConfig,
       snapshotStore,
       imageStore,
+      commitManifestBatch,
     ],
   )
 
@@ -454,23 +565,23 @@ export function useWorkspaces({
         }
       }
 
-      const res = await provider.commitBatch({
-        token: byosToken,
+      await commitManifestBatch({
+        operationLabel: `ワークスペース「${target.name}」の削除`,
         actions,
         commitMessage: `chore: ワークスペース「${target.name}」を削除`,
+        onCommitted: async () => {
+          for (const imgId of deletedImageIds) {
+            await imageStore.delete(imgId)
+          }
+          await snapshotStore.clear(
+            getByosSnapshotKey(byosConfig, target.syncFilePath),
+          )
+          setWorkspaces(nextList)
+          if (activeWorkspaceId === id) {
+            selectWorkspace(nextList[0].id)
+          }
+        },
       })
-
-      manifestExistsRef.current = true
-      manifestRevisionRef.current = res.revision
-
-      for (const imgId of deletedImageIds) {
-        await imageStore.delete(imgId)
-      }
-      await snapshotStore.clear(getByosSnapshotKey(byosConfig, target.syncFilePath))
-      setWorkspaces(nextList)
-      if (activeWorkspaceId === id) {
-        selectWorkspace(nextList[0].id)
-      }
     },
     [
       workspaces,
@@ -482,6 +593,7 @@ export function useWorkspaces({
       byosConfig,
       snapshotStore,
       imageStore,
+      commitManifestBatch,
     ],
   )
 
@@ -499,10 +611,13 @@ export function useWorkspaces({
     activeWorkspaceId: activeWorkspace.id,
     isLoadingWorkspaces,
     workspaceError,
+    workspaceConflict,
     selectWorkspace,
     createWorkspace,
     updateWorkspace,
     deleteWorkspace,
     reloadWorkspaces,
+    acceptRemoteWorkspaceConflict,
+    overwriteWorkspaceConflict,
   }
 }

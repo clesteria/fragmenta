@@ -231,4 +231,47 @@ describe('LocalNoteRepository', () => {
     await repo.deleteNote(note.id)
     expect(await imageStore.get('img-2')).toBeNull()
   })
+
+  it('restoreSnapshot で削除前のノート・連結リンク・タグ設定・画像 Blob を復元できる', async () => {
+    const imageStore = new InMemoryImageStore()
+    const repo = new LocalNoteRepository('ws-undo-test', imageStore)
+    await imageStore.save('img-undo', new Blob(['u'], { type: 'image/webp' }))
+
+    const child = await repo.createNote({
+      content: '子付箋',
+      tagNames: ['タグA'],
+    })
+    const parent = await repo.createNote({
+      content: '親付箋',
+      tagNames: ['タグA'],
+      image_id: 'img-undo',
+      next_note_ids: [child.id],
+    })
+    await repo.saveTagConfigs([{ name: 'タグA', is_pinned: true, sort_order: 0 }])
+
+    const beforeNotes = await repo.getAllNotes()
+    const beforeTagConfigs = await repo.getTagConfigs()
+    const savedBlob = await repo.getImageBlob('img-undo')
+    expect(savedBlob).not.toBeNull()
+
+    await repo.deleteNote(parent.id)
+    expect((await repo.getAllNotes()).map((n) => n.id)).not.toContain(parent.id)
+    expect(await imageStore.get('img-undo')).toBeNull()
+
+    await repo.restoreSnapshot({
+      notes: beforeNotes,
+      tagConfigs: beforeTagConfigs,
+      images: savedBlob ? [{ id: 'img-undo', blob: savedBlob }] : [],
+    })
+
+    const restored = await repo.getAllNotes()
+    expect(restored.map((n) => n.id)).toContain(parent.id)
+    expect(restored.find((n) => n.id === parent.id)?.next_note_ids).toEqual([
+      child.id,
+    ])
+    expect(await repo.getTagConfigs()).toEqual([
+      { name: 'タグA', is_pinned: true, sort_order: 0 },
+    ])
+    expect(await imageStore.get('img-undo')).not.toBeNull()
+  })
 })

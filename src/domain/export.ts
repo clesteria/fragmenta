@@ -1,6 +1,12 @@
-import JSZip from 'jszip'
-import type { Note, NoteColor, Tag, TagConfig, WorkspaceDataFile } from '../types'
-import { getNoteSummary } from './content'
+import type {
+  Note,
+  NoteColor,
+  Tag,
+  TagConfig,
+  WorkspaceDataFile,
+  WorkspaceMeta,
+} from '../types'
+import { blobToBase64, buildImageFilePath } from './image'
 import { normalizeTagConfigs } from './tagConfig'
 
 /** JSON エクスポート時の非正規化付箋オブジェクト */
@@ -19,14 +25,14 @@ export interface ExportedNote {
   updated_at: string
 }
 
-/**
- * ファイル名として使用できない文字をサニタイズする。
- */
-export function sanitizeFilename(raw: string): string {
-  return raw
-    .replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_')
-    .trim()
-    .replace(/\.+$/, '')
+/** 単一ワークスペース JSON エクスポート形式 */
+export interface WorkspaceJsonExport {
+  version: 2
+  workspace: WorkspaceMeta
+  notes: ExportedNote[]
+  tag_configs: TagConfig[]
+  /** image_id -> Data URI ("data:image/webp;base64,...") */
+  images: Record<string, string>
 }
 
 /**
@@ -54,10 +60,47 @@ export function toExportedNotes(notes: Note[]): ExportedNote[] {
 }
 
 /**
- * 付箋配列を非正規化JSON文字列へ変換する。
+ * 現在のワークスペース単体を画像（Base64 Data URI）付き JSON 文字列へエクスポートする。
+ * 画像取得に失敗した付箋はその画像をスキップして処理を継続する。
  */
-export function buildJsonExport(notes: Note[]): string {
-  return JSON.stringify(toExportedNotes(notes), null, 2)
+export async function buildWorkspaceJsonExport(options: {
+  workspace: WorkspaceMeta
+  notes: Note[]
+  tagConfigs: TagConfig[]
+  getImageBlob: (imageId: string) => Promise<Blob | null>
+}): Promise<string> {
+  const exportedNotes = toExportedNotes(options.notes)
+  const imageIds = Array.from(
+    new Set(
+      exportedNotes
+        .map((n) => n.image_id)
+        .filter((id): id is string => typeof id === 'string' && id.length > 0),
+    ),
+  )
+
+  const images: Record<string, string> = {}
+  await Promise.all(
+    imageIds.map(async (imageId) => {
+      try {
+        const blob = await options.getImageBlob(imageId)
+        if (!blob) return
+        const base64 = await blobToBase64(blob)
+        const mimeType = blob.type || 'image/webp'
+        images[imageId] = `data:${mimeType};base64,${base64}`
+      } catch {
+        // 画像取得に失敗した付箋はスキップしてエクスポートを継続する
+      }
+    }),
+  )
+
+  const payload: WorkspaceJsonExport = {
+    version: 2,
+    workspace: options.workspace,
+    notes: exportedNotes,
+    tag_configs: normalizeTagConfigs(options.tagConfigs),
+    images,
+  }
+  return JSON.stringify(payload, null, 2)
 }
 
 /**
@@ -191,61 +234,54 @@ export function serializeWorkspaceData(
 }
 
 /**
- * 1つの付箋を YAML Frontmatter 付き Markdown テキストへ変換する。
+ * GitLab リポジトリ連携時の構成（workspaces.json / data/<id>.json / images/<ws_id>/<image_id>.webp）を
+ * そのまま ZIP アーカイブとして生成する。
  */
-export function formatNoteMarkdown(note: Note): string {
-  const tagList = note.tags.map((t) => JSON.stringify(t.name)).join(', ')
-  const nextNoteList = note.next_note_ids
-    .map((id) => JSON.stringify(id))
-    .join(', ')
-
-  const lines = [
-    '---',
-    `id: ${JSON.stringify(note.id)}`,
-    `tags: [${tagList}]`,
-    `next_note_ids: [${nextNoteList}]`,
-    `created_at: ${JSON.stringify(note.created_at)}`,
-    `updated_at: ${JSON.stringify(note.updated_at)}`,
-    '---',
-    note.content,
-  ]
-
-  return lines.join('\n')
-}
-
-/**
- * ZIP 内に格納するファイル名と Markdown 本文のペア配列を生成する。
- * 同名ファイルが重複する場合は ID 先頭8文字を付与して衝突を回避する。
- */
-export function buildMarkdownZipFiles(
-  notes: Note[],
-): Array<{ filename: string; content: string }> {
-  const usedNames = new Set<string>()
-
-  return notes.map((note) => {
-    const summary = getNoteSummary(note.content, 24).replace(/…$/, '')
-    const baseName = sanitizeFilename(summary) || note.id
-    let candidate = `${baseName}.md`
-    if (usedNames.has(candidate.toLowerCase())) {
-      candidate = `${baseName}_${note.id.slice(0, 8)}.md`
-    }
-    usedNames.add(candidate.toLowerCase())
-
-    return {
-      filename: candidate,
-      content: formatNoteMarkdown(note),
-    }
-  })
-}
-
-/**
- * JSZip を用いて全付箋の Markdown ZIP Blob を生成する。
- */
-export async function createMarkdownZipBlob(notes: Note[]): Promise<Blob> {
+export async function createRepositoryZipBlob(options: {
+  workspaces: WorkspaceMeta[]
+  loadWorkspaceData: (ws: WorkspaceMeta) => Promise<{
+    notes: ExportedNote[]
+    tagConfigs: TagConfig[]
+  }>
+  loadImageBlob: (workspaceId: string, imageId: string) => Promise<Blob | null>
+}): Promise<Blob> {
+  const { default: JSZip } = await import('jszip')
   const zip = new JSZip()
-  const files = buildMarkdownZipFiles(notes)
-  for (const file of files) {
-    zip.file(file.filename, file.content)
+  zip.file(
+    'workspaces.json',
+    JSON.stringify({ workspaces: options.workspaces }, null, 2),
+  )
+
+  for (const ws of options.workspaces) {
+    const data = await options.loadWorkspaceData(ws)
+    zip.file(
+      ws.syncFilePath,
+      serializeWorkspaceData(data.notes, data.tagConfigs),
+    )
+
+    const imageIds = Array.from(
+      new Set(
+        data.notes
+          .map((n) => n.image_id)
+          .filter(
+            (id): id is string => typeof id === 'string' && id.length > 0,
+          ),
+      ),
+    )
+
+    for (const imageId of imageIds) {
+      try {
+        const blob = await options.loadImageBlob(ws.id, imageId)
+        if (!blob) continue
+        zip.file(
+          buildImageFilePath(ws.id, imageId),
+          await blob.arrayBuffer(),
+        )
+      } catch {
+        // 画像取得に失敗した付箋はスキップしてエクスポートを継続する
+      }
+    }
   }
+
   return zip.generateAsync({ type: 'blob' })
 }

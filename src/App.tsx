@@ -1,31 +1,72 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  Suspense,
+  lazy,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import { AlertTriangle, LayoutGrid, Rows3 } from 'lucide-react'
 import {
-  clearAuthToken,
+  createAuthClient,
+  createRemoteStorageProvider,
   getByosSnapshotKey,
-  getStoredAuthToken,
-  GitLabStorageProvider,
-  handlePkceCallback,
-  isTokenExpired,
+  getStorageProviderMeta,
   loadByosConfig,
-  refreshAccessToken,
   saveByosConfig,
-  startPkceLogin,
   type ByosConfig,
   type OAuthToken,
 } from './byos'
 import { BreadcrumbBar } from './components/layout/BreadcrumbBar'
 import { BulkActionBar } from './components/layout/BulkActionBar'
 import { Sidebar } from './components/layout/Sidebar'
+import { UndoToast } from './components/layout/UndoToast'
 import { MasonryGrid } from './components/masonry/MasonryGrid'
-import { ImageLightboxModal } from './components/modal/ImageLightboxModal'
-import { NoteDetailModal } from './components/modal/NoteDetailModal'
-import { NoteSortOrderModal } from './components/modal/NoteSortOrderModal'
-import { SettingsModal } from './components/modal/SettingsModal'
-import { WorkspaceModal } from './components/modal/WorkspaceModal'
-import { buildJsonExport, createMarkdownZipBlob } from './domain'
-import { useNotes, useTheme, useWorkspaces } from './hooks'
-import { ByosNoteRepository, LocalNoteRepository } from './repositories'
+import { ConfirmDialog } from './components/modal/ConfirmDialog'
+
+const ImageLightboxModal = lazy(() =>
+  import('./components/modal/ImageLightboxModal').then((m) => ({
+    default: m.ImageLightboxModal,
+  })),
+)
+const NoteDetailModal = lazy(() =>
+  import('./components/modal/NoteDetailModal').then((m) => ({
+    default: m.NoteDetailModal,
+  })),
+)
+const NoteSortOrderModal = lazy(() =>
+  import('./components/modal/NoteSortOrderModal').then((m) => ({
+    default: m.NoteSortOrderModal,
+  })),
+)
+const SettingsModal = lazy(() =>
+  import('./components/modal/SettingsModal').then((m) => ({
+    default: m.SettingsModal,
+  })),
+)
+const WorkspaceModal = lazy(() =>
+  import('./components/modal/WorkspaceModal').then((m) => ({
+    default: m.WorkspaceModal,
+  })),
+)
+import {
+  buildWorkspaceJsonExport,
+  createRepositoryZipBlob,
+  toExportedNotes,
+  type ImportedData,
+} from './domain'
+import {
+  collectPendingWorkspaceIds,
+  useNotes,
+  useTheme,
+  useWorkspaces,
+} from './hooks'
+import {
+  ByosNoteRepository,
+  LocalNoteRepository,
+  getLocalWorkspaceStorageKeys,
+} from './repositories'
 import { IndexedDbImageStore } from './storage/imageStore'
 import { IndexedDbSnapshotStore } from './storage/snapshotStore'
 import type { LayoutMode, Note, NoteSortBy, Tag } from './types'
@@ -79,8 +120,16 @@ export function App() {
   const [byosConfig, setByosConfig] = useState<ByosConfig>(() =>
     loadByosConfig(),
   )
+  const providerMeta = useMemo(
+    () => getStorageProviderMeta(byosConfig.provider),
+    [byosConfig.provider],
+  )
+  const authClient = useMemo(
+    () => createAuthClient(byosConfig.provider),
+    [byosConfig.provider],
+  )
   const [authToken, setAuthToken] = useState<OAuthToken | null>(() =>
-    getStoredAuthToken(),
+    createAuthClient(loadByosConfig().provider).loadSession(),
   )
   const [authError, setAuthError] = useState<string | null>(null)
   const [isByosSettingsOpen, setIsByosSettingsOpen] = useState(false)
@@ -88,12 +137,12 @@ export function App() {
   const authTokenRef = useRef<OAuthToken | null>(authToken)
   authTokenRef.current = authToken
 
-  // OAuth 2.0 PKCE コールバック処理
+  // OAuth 2.0 PKCE 等の認証リダイレクトコールバック処理
   useEffect(() => {
     let active = true
     const processCallback = async () => {
       try {
-        const token = await handlePkceCallback(byosConfig)
+        const token = await authClient.completeRedirectCallback(byosConfig)
         if (active && token) {
           setAuthToken(token)
           setAuthError(null)
@@ -115,21 +164,20 @@ export function App() {
   }, [])
 
   const getValidToken = useCallback(async (): Promise<string | null> => {
-    const current = authTokenRef.current
-    if (!current) return null
-    if (!isTokenExpired(current)) {
-      return current.access_token
-    }
-    try {
-      const refreshed = await refreshAccessToken(byosConfig, current)
-      setAuthToken(refreshed)
-      return refreshed.access_token
-    } catch {
-      clearAuthToken()
+    const resolved = await authClient.resolveValidToken(
+      byosConfig,
+      authTokenRef.current,
+    )
+    if (resolved.cleared) {
       setAuthToken(null)
-      return null
+    } else if (
+      resolved.updatedSession &&
+      resolved.updatedSession !== authTokenRef.current
+    ) {
+      setAuthToken(resolved.updatedSession)
     }
-  }, [byosConfig])
+    return resolved.token
+  }, [authClient, byosConfig])
 
   const snapshotStore = useMemo(() => new IndexedDbSnapshotStore(), [])
   const imageStore = useMemo(() => new IndexedDbImageStore(), [])
@@ -139,10 +187,14 @@ export function App() {
     activeWorkspace,
     activeWorkspaceId,
     workspaceError,
+    workspaceConflict,
     selectWorkspace,
     createWorkspace,
     updateWorkspace,
     deleteWorkspace,
+    reloadWorkspaces,
+    acceptRemoteWorkspaceConflict,
+    overwriteWorkspaceConflict,
   } = useWorkspaces({
     mode: byosConfig.mode,
     byosConfig,
@@ -156,7 +208,7 @@ export function App() {
       return new ByosNoteRepository({
         snapshotKey: getByosSnapshotKey(byosConfig, activeWorkspace.syncFilePath),
         snapshotStore,
-        remoteProvider: new GitLabStorageProvider(byosConfig),
+        remoteProvider: createRemoteStorageProvider(byosConfig),
         getToken: getValidToken,
         filePath: activeWorkspace.syncFilePath,
         workspaceId: activeWorkspace.id,
@@ -204,6 +256,7 @@ export function App() {
   const {
     notes,
     tags,
+    tagConfigs,
     chains,
     pinnedChains,
     normalChains,
@@ -218,13 +271,18 @@ export function App() {
     isByos,
     revision,
     error,
+    deleteUndo,
+    undoDelete,
+    dismissDeleteUndo,
     setSearchQuery,
+    reload,
     selectTag,
     removeTag,
     navigateBreadcrumb,
     selectUntagged,
     clearFilters,
     syncFromRemote,
+    discardPendingChanges,
     pushPendingChanges,
     commitCreateNote,
     commitCreateLinkedNote,
@@ -255,11 +313,56 @@ export function App() {
   const isAuthenticated = authToken !== null
   const isReadOnly = byosConfig.mode === 'byos' && !isAuthenticated
 
+  const [storedPendingWorkspaceIds, setStoredPendingWorkspaceIds] = useState<
+    string[]
+  >([])
+
   useEffect(() => {
     const appTitle = import.meta.env.VITE_APP_TITLE || 'fragmenta'
     const workspaceName = activeWorkspace?.name?.trim()
     document.title = workspaceName ? `${workspaceName} | ${appTitle}` : appTitle
   }, [activeWorkspace?.name])
+
+  useEffect(() => {
+    if (byosConfig.mode !== 'byos') {
+      setStoredPendingWorkspaceIds([])
+      return
+    }
+    let cancelled = false
+    void collectPendingWorkspaceIds(workspaces, byosConfig, snapshotStore).then(
+      (ids) => {
+        if (!cancelled) {
+          setStoredPendingWorkspaceIds(ids)
+        }
+      },
+    )
+    return () => {
+      cancelled = true
+    }
+  }, [
+    workspaces,
+    byosConfig,
+    snapshotStore,
+    activeWorkspaceId,
+    hasPendingChanges,
+    revision,
+  ])
+
+  const pendingWorkspaceIds = useMemo(() => {
+    if (byosConfig.mode !== 'byos') return []
+    const set = new Set(storedPendingWorkspaceIds)
+    if (hasPendingChanges) {
+      set.add(activeWorkspaceId)
+    } else {
+      set.delete(activeWorkspaceId)
+    }
+    return Array.from(set)
+  }, [
+    byosConfig.mode,
+    storedPendingWorkspaceIds,
+    hasPendingChanges,
+    activeWorkspaceId,
+  ])
 
   const [modalState, setModalState] = useState<ModalState>(null)
   const [sortModalGroup, setSortModalGroup] = useState<
@@ -267,6 +370,7 @@ export function App() {
   >(null)
   const [lightboxImageId, setLightboxImageId] = useState<string | null>(null)
   const [isWorkspaceModalOpen, setIsWorkspaceModalOpen] = useState(false)
+  const [isConfirmingDiscard, setIsConfirmingDiscard] = useState(false)
   const [isSelectionMode, setIsSelectionMode] = useState(false)
   const [selectedNoteIds, setSelectedNoteIds] = useState<string[]>([])
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false)
@@ -379,15 +483,142 @@ export function App() {
     }
   }
 
-  const handleExportJson = () => {
-    const json = buildJsonExport(notes)
+  const handleExportWorkspaceJson = async () => {
+    const json = await buildWorkspaceJsonExport({
+      workspace: activeWorkspace,
+      notes,
+      tagConfigs,
+      getImageBlob,
+    })
     const blob = new Blob([json], { type: 'application/json;charset=utf-8' })
-    triggerDownload(blob, `fragmenta-notes-${getDateStamp()}.json`)
+    triggerDownload(
+      blob,
+      `fragmenta-${activeWorkspace.id}-${getDateStamp()}.json`,
+    )
   }
 
-  const handleExportMarkdownZip = async () => {
-    const blob = await createMarkdownZipBlob(notes)
-    triggerDownload(blob, `fragmenta-notes-${getDateStamp()}.zip`)
+  const handleExportRepositoryZip = async () => {
+    const createRepoForWorkspace = (ws: (typeof workspaces)[number]) =>
+      byosConfig.mode === 'byos'
+        ? new ByosNoteRepository({
+            snapshotKey: getByosSnapshotKey(byosConfig, ws.syncFilePath),
+            snapshotStore,
+            remoteProvider: createRemoteStorageProvider(byosConfig),
+            getToken: getValidToken,
+            filePath: ws.syncFilePath,
+            workspaceId: ws.id,
+            imageStore,
+          })
+        : new LocalNoteRepository(ws.id, imageStore)
+
+    const blob = await createRepositoryZipBlob({
+      workspaces,
+      loadWorkspaceData: async (ws) => {
+        if (ws.id === activeWorkspaceId) {
+          return {
+            notes: toExportedNotes(notes),
+            tagConfigs,
+          }
+        }
+        const repo = createRepoForWorkspace(ws)
+        const [wsNotes, wsTagConfigs] = await Promise.all([
+          repo.getAllNotes(),
+          repo.getTagConfigs(),
+        ])
+        return {
+          notes: toExportedNotes(wsNotes),
+          tagConfigs: wsTagConfigs,
+        }
+      },
+      loadImageBlob: async (wsId, imageId) => {
+        if (wsId === activeWorkspaceId) {
+          return getImageBlob(imageId)
+        }
+        const ws = workspaces.find((w) => w.id === wsId)
+        if (!ws) return null
+        return createRepoForWorkspace(ws).getImageBlob(imageId)
+      },
+    })
+    triggerDownload(blob, `fragmenta-backup-${getDateStamp()}.zip`)
+  }
+
+  const handleImportData = async (data: ImportedData) => {
+    const LOCAL_WORKSPACES_KEY = 'fragmenta_workspaces_v1'
+    const LOCAL_ACTIVE_WORKSPACE_KEY = 'fragmenta_active_workspace_v1'
+    const wasByos = byosConfig.mode === 'byos'
+
+    if (wasByos) {
+      const localConfig = saveByosConfig({ ...byosConfig, mode: 'local' })
+      setByosConfig(localConfig)
+    }
+
+    if (data.kind === 'workspace') {
+      let existingList: typeof workspaces = []
+      try {
+        const raw = localStorage.getItem(LOCAL_WORKSPACES_KEY)
+        const parsed: unknown = raw ? JSON.parse(raw) : null
+        if (Array.isArray(parsed)) {
+          existingList = parsed as typeof workspaces
+        }
+      } catch {
+        existingList = []
+      }
+
+      const exists = existingList.some((w) => w.id === data.workspace.meta.id)
+      const nextList = exists
+        ? existingList.map((w) =>
+            w.id === data.workspace.meta.id ? data.workspace.meta : w,
+          )
+        : [...existingList, data.workspace.meta]
+
+      localStorage.setItem(LOCAL_WORKSPACES_KEY, JSON.stringify(nextList))
+      localStorage.setItem(LOCAL_ACTIVE_WORKSPACE_KEY, data.workspace.meta.id)
+
+      const repo = new LocalNoteRepository(data.workspace.meta.id, imageStore)
+      await repo.restoreSnapshot({
+        notes: data.workspace.notes,
+        tagConfigs: data.workspace.tagConfigs,
+        images: data.workspace.images,
+      })
+    } else {
+      try {
+        const raw = localStorage.getItem(LOCAL_WORKSPACES_KEY)
+        const oldList: unknown = raw ? JSON.parse(raw) : null
+        if (Array.isArray(oldList)) {
+          for (const ws of oldList as Array<{ id?: string }>) {
+            if (!ws?.id) continue
+            const keys = getLocalWorkspaceStorageKeys(ws.id)
+            localStorage.removeItem(keys.notesKey)
+            localStorage.removeItem(keys.tagsKey)
+            localStorage.removeItem(keys.tagConfigsKey)
+          }
+        }
+      } catch {
+        // ignore
+      }
+
+      const nextList = data.workspaces.map((w) => w.meta)
+      localStorage.setItem(LOCAL_WORKSPACES_KEY, JSON.stringify(nextList))
+      localStorage.setItem(LOCAL_ACTIVE_WORKSPACE_KEY, nextList[0].id)
+
+      for (const bundle of data.workspaces) {
+        const repo = new LocalNoteRepository(bundle.meta.id, imageStore)
+        await repo.restoreSnapshot({
+          notes: bundle.notes,
+          tagConfigs: bundle.tagConfigs,
+          images: bundle.images,
+        })
+      }
+    }
+
+    setModalState(null)
+    setIsSelectionMode(false)
+    setSelectedNoteIds([])
+
+    if (!wasByos) {
+      await reloadWorkspaces()
+      await reload()
+    }
   }
 
   const handleSaveByosConfig = (nextConfig: ByosConfig) => {
@@ -397,11 +628,11 @@ export function App() {
   }
 
   const handleLogin = () => {
-    if (!byosConfig.clientId) {
+    if (providerMeta.requiresClientId && !byosConfig.clientId) {
       setIsByosSettingsOpen(true)
       return
     }
-    void startPkceLogin(byosConfig).catch((e) => {
+    void authClient.startLogin(byosConfig).catch((e) => {
       setAuthError(
         e instanceof Error ? e.message : 'ログインの開始に失敗しました',
       )
@@ -409,7 +640,7 @@ export function App() {
   }
 
   const handleLogout = () => {
-    clearAuthToken()
+    authClient.clearSession()
     setAuthToken(null)
     setModalState(null)
   }
@@ -479,12 +710,14 @@ export function App() {
         isCollapsed={isSidebarCollapsed}
         isMobileOpen={isMobileSidebarOpen}
         storageMode={byosConfig.mode}
+        storageProviderLabel={providerMeta.label}
         isAuthenticated={isAuthenticated}
         isReadOnly={isReadOnly}
         isSyncing={isSyncing}
         hasPendingChanges={hasPendingChanges}
         workspaces={workspaces}
         activeWorkspaceId={activeWorkspaceId}
+        pendingWorkspaceIds={pendingWorkspaceIds}
         onSelectWorkspace={selectWorkspace}
         onOpenWorkspaceModal={() => setIsWorkspaceModalOpen(true)}
         onCloseMobile={() => setIsMobileSidebarOpen(false)}
@@ -497,6 +730,7 @@ export function App() {
         onOpenCreateModal={() => setModalState({ mode: 'create' })}
         onOpenSettings={() => setIsByosSettingsOpen(true)}
         onSyncNow={() => void handleSyncNow()}
+        onDiscardPendingChanges={() => setIsConfirmingDiscard(true)}
         onLogin={handleLogin}
       />
 
@@ -713,8 +947,9 @@ export function App() {
         )}
       </main>
 
-      {/* 付箋作成・詳細編集モーダル */}
-      {isModalOpen && (
+      <Suspense fallback={null}>
+        {/* 付箋作成・詳細編集モーダル */}
+        {isModalOpen && (
         <NoteDetailModal
           note={modalState.mode === 'edit' ? activeNote : null}
           parentNote={
@@ -749,8 +984,9 @@ export function App() {
           themePreference={preference}
           totalNotesCount={notes.length}
           onThemeChange={setPreference}
-          onExportMarkdownZip={() => void handleExportMarkdownZip()}
-          onExportJson={handleExportJson}
+          onExportRepositoryZip={handleExportRepositoryZip}
+          onExportWorkspaceJson={handleExportWorkspaceJson}
+          onImportData={handleImportData}
           onSaveByosConfig={handleSaveByosConfig}
           onLogin={handleLogin}
           onLogout={handleLogout}
@@ -763,10 +999,13 @@ export function App() {
         <WorkspaceModal
           workspaces={workspaces}
           activeWorkspaceId={activeWorkspaceId}
+          workspaceConflict={workspaceConflict}
           onSelectWorkspace={selectWorkspace}
           onCreateWorkspace={createWorkspace}
           onUpdateWorkspace={updateWorkspace}
           onDeleteWorkspace={deleteWorkspace}
+          onAcceptRemoteConflict={acceptRemoteWorkspaceConflict}
+          onOverwriteConflict={overwriteWorkspaceConflict}
           onClose={() => setIsWorkspaceModalOpen(false)}
         />
       )}
@@ -786,12 +1025,38 @@ export function App() {
           onClose={() => setSortModalGroup(null)}
         />
       )}
-      {/* 添付画像ライトボックス */}
-      {lightboxImageId && (
-        <ImageLightboxModal
-          imageId={lightboxImageId}
-          loadImageBlob={getImageBlob}
-          onClose={() => setLightboxImageId(null)}
+        {/* 添付画像ライトボックス */}
+        {lightboxImageId && (
+          <ImageLightboxModal
+            imageId={lightboxImageId}
+            loadImageBlob={getImageBlob}
+            onClose={() => setLightboxImageId(null)}
+          />
+        )}
+      </Suspense>
+
+      {/* 削除操作の Undo トースト */}
+      {!isReadOnly && deleteUndo && (
+        <UndoToast
+          label={deleteUndo.label}
+          liftAboveBulkBar={isSelectionMode && selectedNoteIds.length > 0}
+          onUndo={() => void undoDelete()}
+          onDismiss={dismissDeleteUndo}
+        />
+      )}
+
+      {/* 未同期変更の破棄確認ダイアログ */}
+      {!isReadOnly && isConfirmingDiscard && (
+        <ConfirmDialog
+          title="未同期のローカル変更を破棄しますか？"
+          description={`現在の未同期変更をすべて取り消し、${providerMeta.label} 上の最新データで上書きします。この操作は取り消せません。`}
+          confirmLabel="破棄して最新を読み込む"
+          isSubmitting={isSyncing}
+          onConfirm={async () => {
+            await discardPendingChanges()
+            setIsConfirmingDiscard(false)
+          }}
+          onCancel={() => setIsConfirmingDiscard(false)}
         />
       )}
     </div>

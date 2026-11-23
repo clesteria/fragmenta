@@ -1,19 +1,20 @@
 import JSZip from 'jszip'
 import { describe, expect, it } from 'vitest'
-import type { Note } from '../types'
+import type { Note, WorkspaceMeta } from '../types'
 import {
-  buildJsonExport,
-  buildMarkdownZipFiles,
-  createMarkdownZipBlob,
-  formatNoteMarkdown,
+  buildWorkspaceJsonExport,
+  createRepositoryZipBlob,
   hydrateExportedNotes,
   parseExportedNotesJson,
+  toExportedNotes,
+  type WorkspaceJsonExport,
 } from './export'
 
 const makeNote = (
   id: string,
   options: {
     content?: string
+    image_id?: string | null
     next_note_ids?: string[]
     tagNames?: string[]
   } = {},
@@ -24,6 +25,7 @@ const makeNote = (
   content: options.content ?? '本文テスト',
   color: 'default',
   is_pinned: false,
+  ...(options.image_id ? { image_id: options.image_id } : {}),
   created_at: '2026-11-17T20:00:00Z',
   updated_at: '2026-11-17T21:00:00Z',
   tags: (options.tagNames ?? []).map((name, idx) => ({
@@ -33,76 +35,110 @@ const makeNote = (
   })),
 })
 
+const ws1: WorkspaceMeta = {
+  id: 'default',
+  name: 'デフォルト',
+  icon: 'code',
+  syncFilePath: 'data/default.json',
+  updatedAt: '2026-11-17T20:00:00Z',
+}
+
+const ws2: WorkspaceMeta = {
+  id: 'design',
+  name: '設計メモ',
+  syncFilePath: 'data/design.json',
+  updatedAt: '2026-11-17T20:00:00Z',
+}
+
 describe('export domain', () => {
-  it('tags を string[] に非正規化した JSON を生成する', () => {
-    const n1 = makeNote('11111111-aaaa-bbbb-cccc-000000000001', {
-      content: '概要メモ',
-      next_note_ids: ['22222222-aaaa-bbbb-cccc-000000000002'],
-      tagNames: ['設計', 'UI'],
-    })
-
-    const parsed = JSON.parse(buildJsonExport([n1])) as Array<{
-      id: string
-      tags: string[]
-      next_note_ids: string[]
-    }>
-
-    expect(parsed).toHaveLength(1)
-    expect(parsed[0].id).toBe(n1.id)
-    expect(parsed[0].tags).toEqual(['設計', 'UI'])
-    expect(parsed[0].next_note_ids).toEqual([
-      '22222222-aaaa-bbbb-cccc-000000000002',
-    ])
-  })
-
-  it('YAML Frontmatter 付きの Markdown テキストを生成する', () => {
+  it('単一ワークスペースを Base64 画像付きの JSON へエクスポートできる（画像取得失敗時はスキップ）', async () => {
     const n1 = makeNote('note-1', {
-      content: '# 見出し\n本文',
-      next_note_ids: ['note-2', 'note-3'],
-      tagNames: ['設定', '調査'],
+      content: '画像付きメモ',
+      image_id: 'img-1',
+      tagNames: ['設計', 'UI'],
+      next_note_ids: ['note-2'],
+    })
+    const n2 = makeNote('note-2', {
+      content: '欠損画像メモ',
+      image_id: 'img-missing',
     })
 
-    const md = formatNoteMarkdown(n1)
-    expect(md).toBe(
-      [
-        '---',
-        'id: "note-1"',
-        'tags: ["設定", "調査"]',
-        'next_note_ids: ["note-2", "note-3"]',
-        'created_at: "2026-11-17T20:00:00Z"',
-        'updated_at: "2026-11-17T21:00:00Z"',
-        '---',
-        '# 見出し',
-        '本文',
-      ].join('\n'),
-    )
+    const rawJson = await buildWorkspaceJsonExport({
+      workspace: ws1,
+      notes: [n1, n2],
+      tagConfigs: [{ name: '設計', is_pinned: true, sort_order: 0 }],
+      getImageBlob: async (id) => {
+        if (id === 'img-1') {
+          return new Blob(['webp-binary'], { type: 'image/webp' })
+        }
+        throw new Error('not found')
+      },
+    })
+
+    const parsed = JSON.parse(rawJson) as WorkspaceJsonExport
+    expect(parsed.version).toBe(2)
+    expect(parsed.workspace).toEqual(ws1)
+    expect(parsed.notes).toHaveLength(2)
+    expect(parsed.notes[0].tags).toEqual(['設計', 'UI'])
+    expect(parsed.tag_configs).toEqual([
+      { name: '設計', is_pinned: true, sort_order: 0 },
+    ])
+    expect(parsed.images['img-1']).toMatch(/^data:image\/webp;base64,/)
+    expect(parsed.images['img-missing']).toBeUndefined()
   })
 
-  it('本文先頭からファイル名を生成し、重複回避して ZIP Blob を作れる', async () => {
-    const n1 = makeNote('11111111-0000-0000-0000-000000000001', {
-      content: '設計/調査:メモ\n詳細',
-    })
-    const n2 = makeNote('22222222-0000-0000-0000-000000000002', {
-      content: '設計/調査:メモ',
-    })
-    const n3 = makeNote('33333333-0000-0000-0000-000000000003', {
-      content: '',
+  it('GitLab リポジトリ構成をそのまま ZIP アーカイブ化できる', async () => {
+    const n1 = makeNote('note-1', { content: 'WS1', image_id: 'img-a' })
+    const n2 = makeNote('note-2', { content: 'WS2', image_id: 'img-b' })
+
+    const blob = await createRepositoryZipBlob({
+      workspaces: [ws1, ws2],
+      loadWorkspaceData: async (ws) => {
+        if (ws.id === 'default') {
+          return {
+            notes: toExportedNotes([n1]),
+            tagConfigs: [{ name: '優先', is_pinned: true, sort_order: 0 }],
+          }
+        }
+        return {
+          notes: toExportedNotes([n2]),
+          tagConfigs: [],
+        }
+      },
+      loadImageBlob: async (_wsId, imageId) => {
+        if (imageId === 'img-a') {
+          return new Blob(['binary-a'], { type: 'image/webp' })
+        }
+        return null
+      },
     })
 
-    const files = buildMarkdownZipFiles([n1, n2, n3])
-    expect(files.map((f) => f.filename)).toEqual([
-      '設計_調査_メモ.md',
-      '設計_調査_メモ_22222222.md',
-      '33333333-0000-0000-0000-000000000003.md',
+    const zip = await JSZip.loadAsync(await blob.arrayBuffer())
+    const fileNames = Object.entries(zip.files)
+      .filter(([, entry]) => !entry.dir)
+      .map(([name]) => name)
+      .sort()
+    expect(fileNames).toEqual([
+      'data/default.json',
+      'data/design.json',
+      'images/default/img-a.webp',
+      'workspaces.json',
     ])
 
-    const blob = await createMarkdownZipBlob([n1, n2, n3])
-    const loaded = await JSZip.loadAsync(await blob.arrayBuffer())
-    expect(Object.keys(loaded.files).sort()).toEqual([
-      '33333333-0000-0000-0000-000000000003.md',
-      '設計_調査_メモ.md',
-      '設計_調査_メモ_22222222.md',
-    ])
+    const manifest = JSON.parse(
+      await zip.file('workspaces.json')!.async('string'),
+    ) as { workspaces: WorkspaceMeta[] }
+    expect(manifest.workspaces).toHaveLength(2)
+
+    const ws1Data = JSON.parse(
+      await zip.file('data/default.json')!.async('string'),
+    ) as { version: number; notes: Array<{ id: string }>; tag_configs: unknown[] }
+    expect(ws1Data.version).toBe(2)
+    expect(ws1Data.notes[0].id).toBe('note-1')
+    expect(ws1Data.tag_configs).toHaveLength(1)
+
+    const imgText = await zip.file('images/default/img-a.webp')!.async('string')
+    expect(imgText).toBe('binary-a')
   })
 
   it('非正規化 JSON から Note[] と Tag[] を復元できる', () => {
@@ -112,7 +148,7 @@ describe('export domain', () => {
       next_note_ids: ['n2'],
     })
     const n2 = makeNote('n2', { content: 'B', tagNames: ['UI'] })
-    const json = buildJsonExport([n1, n2])
+    const json = JSON.stringify(toExportedNotes([n1, n2]))
 
     const parsed = parseExportedNotesJson(json)
     const hydrated = hydrateExportedNotes(parsed)

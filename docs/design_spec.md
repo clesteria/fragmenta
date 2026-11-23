@@ -11,34 +11,34 @@
 3. **文脈の連結（分岐連結・DAG）**: 付箋同士の連続性や派生は、所属（親子）ではなく `next_note_ids` による有向非巡回グラフ（DAG）の連結で表現する。
 4. **動的タグドリルダウン（ファセット検索）**: 静的なタグツリーを管理せず、選択中のタグ（パンくずリスト）や検索キーワードで絞り込まれた付箋群から「共起する別タグ」だけを動的に抽出して表示する。
 5. **関連付箋の自動抽出**: 共通のタグをハブとして、関連する付箋を編集モーダル枠外に自動提示する（最大 10 件）。
-6. **高いデータ可搬性と完全静的ホスティング**: いつでも全データを標準的な Markdown（YAML Frontmatter 付き）および JSON として一括エクスポートでき、バックエンドサーバーなしで静的ホスティング＋ユーザー自身の外部ストレージ（BYOS）で運用できる。
+6. **高いデータ可搬性と完全静的ホスティング**: 単一ワークスペース JSON（Base64 画像付き）およびリポジトリ構成そのままの完全バックアップ ZIP のエクスポート／インポートに対応し、バックエンドサーバーなしで静的ホスティング＋ユーザー自身の外部ストレージ（BYOS）で運用できる。
 
 ---
 
 ## 技術スタックとアーキテクチャ
 
-* **フロントエンド**: React 19 + TypeScript + Vite（`base: './'` によりサブパス配置対応）
+* **フロントエンド**: React 19 + TypeScript + Vite（`base: './'` によりサブパス配置対応、`React.lazy`＋`manualChunks` によるチャンク分割、本番ビルド時 CSP メタタグ自動注入）
 * **スタイリング**: Tailwind CSS v4 + Lucide React（アイコン）
-* **状態管理・キャッシュ**: React Hooks（`src/hooks/useNotes.ts`）
-  * *設計方針*: 個人利用の規模（数百〜数千件）を前提とし、起動時に全付箋・全タグをクライアントメモリにキャッシュする。検索・タグドリルダウン・関連抽出はクライアント側の配列演算で行う。
-* **Markdown 描画**: `react-markdown` + `remark-gfm`（閲覧時のみレンダリング。生 HTML 解釈は無効化し XSS を防止。編集時は `<textarea>` を使用）
-* **エクスポート生成**: `jszip`（クライアントサイドでの ZIP 圧縮・ダウンロード）
+* **状態管理・キャッシュ**: React Hooks（`src/hooks/useNotes.ts`, `useWorkspaces.ts`）
+  * *設計方針*: 個人利用の規模（数百〜数千件）を前提とし、起動時にアクティブワークスペースの付箋・タグをクライアントメモリにキャッシュする。検索・タグドリルダウン・関連抽出はクライアント側の配列演算で行う。
+* **Markdown 描画**: `react-markdown` + `remark-gfm`（`MarkdownRenderer.tsx` により生 HTML 解釈を無効化し、URL スキームを `http:` / `https:` / `mailto:` / 相対パスのみに制限して XSS を防止）
+* **アーカイブ処理**: `jszip`（エクスポート・インポート実行時のみ `import('jszip')` で動的ロード）
 * **テスト**: Vitest
 * **データアクセス抽象化（`src/repositories/`）**:
-  * `NoteRepository` インターフェース配下に、開発・ブラウザ完結用の `LocalNoteRepository`（`localStorage`）と、外部ストレージ連携用の `ByosNoteRepository`（`IndexedDB` キャッシュ + リモート JSON 同期）を実装し切り替え可能とする。
+  * `NoteRepository` インターフェース配下に、ブラウザ完結用の `LocalNoteRepository`（`localStorage`）と、外部ストレージ連携用の `ByosNoteRepository`（`IndexedDB` キャッシュ + リモート同期）を実装し切り替え可能とする。
 * **外部ストレージ連携・認証（`src/byos/`, `src/storage/`）**:
-  * **ローカルキャッシュ**: ブラウザ標準の `IndexedDB`（`IndexedDbSnapshotStore`）にスナップショットとリビジョン識別子を保持する。
-  * **リモートストア**: `RemoteStorageProvider` インターフェース配下に `GitLabStorageProvider` を実装し、単一 JSON ファイル（非正規化 `ExportedNote[]` 形式）を GitLab Repository Files API（または公開 JSON URL）と同期する。
-  * **認証・認可**: ブラウザ単体で完結する **OAuth 2.0 PKCE フロー**（`client_secret` 不要）でアクセストークンを取得し、ブラウザ内にのみ保持する。
+  * **ローカルキャッシュ**: ブラウザ標準の `IndexedDB`（`IndexedDbSnapshotStore`, `IndexedDbImageStore`）にスナップショット・リビジョン識別子・WebP 画像 Blob を保持する。
+  * **プロバイダ抽象化**: `ByosConfig.provider`（現状 `'gitlab'`、旧設定からの移行時は自動フォールバック）と `createRemoteStorageProvider` ファクトリ経由で `RemoteStorageProvider` 実装（`GitLabStorageProvider`）を生成する。リポジトリルートの `workspaces.json`、各ワークスペース実体 `data/<id>.json`（`WorkspaceDataFile`）、および添付画像 `images/<ws_id>/<image_id>.webp` を扱う。
+  * **認証・認可**: `ByosAuthClient`（`createAuthClient`）経由で **OAuth 2.0 PKCE フロー**（`client_secret` 不要）等の認証ライフサイクルを扱い、取得したトークンはブラウザ内にのみ保持する。
 
 > [!NOTE]
-> BYOS ではないサーバーバックエンド型（Cloudflare Workers / D1 / RDB 等）の将来構想や未整理の検討事項は [backlog.md](backlog.md) にて管理する。
+> BYOS ではないサーバーバックエンド型（Cloudflare Workers / D1 / RDB 等）や将来の外部プロバイダ拡張などの検討事項は `docs/backlog/` 配下で管理する。
 
 ---
 
 ## データモデルと同期・セキュリティ仕様
 
-### コアエンティティ（`src/types/note.ts`）
+### コアエンティティ（`src/types/`）
 * **`Note`**:
   * `id`: UUID 文字列
   * `user_id`: 所有者識別子
@@ -46,25 +46,30 @@
   * `content`: 本文（Markdown 形式、Unicode 文字数ベースで最大 200 文字）
   * `color`: 背景色識別子（`'default' | 'red' | 'amber' | 'green' | 'blue' | 'purple' | 'gray' | null`）
   * `is_pinned`: ピン留めフラグ（`boolean`）
+  * `sort_order` / `pinned_sort_order`: 通常／ピン留めグループ別のカスタム並び順
+  * `image_id`: 添付画像 ID（任意）
   * `created_at` / `updated_at`: ISO 8601 UTC 文字列
   * `tags`: `Tag[]`（`id`, `user_id`, `name`）
-* **同期・エクスポート用非正規化形式（`ExportedNote`）**:
-  * `Note` の `tags` を `string[]`（タグ名配列）へ非正規化した JSON 配列形式。リモート JSON ファイルおよび JSON エクスポート共通フォーマットとして使用する。
+* **`WorkspaceMeta`**: `id`, `name`, `syncFilePath`, `updatedAt`, `icon`（`WorkspaceIconKey` プリセット識別子、未設定時はデフォルト `sticky-note`）
+* **同期用データ構造（`WorkspaceDataFile` / `ExportedNote`）**:
+  * `WorkspaceDataFile` は `{ version: 2, notes: ExportedNote[], tag_configs: TagConfig[] }` 形式。`ExportedNote` は `Note` の `tags` を `string[]`（タグ名配列）へ非正規化した形式。
 
 ### 認証・閲覧専用制御
 * **未認証時（閲覧専用モード）**:
-  * 公開リポジトリ API または公開 JSON URL からデータを読み取って閲覧のみ許可する。
-  * 新規作成ボタンおよび一覧カードクリックによる編集モーダル起動を無効化する。
+  * 公開リポジトリ API（Public リポジトリ＋`projectId` 指定）からデータを読み取って閲覧のみ許可する。
+  * 新規作成・一括選択・ワークスペース管理・一覧カードクリックによる編集モーダル起動を無効化する。
 * **認証済み時（編集可能モード）**:
-  * OAuth 2.0 PKCE により取得したトークンを保持している場合のみ、作成・編集・削除モーダルの操作を有効化する。
+  * OAuth 2.0 PKCE により取得したトークンを保持している場合のみ、作成・編集・削除・同期操作を有効化する。
 
-### モーダル完結型の同期・競合制御トランザクション
-* 一覧画面では変更操作を行わず、すべての作成・更新・削除・ピン留め操作をモーダル内に集約する。
-* 編集モーダルを閉じる（または別付箋へ遷移／次の付箋を作成する）瞬間に Dirty チェックを行い、変更がある場合のみ以下を実行する:
+### ローカル蓄積型トランザクションと競合制御（BYOS モード）
+* 付箋の作成・更新・削除・一括編集・並び替え・タグ設定変更はまずローカル作業領域（IndexedDB）へ即座に蓄積し、`hasPendingChanges = true` とする。
+* 手動同期（`pushPendingChanges`）実行時に以下を行う:
   1. リモートから最新データとリビジョン識別子（`X-Gitlab-Last-Commit-Id` / `ETag` 等）を **pull** する。
-  2. 編集開始時の `baseRevision` と比較し、不一致の場合はモーダルを閉じずに競合通知（「最新を読み込む（編集を破棄）」または「この内容で上書きする」の選択）を表示する。
-  3. 競合がなければ変更を反映した JSON をリモートへ **push** し、成功を確認したうえで IndexedDB を更新してモーダルを閉じる（通信失敗時もモーダルを閉じずにエラーを表示する）。
-* GitLab 連携モード有効時は、`If-None-Match` を用いた 30 秒間隔の軽量ポーリング（画面表示中かつモーダル非表示時）でリモート更新を検知・反映する。
+  2. 編集開始時の `baseRevision` と比較し、不一致の場合は競合通知（「最新を読み込む（ローカル変更を破棄）」または「ローカルの変更で上書きする」）を表示する。
+  3. 競合がなければ、テキスト変更・`tag_configs`・画像差分（追加 `create` / 削除 `delete`、強制上書き時はリモート最新参照基準で差分算出）を `commitBatch` で 1 コミットにまとめて **push** する。
+* 未同期変更を破棄してリモート最新へ巻き戻す `discardPendingChanges`、および変更破棄・競合解決時のローカル未同期画像クリーンアップを備える。
+* `workspaces.json` 側の作成・更新・削除時に競合が起きた場合も、`WorkspaceModal` 上でリロード破棄または上書きを選択できる。
+* 未同期変更なし・オンライン・モーダル非表示時は、`If-None-Match` を用いた 30 秒間隔の軽量ポーリングでリモート更新を検知・反映する。
 
 ---
 
@@ -81,59 +86,50 @@ UI コンポーネントから独立した純粋関数群として実装し、�
   * 絞り込まれた `filteredNotes` が持つタグから `selectedTagIds` を除外し、「出現付箋数降順 → タグ名昇順」でソートして返す。
 
 ### 分岐連結（DAG）構築と整合性保証（`chain.ts`）
-* **一覧用ヘッド・連結群構築（`buildNoteChains`）**:
+* **一覧用ヘッド・連結群構築（`buildNoteChains` / `splitAndSortNoteChains`）**:
   1. 表示対象 `notes` 内で、他のどの付箋の `next_note_ids` からも参照されていない付箋を「ヘッド（先頭）」とみなす（フィルタにより親が除外された場合は、残った子付箋がヘッドとなる）。
   2. 各ヘッドから BFS で到達可能な子孫付箋を収集し、`NoteChain`（`[head, ...descendants]`）を構築する（訪問済み `Set` により無限ループを防止）。
-  3. 「ピン留め優先 → 連結群内の最新 `updated_at` 降順」でソートする。
+  3. ピン留めグループ・通常グループに分割し、各グループ独立で `updated_at` / `created_at` / `custom` でソートする。
 * **循環参照防止バリデーション（`getExcludedNextNoteIds`, `wouldCreateCycle`）**:
   * 付箋 $X$ の連結先を選択・更新する際、$X$ 自身および $X$ から `next_note_ids` を逆向き（上流）に BFS で辿って到達可能なすべての先祖付箋を除外・拒否する。
-* **中間付箋削除時の繋ぎ直し（`relinkNotesOnDelete`）**:
-  * 付箋 $B$ を削除する際、$B$ を参照していた親付箋の `next_note_ids` から $B.\text{id}$ を取り除き、$B.\text{next\_note\_ids}$ を重複なくマージして引き継ぐ。
+* **中間付箋削除時の繋ぎ直し（`relinkNotesOnDelete` / `deleteNotesAndCleanLinks`）**:
+  * 付箋を削除する際、親付箋の `next_note_ids` から削除対象 ID を除き、削除対象が持っていた `next_note_ids` を重複なくマージして引き継ぐ。
 
 ### 関連付箋抽出（`related.ts`）
 * `targetNote` と共通のタグを 1 つ以上持つ他付箋を抽出し、「共通タグ数降順 → `updated_at` 降順」でソートして返す（UI 上は上限 10 件を表示）。
 
-### 本文文字数制限・サマリー（`content.ts`）
+### 本文文字数制限・サマリー・Markdown URL 検証（`content.ts`, `markdown.ts`）
 * `Array.from(text).length` により Unicode コードポイント単位で文字数を算出し、200 文字を上限として検証・制限する。
-* 1 行目の先頭文字群からリンク表示やファイル名用の短いサマリー文字列を生成する（`getNoteSummary`）。
+* `sanitizeMarkdownUrl` により危険な URL スキームを無害化する。
 
-### データエクスポート・変換（`export.ts`）
-* **JSON エクスポート / 復元**: `toExportedNotes` / `buildJsonExport` / `parseExportedNotesJson` / `hydrateExportedNotes` により非正規化 JSON とドメインモデルを相互変換する。
-* **Markdown ZIP エクスポート**: 1 付箋を 1 つの `.md` ファイル（本文先頭サマリーまたは ID ベース、重複時は ID 先頭 8 文字を付与）として `JSZip` で生成する。各ファイル先頭に `id`, `tags`, `next_note_ids`, `created_at`, `updated_at` の YAML Frontmatter を付与する。
+### データエクスポート・インポート（`export.ts`, `importData.ts`）
+* **単一ワークスペース JSON**: `buildWorkspaceJsonExport` により `workspace`, `notes`, `tag_configs`, Base64 Data URI 埋め込み `images` を出力する。
+* **リポジトリ構成 ZIP**: `createRepositoryZipBlob` により `workspaces.json`・`data/<id>.json`・バイナリ WebP 画像を `JSZip` でアーカイブ化する。
+* **インポート**: `parseImportedWorkspaceJson` / `parseImportedRepositoryZip` により検証・復元し、BYOS 連携中の場合はローカル保存モードへ切り替えてから `localStorage` / `ImageStore` を上書きする。
 
 ---
 
 ## UI/UX レイアウト仕様
 
 ### 画面構成（2ペインレイアウト）
-1. **左サイドバー（`Sidebar.tsx`）**
-   * アプリタイトル・サブタイトル（デフォルト: `fragmenta` / `付箋型ナレッジベース`）
-   * 新規付箋作成ボタン（閲覧専用時は非表示）、折りたたみトグル（モバイル時はスライドオーバードロワー）
-   * キーワード検索ボックス
-   * 「すべての付箋」「未分類」の固定フィルタボタン
-   * **動的タグリスト**: 共起タグ一覧（タグ名＋該当件数バッジ）
-   * フッター領域: エクスポートボタン（`Archive` / `JSON`）、保存先モード表示、同期更新ボタン、保存先設定ボタン、ログイン／ログアウトボタン
+1. **左サイドバー（`Sidebar.tsx`, `SidebarWorkspaceSection.tsx`, `SidebarTagList.tsx`）**
+   * **ヘッダー**: ボーダーなしのワークスペース切り替えドロップダウン（カスタムプリセットアイコン・未同期インジケータドット・末尾の「ワークスペース管理」項目付き）、PC 折りたたみ／モバイル閉じるボタン
+   * **新規付箋作成ボタン**（閲覧専用時は非表示）
+   * **動的タグリスト**: 「すべて」「未分類」および共起タグ一覧（個別・整理モードによるピン留め・順序変更・一括削除）
+   * **フッター領域**: 保存先モード表示、未同期変更破棄ボタン（`hasPendingChanges` 時）、更新ボタン（未同期時は黄色強調）、設定ボタン、未ログイン時の「ログインして編集」ボタン
 2. **右メインエリア**
-   * **上部バー（`BreadcrumbBar.tsx`）**: パンくずナビゲーター（`すべて > タグ1 > タグ2`、途中階層への戻り・個別解除 `×`）、モバイル用メニュー・新規作成ボタン
-   * **メイソンリー／リストグリッド（`MasonryGrid.tsx`, `NoteChainUnit.tsx`, `NoteCard.tsx`）**:
-     * 画面幅に応じた 1〜4 列（Tile）または 1 列（List）表示。
-     * 連結群のヘッドカードのみを表示し、後続の付箋がある場合は `+N` バッジを付与する（ホバー展開は行わない）。
-     * カード上部にはピン留めアイコン（閲覧用）とタグピル、本文エリアには固定高コントラスト枠の Markdown レンダリングを表示する。
-   * **右下フローティング表示設定（`ViewControlsFloating.tsx`）**:
-     * PC・モバイル共通でメインカラム右下にアイコンボタンを配置し、クリックで英文表記のポップオーバー（`Layout: Tile / List`、`Theme: System / Light / Dark`）を展開する。
+   * **上部バー（`BreadcrumbBar.tsx`）**: モバイルメニューボタン、展開式キーワード検索（円形ボーダーから横長ピルへ伸縮）、パンくずリスト、アイコン化された「選択」／「選択終了」ボタン、モバイル用新規作成ボタン
+   * **メイソンリー／リストグリッド（`MasonryGrid.tsx`, `NoteCard.tsx`）**:
+     * ピン留め／通常のグループ分割・折りたたみ・独立ソート・カスタム並び替えモーダル起動。
+     * カードはテーマ標準背景＋左端 `6px` カラーボーダーで表現し、連結ヘッドには `+N` バッジを付与する。
+   * **一括操作バー（`BulkActionBar.tsx`）**: 選択モード時に画面下部へ高コントラストのフローティングドックを表示（タグ追加／解除・ピン留め／解除・色変更・一括削除）。
+   * **削除 Undo トースト（`UndoToast.tsx`）**: 単体／一括／タグ削除直後に一定時間「元に戻す」通知を表示。
+   * **右下フローティングレイアウト切替**: デスクトップ表示時に `タイル表示` / `リスト表示` を切り替える（モバイル時は非表示）。
 
-### 付箋詳細・編集モーダル & 枠外関連領域（`NoteDetailModal.tsx`）
-1. **モーダル本体**
-   * **ヘッダー**: ピン留めトグル、背景色パレット、同期状態表示、Dirty 時の「保存して閉じる」ボタン、削除ボタン、閉じるボタン
-   * **通知バナー**: 競合発生時の解決選択肢、通信エラー通知、連続作成時の親付箋案内
-   * **ボディ**: 本文 Markdown の閲覧／編集切替（`<textarea>`）、`N / 200` 文字数カウンタ
-   * **タグ編集**: 1段目にオートコンプリート付きタグ入力欄（IME 変換確定対応）、2段目に確定済みタグピル一覧
-2. **モーダル枠外上部：「つながる付箋」**
-   * 前の付箋（`←` バッジ付き）・次の付箋（`→` バッジ付き＋解除 `×`）カードを並べてワンクリック遷移できる。
-   * 独立した「次の付箋を作成する」ボタン（Dirty 時先行コミット＋タグ引き継ぎ新規作成）と、区切り線を挟んだ「既存の付箋を検索して連結...」検索候補リストを配置する。
-3. **モーダル枠外下部：「関連する付箋」**
-   * 共通タグを持つ付箋（最大 10 件）を一覧カードと同等のスタイルで表示し、見出し下のカード領域のみ独立スクロールさせる。
-   * 枠外のカード・操作要素以外の余白クリックは背景へ伝播し、モーダルを閉じる。
+### モーダル群（`src/components/modal/`）
+* **`NoteDetailModal.tsx`**: ピン留め・色パレット・削除・閉じるボタン（編集時は閉じ操作で反映に一本化）、本文閲覧／編集切替、200文字超過ペーストインライン通知、モバイル 16px フォント対応、枠外の「つながる付箋」「関連する付箋」。
+* **`SettingsModal.tsx`**: 「一般・データ」タブ（カラーテーマ `System / Light / Dark`・完全バックアップ ZIP / ワークスペース JSON エクスポート・JSON / ZIP インポート・ビルド情報）と「保存先・外部連携」タブ（ローカル / 外部連携設定・OAuth ログイン／ログアウト）。
+* **`WorkspaceModal.tsx`**: ワークスペース作成・名前/ID/アイコン編集・削除・`workspaces.json` コンフリクト解決。
 
 ---
 
@@ -141,21 +137,23 @@ UI コンポーネントから独立した純粋関数群として実装し、�
 
 ### ディレクトリ構成
 ```text
+public/
+└── theme-init.js    # 初期描画時のテーマ適用スクリプト（FOUC 防止・CSP 'self' 対応）
 src/
-├── byos/            # BYOS設定管理, OAuth 2.0 PKCE, GitLab Storage Provider
+├── byos/            # BYOS設定管理, プロバイダファクトリ, 認証クライアント, OAuth PKCE, GitLab Provider
 ├── components/
-│   ├── layout/      # サイドバー, パンくずバー, 右下フローティング表示設定
-│   ├── masonry/     # メイソンリーグリッド, 付箋カード, ヘッドユニット
-│   └── modal/       # 付箋詳細・編集モーダル, データ保存先設定モーダル
-├── domain/          # 純粋関数群（ファセット, DAGチェーン, 関連抽出, 文字数制御, エクスポート）
-├── hooks/           # 状態管理・同期フック (useNotes, useTheme)
+│   ├── layout/      # サイドバー, ワークスペース選択, パンくずバー, 一括操作バー, Undoトースト
+│   ├── masonry/     # メイソンリーグリッド, 付箋カード
+│   └── modal/       # 付箋詳細, 統合設定, ワークスペース管理, カスタム並び替え, ライトボックス, 確認ダイアログ
+├── domain/          # 純粋関数群（ファセット, DAGチェーン, 関連抽出, 文字数, 画像, Markdown URL検証, エクスポート/インポート）
+├── hooks/           # 状態管理・同期フック (useNotes, useWorkspaces, useTheme, useNoteImage)
 ├── repositories/    # 永続化抽象化 (NoteRepository, LocalNoteRepository, ByosNoteRepository, sampleData)
-├── storage/         # IndexedDB / インメモリ スナップショットストア
+├── storage/         # IndexedDB / インメモリ ストア (snapshotStore, imageStore)
 ├── types/           # TypeScript 型定義
 └── App.tsx
 ```
 
 ### タスク・バックログ管理方針
-* 特定のホスティングサービスの Issue 機能には依存せず、リポジトリ内の Markdown ファイルで変更を管理する。
-* **進行中・計画済みの変更タスク**: `docs/tasks/phaseX/` 配下にフェーズ単位のタスクファイルとして配置する。
-* **未整理のアイデア・将来検討事項**: `docs/backlog.md` に集約する。
+* リポジトリ内の Markdown ファイルで変更を管理する。
+* **フェーズごとのタスク**: `docs/tasks/phaseX/` 配下に配置する。
+* **未整理のアイデア・将来検討事項**: `docs/backlog/<topic>.md` にテーマ別で管理する。

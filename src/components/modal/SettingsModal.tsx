@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import {
   Cloud,
   Download,
@@ -8,11 +8,23 @@ import {
   Monitor,
   Moon,
   Sun,
+  Upload,
   X,
 } from 'lucide-react'
-import { getRedirectUri, type ByosConfig, type StorageMode } from '../../byos'
-import { buildCommitUrl } from '../../domain'
+import {
+  getRedirectUri,
+  getStorageProviderMeta,
+  type ByosConfig,
+  type StorageMode,
+} from '../../byos'
+import {
+  buildCommitUrl,
+  parseImportedRepositoryZip,
+  parseImportedWorkspaceJson,
+  type ImportedData,
+} from '../../domain'
 import type { ThemePreference } from '../../hooks'
+import { ConfirmDialog } from './ConfirmDialog'
 
 type SettingsTab = 'general' | 'storage'
 
@@ -22,8 +34,9 @@ interface SettingsModalProps {
   themePreference: ThemePreference
   totalNotesCount: number
   onThemeChange: (preference: ThemePreference) => void
-  onExportMarkdownZip: () => void
-  onExportJson: () => void
+  onExportRepositoryZip: () => Promise<void>
+  onExportWorkspaceJson: () => Promise<void>
+  onImportData: (data: ImportedData) => Promise<void>
   onSaveByosConfig: (nextConfig: ByosConfig) => void
   onLogin: () => void
   onLogout: () => void
@@ -49,8 +62,9 @@ export function SettingsModal({
   themePreference,
   totalNotesCount,
   onThemeChange,
-  onExportMarkdownZip,
-  onExportJson,
+  onExportRepositoryZip,
+  onExportWorkspaceJson,
+  onImportData,
   onSaveByosConfig,
   onLogin,
   onLogout,
@@ -63,21 +77,66 @@ export function SettingsModal({
   const [branch, setBranch] = useState(config.branch)
   const [filePath, setFilePath] = useState(config.filePath)
   const [clientId, setClientId] = useState(config.clientId)
-  const [publicJsonUrl, setPublicJsonUrl] = useState(config.publicJsonUrl)
+  const [isExporting, setIsExporting] = useState(false)
+  const [isImporting, setIsImporting] = useState(false)
+  const [importError, setImportError] = useState<string | null>(null)
+  const [pendingImport, setPendingImport] = useState<ImportedData | null>(null)
+  const importInputRef = useRef<HTMLInputElement>(null)
 
+  const handleSelectImportFile = async (file: File) => {
+    setImportError(null)
+    try {
+      const lowerName = file.name.toLowerCase()
+      if (lowerName.endsWith('.zip')) {
+        const buffer = await file.arrayBuffer()
+        const parsed = await parseImportedRepositoryZip(buffer)
+        setPendingImport(parsed)
+      } else {
+        const text = await file.text()
+        const parsed = parseImportedWorkspaceJson(text)
+        setPendingImport(parsed)
+      }
+    } catch (err) {
+      setImportError(
+        err instanceof Error
+          ? err.message
+          : 'インポートファイルの読み込みに失敗しました',
+      )
+    }
+  }
+
+  const handleConfirmImport = async () => {
+    if (!pendingImport || isImporting) return
+    setIsImporting(true)
+    setImportError(null)
+    try {
+      await onImportData(pendingImport)
+      setPendingImport(null)
+      onClose()
+    } catch (err) {
+      setImportError(
+        err instanceof Error ? err.message : 'データのインポートに失敗しました',
+      )
+      setPendingImport(null)
+    } finally {
+      setIsImporting(false)
+    }
+  }
+
+  const providerMeta = getStorageProviderMeta(config.provider)
   const redirectUri = getRedirectUri()
   const commitUrl = buildCommitUrl(__APP_REPO_URL__, __APP_COMMIT_HASH__)
 
   const handleStorageSubmit = (e: React.FormEvent) => {
     e.preventDefault()
     onSaveByosConfig({
+      ...config,
       mode,
       gitlabUrl,
       projectId,
       branch,
       filePath,
       clientId,
-      publicJsonUrl,
     })
     onClose()
   }
@@ -178,23 +237,67 @@ export function SettingsModal({
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
-                    disabled={totalNotesCount === 0}
-                    onClick={onExportMarkdownZip}
+                    disabled={isExporting}
+                    onClick={() => {
+                      setIsExporting(true)
+                      void onExportRepositoryZip().finally(() =>
+                        setIsExporting(false),
+                      )
+                    }}
                     className="flex items-center justify-center gap-1.5 rounded-lg border border-[#dbdbdc] bg-[#fafafa] px-3 py-2 font-medium text-[#383a42] transition-colors hover:bg-black/4 disabled:cursor-not-allowed disabled:opacity-45 dark:border-[#3e4451] dark:bg-[#21252b] dark:text-[#abb2bf] dark:hover:bg-[#2c313c]"
                   >
                     <Download className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    <span>Markdown ZIP</span>
+                    <span>完全バックアップ ZIP</span>
                   </button>
                   <button
                     type="button"
-                    disabled={totalNotesCount === 0}
-                    onClick={onExportJson}
+                    disabled={totalNotesCount === 0 || isExporting}
+                    onClick={() => {
+                      setIsExporting(true)
+                      void onExportWorkspaceJson().finally(() =>
+                        setIsExporting(false),
+                      )
+                    }}
                     className="flex items-center justify-center gap-1.5 rounded-lg border border-[#dbdbdc] bg-[#fafafa] px-3 py-2 font-medium text-[#383a42] transition-colors hover:bg-black/4 disabled:cursor-not-allowed disabled:opacity-45 dark:border-[#3e4451] dark:bg-[#21252b] dark:text-[#abb2bf] dark:hover:bg-[#2c313c]"
                   >
                     <Download className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    <span>JSON</span>
+                    <span>ワークスペース JSON</span>
                   </button>
                 </div>
+              </div>
+
+              {/* データインポート */}
+              <div>
+                <div className="mb-2 font-semibold text-[#383a42] dark:text-[#abb2bf]">
+                  データインポート
+                </div>
+                <input
+                  ref={importInputRef}
+                  type="file"
+                  accept=".json,.zip,application/json,application/zip"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0]
+                    if (file) {
+                      void handleSelectImportFile(file)
+                    }
+                    e.target.value = ''
+                  }}
+                />
+                <button
+                  type="button"
+                  disabled={isImporting}
+                  onClick={() => importInputRef.current?.click()}
+                  className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-[#dbdbdc] bg-[#fafafa] px-3 py-2 font-medium text-[#383a42] transition-colors hover:bg-black/4 disabled:cursor-not-allowed disabled:opacity-45 dark:border-[#3e4451] dark:bg-[#21252b] dark:text-[#abb2bf] dark:hover:bg-[#2c313c]"
+                >
+                  <Upload className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>JSON / ZIP ファイルからインポート</span>
+                </button>
+                {importError && (
+                  <p className="mt-2 rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-[11px] text-rose-800 dark:border-[#6e424a] dark:bg-[#3f292e] dark:text-[#e06c75]">
+                    {importError}
+                  </p>
+                )}
               </div>
 
               {/* アプリ・ビルド情報 */}
@@ -253,7 +356,7 @@ export function SettingsModal({
                     }`}
                   >
                     <Cloud className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>GitLab に保存（外部連携）</span>
+                    <span>{providerMeta.label} に保存（外部連携）</span>
                   </button>
                 </div>
               </div>
@@ -263,7 +366,7 @@ export function SettingsModal({
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div>
                       <label className="mb-1 block font-medium text-[#696c77] dark:text-[#9da5b4]">
-                        GitLab の URL
+                        {providerMeta.label} の URL
                       </label>
                       <input
                         type="url"
@@ -322,25 +425,12 @@ export function SettingsModal({
                       type="text"
                       value={clientId}
                       onChange={(e) => setClientId(e.target.value)}
-                      placeholder="GitLab で発行した Client ID"
+                      placeholder={`${providerMeta.label} で発行した Client ID`}
                       className="w-full rounded-lg border border-[#dbdbdc] bg-white px-2.5 py-1.5 text-base text-[#383a42] focus:border-[#4078f2] focus:outline-none md:text-xs dark:border-[#3e4451] dark:bg-[#282c34] dark:text-[#abb2bf] dark:focus:border-[#61afef]"
                     />
                     <p className="mt-1 text-[11px] text-[#696c77] dark:text-[#7f848e]">
                       コールバック URL: <code className="select-all">{redirectUri}</code>
                     </p>
-                  </div>
-
-                  <div>
-                    <label className="mb-1 block font-medium text-[#696c77] dark:text-[#9da5b4]">
-                      公開データの URL（未ログインで閲覧する場合・任意）
-                    </label>
-                    <input
-                      type="text"
-                      value={publicJsonUrl}
-                      onChange={(e) => setPublicJsonUrl(e.target.value)}
-                      placeholder="例: ./notes.json（空欄時は GitLab から直接読み込み）"
-                      className="w-full rounded-lg border border-[#dbdbdc] bg-white px-2.5 py-1.5 text-base text-[#383a42] focus:border-[#4078f2] focus:outline-none md:text-xs dark:border-[#3e4451] dark:bg-[#282c34] dark:text-[#abb2bf] dark:focus:border-[#61afef]"
-                    />
                   </div>
 
                   <div className="flex items-center justify-between border-t border-[#dbdbdc] pt-2.5 dark:border-[#3e4451]">
@@ -361,20 +451,20 @@ export function SettingsModal({
                         disabled={!clientId.trim()}
                         onClick={() => {
                           onSaveByosConfig({
+                            ...config,
                             mode,
                             gitlabUrl,
                             projectId,
                             branch,
                             filePath,
                             clientId,
-                            publicJsonUrl,
                           })
                           onLogin()
                         }}
                         className="inline-flex items-center gap-1 rounded-md bg-[#4078f2] px-2.5 py-1 font-semibold text-white hover:bg-[#3265d6] disabled:opacity-45 dark:bg-[#61afef] dark:text-[#21252b]"
                       >
                         <KeyRound className="h-3 w-3" aria-hidden="true" />
-                        <span>GitLab でログイン</span>
+                        <span>{providerMeta.label} でログイン</span>
                       </button>
                     )}
                   </div>
@@ -400,6 +490,29 @@ export function SettingsModal({
           )}
         </div>
       </div>
+
+      {pendingImport && (
+        <ConfirmDialog
+          title={
+            config.mode === 'byos'
+              ? `${providerMeta.label} 連携を解除してインポートしますか？`
+              : 'データをインポートしますか？'
+          }
+          description={
+            config.mode === 'byos'
+              ? `インポートを実行すると ${providerMeta.label} 連携を解除してローカル保存モードへ切り替え、ブラウザ内のローカルデータをこのファイルの内容で上書きします。${providerMeta.label} 上のデータは変更されません。`
+              : pendingImport.kind === 'repository'
+                ? '現在のローカルワークスペースと付箋データをすべてこのバックアップの内容で上書きします。この操作は取り消せません。'
+                : `ワークスペース「${pendingImport.workspace.meta.name}」の内容をローカル保存領域へ取り込みます（同 ID のワークスペースがある場合は上書きされます）。`
+          }
+          confirmLabel={
+            config.mode === 'byos' ? '連携解除してインポート' : 'インポートを実行'
+          }
+          isSubmitting={isImporting}
+          onConfirm={() => void handleConfirmImport()}
+          onCancel={() => setPendingImport(null)}
+        />
+      )}
     </div>
   )
 }
