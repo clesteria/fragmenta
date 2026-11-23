@@ -26,6 +26,7 @@ interface SidebarProps {
   hasPendingChanges: boolean
   workspaces: WorkspaceMeta[]
   activeWorkspaceId: string
+  pendingWorkspaceIds?: string[]
   onSelectWorkspace: (id: string) => void
   onOpenWorkspaceModal: () => void
   onCloseMobile?: () => void
@@ -55,6 +56,7 @@ export function Sidebar({
   hasPendingChanges,
   workspaces,
   activeWorkspaceId,
+  pendingWorkspaceIds = [],
   onSelectWorkspace,
   onOpenWorkspaceModal,
   onCloseMobile,
@@ -138,6 +140,7 @@ export function Sidebar({
           <SidebarWorkspaceSection
             workspaces={workspaces}
             activeWorkspaceId={activeWorkspaceId}
+            pendingWorkspaceIds={pendingWorkspaceIds}
             isReadOnly={isReadOnly}
             onSelectWorkspace={onSelectWorkspace}
             onOpenWorkspaceModal={onOpenWorkspaceModal}

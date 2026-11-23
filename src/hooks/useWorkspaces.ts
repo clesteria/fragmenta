@@ -73,6 +73,29 @@ export interface WorkspaceConflictState {
   forceOverwrite: () => Promise<void>
 }
 
+/**
+ * BYOS モードにおいて、未同期変更（hasPendingChanges）を保持しているワークスペース ID 一覧を収集する。
+ */
+export async function collectPendingWorkspaceIds(
+  workspaces: WorkspaceMeta[],
+  byosConfig: ByosConfig,
+  snapshotStore: SnapshotStore,
+): Promise<string[]> {
+  if (byosConfig.mode !== 'byos' || workspaces.length === 0) {
+    return []
+  }
+
+  const results = await Promise.all(
+    workspaces.map(async (ws) => {
+      const key = getByosSnapshotKey(byosConfig, ws.syncFilePath)
+      const record = await snapshotStore.load(key)
+      return record?.hasPendingChanges ? ws.id : null
+    }),
+  )
+
+  return results.filter((id): id is string => id !== null)
+}
+
 export interface UseWorkspacesOptions {
   mode: 'local' | 'byos'
   byosConfig: ByosConfig

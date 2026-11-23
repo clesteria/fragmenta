@@ -5,6 +5,7 @@ import type { WorkspaceMeta } from '../../types'
 interface SidebarWorkspaceSectionProps {
   workspaces: WorkspaceMeta[]
   activeWorkspaceId: string
+  pendingWorkspaceIds?: string[]
   isReadOnly: boolean
   onSelectWorkspace: (id: string) => void
   onOpenWorkspaceModal: () => void
@@ -17,6 +18,7 @@ interface SidebarWorkspaceSectionProps {
 export function SidebarWorkspaceSection({
   workspaces,
   activeWorkspaceId,
+  pendingWorkspaceIds = [],
   isReadOnly,
   onSelectWorkspace,
   onOpenWorkspaceModal,
@@ -27,6 +29,10 @@ export function SidebarWorkspaceSection({
 
   const activeWorkspace =
     workspaces.find((ws) => ws.id === activeWorkspaceId) ?? workspaces[0]
+  const pendingSet = new Set(pendingWorkspaceIds)
+  const hasOtherPending = pendingWorkspaceIds.some(
+    (id) => id !== activeWorkspaceId,
+  )
 
   useEffect(() => {
     if (!isOpen) return
@@ -70,6 +76,13 @@ export function SidebarWorkspaceSection({
         <span className="min-w-0 flex-1 truncate text-sm font-bold tracking-tight text-[#383a42] dark:text-[#d7dae0]">
           {activeWorkspace?.name ?? 'ワークスペース'}
         </span>
+        {hasOtherPending && (
+          <span
+            title="他のワークスペースに未同期の変更があります"
+            aria-label="他のワークスペースに未同期の変更があります"
+            className="h-2 w-2 shrink-0 rounded-full bg-[#c18401] dark:bg-[#e5c07b]"
+          />
+        )}
         <ChevronDown
           className={`h-4 w-4 shrink-0 text-[#696c77] transition-transform duration-150 dark:text-[#9da5b4] ${
             isOpen ? 'rotate-180' : ''
@@ -87,6 +100,7 @@ export function SidebarWorkspaceSection({
           <div className="max-h-60 space-y-0.5 overflow-y-auto">
             {workspaces.map((ws) => {
               const isSelected = ws.id === activeWorkspaceId
+              const isPending = pendingSet.has(ws.id)
               return (
                 <button
                   key={ws.id}
@@ -109,6 +123,13 @@ export function SidebarWorkspaceSection({
                     aria-hidden="true"
                   />
                   <span className="min-w-0 flex-1 truncate">{ws.name}</span>
+                  {isPending && (
+                    <span
+                      title="未同期の変更あり"
+                      aria-label="未同期の変更あり"
+                      className="h-2 w-2 shrink-0 rounded-full bg-[#c18401] dark:bg-[#e5c07b]"
+                    />
+                  )}
                   {isSelected && (
                     <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   )}

@@ -25,7 +25,12 @@ import { NoteSortOrderModal } from './components/modal/NoteSortOrderModal'
 import { SettingsModal } from './components/modal/SettingsModal'
 import { WorkspaceModal } from './components/modal/WorkspaceModal'
 import { buildJsonExport, createMarkdownZipBlob } from './domain'
-import { useNotes, useTheme, useWorkspaces } from './hooks'
+import {
+  collectPendingWorkspaceIds,
+  useNotes,
+  useTheme,
+  useWorkspaces,
+} from './hooks'
 import { ByosNoteRepository, LocalNoteRepository } from './repositories'
 import { IndexedDbImageStore } from './storage/imageStore'
 import { IndexedDbSnapshotStore } from './storage/snapshotStore'
@@ -260,11 +265,56 @@ export function App() {
   const isAuthenticated = authToken !== null
   const isReadOnly = byosConfig.mode === 'byos' && !isAuthenticated
 
+  const [storedPendingWorkspaceIds, setStoredPendingWorkspaceIds] = useState<
+    string[]
+  >([])
+
   useEffect(() => {
     const appTitle = import.meta.env.VITE_APP_TITLE || 'fragmenta'
     const workspaceName = activeWorkspace?.name?.trim()
     document.title = workspaceName ? `${workspaceName} | ${appTitle}` : appTitle
   }, [activeWorkspace?.name])
+
+  useEffect(() => {
+    if (byosConfig.mode !== 'byos') {
+      setStoredPendingWorkspaceIds([])
+      return
+    }
+    let cancelled = false
+    void collectPendingWorkspaceIds(workspaces, byosConfig, snapshotStore).then(
+      (ids) => {
+        if (!cancelled) {
+          setStoredPendingWorkspaceIds(ids)
+        }
+      },
+    )
+    return () => {
+      cancelled = true
+    }
+  }, [
+    workspaces,
+    byosConfig,
+    snapshotStore,
+    activeWorkspaceId,
+    hasPendingChanges,
+    revision,
+  ])
+
+  const pendingWorkspaceIds = useMemo(() => {
+    if (byosConfig.mode !== 'byos') return []
+    const set = new Set(storedPendingWorkspaceIds)
+    if (hasPendingChanges) {
+      set.add(activeWorkspaceId)
+    } else {
+      set.delete(activeWorkspaceId)
+    }
+    return Array.from(set)
+  }, [
+    byosConfig.mode,
+    storedPendingWorkspaceIds,
+    hasPendingChanges,
+    activeWorkspaceId,
+  ])
 
   const [modalState, setModalState] = useState<ModalState>(null)
   const [sortModalGroup, setSortModalGroup] = useState<
@@ -491,6 +541,7 @@ export function App() {
         hasPendingChanges={hasPendingChanges}
         workspaces={workspaces}
         activeWorkspaceId={activeWorkspaceId}
+        pendingWorkspaceIds={pendingWorkspaceIds}
         onSelectWorkspace={selectWorkspace}
         onOpenWorkspaceModal={() => setIsWorkspaceModalOpen(true)}
         onCloseMobile={() => setIsMobileSidebarOpen(false)}
