@@ -256,8 +256,9 @@ export function App() {
 
   useEffect(() => {
     const appTitle = import.meta.env.VITE_APP_TITLE || 'fragmenta'
-    document.title = appTitle
-  }, [])
+    const workspaceName = activeWorkspace?.name?.trim()
+    document.title = workspaceName ? `${workspaceName} | ${appTitle}` : appTitle
+  }, [activeWorkspace?.name])
 
   const [modalState, setModalState] = useState<ModalState>(null)
   const [sortModalGroup, setSortModalGroup] = useState<

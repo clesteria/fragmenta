@@ -1,4 +1,5 @@
-import { Settings } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { Check, ChevronDown, Settings, StickyNote } from 'lucide-react'
 import type { WorkspaceMeta } from '../../types'
 
 interface SidebarWorkspaceSectionProps {
@@ -11,7 +12,7 @@ interface SidebarWorkspaceSectionProps {
 }
 
 /**
- * サイドバー上部のワークスペース切り替え・管理セクション。
+ * サイドバーヘッダーに統合されたワークスペース切り替え・管理ドロップダウン。
  */
 export function SidebarWorkspaceSection({
   workspaces,
@@ -21,44 +22,121 @@ export function SidebarWorkspaceSection({
   onOpenWorkspaceModal,
   onCloseMobile,
 }: SidebarWorkspaceSectionProps) {
+  const [isOpen, setIsOpen] = useState(false)
+  const containerRef = useRef<HTMLDivElement>(null)
+
+  const activeWorkspace =
+    workspaces.find((ws) => ws.id === activeWorkspaceId) ?? workspaces[0]
+
+  useEffect(() => {
+    if (!isOpen) return
+
+    const handlePointerDown = (e: MouseEvent) => {
+      if (
+        containerRef.current &&
+        !containerRef.current.contains(e.target as Node)
+      ) {
+        setIsOpen(false)
+      }
+    }
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIsOpen(false)
+      }
+    }
+
+    document.addEventListener('mousedown', handlePointerDown)
+    document.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown)
+      document.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [isOpen])
+
   return (
-    <div className="border-b border-[#e5e5e6] px-3 py-2.5 dark:border-[#181a1f]">
-      <div className="mb-1 flex items-center justify-between">
-        <span className="text-[11px] font-semibold tracking-wider text-[#696c77] uppercase dark:text-[#7f848e]">
-          ワークスペース
+    <div ref={containerRef} className="relative min-w-0 flex-1">
+      <button
+        type="button"
+        onClick={() => setIsOpen((prev) => !prev)}
+        aria-haspopup="menu"
+        aria-expanded={isOpen}
+        aria-label="ワークスペースを切り替え"
+        className="flex w-full min-w-0 items-center gap-2.5 rounded-lg px-1.5 py-1 text-left transition-colors hover:bg-black/5 dark:hover:bg-white/6"
+      >
+        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#c18401] text-white shadow-xs dark:bg-[#e5c07b] dark:text-[#21252b]">
+          <StickyNote className="h-4.5 w-4.5" aria-hidden="true" />
+        </div>
+        <span className="min-w-0 flex-1 truncate text-sm font-bold tracking-tight text-[#383a42] dark:text-[#d7dae0]">
+          {activeWorkspace?.name ?? 'ワークスペース'}
         </span>
-      </div>
-      <div className="flex items-center gap-1.5">
-        <select
-          aria-label="ワークスペースを選択"
-          value={activeWorkspaceId}
-          onChange={(e) => {
-            onSelectWorkspace(e.target.value)
-            onCloseMobile?.()
-          }}
-          className="min-w-0 flex-1 rounded-lg border border-[#dbdbdc] bg-white px-2.5 py-1.5 text-base font-medium text-[#383a42] focus:border-[#4078f2] focus:ring-2 focus:ring-[#4078f2]/20 focus:outline-none md:text-sm dark:border-[#3e4451] dark:bg-[#282c34] dark:text-[#d7dae0] dark:focus:border-[#61afef] dark:focus:ring-[#61afef]/20"
+        <ChevronDown
+          className={`h-4 w-4 shrink-0 text-[#696c77] transition-transform duration-150 dark:text-[#9da5b4] ${
+            isOpen ? 'rotate-180' : ''
+          }`}
+          aria-hidden="true"
+        />
+      </button>
+
+      {isOpen && (
+        <div
+          role="menu"
+          aria-label="ワークスペース一覧"
+          className="absolute top-full left-0 z-30 mt-1.5 w-60 max-w-[calc(100vw-2rem)] rounded-xl border border-[#dbdbdc] bg-white p-1.5 shadow-lg dark:border-[#3e4451] dark:bg-[#282c34]"
         >
-          {workspaces.map((ws) => (
-            <option key={ws.id} value={ws.id}>
-              {ws.name}
-            </option>
-          ))}
-        </select>
-        {!isReadOnly && (
-          <button
-            type="button"
-            onClick={() => {
-              onOpenWorkspaceModal()
-              onCloseMobile?.()
-            }}
-            title="ワークスペースを管理"
-            aria-label="ワークスペースを管理"
-            className="shrink-0 rounded-lg border border-[#dbdbdc] bg-white p-1.5 text-[#696c77] transition-colors hover:bg-black/5 hover:text-[#383a42] dark:border-[#3e4451] dark:bg-[#282c34] dark:text-[#9da5b4] dark:hover:bg-[#2c313c] dark:hover:text-[#d7dae0]"
-          >
-            <Settings className="h-4 w-4" aria-hidden="true" />
-          </button>
-        )}
-      </div>
+          <div className="max-h-60 space-y-0.5 overflow-y-auto">
+            {workspaces.map((ws) => {
+              const isSelected = ws.id === activeWorkspaceId
+              return (
+                <button
+                  key={ws.id}
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={isSelected}
+                  onClick={() => {
+                    onSelectWorkspace(ws.id)
+                    setIsOpen(false)
+                    onCloseMobile?.()
+                  }}
+                  className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition-colors ${
+                    isSelected
+                      ? 'bg-[#e2e8f8] font-semibold text-[#2850a7] dark:bg-[#2c313c] dark:text-[#61afef]'
+                      : 'text-[#383a42] hover:bg-black/5 dark:text-[#abb2bf] dark:hover:bg-white/6'
+                  }`}
+                >
+                  <StickyNote
+                    className="h-3.5 w-3.5 shrink-0 opacity-75"
+                    aria-hidden="true"
+                  />
+                  <span className="min-w-0 flex-1 truncate">{ws.name}</span>
+                  {isSelected && (
+                    <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  )}
+                </button>
+              )
+            })}
+          </div>
+
+          {!isReadOnly && (
+            <>
+              <div className="my-1 border-t border-[#e5e5e6] dark:border-[#3e4451]" />
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setIsOpen(false)
+                  onOpenWorkspaceModal()
+                  onCloseMobile?.()
+                }}
+                className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-[#696c77] transition-colors hover:bg-black/5 hover:text-[#383a42] dark:text-[#9da5b4] dark:hover:bg-white/6 dark:hover:text-[#d7dae0]"
+              >
+                <Settings className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>ワークスペース管理</span>
+              </button>
+            </>
+          )}
+        </div>
+      )}
     </div>
   )
 }

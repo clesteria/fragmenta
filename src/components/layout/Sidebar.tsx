@@ -5,7 +5,6 @@ import {
   Plus,
   RefreshCw,
   Settings,
-  StickyNote,
   X,
 } from 'lucide-react'
 import type { StorageMode } from '../../byos'
@@ -40,9 +39,6 @@ interface SidebarProps {
   onSyncNow: () => void
   onLogin: () => void
 }
-
-const APP_TITLE = import.meta.env.VITE_APP_TITLE || 'fragmenta'
-const APP_SUBTITLE = import.meta.env.VITE_APP_SUBTITLE || '付箋型ナレッジベース'
 
 export function Sidebar({
   untaggedCount,
@@ -134,23 +130,16 @@ export function Sidebar({
           isCollapsed ? 'md:hidden' : 'md:static md:flex md:w-68 md:shadow-none'
         } h-full shrink-0 flex-col border-r border-[#dbdbdc] bg-[#f0f0f2] transition-all duration-200 dark:border-[#3e4451] dark:bg-[#21252b]`}
       >
-        {/* ヘッダー */}
-        <div className="flex items-center justify-between gap-2 border-b border-[#dbdbdc] px-4 py-3.5 dark:border-[#3e4451]">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#c18401] text-white shadow-xs dark:bg-[#e5c07b] dark:text-[#21252b]">
-              <StickyNote className="h-4.5 w-4.5" aria-hidden="true" />
-            </div>
-            <div className="min-w-0">
-              <h1 className="truncate text-sm font-bold tracking-tight text-[#383a42] dark:text-[#d7dae0]">
-                {APP_TITLE}
-              </h1>
-              {APP_SUBTITLE && (
-                <p className="truncate text-[11px] text-[#696c77] dark:text-[#7f848e]">
-                  {APP_SUBTITLE}
-                </p>
-              )}
-            </div>
-          </div>
+        {/* ヘッダー（ワークスペース選択） */}
+        <div className="flex items-center justify-between gap-1.5 border-b border-[#dbdbdc] px-3 py-2.5 dark:border-[#3e4451]">
+          <SidebarWorkspaceSection
+            workspaces={workspaces}
+            activeWorkspaceId={activeWorkspaceId}
+            isReadOnly={isReadOnly}
+            onSelectWorkspace={onSelectWorkspace}
+            onOpenWorkspaceModal={onOpenWorkspaceModal}
+            onCloseMobile={onCloseMobile}
+          />
           <button
             type="button"
             onClick={onToggleCollapse}
@@ -172,16 +161,6 @@ export function Sidebar({
             </button>
           )}
         </div>
-
-        {/* ワークスペース切り替え */}
-        <SidebarWorkspaceSection
-          workspaces={workspaces}
-          activeWorkspaceId={activeWorkspaceId}
-          isReadOnly={isReadOnly}
-          onSelectWorkspace={onSelectWorkspace}
-          onOpenWorkspaceModal={onOpenWorkspaceModal}
-          onCloseMobile={onCloseMobile}
-        />
 
         {/* 新規付箋作成ボタン */}
         {!isReadOnly && (
