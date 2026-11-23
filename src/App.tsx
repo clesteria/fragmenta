@@ -18,6 +18,7 @@ import { BreadcrumbBar } from './components/layout/BreadcrumbBar'
 import { BulkActionBar } from './components/layout/BulkActionBar'
 import { Sidebar } from './components/layout/Sidebar'
 import { MasonryGrid } from './components/masonry/MasonryGrid'
+import { ConfirmDialog } from './components/modal/ConfirmDialog'
 import { ImageLightboxModal } from './components/modal/ImageLightboxModal'
 import { NoteDetailModal } from './components/modal/NoteDetailModal'
 import { NoteSortOrderModal } from './components/modal/NoteSortOrderModal'
@@ -225,6 +226,7 @@ export function App() {
     selectUntagged,
     clearFilters,
     syncFromRemote,
+    discardPendingChanges,
     pushPendingChanges,
     commitCreateNote,
     commitCreateLinkedNote,
@@ -267,6 +269,7 @@ export function App() {
   >(null)
   const [lightboxImageId, setLightboxImageId] = useState<string | null>(null)
   const [isWorkspaceModalOpen, setIsWorkspaceModalOpen] = useState(false)
+  const [isConfirmingDiscard, setIsConfirmingDiscard] = useState(false)
   const [isSelectionMode, setIsSelectionMode] = useState(false)
   const [selectedNoteIds, setSelectedNoteIds] = useState<string[]>([])
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false)
@@ -497,6 +500,7 @@ export function App() {
         onOpenCreateModal={() => setModalState({ mode: 'create' })}
         onOpenSettings={() => setIsByosSettingsOpen(true)}
         onSyncNow={() => void handleSyncNow()}
+        onDiscardPendingChanges={() => setIsConfirmingDiscard(true)}
         onLogin={handleLogin}
       />
 
@@ -792,6 +796,21 @@ export function App() {
           imageId={lightboxImageId}
           loadImageBlob={getImageBlob}
           onClose={() => setLightboxImageId(null)}
+        />
+      )}
+
+      {/* 未同期変更の破棄確認ダイアログ */}
+      {!isReadOnly && isConfirmingDiscard && (
+        <ConfirmDialog
+          title="未同期のローカル変更を破棄しますか？"
+          description="現在の未同期変更をすべて取り消し、GitLab 上の最新データで上書きします。この操作は取り消せません。"
+          confirmLabel="破棄して最新を読み込む"
+          isSubmitting={isSyncing}
+          onConfirm={async () => {
+            await discardPendingChanges()
+            setIsConfirmingDiscard(false)
+          }}
+          onCancel={() => setIsConfirmingDiscard(false)}
         />
       )}
     </div>

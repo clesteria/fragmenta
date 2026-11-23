@@ -445,4 +445,57 @@ describe('ByosNoteRepository (ローカル蓄積＋まとめ同期)', () => {
       ),
     ).toBe(true)
   })
+
+  it('discardPendingChanges で未同期変更を破棄してリモート最新へ巻き戻せる', async () => {
+    const store = new InMemorySnapshotStore()
+    const remote = new MockRemoteStorageProvider(
+      [
+        {
+          id: 'n1',
+          user_id: 'u1',
+          content: 'リモート原本',
+          color: null,
+          is_pinned: false,
+          next_note_ids: [],
+          tags: [],
+          created_at: '2026-01-01T00:00:00.000Z',
+          updated_at: '2026-01-01T00:00:00.000Z',
+        },
+      ],
+      'rev-1',
+    )
+
+    const repo = new ByosNoteRepository({
+      snapshotKey: 'discard-test',
+      snapshotStore: store,
+      remoteProvider: remote,
+      getToken: async () => 'token-1',
+    })
+
+    await repo.syncFromRemote(true)
+    await repo.updateNote('n1', { content: '誤ったローカル編集' })
+    expect(repo.hasPendingChanges()).toBe(true)
+
+    // 通常の syncFromRemote は上書きを抑止する
+    const blocked = await repo.syncFromRemote(false)
+    expect(blocked.notes[0].content).toBe('誤ったローカル編集')
+    expect(blocked.hasPendingChanges).toBe(true)
+
+    // リモート取得が失敗した場合はローカル変更と pendingChanges を失わない
+    const originalPull = remote.pull.bind(remote)
+    remote.pull = async () => {
+      throw new Error('network error')
+    }
+    await expect(repo.discardPendingChanges()).rejects.toThrow('network error')
+    expect(repo.hasPendingChanges()).toBe(true)
+    expect((await repo.getAllNotes())[0].content).toBe('誤ったローカル編集')
+
+    // リモート取得成功時は最新状態へ上書きされ pendingChanges が false に戻る
+    remote.pull = originalPull
+    const discarded = await repo.discardPendingChanges()
+    expect(discarded.hasPendingChanges).toBe(false)
+    expect(discarded.notes[0].content).toBe('リモート原本')
+    expect(repo.hasPendingChanges()).toBe(false)
+    expect((await repo.getAllNotes())[0].content).toBe('リモート原本')
+  })
 })

@@ -182,6 +182,18 @@ export class ByosNoteRepository implements NoteRepository {
       }
     }
 
+    return this.pullAndOverwriteSnapshot(force)
+  }
+
+  /**
+   * 未同期のローカル変更を破棄し、リモートから最新データを再取得してスナップショットを上書きする。
+   * リモート取得に失敗した場合は既存のローカル変更と pendingChanges 状態を保持する。
+   */
+  async discardPendingChanges(): Promise<SyncResult> {
+    return this.pullAndOverwriteSnapshot(true)
+  }
+
+  private async pullAndOverwriteSnapshot(force: boolean): Promise<SyncResult> {
     const token = await this.getToken()
     const pulled = await this.remoteProvider.pull({
       filePath: this.filePath,

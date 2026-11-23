@@ -103,6 +103,31 @@ export function useNotes(
     [repository],
   )
 
+  const discardPendingChanges = useCallback(async () => {
+    if (!(repository instanceof ByosNoteRepository)) return
+    setIsSyncing(true)
+    try {
+      const result = await repository.discardPendingChanges()
+      setNotes(result.notes)
+      setTags(result.tags)
+      if (result.tagConfigs) {
+        setTagConfigs(result.tagConfigs)
+      }
+      setRevision(result.revision)
+      setHasPendingChanges(result.hasPendingChanges)
+      setLastSyncedAt(new Date().toISOString())
+      setError(null)
+    } catch (e) {
+      setError(
+        e instanceof Error
+          ? e.message
+          : '未同期変更の破棄・再取得に失敗しました',
+      )
+    } finally {
+      setIsSyncing(false)
+    }
+  }, [repository])
+
   useEffect(() => {
     let cancelled = false
     const init = async () => {
@@ -539,6 +564,7 @@ export function useNotes(
     selectUntagged,
     clearFilters,
     syncFromRemote,
+    discardPendingChanges,
     pushPendingChanges,
     commitCreateNote,
     commitCreateLinkedNote,
