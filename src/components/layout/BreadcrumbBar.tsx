@@ -119,7 +119,7 @@ export function BreadcrumbBar({
               }}
               placeholder="キーワード検索..."
               aria-label="キーワード検索"
-              className="min-w-0 flex-1 bg-transparent py-1 pr-7 text-sm text-[#383a42] placeholder:text-[#a0a1a7] focus:outline-none dark:text-[#abb2bf] dark:placeholder:text-[#5c6370]"
+              className="min-w-0 flex-1 bg-transparent py-1 pr-7 text-base text-[#383a42] placeholder:text-[#a0a1a7] focus:outline-none md:text-sm dark:text-[#abb2bf] dark:placeholder:text-[#5c6370]"
             />
             <button
               type="button"

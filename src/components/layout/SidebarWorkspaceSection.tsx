@@ -36,7 +36,7 @@ export function SidebarWorkspaceSection({
             onSelectWorkspace(e.target.value)
             onCloseMobile?.()
           }}
-          className="min-w-0 flex-1 rounded-lg border border-[#dbdbdc] bg-white px-2.5 py-1.5 text-sm font-medium text-[#383a42] focus:border-[#4078f2] focus:ring-2 focus:ring-[#4078f2]/20 focus:outline-none dark:border-[#3e4451] dark:bg-[#282c34] dark:text-[#d7dae0] dark:focus:border-[#61afef] dark:focus:ring-[#61afef]/20"
+          className="min-w-0 flex-1 rounded-lg border border-[#dbdbdc] bg-white px-2.5 py-1.5 text-base font-medium text-[#383a42] focus:border-[#4078f2] focus:ring-2 focus:ring-[#4078f2]/20 focus:outline-none md:text-sm dark:border-[#3e4451] dark:bg-[#282c34] dark:text-[#d7dae0] dark:focus:border-[#61afef] dark:focus:ring-[#61afef]/20"
         >
           {workspaces.map((ws) => (
             <option key={ws.id} value={ws.id}>

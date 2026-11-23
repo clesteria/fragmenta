@@ -186,7 +186,7 @@ export function WorkspaceModal({
                               value={editName}
                               onChange={(e) => setEditName(e.target.value)}
                               disabled={isSubmitting}
-                              className="w-full rounded-lg border border-[#dbdbdc] bg-white px-2.5 py-1.5 text-sm text-[#383a42] focus:border-[#4078f2] focus:outline-none dark:border-[#3e4451] dark:bg-[#21252b] dark:text-[#d7dae0] dark:focus:border-[#61afef]"
+                              className="w-full rounded-lg border border-[#dbdbdc] bg-white px-2.5 py-1.5 text-base text-[#383a42] focus:border-[#4078f2] focus:outline-none md:text-sm dark:border-[#3e4451] dark:bg-[#21252b] dark:text-[#d7dae0] dark:focus:border-[#61afef]"
                             />
                           </div>
                           <div>
@@ -198,7 +198,7 @@ export function WorkspaceModal({
                               value={editId}
                               onChange={(e) => setEditId(e.target.value)}
                               disabled={isSubmitting}
-                              className="w-full rounded-lg border border-[#dbdbdc] bg-white px-2.5 py-1.5 font-mono text-xs text-[#383a42] focus:border-[#4078f2] focus:outline-none dark:border-[#3e4451] dark:bg-[#21252b] dark:text-[#d7dae0] dark:focus:border-[#61afef]"
+                              className="w-full rounded-lg border border-[#dbdbdc] bg-white px-2.5 py-1.5 font-mono text-base text-[#383a42] focus:border-[#4078f2] focus:outline-none md:text-xs dark:border-[#3e4451] dark:bg-[#21252b] dark:text-[#d7dae0] dark:focus:border-[#61afef]"
                             />
                           </div>
                         </div>
@@ -323,7 +323,7 @@ export function WorkspaceModal({
                   onChange={(e) => setNewName(e.target.value)}
                   placeholder="例: 設計メモ"
                   disabled={isSubmitting}
-                  className="w-full rounded-lg border border-[#dbdbdc] bg-white px-3 py-1.5 text-sm text-[#383a42] placeholder:text-[#a0a1a7] focus:border-[#4078f2] focus:outline-none dark:border-[#3e4451] dark:bg-[#21252b] dark:text-[#d7dae0] dark:placeholder:text-[#5c6370] dark:focus:border-[#61afef]"
+                  className="w-full rounded-lg border border-[#dbdbdc] bg-white px-3 py-1.5 text-base text-[#383a42] placeholder:text-[#a0a1a7] focus:border-[#4078f2] focus:outline-none md:text-sm dark:border-[#3e4451] dark:bg-[#21252b] dark:text-[#d7dae0] dark:placeholder:text-[#5c6370] dark:focus:border-[#61afef]"
                 />
               </div>
               <div>
@@ -336,7 +336,7 @@ export function WorkspaceModal({
                   onChange={(e) => setNewId(e.target.value)}
                   placeholder="例: design-notes"
                   disabled={isSubmitting}
-                  className="w-full rounded-lg border border-[#dbdbdc] bg-white px-3 py-1.5 font-mono text-xs text-[#383a42] placeholder:text-[#a0a1a7] focus:border-[#4078f2] focus:outline-none dark:border-[#3e4451] dark:bg-[#21252b] dark:text-[#d7dae0] dark:placeholder:text-[#5c6370] dark:focus:border-[#61afef]"
+                  className="w-full rounded-lg border border-[#dbdbdc] bg-white px-3 py-1.5 font-mono text-base text-[#383a42] placeholder:text-[#a0a1a7] focus:border-[#4078f2] focus:outline-none md:text-xs dark:border-[#3e4451] dark:bg-[#21252b] dark:text-[#d7dae0] dark:placeholder:text-[#5c6370] dark:focus:border-[#61afef]"
                 />
               </div>
             </div>

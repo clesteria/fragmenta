@@ -126,7 +126,7 @@ export function BulkActionBar({
                 placeholder="タグ名を入力..."
                 autoFocus
                 disabled={isSubmitting}
-                className="min-w-0 flex-1 rounded-lg border border-[#dbdbdc] bg-[#fafafa] px-2.5 py-1 text-xs text-[#383a42] focus:border-[#4078f2] focus:outline-none dark:border-[#3e4451] dark:bg-[#282c34] dark:text-[#d7dae0] dark:focus:border-[#61afef]"
+                className="min-w-0 flex-1 rounded-lg border border-[#dbdbdc] bg-[#fafafa] px-2.5 py-1 text-base text-[#383a42] focus:border-[#4078f2] focus:outline-none md:text-xs dark:border-[#3e4451] dark:bg-[#282c34] dark:text-[#d7dae0] dark:focus:border-[#61afef]"
               />
               <button
                 type="submit"

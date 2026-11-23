@@ -747,7 +747,7 @@ export function NoteDetailModal({
                   rows={6}
                   autoFocus={isCreateMode}
                   placeholder="Markdown で本文を入力（200文字以内）..."
-                  className="w-full resize-y rounded-xl border border-[#dbdbdc] bg-white/90 p-3 text-sm leading-relaxed text-[#383a42] placeholder:text-[#a0a1a7] focus:border-[#4078f2] focus:ring-2 focus:ring-[#4078f2]/20 focus:outline-none dark:border-[#3e4451] dark:bg-[#21252b] dark:text-[#abb2bf] dark:placeholder:text-[#5c6370] dark:focus:border-[#61afef] dark:focus:ring-[#61afef]/20"
+                  className="w-full resize-y rounded-xl border border-[#dbdbdc] bg-white/90 p-3 text-base leading-relaxed text-[#383a42] placeholder:text-[#a0a1a7] focus:border-[#4078f2] focus:ring-2 focus:ring-[#4078f2]/20 focus:outline-none md:text-sm dark:border-[#3e4451] dark:bg-[#21252b] dark:text-[#abb2bf] dark:placeholder:text-[#5c6370] dark:focus:border-[#61afef] dark:focus:ring-[#61afef]/20"
                 />
               ) : (
                 <div
@@ -795,7 +795,7 @@ export function NoteDetailModal({
                           }
                         }}
                         placeholder="タグを追加..."
-                        className="w-full bg-transparent text-xs text-[#383a42] placeholder:text-[#a0a1a7] focus:outline-none dark:text-[#abb2bf] dark:placeholder:text-[#5c6370]"
+                        className="w-full bg-transparent text-base text-[#383a42] placeholder:text-[#a0a1a7] focus:outline-none md:text-xs dark:text-[#abb2bf] dark:placeholder:text-[#5c6370]"
                       />
                     </div>
                     {tagSuggestions.length > 0 && (

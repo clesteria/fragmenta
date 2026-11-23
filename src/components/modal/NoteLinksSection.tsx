@@ -132,7 +132,7 @@ export function NoteLinksSection({
               value={nextSearch}
               onChange={(e) => onNextSearchChange(e.target.value)}
               placeholder="既存の付箋を検索して連結..."
-              className="w-full bg-transparent text-xs text-[#383a42] placeholder:text-[#a0a1a7] focus:outline-none dark:text-[#abb2bf] dark:placeholder:text-[#5c6370]"
+              className="w-full bg-transparent text-base text-[#383a42] placeholder:text-[#a0a1a7] focus:outline-none md:text-xs dark:text-[#abb2bf] dark:placeholder:text-[#5c6370]"
             />
             {nextSearch && (
               <button

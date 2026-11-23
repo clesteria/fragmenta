@@ -270,7 +270,7 @@ export function SettingsModal({
                         value={gitlabUrl}
                         onChange={(e) => setGitlabUrl(e.target.value)}
                         placeholder="https://gitlab.com"
-                        className="w-full rounded-lg border border-[#dbdbdc] bg-white px-2.5 py-1.5 text-[#383a42] focus:border-[#4078f2] focus:outline-none dark:border-[#3e4451] dark:bg-[#282c34] dark:text-[#abb2bf] dark:focus:border-[#61afef]"
+                        className="w-full rounded-lg border border-[#dbdbdc] bg-white px-2.5 py-1.5 text-base text-[#383a42] focus:border-[#4078f2] focus:outline-none md:text-xs dark:border-[#3e4451] dark:bg-[#282c34] dark:text-[#abb2bf] dark:focus:border-[#61afef]"
                       />
                     </div>
                     <div>
@@ -282,7 +282,7 @@ export function SettingsModal({
                         value={projectId}
                         onChange={(e) => setProjectId(e.target.value)}
                         placeholder="username/my-notes"
-                        className="w-full rounded-lg border border-[#dbdbdc] bg-white px-2.5 py-1.5 text-[#383a42] focus:border-[#4078f2] focus:outline-none dark:border-[#3e4451] dark:bg-[#282c34] dark:text-[#abb2bf] dark:focus:border-[#61afef]"
+                        className="w-full rounded-lg border border-[#dbdbdc] bg-white px-2.5 py-1.5 text-base text-[#383a42] focus:border-[#4078f2] focus:outline-none md:text-xs dark:border-[#3e4451] dark:bg-[#282c34] dark:text-[#abb2bf] dark:focus:border-[#61afef]"
                       />
                     </div>
                   </div>
@@ -297,7 +297,7 @@ export function SettingsModal({
                         value={branch}
                         onChange={(e) => setBranch(e.target.value)}
                         placeholder="main"
-                        className="w-full rounded-lg border border-[#dbdbdc] bg-white px-2.5 py-1.5 text-[#383a42] focus:border-[#4078f2] focus:outline-none dark:border-[#3e4451] dark:bg-[#282c34] dark:text-[#abb2bf] dark:focus:border-[#61afef]"
+                        className="w-full rounded-lg border border-[#dbdbdc] bg-white px-2.5 py-1.5 text-base text-[#383a42] focus:border-[#4078f2] focus:outline-none md:text-xs dark:border-[#3e4451] dark:bg-[#282c34] dark:text-[#abb2bf] dark:focus:border-[#61afef]"
                       />
                     </div>
                     <div>
@@ -309,7 +309,7 @@ export function SettingsModal({
                         value={filePath}
                         onChange={(e) => setFilePath(e.target.value)}
                         placeholder="notes.json"
-                        className="w-full rounded-lg border border-[#dbdbdc] bg-white px-2.5 py-1.5 text-[#383a42] focus:border-[#4078f2] focus:outline-none dark:border-[#3e4451] dark:bg-[#282c34] dark:text-[#abb2bf] dark:focus:border-[#61afef]"
+                        className="w-full rounded-lg border border-[#dbdbdc] bg-white px-2.5 py-1.5 text-base text-[#383a42] focus:border-[#4078f2] focus:outline-none md:text-xs dark:border-[#3e4451] dark:bg-[#282c34] dark:text-[#abb2bf] dark:focus:border-[#61afef]"
                       />
                     </div>
                   </div>
@@ -323,7 +323,7 @@ export function SettingsModal({
                       value={clientId}
                       onChange={(e) => setClientId(e.target.value)}
                       placeholder="GitLab で発行した Client ID"
-                      className="w-full rounded-lg border border-[#dbdbdc] bg-white px-2.5 py-1.5 text-[#383a42] focus:border-[#4078f2] focus:outline-none dark:border-[#3e4451] dark:bg-[#282c34] dark:text-[#abb2bf] dark:focus:border-[#61afef]"
+                      className="w-full rounded-lg border border-[#dbdbdc] bg-white px-2.5 py-1.5 text-base text-[#383a42] focus:border-[#4078f2] focus:outline-none md:text-xs dark:border-[#3e4451] dark:bg-[#282c34] dark:text-[#abb2bf] dark:focus:border-[#61afef]"
                     />
                     <p className="mt-1 text-[11px] text-[#696c77] dark:text-[#7f848e]">
                       コールバック URL: <code className="select-all">{redirectUri}</code>
@@ -339,7 +339,7 @@ export function SettingsModal({
                       value={publicJsonUrl}
                       onChange={(e) => setPublicJsonUrl(e.target.value)}
                       placeholder="例: ./notes.json（空欄時は GitLab から直接読み込み）"
-                      className="w-full rounded-lg border border-[#dbdbdc] bg-white px-2.5 py-1.5 text-[#383a42] focus:border-[#4078f2] focus:outline-none dark:border-[#3e4451] dark:bg-[#282c34] dark:text-[#abb2bf] dark:focus:border-[#61afef]"
+                      className="w-full rounded-lg border border-[#dbdbdc] bg-white px-2.5 py-1.5 text-base text-[#383a42] focus:border-[#4078f2] focus:outline-none md:text-xs dark:border-[#3e4451] dark:bg-[#282c34] dark:text-[#abb2bf] dark:focus:border-[#61afef]"
                     />
                   </div>
 
