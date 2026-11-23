@@ -55,11 +55,7 @@ cp .env.example .env
 
 |`VITE_APP_TITLE`
 |`fragmenta`
-|サイドバー上部およびブラウザタブに表示するアプリ名
-
-|`VITE_APP_SUBTITLE`
-|`付箋型ナレッジベース`
-|アプリ名の下に表示するサブタイトル
+|ブラウザタブに表示するアプリ名
 
 |`VITE_BYOS_MODE`
 |`local`
