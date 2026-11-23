@@ -49,6 +49,9 @@ export function NoteChainFocusModal({
   const nextCardRefs = useRef<Map<string, HTMLButtonElement>>(new Map())
   const [wirePaths, setWirePaths] = useState<WirePath[]>([])
   const [canvasSize, setCanvasSize] = useState({ width: 0, height: 0 })
+  const [transitionDirection, setTransitionDirection] = useState<
+    'initial' | 'from-prev' | 'from-next'
+  >('initial')
 
   // 上流（この付箋へ繋がる付箋）と下流（この付箋から繋がる付箋）を算出
   const prevNotes = useMemo(
@@ -167,6 +170,7 @@ export function NoteChainFocusModal({
         type="button"
         onClick={(e) => {
           e.stopPropagation()
+          setTransitionDirection(direction === 'prev' ? 'from-prev' : 'from-next')
           onSelectNote(target)
         }}
         title={
@@ -203,12 +207,19 @@ export function NoteChainFocusModal({
     )
   }
 
+  const canvasAnimationClass =
+    transitionDirection === 'from-prev'
+      ? 'animate-focus-from-prev'
+      : transitionDirection === 'from-next'
+        ? 'animate-focus-from-next'
+        : 'animate-focus-enter'
+
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-label="付箋の連結フォーカスビュー"
-      className="fixed inset-0 z-50 overflow-y-auto bg-black/55 p-3 backdrop-blur-[1px] sm:p-6"
+      className="animate-focus-overlay fixed inset-0 z-50 overflow-y-auto bg-black/55 p-3 backdrop-blur-[1px] sm:p-6 motion-reduce:animate-none"
       onClick={onClose}
     >
       {/* 右上閉じるボタン */}
@@ -230,8 +241,9 @@ export function NoteChainFocusModal({
 
       <div className="mx-auto flex min-h-[calc(100%-3rem)] w-full max-w-3xl flex-col items-center justify-center py-2">
         <div
+          key={note.id}
           ref={canvasRef}
-          className="relative flex w-full flex-col items-center"
+          className={`relative flex w-full flex-col items-center motion-reduce:animate-none ${canvasAnimationClass}`}
         >
           {/* ワイヤー接続用 SVG レイヤー */}
           {wirePaths.length > 0 && canvasSize.width > 0 && (
