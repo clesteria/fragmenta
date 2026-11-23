@@ -212,9 +212,11 @@ export function BreadcrumbBar({
               <button
                 type="button"
                 onClick={onExitSelectionMode}
-                className="rounded-lg bg-[#4078f2] px-2.5 py-1 text-xs font-semibold text-white transition-colors hover:bg-[#3265d6] dark:bg-[#61afef] dark:text-[#21252b] dark:hover:bg-[#74b9f2]"
+                title="選択終了"
+                aria-label="選択モードを終了"
+                className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#4078f2] text-white transition-colors hover:bg-[#3265d6] dark:bg-[#61afef] dark:text-[#21252b] dark:hover:bg-[#74b9f2]"
               >
-                選択終了
+                <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </>
           ) : (
@@ -223,10 +225,11 @@ export function BreadcrumbBar({
               <button
                 type="button"
                 onClick={onEnterSelectionMode}
-                className="inline-flex items-center gap-1 rounded-lg border border-[#dbdbdc] bg-white px-2.5 py-1 text-xs font-medium text-[#383a42] transition-colors hover:bg-black/5 dark:border-[#3e4451] dark:bg-[#282c34] dark:text-[#abb2bf] dark:hover:bg-[#2c313c]"
+                title="選択"
+                aria-label="選択モードを開始"
+                className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#dbdbdc] bg-white text-[#383a42] transition-colors hover:bg-black/5 dark:border-[#3e4451] dark:bg-[#282c34] dark:text-[#abb2bf] dark:hover:bg-[#2c313c]"
               >
-                <CheckSquare className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>選択</span>
+                <CheckSquare className="h-4 w-4" aria-hidden="true" />
               </button>
             )
           )}
