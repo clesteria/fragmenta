@@ -2,120 +2,322 @@ import type { Note, Tag, WorkspaceMeta } from '../types'
 
 const LOCAL_USER_ID = 'local-user'
 
-export const SAMPLE_TAGS: Tag[] = [
-  { id: 'tag-guide', user_id: LOCAL_USER_ID, name: '使い方' },
-  { id: 'tag-design', user_id: LOCAL_USER_ID, name: '設計' },
-  { id: 'tag-ui', user_id: LOCAL_USER_ID, name: 'UI' },
-  { id: 'tag-research', user_id: LOCAL_USER_ID, name: '調査' },
-  { id: 'tag-reading', user_id: LOCAL_USER_ID, name: '読書メモ' },
-  { id: 'tag-idea', user_id: LOCAL_USER_ID, name: 'アイデア' },
-  { id: 'tag-ops', user_id: LOCAL_USER_ID, name: '運用' },
-]
-
-const tagById = (id: string, source: Tag[] = SAMPLE_TAGS): Tag => {
+const tagById = (id: string, source: Tag[]): Tag => {
   const found = source.find((t) => t.id === id)
   if (!found) throw new Error(`Unknown sample tag: ${id}`)
   return found
 }
 
+// ============================================================================
+// 1. 使い方・基本操作ワークスペース (ws-guide)
+// ============================================================================
+
+export const SAMPLE_TAGS: Tag[] = [
+  { id: 'tag-concept', user_id: LOCAL_USER_ID, name: '基本概念' },
+  { id: 'tag-filter', user_id: LOCAL_USER_ID, name: '絞り込み' },
+  { id: 'tag-link', user_id: LOCAL_USER_ID, name: '連結' },
+  { id: 'tag-edit', user_id: LOCAL_USER_ID, name: '編集・整理' },
+  { id: 'tag-media', user_id: LOCAL_USER_ID, name: '画像' },
+  { id: 'tag-settings', user_id: LOCAL_USER_ID, name: '設定案内' },
+]
+
 export const SAMPLE_NOTES: Note[] = [
   {
-    id: 'note-overview',
+    id: 'guide-overview',
     user_id: LOCAL_USER_ID,
     next_note_ids: [],
     content:
-      '**fragmenta の基本概念**\n\nフォルダによる単一階層を持たず、多対多のタグとカードの連結で知識の断片を整理する。\n- 1枚の付箋は200文字以内で独立させる\n- 必要なときだけタグで絞り込んで俯瞰する',
+      '**fragmenta の基本概念**\n\nフォルダ階層を持たず、多対多のタグとカード連結で知識の断片を整理する。\n- 1枚の付箋は 200 文字以内で独立させる\n- タグや連結を辿って必要な文脈だけを引き出す',
     color: 'blue',
     is_pinned: true,
     created_at: '2026-11-10T09:00:00.000Z',
-    updated_at: '2026-11-16T18:00:00.000Z',
-    tags: [tagById('tag-guide'), tagById('tag-design')],
+    updated_at: '2026-11-22T09:00:00.000Z',
+    tags: [tagById('tag-concept', SAMPLE_TAGS)],
   },
   {
-    id: 'note-guide-1',
+    id: 'guide-settings-pointer',
     user_id: LOCAL_USER_ID,
-    next_note_ids: ['note-guide-2', 'note-guide-3'],
+    next_note_ids: [],
     content:
-      '**使い方 1：タグで絞り込む**\n\n左サイドバーのタグを選ぶと、現在表示中の付箋に共起するタグだけが動的に残る。パンくずリストから途中の階層へ戻ることもできる。',
+      '**設定・連携マニュアルの案内**\n\nGitLab 外部保存（BYOS）、公開閲覧モード、バックアップ（ZIP / JSON）、Base16 カスタムテーマなどの詳細は、左上のワークスペース切替から「設定詳細・連携」を参照。',
+    color: 'purple',
+    is_pinned: true,
+    created_at: '2026-11-10T09:30:00.000Z',
+    updated_at: '2026-11-22T09:10:00.000Z',
+    tags: [tagById('tag-settings', SAMPLE_TAGS)],
+  },
+  {
+    id: 'guide-facet-include',
+    user_id: LOCAL_USER_ID,
+    next_note_ids: ['guide-facet-exclude', 'guide-breadcrumb'],
+    content:
+      '**タグ・色・画像での絞り込み**\n\n左サイドバーのタグ、カラー、または「画像あり」をクリックすると、表示中の付箋に共起するタグだけが動的に残るファセット絞り込みが働く。',
     color: 'amber',
     is_pinned: false,
     created_at: '2026-11-11T10:00:00.000Z',
-    updated_at: '2026-11-15T12:00:00.000Z',
-    tags: [tagById('tag-guide'), tagById('tag-ui')],
+    updated_at: '2026-11-20T10:00:00.000Z',
+    tags: [tagById('tag-filter', SAMPLE_TAGS)],
   },
   {
-    id: 'note-guide-2',
+    id: 'guide-facet-exclude',
     user_id: LOCAL_USER_ID,
     next_note_ids: [],
     content:
-      '**使い方 2：付箋をつなげて広げる**\n\n付箋をクリックすると連結構造をワイヤー表示で確認でき、カード右上メニューの「編集」から「次の付箋を作成する」等で連結を広げられる。',
+      '**除外絞り込みと未分類**\n\nタグ・カラー・画像ありを右クリックまたは長押しして「除外する」を選ぶと、該当条件を除いて表示できる。タグなしのメモは「未分類」から確認する。',
     color: 'amber',
     is_pinned: false,
     created_at: '2026-11-11T10:30:00.000Z',
-    updated_at: '2026-11-15T14:00:00.000Z',
-    tags: [tagById('tag-guide'), tagById('tag-design')],
+    updated_at: '2026-11-20T10:30:00.000Z',
+    tags: [tagById('tag-filter', SAMPLE_TAGS)],
   },
   {
-    id: 'note-guide-3',
+    id: 'guide-breadcrumb',
     user_id: LOCAL_USER_ID,
     next_note_ids: [],
     content:
-      '**使い方 3：関連から見つける**\n\n付箋をクリックして開くビュー下部の「関連する付箋」バーを開くと、共通タグを持つ別付箋が自動で並び、思考の繋がりを辿れる。',
+      '**パンくずバーでの条件解除**\n\n適用中の含む・除外条件は上部のパンくずバーにチップとして並び、各チップの「×」で個別に解除できる。上部の検索欄と併用して本文の絞り込みも可能。',
     color: 'amber',
     is_pinned: false,
     created_at: '2026-11-11T11:00:00.000Z',
-    updated_at: '2026-11-15T15:00:00.000Z',
-    tags: [tagById('tag-guide'), tagById('tag-idea')],
+    updated_at: '2026-11-20T11:00:00.000Z',
+    tags: [tagById('tag-filter', SAMPLE_TAGS)],
   },
   {
-    id: 'note-info-arch',
+    id: 'guide-tag-manage',
     user_id: LOCAL_USER_ID,
     next_note_ids: [],
     content:
-      '**情報整理のメモ：分類より再発見性**\n\n最初から完璧なディレクトリ構造を作ろうとすると記録が重くなる。\n\n> 「どこに置くか」ではなく「どう引き出せるか」を優先する',
-    color: 'red',
-    is_pinned: true,
-    created_at: '2026-11-12T08:00:00.000Z',
-    updated_at: '2026-11-16T10:00:00.000Z',
-    tags: [tagById('tag-reading'), tagById('tag-design'), tagById('tag-ui')],
-  },
-  {
-    id: 'note-portability',
-    user_id: LOCAL_USER_ID,
-    next_note_ids: [],
-    content:
-      '**データ可搬性と外部連携**\n\n左下の設定内にある「一般・データ」から Markdown（ZIP）または JSON として全データを持ち出せる。GitLab 連携で公開閲覧もできる。',
-    color: 'default',
-    is_pinned: false,
-    created_at: '2026-11-13T09:00:00.000Z',
-    updated_at: '2026-11-14T11:00:00.000Z',
-    tags: [tagById('tag-ops'), tagById('tag-design'), tagById('tag-research')],
-  },
-  {
-    id: 'note-contrast',
-    user_id: LOCAL_USER_ID,
-    next_note_ids: [],
-    content:
-      '**カードの視認性について**\n\n付箋の色を変えても左端のカラーボーダーで識別しつつ本文はテーマ標準の高コントラスト配色を保つため、Markdown の見出しや強調が読みやすい。',
-    color: 'purple',
-    is_pinned: false,
-    created_at: '2026-11-14T13:00:00.000Z',
-    updated_at: '2026-11-14T16:00:00.000Z',
-    tags: [tagById('tag-ui'), tagById('tag-research')],
-  },
-  {
-    id: 'note-untagged-idea',
-    user_id: LOCAL_USER_ID,
-    next_note_ids: [],
-    content:
-      '**メモの断片（未分類）**\n\nあとで整理したいリンクや思いつきは、まずタグなしで置いておき、サイドバーの「未分類」からまとめて見直す。',
+      '**タグの整理とピン留め**\n\nサイドバーの「タグを整理」を押すと画面下部に操作バーが現れ、複数タグの一括ピン留め・解除・削除ができる。ピン留めしたタグは上下ボタンで並び替え可能。',
     color: 'green',
     is_pinned: false,
+    created_at: '2026-11-12T09:00:00.000Z',
+    updated_at: '2026-11-20T12:00:00.000Z',
+    tags: [
+      tagById('tag-edit', SAMPLE_TAGS),
+      tagById('tag-filter', SAMPLE_TAGS),
+    ],
+  },
+  {
+    id: 'guide-chain-focus',
+    user_id: LOCAL_USER_ID,
+    next_note_ids: ['guide-chain-edit', 'guide-related'],
+    content:
+      '**連結（DAG）とフォーカスビュー**\n\n付箋をクリックすると上下の連結をワイヤー表示するフォーカスビューが開く。上下のカードをクリックすると、その付箋へフォーカスを移動して流れを辿れる。',
+    color: 'blue',
+    is_pinned: false,
+    created_at: '2026-11-13T09:00:00.000Z',
+    updated_at: '2026-11-21T09:00:00.000Z',
+    tags: [
+      tagById('tag-link', SAMPLE_TAGS),
+      tagById('tag-concept', SAMPLE_TAGS),
+    ],
+  },
+  {
+    id: 'guide-chain-edit',
+    user_id: LOCAL_USER_ID,
+    next_note_ids: [],
+    content:
+      '**連結の作成と 200 文字制限**\n\n編集画面の「次の付箋を作成する」や既存リンク追加で連結を広げられる。200 文字超過分は末尾が切り捨てられるため、長い内容は次の付箋へ分割して繋ぐ。',
+    color: 'blue',
+    is_pinned: false,
+    created_at: '2026-11-13T10:00:00.000Z',
+    updated_at: '2026-11-21T10:00:00.000Z',
+    tags: [
+      tagById('tag-link', SAMPLE_TAGS),
+      tagById('tag-edit', SAMPLE_TAGS),
+    ],
+  },
+  {
+    id: 'guide-related',
+    user_id: LOCAL_USER_ID,
+    next_note_ids: [],
+    content:
+      '**関連する付箋の探索**\n\nフォーカスビュー下部の「関連する付箋」バーをクリックまたは上スワイプすると、共通タグを持つ別付箋が一覧表示され、直接リンクしていない関連知識も見つけられる。',
+    color: 'default',
+    is_pinned: false,
+    created_at: '2026-11-13T11:00:00.000Z',
+    updated_at: '2026-11-21T11:00:00.000Z',
+    tags: [
+      tagById('tag-link', SAMPLE_TAGS),
+      tagById('tag-filter', SAMPLE_TAGS),
+    ],
+  },
+  {
+    id: 'guide-image',
+    user_id: LOCAL_USER_ID,
+    next_note_ids: [],
+    content:
+      '**画像の添付とプレビュー**\n\n編集画面で画像のファイル選択・貼り付け・ドラッグ＆ドロップが可能。長辺最大 1200px の WebP に自動変換・軽量化され、カード上の画像クリックで拡大表示できる。',
+    color: 'green',
+    is_pinned: false,
+    created_at: '2026-11-14T10:00:00.000Z',
+    updated_at: '2026-11-21T12:00:00.000Z',
+    tags: [
+      tagById('tag-media', SAMPLE_TAGS),
+      tagById('tag-edit', SAMPLE_TAGS),
+    ],
+  },
+  {
+    id: 'guide-bulk-sort',
+    user_id: LOCAL_USER_ID,
+    next_note_ids: [],
+    content:
+      '**並び替えと一括編集**\n\nピン留め済み・通常の各セクション右上から「手動並び替え」が可能。カード左上のチェックで複数選択すると、下部バーから一括タグ編集・色変更・削除を行える。',
+    color: 'default',
+    is_pinned: false,
+    created_at: '2026-11-15T10:00:00.000Z',
+    updated_at: '2026-11-21T13:00:00.000Z',
+    tags: [tagById('tag-edit', SAMPLE_TAGS)],
+  },
+  {
+    id: 'guide-untagged',
+    user_id: LOCAL_USER_ID,
+    next_note_ids: [],
+    content:
+      '**未分類メモの例（タグなし）**\n\n思いつきや一時リンクはタグを付けずに置いておき、あとから左サイドバーの「未分類」や一括編集を使ってまとめてタグ付け・整理できる。',
+    color: 'red',
+    is_pinned: false,
     created_at: '2026-11-16T20:00:00.000Z',
-    updated_at: '2026-11-16T20:00:00.000Z',
+    updated_at: '2026-11-21T14:00:00.000Z',
     tags: [],
   },
 ]
+
+// ============================================================================
+// 2. 設定詳細・連携ワークスペース (ws-settings)
+// ============================================================================
+
+export const SAMPLE_SETTINGS_TAGS: Tag[] = [
+  { id: 'settings-tag-byos', user_id: LOCAL_USER_ID, name: 'GitLab連携' },
+  { id: 'settings-tag-public', user_id: LOCAL_USER_ID, name: '公開閲覧' },
+  { id: 'settings-tag-backup', user_id: LOCAL_USER_ID, name: 'データ移行' },
+  { id: 'settings-tag-theme', user_id: LOCAL_USER_ID, name: 'テーマ' },
+  { id: 'settings-tag-ws', user_id: LOCAL_USER_ID, name: 'ワークスペース' },
+]
+
+export const SAMPLE_SETTINGS_NOTES: Note[] = [
+  {
+    id: 'settings-overview',
+    user_id: LOCAL_USER_ID,
+    next_note_ids: [],
+    content:
+      '**設定・運用の詳細マニュアル**\n\n左下「設定」からテーマ変更・バックアップ・GitLab 外部保存（BYOS）を管理できる。保存先タブの変更は、編集時のみ右上チェックボタンで確定する。',
+    color: 'blue',
+    is_pinned: true,
+    created_at: '2026-11-18T09:00:00.000Z',
+    updated_at: '2026-11-22T09:00:00.000Z',
+    tags: [
+      tagById('settings-tag-byos', SAMPLE_SETTINGS_TAGS),
+      tagById('settings-tag-theme', SAMPLE_SETTINGS_TAGS),
+    ],
+  },
+  {
+    id: 'settings-byos-oauth',
+    user_id: LOCAL_USER_ID,
+    next_note_ids: ['settings-byos-connect'],
+    content:
+      '**1. GitLab OAuth App の準備**\n\nGitLab の User Settings > Applications で新規アプリを作成する。Redirect URI にこのアプリの URL を登録し、Scopes は `api` を許可して Client ID を控える。',
+    color: 'amber',
+    is_pinned: false,
+    created_at: '2026-11-18T10:00:00.000Z',
+    updated_at: '2026-11-22T10:00:00.000Z',
+    tags: [tagById('settings-tag-byos', SAMPLE_SETTINGS_TAGS)],
+  },
+  {
+    id: 'settings-byos-connect',
+    user_id: LOCAL_USER_ID,
+    next_note_ids: ['settings-byos-sync'],
+    content:
+      '**2. GitLab 連携（BYOS）の設定**\n\n設定の「保存先」タブで「GitLab に保存（外部連携）」を選択。URL・Project ID（`user/repo` 等）・ブランチ・Client ID を入力し右上チェックで保存後、ログインする。',
+    color: 'amber',
+    is_pinned: false,
+    created_at: '2026-11-18T11:00:00.000Z',
+    updated_at: '2026-11-22T10:30:00.000Z',
+    tags: [tagById('settings-tag-byos', SAMPLE_SETTINGS_TAGS)],
+  },
+  {
+    id: 'settings-byos-sync',
+    user_id: LOCAL_USER_ID,
+    next_note_ids: [],
+    content:
+      '**3. リモート同期と競合解消**\n\nBYOS では `workspaces.json`、`data/<id>.json`、画像 `images/` へ保存される。別端末との競合時は「リモートを採用」または「ローカルで上書き」を選べる。',
+    color: 'amber',
+    is_pinned: false,
+    created_at: '2026-11-18T12:00:00.000Z',
+    updated_at: '2026-11-22T11:00:00.000Z',
+    tags: [
+      tagById('settings-tag-byos', SAMPLE_SETTINGS_TAGS),
+      tagById('settings-tag-ws', SAMPLE_SETTINGS_TAGS),
+    ],
+  },
+  {
+    id: 'settings-public-mode',
+    user_id: LOCAL_USER_ID,
+    next_note_ids: [],
+    content:
+      '**公開閲覧モード（読み取り専用）**\n\nGitLab の公開リポジトリを設定し未ログインで開くと、自動的に編集不可の公開閲覧モードになる。公開配信時は `VITE_BYOS_*` 環境変数で初期接続先を指定できる。',
+    color: 'purple',
+    is_pinned: false,
+    created_at: '2026-11-19T09:00:00.000Z',
+    updated_at: '2026-11-22T11:30:00.000Z',
+    tags: [
+      tagById('settings-tag-public', SAMPLE_SETTINGS_TAGS),
+      tagById('settings-tag-byos', SAMPLE_SETTINGS_TAGS),
+    ],
+  },
+  {
+    id: 'settings-export',
+    user_id: LOCAL_USER_ID,
+    next_note_ids: ['settings-import'],
+    content:
+      '**データエクスポート（ZIP / JSON）**\n\n設定の「一般・データ」タブから「完全バックアップ ZIP」（Markdown・JSON・画像一式）または現在ワークスペースの「ワークスペース JSON」を書き出せる。',
+    color: 'green',
+    is_pinned: false,
+    created_at: '2026-11-19T10:00:00.000Z',
+    updated_at: '2026-11-22T12:00:00.000Z',
+    tags: [tagById('settings-tag-backup', SAMPLE_SETTINGS_TAGS)],
+  },
+  {
+    id: 'settings-import',
+    user_id: LOCAL_USER_ID,
+    next_note_ids: [],
+    content:
+      '**データインポートと注意点**\n\n「JSON / ZIP ファイルからインポート」で復元できる。実行時はブラウザ内のローカルデータが上書きされ、GitLab 連携中の場合はローカル保存モードへ切り替わる。',
+    color: 'red',
+    is_pinned: false,
+    created_at: '2026-11-19T11:00:00.000Z',
+    updated_at: '2026-11-22T12:30:00.000Z',
+    tags: [tagById('settings-tag-backup', SAMPLE_SETTINGS_TAGS)],
+  },
+  {
+    id: 'settings-theme-base16',
+    user_id: LOCAL_USER_ID,
+    next_note_ids: [],
+    content:
+      '**カラーテーマと Base16 カスタム**\n\nSystem / Light / Dark に加え Custom を選択できる。Base16（`base00`〜`base0F`）の JSON または YAML を貼り付けて「適用」すると即座に配色が反映される。',
+    color: 'purple',
+    is_pinned: false,
+    created_at: '2026-11-20T09:00:00.000Z',
+    updated_at: '2026-11-22T13:00:00.000Z',
+    tags: [tagById('settings-tag-theme', SAMPLE_SETTINGS_TAGS)],
+  },
+  {
+    id: 'settings-workspaces',
+    user_id: LOCAL_USER_ID,
+    next_note_ids: [],
+    content:
+      '**マルチワークスペース管理**\n\n左上のワークスペース名から管理モーダルを開き、用途別にワークスペースを追加・名称変更・アイコン設定・削除できる。ローカルモードと BYOS の双方で利用可能。',
+    color: 'default',
+    is_pinned: false,
+    created_at: '2026-11-20T10:00:00.000Z',
+    updated_at: '2026-11-22T13:30:00.000Z',
+    tags: [tagById('settings-tag-ws', SAMPLE_SETTINGS_TAGS)],
+  },
+]
+
+// ============================================================================
+// 3. 具体的なナレッジサンプルワークスペース (ws-dev)
+// ============================================================================
 
 export const SAMPLE_DEV_TAGS: Tag[] = [
   { id: 'dev-tag-api', user_id: LOCAL_USER_ID, name: 'API設計' },
@@ -239,13 +441,22 @@ export const SAMPLE_DEV_NOTES: Note[] = [
 export const SAMPLE_WORKSPACES: WorkspaceMeta[] = [
   {
     id: 'ws-guide',
-    name: '使い方・基本メモ',
+    name: '使い方・基本操作',
+    icon: 'book-open',
     syncFilePath: 'data/ws-guide.json',
     updatedAt: '2026-11-22T00:00:00.000Z',
   },
   {
+    id: 'ws-settings',
+    name: '設定詳細・連携',
+    icon: 'globe',
+    syncFilePath: 'data/ws-settings.json',
+    updatedAt: '2026-11-22T00:00:00.000Z',
+  },
+  {
     id: 'ws-dev',
-    name: '開発メモ（サンプル）',
+    name: '開発ナレッジ（サンプル）',
+    icon: 'code',
     syncFilePath: 'data/ws-dev.json',
     updatedAt: '2026-11-22T00:00:00.000Z',
   },
