@@ -1,4 +1,4 @@
-# Task 01: iOS WebKit 環境における IndexedDB 画像キャッシュ読み取り不具合の修正
+# Task 02: iOS WebKit 環境における IndexedDB 画像キャッシュ読み取り不具合の修正
 
 ## 目的
 iOS WebKit（Safari / iOS 版 Brave）環境で、BYOS（GitLab 連携）やローカル保存モードのキャッシュ画像を再表示した際、画像が読み取れず破損アイコン表示になる不具合を解消する。
