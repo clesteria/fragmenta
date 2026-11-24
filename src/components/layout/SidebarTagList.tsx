@@ -33,6 +33,10 @@ interface SidebarTagListProps {
   selectedColors: NoteColor[]
   excludedColors: NoteColor[]
   isReadOnly: boolean
+  isManagingTags: boolean
+  selectedManageTagNames: string[]
+  onToggleManageTags: () => void
+  onToggleManageTagName: (tagName: string) => void
   onSelectUntagged: () => void
   onToggleMediaFilter: (mode: MediaFilter) => void
   onExcludeMediaFilter: (mode: MediaFilter) => void
@@ -57,6 +61,10 @@ export function SidebarTagList({
   selectedColors,
   excludedColors,
   isReadOnly,
+  isManagingTags,
+  selectedManageTagNames,
+  onToggleManageTags,
+  onToggleManageTagName,
   onSelectUntagged,
   onToggleMediaFilter,
   onExcludeMediaFilter,
@@ -68,8 +76,6 @@ export function SidebarTagList({
   onMovePinnedTag,
   onDeleteTags,
 }: SidebarTagListProps) {
-  const [isManagingTags, setIsManagingTags] = useState(false)
-  const [selectedManageTagNames, setSelectedManageTagNames] = useState<string[]>([])
   const [pendingDeleteTagNames, setPendingDeleteTagNames] = useState<string[] | null>(
     null,
   )
@@ -178,25 +184,6 @@ export function SidebarTagList({
     }
   }
 
-  const toggleManageTag = (tagName: string) => {
-    setSelectedManageTagNames((prev) =>
-      prev.includes(tagName)
-        ? prev.filter((name) => name !== tagName)
-        : [...prev, tagName],
-    )
-  }
-
-  const handleBulkPin = async (pinned: boolean) => {
-    if (selectedManageTagNames.length === 0 || isMutatingTags) return
-    setIsMutatingTags(true)
-    try {
-      await onPinTags(selectedManageTagNames, pinned)
-      setSelectedManageTagNames([])
-    } finally {
-      setIsMutatingTags(false)
-    }
-  }
-
   const handleConfirmDeleteTags = async () => {
     if (!pendingDeleteTagNames || pendingDeleteTagNames.length === 0 || isMutatingTags) {
       return
@@ -204,9 +191,6 @@ export function SidebarTagList({
     setIsMutatingTags(true)
     try {
       await onDeleteTags(pendingDeleteTagNames)
-      setSelectedManageTagNames((prev) =>
-        prev.filter((name) => !pendingDeleteTagNames.includes(name)),
-      )
       setPendingDeleteTagNames(null)
     } finally {
       setIsMutatingTags(false)
@@ -339,10 +323,7 @@ export function SidebarTagList({
           {!isReadOnly && tagFacets.length > 0 && (
             <button
               type="button"
-              onClick={() => {
-                setIsManagingTags((v) => !v)
-                setSelectedManageTagNames([])
-              }}
+              onClick={onToggleManageTags}
               title={isManagingTags ? 'タグ整理を完了' : 'タグを整理'}
               aria-label={isManagingTags ? 'タグ整理を完了' : 'タグを整理'}
               className={`inline-flex items-center gap-1 rounded-md p-1 transition-colors ${
@@ -355,55 +336,6 @@ export function SidebarTagList({
             </button>
           )}
         </div>
-
-        {!isReadOnly && isManagingTags && tagFacets.length > 0 && (
-          <div className="mx-2 mb-2 space-y-1.5 rounded-lg border border-[#dbdbdc] bg-white p-2 dark:border-[#3e4451] dark:bg-[#282c34]">
-            <div className="flex items-center justify-between text-[11px] text-[#696c77] dark:text-[#9da5b4]">
-              <span>{selectedManageTagNames.length}件選択中</span>
-              <button
-                type="button"
-                onClick={() => {
-                  if (selectedManageTagNames.length === tagFacets.length) {
-                    setSelectedManageTagNames([])
-                  } else {
-                    setSelectedManageTagNames(tagFacets.map((f) => f.tag.name))
-                  }
-                }}
-                className="font-medium text-[#4078f2] hover:underline dark:text-[#61afef]"
-              >
-                {selectedManageTagNames.length === tagFacets.length
-                  ? '全解除'
-                  : '全選択'}
-              </button>
-            </div>
-            <div className="grid grid-cols-3 gap-1">
-              <button
-                type="button"
-                disabled={selectedManageTagNames.length === 0 || isMutatingTags}
-                onClick={() => void handleBulkPin(true)}
-                className="rounded border border-[#dbdbdc] bg-[#fafafa] px-1.5 py-1 text-[11px] font-medium text-[#383a42] hover:bg-black/5 disabled:opacity-45 dark:border-[#3e4451] dark:bg-[#21252b] dark:text-[#abb2bf] dark:hover:bg-[#2c313c]"
-              >
-                ピン留め
-              </button>
-              <button
-                type="button"
-                disabled={selectedManageTagNames.length === 0 || isMutatingTags}
-                onClick={() => void handleBulkPin(false)}
-                className="rounded border border-[#dbdbdc] bg-[#fafafa] px-1.5 py-1 text-[11px] font-medium text-[#383a42] hover:bg-black/5 disabled:opacity-45 dark:border-[#3e4451] dark:bg-[#21252b] dark:text-[#abb2bf] dark:hover:bg-[#2c313c]"
-              >
-                ピン解除
-              </button>
-              <button
-                type="button"
-                disabled={selectedManageTagNames.length === 0 || isMutatingTags}
-                onClick={() => setPendingDeleteTagNames(selectedManageTagNames)}
-                className="rounded border border-rose-300 bg-rose-50 px-1.5 py-1 text-[11px] font-medium text-rose-700 hover:bg-rose-100 disabled:opacity-45 dark:border-[#6e424a] dark:bg-[#3f292e] dark:text-[#e06c75] dark:hover:bg-[#4f3238]"
-              >
-                削除
-              </button>
-            </div>
-          </div>
-        )}
 
         <div className="flex-1 space-y-0.5 overflow-y-auto px-2 pb-4">
           {tagFacets.length === 0 ? (
@@ -434,7 +366,7 @@ export function SidebarTagList({
                     {isManagingTags && !isReadOnly ? (
                       <button
                         type="button"
-                        onClick={() => toggleManageTag(tag.name)}
+                        onClick={() => onToggleManageTagName(tag.name)}
                         className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-sm transition-colors ${
                           isSelectedForManage
                             ? 'bg-[#e2e8f8] text-[#2850a7] dark:bg-[#2c313c] dark:text-[#61afef]'

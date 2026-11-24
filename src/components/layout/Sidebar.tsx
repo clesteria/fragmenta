@@ -28,6 +28,10 @@ interface SidebarProps {
   storageProviderLabel?: string
   isAuthenticated: boolean
   isReadOnly: boolean
+  isManagingTags: boolean
+  selectedManageTagNames: string[]
+  onToggleManageTags: () => void
+  onToggleManageTagName: (tagName: string) => void
   isSyncing: boolean
   hasPendingChanges: boolean
   workspaces: WorkspaceMeta[]
@@ -68,6 +72,10 @@ export function Sidebar({
   storageProviderLabel = '外部ストレージ',
   isAuthenticated,
   isReadOnly,
+  isManagingTags,
+  selectedManageTagNames,
+  onToggleManageTags,
+  onToggleManageTagName,
   isSyncing,
   hasPendingChanges,
   workspaces,
@@ -213,6 +221,10 @@ export function Sidebar({
         selectedColors={selectedColors}
         excludedColors={excludedColors}
         isReadOnly={isReadOnly}
+        isManagingTags={isManagingTags}
+        selectedManageTagNames={selectedManageTagNames}
+        onToggleManageTags={onToggleManageTags}
+        onToggleManageTagName={onToggleManageTagName}
         onSelectUntagged={handleSelectUntagged}
         onToggleMediaFilter={onToggleMediaFilter}
         onExcludeMediaFilter={onExcludeMediaFilter}

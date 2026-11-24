@@ -21,6 +21,7 @@ import {
 import { BulkActionBar } from './components/layout/BulkActionBar'
 import { FilterBreadcrumbBar } from './components/layout/FilterBreadcrumbBar'
 import { Sidebar } from './components/layout/Sidebar'
+import { TagManageBar } from './components/layout/TagManageBar'
 import { TopActionBar } from './components/layout/TopActionBar'
 import { UndoToast } from './components/layout/UndoToast'
 import { MasonryGrid } from './components/masonry/MasonryGrid'
@@ -462,6 +463,8 @@ export function App() {
   const [isConfirmingDiscard, setIsConfirmingDiscard] = useState(false)
   const [isSelectionMode, setIsSelectionMode] = useState(false)
   const [selectedNoteIds, setSelectedNoteIds] = useState<string[]>([])
+  const [isManagingTags, setIsManagingTags] = useState(false)
+  const [selectedManageTagNames, setSelectedManageTagNames] = useState<string[]>([])
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false)
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false)
   const [layoutMode, setLayoutMode] = useState<LayoutMode>(() => {
@@ -814,6 +817,27 @@ export function App() {
         storageProviderLabel={providerMeta.label}
         isAuthenticated={isAuthenticated}
         isReadOnly={isReadOnly}
+        isManagingTags={isManagingTags}
+        selectedManageTagNames={selectedManageTagNames}
+        onToggleManageTags={() => {
+          setIsManagingTags((prev) => {
+            const next = !prev
+            if (next) {
+              setIsSelectionMode(false)
+              setSelectedNoteIds([])
+            } else {
+              setSelectedManageTagNames([])
+            }
+            return next
+          })
+        }}
+        onToggleManageTagName={(tagName) => {
+          setSelectedManageTagNames((prev) =>
+            prev.includes(tagName)
+              ? prev.filter((name) => name !== tagName)
+              : [...prev, tagName],
+          )
+        }}
         isSyncing={isSyncing}
         hasPendingChanges={hasPendingChanges}
         workspaces={workspaces}
@@ -854,6 +878,8 @@ export function App() {
             isReadOnly ? undefined : () => setModalState({ mode: 'create' })
           }
           onEnterSelectionMode={() => {
+            setIsManagingTags(false)
+            setSelectedManageTagNames([])
             setIsSelectionMode(true)
             setSelectedNoteIds([])
           }}
@@ -1035,7 +1061,36 @@ export function App() {
           />
         )}
 
-        {!(isSelectionMode && selectedNoteIds.length > 0) && (
+        {!isReadOnly && isManagingTags && tagFacets.length > 0 && (
+          <TagManageBar
+            selectedCount={selectedManageTagNames.length}
+            totalCount={tagFacets.length}
+            selectedTagNames={selectedManageTagNames}
+            onToggleSelectAll={() => {
+              if (selectedManageTagNames.length === tagFacets.length) {
+                setSelectedManageTagNames([])
+              } else {
+                setSelectedManageTagNames(tagFacets.map((f) => f.tag.name))
+              }
+            }}
+            onBulkPin={async (pinned) => {
+              await pinTags(selectedManageTagNames, pinned)
+              setSelectedManageTagNames([])
+            }}
+            onBulkDelete={async (tagNames) => {
+              await deleteTags(tagNames)
+              setSelectedManageTagNames((prev) =>
+                prev.filter((name) => !tagNames.includes(name)),
+              )
+            }}
+            onExitManageMode={() => {
+              setIsManagingTags(false)
+              setSelectedManageTagNames([])
+            }}
+          />
+        )}
+
+        {!(isSelectionMode && selectedNoteIds.length > 0) && !isManagingTags && (
           <div
             role="group"
             aria-label="表示レイアウト"
