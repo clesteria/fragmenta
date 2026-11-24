@@ -1,10 +1,10 @@
-import { useState } from 'react'
-import { AlertTriangle, Check, Pencil, Plus, Trash2, X } from 'lucide-react'
-import { RemoteConflictError } from '../../byos'
-import { validateWorkspaceId } from '../../domain'
-import type { WorkspaceConflictState } from '../../hooks'
-import type { WorkspaceIconKey, WorkspaceMeta } from '../../types'
-import { WORKSPACE_ICONS, WorkspaceIcon } from '../workspaceIcons'
+import { useState } from'react'
+import { AlertTriangle, Check, Pencil, Plus, Trash2, X } from'lucide-react'
+import { RemoteConflictError } from'../../byos'
+import { validateWorkspaceId } from'../../domain'
+import type { WorkspaceConflictState } from'../../hooks'
+import type { WorkspaceIconKey, WorkspaceMeta } from'../../types'
+import { WORKSPACE_ICONS, WorkspaceIcon } from'../workspaceIcons'
 
 interface WorkspaceModalProps {
   workspaces: WorkspaceMeta[]
@@ -198,7 +198,7 @@ export function WorkspaceModal({
     onSelect: (icon: WorkspaceIconKey) => void,
   ) => (
     <div>
-      <label className="mb-1.5 block text-[11px] font-medium text-[#696c77] dark:text-[#9da5b4]">
+      <label className="mb-1.5 block text-[11px] font-medium text-[var(--th-text-muted)]">
         アイコン
       </label>
       <div className="flex flex-wrap gap-1.5">
@@ -215,8 +215,8 @@ export function WorkspaceModal({
               aria-pressed={isSelected}
               className={`flex h-8 w-8 items-center justify-center rounded-lg border transition-colors disabled:opacity-50 ${
                 isSelected
-                  ? 'border-[#4078f2] bg-[#4078f2]/12 text-[#4078f2] dark:border-[#61afef] dark:bg-[#61afef]/15 dark:text-[#61afef]'
-                  : 'border-[#dbdbdc] bg-white text-[#696c77] hover:bg-black/5 hover:text-[#383a42] dark:border-[#3e4451] dark:bg-[#21252b] dark:text-[#9da5b4] dark:hover:bg-[#2c313c] dark:hover:text-[#d7dae0]'
+                  ? 'border-[var(--th-accent)] bg-[var(--th-accent)]/12 text-[var(--th-accent)] /15'
+                  : 'border-[var(--th-border)] bg-[var(--th-surface)] text-[var(--th-text-muted)] hover:bg-black/5 hover:text-[var(--th-text)]'
               }`}
             >
               <Icon className="h-4 w-4" aria-hidden="true" />
@@ -233,19 +233,19 @@ export function WorkspaceModal({
       onClick={onClose}
     >
       <div
-        className="flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-[#e5e5e6] bg-[#fafafa] shadow-2xl dark:border-[#181a1f] dark:bg-[#21252b]"
+        className="flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-[var(--th-border)] bg-[var(--th-bg)] shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* ヘッダー */}
-        <div className="flex items-center justify-between border-b border-[#e5e5e6] px-5 py-4 dark:border-[#181a1f]">
-          <h2 className="text-base font-bold text-[#383a42] dark:text-[#d7dae0]">
+        <div className="flex items-center justify-between border-b border-[var(--th-border)] px-5 py-4">
+          <h2 className="text-base font-bold text-[var(--th-text)]">
             ワークスペースの管理
           </h2>
           <button
             type="button"
             onClick={onClose}
             aria-label="閉じる"
-            className="rounded-lg p-1.5 text-[#696c77] hover:bg-black/5 hover:text-[#383a42] dark:text-[#9da5b4] dark:hover:bg-[#2c313c] dark:hover:text-[#d7dae0]"
+            className="rounded-lg p-1.5 text-[var(--th-text-muted)] hover:bg-black/5 hover:text-[var(--th-text)]"
           >
             <X className="h-4.5 w-4.5" aria-hidden="true" />
           </button>
@@ -253,7 +253,7 @@ export function WorkspaceModal({
 
         <div className="space-y-5 overflow-y-auto p-5">
           {workspaceConflict && (
-            <div className="rounded-xl border border-amber-300 bg-amber-50 p-3.5 text-xs text-amber-900 dark:border-[#6e5a33] dark:bg-[#3b3325] dark:text-[#e5c07b]">
+            <div className="rounded-xl border border-amber-300 bg-amber-50 p-3.5 text-xs text-amber-900">
               <div className="flex items-start gap-2">
                 <AlertTriangle
                   className="mt-0.5 h-4 w-4 shrink-0"
@@ -272,7 +272,7 @@ export function WorkspaceModal({
                       type="button"
                       disabled={isSubmitting}
                       onClick={() => void handleAcceptRemote()}
-                      className="rounded-md border border-amber-400 bg-white px-2.5 py-1 font-medium text-amber-900 hover:bg-amber-100 disabled:opacity-50 dark:border-[#e5c07b]/50 dark:bg-[#21252b] dark:text-[#e5c07b] dark:hover:bg-[#2c313c]"
+                      className="rounded-md border border-amber-400 bg-[var(--th-surface)] px-2.5 py-1 font-medium text-amber-900 hover:bg-amber-100 disabled:opacity-50 dark:border-[#e5c07b]/50"
                     >
                       最新を読み込む（変更を破棄）
                     </button>
@@ -280,7 +280,7 @@ export function WorkspaceModal({
                       type="button"
                       disabled={isSubmitting}
                       onClick={() => void handleForceOverwrite()}
-                      className="rounded-md bg-amber-600 px-2.5 py-1 font-semibold text-white hover:bg-amber-700 disabled:opacity-50 dark:bg-[#e5c07b] dark:text-[#21252b] dark:hover:bg-[#ebd09a]"
+                      className="rounded-md bg-amber-600 px-2.5 py-1 font-semibold text-white hover:bg-amber-700 disabled:opacity-50"
                     >
                       この内容で上書きする
                     </button>
@@ -291,14 +291,14 @@ export function WorkspaceModal({
           )}
 
           {formError && (
-            <div className="rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-xs text-rose-800 dark:border-[#6e424a] dark:bg-[#3f292e] dark:text-[#e06c75]">
+            <div className="rounded-lg border border-[var(--th-danger-border)] bg-[var(--th-danger-soft)] px-3 py-2 text-xs text-[var(--th-danger-text)]">
               {formError}
             </div>
           )}
 
           {/* 既存ワークスペース一覧 */}
           <div className="space-y-2">
-            <h3 className="text-xs font-semibold tracking-wider text-[#696c77] uppercase dark:text-[#7f848e]">
+            <h3 className="text-xs font-semibold tracking-wider text-[var(--th-text-muted)] uppercase">
               ワークスペース一覧
             </h3>
             <div className="space-y-2">
@@ -312,15 +312,15 @@ export function WorkspaceModal({
                     key={ws.id}
                     className={`rounded-xl border p-3 transition-colors ${
                       isActive
-                        ? 'border-[#4078f2] bg-[#4078f2]/5 dark:border-[#61afef] dark:bg-[#61afef]/10'
-                        : 'border-[#dbdbdc] bg-white dark:border-[#3e4451] dark:bg-[#282c34]'
+                        ? 'border-[var(--th-accent)] bg-[var(--th-accent)]/5 /10'
+                        : 'border-[var(--th-border)] bg-[var(--th-surface)]'
                     }`}
                   >
                     {isEditing ? (
                       <div className="space-y-2.5">
                         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                           <div>
-                            <label className="mb-1 block text-[11px] font-medium text-[#696c77] dark:text-[#9da5b4]">
+                            <label className="mb-1 block text-[11px] font-medium text-[var(--th-text-muted)]">
                               ワークスペース名
                             </label>
                             <input
@@ -328,11 +328,11 @@ export function WorkspaceModal({
                               value={editName}
                               onChange={(e) => setEditName(e.target.value)}
                               disabled={isSubmitting}
-                              className="w-full rounded-lg border border-[#dbdbdc] bg-white px-2.5 py-1.5 text-base text-[#383a42] focus:border-[#4078f2] focus:outline-none md:text-sm dark:border-[#3e4451] dark:bg-[#21252b] dark:text-[#d7dae0] dark:focus:border-[#61afef]"
+                              className="w-full rounded-lg border border-[var(--th-border)] bg-[var(--th-surface)] px-2.5 py-1.5 text-base text-[var(--th-text)] focus:border-[var(--th-accent)] focus:outline-none md:text-sm"
                             />
                           </div>
                           <div>
-                            <label className="mb-1 block text-[11px] font-medium text-[#696c77] dark:text-[#9da5b4]">
+                            <label className="mb-1 block text-[11px] font-medium text-[var(--th-text-muted)]">
                               ID（英数字・ハイフン・アンダースコア）
                             </label>
                             <input
@@ -340,7 +340,7 @@ export function WorkspaceModal({
                               value={editId}
                               onChange={(e) => setEditId(e.target.value)}
                               disabled={isSubmitting}
-                              className="w-full rounded-lg border border-[#dbdbdc] bg-white px-2.5 py-1.5 font-mono text-base text-[#383a42] focus:border-[#4078f2] focus:outline-none md:text-xs dark:border-[#3e4451] dark:bg-[#21252b] dark:text-[#d7dae0] dark:focus:border-[#61afef]"
+                              className="w-full rounded-lg border border-[var(--th-border)] bg-[var(--th-surface)] px-2.5 py-1.5 font-mono text-base text-[var(--th-text)] focus:border-[var(--th-accent)] focus:outline-none md:text-xs"
                             />
                           </div>
                         </div>
@@ -350,7 +350,7 @@ export function WorkspaceModal({
                             type="button"
                             disabled={isSubmitting}
                             onClick={() => setEditingId(null)}
-                            className="rounded-lg border border-[#dbdbdc] px-2.5 py-1 text-xs font-medium text-[#383a42] hover:bg-black/5 disabled:opacity-50 dark:border-[#3e4451] dark:text-[#abb2bf] dark:hover:bg-[#2c313c]"
+                            className="rounded-lg border border-[var(--th-border)] px-2.5 py-1 text-xs font-medium text-[var(--th-text)] hover:bg-black/5 disabled:opacity-50"
                           >
                             キャンセル
                           </button>
@@ -358,7 +358,7 @@ export function WorkspaceModal({
                             type="button"
                             disabled={isSubmitting}
                             onClick={() => void handleUpdate(ws.id)}
-                            className="inline-flex items-center gap-1 rounded-lg bg-[#4078f2] px-3 py-1 text-xs font-semibold text-white hover:bg-[#3265d6] disabled:opacity-50 dark:bg-[#61afef] dark:text-[#21252b] dark:hover:bg-[#74b9f2]"
+                            className="inline-flex items-center gap-1 rounded-lg bg-[var(--th-accent)] px-3 py-1 text-xs font-semibold text-[var(--th-on-accent)] hover:bg-[var(--th-accent-hover)] disabled:opacity-50"
                           >
                             <Check className="h-3.5 w-3.5" aria-hidden="true" />
                             <span>保存</span>
@@ -373,19 +373,19 @@ export function WorkspaceModal({
                           className="min-w-0 flex-1 text-left"
                         >
                           <div className="flex items-center gap-2">
-                            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[#c18401] text-white dark:bg-[#e5c07b] dark:text-[#21252b]">
+                            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[var(--th-warning)] text-white">
                               <WorkspaceIcon icon={ws.icon} className="h-3.5 w-3.5" />
                             </span>
-                            <span className="truncate text-sm font-semibold text-[#383a42] dark:text-[#d7dae0]">
+                            <span className="truncate text-sm font-semibold text-[var(--th-text)]">
                               {ws.name}
                             </span>
                             {isActive && (
-                              <span className="shrink-0 rounded-full bg-[#4078f2]/15 px-2 py-0.5 text-[10px] font-semibold text-[#4078f2] dark:bg-[#61afef]/20 dark:text-[#61afef]">
+                              <span className="shrink-0 rounded-full bg-[var(--th-accent)]/15 px-2 py-0.5 text-[10px] font-semibold text-[var(--th-accent)] /20">
                                 使用中
                               </span>
                             )}
                           </div>
-                          <div className="mt-0.5 truncate font-mono text-[11px] text-[#696c77] dark:text-[#7f848e]">
+                          <div className="mt-0.5 truncate font-mono text-[11px] text-[var(--th-text-muted)]">
                             {ws.id}
                           </div>
                         </button>
@@ -405,7 +405,7 @@ export function WorkspaceModal({
                                 type="button"
                                 disabled={isSubmitting}
                                 onClick={() => setConfirmDeleteId(null)}
-                                className="rounded-lg border border-[#dbdbdc] px-2 py-1 text-xs text-[#696c77] hover:bg-black/5 dark:border-[#3e4451] dark:text-[#9da5b4]"
+                                className="rounded-lg border border-[var(--th-border)] px-2 py-1 text-xs text-[var(--th-text-muted)] hover:bg-black/5"
                               >
                                 戻る
                               </button>
@@ -418,7 +418,7 @@ export function WorkspaceModal({
                                 onClick={() => startEdit(ws)}
                                 title="名前・IDを編集"
                                 aria-label={`${ws.name} を編集`}
-                                className="rounded-lg p-1.5 text-[#696c77] hover:bg-black/5 hover:text-[#383a42] disabled:opacity-50 dark:text-[#9da5b4] dark:hover:bg-[#2c313c] dark:hover:text-[#d7dae0]"
+                                className="rounded-lg p-1.5 text-[var(--th-text-muted)] hover:bg-black/5 hover:text-[var(--th-text)] disabled:opacity-50"
                               >
                                 <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                               </button>
@@ -435,7 +435,7 @@ export function WorkspaceModal({
                                     : 'ワークスペースを削除'
                                 }
                                 aria-label={`${ws.name} を削除`}
-                                className="rounded-lg p-1.5 text-[#696c77] hover:bg-rose-50 hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-40 dark:text-[#9da5b4] dark:hover:bg-[#3f292e] dark:hover:text-[#e06c75]"
+                                className="rounded-lg p-1.5 text-[var(--th-text-muted)] hover:bg-[var(--th-danger-soft)] hover:text-[var(--th-danger)] disabled:cursor-not-allowed disabled:opacity-40"
                               >
                                 <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                               </button>
@@ -453,14 +453,14 @@ export function WorkspaceModal({
           {/* 新規作成フォーム */}
           <form
             onSubmit={(e) => void handleCreate(e)}
-            className="space-y-3 rounded-xl border border-[#dbdbdc] bg-white p-4 dark:border-[#3e4451] dark:bg-[#282c34]"
+            className="space-y-3 rounded-xl border border-[var(--th-border)] bg-[var(--th-surface)] p-4"
           >
-            <h3 className="text-xs font-semibold tracking-wider text-[#696c77] uppercase dark:text-[#7f848e]">
+            <h3 className="text-xs font-semibold tracking-wider text-[var(--th-text-muted)] uppercase">
               新規ワークスペースを作成
             </h3>
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               <div>
-                <label className="mb-1 block text-xs font-medium text-[#383a42] dark:text-[#d7dae0]">
+                <label className="mb-1 block text-xs font-medium text-[var(--th-text)]">
                   ワークスペース名 <span className="text-rose-500">*</span>
                 </label>
                 <input
@@ -469,11 +469,11 @@ export function WorkspaceModal({
                   onChange={(e) => setNewName(e.target.value)}
                   placeholder="例: 設計メモ"
                   disabled={isSubmitting}
-                  className="w-full rounded-lg border border-[#dbdbdc] bg-white px-3 py-1.5 text-base text-[#383a42] placeholder:text-[#a0a1a7] focus:border-[#4078f2] focus:outline-none md:text-sm dark:border-[#3e4451] dark:bg-[#21252b] dark:text-[#d7dae0] dark:placeholder:text-[#5c6370] dark:focus:border-[#61afef]"
+                  className="w-full rounded-lg border border-[var(--th-border)] bg-[var(--th-surface)] px-3 py-1.5 text-base text-[var(--th-text)] placeholder:text-[var(--th-text-subtle)] focus:border-[var(--th-accent)] focus:outline-none md:text-sm"
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-medium text-[#383a42] dark:text-[#d7dae0]">
+                <label className="mb-1 block text-xs font-medium text-[var(--th-text)]">
                   ID（任意・空欄で自動生成）
                 </label>
                 <input
@@ -482,7 +482,7 @@ export function WorkspaceModal({
                   onChange={(e) => setNewId(e.target.value)}
                   placeholder="例: design-notes"
                   disabled={isSubmitting}
-                  className="w-full rounded-lg border border-[#dbdbdc] bg-white px-3 py-1.5 font-mono text-base text-[#383a42] placeholder:text-[#a0a1a7] focus:border-[#4078f2] focus:outline-none md:text-xs dark:border-[#3e4451] dark:bg-[#21252b] dark:text-[#d7dae0] dark:placeholder:text-[#5c6370] dark:focus:border-[#61afef]"
+                  className="w-full rounded-lg border border-[var(--th-border)] bg-[var(--th-surface)] px-3 py-1.5 font-mono text-base text-[var(--th-text)] placeholder:text-[var(--th-text-subtle)] focus:border-[var(--th-accent)] focus:outline-none md:text-xs"
                 />
               </div>
             </div>
@@ -491,7 +491,7 @@ export function WorkspaceModal({
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[#4078f2] px-4 py-1.5 text-sm font-semibold text-white transition-colors hover:bg-[#3265d6] disabled:opacity-50 dark:bg-[#61afef] dark:text-[#21252b] dark:hover:bg-[#74b9f2]"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--th-accent)] px-4 py-1.5 text-sm font-semibold text-[var(--th-on-accent)] transition-colors hover:bg-[var(--th-accent-hover)] disabled:opacity-50"
               >
                 <Plus className="h-4 w-4" aria-hidden="true" />
                 <span>作成する</span>

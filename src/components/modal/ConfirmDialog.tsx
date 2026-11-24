@@ -14,8 +14,8 @@ interface ConfirmDialogProps {
 export function ConfirmDialog({
   title,
   description,
-  confirmLabel = '削除する',
-  cancelLabel = 'キャンセル',
+  confirmLabel ='削除する',
+  cancelLabel ='キャンセル',
   isSubmitting = false,
   onConfirm,
   onCancel,
@@ -29,13 +29,13 @@ export function ConfirmDialog({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="w-full max-w-sm rounded-2xl border border-[#dbdbdc] bg-white p-5 shadow-2xl dark:border-[#3e4451] dark:bg-[#21252b]"
+        className="w-full max-w-sm rounded-2xl border border-[var(--th-border)] bg-[var(--th-surface)] p-5 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <h3 className="text-sm font-bold text-[#383a42] dark:text-[#d7dae0]">
+        <h3 className="text-sm font-bold text-[var(--th-text)]">
           {title}
         </h3>
-        <p className="mt-2 text-xs leading-relaxed text-[#696c77] dark:text-[#9da5b4]">
+        <p className="mt-2 text-xs leading-relaxed text-[var(--th-text-muted)]">
           {description}
         </p>
         <div className="mt-4 flex justify-end gap-2">
@@ -43,7 +43,7 @@ export function ConfirmDialog({
             type="button"
             disabled={isSubmitting}
             onClick={onCancel}
-            className="rounded-lg border border-[#dbdbdc] px-3 py-1.5 text-xs font-medium text-[#383a42] hover:bg-black/5 disabled:opacity-50 dark:border-[#3e4451] dark:text-[#abb2bf] dark:hover:bg-[#2c313c]"
+            className="rounded-lg border border-[var(--th-border)] px-3 py-1.5 text-xs font-medium text-[var(--th-text)] hover:bg-black/5 disabled:opacity-50"
           >
             {cancelLabel}
           </button>

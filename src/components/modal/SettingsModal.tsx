@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useRef, useState } from'react'
 import {
   Cloud,
   Download,
@@ -7,33 +7,41 @@ import {
   KeyRound,
   Monitor,
   Moon,
+  Palette,
+  RotateCcw,
   Sun,
   Upload,
   X,
-} from 'lucide-react'
+} from'lucide-react'
 import {
   getRedirectUri,
   getStorageProviderMeta,
   type ByosConfig,
   type StorageMode,
-} from '../../byos'
+} from'../../byos'
 import {
+  BASE16_KEYS,
   buildCommitUrl,
   parseImportedRepositoryZip,
   parseImportedWorkspaceJson,
+  type Base16Palette,
   type ImportedData,
-} from '../../domain'
-import type { ThemePreference } from '../../hooks'
-import { ConfirmDialog } from './ConfirmDialog'
+} from'../../domain'
+import type { ThemePreference } from'../../hooks'
+import { ConfirmDialog } from'./ConfirmDialog'
 
-type SettingsTab = 'general' | 'storage'
+type SettingsTab ='general' |'storage'
 
 interface SettingsModalProps {
   config: ByosConfig
   isAuthenticated: boolean
   themePreference: ThemePreference
+  customTheme: Base16Palette | null
+  customThemeRaw: string
   totalNotesCount: number
   onThemeChange: (preference: ThemePreference) => void
+  onApplyCustomTheme: (rawInput: string) => Base16Palette
+  onResetCustomTheme: () => void
   onExportRepositoryZip: () => Promise<void>
   onExportWorkspaceJson: () => Promise<void>
   onImportData: (data: ImportedData) => Promise<void>
@@ -48,9 +56,10 @@ const THEME_OPTIONS: {
   label: string
   icon: typeof Monitor
 }[] = [
-  { value: 'system', label: 'System', icon: Monitor },
-  { value: 'light', label: 'Light', icon: Sun },
-  { value: 'dark', label: 'Dark', icon: Moon },
+  { value:'system', label:'System', icon: Monitor },
+  { value:'light', label:'Light', icon: Sun },
+  { value:'dark', label:'Dark', icon: Moon },
+  { value:'custom', label:'Custom', icon: Palette },
 ]
 
 /**
@@ -60,8 +69,12 @@ export function SettingsModal({
   config,
   isAuthenticated,
   themePreference,
+  customTheme,
+  customThemeRaw,
   totalNotesCount,
   onThemeChange,
+  onApplyCustomTheme,
+  onResetCustomTheme,
   onExportRepositoryZip,
   onExportWorkspaceJson,
   onImportData,
@@ -77,11 +90,14 @@ export function SettingsModal({
   const [branch, setBranch] = useState(config.branch)
   const [filePath, setFilePath] = useState(config.filePath)
   const [clientId, setClientId] = useState(config.clientId)
+  const [customThemeInput, setCustomThemeInput] = useState(customThemeRaw)
+  const [customThemeError, setCustomThemeError] = useState<string | null>(null)
   const [isExporting, setIsExporting] = useState(false)
   const [isImporting, setIsImporting] = useState(false)
   const [importError, setImportError] = useState<string | null>(null)
   const [pendingImport, setPendingImport] = useState<ImportedData | null>(null)
   const importInputRef = useRef<HTMLInputElement>(null)
+  const themeFileInputRef = useRef<HTMLInputElement>(null)
 
   const handleSelectImportFile = async (file: File) => {
     setImportError(null)
@@ -150,33 +166,33 @@ export function SettingsModal({
         role="dialog"
         aria-modal="true"
         aria-label="設定"
-        className="flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-[#dbdbdc] bg-white shadow-2xl dark:border-[#3e4451] dark:bg-[#282c34]"
+        className="flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-[var(--th-border)] bg-[var(--th-surface)] shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* ヘッダー */}
-        <div className="flex items-center justify-between border-b border-[#dbdbdc] px-5 py-3.5 dark:border-[#3e4451]">
-          <h2 className="text-sm font-bold text-[#383a42] dark:text-[#d7dae0]">
+        <div className="flex items-center justify-between border-b border-[var(--th-border)] px-5 py-3.5">
+          <h2 className="text-sm font-bold text-[var(--th-text)]">
             設定
           </h2>
           <button
             type="button"
             onClick={onClose}
             aria-label="閉じる"
-            className="rounded-lg p-1.5 text-[#696c77] hover:bg-black/6 dark:text-[#9da5b4] dark:hover:bg-white/10"
+            className="rounded-lg p-1.5 text-[var(--th-text-muted)] hover:bg-black/6 dark:hover:bg-[var(--th-surface)]/10"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
 
         {/* タブ */}
-        <div className="flex gap-1 border-b border-[#dbdbdc] px-5 pt-2.5 dark:border-[#3e4451]">
+        <div className="flex gap-1 border-b border-[var(--th-border)] px-5 pt-2.5">
           <button
             type="button"
             onClick={() => setActiveTab('general')}
             className={`border-b-2 px-3 pb-2 text-xs font-semibold transition-colors ${
-              activeTab === 'general'
-                ? 'border-[#4078f2] text-[#4078f2] dark:border-[#61afef] dark:text-[#61afef]'
-                : 'border-transparent text-[#696c77] hover:text-[#383a42] dark:text-[#9da5b4] dark:hover:text-[#d7dae0]'
+              activeTab ==='general'
+                ? 'border-[var(--th-accent)] text-[var(--th-accent)]'
+                : 'border-transparent text-[var(--th-text-muted)] hover:text-[var(--th-text)]'
             }`}
           >
             一般・データ
@@ -185,9 +201,9 @@ export function SettingsModal({
             type="button"
             onClick={() => setActiveTab('storage')}
             className={`border-b-2 px-3 pb-2 text-xs font-semibold transition-colors ${
-              activeTab === 'storage'
-                ? 'border-[#4078f2] text-[#4078f2] dark:border-[#61afef] dark:text-[#61afef]'
-                : 'border-transparent text-[#696c77] hover:text-[#383a42] dark:text-[#9da5b4] dark:hover:text-[#d7dae0]'
+              activeTab ==='storage'
+                ? 'border-[var(--th-accent)] text-[var(--th-accent)]'
+                : 'border-transparent text-[var(--th-text-muted)] hover:text-[var(--th-text)]'
             }`}
           >
             保存先・外部連携
@@ -195,17 +211,17 @@ export function SettingsModal({
         </div>
 
         <div className="overflow-y-auto p-5 text-xs">
-          {activeTab === 'general' ? (
+          {activeTab ==='general' ? (
             <div className="space-y-5">
               {/* カラーテーマ */}
               <div>
-                <div className="mb-2 font-semibold text-[#383a42] dark:text-[#abb2bf]">
+                <div className="mb-2 font-semibold text-[var(--th-text)]">
                   カラーテーマ
                 </div>
                 <div
                   role="group"
                   aria-label="カラーテーマ"
-                  className="grid grid-cols-3 gap-1.5 rounded-xl bg-black/5 p-1 dark:bg-[#21252b]"
+                  className="grid grid-cols-4 gap-1.5 rounded-xl bg-black/5 p-1"
                 >
                   {THEME_OPTIONS.map(({ value, label, icon: Icon }) => {
                     const active = themePreference === value
@@ -215,23 +231,142 @@ export function SettingsModal({
                         type="button"
                         onClick={() => onThemeChange(value)}
                         aria-pressed={active}
-                        className={`flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 font-medium transition-colors ${
+                        className={`flex items-center justify-center gap-1 rounded-lg px-2 py-2 font-medium transition-colors ${
                           active
-                            ? 'bg-white text-[#383a42] shadow-2xs dark:bg-[#2c313c] dark:text-[#e5c07b]'
-                            : 'text-[#696c77] hover:text-[#383a42] dark:text-[#9da5b4] dark:hover:text-[#d7dae0]'
+                            ? 'bg-[var(--th-surface)] text-[var(--th-text)] shadow-2xs '
+                            : 'text-[var(--th-text-muted)] hover:text-[var(--th-text)]'
                         }`}
                       >
-                        <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                        <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                         <span>{label}</span>
                       </button>
                     )
                   })}
                 </div>
+
+                {themePreference ==='custom' && (
+                  <div className="mt-3 space-y-2.5 rounded-xl border border-[var(--th-border)] bg-[var(--th-bg)] p-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-[var(--th-text-strong)]">
+                        Base16 カスタムテーマ
+                        {customTheme?.scheme ?`: ${customTheme.scheme}` : ''}
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          ref={themeFileInputRef}
+                          type="file"
+                          accept=".json,.yaml,.yml,.txt,application/json,text/yaml"
+                          className="hidden"
+                          onChange={(e) => {
+                            const file = e.target.files?.[0]
+                            e.target.value =''
+                            if (!file) return
+                            void file.text().then((text) => {
+                              setCustomThemeInput(text)
+                              setCustomThemeError(null)
+                              try {
+                                onApplyCustomTheme(text)
+                              } catch (err) {
+                                setCustomThemeError(
+                                  err instanceof Error
+                                    ? err.message
+                                    : 'テーマの読み込みに失敗しました',
+                                )
+                              }
+                            })
+                          }}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => themeFileInputRef.current?.click()}
+                          className="inline-flex items-center gap-1 rounded-md border border-[var(--th-border)] bg-[var(--th-surface)] px-2 py-1 text-[11px] font-medium text-[var(--th-text)] hover:bg-[var(--th-surface-hover)]"
+                        >
+                          <Upload className="h-3 w-3" aria-hidden="true" />
+                          <span>ファイル読込</span>
+                        </button>
+                        {customTheme && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onResetCustomTheme()
+                              setCustomThemeInput('')
+                              setCustomThemeError(null)
+                            }}
+                            className="inline-flex items-center gap-1 rounded-md border border-[var(--th-border)] bg-[var(--th-surface)] px-2 py-1 text-[11px] font-medium text-[var(--th-text-muted)] hover:text-[var(--th-text)]"
+                          >
+                            <RotateCcw className="h-3 w-3" aria-hidden="true" />
+                            <span>リセット</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {customTheme && (
+                      <div
+                        aria-label="Base16 パレットプレビュー"
+                        className="grid grid-cols-8 gap-1 sm:grid-cols-16"
+                      >
+                        {BASE16_KEYS.map((key) => (
+                          <span
+                            key={key}
+                            title={`${key}: ${customTheme[key]}`}
+                            style={{ backgroundColor: customTheme[key] }}
+                            className="h-4 w-full rounded border border-black/15 dark:border-white/15"
+                          />
+                        ))}
+                      </div>
+                    )}
+
+                    <textarea
+                      value={customThemeInput}
+                      onChange={(e) => {
+                        setCustomThemeInput(e.target.value)
+                        setCustomThemeError(null)
+                      }}
+                      rows={4}
+                      placeholder={
+                       'Base16 JSON または YAML（base00〜base0F）を貼り付け...\n例: {"scheme":"Nord","base00":"#2e3440",...}'
+                      }
+                      className="w-full resize-y rounded-lg border border-[var(--th-border)] bg-[var(--th-surface)] p-2 font-mono text-[11px] text-[var(--th-text)] placeholder:text-[var(--th-text-subtle)] focus:border-[var(--th-accent)] focus:outline-none"
+                    />
+
+                    {customThemeError && (
+                      <div className="rounded-lg border border-[var(--th-danger-border)] bg-[var(--th-danger-soft)] px-2.5 py-1.5 text-[11px] text-[var(--th-danger-text)]">
+                        {customThemeError}
+                      </div>
+                    )}
+
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] text-[var(--th-text-muted)]">
+                        Custom 選択時は入力テーマ固定（OS 明暗連動なし）
+                      </span>
+                      <button
+                        type="button"
+                        disabled={!customThemeInput.trim()}
+                        onClick={() => {
+                          setCustomThemeError(null)
+                          try {
+                            onApplyCustomTheme(customThemeInput)
+                          } catch (err) {
+                            setCustomThemeError(
+                              err instanceof Error
+                                ? err.message
+                                : 'テーマの適用に失敗しました',
+                            )
+                          }
+                        }}
+                        className="shrink-0 rounded-lg bg-[var(--th-accent)] px-3 py-1.5 text-[11px] font-semibold text-[var(--th-on-accent)] hover:bg-[var(--th-accent-hover)] disabled:opacity-45"
+                      >
+                        テーマを適用
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* データエクスポート */}
               <div>
-                <div className="mb-2 font-semibold text-[#383a42] dark:text-[#abb2bf]">
+                <div className="mb-2 font-semibold text-[var(--th-text)]">
                   データエクスポート
                 </div>
                 <div className="grid grid-cols-2 gap-2">
@@ -244,7 +379,7 @@ export function SettingsModal({
                         setIsExporting(false),
                       )
                     }}
-                    className="flex items-center justify-center gap-1.5 rounded-lg border border-[#dbdbdc] bg-[#fafafa] px-3 py-2 font-medium text-[#383a42] transition-colors hover:bg-black/4 disabled:cursor-not-allowed disabled:opacity-45 dark:border-[#3e4451] dark:bg-[#21252b] dark:text-[#abb2bf] dark:hover:bg-[#2c313c]"
+                    className="flex items-center justify-center gap-1.5 rounded-lg border border-[var(--th-border)] bg-[var(--th-bg)] px-3 py-2 font-medium text-[var(--th-text)] transition-colors hover:bg-black/4 disabled:cursor-not-allowed disabled:opacity-45"
                   >
                     <Download className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                     <span>完全バックアップ ZIP</span>
@@ -258,7 +393,7 @@ export function SettingsModal({
                         setIsExporting(false),
                       )
                     }}
-                    className="flex items-center justify-center gap-1.5 rounded-lg border border-[#dbdbdc] bg-[#fafafa] px-3 py-2 font-medium text-[#383a42] transition-colors hover:bg-black/4 disabled:cursor-not-allowed disabled:opacity-45 dark:border-[#3e4451] dark:bg-[#21252b] dark:text-[#abb2bf] dark:hover:bg-[#2c313c]"
+                    className="flex items-center justify-center gap-1.5 rounded-lg border border-[var(--th-border)] bg-[var(--th-bg)] px-3 py-2 font-medium text-[var(--th-text)] transition-colors hover:bg-black/4 disabled:cursor-not-allowed disabled:opacity-45"
                   >
                     <Download className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                     <span>ワークスペース JSON</span>
@@ -268,7 +403,7 @@ export function SettingsModal({
 
               {/* データインポート */}
               <div>
-                <div className="mb-2 font-semibold text-[#383a42] dark:text-[#abb2bf]">
+                <div className="mb-2 font-semibold text-[var(--th-text)]">
                   データインポート
                 </div>
                 <input
@@ -281,28 +416,28 @@ export function SettingsModal({
                     if (file) {
                       void handleSelectImportFile(file)
                     }
-                    e.target.value = ''
+                    e.target.value =''
                   }}
                 />
                 <button
                   type="button"
                   disabled={isImporting}
                   onClick={() => importInputRef.current?.click()}
-                  className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-[#dbdbdc] bg-[#fafafa] px-3 py-2 font-medium text-[#383a42] transition-colors hover:bg-black/4 disabled:cursor-not-allowed disabled:opacity-45 dark:border-[#3e4451] dark:bg-[#21252b] dark:text-[#abb2bf] dark:hover:bg-[#2c313c]"
+                  className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-[var(--th-border)] bg-[var(--th-bg)] px-3 py-2 font-medium text-[var(--th-text)] transition-colors hover:bg-black/4 disabled:cursor-not-allowed disabled:opacity-45"
                 >
                   <Upload className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   <span>JSON / ZIP ファイルからインポート</span>
                 </button>
                 {importError && (
-                  <p className="mt-2 rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-[11px] text-rose-800 dark:border-[#6e424a] dark:bg-[#3f292e] dark:text-[#e06c75]">
+                  <p className="mt-2 rounded-lg border border-[var(--th-danger-border)] bg-[var(--th-danger-soft)] px-3 py-2 text-[11px] text-[var(--th-danger-text)]">
                     {importError}
                   </p>
                 )}
               </div>
 
               {/* アプリ・ビルド情報 */}
-              <div className="border-t border-[#dbdbdc] pt-4 dark:border-[#3e4451]">
-                <div className="mb-1.5 font-semibold text-[#383a42] dark:text-[#abb2bf]">
+              <div className="border-t border-[var(--th-border)] pt-4">
+                <div className="mb-1.5 font-semibold text-[var(--th-text)]">
                   ビルド情報
                 </div>
                 {commitUrl ? (
@@ -311,7 +446,7 @@ export function SettingsModal({
                     target="_blank"
                     rel="noopener noreferrer"
                     title={__APP_COMMIT_HASH__}
-                    className="flex items-center justify-between gap-2 rounded-lg border border-[#dbdbdc] bg-[#fafafa] px-3 py-2 font-mono text-[11px] text-[#696c77] transition-colors hover:border-[#4078f2] hover:text-[#4078f2] dark:border-[#3e4451] dark:bg-[#21252b] dark:text-[#9da5b4] dark:hover:border-[#61afef] dark:hover:text-[#61afef]"
+                    className="flex items-center justify-between gap-2 rounded-lg border border-[var(--th-border)] bg-[var(--th-bg)] px-3 py-2 font-mono text-[11px] text-[var(--th-text-muted)] transition-colors hover:border-[var(--th-accent)] hover:text-[var(--th-accent)]"
                   >
                     <span className="truncate">Build: {__APP_COMMIT_HASH__}</span>
                     <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -319,7 +454,7 @@ export function SettingsModal({
                 ) : (
                   <div
                     title={__APP_COMMIT_HASH__}
-                    className="truncate rounded-lg border border-[#dbdbdc] bg-[#fafafa] px-3 py-2 font-mono text-[11px] text-[#696c77] dark:border-[#3e4451] dark:bg-[#21252b] dark:text-[#9da5b4]"
+                    className="truncate rounded-lg border border-[var(--th-border)] bg-[var(--th-bg)] px-3 py-2 font-mono text-[11px] text-[var(--th-text-muted)]"
                   >
                     Build: {__APP_COMMIT_HASH__}
                   </div>
@@ -330,7 +465,7 @@ export function SettingsModal({
             <form onSubmit={handleStorageSubmit} className="space-y-4">
               {/* 動作モード切替 */}
               <div>
-                <label className="mb-1.5 block font-semibold text-[#383a42] dark:text-[#abb2bf]">
+                <label className="mb-1.5 block font-semibold text-[var(--th-text)]">
                   保存先
                 </label>
                 <div className="grid grid-cols-2 gap-2">
@@ -338,9 +473,9 @@ export function SettingsModal({
                     type="button"
                     onClick={() => setMode('local')}
                     className={`flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2 font-medium transition-colors ${
-                      mode === 'local'
-                        ? 'border-[#4078f2] bg-[#e2e8f8] text-[#2850a7] dark:border-[#61afef] dark:bg-[#2c313c] dark:text-[#61afef]'
-                        : 'border-[#dbdbdc] text-[#696c77] hover:bg-black/4 dark:border-[#3e4451] dark:text-[#9da5b4]'
+                      mode ==='local'
+                        ? 'border-[var(--th-accent)] bg-[var(--th-accent-soft)] text-[var(--th-accent-text)] '
+                        : 'border-[var(--th-border)] text-[var(--th-text-muted)] hover:bg-black/4'
                     }`}
                   >
                     <HardDrive className="h-3.5 w-3.5" aria-hidden="true" />
@@ -350,9 +485,9 @@ export function SettingsModal({
                     type="button"
                     onClick={() => setMode('byos')}
                     className={`flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2 font-medium transition-colors ${
-                      mode === 'byos'
-                        ? 'border-[#4078f2] bg-[#e2e8f8] text-[#2850a7] dark:border-[#61afef] dark:bg-[#2c313c] dark:text-[#61afef]'
-                        : 'border-[#dbdbdc] text-[#696c77] hover:bg-black/4 dark:border-[#3e4451] dark:text-[#9da5b4]'
+                      mode ==='byos'
+                        ? 'border-[var(--th-accent)] bg-[var(--th-accent-soft)] text-[var(--th-accent-text)] '
+                        : 'border-[var(--th-border)] text-[var(--th-text-muted)] hover:bg-black/4'
                     }`}
                   >
                     <Cloud className="h-3.5 w-3.5" aria-hidden="true" />
@@ -361,11 +496,11 @@ export function SettingsModal({
                 </div>
               </div>
 
-              {mode === 'byos' && (
-                <div className="space-y-3 rounded-xl border border-[#dbdbdc] bg-[#f7f7f8] p-3.5 dark:border-[#3e4451] dark:bg-[#21252b]">
+              {mode ==='byos' && (
+                <div className="space-y-3 rounded-xl border border-[var(--th-border)] bg-[var(--th-subbar)] p-3.5">
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div>
-                      <label className="mb-1 block font-medium text-[#696c77] dark:text-[#9da5b4]">
+                      <label className="mb-1 block font-medium text-[var(--th-text-muted)]">
                         {providerMeta.label} の URL
                       </label>
                       <input
@@ -373,11 +508,11 @@ export function SettingsModal({
                         value={gitlabUrl}
                         onChange={(e) => setGitlabUrl(e.target.value)}
                         placeholder="https://gitlab.com"
-                        className="w-full rounded-lg border border-[#dbdbdc] bg-white px-2.5 py-1.5 text-base text-[#383a42] focus:border-[#4078f2] focus:outline-none md:text-xs dark:border-[#3e4451] dark:bg-[#282c34] dark:text-[#abb2bf] dark:focus:border-[#61afef]"
+                        className="w-full rounded-lg border border-[var(--th-border)] bg-[var(--th-surface)] px-2.5 py-1.5 text-base text-[var(--th-text)] focus:border-[var(--th-accent)] focus:outline-none md:text-xs"
                       />
                     </div>
                     <div>
-                      <label className="mb-1 block font-medium text-[#696c77] dark:text-[#9da5b4]">
+                      <label className="mb-1 block font-medium text-[var(--th-text-muted)]">
                         プロジェクト（ID または パス）
                       </label>
                       <input
@@ -385,14 +520,14 @@ export function SettingsModal({
                         value={projectId}
                         onChange={(e) => setProjectId(e.target.value)}
                         placeholder="username/my-notes"
-                        className="w-full rounded-lg border border-[#dbdbdc] bg-white px-2.5 py-1.5 text-base text-[#383a42] focus:border-[#4078f2] focus:outline-none md:text-xs dark:border-[#3e4451] dark:bg-[#282c34] dark:text-[#abb2bf] dark:focus:border-[#61afef]"
+                        className="w-full rounded-lg border border-[var(--th-border)] bg-[var(--th-surface)] px-2.5 py-1.5 text-base text-[var(--th-text)] focus:border-[var(--th-accent)] focus:outline-none md:text-xs"
                       />
                     </div>
                   </div>
 
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div>
-                      <label className="mb-1 block font-medium text-[#696c77] dark:text-[#9da5b4]">
+                      <label className="mb-1 block font-medium text-[var(--th-text-muted)]">
                         ブランチ
                       </label>
                       <input
@@ -400,11 +535,11 @@ export function SettingsModal({
                         value={branch}
                         onChange={(e) => setBranch(e.target.value)}
                         placeholder="main"
-                        className="w-full rounded-lg border border-[#dbdbdc] bg-white px-2.5 py-1.5 text-base text-[#383a42] focus:border-[#4078f2] focus:outline-none md:text-xs dark:border-[#3e4451] dark:bg-[#282c34] dark:text-[#abb2bf] dark:focus:border-[#61afef]"
+                        className="w-full rounded-lg border border-[var(--th-border)] bg-[var(--th-surface)] px-2.5 py-1.5 text-base text-[var(--th-text)] focus:border-[var(--th-accent)] focus:outline-none md:text-xs"
                       />
                     </div>
                     <div>
-                      <label className="mb-1 block font-medium text-[#696c77] dark:text-[#9da5b4]">
+                      <label className="mb-1 block font-medium text-[var(--th-text-muted)]">
                         保存ファイル名
                       </label>
                       <input
@@ -412,13 +547,13 @@ export function SettingsModal({
                         value={filePath}
                         onChange={(e) => setFilePath(e.target.value)}
                         placeholder="notes.json"
-                        className="w-full rounded-lg border border-[#dbdbdc] bg-white px-2.5 py-1.5 text-base text-[#383a42] focus:border-[#4078f2] focus:outline-none md:text-xs dark:border-[#3e4451] dark:bg-[#282c34] dark:text-[#abb2bf] dark:focus:border-[#61afef]"
+                        className="w-full rounded-lg border border-[var(--th-border)] bg-[var(--th-surface)] px-2.5 py-1.5 text-base text-[var(--th-text)] focus:border-[var(--th-accent)] focus:outline-none md:text-xs"
                       />
                     </div>
                   </div>
 
                   <div>
-                    <label className="mb-1 block font-medium text-[#696c77] dark:text-[#9da5b4]">
+                    <label className="mb-1 block font-medium text-[var(--th-text-muted)]">
                       アプリ連携用 Client ID（編集する場合のみ）
                     </label>
                     <input
@@ -426,22 +561,22 @@ export function SettingsModal({
                       value={clientId}
                       onChange={(e) => setClientId(e.target.value)}
                       placeholder={`${providerMeta.label} で発行した Client ID`}
-                      className="w-full rounded-lg border border-[#dbdbdc] bg-white px-2.5 py-1.5 text-base text-[#383a42] focus:border-[#4078f2] focus:outline-none md:text-xs dark:border-[#3e4451] dark:bg-[#282c34] dark:text-[#abb2bf] dark:focus:border-[#61afef]"
+                      className="w-full rounded-lg border border-[var(--th-border)] bg-[var(--th-surface)] px-2.5 py-1.5 text-base text-[var(--th-text)] focus:border-[var(--th-accent)] focus:outline-none md:text-xs"
                     />
-                    <p className="mt-1 text-[11px] text-[#696c77] dark:text-[#7f848e]">
+                    <p className="mt-1 text-[11px] text-[var(--th-text-muted)]">
                       コールバック URL: <code className="select-all">{redirectUri}</code>
                     </p>
                   </div>
 
-                  <div className="flex items-center justify-between border-t border-[#dbdbdc] pt-2.5 dark:border-[#3e4451]">
-                    <span className="text-[11px] text-[#696c77] dark:text-[#9da5b4]">
+                  <div className="flex items-center justify-between border-t border-[var(--th-border)] pt-2.5">
+                    <span className="text-[11px] text-[var(--th-text-muted)]">
                       ログイン状態: {isAuthenticated ? 'ログイン済み（編集可能）' : '未ログイン（閲覧のみ）'}
                     </span>
                     {isAuthenticated ? (
                       <button
                         type="button"
                         onClick={onLogout}
-                        className="rounded-md border border-rose-300 px-2.5 py-1 font-medium text-rose-700 hover:bg-rose-50 dark:border-[#6e424a] dark:text-[#e06c75] dark:hover:bg-[#3f292e]"
+                        className="rounded-md border border-[var(--th-danger-border)] px-2.5 py-1 font-medium text-[var(--th-danger-text)] hover:bg-[var(--th-danger-soft)]"
                       >
                         ログアウト
                       </button>
@@ -461,7 +596,7 @@ export function SettingsModal({
                           })
                           onLogin()
                         }}
-                        className="inline-flex items-center gap-1 rounded-md bg-[#4078f2] px-2.5 py-1 font-semibold text-white hover:bg-[#3265d6] disabled:opacity-45 dark:bg-[#61afef] dark:text-[#21252b]"
+                        className="inline-flex items-center gap-1 rounded-md bg-[var(--th-accent)] px-2.5 py-1 font-semibold text-[var(--th-on-accent)] hover:bg-[var(--th-accent-hover)] disabled:opacity-45"
                       >
                         <KeyRound className="h-3 w-3" aria-hidden="true" />
                         <span>{providerMeta.label} でログイン</span>
@@ -475,13 +610,13 @@ export function SettingsModal({
                 <button
                   type="button"
                   onClick={onClose}
-                  className="rounded-lg px-3.5 py-1.5 font-medium text-[#696c77] hover:bg-black/6 dark:text-[#9da5b4] dark:hover:bg-white/10"
+                  className="rounded-lg px-3.5 py-1.5 font-medium text-[var(--th-text-muted)] hover:bg-black/6 dark:hover:bg-[var(--th-surface)]/10"
                 >
                   キャンセル
                 </button>
                 <button
                   type="submit"
-                  className="rounded-lg bg-[#4078f2] px-4 py-1.5 font-semibold text-white hover:bg-[#3265d6] dark:bg-[#61afef] dark:text-[#21252b]"
+                  className="rounded-lg bg-[var(--th-accent)] px-4 py-1.5 font-semibold text-[var(--th-on-accent)] hover:bg-[var(--th-accent-hover)]"
                 >
                   保存して適用
                 </button>
@@ -494,19 +629,19 @@ export function SettingsModal({
       {pendingImport && (
         <ConfirmDialog
           title={
-            config.mode === 'byos'
-              ? `${providerMeta.label} 連携を解除してインポートしますか？`
+            config.mode ==='byos'
+              ?`${providerMeta.label} 連携を解除してインポートしますか？`
               : 'データをインポートしますか？'
           }
           description={
-            config.mode === 'byos'
-              ? `インポートを実行すると ${providerMeta.label} 連携を解除してローカル保存モードへ切り替え、ブラウザ内のローカルデータをこのファイルの内容で上書きします。${providerMeta.label} 上のデータは変更されません。`
-              : pendingImport.kind === 'repository'
+            config.mode ==='byos'
+              ?`インポートを実行すると ${providerMeta.label} 連携を解除してローカル保存モードへ切り替え、ブラウザ内のローカルデータをこのファイルの内容で上書きします。${providerMeta.label} 上のデータは変更されません。`
+              : pendingImport.kind ==='repository'
                 ? '現在のローカルワークスペースと付箋データをすべてこのバックアップの内容で上書きします。この操作は取り消せません。'
-                : `ワークスペース「${pendingImport.workspace.meta.name}」の内容をローカル保存領域へ取り込みます（同 ID のワークスペースがある場合は上書きされます）。`
+                :`ワークスペース「${pendingImport.workspace.meta.name}」の内容をローカル保存領域へ取り込みます（同 ID のワークスペースがある場合は上書きされます）。`
           }
           confirmLabel={
-            config.mode === 'byos' ? '連携解除してインポート' : 'インポートを実行'
+            config.mode ==='byos' ? '連携解除してインポート' : 'インポートを実行'
           }
           isSubmitting={isImporting}
           onConfirm={() => void handleConfirmImport()}

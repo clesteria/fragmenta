@@ -58,3 +58,12 @@ export {
   type ImportedData,
   type ImportedWorkspaceBundle,
 } from './importData'
+export {
+  BASE16_KEYS,
+  getContrastForeground,
+  getHexLuminance,
+  isDarkHex,
+  parseBase16Scheme,
+  type Base16Key,
+  type Base16Palette,
+} from './theme'

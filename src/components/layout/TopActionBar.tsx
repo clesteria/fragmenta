@@ -1,5 +1,5 @@
-import { useRef, useState } from 'react'
-import { CheckSquare, Menu, Plus, Search, X } from 'lucide-react'
+import { useRef, useState } from'react'
+import { CheckSquare, Menu, Plus, Search, X } from'lucide-react'
 
 interface TopActionBarProps {
   searchQuery: string
@@ -50,7 +50,7 @@ export function TopActionBar({
   }
 
   return (
-    <div className="flex items-center justify-between gap-2 border-b border-[#dbdbdc] bg-white px-3 py-2.5 md:px-6 md:py-3 dark:border-[#3e4451] dark:bg-[#21252b]">
+    <div className="flex items-center justify-between gap-2 border-b border-[var(--th-border)] bg-[var(--th-surface)] px-3 py-2.5 md:px-6 md:py-3">
       <div className="flex min-w-0 items-center gap-2">
         {onOpenMobileSidebar && (
           <button
@@ -58,7 +58,7 @@ export function TopActionBar({
             onClick={onOpenMobileSidebar}
             title="メニューを開く"
             aria-label="メニューを開く"
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#696c77] transition-colors hover:bg-[#f0f0f2] hover:text-[#383a42] md:hidden dark:text-[#9da5b4] dark:hover:bg-[#2c313c] dark:hover:text-[#d7dae0]"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[var(--th-text-muted)] transition-colors hover:bg-[var(--th-sidebar)] hover:text-[var(--th-text)] md:hidden"
           >
             <Menu className="h-5 w-5" aria-hidden="true" />
           </button>
@@ -66,10 +66,10 @@ export function TopActionBar({
 
         {/* 展開式キーワード検索 */}
         <div
-          className={`relative flex h-8 shrink-0 items-center overflow-hidden rounded-full border border-[#dbdbdc] bg-[#fafafa] transition-[width] duration-200 ease-out dark:border-[#3e4451] dark:bg-[#282c34] ${
+          className={`relative flex h-8 shrink-0 items-center overflow-hidden rounded-full border border-[var(--th-border)] bg-[var(--th-bg)] transition-[width] duration-200 ease-out ${
             isSearchExpanded
-              ? 'w-44 focus-within:border-[#4078f2] focus-within:ring-2 focus-within:ring-[#4078f2]/20 sm:w-64 dark:focus-within:border-[#61afef] dark:focus-within:ring-[#61afef]/20'
-              : 'w-8 hover:bg-[#f0f0f2] dark:hover:bg-[#2c313c]'
+              ? 'w-44 focus-within:border-[var(--th-accent)] focus-within:ring-2 focus-within:ring-[var(--th-accent)]/20 sm:w-64'
+              : 'w-8 hover:bg-[var(--th-sidebar)]'
           }`}
         >
           <button
@@ -81,8 +81,8 @@ export function TopActionBar({
             }
             className={`flex h-full w-[30px] shrink-0 items-center justify-center transition-colors ${
               isSearchExpanded
-                ? 'text-[#a0a1a7] dark:text-[#5c6370]'
-                : 'text-[#696c77] hover:text-[#383a42] dark:text-[#9da5b4] dark:hover:text-[#d7dae0]'
+                ? 'text-[var(--th-text-subtle)]'
+                : 'text-[var(--th-text-muted)] hover:text-[var(--th-text)]'
             }`}
           >
             <Search className="h-4 w-4" aria-hidden="true" />
@@ -101,13 +101,13 @@ export function TopActionBar({
                   }
                 }}
                 onKeyDown={(e) => {
-                  if (e.key === 'Escape') {
+                  if (e.key ==='Escape') {
                     handleCloseOrClearSearch()
                   }
                 }}
                 placeholder="キーワード検索..."
                 aria-label="キーワード検索"
-                className="min-w-0 flex-1 bg-transparent py-1 pr-7 text-base text-[#383a42] placeholder:text-[#a0a1a7] focus:outline-none md:text-sm dark:text-[#abb2bf] dark:placeholder:text-[#5c6370]"
+                className="min-w-0 flex-1 bg-transparent py-1 pr-7 text-base text-[var(--th-text)] placeholder:text-[var(--th-text-subtle)] focus:outline-none md:text-sm"
               />
               <button
                 type="button"
@@ -115,7 +115,7 @@ export function TopActionBar({
                 onClick={handleCloseOrClearSearch}
                 title="検索をクリアして閉じる"
                 aria-label="検索をクリアして閉じる"
-                className="absolute top-1/2 right-1.5 -translate-y-1/2 rounded-full p-0.5 text-[#696c77] hover:bg-black/6 hover:text-[#383a42] dark:text-[#7f848e] dark:hover:bg-white/10 dark:hover:text-[#d7dae0]"
+                className="absolute top-1/2 right-1.5 -translate-y-1/2 rounded-full p-0.5 text-[var(--th-text-muted)] hover:bg-black/6 hover:text-[var(--th-text)] dark:hover:bg-[var(--th-surface)]/10"
               >
                 <X className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
@@ -133,7 +133,7 @@ export function TopActionBar({
                   type="button"
                   disabled={visibleNotesCount === 0}
                   onClick={onSelectAllVisible}
-                  className="rounded-lg border border-[#dbdbdc] bg-white px-2.5 py-1 text-xs font-medium text-[#383a42] transition-colors hover:bg-black/5 disabled:opacity-45 dark:border-[#3e4451] dark:bg-[#282c34] dark:text-[#abb2bf] dark:hover:bg-[#2c313c]"
+                  className="rounded-lg border border-[var(--th-border)] bg-[var(--th-surface)] px-2.5 py-1 text-xs font-medium text-[var(--th-text)] transition-colors hover:bg-black/5 disabled:opacity-45"
                 >
                   すべて選択
                 </button>
@@ -141,7 +141,7 @@ export function TopActionBar({
                   type="button"
                   disabled={selectedCount === 0}
                   onClick={onClearSelection}
-                  className="rounded-lg border border-[#dbdbdc] bg-white px-2.5 py-1 text-xs font-medium text-[#383a42] transition-colors hover:bg-black/5 disabled:opacity-45 dark:border-[#3e4451] dark:bg-[#282c34] dark:text-[#abb2bf] dark:hover:bg-[#2c313c]"
+                  className="rounded-lg border border-[var(--th-border)] bg-[var(--th-surface)] px-2.5 py-1 text-xs font-medium text-[var(--th-text)] transition-colors hover:bg-black/5 disabled:opacity-45"
                 >
                   選択解除
                 </button>
@@ -150,7 +150,7 @@ export function TopActionBar({
                   onClick={onExitSelectionMode}
                   title="選択終了"
                   aria-label="選択モードを終了"
-                  className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#4078f2] text-white transition-colors hover:bg-[#3265d6] dark:bg-[#61afef] dark:text-[#21252b] dark:hover:bg-[#74b9f2]"
+                  className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--th-accent)] text-[var(--th-on-accent)] transition-colors hover:bg-[var(--th-accent-hover)]"
                 >
                   <X className="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -163,7 +163,7 @@ export function TopActionBar({
                   onClick={onEnterSelectionMode}
                   title="選択"
                   aria-label="選択モードを開始"
-                  className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#dbdbdc] bg-white text-[#383a42] transition-colors hover:bg-black/5 dark:border-[#3e4451] dark:bg-[#282c34] dark:text-[#abb2bf] dark:hover:bg-[#2c313c]"
+                  className="flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--th-border)] bg-[var(--th-surface)] text-[var(--th-text)] transition-colors hover:bg-black/5"
                 >
                   <CheckSquare className="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -178,7 +178,7 @@ export function TopActionBar({
             onClick={onOpenCreateModal}
             title="新しい付箋を作成"
             aria-label="新しい付箋を作成"
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#4078f2] text-white shadow-xs transition-colors hover:bg-[#3265d6] md:hidden dark:bg-[#61afef] dark:text-[#21252b] dark:hover:bg-[#74b9f2]"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--th-accent)] text-[var(--th-on-accent)] shadow-xs transition-colors hover:bg-[var(--th-accent-hover)] md:hidden"
           >
             <Plus className="h-4.5 w-4.5" aria-hidden="true" />
           </button>

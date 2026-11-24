@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
-import { Check, ChevronDown, Settings } from 'lucide-react'
-import type { WorkspaceMeta } from '../../types'
-import { WorkspaceIcon } from '../workspaceIcons'
+import { useEffect, useRef, useState } from'react'
+import { Check, ChevronDown, Settings } from'lucide-react'
+import type { WorkspaceMeta } from'../../types'
+import { WorkspaceIcon } from'../workspaceIcons'
 
 interface SidebarWorkspaceSectionProps {
   workspaces: WorkspaceMeta[]
@@ -48,7 +48,7 @@ export function SidebarWorkspaceSection({
     }
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
+      if (e.key ==='Escape') {
         setIsOpen(false)
       }
     }
@@ -69,23 +69,23 @@ export function SidebarWorkspaceSection({
         aria-haspopup="menu"
         aria-expanded={isOpen}
         aria-label="ワークスペースを切り替え"
-        className="flex w-full min-w-0 items-center gap-2.5 rounded-lg px-1.5 py-1 text-left transition-colors hover:bg-black/5 dark:hover:bg-white/6"
+        className="flex w-full min-w-0 items-center gap-2.5 rounded-lg px-1.5 py-1 text-left transition-colors hover:bg-black/5 dark:hover:bg-[var(--th-surface)]/6"
       >
-        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#c18401] text-white shadow-xs dark:bg-[#e5c07b] dark:text-[#21252b]">
+        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--th-warning)] text-white shadow-xs">
           <WorkspaceIcon icon={activeWorkspace?.icon} className="h-4.5 w-4.5" />
         </div>
-        <span className="min-w-0 flex-1 truncate text-sm font-bold tracking-tight text-[#383a42] dark:text-[#d7dae0]">
+        <span className="min-w-0 flex-1 truncate text-sm font-bold tracking-tight text-[var(--th-text)]">
           {activeWorkspace?.name ?? 'ワークスペース'}
         </span>
         {hasOtherPending && (
           <span
             title="他のワークスペースに未同期の変更があります"
             aria-label="他のワークスペースに未同期の変更があります"
-            className="h-2 w-2 shrink-0 rounded-full bg-[#c18401] dark:bg-[#e5c07b]"
+            className="h-2 w-2 shrink-0 rounded-full bg-[var(--th-warning)]"
           />
         )}
         <ChevronDown
-          className={`h-4 w-4 shrink-0 text-[#696c77] transition-transform duration-150 dark:text-[#9da5b4] ${
+          className={`h-4 w-4 shrink-0 text-[var(--th-text-muted)] transition-transform duration-150 ${
             isOpen ? 'rotate-180' : ''
           }`}
           aria-hidden="true"
@@ -96,7 +96,7 @@ export function SidebarWorkspaceSection({
         <div
           role="menu"
           aria-label="ワークスペース一覧"
-          className="absolute top-full left-0 z-30 mt-1.5 w-60 max-w-[calc(100vw-2rem)] rounded-xl border border-[#dbdbdc] bg-white p-1.5 shadow-lg dark:border-[#3e4451] dark:bg-[#282c34]"
+          className="absolute top-full left-0 z-30 mt-1.5 w-60 max-w-[calc(100vw-2rem)] rounded-xl border border-[var(--th-border)] bg-[var(--th-surface)] p-1.5 shadow-lg"
         >
           <div className="max-h-60 space-y-0.5 overflow-y-auto">
             {workspaces.map((ws) => {
@@ -115,8 +115,8 @@ export function SidebarWorkspaceSection({
                   }}
                   className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition-colors ${
                     isSelected
-                      ? 'bg-[#e2e8f8] font-semibold text-[#2850a7] dark:bg-[#2c313c] dark:text-[#61afef]'
-                      : 'text-[#383a42] hover:bg-black/5 dark:text-[#abb2bf] dark:hover:bg-white/6'
+                      ? 'bg-[var(--th-accent-soft)] font-semibold text-[var(--th-accent-text)] '
+                      : 'text-[var(--th-text)] hover:bg-black/5 dark:hover:bg-[var(--th-surface)]/6'
                   }`}
                 >
                   <WorkspaceIcon
@@ -128,7 +128,7 @@ export function SidebarWorkspaceSection({
                     <span
                       title="未同期の変更あり"
                       aria-label="未同期の変更あり"
-                      className="h-2 w-2 shrink-0 rounded-full bg-[#c18401] dark:bg-[#e5c07b]"
+                      className="h-2 w-2 shrink-0 rounded-full bg-[var(--th-warning)]"
                     />
                   )}
                   {isSelected && (
@@ -141,7 +141,7 @@ export function SidebarWorkspaceSection({
 
           {!isReadOnly && (
             <>
-              <div className="my-1 border-t border-[#e5e5e6] dark:border-[#3e4451]" />
+              <div className="my-1 border-t border-[var(--th-border)]" />
               <button
                 type="button"
                 role="menuitem"
@@ -150,7 +150,7 @@ export function SidebarWorkspaceSection({
                   onOpenWorkspaceModal()
                   onCloseMobile?.()
                 }}
-                className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-[#696c77] transition-colors hover:bg-black/5 hover:text-[#383a42] dark:text-[#9da5b4] dark:hover:bg-white/6 dark:hover:text-[#d7dae0]"
+                className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-[var(--th-text-muted)] transition-colors hover:bg-black/5 hover:text-[var(--th-text)] dark:hover:bg-[var(--th-surface)]/6"
               >
                 <Settings className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 <span>ワークスペース管理</span>

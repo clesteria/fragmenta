@@ -1,20 +1,52 @@
 import { useCallback, useEffect, useState } from 'react'
+import {
+  BASE16_KEYS,
+  getContrastForeground,
+  isDarkHex,
+  parseBase16Scheme,
+  type Base16Palette,
+} from '../domain'
 
-export type ThemePreference = 'system' | 'light' | 'dark'
+export type ThemePreference = 'system' | 'light' | 'dark' | 'custom'
 export type ResolvedTheme = 'light' | 'dark'
 
 const THEME_STORAGE_KEY = 'fragmenta_theme_v1'
+const CUSTOM_THEME_STORAGE_KEY = 'fragmenta_custom_theme_v1'
+const CUSTOM_THEME_RAW_STORAGE_KEY = 'fragmenta_custom_theme_raw_v1'
 
 function readStoredPreference(): ThemePreference {
   try {
     const raw = localStorage.getItem(THEME_STORAGE_KEY)
-    if (raw === 'light' || raw === 'dark' || raw === 'system') {
+    if (
+      raw === 'light' ||
+      raw === 'dark' ||
+      raw === 'system' ||
+      raw === 'custom'
+    ) {
       return raw
     }
   } catch {
     // localStorage が利用できない環境では system にフォールバック
   }
   return 'system'
+}
+
+function readStoredCustomTheme(): Base16Palette | null {
+  try {
+    const raw = localStorage.getItem(CUSTOM_THEME_STORAGE_KEY)
+    if (!raw) return null
+    return parseBase16Scheme(raw)
+  } catch {
+    return null
+  }
+}
+
+function readStoredCustomThemeRaw(): string {
+  try {
+    return localStorage.getItem(CUSTOM_THEME_RAW_STORAGE_KEY) ?? ''
+  } catch {
+    return ''
+  }
 }
 
 function getSystemTheme(): ResolvedTheme {
@@ -26,8 +58,24 @@ function getSystemTheme(): ResolvedTheme {
     : 'light'
 }
 
+function applyCustomCssVariables(root: HTMLElement, palette: Base16Palette): void {
+  for (const key of BASE16_KEYS) {
+    root.style.setProperty(`--b16-${key.slice(4)}`, palette[key])
+  }
+  root.style.setProperty('--th-on-accent', getContrastForeground(palette.base0D))
+  root.dataset.themeCustom = 'true'
+}
+
+function clearCustomCssVariables(root: HTMLElement): void {
+  for (const key of BASE16_KEYS) {
+    root.style.removeProperty(`--b16-${key.slice(4)}`)
+  }
+  root.style.removeProperty('--th-on-accent')
+  delete root.dataset.themeCustom
+}
+
 /**
- * One Light / One Dark Pro のテーマ切替とシステム設定追従を管理するフック。
+ * One Light / One Dark Pro 既定テーマと Base16 カスタムテーマの切替を管理するフック。
  */
 export function useTheme() {
   const [preference, setPreferenceState] = useState<ThemePreference>(() =>
@@ -36,9 +84,21 @@ export function useTheme() {
   const [systemTheme, setSystemTheme] = useState<ResolvedTheme>(() =>
     getSystemTheme(),
   )
+  const [customTheme, setCustomTheme] = useState<Base16Palette | null>(() =>
+    readStoredCustomTheme(),
+  )
+  const [customThemeRaw, setCustomThemeRaw] = useState<string>(() =>
+    readStoredCustomThemeRaw(),
+  )
 
   const resolvedTheme: ResolvedTheme =
-    preference === 'system' ? systemTheme : preference
+    preference === 'custom' && customTheme
+      ? isDarkHex(customTheme.base00)
+        ? 'dark'
+        : 'light'
+      : preference === 'system' || preference === 'custom'
+        ? systemTheme
+        : preference
 
   useEffect(() => {
     const media = window.matchMedia('(prefers-color-scheme: dark)')
@@ -51,9 +111,14 @@ export function useTheme() {
 
   useEffect(() => {
     const root = document.documentElement
+    if (preference === 'custom' && customTheme) {
+      applyCustomCssVariables(root, customTheme)
+    } else {
+      clearCustomCssVariables(root)
+    }
     root.classList.toggle('dark', resolvedTheme === 'dark')
     root.dataset.theme = resolvedTheme
-  }, [resolvedTheme])
+  }, [preference, customTheme, resolvedTheme])
 
   const setPreference = useCallback((next: ThemePreference) => {
     setPreferenceState(next)
@@ -64,9 +129,44 @@ export function useTheme() {
     }
   }, [])
 
+  const applyCustomTheme = useCallback(
+    (rawInput: string): Base16Palette => {
+      const palette = parseBase16Scheme(rawInput)
+      setCustomTheme(palette)
+      setCustomThemeRaw(rawInput)
+      setPreferenceState('custom')
+      try {
+        localStorage.setItem(CUSTOM_THEME_STORAGE_KEY, JSON.stringify(palette))
+        localStorage.setItem(CUSTOM_THEME_RAW_STORAGE_KEY, rawInput)
+        localStorage.setItem(THEME_STORAGE_KEY, 'custom')
+      } catch {
+        // ignore
+      }
+      return palette
+    },
+    [],
+  )
+
+  const resetCustomTheme = useCallback(() => {
+    setCustomTheme(null)
+    setCustomThemeRaw('')
+    setPreferenceState('system')
+    try {
+      localStorage.removeItem(CUSTOM_THEME_STORAGE_KEY)
+      localStorage.removeItem(CUSTOM_THEME_RAW_STORAGE_KEY)
+      localStorage.setItem(THEME_STORAGE_KEY, 'system')
+    } catch {
+      // ignore
+    }
+  }, [])
+
   return {
     preference,
     resolvedTheme,
+    customTheme,
+    customThemeRaw,
     setPreference,
+    applyCustomTheme,
+    resetCustomTheme,
   }
 }

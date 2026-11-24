@@ -1,5 +1,5 @@
-import type { Note, NoteChain } from '../../types'
-import { NoteCard } from './NoteCard'
+import type { Note, NoteChain } from'../../types'
+import { NoteCard } from'./NoteCard'
 
 interface NoteChainUnitProps {
   chain: NoteChain
