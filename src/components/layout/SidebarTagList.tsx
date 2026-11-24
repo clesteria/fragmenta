@@ -4,21 +4,29 @@ import {
   ArrowUp,
   Check,
   FolderX,
+  Image as ImageIcon,
+  ImageOff,
   ListChecks,
   Pin,
   PinOff,
   Tag as TagIcon,
   Trash2,
 } from 'lucide-react'
-import type { TagFacet } from '../../types'
+import type { MediaFilter } from '../../domain'
+import type { NoteColor, TagFacet } from '../../types'
+import { NOTE_COLORS } from '../noteColors'
 import { ConfirmDialog } from '../modal/ConfirmDialog'
 
 interface SidebarTagListProps {
   tagFacets: TagFacet[]
   untaggedCount: number
   untaggedOnly: boolean
+  mediaFilter: MediaFilter | null
+  selectedColors: NoteColor[]
   isReadOnly: boolean
   onSelectUntagged: () => void
+  onToggleMediaFilter: (mode: MediaFilter) => void
+  onToggleColorFilter: (color: NoteColor) => void
   onSelectTag: (tagId: string) => void
   onPinTags: (tagNames: string[], pinned: boolean) => Promise<void>
   onMovePinnedTag: (tagName: string, direction: 'up' | 'down') => Promise<void>
@@ -32,8 +40,12 @@ export function SidebarTagList({
   tagFacets,
   untaggedCount,
   untaggedOnly,
+  mediaFilter,
+  selectedColors,
   isReadOnly,
   onSelectUntagged,
+  onToggleMediaFilter,
+  onToggleColorFilter,
   onSelectTag,
   onPinTags,
   onMovePinnedTag,
@@ -87,6 +99,82 @@ export function SidebarTagList({
   return (
     <>
       <div className="mt-2 flex min-h-0 flex-1 flex-col">
+        <div className="px-2">
+          {/* 未分類 */}
+          <div className="mb-1.5 border-b border-[#dbdbdc]/70 pb-1.5 dark:border-[#3e4451]/70">
+            <button
+              type="button"
+              onClick={onSelectUntagged}
+              className={`flex w-full items-center justify-between rounded-lg px-3 py-1 text-sm transition-colors ${
+                untaggedOnly
+                  ? 'bg-[#e2e8f8] font-medium text-[#2850a7] dark:bg-[#2c313c] dark:text-[#e5c07b]'
+                  : 'text-[#696c77] hover:bg-black/5 hover:text-[#383a42] dark:text-[#9da5b4] dark:hover:bg-[#2c313c]/70 dark:hover:text-[#abb2bf]'
+              }`}
+            >
+              <span className="flex items-center gap-2 truncate">
+                <FolderX className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span className="truncate">未分類</span>
+              </span>
+              <span className="ml-1 shrink-0 rounded-full bg-white px-2 py-0.5 text-xs font-medium text-[#696c77] shadow-2xs dark:bg-[#2c313c] dark:text-[#9da5b4]">
+                {untaggedCount}
+              </span>
+            </button>
+          </div>
+
+          {/* 画像有無・カラーによる絞り込み（2行構成） */}
+          <div className="mb-2.5 space-y-2 border-b border-[#dbdbdc]/70 pb-2.5 dark:border-[#3e4451]/70">
+            <div className="grid grid-cols-2 gap-1.5">
+              <button
+                type="button"
+                onClick={() => onToggleMediaFilter('with_image')}
+                aria-pressed={mediaFilter === 'with_image'}
+                className={`flex items-center justify-center gap-1 rounded-lg px-2 py-1 text-xs font-medium transition-colors ${
+                  mediaFilter === 'with_image'
+                    ? 'bg-[#e2e8f8] text-[#2850a7] dark:bg-[#2c313c] dark:text-[#61afef]'
+                    : 'bg-white/70 text-[#383a42] hover:bg-black/5 dark:bg-[#282c34]/80 dark:text-[#abb2bf] dark:hover:bg-[#2c313c]/70'
+                }`}
+              >
+                <ImageIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>画像あり</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onToggleMediaFilter('without_image')}
+                aria-pressed={mediaFilter === 'without_image'}
+                className={`flex items-center justify-center gap-1 rounded-lg px-2 py-1 text-xs font-medium transition-colors ${
+                  mediaFilter === 'without_image'
+                    ? 'bg-[#e2e8f8] text-[#2850a7] dark:bg-[#2c313c] dark:text-[#61afef]'
+                    : 'bg-white/70 text-[#383a42] hover:bg-black/5 dark:bg-[#282c34]/80 dark:text-[#abb2bf] dark:hover:bg-[#2c313c]/70'
+                }`}
+              >
+                <ImageOff className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>画像なし</span>
+              </button>
+            </div>
+
+            <div className="flex items-center justify-between gap-1 px-1">
+              {NOTE_COLORS.map((c) => {
+                const isSelected = selectedColors.includes(c.id)
+                return (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => onToggleColorFilter(c.id)}
+                    title={`${c.label}で絞り込む`}
+                    aria-label={`${c.label}で絞り込む`}
+                    aria-pressed={isSelected}
+                    className={`h-5 w-5 rounded-full border transition-transform ${c.swatchClass} ${
+                      isSelected
+                        ? 'scale-110 ring-2 ring-[#4078f2] dark:ring-[#61afef]'
+                        : 'hover:scale-105'
+                    }`}
+                  />
+                )
+              })}
+            </div>
+          </div>
+        </div>
+
         <div className="flex items-center justify-between px-4 pb-1.5">
           <span className="text-xs font-semibold tracking-wider text-[#696c77] uppercase dark:text-[#7f848e]">
             タグ
@@ -161,28 +249,6 @@ export function SidebarTagList({
         )}
 
         <div className="flex-1 space-y-0.5 overflow-y-auto px-2 pb-4">
-          {!isManagingTags && (
-            <div className="mb-1.5 border-b border-[#dbdbdc]/70 pb-1.5 dark:border-[#3e4451]/70">
-              <button
-                type="button"
-                onClick={onSelectUntagged}
-                className={`flex w-full items-center justify-between rounded-lg px-3 py-1 text-sm transition-colors ${
-                  untaggedOnly
-                    ? 'bg-[#e2e8f8] font-medium text-[#2850a7] dark:bg-[#2c313c] dark:text-[#e5c07b]'
-                    : 'text-[#696c77] hover:bg-black/5 hover:text-[#383a42] dark:text-[#9da5b4] dark:hover:bg-[#2c313c]/70 dark:hover:text-[#abb2bf]'
-                }`}
-              >
-                <span className="flex items-center gap-2 truncate">
-                  <FolderX className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span className="truncate">未分類</span>
-                </span>
-                <span className="ml-1 shrink-0 rounded-full bg-white px-2 py-0.5 text-xs font-medium text-[#696c77] shadow-2xs dark:bg-[#2c313c] dark:text-[#9da5b4]">
-                  {untaggedCount}
-                </span>
-              </button>
-            </div>
-          )}
-
           {tagFacets.length === 0 ? (
             <p className="px-3 py-2 text-xs text-[#a0a1a7] dark:text-[#5c6370]">
               {untaggedOnly

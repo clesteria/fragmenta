@@ -1,26 +1,47 @@
-import { FolderX, RotateCcw, Tag as TagIcon, X } from 'lucide-react'
-import type { Tag } from '../../types'
+import {
+  FolderX,
+  Image as ImageIcon,
+  ImageOff,
+  RotateCcw,
+  Tag as TagIcon,
+  X,
+} from 'lucide-react'
+import type { MediaFilter } from '../../domain'
+import type { NoteColor, Tag } from '../../types'
+import { NOTE_COLORS } from '../noteColors'
 
 interface FilterBreadcrumbBarProps {
   selectedTags: Tag[]
   untaggedOnly: boolean
+  mediaFilter: MediaFilter | null
+  selectedColors: NoteColor[]
   onRemoveTag: (tagId: string) => void
   onClearUntagged: () => void
+  onClearMediaFilter: () => void
+  onRemoveColorFilter: (color: NoteColor) => void
   onClearAll: () => void
 }
 
 /**
- * 適用中の絞り込み条件（タグ・未分類等）を横スクロール可能な荷札／ピル型チップ列で表示するバー。
+ * 適用中の絞り込み条件（未分類・画像有無・色・タグ）を横スクロール可能な荷札／ピル型チップ列で表示するバー。
  * 絞り込み条件が存在しない場合は非表示になる。
  */
 export function FilterBreadcrumbBar({
   selectedTags,
   untaggedOnly,
+  mediaFilter,
+  selectedColors,
   onRemoveTag,
   onClearUntagged,
+  onClearMediaFilter,
+  onRemoveColorFilter,
   onClearAll,
 }: FilterBreadcrumbBarProps) {
-  const hasFilters = untaggedOnly || selectedTags.length > 0
+  const hasFilters =
+    untaggedOnly ||
+    mediaFilter !== null ||
+    selectedColors.length > 0 ||
+    selectedTags.length > 0
   if (!hasFilters) {
     return null
   }
@@ -57,6 +78,55 @@ export function FilterBreadcrumbBar({
               </button>
             </span>
           )}
+
+          {mediaFilter && (
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-[#4078f2]/25 bg-[#e2e8f8] px-2 py-0.5 text-xs font-medium text-[#2850a7] dark:border-[#61afef]/30 dark:bg-[#2c313c] dark:text-[#61afef]">
+              {mediaFilter === 'with_image' ? (
+                <>
+                  <ImageIcon className="h-3 w-3 shrink-0" aria-hidden="true" />
+                  <span>画像あり</span>
+                </>
+              ) : (
+                <>
+                  <ImageOff className="h-3 w-3 shrink-0" aria-hidden="true" />
+                  <span>画像なし</span>
+                </>
+              )}
+              <button
+                type="button"
+                onClick={onClearMediaFilter}
+                aria-label="画像フィルタを解除"
+                className="ml-0.5 rounded-full p-0.5 hover:bg-black/10 dark:hover:bg-white/10"
+              >
+                <X className="h-3 w-3" aria-hidden="true" />
+              </button>
+            </span>
+          )}
+
+          {selectedColors.map((colorId) => {
+            const colorOption =
+              NOTE_COLORS.find((c) => c.id === colorId) ?? NOTE_COLORS[0]
+            return (
+              <span
+                key={`color-${colorId}`}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-[#dbdbdc] bg-white px-2 py-0.5 text-xs font-medium text-[#383a42] dark:border-[#3e4451] dark:bg-[#282c34] dark:text-[#abb2bf]"
+              >
+                <span
+                  aria-hidden="true"
+                  className={`h-2.5 w-2.5 rounded-full border ${colorOption.swatchClass}`}
+                />
+                <span>{colorOption.label}</span>
+                <button
+                  type="button"
+                  onClick={() => onRemoveColorFilter(colorId)}
+                  aria-label={`${colorOption.label}フィルタを解除`}
+                  className="ml-0.5 rounded-full p-0.5 hover:bg-black/10 dark:hover:bg-white/10"
+                >
+                  <X className="h-3 w-3" aria-hidden="true" />
+                </button>
+              </span>
+            )
+          })}
 
           {selectedTags.map((tag) => (
             <span

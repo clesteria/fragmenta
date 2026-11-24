@@ -9,13 +9,16 @@ import {
   X,
 } from 'lucide-react'
 import type { StorageMode } from '../../byos'
-import type { TagFacet, WorkspaceMeta } from '../../types'
+import type { MediaFilter } from '../../domain'
+import type { NoteColor, TagFacet, WorkspaceMeta } from '../../types'
 import { SidebarTagList } from './SidebarTagList'
 import { SidebarWorkspaceSection } from './SidebarWorkspaceSection'
 
 interface SidebarProps {
   untaggedCount: number
   untaggedOnly: boolean
+  mediaFilter: MediaFilter | null
+  selectedColors: NoteColor[]
   tagFacets: TagFacet[]
   isCollapsed: boolean
   isMobileOpen?: boolean
@@ -33,6 +36,8 @@ interface SidebarProps {
   onCloseMobile?: () => void
   onToggleCollapse: () => void
   onSelectUntagged: () => void
+  onToggleMediaFilter: (mode: MediaFilter) => void
+  onToggleColorFilter: (color: NoteColor) => void
   onSelectTag: (tagId: string) => void
   onPinTags: (tagNames: string[], pinned: boolean) => Promise<void>
   onMovePinnedTag: (tagName: string, direction: 'up' | 'down') => Promise<void>
@@ -47,6 +52,8 @@ interface SidebarProps {
 export function Sidebar({
   untaggedCount,
   untaggedOnly,
+  mediaFilter,
+  selectedColors,
   tagFacets,
   isCollapsed,
   isMobileOpen = false,
@@ -64,6 +71,8 @@ export function Sidebar({
   onCloseMobile,
   onToggleCollapse,
   onSelectUntagged,
+  onToggleMediaFilter,
+  onToggleColorFilter,
   onSelectTag,
   onPinTags,
   onMovePinnedTag,
@@ -189,8 +198,12 @@ export function Sidebar({
         tagFacets={tagFacets}
         untaggedCount={untaggedCount}
         untaggedOnly={untaggedOnly}
+        mediaFilter={mediaFilter}
+        selectedColors={selectedColors}
         isReadOnly={isReadOnly}
         onSelectUntagged={handleSelectUntagged}
+        onToggleMediaFilter={onToggleMediaFilter}
+        onToggleColorFilter={onToggleColorFilter}
         onSelectTag={handleSelectTag}
         onPinTags={onPinTags}
         onMovePinnedTag={onMovePinnedTag}

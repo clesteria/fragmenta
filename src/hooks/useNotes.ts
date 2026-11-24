@@ -6,6 +6,7 @@ import {
   movePinnedTagOrder,
   setTagsPinned,
   splitAndSortNoteChains,
+  type MediaFilter,
 } from '../domain'
 import {
   ByosNoteRepository,
@@ -52,12 +53,16 @@ export function useNotes(
 
   const [selectedTagIds, setSelectedTagIds] = useState<string[]>([])
   const [untaggedOnly, setUntaggedOnly] = useState(false)
+  const [mediaFilter, setMediaFilter] = useState<MediaFilter | null>(null)
+  const [selectedColors, setSelectedColors] = useState<NoteColor[]>([])
   const [searchQuery, setSearchQuery] = useState('')
 
   const isByos = repository instanceof ByosNoteRepository
 
   useEffect(() => {
     setDeleteUndo(null)
+    setMediaFilter(null)
+    setSelectedColors([])
   }, [repository])
 
   useEffect(() => {
@@ -225,8 +230,10 @@ export function useNotes(
         selectedTagIds,
         untaggedOnly,
         searchQuery,
+        mediaFilter,
+        selectedColors,
       }),
-    [notes, selectedTagIds, untaggedOnly, searchQuery],
+    [notes, selectedTagIds, untaggedOnly, searchQuery, mediaFilter, selectedColors],
   )
 
   const tagFacets = useMemo(
@@ -286,9 +293,33 @@ export function useNotes(
     setUntaggedOnly(true)
   }, [])
 
+  const clearUntagged = useCallback(() => {
+    setUntaggedOnly(false)
+  }, [])
+
+  const toggleMediaFilter = useCallback((mode: MediaFilter) => {
+    setMediaFilter((prev) => (prev === mode ? null : mode))
+  }, [])
+
+  const clearMediaFilter = useCallback(() => {
+    setMediaFilter(null)
+  }, [])
+
+  const toggleColorFilter = useCallback((color: NoteColor) => {
+    setSelectedColors((prev) =>
+      prev.includes(color) ? prev.filter((c) => c !== color) : [...prev, color],
+    )
+  }, [])
+
+  const removeColorFilter = useCallback((color: NoteColor) => {
+    setSelectedColors((prev) => prev.filter((c) => c !== color))
+  }, [])
+
   const clearFilters = useCallback(() => {
     setSelectedTagIds([])
     setUntaggedOnly(false)
+    setMediaFilter(null)
+    setSelectedColors([])
   }, [])
 
   const applyCommittedResult = useCallback(
@@ -642,6 +673,8 @@ export function useNotes(
     selectedTagIds,
     untaggedOnly,
     untaggedCount,
+    mediaFilter,
+    selectedColors,
     searchQuery,
     isLoading,
     isSyncing,
@@ -659,6 +692,11 @@ export function useNotes(
     removeTag,
     navigateBreadcrumb,
     selectUntagged,
+    clearUntagged,
+    toggleMediaFilter,
+    clearMediaFilter,
+    toggleColorFilter,
+    removeColorFilter,
     clearFilters,
     syncFromRemote,
     discardPendingChanges,

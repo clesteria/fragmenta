@@ -1,5 +1,10 @@
 export { buildCommitUrl, normalizeRepositoryUrl } from './buildInfo'
-export { extractTagFacets, filterNotes, type FilterNotesOptions } from './facet'
+export {
+  extractTagFacets,
+  filterNotes,
+  type FilterNotesOptions,
+  type MediaFilter,
+} from './facet'
 export {
   buildNoteChains,
   deduplicateIds,

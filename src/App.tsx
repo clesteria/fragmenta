@@ -338,6 +338,8 @@ export function App() {
     selectedTags,
     untaggedOnly,
     untaggedCount,
+    mediaFilter,
+    selectedColors,
     searchQuery,
     isLoading,
     isSyncing,
@@ -353,6 +355,11 @@ export function App() {
     selectTag,
     removeTag,
     selectUntagged,
+    clearUntagged,
+    toggleMediaFilter,
+    clearMediaFilter,
+    toggleColorFilter,
+    removeColorFilter,
     clearFilters,
     syncFromRemote,
     discardPendingChanges,
@@ -787,6 +794,8 @@ export function App() {
       <Sidebar
         untaggedCount={untaggedCount}
         untaggedOnly={untaggedOnly}
+        mediaFilter={mediaFilter}
+        selectedColors={selectedColors}
         tagFacets={tagFacets}
         isCollapsed={isSidebarCollapsed}
         isMobileOpen={isMobileSidebarOpen}
@@ -804,6 +813,8 @@ export function App() {
         onCloseMobile={() => setIsMobileSidebarOpen(false)}
         onToggleCollapse={() => setIsSidebarCollapsed((prev) => !prev)}
         onSelectUntagged={selectUntagged}
+        onToggleMediaFilter={toggleMediaFilter}
+        onToggleColorFilter={toggleColorFilter}
         onSelectTag={selectTag}
         onPinTags={pinTags}
         onMovePinnedTag={movePinnedTag}
@@ -839,8 +850,12 @@ export function App() {
         <FilterBreadcrumbBar
           selectedTags={selectedTags}
           untaggedOnly={untaggedOnly}
+          mediaFilter={mediaFilter}
+          selectedColors={selectedColors}
           onRemoveTag={removeTag}
-          onClearUntagged={clearFilters}
+          onClearUntagged={clearUntagged}
+          onClearMediaFilter={clearMediaFilter}
+          onRemoveColorFilter={removeColorFilter}
           onClearAll={clearFilters}
         />
 

@@ -1,4 +1,6 @@
-import type { Note, Tag, TagConfig, TagFacet } from '../types'
+import type { Note, NoteColor, Tag, TagConfig, TagFacet } from '../types'
+
+export type MediaFilter = 'with_image' | 'without_image'
 
 /** 付箋フィルタリングの条件 */
 export interface FilterNotesOptions {
@@ -8,13 +10,23 @@ export interface FilterNotesOptions {
   untaggedOnly: boolean
   /** 検索キーワード（タイトル・本文の部分一致、大文字小文字区別なし） */
   searchQuery: string
+  /** 添付画像の有無フィルタ */
+  mediaFilter?: MediaFilter | null
+  /** 付箋カラーフィルタ（複数選択時は OR 条件） */
+  selectedColors?: NoteColor[]
 }
 
 /**
- * 選択中のタグ（AND条件）、未分類フィルタ、検索クエリで付箋を絞り込む。
+ * 選択中のタグ（AND条件）、未分類フィルタ、画像有無、色（OR条件）、検索クエリで付箋を絞り込む。
  */
 export function filterNotes(allNotes: Note[], options: FilterNotesOptions): Note[] {
-  const { selectedTagIds, untaggedOnly, searchQuery } = options
+  const {
+    selectedTagIds,
+    untaggedOnly,
+    searchQuery,
+    mediaFilter = null,
+    selectedColors = [],
+  } = options
   const normalizedQuery = searchQuery.trim().toLowerCase()
 
   return allNotes.filter((note) => {
@@ -26,6 +38,22 @@ export function filterNotes(allNotes: Note[], options: FilterNotesOptions): Note
       const noteTagIds = new Set(note.tags.map((t) => t.id))
       const hasAllSelected = selectedTagIds.every((id) => noteTagIds.has(id))
       if (!hasAllSelected) return false
+    }
+
+    // 添付画像の有無フィルタ
+    if (mediaFilter === 'with_image' && !note.image_id) {
+      return false
+    }
+    if (mediaFilter === 'without_image' && note.image_id) {
+      return false
+    }
+
+    // 付箋カラーフィルタ（OR条件）
+    if (selectedColors.length > 0) {
+      const noteColor: NoteColor = note.color ?? 'default'
+      if (!selectedColors.includes(noteColor)) {
+        return false
+      }
     }
 
     // 検索クエリによる部分一致フィルタ
