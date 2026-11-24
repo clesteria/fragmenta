@@ -1,9 +1,12 @@
 import { useRef, useState } from'react'
-import { ImagePlus, Trash2 } from'lucide-react'
+import { ImageOff, ImagePlus, RotateCcw, Trash2 } from'lucide-react'
 
 interface NoteImageSectionProps {
   imageId: string | null
   previewUrl: string | null
+  previewError?: boolean
+  onRetryPreview?: () => void
+  onPreviewImageError?: () => void
   isProcessingImage: boolean
   isSaving: boolean
   imageError: string | null
@@ -17,6 +20,9 @@ interface NoteImageSectionProps {
 export function NoteImageSection({
   imageId,
   previewUrl,
+  previewError = false,
+  onRetryPreview,
+  onPreviewImageError,
   isProcessingImage,
   isSaving,
   imageError,
@@ -56,10 +62,26 @@ export function NoteImageSection({
       {imageId ? (
         <div className="flex flex-col gap-2 sm:flex-row sm:items-start">
           <div className="relative h-36 w-full overflow-hidden rounded-xl border border-[var(--th-border)] bg-black/5 sm:w-56 dark:bg-black/20">
-            {previewUrl ? (
+            {previewError ? (
+              <div className="flex h-full flex-col items-center justify-center gap-1.5 px-3 text-center text-xs text-[var(--th-text-muted)]">
+                <ImageOff className="h-5 w-5 opacity-70" aria-hidden="true" />
+                <span>画像を読み込めません</span>
+                {onRetryPreview && (
+                  <button
+                    type="button"
+                    onClick={onRetryPreview}
+                    className="inline-flex items-center gap-1 rounded-md border border-[var(--th-border)] bg-[var(--th-surface)] px-2 py-1 text-[11px] font-medium text-[var(--th-accent-text)] transition-colors hover:border-[var(--th-accent)]/50"
+                  >
+                    <RotateCcw className="h-3 w-3" aria-hidden="true" />
+                    再試行
+                  </button>
+                )}
+              </div>
+            ) : previewUrl ? (
               <img
                 src={previewUrl}
                 alt="添付画像プレビュー"
+                onError={onPreviewImageError}
                 className="h-full w-full object-contain"
               />
             ) : (

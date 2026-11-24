@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from'react'
-import { MoreVertical, Pencil, Pin, PinOff } from'lucide-react'
+import { ImageOff, MoreVertical, Pencil, Pin, PinOff, RotateCcw } from'lucide-react'
 import { useNoteImage } from'../../hooks'
 import type { Note } from'../../types'
 import { MarkdownRenderer } from'../MarkdownRenderer'
@@ -41,10 +41,12 @@ export function NoteCard({
   linkedCount = 0,
   disableHoverLift = false,
 }: NoteCardProps) {
-  const imageUrl = useNoteImage(
-    note.image_id,
-    loadImageBlob ?? EMPTY_IMAGE_LOADER,
-  )
+  const {
+    imageUrl,
+    hasError: hasImageError,
+    retry: retryImageLoad,
+    onImageError,
+  } = useNoteImage(note.image_id, loadImageBlob ?? EMPTY_IMAGE_LOADER)
   const [isMenuOpen, setIsMenuOpen] = useState(false)
   const [openUpward, setOpenUpward] = useState(false)
   const menuContainerRef = useRef<HTMLDivElement>(null)
@@ -232,7 +234,25 @@ export function NoteCard({
       {/* 添付画像サムネイル（固定高さでレイアウト崩れを防止） */}
       {note.image_id && (
         <div className={note.content ? 'mt-2' : ''}>
-          {imageUrl ? (
+          {hasImageError ? (
+            <button
+              type="button"
+              onClick={(e) => {
+                if (isSelectionMode) return
+                e.stopPropagation()
+                retryImageLoad()
+              }}
+              aria-label="画像の読み込みに失敗しました。クリックして再試行"
+              className="flex h-32 w-full flex-col items-center justify-center gap-1.5 rounded-lg border border-[var(--th-border)] bg-[var(--th-subbar)] px-3 text-center text-xs text-[var(--th-text-muted)] transition-colors hover:border-[var(--th-accent)]/50 hover:text-[var(--th-text)]"
+            >
+              <ImageOff className="h-5 w-5 opacity-70" aria-hidden="true" />
+              <span className="font-medium">画像を読み込めません</span>
+              <span className="inline-flex items-center gap-1 text-[11px] text-[var(--th-accent-text)]">
+                <RotateCcw className="h-3 w-3" aria-hidden="true" />
+                再試行
+              </span>
+            </button>
+          ) : imageUrl ? (
             <button
               type="button"
               onClick={(e) => {
@@ -247,6 +267,7 @@ export function NoteCard({
               <img
                 src={imageUrl}
                 alt="添付画像"
+                onError={onImageError}
                 className="h-full w-full object-cover transition-transform duration-200 hover:scale-[1.02]"
               />
             </button>
