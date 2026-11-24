@@ -213,7 +213,7 @@ export function NoteCard({
                   e.stopPropagation()
                   onTagClick?.(tag.id)
                 }}
-                className="rounded-full bg-black/6 px-2 py-0.5 text-[11px] font-medium text-[var(--th-text)] transition-colors hover:bg-[var(--th-accent-soft)] hover:text-[var(--th-accent-text)] dark:bg-[var(--th-surface)]/8"
+                className="rounded-full border border-[var(--th-border)] bg-[var(--th-subbar)] px-2 py-0.5 text-[11px] font-medium text-[var(--th-text)] transition-colors hover:border-[var(--th-accent)]/40 hover:bg-[var(--th-accent-soft)] hover:text-[var(--th-accent-text)]"
               >
                 {tag.name}
               </button>

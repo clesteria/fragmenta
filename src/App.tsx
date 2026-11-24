@@ -1111,7 +1111,7 @@ export function App() {
               aria-label="タイル表示"
               className={`rounded-md p-1.5 transition-colors ${
                 layoutMode ==='masonry'
-                  ? 'bg-black/6 text-[var(--th-text)] shadow-2xs '
+                  ? 'bg-[var(--th-accent-soft)] text-[var(--th-accent-text)] shadow-2xs'
                   : 'text-[var(--th-text-muted)] hover:text-[var(--th-text)]'
               }`}
             >
@@ -1125,7 +1125,7 @@ export function App() {
               aria-label="リスト表示"
               className={`rounded-md p-1.5 transition-colors ${
                 layoutMode ==='single'
-                  ? 'bg-black/6 text-[var(--th-text)] shadow-2xs '
+                  ? 'bg-[var(--th-accent-soft)] text-[var(--th-accent-text)] shadow-2xs'
                   : 'text-[var(--th-text-muted)] hover:text-[var(--th-text)]'
               }`}
             >

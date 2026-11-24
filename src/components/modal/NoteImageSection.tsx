@@ -106,8 +106,8 @@ export function NoteImageSection({
           }}
           className={`flex flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed px-4 py-4 text-center transition-colors ${
             isDraggingImage
-              ? 'border-[var(--th-accent)] bg-[var(--th-accent)]/8 /10'
-              : 'border-[var(--th-border-strong)] bg-[var(--th-surface)]/50 /50'
+              ? 'border-[var(--th-accent)] bg-[var(--th-accent)]/8'
+              : 'border-[var(--th-border-strong)] bg-[var(--th-surface)]/50'
           }`}
         >
           <button

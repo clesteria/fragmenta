@@ -55,10 +55,10 @@ export function NoteRelatedSection({
                       {rel.tags.map((t) => (
                         <span
                           key={t.id}
-                          className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                          className={`rounded-full border px-2 py-0.5 text-[11px] font-medium ${
                             sharedIdSet.has(t.id)
-                              ? 'bg-[var(--th-accent-soft)] text-[var(--th-accent-text)] '
-                              : 'bg-black/6 text-[var(--th-text)] dark:bg-[var(--th-surface)]/8'
+                              ? 'border-[var(--th-accent)]/30 bg-[var(--th-accent-soft)] text-[var(--th-accent-text)]'
+                              : 'border-[var(--th-border)] bg-[var(--th-subbar)] text-[var(--th-text)]'
                           }`}
                         >
                           {t.name}

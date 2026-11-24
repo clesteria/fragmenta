@@ -122,7 +122,7 @@ export function NoteSortOrderModal({
                   isDragging
                     ? 'opacity-50'
                     : isDragOver
-                      ? 'border-[var(--th-accent)] ring-2 ring-[var(--th-accent)]/30 /30'
+                      ? 'border-[var(--th-accent)] ring-2 ring-[var(--th-accent)]/30'
                       : 'border-[var(--th-border)]'
                 }`}
               >

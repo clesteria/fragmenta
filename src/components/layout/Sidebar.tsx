@@ -282,7 +282,7 @@ export function Sidebar({
                     }
                     className={`rounded p-1 transition-colors disabled:opacity-45 ${
                       isAuthenticated && hasPendingChanges
-                        ? 'bg-[var(--th-warning)] text-white shadow-xs hover:opacity-90 '
+                        ? 'bg-[var(--th-warning)] text-[var(--th-on-warning)] shadow-xs hover:opacity-90'
                         : 'hover:bg-black/6 dark:hover:bg-[var(--th-surface)]/10'
                     }`}
                   >

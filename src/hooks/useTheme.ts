@@ -63,6 +63,7 @@ function applyCustomCssVariables(root: HTMLElement, palette: Base16Palette): voi
     root.style.setProperty(`--b16-${key.slice(4)}`, palette[key])
   }
   root.style.setProperty('--th-on-accent', getContrastForeground(palette.base0D))
+  root.style.setProperty('--th-on-warning', getContrastForeground(palette.base0A))
   root.dataset.themeCustom = 'true'
 }
 
@@ -71,6 +72,7 @@ function clearCustomCssVariables(root: HTMLElement): void {
     root.style.removeProperty(`--b16-${key.slice(4)}`)
   }
   root.style.removeProperty('--th-on-accent')
+  root.style.removeProperty('--th-on-warning')
   delete root.dataset.themeCustom
 }
 

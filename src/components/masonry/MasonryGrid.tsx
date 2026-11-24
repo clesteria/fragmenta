@@ -284,7 +284,7 @@ export function MasonryGrid({
           aria-label="通常の付箋"
           className={
             hasPinned
-              ? 'border-t border-[var(--th-border)]/80 pt-5 /80'
+              ? 'border-t border-[var(--th-border)]/80 pt-5'
               : ''
           }
         >

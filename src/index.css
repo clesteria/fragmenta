@@ -23,6 +23,7 @@
   --th-accent-text: #2850a7;
   --th-selected-bg: #eef3fe;
   --th-warning: #c18401;
+  --th-on-warning: #ffffff;
   --th-warning-soft: #fdf4df;
   --th-warning-text: #986801;
   --th-warning-border: #e5c07b;
@@ -77,6 +78,7 @@
   --th-accent-text: #61afef;
   --th-selected-bg: #2a3444;
   --th-warning: #e5c07b;
+  --th-on-warning: #21252b;
   --th-warning-soft: #3b3325;
   --th-warning-text: #e5c07b;
   --th-warning-border: #6e5a33;

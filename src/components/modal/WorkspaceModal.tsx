@@ -215,7 +215,7 @@ export function WorkspaceModal({
               aria-pressed={isSelected}
               className={`flex h-8 w-8 items-center justify-center rounded-lg border transition-colors disabled:opacity-50 ${
                 isSelected
-                  ? 'border-[var(--th-accent)] bg-[var(--th-accent)]/12 text-[var(--th-accent)] /15'
+                  ? 'border-[var(--th-accent)] bg-[var(--th-accent)]/12 text-[var(--th-accent)]'
                   : 'border-[var(--th-border)] bg-[var(--th-surface)] text-[var(--th-text-muted)] hover:bg-black/5 hover:text-[var(--th-text)]'
               }`}
             >
@@ -312,7 +312,7 @@ export function WorkspaceModal({
                     key={ws.id}
                     className={`rounded-xl border p-3 transition-colors ${
                       isActive
-                        ? 'border-[var(--th-accent)] bg-[var(--th-accent)]/5 /10'
+                        ? 'border-[var(--th-accent)] bg-[var(--th-accent)]/5'
                         : 'border-[var(--th-border)] bg-[var(--th-surface)]'
                     }`}
                   >
@@ -373,14 +373,14 @@ export function WorkspaceModal({
                           className="min-w-0 flex-1 text-left"
                         >
                           <div className="flex items-center gap-2">
-                            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[var(--th-warning)] text-white">
+                            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[var(--th-warning)] text-[var(--th-on-warning)]">
                               <WorkspaceIcon icon={ws.icon} className="h-3.5 w-3.5" />
                             </span>
                             <span className="truncate text-sm font-semibold text-[var(--th-text)]">
                               {ws.name}
                             </span>
                             {isActive && (
-                              <span className="shrink-0 rounded-full bg-[var(--th-accent)]/15 px-2 py-0.5 text-[10px] font-semibold text-[var(--th-accent)] /20">
+                              <span className="shrink-0 rounded-full bg-[var(--th-accent)]/15 px-2 py-0.5 text-[10px] font-semibold text-[var(--th-accent)]">
                                 使用中
                               </span>
                             )}

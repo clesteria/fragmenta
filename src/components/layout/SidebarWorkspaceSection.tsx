@@ -71,7 +71,7 @@ export function SidebarWorkspaceSection({
         aria-label="ワークスペースを切り替え"
         className="flex w-full min-w-0 items-center gap-2.5 rounded-lg px-1.5 py-1 text-left transition-colors hover:bg-black/5 dark:hover:bg-[var(--th-surface)]/6"
       >
-        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--th-warning)] text-white shadow-xs">
+        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--th-warning)] text-[var(--th-on-warning)] shadow-xs">
           <WorkspaceIcon icon={activeWorkspace?.icon} className="h-4.5 w-4.5" />
         </div>
         <span className="min-w-0 flex-1 truncate text-sm font-bold tracking-tight text-[var(--th-text)]">

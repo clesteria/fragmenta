@@ -205,7 +205,7 @@ export function SidebarTagList({
       <div className="mt-2 flex min-h-0 flex-1 flex-col">
         <div className="px-2">
           {/* 未分類 */}
-          <div className="mb-1.5 border-b border-[var(--th-border)]/70 pb-1.5 /70">
+          <div className="mb-1.5 border-b border-[var(--th-border)]/70 pb-1.5">
             <button
               type="button"
               onClick={onSelectUntagged}
@@ -226,7 +226,7 @@ export function SidebarTagList({
           </div>
 
           {/* 画像有無・カラーによる絞り込み（2行構成） */}
-          <div className="mb-2.5 space-y-2 border-b border-[var(--th-border)]/70 pb-2.5 /70">
+          <div className="mb-2.5 space-y-2 border-b border-[var(--th-border)]/70 pb-2.5">
             <div className="grid grid-cols-2 gap-1.5">
               {(
                 [
@@ -264,7 +264,7 @@ export function SidebarTagList({
                         ? 'cursor-default bg-[var(--th-accent-soft)] text-[var(--th-accent-text)] '
                         : isExcluded
                           ? 'cursor-default bg-[var(--th-danger-soft)] text-[var(--th-danger-text)]'
-                          : 'bg-[var(--th-surface)]/70 text-[var(--th-text)] hover:bg-black/5 /80'
+                          : 'bg-[var(--th-surface)]/70 text-[var(--th-text)] hover:bg-black/5'
                     }`}
                   >
                     <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -361,7 +361,7 @@ export function SidebarTagList({
                 return (
                   <div key={tag.id}>
                     {showDivider && (
-                      <div className="my-1.5 border-t border-[var(--th-border)]/70 /70" />
+                      <div className="my-1.5 border-t border-[var(--th-border)]/70" />
                     )}
                     {isManagingTags && !isReadOnly ? (
                       <button

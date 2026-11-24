@@ -221,7 +221,7 @@ export function SettingsModal({
                 <div
                   role="group"
                   aria-label="カラーテーマ"
-                  className="grid grid-cols-4 gap-1.5 rounded-xl bg-black/5 p-1"
+                  className="grid grid-cols-4 gap-1.5 rounded-xl border border-[var(--th-border)] bg-[var(--th-sidebar)] p-1"
                 >
                   {THEME_OPTIONS.map(({ value, label, icon: Icon }) => {
                     const active = themePreference === value
@@ -233,8 +233,8 @@ export function SettingsModal({
                         aria-pressed={active}
                         className={`flex items-center justify-center gap-1 rounded-lg px-2 py-2 font-medium transition-colors ${
                           active
-                            ? 'bg-[var(--th-surface)] text-[var(--th-text)] shadow-2xs '
-                            : 'text-[var(--th-text-muted)] hover:text-[var(--th-text)]'
+                            ? 'bg-[var(--th-surface)] text-[var(--th-accent-text)] ring-1 ring-[var(--th-accent)]/45 shadow-2xs'
+                            : 'text-[var(--th-text-muted)] hover:text-[var(--th-text-strong)]'
                         }`}
                       >
                         <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />

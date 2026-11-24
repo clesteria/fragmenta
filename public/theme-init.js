@@ -50,6 +50,12 @@
               calcLum(palette.base0D) > 0.55 ? '#181a1f' : '#ffffff',
             )
           }
+          if (typeof palette.base0A === 'string') {
+            root.style.setProperty(
+              '--th-on-warning',
+              calcLum(palette.base0A) > 0.55 ? '#181a1f' : '#ffffff',
+            )
+          }
           return
         }
       }

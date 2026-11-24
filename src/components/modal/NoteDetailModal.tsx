@@ -878,7 +878,7 @@ export function NoteDetailModal({
                       {tagNames.map((name) => (
                         <span
                           key={name}
-                          className="inline-flex items-center gap-1 rounded-full bg-black/8 px-2.5 py-0.5 text-xs font-medium text-[var(--th-text)] dark:bg-[var(--th-surface)]/10"
+                          className="inline-flex items-center gap-1 rounded-full border border-[var(--th-border)] bg-[var(--th-subbar)] px-2.5 py-0.5 text-xs font-medium text-[var(--th-text)]"
                         >
                           {name}
                           <button
