@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { ByosConfig } from '../byos'
+import { getDefaultByosConfig, type ByosConfig } from '../byos'
 import { InMemorySnapshotStore } from '../storage/snapshotStore'
 import type { WorkspaceMeta } from '../types'
 import { collectPendingWorkspaceIds } from './useWorkspaces'
@@ -20,6 +20,7 @@ const workspaces: WorkspaceMeta[] = [
 ]
 
 const byosConfig: ByosConfig = {
+  ...getDefaultByosConfig(),
   mode: 'byos',
   provider: 'gitlab',
   gitlabUrl: 'https://gitlab.com',

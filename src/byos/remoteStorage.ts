@@ -96,6 +96,52 @@ export class RemoteConflictError extends Error {
   }
 }
 
+/**
+ * 取得したワークスペース JSON 文字列を RemotePullResult へパースする共通ヘルパー。
+ */
+export function buildRemotePullResult(
+  raw: RemotePullRawResult,
+): RemotePullResult {
+  if (raw.notModified) {
+    return {
+      notes: [],
+      tagConfigs: [],
+      revision: null,
+      etag: raw.etag,
+      notModified: true,
+    }
+  }
+
+  if (!raw.exists || !raw.content.trim()) {
+    return {
+      notes: [],
+      tagConfigs: [],
+      revision: raw.revision,
+      etag: raw.etag,
+      notModified: false,
+    }
+  }
+
+  const parsed = JSON.parse(raw.content) as unknown
+  if (Array.isArray(parsed)) {
+    return {
+      notes: parseExportedNotesJson(raw.content),
+      tagConfigs: [],
+      revision: raw.revision,
+      etag: raw.etag,
+      notModified: false,
+    }
+  }
+  const wsData = parseWorkspaceDataJson(raw.content)
+  return {
+    notes: wsData.notes,
+    tagConfigs: wsData.tag_configs,
+    revision: raw.revision,
+    etag: raw.etag,
+    notModified: false,
+  }
+}
+
 export class RemoteAuthError extends Error {
   constructor(message = '認証エラーが発生しました。再ログインしてください') {
     super(message)
@@ -270,45 +316,7 @@ export class GitLabStorageProvider implements RemoteStorageProvider {
       token,
       ifNoneMatch,
     })
-
-    if (raw.notModified) {
-      return {
-        notes: [],
-        tagConfigs: [],
-        revision: null,
-        etag: raw.etag,
-        notModified: true,
-      }
-    }
-
-    if (!raw.exists || !raw.content.trim()) {
-      return {
-        notes: [],
-        tagConfigs: [],
-        revision: raw.revision,
-        etag: raw.etag,
-        notModified: false,
-      }
-    }
-
-    const parsed = JSON.parse(raw.content) as unknown
-    if (Array.isArray(parsed)) {
-      return {
-        notes: parseExportedNotesJson(raw.content),
-        tagConfigs: [],
-        revision: raw.revision,
-        etag: raw.etag,
-        notModified: false,
-      }
-    }
-    const wsData = parseWorkspaceDataJson(raw.content)
-    return {
-      notes: wsData.notes,
-      tagConfigs: wsData.tag_configs,
-      revision: raw.revision,
-      etag: raw.etag,
-      notModified: false,
-    }
+    return buildRemotePullResult(raw)
   }
 
   async commitBatch(options: {

@@ -2,6 +2,7 @@ export {
   getByosSnapshotKey,
   getDefaultByosConfig,
   getStorageProviderMeta,
+  hasS3Credentials,
   loadByosConfig,
   saveByosConfig,
   type AuthMethod,
@@ -12,6 +13,8 @@ export {
 } from './config'
 export { createAuthClient, type ByosAuthClient } from './authClient'
 export { createRemoteStorageProvider } from './providerFactory'
+export { S3StorageProvider } from './s3Storage'
+export { sha256Hex, signS3Request, type SignS3RequestOptions } from './s3SigV4'
 export {
   clearAuthToken,
   computeCodeChallenge,

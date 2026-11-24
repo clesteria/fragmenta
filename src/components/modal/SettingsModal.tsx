@@ -18,6 +18,7 @@ import {
   getRedirectUri,
   getStorageProviderMeta,
   type ByosConfig,
+  type RemoteProviderType,
   type StorageMode,
 } from'../../byos'
 import {
@@ -86,11 +87,23 @@ export function SettingsModal({
 }: SettingsModalProps) {
   const [activeTab, setActiveTab] = useState<SettingsTab>('general')
   const [mode, setMode] = useState<StorageMode>(config.mode)
+  const [provider, setProvider] = useState<RemoteProviderType>(config.provider)
   const [gitlabUrl, setGitlabUrl] = useState(config.gitlabUrl)
   const [projectId, setProjectId] = useState(config.projectId)
   const [branch, setBranch] = useState(config.branch)
   const [filePath, setFilePath] = useState(config.filePath)
   const [clientId, setClientId] = useState(config.clientId)
+  const [s3Endpoint, setS3Endpoint] = useState(config.s3Endpoint)
+  const [s3Region, setS3Region] = useState(config.s3Region)
+  const [s3Bucket, setS3Bucket] = useState(config.s3Bucket)
+  const [s3Prefix, setS3Prefix] = useState(config.s3Prefix)
+  const [s3AccessKeyId, setS3AccessKeyId] = useState(config.s3AccessKeyId)
+  const [s3SecretAccessKey, setS3SecretAccessKey] = useState(
+    config.s3SecretAccessKey,
+  )
+  const [s3ForcePathStyle, setS3ForcePathStyle] = useState(
+    config.s3ForcePathStyle,
+  )
   const [customThemeInput, setCustomThemeInput] = useState(customThemeRaw)
   const [customThemeError, setCustomThemeError] = useState<string | null>(null)
   const [isExporting, setIsExporting] = useState(false)
@@ -141,17 +154,29 @@ export function SettingsModal({
     }
   }
 
-  const providerMeta = getStorageProviderMeta(config.provider)
+  const providerMeta = getStorageProviderMeta(provider)
+  const isSelectedProviderAuthenticated =
+    provider === config.provider && isAuthenticated
+  const hasPendingS3Keys =
+    s3AccessKeyId.trim().length > 0 && s3SecretAccessKey.trim().length > 0
   const redirectUri = getRedirectUri()
   const commitUrl = buildCommitUrl(__APP_REPO_URL__, __APP_COMMIT_HASH__)
 
   const isStorageDirty =
     mode !== config.mode ||
+    provider !== config.provider ||
     gitlabUrl !== config.gitlabUrl ||
     projectId !== config.projectId ||
     branch !== config.branch ||
     filePath !== config.filePath ||
-    clientId !== config.clientId
+    clientId !== config.clientId ||
+    s3Endpoint !== config.s3Endpoint ||
+    s3Region !== config.s3Region ||
+    s3Bucket !== config.s3Bucket ||
+    s3Prefix !== config.s3Prefix ||
+    s3AccessKeyId !== config.s3AccessKeyId ||
+    s3SecretAccessKey !== config.s3SecretAccessKey ||
+    s3ForcePathStyle !== config.s3ForcePathStyle
 
   const attemptClose = useCallback(() => {
     if (isImporting) return
@@ -176,11 +201,19 @@ export function SettingsModal({
     onSaveByosConfig({
       ...config,
       mode,
+      provider,
       gitlabUrl,
       projectId,
       branch,
       filePath,
       clientId,
+      s3Endpoint,
+      s3Region,
+      s3Bucket,
+      s3Prefix,
+      s3AccessKeyId,
+      s3SecretAccessKey,
+      s3ForcePathStyle,
     })
     onClose()
   }
@@ -541,118 +574,272 @@ export function SettingsModal({
                     }`}
                   >
                     <Cloud className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>{providerMeta.label} に保存（外部連携）</span>
+                    <span>外部ストレージ（BYOS）</span>
                   </button>
                 </div>
               </div>
 
               {mode ==='byos' && (
                 <div className="space-y-3 rounded-xl border border-[var(--th-border)] bg-[var(--th-subbar)] p-3.5">
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <div>
-                      <label className="mb-1 block font-medium text-[var(--th-text-muted)]">
-                        {providerMeta.label} の URL
-                      </label>
-                      <input
-                        type="url"
-                        value={gitlabUrl}
-                        onChange={(e) => setGitlabUrl(e.target.value)}
-                        placeholder="https://gitlab.com"
-                        className="w-full rounded-lg border border-[var(--th-border)] bg-[var(--th-surface)] px-2.5 py-1.5 text-base text-[var(--th-text)] focus:border-[var(--th-accent)] focus:outline-none md:text-xs"
-                      />
-                    </div>
-                    <div>
-                      <label className="mb-1 block font-medium text-[var(--th-text-muted)]">
-                        プロジェクト（ID または パス）
-                      </label>
-                      <input
-                        type="text"
-                        value={projectId}
-                        onChange={(e) => setProjectId(e.target.value)}
-                        placeholder="username/my-notes"
-                        className="w-full rounded-lg border border-[var(--th-border)] bg-[var(--th-surface)] px-2.5 py-1.5 text-base text-[var(--th-text)] focus:border-[var(--th-accent)] focus:outline-none md:text-xs"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <div>
-                      <label className="mb-1 block font-medium text-[var(--th-text-muted)]">
-                        ブランチ
-                      </label>
-                      <input
-                        type="text"
-                        value={branch}
-                        onChange={(e) => setBranch(e.target.value)}
-                        placeholder="main"
-                        className="w-full rounded-lg border border-[var(--th-border)] bg-[var(--th-surface)] px-2.5 py-1.5 text-base text-[var(--th-text)] focus:border-[var(--th-accent)] focus:outline-none md:text-xs"
-                      />
-                    </div>
-                    <div>
-                      <label className="mb-1 block font-medium text-[var(--th-text-muted)]">
-                        保存ファイル名
-                      </label>
-                      <input
-                        type="text"
-                        value={filePath}
-                        onChange={(e) => setFilePath(e.target.value)}
-                        placeholder="notes.json"
-                        className="w-full rounded-lg border border-[var(--th-border)] bg-[var(--th-surface)] px-2.5 py-1.5 text-base text-[var(--th-text)] focus:border-[var(--th-accent)] focus:outline-none md:text-xs"
-                      />
-                    </div>
-                  </div>
-
                   <div>
-                    <label className="mb-1 block font-medium text-[var(--th-text-muted)]">
-                      アプリ連携用 Client ID（編集する場合のみ）
+                    <label className="mb-1.5 block font-medium text-[var(--th-text-muted)]">
+                      プロバイダ
                     </label>
-                    <input
-                      type="text"
-                      value={clientId}
-                      onChange={(e) => setClientId(e.target.value)}
-                      placeholder={`${providerMeta.label} で発行した Client ID`}
-                      className="w-full rounded-lg border border-[var(--th-border)] bg-[var(--th-surface)] px-2.5 py-1.5 text-base text-[var(--th-text)] focus:border-[var(--th-accent)] focus:outline-none md:text-xs"
-                    />
-                    <p className="mt-1 text-[11px] text-[var(--th-text-muted)]">
-                      コールバック URL: <code className="select-all">{redirectUri}</code>
-                    </p>
+                    <div className="grid grid-cols-2 gap-2">
+                      {(
+                        [
+                          { id: 'gitlab', label: 'GitLab' },
+                          { id: 's3', label: 'S3 互換 (R2 / S3 / MinIO)' },
+                        ] as const
+                      ).map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => setProvider(opt.id)}
+                          className={`rounded-lg border px-2.5 py-1.5 text-center font-medium transition-colors ${
+                            provider === opt.id
+                              ? 'border-[var(--th-accent)] bg-[var(--th-accent-soft)] text-[var(--th-accent-text)]'
+                              : 'border-[var(--th-border)] bg-[var(--th-surface)] text-[var(--th-text-muted)] hover:bg-black/4'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
                   </div>
 
-                  <div className="flex items-center justify-between border-t border-[var(--th-border)] pt-2.5">
-                    <span className="text-[11px] text-[var(--th-text-muted)]">
-                      ログイン状態: {isAuthenticated ? 'ログイン済み（編集可能）' : '未ログイン（閲覧のみ）'}
-                    </span>
-                    {isAuthenticated ? (
-                      <button
-                        type="button"
-                        onClick={onLogout}
-                        className="rounded-md border border-[var(--th-danger-border)] px-2.5 py-1 font-medium text-[var(--th-danger-text)] hover:bg-[var(--th-danger-soft)]"
-                      >
-                        ログアウト
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        disabled={!clientId.trim()}
-                        onClick={() => {
-                          onSaveByosConfig({
-                            ...config,
-                            mode,
-                            gitlabUrl,
-                            projectId,
-                            branch,
-                            filePath,
-                            clientId,
-                          })
-                          onLogin()
-                        }}
-                        className="inline-flex items-center gap-1 rounded-md bg-[var(--th-accent)] px-2.5 py-1 font-semibold text-[var(--th-on-accent)] hover:bg-[var(--th-accent-hover)] disabled:opacity-45"
-                      >
-                        <KeyRound className="h-3 w-3" aria-hidden="true" />
-                        <span>{providerMeta.label} でログイン</span>
-                      </button>
-                    )}
-                  </div>
+                  {provider === 'gitlab' ? (
+                    <>
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <div>
+                          <label className="mb-1 block font-medium text-[var(--th-text-muted)]">
+                            {providerMeta.label} の URL
+                          </label>
+                          <input
+                            type="url"
+                            value={gitlabUrl}
+                            onChange={(e) => setGitlabUrl(e.target.value)}
+                            placeholder="https://gitlab.com"
+                            className="w-full rounded-lg border border-[var(--th-border)] bg-[var(--th-surface)] px-2.5 py-1.5 text-base text-[var(--th-text)] focus:border-[var(--th-accent)] focus:outline-none md:text-xs"
+                          />
+                        </div>
+                        <div>
+                          <label className="mb-1 block font-medium text-[var(--th-text-muted)]">
+                            プロジェクト（ID または パス）
+                          </label>
+                          <input
+                            type="text"
+                            value={projectId}
+                            onChange={(e) => setProjectId(e.target.value)}
+                            placeholder="username/my-notes"
+                            className="w-full rounded-lg border border-[var(--th-border)] bg-[var(--th-surface)] px-2.5 py-1.5 text-base text-[var(--th-text)] focus:border-[var(--th-accent)] focus:outline-none md:text-xs"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <div>
+                          <label className="mb-1 block font-medium text-[var(--th-text-muted)]">
+                            ブランチ
+                          </label>
+                          <input
+                            type="text"
+                            value={branch}
+                            onChange={(e) => setBranch(e.target.value)}
+                            placeholder="main"
+                            className="w-full rounded-lg border border-[var(--th-border)] bg-[var(--th-surface)] px-2.5 py-1.5 text-base text-[var(--th-text)] focus:border-[var(--th-accent)] focus:outline-none md:text-xs"
+                          />
+                        </div>
+                        <div>
+                          <label className="mb-1 block font-medium text-[var(--th-text-muted)]">
+                            保存ファイル名
+                          </label>
+                          <input
+                            type="text"
+                            value={filePath}
+                            onChange={(e) => setFilePath(e.target.value)}
+                            placeholder="notes.json"
+                            className="w-full rounded-lg border border-[var(--th-border)] bg-[var(--th-surface)] px-2.5 py-1.5 text-base text-[var(--th-text)] focus:border-[var(--th-accent)] focus:outline-none md:text-xs"
+                          />
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="mb-1 block font-medium text-[var(--th-text-muted)]">
+                          アプリ連携用 Client ID（編集する場合のみ）
+                        </label>
+                        <input
+                          type="text"
+                          value={clientId}
+                          onChange={(e) => setClientId(e.target.value)}
+                          placeholder={`${providerMeta.label} で発行した Client ID`}
+                          className="w-full rounded-lg border border-[var(--th-border)] bg-[var(--th-surface)] px-2.5 py-1.5 text-base text-[var(--th-text)] focus:border-[var(--th-accent)] focus:outline-none md:text-xs"
+                        />
+                        <p className="mt-1 text-[11px] text-[var(--th-text-muted)]">
+                          コールバック URL: <code className="select-all">{redirectUri}</code>
+                        </p>
+                      </div>
+
+                      <div className="flex items-center justify-between border-t border-[var(--th-border)] pt-2.5">
+                        <span className="text-[11px] text-[var(--th-text-muted)]">
+                          ログイン状態: {isSelectedProviderAuthenticated ? 'ログイン済み（編集可能）' : '未ログイン（閲覧のみ）'}
+                        </span>
+                        {isSelectedProviderAuthenticated ? (
+                          <button
+                            type="button"
+                            onClick={onLogout}
+                            className="rounded-md border border-[var(--th-danger-border)] px-2.5 py-1 font-medium text-[var(--th-danger-text)] hover:bg-[var(--th-danger-soft)]"
+                          >
+                            ログアウト
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={!clientId.trim()}
+                            onClick={() => {
+                              onSaveByosConfig({
+                                ...config,
+                                mode,
+                                provider,
+                                gitlabUrl,
+                                projectId,
+                                branch,
+                                filePath,
+                                clientId,
+                              })
+                              onLogin()
+                            }}
+                            className="inline-flex items-center gap-1 rounded-md bg-[var(--th-accent)] px-2.5 py-1 font-semibold text-[var(--th-on-accent)] hover:bg-[var(--th-accent-hover)] disabled:opacity-45"
+                          >
+                            <KeyRound className="h-3 w-3" aria-hidden="true" />
+                            <span>{providerMeta.label} でログイン</span>
+                          </button>
+                        )}
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <div>
+                          <label className="mb-1 block font-medium text-[var(--th-text-muted)]">
+                            Endpoint URL
+                          </label>
+                          <input
+                            type="url"
+                            value={s3Endpoint}
+                            onChange={(e) => setS3Endpoint(e.target.value)}
+                            placeholder="https://<account>.r2.cloudflarestorage.com"
+                            className="w-full rounded-lg border border-[var(--th-border)] bg-[var(--th-surface)] px-2.5 py-1.5 text-base text-[var(--th-text)] focus:border-[var(--th-accent)] focus:outline-none md:text-xs"
+                          />
+                        </div>
+                        <div>
+                          <label className="mb-1 block font-medium text-[var(--th-text-muted)]">
+                            Region
+                          </label>
+                          <input
+                            type="text"
+                            value={s3Region}
+                            onChange={(e) => setS3Region(e.target.value)}
+                            placeholder="auto / ap-northeast-1"
+                            className="w-full rounded-lg border border-[var(--th-border)] bg-[var(--th-surface)] px-2.5 py-1.5 text-base text-[var(--th-text)] focus:border-[var(--th-accent)] focus:outline-none md:text-xs"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <div>
+                          <label className="mb-1 block font-medium text-[var(--th-text-muted)]">
+                            Bucket 名
+                          </label>
+                          <input
+                            type="text"
+                            value={s3Bucket}
+                            onChange={(e) => setS3Bucket(e.target.value)}
+                            placeholder="my-fragmenta-bucket"
+                            className="w-full rounded-lg border border-[var(--th-border)] bg-[var(--th-surface)] px-2.5 py-1.5 text-base text-[var(--th-text)] focus:border-[var(--th-accent)] focus:outline-none md:text-xs"
+                          />
+                        </div>
+                        <div>
+                          <label className="mb-1 block font-medium text-[var(--th-text-muted)]">
+                            キープレフィックス（任意）
+                          </label>
+                          <input
+                            type="text"
+                            value={s3Prefix}
+                            onChange={(e) => setS3Prefix(e.target.value)}
+                            placeholder="fragmenta"
+                            className="w-full rounded-lg border border-[var(--th-border)] bg-[var(--th-surface)] px-2.5 py-1.5 text-base text-[var(--th-text)] focus:border-[var(--th-accent)] focus:outline-none md:text-xs"
+                          />
+                        </div>
+                      </div>
+
+                      <label className="flex cursor-pointer items-center gap-2 text-[11px] text-[var(--th-text-muted)]">
+                        <input
+                          type="checkbox"
+                          checked={s3ForcePathStyle}
+                          onChange={(e) => setS3ForcePathStyle(e.target.checked)}
+                          className="rounded border-[var(--th-border)]"
+                        />
+                        <span>Path-Style URL を使用（R2 / MinIO 等で推奨）</span>
+                      </label>
+
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <div>
+                          <label className="mb-1 block font-medium text-[var(--th-text-muted)]">
+                            Access Key ID（編集時のみ）
+                          </label>
+                          <input
+                            type="text"
+                            value={s3AccessKeyId}
+                            onChange={(e) => setS3AccessKeyId(e.target.value)}
+                            placeholder="未入力時は公開閲覧モード"
+                            className="w-full rounded-lg border border-[var(--th-border)] bg-[var(--th-surface)] px-2.5 py-1.5 text-base text-[var(--th-text)] focus:border-[var(--th-accent)] focus:outline-none md:text-xs"
+                          />
+                        </div>
+                        <div>
+                          <label className="mb-1 block font-medium text-[var(--th-text-muted)]">
+                            Secret Access Key（編集時のみ）
+                          </label>
+                          <input
+                            type="password"
+                            value={s3SecretAccessKey}
+                            onChange={(e) => setS3SecretAccessKey(e.target.value)}
+                            placeholder="••••••••"
+                            className="w-full rounded-lg border border-[var(--th-border)] bg-[var(--th-surface)] px-2.5 py-1.5 text-base text-[var(--th-text)] focus:border-[var(--th-accent)] focus:outline-none md:text-xs"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="rounded-lg border border-[var(--th-border)] bg-[var(--th-surface)]/70 p-2.5 text-[11px] leading-relaxed text-[var(--th-text-muted)]">
+                        <p>
+                          ※ バケット側で CORS（<code>GET, PUT, DELETE, HEAD</code>、ヘッダ <code>Authorization, Content-Type, If-Match, If-None-Match, x-amz-*</code>、公開ヘッダ <code>ETag</code>）の設定が必要。
+                        </p>
+                        <p className="mt-1">
+                          ※ キーはブラウザ内に保持されるため、対象バケット／プレフィックスのみに絞った最小権限ポリシーの発行を推奨する。
+                        </p>
+                      </div>
+
+                      <div className="flex items-center justify-between border-t border-[var(--th-border)] pt-2.5">
+                        <span className="text-[11px] text-[var(--th-text-muted)]">
+                          認証状態:{' '}
+                          {isSelectedProviderAuthenticated
+                            ? 'キー設定済み（編集可能）'
+                            : hasPendingS3Keys
+                              ? '未保存（確定すると編集可能）'
+                              : '未設定（公開閲覧のみ）'}
+                        </span>
+                        {isSelectedProviderAuthenticated && (
+                          <button
+                            type="button"
+                            onClick={onLogout}
+                            className="rounded-md border border-[var(--th-danger-border)] px-2.5 py-1 font-medium text-[var(--th-danger-text)] hover:bg-[var(--th-danger-soft)]"
+                          >
+                            キーを削除
+                          </button>
+                        )}
+                      </div>
+                    </>
+                  )}
                 </div>
               )}
             </form>

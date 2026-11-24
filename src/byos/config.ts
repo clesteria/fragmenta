@@ -1,6 +1,6 @@
 export type StorageMode = 'local' | 'byos'
-export type RemoteProviderType = 'gitlab'
-export type AuthMethod = 'oauth_pkce' | 'pat'
+export type RemoteProviderType = 'gitlab' | 's3'
+export type AuthMethod = 'oauth_pkce' | 'pat' | 'sigv4'
 
 export interface StorageProviderMeta {
   id: RemoteProviderType
@@ -15,6 +15,12 @@ const STORAGE_PROVIDER_METAS: Record<RemoteProviderType, StorageProviderMeta> = 
     label: 'GitLab',
     authMethod: 'oauth_pkce',
     requiresClientId: true,
+  },
+  s3: {
+    id: 's3',
+    label: 'S3 互換',
+    authMethod: 'sigv4',
+    requiresClientId: false,
   },
 }
 
@@ -41,20 +47,46 @@ export interface ByosConfig {
   filePath: string
   /** OAuth Application の Client ID（PKCE 用） */
   clientId: string
+  /** S3 互換ストレージのエンドポイント URL */
+  s3Endpoint: string
+  /** S3 リージョン（R2 等は 'auto'） */
+  s3Region: string
+  /** S3 バケット名 */
+  s3Bucket: string
+  /** S3 オブジェクトキーのプレフィックス（任意） */
+  s3Prefix: string
+  /** S3 アクセスキー ID */
+  s3AccessKeyId: string
+  /** S3 シークレットアクセスキー */
+  s3SecretAccessKey: string
+  /** S3 Path-Style URL を使用するか（R2 / MinIO 等向け、既定 true） */
+  s3ForcePathStyle: boolean
 }
 
 const BYOS_CONFIG_STORAGE_KEY = 'fragmenta_byos_config_v1'
 
+function normalizePrefix(prefix: string): string {
+  return prefix.trim().replace(/^\/+|\/+$/g, '')
+}
+
 export function getDefaultByosConfig(): ByosConfig {
   const envMode = import.meta.env.VITE_BYOS_MODE
+  const envProvider = import.meta.env.VITE_BYOS_PROVIDER
   return {
     mode: envMode === 'byos' ? 'byos' : 'local',
-    provider: 'gitlab',
+    provider: envProvider === 's3' ? 's3' : 'gitlab',
     gitlabUrl: import.meta.env.VITE_BYOS_GITLAB_URL || 'https://gitlab.com',
     projectId: import.meta.env.VITE_BYOS_PROJECT_ID || '',
     branch: import.meta.env.VITE_BYOS_BRANCH || 'main',
     filePath: import.meta.env.VITE_BYOS_FILE_PATH || 'notes.json',
     clientId: import.meta.env.VITE_BYOS_CLIENT_ID || '',
+    s3Endpoint: import.meta.env.VITE_BYOS_S3_ENDPOINT || '',
+    s3Region: import.meta.env.VITE_BYOS_S3_REGION || 'auto',
+    s3Bucket: import.meta.env.VITE_BYOS_S3_BUCKET || '',
+    s3Prefix: normalizePrefix(import.meta.env.VITE_BYOS_S3_PREFIX || ''),
+    s3AccessKeyId: '',
+    s3SecretAccessKey: '',
+    s3ForcePathStyle: import.meta.env.VITE_BYOS_S3_FORCE_PATH_STYLE !== 'false',
   }
 }
 
@@ -69,12 +101,25 @@ export function loadByosConfig(): ByosConfig {
         parsed.mode === 'byos' || parsed.mode === 'local'
           ? parsed.mode
           : defaults.mode,
-      provider: parsed.provider === 'gitlab' ? parsed.provider : defaults.provider,
+      provider:
+        parsed.provider === 'gitlab' || parsed.provider === 's3'
+          ? parsed.provider
+          : defaults.provider,
       gitlabUrl: (parsed.gitlabUrl ?? defaults.gitlabUrl).replace(/\/+$/, ''),
       projectId: parsed.projectId ?? defaults.projectId,
       branch: parsed.branch ?? defaults.branch,
       filePath: parsed.filePath ?? defaults.filePath,
       clientId: parsed.clientId ?? defaults.clientId,
+      s3Endpoint: (parsed.s3Endpoint ?? defaults.s3Endpoint).replace(/\/+$/, ''),
+      s3Region: parsed.s3Region ?? defaults.s3Region,
+      s3Bucket: parsed.s3Bucket ?? defaults.s3Bucket,
+      s3Prefix: normalizePrefix(parsed.s3Prefix ?? defaults.s3Prefix),
+      s3AccessKeyId: parsed.s3AccessKeyId ?? defaults.s3AccessKeyId,
+      s3SecretAccessKey: parsed.s3SecretAccessKey ?? defaults.s3SecretAccessKey,
+      s3ForcePathStyle:
+        typeof parsed.s3ForcePathStyle === 'boolean'
+          ? parsed.s3ForcePathStyle
+          : defaults.s3ForcePathStyle,
     }
   } catch {
     return defaults
@@ -84,12 +129,20 @@ export function loadByosConfig(): ByosConfig {
 export function saveByosConfig(config: ByosConfig): ByosConfig {
   const normalized: ByosConfig = {
     ...config,
-    provider: config.provider ?? 'gitlab',
-    gitlabUrl: config.gitlabUrl.trim().replace(/\/+$/, '') || 'https://gitlab.com',
+    provider: config.provider === 's3' ? 's3' : 'gitlab',
+    gitlabUrl:
+      config.gitlabUrl.trim().replace(/\/+$/, '') || 'https://gitlab.com',
     projectId: config.projectId.trim(),
     branch: config.branch.trim() || 'main',
     filePath: config.filePath.trim().replace(/^\/+/, '') || 'notes.json',
     clientId: config.clientId.trim(),
+    s3Endpoint: config.s3Endpoint.trim().replace(/\/+$/, ''),
+    s3Region: config.s3Region.trim() || 'auto',
+    s3Bucket: config.s3Bucket.trim(),
+    s3Prefix: normalizePrefix(config.s3Prefix),
+    s3AccessKeyId: config.s3AccessKeyId.trim(),
+    s3SecretAccessKey: config.s3SecretAccessKey.trim(),
+    s3ForcePathStyle: config.s3ForcePathStyle,
   }
   try {
     localStorage.setItem(BYOS_CONFIG_STORAGE_KEY, JSON.stringify(normalized))
@@ -99,10 +152,20 @@ export function saveByosConfig(config: ByosConfig): ByosConfig {
   return normalized
 }
 
+export function hasS3Credentials(config: ByosConfig): boolean {
+  return (
+    config.s3AccessKeyId.trim().length > 0 &&
+    config.s3SecretAccessKey.trim().length > 0
+  )
+}
+
 export function getByosSnapshotKey(
   config: ByosConfig,
   filePathOverride?: string,
 ): string {
   const path = filePathOverride ?? config.filePath
+  if (config.provider === 's3') {
+    return `s3:${config.s3Endpoint}:${config.s3Bucket}:${config.s3Prefix}:${path}`
+  }
   return `${config.provider}:${config.gitlabUrl}:${config.projectId}:${config.branch}:${path}`
 }

@@ -1,8 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createAuthClient } from './authClient'
 import {
   getByosSnapshotKey,
+  getDefaultByosConfig,
   getStorageProviderMeta,
   loadByosConfig,
+  saveByosConfig,
 } from './config'
 import { createRemoteStorageProvider } from './providerFactory'
 
@@ -51,5 +54,35 @@ describe('byos config & providerFactory', () => {
     const provider = createRemoteStorageProvider(loaded)
     expect(provider.providerType).toBe('gitlab')
     expect(getStorageProviderMeta(loaded.provider).label).toBe('GitLab')
+  })
+
+  it('S3 互換設定の正規化・スナップショットキー・認証セッションが動作する', () => {
+    const saved = saveByosConfig({
+      ...getDefaultByosConfig(),
+      mode: 'byos',
+      provider: 's3',
+      s3Endpoint: 'https://example.r2.cloudflarestorage.com/',
+      s3Region: 'auto',
+      s3Bucket: 'my-bucket',
+      s3Prefix: '/fragmenta/',
+      s3AccessKeyId: 'AKIAEXAMPLE',
+      s3SecretAccessKey: 'secret-example',
+    })
+
+    expect(saved.s3Endpoint).toBe('https://example.r2.cloudflarestorage.com')
+    expect(saved.s3Prefix).toBe('fragmenta')
+    expect(getByosSnapshotKey(saved, 'data/ws-1.json')).toBe(
+      's3:https://example.r2.cloudflarestorage.com:my-bucket:fragmenta:data/ws-1.json',
+    )
+
+    const provider = createRemoteStorageProvider(saved)
+    expect(provider.providerType).toBe('s3')
+
+    const authClient = createAuthClient('s3')
+    expect(authClient.method).toBe('sigv4')
+    expect(authClient.loadSession()?.access_token).toBe('s3-sigv4')
+
+    authClient.clearSession()
+    expect(authClient.loadSession()).toBeNull()
   })
 })

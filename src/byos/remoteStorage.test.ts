@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { ByosConfig } from './config'
+import { getDefaultByosConfig, type ByosConfig } from './config'
 import {
   GitLabStorageProvider,
   RemoteConflictError,
@@ -8,6 +8,7 @@ import {
 } from './remoteStorage'
 
 const baseConfig: ByosConfig = {
+  ...getDefaultByosConfig(),
   mode: 'byos',
   provider: 'gitlab',
   gitlabUrl: 'https://gitlab.com',

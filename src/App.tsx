@@ -503,17 +503,23 @@ export function App() {
     }
   }, [isReadOnly])
 
-  // BYOS モード有効時の軽量定期ポーリング（If-None-Match、未同期変更・オフライン時はスキップ）
+  const isAnyModalOpen =
+    modalState !== null ||
+    isByosSettingsOpen ||
+    isWorkspaceModalOpen ||
+    sortModalGroup !== null ||
+    lightboxImageId !== null
+
+  // BYOS モード有効時の軽量定期ポーリング（If-None-Match、未同期変更・オフライン・モーダル表示時はスキップ）
   useEffect(() => {
-    if (!isByos || hasPendingChanges) return
+    if (!isByos || hasPendingChanges || isAnyModalOpen) return
     const timer = window.setInterval(() => {
       if (document.visibilityState !=='visible') return
       if (typeof navigator !=='undefined' && !navigator.onLine) return
-      if (modalState !== null) return
       void syncFromRemote(false, { silent: true })
     }, POLLING_INTERVAL_MS)
     return () => window.clearInterval(timer)
-  }, [isByos, hasPendingChanges, modalState, syncFromRemote])
+  }, [isByos, hasPendingChanges, isAnyModalOpen, syncFromRemote])
 
   // 未同期変更がある状態でページを離脱しようとした場合の警告
   useEffect(() => {
@@ -723,23 +729,34 @@ export function App() {
   const handleSaveByosConfig = (nextConfig: ByosConfig) => {
     const saved = saveByosConfig(nextConfig)
     setByosConfig(saved)
+    setAuthToken(createAuthClient(saved.provider).loadSession())
     setModalState(null)
   }
 
   const handleLogin = () => {
-    if (providerMeta.requiresClientId && !byosConfig.clientId) {
+    const latestConfig = loadByosConfig()
+    const latestMeta = getStorageProviderMeta(latestConfig.provider)
+    if (
+      latestMeta.authMethod === 'sigv4' ||
+      (latestMeta.requiresClientId && !latestConfig.clientId)
+    ) {
       setIsByosSettingsOpen(true)
       return
     }
-    void authClient.startLogin(byosConfig).catch((e) => {
-      setAuthError(
-        e instanceof Error ? e.message : 'ログインの開始に失敗しました',
-      )
-    })
+    void createAuthClient(latestConfig.provider)
+      .startLogin(latestConfig)
+      .catch((e) => {
+        setAuthError(
+          e instanceof Error ? e.message : 'ログインの開始に失敗しました',
+        )
+      })
   }
 
   const handleLogout = () => {
     authClient.clearSession()
+    if (byosConfig.provider === 's3') {
+      setByosConfig(loadByosConfig())
+    }
     setAuthToken(null)
     setModalState(null)
   }
