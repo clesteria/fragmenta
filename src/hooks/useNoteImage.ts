@@ -20,7 +20,11 @@ export function useNoteImage(
 
     void loadBlob(imageId)
       .then((blob) => {
-        if (cancelled || !blob) return
+        if (cancelled) return
+        if (!blob) {
+          setObjectUrl(null)
+          return
+        }
         createdUrl = URL.createObjectURL(blob)
         setObjectUrl(createdUrl)
       })

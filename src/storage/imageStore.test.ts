@@ -140,4 +140,53 @@ describe('IndexedDbImageStore', () => {
     expect(await store.get('legacy-img')).toBeNull()
     expect(await store.get('new-img')).not.toBeNull()
   })
+
+  it('ArrayBuffer 形式で保存・mimeType 復元し、旧 blob 形式も書き戻さず読み出せる', async () => {
+    const store = new IndexedDbImageStore()
+    await store.save('buf-img', new Blob(['hello-webp'], { type: 'image/webp' }))
+
+    const loadedBuf = await store.get('buf-img')
+    expect(loadedBuf).not.toBeNull()
+    expect(loadedBuf!.type).toBe('image/webp')
+    expect(await loadedBuf!.text()).toBe('hello-webp')
+
+    // 旧形式レコードを直接投入し、get() 後も buffer 化・書き戻しされずそのまま読み出せることを確認
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const req = indexedDB.open('fragmenta_images_v1', 1)
+      req.onsuccess = () => resolve(req.result)
+      req.onerror = () => reject(req.error)
+    })
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction('images', 'readwrite')
+      tx.objectStore('images').put({
+        id: 'old-blob-img',
+        blob: new Blob(['legacy-data'], { type: 'image/png' }),
+        updatedAt: '2026-01-01T00:00:00.000Z',
+      })
+      tx.oncomplete = () => resolve()
+      tx.onerror = () => reject(tx.error)
+    })
+    db.close()
+
+    const loadedLegacy = await store.get('old-blob-img')
+    expect(loadedLegacy).not.toBeNull()
+    expect(await loadedLegacy!.text()).toBe('legacy-data')
+
+    // 保存形式自体が buffer に書き換わっていない（store.put していない）ことを確認
+    const dbAfter = await new Promise<IDBDatabase>((resolve, reject) => {
+      const req = indexedDB.open('fragmenta_images_v1', 1)
+      req.onsuccess = () => resolve(req.result)
+      req.onerror = () => reject(req.error)
+    })
+    const rawRecord = await new Promise<Record<string, unknown>>((resolve, reject) => {
+      const tx = dbAfter.transaction('images', 'readonly')
+      const req = tx.objectStore('images').get('old-blob-img')
+      req.onsuccess = () => resolve(req.result as Record<string, unknown>)
+      req.onerror = () => reject(req.error)
+    })
+    dbAfter.close()
+
+    expect(rawRecord.lastAccessedAt).toBeUndefined()
+    expect(rawRecord.buffer).toBeUndefined()
+  })
 })
