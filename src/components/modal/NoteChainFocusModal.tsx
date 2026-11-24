@@ -234,7 +234,7 @@ export function NoteChainFocusModal({
             ? 'この付箋へフォーカスを移動（上流）'
             : 'この付箋へフォーカスを移動（下流）'
         }
-        className={`relative z-10 flex w-44 flex-col gap-1 rounded-sm border p-2.5 text-left shadow-md transition-all hover:-translate-y-0.5 hover:shadow-lg sm:w-52 ${getNoteColorClass(
+        className={`relative z-10 flex w-44 flex-col gap-1 rounded-sm border p-2.5 text-left shadow-md transition-all hover:shadow-lg hover:ring-1 hover:ring-[#4078f2]/70 hover:brightness-[0.98] sm:w-52 dark:hover:ring-[#61afef]/70 dark:hover:brightness-110 ${getNoteColorClass(
           target.color,
         )}`}
       >
@@ -318,6 +318,7 @@ export function NoteChainFocusModal({
               onImageClick={onImageClick}
               isReadOnly={isReadOnly}
               linkedCount={0}
+              disableHoverLift
             />
           </div>
 
@@ -433,6 +434,7 @@ export function NoteChainFocusModal({
                   onImageClick={onImageClick}
                   isReadOnly={isReadOnly}
                   linkedCount={0}
+                  disableHoverLift
                 />
               </div>
 

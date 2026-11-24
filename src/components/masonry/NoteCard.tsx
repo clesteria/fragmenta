@@ -21,6 +21,8 @@ interface NoteCardProps {
   isSelected?: boolean
   /** このヘッドから連結している後続ノートの件数 */
   linkedCount?: number
+  /** フォーカスビュー等、ホバー時の浮き上がり移動・ポインターを抑止するか */
+  disableHoverLift?: boolean
 }
 
 const EMPTY_IMAGE_LOADER = async () => null
@@ -37,6 +39,7 @@ export function NoteCard({
   isSelectionMode = false,
   isSelected = false,
   linkedCount = 0,
+  disableHoverLift = false,
 }: NoteCardProps) {
   const imageUrl = useNoteImage(
     note.image_id,
@@ -101,7 +104,7 @@ export function NoteCard({
       className={`group relative rounded-sm border p-2.5 shadow-xs transition-all ${
         isMenuOpen ? 'z-30' : 'z-10'
       } ${
-        isReadOnly
+        isReadOnly || disableHoverLift
           ? ''
           : 'cursor-pointer hover:-translate-y-0.5 hover:shadow-md'
       } ${getNoteColorClass(note.color)} ${

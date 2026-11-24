@@ -38,7 +38,7 @@ export function NoteRelatedSection({
                     e.stopPropagation()
                     onSelectNote(rel)
                   }}
-                  className={`flex flex-col items-stretch justify-start rounded-sm border p-2.5 text-left shadow-lg transition-all hover:-translate-y-0.5 hover:shadow-xl ${getNoteColorClass(
+                  className={`flex flex-col items-stretch justify-start rounded-sm border p-2.5 text-left shadow-lg transition-all hover:shadow-xl hover:ring-1 hover:ring-[#4078f2]/70 hover:brightness-[0.98] dark:hover:ring-[#61afef]/70 dark:hover:brightness-110 ${getNoteColorClass(
                     rel.color,
                   )}`}
                 >
