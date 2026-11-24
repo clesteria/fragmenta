@@ -1,5 +1,10 @@
 export { buildCommitUrl, normalizeRepositoryUrl } from './buildInfo'
-export { extractTagFacets, filterNotes, type FilterNotesOptions } from './facet'
+export {
+  extractTagFacets,
+  filterNotes,
+  type FilterNotesOptions,
+  type MediaFilter,
+} from './facet'
 export {
   buildNoteChains,
   deduplicateIds,
@@ -53,3 +58,12 @@ export {
   type ImportedData,
   type ImportedWorkspaceBundle,
 } from './importData'
+export {
+  BASE16_KEYS,
+  getContrastForeground,
+  getHexLuminance,
+  isDarkHex,
+  parseBase16Scheme,
+  type Base16Key,
+  type Base16Palette,
+} from './theme'

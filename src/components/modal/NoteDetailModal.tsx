@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from'react'
 import {
   AlertTriangle,
   Check,
@@ -7,17 +7,17 @@ import {
   Tag as TagIcon,
   Trash2,
   X,
-} from 'lucide-react'
+} from'lucide-react'
 import {
   countNoteChars,
   getExcludedNextNoteIds,
   getNoteSummary,
   processImageToWebp,
   sliceNoteChars,
-} from '../../domain'
-import { useNoteImage } from '../../hooks'
-import type { TransactionResult } from '../../repositories'
-import type { ImageStore } from '../../storage/imageStore'
+} from'../../domain'
+import { useNoteImage } from'../../hooks'
+import type { TransactionResult } from'../../repositories'
+import type { ImageStore } from'../../storage/imageStore'
 import {
   MAX_NOTE_CONTENT_LENGTH,
   type CreateNoteInput,
@@ -25,21 +25,21 @@ import {
   type NoteColor,
   type Tag,
   type UpdateNoteInput,
-} from '../../types'
-import { NOTE_COLORS, getNoteColorClass } from '../noteColors'
-import { ConfirmDialog } from './ConfirmDialog'
-import { NoteImageSection } from './NoteImageSection'
-import { NoteLinksSection } from './NoteLinksSection'
+} from'../../types'
+import { NOTE_COLORS, getNoteColorClass } from'../noteColors'
+import { ConfirmDialog } from'./ConfirmDialog'
+import { NoteImageSection } from'./NoteImageSection'
+import { NoteLinksSection } from'./NoteLinksSection'
 
 type PendingAction =
-  | { type: 'create' }
-  | { type: 'save' }
-  | { type: 'delete' }
+  | { type:'create' }
+  | { type:'save' }
+  | { type:'delete' }
 
 type DiscardAction =
-  | { type: 'close' }
-  | { type: 'select'; note: Note }
-  | { type: 'createNext'; parentNote: Note }
+  | { type:'close' }
+  | { type:'select'; note: Note }
+  | { type:'createNext'; parentNote: Note }
 
 interface ConflictState {
   remoteNotes: Note[]
@@ -226,12 +226,19 @@ export function NoteDetailModal({
     tagNames,
   ])
 
+  const canSubmit = isCreateMode
+    ? !isSaving &&
+      !isOverLimit &&
+      isDirty &&
+      (content.trim().length > 0 || imageId !== null)
+    : !isSaving && !isOverLimit && isDirty
+
   const runPendingAction = useCallback(
     async (action: PendingAction, forceOverwrite = false) => {
       setTxError(null)
       setConflictState(null)
 
-      if (action.type === 'create') {
+      if (action.type ==='create') {
         const trimmed = content.trim()
         if (!trimmed && !imageId) {
           onClose()
@@ -239,7 +246,7 @@ export function NoteDetailModal({
         }
         if (countNoteChars(trimmed) > MAX_NOTE_CONTENT_LENGTH) {
           setTxError(
-            `本文は ${MAX_NOTE_CONTENT_LENGTH} 文字以内で入力してください`,
+          `本文は ${MAX_NOTE_CONTENT_LENGTH} 文字以内で入力してください`,
           )
           return
         }
@@ -259,7 +266,7 @@ export function NoteDetailModal({
               })
             : await onCommitCreate(input, baseRevision, { forceOverwrite })
 
-          if (result.status === 'conflict') {
+          if (result.status ==='conflict') {
             setConflictState({
               remoteNotes: result.remoteNotes,
               remoteTags: result.remoteTags,
@@ -279,14 +286,14 @@ export function NoteDetailModal({
         return
       }
 
-      if (action.type === 'delete') {
+      if (action.type ==='delete') {
         if (!note) return
         setIsSaving(true)
         try {
           const result = await onCommitDelete(note.id, baseRevision, {
             forceOverwrite,
           })
-          if (result.status === 'conflict') {
+          if (result.status ==='conflict') {
             setConflictState({
               remoteNotes: result.remoteNotes,
               remoteTags: result.remoteTags,
@@ -310,7 +317,7 @@ export function NoteDetailModal({
       if (note && isDirty) {
         if (countNoteChars(content) > MAX_NOTE_CONTENT_LENGTH) {
           setTxError(
-            `本文は ${MAX_NOTE_CONTENT_LENGTH} 文字以内で入力してください`,
+          `本文は ${MAX_NOTE_CONTENT_LENGTH} 文字以内で入力してください`,
           )
           return
         }
@@ -329,7 +336,7 @@ export function NoteDetailModal({
             baseRevision,
             { forceOverwrite },
           )
-          if (result.status === 'conflict') {
+          if (result.status ==='conflict') {
             setConflictState({
               remoteNotes: result.remoteNotes,
               remoteTags: result.remoteTags,
@@ -371,11 +378,11 @@ export function NoteDetailModal({
 
   const executeDiscardAction = useCallback(
     (action: DiscardAction) => {
-      if (action.type === 'close') {
+      if (action.type ==='close') {
         onClose()
-      } else if (action.type === 'select') {
+      } else if (action.type ==='select') {
         onSelectNote(action.note)
-      } else if (action.type === 'createNext') {
+      } else if (action.type ==='createNext') {
         onStartCreateLinkedNote(action.parentNote)
       }
     },
@@ -395,25 +402,25 @@ export function NoteDetailModal({
   )
 
   const attemptClose = useCallback(() => {
-    attemptDiscardAction({ type: 'close' })
+    attemptDiscardAction({ type:'close' })
   }, [attemptDiscardAction])
 
   const attemptSelectNote = useCallback(
     (target: Note) => {
-      attemptDiscardAction({ type: 'select', note: target })
+      attemptDiscardAction({ type:'select', note: target })
     },
     [attemptDiscardAction],
   )
 
   const attemptCreateNextNote = useCallback(() => {
     if (!note) return
-    attemptDiscardAction({ type: 'createNext', parentNote: note })
+    attemptDiscardAction({ type:'createNext', parentNote: note })
   }, [note, attemptDiscardAction])
 
   // Escapeキーで閉じる（確認ダイアログ表示中はダイアログのみ閉じる）
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return
+      if (e.key !=='Escape') return
       if (pendingDiscardAction) {
         if (!isSaving) setPendingDiscardAction(null)
         return
@@ -491,7 +498,7 @@ export function NoteDetailModal({
     const { selectionStart, selectionEnd } = e.currentTarget
     const before = content.slice(0, selectionStart ?? content.length)
     const after = content.slice(selectionEnd ?? content.length)
-    const nextRaw = `${before}${pastedText}${after}`
+    const nextRaw =`${before}${pastedText}${after}`
 
     if (countNoteChars(nextRaw) > MAX_NOTE_CONTENT_LENGTH) {
       setPasteTruncatedNotice(true)
@@ -566,17 +573,17 @@ export function NoteDetailModal({
 
   const handleCreateSubmit = () => {
     if (isSaving) return
-    void runPendingAction({ type: 'create' })
+    void runPendingAction({ type:'create' })
   }
 
   const handleSaveSubmit = () => {
     if (isSaving) return
-    void runPendingAction({ type: 'save' })
+    void runPendingAction({ type:'save' })
   }
 
   const handleDelete = () => {
     if (!note || isSaving) return
-    void runPendingAction({ type: 'delete' })
+    void runPendingAction({ type:'delete' })
   }
 
   const handleResolveAcceptRemote = async () => {
@@ -638,13 +645,13 @@ export function NoteDetailModal({
                 title={isPinned ? 'ピン留め解除' : 'ピン留め'}
                 className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium transition-colors ${
                   isPinned
-                    ? 'bg-[#fdf4df] text-[#986801] dark:bg-[#4a3e28] dark:text-[#e5c07b]'
-                    : 'text-[#696c77] hover:bg-black/6 dark:text-[#9da5b4] dark:hover:bg-white/10'
+                    ? 'bg-[var(--th-warning-soft)] text-[var(--th-warning-text)]'
+                    : 'text-[var(--th-text-muted)] hover:bg-black/6 dark:hover:bg-[var(--th-surface)]/10'
                 }`}
               >
                 <Pin
                   className={`h-3.5 w-3.5 ${
-                    isPinned ? 'fill-[#c18401] dark:fill-[#e5c07b]' : ''
+                    isPinned ? 'fill-[var(--th-warning)]' : ''
                   }`}
                   aria-hidden="true"
                 />
@@ -661,7 +668,7 @@ export function NoteDetailModal({
                     title={c.label}
                     className={`h-5 w-5 rounded-full border transition-transform ${c.swatchClass} ${
                       color === c.id
-                        ? 'scale-110 ring-2 ring-[#4078f2] dark:ring-[#61afef]'
+                        ? 'scale-110 ring-2 ring-[var(--th-accent)]'
                         : ''
                     }`}
                   />
@@ -671,7 +678,7 @@ export function NoteDetailModal({
 
             <div className="flex items-center gap-2">
               {isSaving && (
-                <span className="inline-flex items-center gap-1 text-xs text-[#696c77] dark:text-[#7f848e]">
+                <span className="inline-flex items-center gap-1 text-xs text-[var(--th-text-muted)]">
                   <RefreshCw className="h-3 w-3 animate-spin" aria-hidden="true" />
                   同期中...
                 </span>
@@ -683,18 +690,22 @@ export function NoteDetailModal({
                   onClick={handleDelete}
                   title="付箋を削除"
                   aria-label="付箋を削除"
-                  className="rounded-lg p-1.5 text-[#696c77] transition-colors hover:bg-rose-500/15 hover:text-rose-600 disabled:opacity-45 dark:text-[#9da5b4] dark:hover:text-[#e06c75]"
+                  className="rounded-lg p-1.5 text-[var(--th-text-muted)] transition-colors hover:bg-[var(--th-danger-soft)] hover:text-[var(--th-danger)] disabled:opacity-45"
                 >
                   <Trash2 className="h-4 w-4" aria-hidden="true" />
                 </button>
               )}
               <button
                 type="button"
-                disabled={isSaving || isOverLimit}
+                disabled={!canSubmit}
                 onClick={isCreateMode ? handleCreateSubmit : handleSaveSubmit}
                 title={isCreateMode ? '付箋を作成' : '変更を保存'}
                 aria-label={isCreateMode ? '付箋を作成' : '変更を保存'}
-                className="rounded-lg bg-[#4078f2] p-1.5 text-white shadow-xs transition-colors hover:bg-[#3265d6] disabled:opacity-45 dark:bg-[#61afef] dark:text-[#21252b] dark:hover:bg-[#74b9f2]"
+                className={`rounded-lg p-1.5 transition-colors ${
+                  canSubmit
+                    ? 'bg-[var(--th-accent)] text-[var(--th-on-accent)] shadow-xs hover:bg-[var(--th-accent-hover)]'
+                    : 'cursor-not-allowed bg-black/6 text-[var(--th-text-subtle)] dark:bg-white/6'
+                }`}
               >
                 <Check className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -704,7 +715,7 @@ export function NoteDetailModal({
                 onClick={attemptClose}
                 title="破棄して閉じる"
                 aria-label="閉じる"
-                className="rounded-lg p-1.5 text-[#696c77] transition-colors hover:bg-black/8 hover:text-[#383a42] disabled:opacity-45 dark:text-[#9da5b4] dark:hover:bg-white/10 dark:hover:text-[#d7dae0]"
+                className="rounded-lg p-1.5 text-[var(--th-text-muted)] transition-colors hover:bg-black/8 hover:text-[var(--th-text)] disabled:opacity-45 dark:hover:bg-[var(--th-surface)]/10"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -713,7 +724,7 @@ export function NoteDetailModal({
 
           {/* 連続作成時の親ノート案内 */}
           {isCreateMode && parentNote && (
-            <div className="border-b border-[#c18401]/30 bg-[#fdf4df]/70 px-4 py-2 text-xs text-[#986801] sm:px-6 dark:border-[#e5c07b]/25 dark:bg-[#3b3325]/70 dark:text-[#e5c07b]">
+            <div className="border-b border-[var(--th-warning-border)] bg-[var(--th-warning-soft)]/70 px-4 py-2 text-xs text-[var(--th-warning-text)] sm:px-6">
               <span className="font-medium">連結先として作成: </span>
               <span>
                 「{getNoteSummary(parentNote.content, 30) || parentNote.id}」
@@ -723,7 +734,7 @@ export function NoteDetailModal({
 
           {/* 競合・同期エラー通知バナー */}
           {conflictState && (
-            <div className="border-b border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-900 sm:px-6 dark:border-[#6e5a33] dark:bg-[#3b3325] dark:text-[#e5c07b]">
+            <div className="border-b border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-900 sm:px-6">
               <div className="flex items-start gap-2">
                 <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                 <div className="min-w-0 flex-1">
@@ -738,7 +749,7 @@ export function NoteDetailModal({
                       type="button"
                       disabled={isSaving}
                       onClick={() => void handleResolveAcceptRemote()}
-                      className="rounded-md border border-amber-400 bg-white px-2.5 py-1 font-medium text-amber-900 hover:bg-amber-100 disabled:opacity-50 dark:border-[#e5c07b]/50 dark:bg-[#21252b] dark:text-[#e5c07b] dark:hover:bg-[#2c313c]"
+                      className="rounded-md border border-amber-400 bg-[var(--th-surface)] px-2.5 py-1 font-medium text-amber-900 hover:bg-amber-100 disabled:opacity-50 dark:border-[#e5c07b]/50"
                     >
                       最新を読み込む（編集を破棄）
                     </button>
@@ -746,7 +757,7 @@ export function NoteDetailModal({
                       type="button"
                       disabled={isSaving}
                       onClick={handleResolveForceOverwrite}
-                      className="rounded-md bg-amber-600 px-2.5 py-1 font-semibold text-white hover:bg-amber-700 disabled:opacity-50 dark:bg-[#e5c07b] dark:text-[#21252b] dark:hover:bg-[#ebd09a]"
+                      className="rounded-md bg-amber-600 px-2.5 py-1 font-semibold text-white hover:bg-amber-700 disabled:opacity-50"
                     >
                       この内容で上書きする
                     </button>
@@ -757,13 +768,13 @@ export function NoteDetailModal({
           )}
 
           {txError && (
-            <div className="border-b border-rose-300 bg-rose-50 px-4 py-2.5 text-xs text-rose-800 sm:px-6 dark:border-[#6e424a] dark:bg-[#3f292e] dark:text-[#e06c75]">
+            <div className="border-b border-[var(--th-danger-border)] bg-[var(--th-danger-soft)] px-4 py-2.5 text-xs text-[var(--th-danger-text)] sm:px-6">
               <div className="flex items-center justify-between gap-2">
                 <span>{txError}</span>
                 <button
                   type="button"
                   onClick={() => setTxError(null)}
-                  className="rounded px-1.5 py-0.5 font-medium hover:bg-black/8 dark:hover:bg-white/10"
+                  className="rounded px-1.5 py-0.5 font-medium hover:bg-black/8 dark:hover:bg-[var(--th-surface)]/10"
                 >
                   閉じる
                 </button>
@@ -776,14 +787,14 @@ export function NoteDetailModal({
             {/* 本文（編集専用） */}
             <div>
               <div className="mb-1.5 flex items-center gap-2">
-                <span className="text-xs font-medium text-[#696c77] dark:text-[#7f848e]">
+                <span className="text-xs font-medium text-[var(--th-text-muted)]">
                   本文（Markdown）
                 </span>
                 <span
                   className={`text-xs font-medium ${
                     isOverLimit
-                      ? 'text-rose-600 dark:text-[#e06c75]'
-                      : 'text-[#a0a1a7] dark:text-[#5c6370]'
+                      ? 'text-[var(--th-danger)]'
+                      : 'text-[var(--th-text-subtle)]'
                   }`}
                 >
                   {charCount} / {MAX_NOTE_CONTENT_LENGTH}
@@ -797,13 +808,13 @@ export function NoteDetailModal({
                 rows={6}
                 autoFocus={isCreateMode}
                 placeholder="Markdown で本文を入力（200文字以内）..."
-                className="w-full resize-y rounded-xl border border-[#dbdbdc] bg-white/90 p-3 text-base leading-relaxed text-[#383a42] placeholder:text-[#a0a1a7] focus:border-[#4078f2] focus:ring-2 focus:ring-[#4078f2]/20 focus:outline-none md:text-sm dark:border-[#3e4451] dark:bg-[#21252b] dark:text-[#abb2bf] dark:placeholder:text-[#5c6370] dark:focus:border-[#61afef] dark:focus:ring-[#61afef]/20"
+                className="w-full resize-y rounded-xl border border-[var(--th-border)] bg-[var(--th-surface)]/90 p-3 text-base leading-relaxed text-[var(--th-text)] placeholder:text-[var(--th-text-subtle)] focus:border-[var(--th-accent)] focus:ring-2 focus:ring-[var(--th-accent)]/20 focus:outline-none md:text-sm"
               />
               {pasteTruncatedNotice && (
                 <div
                   role="status"
                   aria-live="polite"
-                  className="mt-2 flex items-start justify-between gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-[#6e5a33] dark:bg-[#3b3325] dark:text-[#e5c07b]"
+                  className="mt-2 flex items-start justify-between gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900"
                 >
                   <div className="flex items-start gap-2">
                     <AlertTriangle
@@ -818,7 +829,7 @@ export function NoteDetailModal({
                     type="button"
                     onClick={() => setPasteTruncatedNotice(false)}
                     aria-label="通知を閉じる"
-                    className="shrink-0 rounded p-0.5 hover:bg-amber-200/50 dark:hover:bg-white/10"
+                    className="shrink-0 rounded p-0.5 hover:bg-amber-200/50 dark:hover:bg-[var(--th-surface)]/10"
                   >
                     <X className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
@@ -830,21 +841,21 @@ export function NoteDetailModal({
             <div className="mt-5 space-y-4 border-t border-black/10 pt-4 dark:border-white/10">
               {/* タグ編集 */}
               <div>
-                <div className="mb-1.5 text-xs font-semibold text-[#696c77] dark:text-[#9da5b4]">
+                <div className="mb-1.5 text-xs font-semibold text-[var(--th-text-muted)]">
                   タグ
                 </div>
                 <div className="space-y-2">
                   {/* 1段目: タグ入力欄 */}
                   <div className="relative w-full sm:w-56">
-                    <div className="flex items-center gap-1.5 rounded-lg border border-[#dbdbdc] bg-white/80 px-2.5 py-1.5 dark:border-[#3e4451] dark:bg-[#21252b]/80">
-                      <TagIcon className="h-3.5 w-3.5 shrink-0 text-[#a0a1a7] dark:text-[#5c6370]" aria-hidden="true" />
+                    <div className="flex items-center gap-1.5 rounded-lg border border-[var(--th-border)] bg-[var(--th-surface)]/80 px-2.5 py-1.5">
+                      <TagIcon className="h-3.5 w-3.5 shrink-0 text-[var(--th-text-subtle)]" aria-hidden="true" />
                       <input
                         type="text"
                         value={tagInput}
                         onChange={(e) => setTagInput(e.target.value)}
                         onKeyDown={(e) => {
                           if (
-                            e.key === 'Enter' &&
+                            e.key ==='Enter' &&
                             !e.nativeEvent.isComposing &&
                             e.keyCode !== 229
                           ) {
@@ -853,17 +864,17 @@ export function NoteDetailModal({
                           }
                         }}
                         placeholder="タグを追加..."
-                        className="w-full bg-transparent text-base text-[#383a42] placeholder:text-[#a0a1a7] focus:outline-none md:text-xs dark:text-[#abb2bf] dark:placeholder:text-[#5c6370]"
+                        className="w-full bg-transparent text-base text-[var(--th-text)] placeholder:text-[var(--th-text-subtle)] focus:outline-none md:text-xs"
                       />
                     </div>
                     {tagSuggestions.length > 0 && (
-                      <div className="absolute top-full left-0 z-10 mt-1 max-h-40 w-full overflow-y-auto rounded-lg border border-[#dbdbdc] bg-white py-1 shadow-lg dark:border-[#3e4451] dark:bg-[#21252b]">
+                      <div className="absolute top-full left-0 z-10 mt-1 max-h-40 w-full overflow-y-auto rounded-lg border border-[var(--th-border)] bg-[var(--th-surface)] py-1 shadow-lg">
                         {tagSuggestions.map((s) => (
                           <button
                             key={s.id}
                             type="button"
                             onClick={() => handleAddTag(s.name)}
-                            className="block w-full px-3 py-1 text-left text-xs text-[#383a42] hover:bg-[#e2e8f8] dark:text-[#abb2bf] dark:hover:bg-[#2c313c]"
+                            className="block w-full px-3 py-1 text-left text-xs text-[var(--th-text)] hover:bg-[var(--th-accent-soft)]"
                           >
                             {s.name}
                           </button>
@@ -878,14 +889,14 @@ export function NoteDetailModal({
                       {tagNames.map((name) => (
                         <span
                           key={name}
-                          className="inline-flex items-center gap-1 rounded-full bg-black/8 px-2.5 py-0.5 text-xs font-medium text-[#383a42] dark:bg-white/10 dark:text-[#abb2bf]"
+                          className="inline-flex items-center gap-1 rounded-full border border-[var(--th-border)] bg-[var(--th-subbar)] px-2.5 py-0.5 text-xs font-medium text-[var(--th-text)]"
                         >
                           {name}
                           <button
                             type="button"
                             onClick={() => handleRemoveTag(name)}
                             aria-label={`${name}を削除`}
-                            className="rounded-full p-0.5 hover:bg-black/10 dark:hover:bg-white/10"
+                            className="rounded-full p-0.5 hover:bg-black/10 dark:hover:bg-[var(--th-surface)]/10"
                           >
                             <X className="h-3 w-3" aria-hidden="true" />
                           </button>

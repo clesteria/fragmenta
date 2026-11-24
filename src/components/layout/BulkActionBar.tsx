@@ -1,10 +1,10 @@
-import { useState } from 'react'
-import { Palette, Pin, PinOff, Plus, Tag as TagIcon, Trash2, X } from 'lucide-react'
-import type { NoteColor, Tag } from '../../types'
-import { ConfirmDialog } from '../modal/ConfirmDialog'
-import { NOTE_COLORS } from '../noteColors'
+import { useState } from'react'
+import { Palette, Pin, PinOff, Plus, Tag as TagIcon, Trash2, X } from'lucide-react'
+import type { NoteColor, Tag } from'../../types'
+import { ConfirmDialog } from'../modal/ConfirmDialog'
+import { NOTE_COLORS } from'../noteColors'
 
-type ActivePopover = 'addTag' | 'removeTag' | 'color' | null
+type ActivePopover ='addTag' |'removeTag' |'color' | null
 
 interface BulkActionBarProps {
   selectedCount: number
@@ -110,19 +110,19 @@ export function BulkActionBar({
 
   return (
     <>
-      <div className="fixed bottom-4 left-1/2 z-40 flex w-max max-w-[calc(100vw-1.5rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-1.5 rounded-2xl border border-[#4078f2]/70 bg-[#282c34]/95 px-3 py-2 text-[#d7dae0] shadow-2xl ring-1 ring-black/15 backdrop-blur-md sm:gap-2 sm:px-3.5 dark:border-[#61afef]/65 dark:bg-[#181a1f]/95 dark:ring-white/10">
+      <div className="fixed bottom-4 left-1/2 z-40 flex w-max max-w-[calc(100vw-1.5rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-1.5 rounded-2xl border border-[var(--th-accent)]/70 bg-[var(--th-dock-bg)] px-3 py-2 text-[var(--th-dock-text)] shadow-2xl ring-1 ring-black/15 backdrop-blur-md sm:gap-2 sm:px-3.5 dark:ring-white/10">
         {/* ポップオーバー */}
-        {activePopover === 'addTag' && (
-          <div className="absolute bottom-full left-1/2 mb-2 w-72 -translate-x-1/2 rounded-xl border border-[#dbdbdc] bg-white p-3 shadow-2xl dark:border-[#3e4451] dark:bg-[#21252b]">
+        {activePopover ==='addTag' && (
+          <div className="absolute bottom-full left-1/2 mb-2 w-72 -translate-x-1/2 rounded-xl border border-[var(--th-border)] bg-[var(--th-surface)] p-3 shadow-2xl">
             <div className="mb-2 flex items-center justify-between">
-              <span className="text-xs font-semibold text-[#383a42] dark:text-[#d7dae0]">
+              <span className="text-xs font-semibold text-[var(--th-text)]">
                 タグを追加
               </span>
               <button
                 type="button"
                 onClick={() => setActivePopover(null)}
                 aria-label="閉じる"
-                className="rounded p-0.5 text-[#696c77] hover:bg-black/5 dark:text-[#9da5b4]"
+                className="rounded p-0.5 text-[var(--th-text-muted)] hover:bg-black/5"
               >
                 <X className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
@@ -141,12 +141,12 @@ export function BulkActionBar({
                 placeholder="タグ名を入力..."
                 autoFocus
                 disabled={isSubmitting}
-                className="min-w-0 flex-1 rounded-lg border border-[#dbdbdc] bg-[#fafafa] px-2.5 py-1 text-base text-[#383a42] focus:border-[#4078f2] focus:outline-none md:text-xs dark:border-[#3e4451] dark:bg-[#282c34] dark:text-[#d7dae0] dark:focus:border-[#61afef]"
+                className="min-w-0 flex-1 rounded-lg border border-[var(--th-border)] bg-[var(--th-bg)] px-2.5 py-1 text-base text-[var(--th-text)] focus:border-[var(--th-accent)] focus:outline-none md:text-xs"
               />
               <button
                 type="submit"
                 disabled={!tagInput.trim() || isSubmitting}
-                className="rounded-lg bg-[#4078f2] px-2.5 py-1 text-xs font-semibold text-white hover:bg-[#3265d6] disabled:opacity-45 dark:bg-[#61afef] dark:text-[#21252b]"
+                className="rounded-lg bg-[var(--th-accent)] px-2.5 py-1 text-xs font-semibold text-[var(--th-on-accent)] hover:bg-[var(--th-accent-hover)] disabled:opacity-45"
               >
                 追加
               </button>
@@ -159,7 +159,7 @@ export function BulkActionBar({
                     type="button"
                     disabled={isSubmitting}
                     onClick={() => void handleAddTagSubmit(t.name)}
-                    className="rounded-full bg-black/6 px-2 py-0.5 text-[11px] font-medium text-[#383a42] hover:bg-[#e2e8f8] hover:text-[#2850a7] dark:bg-white/8 dark:text-[#abb2bf] dark:hover:bg-[#3e4451] dark:hover:text-[#61afef]"
+                    className="rounded-full bg-black/6 px-2 py-0.5 text-[11px] font-medium text-[var(--th-text)] hover:bg-[var(--th-accent-soft)] hover:text-[var(--th-accent-text)] dark:bg-[var(--th-surface)]/8"
                   >
                     {t.name}
                   </button>
@@ -169,23 +169,23 @@ export function BulkActionBar({
           </div>
         )}
 
-        {activePopover === 'removeTag' && (
-          <div className="absolute bottom-full left-1/2 mb-2 w-72 -translate-x-1/2 rounded-xl border border-[#dbdbdc] bg-white p-3 shadow-2xl dark:border-[#3e4451] dark:bg-[#21252b]">
+        {activePopover ==='removeTag' && (
+          <div className="absolute bottom-full left-1/2 mb-2 w-72 -translate-x-1/2 rounded-xl border border-[var(--th-border)] bg-[var(--th-surface)] p-3 shadow-2xl">
             <div className="mb-2 flex items-center justify-between">
-              <span className="text-xs font-semibold text-[#383a42] dark:text-[#d7dae0]">
+              <span className="text-xs font-semibold text-[var(--th-text)]">
                 解除するタグを選択
               </span>
               <button
                 type="button"
                 onClick={() => setActivePopover(null)}
                 aria-label="閉じる"
-                className="rounded p-0.5 text-[#696c77] hover:bg-black/5 dark:text-[#9da5b4]"
+                className="rounded p-0.5 text-[var(--th-text-muted)] hover:bg-black/5"
               >
                 <X className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
             </div>
             {selectedNotesTags.length === 0 ? (
-              <p className="text-xs text-[#696c77] dark:text-[#7f848e]">
+              <p className="text-xs text-[var(--th-text-muted)]">
                 選択中の付箋に付与されているタグはありません。
               </p>
             ) : (
@@ -196,7 +196,7 @@ export function BulkActionBar({
                     type="button"
                     disabled={isSubmitting}
                     onClick={() => void handleRemoveTag(t.name)}
-                    className="inline-flex items-center gap-1 rounded-full bg-black/6 px-2.5 py-0.5 text-xs font-medium text-[#383a42] hover:bg-rose-50 hover:text-rose-700 dark:bg-white/8 dark:text-[#abb2bf] dark:hover:bg-[#3f292e] dark:hover:text-[#e06c75]"
+                    className="inline-flex items-center gap-1 rounded-full bg-black/6 px-2.5 py-0.5 text-xs font-medium text-[var(--th-text)] hover:bg-[var(--th-danger-soft)] hover:text-[var(--th-danger-text)] dark:bg-[var(--th-surface)]/8"
                   >
                     <span>{t.name}</span>
                     <X className="h-3 w-3" aria-hidden="true" />
@@ -207,17 +207,17 @@ export function BulkActionBar({
           </div>
         )}
 
-        {activePopover === 'color' && (
-          <div className="absolute bottom-full left-1/2 mb-2 -translate-x-1/2 rounded-xl border border-[#dbdbdc] bg-white p-3 shadow-2xl dark:border-[#3e4451] dark:bg-[#21252b]">
+        {activePopover ==='color' && (
+          <div className="absolute bottom-full left-1/2 mb-2 -translate-x-1/2 rounded-xl border border-[var(--th-border)] bg-[var(--th-surface)] p-3 shadow-2xl">
             <div className="mb-2 flex items-center justify-between gap-4">
-              <span className="text-xs font-semibold text-[#383a42] dark:text-[#d7dae0]">
+              <span className="text-xs font-semibold text-[var(--th-text)]">
                 色を変更
               </span>
               <button
                 type="button"
                 onClick={() => setActivePopover(null)}
                 aria-label="閉じる"
-                className="rounded p-0.5 text-[#696c77] hover:bg-black/5 dark:text-[#9da5b4]"
+                className="rounded p-0.5 text-[var(--th-text-muted)] hover:bg-black/5"
               >
                 <X className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
@@ -238,11 +238,11 @@ export function BulkActionBar({
           </div>
         )}
 
-        <span className="shrink-0 rounded-full bg-[#4078f2] px-2.5 py-0.5 text-xs font-semibold text-white dark:bg-[#61afef] dark:text-[#21252b]">
+        <span className="shrink-0 rounded-full bg-[var(--th-accent)] px-2.5 py-0.5 text-xs font-semibold text-[var(--th-on-accent)]">
           {selectedCount}件選択
         </span>
 
-        <div className="hidden h-4 w-px bg-white/15 sm:block" />
+        <div className="hidden h-4 w-px bg-[var(--th-surface)]/15 sm:block" />
 
         <div className="flex flex-wrap items-center justify-center gap-1">
           <button
@@ -250,9 +250,9 @@ export function BulkActionBar({
             disabled={isSubmitting}
             onClick={() => togglePopover('addTag')}
             className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium transition-colors sm:px-2.5 sm:py-1.5 ${
-              activePopover === 'addTag'
-                ? 'bg-[#4078f2] text-white dark:bg-[#61afef] dark:text-[#21252b]'
-                : 'text-[#d7dae0] hover:bg-white/10 hover:text-white'
+              activePopover ==='addTag'
+                ? 'bg-[var(--th-accent)] text-[var(--th-on-accent)]'
+                : 'text-[var(--th-dock-text)] hover:bg-[var(--th-surface)]/10 hover:text-white'
             }`}
           >
             <Plus className="h-3.5 w-3.5" aria-hidden="true" />
@@ -264,9 +264,9 @@ export function BulkActionBar({
             disabled={isSubmitting}
             onClick={() => togglePopover('removeTag')}
             className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium transition-colors sm:px-2.5 sm:py-1.5 ${
-              activePopover === 'removeTag'
-                ? 'bg-[#4078f2] text-white dark:bg-[#61afef] dark:text-[#21252b]'
-                : 'text-[#d7dae0] hover:bg-white/10 hover:text-white'
+              activePopover ==='removeTag'
+                ? 'bg-[var(--th-accent)] text-[var(--th-on-accent)]'
+                : 'text-[var(--th-dock-text)] hover:bg-[var(--th-surface)]/10 hover:text-white'
             }`}
           >
             <TagIcon className="h-3.5 w-3.5" aria-hidden="true" />
@@ -277,7 +277,7 @@ export function BulkActionBar({
             type="button"
             disabled={isSubmitting}
             onClick={() => void handleTogglePinned()}
-            className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-[#e5c07b] transition-colors hover:bg-white/10 sm:px-2.5 sm:py-1.5"
+            className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-[var(--th-warning)] transition-colors hover:bg-[var(--th-surface)]/10 sm:px-2.5 sm:py-1.5"
           >
             {allSelectedPinned ? (
               <>
@@ -297,9 +297,9 @@ export function BulkActionBar({
             disabled={isSubmitting}
             onClick={() => togglePopover('color')}
             className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium transition-colors sm:px-2.5 sm:py-1.5 ${
-              activePopover === 'color'
-                ? 'bg-[#4078f2] text-white dark:bg-[#61afef] dark:text-[#21252b]'
-                : 'text-[#d7dae0] hover:bg-white/10 hover:text-white'
+              activePopover ==='color'
+                ? 'bg-[var(--th-accent)] text-[var(--th-on-accent)]'
+                : 'text-[var(--th-dock-text)] hover:bg-[var(--th-surface)]/10 hover:text-white'
             }`}
           >
             <Palette className="h-3.5 w-3.5" aria-hidden="true" />
@@ -313,7 +313,7 @@ export function BulkActionBar({
               setActivePopover(null)
               setIsConfirmingDelete(true)
             }}
-            className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-[#e06c75] transition-colors hover:bg-[#e06c75]/20 sm:px-2.5 sm:py-1.5"
+            className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-[var(--th-danger)] transition-colors hover:bg-[var(--th-danger)]/20 sm:px-2.5 sm:py-1.5"
           >
             <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
             <span>一括削除</span>

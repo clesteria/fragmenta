@@ -20,6 +20,7 @@ class MockRemoteStorageProvider implements RemoteStorageProvider {
   commitBatchCount = 0
   lastCommitActions: BatchCommitAction[] = []
   lastIfNoneMatch: string | null = null
+  binaryFiles = new Map<string, Blob>()
 
   constructor(
     initialNotes: ExportedNote[] = [],
@@ -69,11 +70,11 @@ class MockRemoteStorageProvider implements RemoteStorageProvider {
     }
   }
 
-  async pullBinaryFile(_options: {
+  async pullBinaryFile(options: {
     filePath: string
     token?: string | null
   }): Promise<Blob | null> {
-    return null
+    return this.binaryFiles.get(options.filePath) ?? null
   }
 
   async commitBatch(options: {
@@ -707,5 +708,52 @@ describe('ByosNoteRepository (ローカル蓄積＋まとめ同期)', () => {
     ])
     expect(await imageStore.get('img-byos-undo')).not.toBeNull()
     expect(repo.hasPendingChanges()).toBe(true)
+  })
+
+  it('getImageBlob でリモート取得後に maxCacheBytes を超えると保護対象以外の古いキャッシュを LRU 退避し、必要時に再取得できる', async () => {
+    const store = new InMemorySnapshotStore()
+    const imageStore = new InMemoryImageStore()
+    const remote = new MockRemoteStorageProvider(sampleExported, 'rev-1')
+    remote.binaryFiles.set(
+      'images/ws-1/img-new.webp',
+      new Blob(['123456'], { type: 'image/webp' }),
+    )
+    remote.binaryFiles.set(
+      'images/ws-1/img-old-unprotected.webp',
+      new Blob(['abcdef'], { type: 'image/webp' }),
+    )
+
+    // 保護対象（古い）と非保護（古い）をあらかじめキャッシュへ保存（各6バイト）
+    await imageStore.save(
+      'img-protected',
+      new Blob(['pppppp'], { type: 'image/webp' }),
+    )
+    await imageStore.save(
+      'img-old-unprotected',
+      new Blob(['abcdef'], { type: 'image/webp' }),
+    )
+
+    const repo = new ByosNoteRepository({
+      snapshotKey: 'lru-test',
+      snapshotStore: store,
+      remoteProvider: remote,
+      getToken: async () => 'token-1',
+      workspaceId: 'ws-1',
+      imageStore,
+      maxCacheBytes: 12,
+      getProtectedImageIds: async () => new Set(['img-protected']),
+    })
+
+    // img-new (6 bytes) を取得すると合計 18 bytes > 12 bytes になるため img-old-unprotected のみ退避される
+    const fetched = await repo.getImageBlob('img-new')
+    expect(fetched).not.toBeNull()
+    expect(await imageStore.get('img-protected')).not.toBeNull()
+    expect(await imageStore.get('img-new')).not.toBeNull()
+    expect(await imageStore.get('img-old-unprotected')).toBeNull()
+
+    // 退避された画像もリモートから再取得できる
+    const refetched = await repo.getImageBlob('img-old-unprotected')
+    expect(refetched).not.toBeNull()
+    expect(await imageStore.get('img-old-unprotected')).not.toBeNull()
   })
 })

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from'react'
 import {
   ArrowDown,
   ArrowUp,
@@ -7,12 +7,12 @@ import {
   Image as ImageIcon,
   Sparkles,
   X,
-} from 'lucide-react'
-import { findRelatedNotes, getNoteSummary } from '../../domain'
-import type { Note } from '../../types'
-import { NoteCard } from '../masonry/NoteCard'
-import { getNoteColorClass } from '../noteColors'
-import { NoteRelatedSection } from './NoteRelatedSection'
+} from'lucide-react'
+import { findRelatedNotes, getNoteSummary } from'../../domain'
+import type { Note } from'../../types'
+import { NoteCard } from'../masonry/NoteCard'
+import { getNoteColorClass } from'../noteColors'
+import { NoteRelatedSection } from'./NoteRelatedSection'
 
 interface WirePath {
   id: string
@@ -59,7 +59,7 @@ export function NoteChainFocusModal({
   const [wirePaths, setWirePaths] = useState<WirePath[]>([])
   const [canvasSize, setCanvasSize] = useState({ width: 0, height: 0 })
   const [transitionDirection, setTransitionDirection] = useState<
-    'initial' | 'from-prev' | 'from-next'
+   'initial' |'from-prev' |'from-next'
   >('initial')
   const [isRelatedExpanded, setIsRelatedExpanded] = useState(false)
   const swipeStartYRef = useRef<number | null>(null)
@@ -101,15 +101,15 @@ export function NoteChainFocusModal({
 
   const handleDrawerPointerMove = (
     e: React.PointerEvent,
-    mode: 'open' | 'close',
+    mode:'open' |'close',
   ) => {
     if (swipeStartYRef.current === null) return
     const deltaY = e.clientY - swipeStartYRef.current
-    if (mode === 'open' && deltaY <= -28) {
+    if (mode ==='open' && deltaY <= -28) {
       swipeStartYRef.current = null
       didSwipeRef.current = true
       handleOpenRelated()
-    } else if (mode === 'close' && deltaY >= 28) {
+    } else if (mode ==='close' && deltaY >= 28) {
       swipeStartYRef.current = null
       didSwipeRef.current = true
       handleCloseRelated()
@@ -123,7 +123,7 @@ export function NoteChainFocusModal({
   // Escapeキーで閉じる
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
+      if (e.key ==='Escape') {
         onClose()
       }
     }
@@ -158,8 +158,8 @@ export function NoteChainFocusModal({
         const endY = centerTopY
         const midY = (startY + endY) / 2
         paths.push({
-          id: `prev-${prev.id}`,
-          d: `M ${startX} ${startY} C ${startX} ${midY}, ${endX} ${midY}, ${endX} ${endY}`,
+          id:`prev-${prev.id}`,
+          d:`M ${startX} ${startY} C ${startX} ${midY}, ${endX} ${midY}, ${endX} ${endY}`,
           startX,
           startY,
           endX,
@@ -177,8 +177,8 @@ export function NoteChainFocusModal({
         const endY = rect.top - canvasRect.top
         const midY = (startY + endY) / 2
         paths.push({
-          id: `next-${next.id}`,
-          d: `M ${startX} ${startY} C ${startX} ${midY}, ${endX} ${midY}, ${endX} ${endY}`,
+          id:`next-${next.id}`,
+          d:`M ${startX} ${startY} C ${startX} ${midY}, ${endX} ${midY}, ${endX} ${endY}`,
           startX,
           startY,
           endX,
@@ -196,7 +196,7 @@ export function NoteChainFocusModal({
     updateWires()
 
     const canvasEl = canvasRef.current
-    if (!canvasEl || typeof ResizeObserver === 'undefined') return
+    if (!canvasEl || typeof ResizeObserver ==='undefined') return
     const observer = new ResizeObserver(() => {
       updateWires()
     })
@@ -209,7 +209,7 @@ export function NoteChainFocusModal({
 
   const renderLinkedCard = (
     target: Note,
-    direction: 'prev' | 'next',
+    direction:'prev' |'next',
     refMap: React.MutableRefObject<Map<string, HTMLButtonElement>>,
   ) => {
     const summary = getNoteSummary(target.content, 72)
@@ -226,28 +226,28 @@ export function NoteChainFocusModal({
         type="button"
         onClick={(e) => {
           e.stopPropagation()
-          setTransitionDirection(direction === 'prev' ? 'from-prev' : 'from-next')
+          setTransitionDirection(direction ==='prev' ? 'from-prev' : 'from-next')
           onSelectNote(target)
         }}
         title={
-          direction === 'prev'
+          direction ==='prev'
             ? 'この付箋へフォーカスを移動（上流）'
             : 'この付箋へフォーカスを移動（下流）'
         }
-        className={`relative z-10 flex w-44 flex-col gap-1 rounded-sm border p-2.5 text-left shadow-md transition-all hover:-translate-y-0.5 hover:shadow-lg sm:w-52 ${getNoteColorClass(
+        className={`relative z-10 flex w-44 flex-col gap-1 rounded-sm border p-2.5 text-left shadow-md transition-all hover:shadow-lg hover:ring-1 hover:ring-[var(--th-accent)]/70 hover:brightness-[0.98] sm:w-52 dark:hover:brightness-110 ${getNoteColorClass(
           target.color,
         )}`}
       >
-        <div className="flex items-center justify-between gap-1 text-[10px] font-medium text-[#696c77] dark:text-[#9da5b4]">
+        <div className="flex items-center justify-between gap-1 text-[10px] font-medium text-[var(--th-text-muted)]">
           <span className="inline-flex items-center gap-1">
-            {direction === 'prev' ? (
+            {direction ==='prev' ? (
               <>
                 <ArrowUp className="h-3 w-3" aria-hidden="true" />
                 <span>繋がる元</span>
               </>
             ) : (
               <>
-                <ArrowDown className="h-3 w-3 text-[#4078f2] dark:text-[#61afef]" aria-hidden="true" />
+                <ArrowDown className="h-3 w-3 text-[var(--th-accent)]" aria-hidden="true" />
                 <span>繋がる先</span>
               </>
             )}
@@ -256,7 +256,7 @@ export function NoteChainFocusModal({
             <ImageIcon className="h-3 w-3 shrink-0 opacity-75" aria-hidden="true" />
           )}
         </div>
-        <p className="line-clamp-3 text-xs leading-relaxed text-[#383a42] dark:text-[#abb2bf]">
+        <p className="line-clamp-3 text-xs leading-relaxed text-[var(--th-text)]">
           {summary || (target.image_id ? '（画像のみの付箋）' : '（本文なし）')}
         </p>
       </button>
@@ -264,9 +264,9 @@ export function NoteChainFocusModal({
   }
 
   const canvasAnimationClass =
-    transitionDirection === 'from-prev'
+    transitionDirection ==='from-prev'
       ? 'animate-focus-from-prev'
-      : transitionDirection === 'from-next'
+      : transitionDirection ==='from-next'
         ? 'animate-focus-from-next'
         : 'animate-focus-enter'
 
@@ -288,7 +288,7 @@ export function NoteChainFocusModal({
           }}
           title="閉じる"
           aria-label="フォーカスビューを閉じる"
-          className="inline-flex items-center gap-1 rounded-full bg-white/90 px-3 py-1.5 text-xs font-medium text-[#383a42] shadow-md transition-colors hover:bg-white dark:bg-[#2c313c]/95 dark:text-[#d7dae0] dark:hover:bg-[#3e4451]"
+          className="inline-flex items-center gap-1 rounded-full bg-[var(--th-surface)]/90 px-3 py-1.5 text-xs font-medium text-[var(--th-text)] shadow-md transition-colors hover:bg-[var(--th-surface)]"
         >
           <X className="h-3.5 w-3.5" aria-hidden="true" />
           <span>閉じる</span>
@@ -318,6 +318,7 @@ export function NoteChainFocusModal({
               onImageClick={onImageClick}
               isReadOnly={isReadOnly}
               linkedCount={0}
+              disableHoverLift
             />
           </div>
 
@@ -325,7 +326,7 @@ export function NoteChainFocusModal({
           <button
             type="button"
             onPointerDown={handleDrawerPointerDown}
-            onPointerMove={(e) => handleDrawerPointerMove(e, 'close')}
+            onPointerMove={(e) => handleDrawerPointerMove(e,'close')}
             onPointerUp={handleDrawerPointerEnd}
             onPointerCancel={handleDrawerPointerEnd}
             onClick={(e) => {
@@ -336,7 +337,7 @@ export function NoteChainFocusModal({
               }
               handleCloseRelated()
             }}
-            className="inline-flex touch-none select-none items-center gap-1.5 rounded-full bg-white/90 px-4 py-1.5 text-xs font-medium text-[#383a42] shadow-md transition-colors hover:bg-white dark:bg-[#2c313c]/95 dark:text-[#d7dae0] dark:hover:bg-[#3e4451]"
+            className="inline-flex touch-none select-none items-center gap-1.5 rounded-full bg-[var(--th-surface)]/90 px-4 py-1.5 text-xs font-medium text-[var(--th-text)] shadow-md transition-colors hover:bg-[var(--th-surface)]"
           >
             <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
             <span>連結表示に戻る</span>
@@ -384,7 +385,7 @@ export function NoteChainFocusModal({
                       <path
                         d={wire.d}
                         fill="none"
-                        className="stroke-white/75 dark:stroke-[#61afef]/65"
+                        className="stroke-white/75 stroke-[var(--th-accent)]/65"
                         strokeWidth={2}
                         strokeLinecap="round"
                       />
@@ -392,13 +393,13 @@ export function NoteChainFocusModal({
                         cx={wire.startX}
                         cy={wire.startY}
                         r={3.5}
-                        className="fill-white/90 dark:fill-[#61afef]"
+                        className="fill-white/90"
                       />
                       <circle
                         cx={wire.endX}
                         cy={wire.endY}
                         r={3.5}
-                        className="fill-[#4078f2] dark:fill-[#98c379]"
+                        className="fill-[var(--th-accent)] fill-[var(--th-success)]"
                       />
                     </g>
                   ))}
@@ -409,7 +410,7 @@ export function NoteChainFocusModal({
               {prevNotes.length > 0 && (
                 <div className="relative z-10 mb-10 flex w-full flex-wrap items-stretch justify-center gap-3">
                   {prevNotes.map((prev) =>
-                    renderLinkedCard(prev, 'prev', prevCardRefs),
+                    renderLinkedCard(prev,'prev', prevCardRefs),
                   )}
                 </div>
               )}
@@ -433,6 +434,7 @@ export function NoteChainFocusModal({
                   onImageClick={onImageClick}
                   isReadOnly={isReadOnly}
                   linkedCount={0}
+                  disableHoverLift
                 />
               </div>
 
@@ -440,7 +442,7 @@ export function NoteChainFocusModal({
               {nextNotes.length > 0 && (
                 <div className="relative z-10 mt-10 flex w-full flex-wrap items-stretch justify-center gap-3">
                   {nextNotes.map((next) =>
-                    renderLinkedCard(next, 'next', nextCardRefs),
+                    renderLinkedCard(next,'next', nextCardRefs),
                   )}
                 </div>
               )}
@@ -452,7 +454,7 @@ export function NoteChainFocusModal({
             <button
               type="button"
               onPointerDown={handleDrawerPointerDown}
-              onPointerMove={(e) => handleDrawerPointerMove(e, 'open')}
+              onPointerMove={(e) => handleDrawerPointerMove(e,'open')}
               onPointerUp={handleDrawerPointerEnd}
               onPointerCancel={handleDrawerPointerEnd}
               onClick={(e) => {
@@ -464,15 +466,15 @@ export function NoteChainFocusModal({
                 handleOpenRelated()
               }}
               aria-label={`関連する付箋（${relatedNotes.length}件）を表示`}
-              className="flex touch-none select-none flex-col items-center gap-1 rounded-2xl border border-white/20 bg-white/92 px-5 py-2 text-xs font-semibold text-[#383a42] shadow-lg backdrop-blur-xs transition-colors hover:bg-white dark:border-[#3e4451] dark:bg-[#2c313c]/95 dark:text-[#d7dae0] dark:hover:bg-[#3e4451]"
+              className="flex touch-none select-none flex-col items-center gap-1 rounded-2xl border border-white/20 bg-[var(--th-surface)]/92 px-5 py-2 text-xs font-semibold text-[var(--th-text)] shadow-lg backdrop-blur-xs transition-colors hover:bg-[var(--th-surface)]"
             >
               <span
                 aria-hidden="true"
-                className="h-1 w-8 rounded-full bg-black/15 dark:bg-white/20"
+                className="h-1 w-8 rounded-full bg-black/15 dark:bg-[var(--th-surface)]/20"
               />
               <span className="inline-flex items-center gap-1.5">
                 <Sparkles
-                  className="h-3.5 w-3.5 text-[#c18401] dark:text-[#e5c07b]"
+                  className="h-3.5 w-3.5 text-[var(--th-warning)]"
                   aria-hidden="true"
                 />
                 <span>関連する付箋（{relatedNotes.length}件）</span>

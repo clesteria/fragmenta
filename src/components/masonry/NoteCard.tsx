@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
-import { MoreVertical, Pencil, Pin, PinOff } from 'lucide-react'
-import { useNoteImage } from '../../hooks'
-import type { Note } from '../../types'
-import { MarkdownRenderer } from '../MarkdownRenderer'
-import { getNoteColorClass } from '../noteColors'
+import { useEffect, useRef, useState } from'react'
+import { MoreVertical, Pencil, Pin, PinOff } from'lucide-react'
+import { useNoteImage } from'../../hooks'
+import type { Note } from'../../types'
+import { MarkdownRenderer } from'../MarkdownRenderer'
+import { getNoteColorClass } from'../noteColors'
 
 interface NoteCardProps {
   note: Note
@@ -21,6 +21,8 @@ interface NoteCardProps {
   isSelected?: boolean
   /** このヘッドから連結している後続ノートの件数 */
   linkedCount?: number
+  /** フォーカスビュー等、ホバー時の浮き上がり移動・ポインターを抑止するか */
+  disableHoverLift?: boolean
 }
 
 const EMPTY_IMAGE_LOADER = async () => null
@@ -37,6 +39,7 @@ export function NoteCard({
   isSelectionMode = false,
   isSelected = false,
   linkedCount = 0,
+  disableHoverLift = false,
 }: NoteCardProps) {
   const imageUrl = useNoteImage(
     note.image_id,
@@ -64,7 +67,7 @@ export function NoteCard({
       }
     }
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
+      if (e.key ==='Escape') {
         e.stopPropagation()
         e.stopImmediatePropagation()
         setIsMenuOpen(false)
@@ -101,14 +104,14 @@ export function NoteCard({
       className={`group relative rounded-sm border p-2.5 shadow-xs transition-all ${
         isMenuOpen ? 'z-30' : 'z-10'
       } ${
-        isReadOnly
+        isReadOnly || disableHoverLift
           ? ''
           : 'cursor-pointer hover:-translate-y-0.5 hover:shadow-md'
       } ${getNoteColorClass(note.color)} ${
         isSelectionMode && isSelected
-          ? 'bg-[#eef3fe]! shadow-md ring-2 ring-[#4078f2] dark:bg-[#2a3444]! dark:ring-[#61afef]'
+          ? 'bg-[var(--th-selected-bg)]! shadow-md ring-2 ring-[var(--th-accent)]'
           : isSelectionMode
-            ? 'hover:ring-2 hover:ring-[#4078f2]/40 dark:hover:ring-[#61afef]/40'
+            ? 'hover:ring-2 hover:ring-[var(--th-accent)]/40'
             : ''
       }`}
     >
@@ -126,10 +129,10 @@ export function NoteCard({
             aria-label="付箋の操作メニュー"
             aria-haspopup="menu"
             aria-expanded={isMenuOpen}
-            className={`rounded-md bg-white/85 p-1 text-[#696c77] transition-opacity backdrop-blur-[1px] dark:bg-[#2c313c]/85 dark:text-[#9da5b4] ${
+            className={`rounded-md bg-[var(--th-surface)]/85 p-1 text-[var(--th-text-muted)] transition-opacity backdrop-blur-[1px] ${
               isMenuOpen
-                ? 'bg-black/8 text-[#383a42] opacity-100 dark:bg-white/12 dark:text-[#d7dae0]'
-                : 'opacity-65 hover:bg-black/8 hover:text-[#383a42] hover:opacity-100 dark:hover:bg-white/10 dark:hover:text-[#d7dae0] [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-focus-within:opacity-100 [@media(hover:hover)]:group-hover:opacity-100'
+                ? 'bg-black/8 text-[var(--th-text)] opacity-100 dark:bg-[var(--th-surface)]/12'
+                : 'opacity-65 hover:bg-black/8 hover:text-[var(--th-text)] hover:opacity-100 dark:hover:bg-[var(--th-surface)]/10 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-focus-within:opacity-100 [@media(hover:hover)]:group-hover:opacity-100'
             }`}
           >
             <MoreVertical className="h-3.5 w-3.5" aria-hidden="true" />
@@ -138,7 +141,7 @@ export function NoteCard({
           {isMenuOpen && (
             <div
               role="menu"
-              className={`absolute right-0 z-30 min-w-[148px] rounded-xl border border-[#dbdbdc] bg-white py-1 shadow-xl dark:border-[#3e4451] dark:bg-[#21252b] ${
+              className={`absolute right-0 z-30 min-w-[148px] rounded-xl border border-[var(--th-border)] bg-[var(--th-surface)] py-1 shadow-xl ${
                 openUpward ? 'bottom-full mb-1' : 'top-full mt-1'
               }`}
             >
@@ -150,9 +153,9 @@ export function NoteCard({
                     setIsMenuOpen(false)
                     onEdit(note)
                   }}
-                  className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs text-[#383a42] hover:bg-[#e2e8f8] dark:text-[#abb2bf] dark:hover:bg-[#2c313c]"
+                  className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs text-[var(--th-text)] hover:bg-[var(--th-accent-soft)]"
                 >
-                  <Pencil className="h-3.5 w-3.5 text-[#696c77] dark:text-[#9da5b4]" aria-hidden="true" />
+                  <Pencil className="h-3.5 w-3.5 text-[var(--th-text-muted)]" aria-hidden="true" />
                   <span>編集</span>
                 </button>
               )}
@@ -164,16 +167,16 @@ export function NoteCard({
                     setIsMenuOpen(false)
                     onTogglePin(note)
                   }}
-                  className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs text-[#383a42] hover:bg-[#e2e8f8] dark:text-[#abb2bf] dark:hover:bg-[#2c313c]"
+                  className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs text-[var(--th-text)] hover:bg-[var(--th-accent-soft)]"
                 >
                   {note.is_pinned ? (
                     <>
-                      <PinOff className="h-3.5 w-3.5 text-[#c18401] dark:text-[#e5c07b]" aria-hidden="true" />
+                      <PinOff className="h-3.5 w-3.5 text-[var(--th-warning)]" aria-hidden="true" />
                       <span>ピン留めを外す</span>
                     </>
                   ) : (
                     <>
-                      <Pin className="h-3.5 w-3.5 text-[#696c77] dark:text-[#9da5b4]" aria-hidden="true" />
+                      <Pin className="h-3.5 w-3.5 text-[var(--th-text-muted)]" aria-hidden="true" />
                       <span>ピン留めする</span>
                     </>
                   )}
@@ -198,7 +201,7 @@ export function NoteCard({
                 aria-label="ピン留め"
                 className="mr-0.5 inline-flex shrink-0 items-center"
               >
-                <Pin className="h-3.5 w-3.5 fill-[#c18401] text-[#c18401] dark:fill-[#e5c07b] dark:text-[#e5c07b]" aria-hidden="true" />
+                <Pin className="h-3.5 w-3.5 fill-[var(--th-warning)] text-[var(--th-warning)]" aria-hidden="true" />
               </span>
             )}
             {note.tags.map((tag) => (
@@ -210,7 +213,7 @@ export function NoteCard({
                   e.stopPropagation()
                   onTagClick?.(tag.id)
                 }}
-                className="rounded-full bg-black/6 px-2 py-0.5 text-[11px] font-medium text-[#383a42] transition-colors hover:bg-[#e2e8f8] hover:text-[#2850a7] dark:bg-white/8 dark:text-[#abb2bf] dark:hover:bg-[#3e4451] dark:hover:text-[#61afef]"
+                className="rounded-full border border-[var(--th-border)] bg-[var(--th-subbar)] px-2 py-0.5 text-[11px] font-medium text-[var(--th-text)] transition-colors hover:border-[var(--th-accent)]/40 hover:bg-[var(--th-accent-soft)] hover:text-[var(--th-accent-text)]"
               >
                 {tag.name}
               </button>
@@ -221,7 +224,7 @@ export function NoteCard({
 
       {/* 本文（カード本体と一体化した高コントラスト表示 + Markdownレンダリング） */}
       {note.content && (
-        <div className="markdown-body line-clamp-12 px-1 py-0.5 text-[#383a42] dark:text-[#abb2bf]">
+        <div className="markdown-body line-clamp-12 px-1 py-0.5 text-[var(--th-text)]">
           <MarkdownRenderer content={note.content} />
         </div>
       )}
@@ -248,7 +251,7 @@ export function NoteCard({
               />
             </button>
           ) : (
-            <div className="h-32 w-full animate-pulse rounded-lg bg-black/6 dark:bg-white/6" />
+            <div className="h-32 w-full animate-pulse rounded-lg bg-black/6 dark:bg-[var(--th-surface)]/6" />
           )}
         </div>
       )}
@@ -268,12 +271,12 @@ export function NoteCard({
       {linkedCount >= 2 && (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute top-2 right-0 bottom-0 left-2 rounded-sm border border-[#dbdbdc] bg-[#f4f4f6] shadow-2xs dark:border-[#3e4451] dark:bg-[#21252b]"
+          className="pointer-events-none absolute top-2 right-0 bottom-0 left-2 rounded-sm border border-[var(--th-border-strong)] bg-[var(--th-stack-2)] shadow-2xs"
         />
       )}
       <div
         aria-hidden="true"
-        className={`pointer-events-none absolute rounded-sm border border-[#dbdbdc] bg-[#fafafa] shadow-2xs dark:border-[#3e4451] dark:bg-[#272c36] ${
+        className={`pointer-events-none absolute rounded-sm border border-[var(--th-border-strong)] bg-[var(--th-bg)] shadow-2xs ${
           linkedCount >= 2
             ? 'top-1 right-1 bottom-1 left-1'
             : 'top-1 right-0 bottom-0 left-1'

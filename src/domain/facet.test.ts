@@ -8,12 +8,14 @@ const makeNote = (
   id: string,
   content: string,
   tags: Tag[] = [],
+  options: { color?: Note['color']; image_id?: string } = {},
 ): Note => ({
   id,
   user_id: 'u1',
   next_note_ids: [],
   content,
-  color: 'default',
+  color: options.color ?? 'default',
+  image_id: options.image_id,
   is_pinned: false,
   created_at: '2026-11-17T00:00:00Z',
   updated_at: '2026-11-17T00:00:00Z',
@@ -72,6 +74,99 @@ describe('filterNotes', () => {
     })
     expect(result.map((n) => n.id)).toEqual(['n5'])
   })
+
+  it('mediaFilter で画像あり・画像なしを絞り込める', () => {
+    const mediaNotes = [
+      makeNote('m1', '画像あり', [tDesign], { image_id: 'img-1' }),
+      makeNote('m2', '画像なし', [tDesign]),
+    ]
+    expect(
+      filterNotes(mediaNotes, {
+        selectedTagIds: [],
+        untaggedOnly: false,
+        searchQuery: '',
+        mediaFilter: 'with_image',
+      }).map((n) => n.id),
+    ).toEqual(['m1'])
+    expect(
+      filterNotes(mediaNotes, {
+        selectedTagIds: [],
+        untaggedOnly: false,
+        searchQuery: '',
+        mediaFilter: 'without_image',
+      }).map((n) => n.id),
+    ).toEqual(['m2'])
+  })
+
+  it('selectedColors で複数色の OR 絞り込みと未分類との AND 併用ができる', () => {
+    const colorNotes = [
+      makeNote('c1', '赤タグあり', [tDesign], { color: 'red' }),
+      makeNote('c2', '青未分類', [], { color: 'blue', image_id: 'img-2' }),
+      makeNote('c3', '緑未分類', [], { color: 'green' }),
+    ]
+    expect(
+      filterNotes(colorNotes, {
+        selectedTagIds: [],
+        untaggedOnly: false,
+        searchQuery: '',
+        selectedColors: ['red', 'blue'],
+      }).map((n) => n.id),
+    ).toEqual(['c1', 'c2'])
+
+    expect(
+      filterNotes(colorNotes, {
+        selectedTagIds: [],
+        untaggedOnly: true,
+        searchQuery: '',
+        mediaFilter: 'with_image',
+        selectedColors: ['red', 'blue'],
+      }).map((n) => n.id),
+    ).toEqual(['c2'])
+  })
+
+  it('除外条件（タグ・画像・色・先頭マイナス検索）で付箋を除外できる', () => {
+    const targetNotes = [
+      makeNote('e1', '設計メモ alpha', [tDesign, tUi], { color: 'red', image_id: 'img-1' }),
+      makeNote('e2', '調査メモ beta', [tDesign, tResearch], { color: 'blue' }),
+      makeNote('e3', '運用メモ gamma', [tOps], { color: 'green' }),
+    ]
+
+    expect(
+      filterNotes(targetNotes, {
+        selectedTagIds: [],
+        excludedTagIds: ['t3'],
+        untaggedOnly: false,
+        searchQuery: '',
+      }).map((n) => n.id),
+    ).toEqual(['e1', 'e3'])
+
+    expect(
+      filterNotes(targetNotes, {
+        selectedTagIds: [],
+        untaggedOnly: false,
+        searchQuery: '',
+        excludedMediaFilter: 'with_image',
+        excludedColors: ['green'],
+      }).map((n) => n.id),
+    ).toEqual(['e2'])
+
+    // 先頭 '-' プレフィクスで単一フレーズ除外、'-' のみ入力中は無効果
+    expect(
+      filterNotes(targetNotes, {
+        selectedTagIds: [],
+        untaggedOnly: false,
+        searchQuery: '-beta',
+      }).map((n) => n.id),
+    ).toEqual(['e1', 'e3'])
+
+    expect(
+      filterNotes(targetNotes, {
+        selectedTagIds: [],
+        untaggedOnly: false,
+        searchQuery: '-',
+      }).map((n) => n.id),
+    ).toEqual(['e1', 'e2', 'e3'])
+  })
 })
 
 describe('extractTagFacets', () => {
@@ -81,12 +176,11 @@ describe('extractTagFacets', () => {
     makeNote('n3', 'C', [tDesign, tUi, tOps]),
   ]
 
-  it('選択済みタグを除外し、出現数降順・タグ名昇順で返す', () => {
-    const facets = extractTagFacets(notes, ['t1'])
+  it('選択済みタグと除外済みタグを候補から除外し、出現数降順・タグ名昇順で返す', () => {
+    const facets = extractTagFacets(notes, ['t1'], [], ['t3'])
     expect(facets.map((f) => ({ name: f.tag.name, count: f.count }))).toEqual([
       { name: 'UI', count: 2 },
       { name: '運用', count: 1 },
-      { name: '調査', count: 1 },
     ])
   })
 

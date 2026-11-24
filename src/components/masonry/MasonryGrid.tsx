@@ -1,7 +1,7 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { ArrowUpDown, ChevronDown, ChevronRight, Pin } from 'lucide-react'
-import type { LayoutMode, Note, NoteChain, NoteSortBy } from '../../types'
-import { NoteChainUnit } from './NoteChainUnit'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from'react'
+import { ArrowUpDown, ChevronDown, ChevronRight, Pin } from'lucide-react'
+import type { LayoutMode, Note, NoteChain, NoteSortBy } from'../../types'
+import { NoteChainUnit } from'./NoteChainUnit'
 
 interface MasonryGridProps {
   pinnedChains: NoteChain[]
@@ -11,7 +11,7 @@ interface MasonryGridProps {
   normalSortBy: NoteSortBy
   onPinnedSortByChange: (sort: NoteSortBy) => void
   onNormalSortByChange: (sort: NoteSortBy) => void
-  onOpenSortModal: (group: 'pinned' | 'normal') => void
+  onOpenSortModal: (group:'pinned' |'normal') => void
   onNoteClick: (note: Note) => void
   onEditNote?: (note: Note) => void
   onTogglePinNote?: (note: Note) => void
@@ -24,9 +24,9 @@ interface MasonryGridProps {
 }
 
 const SORT_OPTIONS: Array<{ value: NoteSortBy; label: string }> = [
-  { value: 'updated_at', label: '更新日時順' },
-  { value: 'created_at', label: '作成日時順' },
-  { value: 'custom', label: 'カスタム順' },
+  { value:'updated_at', label:'更新日時順' },
+  { value:'created_at', label:'作成日時順' },
+  { value:'custom', label:'カスタム順' },
 ]
 
 function getColumnCount(width: number): number {
@@ -63,7 +63,7 @@ export function MasonryGrid({
   const [isPinnedCollapsed, setIsPinnedCollapsed] = useState(false)
   const [isNormalCollapsed, setIsNormalCollapsed] = useState(false)
 
-  const columnCount = layoutMode === 'single' ? 1 : responsiveColumns
+  const columnCount = layoutMode ==='single' ? 1 : responsiveColumns
   const allChains = useMemo(
     () => [...pinnedChains, ...normalChains],
     [pinnedChains, normalChains],
@@ -91,7 +91,7 @@ export function MasonryGrid({
   // 絞り込みや列数変更時の位置移動・出現をささやかにアニメーションする（FLIP）
   useLayoutEffect(() => {
     const prefersReducedMotion =
-      typeof window !== 'undefined' &&
+      typeof window !=='undefined' &&
       window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
     const nextRects = new Map<string, DOMRect>()
@@ -110,24 +110,24 @@ export function MasonryGrid({
         if (Math.abs(dx) > 1 || Math.abs(dy) > 1) {
           el.animate(
             [
-              { transform: `translate(${dx}px, ${dy}px)` },
-              { transform: 'translate(0, 0)' },
+              { transform:`translate(${dx}px, ${dy}px)` },
+              { transform:'translate(0, 0)' },
             ],
             {
               duration: 220,
-              easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+              easing:'cubic-bezier(0.22, 1, 0.36, 1)',
             },
           )
         }
       } else {
         el.animate(
           [
-            { opacity: 0, transform: 'translateY(6px) scale(0.985)' },
-            { opacity: 1, transform: 'translateY(0) scale(1)' },
+            { opacity: 0, transform:'translateY(6px) scale(0.985)' },
+            { opacity: 1, transform:'translateY(0) scale(1)' },
           ],
           {
             duration: 200,
-            easing: 'ease-out',
+            easing:'ease-out',
           },
         )
       }
@@ -148,7 +148,7 @@ export function MasonryGrid({
   if (pinnedChains.length === 0 && normalChains.length === 0) {
     return (
       <div ref={containerRef} className="px-6 py-16 text-center">
-        <p className="text-sm text-[#696c77] dark:text-[#7f848e]">
+        <p className="text-sm text-[var(--th-text-muted)]">
           条件に一致する付箋がありません。
         </p>
       </div>
@@ -165,10 +165,10 @@ export function MasonryGrid({
     return (
       <div
         className={`grid gap-3 md:gap-4 ${
-          layoutMode === 'single' ? 'mx-auto max-w-3xl' : ''
+          layoutMode ==='single' ? 'mx-auto max-w-3xl' : ''
         }`}
         style={{
-          gridTemplateColumns: `repeat(${columnCount}, minmax(0, 1fr))`,
+          gridTemplateColumns:`repeat(${columnCount}, minmax(0, 1fr))`,
         }}
       >
         {columns.map((colChains, colIndex) => (
@@ -199,7 +199,7 @@ export function MasonryGrid({
   }
 
   const renderGroupControls = (
-    group: 'pinned' | 'normal',
+    group:'pinned' |'normal',
     sortBy: NoteSortBy,
     onSortChange: (sort: NoteSortBy) => void,
     count: number,
@@ -207,11 +207,11 @@ export function MasonryGrid({
     <div className="flex items-center gap-2">
       <select
         aria-label={
-          group === 'pinned' ? 'ピン留め付箋の並び順' : '通常付箋の並び順'
+          group ==='pinned' ? 'ピン留め付箋の並び順' : '通常付箋の並び順'
         }
         value={sortBy}
         onChange={(e) => onSortChange(e.target.value as NoteSortBy)}
-        className="rounded-lg border border-[#dbdbdc] bg-white px-2 py-1 text-base font-medium text-[#383a42] focus:border-[#4078f2] focus:outline-none md:text-xs dark:border-[#3e4451] dark:bg-[#21252b] dark:text-[#abb2bf] dark:focus:border-[#61afef]"
+        className="rounded-lg border border-[var(--th-border)] bg-[var(--th-surface)] px-2 py-1 text-base font-medium text-[var(--th-text)] focus:border-[var(--th-accent)] focus:outline-none md:text-xs"
       >
         {SORT_OPTIONS.map((opt) => (
           <option key={opt.value} value={opt.value}>
@@ -220,11 +220,11 @@ export function MasonryGrid({
         ))}
       </select>
 
-      {!isReadOnly && sortBy === 'custom' && count > 1 && (
+      {!isReadOnly && sortBy ==='custom' && count > 1 && (
         <button
           type="button"
           onClick={() => onOpenSortModal(group)}
-          className="inline-flex items-center gap-1 rounded-lg border border-[#dbdbdc] bg-white px-2.5 py-1 text-xs font-medium text-[#383a42] transition-colors hover:bg-black/5 dark:border-[#3e4451] dark:bg-[#21252b] dark:text-[#abb2bf] dark:hover:bg-[#2c313c]"
+          className="inline-flex items-center gap-1 rounded-lg border border-[var(--th-border)] bg-[var(--th-surface)] px-2.5 py-1 text-xs font-medium text-[var(--th-text)] transition-colors hover:bg-black/5"
         >
           <ArrowUpDown className="h-3 w-3" aria-hidden="true" />
           <span>順序を編集</span>
@@ -245,14 +245,14 @@ export function MasonryGrid({
         <section aria-label="ピン留めされた付箋">
           <div
             className={`mb-3 flex flex-wrap items-center justify-between gap-2 ${
-              layoutMode === 'single' ? 'mx-auto max-w-3xl' : ''
+              layoutMode ==='single' ? 'mx-auto max-w-3xl' : ''
             }`}
           >
             <button
               type="button"
               onClick={() => setIsPinnedCollapsed((v) => !v)}
               aria-expanded={!isPinnedCollapsed}
-              className="inline-flex items-center gap-1.5 rounded-lg px-1.5 py-1 text-xs font-semibold tracking-wider text-[#986801] uppercase transition-colors hover:bg-black/5 dark:text-[#e5c07b] dark:hover:bg-white/5"
+              className="inline-flex items-center gap-1.5 rounded-lg px-1.5 py-1 text-xs font-semibold tracking-wider text-[var(--th-warning-text)] uppercase transition-colors hover:bg-black/5 dark:hover:bg-[var(--th-surface)]/5"
             >
               {isPinnedCollapsed ? (
                 <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -260,14 +260,14 @@ export function MasonryGrid({
                 <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
               )}
               <Pin
-                className="h-3.5 w-3.5 fill-[#c18401] text-[#c18401] dark:fill-[#e5c07b] dark:text-[#e5c07b]"
+                className="h-3.5 w-3.5 fill-[var(--th-warning)] text-[var(--th-warning)]"
                 aria-hidden="true"
               />
               <span>ピン留め（{pinnedChains.length}）</span>
             </button>
 
             {renderGroupControls(
-              'pinned',
+             'pinned',
               pinnedSortBy,
               onPinnedSortByChange,
               pinnedChains.length,
@@ -284,13 +284,13 @@ export function MasonryGrid({
           aria-label="通常の付箋"
           className={
             hasPinned
-              ? 'border-t border-[#dbdbdc]/80 pt-5 dark:border-[#3e4451]/80'
+              ? 'border-t border-[var(--th-border)]/80 pt-5'
               : ''
           }
         >
           <div
             className={`mb-3 flex flex-wrap items-center justify-between gap-2 ${
-              layoutMode === 'single' ? 'mx-auto max-w-3xl' : ''
+              layoutMode ==='single' ? 'mx-auto max-w-3xl' : ''
             }`}
           >
             {hasPinned ? (
@@ -298,7 +298,7 @@ export function MasonryGrid({
                 type="button"
                 onClick={() => setIsNormalCollapsed((v) => !v)}
                 aria-expanded={!isNormalCollapsed}
-                className="inline-flex items-center gap-1.5 rounded-lg px-1.5 py-1 text-xs font-semibold tracking-wider text-[#696c77] uppercase transition-colors hover:bg-black/5 dark:text-[#9da5b4] dark:hover:bg-white/5"
+                className="inline-flex items-center gap-1.5 rounded-lg px-1.5 py-1 text-xs font-semibold tracking-wider text-[var(--th-text-muted)] uppercase transition-colors hover:bg-black/5 dark:hover:bg-[var(--th-surface)]/5"
               >
                 {isNormalCollapsed ? (
                   <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -308,13 +308,13 @@ export function MasonryGrid({
                 <span>その他（{normalChains.length}）</span>
               </button>
             ) : (
-              <span className="px-1 text-xs font-medium text-[#696c77] dark:text-[#7f848e]">
+              <span className="px-1 text-xs font-medium text-[var(--th-text-muted)]">
                 {normalChains.length}件の付箋
               </span>
             )}
 
             {renderGroupControls(
-              'normal',
+             'normal',
               normalSortBy,
               onNormalSortByChange,
               normalChains.length,

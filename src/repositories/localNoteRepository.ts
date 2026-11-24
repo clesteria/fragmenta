@@ -22,6 +22,8 @@ import {
   SAMPLE_DEV_NOTES,
   SAMPLE_DEV_TAGS,
   SAMPLE_NOTES,
+  SAMPLE_SETTINGS_NOTES,
+  SAMPLE_SETTINGS_TAGS,
   SAMPLE_TAGS,
 } from './sampleData'
 
@@ -74,18 +76,14 @@ export class LocalNoteRepository implements NoteRepository {
 
   private ensureInitialized(): void {
     if (localStorage.getItem(this.notesKey) === null) {
-      const seedTags =
-        this.workspaceId === 'ws-guide'
-          ? SAMPLE_TAGS
-          : this.workspaceId === 'ws-dev'
-            ? SAMPLE_DEV_TAGS
-            : []
-      const seedNotes =
-        this.workspaceId === 'ws-guide'
-          ? SAMPLE_NOTES
-          : this.workspaceId === 'ws-dev'
-            ? SAMPLE_DEV_NOTES
-            : []
+      const seedByWorkspace: Record<string, { tags: Tag[]; notes: Note[] }> = {
+        'ws-guide': { tags: SAMPLE_TAGS, notes: SAMPLE_NOTES },
+        'ws-settings': { tags: SAMPLE_SETTINGS_TAGS, notes: SAMPLE_SETTINGS_NOTES },
+        'ws-dev': { tags: SAMPLE_DEV_TAGS, notes: SAMPLE_DEV_NOTES },
+      }
+      const seed = seedByWorkspace[this.workspaceId]
+      const seedTags = seed?.tags ?? []
+      const seedNotes = seed?.notes ?? []
 
       const initialTags: Tag[] = seedTags.map((t) => ({ ...t }))
       const initialNotes: StoredNote[] = seedNotes.map((n) => ({

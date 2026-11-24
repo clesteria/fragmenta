@@ -1,6 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { validateNoteContent } from '../domain'
 import { InMemoryImageStore } from '../storage/imageStore'
 import { LocalNoteRepository } from './localNoteRepository'
+import {
+  SAMPLE_DEV_NOTES,
+  SAMPLE_NOTES,
+  SAMPLE_SETTINGS_NOTES,
+  SAMPLE_WORKSPACES,
+} from './sampleData'
 
 function createMemoryStorage(): Storage {
   const store = new Map<string, string>()
@@ -108,16 +115,21 @@ describe('LocalNoteRepository', () => {
 
   it('ワークスペースIDごとに localStorage のデータが分離される', async () => {
     const guideRepo = new LocalNoteRepository('ws-guide')
+    const settingsRepo = new LocalNoteRepository('ws-settings')
     const devRepo = new LocalNoteRepository('ws-dev')
     const customRepo = new LocalNoteRepository('ws-custom')
 
     const guideNotes = await guideRepo.getAllNotes()
+    const settingsNotes = await settingsRepo.getAllNotes()
     const devNotes = await devRepo.getAllNotes()
     const customNotes = await customRepo.getAllNotes()
 
     expect(guideNotes.length).toBeGreaterThan(0)
+    expect(settingsNotes.length).toBeGreaterThan(0)
     expect(devNotes.length).toBeGreaterThan(0)
+    expect(guideNotes[0]?.id).not.toBe(settingsNotes[0]?.id)
     expect(guideNotes[0]?.id).not.toBe(devNotes[0]?.id)
+    expect(settingsNotes[0]?.id).not.toBe(devNotes[0]?.id)
     expect(customNotes).toEqual([])
 
     await customRepo.createNote({ content: 'カスタム専用ノート' })
@@ -129,6 +141,25 @@ describe('LocalNoteRepository', () => {
         (n) => n.content === 'カスタム専用ノート',
       ),
     ).toBe(false)
+  })
+
+  it('3つの初期ワークスペースと全サンプル付箋が200文字制限・参照整合性を満たす', () => {
+    expect(SAMPLE_WORKSPACES.map((w) => w.id)).toEqual([
+      'ws-guide',
+      'ws-settings',
+      'ws-dev',
+    ])
+
+    for (const notes of [SAMPLE_NOTES, SAMPLE_SETTINGS_NOTES, SAMPLE_DEV_NOTES]) {
+      const idSet = new Set(notes.map((n) => n.id))
+      expect(idSet.size).toBe(notes.length)
+      for (const note of notes) {
+        expect(() => validateNoteContent(note.content)).not.toThrow()
+        for (const nextId of note.next_note_ids) {
+          expect(idSet.has(nextId)).toBe(true)
+        }
+      }
+    }
   })
 
   it('saveTagConfigs と deleteTags でタグ設定の保存と全ノートからのタグ削除ができる', async () => {
