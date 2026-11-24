@@ -1,10 +1,56 @@
 /**
+ * デフォルトの IndexedDB 画像キャッシュ上限（50MB）。
+ */
+export const DEFAULT_IMAGE_CACHE_MAX_BYTES = 50 * 1024 * 1024
+
+export interface ImageCacheEntryMeta {
+  id: string
+  sizeBytes: number
+  lastAccessedAt: number
+}
+
+export interface ImageCacheEvictionOptions {
+  maxBytes?: number
+  protectedImageIds?: ReadonlySet<string>
+}
+
+/**
  * 付箋添付画像（WebP Blob）を永続化するストアの抽象インターフェース。
  */
 export interface ImageStore {
   get(imageId: string): Promise<Blob | null>
   save(imageId: string, blob: Blob): Promise<void>
   delete(imageId: string): Promise<void>
+  evictLru?(options?: ImageCacheEvictionOptions): Promise<string[]>
+}
+
+/**
+ * 総容量上限を超過したキャッシュから、保護対象を除いて LRU（最終アクセス日時が古い順）で退避対象 ID を選定する。
+ */
+export function selectLruEvictionIds(
+  entries: ImageCacheEntryMeta[],
+  maxBytes: number = DEFAULT_IMAGE_CACHE_MAX_BYTES,
+  protectedImageIds: ReadonlySet<string> = new Set(),
+): string[] {
+  let totalBytes = 0
+  for (const entry of entries) {
+    totalBytes += entry.sizeBytes
+  }
+  if (totalBytes <= maxBytes) {
+    return []
+  }
+
+  const candidates = entries
+    .filter((entry) => !protectedImageIds.has(entry.id))
+    .sort((a, b) => a.lastAccessedAt - b.lastAccessedAt)
+
+  const evictedIds: string[] = []
+  for (const candidate of candidates) {
+    if (totalBytes <= maxBytes) break
+    totalBytes -= candidate.sizeBytes
+    evictedIds.push(candidate.id)
+  }
+  return evictedIds
 }
 
 const DB_NAME = 'fragmenta_images_v1'
@@ -15,6 +61,10 @@ interface StoredImageRecord {
   id: string
   blob: Blob
   updatedAt: string
+  /** 最終アクセス時刻（UNIX ミリ秒）。既存レコードで未設定時は 0（最古）扱い */
+  lastAccessedAt?: number
+  /** 画像サイズ（バイト）。未設定時は blob.size を参照 */
+  sizeBytes?: number
 }
 
 function openImageDatabase(): Promise<IDBDatabase> {
@@ -40,14 +90,25 @@ export class IndexedDbImageStore implements ImageStore {
     const db = await openImageDatabase()
     try {
       return await new Promise<Blob | null>((resolve, reject) => {
-        const tx = db.transaction(STORE_NAME, 'readonly')
+        const tx = db.transaction(STORE_NAME, 'readwrite')
         const store = tx.objectStore(STORE_NAME)
         const req = store.get(imageId)
+        let resultBlob: Blob | null = null
         req.onsuccess = () => {
           const rec = req.result as StoredImageRecord | undefined
-          resolve(rec?.blob ?? null)
+          if (!rec) {
+            resultBlob = null
+            return
+          }
+          resultBlob = rec.blob
+          store.put({
+            ...rec,
+            lastAccessedAt: Date.now(),
+            sizeBytes: rec.sizeBytes ?? rec.blob.size,
+          } satisfies StoredImageRecord)
         }
-        req.onerror = () => reject(req.error)
+        tx.oncomplete = () => resolve(resultBlob)
+        tx.onerror = () => reject(tx.error)
       })
     } finally {
       db.close()
@@ -64,6 +125,8 @@ export class IndexedDbImageStore implements ImageStore {
           id: imageId,
           blob,
           updatedAt: new Date().toISOString(),
+          lastAccessedAt: Date.now(),
+          sizeBytes: blob.size,
         } satisfies StoredImageRecord)
         tx.oncomplete = () => resolve()
         tx.onerror = () => reject(tx.error)
@@ -87,23 +150,90 @@ export class IndexedDbImageStore implements ImageStore {
       db.close()
     }
   }
+
+  async evictLru(options: ImageCacheEvictionOptions = {}): Promise<string[]> {
+    const {
+      maxBytes = DEFAULT_IMAGE_CACHE_MAX_BYTES,
+      protectedImageIds = new Set<string>(),
+    } = options
+    const db = await openImageDatabase()
+    try {
+      return await new Promise<string[]>((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, 'readwrite')
+        const store = tx.objectStore(STORE_NAME)
+        const req = store.getAll()
+        let evictedIds: string[] = []
+        req.onsuccess = () => {
+          const records = (req.result as StoredImageRecord[] | undefined) ?? []
+          const entries: ImageCacheEntryMeta[] = records.map((rec) => ({
+            id: rec.id,
+            sizeBytes: rec.sizeBytes ?? rec.blob.size,
+            lastAccessedAt: rec.lastAccessedAt ?? 0,
+          }))
+          evictedIds = selectLruEvictionIds(entries, maxBytes, protectedImageIds)
+          for (const id of evictedIds) {
+            store.delete(id)
+          }
+        }
+        tx.oncomplete = () => resolve(evictedIds)
+        tx.onerror = () => reject(tx.error)
+      })
+    } finally {
+      db.close()
+    }
+  }
 }
 
 /**
  * テスト用のインメモリ ImageStore 実装。
  */
 export class InMemoryImageStore implements ImageStore {
-  private readonly store = new Map<string, Blob>()
+  private readonly store = new Map<
+    string,
+    { blob: Blob; lastAccessedAt: number; sizeBytes: number }
+  >()
+  private accessSeq = 0
 
   async get(imageId: string): Promise<Blob | null> {
-    return this.store.get(imageId) ?? null
+    const entry = this.store.get(imageId)
+    if (!entry) return null
+    entry.lastAccessedAt = ++this.accessSeq
+    return entry.blob
   }
 
   async save(imageId: string, blob: Blob): Promise<void> {
-    this.store.set(imageId, blob)
+    this.store.set(imageId, {
+      blob,
+      lastAccessedAt: ++this.accessSeq,
+      sizeBytes: blob.size,
+    })
   }
 
   async delete(imageId: string): Promise<void> {
     this.store.delete(imageId)
+  }
+
+  async evictLru(options: ImageCacheEvictionOptions = {}): Promise<string[]> {
+    const {
+      maxBytes = DEFAULT_IMAGE_CACHE_MAX_BYTES,
+      protectedImageIds = new Set<string>(),
+    } = options
+    const entries: ImageCacheEntryMeta[] = Array.from(
+      this.store.entries(),
+      ([id, entry]) => ({
+        id,
+        sizeBytes: entry.sizeBytes,
+        lastAccessedAt: entry.lastAccessedAt,
+      }),
+    )
+    const evictedIds = selectLruEvictionIds(
+      entries,
+      maxBytes,
+      protectedImageIds,
+    )
+    for (const id of evictedIds) {
+      this.store.delete(id)
+    }
+    return evictedIds
   }
 }

@@ -20,7 +20,11 @@ import {
   type BatchCommitAction,
   type RemoteStorageProvider,
 } from '../byos'
-import { IndexedDbImageStore, type ImageStore } from '../storage/imageStore'
+import {
+  DEFAULT_IMAGE_CACHE_MAX_BYTES,
+  IndexedDbImageStore,
+  type ImageStore,
+} from '../storage/imageStore'
 import type { SnapshotStore } from '../storage/snapshotStore'
 import type {
   CreateNoteInput,
@@ -106,6 +110,8 @@ export interface ByosNoteRepositoryOptions {
   workspaceId?: string
   imageStore?: ImageStore
   userId?: string
+  maxCacheBytes?: number
+  getProtectedImageIds?: () => Promise<ReadonlySet<string>>
 }
 
 /**
@@ -121,6 +127,8 @@ export class ByosNoteRepository implements NoteRepository {
   private readonly workspaceId: string
   private readonly imageStore: ImageStore
   private readonly userId: string
+  private readonly maxCacheBytes: number
+  private readonly getProtectedImageIds?: () => Promise<ReadonlySet<string>>
 
   private currentRevision: string | null = null
   private currentEtag: string | null = null
@@ -135,6 +143,8 @@ export class ByosNoteRepository implements NoteRepository {
     this.workspaceId = options.workspaceId ?? 'default'
     this.imageStore = options.imageStore ?? new IndexedDbImageStore()
     this.userId = options.userId ?? 'byos-user'
+    this.maxCacheBytes = options.maxCacheBytes ?? DEFAULT_IMAGE_CACHE_MAX_BYTES
+    this.getProtectedImageIds = options.getProtectedImageIds
   }
 
   getRevision(): string | null {
@@ -837,6 +847,20 @@ export class ByosNoteRepository implements NoteRepository {
     })
     if (remoteBlob) {
       await this.imageStore.save(imageId, remoteBlob)
+      if (this.imageStore.evictLru) {
+        try {
+          const protectedIds = new Set(
+            this.getProtectedImageIds ? await this.getProtectedImageIds() : [],
+          )
+          protectedIds.add(imageId)
+          await this.imageStore.evictLru({
+            maxBytes: this.maxCacheBytes,
+            protectedImageIds: protectedIds,
+          })
+        } catch {
+          // キャッシュ退避失敗は画像取得自体を失敗させない
+        }
+      }
     }
     return remoteBlob
   }
