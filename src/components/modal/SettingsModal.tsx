@@ -1,5 +1,6 @@
-import { useRef, useState } from'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
+  Check,
   Cloud,
   Download,
   ExternalLink,
@@ -96,6 +97,7 @@ export function SettingsModal({
   const [isImporting, setIsImporting] = useState(false)
   const [importError, setImportError] = useState<string | null>(null)
   const [pendingImport, setPendingImport] = useState<ImportedData | null>(null)
+  const [isConfirmingDiscard, setIsConfirmingDiscard] = useState(false)
   const importInputRef = useRef<HTMLInputElement>(null)
   const themeFileInputRef = useRef<HTMLInputElement>(null)
 
@@ -143,8 +145,34 @@ export function SettingsModal({
   const redirectUri = getRedirectUri()
   const commitUrl = buildCommitUrl(__APP_REPO_URL__, __APP_COMMIT_HASH__)
 
-  const handleStorageSubmit = (e: React.FormEvent) => {
-    e.preventDefault()
+  const isStorageDirty =
+    mode !== config.mode ||
+    gitlabUrl !== config.gitlabUrl ||
+    projectId !== config.projectId ||
+    branch !== config.branch ||
+    filePath !== config.filePath ||
+    clientId !== config.clientId
+
+  const attemptClose = useCallback(() => {
+    if (isImporting) return
+    if (!isStorageDirty) {
+      onClose()
+      return
+    }
+    setIsConfirmingDiscard(true)
+  }, [isImporting, isStorageDirty, onClose])
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || pendingImport || isConfirmingDiscard) return
+      attemptClose()
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [attemptClose, pendingImport, isConfirmingDiscard])
+
+  const commitStorageConfig = () => {
+    if (!isStorageDirty) return
     onSaveByosConfig({
       ...config,
       mode,
@@ -157,10 +185,15 @@ export function SettingsModal({
     onClose()
   }
 
+  const handleStorageSubmit = (e: React.FormEvent) => {
+    e.preventDefault()
+    commitStorageConfig()
+  }
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-[1px]"
-      onClick={onClose}
+      onClick={attemptClose}
     >
       <div
         role="dialog"
@@ -174,14 +207,31 @@ export function SettingsModal({
           <h2 className="text-sm font-bold text-[var(--th-text)]">
             設定
           </h2>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="閉じる"
-            className="rounded-lg p-1.5 text-[var(--th-text-muted)] hover:bg-black/6 dark:hover:bg-[var(--th-surface)]/10"
-          >
-            <X className="h-4 w-4" aria-hidden="true" />
-          </button>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              disabled={!isStorageDirty}
+              onClick={commitStorageConfig}
+              title="保存先設定を保存"
+              aria-label="保存先設定を保存"
+              className={`rounded-lg p-1.5 transition-colors ${
+                isStorageDirty
+                  ? 'bg-[var(--th-accent)] text-[var(--th-on-accent)] shadow-xs hover:bg-[var(--th-accent-hover)]'
+                  : 'cursor-not-allowed bg-black/6 text-[var(--th-text-subtle)] dark:bg-white/6'
+              }`}
+            >
+              <Check className="h-4 w-4" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={attemptClose}
+              title="閉じる"
+              aria-label="閉じる"
+              className="rounded-lg p-1.5 text-[var(--th-text-muted)] hover:bg-black/6 dark:hover:bg-[var(--th-surface)]/10"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
         </div>
 
         {/* タブ */}
@@ -605,26 +655,24 @@ export function SettingsModal({
                   </div>
                 </div>
               )}
-
-              <div className="flex justify-end gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="rounded-lg px-3.5 py-1.5 font-medium text-[var(--th-text-muted)] hover:bg-black/6 dark:hover:bg-[var(--th-surface)]/10"
-                >
-                  キャンセル
-                </button>
-                <button
-                  type="submit"
-                  className="rounded-lg bg-[var(--th-accent)] px-4 py-1.5 font-semibold text-[var(--th-on-accent)] hover:bg-[var(--th-accent-hover)]"
-                >
-                  保存して適用
-                </button>
-              </div>
             </form>
           )}
         </div>
       </div>
+
+      {isConfirmingDiscard && (
+        <ConfirmDialog
+          title="変更を破棄しますか？"
+          description="保存されていない設定の変更があります。このまま閉じると変更内容は失われます。"
+          confirmLabel="破棄して閉じる"
+          cancelLabel="編集に戻る"
+          onConfirm={() => {
+            setIsConfirmingDiscard(false)
+            onClose()
+          }}
+          onCancel={() => setIsConfirmingDiscard(false)}
+        />
+      )}
 
       {pendingImport && (
         <ConfirmDialog

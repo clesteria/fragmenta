@@ -226,6 +226,13 @@ export function NoteDetailModal({
     tagNames,
   ])
 
+  const canSubmit = isCreateMode
+    ? !isSaving &&
+      !isOverLimit &&
+      isDirty &&
+      (content.trim().length > 0 || imageId !== null)
+    : !isSaving && !isOverLimit && isDirty
+
   const runPendingAction = useCallback(
     async (action: PendingAction, forceOverwrite = false) => {
       setTxError(null)
@@ -683,18 +690,22 @@ export function NoteDetailModal({
                   onClick={handleDelete}
                   title="付箋を削除"
                   aria-label="付箋を削除"
-                  className="rounded-lg p-1.5 text-[var(--th-text-muted)] transition-colors hover:bg-[var(--th-danger-soft)]0/15 hover:text-[var(--th-danger)] disabled:opacity-45"
+                  className="rounded-lg p-1.5 text-[var(--th-text-muted)] transition-colors hover:bg-[var(--th-danger-soft)] hover:text-[var(--th-danger)] disabled:opacity-45"
                 >
                   <Trash2 className="h-4 w-4" aria-hidden="true" />
                 </button>
               )}
               <button
                 type="button"
-                disabled={isSaving || isOverLimit}
+                disabled={!canSubmit}
                 onClick={isCreateMode ? handleCreateSubmit : handleSaveSubmit}
                 title={isCreateMode ? '付箋を作成' : '変更を保存'}
                 aria-label={isCreateMode ? '付箋を作成' : '変更を保存'}
-                className="rounded-lg bg-[var(--th-accent)] p-1.5 text-[var(--th-on-accent)] shadow-xs transition-colors hover:bg-[var(--th-accent-hover)] disabled:opacity-45"
+                className={`rounded-lg p-1.5 transition-colors ${
+                  canSubmit
+                    ? 'bg-[var(--th-accent)] text-[var(--th-on-accent)] shadow-xs hover:bg-[var(--th-accent-hover)]'
+                    : 'cursor-not-allowed bg-black/6 text-[var(--th-text-subtle)] dark:bg-white/6'
+                }`}
               >
                 <Check className="h-4 w-4" aria-hidden="true" />
               </button>

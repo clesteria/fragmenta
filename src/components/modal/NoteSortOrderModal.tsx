@@ -1,7 +1,8 @@
-import { useState } from'react'
-import { ArrowDown, ArrowUp, GripVertical, X } from'lucide-react'
-import { getNoteSummary } from'../../domain'
-import type { Note } from'../../types'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { ArrowDown, ArrowUp, Check, GripVertical, X } from 'lucide-react'
+import { getNoteSummary } from '../../domain'
+import type { Note } from '../../types'
+import { ConfirmDialog } from './ConfirmDialog'
 
 interface NoteSortOrderModalProps {
   title: string
@@ -23,6 +24,31 @@ export function NoteSortOrderModal({
   const [dragIndex, setDragIndex] = useState<number | null>(null)
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [isConfirmingDiscard, setIsConfirmingDiscard] = useState(false)
+
+  const isDirty = useMemo(
+    () => orderedNotes.some((n, index) => n.id !== notes[index]?.id),
+    [orderedNotes, notes],
+  )
+  const canSubmit = isDirty && !isSubmitting
+
+  const attemptClose = useCallback(() => {
+    if (isSubmitting) return
+    if (!isDirty) {
+      onClose()
+      return
+    }
+    setIsConfirmingDiscard(true)
+  }, [isSubmitting, isDirty, onClose])
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || isConfirmingDiscard) return
+      attemptClose()
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [attemptClose, isConfirmingDiscard])
 
   const moveItem = (fromIndex: number, toIndex: number) => {
     if (
@@ -41,7 +67,7 @@ export function NoteSortOrderModal({
   }
 
   const handleSave = async () => {
-    if (isSubmitting) return
+    if (!canSubmit) return
     setIsSubmitting(true)
     try {
       await onSave(orderedNotes.map((n) => n.id))
@@ -54,7 +80,7 @@ export function NoteSortOrderModal({
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-[2px]"
-      onClick={() => !isSubmitting && onClose()}
+      onClick={attemptClose}
     >
       <div
         role="dialog"
@@ -63,8 +89,8 @@ export function NoteSortOrderModal({
         className="flex max-h-[85dvh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-[var(--th-border)] bg-[var(--th-bg)] shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-[var(--th-border)] px-5 py-3.5">
-          <div>
+        <div className="flex items-center justify-between gap-2 border-b border-[var(--th-border)] px-5 py-3.5">
+          <div className="min-w-0">
             <h2 className="text-sm font-bold text-[var(--th-text)]">
               {title}
             </h2>
@@ -72,15 +98,32 @@ export function NoteSortOrderModal({
               ドラッグまたは上下ボタンで表示順を変更できます
             </p>
           </div>
-          <button
-            type="button"
-            disabled={isSubmitting}
-            onClick={onClose}
-            aria-label="閉じる"
-            className="rounded-lg p-1.5 text-[var(--th-text-muted)] hover:bg-black/5 hover:text-[var(--th-text)]"
-          >
-            <X className="h-4.5 w-4.5" aria-hidden="true" />
-          </button>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <button
+              type="button"
+              disabled={!canSubmit}
+              onClick={() => void handleSave()}
+              title="並び順を保存"
+              aria-label="並び順を保存"
+              className={`rounded-lg p-1.5 transition-colors ${
+                canSubmit
+                  ? 'bg-[var(--th-accent)] text-[var(--th-on-accent)] shadow-xs hover:bg-[var(--th-accent-hover)]'
+                  : 'cursor-not-allowed bg-black/6 text-[var(--th-text-subtle)] dark:bg-white/6'
+              }`}
+            >
+              <Check className="h-4 w-4" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              disabled={isSubmitting}
+              onClick={attemptClose}
+              title="破棄して閉じる"
+              aria-label="閉じる"
+              className="rounded-lg p-1.5 text-[var(--th-text-muted)] hover:bg-black/5 hover:text-[var(--th-text)] disabled:opacity-45"
+            >
+              <X className="h-4.5 w-4.5" aria-hidden="true" />
+            </button>
+          </div>
         </div>
 
         <div className="flex-1 space-y-1.5 overflow-y-auto p-4">
@@ -88,7 +131,9 @@ export function NoteSortOrderModal({
             const firstLine =
               note.content.split(/\r?\n/).find((l) => l.trim().length > 0) ?? ''
             const preview =
-              getNoteSummary(firstLine, 60) || getNoteSummary(note.content, 60) || note.id
+              getNoteSummary(firstLine, 60) ||
+              getNoteSummary(note.content, 60) ||
+              note.id
             const isDragging = dragIndex === index
             const isDragOver = dragOverIndex === index && dragIndex !== index
 
@@ -98,7 +143,7 @@ export function NoteSortOrderModal({
                 draggable={!isSubmitting}
                 onDragStart={(e) => {
                   setDragIndex(index)
-                  e.dataTransfer.effectAllowed ='move'
+                  e.dataTransfer.effectAllowed = 'move'
                 }}
                 onDragOver={(e) => {
                   e.preventDefault()
@@ -164,26 +209,21 @@ export function NoteSortOrderModal({
             )
           })}
         </div>
-
-        <div className="flex justify-end gap-2 border-t border-[var(--th-border)] px-5 py-3">
-          <button
-            type="button"
-            disabled={isSubmitting}
-            onClick={onClose}
-            className="rounded-lg border border-[var(--th-border)] px-3 py-1.5 text-xs font-medium text-[var(--th-text)] hover:bg-black/5 disabled:opacity-50"
-          >
-            キャンセル
-          </button>
-          <button
-            type="button"
-            disabled={isSubmitting}
-            onClick={() => void handleSave()}
-            className="rounded-lg bg-[var(--th-accent)] px-4 py-1.5 text-xs font-semibold text-[var(--th-on-accent)] hover:bg-[var(--th-accent-hover)] disabled:opacity-50"
-          >
-            保存
-          </button>
-        </div>
       </div>
+
+      {isConfirmingDiscard && (
+        <ConfirmDialog
+          title="変更を破棄しますか？"
+          description="保存されていない並び順の変更があります。このまま閉じると変更内容は失われます。"
+          confirmLabel="破棄して閉じる"
+          cancelLabel="編集に戻る"
+          onConfirm={() => {
+            setIsConfirmingDiscard(false)
+            onClose()
+          }}
+          onCancel={() => setIsConfirmingDiscard(false)}
+        />
+      )}
     </div>
   )
 }
