@@ -10,7 +10,7 @@ export interface NoteColorOption {
 }
 
 const BASE_CARD_CLASS =
-  'bg-[var(--th-surface)] border-[var(--th-border)] border-l-[6px]'
+  'bg-[var(--th-surface)] border-[var(--th-border-strong)] border-l-[6px]'
 
 export const NOTE_COLORS: NoteColorOption[] = [
   {

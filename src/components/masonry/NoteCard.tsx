@@ -271,12 +271,12 @@ export function NoteCard({
       {linkedCount >= 2 && (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute top-2 right-0 bottom-0 left-2 rounded-sm border border-[var(--th-border)] bg-[var(--th-stack-2)] shadow-2xs"
+          className="pointer-events-none absolute top-2 right-0 bottom-0 left-2 rounded-sm border border-[var(--th-border-strong)] bg-[var(--th-stack-2)] shadow-2xs"
         />
       )}
       <div
         aria-hidden="true"
-        className={`pointer-events-none absolute rounded-sm border border-[var(--th-border)] bg-[var(--th-bg)] shadow-2xs ${
+        className={`pointer-events-none absolute rounded-sm border border-[var(--th-border-strong)] bg-[var(--th-bg)] shadow-2xs ${
           linkedCount >= 2
             ? 'top-1 right-1 bottom-1 left-1'
             : 'top-1 right-0 bottom-0 left-1'
