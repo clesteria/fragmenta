@@ -1,8 +1,10 @@
-import { useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   ArrowDown,
   ArrowUp,
+  Ban,
   Check,
+  Filter,
   FolderX,
   Image as ImageIcon,
   ImageOff,
@@ -17,17 +19,27 @@ import type { NoteColor, TagFacet } from '../../types'
 import { NOTE_COLORS } from '../noteColors'
 import { ConfirmDialog } from '../modal/ConfirmDialog'
 
+type FilterMenuTarget =
+  | { type: 'tag'; tagId: string; label: string }
+  | { type: 'media'; mode: MediaFilter; label: string }
+  | { type: 'color'; color: NoteColor; label: string }
+
 interface SidebarTagListProps {
   tagFacets: TagFacet[]
   untaggedCount: number
   untaggedOnly: boolean
   mediaFilter: MediaFilter | null
+  excludedMediaFilter: MediaFilter | null
   selectedColors: NoteColor[]
+  excludedColors: NoteColor[]
   isReadOnly: boolean
   onSelectUntagged: () => void
   onToggleMediaFilter: (mode: MediaFilter) => void
+  onExcludeMediaFilter: (mode: MediaFilter) => void
   onToggleColorFilter: (color: NoteColor) => void
+  onExcludeColorFilter: (color: NoteColor) => void
   onSelectTag: (tagId: string) => void
+  onExcludeTag: (tagId: string) => void
   onPinTags: (tagNames: string[], pinned: boolean) => Promise<void>
   onMovePinnedTag: (tagName: string, direction: 'up' | 'down') => Promise<void>
   onDeleteTags: (tagNames: string[]) => Promise<void>
@@ -41,12 +53,17 @@ export function SidebarTagList({
   untaggedCount,
   untaggedOnly,
   mediaFilter,
+  excludedMediaFilter,
   selectedColors,
+  excludedColors,
   isReadOnly,
   onSelectUntagged,
   onToggleMediaFilter,
+  onExcludeMediaFilter,
   onToggleColorFilter,
+  onExcludeColorFilter,
   onSelectTag,
+  onExcludeTag,
   onPinTags,
   onMovePinnedTag,
   onDeleteTags,
@@ -57,6 +74,109 @@ export function SidebarTagList({
     null,
   )
   const [isMutatingTags, setIsMutatingTags] = useState(false)
+  const [filterMenu, setFilterMenu] = useState<{
+    target: FilterMenuTarget
+    x: number
+    y: number
+  } | null>(null)
+  const filterMenuRef = useRef<HTMLDivElement>(null)
+  const longPressTimerRef = useRef<number | null>(null)
+  const longPressOriginRef = useRef<{ x: number; y: number } | null>(null)
+  const didLongPressRef = useRef(false)
+
+  const clearLongPress = useCallback(() => {
+    if (longPressTimerRef.current !== null) {
+      window.clearTimeout(longPressTimerRef.current)
+      longPressTimerRef.current = null
+    }
+    longPressOriginRef.current = null
+  }, [])
+
+  useEffect(() => clearLongPress, [clearLongPress])
+
+  useEffect(() => {
+    if (!filterMenu) return
+    const handleMouseDown = (e: MouseEvent) => {
+      if (
+        filterMenuRef.current &&
+        !filterMenuRef.current.contains(e.target as Node)
+      ) {
+        setFilterMenu(null)
+      }
+    }
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setFilterMenu(null)
+      }
+    }
+    document.addEventListener('mousedown', handleMouseDown)
+    window.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.removeEventListener('mousedown', handleMouseDown)
+      window.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [filterMenu])
+
+  const createMenuInteractionHandlers = (
+    target: FilterMenuTarget,
+    disabled = false,
+  ) => ({
+    onPointerDown: (e: React.PointerEvent) => {
+      if (disabled || e.button !== 0) return
+      clearLongPress()
+      didLongPressRef.current = false
+      const x = e.clientX
+      const y = e.clientY
+      longPressOriginRef.current = { x, y }
+      longPressTimerRef.current = window.setTimeout(() => {
+        didLongPressRef.current = true
+        longPressTimerRef.current = null
+        longPressOriginRef.current = null
+        setFilterMenu({ target, x, y })
+      }, 450)
+    },
+    onPointerMove: (e: React.PointerEvent) => {
+      const origin = longPressOriginRef.current
+      if (!origin) return
+      if (Math.hypot(e.clientX - origin.x, e.clientY - origin.y) > 8) {
+        clearLongPress()
+      }
+    },
+    onPointerUp: clearLongPress,
+    onPointerCancel: clearLongPress,
+    onContextMenu: (e: React.MouseEvent) => {
+      e.preventDefault()
+      if (disabled) return
+      clearLongPress()
+      setFilterMenu({ target, x: e.clientX, y: e.clientY })
+    },
+  })
+
+  const handleMenuInclude = () => {
+    if (!filterMenu) return
+    const { target } = filterMenu
+    setFilterMenu(null)
+    if (target.type === 'tag') {
+      onSelectTag(target.tagId)
+    } else if (target.type === 'media') {
+      onToggleMediaFilter(target.mode)
+    } else {
+      onToggleColorFilter(target.color)
+    }
+  }
+
+  const handleMenuExclude = () => {
+    if (!filterMenu) return
+    const { target } = filterMenu
+    setFilterMenu(null)
+    if (target.type === 'tag') {
+      onExcludeTag(target.tagId)
+    } else if (target.type === 'media') {
+      onExcludeMediaFilter(target.mode)
+    } else {
+      onExcludeColorFilter(target.color)
+    }
+  }
 
   const toggleManageTag = (tagName: string) => {
     setSelectedManageTagNames((prev) =>
@@ -124,49 +244,86 @@ export function SidebarTagList({
           {/* 画像有無・カラーによる絞り込み（2行構成） */}
           <div className="mb-2.5 space-y-2 border-b border-[#dbdbdc]/70 pb-2.5 dark:border-[#3e4451]/70">
             <div className="grid grid-cols-2 gap-1.5">
-              <button
-                type="button"
-                onClick={() => onToggleMediaFilter('with_image')}
-                aria-pressed={mediaFilter === 'with_image'}
-                className={`flex items-center justify-center gap-1 rounded-lg px-2 py-1 text-xs font-medium transition-colors ${
-                  mediaFilter === 'with_image'
-                    ? 'bg-[#e2e8f8] text-[#2850a7] dark:bg-[#2c313c] dark:text-[#61afef]'
-                    : 'bg-white/70 text-[#383a42] hover:bg-black/5 dark:bg-[#282c34]/80 dark:text-[#abb2bf] dark:hover:bg-[#2c313c]/70'
-                }`}
-              >
-                <ImageIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <span>画像あり</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => onToggleMediaFilter('without_image')}
-                aria-pressed={mediaFilter === 'without_image'}
-                className={`flex items-center justify-center gap-1 rounded-lg px-2 py-1 text-xs font-medium transition-colors ${
-                  mediaFilter === 'without_image'
-                    ? 'bg-[#e2e8f8] text-[#2850a7] dark:bg-[#2c313c] dark:text-[#61afef]'
-                    : 'bg-white/70 text-[#383a42] hover:bg-black/5 dark:bg-[#282c34]/80 dark:text-[#abb2bf] dark:hover:bg-[#2c313c]/70'
-                }`}
-              >
-                <ImageOff className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <span>画像なし</span>
-              </button>
+              {(
+                [
+                  { mode: 'with_image', label: '画像あり', Icon: ImageIcon },
+                  { mode: 'without_image', label: '画像なし', Icon: ImageOff },
+                ] as const
+              ).map(({ mode, label, Icon }) => {
+                const isIncluded = mediaFilter === mode
+                const isExcluded = excludedMediaFilter === mode
+                const isDisabled = isIncluded || isExcluded
+                return (
+                  <button
+                    key={mode}
+                    type="button"
+                    disabled={isDisabled}
+                    onClick={() => {
+                      if (didLongPressRef.current) {
+                        didLongPressRef.current = false
+                        return
+                      }
+                      onToggleMediaFilter(mode)
+                    }}
+                    {...createMenuInteractionHandlers(
+                      { type: 'media', mode, label },
+                      isDisabled,
+                    )}
+                    aria-pressed={isIncluded || isExcluded}
+                    title={
+                      isDisabled
+                        ? 'パンくずから解除できます'
+                        : 'クリックで絞り込み / 右クリック・長押しで除外'
+                    }
+                    className={`flex select-none items-center justify-center gap-1 rounded-lg px-2 py-1 text-xs font-medium transition-colors ${
+                      isIncluded
+                        ? 'cursor-default bg-[#e2e8f8] text-[#2850a7] dark:bg-[#2c313c] dark:text-[#61afef]'
+                        : isExcluded
+                          ? 'cursor-default bg-rose-50 text-rose-700 dark:bg-[#3f292e] dark:text-[#e06c75]'
+                          : 'bg-white/70 text-[#383a42] hover:bg-black/5 dark:bg-[#282c34]/80 dark:text-[#abb2bf] dark:hover:bg-[#2c313c]/70'
+                    }`}
+                  >
+                    <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>{label}</span>
+                  </button>
+                )
+              })}
             </div>
 
             <div className="flex items-center justify-between gap-1 px-1">
               {NOTE_COLORS.map((c) => {
-                const isSelected = selectedColors.includes(c.id)
+                const isIncluded = selectedColors.includes(c.id)
+                const isExcluded = excludedColors.includes(c.id)
+                const isDisabled = isIncluded || isExcluded
                 return (
                   <button
                     key={c.id}
                     type="button"
-                    onClick={() => onToggleColorFilter(c.id)}
-                    title={`${c.label}で絞り込む`}
-                    aria-label={`${c.label}で絞り込む`}
-                    aria-pressed={isSelected}
+                    disabled={isDisabled}
+                    onClick={() => {
+                      if (didLongPressRef.current) {
+                        didLongPressRef.current = false
+                        return
+                      }
+                      onToggleColorFilter(c.id)
+                    }}
+                    {...createMenuInteractionHandlers(
+                      { type: 'color', color: c.id, label: c.label },
+                      isDisabled,
+                    )}
+                    title={
+                      isDisabled
+                        ? `${c.label}（パンくずから解除できます）`
+                        : `${c.label}（クリックで絞り込み / 右クリック・長押しで除外）`
+                    }
+                    aria-label={`${c.label}で絞り込みまたは除外`}
+                    aria-pressed={isIncluded || isExcluded}
                     className={`h-5 w-5 rounded-full border transition-transform ${c.swatchClass} ${
-                      isSelected
-                        ? 'scale-110 ring-2 ring-[#4078f2] dark:ring-[#61afef]'
-                        : 'hover:scale-105'
+                      isIncluded
+                        ? 'scale-110 cursor-default ring-2 ring-[#4078f2] dark:ring-[#61afef]'
+                        : isExcluded
+                          ? 'scale-110 cursor-default opacity-75 ring-2 ring-rose-500 dark:ring-[#e06c75]'
+                          : 'hover:scale-105'
                     }`}
                   />
                 )
@@ -317,8 +474,19 @@ export function SidebarTagList({
                       <div className="group flex items-center justify-between gap-1 rounded-lg px-2 py-1 text-sm text-[#383a42] transition-colors hover:bg-black/5 dark:text-[#abb2bf] dark:hover:bg-[#2c313c]/70">
                         <button
                           type="button"
-                          onClick={() => onSelectTag(tag.id)}
-                          className="flex min-w-0 flex-1 items-center gap-2 py-0.5 pl-1 text-left"
+                          onClick={() => {
+                            if (didLongPressRef.current) {
+                              didLongPressRef.current = false
+                              return
+                            }
+                            onSelectTag(tag.id)
+                          }}
+                          {...createMenuInteractionHandlers({
+                            type: 'tag',
+                            tagId: tag.id,
+                            label: tag.name,
+                          })}
+                          className="flex min-w-0 flex-1 select-none items-center gap-2 py-0.5 pl-1 text-left"
                         >
                           {isPinned ? (
                             <Pin
@@ -410,6 +578,38 @@ export function SidebarTagList({
           )}
         </div>
       </div>
+
+      {filterMenu && (
+        <div
+          ref={filterMenuRef}
+          role="menu"
+          aria-label={`${filterMenu.target.label}の絞り込み操作`}
+          style={{
+            left: Math.min(filterMenu.x, Math.max(8, window.innerWidth - 160)),
+            top: Math.min(filterMenu.y, Math.max(8, window.innerHeight - 96)),
+          }}
+          className="fixed z-50 min-w-[144px] rounded-xl border border-[#dbdbdc] bg-white py-1 shadow-xl dark:border-[#3e4451] dark:bg-[#21252b]"
+        >
+          <button
+            type="button"
+            role="menuitem"
+            onClick={handleMenuInclude}
+            className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs text-[#383a42] hover:bg-[#e2e8f8] dark:text-[#abb2bf] dark:hover:bg-[#2c313c]"
+          >
+            <Filter className="h-3.5 w-3.5 text-[#4078f2] dark:text-[#61afef]" aria-hidden="true" />
+            <span>絞り込む</span>
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={handleMenuExclude}
+            className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs text-rose-700 hover:bg-rose-50 dark:text-[#e06c75] dark:hover:bg-[#3f292e]"
+          >
+            <Ban className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>除外する</span>
+          </button>
+        </div>
+      )}
 
       {pendingDeleteTagNames && (
         <ConfirmDialog

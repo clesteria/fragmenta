@@ -52,17 +52,24 @@ export function useNotes(
   const [deleteUndo, setDeleteUndo] = useState<DeleteUndoState | null>(null)
 
   const [selectedTagIds, setSelectedTagIds] = useState<string[]>([])
+  const [excludedTagIds, setExcludedTagIds] = useState<string[]>([])
   const [untaggedOnly, setUntaggedOnly] = useState(false)
   const [mediaFilter, setMediaFilter] = useState<MediaFilter | null>(null)
+  const [excludedMediaFilter, setExcludedMediaFilter] =
+    useState<MediaFilter | null>(null)
   const [selectedColors, setSelectedColors] = useState<NoteColor[]>([])
+  const [excludedColors, setExcludedColors] = useState<NoteColor[]>([])
   const [searchQuery, setSearchQuery] = useState('')
 
   const isByos = repository instanceof ByosNoteRepository
 
   useEffect(() => {
     setDeleteUndo(null)
+    setExcludedTagIds([])
     setMediaFilter(null)
+    setExcludedMediaFilter(null)
     setSelectedColors([])
+    setExcludedColors([])
   }, [repository])
 
   useEffect(() => {
@@ -228,20 +235,38 @@ export function useNotes(
     () =>
       filterNotes(notes, {
         selectedTagIds,
+        excludedTagIds,
         untaggedOnly,
         searchQuery,
         mediaFilter,
+        excludedMediaFilter,
         selectedColors,
+        excludedColors,
       }),
-    [notes, selectedTagIds, untaggedOnly, searchQuery, mediaFilter, selectedColors],
+    [
+      notes,
+      selectedTagIds,
+      excludedTagIds,
+      untaggedOnly,
+      searchQuery,
+      mediaFilter,
+      excludedMediaFilter,
+      selectedColors,
+      excludedColors,
+    ],
   )
 
   const tagFacets = useMemo(
     () =>
       untaggedOnly
         ? []
-        : extractTagFacets(filteredNotes, selectedTagIds, tagConfigs),
-    [filteredNotes, selectedTagIds, untaggedOnly, tagConfigs],
+        : extractTagFacets(
+            filteredNotes,
+            selectedTagIds,
+            tagConfigs,
+            excludedTagIds,
+          ),
+    [filteredNotes, selectedTagIds, excludedTagIds, untaggedOnly, tagConfigs],
   )
 
   const { pinnedChains, normalChains } = useMemo(
@@ -265,6 +290,13 @@ export function useNotes(
       .filter((t): t is Tag => t !== undefined)
   }, [tags, selectedTagIds])
 
+  const excludedTags = useMemo(() => {
+    const tagMap = new Map(tags.map((t) => [t.id, t]))
+    return excludedTagIds
+      .map((id) => tagMap.get(id))
+      .filter((t): t is Tag => t !== undefined)
+  }, [tags, excludedTagIds])
+
   const untaggedCount = useMemo(
     () => notes.filter((n) => n.tags.length === 0).length,
     [notes],
@@ -272,11 +304,21 @@ export function useNotes(
 
   const selectTag = useCallback((tagId: string) => {
     setUntaggedOnly(false)
+    setExcludedTagIds((prev) => prev.filter((id) => id !== tagId))
     setSelectedTagIds((prev) => (prev.includes(tagId) ? prev : [...prev, tagId]))
   }, [])
 
   const removeTag = useCallback((tagId: string) => {
     setSelectedTagIds((prev) => prev.filter((id) => id !== tagId))
+  }, [])
+
+  const excludeTag = useCallback((tagId: string) => {
+    setSelectedTagIds((prev) => prev.filter((id) => id !== tagId))
+    setExcludedTagIds((prev) => (prev.includes(tagId) ? prev : [...prev, tagId]))
+  }, [])
+
+  const removeExcludedTag = useCallback((tagId: string) => {
+    setExcludedTagIds((prev) => prev.filter((id) => id !== tagId))
   }, [])
 
   const navigateBreadcrumb = useCallback((index: number) => {
@@ -297,29 +339,66 @@ export function useNotes(
     setUntaggedOnly(false)
   }, [])
 
-  const toggleMediaFilter = useCallback((mode: MediaFilter) => {
-    setMediaFilter((prev) => (prev === mode ? null : mode))
-  }, [])
+  const toggleMediaFilter = useCallback(
+    (mode: MediaFilter) => {
+      if (mediaFilter === mode || excludedMediaFilter === mode) return
+      setMediaFilter(mode)
+    },
+    [mediaFilter, excludedMediaFilter],
+  )
+
+  const excludeMediaFilter = useCallback(
+    (mode: MediaFilter) => {
+      if (mediaFilter === mode || excludedMediaFilter === mode) return
+      setExcludedMediaFilter(mode)
+    },
+    [mediaFilter, excludedMediaFilter],
+  )
 
   const clearMediaFilter = useCallback(() => {
     setMediaFilter(null)
   }, [])
 
-  const toggleColorFilter = useCallback((color: NoteColor) => {
-    setSelectedColors((prev) =>
-      prev.includes(color) ? prev.filter((c) => c !== color) : [...prev, color],
-    )
+  const clearExcludedMediaFilter = useCallback(() => {
+    setExcludedMediaFilter(null)
   }, [])
+
+  const toggleColorFilter = useCallback(
+    (color: NoteColor) => {
+      if (selectedColors.includes(color) || excludedColors.includes(color)) {
+        return
+      }
+      setSelectedColors((prev) => [...prev, color])
+    },
+    [selectedColors, excludedColors],
+  )
+
+  const excludeColorFilter = useCallback(
+    (color: NoteColor) => {
+      if (selectedColors.includes(color) || excludedColors.includes(color)) {
+        return
+      }
+      setExcludedColors((prev) => [...prev, color])
+    },
+    [selectedColors, excludedColors],
+  )
 
   const removeColorFilter = useCallback((color: NoteColor) => {
     setSelectedColors((prev) => prev.filter((c) => c !== color))
   }, [])
 
+  const removeExcludedColorFilter = useCallback((color: NoteColor) => {
+    setExcludedColors((prev) => prev.filter((c) => c !== color))
+  }, [])
+
   const clearFilters = useCallback(() => {
     setSelectedTagIds([])
+    setExcludedTagIds([])
     setUntaggedOnly(false)
     setMediaFilter(null)
+    setExcludedMediaFilter(null)
     setSelectedColors([])
+    setExcludedColors([])
   }, [])
 
   const applyCommittedResult = useCallback(
@@ -671,10 +750,14 @@ export function useNotes(
     tagFacets,
     selectedTags,
     selectedTagIds,
+    excludedTags,
+    excludedTagIds,
     untaggedOnly,
     untaggedCount,
     mediaFilter,
+    excludedMediaFilter,
     selectedColors,
+    excludedColors,
     searchQuery,
     isLoading,
     isSyncing,
@@ -690,13 +773,19 @@ export function useNotes(
     reload,
     selectTag,
     removeTag,
+    excludeTag,
+    removeExcludedTag,
     navigateBreadcrumb,
     selectUntagged,
     clearUntagged,
     toggleMediaFilter,
+    excludeMediaFilter,
     clearMediaFilter,
+    clearExcludedMediaFilter,
     toggleColorFilter,
+    excludeColorFilter,
     removeColorFilter,
+    removeExcludedColorFilter,
     clearFilters,
     syncFromRemote,
     discardPendingChanges,

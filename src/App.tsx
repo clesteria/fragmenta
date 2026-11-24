@@ -336,10 +336,13 @@ export function App() {
     normalChains,
     tagFacets,
     selectedTags,
+    excludedTags,
     untaggedOnly,
     untaggedCount,
     mediaFilter,
+    excludedMediaFilter,
     selectedColors,
+    excludedColors,
     searchQuery,
     isLoading,
     isSyncing,
@@ -354,12 +357,18 @@ export function App() {
     reload,
     selectTag,
     removeTag,
+    excludeTag,
+    removeExcludedTag,
     selectUntagged,
     clearUntagged,
     toggleMediaFilter,
+    excludeMediaFilter,
     clearMediaFilter,
+    clearExcludedMediaFilter,
     toggleColorFilter,
+    excludeColorFilter,
     removeColorFilter,
+    removeExcludedColorFilter,
     clearFilters,
     syncFromRemote,
     discardPendingChanges,
@@ -795,7 +804,9 @@ export function App() {
         untaggedCount={untaggedCount}
         untaggedOnly={untaggedOnly}
         mediaFilter={mediaFilter}
+        excludedMediaFilter={excludedMediaFilter}
         selectedColors={selectedColors}
+        excludedColors={excludedColors}
         tagFacets={tagFacets}
         isCollapsed={isSidebarCollapsed}
         isMobileOpen={isMobileSidebarOpen}
@@ -814,8 +825,11 @@ export function App() {
         onToggleCollapse={() => setIsSidebarCollapsed((prev) => !prev)}
         onSelectUntagged={selectUntagged}
         onToggleMediaFilter={toggleMediaFilter}
+        onExcludeMediaFilter={excludeMediaFilter}
         onToggleColorFilter={toggleColorFilter}
+        onExcludeColorFilter={excludeColorFilter}
         onSelectTag={selectTag}
+        onExcludeTag={excludeTag}
         onPinTags={pinTags}
         onMovePinnedTag={movePinnedTag}
         onDeleteTags={deleteTags}
@@ -849,13 +863,19 @@ export function App() {
         />
         <FilterBreadcrumbBar
           selectedTags={selectedTags}
+          excludedTags={excludedTags}
           untaggedOnly={untaggedOnly}
           mediaFilter={mediaFilter}
+          excludedMediaFilter={excludedMediaFilter}
           selectedColors={selectedColors}
+          excludedColors={excludedColors}
           onRemoveTag={removeTag}
+          onRemoveExcludedTag={removeExcludedTag}
           onClearUntagged={clearUntagged}
           onClearMediaFilter={clearMediaFilter}
+          onClearExcludedMediaFilter={clearExcludedMediaFilter}
           onRemoveColorFilter={removeColorFilter}
+          onRemoveExcludedColorFilter={removeExcludedColorFilter}
           onClearAll={clearFilters}
         />
 

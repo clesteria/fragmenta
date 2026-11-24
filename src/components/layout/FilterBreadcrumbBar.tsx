@@ -1,4 +1,5 @@
 import {
+  Ban,
   FolderX,
   Image as ImageIcon,
   ImageOff,
@@ -12,36 +13,52 @@ import { NOTE_COLORS } from '../noteColors'
 
 interface FilterBreadcrumbBarProps {
   selectedTags: Tag[]
+  excludedTags: Tag[]
   untaggedOnly: boolean
   mediaFilter: MediaFilter | null
+  excludedMediaFilter: MediaFilter | null
   selectedColors: NoteColor[]
+  excludedColors: NoteColor[]
   onRemoveTag: (tagId: string) => void
+  onRemoveExcludedTag: (tagId: string) => void
   onClearUntagged: () => void
   onClearMediaFilter: () => void
+  onClearExcludedMediaFilter: () => void
   onRemoveColorFilter: (color: NoteColor) => void
+  onRemoveExcludedColorFilter: (color: NoteColor) => void
   onClearAll: () => void
 }
 
 /**
- * 適用中の絞り込み条件（未分類・画像有無・色・タグ）を横スクロール可能な荷札／ピル型チップ列で表示するバー。
+ * 適用中の絞り込み条件（含む・除外の双方）を横スクロール可能な荷札／ピル型チップ列で表示するバー。
  * 絞り込み条件が存在しない場合は非表示になる。
  */
 export function FilterBreadcrumbBar({
   selectedTags,
+  excludedTags,
   untaggedOnly,
   mediaFilter,
+  excludedMediaFilter,
   selectedColors,
+  excludedColors,
   onRemoveTag,
+  onRemoveExcludedTag,
   onClearUntagged,
   onClearMediaFilter,
+  onClearExcludedMediaFilter,
   onRemoveColorFilter,
+  onRemoveExcludedColorFilter,
   onClearAll,
 }: FilterBreadcrumbBarProps) {
   const hasFilters =
     untaggedOnly ||
     mediaFilter !== null ||
+    excludedMediaFilter !== null ||
     selectedColors.length > 0 ||
-    selectedTags.length > 0
+    excludedColors.length > 0 ||
+    selectedTags.length > 0 ||
+    excludedTags.length > 0
+
   if (!hasFilters) {
     return null
   }
@@ -103,6 +120,23 @@ export function FilterBreadcrumbBar({
             </span>
           )}
 
+          {excludedMediaFilter && (
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-rose-300 bg-rose-50 px-2 py-0.5 text-xs font-medium text-rose-700 dark:border-[#6e424a] dark:bg-[#3f292e] dark:text-[#e06c75]">
+              <Ban className="h-3 w-3 shrink-0" aria-hidden="true" />
+              <span>
+                除外: {excludedMediaFilter === 'with_image' ? '画像あり' : '画像なし'}
+              </span>
+              <button
+                type="button"
+                onClick={onClearExcludedMediaFilter}
+                aria-label="除外画像フィルタを解除"
+                className="ml-0.5 rounded-full p-0.5 hover:bg-black/10 dark:hover:bg-white/10"
+              >
+                <X className="h-3 w-3" aria-hidden="true" />
+              </button>
+            </span>
+          )}
+
           {selectedColors.map((colorId) => {
             const colorOption =
               NOTE_COLORS.find((c) => c.id === colorId) ?? NOTE_COLORS[0]
@@ -128,6 +162,32 @@ export function FilterBreadcrumbBar({
             )
           })}
 
+          {excludedColors.map((colorId) => {
+            const colorOption =
+              NOTE_COLORS.find((c) => c.id === colorId) ?? NOTE_COLORS[0]
+            return (
+              <span
+                key={`ex-color-${colorId}`}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-rose-300 bg-rose-50 px-2 py-0.5 text-xs font-medium text-rose-700 dark:border-[#6e424a] dark:bg-[#3f292e] dark:text-[#e06c75]"
+              >
+                <Ban className="h-3 w-3 shrink-0" aria-hidden="true" />
+                <span
+                  aria-hidden="true"
+                  className={`h-2.5 w-2.5 rounded-full border ${colorOption.swatchClass}`}
+                />
+                <span>除外: {colorOption.label}</span>
+                <button
+                  type="button"
+                  onClick={() => onRemoveExcludedColorFilter(colorId)}
+                  aria-label={`除外: ${colorOption.label}フィルタを解除`}
+                  className="ml-0.5 rounded-full p-0.5 hover:bg-black/10 dark:hover:bg-white/10"
+                >
+                  <X className="h-3 w-3" aria-hidden="true" />
+                </button>
+              </span>
+            )
+          })}
+
           {selectedTags.map((tag) => (
             <span
               key={tag.id}
@@ -139,6 +199,24 @@ export function FilterBreadcrumbBar({
                 type="button"
                 onClick={() => onRemoveTag(tag.id)}
                 aria-label={`${tag.name}を解除`}
+                className="ml-0.5 rounded-full p-0.5 hover:bg-black/10 dark:hover:bg-white/10"
+              >
+                <X className="h-3 w-3" aria-hidden="true" />
+              </button>
+            </span>
+          ))}
+
+          {excludedTags.map((tag) => (
+            <span
+              key={`ex-${tag.id}`}
+              className="inline-flex shrink-0 items-center gap-1 rounded-md border border-rose-300 bg-rose-50 px-2 py-0.5 text-xs font-medium text-rose-700 dark:border-[#6e424a] dark:bg-[#3f292e] dark:text-[#e06c75]"
+            >
+              <Ban className="h-3 w-3 shrink-0" aria-hidden="true" />
+              <span>除外: {tag.name}</span>
+              <button
+                type="button"
+                onClick={() => onRemoveExcludedTag(tag.id)}
+                aria-label={`除外: ${tag.name}を解除`}
                 className="ml-0.5 rounded-full p-0.5 hover:bg-black/10 dark:hover:bg-white/10"
               >
                 <X className="h-3 w-3" aria-hidden="true" />

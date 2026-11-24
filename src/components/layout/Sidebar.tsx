@@ -18,7 +18,9 @@ interface SidebarProps {
   untaggedCount: number
   untaggedOnly: boolean
   mediaFilter: MediaFilter | null
+  excludedMediaFilter: MediaFilter | null
   selectedColors: NoteColor[]
+  excludedColors: NoteColor[]
   tagFacets: TagFacet[]
   isCollapsed: boolean
   isMobileOpen?: boolean
@@ -37,8 +39,11 @@ interface SidebarProps {
   onToggleCollapse: () => void
   onSelectUntagged: () => void
   onToggleMediaFilter: (mode: MediaFilter) => void
+  onExcludeMediaFilter: (mode: MediaFilter) => void
   onToggleColorFilter: (color: NoteColor) => void
+  onExcludeColorFilter: (color: NoteColor) => void
   onSelectTag: (tagId: string) => void
+  onExcludeTag: (tagId: string) => void
   onPinTags: (tagNames: string[], pinned: boolean) => Promise<void>
   onMovePinnedTag: (tagName: string, direction: 'up' | 'down') => Promise<void>
   onDeleteTags: (tagNames: string[]) => Promise<void>
@@ -53,7 +58,9 @@ export function Sidebar({
   untaggedCount,
   untaggedOnly,
   mediaFilter,
+  excludedMediaFilter,
   selectedColors,
+  excludedColors,
   tagFacets,
   isCollapsed,
   isMobileOpen = false,
@@ -72,8 +79,11 @@ export function Sidebar({
   onToggleCollapse,
   onSelectUntagged,
   onToggleMediaFilter,
+  onExcludeMediaFilter,
   onToggleColorFilter,
+  onExcludeColorFilter,
   onSelectTag,
+  onExcludeTag,
   onPinTags,
   onMovePinnedTag,
   onDeleteTags,
@@ -199,12 +209,20 @@ export function Sidebar({
         untaggedCount={untaggedCount}
         untaggedOnly={untaggedOnly}
         mediaFilter={mediaFilter}
+        excludedMediaFilter={excludedMediaFilter}
         selectedColors={selectedColors}
+        excludedColors={excludedColors}
         isReadOnly={isReadOnly}
         onSelectUntagged={handleSelectUntagged}
         onToggleMediaFilter={onToggleMediaFilter}
+        onExcludeMediaFilter={onExcludeMediaFilter}
         onToggleColorFilter={onToggleColorFilter}
+        onExcludeColorFilter={onExcludeColorFilter}
         onSelectTag={handleSelectTag}
+        onExcludeTag={(tagId) => {
+          onExcludeTag(tagId)
+          onCloseMobile?.()
+        }}
         onPinTags={onPinTags}
         onMovePinnedTag={onMovePinnedTag}
         onDeleteTags={onDeleteTags}
