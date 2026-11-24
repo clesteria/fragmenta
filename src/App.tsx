@@ -18,9 +18,10 @@ import {
   type ByosConfig,
   type OAuthToken,
 } from './byos'
-import { BreadcrumbBar } from './components/layout/BreadcrumbBar'
 import { BulkActionBar } from './components/layout/BulkActionBar'
+import { FilterBreadcrumbBar } from './components/layout/FilterBreadcrumbBar'
 import { Sidebar } from './components/layout/Sidebar'
+import { TopActionBar } from './components/layout/TopActionBar'
 import { UndoToast } from './components/layout/UndoToast'
 import { MasonryGrid } from './components/masonry/MasonryGrid'
 import { ConfirmDialog } from './components/modal/ConfirmDialog'
@@ -351,7 +352,6 @@ export function App() {
     reload,
     selectTag,
     removeTag,
-    navigateBreadcrumb,
     selectUntagged,
     clearFilters,
     syncFromRemote,
@@ -817,18 +817,13 @@ export function App() {
 
       {/* 右メインエリア */}
       <main className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
-        <BreadcrumbBar
-          selectedTags={selectedTags}
-          untaggedOnly={untaggedOnly}
+        <TopActionBar
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
           isReadOnly={isReadOnly}
           isSelectionMode={isSelectionMode}
           selectedCount={selectedNoteIds.length}
           visibleNotesCount={visibleNoteIds.length}
-          onNavigateBreadcrumb={navigateBreadcrumb}
-          onRemoveTag={removeTag}
-          onClearUntagged={clearFilters}
           onOpenMobileSidebar={() => setIsMobileSidebarOpen(true)}
           onOpenCreateModal={
             isReadOnly ? undefined : () => setModalState({ mode: 'create' })
@@ -840,6 +835,13 @@ export function App() {
           onSelectAllVisible={() => setSelectedNoteIds(visibleNoteIds)}
           onClearSelection={() => setSelectedNoteIds([])}
           onExitSelectionMode={handleExitSelectionMode}
+        />
+        <FilterBreadcrumbBar
+          selectedTags={selectedTags}
+          untaggedOnly={untaggedOnly}
+          onRemoveTag={removeTag}
+          onClearUntagged={clearFilters}
+          onClearAll={clearFilters}
         />
 
         <div className="flex-1 overflow-y-auto">

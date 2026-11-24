@@ -160,3 +160,13 @@
     animation: none;
   }
 }
+
+/* 横スクロール領域用のスクロールバー非表示ユーティリティ */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
