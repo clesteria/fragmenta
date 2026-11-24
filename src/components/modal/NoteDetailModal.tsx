@@ -140,7 +140,12 @@ export function NoteDetailModal({
   const [conflictState, setConflictState] = useState<ConflictState | null>(null)
   const [pendingDiscardAction, setPendingDiscardAction] =
     useState<DiscardAction | null>(null)
-  const previewUrl = useNoteImage(imageId, loadImageBlob)
+  const {
+    imageUrl: previewUrl,
+    hasError: previewError,
+    retry: retryPreview,
+    onImageError: onPreviewImageError,
+  } = useNoteImage(imageId, loadImageBlob)
 
   // 表示対象付箋（または新規作成モード・親ノート）が切り替わった際にフォーム状態と baseRevision を同期
   useEffect(() => {
@@ -911,6 +916,9 @@ export function NoteDetailModal({
               <NoteImageSection
                 imageId={imageId}
                 previewUrl={previewUrl}
+                previewError={previewError}
+                onRetryPreview={retryPreview}
+                onPreviewImageError={onPreviewImageError}
                 isProcessingImage={isProcessingImage}
                 isSaving={isSaving}
                 imageError={imageError}

@@ -59,11 +59,15 @@ const STORE_NAME = 'images'
 
 interface StoredImageRecord {
   id: string
-  blob: Blob
+  /** 新形式: 純粋なバイナリ配列（iOS WebKit の Blob 参照無効化を回避） */
+  buffer?: ArrayBuffer
+  mimeType?: string
+  /** 旧形式との後方互換用フィールド */
+  blob?: Blob
   updatedAt: string
   /** 最終アクセス時刻（UNIX ミリ秒）。既存レコードで未設定時は 0（最古）扱い */
   lastAccessedAt?: number
-  /** 画像サイズ（バイト）。未設定時は blob.size を参照 */
+  /** 画像サイズ（バイト）。未設定時は buffer.byteLength / blob.size を参照 */
   sizeBytes?: number
 }
 
@@ -100,12 +104,19 @@ export class IndexedDbImageStore implements ImageStore {
             resultBlob = null
             return
           }
-          resultBlob = rec.blob
-          store.put({
-            ...rec,
-            lastAccessedAt: Date.now(),
-            sizeBytes: rec.sizeBytes ?? rec.blob.size,
-          } satisfies StoredImageRecord)
+          if (rec.buffer) {
+            resultBlob = new Blob([rec.buffer], {
+              type: rec.mimeType || 'image/webp',
+            })
+            store.put({
+              ...rec,
+              lastAccessedAt: Date.now(),
+              sizeBytes: rec.sizeBytes ?? rec.buffer.byteLength,
+            } satisfies StoredImageRecord)
+            return
+          }
+          // 旧形式 (rec.blob) は iOS WebKit で put 書き戻しによる参照破損を防ぐため書き戻さない
+          resultBlob = rec.blob ?? null
         }
         tx.oncomplete = () => resolve(resultBlob)
         tx.onerror = () => reject(tx.error)
@@ -116,6 +127,9 @@ export class IndexedDbImageStore implements ImageStore {
   }
 
   async save(imageId: string, blob: Blob): Promise<void> {
+    // トランザクション開始前に非同期の arrayBuffer() 変換を完了させる
+    const buffer = await blob.arrayBuffer()
+    const mimeType = blob.type || 'image/webp'
     const db = await openImageDatabase()
     try {
       await new Promise<void>((resolve, reject) => {
@@ -123,10 +137,11 @@ export class IndexedDbImageStore implements ImageStore {
         const store = tx.objectStore(STORE_NAME)
         store.put({
           id: imageId,
-          blob,
+          buffer,
+          mimeType,
           updatedAt: new Date().toISOString(),
           lastAccessedAt: Date.now(),
-          sizeBytes: blob.size,
+          sizeBytes: buffer.byteLength,
         } satisfies StoredImageRecord)
         tx.oncomplete = () => resolve()
         tx.onerror = () => reject(tx.error)
@@ -167,7 +182,8 @@ export class IndexedDbImageStore implements ImageStore {
           const records = (req.result as StoredImageRecord[] | undefined) ?? []
           const entries: ImageCacheEntryMeta[] = records.map((rec) => ({
             id: rec.id,
-            sizeBytes: rec.sizeBytes ?? rec.blob.size,
+            sizeBytes:
+              rec.sizeBytes ?? rec.buffer?.byteLength ?? rec.blob?.size ?? 0,
             lastAccessedAt: rec.lastAccessedAt ?? 0,
           }))
           evictedIds = selectLruEvictionIds(entries, maxBytes, protectedImageIds)
