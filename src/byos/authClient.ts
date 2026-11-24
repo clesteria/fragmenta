@@ -1,5 +1,6 @@
 import {
   hasS3Credentials,
+  hasWebDavCredentials,
   loadByosConfig,
   saveByosConfig,
   type AuthMethod,
@@ -114,6 +115,54 @@ const s3SigV4AuthClient: ByosAuthClient = {
   },
 }
 
+const webdavAuthClient: ByosAuthClient = {
+  method: 'webdav',
+  loadSession() {
+    const config = loadByosConfig()
+    if (!hasWebDavCredentials(config)) {
+      return null
+    }
+    return {
+      access_token: 'webdav-credentials',
+      token_type: 'WebDAV',
+      expires_at: Number.MAX_SAFE_INTEGER,
+    }
+  },
+  clearSession() {
+    const config = loadByosConfig()
+    saveByosConfig({
+      ...config,
+      webdavPassword: '',
+      webdavToken: '',
+    })
+  },
+  async completeRedirectCallback() {
+    return null
+  },
+  async startLogin() {
+    throw new Error('WebDAV プロバイダは設定画面から認証情報を入力して利用します')
+  },
+  async resolveValidToken(config, current) {
+    if (!hasWebDavCredentials(config)) {
+      return {
+        token: null,
+        updatedSession: null,
+        cleared: current !== null,
+      }
+    }
+    const tokenObj: OAuthToken = current ?? {
+      access_token: 'webdav-credentials',
+      token_type: 'WebDAV',
+      expires_at: Number.MAX_SAFE_INTEGER,
+    }
+    return {
+      token: tokenObj.access_token,
+      updatedSession: tokenObj,
+      cleared: false,
+    }
+  },
+}
+
 /**
  * プロバイダ種別に応じた認証クライアントを取得する。
  */
@@ -123,6 +172,8 @@ export function createAuthClient(
   switch (provider) {
     case 's3':
       return s3SigV4AuthClient
+    case 'webdav':
+      return webdavAuthClient
     case 'gitlab':
     default:
       return gitlabPkceAuthClient

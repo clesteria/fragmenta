@@ -738,6 +738,7 @@ export function App() {
     const latestMeta = getStorageProviderMeta(latestConfig.provider)
     if (
       latestMeta.authMethod === 'sigv4' ||
+      latestMeta.authMethod === 'webdav' ||
       (latestMeta.requiresClientId && !latestConfig.clientId)
     ) {
       setIsByosSettingsOpen(true)
@@ -754,7 +755,7 @@ export function App() {
 
   const handleLogout = () => {
     authClient.clearSession()
-    if (byosConfig.provider === 's3') {
+    if (byosConfig.provider === 's3' || byosConfig.provider === 'webdav') {
       setByosConfig(loadByosConfig())
     }
     setAuthToken(null)

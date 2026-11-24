@@ -97,6 +97,63 @@ export class RemoteConflictError extends Error {
 }
 
 /**
+ * Base64 文字列をバイト配列へ変換する。
+ */
+export function decodeBase64Bytes(base64: string): Uint8Array {
+  const cleaned = base64.replace(/\s+/g, '')
+  const binary = atob(cleaned)
+  const bytes = new Uint8Array(binary.length)
+  for (let i = 0; i < binary.length; i += 1) {
+    bytes[i] = binary.charCodeAt(i)
+  }
+  return bytes
+}
+
+/**
+ * ファイル拡張子に応じた Content-Type を返す。
+ */
+export function getContentTypeForPath(filePath: string): string {
+  const lower = filePath.toLowerCase()
+  if (lower.endsWith('.json')) return 'application/json; charset=utf-8'
+  if (lower.endsWith('.webp')) return 'image/webp'
+  if (lower.endsWith('.png')) return 'image/png'
+  if (lower.endsWith('.jpg') || lower.endsWith('.jpeg')) return 'image/jpeg'
+  if (lower.endsWith('.gif')) return 'image/gif'
+  return 'application/octet-stream'
+}
+
+/**
+ * 非原子ストレージ（S3 / WebDAV）向けに commitBatch アクションを安全順序へ分類する。
+ */
+export function partitionNonAtomicActions(
+  actions: BatchCommitAction[],
+  providerLabel: string,
+): {
+  assetWrites: BatchCommitAction[]
+  jsonWrites: BatchCommitAction[]
+  deletes: BatchCommitAction[]
+} {
+  const assetWrites: BatchCommitAction[] = []
+  const jsonWrites: BatchCommitAction[] = []
+  const deletes: BatchCommitAction[] = []
+
+  for (const action of actions) {
+    if (action.action === 'move') {
+      throw new Error(`${providerLabel} は move アクションに未対応です`)
+    }
+    if (action.action === 'delete') {
+      deletes.push(action)
+    } else if (action.filePath.toLowerCase().endsWith('.json')) {
+      jsonWrites.push(action)
+    } else {
+      assetWrites.push(action)
+    }
+  }
+
+  return { assetWrites, jsonWrites, deletes }
+}
+
+/**
  * 取得したワークスペース JSON 文字列を RemotePullResult へパースする共通ヘルパー。
  */
 export function buildRemotePullResult(

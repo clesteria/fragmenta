@@ -85,4 +85,35 @@ describe('byos config & providerFactory', () => {
     authClient.clearSession()
     expect(authClient.loadSession()).toBeNull()
   })
+
+  it('WebDAV 設定の正規化・スナップショットキー・認証セッションが動作する', () => {
+    const saved = saveByosConfig({
+      ...getDefaultByosConfig(),
+      mode: 'byos',
+      provider: 'webdav',
+      webdavUrl: 'https://cloud.example.com/remote.php/dav/files/user/',
+      webdavRootPath: '/fragmenta/',
+      webdavAuthType: 'basic',
+      webdavUsername: 'alice',
+      webdavPassword: 'app-password',
+    })
+
+    expect(saved.webdavUrl).toBe(
+      'https://cloud.example.com/remote.php/dav/files/user',
+    )
+    expect(saved.webdavRootPath).toBe('fragmenta')
+    expect(getByosSnapshotKey(saved, 'data/ws-1.json')).toBe(
+      'webdav:https://cloud.example.com/remote.php/dav/files/user:fragmenta:data/ws-1.json',
+    )
+
+    const provider = createRemoteStorageProvider(saved)
+    expect(provider.providerType).toBe('webdav')
+
+    const authClient = createAuthClient('webdav')
+    expect(authClient.method).toBe('webdav')
+    expect(authClient.loadSession()?.access_token).toBe('webdav-credentials')
+
+    authClient.clearSession()
+    expect(authClient.loadSession()).toBeNull()
+  })
 })

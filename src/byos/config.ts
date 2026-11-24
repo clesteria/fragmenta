@@ -1,6 +1,7 @@
 export type StorageMode = 'local' | 'byos'
-export type RemoteProviderType = 'gitlab' | 's3'
-export type AuthMethod = 'oauth_pkce' | 'pat' | 'sigv4'
+export type RemoteProviderType = 'gitlab' | 's3' | 'webdav'
+export type AuthMethod = 'oauth_pkce' | 'pat' | 'sigv4' | 'webdav'
+export type WebDavAuthType = 'basic' | 'bearer' | 'none'
 
 export interface StorageProviderMeta {
   id: RemoteProviderType
@@ -20,6 +21,12 @@ const STORAGE_PROVIDER_METAS: Record<RemoteProviderType, StorageProviderMeta> = 
     id: 's3',
     label: 'S3 互換',
     authMethod: 'sigv4',
+    requiresClientId: false,
+  },
+  webdav: {
+    id: 'webdav',
+    label: 'WebDAV',
+    authMethod: 'webdav',
     requiresClientId: false,
   },
 }
@@ -61,6 +68,18 @@ export interface ByosConfig {
   s3SecretAccessKey: string
   /** S3 Path-Style URL を使用するか（R2 / MinIO 等向け、既定 true） */
   s3ForcePathStyle: boolean
+  /** WebDAV ベース URL（例: https://cloud.example.com/remote.php/dav/files/user） */
+  webdavUrl: string
+  /** WebDAV 格納ルートパス（任意） */
+  webdavRootPath: string
+  /** WebDAV 認証方式 */
+  webdavAuthType: WebDavAuthType
+  /** WebDAV Basic 認証ユーザー名 */
+  webdavUsername: string
+  /** WebDAV Basic 認証パスワード / アプリパスワード */
+  webdavPassword: string
+  /** WebDAV Bearer トークン */
+  webdavToken: string
 }
 
 const BYOS_CONFIG_STORAGE_KEY = 'fragmenta_byos_config_v1'
@@ -69,12 +88,26 @@ function normalizePrefix(prefix: string): string {
   return prefix.trim().replace(/^\/+|\/+$/g, '')
 }
 
+function normalizeProvider(value: unknown): RemoteProviderType {
+  if (value === 's3' || value === 'webdav' || value === 'gitlab') {
+    return value
+  }
+  return 'gitlab'
+}
+
+function normalizeWebDavAuthType(value: unknown): WebDavAuthType {
+  if (value === 'basic' || value === 'bearer' || value === 'none') {
+    return value
+  }
+  return 'basic'
+}
+
 export function getDefaultByosConfig(): ByosConfig {
   const envMode = import.meta.env.VITE_BYOS_MODE
   const envProvider = import.meta.env.VITE_BYOS_PROVIDER
   return {
     mode: envMode === 'byos' ? 'byos' : 'local',
-    provider: envProvider === 's3' ? 's3' : 'gitlab',
+    provider: normalizeProvider(envProvider),
     gitlabUrl: import.meta.env.VITE_BYOS_GITLAB_URL || 'https://gitlab.com',
     projectId: import.meta.env.VITE_BYOS_PROJECT_ID || '',
     branch: import.meta.env.VITE_BYOS_BRANCH || 'main',
@@ -87,6 +120,14 @@ export function getDefaultByosConfig(): ByosConfig {
     s3AccessKeyId: '',
     s3SecretAccessKey: '',
     s3ForcePathStyle: import.meta.env.VITE_BYOS_S3_FORCE_PATH_STYLE !== 'false',
+    webdavUrl: import.meta.env.VITE_BYOS_WEBDAV_URL || '',
+    webdavRootPath: normalizePrefix(import.meta.env.VITE_BYOS_WEBDAV_ROOT || ''),
+    webdavAuthType: normalizeWebDavAuthType(
+      import.meta.env.VITE_BYOS_WEBDAV_AUTH_TYPE,
+    ),
+    webdavUsername: '',
+    webdavPassword: '',
+    webdavToken: '',
   }
 }
 
@@ -101,10 +142,7 @@ export function loadByosConfig(): ByosConfig {
         parsed.mode === 'byos' || parsed.mode === 'local'
           ? parsed.mode
           : defaults.mode,
-      provider:
-        parsed.provider === 'gitlab' || parsed.provider === 's3'
-          ? parsed.provider
-          : defaults.provider,
+      provider: normalizeProvider(parsed.provider ?? defaults.provider),
       gitlabUrl: (parsed.gitlabUrl ?? defaults.gitlabUrl).replace(/\/+$/, ''),
       projectId: parsed.projectId ?? defaults.projectId,
       branch: parsed.branch ?? defaults.branch,
@@ -120,6 +158,16 @@ export function loadByosConfig(): ByosConfig {
         typeof parsed.s3ForcePathStyle === 'boolean'
           ? parsed.s3ForcePathStyle
           : defaults.s3ForcePathStyle,
+      webdavUrl: (parsed.webdavUrl ?? defaults.webdavUrl).replace(/\/+$/, ''),
+      webdavRootPath: normalizePrefix(
+        parsed.webdavRootPath ?? defaults.webdavRootPath,
+      ),
+      webdavAuthType: normalizeWebDavAuthType(
+        parsed.webdavAuthType ?? defaults.webdavAuthType,
+      ),
+      webdavUsername: parsed.webdavUsername ?? defaults.webdavUsername,
+      webdavPassword: parsed.webdavPassword ?? defaults.webdavPassword,
+      webdavToken: parsed.webdavToken ?? defaults.webdavToken,
     }
   } catch {
     return defaults
@@ -129,7 +177,7 @@ export function loadByosConfig(): ByosConfig {
 export function saveByosConfig(config: ByosConfig): ByosConfig {
   const normalized: ByosConfig = {
     ...config,
-    provider: config.provider === 's3' ? 's3' : 'gitlab',
+    provider: normalizeProvider(config.provider),
     gitlabUrl:
       config.gitlabUrl.trim().replace(/\/+$/, '') || 'https://gitlab.com',
     projectId: config.projectId.trim(),
@@ -143,6 +191,12 @@ export function saveByosConfig(config: ByosConfig): ByosConfig {
     s3AccessKeyId: config.s3AccessKeyId.trim(),
     s3SecretAccessKey: config.s3SecretAccessKey.trim(),
     s3ForcePathStyle: config.s3ForcePathStyle,
+    webdavUrl: config.webdavUrl.trim().replace(/\/+$/, ''),
+    webdavRootPath: normalizePrefix(config.webdavRootPath),
+    webdavAuthType: normalizeWebDavAuthType(config.webdavAuthType),
+    webdavUsername: config.webdavUsername.trim(),
+    webdavPassword: config.webdavPassword,
+    webdavToken: config.webdavToken.trim(),
   }
   try {
     localStorage.setItem(BYOS_CONFIG_STORAGE_KEY, JSON.stringify(normalized))
@@ -159,6 +213,19 @@ export function hasS3Credentials(config: ByosConfig): boolean {
   )
 }
 
+export function hasWebDavCredentials(config: ByosConfig): boolean {
+  if (config.webdavAuthType === 'basic') {
+    return (
+      config.webdavUsername.trim().length > 0 &&
+      config.webdavPassword.length > 0
+    )
+  }
+  if (config.webdavAuthType === 'bearer') {
+    return config.webdavToken.trim().length > 0
+  }
+  return false
+}
+
 export function getByosSnapshotKey(
   config: ByosConfig,
   filePathOverride?: string,
@@ -166,6 +233,9 @@ export function getByosSnapshotKey(
   const path = filePathOverride ?? config.filePath
   if (config.provider === 's3') {
     return `s3:${config.s3Endpoint}:${config.s3Bucket}:${config.s3Prefix}:${path}`
+  }
+  if (config.provider === 'webdav') {
+    return `webdav:${config.webdavUrl}:${config.webdavRootPath}:${path}`
   }
   return `${config.provider}:${config.gitlabUrl}:${config.projectId}:${config.branch}:${path}`
 }

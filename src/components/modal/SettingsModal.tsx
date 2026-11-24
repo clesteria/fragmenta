@@ -20,6 +20,7 @@ import {
   type ByosConfig,
   type RemoteProviderType,
   type StorageMode,
+  type WebDavAuthType,
 } from'../../byos'
 import {
   BASE16_KEYS,
@@ -104,6 +105,14 @@ export function SettingsModal({
   const [s3ForcePathStyle, setS3ForcePathStyle] = useState(
     config.s3ForcePathStyle,
   )
+  const [webdavUrl, setWebdavUrl] = useState(config.webdavUrl)
+  const [webdavRootPath, setWebdavRootPath] = useState(config.webdavRootPath)
+  const [webdavAuthType, setWebdavAuthType] = useState<WebDavAuthType>(
+    config.webdavAuthType,
+  )
+  const [webdavUsername, setWebdavUsername] = useState(config.webdavUsername)
+  const [webdavPassword, setWebdavPassword] = useState(config.webdavPassword)
+  const [webdavToken, setWebdavToken] = useState(config.webdavToken)
   const [customThemeInput, setCustomThemeInput] = useState(customThemeRaw)
   const [customThemeError, setCustomThemeError] = useState<string | null>(null)
   const [isExporting, setIsExporting] = useState(false)
@@ -159,6 +168,11 @@ export function SettingsModal({
     provider === config.provider && isAuthenticated
   const hasPendingS3Keys =
     s3AccessKeyId.trim().length > 0 && s3SecretAccessKey.trim().length > 0
+  const hasPendingWebDavCredentials =
+    (webdavAuthType === 'basic' &&
+      webdavUsername.trim().length > 0 &&
+      webdavPassword.length > 0) ||
+    (webdavAuthType === 'bearer' && webdavToken.trim().length > 0)
   const redirectUri = getRedirectUri()
   const commitUrl = buildCommitUrl(__APP_REPO_URL__, __APP_COMMIT_HASH__)
 
@@ -176,7 +190,13 @@ export function SettingsModal({
     s3Prefix !== config.s3Prefix ||
     s3AccessKeyId !== config.s3AccessKeyId ||
     s3SecretAccessKey !== config.s3SecretAccessKey ||
-    s3ForcePathStyle !== config.s3ForcePathStyle
+    s3ForcePathStyle !== config.s3ForcePathStyle ||
+    webdavUrl !== config.webdavUrl ||
+    webdavRootPath !== config.webdavRootPath ||
+    webdavAuthType !== config.webdavAuthType ||
+    webdavUsername !== config.webdavUsername ||
+    webdavPassword !== config.webdavPassword ||
+    webdavToken !== config.webdavToken
 
   const attemptClose = useCallback(() => {
     if (isImporting) return
@@ -214,6 +234,12 @@ export function SettingsModal({
       s3AccessKeyId,
       s3SecretAccessKey,
       s3ForcePathStyle,
+      webdavUrl,
+      webdavRootPath,
+      webdavAuthType,
+      webdavUsername,
+      webdavPassword,
+      webdavToken,
     })
     onClose()
   }
@@ -585,11 +611,12 @@ export function SettingsModal({
                     <label className="mb-1.5 block font-medium text-[var(--th-text-muted)]">
                       プロバイダ
                     </label>
-                    <div className="grid grid-cols-2 gap-2">
+                    <div className="grid grid-cols-3 gap-1.5">
                       {(
                         [
                           { id: 'gitlab', label: 'GitLab' },
-                          { id: 's3', label: 'S3 互換 (R2 / S3 / MinIO)' },
+                          { id: 's3', label: 'S3 互換' },
+                          { id: 'webdav', label: 'WebDAV' },
                         ] as const
                       ).map((opt) => (
                         <button
@@ -717,7 +744,7 @@ export function SettingsModal({
                         )}
                       </div>
                     </>
-                  ) : (
+                  ) : provider === 's3' ? (
                     <>
                       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <div>
@@ -810,7 +837,7 @@ export function SettingsModal({
                         </div>
                       </div>
 
-                      <div className="rounded-lg border border-[var(--th-border)] bg-[var(--th-surface)]/70 p-2.5 text-[11px] leading-relaxed text-[var(--th-text-muted)]">
+                      <div className="rounded-lg border border-[var(--th-warning-border)] bg-[var(--th-warning-soft)] p-2.5 text-[11px] leading-relaxed text-[var(--th-warning-text)]">
                         <p>
                           ※ バケット側で CORS（<code>GET, PUT, DELETE, HEAD</code>、ヘッダ <code>Authorization, Content-Type, If-Match, If-None-Match, x-amz-*</code>、公開ヘッダ <code>ETag</code>）の設定が必要。
                         </p>
@@ -835,6 +862,136 @@ export function SettingsModal({
                             className="rounded-md border border-[var(--th-danger-border)] px-2.5 py-1 font-medium text-[var(--th-danger-text)] hover:bg-[var(--th-danger-soft)]"
                           >
                             キーを削除
+                          </button>
+                        )}
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <div>
+                          <label className="mb-1 block font-medium text-[var(--th-text-muted)]">
+                            WebDAV URL
+                          </label>
+                          <input
+                            type="url"
+                            value={webdavUrl}
+                            onChange={(e) => setWebdavUrl(e.target.value)}
+                            placeholder="https://cloud.example.com/remote.php/dav/files/user"
+                            className="w-full rounded-lg border border-[var(--th-border)] bg-[var(--th-surface)] px-2.5 py-1.5 text-base text-[var(--th-text)] focus:border-[var(--th-accent)] focus:outline-none md:text-xs"
+                          />
+                        </div>
+                        <div>
+                          <label className="mb-1 block font-medium text-[var(--th-text-muted)]">
+                            格納ルートパス（任意）
+                          </label>
+                          <input
+                            type="text"
+                            value={webdavRootPath}
+                            onChange={(e) => setWebdavRootPath(e.target.value)}
+                            placeholder="fragmenta"
+                            className="w-full rounded-lg border border-[var(--th-border)] bg-[var(--th-surface)] px-2.5 py-1.5 text-base text-[var(--th-text)] focus:border-[var(--th-accent)] focus:outline-none md:text-xs"
+                          />
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="mb-1.5 block font-medium text-[var(--th-text-muted)]">
+                          認証方式
+                        </label>
+                        <div className="grid grid-cols-3 gap-1.5">
+                          {(
+                            [
+                              { id: 'basic', label: 'Basic 認証' },
+                              { id: 'bearer', label: 'Bearer トークン' },
+                              { id: 'none', label: '認証なし（閲覧）' },
+                            ] as const
+                          ).map((opt) => (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() => setWebdavAuthType(opt.id)}
+                              className={`rounded-lg border px-2 py-1.5 text-center text-[11px] font-medium transition-colors ${
+                                webdavAuthType === opt.id
+                                  ? 'border-[var(--th-accent)] bg-[var(--th-accent-soft)] text-[var(--th-accent-text)]'
+                                  : 'border-[var(--th-border)] bg-[var(--th-surface)] text-[var(--th-text-muted)] hover:bg-black/4'
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      {webdavAuthType === 'basic' && (
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                          <div>
+                            <label className="mb-1 block font-medium text-[var(--th-text-muted)]">
+                              ユーザー名
+                            </label>
+                            <input
+                              type="text"
+                              value={webdavUsername}
+                              onChange={(e) => setWebdavUsername(e.target.value)}
+                              placeholder="username"
+                              className="w-full rounded-lg border border-[var(--th-border)] bg-[var(--th-surface)] px-2.5 py-1.5 text-base text-[var(--th-text)] focus:border-[var(--th-accent)] focus:outline-none md:text-xs"
+                            />
+                          </div>
+                          <div>
+                            <label className="mb-1 block font-medium text-[var(--th-text-muted)]">
+                              アプリパスワード / パスワード
+                            </label>
+                            <input
+                              type="password"
+                              value={webdavPassword}
+                              onChange={(e) => setWebdavPassword(e.target.value)}
+                              placeholder="••••••••"
+                              className="w-full rounded-lg border border-[var(--th-border)] bg-[var(--th-surface)] px-2.5 py-1.5 text-base text-[var(--th-text)] focus:border-[var(--th-accent)] focus:outline-none md:text-xs"
+                            />
+                          </div>
+                        </div>
+                      )}
+
+                      {webdavAuthType === 'bearer' && (
+                        <div>
+                          <label className="mb-1 block font-medium text-[var(--th-text-muted)]">
+                            Bearer トークン
+                          </label>
+                          <input
+                            type="password"
+                            value={webdavToken}
+                            onChange={(e) => setWebdavToken(e.target.value)}
+                            placeholder="••••••••"
+                            className="w-full rounded-lg border border-[var(--th-border)] bg-[var(--th-surface)] px-2.5 py-1.5 text-base text-[var(--th-text)] focus:border-[var(--th-accent)] focus:outline-none md:text-xs"
+                          />
+                        </div>
+                      )}
+
+                      <div className="rounded-lg border border-[var(--th-warning-border)] bg-[var(--th-warning-soft)] p-2.5 text-[11px] leading-relaxed text-[var(--th-warning-text)]">
+                        <p>
+                          ※ セルフホスト環境側で CORS（<code>GET, PUT, DELETE, MKCOL, HEAD</code>、ヘッダ <code>Authorization, Content-Type, If-Match, If-None-Match</code>、公開ヘッダ <code>ETag</code>）の許可が必要。
+                        </p>
+                        <p className="mt-1">
+                          ※ 認証情報はブラウザ内に保持されるため、主パスワードではなくアプリ専用パスワード等の発行を推奨する。
+                        </p>
+                      </div>
+
+                      <div className="flex items-center justify-between border-t border-[var(--th-border)] pt-2.5">
+                        <span className="text-[11px] text-[var(--th-text-muted)]">
+                          認証状態:{' '}
+                          {isSelectedProviderAuthenticated
+                            ? '認証設定済み（編集可能）'
+                            : hasPendingWebDavCredentials
+                              ? '未保存（確定すると編集可能）'
+                              : '未設定（公開閲覧のみ）'}
+                        </span>
+                        {isSelectedProviderAuthenticated && (
+                          <button
+                            type="button"
+                            onClick={onLogout}
+                            className="rounded-md border border-[var(--th-danger-border)] px-2.5 py-1 font-medium text-[var(--th-danger-text)] hover:bg-[var(--th-danger-soft)]"
+                          >
+                            認証情報を削除
                           </button>
                         )}
                       </div>

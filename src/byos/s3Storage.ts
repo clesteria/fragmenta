@@ -3,32 +3,15 @@ import {
   RemoteAuthError,
   RemoteConflictError,
   buildRemotePullResult,
+  decodeBase64Bytes,
+  getContentTypeForPath,
+  partitionNonAtomicActions,
   type BatchCommitAction,
   type RemotePullRawResult,
   type RemotePullResult,
   type RemoteStorageProvider,
 } from './remoteStorage'
 import { signS3Request } from './s3SigV4'
-
-function base64ToBytes(base64: string): Uint8Array {
-  const cleaned = base64.replace(/\s+/g, '')
-  const binary = atob(cleaned)
-  const bytes = new Uint8Array(binary.length)
-  for (let i = 0; i < binary.length; i += 1) {
-    bytes[i] = binary.charCodeAt(i)
-  }
-  return bytes
-}
-
-function getContentTypeForPath(filePath: string): string {
-  const lower = filePath.toLowerCase()
-  if (lower.endsWith('.json')) return 'application/json; charset=utf-8'
-  if (lower.endsWith('.webp')) return 'image/webp'
-  if (lower.endsWith('.png')) return 'image/png'
-  if (lower.endsWith('.jpg') || lower.endsWith('.jpeg')) return 'image/jpeg'
-  if (lower.endsWith('.gif')) return 'image/gif'
-  return 'application/octet-stream'
-}
 
 /**
  * S3 互換オブジェクトストレージ（AWS S3 / Cloudflare R2 / MinIO 等）向けリモートストレージ実装。
@@ -215,7 +198,7 @@ export class S3StorageProvider implements RemoteStorageProvider {
     const url = this.buildObjectUrl(item.filePath)
     const bodyBytes =
       item.encoding === 'base64'
-        ? base64ToBytes(item.content ?? '')
+        ? decodeBase64Bytes(item.content ?? '')
         : new TextEncoder().encode(item.content ?? '')
 
     const reqHeaders: Record<string, string> = {
@@ -305,22 +288,10 @@ export class S3StorageProvider implements RemoteStorageProvider {
       return { revision: null, etag: null }
     }
 
-    const assetWrites: BatchCommitAction[] = []
-    const jsonWrites: BatchCommitAction[] = []
-    const deletes: BatchCommitAction[] = []
-
-    for (const action of options.actions) {
-      if (action.action === 'move') {
-        throw new Error('S3 互換プロバイダは move アクションに未対応です')
-      }
-      if (action.action === 'delete') {
-        deletes.push(action)
-      } else if (action.filePath.toLowerCase().endsWith('.json')) {
-        jsonWrites.push(action)
-      } else {
-        assetWrites.push(action)
-      }
-    }
+    const { assetWrites, jsonWrites, deletes } = partitionNonAtomicActions(
+      options.actions,
+      'S3 互換プロバイダ',
+    )
 
     // 非原子同期の安全順序: ① 画像等アセット PUT → ② JSON PUT（競合検知） → ③ 不要アセット DELETE
     for (const item of assetWrites) {
