@@ -7,7 +7,10 @@ export type {
 export { MAX_NOTE_CONTENT_LENGTH } from './note'
 export type {
   CreateNoteInput,
+  Deck,
+  DeckConditions,
   LayoutMode,
+  MediaFilter,
   Note,
   NoteChain,
   NoteColor,

@@ -1,0 +1,281 @@
+import { describe, expect, it } from 'vitest'
+import type { Deck, Note, Tag } from '../types'
+import {
+  cleanupTagFromDecks,
+  deckConditionsToFilterOptions,
+  filterOptionsToDeckConditions,
+  getCircularRiskDeckIds,
+  getReferencingDecks,
+  removeDeckReferences,
+  validateDeckLinks,
+} from './deck'
+import { filterNotes } from './facet'
+
+const tag = (id: string, name: string): Tag => ({ id, user_id: 'u1', name })
+
+const makeNote = (
+  id: string,
+  content: string,
+  tags: Tag[] = [],
+  options: { color?: Note['color']; image_id?: string } = {},
+): Note => ({
+  id,
+  user_id: 'u1',
+  next_note_ids: [],
+  content,
+  color: options.color ?? 'default',
+  image_id: options.image_id,
+  is_pinned: false,
+  created_at: '2026-11-17T00:00:00Z',
+  updated_at: '2026-11-17T00:00:00Z',
+  tags,
+})
+
+const tWork = tag('t1', '仕事')
+const tTodo = tag('t2', 'TODO')
+const tDone = tag('t3', '完了')
+
+describe('deck domain', () => {
+  it('FilterNotesOptions と DeckConditions をタグ名ベースで相互変換できる', () => {
+    const conditions = filterOptionsToDeckConditions(
+      {
+        selectedTagIds: ['t1', 't2'],
+        excludedTagIds: ['t3'],
+        untaggedOnly: false,
+        searchQuery: '確認',
+        mediaFilter: 'with_image',
+        selectedColors: ['blue'],
+        includedDeckIds: ['d1'],
+        excludedDeckIds: ['d2'],
+      },
+      [tWork, tTodo, tDone],
+    )
+
+    expect(conditions).toEqual({
+      includedTagNames: ['仕事', 'TODO'],
+      excludedTagNames: ['完了'],
+      untaggedOnly: false,
+      searchQuery: '確認',
+      mediaFilter: 'with_image',
+      selectedColors: ['blue'],
+      includedDeckIds: ['d1'],
+      excludedDeckIds: ['d2'],
+    })
+
+    // タグIDが振り直されてもタグ名から再解決できる
+    const remappedTags = [
+      tag('new-1', '仕事'),
+      tag('new-2', 'todo'),
+      tag('new-3', '完了'),
+    ]
+    const restored = deckConditionsToFilterOptions(conditions, remappedTags)
+    expect(restored.selectedTagIds).toEqual(['new-1', 'new-2'])
+    expect(restored.excludedTagIds).toEqual(['new-3'])
+    expect(restored.includedDeckIds).toEqual(['d1'])
+    expect(restored.excludedDeckIds).toEqual(['d2'])
+  })
+
+  it('他デッキを includedDeckIds / excludedDeckIds に含めた多段ネスト評価ができる', () => {
+    const notes: Note[] = [
+      makeNote('n1', '資料確認', [tWork, tTodo]),
+      makeNote('n2', '完了済み資料', [tWork, tTodo, tDone]),
+      makeNote('n3', '個人メモ', [tTodo]),
+      makeNote('n4', '仕事アーカイブ', [tWork, tDone]),
+    ]
+
+    const deckWork: Deck = {
+      id: 'd-work',
+      name: '仕事関連',
+      conditions: {
+        includedTagNames: ['仕事'],
+        excludedTagNames: [],
+        untaggedOnly: false,
+        searchQuery: '',
+      },
+    }
+    const deckDone: Deck = {
+      id: 'd-done',
+      name: '完了済み',
+      conditions: {
+        includedTagNames: ['完了'],
+        excludedTagNames: [],
+        untaggedOnly: false,
+        searchQuery: '',
+      },
+    }
+    const deckActiveWork: Deck = {
+      id: 'd-active-work',
+      name: '進行中の仕事',
+      conditions: {
+        includedTagNames: [],
+        excludedTagNames: [],
+        untaggedOnly: false,
+        searchQuery: '',
+        includedDeckIds: ['d-work'],
+        excludedDeckIds: ['d-done'],
+      },
+    }
+    const deckUrgentActiveWork: Deck = {
+      id: 'd-urgent',
+      name: '未完了の仕事TODO',
+      conditions: {
+        includedTagNames: ['TODO'],
+        excludedTagNames: [],
+        untaggedOnly: false,
+        searchQuery: '',
+        includedDeckIds: ['d-active-work'],
+      },
+    }
+
+    const decks = [deckWork, deckDone, deckActiveWork, deckUrgentActiveWork]
+
+    const result = filterNotes(notes, {
+      selectedTagIds: [],
+      untaggedOnly: false,
+      searchQuery: '',
+      includedDeckIds: ['d-urgent'],
+      decks,
+    })
+
+    expect(result.map((n) => n.id)).toEqual(['n1'])
+  })
+
+  it('自己参照・直接循環・間接循環を検出し、循環リスク集合も算出できる', () => {
+    const deckA: Deck = {
+      id: 'a',
+      name: 'A',
+      conditions: {
+        includedTagNames: [],
+        excludedTagNames: [],
+        untaggedOnly: false,
+        searchQuery: '',
+        includedDeckIds: ['b'],
+      },
+    }
+    const deckB: Deck = {
+      id: 'b',
+      name: 'B',
+      conditions: {
+        includedTagNames: [],
+        excludedTagNames: [],
+        untaggedOnly: false,
+        searchQuery: '',
+        excludedDeckIds: ['c'],
+      },
+    }
+    const deckC: Deck = {
+      id: 'c',
+      name: 'C',
+      conditions: {
+        includedTagNames: ['仕事'],
+        excludedTagNames: [],
+        untaggedOnly: false,
+        searchQuery: '',
+      },
+    }
+    const decks = [deckA, deckB, deckC]
+
+    // 自己参照
+    expect(() => validateDeckLinks('c', ['c'], [], decks)).toThrow(
+      '自分自身をデッキ条件に指定することはできません',
+    )
+    // 直接循環 (B -> A -> B)
+    expect(() => validateDeckLinks('b', ['a'], [], decks)).toThrow(
+      '循環参照となるデッキの組み合わせは指定できません',
+    )
+    // 間接循環 (C -> A -> B -> C)
+    expect(() => validateDeckLinks('c', [], ['a'], decks)).toThrow(
+      '循環参照となるデッキの組み合わせは指定できません',
+    )
+
+    // C を参照元にしたときに循環リスクがあるのは C 自身と A, B
+    expect(getCircularRiskDeckIds('c', decks)).toEqual(new Set(['c', 'b', 'a']))
+
+    // 逆向きでない参照（A -> C）は許可される
+    expect(() => validateDeckLinks('a', ['b', 'c'], [], decks)).not.toThrow()
+  })
+
+  it('壊れた循環データが渡されても filterNotes が無限再帰せず安全に終了する', () => {
+    const notes = [makeNote('n1', 'テスト', [tWork])]
+    const brokenA: Deck = {
+      id: 'a',
+      name: 'A',
+      conditions: {
+        includedTagNames: [],
+        excludedTagNames: [],
+        untaggedOnly: false,
+        searchQuery: '',
+        includedDeckIds: ['b'],
+      },
+    }
+    const brokenB: Deck = {
+      id: 'b',
+      name: 'B',
+      conditions: {
+        includedTagNames: [],
+        excludedTagNames: [],
+        untaggedOnly: false,
+        searchQuery: '',
+        includedDeckIds: ['a'],
+      },
+    }
+
+    const result = filterNotes(notes, {
+      selectedTagIds: [],
+      untaggedOnly: false,
+      searchQuery: '',
+      includedDeckIds: ['a'],
+      decks: [brokenA, brokenB],
+    })
+
+    expect(result).toEqual([])
+  })
+
+  it('デッキ削除時とタグ削除時に他デッキの参照をクリーンアップできる', () => {
+    const deckA: Deck = {
+      id: 'a',
+      name: 'A',
+      conditions: {
+        includedTagNames: ['仕事', 'TODO'],
+        excludedTagNames: ['完了'],
+        untaggedOnly: false,
+        searchQuery: '',
+      },
+    }
+    const deckB: Deck = {
+      id: 'b',
+      name: 'B',
+      conditions: {
+        includedTagNames: [],
+        excludedTagNames: [],
+        untaggedOnly: false,
+        searchQuery: '',
+        includedDeckIds: ['a'],
+        excludedDeckIds: ['c'],
+      },
+    }
+    const deckC: Deck = {
+      id: 'c',
+      name: 'C',
+      conditions: {
+        includedTagNames: ['完了'],
+        excludedTagNames: [],
+        untaggedOnly: false,
+        searchQuery: '',
+      },
+    }
+
+    expect(getReferencingDecks([deckA, deckB, deckC], 'a').map((d) => d.id)).toEqual([
+      'b',
+    ])
+
+    const afterDeleteA = removeDeckReferences([deckA, deckB, deckC], 'a')
+    expect(afterDeleteA.map((d) => d.id)).toEqual(['b', 'c'])
+    expect(afterDeleteA[0].conditions.includedDeckIds).toEqual([])
+    expect(afterDeleteA[0].conditions.excludedDeckIds).toEqual(['c'])
+
+    const afterDeleteTag = cleanupTagFromDecks([deckA, deckB], ['todo', '完了'])
+    expect(afterDeleteTag[0].conditions.includedTagNames).toEqual(['仕事'])
+    expect(afterDeleteTag[0].conditions.excludedTagNames).toEqual([])
+  })
+})

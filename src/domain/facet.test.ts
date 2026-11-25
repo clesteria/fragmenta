@@ -201,4 +201,40 @@ describe('extractTagFacets', () => {
       { name: 'UI', isPinned: false, sortOrder: undefined },
     ])
   })
+
+  it('デッキ条件と通常のタグ・除外条件を組み合わせて絞り込める', () => {
+    const decks = [
+      {
+        id: 'd1',
+        name: '設計デッキ',
+        conditions: {
+          includedTagNames: ['設計'],
+          excludedTagNames: [],
+          untaggedOnly: false,
+          searchQuery: '',
+        },
+      },
+      {
+        id: 'd2',
+        name: '運用デッキ',
+        conditions: {
+          includedTagNames: ['運用'],
+          excludedTagNames: [],
+          untaggedOnly: false,
+          searchQuery: '',
+        },
+      },
+    ]
+
+    const result = filterNotes(notes, {
+      selectedTagIds: ['t2'],
+      untaggedOnly: false,
+      searchQuery: '',
+      includedDeckIds: ['d1'],
+      excludedDeckIds: ['d2'],
+      decks,
+    })
+
+    expect(result.map((n) => n.id)).toEqual(['n1'])
+  })
 })

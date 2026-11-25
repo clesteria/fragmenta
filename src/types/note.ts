@@ -7,6 +7,9 @@ export type LayoutMode = 'masonry' | 'single'
 /** 付箋一覧のソート基準 */
 export type NoteSortBy = 'updated_at' | 'created_at' | 'custom'
 
+/** 添付画像の有無フィルタ */
+export type MediaFilter = 'with_image' | 'without_image'
+
 /** 付箋カードの背景色識別子 */
 export type NoteColor =
   | 'default'
@@ -82,4 +85,36 @@ export interface UpdateNoteInput {
   next_note_ids?: string[]
   tagNames?: string[]
   image_id?: string | null
+}
+
+/** デッキ（保存済み検索条件）の条件定義 */
+export interface DeckConditions {
+  /** 含むタグ名一覧（AND条件） */
+  includedTagNames: string[]
+  /** 除外するタグ名一覧（NOT条件） */
+  excludedTagNames: string[]
+  /** タグなし付箋のみを抽出するか */
+  untaggedOnly: boolean
+  /** 検索キーワード */
+  searchQuery: string
+  /** 添付画像の有無フィルタ（含む） */
+  mediaFilter?: MediaFilter | null
+  /** 添付画像の有無フィルタ（除外） */
+  excludedMediaFilter?: MediaFilter | null
+  /** 付箋カラーフィルタ（含む：OR条件） */
+  selectedColors?: NoteColor[]
+  /** 付箋カラーフィルタ（除外：NOT条件） */
+  excludedColors?: NoteColor[]
+  /** 条件に含める他デッキID一覧（AND条件） */
+  includedDeckIds?: string[]
+  /** 条件から除外する他デッキID一覧（NOT条件） */
+  excludedDeckIds?: string[]
+}
+
+/** デッキ（検索・ファセット条件の保存単位） */
+export interface Deck {
+  id: string
+  name: string
+  sort_order?: number
+  conditions: DeckConditions
 }
