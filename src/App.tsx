@@ -1031,7 +1031,6 @@ export function App() {
         onOpenSettings={() => setIsByosSettingsOpen(true)}
         onSyncNow={() => void handleSyncNow()}
         onDiscardPendingChanges={() => setIsConfirmingDiscard(true)}
-        onLogin={handleLogin}
       />
 
       {/* 右メインエリア */}

@@ -1,5 +1,4 @@
 import {
-  LogIn,
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
@@ -57,7 +56,6 @@ interface SidebarProps {
   onOpenSettings: () => void
   onSyncNow: () => void
   onDiscardPendingChanges: () => void
-  onLogin: () => void
 }
 
 export function Sidebar({
@@ -102,7 +100,6 @@ export function Sidebar({
   onOpenSettings,
   onSyncNow,
   onDiscardPendingChanges,
-  onLogin,
 }: SidebarProps) {
   const handleSelectUntagged = () => {
     onSelectUntagged()
@@ -312,25 +309,6 @@ export function Sidebar({
               </button>
             </div>
           </div>
-
-          {storageMode ==='byos' &&
-            !isAuthenticated &&
-            storageProvider !=='s3' && (
-            <div>
-              <button
-                type="button"
-                onClick={onLogin}
-                className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-[var(--th-accent)] px-2.5 py-1.5 text-[11px] font-semibold text-[var(--th-on-accent)] shadow-xs transition-colors hover:bg-[var(--th-accent-hover)]"
-              >
-                <LogIn className="h-3 w-3" aria-hidden="true" />
-                <span>
-                  {storageProvider ==='webdav'
-                    ? '認証情報を設定'
-                    : 'ログインして編集'}
-                </span>
-              </button>
-            </div>
-          )}
         </div>
       </div>
       </aside>
