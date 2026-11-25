@@ -1,5 +1,5 @@
 import type { ExportedNote } from '../domain'
-import type { TagConfig } from '../types'
+import type { Deck, TagConfig } from '../types'
 
 /**
  * IndexedDB / メモリに保存する BYOS スナップショット構造。
@@ -10,6 +10,8 @@ export interface SnapshotRecord {
   updatedAt: string
   /** ワークスペース JSON 内の tag_configs */
   tagConfigs?: TagConfig[]
+  /** ワークスペース JSON 内の decks */
+  decks?: Deck[]
   /** 最後にリモート同期した時点でリモートに存在していた image_id 一覧 */
   syncedImageIds?: string[]
   /** 未同期変更がある場合に、編集開始時点のリモートリビジョンを保持する */

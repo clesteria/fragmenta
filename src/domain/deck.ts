@@ -225,3 +225,64 @@ export function cleanupTagFromDecks(
     },
   }))
 }
+
+/**
+ * 未知の入力（JSON / localStorage / リモート取得値）から有効な Deck[] を正規化・サニタイズする。
+ */
+export function normalizeDecks(raw: unknown): Deck[] {
+  if (!Array.isArray(raw)) return []
+  const seenIds = new Set<string>()
+  const result: Deck[] = []
+
+  for (const item of raw) {
+    if (typeof item !== 'object' || item === null) continue
+    const obj = item as Partial<Deck>
+    if (typeof obj.id !== 'string' || !obj.id.trim()) continue
+    if (typeof obj.name !== 'string' || !obj.name.trim()) continue
+    if (seenIds.has(obj.id)) continue
+    seenIds.add(obj.id)
+
+    const rawCond = (obj.conditions ?? {}) as Partial<DeckConditions>
+    const toStringArray = (val: unknown): string[] =>
+      Array.isArray(val)
+        ? val.filter((v): v is string => typeof v === 'string' && v.trim().length > 0)
+        : []
+
+    const conditions: DeckConditions = {
+      includedTagNames: deduplicateNames(toStringArray(rawCond.includedTagNames)),
+      excludedTagNames: deduplicateNames(toStringArray(rawCond.excludedTagNames)),
+      untaggedOnly: Boolean(rawCond.untaggedOnly),
+      searchQuery: typeof rawCond.searchQuery === 'string' ? rawCond.searchQuery : '',
+      ...(rawCond.mediaFilter === 'with_image' || rawCond.mediaFilter === 'without_image'
+        ? { mediaFilter: rawCond.mediaFilter }
+        : {}),
+      ...(rawCond.excludedMediaFilter === 'with_image' ||
+      rawCond.excludedMediaFilter === 'without_image'
+        ? { excludedMediaFilter: rawCond.excludedMediaFilter }
+        : {}),
+      ...(Array.isArray(rawCond.selectedColors) && rawCond.selectedColors.length > 0
+        ? { selectedColors: rawCond.selectedColors }
+        : {}),
+      ...(Array.isArray(rawCond.excludedColors) && rawCond.excludedColors.length > 0
+        ? { excludedColors: rawCond.excludedColors }
+        : {}),
+      ...(Array.isArray(rawCond.includedDeckIds) && rawCond.includedDeckIds.length > 0
+        ? { includedDeckIds: deduplicateIds(toStringArray(rawCond.includedDeckIds)) }
+        : {}),
+      ...(Array.isArray(rawCond.excludedDeckIds) && rawCond.excludedDeckIds.length > 0
+        ? { excludedDeckIds: deduplicateIds(toStringArray(rawCond.excludedDeckIds)) }
+        : {}),
+    }
+
+    result.push({
+      id: obj.id,
+      name: obj.name.trim(),
+      ...(typeof obj.sort_order === 'number' && Number.isFinite(obj.sort_order)
+        ? { sort_order: obj.sort_order }
+        : {}),
+      conditions,
+    })
+  }
+
+  return result
+}

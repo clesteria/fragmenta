@@ -3,12 +3,13 @@ import {
   parseWorkspaceDataJson,
   type ExportedNote,
 } from '../domain'
-import type { TagConfig } from '../types'
+import type { Deck, TagConfig } from '../types'
 import type { ByosConfig, RemoteProviderType } from './config'
 
 export interface RemotePullResult {
   notes: ExportedNote[]
   tagConfigs: TagConfig[]
+  decks?: Deck[]
   revision: string | null
   etag: string | null
   notModified: boolean
@@ -193,6 +194,7 @@ export function buildRemotePullResult(
   return {
     notes: wsData.notes,
     tagConfigs: wsData.tag_configs,
+    decks: wsData.decks ?? [],
     revision: raw.revision,
     etag: raw.etag,
     notModified: false,

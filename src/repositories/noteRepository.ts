@@ -1,5 +1,6 @@
 import type {
   CreateNoteInput,
+  Deck,
   Note,
   NoteColor,
   Tag,
@@ -23,6 +24,12 @@ export interface NoteRepository {
 
   /** タグ設定（ピン留め・並び順）を保存する */
   saveTagConfigs(configs: TagConfig[]): Promise<TagConfig[]>
+
+  /** デッキ一覧を取得する */
+  getDecks(): Promise<Deck[]>
+
+  /** デッキ一覧を保存する */
+  saveDecks(decks: Deck[]): Promise<Deck[]>
 
   /** 指定タグを全付箋およびタグ設定から削除する */
   deleteTags(tagNames: string[]): Promise<void>
@@ -67,6 +74,7 @@ export interface NoteRepository {
   restoreSnapshot(snapshot: {
     notes: Note[]
     tagConfigs: TagConfig[]
+    decks?: Deck[]
     images?: Array<{ id: string; blob: Blob }>
   }): Promise<void>
 }

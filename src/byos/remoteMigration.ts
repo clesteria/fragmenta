@@ -74,9 +74,10 @@ export async function collectLocalWorkspaceBundles(
 
   for (const meta of metas) {
     const repo = new LocalNoteRepository(meta.id, imageStore)
-    const [notes, tagConfigs] = await Promise.all([
+    const [notes, tagConfigs, decks] = await Promise.all([
       repo.getAllNotes(),
       repo.getTagConfigs(),
+      repo.getDecks(),
     ])
     const imageIds = new Set<string>()
     for (const note of notes) {
@@ -95,6 +96,7 @@ export async function collectLocalWorkspaceBundles(
       meta,
       notes,
       tagConfigs,
+      decks,
       images,
     })
   }
@@ -253,7 +255,11 @@ export async function pushWorkspaceBundlesToRemote(options: {
     actions.push({
       action: remoteDataExists ? 'update' : 'create',
       filePath: syncFilePath,
-      content: serializeWorkspaceData(exportedNotes, bundle.tagConfigs),
+      content: serializeWorkspaceData(
+        exportedNotes,
+        bundle.tagConfigs,
+        bundle.decks ?? [],
+      ),
       lastCommitId: remoteDataRevision,
     })
   }
@@ -310,6 +316,7 @@ export async function pushWorkspaceBundlesToRemote(options: {
     await snapshotStore.save(getByosSnapshotKey(config, syncFilePath), {
       notes: exportedNotes,
       tagConfigs: bundle.tagConfigs,
+      decks: bundle.decks ?? [],
       syncedImageIds,
       revision: pushed.revision,
       baseRevision: pushed.revision,

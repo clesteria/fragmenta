@@ -111,4 +111,60 @@ describe('importData domain', () => {
     const buf = await emptyZip.generateAsync({ type: 'arraybuffer' })
     await expect(parseImportedRepositoryZip(buf)).rejects.toThrow()
   })
+
+  it('decks を含むワークスペース JSON・ZIP のラウンドトリップと旧形式の互換読み込みができる', async () => {
+    const sampleDeck = {
+      id: 'd-1',
+      name: '設計デッキ',
+      sort_order: 0,
+      conditions: {
+        includedTagNames: ['設計'],
+        excludedTagNames: [],
+        untaggedOnly: false,
+        searchQuery: '',
+      },
+    }
+    const n1 = makeNote('n1', { content: '設計メモ' })
+
+    const rawJson = await buildWorkspaceJsonExport({
+      workspace: ws1,
+      notes: [n1],
+      tagConfigs: [],
+      decks: [sampleDeck],
+      getImageBlob: async () => null,
+    })
+    const parsedJson = parseImportedWorkspaceJson(rawJson)
+    expect(parsedJson.kind).toBe('workspace')
+    if (parsedJson.kind === 'workspace') {
+      expect(parsedJson.workspace.decks).toEqual([sampleDeck])
+    }
+
+    const zipBlob = await createRepositoryZipBlob({
+      workspaces: [ws1],
+      loadWorkspaceData: async () => ({
+        notes: toExportedNotes([n1]),
+        tagConfigs: [],
+        decks: [sampleDeck],
+      }),
+      loadImageBlob: async () => null,
+    })
+    const parsedZip = await parseImportedRepositoryZip(await zipBlob.arrayBuffer())
+    expect(parsedZip.kind).toBe('repository')
+    if (parsedZip.kind === 'repository') {
+      expect(parsedZip.workspaces[0].decks).toEqual([sampleDeck])
+    }
+
+    // decks が存在しない旧形式 JSON でも空配列としてフォールバックする
+    const legacyJson = JSON.stringify({
+      version: 2,
+      workspace: ws1,
+      notes: [],
+      tag_configs: [],
+      images: {},
+    })
+    const parsedLegacy = parseImportedWorkspaceJson(legacyJson)
+    if (parsedLegacy.kind === 'workspace') {
+      expect(parsedLegacy.workspace.decks).toEqual([])
+    }
+  })
 })
