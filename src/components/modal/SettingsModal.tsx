@@ -176,8 +176,10 @@ export function SettingsModal({
       webdavUsername.trim().length > 0 &&
       webdavPassword.length > 0) ||
     (webdavAuthType === 'bearer' && webdavToken.trim().length > 0)
-  const redirectUri = getRedirectUri()
+  const isWebDavValid =
+    webdavUrl.trim().length > 0 && hasPendingWebDavCredentials
   const commitUrl = buildCommitUrl(__APP_REPO_URL__, __APP_COMMIT_HASH__)
+  const redirectUri = getRedirectUri()
 
   const isStorageDirty =
     mode !== config.mode ||
@@ -200,6 +202,10 @@ export function SettingsModal({
     webdavUsername !== config.webdavUsername ||
     webdavPassword !== config.webdavPassword ||
     webdavToken !== config.webdavToken
+
+  const canSubmitStorage =
+    isStorageDirty &&
+    !(mode === 'byos' && provider === 'webdav' && !isWebDavValid)
 
   const attemptClose = useCallback(() => {
     if (isImporting) return
@@ -228,7 +234,7 @@ export function SettingsModal({
   }, [attemptClose, isConfirmingDiscard, isImporting, pendingImport])
 
   const commitStorageConfig = () => {
-    if (!isStorageDirty) return
+    if (!canSubmitStorage) return
     onSaveByosConfig({
       ...config,
       mode,
@@ -253,6 +259,14 @@ export function SettingsModal({
       webdavToken,
     })
     onClose()
+  }
+
+  const handleLogoutClick = () => {
+    setS3AccessKeyId('')
+    setS3SecretAccessKey('')
+    setWebdavPassword('')
+    setWebdavToken('')
+    onLogout()
   }
 
   const handleStorageSubmit = (e: React.FormEvent) => {
@@ -280,12 +294,12 @@ export function SettingsModal({
           <div className="flex items-center gap-1.5">
             <button
               type="button"
-              disabled={!isStorageDirty}
+              disabled={!canSubmitStorage}
               onClick={commitStorageConfig}
               title="保存先設定を保存"
               aria-label="保存先設定を保存"
               className={`rounded-lg p-1.5 transition-colors ${
-                isStorageDirty
+                canSubmitStorage
                   ? 'bg-[var(--th-accent)] text-[var(--th-on-accent)] shadow-xs hover:bg-[var(--th-accent-hover)]'
                   : 'cursor-not-allowed bg-black/6 text-[var(--th-text-subtle)] dark:bg-white/6'
               }`}
@@ -725,7 +739,7 @@ export function SettingsModal({
                         {isSelectedProviderAuthenticated ? (
                           <button
                             type="button"
-                            onClick={onLogout}
+                            onClick={handleLogoutClick}
                             className="rounded-md border border-[var(--th-danger-border)] px-2.5 py-1 font-medium text-[var(--th-danger-text)] hover:bg-[var(--th-danger-soft)]"
                           >
                             ログアウト
@@ -855,6 +869,9 @@ export function SettingsModal({
                         <p className="mt-1">
                           ※ キーはブラウザ内に保持されるため、対象バケット／プレフィックスのみに絞った最小権限ポリシーの発行を推奨する。
                         </p>
+                        <p className="mt-1">
+                          ※ 公開閲覧（Public Read）を使う場合は専用バケット／プレフィックス限定とし、<code>s3:ListBucket</code> は許可しないこと（転送料課金にも留意）。
+                        </p>
                       </div>
 
                       <div className="flex items-center justify-between border-t border-[var(--th-border)] pt-2.5">
@@ -869,7 +886,7 @@ export function SettingsModal({
                         {isSelectedProviderAuthenticated && (
                           <button
                             type="button"
-                            onClick={onLogout}
+                            onClick={handleLogoutClick}
                             className="rounded-md border border-[var(--th-danger-border)] px-2.5 py-1 font-medium text-[var(--th-danger-text)] hover:bg-[var(--th-danger-soft)]"
                           >
                             キーを削除
@@ -908,14 +925,13 @@ export function SettingsModal({
 
                       <div>
                         <label className="mb-1.5 block font-medium text-[var(--th-text-muted)]">
-                          認証方式
+                          認証方式（必須）
                         </label>
-                        <div className="grid grid-cols-3 gap-1.5">
+                        <div className="grid grid-cols-2 gap-1.5">
                           {(
                             [
                               { id: 'basic', label: 'Basic 認証' },
                               { id: 'bearer', label: 'Bearer トークン' },
-                              { id: 'none', label: '認証なし（閲覧）' },
                             ] as const
                           ).map((opt) => (
                             <button
@@ -987,19 +1003,25 @@ export function SettingsModal({
                         </p>
                       </div>
 
+                      {!isWebDavValid && (
+                        <p className="text-[11px] font-medium text-[var(--th-danger-text)]">
+                          WebDAV URL と選択した認証方式の認証情報の入力が必須です（認証なしの公開閲覧には非対応）。
+                        </p>
+                      )}
+
                       <div className="flex items-center justify-between border-t border-[var(--th-border)] pt-2.5">
                         <span className="text-[11px] text-[var(--th-text-muted)]">
                           認証状態:{' '}
                           {isSelectedProviderAuthenticated
-                            ? '認証設定済み（編集可能）'
+                            ? '認証設定済み（利用可能）'
                             : hasPendingWebDavCredentials
-                              ? '未保存（確定すると編集可能）'
-                              : '未設定（公開閲覧のみ）'}
+                              ? '未保存（確定すると利用可能）'
+                              : '未設定（認証情報が必須）'}
                         </span>
                         {isSelectedProviderAuthenticated && (
                           <button
                             type="button"
-                            onClick={onLogout}
+                            onClick={handleLogoutClick}
                             className="rounded-md border border-[var(--th-danger-border)] px-2.5 py-1 font-medium text-[var(--th-danger-text)] hover:bg-[var(--th-danger-soft)]"
                           >
                             認証情報を削除

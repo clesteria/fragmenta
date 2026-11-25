@@ -116,4 +116,18 @@ describe('byos config & providerFactory', () => {
     authClient.clearSession()
     expect(authClient.loadSession()).toBeNull()
   })
+
+  it('旧設定の webdavAuthType="none" は basic へフォールバックする', () => {
+    localStorage.setItem(
+      'fragmenta_byos_config_v1',
+      JSON.stringify({
+        mode: 'byos',
+        provider: 'webdav',
+        webdavUrl: 'https://cloud.example.com/dav',
+        webdavAuthType: 'none',
+      }),
+    )
+    const loaded = loadByosConfig()
+    expect(loaded.webdavAuthType).toBe('basic')
+  })
 })

@@ -7,7 +7,7 @@ import {
   useRef,
   useState,
 } from'react'
-import { AlertTriangle, LayoutGrid, Rows3 } from'lucide-react'
+import { AlertTriangle, LayoutGrid, Rows3, X } from'lucide-react'
 import {
   checkRemoteManifestExists,
   collectLocalWorkspaceBundles,
@@ -143,6 +143,7 @@ export function App() {
     createAuthClient(loadByosConfig().provider).loadSession(),
   )
   const [authError, setAuthError] = useState<string | null>(null)
+  const [dismissedError, setDismissedError] = useState<string | null>(null)
   const [isByosSettingsOpen, setIsByosSettingsOpen] = useState(false)
   const [pendingRemoteMigration, setPendingRemoteMigration] = useState<{
     config: ByosConfig
@@ -959,6 +960,14 @@ export function App() {
   }
 
   const displayError = authError ?? workspaceError ?? error
+  const visibleError =
+    displayError && displayError !== dismissedError ? displayError : null
+
+  useEffect(() => {
+    if (!displayError) {
+      setDismissedError(null)
+    }
+  }, [displayError])
 
   return (
     <div className="flex h-dvh w-screen overflow-hidden bg-[var(--th-bg)] text-[var(--th-text)]">
@@ -974,6 +983,7 @@ export function App() {
         isCollapsed={isSidebarCollapsed}
         isMobileOpen={isMobileSidebarOpen}
         storageMode={byosConfig.mode}
+        storageProvider={byosConfig.provider}
         storageProviderLabel={providerMeta.label}
         isAuthenticated={isAuthenticated}
         isReadOnly={isReadOnly}
@@ -1132,18 +1142,21 @@ export function App() {
     </div>
           )}
 
-          {displayError && (
-            <div className="mx-6 mt-4 rounded-xl border border-[var(--th-danger-border)] bg-[var(--th-danger-soft)] px-4 py-3 text-sm text-[var(--th-danger-text)]">
-              {displayError}
-              {/* 添付画像ライトボックス */}
-      {lightboxImageId && (
-        <ImageLightboxModal
-          imageId={lightboxImageId}
-          loadImageBlob={getImageBlob}
-          onClose={() => setLightboxImageId(null)}
-        />
-      )}
-    </div>
+          {visibleError && (
+            <div className="mx-6 mt-4 flex items-start justify-between gap-3 rounded-xl border border-[var(--th-danger-border)] bg-[var(--th-danger-soft)] px-4 py-3 text-sm text-[var(--th-danger-text)]">
+              <span className="min-w-0 flex-1 break-words">{visibleError}</span>
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthError(null)
+                  setDismissedError(visibleError)
+                }}
+                aria-label="エラー表示を閉じる"
+                className="shrink-0 rounded p-0.5 transition-colors hover:bg-black/10 dark:hover:bg-white/10"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
           )}
 
           {isLoading ? (

@@ -118,7 +118,7 @@ describe('WebDavStorageProvider', () => {
     expect(calls[5].headers['If-Match']).toBe('"dav-etag-1"')
   })
 
-  it('412 Precondition Failed 時は RemoteConflictError、認証なし書き込みは RemoteAuthError にする', async () => {
+  it('412 Precondition Failed 時は RemoteConflictError、認証情報未設定時の読み書きは RemoteAuthError にする', async () => {
     const conflictFetch = vi.fn<typeof fetch>(async (_input, init) => {
       if (init?.method === 'MKCOL') {
         return new Response(null, { status: 201 })
@@ -141,12 +141,15 @@ describe('WebDavStorageProvider', () => {
       }),
     ).rejects.toBeInstanceOf(RemoteConflictError)
 
-    const anonProvider = new WebDavStorageProvider(
-      { ...webdavConfig, webdavAuthType: 'none' },
+    const unauthProvider = new WebDavStorageProvider(
+      { ...webdavConfig, webdavPassword: '' },
       conflictFetch,
     )
     await expect(
-      anonProvider.commitBatch({
+      unauthProvider.pull({ filePath: 'data/ws-guide.json' }),
+    ).rejects.toBeInstanceOf(RemoteAuthError)
+    await expect(
+      unauthProvider.commitBatch({
         token: '',
         actions: [
           {

@@ -1,7 +1,7 @@
 export type StorageMode = 'local' | 'byos'
 export type RemoteProviderType = 'gitlab' | 's3' | 'webdav'
 export type AuthMethod = 'oauth_pkce' | 'pat' | 'sigv4' | 'webdav'
-export type WebDavAuthType = 'basic' | 'bearer' | 'none'
+export type WebDavAuthType = 'basic' | 'bearer'
 
 export interface StorageProviderMeta {
   id: RemoteProviderType
@@ -96,8 +96,8 @@ function normalizeProvider(value: unknown): RemoteProviderType {
 }
 
 function normalizeWebDavAuthType(value: unknown): WebDavAuthType {
-  if (value === 'basic' || value === 'bearer' || value === 'none') {
-    return value
+  if (value === 'bearer') {
+    return 'bearer'
   }
   return 'basic'
 }

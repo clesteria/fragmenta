@@ -59,49 +59,31 @@ export class WebDavStorageProvider implements RemoteStorageProvider {
     return baseUrl
   }
 
-  private buildAuthHeader(requireAuth: boolean): string | null {
+  private buildAuthHeader(): string {
     if (this.config.webdavAuthType === 'basic') {
       if (!this.config.webdavUsername.trim() || !this.config.webdavPassword) {
-        if (requireAuth) {
-          throw new RemoteAuthError(
-            'WebDAV への書き込みにはユーザー名とパスワードが必要です',
-          )
-        }
-        return null
+        throw new RemoteAuthError(
+          'WebDAV の利用にはユーザー名とパスワードの設定が必要です',
+        )
       }
       return `Basic ${encodeUtf8Base64(`${this.config.webdavUsername.trim()}:${this.config.webdavPassword}`)}`
     }
 
-    if (this.config.webdavAuthType === 'bearer') {
-      if (!this.config.webdavToken.trim()) {
-        if (requireAuth) {
-          throw new RemoteAuthError(
-            'WebDAV への書き込みには Bearer トークンが必要です',
-          )
-        }
-        return null
-      }
-      return `Bearer ${this.config.webdavToken.trim()}`
-    }
-
-    if (requireAuth) {
+    if (!this.config.webdavToken.trim()) {
       throw new RemoteAuthError(
-        '読み取り専用（認証なし）設定のため WebDAV へ書き込みできません',
+        'WebDAV の利用には Bearer トークンの設定が必要です',
       )
     }
-    return null
+    return `Bearer ${this.config.webdavToken.trim()}`
   }
 
   private buildRequestHeaders(
     extraHeaders: Record<string, string>,
-    requireAuth: boolean,
   ): Record<string, string> {
-    const headers: Record<string, string> = { ...extraHeaders }
-    const authHeader = this.buildAuthHeader(requireAuth)
-    if (authHeader) {
-      headers.Authorization = authHeader
+    return {
+      ...extraHeaders,
+      Authorization: this.buildAuthHeader(),
     }
-    return headers
   }
 
   private async ensureParentDirectories(
@@ -134,7 +116,7 @@ export class WebDavStorageProvider implements RemoteStorageProvider {
       dirUrl.pathname = dirPathname
       const response = await this.fetchFn(dirUrl.toString(), {
         method: 'MKCOL',
-        headers: this.buildRequestHeaders({}, true),
+        headers: this.buildRequestHeaders({}),
       })
 
       if (response.status === 401 || response.status === 403) {
@@ -175,7 +157,7 @@ export class WebDavStorageProvider implements RemoteStorageProvider {
 
     const response = await this.fetchFn(url.toString(), {
       method: 'GET',
-      headers: this.buildRequestHeaders(reqHeaders, false),
+      headers: this.buildRequestHeaders(reqHeaders),
     })
 
     if (response.status === 304) {
@@ -240,7 +222,7 @@ export class WebDavStorageProvider implements RemoteStorageProvider {
     const url = this.buildResourceUrl(options.filePath)
     const response = await this.fetchFn(url.toString(), {
       method: 'GET',
-      headers: this.buildRequestHeaders({}, false),
+      headers: this.buildRequestHeaders({}),
     })
 
     if (response.status === 404) {
@@ -282,7 +264,7 @@ export class WebDavStorageProvider implements RemoteStorageProvider {
 
     const response = await this.fetchFn(url.toString(), {
       method: 'PUT',
-      headers: this.buildRequestHeaders(reqHeaders, true),
+      headers: this.buildRequestHeaders(reqHeaders),
       body: bodyBuffer.buffer,
     })
 
@@ -311,7 +293,7 @@ export class WebDavStorageProvider implements RemoteStorageProvider {
 
     const response = await this.fetchFn(url.toString(), {
       method: 'DELETE',
-      headers: this.buildRequestHeaders(reqHeaders, true),
+      headers: this.buildRequestHeaders(reqHeaders),
     })
 
     if (response.status === 401 || response.status === 403) {

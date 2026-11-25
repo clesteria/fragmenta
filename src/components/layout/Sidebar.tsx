@@ -9,6 +9,7 @@ import {
   X,
 } from'lucide-react'
 import type { StorageMode } from'../../byos'
+import type { RemoteProviderType } from'../../byos'
 import type { MediaFilter } from'../../domain'
 import type { NoteColor, TagFacet, WorkspaceMeta } from'../../types'
 import { SidebarTagList } from'./SidebarTagList'
@@ -25,6 +26,7 @@ interface SidebarProps {
   isCollapsed: boolean
   isMobileOpen?: boolean
   storageMode: StorageMode
+  storageProvider?: RemoteProviderType
   storageProviderLabel?: string
   isAuthenticated: boolean
   isReadOnly: boolean
@@ -69,6 +71,7 @@ export function Sidebar({
   isCollapsed,
   isMobileOpen = false,
   storageMode,
+  storageProvider ='gitlab',
   storageProviderLabel ='外部ストレージ',
   isAuthenticated,
   isReadOnly,
@@ -249,7 +252,9 @@ export function Sidebar({
                 ? 'このブラウザに保存'
                 : isAuthenticated
                   ?`${storageProviderLabel}連携（編集可能）`
-                  :`${storageProviderLabel}連携（閲覧専用）`}
+                  : storageProvider ==='webdav'
+                    ?`${storageProviderLabel}連携（認証未設定）`
+                    :`${storageProviderLabel}連携（閲覧専用）`}
             </span>
             <div className="flex shrink-0 items-center gap-1">
               {storageMode ==='byos' && (
@@ -261,7 +266,7 @@ export function Sidebar({
                       onClick={onDiscardPendingChanges}
                       title="未同期の変更を破棄"
                       aria-label="未同期の変更を破棄"
-                      className="rounded p-1 text-[var(--th-text-muted)] transition-colors hover:bg-[var(--th-danger-soft)]0/15 hover:text-[var(--th-danger)] disabled:opacity-45"
+                      className="rounded p-1 text-[var(--th-text-muted)] transition-colors hover:bg-[var(--th-danger-soft)] hover:text-[var(--th-danger)] disabled:opacity-45"
                     >
                       <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
@@ -308,7 +313,9 @@ export function Sidebar({
             </div>
           </div>
 
-          {storageMode ==='byos' && !isAuthenticated && (
+          {storageMode ==='byos' &&
+            !isAuthenticated &&
+            storageProvider !=='s3' && (
             <div>
               <button
                 type="button"
@@ -316,7 +323,11 @@ export function Sidebar({
                 className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-[var(--th-accent)] px-2.5 py-1.5 text-[11px] font-semibold text-[var(--th-on-accent)] shadow-xs transition-colors hover:bg-[var(--th-accent-hover)]"
               >
                 <LogIn className="h-3 w-3" aria-hidden="true" />
-                <span>ログインして編集</span>
+                <span>
+                  {storageProvider ==='webdav'
+                    ? '認証情報を設定'
+                    : 'ログインして編集'}
+                </span>
               </button>
             </div>
           )}

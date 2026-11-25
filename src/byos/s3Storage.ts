@@ -104,10 +104,20 @@ export class S3StorageProvider implements RemoteStorageProvider {
       requireAuth: false,
     })
 
-    const response = await this.fetchFn(url.toString(), {
-      method: 'GET',
-      headers,
-    })
+    let response: Response
+    try {
+      response = await this.fetchFn(url.toString(), {
+        method: 'GET',
+        headers,
+      })
+    } catch (err) {
+      if (!hasS3Credentials(this.config)) {
+        throw new Error(
+          '公開データへのアクセスに失敗しました（バケットの Public Read / CORS 設定、またはエンドポイントが匿名アクセスに対応しているか確認してください）',
+        )
+      }
+      throw err
+    }
 
     if (response.status === 304) {
       return {
@@ -175,10 +185,20 @@ export class S3StorageProvider implements RemoteStorageProvider {
       requireAuth: false,
     })
 
-    const response = await this.fetchFn(url.toString(), {
-      method: 'GET',
-      headers,
-    })
+    let response: Response
+    try {
+      response = await this.fetchFn(url.toString(), {
+        method: 'GET',
+        headers,
+      })
+    } catch (err) {
+      if (!hasS3Credentials(this.config)) {
+        throw new Error(
+          '公開データへのアクセスに失敗しました（バケットの Public Read / CORS 設定、またはエンドポイントが匿名アクセスに対応しているか確認してください）',
+        )
+      }
+      throw err
+    }
 
     if (response.status === 404) {
       return null
