@@ -254,7 +254,7 @@ export function Sidebar({
                     :`${storageProviderLabel}連携（閲覧専用）`}
             </span>
             <div className="flex shrink-0 items-center gap-1">
-              {storageMode ==='byos' && (
+              {storageMode ==='remote' && (
                 <>
                   {isAuthenticated && hasPendingChanges && (
                     <button

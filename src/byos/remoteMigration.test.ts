@@ -11,7 +11,7 @@ import type { BatchCommitAction, RemoteStorageProvider } from './remoteStorage'
 
 const byosConfig: ByosConfig = {
   ...getDefaultByosConfig(),
-  mode: 'byos',
+  mode: 'remote',
   provider: 's3',
   s3Endpoint: 'https://r2.example.com',
   s3Bucket: 'bucket',

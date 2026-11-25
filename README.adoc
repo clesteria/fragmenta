@@ -57,27 +57,31 @@ cp .env.example .env
 |`fragmenta`
 |ブラウザタブに表示するアプリ名
 
-|`VITE_BYOS_MODE`
+|`VITE_STORAGE_MODE`
 |`local`
-|保存先モード（`local`: このブラウザのみ / `byos`: GitLab 連携）
+|保存先モード（`local`: このブラウザのみ / `remote`: 外部ストレージ連携）
 
-|`VITE_BYOS_GITLAB_URL`
+|`VITE_STORAGE_PROVIDER`
+|`gitlab`
+|外部ストレージ種別（`gitlab` / `s3` / `webdav`）
+
+|`VITE_GITLAB_URL`
 |`https://gitlab.com`
 |GitLab のベース URL
 
-|`VITE_BYOS_PROJECT_ID`
+|`VITE_GITLAB_PROJECT_ID`
 |なし
 |保存先の GitLab プロジェクト ID または `ユーザー名/リポジトリ名`
 
-|`VITE_BYOS_BRANCH`
+|`VITE_GITLAB_BRANCH`
 |`main`
 |対象ブランチ名
 
-|`VITE_BYOS_FILE_PATH`
+|`VITE_GITLAB_FILE_PATH`
 |`notes.json`
 |フォールバック時の既定 JSON ファイルパス（マルチワークスペース運用時は `workspaces.json` と `data/<id>.json` を使用）
 
-|`VITE_BYOS_CLIENT_ID`
+|`VITE_GITLAB_CLIENT_ID`
 |なし
 |PKCE ログイン用の GitLab OAuth Application ID
 |===
@@ -114,7 +118,7 @@ GitLab Pages や Cloudflare Pages などの完全静的ホスティング上に�
 
 === 3. fragmenta 側での設定
 
-サイドバー下部の歯車アイコンから「設定」モーダルを開き、「保存先・外部連携」タブを選択する（または `VITE_BYOS_*` 環境変数を設定する）。保存先に「GitLab に保存（外部連携）」を選び、プロジェクト情報と Client ID を入力して保存した後、サイドバーの「ログインして編集」から認可を行う。
+サイドバー下部の歯車アイコンから「設定」モーダルを開き、「保存先・外部連携」タブを選択する（または `VITE_STORAGE_*` / `VITE_GITLAB_*` 環境変数を設定する）。保存先に「外部ストレージ（`remote`）」を選び、プロバイダに GitLab、プロジェクト情報と Client ID を入力して保存した後、ログインして認可を行う。
 
 == テスト・ビルド
 

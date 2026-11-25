@@ -10,7 +10,7 @@ import {
 
 const baseConfig: ByosConfig = {
   ...getDefaultByosConfig(),
-  mode: 'byos',
+  mode: 'remote',
   provider: 'gitlab',
   gitlabUrl: 'https://gitlab.com',
   projectId: 'example-user/fragmenta-data',

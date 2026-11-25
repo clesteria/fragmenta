@@ -1,4 +1,4 @@
-export type StorageMode = 'local' | 'byos'
+export type StorageMode = 'local' | 'remote'
 export type RemoteProviderType = 'gitlab' | 's3' | 'webdav'
 export type AuthMethod = 'oauth_pkce' | 'pat' | 'sigv4' | 'webdav'
 export type WebDavAuthType = 'basic' | 'bearer'
@@ -105,31 +105,31 @@ function normalizeWebDavAuthType(value: unknown): WebDavAuthType {
 }
 
 export function getDefaultByosConfig(): ByosConfig {
-  const envMode = import.meta.env.VITE_BYOS_MODE
-  const envProvider = import.meta.env.VITE_BYOS_PROVIDER
+  const envMode = import.meta.env.VITE_STORAGE_MODE
+  const envProvider = import.meta.env.VITE_STORAGE_PROVIDER
   return {
-    mode: envMode === 'byos' ? 'byos' : 'local',
+    mode: envMode === 'remote' ? 'remote' : 'local',
     provider: normalizeProvider(envProvider),
-    gitlabUrl: import.meta.env.VITE_BYOS_GITLAB_URL || 'https://gitlab.com',
-    projectId: import.meta.env.VITE_BYOS_PROJECT_ID || '',
-    branch: import.meta.env.VITE_BYOS_BRANCH || 'main',
-    filePath: import.meta.env.VITE_BYOS_FILE_PATH || 'notes.json',
-    clientId: import.meta.env.VITE_BYOS_CLIENT_ID || '',
-    s3Endpoint: import.meta.env.VITE_BYOS_S3_ENDPOINT || '',
-    s3Region: import.meta.env.VITE_BYOS_S3_REGION || 'auto',
-    s3Bucket: import.meta.env.VITE_BYOS_S3_BUCKET || '',
-    s3Prefix: normalizePrefix(import.meta.env.VITE_BYOS_S3_PREFIX || ''),
+    gitlabUrl: import.meta.env.VITE_GITLAB_URL || 'https://gitlab.com',
+    projectId: import.meta.env.VITE_GITLAB_PROJECT_ID || '',
+    branch: import.meta.env.VITE_GITLAB_BRANCH || 'main',
+    filePath: import.meta.env.VITE_GITLAB_FILE_PATH || 'notes.json',
+    clientId: import.meta.env.VITE_GITLAB_CLIENT_ID || '',
+    s3Endpoint: import.meta.env.VITE_S3_ENDPOINT || '',
+    s3Region: import.meta.env.VITE_S3_REGION || 'auto',
+    s3Bucket: import.meta.env.VITE_S3_BUCKET || '',
+    s3Prefix: normalizePrefix(import.meta.env.VITE_S3_PREFIX || ''),
     s3AccessKeyId: '',
     s3SecretAccessKey: '',
-    s3ForcePathStyle: import.meta.env.VITE_BYOS_S3_FORCE_PATH_STYLE !== 'false',
-    s3PublicUrl: (import.meta.env.VITE_BYOS_S3_PUBLIC_URL || '').replace(
+    s3ForcePathStyle: import.meta.env.VITE_S3_FORCE_PATH_STYLE !== 'false',
+    s3PublicUrl: (import.meta.env.VITE_S3_PUBLIC_URL || '').replace(
       /\/+$/,
       '',
     ),
-    webdavUrl: import.meta.env.VITE_BYOS_WEBDAV_URL || '',
-    webdavRootPath: normalizePrefix(import.meta.env.VITE_BYOS_WEBDAV_ROOT || ''),
+    webdavUrl: import.meta.env.VITE_WEBDAV_URL || '',
+    webdavRootPath: normalizePrefix(import.meta.env.VITE_WEBDAV_ROOT || ''),
     webdavAuthType: normalizeWebDavAuthType(
-      import.meta.env.VITE_BYOS_WEBDAV_AUTH_TYPE,
+      import.meta.env.VITE_WEBDAV_AUTH_TYPE,
     ),
     webdavUsername: '',
     webdavPassword: '',
@@ -145,9 +145,12 @@ export function loadByosConfig(): ByosConfig {
     const parsed = JSON.parse(raw) as Partial<ByosConfig>
     return {
       mode:
-        parsed.mode === 'byos' || parsed.mode === 'local'
-          ? parsed.mode
-          : defaults.mode,
+        parsed.mode === 'remote' ||
+        (parsed.mode as string | undefined) === 'byos'
+          ? 'remote'
+          : parsed.mode === 'local'
+            ? 'local'
+            : defaults.mode,
       provider: normalizeProvider(parsed.provider ?? defaults.provider),
       gitlabUrl: (parsed.gitlabUrl ?? defaults.gitlabUrl).replace(/\/+$/, ''),
       projectId: parsed.projectId ?? defaults.projectId,
@@ -187,6 +190,7 @@ export function loadByosConfig(): ByosConfig {
 export function saveByosConfig(config: ByosConfig): ByosConfig {
   const normalized: ByosConfig = {
     ...config,
+    mode: config.mode === 'remote' ? 'remote' : 'local',
     provider: normalizeProvider(config.provider),
     gitlabUrl:
       config.gitlabUrl.trim().replace(/\/+$/, '') || 'https://gitlab.com',

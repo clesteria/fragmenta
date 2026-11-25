@@ -255,7 +255,7 @@ export const SAMPLE_SETTINGS_NOTES: Note[] = [
     user_id: LOCAL_USER_ID,
     next_note_ids: [],
     content:
-      '**公開閲覧モード（読み取り専用）**\n\nGitLab の公開リポジトリを設定し未ログインで開くと、自動的に編集不可の公開閲覧モードになる。公開配信時は `VITE_BYOS_*` 環境変数で初期接続先を指定できる。',
+      '**公開閲覧モード（読み取り専用）**\n\nGitLab の公開リポジトリを設定し未ログインで開くと、自動的に編集不可の公開閲覧モードになる。公開配信時は `VITE_STORAGE_*` / `VITE_GITLAB_*` 環境変数で初期接続先を指定できる。',
     color: 'purple',
     is_pinned: false,
     created_at: '2026-11-19T09:00:00.000Z',

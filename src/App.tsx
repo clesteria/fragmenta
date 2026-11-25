@@ -166,7 +166,7 @@ export function App() {
           setAuthToken(token)
           setAuthError(null)
           const latestConfig = loadByosConfig()
-          if (latestConfig.mode === 'byos') {
+          if (latestConfig.mode === 'remote') {
             const snapKey = getByosSnapshotKey(latestConfig, 'data/default.json')
             const existingSnap = await snapshotStore.load(snapKey)
             if (!existingSnap) {
@@ -308,7 +308,7 @@ export function App() {
   }, [snapshotStore])
 
   const repository = useMemo(() => {
-    if (byosConfig.mode ==='byos') {
+    if (byosConfig.mode ==='remote') {
       return new ByosNoteRepository({
         snapshotKey: getByosSnapshotKey(byosConfig, activeWorkspace.syncFilePath),
         snapshotStore,
@@ -332,7 +332,7 @@ export function App() {
   ])
 
   const sortScopeKey =
-    byosConfig.mode ==='byos'
+    byosConfig.mode ==='remote'
       ?`byos_${activeWorkspace.syncFilePath}`
       :`local_${activeWorkspace.id}`
   const [sortPrefs, setSortPrefs] = useState<SortPrefs>(() =>
@@ -439,7 +439,7 @@ export function App() {
   } | null>(null)
 
   const isAuthenticated = authToken !== null
-  const isReadOnly = byosConfig.mode ==='byos' && !isAuthenticated
+  const isReadOnly = byosConfig.mode ==='remote' && !isAuthenticated
 
   const [storedPendingWorkspaceIds, setStoredPendingWorkspaceIds] = useState<
     string[]
@@ -452,7 +452,7 @@ export function App() {
   }, [activeWorkspace?.name])
 
   useEffect(() => {
-    if (byosConfig.mode !=='byos') {
+    if (byosConfig.mode !=='remote') {
       setStoredPendingWorkspaceIds([])
       return
     }
@@ -477,7 +477,7 @@ export function App() {
   ])
 
   const pendingWorkspaceIds = useMemo(() => {
-    if (byosConfig.mode !=='byos') return []
+    if (byosConfig.mode !=='remote') return []
     const set = new Set(storedPendingWorkspaceIds)
     if (hasPendingChanges) {
       set.add(activeWorkspaceId)
@@ -636,7 +636,7 @@ export function App() {
 
   const handleExportRepositoryZip = async () => {
     const createRepoForWorkspace = (ws: (typeof workspaces)[number]) =>
-      byosConfig.mode ==='byos'
+      byosConfig.mode ==='remote'
         ? new ByosNoteRepository({
             snapshotKey: getByosSnapshotKey(byosConfig, ws.syncFilePath),
             snapshotStore,
@@ -681,9 +681,9 @@ export function App() {
 
   const handleImportData = async (
     data: ImportedData,
-    target: 'local' | 'byos' = 'local',
+    target: 'local' | 'remote' = 'local',
   ) => {
-    if (target === 'byos') {
+    if (target === 'remote') {
       const token = await getValidToken()
       if (!token) {
         throw new Error('外部データストアへの反映には認証が必要です')
@@ -714,7 +714,7 @@ export function App() {
 
     const LOCAL_WORKSPACES_KEY ='fragmenta_workspaces_v1'
     const LOCAL_ACTIVE_WORKSPACE_KEY ='fragmenta_active_workspace_v1'
-    const wasByos = byosConfig.mode ==='byos'
+    const wasByos = byosConfig.mode ==='remote'
 
     if (wasByos) {
       authClient.clearSession()
@@ -855,8 +855,8 @@ export function App() {
     const prevKey = getByosSnapshotKey(byosConfig, '')
     const nextKey = getByosSnapshotKey(nextConfig, '')
     const shouldCheckMigration =
-      nextConfig.mode === 'byos' &&
-      (byosConfig.mode !== 'byos' || prevKey !== nextKey)
+      nextConfig.mode === 'remote' &&
+      (byosConfig.mode !== 'remote' || prevKey !== nextKey)
 
     const saved = saveByosConfig(nextConfig)
     setByosConfig(saved)

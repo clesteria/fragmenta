@@ -5,7 +5,7 @@ import { S3StorageProvider } from './s3Storage'
 
 const s3Config: ByosConfig = {
   ...getDefaultByosConfig(),
-  mode: 'byos',
+  mode: 'remote',
   provider: 's3',
   s3Endpoint: 'https://r2.example.com',
   s3Region: 'auto',

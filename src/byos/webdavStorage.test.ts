@@ -5,7 +5,7 @@ import { WebDavStorageProvider } from './webdavStorage'
 
 const webdavConfig: ByosConfig = {
   ...getDefaultByosConfig(),
-  mode: 'byos',
+  mode: 'remote',
   provider: 'webdav',
   webdavUrl: 'https://cloud.example.com/remote.php/dav/files/alice',
   webdavRootPath: 'fragmenta',

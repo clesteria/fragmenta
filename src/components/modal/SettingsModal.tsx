@@ -49,7 +49,7 @@ interface SettingsModalProps {
   onExportWorkspaceJson: () => Promise<void>
   onImportData: (
     data: ImportedData,
-    target: 'local' | 'byos',
+    target: 'local' | 'remote',
   ) => Promise<void>
   onSaveByosConfig: (nextConfig: ByosConfig) => void
   onLogin: () => void
@@ -149,7 +149,7 @@ export function SettingsModal({
     }
   }
 
-  const handleConfirmImport = async (target: 'local' | 'byos') => {
+  const handleConfirmImport = async (target: 'local' | 'remote') => {
     if (!pendingImport || isImporting) return
     setIsImporting(true)
     setImportError(null)
@@ -207,7 +207,7 @@ export function SettingsModal({
 
   const canSubmitStorage =
     isStorageDirty &&
-    !(mode === 'byos' && provider === 'webdav' && !isWebDavValid)
+    !(mode === 'remote' && provider === 'webdav' && !isWebDavValid)
 
   const attemptClose = useCallback(() => {
     if (isImporting) return
@@ -620,20 +620,20 @@ export function SettingsModal({
                   </button>
                   <button
                     type="button"
-                    onClick={() => setMode('byos')}
+                    onClick={() => setMode('remote')}
                     className={`flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2 font-medium transition-colors ${
-                      mode ==='byos'
+                      mode ==='remote'
                         ? 'border-[var(--th-accent)] bg-[var(--th-accent-soft)] text-[var(--th-accent-text)] '
                         : 'border-[var(--th-border)] text-[var(--th-text-muted)] hover:bg-black/4'
                     }`}
                   >
                     <Cloud className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>外部ストレージ（BYOS）</span>
+                    <span>外部ストレージ</span>
                   </button>
                 </div>
               </div>
 
-              {mode ==='byos' && (
+              {mode ==='remote' && (
                 <div className="space-y-3 rounded-xl border border-[var(--th-border)] bg-[var(--th-subbar)] p-3.5">
                   <div>
                     <label className="mb-1.5 block font-medium text-[var(--th-text-muted)]">
@@ -1070,7 +1070,7 @@ export function SettingsModal({
         />
       )}
 
-      {pendingImport && config.mode === 'byos' && isAuthenticated && (
+      {pendingImport && config.mode === 'remote' && isAuthenticated && (
         <div
           className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4 backdrop-blur-[1px]"
           onClick={() => {
@@ -1112,7 +1112,7 @@ export function SettingsModal({
               <button
                 type="button"
                 disabled={isImporting}
-                onClick={() => void handleConfirmImport('byos')}
+                onClick={() => void handleConfirmImport('remote')}
                 className="rounded-lg bg-[var(--th-accent)] px-3 py-1.5 text-xs font-semibold text-[var(--th-on-accent)] transition-colors hover:bg-[var(--th-accent-hover)] disabled:opacity-50"
               >
                 {isImporting ? '反映中...' : `${providerMeta.label} へ反映`}
@@ -1122,22 +1122,22 @@ export function SettingsModal({
         </div>
       )}
 
-      {pendingImport && !(config.mode === 'byos' && isAuthenticated) && (
+      {pendingImport && !(config.mode === 'remote' && isAuthenticated) && (
         <ConfirmDialog
           title={
-            config.mode ==='byos'
+            config.mode ==='remote'
               ?`${providerMeta.label} 連携を解除してインポートしますか？`
               : 'データをインポートしますか？'
           }
           description={
-            config.mode ==='byos'
+            config.mode ==='remote'
               ?`インポートを実行すると ${providerMeta.label} 連携を解除してローカル保存モードへ切り替え、ブラウザ内のローカルデータをこのファイルの内容で上書きします。${providerMeta.label} 上のデータは変更されません。`
               : pendingImport.kind ==='repository'
                 ? '現在のローカルワークスペースと付箋データをすべてこのバックアップの内容で上書きします。この操作は取り消せません。'
                 :`ワークスペース「${pendingImport.workspace.meta.name}」の内容をローカル保存領域へ取り込みます（同 ID のワークスペースがある場合は上書きされます）。`
           }
           confirmLabel={
-            config.mode ==='byos' ? '連携解除してインポート' : 'インポートを実行'
+            config.mode ==='remote' ? '連携解除してインポート' : 'インポートを実行'
           }
           isSubmitting={isImporting}
           onConfirm={() => void handleConfirmImport('local')}

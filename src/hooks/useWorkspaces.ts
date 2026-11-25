@@ -81,7 +81,7 @@ export async function collectPendingWorkspaceIds(
   byosConfig: ByosConfig,
   snapshotStore: SnapshotStore,
 ): Promise<string[]> {
-  if (byosConfig.mode !== 'byos' || workspaces.length === 0) {
+  if (byosConfig.mode !== 'remote' || workspaces.length === 0) {
     return []
   }
 
@@ -97,7 +97,7 @@ export async function collectPendingWorkspaceIds(
 }
 
 export interface UseWorkspacesOptions {
-  mode: 'local' | 'byos'
+  mode: 'local' | 'remote'
   byosConfig: ByosConfig
   byosToken: string | null
   snapshotStore: SnapshotStore
@@ -135,7 +135,7 @@ export function useWorkspaces({
   const manifestRevisionRef = useRef<string | null>(null)
 
   const provider = useMemo(
-    () => (mode === 'byos' ? createRemoteStorageProvider(byosConfig) : null),
+    () => (mode === 'remote' ? createRemoteStorageProvider(byosConfig) : null),
     [mode, byosConfig],
   )
 

@@ -31,7 +31,7 @@ describe('byos config & providerFactory', () => {
     installMockLocalStorage()
   })
 
-  it('旧形式（provider なし）の localStorage 設定を gitlab へフォールバック移行できる', () => {
+  it('旧形式（provider なし・mode="byos"）の localStorage 設定を gitlab / remote へフォールバック移行できる', () => {
     localStorage.setItem(
       'fragmenta_byos_config_v1',
       JSON.stringify({
@@ -45,6 +45,7 @@ describe('byos config & providerFactory', () => {
     )
 
     const loaded = loadByosConfig()
+    expect(loaded.mode).toBe('remote')
     expect(loaded.provider).toBe('gitlab')
     expect(loaded.gitlabUrl).toBe('https://gitlab.example.com')
     expect(getByosSnapshotKey(loaded)).toBe(
@@ -59,7 +60,7 @@ describe('byos config & providerFactory', () => {
   it('S3 互換設定の正規化・スナップショットキー・認証セッションが動作する', () => {
     const saved = saveByosConfig({
       ...getDefaultByosConfig(),
-      mode: 'byos',
+      mode: 'remote',
       provider: 's3',
       s3Endpoint: 'https://example.r2.cloudflarestorage.com/',
       s3Region: 'auto',
@@ -91,7 +92,7 @@ describe('byos config & providerFactory', () => {
   it('WebDAV 設定の正規化・スナップショットキー・認証セッションが動作する', () => {
     const saved = saveByosConfig({
       ...getDefaultByosConfig(),
-      mode: 'byos',
+      mode: 'remote',
       provider: 'webdav',
       webdavUrl: 'https://cloud.example.com/remote.php/dav/files/user/',
       webdavRootPath: '/fragmenta/',
@@ -131,5 +132,44 @@ describe('byos config & providerFactory', () => {
     )
     const loaded = loadByosConfig()
     expect(loaded.webdavAuthType).toBe('basic')
+  })
+
+  it('新環境変数名 (VITE_STORAGE_* / VITE_GITLAB_* / VITE_S3_* / VITE_WEBDAV_*) から初期値を読み込める', () => {
+    vi.stubEnv('VITE_STORAGE_MODE', 'remote')
+    vi.stubEnv('VITE_STORAGE_PROVIDER', 's3')
+    vi.stubEnv('VITE_GITLAB_URL', 'https://gitlab.example.net')
+    vi.stubEnv('VITE_GITLAB_PROJECT_ID', 'org/repo')
+    vi.stubEnv('VITE_GITLAB_BRANCH', 'develop')
+    vi.stubEnv('VITE_GITLAB_FILE_PATH', 'custom.json')
+    vi.stubEnv('VITE_GITLAB_CLIENT_ID', 'cid-env')
+    vi.stubEnv('VITE_S3_ENDPOINT', 'https://r2.example.net')
+    vi.stubEnv('VITE_S3_REGION', 'us-east-1')
+    vi.stubEnv('VITE_S3_BUCKET', 'env-bucket')
+    vi.stubEnv('VITE_S3_PREFIX', '/notes/')
+    vi.stubEnv('VITE_S3_FORCE_PATH_STYLE', 'false')
+    vi.stubEnv('VITE_S3_PUBLIC_URL', 'https://pub.example.net/')
+    vi.stubEnv('VITE_WEBDAV_URL', 'https://dav.example.net')
+    vi.stubEnv('VITE_WEBDAV_ROOT', '/davroot/')
+    vi.stubEnv('VITE_WEBDAV_AUTH_TYPE', 'bearer')
+
+    const defaults = getDefaultByosConfig()
+    expect(defaults.mode).toBe('remote')
+    expect(defaults.provider).toBe('s3')
+    expect(defaults.gitlabUrl).toBe('https://gitlab.example.net')
+    expect(defaults.projectId).toBe('org/repo')
+    expect(defaults.branch).toBe('develop')
+    expect(defaults.filePath).toBe('custom.json')
+    expect(defaults.clientId).toBe('cid-env')
+    expect(defaults.s3Endpoint).toBe('https://r2.example.net')
+    expect(defaults.s3Region).toBe('us-east-1')
+    expect(defaults.s3Bucket).toBe('env-bucket')
+    expect(defaults.s3Prefix).toBe('notes')
+    expect(defaults.s3ForcePathStyle).toBe(false)
+    expect(defaults.s3PublicUrl).toBe('https://pub.example.net')
+    expect(defaults.webdavUrl).toBe('https://dav.example.net')
+    expect(defaults.webdavRootPath).toBe('davroot')
+    expect(defaults.webdavAuthType).toBe('bearer')
+
+    vi.unstubAllEnvs()
   })
 })
