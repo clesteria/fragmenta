@@ -162,4 +162,41 @@ describe('S3StorageProvider', () => {
       }),
     ).rejects.toBeInstanceOf(RemoteAuthError)
   })
+
+  it('s3PublicUrl 設定時は未認証 GET でバケット名なしの公開 URL を使い、認証時は s3Endpoint を使う', async () => {
+    const fetchMock = vi.fn<typeof fetch>(async () => {
+      return new Response(
+        JSON.stringify({ version: 2, notes: [], tag_configs: [] }),
+        { status: 200, headers: { ETag: '"pub-etag"' } },
+      )
+    })
+
+    const publicOnlyConfig: ByosConfig = {
+      ...s3Config,
+      s3Endpoint: '',
+      s3Bucket: '',
+      s3AccessKeyId: '',
+      s3SecretAccessKey: '',
+      s3PublicUrl: 'https://pub-1234.r2.dev/',
+    }
+    const publicProvider = new S3StorageProvider(publicOnlyConfig, fetchMock)
+    await publicProvider.pull({ filePath: 'data/ws-guide.json' })
+    await publicProvider.pullBinaryFile({ filePath: 'images/ws-guide/a.webp' })
+
+    expect(fetchMock.mock.calls[0]?.[0]).toBe(
+      'https://pub-1234.r2.dev/vault/data/ws-guide.json',
+    )
+    expect(fetchMock.mock.calls[1]?.[0]).toBe(
+      'https://pub-1234.r2.dev/vault/images/ws-guide/a.webp',
+    )
+
+    const authedProvider = new S3StorageProvider(
+      { ...s3Config, s3PublicUrl: 'https://pub-1234.r2.dev' },
+      fetchMock,
+    )
+    await authedProvider.pull({ filePath: 'data/ws-guide.json' })
+    expect(fetchMock.mock.calls[2]?.[0]).toBe(
+      'https://r2.example.com/fragmenta-bucket/vault/data/ws-guide.json',
+    )
+  })
 })

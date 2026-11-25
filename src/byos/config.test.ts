@@ -65,12 +65,14 @@ describe('byos config & providerFactory', () => {
       s3Region: 'auto',
       s3Bucket: 'my-bucket',
       s3Prefix: '/fragmenta/',
+      s3PublicUrl: 'https://pub-example.r2.dev/',
       s3AccessKeyId: 'AKIAEXAMPLE',
       s3SecretAccessKey: 'secret-example',
     })
 
     expect(saved.s3Endpoint).toBe('https://example.r2.cloudflarestorage.com')
     expect(saved.s3Prefix).toBe('fragmenta')
+    expect(saved.s3PublicUrl).toBe('https://pub-example.r2.dev')
     expect(getByosSnapshotKey(saved, 'data/ws-1.json')).toBe(
       's3:https://example.r2.cloudflarestorage.com:my-bucket:fragmenta:data/ws-1.json',
     )

@@ -68,6 +68,8 @@ export interface ByosConfig {
   s3SecretAccessKey: string
   /** S3 Path-Style URL を使用するか（R2 / MinIO 等向け、既定 true） */
   s3ForcePathStyle: boolean
+  /** S3 公開閲覧用ベース URL（任意・R2.dev / CDN 経由の匿名 GET 用、バケット名なし） */
+  s3PublicUrl: string
   /** WebDAV ベース URL（例: https://cloud.example.com/remote.php/dav/files/user） */
   webdavUrl: string
   /** WebDAV 格納ルートパス（任意） */
@@ -120,6 +122,10 @@ export function getDefaultByosConfig(): ByosConfig {
     s3AccessKeyId: '',
     s3SecretAccessKey: '',
     s3ForcePathStyle: import.meta.env.VITE_BYOS_S3_FORCE_PATH_STYLE !== 'false',
+    s3PublicUrl: (import.meta.env.VITE_BYOS_S3_PUBLIC_URL || '').replace(
+      /\/+$/,
+      '',
+    ),
     webdavUrl: import.meta.env.VITE_BYOS_WEBDAV_URL || '',
     webdavRootPath: normalizePrefix(import.meta.env.VITE_BYOS_WEBDAV_ROOT || ''),
     webdavAuthType: normalizeWebDavAuthType(
@@ -158,6 +164,10 @@ export function loadByosConfig(): ByosConfig {
         typeof parsed.s3ForcePathStyle === 'boolean'
           ? parsed.s3ForcePathStyle
           : defaults.s3ForcePathStyle,
+      s3PublicUrl: (parsed.s3PublicUrl ?? defaults.s3PublicUrl).replace(
+        /\/+$/,
+        '',
+      ),
       webdavUrl: (parsed.webdavUrl ?? defaults.webdavUrl).replace(/\/+$/, ''),
       webdavRootPath: normalizePrefix(
         parsed.webdavRootPath ?? defaults.webdavRootPath,
@@ -191,6 +201,7 @@ export function saveByosConfig(config: ByosConfig): ByosConfig {
     s3AccessKeyId: config.s3AccessKeyId.trim(),
     s3SecretAccessKey: config.s3SecretAccessKey.trim(),
     s3ForcePathStyle: config.s3ForcePathStyle,
+    s3PublicUrl: config.s3PublicUrl.trim().replace(/\/+$/, ''),
     webdavUrl: config.webdavUrl.trim().replace(/\/+$/, ''),
     webdavRootPath: normalizePrefix(config.webdavRootPath),
     webdavAuthType: normalizeWebDavAuthType(config.webdavAuthType),
@@ -232,7 +243,8 @@ export function getByosSnapshotKey(
 ): string {
   const path = filePathOverride ?? config.filePath
   if (config.provider === 's3') {
-    return `s3:${config.s3Endpoint}:${config.s3Bucket}:${config.s3Prefix}:${path}`
+    const hostKey = config.s3Endpoint || config.s3PublicUrl
+    return `s3:${hostKey}:${config.s3Bucket}:${config.s3Prefix}:${path}`
   }
   if (config.provider === 'webdav') {
     return `webdav:${config.webdavUrl}:${config.webdavRootPath}:${path}`

@@ -108,6 +108,7 @@ export function SettingsModal({
   const [s3ForcePathStyle, setS3ForcePathStyle] = useState(
     config.s3ForcePathStyle,
   )
+  const [s3PublicUrl, setS3PublicUrl] = useState(config.s3PublicUrl)
   const [webdavUrl, setWebdavUrl] = useState(config.webdavUrl)
   const [webdavRootPath, setWebdavRootPath] = useState(config.webdavRootPath)
   const [webdavAuthType, setWebdavAuthType] = useState<WebDavAuthType>(
@@ -196,6 +197,7 @@ export function SettingsModal({
     s3AccessKeyId !== config.s3AccessKeyId ||
     s3SecretAccessKey !== config.s3SecretAccessKey ||
     s3ForcePathStyle !== config.s3ForcePathStyle ||
+    s3PublicUrl !== config.s3PublicUrl ||
     webdavUrl !== config.webdavUrl ||
     webdavRootPath !== config.webdavRootPath ||
     webdavAuthType !== config.webdavAuthType ||
@@ -251,6 +253,7 @@ export function SettingsModal({
       s3AccessKeyId,
       s3SecretAccessKey,
       s3ForcePathStyle,
+      s3PublicUrl,
       webdavUrl,
       webdavRootPath,
       webdavAuthType,
@@ -834,6 +837,22 @@ export function SettingsModal({
                         />
                         <span>Path-Style URL を使用（R2 / MinIO 等で推奨）</span>
                       </label>
+
+                      <div>
+                        <label className="mb-1 block font-medium text-[var(--th-text-muted)]">
+                          公開閲覧用 URL（任意・R2.dev / CDN 用）
+                        </label>
+                        <input
+                          type="url"
+                          value={s3PublicUrl}
+                          onChange={(e) => setS3PublicUrl(e.target.value)}
+                          placeholder="https://pub-xxxx.r2.dev"
+                          className="w-full rounded-lg border border-[var(--th-border)] bg-[var(--th-surface)] px-2.5 py-1.5 text-base text-[var(--th-text)] focus:border-[var(--th-accent)] focus:outline-none md:text-xs"
+                        />
+                        <p className="mt-1 text-[11px] text-[var(--th-text-muted)]">
+                          設定時はキー未入力（閲覧専用）の読み込みにこの URL（バケット名なし）を使用します。
+                        </p>
+                      </div>
 
                       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <div>

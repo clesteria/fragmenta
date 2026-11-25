@@ -26,7 +26,27 @@ export class S3StorageProvider implements RemoteStorageProvider {
     this.fetchFn = fetchFn
   }
 
-  buildObjectUrl(filePath: string): URL {
+  buildObjectUrl(
+    filePath: string,
+    options?: { preferPublicUrl?: boolean },
+  ): URL {
+    const cleanPath = filePath.trim().replace(/^\/+/, '')
+    const prefix = this.config.s3Prefix.trim().replace(/^\/+|\/+$/g, '')
+    const fullKey = prefix ? `${prefix}/${cleanPath}` : cleanPath
+    const encodedKey = fullKey
+      .split('/')
+      .filter((seg) => seg.length > 0)
+      .map((seg) => encodeURIComponent(seg))
+      .join('/')
+
+    const publicBase = this.config.s3PublicUrl.trim().replace(/\/+$/, '')
+    if (options?.preferPublicUrl && publicBase) {
+      const publicUrl = new URL(publicBase)
+      const basePath = publicUrl.pathname.replace(/\/+$/, '')
+      publicUrl.pathname = `${basePath}/${encodedKey}`
+      return publicUrl
+    }
+
     const endpointRaw = this.config.s3Endpoint.trim().replace(/\/+$/, '')
     const bucket = this.config.s3Bucket.trim()
     if (!endpointRaw) {
@@ -37,15 +57,6 @@ export class S3StorageProvider implements RemoteStorageProvider {
     }
 
     const baseUrl = new URL(endpointRaw)
-    const cleanPath = filePath.trim().replace(/^\/+/, '')
-    const prefix = this.config.s3Prefix.trim().replace(/^\/+|\/+$/g, '')
-    const fullKey = prefix ? `${prefix}/${cleanPath}` : cleanPath
-    const encodedKey = fullKey
-      .split('/')
-      .filter((seg) => seg.length > 0)
-      .map((seg) => encodeURIComponent(seg))
-      .join('/')
-
     if (this.config.s3ForcePathStyle) {
       const basePath = baseUrl.pathname.replace(/\/+$/, '')
       baseUrl.pathname = `${basePath}/${encodeURIComponent(bucket)}/${encodedKey}`
@@ -91,7 +102,9 @@ export class S3StorageProvider implements RemoteStorageProvider {
     token?: string | null
     ifNoneMatch?: string | null
   }): Promise<RemotePullRawResult> {
-    const url = this.buildObjectUrl(options.filePath)
+    const url = this.buildObjectUrl(options.filePath, {
+      preferPublicUrl: !hasS3Credentials(this.config),
+    })
     const reqHeaders: Record<string, string> = {}
     if (options.ifNoneMatch) {
       reqHeaders['If-None-Match'] = options.ifNoneMatch
@@ -178,7 +191,9 @@ export class S3StorageProvider implements RemoteStorageProvider {
     filePath: string
     token?: string | null
   }): Promise<Blob | null> {
-    const url = this.buildObjectUrl(options.filePath)
+    const url = this.buildObjectUrl(options.filePath, {
+      preferPublicUrl: !hasS3Credentials(this.config),
+    })
     const headers = await this.buildHeaders({
       method: 'GET',
       url,
