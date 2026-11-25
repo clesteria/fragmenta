@@ -756,4 +756,69 @@ describe('ByosNoteRepository (ローカル蓄積＋まとめ同期)', () => {
     expect(refetched).not.toBeNull()
     expect(await imageStore.get('img-old-unprotected')).not.toBeNull()
   })
+
+  it('saveDecks / getDecks がローカル蓄積され push で data JSON に同期、discardPendingChanges で破棄される', async () => {
+    const store = new InMemorySnapshotStore()
+    const imageStore = new InMemoryImageStore()
+    const remote = new MockRemoteStorageProvider(sampleExported, 'rev-1')
+    const repo = new ByosNoteRepository({
+      snapshotKey: 'decks-test',
+      snapshotStore: store,
+      remoteProvider: remote,
+      getToken: async () => 'token-1',
+      workspaceId: 'ws-1',
+      imageStore,
+    })
+
+    await repo.syncFromRemote(true)
+    expect(await repo.getDecks()).toEqual([])
+
+    const saved = await repo.saveDecks([
+      {
+        id: 'd1',
+        name: '作業デッキ',
+        sort_order: 0,
+        conditions: {
+          includedTagNames: ['設計', 'UI'],
+          excludedTagNames: [],
+          untaggedOnly: false,
+          searchQuery: '',
+        },
+      },
+    ])
+    expect(saved).toHaveLength(1)
+    expect(repo.hasPendingChanges()).toBe(true)
+
+    const pushed = await repo.pushPendingChanges()
+    expect(pushed.status).toBe('committed')
+    expect(repo.hasPendingChanges()).toBe(false)
+
+    const committedJson = JSON.parse(
+      remote.lastCommitActions[0].content ?? '{}',
+    ) as {
+      decks?: Array<{ id: string; name: string }>
+    }
+    expect(committedJson.decks).toHaveLength(1)
+    expect(committedJson.decks?.[0].id).toBe('d1')
+
+    // 未同期の追加変更を discardPendingChanges で破棄すると空（リモート最新）に戻る
+    await repo.saveDecks([
+      ...saved,
+      {
+        id: 'd2',
+        name: '未同期デッキ',
+        conditions: {
+          includedTagNames: [],
+          excludedTagNames: [],
+          untaggedOnly: true,
+          searchQuery: '',
+        },
+      },
+    ])
+    expect(await repo.getDecks()).toHaveLength(2)
+
+    const discarded = await repo.discardPendingChanges()
+    expect(discarded.hasPendingChanges).toBe(false)
+    expect(await repo.getDecks()).toEqual([])
+  })
 })

@@ -10,11 +10,16 @@ import {
 import type { StorageMode } from'../../byos'
 import type { RemoteProviderType } from'../../byos'
 import type { MediaFilter } from'../../domain'
-import type { NoteColor, TagFacet, WorkspaceMeta } from'../../types'
+import type { Deck, NoteColor, TagFacet, WorkspaceMeta } from'../../types'
+import { SidebarDeckSection } from './SidebarDeckSection'
 import { SidebarTagList } from'./SidebarTagList'
 import { SidebarWorkspaceSection } from'./SidebarWorkspaceSection'
 
 interface SidebarProps {
+  decks: Deck[]
+  includedDeckIds: string[]
+  excludedDeckIds: string[]
+  hasActiveFilters: boolean
   untaggedCount: number
   untaggedOnly: boolean
   mediaFilter: MediaFilter | null
@@ -47,6 +52,14 @@ interface SidebarProps {
   onExcludeMediaFilter: (mode: MediaFilter) => void
   onToggleColorFilter: (color: NoteColor) => void
   onExcludeColorFilter: (color: NoteColor) => void
+  onToggleDeck: (deckId: string) => void
+  onSelectDeck: (deckId: string) => void
+  onExcludeDeck: (deckId: string) => void
+  onSaveCurrentAsDeck: (name: string) => Promise<unknown>
+  onCreateDeck?: () => void
+  onEditDeck?: (deck: Deck) => void
+  onMoveDeckOrder?: (deckId: string, direction: 'up' | 'down') => Promise<void>
+  onDeleteDeck: (deckId: string) => Promise<void>
   onSelectTag: (tagId: string) => void
   onExcludeTag: (tagId: string) => void
   onPinTags: (tagNames: string[], pinned: boolean) => Promise<void>
@@ -59,6 +72,10 @@ interface SidebarProps {
 }
 
 export function Sidebar({
+  decks,
+  includedDeckIds,
+  excludedDeckIds,
+  hasActiveFilters,
   untaggedCount,
   untaggedOnly,
   mediaFilter,
@@ -91,6 +108,14 @@ export function Sidebar({
   onExcludeMediaFilter,
   onToggleColorFilter,
   onExcludeColorFilter,
+  onToggleDeck,
+  onSelectDeck,
+  onExcludeDeck,
+  onSaveCurrentAsDeck,
+  onCreateDeck,
+  onEditDeck,
+  onMoveDeckOrder,
+  onDeleteDeck,
   onSelectTag,
   onExcludeTag,
   onPinTags,
@@ -210,6 +235,24 @@ export function Sidebar({
             </button>
           </div>
         )}
+
+      {/* デッキ一覧 */}
+      <SidebarDeckSection
+        decks={decks}
+        includedDeckIds={includedDeckIds}
+        excludedDeckIds={excludedDeckIds}
+        hasActiveFilters={hasActiveFilters}
+        isReadOnly={isReadOnly}
+        onToggleDeck={onToggleDeck}
+        onSelectDeck={onSelectDeck}
+        onExcludeDeck={onExcludeDeck}
+        onSaveCurrentAsDeck={onSaveCurrentAsDeck}
+        onCreateDeck={onCreateDeck}
+        onEditDeck={onEditDeck}
+        onMoveDeckOrder={onMoveDeckOrder}
+        onDeleteDeck={onDeleteDeck}
+        onCloseMobile={onCloseMobile}
+      />
 
       {/* 動的タグリスト */}
       <SidebarTagList

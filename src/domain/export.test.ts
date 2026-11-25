@@ -158,4 +158,37 @@ describe('export domain', () => {
     expect(hydrated.notes[0].next_note_ids).toEqual(['n2'])
     expect(hydrated.notes[0].tags[1].id).toBe(hydrated.notes[1].tags[0].id)
   })
+
+  it('decks を含む JSON / ZIP を出力でき、未記載時は省略・フォールバックする', async () => {
+    const n1 = makeNote('n1', { content: 'A' })
+    const deck = {
+      id: 'd-1',
+      name: '設計',
+      conditions: {
+        includedTagNames: ['設計'],
+        excludedTagNames: [],
+        untaggedOnly: false,
+        searchQuery: '',
+      },
+    }
+
+    const withDecks = await buildWorkspaceJsonExport({
+      workspace: ws1,
+      notes: [n1],
+      tagConfigs: [],
+      decks: [deck],
+      getImageBlob: async () => null,
+    })
+    const parsedWith = JSON.parse(withDecks) as { decks?: unknown[] }
+    expect(parsedWith.decks).toEqual([deck])
+
+    const withoutDecks = await buildWorkspaceJsonExport({
+      workspace: ws1,
+      notes: [n1],
+      tagConfigs: [],
+      getImageBlob: async () => null,
+    })
+    const parsedWithout = JSON.parse(withoutDecks) as { decks?: unknown[] }
+    expect(parsedWithout.decks).toBeUndefined()
+  })
 })

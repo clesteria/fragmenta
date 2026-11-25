@@ -181,6 +181,30 @@ export const SAMPLE_NOTES: Note[] = [
     updated_at: '2026-11-21T14:00:00.000Z',
     tags: [],
   },
+  {
+    id: 'guide-deck',
+    user_id: LOCAL_USER_ID,
+    next_note_ids: ['guide-deck-compose'],
+    content:
+      '**デッキ（検索条件の保存）**\n\nサイドバーの絞り込みや検索条件を「デッキ」として保存し、ワンクリックで呼び出せる。メニューから除外指定や並び替え・編集も可能。',
+    color: 'amber',
+    is_pinned: false,
+    created_at: '2026-11-16T21:00:00.000Z',
+    updated_at: '2026-11-25T10:00:00.000Z',
+    tags: [tagById('tag-filter', SAMPLE_TAGS)],
+  },
+  {
+    id: 'guide-deck-compose',
+    user_id: LOCAL_USER_ID,
+    next_note_ids: [],
+    content:
+      '**デッキの組み合わせ**\n\nデッキ編集画面では、タグや色に加えて「他のデッキ」を含める／除外する条件も設定できる。循環参照になる組み合わせは自動で防止される。',
+    color: 'amber',
+    is_pinned: false,
+    created_at: '2026-11-16T21:30:00.000Z',
+    updated_at: '2026-11-25T10:10:00.000Z',
+    tags: [tagById('tag-filter', SAMPLE_TAGS)],
+  },
 ]
 
 // ============================================================================

@@ -1,4 +1,5 @@
-import type { Note, TagConfig, WorkspaceMeta } from '../types'
+import type { Deck, Note, TagConfig, WorkspaceMeta } from '../types'
+import { normalizeDecks } from './deck'
 import {
   hydrateExportedNotes,
   parseWorkspaceDataJson,
@@ -13,6 +14,7 @@ export interface ImportedWorkspaceBundle {
   meta: WorkspaceMeta
   notes: Note[]
   tagConfigs: TagConfig[]
+  decks?: Deck[]
   images: Array<{ id: string; blob: Blob }>
 }
 
@@ -144,6 +146,7 @@ export function parseImportedWorkspaceJson(rawJson: string): ImportedData {
   const tagConfigs = Array.isArray(obj.tag_configs)
     ? normalizeTagConfigs(obj.tag_configs)
     : []
+  const decks = normalizeDecks((obj as Partial<WorkspaceJsonExport>).decks)
 
   return {
     kind: 'workspace',
@@ -151,6 +154,7 @@ export function parseImportedWorkspaceJson(rawJson: string): ImportedData {
       meta,
       notes: hydrated.notes,
       tagConfigs,
+      decks,
       images,
     },
   }
@@ -231,6 +235,7 @@ export async function parseImportedRepositoryZip(
       meta,
       notes: hydrated.notes,
       tagConfigs: data.tag_configs,
+      decks: data.decks ?? [],
       images,
     })
   }

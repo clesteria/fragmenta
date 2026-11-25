@@ -1,4 +1,5 @@
 import type {
+  Deck,
   Note,
   NoteColor,
   Tag,
@@ -6,6 +7,7 @@ import type {
   WorkspaceDataFile,
   WorkspaceMeta,
 } from '../types'
+import { normalizeDecks } from './deck'
 import { blobToBase64, buildImageFilePath } from './image'
 import { normalizeTagConfigs } from './tagConfig'
 
@@ -31,6 +33,7 @@ export interface WorkspaceJsonExport {
   workspace: WorkspaceMeta
   notes: ExportedNote[]
   tag_configs: TagConfig[]
+  decks?: Deck[]
   /** image_id -> Data URI ("data:image/webp;base64,...") */
   images: Record<string, string>
 }
@@ -67,6 +70,7 @@ export async function buildWorkspaceJsonExport(options: {
   workspace: WorkspaceMeta
   notes: Note[]
   tagConfigs: TagConfig[]
+  decks?: Deck[]
   getImageBlob: (imageId: string) => Promise<Blob | null>
 }): Promise<string> {
   const exportedNotes = toExportedNotes(options.notes)
@@ -93,11 +97,13 @@ export async function buildWorkspaceJsonExport(options: {
     }),
   )
 
+  const normalizedDecks = normalizeDecks(options.decks ?? [])
   const payload: WorkspaceJsonExport = {
     version: 2,
     workspace: options.workspace,
     notes: exportedNotes,
     tag_configs: normalizeTagConfigs(options.tagConfigs),
+    ...(normalizedDecks.length > 0 ? { decks: normalizedDecks } : {}),
     images,
   }
   return JSON.stringify(payload, null, 2)
@@ -215,6 +221,7 @@ export function parseWorkspaceDataJson(rawJson: string): WorkspaceDataFile {
     tag_configs: Array.isArray(obj.tag_configs)
       ? normalizeTagConfigs(obj.tag_configs)
       : [],
+    decks: normalizeDecks(obj.decks),
   }
 }
 
@@ -224,11 +231,14 @@ export function parseWorkspaceDataJson(rawJson: string): WorkspaceDataFile {
 export function serializeWorkspaceData(
   notes: ExportedNote[],
   tagConfigs: TagConfig[] = [],
+  decks: Deck[] = [],
 ): string {
+  const normalizedDecks = normalizeDecks(decks)
   const payload: WorkspaceDataFile = {
     version: 2,
     notes,
     tag_configs: normalizeTagConfigs(tagConfigs),
+    ...(normalizedDecks.length > 0 ? { decks: normalizedDecks } : {}),
   }
   return JSON.stringify(payload, null, 2)
 }
@@ -242,6 +252,7 @@ export async function createRepositoryZipBlob(options: {
   loadWorkspaceData: (ws: WorkspaceMeta) => Promise<{
     notes: ExportedNote[]
     tagConfigs: TagConfig[]
+    decks?: Deck[]
   }>
   loadImageBlob: (workspaceId: string, imageId: string) => Promise<Blob | null>
 }): Promise<Blob> {
@@ -256,7 +267,7 @@ export async function createRepositoryZipBlob(options: {
     const data = await options.loadWorkspaceData(ws)
     zip.file(
       ws.syncFilePath,
-      serializeWorkspaceData(data.notes, data.tagConfigs),
+      serializeWorkspaceData(data.notes, data.tagConfigs, data.decks ?? []),
     )
 
     const imageIds = Array.from(

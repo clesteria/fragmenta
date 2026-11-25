@@ -1,11 +1,13 @@
 import {
   blobToBase64,
   buildImageFilePath,
+  cleanupTagFromDecks,
   deduplicateIds,
   deleteNotesAndCleanLinks,
   getNextMinSortOrder,
   getNoteSummary,
   hydrateExportedNotes,
+  normalizeDecks,
   normalizeTagConfigs,
   relinkNotesOnDelete,
   removeTagConfigs,
@@ -28,6 +30,7 @@ import {
 import type { SnapshotStore } from '../storage/snapshotStore'
 import type {
   CreateNoteInput,
+  Deck,
   Note,
   NoteColor,
   Tag,
@@ -42,6 +45,7 @@ export type TransactionResult =
       notes: Note[]
       tags: Tag[]
       tagConfigs?: TagConfig[]
+      decks?: Deck[]
       revision: string | null
     }
   | {
@@ -56,6 +60,7 @@ export interface SyncResult {
   notes: Note[]
   tags: Tag[]
   tagConfigs?: TagConfig[]
+  decks?: Deck[]
   revision: string | null
   hasPendingChanges: boolean
 }
@@ -187,6 +192,7 @@ export class ByosNoteRepository implements NoteRepository {
         notes: cached?.notes ?? [],
         tags: cached?.tags ?? [],
         tagConfigs: normalizeTagConfigs(record?.tagConfigs ?? []),
+        decks: normalizeDecks(record?.decks ?? []),
         revision: this.currentRevision,
         hasPendingChanges: true,
       }
@@ -219,6 +225,7 @@ export class ByosNoteRepository implements NoteRepository {
         notes: cached?.notes ?? [],
         tags: cached?.tags ?? [],
         tagConfigs: normalizeTagConfigs(record?.tagConfigs ?? []),
+        decks: normalizeDecks(record?.decks ?? []),
         revision: this.currentRevision,
         hasPendingChanges: false,
       }
@@ -227,6 +234,7 @@ export class ByosNoteRepository implements NoteRepository {
     const previousRecord = await this.snapshotStore.load(this.snapshotKey)
     const hydrated = hydrateExportedNotes(pulled.notes)
     const normalizedTagConfigs = normalizeTagConfigs(pulled.tagConfigs)
+    const normalizedDecks = normalizeDecks(pulled.decks ?? [])
     const isRevisionChanged = pulled.revision !== this.currentRevision
     this.currentRevision = pulled.revision
     this.currentEtag = pulled.etag
@@ -235,6 +243,7 @@ export class ByosNoteRepository implements NoteRepository {
     await this.snapshotStore.save(this.snapshotKey, {
       notes: pulled.notes,
       tagConfigs: normalizedTagConfigs,
+      decks: normalizedDecks,
       syncedImageIds: collectReferencedImageIds(pulled.notes),
       revision: pulled.revision,
       baseRevision: pulled.revision,
@@ -252,6 +261,7 @@ export class ByosNoteRepository implements NoteRepository {
       notes: hydrated.notes,
       tags: hydrated.tags,
       tagConfigs: normalizedTagConfigs,
+      decks: normalizedDecks,
       revision: pulled.revision,
       hasPendingChanges: false,
     }
@@ -284,10 +294,20 @@ export class ByosNoteRepository implements NoteRepository {
     return synced.tagConfigs ?? []
   }
 
+  async getDecks(): Promise<Deck[]> {
+    const record = await this.snapshotStore.load(this.snapshotKey)
+    if (record) {
+      return normalizeDecks(record.decks ?? [])
+    }
+    const synced = await this.syncFromRemote(true)
+    return synced.decks ?? []
+  }
+
   private async savePendingSnapshot(
     record: Awaited<ReturnType<SnapshotStore['load']>>,
     notes: ExportedNote[],
     tagConfigs: TagConfig[],
+    decks: Deck[] = record?.decks ?? [],
   ): Promise<void> {
     const baseRev = record?.hasPendingChanges
       ? (record.baseRevision ?? record.revision)
@@ -297,6 +317,7 @@ export class ByosNoteRepository implements NoteRepository {
     await this.snapshotStore.save(this.snapshotKey, {
       notes,
       tagConfigs,
+      decks,
       syncedImageIds: record?.syncedImageIds,
       revision: this.currentRevision,
       baseRevision: baseRev,
@@ -309,6 +330,18 @@ export class ByosNoteRepository implements NoteRepository {
     const record = await this.snapshotStore.load(this.snapshotKey)
     const normalized = normalizeTagConfigs(configs)
     await this.savePendingSnapshot(record, record?.notes ?? [], normalized)
+    return normalized
+  }
+
+  async saveDecks(decks: Deck[]): Promise<Deck[]> {
+    const record = await this.snapshotStore.load(this.snapshotKey)
+    const normalized = normalizeDecks(decks)
+    await this.savePendingSnapshot(
+      record,
+      record?.notes ?? [],
+      record?.tagConfigs ?? [],
+      normalized,
+    )
     return normalized
   }
 
@@ -325,10 +358,12 @@ export class ByosNoteRepository implements NoteRepository {
       tags: n.tags.filter((t) => !targetKeys.has(t.name.trim().toLowerCase())),
     }))
     const nextTagConfigs = removeTagConfigs(record?.tagConfigs ?? [], tagNames)
+    const nextDecks = cleanupTagFromDecks(record?.decks ?? [], tagNames)
     await this.savePendingSnapshot(
       record,
       toExportedNotes(nextNotes),
       nextTagConfigs,
+      nextDecks,
     )
   }
 
@@ -421,6 +456,7 @@ export class ByosNoteRepository implements NoteRepository {
           content: serializeWorkspaceData(
             record.notes,
             record.tagConfigs ?? [],
+            record.decks ?? [],
           ),
           lastCommitId: pulled.revision,
         },
@@ -471,6 +507,7 @@ export class ByosNoteRepository implements NoteRepository {
       await this.snapshotStore.save(this.snapshotKey, {
         notes: record.notes,
         tagConfigs: record.tagConfigs ?? [],
+        decks: record.decks ?? [],
         syncedImageIds: localImageIds,
         revision: pushed.revision,
         baseRevision: pushed.revision,
@@ -868,6 +905,7 @@ export class ByosNoteRepository implements NoteRepository {
   async restoreSnapshot(snapshot: {
     notes: Note[]
     tagConfigs: TagConfig[]
+    decks?: Deck[]
     images?: Array<{ id: string; blob: Blob }>
   }): Promise<void> {
     if (snapshot.images) {
@@ -880,6 +918,9 @@ export class ByosNoteRepository implements NoteRepository {
       record,
       toExportedNotes(snapshot.notes),
       normalizeTagConfigs(snapshot.tagConfigs),
+      snapshot.decks !== undefined
+        ? normalizeDecks(snapshot.decks)
+        : normalizeDecks(record?.decks ?? []),
     )
   }
 }

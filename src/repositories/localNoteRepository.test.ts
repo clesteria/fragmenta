@@ -305,4 +305,51 @@ describe('LocalNoteRepository', () => {
     ])
     expect(await imageStore.get('img-undo')).not.toBeNull()
   })
+
+  it('saveDecks / getDecks と deleteTags・restoreSnapshot でデッキを永続化・整合管理できる', async () => {
+    const repo = new LocalNoteRepository('ws-decks', new InMemoryImageStore())
+    const otherRepo = new LocalNoteRepository('ws-other', new InMemoryImageStore())
+
+    await repo.saveDecks([
+      {
+        id: 'd1',
+        name: '作業デッキ',
+        sort_order: 0,
+        conditions: {
+          includedTagNames: ['仕事', 'TODO'],
+          excludedTagNames: ['完了'],
+          untaggedOnly: false,
+          searchQuery: '',
+        },
+      },
+    ])
+
+    expect(await repo.getDecks()).toHaveLength(1)
+    expect(await otherRepo.getDecks()).toEqual([])
+
+    await repo.createNote({ content: 'メモ', tagNames: ['仕事', 'TODO', '完了'] })
+    await repo.deleteTags(['todo', '完了'])
+
+    const afterDeleteTag = await repo.getDecks()
+    expect(afterDeleteTag[0].conditions.includedTagNames).toEqual(['仕事'])
+    expect(afterDeleteTag[0].conditions.excludedTagNames).toEqual([])
+
+    await repo.restoreSnapshot({
+      notes: [],
+      tagConfigs: [],
+      decks: [
+        {
+          id: 'd-restored',
+          name: '復元デッキ',
+          conditions: {
+            includedTagNames: [],
+            excludedTagNames: [],
+            untaggedOnly: true,
+            searchQuery: '',
+          },
+        },
+      ],
+    })
+    expect((await repo.getDecks()).map((d) => d.id)).toEqual(['d-restored'])
+  })
 })

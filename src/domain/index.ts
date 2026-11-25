@@ -1,5 +1,15 @@
 export { buildCommitUrl, normalizeRepositoryUrl } from './buildInfo'
 export {
+  cleanupTagFromDecks,
+  deckConditionsToFilterOptions,
+  filterOptionsToDeckConditions,
+  getCircularRiskDeckIds,
+  getReferencingDecks,
+  normalizeDecks,
+  removeDeckReferences,
+  validateDeckLinks,
+} from './deck'
+export {
   extractTagFacets,
   filterNotes,
   type FilterNotesOptions,

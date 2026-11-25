@@ -1,7 +1,9 @@
 import {
+  cleanupTagFromDecks,
   deduplicateIds,
   deleteNotesAndCleanLinks,
   getNextMinSortOrder,
+  normalizeDecks,
   normalizeTagConfigs,
   relinkNotesOnDelete,
   removeTagConfigs,
@@ -10,6 +12,7 @@ import {
 } from '../domain'
 import type {
   CreateNoteInput,
+  Deck,
   Note,
   NoteColor,
   Tag,
@@ -34,6 +37,7 @@ export function getLocalWorkspaceStorageKeys(workspaceId: string) {
     notesKey: `fragmenta_notes_${workspaceId}_v1`,
     tagsKey: `fragmenta_tags_${workspaceId}_v1`,
     tagConfigsKey: `fragmenta_tag_configs_${workspaceId}_v1`,
+    decksKey: `fragmenta_decks_${workspaceId}_v1`,
   }
 }
 
@@ -59,6 +63,7 @@ export class LocalNoteRepository implements NoteRepository {
   private readonly notesKey: string
   private readonly tagsKey: string
   private readonly tagConfigsKey: string
+  private readonly decksKey: string
   private readonly workspaceId: string
   private readonly imageStore: ImageStore
 
@@ -72,6 +77,7 @@ export class LocalNoteRepository implements NoteRepository {
     this.notesKey = keys.notesKey
     this.tagsKey = keys.tagsKey
     this.tagConfigsKey = keys.tagConfigsKey
+    this.decksKey = keys.decksKey
   }
 
   private ensureInitialized(): void {
@@ -240,6 +246,23 @@ export class LocalNoteRepository implements NoteRepository {
     return normalized
   }
 
+  async getDecks(): Promise<Deck[]> {
+    const raw = localStorage.getItem(this.decksKey)
+    if (!raw) return []
+    try {
+      const parsed: unknown = JSON.parse(raw)
+      return normalizeDecks(parsed)
+    } catch {
+      return []
+    }
+  }
+
+  async saveDecks(decks: Deck[]): Promise<Deck[]> {
+    const normalized = normalizeDecks(decks)
+    localStorage.setItem(this.decksKey, JSON.stringify(normalized))
+    return normalized
+  }
+
   async deleteTags(tagNames: string[]): Promise<void> {
     const targetKeys = new Set(
       tagNames.map((n) => n.trim().toLowerCase()).filter(Boolean),
@@ -265,6 +288,11 @@ export class LocalNoteRepository implements NoteRepository {
 
     const currentConfigs = await this.getTagConfigs()
     await this.saveTagConfigs(removeTagConfigs(currentConfigs, tagNames))
+
+    const currentDecks = await this.getDecks()
+    if (currentDecks.length > 0) {
+      await this.saveDecks(cleanupTagFromDecks(currentDecks, tagNames))
+    }
   }
 
   async createNote(input: CreateNoteInput): Promise<Note> {
@@ -532,6 +560,7 @@ export class LocalNoteRepository implements NoteRepository {
   async restoreSnapshot(snapshot: {
     notes: Note[]
     tagConfigs: TagConfig[]
+    decks?: Deck[]
     images?: Array<{ id: string; blob: Blob }>
   }): Promise<void> {
     if (snapshot.images) {
@@ -568,5 +597,8 @@ export class LocalNoteRepository implements NoteRepository {
     this.writeTags(Array.from(tagMap.values()))
     this.writeStoredNotes(storedNotes)
     await this.saveTagConfigs(snapshot.tagConfigs)
+    if (snapshot.decks !== undefined) {
+      await this.saveDecks(snapshot.decks)
+    }
   }
 }

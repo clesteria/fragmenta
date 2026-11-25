@@ -3,15 +3,18 @@ import {
   FolderX,
   Image as ImageIcon,
   ImageOff,
+  Layers,
   RotateCcw,
   Tag as TagIcon,
   X,
 } from'lucide-react'
 import type { MediaFilter } from'../../domain'
-import type { NoteColor, Tag } from'../../types'
+import type { Deck, NoteColor, Tag } from'../../types'
 import { NOTE_COLORS } from'../noteColors'
 
 interface FilterBreadcrumbBarProps {
+  selectedDecks: Deck[]
+  excludedDecks: Deck[]
   selectedTags: Tag[]
   excludedTags: Tag[]
   untaggedOnly: boolean
@@ -19,6 +22,8 @@ interface FilterBreadcrumbBarProps {
   excludedMediaFilter: MediaFilter | null
   selectedColors: NoteColor[]
   excludedColors: NoteColor[]
+  onRemoveDeck: (deckId: string) => void
+  onRemoveExcludedDeck: (deckId: string) => void
   onRemoveTag: (tagId: string) => void
   onRemoveExcludedTag: (tagId: string) => void
   onClearUntagged: () => void
@@ -34,6 +39,8 @@ interface FilterBreadcrumbBarProps {
  * 絞り込み条件が存在しない場合は非表示になる。
  */
 export function FilterBreadcrumbBar({
+  selectedDecks,
+  excludedDecks,
   selectedTags,
   excludedTags,
   untaggedOnly,
@@ -41,6 +48,8 @@ export function FilterBreadcrumbBar({
   excludedMediaFilter,
   selectedColors,
   excludedColors,
+  onRemoveDeck,
+  onRemoveExcludedDeck,
   onRemoveTag,
   onRemoveExcludedTag,
   onClearUntagged,
@@ -51,6 +60,8 @@ export function FilterBreadcrumbBar({
   onClearAll,
 }: FilterBreadcrumbBarProps) {
   const hasFilters =
+    selectedDecks.length > 0 ||
+    excludedDecks.length > 0 ||
     untaggedOnly ||
     mediaFilter !== null ||
     excludedMediaFilter !== null ||
@@ -81,6 +92,42 @@ export function FilterBreadcrumbBar({
 
       <div className="relative min-w-0 flex-1 overflow-hidden">
         <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pr-6">
+          {selectedDecks.map((deck) => (
+            <span
+              key={`deck-${deck.id}`}
+              className="inline-flex shrink-0 items-center gap-1 rounded-md border border-[var(--th-accent)]/25 bg-[var(--th-accent-soft)] px-2 py-0.5 text-xs font-medium text-[var(--th-accent-text)]"
+            >
+              <Layers className="h-3 w-3 shrink-0" aria-hidden="true" />
+              <span>{deck.name}</span>
+              <button
+                type="button"
+                onClick={() => onRemoveDeck(deck.id)}
+                aria-label={`デッキ「${deck.name}」を解除`}
+                className="ml-0.5 rounded-full p-0.5 hover:bg-black/10 dark:hover:bg-[var(--th-surface)]/10"
+              >
+                <X className="h-3 w-3" aria-hidden="true" />
+              </button>
+            </span>
+          ))}
+
+          {excludedDecks.map((deck) => (
+            <span
+              key={`ex-deck-${deck.id}`}
+              className="inline-flex shrink-0 items-center gap-1 rounded-md border border-[var(--th-danger-border)] bg-[var(--th-danger-soft)] px-2 py-0.5 text-xs font-medium text-[var(--th-danger-text)]"
+            >
+              <Ban className="h-3 w-3 shrink-0" aria-hidden="true" />
+              <span>除外: {deck.name}</span>
+              <button
+                type="button"
+                onClick={() => onRemoveExcludedDeck(deck.id)}
+                aria-label={`除外デッキ「${deck.name}」を解除`}
+                className="ml-0.5 rounded-full p-0.5 hover:bg-black/10 dark:hover:bg-[var(--th-surface)]/10"
+              >
+                <X className="h-3 w-3" aria-hidden="true" />
+              </button>
+            </span>
+          ))}
+
           {untaggedOnly && (
             <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-[var(--th-warning-border)] bg-[var(--th-warning-soft)] px-2 py-0.5 text-xs font-medium text-[var(--th-warning-text)]">
               <FolderX className="h-3 w-3 shrink-0" aria-hidden="true" />

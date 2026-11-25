@@ -60,6 +60,11 @@ const WorkspaceModal = lazy(() =>
     default: m.WorkspaceModal,
   })),
 )
+const DeckModal = lazy(() =>
+  import('./components/modal/DeckModal').then((m) => ({
+    default: m.DeckModal,
+  })),
+)
 import {
   buildWorkspaceJsonExport,
   createRepositoryZipBlob,
@@ -370,12 +375,17 @@ export function App() {
     notes,
     tags,
     tagConfigs,
+    decks,
     chains,
     pinnedChains,
     normalChains,
     tagFacets,
     selectedTags,
     excludedTags,
+    selectedDecks,
+    excludedDecks,
+    includedDeckIds,
+    excludedDeckIds,
     untaggedOnly,
     untaggedCount,
     mediaFilter,
@@ -409,6 +419,15 @@ export function App() {
     removeColorFilter,
     removeExcludedColorFilter,
     clearFilters,
+    toggleDeck,
+    selectDeck,
+    removeDeck,
+    excludeDeck,
+    removeExcludedDeck,
+    saveDeck,
+    saveCurrentFiltersAsDeck,
+    deleteDeck,
+    moveDeckOrder,
     syncFromRemote,
     discardPendingChanges,
     pushPendingChanges,
@@ -437,6 +456,11 @@ export function App() {
     remoteTags: Tag[]
     remoteRevision: string | null
   } | null>(null)
+  const [deckModalState, setDeckModalState] = useState<
+    | { mode: 'create' }
+    | { mode: 'edit'; deckId: string }
+    | null
+  >(null)
 
   const isAuthenticated = authToken !== null
   const isReadOnly = byosConfig.mode ==='remote' && !isAuthenticated
@@ -625,6 +649,7 @@ export function App() {
       workspace: activeWorkspace,
       notes,
       tagConfigs,
+      decks,
       getImageBlob,
     })
     const blob = new Blob([json], { type:'application/json;charset=utf-8' })
@@ -655,16 +680,19 @@ export function App() {
           return {
             notes: toExportedNotes(notes),
             tagConfigs,
+            decks,
           }
         }
         const repo = createRepoForWorkspace(ws)
-        const [wsNotes, wsTagConfigs] = await Promise.all([
+        const [wsNotes, wsTagConfigs, wsDecks] = await Promise.all([
           repo.getAllNotes(),
           repo.getTagConfigs(),
+          repo.getDecks(),
         ])
         return {
           notes: toExportedNotes(wsNotes),
           tagConfigs: wsTagConfigs,
+          decks: wsDecks,
         }
       },
       loadImageBlob: async (wsId, imageId) => {
@@ -749,6 +777,7 @@ export function App() {
       await repo.restoreSnapshot({
         notes: data.workspace.notes,
         tagConfigs: data.workspace.tagConfigs,
+        decks: data.workspace.decks ?? [],
         images: data.workspace.images,
       })
     } else {
@@ -762,6 +791,7 @@ export function App() {
             localStorage.removeItem(keys.notesKey)
             localStorage.removeItem(keys.tagsKey)
             localStorage.removeItem(keys.tagConfigsKey)
+            localStorage.removeItem(keys.decksKey)
           }
         }
       } catch {
@@ -777,6 +807,7 @@ export function App() {
         await repo.restoreSnapshot({
           notes: bundle.notes,
           tagConfigs: bundle.tagConfigs,
+          decks: bundle.decks ?? [],
           images: bundle.images,
         })
       }
@@ -973,6 +1004,21 @@ export function App() {
     <div className="flex h-dvh w-screen overflow-hidden bg-[var(--th-bg)] text-[var(--th-text)]">
       {/* 左サイドバー（PC: 常設ペイン / モバイル: ドロワー） */}
       <Sidebar
+        decks={decks}
+        includedDeckIds={includedDeckIds}
+        excludedDeckIds={excludedDeckIds}
+        hasActiveFilters={
+          selectedTags.length > 0 ||
+          excludedTags.length > 0 ||
+          includedDeckIds.length > 0 ||
+          excludedDeckIds.length > 0 ||
+          untaggedOnly ||
+          mediaFilter !== null ||
+          excludedMediaFilter !== null ||
+          selectedColors.length > 0 ||
+          excludedColors.length > 0 ||
+          searchQuery.trim().length > 0
+        }
         untaggedCount={untaggedCount}
         untaggedOnly={untaggedOnly}
         mediaFilter={mediaFilter}
@@ -1022,6 +1068,14 @@ export function App() {
         onExcludeMediaFilter={excludeMediaFilter}
         onToggleColorFilter={toggleColorFilter}
         onExcludeColorFilter={excludeColorFilter}
+        onToggleDeck={toggleDeck}
+        onSelectDeck={selectDeck}
+        onExcludeDeck={excludeDeck}
+        onSaveCurrentAsDeck={saveCurrentFiltersAsDeck}
+        onCreateDeck={() => setDeckModalState({ mode: 'create' })}
+        onEditDeck={(deck) => setDeckModalState({ mode: 'edit', deckId: deck.id })}
+        onMoveDeckOrder={moveDeckOrder}
+        onDeleteDeck={deleteDeck}
         onSelectTag={selectTag}
         onExcludeTag={excludeTag}
         onPinTags={pinTags}
@@ -1057,6 +1111,8 @@ export function App() {
           onExitSelectionMode={handleExitSelectionMode}
         />
         <FilterBreadcrumbBar
+          selectedDecks={selectedDecks}
+          excludedDecks={excludedDecks}
           selectedTags={selectedTags}
           excludedTags={excludedTags}
           untaggedOnly={untaggedOnly}
@@ -1064,6 +1120,8 @@ export function App() {
           excludedMediaFilter={excludedMediaFilter}
           selectedColors={selectedColors}
           excludedColors={excludedColors}
+          onRemoveDeck={removeDeck}
+          onRemoveExcludedDeck={removeExcludedDeck}
           onRemoveTag={removeTag}
           onRemoveExcludedTag={removeExcludedTag}
           onClearUntagged={clearUntagged}
@@ -1363,6 +1421,24 @@ export function App() {
             imageId={lightboxImageId}
             loadImageBlob={getImageBlob}
             onClose={() => setLightboxImageId(null)}
+          />
+        )}
+        {/* デッキ作成・編集モーダル */}
+        {!isReadOnly && deckModalState && (
+          <DeckModal
+            mode={deckModalState.mode}
+            deck={
+              deckModalState.mode === 'edit'
+                ? decks.find((d) => d.id === deckModalState.deckId)
+                : undefined
+            }
+            allDecks={decks}
+            availableTags={tags}
+            onSubmit={async (input) => {
+              await saveDeck(input)
+            }}
+            onDelete={deleteDeck}
+            onClose={() => setDeckModalState(null)}
           />
         )}
       </Suspense>

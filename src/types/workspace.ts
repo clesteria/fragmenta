@@ -1,5 +1,5 @@
 import type { ExportedNote } from '../domain/export'
-import type { TagConfig } from './note'
+import type { Deck, TagConfig } from './note'
 
 /** ワークスペース用アイコン識別子 */
 export type WorkspaceIconKey =
@@ -36,4 +36,5 @@ export interface WorkspaceDataFile {
   version: 2
   notes: ExportedNote[]
   tag_configs: TagConfig[]
+  decks?: Deck[]
 }
