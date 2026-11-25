@@ -1,0 +1,202 @@
+import { describe, expect, it, vi } from 'vitest'
+import { getDefaultByosConfig, type ByosConfig } from './config'
+import { RemoteAuthError, RemoteConflictError } from './remoteStorage'
+import { S3StorageProvider } from './s3Storage'
+
+const s3Config: ByosConfig = {
+  ...getDefaultByosConfig(),
+  mode: 'remote',
+  provider: 's3',
+  s3Endpoint: 'https://r2.example.com',
+  s3Region: 'auto',
+  s3Bucket: 'fragmenta-bucket',
+  s3Prefix: 'vault',
+  s3AccessKeyId: 'AKIAEXAMPLE',
+  s3SecretAccessKey: 'secret-example',
+  s3ForcePathStyle: true,
+}
+
+describe('S3StorageProvider', () => {
+  it('Path-Style と Virtual-Hosted-Style の URL を正しく構築する', () => {
+    const pathStyle = new S3StorageProvider(s3Config)
+    expect(pathStyle.buildObjectUrl('data/ws-guide.json').toString()).toBe(
+      'https://r2.example.com/fragmenta-bucket/vault/data/ws-guide.json',
+    )
+
+    const virtualHosted = new S3StorageProvider({
+      ...s3Config,
+      s3ForcePathStyle: false,
+      s3Prefix: '',
+    })
+    expect(virtualHosted.buildObjectUrl('workspaces.json').toString()).toBe(
+      'https://fragmenta-bucket.r2.example.com/workspaces.json',
+    )
+  })
+
+  it('未認証時は署名なしで公開閲覧 GET を送り、pull / 304 を処理する', async () => {
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            version: 2,
+            notes: [
+              {
+                id: 'n1',
+                next_note_ids: [],
+                content: '公開メモ',
+                color: 'default',
+                is_pinned: false,
+                created_at: '2026-11-25T00:00:00.000Z',
+                updated_at: '2026-11-25T00:00:00.000Z',
+                tags: ['公開'],
+              },
+            ],
+            tag_configs: [],
+          }),
+          { status: 200, headers: { ETag: '"etag-v1"' } },
+        ),
+      )
+      .mockResolvedValueOnce(new Response(null, { status: 304 }))
+
+    const publicProvider = new S3StorageProvider(
+      { ...s3Config, s3AccessKeyId: '', s3SecretAccessKey: '' },
+      fetchMock,
+    )
+
+    const first = await publicProvider.pull({ filePath: 'data/ws-guide.json' })
+    expect(first.notModified).toBe(false)
+    expect(first.revision).toBe('"etag-v1"')
+    expect(first.notes).toHaveLength(1)
+    const firstHeaders = (fetchMock.mock.calls[0]?.[1]?.headers ?? {}) as Record<
+      string,
+      string
+    >
+    expect(firstHeaders.Authorization).toBeUndefined()
+
+    const second = await publicProvider.pull({
+      filePath: 'data/ws-guide.json',
+      ifNoneMatch: '"etag-v1"',
+    })
+    expect(second.notModified).toBe(true)
+    expect(second.etag).toBe('"etag-v1"')
+  })
+
+  it('commitBatch は「画像 PUT → JSON PUT → 不要画像 DELETE」の安全順序で実行する', async () => {
+    const calls: Array<{ method: string; url: string; headers: Record<string, string> }> = []
+    const fetchMock = vi.fn<typeof fetch>(async (input, init) => {
+      const url = typeof input === 'string' ? input : input.toString()
+      const method = init?.method ?? 'GET'
+      const headers = (init?.headers ?? {}) as Record<string, string>
+      calls.push({ method, url, headers })
+      return new Response(null, { status: 200, headers: { ETag: '"etag-v2"' } })
+    })
+
+    const provider = new S3StorageProvider(s3Config, fetchMock)
+    const result = await provider.commitBatch({
+      token: 's3-sigv4',
+      actions: [
+        {
+          action: 'delete',
+          filePath: 'images/ws-guide/old.webp',
+        },
+        {
+          action: 'update',
+          filePath: 'data/ws-guide.json',
+          content: '{"version":2,"notes":[],"tag_configs":[]}',
+          lastCommitId: '"etag-v1"',
+        },
+        {
+          action: 'create',
+          filePath: 'images/ws-guide/new.webp',
+          content: 'AQID',
+          encoding: 'base64',
+        },
+      ],
+    })
+
+    expect(result).toEqual({ revision: '"etag-v2"', etag: '"etag-v2"' })
+    expect(calls.map((c) => `${c.method} ${c.url}`)).toEqual([
+      'PUT https://r2.example.com/fragmenta-bucket/vault/images/ws-guide/new.webp',
+      'PUT https://r2.example.com/fragmenta-bucket/vault/data/ws-guide.json',
+      'DELETE https://r2.example.com/fragmenta-bucket/vault/images/ws-guide/old.webp',
+    ])
+    expect(calls[1].headers['if-match']).toBe('"etag-v1"')
+    expect(calls[1].headers.Authorization).toMatch(/^AWS4-HMAC-SHA256 /)
+  })
+
+  it('If-Match 競合（412）時は RemoteConflictError を送出し、キー未設定時の書き込みは RemoteAuthError にする', async () => {
+    const conflictFetch = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(null, { status: 412 }))
+    const provider = new S3StorageProvider(s3Config, conflictFetch)
+
+    await expect(
+      provider.commitBatch({
+        token: 's3-sigv4',
+        actions: [
+          {
+            action: 'update',
+            filePath: 'data/ws-guide.json',
+            content: '{}',
+            lastCommitId: '"stale"',
+          },
+        ],
+      }),
+    ).rejects.toBeInstanceOf(RemoteConflictError)
+
+    const readOnlyProvider = new S3StorageProvider(
+      { ...s3Config, s3AccessKeyId: '', s3SecretAccessKey: '' },
+      conflictFetch,
+    )
+    await expect(
+      readOnlyProvider.commitBatch({
+        token: '',
+        actions: [
+          {
+            action: 'create',
+            filePath: 'data/ws-guide.json',
+            content: '{}',
+          },
+        ],
+      }),
+    ).rejects.toBeInstanceOf(RemoteAuthError)
+  })
+
+  it('s3PublicUrl 設定時は未認証 GET でバケット名なしの公開 URL を使い、認証時は s3Endpoint を使う', async () => {
+    const fetchMock = vi.fn<typeof fetch>(async () => {
+      return new Response(
+        JSON.stringify({ version: 2, notes: [], tag_configs: [] }),
+        { status: 200, headers: { ETag: '"pub-etag"' } },
+      )
+    })
+
+    const publicOnlyConfig: ByosConfig = {
+      ...s3Config,
+      s3Endpoint: '',
+      s3Bucket: '',
+      s3AccessKeyId: '',
+      s3SecretAccessKey: '',
+      s3PublicUrl: 'https://pub-1234.r2.dev/',
+    }
+    const publicProvider = new S3StorageProvider(publicOnlyConfig, fetchMock)
+    await publicProvider.pull({ filePath: 'data/ws-guide.json' })
+    await publicProvider.pullBinaryFile({ filePath: 'images/ws-guide/a.webp' })
+
+    expect(fetchMock.mock.calls[0]?.[0]).toBe(
+      'https://pub-1234.r2.dev/vault/data/ws-guide.json',
+    )
+    expect(fetchMock.mock.calls[1]?.[0]).toBe(
+      'https://pub-1234.r2.dev/vault/images/ws-guide/a.webp',
+    )
+
+    const authedProvider = new S3StorageProvider(
+      { ...s3Config, s3PublicUrl: 'https://pub-1234.r2.dev' },
+      fetchMock,
+    )
+    await authedProvider.pull({ filePath: 'data/ws-guide.json' })
+    expect(fetchMock.mock.calls[2]?.[0]).toBe(
+      'https://r2.example.com/fragmenta-bucket/vault/data/ws-guide.json',
+    )
+  })
+})

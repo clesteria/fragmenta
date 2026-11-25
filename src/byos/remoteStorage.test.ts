@@ -1,14 +1,16 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { ByosConfig } from './config'
+import { getDefaultByosConfig, type ByosConfig } from './config'
 import {
   GitLabStorageProvider,
+  RemoteAuthError,
   RemoteConflictError,
   decodeUtf8Base64,
   encodeUtf8Base64,
 } from './remoteStorage'
 
 const baseConfig: ByosConfig = {
-  mode: 'byos',
+  ...getDefaultByosConfig(),
+  mode: 'remote',
   provider: 'gitlab',
   gitlabUrl: 'https://gitlab.com',
   projectId: 'example-user/fragmenta-data',
@@ -90,5 +92,49 @@ describe('GitLabStorageProvider', () => {
         actions: [{ action: 'update', filePath: 'notes.json', content: '[]' }],
       }),
     ).rejects.toBeInstanceOf(RemoteConflictError)
+  })
+
+  it('未認証時の 404 でプロジェクト自体が非公開（404/403）なら Private 案内エラーを送出し、Public 空リポジトリ（200）と区別する', async () => {
+    const privateFetch = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(null, { status: 404 }))
+      .mockResolvedValueOnce(new Response(null, { status: 404 }))
+
+    const privateProvider = new GitLabStorageProvider(baseConfig, privateFetch)
+    const privateErr = await privateProvider
+      .pullRawFile({ filePath: 'workspaces.json', token: null })
+      .catch((e: unknown) => e)
+    expect(privateErr).toBeInstanceOf(RemoteAuthError)
+    expect((privateErr as Error).message).toMatch(/非公開（Private）/)
+
+    const emptyPublicFetch = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(null, { status: 404 }))
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ id: 1, visibility: 'public' }), {
+          status: 200,
+        }),
+      )
+
+    const publicProvider = new GitLabStorageProvider(
+      baseConfig,
+      emptyPublicFetch,
+    )
+    const emptyRes = await publicProvider.pullRawFile({
+      filePath: 'workspaces.json',
+      token: null,
+    })
+    expect(emptyRes.exists).toBe(false)
+
+    const authedFetch = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(null, { status: 404 }))
+    const authedProvider = new GitLabStorageProvider(baseConfig, authedFetch)
+    const authedRes = await authedProvider.pullRawFile({
+      filePath: 'workspaces.json',
+      token: 'oauth-token',
+    })
+    expect(authedRes.exists).toBe(false)
+    expect(authedFetch).toHaveBeenCalledTimes(1)
   })
 })

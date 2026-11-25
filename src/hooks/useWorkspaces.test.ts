@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { ByosConfig } from '../byos'
+import { getDefaultByosConfig, type ByosConfig } from '../byos'
 import { InMemorySnapshotStore } from '../storage/snapshotStore'
 import type { WorkspaceMeta } from '../types'
 import { collectPendingWorkspaceIds } from './useWorkspaces'
@@ -20,7 +20,8 @@ const workspaces: WorkspaceMeta[] = [
 ]
 
 const byosConfig: ByosConfig = {
-  mode: 'byos',
+  ...getDefaultByosConfig(),
+  mode: 'remote',
   provider: 'gitlab',
   gitlabUrl: 'https://gitlab.com',
   projectId: 'user/repo',
@@ -30,7 +31,7 @@ const byosConfig: ByosConfig = {
 }
 
 describe('collectPendingWorkspaceIds', () => {
-  it('BYOS モード時に hasPendingChanges=true のワークスペース ID を横断収集する', async () => {
+  it('remote モード時に hasPendingChanges=true のワークスペース ID を横断収集する', async () => {
     const store = new InMemorySnapshotStore()
     await store.save('gitlab:https://gitlab.com:user/repo:main:data/default.json', {
       notes: [],

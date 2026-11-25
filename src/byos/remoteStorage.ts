@@ -96,6 +96,109 @@ export class RemoteConflictError extends Error {
   }
 }
 
+/**
+ * Base64 文字列をバイト配列へ変換する。
+ */
+export function decodeBase64Bytes(base64: string): Uint8Array {
+  const cleaned = base64.replace(/\s+/g, '')
+  const binary = atob(cleaned)
+  const bytes = new Uint8Array(binary.length)
+  for (let i = 0; i < binary.length; i += 1) {
+    bytes[i] = binary.charCodeAt(i)
+  }
+  return bytes
+}
+
+/**
+ * ファイル拡張子に応じた Content-Type を返す。
+ */
+export function getContentTypeForPath(filePath: string): string {
+  const lower = filePath.toLowerCase()
+  if (lower.endsWith('.json')) return 'application/json; charset=utf-8'
+  if (lower.endsWith('.webp')) return 'image/webp'
+  if (lower.endsWith('.png')) return 'image/png'
+  if (lower.endsWith('.jpg') || lower.endsWith('.jpeg')) return 'image/jpeg'
+  if (lower.endsWith('.gif')) return 'image/gif'
+  return 'application/octet-stream'
+}
+
+/**
+ * 非原子ストレージ（S3 / WebDAV）向けに commitBatch アクションを安全順序へ分類する。
+ */
+export function partitionNonAtomicActions(
+  actions: BatchCommitAction[],
+  providerLabel: string,
+): {
+  assetWrites: BatchCommitAction[]
+  jsonWrites: BatchCommitAction[]
+  deletes: BatchCommitAction[]
+} {
+  const assetWrites: BatchCommitAction[] = []
+  const jsonWrites: BatchCommitAction[] = []
+  const deletes: BatchCommitAction[] = []
+
+  for (const action of actions) {
+    if (action.action === 'move') {
+      throw new Error(`${providerLabel} は move アクションに未対応です`)
+    }
+    if (action.action === 'delete') {
+      deletes.push(action)
+    } else if (action.filePath.toLowerCase().endsWith('.json')) {
+      jsonWrites.push(action)
+    } else {
+      assetWrites.push(action)
+    }
+  }
+
+  return { assetWrites, jsonWrites, deletes }
+}
+
+/**
+ * 取得したワークスペース JSON 文字列を RemotePullResult へパースする共通ヘルパー。
+ */
+export function buildRemotePullResult(
+  raw: RemotePullRawResult,
+): RemotePullResult {
+  if (raw.notModified) {
+    return {
+      notes: [],
+      tagConfigs: [],
+      revision: null,
+      etag: raw.etag,
+      notModified: true,
+    }
+  }
+
+  if (!raw.exists || !raw.content.trim()) {
+    return {
+      notes: [],
+      tagConfigs: [],
+      revision: raw.revision,
+      etag: raw.etag,
+      notModified: false,
+    }
+  }
+
+  const parsed = JSON.parse(raw.content) as unknown
+  if (Array.isArray(parsed)) {
+    return {
+      notes: parseExportedNotesJson(raw.content),
+      tagConfigs: [],
+      revision: raw.revision,
+      etag: raw.etag,
+      notModified: false,
+    }
+  }
+  const wsData = parseWorkspaceDataJson(raw.content)
+  return {
+    notes: wsData.notes,
+    tagConfigs: wsData.tag_configs,
+    revision: raw.revision,
+    etag: raw.etag,
+    notModified: false,
+  }
+}
+
 export class RemoteAuthError extends Error {
   constructor(message = '認証エラーが発生しました。再ログインしてください') {
     super(message)
@@ -143,6 +246,33 @@ export class GitLabStorageProvider implements RemoteStorageProvider {
   private getCommitsApiUrl(): string {
     const encodedProject = encodeURIComponent(this.config.projectId)
     return `${this.config.gitlabUrl}/api/v4/projects/${encodedProject}/repository/commits`
+  }
+
+  private getProjectApiUrl(): string {
+    const encodedProject = encodeURIComponent(this.config.projectId)
+    return `${this.config.gitlabUrl}/api/v4/projects/${encodedProject}`
+  }
+
+  private async verifyPublicProjectAccessible(): Promise<void> {
+    let projectRes: Response | undefined
+    try {
+      projectRes = await this.fetchFn(this.getProjectApiUrl(), {
+        method: 'GET',
+        headers: { Accept: 'application/json' },
+      })
+    } catch {
+      return
+    }
+    if (!projectRes) return
+    if (
+      projectRes.status === 401 ||
+      projectRes.status === 403 ||
+      projectRes.status === 404
+    ) {
+      throw new RemoteAuthError(
+        '対象リポジトリは非公開（Private）またはアクセスできないため、閲覧専用モードでは表示できません。閲覧・編集するには設定画面から GitLab にログインしてください。',
+      )
+    }
   }
 
   async pullBinaryFile(options: {
@@ -216,11 +346,16 @@ export class GitLabStorageProvider implements RemoteStorageProvider {
 
     if (response.status === 401 || response.status === 403) {
       throw new RemoteAuthError(
-        `リモートデータの取得権限がありません (${response.status})`,
+        !token
+          ? '対象リポジトリは非公開（Private）またはアクセス権限がないため、閲覧専用モードでは表示できません。閲覧・編集するには設定画面から GitLab にログインしてください。'
+          : `リモートデータの取得権限がありません (${response.status})`,
       )
     }
 
     if (response.status === 404) {
+      if (!token) {
+        await this.verifyPublicProjectAccessible()
+      }
       return {
         content: '',
         revision: null,
@@ -270,45 +405,7 @@ export class GitLabStorageProvider implements RemoteStorageProvider {
       token,
       ifNoneMatch,
     })
-
-    if (raw.notModified) {
-      return {
-        notes: [],
-        tagConfigs: [],
-        revision: null,
-        etag: raw.etag,
-        notModified: true,
-      }
-    }
-
-    if (!raw.exists || !raw.content.trim()) {
-      return {
-        notes: [],
-        tagConfigs: [],
-        revision: raw.revision,
-        etag: raw.etag,
-        notModified: false,
-      }
-    }
-
-    const parsed = JSON.parse(raw.content) as unknown
-    if (Array.isArray(parsed)) {
-      return {
-        notes: parseExportedNotesJson(raw.content),
-        tagConfigs: [],
-        revision: raw.revision,
-        etag: raw.etag,
-        notModified: false,
-      }
-    }
-    const wsData = parseWorkspaceDataJson(raw.content)
-    return {
-      notes: wsData.notes,
-      tagConfigs: wsData.tag_configs,
-      revision: raw.revision,
-      etag: raw.etag,
-      notModified: false,
-    }
+    return buildRemotePullResult(raw)
   }
 
   async commitBatch(options: {

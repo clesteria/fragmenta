@@ -1,0 +1,350 @@
+import { hasS3Credentials, type ByosConfig, type RemoteProviderType } from './config'
+import {
+  RemoteAuthError,
+  RemoteConflictError,
+  buildRemotePullResult,
+  decodeBase64Bytes,
+  getContentTypeForPath,
+  partitionNonAtomicActions,
+  type BatchCommitAction,
+  type RemotePullRawResult,
+  type RemotePullResult,
+  type RemoteStorageProvider,
+} from './remoteStorage'
+import { signS3Request } from './s3SigV4'
+
+/**
+ * S3 互換オブジェクトストレージ（AWS S3 / Cloudflare R2 / MinIO 等）向けリモートストレージ実装。
+ */
+export class S3StorageProvider implements RemoteStorageProvider {
+  readonly providerType: RemoteProviderType = 's3'
+  private readonly config: ByosConfig
+  private readonly fetchFn: typeof fetch
+
+  constructor(config: ByosConfig, fetchFn: typeof fetch = fetch.bind(globalThis)) {
+    this.config = config
+    this.fetchFn = fetchFn
+  }
+
+  buildObjectUrl(
+    filePath: string,
+    options?: { preferPublicUrl?: boolean },
+  ): URL {
+    const cleanPath = filePath.trim().replace(/^\/+/, '')
+    const prefix = this.config.s3Prefix.trim().replace(/^\/+|\/+$/g, '')
+    const fullKey = prefix ? `${prefix}/${cleanPath}` : cleanPath
+    const encodedKey = fullKey
+      .split('/')
+      .filter((seg) => seg.length > 0)
+      .map((seg) => encodeURIComponent(seg))
+      .join('/')
+
+    const publicBase = this.config.s3PublicUrl.trim().replace(/\/+$/, '')
+    if (options?.preferPublicUrl && publicBase) {
+      const publicUrl = new URL(publicBase)
+      const basePath = publicUrl.pathname.replace(/\/+$/, '')
+      publicUrl.pathname = `${basePath}/${encodedKey}`
+      return publicUrl
+    }
+
+    const endpointRaw = this.config.s3Endpoint.trim().replace(/\/+$/, '')
+    const bucket = this.config.s3Bucket.trim()
+    if (!endpointRaw) {
+      throw new Error('S3 エンドポイント URL が設定されていません')
+    }
+    if (!bucket) {
+      throw new Error('S3 バケット名が設定されていません')
+    }
+
+    const baseUrl = new URL(endpointRaw)
+    if (this.config.s3ForcePathStyle) {
+      const basePath = baseUrl.pathname.replace(/\/+$/, '')
+      baseUrl.pathname = `${basePath}/${encodeURIComponent(bucket)}/${encodedKey}`
+      return baseUrl
+    }
+
+    baseUrl.hostname = `${bucket}.${baseUrl.hostname}`
+    const basePath = baseUrl.pathname.replace(/\/+$/, '')
+    baseUrl.pathname = `${basePath}/${encodedKey}`
+    return baseUrl
+  }
+
+  private async buildHeaders(options: {
+    method: string
+    url: URL
+    headers?: Record<string, string>
+    body?: Uint8Array | string
+    requireAuth?: boolean
+  }): Promise<Record<string, string>> {
+    const baseHeaders = { ...(options.headers ?? {}) }
+    if (!hasS3Credentials(this.config)) {
+      if (options.requireAuth) {
+        throw new RemoteAuthError(
+          'S3 への書き込みには Access Key ID と Secret Access Key が必要です',
+        )
+      }
+      return baseHeaders
+    }
+
+    return signS3Request({
+      method: options.method,
+      url: options.url,
+      headers: baseHeaders,
+      body: options.body,
+      region: this.config.s3Region || 'auto',
+      accessKeyId: this.config.s3AccessKeyId,
+      secretAccessKey: this.config.s3SecretAccessKey,
+    })
+  }
+
+  async pullRawFile(options: {
+    filePath: string
+    token?: string | null
+    ifNoneMatch?: string | null
+  }): Promise<RemotePullRawResult> {
+    const url = this.buildObjectUrl(options.filePath, {
+      preferPublicUrl: !hasS3Credentials(this.config),
+    })
+    const reqHeaders: Record<string, string> = {}
+    if (options.ifNoneMatch) {
+      reqHeaders['If-None-Match'] = options.ifNoneMatch
+    }
+
+    const headers = await this.buildHeaders({
+      method: 'GET',
+      url,
+      headers: reqHeaders,
+      requireAuth: false,
+    })
+
+    let response: Response
+    try {
+      response = await this.fetchFn(url.toString(), {
+        method: 'GET',
+        headers,
+      })
+    } catch (err) {
+      if (!hasS3Credentials(this.config)) {
+        throw new Error(
+          '公開データへのアクセスに失敗しました（バケットの Public Read / CORS 設定、またはエンドポイントが匿名アクセスに対応しているか確認してください）',
+        )
+      }
+      throw err
+    }
+
+    if (response.status === 304) {
+      return {
+        content: '',
+        revision: null,
+        etag: options.ifNoneMatch ?? null,
+        notModified: true,
+        exists: true,
+      }
+    }
+
+    if (response.status === 401 || response.status === 403) {
+      throw new RemoteAuthError(
+        `リモートデータの取得権限がありません (${response.status})`,
+      )
+    }
+
+    if (response.status === 404) {
+      return {
+        content: '',
+        revision: null,
+        etag: null,
+        notModified: false,
+        exists: false,
+      }
+    }
+
+    if (!response.ok) {
+      const text = await response.text().catch(() => '')
+      throw new Error(`リモート取得に失敗しました (${response.status}): ${text}`)
+    }
+
+    const content = await response.text()
+    const etag = response.headers.get('ETag') ?? null
+    return {
+      content,
+      revision: etag,
+      etag,
+      notModified: false,
+      exists: true,
+    }
+  }
+
+  async pull(options?: {
+    token?: string | null
+    ifNoneMatch?: string | null
+    filePath?: string
+  }): Promise<RemotePullResult> {
+    const raw = await this.pullRawFile({
+      filePath: options?.filePath ?? this.config.filePath,
+      token: options?.token,
+      ifNoneMatch: options?.ifNoneMatch,
+    })
+    return buildRemotePullResult(raw)
+  }
+
+  async pullBinaryFile(options: {
+    filePath: string
+    token?: string | null
+  }): Promise<Blob | null> {
+    const url = this.buildObjectUrl(options.filePath, {
+      preferPublicUrl: !hasS3Credentials(this.config),
+    })
+    const headers = await this.buildHeaders({
+      method: 'GET',
+      url,
+      requireAuth: false,
+    })
+
+    let response: Response
+    try {
+      response = await this.fetchFn(url.toString(), {
+        method: 'GET',
+        headers,
+      })
+    } catch (err) {
+      if (!hasS3Credentials(this.config)) {
+        throw new Error(
+          '公開データへのアクセスに失敗しました（バケットの Public Read / CORS 設定、またはエンドポイントが匿名アクセスに対応しているか確認してください）',
+        )
+      }
+      throw err
+    }
+
+    if (response.status === 404) {
+      return null
+    }
+    if (response.status === 401 || response.status === 403) {
+      throw new RemoteAuthError(
+        `リモート画像の取得権限がありません (${response.status})`,
+      )
+    }
+    if (!response.ok) {
+      throw new Error(`リモート画像の取得に失敗しました (${response.status})`)
+    }
+    return response.blob()
+  }
+
+  private async putObject(item: BatchCommitAction): Promise<string | null> {
+    const url = this.buildObjectUrl(item.filePath)
+    const bodyBytes =
+      item.encoding === 'base64'
+        ? decodeBase64Bytes(item.content ?? '')
+        : new TextEncoder().encode(item.content ?? '')
+
+    const reqHeaders: Record<string, string> = {
+      'Content-Type': getContentTypeForPath(item.filePath),
+    }
+    if (item.action === 'create' && item.filePath.toLowerCase().endsWith('.json')) {
+      reqHeaders['If-None-Match'] = '*'
+    } else if (item.action === 'update' && item.lastCommitId) {
+      reqHeaders['If-Match'] = item.lastCommitId
+    }
+
+    const headers = await this.buildHeaders({
+      method: 'PUT',
+      url,
+      headers: reqHeaders,
+      body: bodyBytes,
+      requireAuth: true,
+    })
+
+    const bodyBuffer = new Uint8Array(bodyBytes.byteLength)
+    bodyBuffer.set(bodyBytes)
+
+    const response = await this.fetchFn(url.toString(), {
+      method: 'PUT',
+      headers,
+      body: bodyBuffer.buffer,
+    })
+
+    if (response.status === 401 || response.status === 403) {
+      throw new RemoteAuthError(
+        `リモートへの書き込み権限がありません (${response.status})`,
+      )
+    }
+    if (response.status === 409 || response.status === 412) {
+      throw new RemoteConflictError()
+    }
+    if (!response.ok) {
+      const text = await response.text().catch(() => '')
+      throw new Error(`リモート保存に失敗しました (${response.status}): ${text}`)
+    }
+
+    return response.headers.get('ETag') ?? null
+  }
+
+  private async deleteObject(item: BatchCommitAction): Promise<void> {
+    const url = this.buildObjectUrl(item.filePath)
+    const reqHeaders: Record<string, string> = {}
+    if (item.lastCommitId) {
+      reqHeaders['If-Match'] = item.lastCommitId
+    }
+
+    const headers = await this.buildHeaders({
+      method: 'DELETE',
+      url,
+      headers: reqHeaders,
+      requireAuth: true,
+    })
+
+    const response = await this.fetchFn(url.toString(), {
+      method: 'DELETE',
+      headers,
+    })
+
+    if (response.status === 401 || response.status === 403) {
+      throw new RemoteAuthError(
+        `リモートファイルの削除権限がありません (${response.status})`,
+      )
+    }
+    if (response.status === 409 || response.status === 412) {
+      throw new RemoteConflictError()
+    }
+    if (response.status === 404) {
+      return
+    }
+    if (!response.ok) {
+      const text = await response.text().catch(() => '')
+      throw new Error(`リモート削除に失敗しました (${response.status}): ${text}`)
+    }
+  }
+
+  async commitBatch(options: {
+    token: string
+    actions: BatchCommitAction[]
+    commitMessage?: string
+  }): Promise<{ revision: string | null; etag: string | null }> {
+    if (options.actions.length === 0) {
+      return { revision: null, etag: null }
+    }
+
+    const { assetWrites, jsonWrites, deletes } = partitionNonAtomicActions(
+      options.actions,
+      'S3 互換プロバイダ',
+    )
+
+    // 非原子同期の安全順序: ① 画像等アセット PUT → ② JSON PUT（競合検知） → ③ 不要アセット DELETE
+    for (const item of assetWrites) {
+      await this.putObject(item)
+    }
+
+    let lastEtag: string | null = null
+    for (const item of jsonWrites) {
+      lastEtag = await this.putObject(item)
+    }
+
+    for (const item of deletes) {
+      await this.deleteObject(item)
+    }
+
+    return {
+      revision: lastEtag,
+      etag: lastEtag,
+    }
+  }
+}

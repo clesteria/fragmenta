@@ -7,13 +7,16 @@ import {
   useRef,
   useState,
 } from'react'
-import { AlertTriangle, LayoutGrid, Rows3 } from'lucide-react'
+import { AlertTriangle, LayoutGrid, Rows3, X } from'lucide-react'
 import {
+  checkRemoteManifestExists,
+  collectLocalWorkspaceBundles,
   createAuthClient,
   createRemoteStorageProvider,
   getByosSnapshotKey,
   getStorageProviderMeta,
   loadByosConfig,
+  pushWorkspaceBundlesToRemote,
   saveByosConfig,
   type ByosConfig,
   type OAuthToken,
@@ -140,7 +143,15 @@ export function App() {
     createAuthClient(loadByosConfig().provider).loadSession(),
   )
   const [authError, setAuthError] = useState<string | null>(null)
+  const [dismissedError, setDismissedError] = useState<string | null>(null)
   const [isByosSettingsOpen, setIsByosSettingsOpen] = useState(false)
+  const [pendingRemoteMigration, setPendingRemoteMigration] = useState<{
+    config: ByosConfig
+    token: string
+    remoteExists: boolean
+    confirmingOverwrite: boolean
+  } | null>(null)
+  const [isMigratingRemote, setIsMigratingRemote] = useState(false)
 
   const authTokenRef = useRef<OAuthToken | null>(authToken)
   authTokenRef.current = authToken
@@ -154,6 +165,26 @@ export function App() {
         if (active && token) {
           setAuthToken(token)
           setAuthError(null)
+          const latestConfig = loadByosConfig()
+          if (latestConfig.mode === 'remote') {
+            const snapKey = getByosSnapshotKey(latestConfig, 'data/default.json')
+            const existingSnap = await snapshotStore.load(snapKey)
+            if (!existingSnap) {
+              const provider = createRemoteStorageProvider(latestConfig)
+              const { exists } = await checkRemoteManifestExists(
+                provider,
+                token.access_token,
+              )
+              if (active) {
+                setPendingRemoteMigration({
+                  config: latestConfig,
+                  token: token.access_token,
+                  remoteExists: exists,
+                  confirmingOverwrite: false,
+                })
+              }
+            }
+          }
         }
       } catch (e) {
         if (active) {
@@ -277,7 +308,7 @@ export function App() {
   }, [snapshotStore])
 
   const repository = useMemo(() => {
-    if (byosConfig.mode ==='byos') {
+    if (byosConfig.mode ==='remote') {
       return new ByosNoteRepository({
         snapshotKey: getByosSnapshotKey(byosConfig, activeWorkspace.syncFilePath),
         snapshotStore,
@@ -301,7 +332,7 @@ export function App() {
   ])
 
   const sortScopeKey =
-    byosConfig.mode ==='byos'
+    byosConfig.mode ==='remote'
       ?`byos_${activeWorkspace.syncFilePath}`
       :`local_${activeWorkspace.id}`
   const [sortPrefs, setSortPrefs] = useState<SortPrefs>(() =>
@@ -408,7 +439,7 @@ export function App() {
   } | null>(null)
 
   const isAuthenticated = authToken !== null
-  const isReadOnly = byosConfig.mode ==='byos' && !isAuthenticated
+  const isReadOnly = byosConfig.mode ==='remote' && !isAuthenticated
 
   const [storedPendingWorkspaceIds, setStoredPendingWorkspaceIds] = useState<
     string[]
@@ -421,7 +452,7 @@ export function App() {
   }, [activeWorkspace?.name])
 
   useEffect(() => {
-    if (byosConfig.mode !=='byos') {
+    if (byosConfig.mode !=='remote') {
       setStoredPendingWorkspaceIds([])
       return
     }
@@ -446,7 +477,7 @@ export function App() {
   ])
 
   const pendingWorkspaceIds = useMemo(() => {
-    if (byosConfig.mode !=='byos') return []
+    if (byosConfig.mode !=='remote') return []
     const set = new Set(storedPendingWorkspaceIds)
     if (hasPendingChanges) {
       set.add(activeWorkspaceId)
@@ -503,17 +534,24 @@ export function App() {
     }
   }, [isReadOnly])
 
-  // BYOS モード有効時の軽量定期ポーリング（If-None-Match、未同期変更・オフライン時はスキップ）
+  const isAnyModalOpen =
+    modalState !== null ||
+    isByosSettingsOpen ||
+    isWorkspaceModalOpen ||
+    sortModalGroup !== null ||
+    lightboxImageId !== null ||
+    pendingRemoteMigration !== null
+
+  // BYOS モード有効時の軽量定期ポーリング（If-None-Match、未同期変更・オフライン・モーダル表示時はスキップ）
   useEffect(() => {
-    if (!isByos || hasPendingChanges) return
+    if (!isByos || hasPendingChanges || isAnyModalOpen) return
     const timer = window.setInterval(() => {
       if (document.visibilityState !=='visible') return
       if (typeof navigator !=='undefined' && !navigator.onLine) return
-      if (modalState !== null) return
       void syncFromRemote(false, { silent: true })
     }, POLLING_INTERVAL_MS)
     return () => window.clearInterval(timer)
-  }, [isByos, hasPendingChanges, modalState, syncFromRemote])
+  }, [isByos, hasPendingChanges, isAnyModalOpen, syncFromRemote])
 
   // 未同期変更がある状態でページを離脱しようとした場合の警告
   useEffect(() => {
@@ -598,7 +636,7 @@ export function App() {
 
   const handleExportRepositoryZip = async () => {
     const createRepoForWorkspace = (ws: (typeof workspaces)[number]) =>
-      byosConfig.mode ==='byos'
+      byosConfig.mode ==='remote'
         ? new ByosNoteRepository({
             snapshotKey: getByosSnapshotKey(byosConfig, ws.syncFilePath),
             snapshotStore,
@@ -641,12 +679,46 @@ export function App() {
     triggerDownload(blob,`fragmenta-backup-${getDateStamp()}.zip`)
   }
 
-  const handleImportData = async (data: ImportedData) => {
+  const handleImportData = async (
+    data: ImportedData,
+    target: 'local' | 'remote' = 'local',
+  ) => {
+    if (target === 'remote') {
+      const token = await getValidToken()
+      if (!token) {
+        throw new Error('外部データストアへの反映には認証が必要です')
+      }
+      const provider = createRemoteStorageProvider(byosConfig)
+      const bundles =
+        data.kind === 'workspace' ? [data.workspace] : data.workspaces
+      const { activeWorkspaceId: nextActiveId } =
+        await pushWorkspaceBundlesToRemote({
+          provider,
+          token,
+          config: byosConfig,
+          snapshotStore,
+          imageStore,
+          bundles,
+          mode: data.kind === 'workspace' ? 'upsert_single' : 'replace_all',
+        })
+      selectWorkspace(
+        data.kind === 'workspace' ? data.workspace.meta.id : nextActiveId,
+      )
+      setModalState(null)
+      setIsSelectionMode(false)
+      setSelectedNoteIds([])
+      await reloadWorkspaces()
+      await reload()
+      return
+    }
+
     const LOCAL_WORKSPACES_KEY ='fragmenta_workspaces_v1'
     const LOCAL_ACTIVE_WORKSPACE_KEY ='fragmenta_active_workspace_v1'
-    const wasByos = byosConfig.mode ==='byos'
+    const wasByos = byosConfig.mode ==='remote'
 
     if (wasByos) {
+      authClient.clearSession()
+      setAuthToken(null)
       const localConfig = saveByosConfig({ ...byosConfig, mode:'local' })
       setByosConfig(localConfig)
     }
@@ -720,26 +792,108 @@ export function App() {
     }
   }
 
+  const startMigrationCheck = async (nextConfig: ByosConfig, token: string) => {
+    try {
+      const provider = createRemoteStorageProvider(nextConfig)
+      const { exists } = await checkRemoteManifestExists(provider, token)
+      setPendingRemoteMigration({
+        config: nextConfig,
+        token,
+        remoteExists: exists,
+        confirmingOverwrite: false,
+      })
+    } catch (e) {
+      setAuthError(
+        e instanceof Error
+          ? e.message
+          : '外部データストアの状態確認に失敗しました',
+      )
+    }
+  }
+
+  const handleMigrationUploadLocal = async () => {
+    if (!pendingRemoteMigration || isMigratingRemote) return
+    setIsMigratingRemote(true)
+    setAuthError(null)
+    try {
+      const bundles = await collectLocalWorkspaceBundles(imageStore)
+      const provider = createRemoteStorageProvider(pendingRemoteMigration.config)
+      const { activeWorkspaceId: nextActiveId } =
+        await pushWorkspaceBundlesToRemote({
+          provider,
+          token: pendingRemoteMigration.token,
+          config: pendingRemoteMigration.config,
+          snapshotStore,
+          imageStore,
+          bundles,
+          mode: 'replace_all',
+          commitMessage: 'fragmenta: initial migration from local storage',
+        })
+      selectWorkspace(nextActiveId)
+      setPendingRemoteMigration(null)
+      await reloadWorkspaces()
+      await reload()
+    } catch (e) {
+      setAuthError(
+        e instanceof Error
+          ? e.message
+          : 'ローカルデータの外部保存に失敗しました',
+      )
+      setPendingRemoteMigration(null)
+    } finally {
+      setIsMigratingRemote(false)
+    }
+  }
+
+  const handleMigrationUseRemote = async () => {
+    setPendingRemoteMigration(null)
+    await reloadWorkspaces()
+    await reload()
+  }
+
   const handleSaveByosConfig = (nextConfig: ByosConfig) => {
+    const prevKey = getByosSnapshotKey(byosConfig, '')
+    const nextKey = getByosSnapshotKey(nextConfig, '')
+    const shouldCheckMigration =
+      nextConfig.mode === 'remote' &&
+      (byosConfig.mode !== 'remote' || prevKey !== nextKey)
+
     const saved = saveByosConfig(nextConfig)
     setByosConfig(saved)
+    const session = createAuthClient(saved.provider).loadSession()
+    setAuthToken(session)
     setModalState(null)
+
+    if (shouldCheckMigration && session?.access_token) {
+      void startMigrationCheck(saved, session.access_token)
+    }
   }
 
   const handleLogin = () => {
-    if (providerMeta.requiresClientId && !byosConfig.clientId) {
+    const latestConfig = loadByosConfig()
+    const latestMeta = getStorageProviderMeta(latestConfig.provider)
+    if (
+      latestMeta.authMethod === 'sigv4' ||
+      latestMeta.authMethod === 'webdav' ||
+      (latestMeta.requiresClientId && !latestConfig.clientId)
+    ) {
       setIsByosSettingsOpen(true)
       return
     }
-    void authClient.startLogin(byosConfig).catch((e) => {
-      setAuthError(
-        e instanceof Error ? e.message : 'ログインの開始に失敗しました',
-      )
-    })
+    void createAuthClient(latestConfig.provider)
+      .startLogin(latestConfig)
+      .catch((e) => {
+        setAuthError(
+          e instanceof Error ? e.message : 'ログインの開始に失敗しました',
+        )
+      })
   }
 
   const handleLogout = () => {
     authClient.clearSession()
+    if (byosConfig.provider === 's3' || byosConfig.provider === 'webdav') {
+      setByosConfig(loadByosConfig())
+    }
     setAuthToken(null)
     setModalState(null)
   }
@@ -806,6 +960,14 @@ export function App() {
   }
 
   const displayError = authError ?? workspaceError ?? error
+  const visibleError =
+    displayError && displayError !== dismissedError ? displayError : null
+
+  useEffect(() => {
+    if (!displayError) {
+      setDismissedError(null)
+    }
+  }, [displayError])
 
   return (
     <div className="flex h-dvh w-screen overflow-hidden bg-[var(--th-bg)] text-[var(--th-text)]">
@@ -821,6 +983,7 @@ export function App() {
         isCollapsed={isSidebarCollapsed}
         isMobileOpen={isMobileSidebarOpen}
         storageMode={byosConfig.mode}
+        storageProvider={byosConfig.provider}
         storageProviderLabel={providerMeta.label}
         isAuthenticated={isAuthenticated}
         isReadOnly={isReadOnly}
@@ -868,7 +1031,6 @@ export function App() {
         onOpenSettings={() => setIsByosSettingsOpen(true)}
         onSyncNow={() => void handleSyncNow()}
         onDiscardPendingChanges={() => setIsConfirmingDiscard(true)}
-        onLogin={handleLogin}
       />
 
       {/* 右メインエリア */}
@@ -941,70 +1103,33 @@ export function App() {
                     >
                       ローカルの変更で上書きする
                     </button>
-                    {/* 添付画像ライトボックス */}
-      {lightboxImageId && (
-        <ImageLightboxModal
-          imageId={lightboxImageId}
-          loadImageBlob={getImageBlob}
-          onClose={() => setLightboxImageId(null)}
-        />
-      )}
-    </div>
-                  {/* 添付画像ライトボックス */}
-      {lightboxImageId && (
-        <ImageLightboxModal
-          imageId={lightboxImageId}
-          loadImageBlob={getImageBlob}
-          onClose={() => setLightboxImageId(null)}
-        />
-      )}
-    </div>
-                {/* 添付画像ライトボックス */}
-      {lightboxImageId && (
-        <ImageLightboxModal
-          imageId={lightboxImageId}
-          loadImageBlob={getImageBlob}
-          onClose={() => setLightboxImageId(null)}
-        />
-      )}
-    </div>
-              {/* 添付画像ライトボックス */}
-      {lightboxImageId && (
-        <ImageLightboxModal
-          imageId={lightboxImageId}
-          loadImageBlob={getImageBlob}
-          onClose={() => setLightboxImageId(null)}
-        />
-      )}
-    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
           )}
 
-          {displayError && (
-            <div className="mx-6 mt-4 rounded-xl border border-[var(--th-danger-border)] bg-[var(--th-danger-soft)] px-4 py-3 text-sm text-[var(--th-danger-text)]">
-              {displayError}
-              {/* 添付画像ライトボックス */}
-      {lightboxImageId && (
-        <ImageLightboxModal
-          imageId={lightboxImageId}
-          loadImageBlob={getImageBlob}
-          onClose={() => setLightboxImageId(null)}
-        />
-      )}
-    </div>
+          {visibleError && (
+            <div className="mx-6 mt-4 flex items-start justify-between gap-3 rounded-xl border border-[var(--th-danger-border)] bg-[var(--th-danger-soft)] px-4 py-3 text-sm text-[var(--th-danger-text)]">
+              <span className="min-w-0 flex-1 break-words">{visibleError}</span>
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthError(null)
+                  setDismissedError(visibleError)
+                }}
+                aria-label="エラー表示を閉じる"
+                className="shrink-0 rounded p-0.5 transition-colors hover:bg-black/10 dark:hover:bg-white/10"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
           )}
 
           {isLoading ? (
             <div className="px-6 py-16 text-center text-sm text-[var(--th-text-muted)]">
               読み込み中...
-              {/* 添付画像ライトボックス */}
-      {lightboxImageId && (
-        <ImageLightboxModal
-          imageId={lightboxImageId}
-          loadImageBlob={getImageBlob}
-          onClose={() => setLightboxImageId(null)}
-        />
-      )}
-    </div>
+            </div>
           ) : (
             <MasonryGrid
               pinnedChains={pinnedChains}
@@ -1039,15 +1164,7 @@ export function App() {
               onImageClick={(imageId) => setLightboxImageId(imageId)}
             />
           )}
-          {/* 添付画像ライトボックス */}
-      {lightboxImageId && (
-        <ImageLightboxModal
-          imageId={lightboxImageId}
-          loadImageBlob={getImageBlob}
-          onClose={() => setLightboxImageId(null)}
-        />
-      )}
-    </div>
+        </div>
 
         {!isReadOnly && isSelectionMode && selectedNoteIds.length > 0 && (
           <BulkActionBar
@@ -1273,6 +1390,113 @@ export function App() {
           }}
           onCancel={() => setIsConfirmingDiscard(false)}
         />
+      )}
+
+      {/* 外部データストア連携開始時のローカルデータ移行確認ダイアログ */}
+      {pendingRemoteMigration && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-[1px]">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="外部データストアへの移行確認"
+            className="w-full max-w-md rounded-2xl border border-[var(--th-border)] bg-[var(--th-surface)] p-5 shadow-2xl"
+          >
+            {!pendingRemoteMigration.remoteExists ? (
+              <>
+                <h3 className="text-sm font-bold text-[var(--th-text)]">
+                  ローカルデータを外部データストアへ保存しますか？
+                </h3>
+                <p className="mt-2 text-xs leading-relaxed text-[var(--th-text-muted)]">
+                  接続先の外部データストアにはまだデータがありません。現在のローカルに保存されているワークスペース・付箋・画像をそのまま外部データストアへ保存して開始できます。
+                </p>
+                <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:justify-end">
+                  <button
+                    type="button"
+                    disabled={isMigratingRemote}
+                    onClick={() => void handleMigrationUseRemote()}
+                    className="rounded-lg border border-[var(--th-border)] px-3 py-1.5 text-xs font-medium text-[var(--th-text-muted)] transition-colors hover:bg-[var(--th-surface-hover)] disabled:opacity-50"
+                  >
+                    空の状態で開始
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isMigratingRemote}
+                    onClick={() => void handleMigrationUploadLocal()}
+                    className="rounded-lg bg-[var(--th-accent)] px-3 py-1.5 text-xs font-semibold text-[var(--th-on-accent)] transition-colors hover:bg-[var(--th-accent-hover)] disabled:opacity-50"
+                  >
+                    {isMigratingRemote
+                      ? '保存中...'
+                      : 'ローカルデータを保存して開始'}
+                  </button>
+                </div>
+              </>
+            ) : pendingRemoteMigration.confirmingOverwrite ? (
+              <>
+                <h3 className="text-sm font-bold text-[var(--th-danger-text)]">
+                  本当にローカルデータで上書きしますか？
+                </h3>
+                <p className="mt-2 text-xs leading-relaxed text-[var(--th-text-muted)]">
+                  外部データストアに保存されている既存のワークスペースと付箋はすべて置き換わります（2台目端末から接続する場合はキャンセルして「リモートのデータを読み込む」を選んでください）。
+                </p>
+                <div className="mt-4 flex justify-end gap-2">
+                  <button
+                    type="button"
+                    disabled={isMigratingRemote}
+                    onClick={() =>
+                      setPendingRemoteMigration({
+                        ...pendingRemoteMigration,
+                        confirmingOverwrite: false,
+                      })
+                    }
+                    className="rounded-lg border border-[var(--th-border)] px-3 py-1.5 text-xs font-medium text-[var(--th-text-muted)] transition-colors hover:bg-[var(--th-surface-hover)] disabled:opacity-50"
+                  >
+                    戻る
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isMigratingRemote}
+                    onClick={() => void handleMigrationUploadLocal()}
+                    className="rounded-lg bg-[var(--th-danger)] px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:opacity-90 disabled:opacity-50"
+                  >
+                    {isMigratingRemote ? '上書き中...' : '上書きを実行'}
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <h3 className="text-sm font-bold text-[var(--th-text)]">
+                  外部データストアに既存データがあります
+                </h3>
+                <p className="mt-2 text-xs leading-relaxed text-[var(--th-text-muted)]">
+                  接続先の外部データストアにはすでにデータが存在します。通常はリモートのデータを読み込みます。ローカルの内容で上書きすると、リモートの既存データは失われます。
+                </p>
+                <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:justify-end">
+                  <button
+                    type="button"
+                    disabled={isMigratingRemote}
+                    onClick={() =>
+                      setPendingRemoteMigration({
+                        ...pendingRemoteMigration,
+                        confirmingOverwrite: true,
+                      })
+                    }
+                    className="rounded-lg border border-[var(--th-danger-border)] bg-[var(--th-danger-soft)] px-3 py-1.5 text-xs font-medium text-[var(--th-danger-text)] transition-colors hover:opacity-90 disabled:opacity-50"
+                  >
+                    ローカルデータで上書きする
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isMigratingRemote}
+                    onClick={() => void handleMigrationUseRemote()}
+                    className="rounded-lg bg-[var(--th-accent)] px-3 py-1.5 text-xs font-semibold text-[var(--th-on-accent)] transition-colors hover:bg-[var(--th-accent-hover)] disabled:opacity-50"
+                  >
+                    リモートのデータを読み込む（推奨）
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
       )}
     </div>
   )
