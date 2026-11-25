@@ -248,6 +248,33 @@ export class GitLabStorageProvider implements RemoteStorageProvider {
     return `${this.config.gitlabUrl}/api/v4/projects/${encodedProject}/repository/commits`
   }
 
+  private getProjectApiUrl(): string {
+    const encodedProject = encodeURIComponent(this.config.projectId)
+    return `${this.config.gitlabUrl}/api/v4/projects/${encodedProject}`
+  }
+
+  private async verifyPublicProjectAccessible(): Promise<void> {
+    let projectRes: Response | undefined
+    try {
+      projectRes = await this.fetchFn(this.getProjectApiUrl(), {
+        method: 'GET',
+        headers: { Accept: 'application/json' },
+      })
+    } catch {
+      return
+    }
+    if (!projectRes) return
+    if (
+      projectRes.status === 401 ||
+      projectRes.status === 403 ||
+      projectRes.status === 404
+    ) {
+      throw new RemoteAuthError(
+        '対象リポジトリは非公開（Private）またはアクセスできないため、閲覧専用モードでは表示できません。閲覧・編集するには設定画面から GitLab にログインしてください。',
+      )
+    }
+  }
+
   async pullBinaryFile(options: {
     filePath: string
     token?: string | null
@@ -319,11 +346,16 @@ export class GitLabStorageProvider implements RemoteStorageProvider {
 
     if (response.status === 401 || response.status === 403) {
       throw new RemoteAuthError(
-        `リモートデータの取得権限がありません (${response.status})`,
+        !token
+          ? '対象リポジトリは非公開（Private）またはアクセス権限がないため、閲覧専用モードでは表示できません。閲覧・編集するには設定画面から GitLab にログインしてください。'
+          : `リモートデータの取得権限がありません (${response.status})`,
       )
     }
 
     if (response.status === 404) {
+      if (!token) {
+        await this.verifyPublicProjectAccessible()
+      }
       return {
         content: '',
         revision: null,
