@@ -51,8 +51,9 @@
   * `created_at` / `updated_at`: ISO 8601 UTC 文字列
   * `tags`: `Tag[]`（`id`, `user_id`, `name`）
 * **`WorkspaceMeta`**: `id`, `name`, `syncFilePath`, `updatedAt`, `icon`（`WorkspaceIconKey` プリセット識別子、未設定時はデフォルト `sticky-note`）
+* **`Deck` / `DeckConditions`**: 検索・ファセット条件の保存単位。`id`, `name`, `sort_order?`, `conditions`（タグ名ベースの `includedTagNames` / `excludedTagNames`, `untaggedOnly`, `searchQuery`, `mediaFilter`, `excludedMediaFilter`, `selectedColors`, `excludedColors`, 他デッキ参照 `includedDeckIds` / `excludedDeckIds`）を保持する。再帰評価時の循環参照はドメイン・UI 双方で防止され、デッキ削除やタグ削除時は他デッキからの参照を自動クリーンアップする。
 * **同期用データ構造（`WorkspaceDataFile` / `ExportedNote`）**:
-  * `WorkspaceDataFile` は `{ version: 2, notes: ExportedNote[], tag_configs: TagConfig[] }` 形式。`ExportedNote` は `Note` の `tags` を `string[]`（タグ名配列）へ非正規化した形式。
+  * `WorkspaceDataFile` は `{ version: 2, notes: ExportedNote[], tag_configs: TagConfig[], decks?: Deck[] }` 形式。`ExportedNote` は `Note` の `tags` を `string[]`（タグ名配列）へ非正規化した形式。
 
 ### 認証・閲覧専用制御
 * **未認証時（閲覧専用モード）**:
@@ -116,14 +117,15 @@ UI コンポーネントから独立した純粋関数群として実装し、�
 ## UI/UX レイアウト仕様
 
 ### 画面構成（2ペインレイアウト）
-1. **左サイドバー（`Sidebar.tsx`, `SidebarWorkspaceSection.tsx`, `SidebarTagList.tsx`）**
+1. **左サイドバー（`Sidebar.tsx`, `SidebarWorkspaceSection.tsx`, `SidebarDeckSection.tsx`, `SidebarTagList.tsx`）**
    * **ヘッダー**: ボーダーなしのワークスペース切り替えドロップダウン（カスタムプリセットアイコン・未同期インジケータドット・末尾の「ワークスペース管理」項目付き）、PC 折りたたみ／モバイル閉じるボタン
    * **新規付箋作成ボタン**（閲覧専用時は非表示）
+   * **デッキ一覧（`SidebarDeckSection.tsx`）**: 保存済みデッキのクリック適用／解除、右クリック／長押しメニューでの絞り込み・除外・上下移動・編集・削除、および現在条件からのインライン保存／新規作成（閲覧専用時は絞り込みのみ許可）
    * **動的ファセット一覧**: 「未分類」「画像あり／なし」「カラー」および共起タグ一覧（右クリック／長押しメニューによる除外指定、「タグを整理」モードでの一括ピン留め／解除／削除・ピン留めタグ上下移動）
    * **フッター領域**: 保存先モード表示、未同期変更破棄ボタン（`hasPendingChanges` 時）、更新ボタン（未同期時は黄色強調）、設定ボタン、未ログイン時の「ログインして編集」ボタン
 2. **右メインエリア**
    * **上部アクションバー（`TopActionBar.tsx`）**: モバイルメニューボタン、展開式キーワード検索（円形ボーダーから横長ピルへ伸縮）、アイコン化された「選択」／「選択終了」ボタン、新規作成ボタン
-   * **パンくずバー（`FilterBreadcrumbBar.tsx`）**: 適用中の含む・除外条件（タグ・カラー・画像有無・未分類）を横スクロール可能な荷札／ピル型チップで表示し、個別解除できる。
+   * **パンくずバー（`FilterBreadcrumbBar.tsx`）**: 適用中の含む・除外条件（デッキ・タグ・カラー・画像有無・未分類）を横スクロール可能な荷札／ピル型チップで表示し、個別解除できる。
    * **メイソンリー／リストグリッド（`MasonryGrid.tsx`, `NoteCard.tsx`）**:
      * ピン留め／通常のグループ分割・折りたたみ・独立ソート・カスタム並び替えモーダル起動。
      * カードはテーマ標準背景＋左端 `6px` カラーボーダーで表現し、連結ヘッドには重なり表現を付与する。カード右上のメニューボタン（PC はホバー時、モバイルは常時表示）から「編集」「ピン留め／解除」を行え、カード本体クリックで連結フォーカスビューを開く。
@@ -137,6 +139,7 @@ UI コンポーネントから独立した純粋関数群として実装し、�
 * **`NoteChainFocusModal.tsx`**: カードクリック時に中央へシングルカラム幅のアクティブ付箋、上下に前後連結付箋をワイヤー UI 付きで表示（上下カードクリックで連続遷移、画面下部の引き出しバーのクリック／上スワイプで「関連する付箋」を展開）。
 * **`SettingsModal.tsx`**: 「一般・データ」タブ（カラーテーマ `System / Light / Dark / Custom`（Base16 JSON / YAML インポート対応）・完全バックアップ ZIP / ワークスペース JSON エクスポート・JSON / ZIP インポート・ビルド情報、即時反映）と「保存先・外部連携」タブ（ローカル `local` / 外部ストレージ `remote`、プロバイダ選択 `GitLab / S3 互換 / WebDAV`、プロバイダ別設定・認証操作、ローカル→外部移行確認、変更時のみ右上チェックで確定）。
 * **`WorkspaceModal.tsx` / `WorkspaceEditModal.tsx`**: 管理モーダル（一覧・切替・削除確認・`workspaces.json` コンフリクト解決）と作成・編集モーダル（名前/ID/アイコン編集・確定）を分離。
+* **`DeckModal.tsx`**: デッキの作成・名称変更・条件（キーワード・タグ・未分類・画像・カラー・他デッキ参照）編集・削除用モーダル。循環参照になる他デッキは選択不可（disabled）として保護。
 
 ---
 
@@ -151,8 +154,8 @@ src/
 ├── components/
 │   ├── layout/      # サイドバー, ワークスペース選択, 上部アクションバー, パンくずバー, 一括操作バー, タグ整理バー, Undoトースト
 │   ├── masonry/     # メイソンリーグリッド, 付箋カード
-│   └── modal/       # 作成・編集, 連結フォーカス, 統合設定, ワークスペース管理/編集, カスタム並び替え, ライトボックス, 確認ダイアログ
-├── domain/          # 純粋関数群（ファセット, DAGチェーン, 関連抽出, 文字数, 画像, Markdown URL検証, エクスポート/インポート, Base16テーマ）
+│   └── modal/       # 作成・編集, 連結フォーカス, 統合設定, ワークスペース管理/編集, デッキ作成/編集, カスタム並び替え, ライトボックス, 確認ダイアログ
+├── domain/          # 純粋関数群（ファセット, デッキ, DAGチェーン, 関連抽出, 文字数, 画像, Markdown URL検証, エクスポート/インポート, Base16テーマ）
 ├── hooks/           # 状態管理・同期フック (useNotes, useWorkspaces, useTheme, useNoteImage)
 ├── repositories/    # 永続化抽象化 (NoteRepository, LocalNoteRepository, ByosNoteRepository, sampleData)
 ├── storage/         # IndexedDB / インメモリ ストア (snapshotStore, imageStore)
