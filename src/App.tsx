@@ -60,6 +60,11 @@ const WorkspaceModal = lazy(() =>
     default: m.WorkspaceModal,
   })),
 )
+const DeckModal = lazy(() =>
+  import('./components/modal/DeckModal').then((m) => ({
+    default: m.DeckModal,
+  })),
+)
 import {
   buildWorkspaceJsonExport,
   createRepositoryZipBlob,
@@ -419,8 +424,10 @@ export function App() {
     removeDeck,
     excludeDeck,
     removeExcludedDeck,
+    saveDeck,
     saveCurrentFiltersAsDeck,
     deleteDeck,
+    moveDeckOrder,
     syncFromRemote,
     discardPendingChanges,
     pushPendingChanges,
@@ -449,6 +456,11 @@ export function App() {
     remoteTags: Tag[]
     remoteRevision: string | null
   } | null>(null)
+  const [deckModalState, setDeckModalState] = useState<
+    | { mode: 'create' }
+    | { mode: 'edit'; deckId: string }
+    | null
+  >(null)
 
   const isAuthenticated = authToken !== null
   const isReadOnly = byosConfig.mode ==='remote' && !isAuthenticated
@@ -1060,6 +1072,9 @@ export function App() {
         onSelectDeck={selectDeck}
         onExcludeDeck={excludeDeck}
         onSaveCurrentAsDeck={saveCurrentFiltersAsDeck}
+        onCreateDeck={() => setDeckModalState({ mode: 'create' })}
+        onEditDeck={(deck) => setDeckModalState({ mode: 'edit', deckId: deck.id })}
+        onMoveDeckOrder={moveDeckOrder}
         onDeleteDeck={deleteDeck}
         onSelectTag={selectTag}
         onExcludeTag={excludeTag}
@@ -1406,6 +1421,24 @@ export function App() {
             imageId={lightboxImageId}
             loadImageBlob={getImageBlob}
             onClose={() => setLightboxImageId(null)}
+          />
+        )}
+        {/* デッキ作成・編集モーダル */}
+        {!isReadOnly && deckModalState && (
+          <DeckModal
+            mode={deckModalState.mode}
+            deck={
+              deckModalState.mode === 'edit'
+                ? decks.find((d) => d.id === deckModalState.deckId)
+                : undefined
+            }
+            allDecks={decks}
+            availableTags={tags}
+            onSubmit={async (input) => {
+              await saveDeck(input)
+            }}
+            onDelete={deleteDeck}
+            onClose={() => setDeckModalState(null)}
           />
         )}
       </Suspense>

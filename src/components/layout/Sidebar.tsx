@@ -56,7 +56,9 @@ interface SidebarProps {
   onSelectDeck: (deckId: string) => void
   onExcludeDeck: (deckId: string) => void
   onSaveCurrentAsDeck: (name: string) => Promise<unknown>
+  onCreateDeck?: () => void
   onEditDeck?: (deck: Deck) => void
+  onMoveDeckOrder?: (deckId: string, direction: 'up' | 'down') => Promise<void>
   onDeleteDeck: (deckId: string) => Promise<void>
   onSelectTag: (tagId: string) => void
   onExcludeTag: (tagId: string) => void
@@ -110,7 +112,9 @@ export function Sidebar({
   onSelectDeck,
   onExcludeDeck,
   onSaveCurrentAsDeck,
+  onCreateDeck,
   onEditDeck,
+  onMoveDeckOrder,
   onDeleteDeck,
   onSelectTag,
   onExcludeTag,
@@ -243,7 +247,9 @@ export function Sidebar({
         onSelectDeck={onSelectDeck}
         onExcludeDeck={onExcludeDeck}
         onSaveCurrentAsDeck={onSaveCurrentAsDeck}
+        onCreateDeck={onCreateDeck}
         onEditDeck={onEditDeck}
+        onMoveDeckOrder={onMoveDeckOrder}
         onDeleteDeck={onDeleteDeck}
         onCloseMobile={onCloseMobile}
       />

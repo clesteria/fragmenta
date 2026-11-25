@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
+  ArrowDown,
+  ArrowUp,
   Ban,
   Check,
   Filter,
@@ -23,7 +25,9 @@ interface SidebarDeckSectionProps {
   onSelectDeck: (deckId: string) => void
   onExcludeDeck: (deckId: string) => void
   onSaveCurrentAsDeck: (name: string) => Promise<unknown>
+  onCreateDeck?: () => void
   onEditDeck?: (deck: Deck) => void
+  onMoveDeckOrder?: (deckId: string, direction: 'up' | 'down') => Promise<void>
   onDeleteDeck: (deckId: string) => Promise<void>
   onCloseMobile?: () => void
 }
@@ -41,7 +45,9 @@ export function SidebarDeckSection({
   onSelectDeck,
   onExcludeDeck,
   onSaveCurrentAsDeck,
+  onCreateDeck,
   onEditDeck,
+  onMoveDeckOrder,
   onDeleteDeck,
   onCloseMobile,
 }: SidebarDeckSectionProps) {
@@ -144,19 +150,35 @@ export function SidebarDeckSection({
             <Layers className="h-3.5 w-3.5" aria-hidden="true" />
             <span>デッキ</span>
           </div>
-          {!isReadOnly && hasActiveFilters && !isCreating && (
-            <button
-              type="button"
-              onClick={() => {
-                setIsCreating(true)
-                setSaveError(null)
-              }}
-              title="現在の絞り込み条件をデッキに保存"
-              className="inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[11px] font-medium text-[var(--th-accent-text)] transition-colors hover:bg-[var(--th-accent-soft)]"
-            >
-              <Plus className="h-3 w-3" aria-hidden="true" />
-              <span>条件を保存</span>
-            </button>
+          {!isReadOnly && !isCreating && (
+            <div className="flex items-center gap-1">
+              {hasActiveFilters ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsCreating(true)
+                    setSaveError(null)
+                  }}
+                  title="現在の絞り込み条件をデッキに保存"
+                  aria-label="現在の絞り込み条件をデッキに保存"
+                  className="rounded p-1 text-[var(--th-accent-text)] transition-colors hover:bg-[var(--th-accent-soft)]"
+                >
+                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              ) : (
+                onCreateDeck && (
+                  <button
+                    type="button"
+                    onClick={onCreateDeck}
+                    title="新しいデッキを作成"
+                    aria-label="新しいデッキを作成"
+                    className="rounded p-1 text-[var(--th-text-muted)] transition-colors hover:bg-black/6 hover:text-[var(--th-text)] dark:hover:bg-[var(--th-surface)]/10"
+                  >
+                    <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                )
+              )}
+            </div>
           )}
         </div>
 
@@ -309,6 +331,36 @@ export function SidebarDeckSection({
             <Ban className="h-3.5 w-3.5" aria-hidden="true" />
             <span>除外する</span>
           </button>
+          {!isReadOnly && onMoveDeckOrder && (
+            <>
+              <button
+                type="button"
+                role="menuitem"
+                disabled={decks[0]?.id === contextMenu.deck.id}
+                onClick={() => {
+                  void onMoveDeckOrder(contextMenu.deck.id, 'up')
+                  setContextMenu(null)
+                }}
+                className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs text-[var(--th-text)] hover:bg-black/5 disabled:opacity-40 dark:hover:bg-[var(--th-surface)]/10"
+              >
+                <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>上へ移動</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                disabled={decks[decks.length - 1]?.id === contextMenu.deck.id}
+                onClick={() => {
+                  void onMoveDeckOrder(contextMenu.deck.id, 'down')
+                  setContextMenu(null)
+                }}
+                className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs text-[var(--th-text)] hover:bg-black/5 disabled:opacity-40 dark:hover:bg-[var(--th-surface)]/10"
+              >
+                <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>下へ移動</span>
+              </button>
+            </>
+          )}
           {!isReadOnly && onEditDeck && (
             <button
               type="button"
