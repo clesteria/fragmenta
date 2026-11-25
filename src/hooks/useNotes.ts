@@ -3,9 +3,12 @@ import { RemoteAuthError } from '../byos'
 import {
   extractTagFacets,
   filterNotes,
+  filterOptionsToDeckConditions,
   movePinnedTagOrder,
+  removeDeckReferences,
   setTagsPinned,
   splitAndSortNoteChains,
+  validateDeckLinks,
   type MediaFilter,
 } from '../domain'
 import {
@@ -16,6 +19,8 @@ import {
 } from '../repositories'
 import type {
   CreateNoteInput,
+  Deck,
+  DeckConditions,
   Note,
   NoteColor,
   NoteSortBy,
@@ -28,6 +33,7 @@ export interface DeleteUndoState {
   label: string
   notes: Note[]
   tagConfigs: TagConfig[]
+  decks?: Deck[]
   images: Array<{ id: string; blob: Blob }>
 }
 
@@ -43,6 +49,7 @@ export function useNotes(
   const [notes, setNotes] = useState<Note[]>([])
   const [tags, setTags] = useState<Tag[]>([])
   const [tagConfigs, setTagConfigs] = useState<TagConfig[]>([])
+  const [decks, setDecks] = useState<Deck[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [isSyncing, setIsSyncing] = useState(false)
   const [hasPendingChanges, setHasPendingChanges] = useState(false)
@@ -53,6 +60,8 @@ export function useNotes(
 
   const [selectedTagIds, setSelectedTagIds] = useState<string[]>([])
   const [excludedTagIds, setExcludedTagIds] = useState<string[]>([])
+  const [includedDeckIds, setIncludedDeckIds] = useState<string[]>([])
+  const [excludedDeckIds, setExcludedDeckIds] = useState<string[]>([])
   const [untaggedOnly, setUntaggedOnly] = useState(false)
   const [mediaFilter, setMediaFilter] = useState<MediaFilter | null>(null)
   const [excludedMediaFilter, setExcludedMediaFilter] =
@@ -66,6 +75,8 @@ export function useNotes(
   useEffect(() => {
     setDeleteUndo(null)
     setExcludedTagIds([])
+    setIncludedDeckIds([])
+    setExcludedDeckIds([])
     setMediaFilter(null)
     setExcludedMediaFilter(null)
     setSelectedColors([])
@@ -108,10 +119,11 @@ export function useNotes(
         label,
         notes: structuredClone(notes),
         tagConfigs: structuredClone(tagConfigs),
+        decks: structuredClone(decks),
         images,
       }
     },
-    [notes, tagConfigs, repository],
+    [notes, tagConfigs, decks, repository],
   )
 
   const dismissDeleteUndo = useCallback(() => {
@@ -120,14 +132,17 @@ export function useNotes(
 
   const reload = useCallback(async () => {
     try {
-      const [loadedNotes, loadedTags, loadedTagConfigs] = await Promise.all([
-        repository.getAllNotes(),
-        repository.getAllTags(),
-        repository.getTagConfigs(),
-      ])
+      const [loadedNotes, loadedTags, loadedTagConfigs, loadedDecks] =
+        await Promise.all([
+          repository.getAllNotes(),
+          repository.getAllTags(),
+          repository.getTagConfigs(),
+          repository.getDecks(),
+        ])
       setNotes(loadedNotes)
       setTags(loadedTags)
       setTagConfigs(loadedTagConfigs)
+      setDecks(loadedDecks)
       if (repository instanceof ByosNoteRepository) {
         setRevision(repository.getRevision())
         setHasPendingChanges(repository.hasPendingChanges())
@@ -150,6 +165,7 @@ export function useNotes(
     await repository.restoreSnapshot({
       notes: target.notes,
       tagConfigs: target.tagConfigs,
+      decks: target.decks,
       images: target.images,
     })
     await reload()
@@ -166,6 +182,9 @@ export function useNotes(
           setTags(result.tags)
           if (result.tagConfigs) {
             setTagConfigs(result.tagConfigs)
+          }
+          if (result.decks) {
+            setDecks(result.decks)
           }
         }
         setRevision(result.revision)
@@ -196,6 +215,9 @@ export function useNotes(
       setTags(result.tags)
       if (result.tagConfigs) {
         setTagConfigs(result.tagConfigs)
+      }
+      if (result.decks) {
+        setDecks(result.decks)
       }
       setRevision(result.revision)
       setHasPendingChanges(result.hasPendingChanges)
@@ -231,6 +253,17 @@ export function useNotes(
     }
   }, [reload, syncFromRemote, repository])
 
+  const sortedDecks = useMemo(
+    () =>
+      [...decks].sort((a, b) => {
+        const orderA = a.sort_order ?? Number.MAX_SAFE_INTEGER
+        const orderB = b.sort_order ?? Number.MAX_SAFE_INTEGER
+        if (orderA !== orderB) return orderA - orderB
+        return a.name.localeCompare(b.name, 'ja')
+      }),
+    [decks],
+  )
+
   const filteredNotes = useMemo(
     () =>
       filterNotes(notes, {
@@ -242,6 +275,9 @@ export function useNotes(
         excludedMediaFilter,
         selectedColors,
         excludedColors,
+        includedDeckIds,
+        excludedDeckIds,
+        decks,
       }),
     [
       notes,
@@ -253,6 +289,9 @@ export function useNotes(
       excludedMediaFilter,
       selectedColors,
       excludedColors,
+      includedDeckIds,
+      excludedDeckIds,
+      decks,
     ],
   )
 
@@ -296,6 +335,20 @@ export function useNotes(
       .map((id) => tagMap.get(id))
       .filter((t): t is Tag => t !== undefined)
   }, [tags, excludedTagIds])
+
+  const selectedDecks = useMemo(() => {
+    const deckMap = new Map(decks.map((d) => [d.id, d]))
+    return includedDeckIds
+      .map((id) => deckMap.get(id))
+      .filter((d): d is Deck => d !== undefined)
+  }, [decks, includedDeckIds])
+
+  const excludedDecks = useMemo(() => {
+    const deckMap = new Map(decks.map((d) => [d.id, d]))
+    return excludedDeckIds
+      .map((id) => deckMap.get(id))
+      .filter((d): d is Deck => d !== undefined)
+  }, [decks, excludedDeckIds])
 
   const untaggedCount = useMemo(
     () => notes.filter((n) => n.tags.length === 0).length,
@@ -394,11 +447,40 @@ export function useNotes(
   const clearFilters = useCallback(() => {
     setSelectedTagIds([])
     setExcludedTagIds([])
+    setIncludedDeckIds([])
+    setExcludedDeckIds([])
     setUntaggedOnly(false)
     setMediaFilter(null)
     setExcludedMediaFilter(null)
     setSelectedColors([])
     setExcludedColors([])
+  }, [])
+
+  const toggleDeck = useCallback((deckId: string) => {
+    setExcludedDeckIds((prev) => prev.filter((id) => id !== deckId))
+    setIncludedDeckIds((prev) =>
+      prev.includes(deckId)
+        ? prev.filter((id) => id !== deckId)
+        : [...prev, deckId],
+    )
+  }, [])
+
+  const selectDeck = useCallback((deckId: string) => {
+    setExcludedDeckIds((prev) => prev.filter((id) => id !== deckId))
+    setIncludedDeckIds((prev) => (prev.includes(deckId) ? prev : [...prev, deckId]))
+  }, [])
+
+  const removeDeck = useCallback((deckId: string) => {
+    setIncludedDeckIds((prev) => prev.filter((id) => id !== deckId))
+  }, [])
+
+  const excludeDeck = useCallback((deckId: string) => {
+    setIncludedDeckIds((prev) => prev.filter((id) => id !== deckId))
+    setExcludedDeckIds((prev) => (prev.includes(deckId) ? prev : [...prev, deckId]))
+  }, [])
+
+  const removeExcludedDeck = useCallback((deckId: string) => {
+    setExcludedDeckIds((prev) => prev.filter((id) => id !== deckId))
   }, [])
 
   const applyCommittedResult = useCallback(
@@ -407,6 +489,9 @@ export function useNotes(
       setTags(result.tags)
       if (result.tagConfigs) {
         setTagConfigs(result.tagConfigs)
+      }
+      if (result.decks) {
+        setDecks(result.decks)
       }
       setRevision(result.revision)
       if (repository instanceof ByosNoteRepository) {
@@ -640,14 +725,17 @@ export function useNotes(
       )
 
       await repository.deleteTags(tagNames)
-      const [loadedNotes, loadedTags, loadedTagConfigs] = await Promise.all([
-        repository.getAllNotes(),
-        repository.getAllTags(),
-        repository.getTagConfigs(),
-      ])
+      const [loadedNotes, loadedTags, loadedTagConfigs, loadedDecks] =
+        await Promise.all([
+          repository.getAllNotes(),
+          repository.getAllTags(),
+          repository.getTagConfigs(),
+          repository.getDecks(),
+        ])
       setNotes(loadedNotes)
       setTags(loadedTags)
       setTagConfigs(loadedTagConfigs)
+      setDecks(loadedDecks)
 
       if (deletedIds.size > 0) {
         setSelectedTagIds((prev) => prev.filter((id) => !deletedIds.has(id)))
@@ -739,10 +827,126 @@ export function useNotes(
     [repository],
   )
 
+  const saveDeck = useCallback(
+    async (input: { id?: string; name: string; conditions: DeckConditions }) => {
+      const trimmedName = input.name.trim()
+      if (!trimmedName) {
+        throw new Error('デッキ名を入力してください')
+      }
+      const targetId = input.id ?? crypto.randomUUID()
+      validateDeckLinks(
+        targetId,
+        input.conditions.includedDeckIds ?? [],
+        input.conditions.excludedDeckIds ?? [],
+        decks,
+      )
+
+      const exists = decks.some((d) => d.id === targetId)
+      const nextDecks: Deck[] = exists
+        ? decks.map((d) =>
+            d.id === targetId
+              ? { ...d, name: trimmedName, conditions: input.conditions }
+              : d,
+          )
+        : [
+            ...decks,
+            {
+              id: targetId,
+              name: trimmedName,
+              sort_order: decks.length,
+              conditions: input.conditions,
+            },
+          ]
+
+      const saved = await repository.saveDecks(nextDecks)
+      setDecks(saved)
+      if (repository instanceof ByosNoteRepository) {
+        setHasPendingChanges(repository.hasPendingChanges())
+      }
+      setError(null)
+      return saved.find((d) => d.id === targetId) ?? null
+    },
+    [decks, repository],
+  )
+
+  const saveCurrentFiltersAsDeck = useCallback(
+    async (name: string) => {
+      const conditions = filterOptionsToDeckConditions(
+        {
+          selectedTagIds,
+          excludedTagIds,
+          untaggedOnly,
+          searchQuery,
+          mediaFilter,
+          excludedMediaFilter,
+          selectedColors,
+          excludedColors,
+          includedDeckIds,
+          excludedDeckIds,
+        },
+        tags,
+      )
+      return saveDeck({ name, conditions })
+    },
+    [
+      selectedTagIds,
+      excludedTagIds,
+      untaggedOnly,
+      searchQuery,
+      mediaFilter,
+      excludedMediaFilter,
+      selectedColors,
+      excludedColors,
+      includedDeckIds,
+      excludedDeckIds,
+      tags,
+      saveDeck,
+    ],
+  )
+
+  const deleteDeck = useCallback(
+    async (deckId: string) => {
+      const nextDecks = removeDeckReferences(decks, deckId).map((d, idx) => ({
+        ...d,
+        sort_order: idx,
+      }))
+      const saved = await repository.saveDecks(nextDecks)
+      setDecks(saved)
+      setIncludedDeckIds((prev) => prev.filter((id) => id !== deckId))
+      setExcludedDeckIds((prev) => prev.filter((id) => id !== deckId))
+      if (repository instanceof ByosNoteRepository) {
+        setHasPendingChanges(repository.hasPendingChanges())
+      }
+      setError(null)
+    },
+    [decks, repository],
+  )
+
+  const moveDeckOrder = useCallback(
+    async (deckId: string, direction: 'up' | 'down') => {
+      const ordered = [...sortedDecks]
+      const idx = ordered.findIndex((d) => d.id === deckId)
+      if (idx < 0) return
+      const targetIdx = direction === 'up' ? idx - 1 : idx + 1
+      if (targetIdx < 0 || targetIdx >= ordered.length) return
+      const [moved] = ordered.splice(idx, 1)
+      ordered.splice(targetIdx, 0, moved)
+      const reindexed = ordered.map((d, i) => ({ ...d, sort_order: i }))
+      const saved = await repository.saveDecks(reindexed)
+      setDecks(saved)
+      if (repository instanceof ByosNoteRepository) {
+        setHasPendingChanges(repository.hasPendingChanges())
+      }
+      setError(null)
+    },
+    [sortedDecks, repository],
+  )
+
   return {
     notes,
     tags,
     tagConfigs,
+    decks: sortedDecks,
     filteredNotes,
     chains,
     pinnedChains,
@@ -752,6 +956,10 @@ export function useNotes(
     selectedTagIds,
     excludedTags,
     excludedTagIds,
+    selectedDecks,
+    excludedDecks,
+    includedDeckIds,
+    excludedDeckIds,
     untaggedOnly,
     untaggedCount,
     mediaFilter,
@@ -787,6 +995,15 @@ export function useNotes(
     removeColorFilter,
     removeExcludedColorFilter,
     clearFilters,
+    toggleDeck,
+    selectDeck,
+    removeDeck,
+    excludeDeck,
+    removeExcludedDeck,
+    saveDeck,
+    saveCurrentFiltersAsDeck,
+    deleteDeck,
+    moveDeckOrder,
     syncFromRemote,
     discardPendingChanges,
     pushPendingChanges,
