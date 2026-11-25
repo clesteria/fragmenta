@@ -47,7 +47,10 @@ interface SettingsModalProps {
   onResetCustomTheme: () => void
   onExportRepositoryZip: () => Promise<void>
   onExportWorkspaceJson: () => Promise<void>
-  onImportData: (data: ImportedData) => Promise<void>
+  onImportData: (
+    data: ImportedData,
+    target: 'local' | 'byos',
+  ) => Promise<void>
   onSaveByosConfig: (nextConfig: ByosConfig) => void
   onLogin: () => void
   onLogout: () => void
@@ -145,12 +148,12 @@ export function SettingsModal({
     }
   }
 
-  const handleConfirmImport = async () => {
+  const handleConfirmImport = async (target: 'local' | 'byos') => {
     if (!pendingImport || isImporting) return
     setIsImporting(true)
     setImportError(null)
     try {
-      await onImportData(pendingImport)
+      await onImportData(pendingImport, target)
       setPendingImport(null)
       onClose()
     } catch (err) {
@@ -209,12 +212,20 @@ export function SettingsModal({
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || pendingImport || isConfirmingDiscard) return
+      if (e.key !== 'Escape') return
+      if (pendingImport) {
+        if (!isImporting) {
+          e.stopPropagation()
+          setPendingImport(null)
+        }
+        return
+      }
+      if (isConfirmingDiscard) return
       attemptClose()
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [attemptClose, pendingImport, isConfirmingDiscard])
+  }, [attemptClose, isConfirmingDiscard, isImporting, pendingImport])
 
   const commitStorageConfig = () => {
     if (!isStorageDirty) return
@@ -1018,7 +1029,59 @@ export function SettingsModal({
         />
       )}
 
-      {pendingImport && (
+      {pendingImport && config.mode === 'byos' && isAuthenticated && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4 backdrop-blur-[1px]"
+          onClick={() => {
+            if (!isImporting) setPendingImport(null)
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="インポートデータの反映先を選択"
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md rounded-2xl border border-[var(--th-border)] bg-[var(--th-surface)] p-5 shadow-2xl"
+          >
+            <h3 className="text-sm font-bold text-[var(--th-text)]">
+              インポートデータの反映先を選択
+            </h3>
+            <p className="mt-2 text-xs leading-relaxed text-[var(--th-text-muted)]">
+              {pendingImport.kind === 'repository'
+                ? `完全バックアップの内容を、連携中の ${providerMeta.label} へ反映（全ワークスペース置換）するか、連携を解除してローカル保存へ復元するかを選択してください。`
+                : `ワークスペース「${pendingImport.workspace.meta.name}」の内容を、連携中の ${providerMeta.label} へ反映するか、連携を解除してローカル保存へ復元するかを選択してください。`}
+            </p>
+            <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:justify-end">
+              <button
+                type="button"
+                disabled={isImporting}
+                onClick={() => setPendingImport(null)}
+                className="rounded-lg border border-[var(--th-border)] px-3 py-1.5 text-xs font-medium text-[var(--th-text-muted)] transition-colors hover:bg-[var(--th-surface-hover)] disabled:opacity-50"
+              >
+                キャンセル
+              </button>
+              <button
+                type="button"
+                disabled={isImporting}
+                onClick={() => void handleConfirmImport('local')}
+                className="rounded-lg border border-[var(--th-danger-border)] bg-[var(--th-danger-soft)] px-3 py-1.5 text-xs font-medium text-[var(--th-danger-text)] transition-colors hover:opacity-90 disabled:opacity-50"
+              >
+                連携解除してローカルへ復元
+              </button>
+              <button
+                type="button"
+                disabled={isImporting}
+                onClick={() => void handleConfirmImport('byos')}
+                className="rounded-lg bg-[var(--th-accent)] px-3 py-1.5 text-xs font-semibold text-[var(--th-on-accent)] transition-colors hover:bg-[var(--th-accent-hover)] disabled:opacity-50"
+              >
+                {isImporting ? '反映中...' : `${providerMeta.label} へ反映`}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {pendingImport && !(config.mode === 'byos' && isAuthenticated) && (
         <ConfirmDialog
           title={
             config.mode ==='byos'
@@ -1036,7 +1099,7 @@ export function SettingsModal({
             config.mode ==='byos' ? '連携解除してインポート' : 'インポートを実行'
           }
           isSubmitting={isImporting}
-          onConfirm={() => void handleConfirmImport()}
+          onConfirm={() => void handleConfirmImport('local')}
           onCancel={() => setPendingImport(null)}
         />
       )}

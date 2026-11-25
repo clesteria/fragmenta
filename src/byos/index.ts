@@ -15,6 +15,11 @@ export {
 } from './config'
 export { createAuthClient, type ByosAuthClient } from './authClient'
 export { createRemoteStorageProvider } from './providerFactory'
+export {
+  checkRemoteManifestExists,
+  collectLocalWorkspaceBundles,
+  pushWorkspaceBundlesToRemote,
+} from './remoteMigration'
 export { S3StorageProvider } from './s3Storage'
 export { WebDavStorageProvider } from './webdavStorage'
 export { sha256Hex, signS3Request, type SignS3RequestOptions } from './s3SigV4'
