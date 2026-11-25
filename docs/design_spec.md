@@ -28,8 +28,8 @@
   * `NoteRepository` インターフェース配下に、ブラウザ完結用の `LocalNoteRepository`（`localStorage`）と、外部ストレージ連携用の `ByosNoteRepository`（`IndexedDB` キャッシュ + リモート同期）を実装し切り替え可能とする。
 * **外部ストレージ連携・認証（`src/byos/`, `src/storage/`）**:
   * **ローカルキャッシュ**: ブラウザ標準の `IndexedDB`（`IndexedDbSnapshotStore`, `IndexedDbImageStore`）にスナップショット・リビジョン識別子・WebP 画像 Blob を保持する。
-  * **プロバイダ抽象化**: `ByosConfig.provider`（現状 `'gitlab'`、旧設定からの移行時は自動フォールバック）と `createRemoteStorageProvider` ファクトリ経由で `RemoteStorageProvider` 実装（`GitLabStorageProvider`）を生成する。リポジトリルートの `workspaces.json`、各ワークスペース実体 `data/<id>.json`（`WorkspaceDataFile`）、および添付画像 `images/<ws_id>/<image_id>.webp` を扱う。
-  * **認証・認可**: `ByosAuthClient`（`createAuthClient`）経由で **OAuth 2.0 PKCE フロー**（`client_secret` 不要）等の認証ライフサイクルを扱い、取得したトークンはブラウザ内にのみ保持する。
+  * **プロバイダ抽象化**: `ByosConfig`（`mode: 'local' | 'remote'`, `provider: 'gitlab' | 's3' | 'webdav'`）と `createRemoteStorageProvider` ファクトリ経由で `RemoteStorageProvider` 実装（`GitLabStorageProvider`, `S3StorageProvider` + `s3SigV4`, `WebDavStorageProvider`）を生成する。保存先ルートの `workspaces.json`、各ワークスペース実体 `data/<id>.json`（`WorkspaceDataFile`）、および添付画像 `images/<ws_id>/<image_id>.webp` を扱う。
+  * **認証・認可**: `ByosAuthClient`（`createAuthClient`）経由でプロバイダごとの認証ライフサイクル（GitLab: **OAuth 2.0 PKCE フロー**（`client_secret` 不要）、S3: アクセスキー認証、WebDAV: Basic / Bearer 認証）を扱い、取得した資格情報はブラウザ内にのみ保持する。ローカル保存モードへ戻す際は資格情報をクリアする。
 
 > [!NOTE]
 > BYOS ではないサーバーバックエンド型（Cloudflare Workers / D1 / RDB 等）や将来の外部プロバイダ拡張などの検討事項は `docs/backlog/` 配下で管理する。
@@ -56,10 +56,12 @@
 
 ### 認証・閲覧専用制御
 * **未認証時（閲覧専用モード）**:
-  * 公開リポジトリ API（Public リポジトリ＋`projectId` 指定）からデータを読み取って閲覧のみ許可する。
+  * **GitLab**: 公開リポジトリ API（Public リポジトリ＋`projectId` 指定）からデータを読み取って閲覧のみ許可する。リポジトリが非公開または見つからない場合はプロジェクト可視性を確認し、Private リポジトリ向けのログイン案内メッセージを表示する。
+  * **S3 互換**: `s3PublicUrl`（公開アクセス用ベース URL）が設定されている場合のみ、署名なし GET による閲覧専用表示を許可する。
+  * **WebDAV**: 認証情報必須（閲覧専用モードなし）。
   * 新規作成・一括選択・ワークスペース管理・カードメニュー操作や一覧カードクリックによるフォーカスビュー起動を無効化する。
 * **認証済み時（編集可能モード）**:
-  * OAuth 2.0 PKCE により取得したトークンを保持している場合のみ、作成・編集・削除・同期操作を有効化する。
+  * 各プロバイダの資格情報（GitLab PKCE トークン / S3 アクセスキー / WebDAV Basic・Bearer 資格情報）を保持している場合のみ、作成・編集・削除・同期操作を有効化する。
 
 ### ローカル蓄積型トランザクションと競合制御（BYOS モード）
 * 付箋の作成・更新・削除・一括編集・並び替え・タグ設定変更はまずローカル作業領域（IndexedDB）へ即座に蓄積し、`hasPendingChanges = true` とする。
@@ -103,10 +105,11 @@ UI コンポーネントから独立した純粋関数群として実装し、�
 * `Array.from(text).length` により Unicode コードポイント単位で文字数を算出し、200 文字を上限として検証・制限する。
 * `sanitizeMarkdownUrl` により危険な URL スキームを無害化する。
 
-### データエクスポート・インポート（`export.ts`, `importData.ts`）
+### データエクスポート・インポートと空間分離（`export.ts`, `importData.ts`, `remoteMigration.ts`）
+* **空間分離とローカル→外部移行**: `local`（`localStorage`）と `remote`（`IndexedDB` キャッシュ＋外部ストレージ）のデータ空間は独立して管理される。`local` から `remote` へ初めて切り替える際は `remoteMigration.ts` によりローカルデータの有無を確認し、「移行して切り替え」「移行せず切り替え」を選択できる。
 * **単一ワークスペース JSON**: `buildWorkspaceJsonExport` により `workspace`, `notes`, `tag_configs`, Base64 Data URI 埋め込み `images` を出力する。
 * **リポジトリ構成 ZIP**: `createRepositoryZipBlob` により `workspaces.json`・`data/<id>.json`・バイナリ WebP 画像を `JSZip` でアーカイブ化する。
-* **インポート**: `parseImportedWorkspaceJson` / `parseImportedRepositoryZip` により検証・復元し、BYOS 連携中の場合はローカル保存モードへ切り替えてから `localStorage` / `ImageStore` を上書きする。
+* **インポート**: `parseImportedWorkspaceJson` / `parseImportedRepositoryZip` により検証・復元する。「ローカル保存へインポート」（外部連携中であればローカルへ切り替え）に加え、認証済み外部連携時は「外部ストレージへ直接インポート（ローカルキャッシュへステージングし手動同期で反映）」を選択できる。
 
 ---
 
@@ -132,7 +135,7 @@ UI コンポーネントから独立した純粋関数群として実装し、�
 * **共通操作ルール**: 入力・変更を伴うモーダルは、ヘッダー右上の確定（チェック印アイコン、未保存変更時のみアクティブ）とキャンセル（`×` / `Esc` / 外側クリック、未保存変更時は `ConfirmDialog` で破棄確認）に統一。即時反映型モーダル・パネルでは確定ボタンを持たず、`Esc` / `×` / 外側クリックで閉じる。
 * **`NoteDetailModal.tsx`**: ピン留め・色パレット・削除（編集時のみ）・確定・破棄、編集専用テキストエリア（200文字超過ペーストインライン通知、モバイル 16px フォント対応）、枠内の「つながる付箋」。
 * **`NoteChainFocusModal.tsx`**: カードクリック時に中央へシングルカラム幅のアクティブ付箋、上下に前後連結付箋をワイヤー UI 付きで表示（上下カードクリックで連続遷移、画面下部の引き出しバーのクリック／上スワイプで「関連する付箋」を展開）。
-* **`SettingsModal.tsx`**: 「一般・データ」タブ（カラーテーマ `System / Light / Dark / Custom`（Base16 JSON / YAML インポート対応）・完全バックアップ ZIP / ワークスペース JSON エクスポート・JSON / ZIP インポート・ビルド情報、即時反映）と「保存先・外部連携」タブ（ローカル / 外部連携設定・OAuth ログイン／ログアウト、変更時のみ右上チェックで確定）。
+* **`SettingsModal.tsx`**: 「一般・データ」タブ（カラーテーマ `System / Light / Dark / Custom`（Base16 JSON / YAML インポート対応）・完全バックアップ ZIP / ワークスペース JSON エクスポート・JSON / ZIP インポート・ビルド情報、即時反映）と「保存先・外部連携」タブ（ローカル `local` / 外部ストレージ `remote`、プロバイダ選択 `GitLab / S3 互換 / WebDAV`、プロバイダ別設定・認証操作、ローカル→外部移行確認、変更時のみ右上チェックで確定）。
 * **`WorkspaceModal.tsx` / `WorkspaceEditModal.tsx`**: 管理モーダル（一覧・切替・削除確認・`workspaces.json` コンフリクト解決）と作成・編集モーダル（名前/ID/アイコン編集・確定）を分離。
 
 ---
@@ -144,7 +147,7 @@ UI コンポーネントから独立した純粋関数群として実装し、�
 public/
 └── theme-init.js    # 初期描画時のテーマ適用スクリプト（FOUC 防止・CSP 'self' 対応）
 src/
-├── byos/            # BYOS設定管理, プロバイダファクトリ, 認証クライアント, OAuth PKCE, GitLab Provider
+├── byos/            # BYOS設定管理, プロバイダファクトリ, 認証クライアント, OAuth PKCE, GitLab/S3(SigV4)/WebDAV Provider, ローカル→外部移行
 ├── components/
 │   ├── layout/      # サイドバー, ワークスペース選択, 上部アクションバー, パンくずバー, 一括操作バー, タグ整理バー, Undoトースト
 │   ├── masonry/     # メイソンリーグリッド, 付箋カード
