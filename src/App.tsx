@@ -1103,42 +1103,10 @@ export function App() {
                     >
                       ローカルの変更で上書きする
                     </button>
-                    {/* 添付画像ライトボックス */}
-      {lightboxImageId && (
-        <ImageLightboxModal
-          imageId={lightboxImageId}
-          loadImageBlob={getImageBlob}
-          onClose={() => setLightboxImageId(null)}
-        />
-      )}
-    </div>
-                  {/* 添付画像ライトボックス */}
-      {lightboxImageId && (
-        <ImageLightboxModal
-          imageId={lightboxImageId}
-          loadImageBlob={getImageBlob}
-          onClose={() => setLightboxImageId(null)}
-        />
-      )}
-    </div>
-                {/* 添付画像ライトボックス */}
-      {lightboxImageId && (
-        <ImageLightboxModal
-          imageId={lightboxImageId}
-          loadImageBlob={getImageBlob}
-          onClose={() => setLightboxImageId(null)}
-        />
-      )}
-    </div>
-              {/* 添付画像ライトボックス */}
-      {lightboxImageId && (
-        <ImageLightboxModal
-          imageId={lightboxImageId}
-          loadImageBlob={getImageBlob}
-          onClose={() => setLightboxImageId(null)}
-        />
-      )}
-    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
           )}
 
           {visibleError && (
@@ -1161,15 +1129,7 @@ export function App() {
           {isLoading ? (
             <div className="px-6 py-16 text-center text-sm text-[var(--th-text-muted)]">
               読み込み中...
-              {/* 添付画像ライトボックス */}
-      {lightboxImageId && (
-        <ImageLightboxModal
-          imageId={lightboxImageId}
-          loadImageBlob={getImageBlob}
-          onClose={() => setLightboxImageId(null)}
-        />
-      )}
-    </div>
+            </div>
           ) : (
             <MasonryGrid
               pinnedChains={pinnedChains}
@@ -1204,15 +1164,7 @@ export function App() {
               onImageClick={(imageId) => setLightboxImageId(imageId)}
             />
           )}
-          {/* 添付画像ライトボックス */}
-      {lightboxImageId && (
-        <ImageLightboxModal
-          imageId={lightboxImageId}
-          loadImageBlob={getImageBlob}
-          onClose={() => setLightboxImageId(null)}
-        />
-      )}
-    </div>
+        </div>
 
         {!isReadOnly && isSelectionMode && selectedNoteIds.length > 0 && (
           <BulkActionBar
