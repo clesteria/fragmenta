@@ -1,8 +1,15 @@
 import { execSync } from 'node:child_process'
-import { defineConfig, type Plugin } from 'vitest/config'
+import { loadEnv, type Plugin } from 'vite'
+import { defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { normalizeRepositoryUrl } from './src/domain/buildInfo'
+import {
+  buildFaviconAttrs,
+  replaceTitleTag,
+  resolveAppTitle,
+  resolveFaviconHref,
+} from './src/domain/headMeta'
 import { generateThirdPartyLicensesText } from './scripts/thirdPartyLicenses'
 
 const PRODUCTION_CSP = [
@@ -99,42 +106,72 @@ function getRepositoryUrl(): string {
   }
 }
 
-export default defineConfig({
-  base: './',
-  define: {
-    __APP_COMMIT_HASH__: JSON.stringify(getCommitHash()),
-    __APP_REPO_URL__: JSON.stringify(getRepositoryUrl()),
-  },
-  plugins: [react(), tailwindcss(), cspMetaPlugin(), thirdPartyLicensesPlugin()],
-  build: {
-    rollupOptions: {
-      output: {
-        manualChunks(id) {
-          if (!id.includes('node_modules')) return
-          if (id.includes('/react/') || id.includes('/react-dom/')) {
-            return 'vendor-react'
-          }
-          if (id.includes('/lucide-react/')) {
-            return 'vendor-icons'
-          }
-          if (
-            id.includes('react-markdown') ||
-            id.includes('remark') ||
-            id.includes('rehype') ||
-            id.includes('unified') ||
-            id.includes('mdast') ||
-            id.includes('micromark') ||
-            id.includes('hast') ||
-            id.includes('unist')
-          ) {
-            return 'vendor-markdown'
-          }
+function headMetaPlugin(appTitle: string, faviconHref: string): Plugin {
+  return {
+    name: 'fragmenta-head-meta',
+    transformIndexHtml(html) {
+      return {
+        html: replaceTitleTag(html, appTitle),
+        tags: [
+          {
+            tag: 'link',
+            attrs: buildFaviconAttrs(faviconHref),
+            injectTo: 'head',
+          },
+        ],
+      }
+    },
+  }
+}
+
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, process.cwd(), '')
+  const appTitle = resolveAppTitle(env.VITE_APP_TITLE)
+  const faviconHref = resolveFaviconHref(env.VITE_FAVICON_URL)
+
+  return {
+    base: './',
+    define: {
+      __APP_COMMIT_HASH__: JSON.stringify(getCommitHash()),
+      __APP_REPO_URL__: JSON.stringify(getRepositoryUrl()),
+    },
+    plugins: [
+      react(),
+      tailwindcss(),
+      cspMetaPlugin(),
+      headMetaPlugin(appTitle, faviconHref),
+      thirdPartyLicensesPlugin(),
+    ],
+    build: {
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            if (!id.includes('node_modules')) return
+            if (id.includes('/react/') || id.includes('/react-dom/')) {
+              return 'vendor-react'
+            }
+            if (id.includes('/lucide-react/')) {
+              return 'vendor-icons'
+            }
+            if (
+              id.includes('react-markdown') ||
+              id.includes('remark') ||
+              id.includes('rehype') ||
+              id.includes('unified') ||
+              id.includes('mdast') ||
+              id.includes('micromark') ||
+              id.includes('hast') ||
+              id.includes('unist')
+            ) {
+              return 'vendor-markdown'
+            }
+          },
         },
       },
     },
-  },
-  test: {
-    environment: 'node',
-    include: ['src/**/*.test.ts', 'scripts/**/*.test.ts'],
-  },
+    test: {
+      environment: 'node',
+      include: ['src/**/*.test.ts', 'scripts/**/*.test.ts'],
+    },
+  }
 })

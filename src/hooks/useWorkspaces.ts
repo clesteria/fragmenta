@@ -126,7 +126,9 @@ export function useWorkspaces({
       localStorage.getItem(BYOS_ACTIVE_WORKSPACE_KEY) ?? 'default'
     )
   })
-  const [isLoadingWorkspaces, setIsLoadingWorkspaces] = useState(false)
+  const [isLoadingWorkspaces, setIsLoadingWorkspaces] = useState(
+    () => mode === 'remote',
+  )
   const [workspaceError, setWorkspaceError] = useState<string | null>(null)
   const [workspaceConflict, setWorkspaceConflict] =
     useState<WorkspaceConflictState | null>(null)
@@ -155,10 +157,14 @@ export function useWorkspaces({
       setWorkspaces(list)
       setActiveWorkspaceId(readActiveWorkspaceId(LOCAL_ACTIVE_WORKSPACE_KEY, list))
       setWorkspaceError(null)
+      setIsLoadingWorkspaces(false)
       return
     }
 
-    if (!provider) return
+    if (!provider) {
+      setIsLoadingWorkspaces(false)
+      return
+    }
     setIsLoadingWorkspaces(true)
     setWorkspaceError(null)
     try {
