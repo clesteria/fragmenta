@@ -20,6 +20,11 @@ import {
 } from'./byos'
 import { BulkActionBar } from'./components/layout/BulkActionBar'
 import { FilterBreadcrumbBar } from'./components/layout/FilterBreadcrumbBar'
+import {
+  ModalLoadingFallback,
+  NotesLoadingSkeleton,
+  shouldShowNotesLoading,
+} from'./components/layout/LoadingStates'
 import { Sidebar } from'./components/layout/Sidebar'
 import { TagManageBar } from'./components/layout/TagManageBar'
 import { TopActionBar } from'./components/layout/TopActionBar'
@@ -230,6 +235,7 @@ export function App() {
     workspaces,
     activeWorkspace,
     activeWorkspaceId,
+    isLoadingWorkspaces,
     workspaceError,
     workspaceConflict,
     selectWorkspace,
@@ -1194,10 +1200,13 @@ export function App() {
             </div>
           )}
 
-          {isLoading ? (
-            <div className="px-6 py-16 text-center text-sm text-[var(--th-text-muted)]">
-              読み込み中...
-            </div>
+          {shouldShowNotesLoading(
+            isLoading,
+            isSyncing,
+            isLoadingWorkspaces,
+            notes.length,
+          ) ? (
+            <NotesLoadingSkeleton />
           ) : (
             <MasonryGrid
               pinnedChains={pinnedChains}
@@ -1320,7 +1329,7 @@ export function App() {
         )}
       </main>
 
-      <Suspense fallback={null}>
+      <Suspense fallback={<ModalLoadingFallback />}>
         {/* 付箋クリック時: 連結フォーカスビュー */}
         {isFocusModalOpen && activeFocusNote && (
           <NoteChainFocusModal
