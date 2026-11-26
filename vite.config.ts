@@ -3,6 +3,7 @@ import { defineConfig, type Plugin } from 'vitest/config'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { normalizeRepositoryUrl } from './src/domain/buildInfo'
+import { generateThirdPartyLicensesText } from './scripts/thirdPartyLicenses'
 
 const PRODUCTION_CSP = [
   "default-src 'self'",
@@ -30,6 +31,39 @@ function cspMetaPlugin(): Plugin {
           injectTo: 'head-prepend',
         },
       ]
+    },
+  }
+}
+
+function thirdPartyLicensesPlugin(): Plugin {
+  const fileName = 'THIRD-PARTY-LICENSES.txt'
+  let cachedText: string | null = null
+  const getText = () => {
+    if (cachedText === null) {
+      cachedText = generateThirdPartyLicensesText(process.cwd())
+    }
+    return cachedText
+  }
+
+  return {
+    name: 'fragmenta-third-party-licenses',
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        const reqPath = (req.url ?? '').split('?')[0]
+        if (reqPath.endsWith(`/${fileName}`)) {
+          res.setHeader('Content-Type', 'text/plain; charset=utf-8')
+          res.end(getText())
+          return
+        }
+        next()
+      })
+    },
+    generateBundle() {
+      this.emitFile({
+        type: 'asset',
+        fileName,
+        source: getText(),
+      })
     },
   }
 }
@@ -71,7 +105,7 @@ export default defineConfig({
     __APP_COMMIT_HASH__: JSON.stringify(getCommitHash()),
     __APP_REPO_URL__: JSON.stringify(getRepositoryUrl()),
   },
-  plugins: [react(), tailwindcss(), cspMetaPlugin()],
+  plugins: [react(), tailwindcss(), cspMetaPlugin(), thirdPartyLicensesPlugin()],
   build: {
     rollupOptions: {
       output: {
@@ -101,6 +135,6 @@ export default defineConfig({
   },
   test: {
     environment: 'node',
-    include: ['src/**/*.test.ts'],
+    include: ['src/**/*.test.ts', 'scripts/**/*.test.ts'],
   },
 })
