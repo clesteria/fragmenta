@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
+  <style>
+    .note-m {
+      fill: #fbcfe8;
+      stroke: #ec4899;
+    }
+    .note-c {
+      fill: #bae6fd;
+      stroke: #0284c7;
+    }
+    .note-y {
+      fill: #fef08a;
+      stroke: #ca8a04;
+    }
+    .note-y-band {
+      fill: #fde047;
+    }
+    .curl-shadow {
+      fill: #ca8a04;
+      opacity: 0.25;
+    }
+    .curl-back {
+      fill: #fef9c3;
+      stroke: #ca8a04;
+    }
+    @media (prefers-color-scheme: dark) {
+      .note-m {
+        fill: #db2777;
+        stroke: #f472b6;
+      }
+      .note-c {
+        fill: #0284c7;
+        stroke: #38bdf8;
+      }
+      .note-y {
+        fill: #eab308;
+        stroke: #fde047;
+      }
+      .note-y-band {
+        fill: #ca8a04;
+      }
+      .curl-shadow {
+        fill: #713f12;
+        opacity: 0.45;
+      }
+      .curl-back {
+        fill: #fef08a;
+        stroke: #fde047;
+      }
+    }
+  </style>
+  <!-- 最背面：ピンク系（M）の付箋 -->
+  <rect
+    class="note-m"
+    x="3.5"
+    y="4"
+    width="16"
+    height="16"
+    rx="2"
+    stroke-width="1.4"
+    transform="rotate(-12 11.5 12)"
+  />
+  <!-- 中間：ブルー系（C）の付箋 -->
+  <rect
+    class="note-c"
+    x="6"
+    y="5.5"
+    width="17"
+    height="17"
+    rx="2"
+    stroke-width="1.5"
+    transform="rotate(-5 14.5 14)"
+  />
+  <!-- 最前面：イエロー系（Y）の正方形付箋（右下角めくれ） -->
+  <path
+    class="note-y"
+    d="M10.5 8.5H26.5C27.6046 8.5 28.5 9.39543 28.5 10.5V21.5L22.5 27.5H10.5C9.39543 27.5 8.5 26.6046 8.5 25.5V10.5C8.5 9.39543 9.39543 8.5 10.5 8.5Z"
+    stroke-width="1.6"
+    stroke-linejoin="round"
+  />
+  <!-- 付箋上部の粘着帯 -->
+  <path
+    class="note-y-band"
+    d="M9.3 10.5C9.3 9.83726 9.83726 9.3 10.5 9.3H26.5C27.1627 9.3 27.7 9.83726 27.7 10.5V12.5H9.3V10.5Z"
+  />
+  <!-- めくれ下の影 -->
+  <path
+    class="curl-shadow"
+    d="M28.5 21.5L22.5 27.5H25.7C26.8 27.5 27.7 26.6 28.1 25.4L28.5 21.5Z"
+  />
+  <!-- 右下のめくれ -->
+  <path
+    class="curl-back"
+    d="M22.5 27.5V23.2C22.5 22.2611 23.2611 21.5 24.2 21.5H28.5C26.9 23.3 24.5 25.7 22.5 27.5Z"
+    stroke-width="1.5"
+    stroke-linejoin="round"
+  />
+</svg>

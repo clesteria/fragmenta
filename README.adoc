@@ -61,6 +61,10 @@ cp .env.example .env
 |`fragmenta`
 |ブラウザタブに表示するアプリ名
 
+|`VITE_FAVICON_URL`
+|`./favicon.svg`
+|ブラウザタブに表示する favicon の URL（カスタムアイコン差し替え用）
+
 |`VITE_STORAGE_MODE`
 |`local`
 |保存先モード（`local`: このブラウザのみ / `remote`: 外部ストレージ連携）
