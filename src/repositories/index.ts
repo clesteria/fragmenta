@@ -3,7 +3,7 @@ export {
   LocalNoteRepository,
   getLocalWorkspaceStorageKeys,
 } from './localNoteRepository'
-export { SAMPLE_WORKSPACES } from './sampleData'
+export { SAMPLE_WORKSPACES } from './sampleWorkspaces'
 export {
   ByosNoteRepository,
   type ByosNoteRepositoryOptions,
