@@ -30,10 +30,11 @@ import {
   type Base16Palette,
   type ImportedData,
 } from'../../domain'
+import { DISCLAIMER_SECTIONS } from'../../domain/disclaimer'
 import type { ThemePreference } from'../../hooks'
 import { ConfirmDialog } from'./ConfirmDialog'
 
-type SettingsTab ='general' |'storage' | 'about'
+type SettingsTab ='general' |'storage' | 'about' | 'disclaimer'
 
 const DEFAULT_REPO_URL = 'https://github.com/clesteria/fragmenta'
 
@@ -338,7 +339,7 @@ export function SettingsModal({
             設定
           </h2>
           <div className="flex items-center gap-1.5">
-            {activeTab !== 'about' && (
+            {(activeTab === 'general' || activeTab === 'storage') && (
               <button
                 type="button"
                 disabled={!canSubmitStorage}
@@ -367,11 +368,11 @@ export function SettingsModal({
         </div>
 
         {/* タブ */}
-        <div className="flex gap-1 border-b border-[var(--th-border)] px-5 pt-2.5">
+        <div className="flex gap-1 overflow-x-auto border-b border-[var(--th-border)] px-5 pt-2.5">
           <button
             type="button"
             onClick={() => setActiveTab('general')}
-            className={`border-b-2 px-3 pb-2 text-xs font-semibold transition-colors ${
+            className={`shrink-0 whitespace-nowrap border-b-2 px-3 pb-2 text-xs font-semibold transition-colors ${
               activeTab ==='general'
                 ? 'border-[var(--th-accent)] text-[var(--th-accent)]'
                 : 'border-transparent text-[var(--th-text-muted)] hover:text-[var(--th-text)]'
@@ -382,7 +383,7 @@ export function SettingsModal({
           <button
             type="button"
             onClick={() => setActiveTab('storage')}
-            className={`border-b-2 px-3 pb-2 text-xs font-semibold transition-colors ${
+            className={`shrink-0 whitespace-nowrap border-b-2 px-3 pb-2 text-xs font-semibold transition-colors ${
               activeTab ==='storage'
                 ? 'border-[var(--th-accent)] text-[var(--th-accent)]'
                 : 'border-transparent text-[var(--th-text-muted)] hover:text-[var(--th-text)]'
@@ -393,13 +394,24 @@ export function SettingsModal({
           <button
             type="button"
             onClick={() => setActiveTab('about')}
-            className={`border-b-2 px-3 pb-2 text-xs font-semibold transition-colors ${
+            className={`shrink-0 whitespace-nowrap border-b-2 px-3 pb-2 text-xs font-semibold transition-colors ${
               activeTab === 'about'
                 ? 'border-[var(--th-accent)] text-[var(--th-accent)]'
                 : 'border-transparent text-[var(--th-text-muted)] hover:text-[var(--th-text)]'
             }`}
           >
             アプリ情報
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('disclaimer')}
+            className={`shrink-0 whitespace-nowrap border-b-2 px-3 pb-2 text-xs font-semibold transition-colors ${
+              activeTab === 'disclaimer'
+                ? 'border-[var(--th-accent)] text-[var(--th-accent)]'
+                : 'border-transparent text-[var(--th-text-muted)] hover:text-[var(--th-text)]'
+            }`}
+          >
+            免責
           </button>
         </div>
 
@@ -1082,7 +1094,7 @@ export function SettingsModal({
                 </div>
               )}
             </form>
-          ) : (
+          ) : activeTab === 'about' ? (
             <div className="space-y-5">
               {/* アプリ基本情報・ライセンス・連絡先 */}
               <div className="space-y-2.5">
@@ -1179,6 +1191,24 @@ export function SettingsModal({
                   </pre>
                 )}
               </div>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {DISCLAIMER_SECTIONS.map((section) => (
+                <section
+                  key={section.id}
+                  className="rounded-xl border border-[var(--th-border)] bg-[var(--th-bg)] p-3.5"
+                >
+                  <h3 className="mb-1.5 font-semibold text-[var(--th-text)]">
+                    {section.title}
+                  </h3>
+                  <div className="space-y-1.5 leading-relaxed text-[var(--th-text-muted)]">
+                    {section.paragraphs.map((paragraph, index) => (
+                      <p key={index}>{paragraph}</p>
+                    ))}
+                  </div>
+                </section>
+              ))}
             </div>
           )}
         </div>
