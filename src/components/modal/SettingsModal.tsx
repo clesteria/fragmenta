@@ -190,11 +190,7 @@ export function SettingsModal({
   const commitUrl = buildCommitUrl(__APP_REPO_URL__, __APP_COMMIT_HASH__)
 
   useEffect(() => {
-    if (
-      activeTab !== 'about' ||
-      thirdPartyLicenses !== null ||
-      isLoadingLicenses
-    ) {
+    if (activeTab !== 'about' || thirdPartyLicenses !== null) {
       return
     }
     let cancelled = false
@@ -225,7 +221,7 @@ export function SettingsModal({
     return () => {
       cancelled = true
     }
-  }, [activeTab, thirdPartyLicenses, isLoadingLicenses])
+  }, [activeTab, thirdPartyLicenses])
 
   const redirectUri = getRedirectUri()
 
