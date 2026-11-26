@@ -10,7 +10,7 @@
 - **移動・表示項目**
   - 「一般・データ」タブにある「ビルド情報」（`__APP_COMMIT_HASH__` および `__APP_REPO_URL__` ベースのコミットリンク）を「アプリ情報」タブへ移動する（アプリ独自のバージョン番号表記は導入しない）。
   - **アプリ情報・権利者・ライセンス・配布元**:
-    - アプリ名（`VITE_APP_TITLE` / `fragmenta`）
+    - アプリ名（`fragmenta` 固定。`VITE_APP_TITLE` はブラウザタブのサイト名用途のためここには反映しない）
     - 権利者表記：`Copyright (c) 2026 clesteria`
     - ライセンス：`GNU Affero General Public License v3.0 (AGPL-3.0)`
     - 配布元リポジトリ URL：`__APP_REPO_URL__ || 'https://github.com/clesteria/fragmenta'`（専用の `.env` 変数は新設しない）

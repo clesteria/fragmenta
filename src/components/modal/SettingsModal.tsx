@@ -33,7 +33,9 @@ import {
 import type { ThemePreference } from'../../hooks'
 import { ConfirmDialog } from'./ConfirmDialog'
 
-type SettingsTab ='general' |'storage'
+type SettingsTab ='general' |'storage' | 'about'
+
+const DEFAULT_REPO_URL = 'https://github.com/clesteria/fragmenta'
 
 interface SettingsModalProps {
   config: ByosConfig
@@ -90,6 +92,11 @@ export function SettingsModal({
   onClose,
 }: SettingsModalProps) {
   const [activeTab, setActiveTab] = useState<SettingsTab>('general')
+  const [thirdPartyLicenses, setThirdPartyLicenses] = useState<string | null>(
+    null,
+  )
+  const [isLoadingLicenses, setIsLoadingLicenses] = useState(false)
+  const [licensesError, setLicensesError] = useState<string | null>(null)
   const [mode, setMode] = useState<StorageMode>(config.mode)
   const [provider, setProvider] = useState<RemoteProviderType>(config.provider)
   const [gitlabUrl, setGitlabUrl] = useState(config.gitlabUrl)
@@ -179,7 +186,47 @@ export function SettingsModal({
     (webdavAuthType === 'bearer' && webdavToken.trim().length > 0)
   const isWebDavValid =
     webdavUrl.trim().length > 0 && hasPendingWebDavCredentials
+  const repoUrl = __APP_REPO_URL__ || DEFAULT_REPO_URL
   const commitUrl = buildCommitUrl(__APP_REPO_URL__, __APP_COMMIT_HASH__)
+
+  useEffect(() => {
+    if (
+      activeTab !== 'about' ||
+      thirdPartyLicenses !== null ||
+      isLoadingLicenses
+    ) {
+      return
+    }
+    let cancelled = false
+    setIsLoadingLicenses(true)
+    setLicensesError(null)
+    fetch('./THIRD-PARTY-LICENSES.txt')
+      .then(async (res) => {
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`)
+        }
+        return res.text()
+      })
+      .then((text) => {
+        if (!cancelled) {
+          setThirdPartyLicenses(text)
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setLicensesError('ライセンス情報の読み込みに失敗しました')
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setIsLoadingLicenses(false)
+        }
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [activeTab, thirdPartyLicenses, isLoadingLicenses])
+
   const redirectUri = getRedirectUri()
 
   const isStorageDirty =
@@ -295,20 +342,22 @@ export function SettingsModal({
             設定
           </h2>
           <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              disabled={!canSubmitStorage}
-              onClick={commitStorageConfig}
-              title="保存先設定を保存"
-              aria-label="保存先設定を保存"
-              className={`rounded-lg p-1.5 transition-colors ${
-                canSubmitStorage
-                  ? 'bg-[var(--th-accent)] text-[var(--th-on-accent)] shadow-xs hover:bg-[var(--th-accent-hover)]'
-                  : 'cursor-not-allowed bg-black/6 text-[var(--th-text-subtle)] dark:bg-white/6'
-              }`}
-            >
-              <Check className="h-4 w-4" aria-hidden="true" />
-            </button>
+            {activeTab !== 'about' && (
+              <button
+                type="button"
+                disabled={!canSubmitStorage}
+                onClick={commitStorageConfig}
+                title="保存先設定を保存"
+                aria-label="保存先設定を保存"
+                className={`rounded-lg p-1.5 transition-colors ${
+                  canSubmitStorage
+                    ? 'bg-[var(--th-accent)] text-[var(--th-on-accent)] shadow-xs hover:bg-[var(--th-accent-hover)]'
+                    : 'cursor-not-allowed bg-black/6 text-[var(--th-text-subtle)] dark:bg-white/6'
+                }`}
+              >
+                <Check className="h-4 w-4" aria-hidden="true" />
+              </button>
+            )}
             <button
               type="button"
               onClick={attemptClose}
@@ -344,6 +393,17 @@ export function SettingsModal({
             }`}
           >
             保存先・外部連携
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('about')}
+            className={`border-b-2 px-3 pb-2 text-xs font-semibold transition-colors ${
+              activeTab === 'about'
+                ? 'border-[var(--th-accent)] text-[var(--th-accent)]'
+                : 'border-transparent text-[var(--th-text-muted)] hover:text-[var(--th-text)]'
+            }`}
+          >
+            アプリ情報
           </button>
         </div>
 
@@ -571,34 +631,8 @@ export function SettingsModal({
                   </p>
                 )}
               </div>
-
-              {/* アプリ・ビルド情報 */}
-              <div className="border-t border-[var(--th-border)] pt-4">
-                <div className="mb-1.5 font-semibold text-[var(--th-text)]">
-                  ビルド情報
-                </div>
-                {commitUrl ? (
-                  <a
-                    href={commitUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    title={__APP_COMMIT_HASH__}
-                    className="flex items-center justify-between gap-2 rounded-lg border border-[var(--th-border)] bg-[var(--th-bg)] px-3 py-2 font-mono text-[11px] text-[var(--th-text-muted)] transition-colors hover:border-[var(--th-accent)] hover:text-[var(--th-accent)]"
-                  >
-                    <span className="truncate">Build: {__APP_COMMIT_HASH__}</span>
-                    <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  </a>
-                ) : (
-                  <div
-                    title={__APP_COMMIT_HASH__}
-                    className="truncate rounded-lg border border-[var(--th-border)] bg-[var(--th-bg)] px-3 py-2 font-mono text-[11px] text-[var(--th-text-muted)]"
-                  >
-                    Build: {__APP_COMMIT_HASH__}
-                  </div>
-                )}
-              </div>
             </div>
-          ) : (
+          ) : activeTab === 'storage' ? (
             <form onSubmit={handleStorageSubmit} className="space-y-4">
               {/* 動作モード切替 */}
               <div>
@@ -1052,6 +1086,104 @@ export function SettingsModal({
                 </div>
               )}
             </form>
+          ) : (
+            <div className="space-y-5">
+              {/* アプリ基本情報・ライセンス・連絡先 */}
+              <div className="space-y-2.5">
+                <div className="text-sm font-bold text-[var(--th-text)]">
+                  fragmenta
+                </div>
+                <dl className="space-y-2 text-[11px]">
+                  <div className="flex flex-col gap-0.5">
+                    <dt className="font-semibold text-[var(--th-text)]">権利者</dt>
+                    <dd className="text-[var(--th-text-muted)]">
+                      Copyright (c) 2026 clesteria
+                    </dd>
+                  </div>
+                  <div className="flex flex-col gap-0.5">
+                    <dt className="font-semibold text-[var(--th-text)]">
+                      ライセンス
+                    </dt>
+                    <dd className="text-[var(--th-text-muted)]">
+                      GNU Affero General Public License v3.0 (AGPL-3.0)
+                    </dd>
+                  </div>
+                  <div className="flex flex-col gap-0.5">
+                    <dt className="font-semibold text-[var(--th-text)]">
+                      配布元リポジトリ
+                    </dt>
+                    <dd>
+                      <a
+                        href={repoUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 break-all text-[var(--th-accent-text)] hover:underline"
+                      >
+                        <span>{repoUrl}</span>
+                        <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
+                      </a>
+                    </dd>
+                  </div>
+                </dl>
+              </div>
+
+              {/* ビルド情報 */}
+              <div className="border-t border-[var(--th-border)] pt-4">
+                <div className="mb-1.5 font-semibold text-[var(--th-text)]">
+                  ビルド情報
+                </div>
+                {commitUrl ? (
+                  <a
+                    href={commitUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title={__APP_COMMIT_HASH__}
+                    className="flex items-center justify-between gap-2 rounded-lg border border-[var(--th-border)] bg-[var(--th-bg)] px-3 py-2 font-mono text-[11px] text-[var(--th-text-muted)] transition-colors hover:border-[var(--th-accent)] hover:text-[var(--th-accent)]"
+                  >
+                    <span className="truncate">Build: {__APP_COMMIT_HASH__}</span>
+                    <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  </a>
+                ) : (
+                  <div
+                    title={__APP_COMMIT_HASH__}
+                    className="truncate rounded-lg border border-[var(--th-border)] bg-[var(--th-bg)] px-3 py-2 font-mono text-[11px] text-[var(--th-text-muted)]"
+                  >
+                    Build: {__APP_COMMIT_HASH__}
+                  </div>
+                )}
+              </div>
+
+              {/* サードパーティライセンス */}
+              <div className="border-t border-[var(--th-border)] pt-4">
+                <div className="mb-1.5 flex items-center justify-between gap-2">
+                  <span className="font-semibold text-[var(--th-text)]">
+                    サードパーティライセンス
+                  </span>
+                  <a
+                    href="./THIRD-PARTY-LICENSES.txt"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-[11px] text-[var(--th-accent-text)] hover:underline"
+                  >
+                    <span>別タブで開く</span>
+                    <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                  </a>
+                </div>
+                {isLoadingLicenses ? (
+                  <div className="rounded-lg border border-[var(--th-border)] bg-[var(--th-bg)] px-3 py-4 text-center text-[11px] text-[var(--th-text-muted)]">
+                    読み込み中...
+                  </div>
+                ) : licensesError ? (
+                  <div className="rounded-lg border border-[var(--th-danger-border)] bg-[var(--th-danger-soft)] px-3 py-2 text-[11px] text-[var(--th-danger-text)]">
+                    {licensesError}
+                  </div>
+                ) : (
+                  <pre className="max-h-60 overflow-auto rounded-lg border border-[var(--th-border)] bg-[var(--th-bg)] p-3 font-mono text-[10px] leading-relaxed whitespace-pre-wrap break-words text-[var(--th-text-muted)]">
+                    {thirdPartyLicenses ?? ''}
+                  </pre>
+                )}
+              </div>
+            </div>
           )}
         </div>
       </div>
