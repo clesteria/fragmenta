@@ -8,6 +8,35 @@
 stages:
 - test
 - secret-detection
+
+test_and_build:
+  stage: test
+  image: node:22-alpine
+  cache:
+    key:
+      files:
+        - package-lock.json
+    paths:
+      - .npm/
+  rules:
+    - if: $CI_COMMIT_BRANCH != $CI_DEFAULT_BRANCH
+      when: never
+    - changes:
+        - src/**/*
+        - public/**/*
+        - scripts/**/*
+        - index.html
+        - package.json
+        - package-lock.json
+        - tsconfig*.json
+        - vite.config.ts
+        - .gitlab-ci.yml
+      when: on_success
+  script:
+    - npm ci --cache .npm --prefer-offline
+    - npm test
+    - npm run build
+
 secret_detection:
   stage: secret-detection
 include:
