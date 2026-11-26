@@ -9,14 +9,11 @@ import {
 } from'react'
 import { AlertTriangle, LayoutGrid, Rows3, X } from'lucide-react'
 import {
-  checkRemoteManifestExists,
-  collectLocalWorkspaceBundles,
   createAuthClient,
   createRemoteStorageProvider,
   getByosSnapshotKey,
   getStorageProviderMeta,
   loadByosConfig,
-  pushWorkspaceBundlesToRemote,
   saveByosConfig,
   type ByosConfig,
   type OAuthToken,
@@ -176,6 +173,9 @@ export function App() {
             const existingSnap = await snapshotStore.load(snapKey)
             if (!existingSnap) {
               const provider = createRemoteStorageProvider(latestConfig)
+              const { checkRemoteManifestExists } = await import(
+                './byos/remoteMigration'
+              )
               const { exists } = await checkRemoteManifestExists(
                 provider,
                 token.access_token,
@@ -717,6 +717,9 @@ export function App() {
         throw new Error('外部データストアへの反映には認証が必要です')
       }
       const provider = createRemoteStorageProvider(byosConfig)
+      const { pushWorkspaceBundlesToRemote } = await import(
+        './byos/remoteMigration'
+      )
       const bundles =
         data.kind === 'workspace' ? [data.workspace] : data.workspaces
       const { activeWorkspaceId: nextActiveId } =
@@ -826,6 +829,9 @@ export function App() {
   const startMigrationCheck = async (nextConfig: ByosConfig, token: string) => {
     try {
       const provider = createRemoteStorageProvider(nextConfig)
+      const { checkRemoteManifestExists } = await import(
+        './byos/remoteMigration'
+      )
       const { exists } = await checkRemoteManifestExists(provider, token)
       setPendingRemoteMigration({
         config: nextConfig,
@@ -847,6 +853,10 @@ export function App() {
     setIsMigratingRemote(true)
     setAuthError(null)
     try {
+      const {
+        collectLocalWorkspaceBundles,
+        pushWorkspaceBundlesToRemote,
+      } = await import('./byos/remoteMigration')
       const bundles = await collectLocalWorkspaceBundles(imageStore)
       const provider = createRemoteStorageProvider(pendingRemoteMigration.config)
       const { activeWorkspaceId: nextActiveId } =

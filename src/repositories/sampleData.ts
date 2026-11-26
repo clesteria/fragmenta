@@ -1,4 +1,5 @@
-import type { Note, Tag, WorkspaceMeta } from '../types'
+import type { Note, Tag } from '../types'
+export { SAMPLE_WORKSPACES } from './sampleWorkspaces'
 
 const LOCAL_USER_ID = 'local-user'
 
@@ -588,29 +589,5 @@ export const SAMPLE_DEV_NOTES: Note[] = [
     created_at: '2026-11-22T08:00:00.000Z',
     updated_at: '2026-11-22T11:15:00.000Z',
     tags: [],
-  },
-]
-
-export const SAMPLE_WORKSPACES: WorkspaceMeta[] = [
-  {
-    id: 'ws-guide',
-    name: '使い方・基本操作',
-    icon: 'book-open',
-    syncFilePath: 'data/ws-guide.json',
-    updatedAt: '2026-11-22T00:00:00.000Z',
-  },
-  {
-    id: 'ws-settings',
-    name: '設定詳細・連携',
-    icon: 'globe',
-    syncFilePath: 'data/ws-settings.json',
-    updatedAt: '2026-11-22T00:00:00.000Z',
-  },
-  {
-    id: 'ws-dev',
-    name: '開発ナレッジ（サンプル）',
-    icon: 'code',
-    syncFilePath: 'data/ws-dev.json',
-    updatedAt: '2026-11-22T00:00:00.000Z',
   },
 ]

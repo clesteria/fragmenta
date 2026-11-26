@@ -21,14 +21,6 @@ import type {
 } from '../types'
 import { IndexedDbImageStore, type ImageStore } from '../storage/imageStore'
 import type { NoteRepository } from './noteRepository'
-import {
-  SAMPLE_DEV_NOTES,
-  SAMPLE_DEV_TAGS,
-  SAMPLE_NOTES,
-  SAMPLE_SETTINGS_NOTES,
-  SAMPLE_SETTINGS_TAGS,
-  SAMPLE_TAGS,
-} from './sampleData'
 
 const LOCAL_USER_ID = 'local-user'
 
@@ -80,16 +72,31 @@ export class LocalNoteRepository implements NoteRepository {
     this.decksKey = keys.decksKey
   }
 
-  private ensureInitialized(): void {
+  private async ensureInitialized(): Promise<void> {
     if (localStorage.getItem(this.notesKey) === null) {
-      const seedByWorkspace: Record<string, { tags: Tag[]; notes: Note[] }> = {
-        'ws-guide': { tags: SAMPLE_TAGS, notes: SAMPLE_NOTES },
-        'ws-settings': { tags: SAMPLE_SETTINGS_TAGS, notes: SAMPLE_SETTINGS_NOTES },
-        'ws-dev': { tags: SAMPLE_DEV_TAGS, notes: SAMPLE_DEV_NOTES },
+      let seedTags: Tag[] = []
+      let seedNotes: Note[] = []
+      if (
+        this.workspaceId === 'ws-guide' ||
+        this.workspaceId === 'ws-settings' ||
+        this.workspaceId === 'ws-dev'
+      ) {
+        const sample = await import('./sampleData')
+        const seedByWorkspace: Record<string, { tags: Tag[]; notes: Note[] }> = {
+          'ws-guide': { tags: sample.SAMPLE_TAGS, notes: sample.SAMPLE_NOTES },
+          'ws-settings': {
+            tags: sample.SAMPLE_SETTINGS_TAGS,
+            notes: sample.SAMPLE_SETTINGS_NOTES,
+          },
+          'ws-dev': {
+            tags: sample.SAMPLE_DEV_TAGS,
+            notes: sample.SAMPLE_DEV_NOTES,
+          },
+        }
+        const seed = seedByWorkspace[this.workspaceId]
+        seedTags = seed?.tags ?? []
+        seedNotes = seed?.notes ?? []
       }
-      const seed = seedByWorkspace[this.workspaceId]
-      const seedTags = seed?.tags ?? []
-      const seedNotes = seed?.notes ?? []
 
       const initialTags: Tag[] = seedTags.map((t) => ({ ...t }))
       const initialNotes: StoredNote[] = seedNotes.map((n) => ({
@@ -108,8 +115,8 @@ export class LocalNoteRepository implements NoteRepository {
     }
   }
 
-  private readTags(): Tag[] {
-    this.ensureInitialized()
+  private async readTags(): Promise<Tag[]> {
+    await this.ensureInitialized()
     const raw = localStorage.getItem(this.tagsKey)
     if (!raw) return []
     return JSON.parse(raw) as Tag[]
@@ -119,8 +126,8 @@ export class LocalNoteRepository implements NoteRepository {
     localStorage.setItem(this.tagsKey, JSON.stringify(tags))
   }
 
-  private readStoredNotes(): StoredNote[] {
-    this.ensureInitialized()
+  private async readStoredNotes(): Promise<StoredNote[]> {
+    await this.ensureInitialized()
     const raw = localStorage.getItem(this.notesKey)
     if (!raw) return []
     return JSON.parse(raw) as StoredNote[]
@@ -130,9 +137,11 @@ export class LocalNoteRepository implements NoteRepository {
     localStorage.setItem(this.notesKey, JSON.stringify(notes))
   }
 
-  private resolveTagIds(tagNames: string[] | undefined): string[] {
+  private async resolveTagIds(
+    tagNames: string[] | undefined,
+  ): Promise<string[]> {
     if (!tagNames) return []
-    const allTags = this.readTags()
+    const allTags = await this.readTags()
     const tagByName = new Map(allTags.map((t) => [t.name.toLowerCase(), t]))
     const resolvedIds: string[] = []
     const seen = new Set<string>()
@@ -189,14 +198,14 @@ export class LocalNoteRepository implements NoteRepository {
     }))
   }
 
-  private cleanupUnusedTags(storedNotes: StoredNote[]): void {
+  private async cleanupUnusedTags(storedNotes: StoredNote[]): Promise<void> {
     const usedTagIds = new Set<string>()
     for (const note of storedNotes) {
       for (const tid of note.tagIds) {
         usedTagIds.add(tid)
       }
     }
-    const allTags = this.readTags()
+    const allTags = await this.readTags()
     const remaining = allTags.filter((t) => usedTagIds.has(t.id))
     if (remaining.length !== allTags.length) {
       this.writeTags(remaining)
@@ -220,8 +229,8 @@ export class LocalNoteRepository implements NoteRepository {
   }
 
   async getAllNotes(): Promise<Note[]> {
-    const storedNotes = this.readStoredNotes()
-    const allTags = this.readTags()
+    const storedNotes = await this.readStoredNotes()
+    const allTags = await this.readTags()
     return this.hydrateNotes(storedNotes, allTags)
   }
 
@@ -269,7 +278,7 @@ export class LocalNoteRepository implements NoteRepository {
     )
     if (targetKeys.size === 0) return
 
-    const allTags = this.readTags()
+    const allTags = await this.readTags()
     const targetTagIds = new Set(
       allTags
         .filter((t) => targetKeys.has(t.name.trim().toLowerCase()))
@@ -277,7 +286,7 @@ export class LocalNoteRepository implements NoteRepository {
     )
 
     if (targetTagIds.size > 0) {
-      const storedNotes = this.readStoredNotes()
+      const storedNotes = await this.readStoredNotes()
       const updatedNotes = storedNotes.map((n) => ({
         ...n,
         tagIds: n.tagIds.filter((tid) => !targetTagIds.has(tid)),
@@ -298,8 +307,8 @@ export class LocalNoteRepository implements NoteRepository {
   async createNote(input: CreateNoteInput): Promise<Note> {
     validateNoteContent(input.content)
     const now = new Date().toISOString()
-    const tagIds = this.resolveTagIds(input.tagNames)
-    const storedNotes = this.readStoredNotes()
+    const tagIds = await this.resolveTagIds(input.tagNames)
+    const storedNotes = await this.readStoredNotes()
     const nextIds = deduplicateIds(input.next_note_ids ?? [])
 
     const newNote: StoredNote = {
@@ -322,7 +331,7 @@ export class LocalNoteRepository implements NoteRepository {
     storedNotes.unshift(newNote)
     this.writeStoredNotes(storedNotes)
 
-    const allTags = this.readTags()
+    const allTags = await this.readTags()
     return this.hydrateNotes([newNote], allTags)[0]
   }
 
@@ -334,14 +343,14 @@ export class LocalNoteRepository implements NoteRepository {
     input: CreateNoteInput,
   ): Promise<Note> {
     validateNoteContent(input.content)
-    const storedNotes = this.readStoredNotes()
+    const storedNotes = await this.readStoredNotes()
     const parentIndex = storedNotes.findIndex((n) => n.id === parentId)
     if (parentIndex === -1) {
       throw new Error(`親付箋が見つかりません: ${parentId}`)
     }
 
     const now = new Date().toISOString()
-    const tagIds = this.resolveTagIds(input.tagNames)
+    const tagIds = await this.resolveTagIds(input.tagNames)
     const newId = crypto.randomUUID()
 
     const newNote: StoredNote = {
@@ -370,7 +379,7 @@ export class LocalNoteRepository implements NoteRepository {
     storedNotes.unshift(newNote)
     this.writeStoredNotes(storedNotes)
 
-    const allTags = this.readTags()
+    const allTags = await this.readTags()
     return this.hydrateNotes([newNote], allTags)[0]
   }
 
@@ -379,7 +388,7 @@ export class LocalNoteRepository implements NoteRepository {
       validateNoteContent(input.content)
     }
 
-    const storedNotes = this.readStoredNotes()
+    const storedNotes = await this.readStoredNotes()
     const index = storedNotes.findIndex((n) => n.id === id)
     if (index === -1) {
       throw new Error(`Note not found: ${id}`)
@@ -400,7 +409,7 @@ export class LocalNoteRepository implements NoteRepository {
 
     const nextTagIds =
       input.tagNames !== undefined
-        ? this.resolveTagIds(input.tagNames)
+        ? await this.resolveTagIds(input.tagNames)
         : existing.tagIds
 
     const updated: StoredNote = {
@@ -426,19 +435,19 @@ export class LocalNoteRepository implements NoteRepository {
       await this.cleanupOrphanedImages([existing.image_id], storedNotes)
     }
 
-    const allTags = this.readTags()
+    const allTags = await this.readTags()
     return this.hydrateNotes([updated], allTags)[0]
   }
 
   async deleteNote(id: string): Promise<void> {
-    const storedNotes = this.readStoredNotes()
+    const storedNotes = await this.readStoredNotes()
     const targetImageId = storedNotes.find((n) => n.id === id)?.image_id
     const now = new Date().toISOString()
     const filtered = relinkNotesOnDelete(storedNotes, id, now)
     if (filtered === storedNotes) return
 
     this.writeStoredNotes(filtered)
-    this.cleanupUnusedTags(filtered)
+    await this.cleanupUnusedTags(filtered)
     await this.cleanupOrphanedImages([targetImageId], filtered)
   }
 
@@ -447,11 +456,11 @@ export class LocalNoteRepository implements NoteRepository {
     const trimmed = tagName.trim()
     if (targetIds.size === 0 || !trimmed) return
 
-    const [resolvedTagId] = this.resolveTagIds([trimmed])
+    const [resolvedTagId] = await this.resolveTagIds([trimmed])
     if (!resolvedTagId) return
 
     const now = new Date().toISOString()
-    const storedNotes = this.readStoredNotes()
+    const storedNotes = await this.readStoredNotes()
     const updated = storedNotes.map((n) => {
       if (!targetIds.has(n.id) || n.tagIds.includes(resolvedTagId)) return n
       return {
@@ -469,14 +478,14 @@ export class LocalNoteRepository implements NoteRepository {
     if (targetIds.size === 0 || !key) return
 
     const targetTagIds = new Set(
-      this.readTags()
+      (await this.readTags())
         .filter((t) => t.name.trim().toLowerCase() === key)
         .map((t) => t.id),
     )
     if (targetTagIds.size === 0) return
 
     const now = new Date().toISOString()
-    const storedNotes = this.readStoredNotes()
+    const storedNotes = await this.readStoredNotes()
     const updated = storedNotes.map((n) => {
       if (!targetIds.has(n.id)) return n
       const nextTagIds = n.tagIds.filter((tid) => !targetTagIds.has(tid))
@@ -488,7 +497,7 @@ export class LocalNoteRepository implements NoteRepository {
       }
     })
     this.writeStoredNotes(updated)
-    this.cleanupUnusedTags(updated)
+    await this.cleanupUnusedTags(updated)
   }
 
   async bulkUpdateColor(noteIds: string[], color: NoteColor): Promise<void> {
@@ -496,7 +505,7 @@ export class LocalNoteRepository implements NoteRepository {
     if (targetIds.size === 0) return
 
     const now = new Date().toISOString()
-    const storedNotes = this.readStoredNotes()
+    const storedNotes = await this.readStoredNotes()
     const updated = storedNotes.map((n) =>
       targetIds.has(n.id) ? { ...n, color, updated_at: now } : n,
     )
@@ -508,7 +517,7 @@ export class LocalNoteRepository implements NoteRepository {
     if (targetIds.size === 0) return
 
     const now = new Date().toISOString()
-    const storedNotes = this.readStoredNotes()
+    const storedNotes = await this.readStoredNotes()
     const updated = storedNotes.map((n) =>
       targetIds.has(n.id) ? { ...n, is_pinned: isPinned, updated_at: now } : n,
     )
@@ -517,7 +526,7 @@ export class LocalNoteRepository implements NoteRepository {
 
   async bulkDeleteNotes(noteIds: string[]): Promise<void> {
     if (noteIds.length === 0) return
-    const storedNotes = this.readStoredNotes()
+    const storedNotes = await this.readStoredNotes()
     const deletedSet = new Set(noteIds)
     const candidateImageIds = storedNotes
       .filter((n) => deletedSet.has(n.id))
@@ -525,7 +534,7 @@ export class LocalNoteRepository implements NoteRepository {
     const now = new Date().toISOString()
     const cleaned = deleteNotesAndCleanLinks(storedNotes, noteIds, now)
     this.writeStoredNotes(cleaned)
-    this.cleanupUnusedTags(cleaned)
+    await this.cleanupUnusedTags(cleaned)
     await this.cleanupOrphanedImages(candidateImageIds, cleaned)
   }
 
@@ -538,7 +547,7 @@ export class LocalNoteRepository implements NoteRepository {
   ): Promise<void> {
     if (updates.length === 0) return
     const updateMap = new Map(updates.map((u) => [u.id, u]))
-    const storedNotes = this.readStoredNotes()
+    const storedNotes = await this.readStoredNotes()
     const updated = storedNotes.map((n) => {
       const patch = updateMap.get(n.id)
       if (!patch) return n
