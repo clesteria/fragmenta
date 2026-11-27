@@ -130,7 +130,11 @@ describe('relinkNotesOnDelete', () => {
       makeNote('c', { next_note_ids: [] }),
       makeNote('d', { next_note_ids: ['b'] }),
     ]
-    const result = deleteNotesAndCleanLinks(notes, ['b', 'c'], '2026-11-22T00:00:00Z')
+    const result = deleteNotesAndCleanLinks(
+      notes,
+      ['b', 'c'],
+      '2026-11-22T00:00:00Z',
+    )
     expect(result.map((n) => n.id)).toEqual(['a', 'd'])
     expect(result.find((n) => n.id === 'a')?.next_note_ids).toEqual([])
     expect(result.find((n) => n.id === 'd')?.next_note_ids).toEqual([])
@@ -138,12 +142,18 @@ describe('relinkNotesOnDelete', () => {
 
   it('splitAndSortNoteChains でピン留めと通常を分割しそれぞれ独立したソート順で並べる', () => {
     const p1 = {
-      ...makeNote('p1', { is_pinned: true, updated_at: '2026-11-01T00:00:00Z' }),
+      ...makeNote('p1', {
+        is_pinned: true,
+        updated_at: '2026-11-01T00:00:00Z',
+      }),
       created_at: '2026-11-10T00:00:00Z',
       pinned_sort_order: 1,
     }
     const p2 = {
-      ...makeNote('p2', { is_pinned: true, updated_at: '2026-11-05T00:00:00Z' }),
+      ...makeNote('p2', {
+        is_pinned: true,
+        updated_at: '2026-11-05T00:00:00Z',
+      }),
       created_at: '2026-11-02T00:00:00Z',
       pinned_sort_order: 0,
     }
@@ -166,14 +176,25 @@ describe('relinkNotesOnDelete', () => {
       pinnedSortBy: 'custom',
       normalSortBy: 'created_at',
     })
-    expect(customAndCreated.pinnedChains.map((c) => c[0].id)).toEqual(['p2', 'p1'])
-    expect(customAndCreated.normalChains.map((c) => c[0].id)).toEqual(['n1', 'n3', 'n2'])
+    expect(customAndCreated.pinnedChains.map((c) => c[0].id)).toEqual([
+      'p2',
+      'p1',
+    ])
+    expect(customAndCreated.normalChains.map((c) => c[0].id)).toEqual([
+      'n1',
+      'n3',
+      'n2',
+    ])
 
     const customNormal = splitAndSortNoteChains([p1, p2, n1, n2, n3], {
       pinnedSortBy: 'updated_at',
       normalSortBy: 'custom',
     })
     expect(customNormal.pinnedChains.map((c) => c[0].id)).toEqual(['p2', 'p1'])
-    expect(customNormal.normalChains.map((c) => c[0].id)).toEqual(['n2', 'n1', 'n3'])
+    expect(customNormal.normalChains.map((c) => c[0].id)).toEqual([
+      'n2',
+      'n1',
+      'n3',
+    ])
   })
 })

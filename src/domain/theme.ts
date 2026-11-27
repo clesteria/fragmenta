@@ -67,7 +67,7 @@ export function parseBase16Scheme(input: string): Base16Palette {
     throw new Error('Base16 テーマ定義が空です')
   }
 
-  let rawMap: Record<string, unknown> | null = null
+  let rawMap: Record<string, unknown>
 
   if (trimmed.startsWith('{')) {
     let parsed: unknown
@@ -111,7 +111,10 @@ export function parseBase16Scheme(input: string): Base16Palette {
       const match = /^([a-zA-Z0-9_-]+)\s*[:=]\s*(.+)$/.exec(cleaned)
       if (!match) continue
       const key = match[1]
-      const val = match[2].trim().replace(/^["']|["']$/g, '').trim()
+      const val = match[2]
+        .trim()
+        .replace(/^["']|["']$/g, '')
+        .trim()
       rawMap[key] = val
     }
   }

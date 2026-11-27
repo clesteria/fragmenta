@@ -239,7 +239,13 @@ describe('byos config & providerFactory', () => {
     const mockFetch = vi.fn()
 
     const gitlab = new GitLabStorageProvider(
-      { ...base, mode: 'remote', provider: 'gitlab', gitlabUrl: 'http://evil.example', projectId: 'a/b' },
+      {
+        ...base,
+        mode: 'remote',
+        provider: 'gitlab',
+        gitlabUrl: 'http://evil.example',
+        projectId: 'a/b',
+      },
       mockFetch as unknown as typeof fetch,
     )
     await expect(
@@ -247,15 +253,24 @@ describe('byos config & providerFactory', () => {
     ).rejects.toThrow()
 
     const s3 = new S3StorageProvider(
-      { ...base, mode: 'remote', provider: 's3', s3Endpoint: 'http://evil.example', s3Bucket: 'bucket' },
+      {
+        ...base,
+        mode: 'remote',
+        provider: 's3',
+        s3Endpoint: 'http://evil.example',
+        s3Bucket: 'bucket',
+      },
       mockFetch as unknown as typeof fetch,
     )
-    await expect(
-      s3.pullRawFile({ filePath: 'notes.json' }),
-    ).rejects.toThrow()
+    await expect(s3.pullRawFile({ filePath: 'notes.json' })).rejects.toThrow()
 
     const webdav = new WebDavStorageProvider(
-      { ...base, mode: 'remote', provider: 'webdav', webdavUrl: 'javascript:alert(1)' },
+      {
+        ...base,
+        mode: 'remote',
+        provider: 'webdav',
+        webdavUrl: 'javascript:alert(1)',
+      },
       mockFetch as unknown as typeof fetch,
     )
     await expect(

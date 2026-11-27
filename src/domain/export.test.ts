@@ -132,7 +132,11 @@ describe('export domain', () => {
 
     const ws1Data = JSON.parse(
       await zip.file('data/default.json')!.async('string'),
-    ) as { version: number; notes: Array<{ id: string }>; tag_configs: unknown[] }
+    ) as {
+      version: number
+      notes: Array<{ id: string }>
+      tag_configs: unknown[]
+    }
     expect(ws1Data.version).toBe(2)
     expect(ws1Data.notes[0].id).toBe('note-1')
     expect(ws1Data.tag_configs).toHaveLength(1)

@@ -3,7 +3,8 @@ import { Check, X } from 'lucide-react'
 import { RemoteConflictError } from '../../byos'
 import { validateWorkspaceId } from '../../domain'
 import type { WorkspaceIconKey, WorkspaceMeta } from '../../types'
-import { WORKSPACE_ICONS, WorkspaceIcon } from '../workspaceIcons'
+import { WORKSPACE_ICONS } from '../workspaceIconOptions'
+import { WorkspaceIcon } from '../workspaceIcons'
 import { ConfirmDialog } from './ConfirmDialog'
 
 interface WorkspaceEditModalProps {
@@ -133,7 +134,9 @@ export function WorkspaceEditModal({
         role="dialog"
         aria-modal="true"
         aria-label={
-          mode === 'create' ? '新しいワークスペースを作成' : 'ワークスペースを編集'
+          mode === 'create'
+            ? '新しいワークスペースを作成'
+            : 'ワークスペースを編集'
         }
         className="w-full max-w-md overflow-hidden rounded-2xl border border-[var(--th-border)] bg-[var(--th-bg)] shadow-2xl"
         onClick={(e) => e.stopPropagation()}
@@ -183,7 +186,8 @@ export function WorkspaceEditModal({
 
           <div>
             <label className="mb-1 block text-xs font-medium text-[var(--th-text)]">
-              ワークスペース名 <span className="text-[var(--th-danger)]">*</span>
+              ワークスペース名{' '}
+              <span className="text-[var(--th-danger)]">*</span>
             </label>
             <input
               type="text"

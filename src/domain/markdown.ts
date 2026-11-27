@@ -9,6 +9,7 @@ export function sanitizeMarkdownUrl(rawUrl: string): string {
   if (!trimmed) return ''
 
   // 制御文字・空白を除去した上でスキームの有無を検査する
+  // eslint-disable-next-line no-control-regex
   const normalizedForCheck = trimmed.replace(/[\u0000-\u001f\u007f\s]+/g, '')
   if (
     normalizedForCheck.startsWith('#') ||

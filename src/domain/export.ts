@@ -284,10 +284,7 @@ export async function createRepositoryZipBlob(options: {
       try {
         const blob = await options.loadImageBlob(ws.id, imageId)
         if (!blob) continue
-        zip.file(
-          buildImageFilePath(ws.id, imageId),
-          await blob.arrayBuffer(),
-        )
+        zip.file(buildImageFilePath(ws.id, imageId), await blob.arrayBuffer())
       } catch {
         // 画像取得に失敗した付箋はスキップしてエクスポートを継続する
       }

@@ -51,10 +51,8 @@ describe('WebDavStorageProvider', () => {
 
     const first = await bearerProvider.pull({ filePath: 'data/ws-guide.json' })
     expect(first.revision).toBe('"dav-etag-1"')
-    const firstHeaders = (fetchMock.mock.calls[0]?.[1]?.headers ?? {}) as Record<
-      string,
-      string
-    >
+    const firstHeaders = (fetchMock.mock.calls[0]?.[1]?.headers ??
+      {}) as Record<string, string>
     expect(firstHeaders.Authorization).toBe('Bearer token-xyz')
 
     const second = await bearerProvider.pull({
@@ -66,7 +64,11 @@ describe('WebDavStorageProvider', () => {
   })
 
   it('commitBatch は親ディレクトリ MKCOL（405 スキップ含む）→ 画像 PUT → JSON PUT → DELETE の順で実行する', async () => {
-    const calls: Array<{ method: string; url: string; headers: Record<string, string> }> = []
+    const calls: Array<{
+      method: string
+      url: string
+      headers: Record<string, string>
+    }> = []
     const fetchMock = vi.fn<typeof fetch>(async (input, init) => {
       const url = typeof input === 'string' ? input : input.toString()
       const method = init?.method ?? 'GET'
@@ -78,7 +80,10 @@ describe('WebDavStorageProvider', () => {
       if (method === 'MKCOL') {
         return new Response(null, { status: 201 })
       }
-      return new Response(null, { status: 200, headers: { ETag: '"dav-etag-2"' } })
+      return new Response(null, {
+        status: 200,
+        headers: { ETag: '"dav-etag-2"' },
+      })
     })
 
     const provider = new WebDavStorageProvider(webdavConfig, fetchMock)

@@ -20,7 +20,11 @@ import {
 } from '../repositories'
 import { IndexedDbImageStore, type ImageStore } from '../storage/imageStore'
 import type { SnapshotStore } from '../storage/snapshotStore'
-import type { WorkspaceIconKey, WorkspaceMeta, WorkspacesManifest } from '../types'
+import type {
+  WorkspaceIconKey,
+  WorkspaceMeta,
+  WorkspacesManifest,
+} from '../types'
 
 const LOCAL_WORKSPACES_KEY = 'fragmenta_workspaces_v1'
 const LOCAL_ACTIVE_WORKSPACE_KEY = 'fragmenta_active_workspace_v1'
@@ -39,7 +43,10 @@ function createFallbackWorkspace(): WorkspaceMeta {
 function readLocalWorkspaces(): WorkspaceMeta[] {
   const raw = localStorage.getItem(LOCAL_WORKSPACES_KEY)
   if (!raw) {
-    localStorage.setItem(LOCAL_WORKSPACES_KEY, JSON.stringify(SAMPLE_WORKSPACES))
+    localStorage.setItem(
+      LOCAL_WORKSPACES_KEY,
+      JSON.stringify(SAMPLE_WORKSPACES),
+    )
     return SAMPLE_WORKSPACES
   }
   try {
@@ -58,7 +65,10 @@ function writeLocalWorkspaces(list: WorkspaceMeta[]): void {
   localStorage.setItem(LOCAL_WORKSPACES_KEY, JSON.stringify(list))
 }
 
-function readActiveWorkspaceId(storageKey: string, list: WorkspaceMeta[]): string {
+function readActiveWorkspaceId(
+  storageKey: string,
+  list: WorkspaceMeta[],
+): string {
   const saved = localStorage.getItem(storageKey)
   if (saved && list.some((w) => w.id === saved)) {
     return saved
@@ -122,9 +132,7 @@ export function useWorkspaces({
       const list = readLocalWorkspaces()
       return readActiveWorkspaceId(LOCAL_ACTIVE_WORKSPACE_KEY, list)
     }
-    return (
-      localStorage.getItem(BYOS_ACTIVE_WORKSPACE_KEY) ?? 'default'
-    )
+    return localStorage.getItem(BYOS_ACTIVE_WORKSPACE_KEY) ?? 'default'
   })
   const [isLoadingWorkspaces, setIsLoadingWorkspaces] = useState(
     () => mode === 'remote',
@@ -144,7 +152,9 @@ export function useWorkspaces({
   const selectWorkspace = useCallback(
     (id: string) => {
       const key =
-        mode === 'local' ? LOCAL_ACTIVE_WORKSPACE_KEY : BYOS_ACTIVE_WORKSPACE_KEY
+        mode === 'local'
+          ? LOCAL_ACTIVE_WORKSPACE_KEY
+          : BYOS_ACTIVE_WORKSPACE_KEY
       localStorage.setItem(key, id)
       setActiveWorkspaceId(id)
     },
@@ -155,7 +165,9 @@ export function useWorkspaces({
     if (mode === 'local') {
       const list = readLocalWorkspaces()
       setWorkspaces(list)
-      setActiveWorkspaceId(readActiveWorkspaceId(LOCAL_ACTIVE_WORKSPACE_KEY, list))
+      setActiveWorkspaceId(
+        readActiveWorkspaceId(LOCAL_ACTIVE_WORKSPACE_KEY, list),
+      )
       setWorkspaceError(null)
       setIsLoadingWorkspaces(false)
       return
@@ -348,7 +360,14 @@ export function useWorkspaces({
       })
       return newMeta
     },
-    [workspaces, mode, provider, byosToken, selectWorkspace, commitManifestBatch],
+    [
+      workspaces,
+      mode,
+      provider,
+      byosToken,
+      selectWorkspace,
+      commitManifestBatch,
+    ],
   )
 
   const updateWorkspace = useCallback(
@@ -454,7 +473,10 @@ export function useWorkspaces({
         commitMessage: `chore: ワークスペース「${name}」を更新`,
         onCommitted: async () => {
           if (idChanged) {
-            const oldSnapKey = getByosSnapshotKey(byosConfig, target.syncFilePath)
+            const oldSnapKey = getByosSnapshotKey(
+              byosConfig,
+              target.syncFilePath,
+            )
             const newSnapKey = getByosSnapshotKey(byosConfig, newPath)
             const snap = await snapshotStore.load(oldSnapKey)
             if (snap) {
@@ -480,7 +502,6 @@ export function useWorkspaces({
       byosToken,
       byosConfig,
       snapshotStore,
-      imageStore,
       commitManifestBatch,
     ],
   )

@@ -1,7 +1,9 @@
 # React から SolidJS への UI ランタイム移行
 
 ## 概要
+
 現行の React 19（`vendor-react`: 非圧縮 約 223 kB / gzip 約 69 kB）から SolidJS へ UI ランタイムを移行し、以下の改善を図る。
+
 - **初期バンドルサイズの大幅削減**: ランタイムを gzip 数 kB 台へ圧縮し、初期ロード・パース負荷を下げる。
 - **仮想 DOM オーバーヘッドの排除**: 細粒度リアクティビティ（Signals）により、ノート数増加時の再レンダリング負荷や GC 圧迫を抑える。
 - **Hooks 制約と状態集中の解消**: `useEffect` / `useCallback` / `useMemo` の依存配列管理や stale closure のリスクをなくし、肥大化した [App.tsx](../../src/App.tsx)（1,600行）および [useNotes.ts](../../src/hooks/useNotes.ts)（1,026行）の状態管理を疎結合に整理する。
@@ -9,6 +11,7 @@
 なお、`src/domain/`・`src/repositories/`・`src/byos/`・`src/storage/` の純粋 TypeScript 層は UI 非依存のため変更対象外とする。
 
 ## 移行スコープ・技術方針
+
 - **ビルド・TypeScript 設定**:
   - `@vitejs/plugin-react` を `vite-plugin-solid` へ置き換え、[vite.config.ts](../../vite.config.ts) の `manualChunks` を調整する。
   - [tsconfig.app.json](../../tsconfig.app.json) の `jsxImportSource` を `"solid-js"` に設定する。
@@ -24,11 +27,13 @@
   - `react-markdown`（[MarkdownRenderer.tsx](../../src/components/MarkdownRenderer.tsx)）→ `solid-markdown` または `unified` / `remark-gfm` を用いた自前 HAST レンダラへ置換（`sanitizeMarkdownUrl`、外部リンク `target="_blank" rel="noopener noreferrer"`、`onClick` の `stopPropagation` 挙動を必ず維持する）。
 
 ## 検証・留意事項
+
 - 現行の `vitest` は `environment: 'node'` でドメイン・リポジトリ層のみをテストしており、UI コンポーネントの自動テストが存在しない。
 - 移行後はコンパイル・型チェック通過だけでなく、全画面・全操作のブラウザ実機検証（Masonry 再配置、タグ長押し・右クリック、画像ペースト、モーダル遅延ロード、ErrorBoundary 復旧）を実施する。
 - SolidJS 特有の「Props の分割代入によるリアクティビティ喪失」のサイレントバグを混入させないよう留意する。
 
 ## 他候補を選外とした理由
+
 - **Preact（`preact/compat`）**:
   - バンドルサイズ削減（gzip 約 64 kB 減）を最小工数・低リスクで達成できる点は優秀だが、Hooks の依存配列管理や仮想 DOM ベースの再レンダリング構造といった設計面の課題はそのまま残るため、抜本的な移行先としては選外（サイズ削減のみを急ぐ場合の次点候補）。
 - **Hono JSX（`hono/jsx/dom`）**:

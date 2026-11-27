@@ -190,7 +190,9 @@ export async function handlePkceCallback(
   cleanUrl()
 
   if (!pendingRaw) {
-    throw new Error('PKCE 認証セッションが見つかりません。再度ログインしてください')
+    throw new Error(
+      'PKCE 認証セッションが見つかりません。再度ログインしてください',
+    )
   }
 
   const pending = JSON.parse(pendingRaw) as PendingPkceState

@@ -24,8 +24,7 @@ export const NOTE_COLORS: NoteColorOption[] = [
     id: 'red',
     label: 'レッド',
     cardClass: `${BASE_CARD_CLASS} border-l-[var(--th-note-red)]`,
-    swatchClass:
-      'bg-[var(--th-note-red)] border-[var(--th-note-red-border)]',
+    swatchClass: 'bg-[var(--th-note-red)] border-[var(--th-note-red-border)]',
   },
   {
     id: 'amber',
@@ -45,8 +44,7 @@ export const NOTE_COLORS: NoteColorOption[] = [
     id: 'blue',
     label: 'ブルー',
     cardClass: `${BASE_CARD_CLASS} border-l-[var(--th-note-blue)]`,
-    swatchClass:
-      'bg-[var(--th-note-blue)] border-[var(--th-note-blue-border)]',
+    swatchClass: 'bg-[var(--th-note-blue)] border-[var(--th-note-blue-border)]',
   },
   {
     id: 'purple',
@@ -59,8 +57,7 @@ export const NOTE_COLORS: NoteColorOption[] = [
     id: 'gray',
     label: 'グレー',
     cardClass: `${BASE_CARD_CLASS} border-l-[var(--th-note-gray)]`,
-    swatchClass:
-      'bg-[var(--th-note-gray)] border-[var(--th-note-gray-border)]',
+    swatchClass: 'bg-[var(--th-note-gray)] border-[var(--th-note-gray-border)]',
   },
 ]
 

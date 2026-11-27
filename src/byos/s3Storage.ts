@@ -27,7 +27,10 @@ export class S3StorageProvider implements RemoteStorageProvider {
   private readonly config: ByosConfig
   private readonly fetchFn: typeof fetch
 
-  constructor(config: ByosConfig, fetchFn: typeof fetch = fetch.bind(globalThis)) {
+  constructor(
+    config: ByosConfig,
+    fetchFn: typeof fetch = fetch.bind(globalThis),
+  ) {
     this.config = config
     this.fetchFn = fetchFn
   }
@@ -139,6 +142,7 @@ export class S3StorageProvider implements RemoteStorageProvider {
       if (!hasS3Credentials(this.config)) {
         throw new Error(
           '公開データへのアクセスに失敗しました（バケットの Public Read / CORS 設定、またはエンドポイントが匿名アクセスに対応しているか確認してください）',
+          { cause: err },
         )
       }
       throw err
@@ -221,6 +225,7 @@ export class S3StorageProvider implements RemoteStorageProvider {
       if (!hasS3Credentials(this.config)) {
         throw new Error(
           '公開データへのアクセスに失敗しました（バケットの Public Read / CORS 設定、またはエンドポイントが匿名アクセスに対応しているか確認してください）',
+          { cause: err },
         )
       }
       throw err
@@ -250,7 +255,10 @@ export class S3StorageProvider implements RemoteStorageProvider {
     const reqHeaders: Record<string, string> = {
       'Content-Type': getContentTypeForPath(item.filePath),
     }
-    if (item.action === 'create' && item.filePath.toLowerCase().endsWith('.json')) {
+    if (
+      item.action === 'create' &&
+      item.filePath.toLowerCase().endsWith('.json')
+    ) {
       reqHeaders['If-None-Match'] = '*'
     } else if (item.action === 'update' && item.lastCommitId) {
       reqHeaders['If-Match'] = item.lastCommitId

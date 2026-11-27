@@ -1,5 +1,5 @@
-import { useRef, useState } from'react'
-import { CheckSquare, Menu, Plus, Search, X } from'lucide-react'
+import { useRef, useState } from 'react'
+import { CheckSquare, Menu, Plus, Search, X } from 'lucide-react'
 
 interface TopActionBarProps {
   searchQuery: string
@@ -77,7 +77,9 @@ export function TopActionBar({
             onClick={handleOpenSearch}
             title={isSearchExpanded ? undefined : 'キーワード検索'}
             aria-label={
-              isSearchExpanded ? 'キーワード検索にフォーカス' : 'キーワード検索を開く'
+              isSearchExpanded
+                ? 'キーワード検索にフォーカス'
+                : 'キーワード検索を開く'
             }
             className={`flex h-full w-[30px] shrink-0 items-center justify-center transition-colors ${
               isSearchExpanded
@@ -101,7 +103,7 @@ export function TopActionBar({
                   }
                 }}
                 onKeyDown={(e) => {
-                  if (e.key ==='Escape') {
+                  if (e.key === 'Escape') {
                     handleCloseOrClearSearch()
                   }
                 }}

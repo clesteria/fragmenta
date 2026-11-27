@@ -1,7 +1,7 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from'react'
-import { ArrowUpDown, ChevronDown, ChevronRight, Pin } from'lucide-react'
-import type { LayoutMode, Note, NoteChain, NoteSortBy } from'../../types'
-import { NoteChainUnit } from'./NoteChainUnit'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { ArrowUpDown, ChevronDown, ChevronRight, Pin } from 'lucide-react'
+import type { LayoutMode, Note, NoteChain, NoteSortBy } from '../../types'
+import { NoteChainUnit } from './NoteChainUnit'
 
 interface MasonryGridProps {
   pinnedChains: NoteChain[]
@@ -11,7 +11,7 @@ interface MasonryGridProps {
   normalSortBy: NoteSortBy
   onPinnedSortByChange: (sort: NoteSortBy) => void
   onNormalSortByChange: (sort: NoteSortBy) => void
-  onOpenSortModal: (group:'pinned' |'normal') => void
+  onOpenSortModal: (group: 'pinned' | 'normal') => void
   onNoteClick: (note: Note) => void
   onEditNote?: (note: Note) => void
   onTogglePinNote?: (note: Note) => void
@@ -24,9 +24,9 @@ interface MasonryGridProps {
 }
 
 const SORT_OPTIONS: Array<{ value: NoteSortBy; label: string }> = [
-  { value:'updated_at', label:'更新日時順' },
-  { value:'created_at', label:'作成日時順' },
-  { value:'custom', label:'カスタム順' },
+  { value: 'updated_at', label: '更新日時順' },
+  { value: 'created_at', label: '作成日時順' },
+  { value: 'custom', label: 'カスタム順' },
 ]
 
 function getColumnCount(width: number): number {
@@ -63,7 +63,7 @@ export function MasonryGrid({
   const [isPinnedCollapsed, setIsPinnedCollapsed] = useState(false)
   const [isNormalCollapsed, setIsNormalCollapsed] = useState(false)
 
-  const columnCount = layoutMode ==='single' ? 1 : responsiveColumns
+  const columnCount = layoutMode === 'single' ? 1 : responsiveColumns
   const allChains = useMemo(
     () => [...pinnedChains, ...normalChains],
     [pinnedChains, normalChains],
@@ -91,7 +91,7 @@ export function MasonryGrid({
   // 絞り込みや列数変更時の位置移動・出現をささやかにアニメーションする（FLIP）
   useLayoutEffect(() => {
     const prefersReducedMotion =
-      typeof window !=='undefined' &&
+      typeof window !== 'undefined' &&
       window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
     const nextRects = new Map<string, DOMRect>()
@@ -110,24 +110,24 @@ export function MasonryGrid({
         if (Math.abs(dx) > 1 || Math.abs(dy) > 1) {
           el.animate(
             [
-              { transform:`translate(${dx}px, ${dy}px)` },
-              { transform:'translate(0, 0)' },
+              { transform: `translate(${dx}px, ${dy}px)` },
+              { transform: 'translate(0, 0)' },
             ],
             {
               duration: 220,
-              easing:'cubic-bezier(0.22, 1, 0.36, 1)',
+              easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
             },
           )
         }
       } else {
         el.animate(
           [
-            { opacity: 0, transform:'translateY(6px) scale(0.985)' },
-            { opacity: 1, transform:'translateY(0) scale(1)' },
+            { opacity: 0, transform: 'translateY(6px) scale(0.985)' },
+            { opacity: 1, transform: 'translateY(0) scale(1)' },
           ],
           {
             duration: 200,
-            easing:'ease-out',
+            easing: 'ease-out',
           },
         )
       }
@@ -165,10 +165,10 @@ export function MasonryGrid({
     return (
       <div
         className={`grid gap-3 md:gap-4 ${
-          layoutMode ==='single' ? 'mx-auto max-w-3xl' : ''
+          layoutMode === 'single' ? 'mx-auto max-w-3xl' : ''
         }`}
         style={{
-          gridTemplateColumns:`repeat(${columnCount}, minmax(0, 1fr))`,
+          gridTemplateColumns: `repeat(${columnCount}, minmax(0, 1fr))`,
         }}
       >
         {columns.map((colChains, colIndex) => (
@@ -199,7 +199,7 @@ export function MasonryGrid({
   }
 
   const renderGroupControls = (
-    group:'pinned' |'normal',
+    group: 'pinned' | 'normal',
     sortBy: NoteSortBy,
     onSortChange: (sort: NoteSortBy) => void,
     count: number,
@@ -207,7 +207,7 @@ export function MasonryGrid({
     <div className="flex items-center gap-2">
       <select
         aria-label={
-          group ==='pinned' ? 'ピン留め付箋の並び順' : '通常付箋の並び順'
+          group === 'pinned' ? 'ピン留め付箋の並び順' : '通常付箋の並び順'
         }
         value={sortBy}
         onChange={(e) => onSortChange(e.target.value as NoteSortBy)}
@@ -220,7 +220,7 @@ export function MasonryGrid({
         ))}
       </select>
 
-      {!isReadOnly && sortBy ==='custom' && count > 1 && (
+      {!isReadOnly && sortBy === 'custom' && count > 1 && (
         <button
           type="button"
           onClick={() => onOpenSortModal(group)}
@@ -245,7 +245,7 @@ export function MasonryGrid({
         <section aria-label="ピン留めされた付箋">
           <div
             className={`mb-3 flex flex-wrap items-center justify-between gap-2 ${
-              layoutMode ==='single' ? 'mx-auto max-w-3xl' : ''
+              layoutMode === 'single' ? 'mx-auto max-w-3xl' : ''
             }`}
           >
             <button
@@ -267,7 +267,7 @@ export function MasonryGrid({
             </button>
 
             {renderGroupControls(
-             'pinned',
+              'pinned',
               pinnedSortBy,
               onPinnedSortByChange,
               pinnedChains.length,
@@ -283,14 +283,12 @@ export function MasonryGrid({
         <section
           aria-label="通常の付箋"
           className={
-            hasPinned
-              ? 'border-t border-[var(--th-border)]/80 pt-5'
-              : ''
+            hasPinned ? 'border-t border-[var(--th-border)]/80 pt-5' : ''
           }
         >
           <div
             className={`mb-3 flex flex-wrap items-center justify-between gap-2 ${
-              layoutMode ==='single' ? 'mx-auto max-w-3xl' : ''
+              layoutMode === 'single' ? 'mx-auto max-w-3xl' : ''
             }`}
           >
             {hasPinned ? (
@@ -314,7 +312,7 @@ export function MasonryGrid({
             )}
 
             {renderGroupControls(
-             'normal',
+              'normal',
               normalSortBy,
               onNormalSortByChange,
               normalChains.length,

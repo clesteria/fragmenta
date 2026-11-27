@@ -558,10 +558,7 @@ export class ByosNoteRepository implements NoteRepository {
       updatedAt: new Date().toISOString(),
     })
 
-    await this.cleanupOrphanedLocalImages(
-      previousRecord?.notes ?? [],
-      exported,
-    )
+    await this.cleanupOrphanedLocalImages(previousRecord?.notes ?? [], exported)
   }
 
   /**
@@ -592,33 +589,40 @@ export class ByosNoteRepository implements NoteRepository {
     const now = new Date().toISOString()
     const createdId = crypto.randomUUID()
 
-    const result = await this.applyLocalMutation((currentNotes, currentTags) => {
-      const nextIds = deduplicateIds(input.next_note_ids ?? [])
-      for (const nextId of nextIds) {
-        if (!currentNotes.some((n) => n.id === nextId)) {
-          throw new Error('指定されたリンク先の付箋が存在しません')
+    const result = await this.applyLocalMutation(
+      (currentNotes, currentTags) => {
+        const nextIds = deduplicateIds(input.next_note_ids ?? [])
+        for (const nextId of nextIds) {
+          if (!currentNotes.some((n) => n.id === nextId)) {
+            throw new Error('指定されたリンク先の付箋が存在しません')
+          }
         }
-      }
 
-      const newNote: Note = {
-        id: createdId,
-        user_id: this.userId,
-        next_note_ids: nextIds,
-        content: input.content,
-        color: input.color ?? 'default',
-        is_pinned: input.is_pinned ?? false,
-        sort_order: getNextMinSortOrder(currentNotes, 'sort_order'),
-        ...(input.is_pinned
-          ? { pinned_sort_order: getNextMinSortOrder(currentNotes, 'pinned_sort_order') }
-          : {}),
-        ...(input.image_id ? { image_id: input.image_id } : {}),
-        created_at: now,
-        updated_at: now,
-        tags: buildTagsForNote(input.tagNames, currentTags, this.userId),
-      }
+        const newNote: Note = {
+          id: createdId,
+          user_id: this.userId,
+          next_note_ids: nextIds,
+          content: input.content,
+          color: input.color ?? 'default',
+          is_pinned: input.is_pinned ?? false,
+          sort_order: getNextMinSortOrder(currentNotes, 'sort_order'),
+          ...(input.is_pinned
+            ? {
+                pinned_sort_order: getNextMinSortOrder(
+                  currentNotes,
+                  'pinned_sort_order',
+                ),
+              }
+            : {}),
+          ...(input.image_id ? { image_id: input.image_id } : {}),
+          created_at: now,
+          updated_at: now,
+          tags: buildTagsForNote(input.tagNames, currentTags, this.userId),
+        }
 
-      return [newNote, ...currentNotes]
-    })
+        return [newNote, ...currentNotes]
+      },
+    )
 
     return { result, createdId }
   }
@@ -633,42 +637,49 @@ export class ByosNoteRepository implements NoteRepository {
     const now = new Date().toISOString()
     const createdId = crypto.randomUUID()
 
-    const result = await this.applyLocalMutation((currentNotes, currentTags) => {
-      const parentExists = currentNotes.some((n) => n.id === parentId)
-      if (!parentExists) {
-        throw new Error(`親付箋が見つかりません: ${parentId}`)
-      }
+    const result = await this.applyLocalMutation(
+      (currentNotes, currentTags) => {
+        const parentExists = currentNotes.some((n) => n.id === parentId)
+        if (!parentExists) {
+          throw new Error(`親付箋が見つかりません: ${parentId}`)
+        }
 
-      const nextIds = deduplicateIds(input.next_note_ids ?? [])
-      const newNote: Note = {
-        id: createdId,
-        user_id: this.userId,
-        next_note_ids: nextIds,
-        content: input.content,
-        color: input.color ?? 'default',
-        is_pinned: input.is_pinned ?? false,
-        sort_order: getNextMinSortOrder(currentNotes, 'sort_order'),
-        ...(input.is_pinned
-          ? { pinned_sort_order: getNextMinSortOrder(currentNotes, 'pinned_sort_order') }
-          : {}),
-        ...(input.image_id ? { image_id: input.image_id } : {}),
-        created_at: now,
-        updated_at: now,
-        tags: buildTagsForNote(input.tagNames, currentTags, this.userId),
-      }
+        const nextIds = deduplicateIds(input.next_note_ids ?? [])
+        const newNote: Note = {
+          id: createdId,
+          user_id: this.userId,
+          next_note_ids: nextIds,
+          content: input.content,
+          color: input.color ?? 'default',
+          is_pinned: input.is_pinned ?? false,
+          sort_order: getNextMinSortOrder(currentNotes, 'sort_order'),
+          ...(input.is_pinned
+            ? {
+                pinned_sort_order: getNextMinSortOrder(
+                  currentNotes,
+                  'pinned_sort_order',
+                ),
+              }
+            : {}),
+          ...(input.image_id ? { image_id: input.image_id } : {}),
+          created_at: now,
+          updated_at: now,
+          tags: buildTagsForNote(input.tagNames, currentTags, this.userId),
+        }
 
-      const updatedNotes = currentNotes.map((n) =>
-        n.id === parentId
-          ? {
-              ...n,
-              next_note_ids: deduplicateIds([...n.next_note_ids, createdId]),
-              updated_at: now,
-            }
-          : n,
-      )
+        const updatedNotes = currentNotes.map((n) =>
+          n.id === parentId
+            ? {
+                ...n,
+                next_note_ids: deduplicateIds([...n.next_note_ids, createdId]),
+                updated_at: now,
+              }
+            : n,
+        )
 
-      return [newNote, ...updatedNotes]
-    })
+        return [newNote, ...updatedNotes]
+      },
+    )
 
     return { result, createdId }
   }
@@ -747,7 +758,9 @@ export class ByosNoteRepository implements NoteRepository {
     }
     const created = result.notes.find((n) => n.id === createdId)
     if (!created) {
-      throw new Error(`作成した付箋が見つかりません: ${getNoteSummary(input.content, 20)}`)
+      throw new Error(
+        `作成した付箋が見つかりません: ${getNoteSummary(input.content, 20)}`,
+      )
     }
     return created
   }
@@ -834,7 +847,9 @@ export class ByosNoteRepository implements NoteRepository {
     const now = new Date().toISOString()
     await this.applyLocalMutation((currentNotes) =>
       currentNotes.map((n) =>
-        targetIds.has(n.id) ? { ...n, is_pinned: isPinned, updated_at: now } : n,
+        targetIds.has(n.id)
+          ? { ...n, is_pinned: isPinned, updated_at: now }
+          : n,
       ),
     )
   }
@@ -862,7 +877,9 @@ export class ByosNoteRepository implements NoteRepository {
         if (!patch) return n
         return {
           ...n,
-          ...(patch.sort_order !== undefined ? { sort_order: patch.sort_order } : {}),
+          ...(patch.sort_order !== undefined
+            ? { sort_order: patch.sort_order }
+            : {}),
           ...(patch.pinned_sort_order !== undefined
             ? { pinned_sort_order: patch.pinned_sort_order }
             : {}),

@@ -391,7 +391,9 @@ describe('ByosNoteRepository (ローカル蓄積＋まとめ同期)', () => {
     })
 
     await repo.syncFromRemote(true)
-    await repo.updateNoteOrders([{ id: 'n1', sort_order: 3, pinned_sort_order: 1 }])
+    await repo.updateNoteOrders([
+      { id: 'n1', sort_order: 3, pinned_sort_order: 1 },
+    ])
     const notes = await repo.getAllNotes()
     expect(notes.find((n) => n.id === 'n1')?.sort_order).toBe(3)
     expect(notes.find((n) => n.id === 'n1')?.pinned_sort_order).toBe(1)
@@ -414,15 +416,21 @@ describe('ByosNoteRepository (ローカル蓄積＋まとめ同期)', () => {
     await repo.syncFromRemote(true)
 
     // 未同期のまま追加して削除
-    await imageStore.save('img-unsynced', new Blob(['u'], { type: 'image/webp' }))
-    const temp = await repo.createNote({ content: '一時', image_id: 'img-unsynced' })
+    await imageStore.save(
+      'img-unsynced',
+      new Blob(['u'], { type: 'image/webp' }),
+    )
+    const temp = await repo.createNote({
+      content: '一時',
+      image_id: 'img-unsynced',
+    })
     await repo.updateNote(temp.id, { image_id: null })
     expect(await imageStore.get('img-unsynced')).toBeNull()
 
     await repo.pushPendingChanges()
-    expect(
-      remote.lastCommitActions.some((a) => a.action === 'delete'),
-    ).toBe(false)
+    expect(remote.lastCommitActions.some((a) => a.action === 'delete')).toBe(
+      false,
+    )
 
     // 同期済み画像の追加と後続削除
     await imageStore.save('img-synced', new Blob(['s'], { type: 'image/webp' }))
@@ -442,8 +450,7 @@ describe('ByosNoteRepository (ローカル蓄積＋まとめ同期)', () => {
     expect(
       remote.lastCommitActions.some(
         (a) =>
-          a.action === 'delete' &&
-          a.filePath === 'images/ws-1/img-synced.webp',
+          a.action === 'delete' && a.filePath === 'images/ws-1/img-synced.webp',
       ),
     ).toBe(true)
   })
@@ -532,11 +539,20 @@ describe('ByosNoteRepository (ローカル蓄積＋まとめ同期)', () => {
 
     await repo.syncFromRemote(true)
     await imageStore.save('img-remote', new Blob(['r'], { type: 'image/webp' }))
-    await imageStore.save('img-other-ws', new Blob(['o'], { type: 'image/webp' }))
+    await imageStore.save(
+      'img-other-ws',
+      new Blob(['o'], { type: 'image/webp' }),
+    )
 
     // ローカルで未同期画像を作成して別ノートに添付
-    await imageStore.save('img-local-only', new Blob(['l'], { type: 'image/webp' }))
-    await repo.createNote({ content: 'ローカル新規', image_id: 'img-local-only' })
+    await imageStore.save(
+      'img-local-only',
+      new Blob(['l'], { type: 'image/webp' }),
+    )
+    await repo.createNote({
+      content: 'ローカル新規',
+      image_id: 'img-local-only',
+    })
 
     // 1. discardPendingChanges で破棄すると img-local-only だけ削除され、img-remote / img-other-ws は残る
     await repo.discardPendingChanges()
@@ -545,8 +561,14 @@ describe('ByosNoteRepository (ローカル蓄積＋まとめ同期)', () => {
     expect(await imageStore.get('img-other-ws')).not.toBeNull()
 
     // 2. コンフリクト解決の acceptRemoteSnapshot でも同様に未同期画像が削除される
-    await imageStore.save('img-conflict-local', new Blob(['c'], { type: 'image/webp' }))
-    await repo.createNote({ content: '競合ローカル', image_id: 'img-conflict-local' })
+    await imageStore.save(
+      'img-conflict-local',
+      new Blob(['c'], { type: 'image/webp' }),
+    )
+    await repo.createNote({
+      content: '競合ローカル',
+      image_id: 'img-conflict-local',
+    })
     await repo.acceptRemoteSnapshot(
       [
         {
@@ -611,7 +633,10 @@ describe('ByosNoteRepository (ローカル蓄積＋まとめ同期)', () => {
     })
 
     await repo.syncFromRemote(true)
-    await imageStore.save('img-keep-local', new Blob(['k'], { type: 'image/webp' }))
+    await imageStore.save(
+      'img-keep-local',
+      new Blob(['k'], { type: 'image/webp' }),
+    )
 
     // ローカルでは n1 の画像を削除（n2 の img-keep-local は維持）
     await repo.updateNote('n1', { image_id: null })
@@ -678,13 +703,18 @@ describe('ByosNoteRepository (ローカル蓄積＋まとめ同期)', () => {
     })
 
     await repo.syncFromRemote(true)
-    await imageStore.save('img-byos-undo', new Blob(['b'], { type: 'image/webp' }))
+    await imageStore.save(
+      'img-byos-undo',
+      new Blob(['b'], { type: 'image/webp' }),
+    )
     const created = await repo.createNote({
       content: '画像付き削除対象',
       tagNames: ['重要'],
       image_id: 'img-byos-undo',
     })
-    await repo.saveTagConfigs([{ name: '重要', is_pinned: true, sort_order: 0 }])
+    await repo.saveTagConfigs([
+      { name: '重要', is_pinned: true, sort_order: 0 },
+    ])
 
     const beforeNotes = await repo.getAllNotes()
     const beforeTagConfigs = await repo.getTagConfigs()
@@ -692,7 +722,9 @@ describe('ByosNoteRepository (ローカル蓄積＋まとめ同期)', () => {
     expect(savedBlob).not.toBeNull()
 
     await repo.deleteNote(created.id)
-    expect((await repo.getAllNotes()).map((n) => n.id)).not.toContain(created.id)
+    expect((await repo.getAllNotes()).map((n) => n.id)).not.toContain(
+      created.id,
+    )
     expect(await imageStore.get('img-byos-undo')).toBeNull()
 
     await repo.restoreSnapshot({

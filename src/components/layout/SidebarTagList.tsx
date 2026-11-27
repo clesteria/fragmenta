@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   ArrowDown,
   ArrowUp,
@@ -13,16 +13,16 @@ import {
   PinOff,
   Tag as TagIcon,
   Trash2,
-} from'lucide-react'
-import type { MediaFilter } from'../../domain'
-import type { NoteColor, TagFacet } from'../../types'
-import { NOTE_COLORS } from'../noteColors'
-import { ConfirmDialog } from'../modal/ConfirmDialog'
+} from 'lucide-react'
+import type { MediaFilter } from '../../domain'
+import type { NoteColor, TagFacet } from '../../types'
+import { NOTE_COLORS } from '../noteColors'
+import { ConfirmDialog } from '../modal/ConfirmDialog'
 
 type FilterMenuTarget =
-  | { type:'tag'; tagId: string; label: string }
-  | { type:'media'; mode: MediaFilter; label: string }
-  | { type:'color'; color: NoteColor; label: string }
+  | { type: 'tag'; tagId: string; label: string }
+  | { type: 'media'; mode: MediaFilter; label: string }
+  | { type: 'color'; color: NoteColor; label: string }
 
 interface SidebarTagListProps {
   tagFacets: TagFacet[]
@@ -45,7 +45,7 @@ interface SidebarTagListProps {
   onSelectTag: (tagId: string) => void
   onExcludeTag: (tagId: string) => void
   onPinTags: (tagNames: string[], pinned: boolean) => Promise<void>
-  onMovePinnedTag: (tagName: string, direction:'up' |'down') => Promise<void>
+  onMovePinnedTag: (tagName: string, direction: 'up' | 'down') => Promise<void>
   onDeleteTags: (tagNames: string[]) => Promise<void>
 }
 
@@ -76,9 +76,9 @@ export function SidebarTagList({
   onMovePinnedTag,
   onDeleteTags,
 }: SidebarTagListProps) {
-  const [pendingDeleteTagNames, setPendingDeleteTagNames] = useState<string[] | null>(
-    null,
-  )
+  const [pendingDeleteTagNames, setPendingDeleteTagNames] = useState<
+    string[] | null
+  >(null)
   const [isMutatingTags, setIsMutatingTags] = useState(false)
   const [filterMenu, setFilterMenu] = useState<{
     target: FilterMenuTarget
@@ -111,7 +111,7 @@ export function SidebarTagList({
       }
     }
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key ==='Escape') {
+      if (e.key === 'Escape') {
         setFilterMenu(null)
       }
     }
@@ -162,9 +162,9 @@ export function SidebarTagList({
     if (!filterMenu) return
     const { target } = filterMenu
     setFilterMenu(null)
-    if (target.type ==='tag') {
+    if (target.type === 'tag') {
       onSelectTag(target.tagId)
-    } else if (target.type ==='media') {
+    } else if (target.type === 'media') {
       onToggleMediaFilter(target.mode)
     } else {
       onToggleColorFilter(target.color)
@@ -175,9 +175,9 @@ export function SidebarTagList({
     if (!filterMenu) return
     const { target } = filterMenu
     setFilterMenu(null)
-    if (target.type ==='tag') {
+    if (target.type === 'tag') {
       onExcludeTag(target.tagId)
-    } else if (target.type ==='media') {
+    } else if (target.type === 'media') {
       onExcludeMediaFilter(target.mode)
     } else {
       onExcludeColorFilter(target.color)
@@ -185,7 +185,11 @@ export function SidebarTagList({
   }
 
   const handleConfirmDeleteTags = async () => {
-    if (!pendingDeleteTagNames || pendingDeleteTagNames.length === 0 || isMutatingTags) {
+    if (
+      !pendingDeleteTagNames ||
+      pendingDeleteTagNames.length === 0 ||
+      isMutatingTags
+    ) {
       return
     }
     setIsMutatingTags(true)
@@ -230,8 +234,8 @@ export function SidebarTagList({
             <div className="grid grid-cols-2 gap-1.5">
               {(
                 [
-                  { mode:'with_image', label:'画像あり', Icon: ImageIcon },
-                  { mode:'without_image', label:'画像なし', Icon: ImageOff },
+                  { mode: 'with_image', label: '画像あり', Icon: ImageIcon },
+                  { mode: 'without_image', label: '画像なし', Icon: ImageOff },
                 ] as const
               ).map(({ mode, label, Icon }) => {
                 const isIncluded = mediaFilter === mode
@@ -250,7 +254,7 @@ export function SidebarTagList({
                       onToggleMediaFilter(mode)
                     }}
                     {...createMenuInteractionHandlers(
-                      { type:'media', mode, label },
+                      { type: 'media', mode, label },
                       isDisabled,
                     )}
                     aria-pressed={isIncluded || isExcluded}
@@ -292,13 +296,13 @@ export function SidebarTagList({
                       onToggleColorFilter(c.id)
                     }}
                     {...createMenuInteractionHandlers(
-                      { type:'color', color: c.id, label: c.label },
+                      { type: 'color', color: c.id, label: c.label },
                       isDisabled,
                     )}
                     title={
                       isDisabled
-                        ?`${c.label}（パンくずから解除できます）`
-                        :`${c.label}（クリックで絞り込み / 右クリック・長押しで除外）`
+                        ? `${c.label}（パンくずから解除できます）`
+                        : `${c.label}（クリックで絞り込み / 右クリック・長押しで除外）`
                     }
                     aria-label={`${c.label}で絞り込みまたは除外`}
                     aria-pressed={isIncluded || isExcluded}
@@ -414,7 +418,7 @@ export function SidebarTagList({
                             onSelectTag(tag.id)
                           }}
                           {...createMenuInteractionHandlers({
-                            type:'tag',
+                            type: 'tag',
                             tagId: tag.id,
                             label: tag.name,
                           })}
@@ -442,13 +446,16 @@ export function SidebarTagList({
                                   type="button"
                                   disabled={pinnedIndex <= 0 || isMutatingTags}
                                   onClick={() =>
-                                    void onMovePinnedTag(tag.name,'up')
+                                    void onMovePinnedTag(tag.name, 'up')
                                   }
                                   title="上へ移動"
                                   aria-label={`${tag.name} を上へ移動`}
                                   className="rounded p-1 text-[var(--th-text-muted)] hover:bg-black/8 hover:text-[var(--th-text)] disabled:opacity-30 dark:hover:bg-[var(--th-surface)]/10"
                                 >
-                                  <ArrowUp className="h-3 w-3" aria-hidden="true" />
+                                  <ArrowUp
+                                    className="h-3 w-3"
+                                    aria-hidden="true"
+                                  />
                                 </button>
                                 <button
                                   type="button"
@@ -457,30 +464,40 @@ export function SidebarTagList({
                                     isMutatingTags
                                   }
                                   onClick={() =>
-                                    void onMovePinnedTag(tag.name,'down')
+                                    void onMovePinnedTag(tag.name, 'down')
                                   }
                                   title="下へ移動"
                                   aria-label={`${tag.name} を下へ移動`}
                                   className="rounded p-1 text-[var(--th-text-muted)] hover:bg-black/8 hover:text-[var(--th-text)] disabled:opacity-30 dark:hover:bg-[var(--th-surface)]/10"
                                 >
-                                  <ArrowDown className="h-3 w-3" aria-hidden="true" />
+                                  <ArrowDown
+                                    className="h-3 w-3"
+                                    aria-hidden="true"
+                                  />
                                 </button>
                               </>
                             )}
                             <button
                               type="button"
                               disabled={isMutatingTags}
-                              onClick={() => void onPinTags([tag.name], !isPinned)}
-                              title={isPinned ? 'ピン留めを解除' : 'ピン留めする'}
+                              onClick={() =>
+                                void onPinTags([tag.name], !isPinned)
+                              }
+                              title={
+                                isPinned ? 'ピン留めを解除' : 'ピン留めする'
+                              }
                               aria-label={
                                 isPinned
-                                  ?`${tag.name} のピン留めを解除`
-                                  :`${tag.name} をピン留めする`
+                                  ? `${tag.name} のピン留めを解除`
+                                  : `${tag.name} をピン留めする`
                               }
                               className="rounded p-1 text-[var(--th-text-muted)] hover:bg-black/8 hover:text-[var(--th-text)] disabled:opacity-40 dark:hover:bg-[var(--th-surface)]/10"
                             >
                               {isPinned ? (
-                                <PinOff className="h-3 w-3" aria-hidden="true" />
+                                <PinOff
+                                  className="h-3 w-3"
+                                  aria-hidden="true"
+                                />
                               ) : (
                                 <Pin className="h-3 w-3" aria-hidden="true" />
                               )}
@@ -488,7 +505,9 @@ export function SidebarTagList({
                             <button
                               type="button"
                               disabled={isMutatingTags}
-                              onClick={() => setPendingDeleteTagNames([tag.name])}
+                              onClick={() =>
+                                setPendingDeleteTagNames([tag.name])
+                              }
                               title="このタグを削除"
                               aria-label={`${tag.name} を削除`}
                               className="rounded p-1 text-[var(--th-text-muted)] hover:bg-[var(--th-danger-soft)]0/15 hover:text-[var(--th-danger)] disabled:opacity-40"
@@ -528,7 +547,10 @@ export function SidebarTagList({
             onClick={handleMenuInclude}
             className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs text-[var(--th-text)] hover:bg-[var(--th-accent-soft)]"
           >
-            <Filter className="h-3.5 w-3.5 text-[var(--th-accent)]" aria-hidden="true" />
+            <Filter
+              className="h-3.5 w-3.5 text-[var(--th-accent)]"
+              aria-hidden="true"
+            />
             <span>絞り込む</span>
           </button>
           <button
@@ -547,8 +569,8 @@ export function SidebarTagList({
         <ConfirmDialog
           title={
             pendingDeleteTagNames.length === 1
-              ?`タグ「${pendingDeleteTagNames[0]}」を削除しますか？`
-              :`選択した ${pendingDeleteTagNames.length} 件のタグを削除しますか？`
+              ? `タグ「${pendingDeleteTagNames[0]}」を削除しますか？`
+              : `選択した ${pendingDeleteTagNames.length} 件のタグを削除しますか？`
           }
           description="すべての付箋から対象タグが除去されます（付箋本体は削除されません）。"
           isSubmitting={isMutatingTags}

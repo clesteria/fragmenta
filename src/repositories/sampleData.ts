@@ -123,10 +123,7 @@ export const SAMPLE_NOTES: Note[] = [
     is_pinned: false,
     created_at: '2026-11-13T10:00:00.000Z',
     updated_at: '2026-11-21T10:00:00.000Z',
-    tags: [
-      tagById('tag-link', SAMPLE_TAGS),
-      tagById('tag-edit', SAMPLE_TAGS),
-    ],
+    tags: [tagById('tag-link', SAMPLE_TAGS), tagById('tag-edit', SAMPLE_TAGS)],
   },
   {
     id: 'guide-related',
@@ -153,10 +150,7 @@ export const SAMPLE_NOTES: Note[] = [
     is_pinned: false,
     created_at: '2026-11-14T10:00:00.000Z',
     updated_at: '2026-11-21T12:00:00.000Z',
-    tags: [
-      tagById('tag-media', SAMPLE_TAGS),
-      tagById('tag-edit', SAMPLE_TAGS),
-    ],
+    tags: [tagById('tag-media', SAMPLE_TAGS), tagById('tag-edit', SAMPLE_TAGS)],
   },
   {
     id: 'guide-bulk-sort',

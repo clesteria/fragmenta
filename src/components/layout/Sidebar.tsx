@@ -6,14 +6,14 @@ import {
   RotateCcw,
   Settings,
   X,
-} from'lucide-react'
-import type { StorageMode } from'../../byos'
-import type { RemoteProviderType } from'../../byos'
-import type { MediaFilter } from'../../domain'
-import type { Deck, NoteColor, TagFacet, WorkspaceMeta } from'../../types'
+} from 'lucide-react'
+import type { StorageMode } from '../../byos'
+import type { RemoteProviderType } from '../../byos'
+import type { MediaFilter } from '../../domain'
+import type { Deck, NoteColor, TagFacet, WorkspaceMeta } from '../../types'
 import { SidebarDeckSection } from './SidebarDeckSection'
-import { SidebarTagList } from'./SidebarTagList'
-import { SidebarWorkspaceSection } from'./SidebarWorkspaceSection'
+import { SidebarTagList } from './SidebarTagList'
+import { SidebarWorkspaceSection } from './SidebarWorkspaceSection'
 
 interface SidebarProps {
   decks: Deck[]
@@ -63,7 +63,7 @@ interface SidebarProps {
   onSelectTag: (tagId: string) => void
   onExcludeTag: (tagId: string) => void
   onPinTags: (tagNames: string[], pinned: boolean) => Promise<void>
-  onMovePinnedTag: (tagName: string, direction:'up' |'down') => Promise<void>
+  onMovePinnedTag: (tagName: string, direction: 'up' | 'down') => Promise<void>
   onDeleteTags: (tagNames: string[]) => Promise<void>
   onOpenCreateModal: () => void
   onOpenSettings: () => void
@@ -86,8 +86,8 @@ export function Sidebar({
   isCollapsed,
   isMobileOpen = false,
   storageMode,
-  storageProvider ='gitlab',
-  storageProviderLabel ='外部ストレージ',
+  storageProvider = 'gitlab',
+  storageProviderLabel = '外部ストレージ',
   isAuthenticated,
   isReadOnly,
   isManagingTags,
@@ -236,124 +236,124 @@ export function Sidebar({
           </div>
         )}
 
-      {/* デッキ一覧 */}
-      <SidebarDeckSection
-        decks={decks}
-        includedDeckIds={includedDeckIds}
-        excludedDeckIds={excludedDeckIds}
-        hasActiveFilters={hasActiveFilters}
-        isReadOnly={isReadOnly}
-        onToggleDeck={onToggleDeck}
-        onSelectDeck={onSelectDeck}
-        onExcludeDeck={onExcludeDeck}
-        onSaveCurrentAsDeck={onSaveCurrentAsDeck}
-        onCreateDeck={onCreateDeck}
-        onEditDeck={onEditDeck}
-        onMoveDeckOrder={onMoveDeckOrder}
-        onDeleteDeck={onDeleteDeck}
-        onCloseMobile={onCloseMobile}
-      />
+        {/* デッキ一覧 */}
+        <SidebarDeckSection
+          decks={decks}
+          includedDeckIds={includedDeckIds}
+          excludedDeckIds={excludedDeckIds}
+          hasActiveFilters={hasActiveFilters}
+          isReadOnly={isReadOnly}
+          onToggleDeck={onToggleDeck}
+          onSelectDeck={onSelectDeck}
+          onExcludeDeck={onExcludeDeck}
+          onSaveCurrentAsDeck={onSaveCurrentAsDeck}
+          onCreateDeck={onCreateDeck}
+          onEditDeck={onEditDeck}
+          onMoveDeckOrder={onMoveDeckOrder}
+          onDeleteDeck={onDeleteDeck}
+          onCloseMobile={onCloseMobile}
+        />
 
-      {/* 動的タグリスト */}
-      <SidebarTagList
-        tagFacets={tagFacets}
-        untaggedCount={untaggedCount}
-        untaggedOnly={untaggedOnly}
-        mediaFilter={mediaFilter}
-        excludedMediaFilter={excludedMediaFilter}
-        selectedColors={selectedColors}
-        excludedColors={excludedColors}
-        isReadOnly={isReadOnly}
-        isManagingTags={isManagingTags}
-        selectedManageTagNames={selectedManageTagNames}
-        onToggleManageTags={onToggleManageTags}
-        onToggleManageTagName={onToggleManageTagName}
-        onSelectUntagged={handleSelectUntagged}
-        onToggleMediaFilter={onToggleMediaFilter}
-        onExcludeMediaFilter={onExcludeMediaFilter}
-        onToggleColorFilter={onToggleColorFilter}
-        onExcludeColorFilter={onExcludeColorFilter}
-        onSelectTag={handleSelectTag}
-        onExcludeTag={(tagId) => {
-          onExcludeTag(tagId)
-          onCloseMobile?.()
-        }}
-        onPinTags={onPinTags}
-        onMovePinnedTag={onMovePinnedTag}
-        onDeleteTags={onDeleteTags}
-      />
+        {/* 動的タグリスト */}
+        <SidebarTagList
+          tagFacets={tagFacets}
+          untaggedCount={untaggedCount}
+          untaggedOnly={untaggedOnly}
+          mediaFilter={mediaFilter}
+          excludedMediaFilter={excludedMediaFilter}
+          selectedColors={selectedColors}
+          excludedColors={excludedColors}
+          isReadOnly={isReadOnly}
+          isManagingTags={isManagingTags}
+          selectedManageTagNames={selectedManageTagNames}
+          onToggleManageTags={onToggleManageTags}
+          onToggleManageTagName={onToggleManageTagName}
+          onSelectUntagged={handleSelectUntagged}
+          onToggleMediaFilter={onToggleMediaFilter}
+          onExcludeMediaFilter={onExcludeMediaFilter}
+          onToggleColorFilter={onToggleColorFilter}
+          onExcludeColorFilter={onExcludeColorFilter}
+          onSelectTag={handleSelectTag}
+          onExcludeTag={(tagId) => {
+            onExcludeTag(tagId)
+            onCloseMobile?.()
+          }}
+          onPinTags={onPinTags}
+          onMovePinnedTag={onMovePinnedTag}
+          onDeleteTags={onDeleteTags}
+        />
 
-      {/* フッター領域（保存先状態・同期・設定・認証） */}
-      <div className="space-y-2 border-t border-[var(--th-border)] px-3 py-3">
-        <div className="space-y-1.5">
-          <div className="flex items-center justify-between gap-1 px-1 text-[11px] text-[var(--th-text-muted)]">
-            <span className="truncate">
-              {storageMode ==='local'
-                ? 'このブラウザに保存'
-                : isAuthenticated
-                  ?`${storageProviderLabel}連携（編集可能）`
-                  : storageProvider ==='webdav'
-                    ?`${storageProviderLabel}連携（認証未設定）`
-                    :`${storageProviderLabel}連携（閲覧専用）`}
-            </span>
-            <div className="flex shrink-0 items-center gap-1">
-              {storageMode ==='remote' && (
-                <>
-                  {isAuthenticated && hasPendingChanges && (
+        {/* フッター領域（保存先状態・同期・設定・認証） */}
+        <div className="space-y-2 border-t border-[var(--th-border)] px-3 py-3">
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between gap-1 px-1 text-[11px] text-[var(--th-text-muted)]">
+              <span className="truncate">
+                {storageMode === 'local'
+                  ? 'このブラウザに保存'
+                  : isAuthenticated
+                    ? `${storageProviderLabel}連携（編集可能）`
+                    : storageProvider === 'webdav'
+                      ? `${storageProviderLabel}連携（認証未設定）`
+                      : `${storageProviderLabel}連携（閲覧専用）`}
+              </span>
+              <div className="flex shrink-0 items-center gap-1">
+                {storageMode === 'remote' && (
+                  <>
+                    {isAuthenticated && hasPendingChanges && (
+                      <button
+                        type="button"
+                        disabled={isSyncing}
+                        onClick={onDiscardPendingChanges}
+                        title="未同期の変更を破棄"
+                        aria-label="未同期の変更を破棄"
+                        className="rounded p-1 text-[var(--th-text-muted)] transition-colors hover:bg-[var(--th-danger-soft)] hover:text-[var(--th-danger)] disabled:opacity-45"
+                      >
+                        <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                    )}
                     <button
                       type="button"
                       disabled={isSyncing}
-                      onClick={onDiscardPendingChanges}
-                      title="未同期の変更を破棄"
-                      aria-label="未同期の変更を破棄"
-                      className="rounded p-1 text-[var(--th-text-muted)] transition-colors hover:bg-[var(--th-danger-soft)] hover:text-[var(--th-danger)] disabled:opacity-45"
+                      onClick={onSyncNow}
+                      title={
+                        isAuthenticated && hasPendingChanges
+                          ? `未同期の変更を ${storageProviderLabel} へ保存`
+                          : '最新の状態に更新'
+                      }
+                      aria-label={
+                        isAuthenticated && hasPendingChanges
+                          ? `未同期の変更を ${storageProviderLabel} へ保存`
+                          : '最新の状態に更新'
+                      }
+                      className={`rounded p-1 transition-colors disabled:opacity-45 ${
+                        isAuthenticated && hasPendingChanges
+                          ? 'bg-[var(--th-warning)] text-[var(--th-on-warning)] shadow-xs hover:opacity-90'
+                          : 'hover:bg-black/6 dark:hover:bg-[var(--th-surface)]/10'
+                      }`}
                     >
-                      <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                      <RefreshCw
+                        className={`h-3.5 w-3.5 ${isSyncing ? 'animate-spin' : ''}`}
+                        aria-hidden="true"
+                      />
                     </button>
-                  )}
-                  <button
-                    type="button"
-                    disabled={isSyncing}
-                    onClick={onSyncNow}
-                    title={
-                      isAuthenticated && hasPendingChanges
-                        ?`未同期の変更を ${storageProviderLabel} へ保存`
-                        : '最新の状態に更新'
-                    }
-                    aria-label={
-                      isAuthenticated && hasPendingChanges
-                        ?`未同期の変更を ${storageProviderLabel} へ保存`
-                        : '最新の状態に更新'
-                    }
-                    className={`rounded p-1 transition-colors disabled:opacity-45 ${
-                      isAuthenticated && hasPendingChanges
-                        ? 'bg-[var(--th-warning)] text-[var(--th-on-warning)] shadow-xs hover:opacity-90'
-                        : 'hover:bg-black/6 dark:hover:bg-[var(--th-surface)]/10'
-                    }`}
-                  >
-                    <RefreshCw
-                      className={`h-3.5 w-3.5 ${isSyncing ? 'animate-spin' : ''}`}
-                      aria-hidden="true"
-                    />
-                  </button>
-                </>
-              )}
-              <button
-                type="button"
-                onClick={() => {
-                  onOpenSettings()
-                  onCloseMobile?.()
-                }}
-                title="設定"
-                aria-label="設定"
-                className="rounded p-1 hover:bg-black/6 dark:hover:bg-[var(--th-surface)]/10"
-              >
-                <Settings className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
+                  </>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    onOpenSettings()
+                    onCloseMobile?.()
+                  }}
+                  title="設定"
+                  aria-label="設定"
+                  className="rounded p-1 hover:bg-black/6 dark:hover:bg-[var(--th-surface)]/10"
+                >
+                  <Settings className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              </div>
             </div>
           </div>
         </div>
-      </div>
       </aside>
     </>
   )

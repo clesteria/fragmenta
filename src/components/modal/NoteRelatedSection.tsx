@@ -1,7 +1,7 @@
-import { Pin, Sparkles } from'lucide-react'
-import type { Note, RelatedNote } from'../../types'
-import { MarkdownRenderer } from'../MarkdownRenderer'
-import { getNoteColorClass } from'../noteColors'
+import { Pin, Sparkles } from 'lucide-react'
+import type { Note, RelatedNote } from '../../types'
+import { MarkdownRenderer } from '../MarkdownRenderer'
+import { getNoteColorClass } from '../noteColors'
 
 interface NoteRelatedSectionProps {
   relatedNotes: RelatedNote[]
@@ -21,7 +21,10 @@ export function NoteRelatedSection({
         className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-black/45 px-3 py-1 text-xs font-semibold text-white/90 backdrop-blur-xs"
         onClick={(e) => e.stopPropagation()}
       >
-        <Sparkles className="h-3.5 w-3.5 text-[var(--th-warning)]" aria-hidden="true" />
+        <Sparkles
+          className="h-3.5 w-3.5 text-[var(--th-warning)]"
+          aria-hidden="true"
+        />
         <span>関連する付箋（{relatedNotes.length}件）</span>
       </div>
 

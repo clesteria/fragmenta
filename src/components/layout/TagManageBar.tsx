@@ -1,6 +1,6 @@
-import { useState } from'react'
-import { CheckSquare, Pin, PinOff, Trash2, X } from'lucide-react'
-import { ConfirmDialog } from'../modal/ConfirmDialog'
+import { useState } from 'react'
+import { CheckSquare, Pin, PinOff, Trash2, X } from 'lucide-react'
+import { ConfirmDialog } from '../modal/ConfirmDialog'
 
 interface TagManageBarProps {
   selectedCount: number
@@ -118,8 +118,8 @@ export function TagManageBar({
         <ConfirmDialog
           title={
             selectedCount === 1
-              ?`タグ「${selectedTagNames[0]}」を削除しますか？`
-              :`選択した ${selectedCount} 件のタグを削除しますか？`
+              ? `タグ「${selectedTagNames[0]}」を削除しますか？`
+              : `選択した ${selectedCount} 件のタグを削除しますか？`
           }
           description="すべての付箋から対象タグが除去されます（付箋本体は削除されません）。"
           isSubmitting={isSubmitting}

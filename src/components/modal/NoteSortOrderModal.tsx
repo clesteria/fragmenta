@@ -91,9 +91,7 @@ export function NoteSortOrderModal({
       >
         <div className="flex items-center justify-between gap-2 border-b border-[var(--th-border)] px-5 py-3.5">
           <div className="min-w-0">
-            <h2 className="text-sm font-bold text-[var(--th-text)]">
-              {title}
-            </h2>
+            <h2 className="text-sm font-bold text-[var(--th-text)]">{title}</h2>
             <p className="mt-0.5 text-[11px] text-[var(--th-text-muted)]">
               ドラッグまたは上下ボタンで表示順を変更できます
             </p>

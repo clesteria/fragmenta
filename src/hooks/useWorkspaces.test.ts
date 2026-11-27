@@ -33,18 +33,24 @@ const byosConfig: ByosConfig = {
 describe('collectPendingWorkspaceIds', () => {
   it('remote モード時に hasPendingChanges=true のワークスペース ID を横断収集する', async () => {
     const store = new InMemorySnapshotStore()
-    await store.save('gitlab:https://gitlab.com:user/repo:main:data/default.json', {
-      notes: [],
-      revision: 'rev-1',
-      updatedAt: '2026-01-01T00:00:00.000Z',
-      hasPendingChanges: false,
-    })
-    await store.save('gitlab:https://gitlab.com:user/repo:main:data/ws-2.json', {
-      notes: [],
-      revision: 'rev-1',
-      updatedAt: '2026-01-01T00:00:00.000Z',
-      hasPendingChanges: true,
-    })
+    await store.save(
+      'gitlab:https://gitlab.com:user/repo:main:data/default.json',
+      {
+        notes: [],
+        revision: 'rev-1',
+        updatedAt: '2026-01-01T00:00:00.000Z',
+        hasPendingChanges: false,
+      },
+    )
+    await store.save(
+      'gitlab:https://gitlab.com:user/repo:main:data/ws-2.json',
+      {
+        notes: [],
+        revision: 'rev-1',
+        updatedAt: '2026-01-01T00:00:00.000Z',
+        hasPendingChanges: true,
+      },
+    )
 
     const pending = await collectPendingWorkspaceIds(
       workspaces,

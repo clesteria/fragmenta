@@ -6,31 +6,23 @@ import {
   useMemo,
   useRef,
   useState,
-} from'react'
-import { AlertTriangle, LayoutGrid, Rows3, X } from'lucide-react'
-import {
-  createAuthClient,
-  createRemoteStorageProvider,
-  getByosSnapshotKey,
-  getStorageProviderMeta,
-  loadByosConfig,
-  saveByosConfig,
-  type ByosConfig,
-  type OAuthToken,
-} from'./byos'
-import { BulkActionBar } from'./components/layout/BulkActionBar'
-import { FilterBreadcrumbBar } from'./components/layout/FilterBreadcrumbBar'
+} from 'react'
+import { AlertTriangle, LayoutGrid, Rows3, X } from 'lucide-react'
+import { createRemoteStorageProvider, getByosSnapshotKey } from './byos'
+import { BulkActionBar } from './components/layout/BulkActionBar'
+import { FilterBreadcrumbBar } from './components/layout/FilterBreadcrumbBar'
 import {
   ModalLoadingFallback,
   NotesLoadingSkeleton,
-  shouldShowNotesLoading,
-} from'./components/layout/LoadingStates'
-import { Sidebar } from'./components/layout/Sidebar'
-import { TagManageBar } from'./components/layout/TagManageBar'
-import { TopActionBar } from'./components/layout/TopActionBar'
-import { UndoToast } from'./components/layout/UndoToast'
-import { MasonryGrid } from'./components/masonry/MasonryGrid'
-import { ConfirmDialog } from'./components/modal/ConfirmDialog'
+} from './components/layout/LoadingStates'
+import { shouldShowNotesLoading } from './components/layout/loadingStateUtils'
+import { Sidebar } from './components/layout/Sidebar'
+import { TagManageBar } from './components/layout/TagManageBar'
+import { TopActionBar } from './components/layout/TopActionBar'
+import { UndoToast } from './components/layout/UndoToast'
+import { MasonryGrid } from './components/masonry/MasonryGrid'
+import { ConfirmDialog } from './components/modal/ConfirmDialog'
+import { RemoteMigrationModal } from './components/modal/RemoteMigrationModal'
 
 const ImageLightboxModal = lazy(() =>
   import('./components/modal/ImageLightboxModal').then((m) => ({
@@ -72,21 +64,22 @@ import {
   createRepositoryZipBlob,
   toExportedNotes,
   type ImportedData,
-} from'./domain'
+} from './domain'
 import {
   collectPendingWorkspaceIds,
+  useByosAuth,
   useNotes,
   useTheme,
   useWorkspaces,
-} from'./hooks'
+} from './hooks'
 import {
   ByosNoteRepository,
   LocalNoteRepository,
   getLocalWorkspaceStorageKeys,
-} from'./repositories'
-import { IndexedDbImageStore } from'./storage/imageStore'
-import { IndexedDbSnapshotStore } from'./storage/snapshotStore'
-import type { LayoutMode, Note, NoteSortBy, Tag } from'./types'
+} from './repositories'
+import { IndexedDbImageStore } from './storage/imageStore'
+import { IndexedDbSnapshotStore } from './storage/snapshotStore'
+import type { LayoutMode, Note, NoteSortBy, Tag } from './types'
 
 function triggerDownload(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob)
@@ -100,13 +93,13 @@ function triggerDownload(blob: Blob, filename: string): void {
 }
 
 function getDateStamp(): string {
-  return new Date().toISOString().slice(0, 10).replace(/-/g,'')
+  return new Date().toISOString().slice(0, 10).replace(/-/g, '')
 }
 
 type ModalState =
-  | { mode:'create'; parentNote?: Note }
-  | { mode:'edit'; noteId: string }
-  | { mode:'focus'; noteId: string }
+  | { mode: 'create'; parentNote?: Note }
+  | { mode: 'edit'; noteId: string }
+  | { mode: 'focus'; noteId: string }
   | null
 
 const POLLING_INTERVAL_MS = 30_000
@@ -117,119 +110,60 @@ interface SortPrefs {
 }
 
 function isNoteSortBy(value: unknown): value is NoteSortBy {
-  return value ==='updated_at' || value ==='created_at' || value ==='custom'
+  return value === 'updated_at' || value === 'created_at' || value === 'custom'
 }
 
 function loadSortPrefs(scopeKey: string): SortPrefs {
   try {
     const raw = localStorage.getItem(`fragmenta_sort_prefs_${scopeKey}_v1`)
-    if (!raw) return { pinned:'updated_at', normal:'updated_at' }
+    if (!raw) return { pinned: 'updated_at', normal: 'updated_at' }
     const parsed = JSON.parse(raw) as Partial<SortPrefs>
     return {
       pinned: isNoteSortBy(parsed.pinned) ? parsed.pinned : 'updated_at',
       normal: isNoteSortBy(parsed.normal) ? parsed.normal : 'updated_at',
     }
   } catch {
-    return { pinned:'updated_at', normal:'updated_at' }
+    return { pinned: 'updated_at', normal: 'updated_at' }
   }
 }
 
 export function App() {
-  const [byosConfig, setByosConfig] = useState<ByosConfig>(() =>
-    loadByosConfig(),
-  )
-  const providerMeta = useMemo(
-    () => getStorageProviderMeta(byosConfig.provider),
-    [byosConfig.provider],
-  )
-  const authClient = useMemo(
-    () => createAuthClient(byosConfig.provider),
-    [byosConfig.provider],
-  )
-  const [authToken, setAuthToken] = useState<OAuthToken | null>(() =>
-    createAuthClient(loadByosConfig().provider).loadSession(),
-  )
-  const [authError, setAuthError] = useState<string | null>(null)
-  const [dismissedError, setDismissedError] = useState<string | null>(null)
-  const [isByosSettingsOpen, setIsByosSettingsOpen] = useState(false)
-  const [pendingRemoteMigration, setPendingRemoteMigration] = useState<{
-    config: ByosConfig
-    token: string
-    remoteExists: boolean
-    confirmingOverwrite: boolean
-  } | null>(null)
-  const [isMigratingRemote, setIsMigratingRemote] = useState(false)
-
-  const authTokenRef = useRef<OAuthToken | null>(authToken)
-  authTokenRef.current = authToken
-
-  // OAuth 2.0 PKCE 等の認証リダイレクトコールバック処理
-  useEffect(() => {
-    let active = true
-    const processCallback = async () => {
-      try {
-        const token = await authClient.completeRedirectCallback(byosConfig)
-        if (active && token) {
-          setAuthToken(token)
-          setAuthError(null)
-          const latestConfig = loadByosConfig()
-          if (latestConfig.mode === 'remote') {
-            const snapKey = getByosSnapshotKey(latestConfig, 'data/default.json')
-            const existingSnap = await snapshotStore.load(snapKey)
-            if (!existingSnap) {
-              const provider = createRemoteStorageProvider(latestConfig)
-              const { checkRemoteManifestExists } = await import(
-                './byos/remoteMigration'
-              )
-              const { exists } = await checkRemoteManifestExists(
-                provider,
-                token.access_token,
-              )
-              if (active) {
-                setPendingRemoteMigration({
-                  config: latestConfig,
-                  token: token.access_token,
-                  remoteExists: exists,
-                  confirmingOverwrite: false,
-                })
-              }
-            }
-          }
-        }
-      } catch (e) {
-        if (active) {
-          setAuthError(
-            e instanceof Error ? e.message : 'OAuth 認証に失敗しました',
-          )
-        }
-      }
-    }
-    void processCallback()
-    return () => {
-      active = false
-    }
-    // 初回マウント時の URL コールバックのみ処理する
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-
-  const getValidToken = useCallback(async (): Promise<string | null> => {
-    const resolved = await authClient.resolveValidToken(
-      byosConfig,
-      authTokenRef.current,
-    )
-    if (resolved.cleared) {
-      setAuthToken(null)
-    } else if (
-      resolved.updatedSession &&
-      resolved.updatedSession !== authTokenRef.current
-    ) {
-      setAuthToken(resolved.updatedSession)
-    }
-    return resolved.token
-  }, [authClient, byosConfig])
-
   const snapshotStore = useMemo(() => new IndexedDbSnapshotStore(), [])
   const imageStore = useMemo(() => new IndexedDbImageStore(), [])
+  const [dismissedError, setDismissedError] = useState<string | null>(null)
+  const [isByosSettingsOpen, setIsByosSettingsOpen] = useState(false)
+  const [modalState, setModalState] = useState<ModalState>(null)
+
+  const handleRequireSettings = useCallback(() => {
+    setIsByosSettingsOpen(true)
+  }, [])
+
+  const handleSessionChanged = useCallback(() => {
+    setModalState(null)
+  }, [])
+
+  const {
+    byosConfig,
+    providerMeta,
+    authToken,
+    authError,
+    setAuthError,
+    pendingRemoteMigration,
+    setPendingRemoteMigration,
+    isMigratingRemote,
+    getValidToken,
+    executeMigrationUploadLocal,
+    executeMigrationUseRemote,
+    handleSaveByosConfig,
+    handleLogin,
+    handleLogout,
+    switchToLocalMode,
+  } = useByosAuth({
+    snapshotStore,
+    imageStore,
+    onRequireSettings: handleRequireSettings,
+    onSessionChanged: handleSessionChanged,
+  })
 
   const {
     workspaces,
@@ -274,7 +208,7 @@ export function App() {
         const parsed = JSON.parse(rawWs) as Array<{ id?: unknown }>
         if (Array.isArray(parsed)) {
           for (const ws of parsed) {
-            if (typeof ws?.id !=='string') continue
+            if (typeof ws?.id !== 'string') continue
             const rawNotes = localStorage.getItem(
               getLocalWorkspaceStorageKeys(ws.id).notesKey,
             )
@@ -284,7 +218,7 @@ export function App() {
             }>
             if (Array.isArray(localNotes)) {
               for (const n of localNotes) {
-                if (typeof n?.image_id ==='string' && n.image_id) {
+                if (typeof n?.image_id === 'string' && n.image_id) {
                   protectedIds.add(n.image_id)
                 }
               }
@@ -319,9 +253,12 @@ export function App() {
   }, [snapshotStore])
 
   const repository = useMemo(() => {
-    if (byosConfig.mode ==='remote') {
+    if (byosConfig.mode === 'remote') {
       return new ByosNoteRepository({
-        snapshotKey: getByosSnapshotKey(byosConfig, activeWorkspace.syncFilePath),
+        snapshotKey: getByosSnapshotKey(
+          byosConfig,
+          activeWorkspace.syncFilePath,
+        ),
         snapshotStore,
         remoteProvider: createRemoteStorageProvider(byosConfig),
         getToken: getValidToken,
@@ -343,9 +280,9 @@ export function App() {
   ])
 
   const sortScopeKey =
-    byosConfig.mode ==='remote'
-      ?`byos_${activeWorkspace.syncFilePath}`
-      :`local_${activeWorkspace.id}`
+    byosConfig.mode === 'remote'
+      ? `byos_${activeWorkspace.syncFilePath}`
+      : `local_${activeWorkspace.id}`
   const [sortPrefs, setSortPrefs] = useState<SortPrefs>(() =>
     loadSortPrefs(sortScopeKey),
   )
@@ -359,7 +296,7 @@ export function App() {
       const next = { ...prev, ...patch }
       try {
         localStorage.setItem(
-        `fragmenta_sort_prefs_${sortScopeKey}_v1`,
+          `fragmenta_sort_prefs_${sortScopeKey}_v1`,
           JSON.stringify(next),
         )
       } catch {
@@ -463,26 +400,24 @@ export function App() {
     remoteRevision: string | null
   } | null>(null)
   const [deckModalState, setDeckModalState] = useState<
-    | { mode: 'create' }
-    | { mode: 'edit'; deckId: string }
-    | null
+    { mode: 'create' } | { mode: 'edit'; deckId: string } | null
   >(null)
 
   const isAuthenticated = authToken !== null
-  const isReadOnly = byosConfig.mode ==='remote' && !isAuthenticated
+  const isReadOnly = byosConfig.mode === 'remote' && !isAuthenticated
 
   const [storedPendingWorkspaceIds, setStoredPendingWorkspaceIds] = useState<
     string[]
   >([])
 
   useEffect(() => {
-    const appTitle = import.meta.env.VITE_APP_TITLE ||'fragmenta'
+    const appTitle = import.meta.env.VITE_APP_TITLE || 'fragmenta'
     const workspaceName = activeWorkspace?.name?.trim()
-    document.title = workspaceName ?`${workspaceName} | ${appTitle}` : appTitle
+    document.title = workspaceName ? `${workspaceName} | ${appTitle}` : appTitle
   }, [activeWorkspace?.name])
 
   useEffect(() => {
-    if (byosConfig.mode !=='remote') {
+    if (byosConfig.mode !== 'remote') {
       setStoredPendingWorkspaceIds([])
       return
     }
@@ -507,7 +442,7 @@ export function App() {
   ])
 
   const pendingWorkspaceIds = useMemo(() => {
-    if (byosConfig.mode !=='remote') return []
+    if (byosConfig.mode !== 'remote') return []
     const set = new Set(storedPendingWorkspaceIds)
     if (hasPendingChanges) {
       set.add(activeWorkspaceId)
@@ -522,9 +457,8 @@ export function App() {
     activeWorkspaceId,
   ])
 
-  const [modalState, setModalState] = useState<ModalState>(null)
   const [sortModalGroup, setSortModalGroup] = useState<
-   'pinned' |'normal' | null
+    'pinned' | 'normal' | null
   >(null)
   const [lightboxImageId, setLightboxImageId] = useState<string | null>(null)
   const [isWorkspaceModalOpen, setIsWorkspaceModalOpen] = useState(false)
@@ -532,15 +466,17 @@ export function App() {
   const [isSelectionMode, setIsSelectionMode] = useState(false)
   const [selectedNoteIds, setSelectedNoteIds] = useState<string[]>([])
   const [isManagingTags, setIsManagingTags] = useState(false)
-  const [selectedManageTagNames, setSelectedManageTagNames] = useState<string[]>([])
+  const [selectedManageTagNames, setSelectedManageTagNames] = useState<
+    string[]
+  >([])
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false)
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false)
   const [layoutMode, setLayoutMode] = useState<LayoutMode>(() => {
     try {
       const saved = localStorage.getItem('fragmenta_layout_v1')
-      return saved ==='single' ? 'single' : 'masonry'
+      return saved === 'single' ? 'single' : 'masonry'
     } catch {
-      return'masonry'
+      return 'masonry'
     }
   })
 
@@ -576,8 +512,8 @@ export function App() {
   useEffect(() => {
     if (!isByos || hasPendingChanges || isAnyModalOpen) return
     const timer = window.setInterval(() => {
-      if (document.visibilityState !=='visible') return
-      if (typeof navigator !=='undefined' && !navigator.onLine) return
+      if (document.visibilityState !== 'visible') return
+      if (typeof navigator !== 'undefined' && !navigator.onLine) return
       void syncFromRemote(false, { silent: true })
     }, POLLING_INTERVAL_MS)
     return () => window.clearInterval(timer)
@@ -588,7 +524,7 @@ export function App() {
     if (!isByos || !hasPendingChanges) return
     const handleBeforeUnload = (e: BeforeUnloadEvent) => {
       e.preventDefault()
-      e.returnValue =''
+      e.returnValue = ''
     }
     window.addEventListener('beforeunload', handleBeforeUnload)
     return () => window.removeEventListener('beforeunload', handleBeforeUnload)
@@ -600,7 +536,7 @@ export function App() {
     if (isAuthenticated && hasPendingChanges) {
       try {
         const result = await pushPendingChanges()
-        if (result.status ==='conflict') {
+        if (result.status === 'conflict') {
           setSyncConflict({
             remoteNotes: result.remoteNotes,
             remoteTags: result.remoteTags,
@@ -629,7 +565,7 @@ export function App() {
     setSyncConflict(null)
     try {
       const result = await pushPendingChanges({ forceOverwrite: true })
-      if (result.status ==='conflict') {
+      if (result.status === 'conflict') {
         setSyncConflict({
           remoteNotes: result.remoteNotes,
           remoteTags: result.remoteTags,
@@ -658,16 +594,16 @@ export function App() {
       decks,
       getImageBlob,
     })
-    const blob = new Blob([json], { type:'application/json;charset=utf-8' })
+    const blob = new Blob([json], { type: 'application/json;charset=utf-8' })
     triggerDownload(
       blob,
-    `fragmenta-${activeWorkspace.id}-${getDateStamp()}.json`,
+      `fragmenta-${activeWorkspace.id}-${getDateStamp()}.json`,
     )
   }
 
   const handleExportRepositoryZip = async () => {
     const createRepoForWorkspace = (ws: (typeof workspaces)[number]) =>
-      byosConfig.mode ==='remote'
+      byosConfig.mode === 'remote'
         ? new ByosNoteRepository({
             snapshotKey: getByosSnapshotKey(byosConfig, ws.syncFilePath),
             snapshotStore,
@@ -710,7 +646,7 @@ export function App() {
         return createRepoForWorkspace(ws).getImageBlob(imageId)
       },
     })
-    triggerDownload(blob,`fragmenta-backup-${getDateStamp()}.zip`)
+    triggerDownload(blob, `fragmenta-backup-${getDateStamp()}.zip`)
   }
 
   const handleImportData = async (
@@ -723,9 +659,8 @@ export function App() {
         throw new Error('外部データストアへの反映には認証が必要です')
       }
       const provider = createRemoteStorageProvider(byosConfig)
-      const { pushWorkspaceBundlesToRemote } = await import(
-        './byos/remoteMigration'
-      )
+      const { pushWorkspaceBundlesToRemote } =
+        await import('./byos/remoteMigration')
       const bundles =
         data.kind === 'workspace' ? [data.workspace] : data.workspaces
       const { activeWorkspaceId: nextActiveId } =
@@ -749,18 +684,15 @@ export function App() {
       return
     }
 
-    const LOCAL_WORKSPACES_KEY ='fragmenta_workspaces_v1'
-    const LOCAL_ACTIVE_WORKSPACE_KEY ='fragmenta_active_workspace_v1'
-    const wasByos = byosConfig.mode ==='remote'
+    const LOCAL_WORKSPACES_KEY = 'fragmenta_workspaces_v1'
+    const LOCAL_ACTIVE_WORKSPACE_KEY = 'fragmenta_active_workspace_v1'
+    const wasByos = byosConfig.mode === 'remote'
 
     if (wasByos) {
-      authClient.clearSession()
-      setAuthToken(null)
-      const localConfig = saveByosConfig({ ...byosConfig, mode:'local' })
-      setByosConfig(localConfig)
+      switchToLocalMode()
     }
 
-    if (data.kind ==='workspace') {
+    if (data.kind === 'workspace') {
       let existingList: typeof workspaces = []
       try {
         const raw = localStorage.getItem(LOCAL_WORKSPACES_KEY)
@@ -832,141 +764,40 @@ export function App() {
     }
   }
 
-  const startMigrationCheck = async (nextConfig: ByosConfig, token: string) => {
-    try {
-      const provider = createRemoteStorageProvider(nextConfig)
-      const { checkRemoteManifestExists } = await import(
-        './byos/remoteMigration'
-      )
-      const { exists } = await checkRemoteManifestExists(provider, token)
-      setPendingRemoteMigration({
-        config: nextConfig,
-        token,
-        remoteExists: exists,
-        confirmingOverwrite: false,
-      })
-    } catch (e) {
-      setAuthError(
-        e instanceof Error
-          ? e.message
-          : '外部データストアの状態確認に失敗しました',
-      )
-    }
-  }
-
   const handleMigrationUploadLocal = async () => {
-    if (!pendingRemoteMigration || isMigratingRemote) return
-    setIsMigratingRemote(true)
-    setAuthError(null)
-    try {
-      const {
-        collectLocalWorkspaceBundles,
-        pushWorkspaceBundlesToRemote,
-      } = await import('./byos/remoteMigration')
-      const bundles = await collectLocalWorkspaceBundles(imageStore)
-      const provider = createRemoteStorageProvider(pendingRemoteMigration.config)
-      const { activeWorkspaceId: nextActiveId } =
-        await pushWorkspaceBundlesToRemote({
-          provider,
-          token: pendingRemoteMigration.token,
-          config: pendingRemoteMigration.config,
-          snapshotStore,
-          imageStore,
-          bundles,
-          mode: 'replace_all',
-          commitMessage: 'fragmenta: initial migration from local storage',
-        })
+    await executeMigrationUploadLocal(async (nextActiveId) => {
       selectWorkspace(nextActiveId)
-      setPendingRemoteMigration(null)
       await reloadWorkspaces()
       await reload()
-    } catch (e) {
-      setAuthError(
-        e instanceof Error
-          ? e.message
-          : 'ローカルデータの外部保存に失敗しました',
-      )
-      setPendingRemoteMigration(null)
-    } finally {
-      setIsMigratingRemote(false)
-    }
+    })
   }
 
   const handleMigrationUseRemote = async () => {
-    setPendingRemoteMigration(null)
-    await reloadWorkspaces()
-    await reload()
-  }
-
-  const handleSaveByosConfig = (nextConfig: ByosConfig) => {
-    const prevKey = getByosSnapshotKey(byosConfig, '')
-    const nextKey = getByosSnapshotKey(nextConfig, '')
-    const shouldCheckMigration =
-      nextConfig.mode === 'remote' &&
-      (byosConfig.mode !== 'remote' || prevKey !== nextKey)
-
-    const saved = saveByosConfig(nextConfig)
-    setByosConfig(saved)
-    const session = createAuthClient(saved.provider).loadSession()
-    setAuthToken(session)
-    setModalState(null)
-
-    if (shouldCheckMigration && session?.access_token) {
-      void startMigrationCheck(saved, session.access_token)
-    }
-  }
-
-  const handleLogin = () => {
-    const latestConfig = loadByosConfig()
-    const latestMeta = getStorageProviderMeta(latestConfig.provider)
-    if (
-      latestMeta.authMethod === 'sigv4' ||
-      latestMeta.authMethod === 'webdav' ||
-      (latestMeta.requiresClientId && !latestConfig.clientId)
-    ) {
-      setIsByosSettingsOpen(true)
-      return
-    }
-    void createAuthClient(latestConfig.provider)
-      .startLogin(latestConfig)
-      .catch((e) => {
-        setAuthError(
-          e instanceof Error ? e.message : 'ログインの開始に失敗しました',
-        )
-      })
-  }
-
-  const handleLogout = () => {
-    authClient.clearSession()
-    if (byosConfig.provider === 's3' || byosConfig.provider === 'webdav') {
-      setByosConfig(loadByosConfig())
-    }
-    setAuthToken(null)
-    setModalState(null)
+    await executeMigrationUseRemote(async () => {
+      await reloadWorkspaces()
+      await reload()
+    })
   }
 
   const activeNote = useMemo(() => {
-    if (modalState?.mode !=='edit') return null
+    if (modalState?.mode !== 'edit') return null
     return notes.find((n) => n.id === modalState.noteId) ?? null
   }, [notes, modalState])
 
   const activeFocusNote = useMemo(() => {
-    if (modalState?.mode !=='focus') return null
+    if (modalState?.mode !== 'focus') return null
     return notes.find((n) => n.id === modalState.noteId) ?? null
   }, [notes, modalState])
 
   const isModalOpen =
     !isReadOnly &&
-    (modalState?.mode ==='create' ||
-      (modalState?.mode ==='edit' && activeNote !== null))
+    (modalState?.mode === 'create' ||
+      (modalState?.mode === 'edit' && activeNote !== null))
 
   const isFocusModalOpen =
-    !isReadOnly && modalState?.mode ==='focus' && activeFocusNote !== null
+    !isReadOnly && modalState?.mode === 'focus' && activeFocusNote !== null
 
-  const visibleNoteIds = useMemo(
-    () => chains.map((c) => c[0].id),
-    [chains],
-  )
+  const visibleNoteIds = useMemo(() => chains.map((c) => c[0].id), [chains])
   const selectedNoteIdSet = useMemo(
     () => new Set(selectedNoteIds),
     [selectedNoteIds],
@@ -974,8 +805,7 @@ export function App() {
   const areAllSelectedPinned = useMemo(() => {
     const selectedNotes = notes.filter((note) => selectedNoteIdSet.has(note.id))
     return (
-      selectedNotes.length > 0 &&
-      selectedNotes.every((note) => note.is_pinned)
+      selectedNotes.length > 0 && selectedNotes.every((note) => note.is_pinned)
     )
   }, [notes, selectedNoteIdSet])
   const selectedNotesTags = useMemo(() => {
@@ -989,7 +819,7 @@ export function App() {
       }
     }
     return Array.from(tagMap.values()).sort((a, b) =>
-      a.name.localeCompare(b.name,'ja'),
+      a.name.localeCompare(b.name, 'ja'),
     )
   }, [notes, selectedNoteIdSet])
 
@@ -1089,7 +919,9 @@ export function App() {
         onExcludeDeck={excludeDeck}
         onSaveCurrentAsDeck={saveCurrentFiltersAsDeck}
         onCreateDeck={() => setDeckModalState({ mode: 'create' })}
-        onEditDeck={(deck) => setDeckModalState({ mode: 'edit', deckId: deck.id })}
+        onEditDeck={(deck) =>
+          setDeckModalState({ mode: 'edit', deckId: deck.id })
+        }
         onMoveDeckOrder={moveDeckOrder}
         onDeleteDeck={deleteDeck}
         onSelectTag={selectTag}
@@ -1097,7 +929,7 @@ export function App() {
         onPinTags={pinTags}
         onMovePinnedTag={movePinnedTag}
         onDeleteTags={deleteTags}
-        onOpenCreateModal={() => setModalState({ mode:'create' })}
+        onOpenCreateModal={() => setModalState({ mode: 'create' })}
         onOpenSettings={() => setIsByosSettingsOpen(true)}
         onSyncNow={() => void handleSyncNow()}
         onDiscardPendingChanges={() => setIsConfirmingDiscard(true)}
@@ -1114,7 +946,7 @@ export function App() {
           visibleNotesCount={visibleNoteIds.length}
           onOpenMobileSidebar={() => setIsMobileSidebarOpen(true)}
           onOpenCreateModal={
-            isReadOnly ? undefined : () => setModalState({ mode:'create' })
+            isReadOnly ? undefined : () => setModalState({ mode: 'create' })
           }
           onEnterSelectionMode={() => {
             setIsManagingTags(false)
@@ -1152,7 +984,10 @@ export function App() {
           {syncConflict && (
             <div className="mx-6 mt-4 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-900">
               <div className="flex items-start gap-2.5">
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                <AlertTriangle
+                  className="mt-0.5 h-4 w-4 shrink-0"
+                  aria-hidden="true"
+                />
                 <div className="min-w-0 flex-1">
                   <p className="font-semibold">
                     他の端末やブラウザでデータが更新されています
@@ -1225,12 +1060,12 @@ export function App() {
                 if (isSelectionMode) {
                   handleToggleNoteSelection(note.id)
                 } else {
-                  setModalState({ mode:'focus', noteId: note.id })
+                  setModalState({ mode: 'focus', noteId: note.id })
                 }
               }}
               onEditNote={(note) => {
                 if (isReadOnly) return
-                setModalState({ mode:'edit', noteId: note.id })
+                setModalState({ mode: 'edit', noteId: note.id })
               }}
               onTogglePinNote={(note) => {
                 if (isReadOnly) return
@@ -1291,42 +1126,43 @@ export function App() {
           />
         )}
 
-        {!(isSelectionMode && selectedNoteIds.length > 0) && !isManagingTags && (
-          <div
-            role="group"
-            aria-label="表示レイアウト"
-            className="absolute right-6 bottom-6 z-30 hidden items-center rounded-lg border border-[var(--th-border)] bg-[var(--th-surface)]/95 p-0.5 shadow-md backdrop-blur-sm sm:inline-flex"
-          >
-            <button
-              type="button"
-              onClick={() => handleToggleLayoutMode('masonry')}
-              aria-pressed={layoutMode ==='masonry'}
-              title="タイル表示"
-              aria-label="タイル表示"
-              className={`rounded-md p-1.5 transition-colors ${
-                layoutMode ==='masonry'
-                  ? 'bg-[var(--th-accent-soft)] text-[var(--th-accent-text)] shadow-2xs'
-                  : 'text-[var(--th-text-muted)] hover:text-[var(--th-text)]'
-              }`}
+        {!(isSelectionMode && selectedNoteIds.length > 0) &&
+          !isManagingTags && (
+            <div
+              role="group"
+              aria-label="表示レイアウト"
+              className="absolute right-6 bottom-6 z-30 hidden items-center rounded-lg border border-[var(--th-border)] bg-[var(--th-surface)]/95 p-0.5 shadow-md backdrop-blur-sm sm:inline-flex"
             >
-              <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              onClick={() => handleToggleLayoutMode('single')}
-              aria-pressed={layoutMode ==='single'}
-              title="リスト表示"
-              aria-label="リスト表示"
-              className={`rounded-md p-1.5 transition-colors ${
-                layoutMode ==='single'
-                  ? 'bg-[var(--th-accent-soft)] text-[var(--th-accent-text)] shadow-2xs'
-                  : 'text-[var(--th-text-muted)] hover:text-[var(--th-text)]'
-              }`}
-            >
-              <Rows3 className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
-          </div>
-        )}
+              <button
+                type="button"
+                onClick={() => handleToggleLayoutMode('masonry')}
+                aria-pressed={layoutMode === 'masonry'}
+                title="タイル表示"
+                aria-label="タイル表示"
+                className={`rounded-md p-1.5 transition-colors ${
+                  layoutMode === 'masonry'
+                    ? 'bg-[var(--th-accent-soft)] text-[var(--th-accent-text)] shadow-2xs'
+                    : 'text-[var(--th-text-muted)] hover:text-[var(--th-text)]'
+                }`}
+              >
+                <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onClick={() => handleToggleLayoutMode('single')}
+                aria-pressed={layoutMode === 'single'}
+                title="リスト表示"
+                aria-label="リスト表示"
+                className={`rounded-md p-1.5 transition-colors ${
+                  layoutMode === 'single'
+                    ? 'bg-[var(--th-accent-soft)] text-[var(--th-accent-text)] shadow-2xs'
+                    : 'text-[var(--th-text-muted)] hover:text-[var(--th-text)]'
+                }`}
+              >
+                <Rows3 className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </div>
+          )}
       </main>
 
       <Suspense fallback={<ModalLoadingFallback />}>
@@ -1339,10 +1175,10 @@ export function App() {
             isReadOnly={isReadOnly}
             onClose={() => setModalState(null)}
             onSelectNote={(target) =>
-              setModalState({ mode:'focus', noteId: target.id })
+              setModalState({ mode: 'focus', noteId: target.id })
             }
             onEditNote={(target) =>
-              setModalState({ mode:'edit', noteId: target.id })
+              setModalState({ mode: 'edit', noteId: target.id })
             }
             onTogglePinNote={(target) => {
               if (isReadOnly) return
@@ -1355,85 +1191,90 @@ export function App() {
 
         {/* 付箋作成・詳細編集モーダル */}
         {isModalOpen && (
-        <NoteDetailModal
-          note={modalState.mode ==='edit' ? activeNote : null}
-          parentNote={
-            modalState.mode ==='create' ? (modalState.parentNote ?? null) : null
-          }
-          defaultTags={selectedTags}
-          allNotes={notes}
-          allTags={tags}
-          currentRevision={revision}
-          imageStore={imageStore}
-          loadImageBlob={getImageBlob}
-          onClose={() => setModalState(null)}
-          onSelectNote={(note) =>
-            setModalState({ mode:'edit', noteId: note.id })
-          }
-          onStartCreateLinkedNote={(parentNote) =>
-            setModalState({ mode:'create', parentNote })
-          }
-          onCommitCreate={commitCreateNote}
-          onCommitCreateLinked={commitCreateLinkedNote}
-          onCommitUpdate={commitUpdateNote}
-          onCommitDelete={commitDeleteNote}
-          onAcceptRemoteConflict={acceptRemoteConflict}
-        />
-      )}
+          <NoteDetailModal
+            note={modalState.mode === 'edit' ? activeNote : null}
+            parentNote={
+              modalState.mode === 'create'
+                ? (modalState.parentNote ?? null)
+                : null
+            }
+            defaultTags={selectedTags}
+            allNotes={notes}
+            allTags={tags}
+            currentRevision={revision}
+            imageStore={imageStore}
+            loadImageBlob={getImageBlob}
+            onClose={() => setModalState(null)}
+            onSelectNote={(note) =>
+              setModalState({ mode: 'edit', noteId: note.id })
+            }
+            onStartCreateLinkedNote={(parentNote) =>
+              setModalState({ mode: 'create', parentNote })
+            }
+            onCommitCreate={commitCreateNote}
+            onCommitCreateLinked={commitCreateLinkedNote}
+            onCommitUpdate={commitUpdateNote}
+            onCommitDelete={commitDeleteNote}
+            onAcceptRemoteConflict={acceptRemoteConflict}
+          />
+        )}
 
-      {/* 統合設定モーダル */}
-      {isByosSettingsOpen && (
-        <SettingsModal
-          config={byosConfig}
-          isAuthenticated={isAuthenticated}
-          themePreference={preference}
-          customTheme={customTheme}
-          customThemeRaw={customThemeRaw}
-          totalNotesCount={notes.length}
-          onThemeChange={setPreference}
-          onApplyCustomTheme={applyCustomTheme}
-          onResetCustomTheme={resetCustomTheme}
-          onExportRepositoryZip={handleExportRepositoryZip}
-          onExportWorkspaceJson={handleExportWorkspaceJson}
-          onImportData={handleImportData}
-          onSaveByosConfig={handleSaveByosConfig}
-          onLogin={handleLogin}
-          onLogout={handleLogout}
-          onClose={() => setIsByosSettingsOpen(false)}
-        />
-      )}
+        {/* 統合設定モーダル */}
+        {isByosSettingsOpen && (
+          <SettingsModal
+            config={byosConfig}
+            isAuthenticated={isAuthenticated}
+            themePreference={preference}
+            customTheme={customTheme}
+            customThemeRaw={customThemeRaw}
+            totalNotesCount={notes.length}
+            onThemeChange={setPreference}
+            onApplyCustomTheme={applyCustomTheme}
+            onResetCustomTheme={resetCustomTheme}
+            onExportRepositoryZip={handleExportRepositoryZip}
+            onExportWorkspaceJson={handleExportWorkspaceJson}
+            onImportData={handleImportData}
+            onSaveByosConfig={handleSaveByosConfig}
+            onLogin={handleLogin}
+            onLogout={handleLogout}
+            onClose={() => setIsByosSettingsOpen(false)}
+          />
+        )}
 
-      {/* ワークスペース管理モーダル */}
-      {!isReadOnly && isWorkspaceModalOpen && (
-        <WorkspaceModal
-          workspaces={workspaces}
-          activeWorkspaceId={activeWorkspaceId}
-          workspaceConflict={workspaceConflict}
-          onSelectWorkspace={selectWorkspace}
-          onCreateWorkspace={createWorkspace}
-          onUpdateWorkspace={updateWorkspace}
-          onDeleteWorkspace={deleteWorkspace}
-          onAcceptRemoteConflict={acceptRemoteWorkspaceConflict}
-          onOverwriteConflict={overwriteWorkspaceConflict}
-          onClose={() => setIsWorkspaceModalOpen(false)}
-        />
-      )}
+        {/* ワークスペース管理モーダル */}
+        {!isReadOnly && isWorkspaceModalOpen && (
+          <WorkspaceModal
+            workspaces={workspaces}
+            activeWorkspaceId={activeWorkspaceId}
+            workspaceConflict={workspaceConflict}
+            onSelectWorkspace={selectWorkspace}
+            onCreateWorkspace={createWorkspace}
+            onUpdateWorkspace={updateWorkspace}
+            onDeleteWorkspace={deleteWorkspace}
+            onAcceptRemoteConflict={acceptRemoteWorkspaceConflict}
+            onOverwriteConflict={overwriteWorkspaceConflict}
+            onClose={() => setIsWorkspaceModalOpen(false)}
+          />
+        )}
 
-      {/* カスタム並び替えモーダル */}
-      {!isReadOnly && sortModalGroup !== null && (
-        <NoteSortOrderModal
-          title={
-            sortModalGroup ==='pinned'
-              ? 'ピン留め付箋の並び順を編集'
-              : '通常付箋の並び順を編集'
-          }
-          notes={(sortModalGroup ==='pinned' ? pinnedChains : normalChains).map(
-            (c) => c[0],
-          )}
-          onSave={(orderedIds) => updateNoteOrders(sortModalGroup, orderedIds)}
-          onClose={() => setSortModalGroup(null)}
-        />
-      )}
+        {/* カスタム並び替えモーダル */}
+        {!isReadOnly && sortModalGroup !== null && (
+          <NoteSortOrderModal
+            title={
+              sortModalGroup === 'pinned'
+                ? 'ピン留め付箋の並び順を編集'
+                : '通常付箋の並び順を編集'
+            }
+            notes={(sortModalGroup === 'pinned'
+              ? pinnedChains
+              : normalChains
+            ).map((c) => c[0])}
+            onSave={(orderedIds) =>
+              updateNoteOrders(sortModalGroup, orderedIds)
+            }
+            onClose={() => setSortModalGroup(null)}
+          />
+        )}
         {/* 添付画像ライトボックス */}
         {lightboxImageId && (
           <ImageLightboxModal
@@ -1487,111 +1328,19 @@ export function App() {
         />
       )}
 
-      {/* 外部データストア連携開始時のローカルデータ移行確認ダイアログ */}
       {pendingRemoteMigration && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-[1px]">
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="外部データストアへの移行確認"
-            className="w-full max-w-md rounded-2xl border border-[var(--th-border)] bg-[var(--th-surface)] p-5 shadow-2xl"
-          >
-            {!pendingRemoteMigration.remoteExists ? (
-              <>
-                <h3 className="text-sm font-bold text-[var(--th-text)]">
-                  ローカルデータを外部データストアへ保存しますか？
-                </h3>
-                <p className="mt-2 text-xs leading-relaxed text-[var(--th-text-muted)]">
-                  接続先の外部データストアにはまだデータがありません。現在のローカルに保存されているワークスペース・付箋・画像をそのまま外部データストアへ保存して開始できます。
-                </p>
-                <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:justify-end">
-                  <button
-                    type="button"
-                    disabled={isMigratingRemote}
-                    onClick={() => void handleMigrationUseRemote()}
-                    className="rounded-lg border border-[var(--th-border)] px-3 py-1.5 text-xs font-medium text-[var(--th-text-muted)] transition-colors hover:bg-[var(--th-surface-hover)] disabled:opacity-50"
-                  >
-                    空の状態で開始
-                  </button>
-                  <button
-                    type="button"
-                    disabled={isMigratingRemote}
-                    onClick={() => void handleMigrationUploadLocal()}
-                    className="rounded-lg bg-[var(--th-accent)] px-3 py-1.5 text-xs font-semibold text-[var(--th-on-accent)] transition-colors hover:bg-[var(--th-accent-hover)] disabled:opacity-50"
-                  >
-                    {isMigratingRemote
-                      ? '保存中...'
-                      : 'ローカルデータを保存して開始'}
-                  </button>
-                </div>
-              </>
-            ) : pendingRemoteMigration.confirmingOverwrite ? (
-              <>
-                <h3 className="text-sm font-bold text-[var(--th-danger-text)]">
-                  本当にローカルデータで上書きしますか？
-                </h3>
-                <p className="mt-2 text-xs leading-relaxed text-[var(--th-text-muted)]">
-                  外部データストアに保存されている既存のワークスペースと付箋はすべて置き換わります（2台目端末から接続する場合はキャンセルして「リモートのデータを読み込む」を選んでください）。
-                </p>
-                <div className="mt-4 flex justify-end gap-2">
-                  <button
-                    type="button"
-                    disabled={isMigratingRemote}
-                    onClick={() =>
-                      setPendingRemoteMigration({
-                        ...pendingRemoteMigration,
-                        confirmingOverwrite: false,
-                      })
-                    }
-                    className="rounded-lg border border-[var(--th-border)] px-3 py-1.5 text-xs font-medium text-[var(--th-text-muted)] transition-colors hover:bg-[var(--th-surface-hover)] disabled:opacity-50"
-                  >
-                    戻る
-                  </button>
-                  <button
-                    type="button"
-                    disabled={isMigratingRemote}
-                    onClick={() => void handleMigrationUploadLocal()}
-                    className="rounded-lg bg-[var(--th-danger)] px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:opacity-90 disabled:opacity-50"
-                  >
-                    {isMigratingRemote ? '上書き中...' : '上書きを実行'}
-                  </button>
-                </div>
-              </>
-            ) : (
-              <>
-                <h3 className="text-sm font-bold text-[var(--th-text)]">
-                  外部データストアに既存データがあります
-                </h3>
-                <p className="mt-2 text-xs leading-relaxed text-[var(--th-text-muted)]">
-                  接続先の外部データストアにはすでにデータが存在します。通常はリモートのデータを読み込みます。ローカルの内容で上書きすると、リモートの既存データは失われます。
-                </p>
-                <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:justify-end">
-                  <button
-                    type="button"
-                    disabled={isMigratingRemote}
-                    onClick={() =>
-                      setPendingRemoteMigration({
-                        ...pendingRemoteMigration,
-                        confirmingOverwrite: true,
-                      })
-                    }
-                    className="rounded-lg border border-[var(--th-danger-border)] bg-[var(--th-danger-soft)] px-3 py-1.5 text-xs font-medium text-[var(--th-danger-text)] transition-colors hover:opacity-90 disabled:opacity-50"
-                  >
-                    ローカルデータで上書きする
-                  </button>
-                  <button
-                    type="button"
-                    disabled={isMigratingRemote}
-                    onClick={() => void handleMigrationUseRemote()}
-                    className="rounded-lg bg-[var(--th-accent)] px-3 py-1.5 text-xs font-semibold text-[var(--th-on-accent)] transition-colors hover:bg-[var(--th-accent-hover)] disabled:opacity-50"
-                  >
-                    リモートのデータを読み込む（推奨）
-                  </button>
-                </div>
-              </>
-            )}
-          </div>
-        </div>
+        <RemoteMigrationModal
+          migration={pendingRemoteMigration}
+          isMigrating={isMigratingRemote}
+          onConfirmOverwriteChange={(confirmingOverwrite) =>
+            setPendingRemoteMigration({
+              ...pendingRemoteMigration,
+              confirmingOverwrite,
+            })
+          }
+          onUploadLocal={() => void handleMigrationUploadLocal()}
+          onUseRemote={() => void handleMigrationUseRemote()}
+        />
       )}
     </div>
   )

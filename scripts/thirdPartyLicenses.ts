@@ -77,7 +77,9 @@ function readLicenseText(packageDir: string): string | undefined {
   try {
     const entries = fs.readdirSync(packageDir, { withFileTypes: true })
     const candidates = entries
-      .filter((entry) => entry.isFile() && LICENSE_FILE_PATTERN.test(entry.name))
+      .filter(
+        (entry) => entry.isFile() && LICENSE_FILE_PATTERN.test(entry.name),
+      )
       .map((entry) => entry.name)
       .sort((a, b) => a.localeCompare(b))
 
@@ -197,9 +199,7 @@ export function formatThirdPartyLicenses(
       lines.push(`Author: ${pkg.author}`)
     }
     lines.push('')
-    lines.push(
-      pkg.licenseText ?? '(License text file not included in package)',
-    )
+    lines.push(pkg.licenseText ?? '(License text file not included in package)')
     lines.push('')
     return lines.join('\n')
   })

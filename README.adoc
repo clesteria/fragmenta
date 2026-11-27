@@ -61,6 +61,10 @@ GitLab Pages や Cloudflare Pages などの完全静的ホスティング上に�
 
 [source,sh]
 ----
+# フォーマット・リントの検証
+npm run format:check
+npm run lint
+
 # 単体テストの実行
 npm test
 

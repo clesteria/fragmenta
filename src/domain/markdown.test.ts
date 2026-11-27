@@ -22,9 +22,9 @@ describe('sanitizeMarkdownUrl', () => {
     expect(sanitizeMarkdownUrl('javascript:alert(1)')).toBe('')
     expect(sanitizeMarkdownUrl('  JaVaScRiPt:alert(1)')).toBe('')
     expect(sanitizeMarkdownUrl('java\tscript:alert(1)')).toBe('')
-    expect(sanitizeMarkdownUrl('data:text/html,<script>alert(1)</script>')).toBe(
-      '',
-    )
+    expect(
+      sanitizeMarkdownUrl('data:text/html,<script>alert(1)</script>'),
+    ).toBe('')
     expect(sanitizeMarkdownUrl('vbscript:msgbox(1)')).toBe('')
   })
 })

@@ -1,7 +1,7 @@
-import { ArrowLeft, ArrowRight, Link2, Plus, Search, X } from'lucide-react'
-import { getNoteSummary } from'../../domain'
-import type { Note } from'../../types'
-import { getNoteColorClass } from'../noteColors'
+import { ArrowLeft, ArrowRight, Link2, Plus, Search, X } from 'lucide-react'
+import { getNoteSummary } from '../../domain'
+import type { Note } from '../../types'
+import { getNoteColorClass } from '../noteColors'
 
 interface NoteLinksSectionProps {
   prevNotes: Note[]
@@ -34,7 +34,10 @@ export function NoteLinksSection({
   return (
     <div>
       <div className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-[var(--th-text-muted)]">
-        <Link2 className="h-3.5 w-3.5 text-[var(--th-accent)]" aria-hidden="true" />
+        <Link2
+          className="h-3.5 w-3.5 text-[var(--th-accent)]"
+          aria-hidden="true"
+        />
         <span>つながる付箋</span>
       </div>
 

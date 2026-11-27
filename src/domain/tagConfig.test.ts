@@ -31,9 +31,7 @@ describe('tagConfig ドメインロジック', () => {
     ])
 
     const unpinned = setTagsPinned(pinned, ['設計'], false)
-    expect(unpinned).toEqual([
-      { name: 'TODO', is_pinned: true, sort_order: 0 },
-    ])
+    expect(unpinned).toEqual([{ name: 'TODO', is_pinned: true, sort_order: 0 }])
   })
 
   it('movePinnedTagOrder でピン留めタグの順序を上下に入れ替えられる', () => {

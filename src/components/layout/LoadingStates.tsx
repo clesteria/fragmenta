@@ -1,16 +1,3 @@
-/**
- * 一覧のローディングスケルトンを表示すべきかを判定する
- * キャッシュが0件かつリモート同期・ワークスペース取得中の場合も空状態チラつきを防ぐため表示する
- */
-export function shouldShowNotesLoading(
-  isLoading: boolean,
-  isSyncing: boolean,
-  isLoadingWorkspaces: boolean,
-  noteCount: number,
-): boolean {
-  return isLoading || ((isSyncing || isLoadingWorkspaces) && noteCount === 0)
-}
-
 const SKELETON_CARDS = [
   { id: 1, lines: ['w-3/4', 'w-full', 'w-5/6'] },
   { id: 2, lines: ['w-2/3', 'w-full', 'w-4/5', 'w-1/2'] },
@@ -25,7 +12,11 @@ const SKELETON_CARDS = [
  */
 export function NotesLoadingSkeleton() {
   return (
-    <div className="space-y-6 pt-6 pb-2" role="status" aria-label="付箋を読み込み中">
+    <div
+      className="space-y-6 pt-6 pb-2"
+      role="status"
+      aria-label="付箋を読み込み中"
+    >
       <div className="flex items-center justify-center gap-2.5 text-sm text-[var(--th-text-muted)]">
         <span
           className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-[var(--th-border)] border-t-[var(--th-accent)]"

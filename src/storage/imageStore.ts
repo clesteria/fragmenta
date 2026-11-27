@@ -186,7 +186,11 @@ export class IndexedDbImageStore implements ImageStore {
               rec.sizeBytes ?? rec.buffer?.byteLength ?? rec.blob?.size ?? 0,
             lastAccessedAt: rec.lastAccessedAt ?? 0,
           }))
-          evictedIds = selectLruEvictionIds(entries, maxBytes, protectedImageIds)
+          evictedIds = selectLruEvictionIds(
+            entries,
+            maxBytes,
+            protectedImageIds,
+          )
           for (const id of evictedIds) {
             store.delete(id)
           }

@@ -261,7 +261,9 @@ export function SidebarDeckSection({
                   onPointerMove={(e) => {
                     const origin = longPressOriginRef.current
                     if (!origin) return
-                    if (Math.hypot(e.clientX - origin.x, e.clientY - origin.y) > 8) {
+                    if (
+                      Math.hypot(e.clientX - origin.x, e.clientY - origin.y) > 8
+                    ) {
                       clearLongPress()
                     }
                   }}
@@ -284,7 +286,10 @@ export function SidebarDeckSection({
                   {isExcluded ? (
                     <Ban className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   ) : (
-                    <Layers className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <Layers
+                      className="h-3.5 w-3.5 shrink-0"
+                      aria-hidden="true"
+                    />
                   )}
                   <span className="truncate">{deck.name}</span>
                 </button>
@@ -315,7 +320,10 @@ export function SidebarDeckSection({
             }}
             className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs text-[var(--th-text)] hover:bg-[var(--th-accent-soft)]"
           >
-            <Filter className="h-3.5 w-3.5 text-[var(--th-accent)]" aria-hidden="true" />
+            <Filter
+              className="h-3.5 w-3.5 text-[var(--th-accent)]"
+              aria-hidden="true"
+            />
             <span>絞り込む</span>
           </button>
           <button

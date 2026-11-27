@@ -1,9 +1,11 @@
 # Task 05: CSP 見直しとセキュリティレスポンスヘッダ（クリックジャッキング対策）の整備
 
 ## 目的
+
 ビルド時の `<meta>` タグ CSP だけではカバーできないクリックジャッキング対策（`frame-ancestors`）や、ホスティング環境側で付与すべき HTTP セキュリティヘッダの標準設定を整備し、静的 SPA 配信時の防御力を高める。
 
 ## 要件・仕様
+
 - **HTTP セキュリティヘッダ設定例の整備（ビルド成果物には非同梱）**
   - 特定ホスティング固有の `public/_headers` 等はビルド成果物へ含めず、ドキュメント上で設定例として提供する。
   - `Content-Security-Policy`（`frame-ancestors 'none'` を含む）、`X-Frame-Options: DENY`、`X-Content-Type-Options: nosniff`、`Referrer-Policy: no-referrer` 等を付与する各種ホスティング向け設定例（Nginx / Cloudflare Workers・Pages / GitLab Pages 等）を整備する。
@@ -14,5 +16,6 @@
   - `docs/design_spec.md`（および必要に応じ `README.adoc`）のセキュリティ・デプロイ節へ、推奨セキュリティヘッダと `<meta>` CSP の制約事項を追記する。
 
 ## 完了条件
+
 - ホスティング環境向けのセキュリティレスポンスヘッダ設定および関連ドキュメントが整備されていること。
 - `npm test` および `npm run build` がパスすること。

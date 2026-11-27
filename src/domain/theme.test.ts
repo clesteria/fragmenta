@@ -2,11 +2,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import vm from 'node:vm'
 import { describe, expect, it } from 'vitest'
-import {
-  getContrastForeground,
-  isDarkHex,
-  parseBase16Scheme,
-} from './theme'
+import { getContrastForeground, isDarkHex, parseBase16Scheme } from './theme'
 
 const SAMPLE_YAML = `
 scheme: "Nord"
@@ -96,7 +92,10 @@ describe('public/theme-init.js CSS validation', () => {
     'utf-8',
   )
 
-  function runThemeInit(storageMap: Record<string, string>, prefersDark = false) {
+  function runThemeInit(
+    storageMap: Record<string, string>,
+    prefersDark = false,
+  ) {
     const props = new Map<string, string>()
     const classes = new Set<string>()
     const dataset: Record<string, string> = {}

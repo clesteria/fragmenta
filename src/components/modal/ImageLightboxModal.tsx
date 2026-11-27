@@ -1,6 +1,6 @@
-import { useEffect } from'react'
-import { ImageOff, RotateCcw, X } from'lucide-react'
-import { useNoteImage } from'../../hooks'
+import { useEffect } from 'react'
+import { ImageOff, RotateCcw, X } from 'lucide-react'
+import { useNoteImage } from '../../hooks'
 
 interface ImageLightboxModalProps {
   imageId: string
@@ -23,7 +23,7 @@ export function ImageLightboxModal({
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key ==='Escape') {
+      if (e.key === 'Escape') {
         onClose()
       }
     }

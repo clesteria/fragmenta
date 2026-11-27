@@ -1,0 +1,273 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  createAuthClient,
+  createRemoteStorageProvider,
+  getByosSnapshotKey,
+  getStorageProviderMeta,
+  loadByosConfig,
+  saveByosConfig,
+  type ByosConfig,
+  type OAuthToken,
+} from '../byos'
+import type { ImageStore } from '../storage/imageStore'
+import type { SnapshotStore } from '../storage/snapshotStore'
+
+export interface PendingRemoteMigration {
+  config: ByosConfig
+  token: string
+  remoteExists: boolean
+  confirmingOverwrite: boolean
+}
+
+interface UseByosAuthOptions {
+  snapshotStore: SnapshotStore
+  imageStore: ImageStore
+  onRequireSettings: () => void
+  onSessionChanged?: () => void
+}
+
+/**
+ * BYOS の接続設定・認証セッション・OAuth コールバック・初回リモート移行確認を管理するフック。
+ */
+export function useByosAuth({
+  snapshotStore,
+  imageStore,
+  onRequireSettings,
+  onSessionChanged,
+}: UseByosAuthOptions) {
+  const [byosConfig, setByosConfig] = useState<ByosConfig>(() =>
+    loadByosConfig(),
+  )
+  const providerMeta = useMemo(
+    () => getStorageProviderMeta(byosConfig.provider),
+    [byosConfig.provider],
+  )
+  const authClient = useMemo(
+    () => createAuthClient(byosConfig.provider),
+    [byosConfig.provider],
+  )
+  const [authToken, setAuthToken] = useState<OAuthToken | null>(() =>
+    createAuthClient(loadByosConfig().provider).loadSession(),
+  )
+  const [authError, setAuthError] = useState<string | null>(null)
+  const [pendingRemoteMigration, setPendingRemoteMigration] =
+    useState<PendingRemoteMigration | null>(null)
+  const [isMigratingRemote, setIsMigratingRemote] = useState(false)
+
+  const authTokenRef = useRef<OAuthToken | null>(authToken)
+  authTokenRef.current = authToken
+
+  // 初回マウント時の OAuth 2.0 PKCE 等の認証リダイレクトコールバック処理
+  useEffect(() => {
+    let active = true
+    const processCallback = async () => {
+      try {
+        const token = await authClient.completeRedirectCallback(byosConfig)
+        if (active && token) {
+          setAuthToken(token)
+          setAuthError(null)
+          const latestConfig = loadByosConfig()
+          if (latestConfig.mode === 'remote') {
+            const snapKey = getByosSnapshotKey(
+              latestConfig,
+              'data/default.json',
+            )
+            const existingSnap = await snapshotStore.load(snapKey)
+            if (!existingSnap) {
+              const provider = createRemoteStorageProvider(latestConfig)
+              const { checkRemoteManifestExists } =
+                await import('../byos/remoteMigration')
+              const { exists } = await checkRemoteManifestExists(
+                provider,
+                token.access_token,
+              )
+              if (active) {
+                setPendingRemoteMigration({
+                  config: latestConfig,
+                  token: token.access_token,
+                  remoteExists: exists,
+                  confirmingOverwrite: false,
+                })
+              }
+            }
+          }
+        }
+      } catch (e) {
+        if (active) {
+          setAuthError(
+            e instanceof Error ? e.message : 'OAuth 認証に失敗しました',
+          )
+        }
+      }
+    }
+    void processCallback()
+    return () => {
+      active = false
+    }
+    // 初回マウント時の URL コールバックのみ処理する
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  const getValidToken = useCallback(async (): Promise<string | null> => {
+    const resolved = await authClient.resolveValidToken(
+      byosConfig,
+      authTokenRef.current,
+    )
+    if (resolved.cleared) {
+      setAuthToken(null)
+    } else if (
+      resolved.updatedSession &&
+      resolved.updatedSession !== authTokenRef.current
+    ) {
+      setAuthToken(resolved.updatedSession)
+    }
+    return resolved.token
+  }, [authClient, byosConfig])
+
+  const startMigrationCheck = useCallback(
+    async (nextConfig: ByosConfig, token: string) => {
+      try {
+        const provider = createRemoteStorageProvider(nextConfig)
+        const { checkRemoteManifestExists } =
+          await import('../byos/remoteMigration')
+        const { exists } = await checkRemoteManifestExists(provider, token)
+        setPendingRemoteMigration({
+          config: nextConfig,
+          token,
+          remoteExists: exists,
+          confirmingOverwrite: false,
+        })
+      } catch (e) {
+        setAuthError(
+          e instanceof Error
+            ? e.message
+            : '外部データストアの状態確認に失敗しました',
+        )
+      }
+    },
+    [],
+  )
+
+  const executeMigrationUploadLocal = useCallback(
+    async (onCompleted: (nextActiveWorkspaceId: string) => Promise<void>) => {
+      if (!pendingRemoteMigration || isMigratingRemote) return
+      setIsMigratingRemote(true)
+      setAuthError(null)
+      try {
+        const { collectLocalWorkspaceBundles, pushWorkspaceBundlesToRemote } =
+          await import('../byos/remoteMigration')
+        const bundles = await collectLocalWorkspaceBundles(imageStore)
+        const provider = createRemoteStorageProvider(
+          pendingRemoteMigration.config,
+        )
+        const { activeWorkspaceId: nextActiveId } =
+          await pushWorkspaceBundlesToRemote({
+            provider,
+            token: pendingRemoteMigration.token,
+            config: pendingRemoteMigration.config,
+            snapshotStore,
+            imageStore,
+            bundles,
+            mode: 'replace_all',
+            commitMessage: 'fragmenta: initial migration from local storage',
+          })
+        setPendingRemoteMigration(null)
+        await onCompleted(nextActiveId)
+      } catch (e) {
+        setAuthError(
+          e instanceof Error
+            ? e.message
+            : 'ローカルデータの外部保存に失敗しました',
+        )
+        setPendingRemoteMigration(null)
+      } finally {
+        setIsMigratingRemote(false)
+      }
+    },
+    [pendingRemoteMigration, isMigratingRemote, imageStore, snapshotStore],
+  )
+
+  const executeMigrationUseRemote = useCallback(
+    async (onCompleted: () => Promise<void>) => {
+      setPendingRemoteMigration(null)
+      await onCompleted()
+    },
+    [],
+  )
+
+  const handleSaveByosConfig = useCallback(
+    (nextConfig: ByosConfig) => {
+      const prevKey = getByosSnapshotKey(byosConfig, '')
+      const nextKey = getByosSnapshotKey(nextConfig, '')
+      const shouldCheckMigration =
+        nextConfig.mode === 'remote' &&
+        (byosConfig.mode !== 'remote' || prevKey !== nextKey)
+
+      const saved = saveByosConfig(nextConfig)
+      setByosConfig(saved)
+      const session = createAuthClient(saved.provider).loadSession()
+      setAuthToken(session)
+      onSessionChanged?.()
+
+      if (shouldCheckMigration && session?.access_token) {
+        void startMigrationCheck(saved, session.access_token)
+      }
+    },
+    [byosConfig, onSessionChanged, startMigrationCheck],
+  )
+
+  const handleLogin = useCallback(() => {
+    const latestConfig = loadByosConfig()
+    const latestMeta = getStorageProviderMeta(latestConfig.provider)
+    if (
+      latestMeta.authMethod === 'sigv4' ||
+      latestMeta.authMethod === 'webdav' ||
+      (latestMeta.requiresClientId && !latestConfig.clientId)
+    ) {
+      onRequireSettings()
+      return
+    }
+    void createAuthClient(latestConfig.provider)
+      .startLogin(latestConfig)
+      .catch((e) => {
+        setAuthError(
+          e instanceof Error ? e.message : 'ログインの開始に失敗しました',
+        )
+      })
+  }, [onRequireSettings])
+
+  const handleLogout = useCallback(() => {
+    authClient.clearSession()
+    if (byosConfig.provider === 's3' || byosConfig.provider === 'webdav') {
+      setByosConfig(loadByosConfig())
+    }
+    setAuthToken(null)
+    onSessionChanged?.()
+  }, [authClient, byosConfig.provider, onSessionChanged])
+
+  const switchToLocalMode = useCallback(() => {
+    authClient.clearSession()
+    setAuthToken(null)
+    const localConfig = saveByosConfig({ ...byosConfig, mode: 'local' })
+    setByosConfig(localConfig)
+  }, [authClient, byosConfig])
+
+  return {
+    byosConfig,
+    providerMeta,
+    authToken,
+    authError,
+    setAuthError,
+    pendingRemoteMigration,
+    setPendingRemoteMigration,
+    isMigratingRemote,
+    getValidToken,
+    startMigrationCheck,
+    executeMigrationUploadLocal,
+    executeMigrationUseRemote,
+    handleSaveByosConfig,
+    handleLogin,
+    handleLogout,
+    switchToLocalMode,
+  }
+}

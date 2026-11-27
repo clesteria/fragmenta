@@ -72,7 +72,9 @@ export function WorkspaceModal({
         return
       }
       setFormError(
-        err instanceof Error ? err.message : 'ワークスペースの削除に失敗しました',
+        err instanceof Error
+          ? err.message
+          : 'ワークスペースの削除に失敗しました',
       )
     } finally {
       setIsSubmitting(false)
@@ -222,7 +224,10 @@ export function WorkspaceModal({
                     >
                       <div className="flex items-center gap-2">
                         <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[var(--th-warning)] text-[var(--th-on-warning)]">
-                          <WorkspaceIcon icon={ws.icon} className="h-3.5 w-3.5" />
+                          <WorkspaceIcon
+                            icon={ws.icon}
+                            className="h-3.5 w-3.5"
+                          />
                         </span>
                         <span className="truncate text-sm font-semibold text-[var(--th-text)]">
                           {ws.name}
@@ -272,7 +277,10 @@ export function WorkspaceModal({
                             aria-label={`${ws.name} を編集`}
                             className="rounded-lg p-1.5 text-[var(--th-text-muted)] hover:bg-black/5 hover:text-[var(--th-text)] disabled:opacity-50"
                           >
-                            <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                            <Pencil
+                              className="h-3.5 w-3.5"
+                              aria-hidden="true"
+                            />
                           </button>
                           <button
                             type="button"
@@ -286,7 +294,10 @@ export function WorkspaceModal({
                             aria-label={`${ws.name} を削除`}
                             className="rounded-lg p-1.5 text-[var(--th-text-muted)] hover:bg-[var(--th-danger-soft)] hover:text-[var(--th-danger)] disabled:cursor-not-allowed disabled:opacity-40"
                           >
-                            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                            <Trash2
+                              className="h-3.5 w-3.5"
+                              aria-hidden="true"
+                            />
                           </button>
                         </>
                       )}
@@ -303,7 +314,9 @@ export function WorkspaceModal({
         <WorkspaceEditModal
           mode={editModalState.mode}
           workspace={
-            editModalState.mode === 'edit' ? editModalState.workspace : undefined
+            editModalState.mode === 'edit'
+              ? editModalState.workspace
+              : undefined
           }
           existingIds={existingIds}
           onSubmit={async ({ name, id, icon }) => {

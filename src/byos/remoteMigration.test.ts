@@ -2,7 +2,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { InMemoryImageStore } from '../storage/imageStore'
 import { InMemorySnapshotStore } from '../storage/snapshotStore'
 import type { Note } from '../types'
-import { getByosSnapshotKey, getDefaultByosConfig, type ByosConfig } from './config'
+import {
+  getByosSnapshotKey,
+  getDefaultByosConfig,
+  type ByosConfig,
+} from './config'
 import {
   checkRemoteManifestExists,
   pushWorkspaceBundlesToRemote,
@@ -50,7 +54,10 @@ describe('remoteMigration', () => {
       }),
     }
     expect(
-      await checkRemoteManifestExists(emptyProvider as RemoteStorageProvider, 'tok'),
+      await checkRemoteManifestExists(
+        emptyProvider as RemoteStorageProvider,
+        'tok',
+      ),
     ).toEqual({ exists: false, revision: null })
 
     const populatedProvider: Partial<RemoteStorageProvider> = {
