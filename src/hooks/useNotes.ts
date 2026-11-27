@@ -1,15 +1,11 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { RemoteAuthError } from '../byos'
 import {
-  extractTagFacets,
-  filterNotes,
   filterOptionsToDeckConditions,
   movePinnedTagOrder,
   removeDeckReferences,
   setTagsPinned,
-  splitAndSortNoteChains,
   validateDeckLinks,
-  type MediaFilter,
 } from '../domain'
 import {
   ByosNoteRepository,
@@ -28,6 +24,14 @@ import type {
   TagConfig,
   UpdateNoteInput,
 } from '../types'
+import {
+  buildNextDecksAfterSave,
+  buildNoteOrderUpdates,
+  buildReorderedDecks,
+  extractTargetImageIds,
+  resolveDeletedTagIds,
+} from './noteStateUtils'
+import { useNoteFilters } from './useNoteFilters'
 
 export interface DeleteUndoState {
   label: string
@@ -58,29 +62,65 @@ export function useNotes(
   const [error, setError] = useState<string | null>(null)
   const [deleteUndo, setDeleteUndo] = useState<DeleteUndoState | null>(null)
 
-  const [selectedTagIds, setSelectedTagIds] = useState<string[]>([])
-  const [excludedTagIds, setExcludedTagIds] = useState<string[]>([])
-  const [includedDeckIds, setIncludedDeckIds] = useState<string[]>([])
-  const [excludedDeckIds, setExcludedDeckIds] = useState<string[]>([])
-  const [untaggedOnly, setUntaggedOnly] = useState(false)
-  const [mediaFilter, setMediaFilter] = useState<MediaFilter | null>(null)
-  const [excludedMediaFilter, setExcludedMediaFilter] =
-    useState<MediaFilter | null>(null)
-  const [selectedColors, setSelectedColors] = useState<NoteColor[]>([])
-  const [excludedColors, setExcludedColors] = useState<NoteColor[]>([])
-  const [searchQuery, setSearchQuery] = useState('')
-
   const isByos = repository instanceof ByosNoteRepository
+
+  const {
+    sortedDecks,
+    filteredNotes,
+    chains,
+    pinnedChains,
+    normalChains,
+    tagFacets,
+    selectedTags,
+    selectedTagIds,
+    excludedTags,
+    excludedTagIds,
+    selectedDecks,
+    excludedDecks,
+    includedDeckIds,
+    excludedDeckIds,
+    untaggedOnly,
+    untaggedCount,
+    mediaFilter,
+    excludedMediaFilter,
+    selectedColors,
+    excludedColors,
+    searchQuery,
+    setSearchQuery,
+    selectTag,
+    removeTag,
+    excludeTag,
+    removeExcludedTag,
+    navigateBreadcrumb,
+    selectUntagged,
+    clearUntagged,
+    toggleMediaFilter,
+    excludeMediaFilter,
+    clearMediaFilter,
+    clearExcludedMediaFilter,
+    toggleColorFilter,
+    excludeColorFilter,
+    removeColorFilter,
+    removeExcludedColorFilter,
+    clearFilters,
+    toggleDeck,
+    selectDeck,
+    removeDeck,
+    excludeDeck,
+    removeExcludedDeck,
+    removeDeletedTagIdsFromSelection,
+    removeDeckIdFromSelection,
+  } = useNoteFilters({
+    notes,
+    tags,
+    tagConfigs,
+    decks,
+    resetKey: repository,
+    sortOptions,
+  })
 
   useEffect(() => {
     setDeleteUndo(null)
-    setExcludedTagIds([])
-    setIncludedDeckIds([])
-    setExcludedDeckIds([])
-    setMediaFilter(null)
-    setExcludedMediaFilter(null)
-    setSelectedColors([])
-    setExcludedColors([])
   }, [repository])
 
   useEffect(() => {
@@ -99,15 +139,8 @@ export function useNotes(
       targetNoteIds?: string[],
     ): Promise<DeleteUndoState> => {
       const images: Array<{ id: string; blob: Blob }> = []
-      if (targetNoteIds && targetNoteIds.length > 0) {
-        const targetSet = new Set(targetNoteIds)
-        const imageIds = Array.from(
-          new Set(
-            notes
-              .filter((n) => targetSet.has(n.id) && Boolean(n.image_id))
-              .map((n) => n.image_id as string),
-          ),
-        )
+      const imageIds = extractTargetImageIds(notes, targetNoteIds)
+      if (imageIds.length > 0) {
         const fetched = await Promise.all(
           imageIds.map(async (id) => {
             const blob = await repository.getImageBlob(id)
@@ -257,244 +290,6 @@ export function useNotes(
       cancelled = true
     }
   }, [reload, syncFromRemote, repository])
-
-  const sortedDecks = useMemo(
-    () =>
-      [...decks].sort((a, b) => {
-        const orderA = a.sort_order ?? Number.MAX_SAFE_INTEGER
-        const orderB = b.sort_order ?? Number.MAX_SAFE_INTEGER
-        if (orderA !== orderB) return orderA - orderB
-        return a.name.localeCompare(b.name, 'ja')
-      }),
-    [decks],
-  )
-
-  const filteredNotes = useMemo(
-    () =>
-      filterNotes(notes, {
-        selectedTagIds,
-        excludedTagIds,
-        untaggedOnly,
-        searchQuery,
-        mediaFilter,
-        excludedMediaFilter,
-        selectedColors,
-        excludedColors,
-        includedDeckIds,
-        excludedDeckIds,
-        decks,
-      }),
-    [
-      notes,
-      selectedTagIds,
-      excludedTagIds,
-      untaggedOnly,
-      searchQuery,
-      mediaFilter,
-      excludedMediaFilter,
-      selectedColors,
-      excludedColors,
-      includedDeckIds,
-      excludedDeckIds,
-      decks,
-    ],
-  )
-
-  const tagFacets = useMemo(
-    () =>
-      untaggedOnly
-        ? []
-        : extractTagFacets(
-            filteredNotes,
-            selectedTagIds,
-            tagConfigs,
-            excludedTagIds,
-          ),
-    [filteredNotes, selectedTagIds, excludedTagIds, untaggedOnly, tagConfigs],
-  )
-
-  const { pinnedChains, normalChains } = useMemo(
-    () =>
-      splitAndSortNoteChains(filteredNotes, {
-        pinnedSortBy: sortOptions?.pinnedSortBy,
-        normalSortBy: sortOptions?.normalSortBy,
-      }),
-    [filteredNotes, sortOptions?.pinnedSortBy, sortOptions?.normalSortBy],
-  )
-
-  const chains = useMemo(
-    () => [...pinnedChains, ...normalChains],
-    [pinnedChains, normalChains],
-  )
-
-  const selectedTags = useMemo(() => {
-    const tagMap = new Map(tags.map((t) => [t.id, t]))
-    return selectedTagIds
-      .map((id) => tagMap.get(id))
-      .filter((t): t is Tag => t !== undefined)
-  }, [tags, selectedTagIds])
-
-  const excludedTags = useMemo(() => {
-    const tagMap = new Map(tags.map((t) => [t.id, t]))
-    return excludedTagIds
-      .map((id) => tagMap.get(id))
-      .filter((t): t is Tag => t !== undefined)
-  }, [tags, excludedTagIds])
-
-  const selectedDecks = useMemo(() => {
-    const deckMap = new Map(decks.map((d) => [d.id, d]))
-    return includedDeckIds
-      .map((id) => deckMap.get(id))
-      .filter((d): d is Deck => d !== undefined)
-  }, [decks, includedDeckIds])
-
-  const excludedDecks = useMemo(() => {
-    const deckMap = new Map(decks.map((d) => [d.id, d]))
-    return excludedDeckIds
-      .map((id) => deckMap.get(id))
-      .filter((d): d is Deck => d !== undefined)
-  }, [decks, excludedDeckIds])
-
-  const untaggedCount = useMemo(
-    () => notes.filter((n) => n.tags.length === 0).length,
-    [notes],
-  )
-
-  const selectTag = useCallback((tagId: string) => {
-    setUntaggedOnly(false)
-    setExcludedTagIds((prev) => prev.filter((id) => id !== tagId))
-    setSelectedTagIds((prev) =>
-      prev.includes(tagId) ? prev : [...prev, tagId],
-    )
-  }, [])
-
-  const removeTag = useCallback((tagId: string) => {
-    setSelectedTagIds((prev) => prev.filter((id) => id !== tagId))
-  }, [])
-
-  const excludeTag = useCallback((tagId: string) => {
-    setSelectedTagIds((prev) => prev.filter((id) => id !== tagId))
-    setExcludedTagIds((prev) =>
-      prev.includes(tagId) ? prev : [...prev, tagId],
-    )
-  }, [])
-
-  const removeExcludedTag = useCallback((tagId: string) => {
-    setExcludedTagIds((prev) => prev.filter((id) => id !== tagId))
-  }, [])
-
-  const navigateBreadcrumb = useCallback((index: number) => {
-    setUntaggedOnly(false)
-    if (index < 0) {
-      setSelectedTagIds([])
-    } else {
-      setSelectedTagIds((prev) => prev.slice(0, index + 1))
-    }
-  }, [])
-
-  const selectUntagged = useCallback(() => {
-    setSelectedTagIds([])
-    setUntaggedOnly(true)
-  }, [])
-
-  const clearUntagged = useCallback(() => {
-    setUntaggedOnly(false)
-  }, [])
-
-  const toggleMediaFilter = useCallback(
-    (mode: MediaFilter) => {
-      if (mediaFilter === mode || excludedMediaFilter === mode) return
-      setMediaFilter(mode)
-    },
-    [mediaFilter, excludedMediaFilter],
-  )
-
-  const excludeMediaFilter = useCallback(
-    (mode: MediaFilter) => {
-      if (mediaFilter === mode || excludedMediaFilter === mode) return
-      setExcludedMediaFilter(mode)
-    },
-    [mediaFilter, excludedMediaFilter],
-  )
-
-  const clearMediaFilter = useCallback(() => {
-    setMediaFilter(null)
-  }, [])
-
-  const clearExcludedMediaFilter = useCallback(() => {
-    setExcludedMediaFilter(null)
-  }, [])
-
-  const toggleColorFilter = useCallback(
-    (color: NoteColor) => {
-      if (selectedColors.includes(color) || excludedColors.includes(color)) {
-        return
-      }
-      setSelectedColors((prev) => [...prev, color])
-    },
-    [selectedColors, excludedColors],
-  )
-
-  const excludeColorFilter = useCallback(
-    (color: NoteColor) => {
-      if (selectedColors.includes(color) || excludedColors.includes(color)) {
-        return
-      }
-      setExcludedColors((prev) => [...prev, color])
-    },
-    [selectedColors, excludedColors],
-  )
-
-  const removeColorFilter = useCallback((color: NoteColor) => {
-    setSelectedColors((prev) => prev.filter((c) => c !== color))
-  }, [])
-
-  const removeExcludedColorFilter = useCallback((color: NoteColor) => {
-    setExcludedColors((prev) => prev.filter((c) => c !== color))
-  }, [])
-
-  const clearFilters = useCallback(() => {
-    setSelectedTagIds([])
-    setExcludedTagIds([])
-    setIncludedDeckIds([])
-    setExcludedDeckIds([])
-    setUntaggedOnly(false)
-    setMediaFilter(null)
-    setExcludedMediaFilter(null)
-    setSelectedColors([])
-    setExcludedColors([])
-  }, [])
-
-  const toggleDeck = useCallback((deckId: string) => {
-    setExcludedDeckIds((prev) => prev.filter((id) => id !== deckId))
-    setIncludedDeckIds((prev) =>
-      prev.includes(deckId)
-        ? prev.filter((id) => id !== deckId)
-        : [...prev, deckId],
-    )
-  }, [])
-
-  const selectDeck = useCallback((deckId: string) => {
-    setExcludedDeckIds((prev) => prev.filter((id) => id !== deckId))
-    setIncludedDeckIds((prev) =>
-      prev.includes(deckId) ? prev : [...prev, deckId],
-    )
-  }, [])
-
-  const removeDeck = useCallback((deckId: string) => {
-    setIncludedDeckIds((prev) => prev.filter((id) => id !== deckId))
-  }, [])
-
-  const excludeDeck = useCallback((deckId: string) => {
-    setIncludedDeckIds((prev) => prev.filter((id) => id !== deckId))
-    setExcludedDeckIds((prev) =>
-      prev.includes(deckId) ? prev : [...prev, deckId],
-    )
-  }, [])
-
-  const removeExcludedDeck = useCallback((deckId: string) => {
-    setExcludedDeckIds((prev) => prev.filter((id) => id !== deckId))
-  }, [])
 
   const applyCommittedResult = useCallback(
     (result: Extract<TransactionResult, { status: 'committed' }>) => {
@@ -729,15 +524,7 @@ export function useNotes(
           ? `タグ「${tagNames[0]}」を削除しました`
           : `${tagNames.length}件のタグを削除しました`
       const undo = await captureDeleteUndo(label)
-
-      const deletedKeys = new Set(
-        tagNames.map((n) => n.trim().toLowerCase()).filter(Boolean),
-      )
-      const deletedIds = new Set(
-        tags
-          .filter((t) => deletedKeys.has(t.name.trim().toLowerCase()))
-          .map((t) => t.id),
-      )
+      const deletedIds = resolveDeletedTagIds(tags, tagNames)
 
       await repository.deleteTags(tagNames)
       const [loadedNotes, loadedTags, loadedTagConfigs, loadedDecks] =
@@ -752,16 +539,14 @@ export function useNotes(
       setTagConfigs(loadedTagConfigs)
       setDecks(loadedDecks)
 
-      if (deletedIds.size > 0) {
-        setSelectedTagIds((prev) => prev.filter((id) => !deletedIds.has(id)))
-      }
+      removeDeletedTagIdsFromSelection(deletedIds)
       if (repository instanceof ByosNoteRepository) {
         setHasPendingChanges(repository.hasPendingChanges())
       }
       setError(null)
       setDeleteUndo(undo)
     },
-    [repository, tags, captureDeleteUndo],
+    [repository, tags, captureDeleteUndo, removeDeletedTagIdsFromSelection],
   )
 
   const refreshAfterBulkMutation = useCallback(async () => {
@@ -826,11 +611,7 @@ export function useNotes(
 
   const updateNoteOrders = useCallback(
     async (group: 'pinned' | 'normal', orderedHeadIds: string[]) => {
-      const updates = orderedHeadIds.map((id, index) =>
-        group === 'pinned'
-          ? { id, pinned_sort_order: index }
-          : { id, sort_order: index },
-      )
+      const updates = buildNoteOrderUpdates(group, orderedHeadIds)
       await repository.updateNoteOrders(updates)
       await refreshAfterBulkMutation()
     },
@@ -860,22 +641,12 @@ export function useNotes(
         decks,
       )
 
-      const exists = decks.some((d) => d.id === targetId)
-      const nextDecks: Deck[] = exists
-        ? decks.map((d) =>
-            d.id === targetId
-              ? { ...d, name: trimmedName, conditions: input.conditions }
-              : d,
-          )
-        : [
-            ...decks,
-            {
-              id: targetId,
-              name: trimmedName,
-              sort_order: decks.length,
-              conditions: input.conditions,
-            },
-          ]
+      const nextDecks = buildNextDecksAfterSave(
+        decks,
+        targetId,
+        trimmedName,
+        input.conditions,
+      )
 
       const saved = await repository.saveDecks(nextDecks)
       setDecks(saved)
@@ -931,26 +702,19 @@ export function useNotes(
       }))
       const saved = await repository.saveDecks(nextDecks)
       setDecks(saved)
-      setIncludedDeckIds((prev) => prev.filter((id) => id !== deckId))
-      setExcludedDeckIds((prev) => prev.filter((id) => id !== deckId))
+      removeDeckIdFromSelection(deckId)
       if (repository instanceof ByosNoteRepository) {
         setHasPendingChanges(repository.hasPendingChanges())
       }
       setError(null)
     },
-    [decks, repository],
+    [decks, repository, removeDeckIdFromSelection],
   )
 
   const moveDeckOrder = useCallback(
     async (deckId: string, direction: 'up' | 'down') => {
-      const ordered = [...sortedDecks]
-      const idx = ordered.findIndex((d) => d.id === deckId)
-      if (idx < 0) return
-      const targetIdx = direction === 'up' ? idx - 1 : idx + 1
-      if (targetIdx < 0 || targetIdx >= ordered.length) return
-      const [moved] = ordered.splice(idx, 1)
-      ordered.splice(targetIdx, 0, moved)
-      const reindexed = ordered.map((d, i) => ({ ...d, sort_order: i }))
+      const reindexed = buildReorderedDecks(sortedDecks, deckId, direction)
+      if (!reindexed) return
       const saved = await repository.saveDecks(reindexed)
       setDecks(saved)
       if (repository instanceof ByosNoteRepository) {

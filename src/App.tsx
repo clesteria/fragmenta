@@ -8,16 +8,7 @@ import {
   useState,
 } from 'react'
 import { AlertTriangle, LayoutGrid, Rows3, X } from 'lucide-react'
-import {
-  createAuthClient,
-  createRemoteStorageProvider,
-  getByosSnapshotKey,
-  getStorageProviderMeta,
-  loadByosConfig,
-  saveByosConfig,
-  type ByosConfig,
-  type OAuthToken,
-} from './byos'
+import { createRemoteStorageProvider, getByosSnapshotKey } from './byos'
 import { BulkActionBar } from './components/layout/BulkActionBar'
 import { FilterBreadcrumbBar } from './components/layout/FilterBreadcrumbBar'
 import {
@@ -31,6 +22,7 @@ import { TopActionBar } from './components/layout/TopActionBar'
 import { UndoToast } from './components/layout/UndoToast'
 import { MasonryGrid } from './components/masonry/MasonryGrid'
 import { ConfirmDialog } from './components/modal/ConfirmDialog'
+import { RemoteMigrationModal } from './components/modal/RemoteMigrationModal'
 
 const ImageLightboxModal = lazy(() =>
   import('./components/modal/ImageLightboxModal').then((m) => ({
@@ -75,6 +67,7 @@ import {
 } from './domain'
 import {
   collectPendingWorkspaceIds,
+  useByosAuth,
   useNotes,
   useTheme,
   useWorkspaces,
@@ -135,103 +128,42 @@ function loadSortPrefs(scopeKey: string): SortPrefs {
 }
 
 export function App() {
-  const [byosConfig, setByosConfig] = useState<ByosConfig>(() =>
-    loadByosConfig(),
-  )
-  const providerMeta = useMemo(
-    () => getStorageProviderMeta(byosConfig.provider),
-    [byosConfig.provider],
-  )
-  const authClient = useMemo(
-    () => createAuthClient(byosConfig.provider),
-    [byosConfig.provider],
-  )
-  const [authToken, setAuthToken] = useState<OAuthToken | null>(() =>
-    createAuthClient(loadByosConfig().provider).loadSession(),
-  )
-  const [authError, setAuthError] = useState<string | null>(null)
-  const [dismissedError, setDismissedError] = useState<string | null>(null)
-  const [isByosSettingsOpen, setIsByosSettingsOpen] = useState(false)
-  const [pendingRemoteMigration, setPendingRemoteMigration] = useState<{
-    config: ByosConfig
-    token: string
-    remoteExists: boolean
-    confirmingOverwrite: boolean
-  } | null>(null)
-  const [isMigratingRemote, setIsMigratingRemote] = useState(false)
-
-  const authTokenRef = useRef<OAuthToken | null>(authToken)
-  authTokenRef.current = authToken
-
-  // OAuth 2.0 PKCE 等の認証リダイレクトコールバック処理
-  useEffect(() => {
-    let active = true
-    const processCallback = async () => {
-      try {
-        const token = await authClient.completeRedirectCallback(byosConfig)
-        if (active && token) {
-          setAuthToken(token)
-          setAuthError(null)
-          const latestConfig = loadByosConfig()
-          if (latestConfig.mode === 'remote') {
-            const snapKey = getByosSnapshotKey(
-              latestConfig,
-              'data/default.json',
-            )
-            const existingSnap = await snapshotStore.load(snapKey)
-            if (!existingSnap) {
-              const provider = createRemoteStorageProvider(latestConfig)
-              const { checkRemoteManifestExists } =
-                await import('./byos/remoteMigration')
-              const { exists } = await checkRemoteManifestExists(
-                provider,
-                token.access_token,
-              )
-              if (active) {
-                setPendingRemoteMigration({
-                  config: latestConfig,
-                  token: token.access_token,
-                  remoteExists: exists,
-                  confirmingOverwrite: false,
-                })
-              }
-            }
-          }
-        }
-      } catch (e) {
-        if (active) {
-          setAuthError(
-            e instanceof Error ? e.message : 'OAuth 認証に失敗しました',
-          )
-        }
-      }
-    }
-    void processCallback()
-    return () => {
-      active = false
-    }
-    // 初回マウント時の URL コールバックのみ処理する
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-
-  const getValidToken = useCallback(async (): Promise<string | null> => {
-    const resolved = await authClient.resolveValidToken(
-      byosConfig,
-      authTokenRef.current,
-    )
-    if (resolved.cleared) {
-      setAuthToken(null)
-    } else if (
-      resolved.updatedSession &&
-      resolved.updatedSession !== authTokenRef.current
-    ) {
-      setAuthToken(resolved.updatedSession)
-    }
-    return resolved.token
-  }, [authClient, byosConfig])
-
   const snapshotStore = useMemo(() => new IndexedDbSnapshotStore(), [])
   const imageStore = useMemo(() => new IndexedDbImageStore(), [])
+  const [dismissedError, setDismissedError] = useState<string | null>(null)
+  const [isByosSettingsOpen, setIsByosSettingsOpen] = useState(false)
+  const [modalState, setModalState] = useState<ModalState>(null)
+
+  const handleRequireSettings = useCallback(() => {
+    setIsByosSettingsOpen(true)
+  }, [])
+
+  const handleSessionChanged = useCallback(() => {
+    setModalState(null)
+  }, [])
+
+  const {
+    byosConfig,
+    providerMeta,
+    authToken,
+    authError,
+    setAuthError,
+    pendingRemoteMigration,
+    setPendingRemoteMigration,
+    isMigratingRemote,
+    getValidToken,
+    executeMigrationUploadLocal,
+    executeMigrationUseRemote,
+    handleSaveByosConfig,
+    handleLogin,
+    handleLogout,
+    switchToLocalMode,
+  } = useByosAuth({
+    snapshotStore,
+    imageStore,
+    onRequireSettings: handleRequireSettings,
+    onSessionChanged: handleSessionChanged,
+  })
 
   const {
     workspaces,
@@ -525,7 +457,6 @@ export function App() {
     activeWorkspaceId,
   ])
 
-  const [modalState, setModalState] = useState<ModalState>(null)
   const [sortModalGroup, setSortModalGroup] = useState<
     'pinned' | 'normal' | null
   >(null)
@@ -758,10 +689,7 @@ export function App() {
     const wasByos = byosConfig.mode === 'remote'
 
     if (wasByos) {
-      authClient.clearSession()
-      setAuthToken(null)
-      const localConfig = saveByosConfig({ ...byosConfig, mode: 'local' })
-      setByosConfig(localConfig)
+      switchToLocalMode()
     }
 
     if (data.kind === 'workspace') {
@@ -836,116 +764,19 @@ export function App() {
     }
   }
 
-  const startMigrationCheck = async (nextConfig: ByosConfig, token: string) => {
-    try {
-      const provider = createRemoteStorageProvider(nextConfig)
-      const { checkRemoteManifestExists } =
-        await import('./byos/remoteMigration')
-      const { exists } = await checkRemoteManifestExists(provider, token)
-      setPendingRemoteMigration({
-        config: nextConfig,
-        token,
-        remoteExists: exists,
-        confirmingOverwrite: false,
-      })
-    } catch (e) {
-      setAuthError(
-        e instanceof Error
-          ? e.message
-          : '外部データストアの状態確認に失敗しました',
-      )
-    }
-  }
-
   const handleMigrationUploadLocal = async () => {
-    if (!pendingRemoteMigration || isMigratingRemote) return
-    setIsMigratingRemote(true)
-    setAuthError(null)
-    try {
-      const { collectLocalWorkspaceBundles, pushWorkspaceBundlesToRemote } =
-        await import('./byos/remoteMigration')
-      const bundles = await collectLocalWorkspaceBundles(imageStore)
-      const provider = createRemoteStorageProvider(
-        pendingRemoteMigration.config,
-      )
-      const { activeWorkspaceId: nextActiveId } =
-        await pushWorkspaceBundlesToRemote({
-          provider,
-          token: pendingRemoteMigration.token,
-          config: pendingRemoteMigration.config,
-          snapshotStore,
-          imageStore,
-          bundles,
-          mode: 'replace_all',
-          commitMessage: 'fragmenta: initial migration from local storage',
-        })
+    await executeMigrationUploadLocal(async (nextActiveId) => {
       selectWorkspace(nextActiveId)
-      setPendingRemoteMigration(null)
       await reloadWorkspaces()
       await reload()
-    } catch (e) {
-      setAuthError(
-        e instanceof Error
-          ? e.message
-          : 'ローカルデータの外部保存に失敗しました',
-      )
-      setPendingRemoteMigration(null)
-    } finally {
-      setIsMigratingRemote(false)
-    }
+    })
   }
 
   const handleMigrationUseRemote = async () => {
-    setPendingRemoteMigration(null)
-    await reloadWorkspaces()
-    await reload()
-  }
-
-  const handleSaveByosConfig = (nextConfig: ByosConfig) => {
-    const prevKey = getByosSnapshotKey(byosConfig, '')
-    const nextKey = getByosSnapshotKey(nextConfig, '')
-    const shouldCheckMigration =
-      nextConfig.mode === 'remote' &&
-      (byosConfig.mode !== 'remote' || prevKey !== nextKey)
-
-    const saved = saveByosConfig(nextConfig)
-    setByosConfig(saved)
-    const session = createAuthClient(saved.provider).loadSession()
-    setAuthToken(session)
-    setModalState(null)
-
-    if (shouldCheckMigration && session?.access_token) {
-      void startMigrationCheck(saved, session.access_token)
-    }
-  }
-
-  const handleLogin = () => {
-    const latestConfig = loadByosConfig()
-    const latestMeta = getStorageProviderMeta(latestConfig.provider)
-    if (
-      latestMeta.authMethod === 'sigv4' ||
-      latestMeta.authMethod === 'webdav' ||
-      (latestMeta.requiresClientId && !latestConfig.clientId)
-    ) {
-      setIsByosSettingsOpen(true)
-      return
-    }
-    void createAuthClient(latestConfig.provider)
-      .startLogin(latestConfig)
-      .catch((e) => {
-        setAuthError(
-          e instanceof Error ? e.message : 'ログインの開始に失敗しました',
-        )
-      })
-  }
-
-  const handleLogout = () => {
-    authClient.clearSession()
-    if (byosConfig.provider === 's3' || byosConfig.provider === 'webdav') {
-      setByosConfig(loadByosConfig())
-    }
-    setAuthToken(null)
-    setModalState(null)
+    await executeMigrationUseRemote(async () => {
+      await reloadWorkspaces()
+      await reload()
+    })
   }
 
   const activeNote = useMemo(() => {
@@ -1497,111 +1328,19 @@ export function App() {
         />
       )}
 
-      {/* 外部データストア連携開始時のローカルデータ移行確認ダイアログ */}
       {pendingRemoteMigration && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-[1px]">
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="外部データストアへの移行確認"
-            className="w-full max-w-md rounded-2xl border border-[var(--th-border)] bg-[var(--th-surface)] p-5 shadow-2xl"
-          >
-            {!pendingRemoteMigration.remoteExists ? (
-              <>
-                <h3 className="text-sm font-bold text-[var(--th-text)]">
-                  ローカルデータを外部データストアへ保存しますか？
-                </h3>
-                <p className="mt-2 text-xs leading-relaxed text-[var(--th-text-muted)]">
-                  接続先の外部データストアにはまだデータがありません。現在のローカルに保存されているワークスペース・付箋・画像をそのまま外部データストアへ保存して開始できます。
-                </p>
-                <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:justify-end">
-                  <button
-                    type="button"
-                    disabled={isMigratingRemote}
-                    onClick={() => void handleMigrationUseRemote()}
-                    className="rounded-lg border border-[var(--th-border)] px-3 py-1.5 text-xs font-medium text-[var(--th-text-muted)] transition-colors hover:bg-[var(--th-surface-hover)] disabled:opacity-50"
-                  >
-                    空の状態で開始
-                  </button>
-                  <button
-                    type="button"
-                    disabled={isMigratingRemote}
-                    onClick={() => void handleMigrationUploadLocal()}
-                    className="rounded-lg bg-[var(--th-accent)] px-3 py-1.5 text-xs font-semibold text-[var(--th-on-accent)] transition-colors hover:bg-[var(--th-accent-hover)] disabled:opacity-50"
-                  >
-                    {isMigratingRemote
-                      ? '保存中...'
-                      : 'ローカルデータを保存して開始'}
-                  </button>
-                </div>
-              </>
-            ) : pendingRemoteMigration.confirmingOverwrite ? (
-              <>
-                <h3 className="text-sm font-bold text-[var(--th-danger-text)]">
-                  本当にローカルデータで上書きしますか？
-                </h3>
-                <p className="mt-2 text-xs leading-relaxed text-[var(--th-text-muted)]">
-                  外部データストアに保存されている既存のワークスペースと付箋はすべて置き換わります（2台目端末から接続する場合はキャンセルして「リモートのデータを読み込む」を選んでください）。
-                </p>
-                <div className="mt-4 flex justify-end gap-2">
-                  <button
-                    type="button"
-                    disabled={isMigratingRemote}
-                    onClick={() =>
-                      setPendingRemoteMigration({
-                        ...pendingRemoteMigration,
-                        confirmingOverwrite: false,
-                      })
-                    }
-                    className="rounded-lg border border-[var(--th-border)] px-3 py-1.5 text-xs font-medium text-[var(--th-text-muted)] transition-colors hover:bg-[var(--th-surface-hover)] disabled:opacity-50"
-                  >
-                    戻る
-                  </button>
-                  <button
-                    type="button"
-                    disabled={isMigratingRemote}
-                    onClick={() => void handleMigrationUploadLocal()}
-                    className="rounded-lg bg-[var(--th-danger)] px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:opacity-90 disabled:opacity-50"
-                  >
-                    {isMigratingRemote ? '上書き中...' : '上書きを実行'}
-                  </button>
-                </div>
-              </>
-            ) : (
-              <>
-                <h3 className="text-sm font-bold text-[var(--th-text)]">
-                  外部データストアに既存データがあります
-                </h3>
-                <p className="mt-2 text-xs leading-relaxed text-[var(--th-text-muted)]">
-                  接続先の外部データストアにはすでにデータが存在します。通常はリモートのデータを読み込みます。ローカルの内容で上書きすると、リモートの既存データは失われます。
-                </p>
-                <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:justify-end">
-                  <button
-                    type="button"
-                    disabled={isMigratingRemote}
-                    onClick={() =>
-                      setPendingRemoteMigration({
-                        ...pendingRemoteMigration,
-                        confirmingOverwrite: true,
-                      })
-                    }
-                    className="rounded-lg border border-[var(--th-danger-border)] bg-[var(--th-danger-soft)] px-3 py-1.5 text-xs font-medium text-[var(--th-danger-text)] transition-colors hover:opacity-90 disabled:opacity-50"
-                  >
-                    ローカルデータで上書きする
-                  </button>
-                  <button
-                    type="button"
-                    disabled={isMigratingRemote}
-                    onClick={() => void handleMigrationUseRemote()}
-                    className="rounded-lg bg-[var(--th-accent)] px-3 py-1.5 text-xs font-semibold text-[var(--th-on-accent)] transition-colors hover:bg-[var(--th-accent-hover)] disabled:opacity-50"
-                  >
-                    リモートのデータを読み込む（推奨）
-                  </button>
-                </div>
-              </>
-            )}
-          </div>
-        </div>
+        <RemoteMigrationModal
+          migration={pendingRemoteMigration}
+          isMigrating={isMigratingRemote}
+          onConfirmOverwriteChange={(confirmingOverwrite) =>
+            setPendingRemoteMigration({
+              ...pendingRemoteMigration,
+              confirmingOverwrite,
+            })
+          }
+          onUploadLocal={() => void handleMigrationUploadLocal()}
+          onUseRemote={() => void handleMigrationUseRemote()}
+        />
       )}
     </div>
   )
