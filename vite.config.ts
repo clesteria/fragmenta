@@ -15,7 +15,7 @@ import { generateThirdPartyLicensesText } from './scripts/thirdPartyLicenses'
 const PRODUCTION_CSP = [
   "default-src 'self'",
   "script-src 'self'",
-  "style-src 'self' 'unsafe-inline'",
+  "style-src 'self'",
   "img-src 'self' blob: data: https:",
   "connect-src 'self' https:",
   "object-src 'none'",

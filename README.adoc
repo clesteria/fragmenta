@@ -156,6 +156,42 @@ npm test
 npm run build
 ----
 
+== デプロイ時の推奨セキュリティヘッダ
+
+本番ビルドの `dist/index.html` には `<meta http-equiv="Content-Security-Policy">` が自動注入されるが、HTML の `<meta>` タグでは `frame-ancestors` 等の一部のディレクティブやレスポンスヘッダが無効となる。クリックジャッキング対策等を有効にするため、配信サーバーまたはホスティング側で以下の HTTP セキュリティヘッダを付与することを推奨する（特定ホスティング固有のヘッダ設定ファイルはビルド成果物へ同梱していない）。
+
+* `Content-Security-Policy`: `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data: https:; connect-src 'self' https:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'`
+* `X-Frame-Options`: `DENY`
+* `X-Content-Type-Options`: `nosniff`
+* `Referrer-Policy`: `no-referrer`
+
+=== Nginx 設定例
+
+[source,nginx]
+----
+add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data: https:; connect-src 'self' https:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
+add_header X-Frame-Options "DENY" always;
+add_header X-Content-Type-Options "nosniff" always;
+add_header Referrer-Policy "no-referrer" always;
+----
+
+=== Cloudflare Workers (Static Assets) / Cloudflare Pages 設定例
+
+静的アセットの `_headers` ファイル（Workers Assets / Pages で配置する場合）または Worker スクリプトのレスポンスヘッダに以下を設定する。
+
+[source,text]
+----
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data: https:; connect-src 'self' https:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+----
+
+=== GitLab Pages / リバースプロキシ配下での注意
+
+GitLab Pages 単体ではカスタム HTTP レスポンスヘッダの付与機能が制限される場合があるため、必要に応じて前段のリバースプロキシ（Cloudflare / Nginx 等）で上記ヘッダを付与する（`<meta>` タグによる `script-src 'self'` / `style-src 'self'` / `connect-src 'self' https:` 等はビルド成果物単体でも有効）。
+
 == 免責事項
 
 === 外部ストレージの稼働・規約に関する免責

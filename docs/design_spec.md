@@ -112,6 +112,14 @@ UI コンポーネントから独立した純粋関数群として実装し、�
 * **リポジトリ構成 ZIP**: `createRepositoryZipBlob` により `workspaces.json`・`data/<id>.json`・バイナリ WebP 画像を `JSZip` でアーカイブ化する。
 * **インポート**: `parseImportedWorkspaceJson` / `parseImportedRepositoryZip` により検証・復元する。「ローカル保存へインポート」（外部連携中であればローカルへ切り替え）に加え、認証済み外部連携時は「外部ストレージへ直接インポート（ローカルキャッシュへステージングし手動同期で反映）」を選択できる。
 
+### セキュリティヘッダと CSP 設計（`vite.config.ts`）
+* **ビルド時 `<meta>` CSP の注入**: `vite.config.ts` の `cspMetaPlugin`（`apply: 'build'`）により、本番ビルドの `index.html` へ `<meta http-equiv="Content-Security-Policy">` を自動注入する。
+  * `script-src 'self'` / `style-src 'self'` を適用し、`unsafe-inline` を許可しない（動的スタイルはすべて `theme-init.js`・`useTheme.ts`・React `style={{ ... }}` による CSSOM API 操作のみで完結しているため、`'unsafe-inline'` なしで動作する）。
+  * `img-src 'self' blob: data: https:` および `connect-src 'self' https:` により、BYOS 先や外部画像への平文 `http:` 通信を抑止する（ローカル開発時は `apply: 'build'` のため注入されない）。
+* **`<meta>` CSP の制約事項と HTTP レスポンスヘッダ**:
+  * HTML の `<meta>` タグによる CSP では `frame-ancestors` や `X-Frame-Options` を指定してもブラウザに無視されるため、クリックジャッキング対策はホスティング環境側の HTTP レスポンスヘッダで付与する必要がある。
+  * 特定ホスティング固有ファイル（`public/_headers` 等）はビルド成果物へ同梱せず、配信環境に応じて `Content-Security-Policy`（`frame-ancestors 'none'` を含む）、`X-Frame-Options: DENY`、`X-Content-Type-Options: nosniff`、`Referrer-Policy: no-referrer` を設定する（設定例は `README.adoc` を参照）。
+
 ---
 
 ## UI/UX レイアウト仕様
