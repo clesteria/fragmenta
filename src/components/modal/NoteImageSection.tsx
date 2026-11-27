@@ -1,5 +1,5 @@
-import { useRef, useState } from'react'
-import { ImageOff, ImagePlus, RotateCcw, Trash2 } from'lucide-react'
+import { useRef, useState } from 'react'
+import { ImageOff, ImagePlus, RotateCcw, Trash2 } from 'lucide-react'
 
 interface NoteImageSectionProps {
   imageId: string | null
@@ -48,7 +48,7 @@ export function NoteImageSection({
             if (file) {
               void onAttachFile(file)
             }
-            e.target.value =''
+            e.target.value = ''
           }}
         />
       </div>

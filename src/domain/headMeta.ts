@@ -48,5 +48,8 @@ export function buildFaviconAttrs(href: string): Record<string, string> {
  */
 export function replaceTitleTag(html: string, title: string): string {
   const escapedTitle = escapeHtml(title)
-  return html.replace(/<title>[\s\S]*?<\/title>/i, `<title>${escapedTitle}</title>`)
+  return html.replace(
+    /<title>[\s\S]*?<\/title>/i,
+    `<title>${escapedTitle}</title>`,
+  )
 }

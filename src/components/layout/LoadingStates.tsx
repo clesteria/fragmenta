@@ -25,7 +25,11 @@ const SKELETON_CARDS = [
  */
 export function NotesLoadingSkeleton() {
   return (
-    <div className="space-y-6 pt-6 pb-2" role="status" aria-label="付箋を読み込み中">
+    <div
+      className="space-y-6 pt-6 pb-2"
+      role="status"
+      aria-label="付箋を読み込み中"
+    >
       <div className="flex items-center justify-center gap-2.5 text-sm text-[var(--th-text-muted)]">
         <span
           className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-[var(--th-border)] border-t-[var(--th-accent)]"

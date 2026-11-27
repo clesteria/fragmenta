@@ -1,9 +1,11 @@
 # Task 07: 環境変数名の整理（`VITE_BYOS_` プレフィックスの廃止）
 
 ## 目的
+
 一般的でない「BYOS」という用語を環境変数名から排除し、利用者が `.env` や静的ホスティング環境で直感的に理解・設定できる命名規則へ統一する。
 
 ## 要件・仕様
+
 - **環境変数名・モード値・UI 表記の変更（`.env.example`, `src/byos/config.ts`, `src/vite-env.d.ts`, `SettingsModal.tsx`）**
   - 共通設定：
     - `VITE_BYOS_MODE` → `VITE_STORAGE_MODE`（値も `'byos'` から `'remote'` へ変更。`StorageMode = 'local' | 'remote'` に統一し、既存の `localStorage` に保存された `'byos'` 値は読み込み時に `'remote'` へ自動移行する）
@@ -33,8 +35,10 @@
   - `config.test.ts` で新環境変数名からの初期値読み込みを検証する。
 
 ## エッジケース・制約
+
 - リリース前の整理であるため旧 `VITE_BYOS_*` へのフォールバックは残さず、新変数名へ一本化する。
 - 内部モジュール名（`src/byos/`、`ByosConfig`）や `localStorage` キー名のリネームまでは含めない（既存ローカルデータとの互換を維持）。
 
 ## 完了条件
+
 - コードベースおよび `.env.example` 上の環境変数名がすべて新命名規則に統一され、既存テスト・新規テスト・ビルドがすべてパスすること。

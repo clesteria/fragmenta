@@ -92,7 +92,9 @@ const s3SigV4AuthClient: ByosAuthClient = {
     return null
   },
   async startLogin() {
-    throw new Error('S3 互換プロバイダは設定画面からアクセスキーを入力して利用します')
+    throw new Error(
+      'S3 互換プロバイダは設定画面からアクセスキーを入力して利用します',
+    )
   },
   async resolveValidToken(config, current) {
     if (!hasS3Credentials(config)) {
@@ -140,7 +142,9 @@ const webdavAuthClient: ByosAuthClient = {
     return null
   },
   async startLogin() {
-    throw new Error('WebDAV プロバイダは設定画面から認証情報を入力して利用します')
+    throw new Error(
+      'WebDAV プロバイダは設定画面から認証情報を入力して利用します',
+    )
   },
   async resolveValidToken(config, current) {
     if (!hasWebDavCredentials(config)) {

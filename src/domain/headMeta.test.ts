@@ -21,7 +21,9 @@ describe('headMeta', () => {
     expect(resolveFaviconHref()).toBe(DEFAULT_FAVICON_URL)
     expect(resolveFaviconHref('')).toBe(DEFAULT_FAVICON_URL)
     expect(resolveFaviconHref('  ')).toBe(DEFAULT_FAVICON_URL)
-    expect(resolveFaviconHref(' https://example.com/icon.png ')).toBe('https://example.com/icon.png')
+    expect(resolveFaviconHref(' https://example.com/icon.png ')).toBe(
+      'https://example.com/icon.png',
+    )
   })
 
   it('buildFaviconAttrs は SVG のときのみ type=image/svg+xml を付与する', () => {
@@ -47,8 +49,11 @@ describe('headMeta', () => {
   })
 
   it('escapeHtml と replaceTitleTag は特殊文字をエスケープして title を置換する', () => {
-    expect(escapeHtml('<Notes & "Memo">')).toBe('&lt;Notes &amp; &quot;Memo&quot;&gt;')
-    const html = '<html><head><title>fragmenta</title></head><body></body></html>'
+    expect(escapeHtml('<Notes & "Memo">')).toBe(
+      '&lt;Notes &amp; &quot;Memo&quot;&gt;',
+    )
+    const html =
+      '<html><head><title>fragmenta</title></head><body></body></html>'
     expect(replaceTitleTag(html, 'Team <Notes> & Memo')).toBe(
       '<html><head><title>Team &lt;Notes&gt; &amp; Memo</title></head><body></body></html>',
     )

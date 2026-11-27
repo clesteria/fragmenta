@@ -14,17 +14,23 @@ describe('errorRecovery', () => {
     expect(isChunkLoadError(safariChunkErr)).toBe(true)
     expect(isChunkLoadError(webpackLikeErr)).toBe(true)
 
-    expect(isChunkLoadError(new Error('Cannot read properties of undefined'))).toBe(false)
+    expect(
+      isChunkLoadError(new Error('Cannot read properties of undefined')),
+    ).toBe(false)
     expect(isChunkLoadError(null)).toBe(false)
   })
 
   it('formatBoundaryError はチャンクエラーと通常エラーで適切なメッセージを返す', () => {
     const chunkSummary = formatBoundaryError(
-      new TypeError('Failed to fetch dynamically imported module: /assets/x.js'),
+      new TypeError(
+        'Failed to fetch dynamically imported module: /assets/x.js',
+      ),
     )
     expect(chunkSummary.isChunkError).toBe(true)
     expect(chunkSummary.title).toBe('画面の読み込みに失敗しました')
-    expect(chunkSummary.detail).toContain('TypeError: Failed to fetch dynamically imported module')
+    expect(chunkSummary.detail).toContain(
+      'TypeError: Failed to fetch dynamically imported module',
+    )
 
     const runtimeSummary = formatBoundaryError(new Error('Unexpected state'))
     expect(runtimeSummary.isChunkError).toBe(false)

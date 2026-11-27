@@ -1,8 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  buildWorkspaceFilePath,
-  validateWorkspaceId,
-} from './workspace'
+import { buildWorkspaceFilePath, validateWorkspaceId } from './workspace'
 
 describe('workspace domain', () => {
   it('有効なワークスペース ID を許可し、不正な文字や重複を拒否する', () => {

@@ -12,13 +12,7 @@ export type MediaFilter = 'with_image' | 'without_image'
 
 /** 付箋カードの背景色識別子 */
 export type NoteColor =
-  | 'default'
-  | 'red'
-  | 'amber'
-  | 'green'
-  | 'blue'
-  | 'purple'
-  | 'gray'
+  'default' | 'red' | 'amber' | 'green' | 'blue' | 'purple' | 'gray'
 
 /** タグマスタ */
 export interface Tag {

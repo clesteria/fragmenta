@@ -71,9 +71,7 @@ export function deckConditionsToFilterOptions(
   conditions: DeckConditions,
   tags: Tag[],
 ): FilterNotesOptions {
-  const tagIdByName = new Map(
-    tags.map((t) => [normalizeTagName(t.name), t.id]),
-  )
+  const tagIdByName = new Map(tags.map((t) => [normalizeTagName(t.name), t.id]))
 
   const selectedTagIds = deduplicateIds(
     conditions.includedTagNames
@@ -245,32 +243,52 @@ export function normalizeDecks(raw: unknown): Deck[] {
     const rawCond = (obj.conditions ?? {}) as Partial<DeckConditions>
     const toStringArray = (val: unknown): string[] =>
       Array.isArray(val)
-        ? val.filter((v): v is string => typeof v === 'string' && v.trim().length > 0)
+        ? val.filter(
+            (v): v is string => typeof v === 'string' && v.trim().length > 0,
+          )
         : []
 
     const conditions: DeckConditions = {
-      includedTagNames: deduplicateNames(toStringArray(rawCond.includedTagNames)),
-      excludedTagNames: deduplicateNames(toStringArray(rawCond.excludedTagNames)),
+      includedTagNames: deduplicateNames(
+        toStringArray(rawCond.includedTagNames),
+      ),
+      excludedTagNames: deduplicateNames(
+        toStringArray(rawCond.excludedTagNames),
+      ),
       untaggedOnly: Boolean(rawCond.untaggedOnly),
-      searchQuery: typeof rawCond.searchQuery === 'string' ? rawCond.searchQuery : '',
-      ...(rawCond.mediaFilter === 'with_image' || rawCond.mediaFilter === 'without_image'
+      searchQuery:
+        typeof rawCond.searchQuery === 'string' ? rawCond.searchQuery : '',
+      ...(rawCond.mediaFilter === 'with_image' ||
+      rawCond.mediaFilter === 'without_image'
         ? { mediaFilter: rawCond.mediaFilter }
         : {}),
       ...(rawCond.excludedMediaFilter === 'with_image' ||
       rawCond.excludedMediaFilter === 'without_image'
         ? { excludedMediaFilter: rawCond.excludedMediaFilter }
         : {}),
-      ...(Array.isArray(rawCond.selectedColors) && rawCond.selectedColors.length > 0
+      ...(Array.isArray(rawCond.selectedColors) &&
+      rawCond.selectedColors.length > 0
         ? { selectedColors: rawCond.selectedColors }
         : {}),
-      ...(Array.isArray(rawCond.excludedColors) && rawCond.excludedColors.length > 0
+      ...(Array.isArray(rawCond.excludedColors) &&
+      rawCond.excludedColors.length > 0
         ? { excludedColors: rawCond.excludedColors }
         : {}),
-      ...(Array.isArray(rawCond.includedDeckIds) && rawCond.includedDeckIds.length > 0
-        ? { includedDeckIds: deduplicateIds(toStringArray(rawCond.includedDeckIds)) }
+      ...(Array.isArray(rawCond.includedDeckIds) &&
+      rawCond.includedDeckIds.length > 0
+        ? {
+            includedDeckIds: deduplicateIds(
+              toStringArray(rawCond.includedDeckIds),
+            ),
+          }
         : {}),
-      ...(Array.isArray(rawCond.excludedDeckIds) && rawCond.excludedDeckIds.length > 0
-        ? { excludedDeckIds: deduplicateIds(toStringArray(rawCond.excludedDeckIds)) }
+      ...(Array.isArray(rawCond.excludedDeckIds) &&
+      rawCond.excludedDeckIds.length > 0
+        ? {
+            excludedDeckIds: deduplicateIds(
+              toStringArray(rawCond.excludedDeckIds),
+            ),
+          }
         : {}),
     }
 

@@ -22,7 +22,9 @@ describe('content domain', () => {
   })
 
   it('先頭行からサマリーを生成する', () => {
-    expect(getNoteSummary('# 見出しタイトル\n本文2行目', 10)).toBe('見出しタイトル')
+    expect(getNoteSummary('# 見出しタイトル\n本文2行目', 10)).toBe(
+      '見出しタイトル',
+    )
     expect(getNoteSummary('あいうえおかきくけこ', 5)).toBe('あいうえお…')
   })
 })

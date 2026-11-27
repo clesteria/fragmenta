@@ -1,6 +1,6 @@
-import ReactMarkdown from'react-markdown'
-import remarkGfm from'remark-gfm'
-import { sanitizeMarkdownUrl } from'../domain/markdown'
+import ReactMarkdown from 'react-markdown'
+import remarkGfm from 'remark-gfm'
+import { sanitizeMarkdownUrl } from '../domain/markdown'
 
 interface MarkdownRendererProps {
   content: string
@@ -27,7 +27,7 @@ export function MarkdownRenderer({ content }: MarkdownRendererProps) {
               href={safeHref}
               onClick={(e) => e.stopPropagation()}
               {...(isExternal
-                ? { target:'_blank', rel:'noopener noreferrer' }
+                ? { target: '_blank', rel: 'noopener noreferrer' }
                 : {})}
             >
               {children}

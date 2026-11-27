@@ -13,7 +13,7 @@ import {
   Sun,
   Upload,
   X,
-} from'lucide-react'
+} from 'lucide-react'
 import {
   getRedirectUri,
   getStorageProviderMeta,
@@ -30,12 +30,12 @@ import {
   parseImportedWorkspaceJson,
   type Base16Palette,
   type ImportedData,
-} from'../../domain'
-import { DISCLAIMER_SECTIONS } from'../../domain/disclaimer'
-import type { ThemePreference } from'../../hooks'
-import { ConfirmDialog } from'./ConfirmDialog'
+} from '../../domain'
+import { DISCLAIMER_SECTIONS } from '../../domain/disclaimer'
+import type { ThemePreference } from '../../hooks'
+import { ConfirmDialog } from './ConfirmDialog'
 
-type SettingsTab ='general' |'storage' | 'about' | 'disclaimer'
+type SettingsTab = 'general' | 'storage' | 'about' | 'disclaimer'
 
 const DEFAULT_REPO_URL = 'https://github.com/clesteria/fragmenta'
 
@@ -66,10 +66,10 @@ const THEME_OPTIONS: {
   label: string
   icon: typeof Monitor
 }[] = [
-  { value:'system', label:'System', icon: Monitor },
-  { value:'light', label:'Light', icon: Sun },
-  { value:'dark', label:'Dark', icon: Moon },
-  { value:'custom', label:'Custom', icon: Palette },
+  { value: 'system', label: 'System', icon: Monitor },
+  { value: 'light', label: 'Light', icon: Sun },
+  { value: 'dark', label: 'Dark', icon: Moon },
+  { value: 'custom', label: 'Custom', icon: Palette },
 ]
 
 /**
@@ -361,9 +361,7 @@ export function SettingsModal({
       >
         {/* ヘッダー */}
         <div className="flex items-center justify-between border-b border-[var(--th-border)] px-5 py-3.5">
-          <h2 className="text-sm font-bold text-[var(--th-text)]">
-            設定
-          </h2>
+          <h2 className="text-sm font-bold text-[var(--th-text)]">設定</h2>
           <div className="flex items-center gap-1.5">
             {(activeTab === 'general' || activeTab === 'storage') && (
               <button
@@ -399,7 +397,7 @@ export function SettingsModal({
             type="button"
             onClick={() => setActiveTab('general')}
             className={`shrink-0 whitespace-nowrap border-b-2 px-3 pb-2 text-xs font-semibold transition-colors ${
-              activeTab ==='general'
+              activeTab === 'general'
                 ? 'border-[var(--th-accent)] text-[var(--th-accent)]'
                 : 'border-transparent text-[var(--th-text-muted)] hover:text-[var(--th-text)]'
             }`}
@@ -410,7 +408,7 @@ export function SettingsModal({
             type="button"
             onClick={() => setActiveTab('storage')}
             className={`shrink-0 whitespace-nowrap border-b-2 px-3 pb-2 text-xs font-semibold transition-colors ${
-              activeTab ==='storage'
+              activeTab === 'storage'
                 ? 'border-[var(--th-accent)] text-[var(--th-accent)]'
                 : 'border-transparent text-[var(--th-text-muted)] hover:text-[var(--th-text)]'
             }`}
@@ -442,7 +440,7 @@ export function SettingsModal({
         </div>
 
         <div className="overflow-y-auto p-5 text-xs">
-          {activeTab ==='general' ? (
+          {activeTab === 'general' ? (
             <div className="space-y-5">
               {/* カラーテーマ */}
               <div>
@@ -468,19 +466,22 @@ export function SettingsModal({
                             : 'text-[var(--th-text-muted)] hover:text-[var(--th-text-strong)]'
                         }`}
                       >
-                        <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        <Icon
+                          className="h-3.5 w-3.5 shrink-0"
+                          aria-hidden="true"
+                        />
                         <span>{label}</span>
                       </button>
                     )
                   })}
                 </div>
 
-                {themePreference ==='custom' && (
+                {themePreference === 'custom' && (
                   <div className="mt-3 space-y-2.5 rounded-xl border border-[var(--th-border)] bg-[var(--th-bg)] p-3">
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-semibold text-[var(--th-text-strong)]">
                         Base16 カスタムテーマ
-                        {customTheme?.scheme ?`: ${customTheme.scheme}` : ''}
+                        {customTheme?.scheme ? `: ${customTheme.scheme}` : ''}
                       </span>
                       <div className="flex items-center gap-1.5">
                         <input
@@ -490,7 +491,7 @@ export function SettingsModal({
                           className="hidden"
                           onChange={(e) => {
                             const file = e.target.files?.[0]
-                            e.target.value =''
+                            e.target.value = ''
                             if (!file) return
                             void file.text().then((text) => {
                               setCustomThemeInput(text)
@@ -556,7 +557,7 @@ export function SettingsModal({
                       }}
                       rows={4}
                       placeholder={
-                       'Base16 JSON または YAML（base00〜base0F）を貼り付け...\n例: {"scheme":"Nord","base00":"#2e3440",...}'
+                        'Base16 JSON または YAML（base00〜base0F）を貼り付け...\n例: {"scheme":"Nord","base00":"#2e3440",...}'
                       }
                       className="w-full resize-y rounded-lg border border-[var(--th-border)] bg-[var(--th-surface)] p-2 font-mono text-[11px] text-[var(--th-text)] placeholder:text-[var(--th-text-subtle)] focus:border-[var(--th-accent)] focus:outline-none"
                     />
@@ -612,7 +613,10 @@ export function SettingsModal({
                     }}
                     className="flex items-center justify-center gap-1.5 rounded-lg border border-[var(--th-border)] bg-[var(--th-bg)] px-3 py-2 font-medium text-[var(--th-text)] transition-colors hover:bg-black/4 disabled:cursor-not-allowed disabled:opacity-45"
                   >
-                    <Download className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <Download
+                      className="h-3.5 w-3.5 shrink-0"
+                      aria-hidden="true"
+                    />
                     <span>完全バックアップ ZIP</span>
                   </button>
                   <button
@@ -626,7 +630,10 @@ export function SettingsModal({
                     }}
                     className="flex items-center justify-center gap-1.5 rounded-lg border border-[var(--th-border)] bg-[var(--th-bg)] px-3 py-2 font-medium text-[var(--th-text)] transition-colors hover:bg-black/4 disabled:cursor-not-allowed disabled:opacity-45"
                   >
-                    <Download className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <Download
+                      className="h-3.5 w-3.5 shrink-0"
+                      aria-hidden="true"
+                    />
                     <span>ワークスペース JSON</span>
                   </button>
                 </div>
@@ -647,7 +654,7 @@ export function SettingsModal({
                     if (file) {
                       void handleSelectImportFile(file)
                     }
-                    e.target.value =''
+                    e.target.value = ''
                   }}
                 />
                 <button
@@ -678,7 +685,7 @@ export function SettingsModal({
                     type="button"
                     onClick={() => setMode('local')}
                     className={`flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2 font-medium transition-colors ${
-                      mode ==='local'
+                      mode === 'local'
                         ? 'border-[var(--th-accent)] bg-[var(--th-accent-soft)] text-[var(--th-accent-text)] '
                         : 'border-[var(--th-border)] text-[var(--th-text-muted)] hover:bg-black/4'
                     }`}
@@ -690,7 +697,7 @@ export function SettingsModal({
                     type="button"
                     onClick={() => setMode('remote')}
                     className={`flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2 font-medium transition-colors ${
-                      mode ==='remote'
+                      mode === 'remote'
                         ? 'border-[var(--th-accent)] bg-[var(--th-accent-soft)] text-[var(--th-accent-text)] '
                         : 'border-[var(--th-border)] text-[var(--th-text-muted)] hover:bg-black/4'
                     }`}
@@ -707,7 +714,7 @@ export function SettingsModal({
                 </div>
               )}
 
-              {mode ==='remote' && (
+              {mode === 'remote' && (
                 <div className="space-y-3 rounded-xl border border-[var(--th-border)] bg-[var(--th-subbar)] p-3.5">
                   <div>
                     <label className="mb-1.5 block font-medium text-[var(--th-text-muted)]">
@@ -805,13 +812,17 @@ export function SettingsModal({
                           className="w-full rounded-lg border border-[var(--th-border)] bg-[var(--th-surface)] px-2.5 py-1.5 text-base text-[var(--th-text)] focus:border-[var(--th-accent)] focus:outline-none md:text-xs"
                         />
                         <p className="mt-1 text-[11px] text-[var(--th-text-muted)]">
-                          コールバック URL: <code className="select-all">{redirectUri}</code>
+                          コールバック URL:{' '}
+                          <code className="select-all">{redirectUri}</code>
                         </p>
                       </div>
 
                       <div className="flex items-center justify-between border-t border-[var(--th-border)] pt-2.5">
                         <span className="text-[11px] text-[var(--th-text-muted)]">
-                          ログイン状態: {isSelectedProviderAuthenticated ? 'ログイン済み（編集可能）' : '未ログイン（閲覧のみ）'}
+                          ログイン状態:{' '}
+                          {isSelectedProviderAuthenticated
+                            ? 'ログイン済み（編集可能）'
+                            : '未ログイン（閲覧のみ）'}
                         </span>
                         {isSelectedProviderAuthenticated ? (
                           <button
@@ -906,10 +917,14 @@ export function SettingsModal({
                         <input
                           type="checkbox"
                           checked={s3ForcePathStyle}
-                          onChange={(e) => setS3ForcePathStyle(e.target.checked)}
+                          onChange={(e) =>
+                            setS3ForcePathStyle(e.target.checked)
+                          }
                           className="rounded border-[var(--th-border)]"
                         />
-                        <span>Path-Style URL を使用（R2 / MinIO 等で推奨）</span>
+                        <span>
+                          Path-Style URL を使用（R2 / MinIO 等で推奨）
+                        </span>
                       </label>
 
                       <div>
@@ -924,7 +939,8 @@ export function SettingsModal({
                           className="w-full rounded-lg border border-[var(--th-border)] bg-[var(--th-surface)] px-2.5 py-1.5 text-base text-[var(--th-text)] focus:border-[var(--th-accent)] focus:outline-none md:text-xs"
                         />
                         <p className="mt-1 text-[11px] text-[var(--th-text-muted)]">
-                          設定時はキー未入力（閲覧専用）の読み込みにこの URL（バケット名なし）を使用します。
+                          設定時はキー未入力（閲覧専用）の読み込みにこの
+                          URL（バケット名なし）を使用します。
                         </p>
                       </div>
 
@@ -948,7 +964,9 @@ export function SettingsModal({
                           <input
                             type="password"
                             value={s3SecretAccessKey}
-                            onChange={(e) => setS3SecretAccessKey(e.target.value)}
+                            onChange={(e) =>
+                              setS3SecretAccessKey(e.target.value)
+                            }
                             placeholder="••••••••"
                             className="w-full rounded-lg border border-[var(--th-border)] bg-[var(--th-surface)] px-2.5 py-1.5 text-base text-[var(--th-text)] focus:border-[var(--th-accent)] focus:outline-none md:text-xs"
                           />
@@ -957,13 +975,23 @@ export function SettingsModal({
 
                       <div className="rounded-lg border border-[var(--th-warning-border)] bg-[var(--th-warning-soft)] p-2.5 text-[11px] leading-relaxed text-[var(--th-warning-text)]">
                         <p>
-                          ※ バケット側で CORS（<code>GET, PUT, DELETE, HEAD</code>、ヘッダ <code>Authorization, Content-Type, If-Match, If-None-Match, x-amz-*</code>、公開ヘッダ <code>ETag</code>）の設定が必要。
+                          ※ バケット側で CORS（
+                          <code>GET, PUT, DELETE, HEAD</code>、ヘッダ{' '}
+                          <code>
+                            Authorization, Content-Type, If-Match,
+                            If-None-Match, x-amz-*
+                          </code>
+                          、公開ヘッダ <code>ETag</code>）の設定が必要。
                         </p>
                         <p className="mt-1">
-                          ※ キーはブラウザ内に保持されるため、対象バケット／プレフィックスのみに絞った最小権限ポリシーの発行を推奨する。
+                          ※
+                          キーはブラウザ内に保持されるため、対象バケット／プレフィックスのみに絞った最小権限ポリシーの発行を推奨する。
                         </p>
                         <p className="mt-1">
-                          ※ 公開閲覧（Public Read）を使う場合は専用バケット／プレフィックス限定とし、<code>s3:ListBucket</code> は許可しないこと（転送料課金にも留意）。
+                          ※ 公開閲覧（Public
+                          Read）を使う場合は専用バケット／プレフィックス限定とし、
+                          <code>s3:ListBucket</code>{' '}
+                          は許可しないこと（転送料課金にも留意）。
                         </p>
                       </div>
 
@@ -1052,7 +1080,9 @@ export function SettingsModal({
                             <input
                               type="text"
                               value={webdavUsername}
-                              onChange={(e) => setWebdavUsername(e.target.value)}
+                              onChange={(e) =>
+                                setWebdavUsername(e.target.value)
+                              }
                               placeholder="username"
                               className="w-full rounded-lg border border-[var(--th-border)] bg-[var(--th-surface)] px-2.5 py-1.5 text-base text-[var(--th-text)] focus:border-[var(--th-accent)] focus:outline-none md:text-xs"
                             />
@@ -1064,7 +1094,9 @@ export function SettingsModal({
                             <input
                               type="password"
                               value={webdavPassword}
-                              onChange={(e) => setWebdavPassword(e.target.value)}
+                              onChange={(e) =>
+                                setWebdavPassword(e.target.value)
+                              }
                               placeholder="••••••••"
                               className="w-full rounded-lg border border-[var(--th-border)] bg-[var(--th-surface)] px-2.5 py-1.5 text-base text-[var(--th-text)] focus:border-[var(--th-accent)] focus:outline-none md:text-xs"
                             />
@@ -1089,16 +1121,25 @@ export function SettingsModal({
 
                       <div className="rounded-lg border border-[var(--th-warning-border)] bg-[var(--th-warning-soft)] p-2.5 text-[11px] leading-relaxed text-[var(--th-warning-text)]">
                         <p>
-                          ※ セルフホスト環境側で CORS（<code>GET, PUT, DELETE, MKCOL, HEAD</code>、ヘッダ <code>Authorization, Content-Type, If-Match, If-None-Match</code>、公開ヘッダ <code>ETag</code>）の許可が必要。
+                          ※ セルフホスト環境側で CORS（
+                          <code>
+                            GET, PUT, DELETE, MKCOL, HEAD
+                          </code>、ヘッダ{' '}
+                          <code>
+                            Authorization, Content-Type, If-Match, If-None-Match
+                          </code>
+                          、公開ヘッダ <code>ETag</code>）の許可が必要。
                         </p>
                         <p className="mt-1">
-                          ※ 認証情報はブラウザ内に保持されるため、主パスワードではなくアプリ専用パスワード等の発行を推奨する。
+                          ※
+                          認証情報はブラウザ内に保持されるため、主パスワードではなくアプリ専用パスワード等の発行を推奨する。
                         </p>
                       </div>
 
                       {!isWebDavValid && (
                         <p className="text-[11px] font-medium text-[var(--th-danger-text)]">
-                          WebDAV URL と選択した認証方式の認証情報の入力が必須です（認証なしの公開閲覧には非対応）。
+                          WebDAV URL
+                          と選択した認証方式の認証情報の入力が必須です（認証なしの公開閲覧には非対応）。
                         </p>
                       )}
 
@@ -1135,7 +1176,9 @@ export function SettingsModal({
                 </div>
                 <dl className="space-y-2 text-[11px]">
                   <div className="flex flex-col gap-0.5">
-                    <dt className="font-semibold text-[var(--th-text)]">権利者</dt>
+                    <dt className="font-semibold text-[var(--th-text)]">
+                      権利者
+                    </dt>
                     <dd className="text-[var(--th-text-muted)]">
                       Copyright (c) 2026 clesteria
                     </dd>
@@ -1160,7 +1203,10 @@ export function SettingsModal({
                         className="inline-flex items-center gap-1 break-all text-[var(--th-accent-text)] hover:underline"
                       >
                         <span>{repoUrl}</span>
-                        <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
+                        <ExternalLink
+                          className="h-3 w-3 shrink-0"
+                          aria-hidden="true"
+                        />
                       </a>
                     </dd>
                   </div>
@@ -1180,8 +1226,13 @@ export function SettingsModal({
                     title={__APP_COMMIT_HASH__}
                     className="flex items-center justify-between gap-2 rounded-lg border border-[var(--th-border)] bg-[var(--th-bg)] px-3 py-2 font-mono text-[11px] text-[var(--th-text-muted)] transition-colors hover:border-[var(--th-accent)] hover:text-[var(--th-accent)]"
                   >
-                    <span className="truncate">Build: {__APP_COMMIT_HASH__}</span>
-                    <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span className="truncate">
+                      Build: {__APP_COMMIT_HASH__}
+                    </span>
+                    <ExternalLink
+                      className="h-3.5 w-3.5 shrink-0"
+                      aria-hidden="true"
+                    />
                   </a>
                 ) : (
                   <div
@@ -1315,19 +1366,21 @@ export function SettingsModal({
       {pendingImport && !(config.mode === 'remote' && isAuthenticated) && (
         <ConfirmDialog
           title={
-            config.mode ==='remote'
-              ?`${providerMeta.label} 連携を解除してインポートしますか？`
+            config.mode === 'remote'
+              ? `${providerMeta.label} 連携を解除してインポートしますか？`
               : 'データをインポートしますか？'
           }
           description={
-            config.mode ==='remote'
-              ?`インポートを実行すると ${providerMeta.label} 連携を解除してローカル保存モードへ切り替え、ブラウザ内のローカルデータをこのファイルの内容で上書きします。${providerMeta.label} 上のデータは変更されません。`
-              : pendingImport.kind ==='repository'
+            config.mode === 'remote'
+              ? `インポートを実行すると ${providerMeta.label} 連携を解除してローカル保存モードへ切り替え、ブラウザ内のローカルデータをこのファイルの内容で上書きします。${providerMeta.label} 上のデータは変更されません。`
+              : pendingImport.kind === 'repository'
                 ? '現在のローカルワークスペースと付箋データをすべてこのバックアップの内容で上書きします。この操作は取り消せません。'
-                :`ワークスペース「${pendingImport.workspace.meta.name}」の内容をローカル保存領域へ取り込みます（同 ID のワークスペースがある場合は上書きされます）。`
+                : `ワークスペース「${pendingImport.workspace.meta.name}」の内容をローカル保存領域へ取り込みます（同 ID のワークスペースがある場合は上書きされます）。`
           }
           confirmLabel={
-            config.mode ==='remote' ? '連携解除してインポート' : 'インポートを実行'
+            config.mode === 'remote'
+              ? '連携解除してインポート'
+              : 'インポートを実行'
           }
           isSubmitting={isImporting}
           onConfirm={() => void handleConfirmImport('local')}

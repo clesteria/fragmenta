@@ -6,8 +6,8 @@ import {
   useMemo,
   useRef,
   useState,
-} from'react'
-import { AlertTriangle, LayoutGrid, Rows3, X } from'lucide-react'
+} from 'react'
+import { AlertTriangle, LayoutGrid, Rows3, X } from 'lucide-react'
 import {
   createAuthClient,
   createRemoteStorageProvider,
@@ -17,20 +17,20 @@ import {
   saveByosConfig,
   type ByosConfig,
   type OAuthToken,
-} from'./byos'
-import { BulkActionBar } from'./components/layout/BulkActionBar'
-import { FilterBreadcrumbBar } from'./components/layout/FilterBreadcrumbBar'
+} from './byos'
+import { BulkActionBar } from './components/layout/BulkActionBar'
+import { FilterBreadcrumbBar } from './components/layout/FilterBreadcrumbBar'
 import {
   ModalLoadingFallback,
   NotesLoadingSkeleton,
   shouldShowNotesLoading,
-} from'./components/layout/LoadingStates'
-import { Sidebar } from'./components/layout/Sidebar'
-import { TagManageBar } from'./components/layout/TagManageBar'
-import { TopActionBar } from'./components/layout/TopActionBar'
-import { UndoToast } from'./components/layout/UndoToast'
-import { MasonryGrid } from'./components/masonry/MasonryGrid'
-import { ConfirmDialog } from'./components/modal/ConfirmDialog'
+} from './components/layout/LoadingStates'
+import { Sidebar } from './components/layout/Sidebar'
+import { TagManageBar } from './components/layout/TagManageBar'
+import { TopActionBar } from './components/layout/TopActionBar'
+import { UndoToast } from './components/layout/UndoToast'
+import { MasonryGrid } from './components/masonry/MasonryGrid'
+import { ConfirmDialog } from './components/modal/ConfirmDialog'
 
 const ImageLightboxModal = lazy(() =>
   import('./components/modal/ImageLightboxModal').then((m) => ({
@@ -72,21 +72,21 @@ import {
   createRepositoryZipBlob,
   toExportedNotes,
   type ImportedData,
-} from'./domain'
+} from './domain'
 import {
   collectPendingWorkspaceIds,
   useNotes,
   useTheme,
   useWorkspaces,
-} from'./hooks'
+} from './hooks'
 import {
   ByosNoteRepository,
   LocalNoteRepository,
   getLocalWorkspaceStorageKeys,
-} from'./repositories'
-import { IndexedDbImageStore } from'./storage/imageStore'
-import { IndexedDbSnapshotStore } from'./storage/snapshotStore'
-import type { LayoutMode, Note, NoteSortBy, Tag } from'./types'
+} from './repositories'
+import { IndexedDbImageStore } from './storage/imageStore'
+import { IndexedDbSnapshotStore } from './storage/snapshotStore'
+import type { LayoutMode, Note, NoteSortBy, Tag } from './types'
 
 function triggerDownload(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob)
@@ -100,13 +100,13 @@ function triggerDownload(blob: Blob, filename: string): void {
 }
 
 function getDateStamp(): string {
-  return new Date().toISOString().slice(0, 10).replace(/-/g,'')
+  return new Date().toISOString().slice(0, 10).replace(/-/g, '')
 }
 
 type ModalState =
-  | { mode:'create'; parentNote?: Note }
-  | { mode:'edit'; noteId: string }
-  | { mode:'focus'; noteId: string }
+  | { mode: 'create'; parentNote?: Note }
+  | { mode: 'edit'; noteId: string }
+  | { mode: 'focus'; noteId: string }
   | null
 
 const POLLING_INTERVAL_MS = 30_000
@@ -117,20 +117,20 @@ interface SortPrefs {
 }
 
 function isNoteSortBy(value: unknown): value is NoteSortBy {
-  return value ==='updated_at' || value ==='created_at' || value ==='custom'
+  return value === 'updated_at' || value === 'created_at' || value === 'custom'
 }
 
 function loadSortPrefs(scopeKey: string): SortPrefs {
   try {
     const raw = localStorage.getItem(`fragmenta_sort_prefs_${scopeKey}_v1`)
-    if (!raw) return { pinned:'updated_at', normal:'updated_at' }
+    if (!raw) return { pinned: 'updated_at', normal: 'updated_at' }
     const parsed = JSON.parse(raw) as Partial<SortPrefs>
     return {
       pinned: isNoteSortBy(parsed.pinned) ? parsed.pinned : 'updated_at',
       normal: isNoteSortBy(parsed.normal) ? parsed.normal : 'updated_at',
     }
   } catch {
-    return { pinned:'updated_at', normal:'updated_at' }
+    return { pinned: 'updated_at', normal: 'updated_at' }
   }
 }
 
@@ -174,13 +174,15 @@ export function App() {
           setAuthError(null)
           const latestConfig = loadByosConfig()
           if (latestConfig.mode === 'remote') {
-            const snapKey = getByosSnapshotKey(latestConfig, 'data/default.json')
+            const snapKey = getByosSnapshotKey(
+              latestConfig,
+              'data/default.json',
+            )
             const existingSnap = await snapshotStore.load(snapKey)
             if (!existingSnap) {
               const provider = createRemoteStorageProvider(latestConfig)
-              const { checkRemoteManifestExists } = await import(
-                './byos/remoteMigration'
-              )
+              const { checkRemoteManifestExists } =
+                await import('./byos/remoteMigration')
               const { exists } = await checkRemoteManifestExists(
                 provider,
                 token.access_token,
@@ -274,7 +276,7 @@ export function App() {
         const parsed = JSON.parse(rawWs) as Array<{ id?: unknown }>
         if (Array.isArray(parsed)) {
           for (const ws of parsed) {
-            if (typeof ws?.id !=='string') continue
+            if (typeof ws?.id !== 'string') continue
             const rawNotes = localStorage.getItem(
               getLocalWorkspaceStorageKeys(ws.id).notesKey,
             )
@@ -284,7 +286,7 @@ export function App() {
             }>
             if (Array.isArray(localNotes)) {
               for (const n of localNotes) {
-                if (typeof n?.image_id ==='string' && n.image_id) {
+                if (typeof n?.image_id === 'string' && n.image_id) {
                   protectedIds.add(n.image_id)
                 }
               }
@@ -319,9 +321,12 @@ export function App() {
   }, [snapshotStore])
 
   const repository = useMemo(() => {
-    if (byosConfig.mode ==='remote') {
+    if (byosConfig.mode === 'remote') {
       return new ByosNoteRepository({
-        snapshotKey: getByosSnapshotKey(byosConfig, activeWorkspace.syncFilePath),
+        snapshotKey: getByosSnapshotKey(
+          byosConfig,
+          activeWorkspace.syncFilePath,
+        ),
         snapshotStore,
         remoteProvider: createRemoteStorageProvider(byosConfig),
         getToken: getValidToken,
@@ -343,9 +348,9 @@ export function App() {
   ])
 
   const sortScopeKey =
-    byosConfig.mode ==='remote'
-      ?`byos_${activeWorkspace.syncFilePath}`
-      :`local_${activeWorkspace.id}`
+    byosConfig.mode === 'remote'
+      ? `byos_${activeWorkspace.syncFilePath}`
+      : `local_${activeWorkspace.id}`
   const [sortPrefs, setSortPrefs] = useState<SortPrefs>(() =>
     loadSortPrefs(sortScopeKey),
   )
@@ -359,7 +364,7 @@ export function App() {
       const next = { ...prev, ...patch }
       try {
         localStorage.setItem(
-        `fragmenta_sort_prefs_${sortScopeKey}_v1`,
+          `fragmenta_sort_prefs_${sortScopeKey}_v1`,
           JSON.stringify(next),
         )
       } catch {
@@ -463,26 +468,24 @@ export function App() {
     remoteRevision: string | null
   } | null>(null)
   const [deckModalState, setDeckModalState] = useState<
-    | { mode: 'create' }
-    | { mode: 'edit'; deckId: string }
-    | null
+    { mode: 'create' } | { mode: 'edit'; deckId: string } | null
   >(null)
 
   const isAuthenticated = authToken !== null
-  const isReadOnly = byosConfig.mode ==='remote' && !isAuthenticated
+  const isReadOnly = byosConfig.mode === 'remote' && !isAuthenticated
 
   const [storedPendingWorkspaceIds, setStoredPendingWorkspaceIds] = useState<
     string[]
   >([])
 
   useEffect(() => {
-    const appTitle = import.meta.env.VITE_APP_TITLE ||'fragmenta'
+    const appTitle = import.meta.env.VITE_APP_TITLE || 'fragmenta'
     const workspaceName = activeWorkspace?.name?.trim()
-    document.title = workspaceName ?`${workspaceName} | ${appTitle}` : appTitle
+    document.title = workspaceName ? `${workspaceName} | ${appTitle}` : appTitle
   }, [activeWorkspace?.name])
 
   useEffect(() => {
-    if (byosConfig.mode !=='remote') {
+    if (byosConfig.mode !== 'remote') {
       setStoredPendingWorkspaceIds([])
       return
     }
@@ -507,7 +510,7 @@ export function App() {
   ])
 
   const pendingWorkspaceIds = useMemo(() => {
-    if (byosConfig.mode !=='remote') return []
+    if (byosConfig.mode !== 'remote') return []
     const set = new Set(storedPendingWorkspaceIds)
     if (hasPendingChanges) {
       set.add(activeWorkspaceId)
@@ -524,7 +527,7 @@ export function App() {
 
   const [modalState, setModalState] = useState<ModalState>(null)
   const [sortModalGroup, setSortModalGroup] = useState<
-   'pinned' |'normal' | null
+    'pinned' | 'normal' | null
   >(null)
   const [lightboxImageId, setLightboxImageId] = useState<string | null>(null)
   const [isWorkspaceModalOpen, setIsWorkspaceModalOpen] = useState(false)
@@ -532,15 +535,17 @@ export function App() {
   const [isSelectionMode, setIsSelectionMode] = useState(false)
   const [selectedNoteIds, setSelectedNoteIds] = useState<string[]>([])
   const [isManagingTags, setIsManagingTags] = useState(false)
-  const [selectedManageTagNames, setSelectedManageTagNames] = useState<string[]>([])
+  const [selectedManageTagNames, setSelectedManageTagNames] = useState<
+    string[]
+  >([])
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false)
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false)
   const [layoutMode, setLayoutMode] = useState<LayoutMode>(() => {
     try {
       const saved = localStorage.getItem('fragmenta_layout_v1')
-      return saved ==='single' ? 'single' : 'masonry'
+      return saved === 'single' ? 'single' : 'masonry'
     } catch {
-      return'masonry'
+      return 'masonry'
     }
   })
 
@@ -576,8 +581,8 @@ export function App() {
   useEffect(() => {
     if (!isByos || hasPendingChanges || isAnyModalOpen) return
     const timer = window.setInterval(() => {
-      if (document.visibilityState !=='visible') return
-      if (typeof navigator !=='undefined' && !navigator.onLine) return
+      if (document.visibilityState !== 'visible') return
+      if (typeof navigator !== 'undefined' && !navigator.onLine) return
       void syncFromRemote(false, { silent: true })
     }, POLLING_INTERVAL_MS)
     return () => window.clearInterval(timer)
@@ -588,7 +593,7 @@ export function App() {
     if (!isByos || !hasPendingChanges) return
     const handleBeforeUnload = (e: BeforeUnloadEvent) => {
       e.preventDefault()
-      e.returnValue =''
+      e.returnValue = ''
     }
     window.addEventListener('beforeunload', handleBeforeUnload)
     return () => window.removeEventListener('beforeunload', handleBeforeUnload)
@@ -600,7 +605,7 @@ export function App() {
     if (isAuthenticated && hasPendingChanges) {
       try {
         const result = await pushPendingChanges()
-        if (result.status ==='conflict') {
+        if (result.status === 'conflict') {
           setSyncConflict({
             remoteNotes: result.remoteNotes,
             remoteTags: result.remoteTags,
@@ -629,7 +634,7 @@ export function App() {
     setSyncConflict(null)
     try {
       const result = await pushPendingChanges({ forceOverwrite: true })
-      if (result.status ==='conflict') {
+      if (result.status === 'conflict') {
         setSyncConflict({
           remoteNotes: result.remoteNotes,
           remoteTags: result.remoteTags,
@@ -658,16 +663,16 @@ export function App() {
       decks,
       getImageBlob,
     })
-    const blob = new Blob([json], { type:'application/json;charset=utf-8' })
+    const blob = new Blob([json], { type: 'application/json;charset=utf-8' })
     triggerDownload(
       blob,
-    `fragmenta-${activeWorkspace.id}-${getDateStamp()}.json`,
+      `fragmenta-${activeWorkspace.id}-${getDateStamp()}.json`,
     )
   }
 
   const handleExportRepositoryZip = async () => {
     const createRepoForWorkspace = (ws: (typeof workspaces)[number]) =>
-      byosConfig.mode ==='remote'
+      byosConfig.mode === 'remote'
         ? new ByosNoteRepository({
             snapshotKey: getByosSnapshotKey(byosConfig, ws.syncFilePath),
             snapshotStore,
@@ -710,7 +715,7 @@ export function App() {
         return createRepoForWorkspace(ws).getImageBlob(imageId)
       },
     })
-    triggerDownload(blob,`fragmenta-backup-${getDateStamp()}.zip`)
+    triggerDownload(blob, `fragmenta-backup-${getDateStamp()}.zip`)
   }
 
   const handleImportData = async (
@@ -723,9 +728,8 @@ export function App() {
         throw new Error('外部データストアへの反映には認証が必要です')
       }
       const provider = createRemoteStorageProvider(byosConfig)
-      const { pushWorkspaceBundlesToRemote } = await import(
-        './byos/remoteMigration'
-      )
+      const { pushWorkspaceBundlesToRemote } =
+        await import('./byos/remoteMigration')
       const bundles =
         data.kind === 'workspace' ? [data.workspace] : data.workspaces
       const { activeWorkspaceId: nextActiveId } =
@@ -749,18 +753,18 @@ export function App() {
       return
     }
 
-    const LOCAL_WORKSPACES_KEY ='fragmenta_workspaces_v1'
-    const LOCAL_ACTIVE_WORKSPACE_KEY ='fragmenta_active_workspace_v1'
-    const wasByos = byosConfig.mode ==='remote'
+    const LOCAL_WORKSPACES_KEY = 'fragmenta_workspaces_v1'
+    const LOCAL_ACTIVE_WORKSPACE_KEY = 'fragmenta_active_workspace_v1'
+    const wasByos = byosConfig.mode === 'remote'
 
     if (wasByos) {
       authClient.clearSession()
       setAuthToken(null)
-      const localConfig = saveByosConfig({ ...byosConfig, mode:'local' })
+      const localConfig = saveByosConfig({ ...byosConfig, mode: 'local' })
       setByosConfig(localConfig)
     }
 
-    if (data.kind ==='workspace') {
+    if (data.kind === 'workspace') {
       let existingList: typeof workspaces = []
       try {
         const raw = localStorage.getItem(LOCAL_WORKSPACES_KEY)
@@ -835,9 +839,8 @@ export function App() {
   const startMigrationCheck = async (nextConfig: ByosConfig, token: string) => {
     try {
       const provider = createRemoteStorageProvider(nextConfig)
-      const { checkRemoteManifestExists } = await import(
-        './byos/remoteMigration'
-      )
+      const { checkRemoteManifestExists } =
+        await import('./byos/remoteMigration')
       const { exists } = await checkRemoteManifestExists(provider, token)
       setPendingRemoteMigration({
         config: nextConfig,
@@ -859,12 +862,12 @@ export function App() {
     setIsMigratingRemote(true)
     setAuthError(null)
     try {
-      const {
-        collectLocalWorkspaceBundles,
-        pushWorkspaceBundlesToRemote,
-      } = await import('./byos/remoteMigration')
+      const { collectLocalWorkspaceBundles, pushWorkspaceBundlesToRemote } =
+        await import('./byos/remoteMigration')
       const bundles = await collectLocalWorkspaceBundles(imageStore)
-      const provider = createRemoteStorageProvider(pendingRemoteMigration.config)
+      const provider = createRemoteStorageProvider(
+        pendingRemoteMigration.config,
+      )
       const { activeWorkspaceId: nextActiveId } =
         await pushWorkspaceBundlesToRemote({
           provider,
@@ -946,27 +949,24 @@ export function App() {
   }
 
   const activeNote = useMemo(() => {
-    if (modalState?.mode !=='edit') return null
+    if (modalState?.mode !== 'edit') return null
     return notes.find((n) => n.id === modalState.noteId) ?? null
   }, [notes, modalState])
 
   const activeFocusNote = useMemo(() => {
-    if (modalState?.mode !=='focus') return null
+    if (modalState?.mode !== 'focus') return null
     return notes.find((n) => n.id === modalState.noteId) ?? null
   }, [notes, modalState])
 
   const isModalOpen =
     !isReadOnly &&
-    (modalState?.mode ==='create' ||
-      (modalState?.mode ==='edit' && activeNote !== null))
+    (modalState?.mode === 'create' ||
+      (modalState?.mode === 'edit' && activeNote !== null))
 
   const isFocusModalOpen =
-    !isReadOnly && modalState?.mode ==='focus' && activeFocusNote !== null
+    !isReadOnly && modalState?.mode === 'focus' && activeFocusNote !== null
 
-  const visibleNoteIds = useMemo(
-    () => chains.map((c) => c[0].id),
-    [chains],
-  )
+  const visibleNoteIds = useMemo(() => chains.map((c) => c[0].id), [chains])
   const selectedNoteIdSet = useMemo(
     () => new Set(selectedNoteIds),
     [selectedNoteIds],
@@ -974,8 +974,7 @@ export function App() {
   const areAllSelectedPinned = useMemo(() => {
     const selectedNotes = notes.filter((note) => selectedNoteIdSet.has(note.id))
     return (
-      selectedNotes.length > 0 &&
-      selectedNotes.every((note) => note.is_pinned)
+      selectedNotes.length > 0 && selectedNotes.every((note) => note.is_pinned)
     )
   }, [notes, selectedNoteIdSet])
   const selectedNotesTags = useMemo(() => {
@@ -989,7 +988,7 @@ export function App() {
       }
     }
     return Array.from(tagMap.values()).sort((a, b) =>
-      a.name.localeCompare(b.name,'ja'),
+      a.name.localeCompare(b.name, 'ja'),
     )
   }, [notes, selectedNoteIdSet])
 
@@ -1089,7 +1088,9 @@ export function App() {
         onExcludeDeck={excludeDeck}
         onSaveCurrentAsDeck={saveCurrentFiltersAsDeck}
         onCreateDeck={() => setDeckModalState({ mode: 'create' })}
-        onEditDeck={(deck) => setDeckModalState({ mode: 'edit', deckId: deck.id })}
+        onEditDeck={(deck) =>
+          setDeckModalState({ mode: 'edit', deckId: deck.id })
+        }
         onMoveDeckOrder={moveDeckOrder}
         onDeleteDeck={deleteDeck}
         onSelectTag={selectTag}
@@ -1097,7 +1098,7 @@ export function App() {
         onPinTags={pinTags}
         onMovePinnedTag={movePinnedTag}
         onDeleteTags={deleteTags}
-        onOpenCreateModal={() => setModalState({ mode:'create' })}
+        onOpenCreateModal={() => setModalState({ mode: 'create' })}
         onOpenSettings={() => setIsByosSettingsOpen(true)}
         onSyncNow={() => void handleSyncNow()}
         onDiscardPendingChanges={() => setIsConfirmingDiscard(true)}
@@ -1114,7 +1115,7 @@ export function App() {
           visibleNotesCount={visibleNoteIds.length}
           onOpenMobileSidebar={() => setIsMobileSidebarOpen(true)}
           onOpenCreateModal={
-            isReadOnly ? undefined : () => setModalState({ mode:'create' })
+            isReadOnly ? undefined : () => setModalState({ mode: 'create' })
           }
           onEnterSelectionMode={() => {
             setIsManagingTags(false)
@@ -1152,7 +1153,10 @@ export function App() {
           {syncConflict && (
             <div className="mx-6 mt-4 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-900">
               <div className="flex items-start gap-2.5">
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                <AlertTriangle
+                  className="mt-0.5 h-4 w-4 shrink-0"
+                  aria-hidden="true"
+                />
                 <div className="min-w-0 flex-1">
                   <p className="font-semibold">
                     他の端末やブラウザでデータが更新されています
@@ -1225,12 +1229,12 @@ export function App() {
                 if (isSelectionMode) {
                   handleToggleNoteSelection(note.id)
                 } else {
-                  setModalState({ mode:'focus', noteId: note.id })
+                  setModalState({ mode: 'focus', noteId: note.id })
                 }
               }}
               onEditNote={(note) => {
                 if (isReadOnly) return
-                setModalState({ mode:'edit', noteId: note.id })
+                setModalState({ mode: 'edit', noteId: note.id })
               }}
               onTogglePinNote={(note) => {
                 if (isReadOnly) return
@@ -1291,42 +1295,43 @@ export function App() {
           />
         )}
 
-        {!(isSelectionMode && selectedNoteIds.length > 0) && !isManagingTags && (
-          <div
-            role="group"
-            aria-label="表示レイアウト"
-            className="absolute right-6 bottom-6 z-30 hidden items-center rounded-lg border border-[var(--th-border)] bg-[var(--th-surface)]/95 p-0.5 shadow-md backdrop-blur-sm sm:inline-flex"
-          >
-            <button
-              type="button"
-              onClick={() => handleToggleLayoutMode('masonry')}
-              aria-pressed={layoutMode ==='masonry'}
-              title="タイル表示"
-              aria-label="タイル表示"
-              className={`rounded-md p-1.5 transition-colors ${
-                layoutMode ==='masonry'
-                  ? 'bg-[var(--th-accent-soft)] text-[var(--th-accent-text)] shadow-2xs'
-                  : 'text-[var(--th-text-muted)] hover:text-[var(--th-text)]'
-              }`}
+        {!(isSelectionMode && selectedNoteIds.length > 0) &&
+          !isManagingTags && (
+            <div
+              role="group"
+              aria-label="表示レイアウト"
+              className="absolute right-6 bottom-6 z-30 hidden items-center rounded-lg border border-[var(--th-border)] bg-[var(--th-surface)]/95 p-0.5 shadow-md backdrop-blur-sm sm:inline-flex"
             >
-              <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              onClick={() => handleToggleLayoutMode('single')}
-              aria-pressed={layoutMode ==='single'}
-              title="リスト表示"
-              aria-label="リスト表示"
-              className={`rounded-md p-1.5 transition-colors ${
-                layoutMode ==='single'
-                  ? 'bg-[var(--th-accent-soft)] text-[var(--th-accent-text)] shadow-2xs'
-                  : 'text-[var(--th-text-muted)] hover:text-[var(--th-text)]'
-              }`}
-            >
-              <Rows3 className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
-          </div>
-        )}
+              <button
+                type="button"
+                onClick={() => handleToggleLayoutMode('masonry')}
+                aria-pressed={layoutMode === 'masonry'}
+                title="タイル表示"
+                aria-label="タイル表示"
+                className={`rounded-md p-1.5 transition-colors ${
+                  layoutMode === 'masonry'
+                    ? 'bg-[var(--th-accent-soft)] text-[var(--th-accent-text)] shadow-2xs'
+                    : 'text-[var(--th-text-muted)] hover:text-[var(--th-text)]'
+                }`}
+              >
+                <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onClick={() => handleToggleLayoutMode('single')}
+                aria-pressed={layoutMode === 'single'}
+                title="リスト表示"
+                aria-label="リスト表示"
+                className={`rounded-md p-1.5 transition-colors ${
+                  layoutMode === 'single'
+                    ? 'bg-[var(--th-accent-soft)] text-[var(--th-accent-text)] shadow-2xs'
+                    : 'text-[var(--th-text-muted)] hover:text-[var(--th-text)]'
+                }`}
+              >
+                <Rows3 className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </div>
+          )}
       </main>
 
       <Suspense fallback={<ModalLoadingFallback />}>
@@ -1339,10 +1344,10 @@ export function App() {
             isReadOnly={isReadOnly}
             onClose={() => setModalState(null)}
             onSelectNote={(target) =>
-              setModalState({ mode:'focus', noteId: target.id })
+              setModalState({ mode: 'focus', noteId: target.id })
             }
             onEditNote={(target) =>
-              setModalState({ mode:'edit', noteId: target.id })
+              setModalState({ mode: 'edit', noteId: target.id })
             }
             onTogglePinNote={(target) => {
               if (isReadOnly) return
@@ -1355,85 +1360,90 @@ export function App() {
 
         {/* 付箋作成・詳細編集モーダル */}
         {isModalOpen && (
-        <NoteDetailModal
-          note={modalState.mode ==='edit' ? activeNote : null}
-          parentNote={
-            modalState.mode ==='create' ? (modalState.parentNote ?? null) : null
-          }
-          defaultTags={selectedTags}
-          allNotes={notes}
-          allTags={tags}
-          currentRevision={revision}
-          imageStore={imageStore}
-          loadImageBlob={getImageBlob}
-          onClose={() => setModalState(null)}
-          onSelectNote={(note) =>
-            setModalState({ mode:'edit', noteId: note.id })
-          }
-          onStartCreateLinkedNote={(parentNote) =>
-            setModalState({ mode:'create', parentNote })
-          }
-          onCommitCreate={commitCreateNote}
-          onCommitCreateLinked={commitCreateLinkedNote}
-          onCommitUpdate={commitUpdateNote}
-          onCommitDelete={commitDeleteNote}
-          onAcceptRemoteConflict={acceptRemoteConflict}
-        />
-      )}
+          <NoteDetailModal
+            note={modalState.mode === 'edit' ? activeNote : null}
+            parentNote={
+              modalState.mode === 'create'
+                ? (modalState.parentNote ?? null)
+                : null
+            }
+            defaultTags={selectedTags}
+            allNotes={notes}
+            allTags={tags}
+            currentRevision={revision}
+            imageStore={imageStore}
+            loadImageBlob={getImageBlob}
+            onClose={() => setModalState(null)}
+            onSelectNote={(note) =>
+              setModalState({ mode: 'edit', noteId: note.id })
+            }
+            onStartCreateLinkedNote={(parentNote) =>
+              setModalState({ mode: 'create', parentNote })
+            }
+            onCommitCreate={commitCreateNote}
+            onCommitCreateLinked={commitCreateLinkedNote}
+            onCommitUpdate={commitUpdateNote}
+            onCommitDelete={commitDeleteNote}
+            onAcceptRemoteConflict={acceptRemoteConflict}
+          />
+        )}
 
-      {/* 統合設定モーダル */}
-      {isByosSettingsOpen && (
-        <SettingsModal
-          config={byosConfig}
-          isAuthenticated={isAuthenticated}
-          themePreference={preference}
-          customTheme={customTheme}
-          customThemeRaw={customThemeRaw}
-          totalNotesCount={notes.length}
-          onThemeChange={setPreference}
-          onApplyCustomTheme={applyCustomTheme}
-          onResetCustomTheme={resetCustomTheme}
-          onExportRepositoryZip={handleExportRepositoryZip}
-          onExportWorkspaceJson={handleExportWorkspaceJson}
-          onImportData={handleImportData}
-          onSaveByosConfig={handleSaveByosConfig}
-          onLogin={handleLogin}
-          onLogout={handleLogout}
-          onClose={() => setIsByosSettingsOpen(false)}
-        />
-      )}
+        {/* 統合設定モーダル */}
+        {isByosSettingsOpen && (
+          <SettingsModal
+            config={byosConfig}
+            isAuthenticated={isAuthenticated}
+            themePreference={preference}
+            customTheme={customTheme}
+            customThemeRaw={customThemeRaw}
+            totalNotesCount={notes.length}
+            onThemeChange={setPreference}
+            onApplyCustomTheme={applyCustomTheme}
+            onResetCustomTheme={resetCustomTheme}
+            onExportRepositoryZip={handleExportRepositoryZip}
+            onExportWorkspaceJson={handleExportWorkspaceJson}
+            onImportData={handleImportData}
+            onSaveByosConfig={handleSaveByosConfig}
+            onLogin={handleLogin}
+            onLogout={handleLogout}
+            onClose={() => setIsByosSettingsOpen(false)}
+          />
+        )}
 
-      {/* ワークスペース管理モーダル */}
-      {!isReadOnly && isWorkspaceModalOpen && (
-        <WorkspaceModal
-          workspaces={workspaces}
-          activeWorkspaceId={activeWorkspaceId}
-          workspaceConflict={workspaceConflict}
-          onSelectWorkspace={selectWorkspace}
-          onCreateWorkspace={createWorkspace}
-          onUpdateWorkspace={updateWorkspace}
-          onDeleteWorkspace={deleteWorkspace}
-          onAcceptRemoteConflict={acceptRemoteWorkspaceConflict}
-          onOverwriteConflict={overwriteWorkspaceConflict}
-          onClose={() => setIsWorkspaceModalOpen(false)}
-        />
-      )}
+        {/* ワークスペース管理モーダル */}
+        {!isReadOnly && isWorkspaceModalOpen && (
+          <WorkspaceModal
+            workspaces={workspaces}
+            activeWorkspaceId={activeWorkspaceId}
+            workspaceConflict={workspaceConflict}
+            onSelectWorkspace={selectWorkspace}
+            onCreateWorkspace={createWorkspace}
+            onUpdateWorkspace={updateWorkspace}
+            onDeleteWorkspace={deleteWorkspace}
+            onAcceptRemoteConflict={acceptRemoteWorkspaceConflict}
+            onOverwriteConflict={overwriteWorkspaceConflict}
+            onClose={() => setIsWorkspaceModalOpen(false)}
+          />
+        )}
 
-      {/* カスタム並び替えモーダル */}
-      {!isReadOnly && sortModalGroup !== null && (
-        <NoteSortOrderModal
-          title={
-            sortModalGroup ==='pinned'
-              ? 'ピン留め付箋の並び順を編集'
-              : '通常付箋の並び順を編集'
-          }
-          notes={(sortModalGroup ==='pinned' ? pinnedChains : normalChains).map(
-            (c) => c[0],
-          )}
-          onSave={(orderedIds) => updateNoteOrders(sortModalGroup, orderedIds)}
-          onClose={() => setSortModalGroup(null)}
-        />
-      )}
+        {/* カスタム並び替えモーダル */}
+        {!isReadOnly && sortModalGroup !== null && (
+          <NoteSortOrderModal
+            title={
+              sortModalGroup === 'pinned'
+                ? 'ピン留め付箋の並び順を編集'
+                : '通常付箋の並び順を編集'
+            }
+            notes={(sortModalGroup === 'pinned'
+              ? pinnedChains
+              : normalChains
+            ).map((c) => c[0])}
+            onSave={(orderedIds) =>
+              updateNoteOrders(sortModalGroup, orderedIds)
+            }
+            onClose={() => setSortModalGroup(null)}
+          />
+        )}
         {/* 添付画像ライトボックス */}
         {lightboxImageId && (
           <ImageLightboxModal

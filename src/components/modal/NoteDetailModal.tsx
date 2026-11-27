@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   AlertTriangle,
   Check,
@@ -7,17 +7,17 @@ import {
   Tag as TagIcon,
   Trash2,
   X,
-} from'lucide-react'
+} from 'lucide-react'
 import {
   countNoteChars,
   getExcludedNextNoteIds,
   getNoteSummary,
   processImageToWebp,
   sliceNoteChars,
-} from'../../domain'
-import { useNoteImage } from'../../hooks'
-import type { TransactionResult } from'../../repositories'
-import type { ImageStore } from'../../storage/imageStore'
+} from '../../domain'
+import { useNoteImage } from '../../hooks'
+import type { TransactionResult } from '../../repositories'
+import type { ImageStore } from '../../storage/imageStore'
 import {
   MAX_NOTE_CONTENT_LENGTH,
   type CreateNoteInput,
@@ -25,21 +25,18 @@ import {
   type NoteColor,
   type Tag,
   type UpdateNoteInput,
-} from'../../types'
-import { NOTE_COLORS, getNoteColorClass } from'../noteColors'
-import { ConfirmDialog } from'./ConfirmDialog'
-import { NoteImageSection } from'./NoteImageSection'
-import { NoteLinksSection } from'./NoteLinksSection'
+} from '../../types'
+import { NOTE_COLORS, getNoteColorClass } from '../noteColors'
+import { ConfirmDialog } from './ConfirmDialog'
+import { NoteImageSection } from './NoteImageSection'
+import { NoteLinksSection } from './NoteLinksSection'
 
-type PendingAction =
-  | { type:'create' }
-  | { type:'save' }
-  | { type:'delete' }
+type PendingAction = { type: 'create' } | { type: 'save' } | { type: 'delete' }
 
 type DiscardAction =
-  | { type:'close' }
-  | { type:'select'; note: Note }
-  | { type:'createNext'; parentNote: Note }
+  | { type: 'close' }
+  | { type: 'select'; note: Note }
+  | { type: 'createNext'; parentNote: Note }
 
 interface ConflictState {
   remoteNotes: Note[]
@@ -243,7 +240,7 @@ export function NoteDetailModal({
       setTxError(null)
       setConflictState(null)
 
-      if (action.type ==='create') {
+      if (action.type === 'create') {
         const trimmed = content.trim()
         if (!trimmed && !imageId) {
           onClose()
@@ -251,7 +248,7 @@ export function NoteDetailModal({
         }
         if (countNoteChars(trimmed) > MAX_NOTE_CONTENT_LENGTH) {
           setTxError(
-          `本文は ${MAX_NOTE_CONTENT_LENGTH} 文字以内で入力してください`,
+            `本文は ${MAX_NOTE_CONTENT_LENGTH} 文字以内で入力してください`,
           )
           return
         }
@@ -271,7 +268,7 @@ export function NoteDetailModal({
               })
             : await onCommitCreate(input, baseRevision, { forceOverwrite })
 
-          if (result.status ==='conflict') {
+          if (result.status === 'conflict') {
             setConflictState({
               remoteNotes: result.remoteNotes,
               remoteTags: result.remoteTags,
@@ -291,14 +288,14 @@ export function NoteDetailModal({
         return
       }
 
-      if (action.type ==='delete') {
+      if (action.type === 'delete') {
         if (!note) return
         setIsSaving(true)
         try {
           const result = await onCommitDelete(note.id, baseRevision, {
             forceOverwrite,
           })
-          if (result.status ==='conflict') {
+          if (result.status === 'conflict') {
             setConflictState({
               remoteNotes: result.remoteNotes,
               remoteTags: result.remoteTags,
@@ -322,7 +319,7 @@ export function NoteDetailModal({
       if (note && isDirty) {
         if (countNoteChars(content) > MAX_NOTE_CONTENT_LENGTH) {
           setTxError(
-          `本文は ${MAX_NOTE_CONTENT_LENGTH} 文字以内で入力してください`,
+            `本文は ${MAX_NOTE_CONTENT_LENGTH} 文字以内で入力してください`,
           )
           return
         }
@@ -341,7 +338,7 @@ export function NoteDetailModal({
             baseRevision,
             { forceOverwrite },
           )
-          if (result.status ==='conflict') {
+          if (result.status === 'conflict') {
             setConflictState({
               remoteNotes: result.remoteNotes,
               remoteTags: result.remoteTags,
@@ -383,11 +380,11 @@ export function NoteDetailModal({
 
   const executeDiscardAction = useCallback(
     (action: DiscardAction) => {
-      if (action.type ==='close') {
+      if (action.type === 'close') {
         onClose()
-      } else if (action.type ==='select') {
+      } else if (action.type === 'select') {
         onSelectNote(action.note)
-      } else if (action.type ==='createNext') {
+      } else if (action.type === 'createNext') {
         onStartCreateLinkedNote(action.parentNote)
       }
     },
@@ -407,25 +404,25 @@ export function NoteDetailModal({
   )
 
   const attemptClose = useCallback(() => {
-    attemptDiscardAction({ type:'close' })
+    attemptDiscardAction({ type: 'close' })
   }, [attemptDiscardAction])
 
   const attemptSelectNote = useCallback(
     (target: Note) => {
-      attemptDiscardAction({ type:'select', note: target })
+      attemptDiscardAction({ type: 'select', note: target })
     },
     [attemptDiscardAction],
   )
 
   const attemptCreateNextNote = useCallback(() => {
     if (!note) return
-    attemptDiscardAction({ type:'createNext', parentNote: note })
+    attemptDiscardAction({ type: 'createNext', parentNote: note })
   }, [note, attemptDiscardAction])
 
   // Escapeキーで閉じる（確認ダイアログ表示中はダイアログのみ閉じる）
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key !=='Escape') return
+      if (e.key !== 'Escape') return
       if (pendingDiscardAction) {
         if (!isSaving) setPendingDiscardAction(null)
         return
@@ -439,9 +436,7 @@ export function NoteDetailModal({
   // 前後の連結付箋（編集モード時）
   const prevNotes = useMemo(
     () =>
-      note
-        ? allNotes.filter((n) => n.next_note_ids.includes(note.id))
-        : [],
+      note ? allNotes.filter((n) => n.next_note_ids.includes(note.id)) : [],
     [allNotes, note],
   )
   const nextNotes = useMemo(() => {
@@ -453,7 +448,8 @@ export function NoteDetailModal({
 
   // リンク追加候補（循環参照・既にリンク済みを除外）
   const excludedNextIds = useMemo(
-    () => (note ? getExcludedNextNoteIds(note.id, allNotes) : new Set<string>()),
+    () =>
+      note ? getExcludedNextNoteIds(note.id, allNotes) : new Set<string>(),
     [note, allNotes],
   )
 
@@ -503,7 +499,7 @@ export function NoteDetailModal({
     const { selectionStart, selectionEnd } = e.currentTarget
     const before = content.slice(0, selectionStart ?? content.length)
     const after = content.slice(selectionEnd ?? content.length)
-    const nextRaw =`${before}${pastedText}${after}`
+    const nextRaw = `${before}${pastedText}${after}`
 
     if (countNoteChars(nextRaw) > MAX_NOTE_CONTENT_LENGTH) {
       setPasteTruncatedNotice(true)
@@ -560,7 +556,10 @@ export function NoteDetailModal({
     const files = e.clipboardData?.files
     if (files && files.length > 0) {
       const file = files[0]
-      if (file.type.startsWith('image/') || file.name.toLowerCase().endsWith('.svg')) {
+      if (
+        file.type.startsWith('image/') ||
+        file.name.toLowerCase().endsWith('.svg')
+      ) {
         e.preventDefault()
         void handleAttachImageFile(file)
       }
@@ -578,17 +577,17 @@ export function NoteDetailModal({
 
   const handleCreateSubmit = () => {
     if (isSaving) return
-    void runPendingAction({ type:'create' })
+    void runPendingAction({ type: 'create' })
   }
 
   const handleSaveSubmit = () => {
     if (isSaving) return
-    void runPendingAction({ type:'save' })
+    void runPendingAction({ type: 'save' })
   }
 
   const handleDelete = () => {
     if (!note || isSaving) return
-    void runPendingAction({ type:'delete' })
+    void runPendingAction({ type: 'delete' })
   }
 
   const handleResolveAcceptRemote = async () => {
@@ -684,7 +683,10 @@ export function NoteDetailModal({
             <div className="flex items-center gap-2">
               {isSaving && (
                 <span className="inline-flex items-center gap-1 text-xs text-[var(--th-text-muted)]">
-                  <RefreshCw className="h-3 w-3 animate-spin" aria-hidden="true" />
+                  <RefreshCw
+                    className="h-3 w-3 animate-spin"
+                    aria-hidden="true"
+                  />
                   同期中...
                 </span>
               )}
@@ -741,7 +743,10 @@ export function NoteDetailModal({
           {conflictState && (
             <div className="border-b border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-900 sm:px-6">
               <div className="flex items-start gap-2">
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                <AlertTriangle
+                  className="mt-0.5 h-4 w-4 shrink-0"
+                  aria-hidden="true"
+                />
                 <div className="min-w-0 flex-1">
                   <p className="font-semibold">
                     他の端末やブラウザでデータが更新されています
@@ -853,14 +858,17 @@ export function NoteDetailModal({
                   {/* 1段目: タグ入力欄 */}
                   <div className="relative w-full sm:w-56">
                     <div className="flex items-center gap-1.5 rounded-lg border border-[var(--th-border)] bg-[var(--th-surface)]/80 px-2.5 py-1.5">
-                      <TagIcon className="h-3.5 w-3.5 shrink-0 text-[var(--th-text-subtle)]" aria-hidden="true" />
+                      <TagIcon
+                        className="h-3.5 w-3.5 shrink-0 text-[var(--th-text-subtle)]"
+                        aria-hidden="true"
+                      />
                       <input
                         type="text"
                         value={tagInput}
                         onChange={(e) => setTagInput(e.target.value)}
                         onKeyDown={(e) => {
                           if (
-                            e.key ==='Enter' &&
+                            e.key === 'Enter' &&
                             !e.nativeEvent.isComposing &&
                             e.keyCode !== 229
                           ) {

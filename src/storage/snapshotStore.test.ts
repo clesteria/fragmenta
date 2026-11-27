@@ -6,7 +6,9 @@ import {
   type SnapshotRecord,
 } from './snapshotStore'
 
-function createSampleRecord(overrides: Partial<SnapshotRecord> = {}): SnapshotRecord {
+function createSampleRecord(
+  overrides: Partial<SnapshotRecord> = {},
+): SnapshotRecord {
   return {
     notes: [
       {

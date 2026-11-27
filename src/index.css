@@ -1,4 +1,4 @@
-@import "tailwindcss";
+@import 'tailwindcss';
 
 @custom-variant dark (&:where(.dark, .dark *));
 
@@ -111,7 +111,7 @@
 }
 
 /* Base16 カスタムテーマ適用時の派生色マッピング */
-[data-theme-custom="true"] {
+[data-theme-custom='true'] {
   --th-bg: var(--b16-00);
   --th-surface: color-mix(in srgb, var(--b16-00) 85%, var(--b16-01));
   --th-surface-hover: var(--b16-02);
@@ -164,7 +164,9 @@
 
 @layer base {
   body {
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans", "Noto Sans JP", sans-serif;
+    font-family:
+      -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Hiragino Sans',
+      'Noto Sans JP', sans-serif;
     background-color: var(--th-bg);
     color: var(--th-text);
   }
@@ -212,7 +214,7 @@
 }
 
 .dark .markdown-body code,
-[data-theme-custom="true"] .markdown-body code {
+[data-theme-custom='true'] .markdown-body code {
   color: var(--th-warning);
 }
 

@@ -68,10 +68,8 @@ describe('S3StorageProvider', () => {
     expect(first.notModified).toBe(false)
     expect(first.revision).toBe('"etag-v1"')
     expect(first.notes).toHaveLength(1)
-    const firstHeaders = (fetchMock.mock.calls[0]?.[1]?.headers ?? {}) as Record<
-      string,
-      string
-    >
+    const firstHeaders = (fetchMock.mock.calls[0]?.[1]?.headers ??
+      {}) as Record<string, string>
     expect(firstHeaders.Authorization).toBeUndefined()
 
     const second = await publicProvider.pull({
@@ -83,7 +81,11 @@ describe('S3StorageProvider', () => {
   })
 
   it('commitBatch は「画像 PUT → JSON PUT → 不要画像 DELETE」の安全順序で実行する', async () => {
-    const calls: Array<{ method: string; url: string; headers: Record<string, string> }> = []
+    const calls: Array<{
+      method: string
+      url: string
+      headers: Record<string, string>
+    }> = []
     const fetchMock = vi.fn<typeof fetch>(async (input, init) => {
       const url = typeof input === 'string' ? input : input.toString()
       const method = init?.method ?? 'GET'

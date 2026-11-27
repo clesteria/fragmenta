@@ -19,7 +19,9 @@ export function findRelatedNotes(
   for (const candidate of allNotes) {
     if (candidate.id === targetNote.id) continue
 
-    const sharedTags: Tag[] = candidate.tags.filter((t) => targetTagIds.has(t.id))
+    const sharedTags: Tag[] = candidate.tags.filter((t) =>
+      targetTagIds.has(t.id),
+    )
     if (sharedTags.length > 0) {
       related.push({
         note: candidate,

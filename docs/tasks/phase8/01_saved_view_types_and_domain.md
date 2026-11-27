@@ -1,9 +1,11 @@
 # Task 01: Deck（デッキ）の型定義・ドメインロジック実装
 
 ## 目的
+
 検索・ファセット条件を名前付きで保存し、さらに別の Deck（デッキ）自体を「含む／除外」条件として組み合わせられるデータモデルと純粋関数（再帰評価・循環参照防止・クリーンアップ）を実装する。
 
 ## 要件・仕様
+
 - **型定義（`src/types/note.ts`, `src/types/workspace.ts`）**
   - `DeckConditions` 型を定義する。インポート／復元時のタグ ID 再採番に耐えるため、タグは ID ではなくタグ名ベースで保持する。
     - `includedTagNames: string[]`（AND 条件）
@@ -26,6 +28,7 @@
   - クリーンアップ関数：あるデッキを削除した際に他デッキの `includedDeckIds` / `excludedDeckIds` から削除対象 ID を除去する関数、およびタグ削除時に各デッキの `includedTagNames` / `excludedTagNames` を整合させる関数を提供する。
 
 ## テスト
+
 - `src/domain/deck.test.ts` および `src/domain/facet.test.ts` に以下を追加：
   - 単一デッキ条件の保存・復元・フィルタ一致判定
   - 他デッキを `includedDeckIds` / `excludedDeckIds` に指定したネスト評価（2段・3段）
@@ -34,4 +37,5 @@
   - デッキ削除時・タグ削除時の参照クリーンアップ
 
 ## 完了条件
+
 - ドメイン層・型定義が実装され、新規および既存の単体テストがすべてパスすること。

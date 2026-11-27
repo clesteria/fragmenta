@@ -58,12 +58,21 @@ function getSystemTheme(): ResolvedTheme {
     : 'light'
 }
 
-function applyCustomCssVariables(root: HTMLElement, palette: Base16Palette): void {
+function applyCustomCssVariables(
+  root: HTMLElement,
+  palette: Base16Palette,
+): void {
   for (const key of BASE16_KEYS) {
     root.style.setProperty(`--b16-${key.slice(4)}`, palette[key])
   }
-  root.style.setProperty('--th-on-accent', getContrastForeground(palette.base0D))
-  root.style.setProperty('--th-on-warning', getContrastForeground(palette.base0A))
+  root.style.setProperty(
+    '--th-on-accent',
+    getContrastForeground(palette.base0D),
+  )
+  root.style.setProperty(
+    '--th-on-warning',
+    getContrastForeground(palette.base0A),
+  )
   root.dataset.themeCustom = 'true'
 }
 
@@ -131,23 +140,20 @@ export function useTheme() {
     }
   }, [])
 
-  const applyCustomTheme = useCallback(
-    (rawInput: string): Base16Palette => {
-      const palette = parseBase16Scheme(rawInput)
-      setCustomTheme(palette)
-      setCustomThemeRaw(rawInput)
-      setPreferenceState('custom')
-      try {
-        localStorage.setItem(CUSTOM_THEME_STORAGE_KEY, JSON.stringify(palette))
-        localStorage.setItem(CUSTOM_THEME_RAW_STORAGE_KEY, rawInput)
-        localStorage.setItem(THEME_STORAGE_KEY, 'custom')
-      } catch {
-        // ignore
-      }
-      return palette
-    },
-    [],
-  )
+  const applyCustomTheme = useCallback((rawInput: string): Base16Palette => {
+    const palette = parseBase16Scheme(rawInput)
+    setCustomTheme(palette)
+    setCustomThemeRaw(rawInput)
+    setPreferenceState('custom')
+    try {
+      localStorage.setItem(CUSTOM_THEME_STORAGE_KEY, JSON.stringify(palette))
+      localStorage.setItem(CUSTOM_THEME_RAW_STORAGE_KEY, rawInput)
+      localStorage.setItem(THEME_STORAGE_KEY, 'custom')
+    } catch {
+      // ignore
+    }
+    return palette
+  }, [])
 
   const resetCustomTheme = useCallback(() => {
     setCustomTheme(null)

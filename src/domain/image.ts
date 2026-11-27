@@ -31,7 +31,10 @@ export function validateImageFile(file: { type: string; name?: string }): void {
 /**
  * ワークスペースごとのリモート画像ファイルパスを生成する。
  */
-export function buildImageFilePath(workspaceId: string, imageId: string): string {
+export function buildImageFilePath(
+  workspaceId: string,
+  imageId: string,
+): string {
   return `images/${workspaceId}/${imageId}.webp`
 }
 
@@ -98,7 +101,9 @@ export async function processImageToWebp(
       srcHeight = img.naturalHeight
     }
   } catch {
-    throw new Error('画像ファイルの読み込みに失敗しました（破損または非対応形式です）')
+    throw new Error(
+      '画像ファイルの読み込みに失敗しました（破損または非対応形式です）',
+    )
   }
 
   try {

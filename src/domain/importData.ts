@@ -44,10 +44,7 @@ export type ImportedData =
  * 許可されていない MIME タイプが指定された場合はエラーを送出する。
  * 形式不正・デコード失敗時は null を返す。
  */
-export function dataUriToBlob(
-  dataUri: string,
-  context?: string,
-): Blob | null {
+export function dataUriToBlob(dataUri: string, context?: string): Blob | null {
   const match = /^data:([^;,]+);base64,([A-Za-z0-9+/=]+)$/.exec(dataUri.trim())
   if (!match) return null
 
@@ -122,9 +119,7 @@ function normalizeImportedWorkspaceMeta(
   const indexLabel =
     typeof index === 'number' ? `（インデックス ${index}）` : ''
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
-    throw new Error(
-      `ワークスペースメタデータ${indexLabel}の形式が不正です`,
-    )
+    throw new Error(`ワークスペースメタデータ${indexLabel}の形式が不正です`)
   }
   const obj = raw as Partial<WorkspaceMeta>
   if (typeof obj.id !== 'string' || !obj.id.trim()) {
@@ -245,10 +240,7 @@ export function parseImportedWorkspaceJson(rawJson: string): ImportedData {
       )
     }
     const noteItem = item as ExportedNote
-    if (
-      typeof noteItem.image_id === 'string' &&
-      noteItem.image_id.length > 0
-    ) {
+    if (typeof noteItem.image_id === 'string' && noteItem.image_id.length > 0) {
       validateSafeImageId(
         noteItem.image_id,
         `ワークスペース「${meta.id}」の付箋「${noteItem.id}」`,
@@ -329,9 +321,10 @@ export async function parseImportedRepositoryZip(
 
   let totalActualUncompressed = 0
   const textDecoder = new TextDecoder()
-  const readEntryBytes = async (
-    entry: { name: string; async: (type: 'uint8array') => Promise<Uint8Array> },
-  ): Promise<Uint8Array> => {
+  const readEntryBytes = async (entry: {
+    name: string
+    async: (type: 'uint8array') => Promise<Uint8Array>
+  }): Promise<Uint8Array> => {
     const bytes = await entry.async('uint8array')
     totalActualUncompressed += bytes.byteLength
     if (totalActualUncompressed > maxUncompressedBytes) {
@@ -341,9 +334,10 @@ export async function parseImportedRepositoryZip(
     }
     return bytes
   }
-  const readEntryText = async (
-    entry: { name: string; async: (type: 'uint8array') => Promise<Uint8Array> },
-  ): Promise<string> => textDecoder.decode(await readEntryBytes(entry))
+  const readEntryText = async (entry: {
+    name: string
+    async: (type: 'uint8array') => Promise<Uint8Array>
+  }): Promise<string> => textDecoder.decode(await readEntryBytes(entry))
 
   const manifestEntry = zip.file('workspaces.json')
   if (!manifestEntry) {

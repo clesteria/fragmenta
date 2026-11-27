@@ -1,10 +1,18 @@
-import { useState } from'react'
-import { Palette, Pin, PinOff, Plus, Tag as TagIcon, Trash2, X } from'lucide-react'
-import type { NoteColor, Tag } from'../../types'
-import { ConfirmDialog } from'../modal/ConfirmDialog'
-import { NOTE_COLORS } from'../noteColors'
+import { useState } from 'react'
+import {
+  Palette,
+  Pin,
+  PinOff,
+  Plus,
+  Tag as TagIcon,
+  Trash2,
+  X,
+} from 'lucide-react'
+import type { NoteColor, Tag } from '../../types'
+import { ConfirmDialog } from '../modal/ConfirmDialog'
+import { NOTE_COLORS } from '../noteColors'
 
-type ActivePopover ='addTag' |'removeTag' |'color' | null
+type ActivePopover = 'addTag' | 'removeTag' | 'color' | null
 
 interface BulkActionBarProps {
   selectedCount: number
@@ -112,7 +120,7 @@ export function BulkActionBar({
     <>
       <div className="fixed bottom-4 left-1/2 z-40 flex w-max max-w-[calc(100vw-1.5rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-1.5 rounded-2xl border border-[var(--th-accent)]/70 bg-[var(--th-dock-bg)] px-3 py-2 text-[var(--th-dock-text)] shadow-2xl ring-1 ring-black/15 backdrop-blur-md sm:gap-2 sm:px-3.5 dark:ring-white/10">
         {/* ポップオーバー */}
-        {activePopover ==='addTag' && (
+        {activePopover === 'addTag' && (
           <div className="absolute bottom-full left-1/2 mb-2 w-72 -translate-x-1/2 rounded-xl border border-[var(--th-border)] bg-[var(--th-surface)] p-3 shadow-2xl">
             <div className="mb-2 flex items-center justify-between">
               <span className="text-xs font-semibold text-[var(--th-text)]">
@@ -169,7 +177,7 @@ export function BulkActionBar({
           </div>
         )}
 
-        {activePopover ==='removeTag' && (
+        {activePopover === 'removeTag' && (
           <div className="absolute bottom-full left-1/2 mb-2 w-72 -translate-x-1/2 rounded-xl border border-[var(--th-border)] bg-[var(--th-surface)] p-3 shadow-2xl">
             <div className="mb-2 flex items-center justify-between">
               <span className="text-xs font-semibold text-[var(--th-text)]">
@@ -207,7 +215,7 @@ export function BulkActionBar({
           </div>
         )}
 
-        {activePopover ==='color' && (
+        {activePopover === 'color' && (
           <div className="absolute bottom-full left-1/2 mb-2 -translate-x-1/2 rounded-xl border border-[var(--th-border)] bg-[var(--th-surface)] p-3 shadow-2xl">
             <div className="mb-2 flex items-center justify-between gap-4">
               <span className="text-xs font-semibold text-[var(--th-text)]">
@@ -250,7 +258,7 @@ export function BulkActionBar({
             disabled={isSubmitting}
             onClick={() => togglePopover('addTag')}
             className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium transition-colors sm:px-2.5 sm:py-1.5 ${
-              activePopover ==='addTag'
+              activePopover === 'addTag'
                 ? 'bg-[var(--th-accent)] text-[var(--th-on-accent)]'
                 : 'text-[var(--th-dock-text)] hover:bg-[var(--th-surface)]/10 hover:text-white'
             }`}
@@ -264,7 +272,7 @@ export function BulkActionBar({
             disabled={isSubmitting}
             onClick={() => togglePopover('removeTag')}
             className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium transition-colors sm:px-2.5 sm:py-1.5 ${
-              activePopover ==='removeTag'
+              activePopover === 'removeTag'
                 ? 'bg-[var(--th-accent)] text-[var(--th-on-accent)]'
                 : 'text-[var(--th-dock-text)] hover:bg-[var(--th-surface)]/10 hover:text-white'
             }`}
@@ -297,7 +305,7 @@ export function BulkActionBar({
             disabled={isSubmitting}
             onClick={() => togglePopover('color')}
             className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium transition-colors sm:px-2.5 sm:py-1.5 ${
-              activePopover ==='color'
+              activePopover === 'color'
                 ? 'bg-[var(--th-accent)] text-[var(--th-on-accent)]'
                 : 'text-[var(--th-dock-text)] hover:bg-[var(--th-surface)]/10 hover:text-white'
             }`}

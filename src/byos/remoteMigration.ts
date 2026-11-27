@@ -144,15 +144,8 @@ export async function pushWorkspaceBundlesToRemote(options: {
   mode: 'replace_all' | 'upsert_single'
   commitMessage?: string
 }): Promise<{ activeWorkspaceId: string }> {
-  const {
-    provider,
-    token,
-    config,
-    snapshotStore,
-    imageStore,
-    bundles,
-    mode,
-  } = options
+  const { provider, token, config, snapshotStore, imageStore, bundles, mode } =
+    options
 
   if (bundles.length === 0) {
     throw new Error('反映対象のワークスペースがありません')
@@ -166,7 +159,9 @@ export async function pushWorkspaceBundlesToRemote(options: {
   let existingWorkspaces: WorkspaceMeta[] = []
   if (manifestRaw.exists && manifestRaw.content.trim()) {
     try {
-      const parsed = JSON.parse(manifestRaw.content) as Partial<WorkspacesManifest>
+      const parsed = JSON.parse(
+        manifestRaw.content,
+      ) as Partial<WorkspacesManifest>
       if (Array.isArray(parsed.workspaces)) {
         existingWorkspaces = parsed.workspaces
       }
@@ -185,7 +180,8 @@ export async function pushWorkspaceBundlesToRemote(options: {
     const targetMeta = {
       ...bundles[0].meta,
       syncFilePath:
-        bundles[0].meta.syncFilePath || buildWorkspaceFilePath(bundles[0].meta.id),
+        bundles[0].meta.syncFilePath ||
+        buildWorkspaceFilePath(bundles[0].meta.id),
     }
     const existsInManifest = existingWorkspaces.some(
       (w) => w.id === targetMeta.id,

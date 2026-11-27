@@ -6,8 +6,8 @@
 # Note that environment variables can be set in several places
 # See https://docs.gitlab.com/ci/variables/#cicd-variable-precedence
 stages:
-- test
-- secret-detection
+  - test
+  - secret-detection
 
 test_and_build:
   stage: test
@@ -42,4 +42,4 @@ test_and_build:
 secret_detection:
   stage: secret-detection
 include:
-- template: Security/Secret-Detection.gitlab-ci.yml
+  - template: Security/Secret-Detection.gitlab-ci.yml

@@ -265,9 +265,9 @@ describe('deck domain', () => {
       },
     }
 
-    expect(getReferencingDecks([deckA, deckB, deckC], 'a').map((d) => d.id)).toEqual([
-      'b',
-    ])
+    expect(
+      getReferencingDecks([deckA, deckB, deckC], 'a').map((d) => d.id),
+    ).toEqual(['b'])
 
     const afterDeleteA = removeDeckReferences([deckA, deckB, deckC], 'a')
     expect(afterDeleteA.map((d) => d.id)).toEqual(['b', 'c'])

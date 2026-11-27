@@ -82,17 +82,21 @@ export class LocalNoteRepository implements NoteRepository {
         this.workspaceId === 'ws-dev'
       ) {
         const sample = await import('./sampleData')
-        const seedByWorkspace: Record<string, { tags: Tag[]; notes: Note[] }> = {
-          'ws-guide': { tags: sample.SAMPLE_TAGS, notes: sample.SAMPLE_NOTES },
-          'ws-settings': {
-            tags: sample.SAMPLE_SETTINGS_TAGS,
-            notes: sample.SAMPLE_SETTINGS_NOTES,
-          },
-          'ws-dev': {
-            tags: sample.SAMPLE_DEV_TAGS,
-            notes: sample.SAMPLE_DEV_NOTES,
-          },
-        }
+        const seedByWorkspace: Record<string, { tags: Tag[]; notes: Note[] }> =
+          {
+            'ws-guide': {
+              tags: sample.SAMPLE_TAGS,
+              notes: sample.SAMPLE_NOTES,
+            },
+            'ws-settings': {
+              tags: sample.SAMPLE_SETTINGS_TAGS,
+              notes: sample.SAMPLE_SETTINGS_NOTES,
+            },
+            'ws-dev': {
+              tags: sample.SAMPLE_DEV_TAGS,
+              notes: sample.SAMPLE_DEV_NOTES,
+            },
+          }
         const seed = seedByWorkspace[this.workspaceId]
         seedTags = seed?.tags ?? []
         seedNotes = seed?.notes ?? []
@@ -183,7 +187,9 @@ export class LocalNoteRepository implements NoteRepository {
       content: sn.content,
       color: sn.color,
       is_pinned: sn.is_pinned,
-      ...(typeof sn.sort_order === 'number' ? { sort_order: sn.sort_order } : {}),
+      ...(typeof sn.sort_order === 'number'
+        ? { sort_order: sn.sort_order }
+        : {}),
       ...(typeof sn.pinned_sort_order === 'number'
         ? { pinned_sort_order: sn.pinned_sort_order }
         : {}),
@@ -320,7 +326,12 @@ export class LocalNoteRepository implements NoteRepository {
       is_pinned: input.is_pinned ?? false,
       sort_order: getNextMinSortOrder(storedNotes, 'sort_order'),
       ...(input.is_pinned
-        ? { pinned_sort_order: getNextMinSortOrder(storedNotes, 'pinned_sort_order') }
+        ? {
+            pinned_sort_order: getNextMinSortOrder(
+              storedNotes,
+              'pinned_sort_order',
+            ),
+          }
         : {}),
       ...(input.image_id ? { image_id: input.image_id } : {}),
       created_at: now,
@@ -362,7 +373,12 @@ export class LocalNoteRepository implements NoteRepository {
       is_pinned: input.is_pinned ?? false,
       sort_order: getNextMinSortOrder(storedNotes, 'sort_order'),
       ...(input.is_pinned
-        ? { pinned_sort_order: getNextMinSortOrder(storedNotes, 'pinned_sort_order') }
+        ? {
+            pinned_sort_order: getNextMinSortOrder(
+              storedNotes,
+              'pinned_sort_order',
+            ),
+          }
         : {}),
       ...(input.image_id ? { image_id: input.image_id } : {}),
       created_at: now,
@@ -553,7 +569,9 @@ export class LocalNoteRepository implements NoteRepository {
       if (!patch) return n
       return {
         ...n,
-        ...(patch.sort_order !== undefined ? { sort_order: patch.sort_order } : {}),
+        ...(patch.sort_order !== undefined
+          ? { sort_order: patch.sort_order }
+          : {}),
         ...(patch.pinned_sort_order !== undefined
           ? { pinned_sort_order: patch.pinned_sort_order }
           : {}),
@@ -592,7 +610,9 @@ export class LocalNoteRepository implements NoteRepository {
         content: n.content,
         color: n.color,
         is_pinned: n.is_pinned,
-        ...(typeof n.sort_order === 'number' ? { sort_order: n.sort_order } : {}),
+        ...(typeof n.sort_order === 'number'
+          ? { sort_order: n.sort_order }
+          : {}),
         ...(typeof n.pinned_sort_order === 'number'
           ? { pinned_sort_order: n.pinned_sort_order }
           : {}),

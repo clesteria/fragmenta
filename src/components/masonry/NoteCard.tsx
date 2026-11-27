@@ -1,9 +1,16 @@
-import { useEffect, useRef, useState } from'react'
-import { ImageOff, MoreVertical, Pencil, Pin, PinOff, RotateCcw } from'lucide-react'
-import { useNoteImage } from'../../hooks'
-import type { Note } from'../../types'
-import { MarkdownRenderer } from'../MarkdownRenderer'
-import { getNoteColorClass } from'../noteColors'
+import { useEffect, useRef, useState } from 'react'
+import {
+  ImageOff,
+  MoreVertical,
+  Pencil,
+  Pin,
+  PinOff,
+  RotateCcw,
+} from 'lucide-react'
+import { useNoteImage } from '../../hooks'
+import type { Note } from '../../types'
+import { MarkdownRenderer } from '../MarkdownRenderer'
+import { getNoteColorClass } from '../noteColors'
 
 interface NoteCardProps {
   note: Note
@@ -55,7 +62,9 @@ export function NoteCard({
   const hasMetadataRow = note.is_pinned || note.tags.length > 0
   const hasLinkedNotes = linkedCount > 0
   const canShowMenu =
-    !isReadOnly && !isSelectionMode && (onEdit !== undefined || onTogglePin !== undefined)
+    !isReadOnly &&
+    !isSelectionMode &&
+    (onEdit !== undefined || onTogglePin !== undefined)
 
   // メニュー外クリック・Escapeキーで閉じる
   useEffect(() => {
@@ -69,7 +78,7 @@ export function NoteCard({
       }
     }
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key ==='Escape') {
+      if (e.key === 'Escape') {
         e.stopPropagation()
         e.stopImmediatePropagation()
         setIsMenuOpen(false)
@@ -157,7 +166,10 @@ export function NoteCard({
                   }}
                   className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs text-[var(--th-text)] hover:bg-[var(--th-accent-soft)]"
                 >
-                  <Pencil className="h-3.5 w-3.5 text-[var(--th-text-muted)]" aria-hidden="true" />
+                  <Pencil
+                    className="h-3.5 w-3.5 text-[var(--th-text-muted)]"
+                    aria-hidden="true"
+                  />
                   <span>編集</span>
                 </button>
               )}
@@ -173,12 +185,18 @@ export function NoteCard({
                 >
                   {note.is_pinned ? (
                     <>
-                      <PinOff className="h-3.5 w-3.5 text-[var(--th-warning)]" aria-hidden="true" />
+                      <PinOff
+                        className="h-3.5 w-3.5 text-[var(--th-warning)]"
+                        aria-hidden="true"
+                      />
                       <span>ピン留めを外す</span>
                     </>
                   ) : (
                     <>
-                      <Pin className="h-3.5 w-3.5 text-[var(--th-text-muted)]" aria-hidden="true" />
+                      <Pin
+                        className="h-3.5 w-3.5 text-[var(--th-text-muted)]"
+                        aria-hidden="true"
+                      />
                       <span>ピン留めする</span>
                     </>
                   )}
@@ -203,7 +221,10 @@ export function NoteCard({
                 aria-label="ピン留め"
                 className="mr-0.5 inline-flex shrink-0 items-center"
               >
-                <Pin className="h-3.5 w-3.5 fill-[var(--th-warning)] text-[var(--th-warning)]" aria-hidden="true" />
+                <Pin
+                  className="h-3.5 w-3.5 fill-[var(--th-warning)] text-[var(--th-warning)]"
+                  aria-hidden="true"
+                />
               </span>
             )}
             {note.tags.map((tag) => (

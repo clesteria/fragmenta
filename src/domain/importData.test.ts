@@ -17,7 +17,11 @@ import {
 
 const makeNote = (
   id: string,
-  options: { content?: string; image_id?: string | null; tagNames?: string[] } = {},
+  options: {
+    content?: string
+    image_id?: string | null
+    tagNames?: string[]
+  } = {},
 ): Note => ({
   id,
   user_id: 'u1',
@@ -60,9 +64,7 @@ describe('importData domain', () => {
       notes: [n1, n2],
       tagConfigs: [{ name: '設計', is_pinned: true, sort_order: 0 }],
       getImageBlob: async (id) =>
-        id === 'img-1'
-          ? new Blob(['webp-data'], { type: 'image/webp' })
-          : null,
+        id === 'img-1' ? new Blob(['webp-data'], { type: 'image/webp' }) : null,
     })
 
     const imported = parseImportedWorkspaceJson(rawJson)
@@ -93,7 +95,9 @@ describe('importData domain', () => {
         new Blob(['binary-webp'], { type: 'image/webp' }),
     })
 
-    const imported = await parseImportedRepositoryZip(await zipBlob.arrayBuffer())
+    const imported = await parseImportedRepositoryZip(
+      await zipBlob.arrayBuffer(),
+    )
     expect(imported.kind).toBe('repository')
     if (imported.kind !== 'repository') return
 
@@ -152,7 +156,9 @@ describe('importData domain', () => {
       }),
       loadImageBlob: async () => null,
     })
-    const parsedZip = await parseImportedRepositoryZip(await zipBlob.arrayBuffer())
+    const parsedZip = await parseImportedRepositoryZip(
+      await zipBlob.arrayBuffer(),
+    )
     expect(parsedZip.kind).toBe('repository')
     if (parsedZip.kind === 'repository') {
       expect(parsedZip.workspaces[0].decks).toEqual([sampleDeck])
@@ -215,7 +221,12 @@ describe('importData domain', () => {
     }
 
     // 不正な syncFilePath
-    for (const badPath of ['../secret.json', '/etc/passwd', 'data\\evil.json', '']) {
+    for (const badPath of [
+      '../secret.json',
+      '/etc/passwd',
+      'data\\evil.json',
+      '',
+    ]) {
       const json = JSON.stringify({
         version: 2,
         workspace: { ...ws1, syncFilePath: badPath },

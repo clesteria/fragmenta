@@ -143,7 +143,10 @@ describe('IndexedDbImageStore', () => {
 
   it('ArrayBuffer 形式で保存・mimeType 復元し、旧 blob 形式も書き戻さず読み出せる', async () => {
     const store = new IndexedDbImageStore()
-    await store.save('buf-img', new Blob(['hello-webp'], { type: 'image/webp' }))
+    await store.save(
+      'buf-img',
+      new Blob(['hello-webp'], { type: 'image/webp' }),
+    )
 
     const loadedBuf = await store.get('buf-img')
     expect(loadedBuf).not.toBeNull()
@@ -178,12 +181,14 @@ describe('IndexedDbImageStore', () => {
       req.onsuccess = () => resolve(req.result)
       req.onerror = () => reject(req.error)
     })
-    const rawRecord = await new Promise<Record<string, unknown>>((resolve, reject) => {
-      const tx = dbAfter.transaction('images', 'readonly')
-      const req = tx.objectStore('images').get('old-blob-img')
-      req.onsuccess = () => resolve(req.result as Record<string, unknown>)
-      req.onerror = () => reject(req.error)
-    })
+    const rawRecord = await new Promise<Record<string, unknown>>(
+      (resolve, reject) => {
+        const tx = dbAfter.transaction('images', 'readonly')
+        const req = tx.objectStore('images').get('old-blob-img')
+        req.onsuccess = () => resolve(req.result as Record<string, unknown>)
+        req.onerror = () => reject(req.error)
+      },
+    )
     dbAfter.close()
 
     expect(rawRecord.lastAccessedAt).toBeUndefined()

@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from'react'
-import { Check, ChevronDown, Settings } from'lucide-react'
-import type { WorkspaceMeta } from'../../types'
-import { WorkspaceIcon } from'../workspaceIcons'
+import { useEffect, useRef, useState } from 'react'
+import { Check, ChevronDown, Settings } from 'lucide-react'
+import type { WorkspaceMeta } from '../../types'
+import { WorkspaceIcon } from '../workspaceIcons'
 
 interface SidebarWorkspaceSectionProps {
   workspaces: WorkspaceMeta[]
@@ -48,7 +48,7 @@ export function SidebarWorkspaceSection({
     }
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key ==='Escape') {
+      if (e.key === 'Escape') {
         setIsOpen(false)
       }
     }
@@ -132,7 +132,10 @@ export function SidebarWorkspaceSection({
                     />
                   )}
                   {isSelected && (
-                    <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <Check
+                      className="h-3.5 w-3.5 shrink-0"
+                      aria-hidden="true"
+                    />
                   )}
                 </button>
               )

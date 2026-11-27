@@ -94,7 +94,10 @@ export function useNotes(
   }, [deleteUndo])
 
   const captureDeleteUndo = useCallback(
-    async (label: string, targetNoteIds?: string[]): Promise<DeleteUndoState> => {
+    async (
+      label: string,
+      targetNoteIds?: string[],
+    ): Promise<DeleteUndoState> => {
       const images: Array<{ id: string; blob: Blob }> = []
       if (targetNoteIds && targetNoteIds.length > 0) {
         const targetSet = new Set(targetNoteIds)
@@ -152,7 +155,9 @@ export function useNotes(
       }
       setError(null)
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'データの読み込みに失敗しました')
+      setError(
+        e instanceof Error ? e.message : 'データの読み込みに失敗しました',
+      )
     } finally {
       setIsLoading(false)
     }
@@ -358,7 +363,9 @@ export function useNotes(
   const selectTag = useCallback((tagId: string) => {
     setUntaggedOnly(false)
     setExcludedTagIds((prev) => prev.filter((id) => id !== tagId))
-    setSelectedTagIds((prev) => (prev.includes(tagId) ? prev : [...prev, tagId]))
+    setSelectedTagIds((prev) =>
+      prev.includes(tagId) ? prev : [...prev, tagId],
+    )
   }, [])
 
   const removeTag = useCallback((tagId: string) => {
@@ -367,7 +374,9 @@ export function useNotes(
 
   const excludeTag = useCallback((tagId: string) => {
     setSelectedTagIds((prev) => prev.filter((id) => id !== tagId))
-    setExcludedTagIds((prev) => (prev.includes(tagId) ? prev : [...prev, tagId]))
+    setExcludedTagIds((prev) =>
+      prev.includes(tagId) ? prev : [...prev, tagId],
+    )
   }, [])
 
   const removeExcludedTag = useCallback((tagId: string) => {
@@ -467,7 +476,9 @@ export function useNotes(
 
   const selectDeck = useCallback((deckId: string) => {
     setExcludedDeckIds((prev) => prev.filter((id) => id !== deckId))
-    setIncludedDeckIds((prev) => (prev.includes(deckId) ? prev : [...prev, deckId]))
+    setIncludedDeckIds((prev) =>
+      prev.includes(deckId) ? prev : [...prev, deckId],
+    )
   }, [])
 
   const removeDeck = useCallback((deckId: string) => {
@@ -476,7 +487,9 @@ export function useNotes(
 
   const excludeDeck = useCallback((deckId: string) => {
     setIncludedDeckIds((prev) => prev.filter((id) => id !== deckId))
-    setExcludedDeckIds((prev) => (prev.includes(deckId) ? prev : [...prev, deckId]))
+    setExcludedDeckIds((prev) =>
+      prev.includes(deckId) ? prev : [...prev, deckId],
+    )
   }, [])
 
   const removeExcludedDeck = useCallback((deckId: string) => {
@@ -634,7 +647,9 @@ export function useNotes(
   )
 
   const pushPendingChanges = useCallback(
-    async (options?: { forceOverwrite?: boolean }): Promise<TransactionResult> => {
+    async (options?: {
+      forceOverwrite?: boolean
+    }): Promise<TransactionResult> => {
       if (!(repository instanceof ByosNoteRepository)) {
         return {
           status: 'committed',
@@ -828,7 +843,11 @@ export function useNotes(
   )
 
   const saveDeck = useCallback(
-    async (input: { id?: string; name: string; conditions: DeckConditions }) => {
+    async (input: {
+      id?: string
+      name: string
+      conditions: DeckConditions
+    }) => {
       const trimmedName = input.name.trim()
       if (!trimmedName) {
         throw new Error('デッキ名を入力してください')

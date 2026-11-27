@@ -4,7 +4,11 @@ import {
   type ExportedNote,
 } from '../domain'
 import type { Deck, TagConfig } from '../types'
-import { validateByosUrl, type ByosConfig, type RemoteProviderType } from './config'
+import {
+  validateByosUrl,
+  type ByosConfig,
+  type RemoteProviderType,
+} from './config'
 
 export interface RemotePullResult {
   notes: ExportedNote[]
@@ -251,7 +255,9 @@ export function sanitizeRemoteErrorDetail(rawBody: string): string | null {
           parsed.error_description,
           parsed.message,
         ]
-          .filter((v): v is string => typeof v === 'string' && v.trim().length > 0)
+          .filter(
+            (v): v is string => typeof v === 'string' && v.trim().length > 0,
+          )
           .map((v) => sanitizeErrorTextFragment(v))
           .filter((v): v is string => Boolean(v))
 

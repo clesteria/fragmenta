@@ -126,7 +126,10 @@ describe('filterNotes', () => {
 
   it('除外条件（タグ・画像・色・先頭マイナス検索）で付箋を除外できる', () => {
     const targetNotes = [
-      makeNote('e1', '設計メモ alpha', [tDesign, tUi], { color: 'red', image_id: 'img-1' }),
+      makeNote('e1', '設計メモ alpha', [tDesign, tUi], {
+        color: 'red',
+        image_id: 'img-1',
+      }),
       makeNote('e2', '調査メモ beta', [tDesign, tResearch], { color: 'blue' }),
       makeNote('e3', '運用メモ gamma', [tOps], { color: 'green' }),
     ]
@@ -185,10 +188,14 @@ describe('extractTagFacets', () => {
   })
 
   it('ピン留め済みタグを最上部に優先表示し、sort_order 昇順で並べる', () => {
-    const facets = extractTagFacets(notes, ['t1'], [
-      { name: '調査', is_pinned: true, sort_order: 0 },
-      { name: '運用', is_pinned: true, sort_order: 1 },
-    ])
+    const facets = extractTagFacets(
+      notes,
+      ['t1'],
+      [
+        { name: '調査', is_pinned: true, sort_order: 0 },
+        { name: '運用', is_pinned: true, sort_order: 1 },
+      ],
+    )
     expect(
       facets.map((f) => ({
         name: f.tag.name,

@@ -7,10 +7,10 @@ import {
   RotateCcw,
   Tag as TagIcon,
   X,
-} from'lucide-react'
-import type { MediaFilter } from'../../domain'
-import type { Deck, NoteColor, Tag } from'../../types'
-import { NOTE_COLORS } from'../noteColors'
+} from 'lucide-react'
+import type { MediaFilter } from '../../domain'
+import type { Deck, NoteColor, Tag } from '../../types'
+import { NOTE_COLORS } from '../noteColors'
 
 interface FilterBreadcrumbBarProps {
   selectedDecks: Deck[]
@@ -145,7 +145,7 @@ export function FilterBreadcrumbBar({
 
           {mediaFilter && (
             <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-[var(--th-accent)]/25 bg-[var(--th-accent-soft)] px-2 py-0.5 text-xs font-medium text-[var(--th-accent-text)]">
-              {mediaFilter ==='with_image' ? (
+              {mediaFilter === 'with_image' ? (
                 <>
                   <ImageIcon className="h-3 w-3 shrink-0" aria-hidden="true" />
                   <span>画像あり</span>
@@ -171,7 +171,8 @@ export function FilterBreadcrumbBar({
             <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-[var(--th-danger-border)] bg-[var(--th-danger-soft)] px-2 py-0.5 text-xs font-medium text-[var(--th-danger-text)]">
               <Ban className="h-3 w-3 shrink-0" aria-hidden="true" />
               <span>
-                除外: {excludedMediaFilter ==='with_image' ? '画像あり' : '画像なし'}
+                除外:{' '}
+                {excludedMediaFilter === 'with_image' ? '画像あり' : '画像なし'}
               </span>
               <button
                 type="button"

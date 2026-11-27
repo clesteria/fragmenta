@@ -167,7 +167,9 @@ describe('GitLabStorageProvider', () => {
       400,
       jsonBody,
     )
-    expect(formattedJson).toContain('OAuth トークン取得に失敗しました (400: invalid_grant:')
+    expect(formattedJson).toContain(
+      'OAuth トークン取得に失敗しました (400: invalid_grant:',
+    )
     expect(formattedJson).not.toContain('SHOULD_NOT_APPEAR')
     expect(formattedJson).not.toContain('\x00')
     expect(formattedJson).not.toContain('<b>')
@@ -183,7 +185,9 @@ describe('GitLabStorageProvider', () => {
     ).toBe('リモート取得に失敗しました (500)')
 
     // GitLabStorageProvider 実行時にも HTML エラー本文を露出しない
-    const htmlFetch = vi.fn(async () => new Response(htmlBody, { status: 502 })) as unknown as typeof fetch
+    const htmlFetch = vi.fn(
+      async () => new Response(htmlBody, { status: 502 }),
+    ) as unknown as typeof fetch
     const provider = new GitLabStorageProvider(baseConfig, htmlFetch)
     const err = await provider
       .pullRawFile({ filePath: 'notes.json', token: 'tok' })

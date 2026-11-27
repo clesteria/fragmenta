@@ -10,26 +10,27 @@ export interface StorageProviderMeta {
   requiresClientId: boolean
 }
 
-const STORAGE_PROVIDER_METAS: Record<RemoteProviderType, StorageProviderMeta> = {
-  gitlab: {
-    id: 'gitlab',
-    label: 'GitLab',
-    authMethod: 'oauth_pkce',
-    requiresClientId: true,
-  },
-  s3: {
-    id: 's3',
-    label: 'S3 互換',
-    authMethod: 'sigv4',
-    requiresClientId: false,
-  },
-  webdav: {
-    id: 'webdav',
-    label: 'WebDAV',
-    authMethod: 'webdav',
-    requiresClientId: false,
-  },
-}
+const STORAGE_PROVIDER_METAS: Record<RemoteProviderType, StorageProviderMeta> =
+  {
+    gitlab: {
+      id: 'gitlab',
+      label: 'GitLab',
+      authMethod: 'oauth_pkce',
+      requiresClientId: true,
+    },
+    s3: {
+      id: 's3',
+      label: 'S3 互換',
+      authMethod: 'sigv4',
+      requiresClientId: false,
+    },
+    webdav: {
+      id: 'webdav',
+      label: 'WebDAV',
+      authMethod: 'webdav',
+      requiresClientId: false,
+    },
+  }
 
 export function getStorageProviderMeta(
   provider: RemoteProviderType = 'gitlab',
@@ -224,9 +225,13 @@ export function loadByosConfig(): ByosConfig {
       branch: parsed.branch ?? defaults.branch,
       filePath: parsed.filePath ?? defaults.filePath,
       clientId: parsed.clientId ?? defaults.clientId,
-      s3Endpoint: sanitizeLoadedByosUrl(parsed.s3Endpoint, defaults.s3Endpoint, {
-        allowEmpty: true,
-      }),
+      s3Endpoint: sanitizeLoadedByosUrl(
+        parsed.s3Endpoint,
+        defaults.s3Endpoint,
+        {
+          allowEmpty: true,
+        },
+      ),
       s3Region: parsed.s3Region ?? defaults.s3Region,
       s3Bucket: parsed.s3Bucket ?? defaults.s3Bucket,
       s3Prefix: normalizePrefix(parsed.s3Prefix ?? defaults.s3Prefix),

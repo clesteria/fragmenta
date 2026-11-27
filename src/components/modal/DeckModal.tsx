@@ -15,12 +15,7 @@ import {
   validateDeckLinks,
   type MediaFilter,
 } from '../../domain'
-import type {
-  Deck,
-  DeckConditions,
-  NoteColor,
-  Tag,
-} from '../../types'
+import type { Deck, DeckConditions, NoteColor, Tag } from '../../types'
 import { NOTE_COLORS } from '../noteColors'
 import { ConfirmDialog } from './ConfirmDialog'
 
@@ -88,7 +83,8 @@ export function DeckModal({
   )
 
   const [name, setName] = useState(initialName)
-  const [conditions, setConditions] = useState<DeckConditions>(initialConditions)
+  const [conditions, setConditions] =
+    useState<DeckConditions>(initialConditions)
   const [customTagInput, setCustomTagInput] = useState('')
   const [formError, setFormError] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -106,7 +102,8 @@ export function DeckModal({
   )
 
   const referencingDecks = useMemo(
-    () => (mode === 'edit' && deck ? getReferencingDecks(allDecks, deck.id) : []),
+    () =>
+      mode === 'edit' && deck ? getReferencingDecks(allDecks, deck.id) : [],
     [mode, deck, allDecks],
   )
 
@@ -150,11 +147,7 @@ export function DeckModal({
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (
-        e.key !== 'Escape' ||
-        isConfirmingDiscard ||
-        isConfirmingDelete
-      ) {
+      if (e.key !== 'Escape' || isConfirmingDiscard || isConfirmingDelete) {
         return
       }
       e.stopPropagation()
@@ -316,7 +309,9 @@ export function DeckModal({
         excludedTagNames: conditions.excludedTagNames,
         untaggedOnly: conditions.untaggedOnly,
         searchQuery: conditions.searchQuery,
-        ...(conditions.mediaFilter ? { mediaFilter: conditions.mediaFilter } : {}),
+        ...(conditions.mediaFilter
+          ? { mediaFilter: conditions.mediaFilter }
+          : {}),
         ...(conditions.excludedMediaFilter
           ? { excludedMediaFilter: conditions.excludedMediaFilter }
           : {}),
@@ -378,7 +373,10 @@ export function DeckModal({
         {/* ヘッダー */}
         <div className="flex shrink-0 items-center justify-between border-b border-[var(--th-border)] px-5 py-3.5">
           <div className="flex items-center gap-2">
-            <Layers className="h-4 w-4 text-[var(--th-accent)]" aria-hidden="true" />
+            <Layers
+              className="h-4 w-4 text-[var(--th-accent)]"
+              aria-hidden="true"
+            />
             <h3 className="text-sm font-bold text-[var(--th-text)]">
               {mode === 'create' ? '新しいデッキを作成' : 'デッキを編集'}
             </h3>
@@ -457,7 +455,10 @@ export function DeckModal({
               type="text"
               value={conditions.searchQuery}
               onChange={(e) =>
-                setConditions((prev) => ({ ...prev, searchQuery: e.target.value }))
+                setConditions((prev) => ({
+                  ...prev,
+                  searchQuery: e.target.value,
+                }))
               }
               placeholder="本文に含まれる語（先頭 - で除外）"
               disabled={isSubmitting}
@@ -556,7 +557,11 @@ export function DeckModal({
                 {(
                   [
                     { mode: 'with_image', label: '画像あり', Icon: ImageIcon },
-                    { mode: 'without_image', label: '画像なし', Icon: ImageOff },
+                    {
+                      mode: 'without_image',
+                      label: '画像なし',
+                      Icon: ImageOff,
+                    },
                   ] as const
                 ).map(({ mode: m, label, Icon }) => {
                   const isInc = conditions.mediaFilter === m
@@ -655,9 +660,15 @@ export function DeckModal({
                     >
                       <span className="flex items-center gap-1.5 truncate">
                         {isExc ? (
-                          <Ban className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                          <Ban
+                            className="h-3.5 w-3.5 shrink-0"
+                            aria-hidden="true"
+                          />
                         ) : (
-                          <Layers className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                          <Layers
+                            className="h-3.5 w-3.5 shrink-0"
+                            aria-hidden="true"
+                          />
                         )}
                         <span className={isExc ? 'line-through' : ''}>
                           {candidate.name}

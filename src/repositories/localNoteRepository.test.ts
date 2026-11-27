@@ -91,9 +91,9 @@ describe('LocalNoteRepository', () => {
     await expect(repo.createNote({ content: over })).rejects.toThrow(/200/)
 
     const valid = await repo.createNote({ content: 'あ'.repeat(200) })
-    await expect(
-      repo.updateNote(valid.id, { content: over }),
-    ).rejects.toThrow(/200/)
+    await expect(repo.updateNote(valid.id, { content: over })).rejects.toThrow(
+      /200/,
+    )
   })
 
   it('createLinkedNote で親の next_note_ids へ新規ノートを追加できる', async () => {
@@ -150,7 +150,11 @@ describe('LocalNoteRepository', () => {
       'ws-dev',
     ])
 
-    for (const notes of [SAMPLE_NOTES, SAMPLE_SETTINGS_NOTES, SAMPLE_DEV_NOTES]) {
+    for (const notes of [
+      SAMPLE_NOTES,
+      SAMPLE_SETTINGS_NOTES,
+      SAMPLE_DEV_NOTES,
+    ]) {
       const idSet = new Set(notes.map((n) => n.id))
       expect(idSet.size).toBe(notes.length)
       for (const note of notes) {
@@ -177,9 +181,9 @@ describe('LocalNoteRepository', () => {
 
     const notes = await repo.getAllNotes()
     expect(notes).toHaveLength(2)
-    expect(notes.find((n) => n.content === 'ノート1')?.tags.map((t) => t.name)).toEqual([
-      '設計',
-    ])
+    expect(
+      notes.find((n) => n.content === 'ノート1')?.tags.map((t) => t.name),
+    ).toEqual(['設計'])
     expect(notes.find((n) => n.content === 'ノート2')?.tags).toEqual([])
     expect(await repo.getTagConfigs()).toEqual([])
   })
@@ -252,7 +256,10 @@ describe('LocalNoteRepository', () => {
     await imageStore.save('img-1', new Blob(['a'], { type: 'image/webp' }))
     await imageStore.save('img-2', new Blob(['b'], { type: 'image/webp' }))
 
-    const note = await repo.createNote({ content: '画像あり', image_id: 'img-1' })
+    const note = await repo.createNote({
+      content: '画像あり',
+      image_id: 'img-1',
+    })
     expect(await imageStore.get('img-1')).not.toBeNull()
 
     await repo.updateNote(note.id, { image_id: 'img-2' })
@@ -278,7 +285,9 @@ describe('LocalNoteRepository', () => {
       image_id: 'img-undo',
       next_note_ids: [child.id],
     })
-    await repo.saveTagConfigs([{ name: 'タグA', is_pinned: true, sort_order: 0 }])
+    await repo.saveTagConfigs([
+      { name: 'タグA', is_pinned: true, sort_order: 0 },
+    ])
 
     const beforeNotes = await repo.getAllNotes()
     const beforeTagConfigs = await repo.getTagConfigs()
@@ -308,7 +317,10 @@ describe('LocalNoteRepository', () => {
 
   it('saveDecks / getDecks と deleteTags・restoreSnapshot でデッキを永続化・整合管理できる', async () => {
     const repo = new LocalNoteRepository('ws-decks', new InMemoryImageStore())
-    const otherRepo = new LocalNoteRepository('ws-other', new InMemoryImageStore())
+    const otherRepo = new LocalNoteRepository(
+      'ws-other',
+      new InMemoryImageStore(),
+    )
 
     await repo.saveDecks([
       {
@@ -327,7 +339,10 @@ describe('LocalNoteRepository', () => {
     expect(await repo.getDecks()).toHaveLength(1)
     expect(await otherRepo.getDecks()).toEqual([])
 
-    await repo.createNote({ content: 'メモ', tagNames: ['仕事', 'TODO', '完了'] })
+    await repo.createNote({
+      content: 'メモ',
+      tagNames: ['仕事', 'TODO', '完了'],
+    })
     await repo.deleteTags(['todo', '完了'])
 
     const afterDeleteTag = await repo.getDecks()

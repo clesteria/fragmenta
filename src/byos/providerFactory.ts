@@ -1,5 +1,8 @@
 import type { ByosConfig } from './config'
-import { GitLabStorageProvider, type RemoteStorageProvider } from './remoteStorage'
+import {
+  GitLabStorageProvider,
+  type RemoteStorageProvider,
+} from './remoteStorage'
 import { S3StorageProvider } from './s3Storage'
 import { WebDavStorageProvider } from './webdavStorage'
 

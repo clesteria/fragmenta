@@ -78,7 +78,9 @@ function matchesConditions(
     }
     if (
       cond.includedTagNames.length > 0 &&
-      !cond.includedTagNames.every((name) => noteTagNames.has(normalizeTagName(name)))
+      !cond.includedTagNames.every((name) =>
+        noteTagNames.has(normalizeTagName(name)),
+      )
     ) {
       return false
     }
@@ -114,10 +116,16 @@ function matchesConditions(
 
   // 付箋カラーフィルタ（OR含む / NOT除外）
   const noteColor: NoteColor = note.color ?? 'default'
-  if (cond.selectedColors.length > 0 && !cond.selectedColors.includes(noteColor)) {
+  if (
+    cond.selectedColors.length > 0 &&
+    !cond.selectedColors.includes(noteColor)
+  ) {
     return false
   }
-  if (cond.excludedColors.length > 0 && cond.excludedColors.includes(noteColor)) {
+  if (
+    cond.excludedColors.length > 0 &&
+    cond.excludedColors.includes(noteColor)
+  ) {
     return false
   }
 
@@ -193,8 +201,13 @@ function matchesDeckById(
 /**
  * 選択中のタグ（AND条件）、除外条件（NOT条件）、未分類フィルタ、画像有無、色、検索クエリ、デッキ条件で付箋を絞り込む。
  */
-export function filterNotes(allNotes: Note[], options: FilterNotesOptions): Note[] {
-  const deckMap = new Map<string, Deck>((options.decks ?? []).map((d) => [d.id, d]))
+export function filterNotes(
+  allNotes: Note[],
+  options: FilterNotesOptions,
+): Note[] {
+  const deckMap = new Map<string, Deck>(
+    (options.decks ?? []).map((d) => [d.id, d]),
+  )
   const normalized: NormalizedConditions = {
     selectedTagIds: options.selectedTagIds,
     excludedTagIds: options.excludedTagIds ?? [],
