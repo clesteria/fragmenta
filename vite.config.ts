@@ -106,6 +106,26 @@ function getRepositoryUrl(): string {
   }
 }
 
+function themeInitScriptPlugin(): Plugin {
+  return {
+    name: 'fragmenta-theme-init-script',
+    transformIndexHtml: {
+      order: 'post',
+      handler() {
+        // public/theme-init.js を同期読み込みし、初期描画時のテーマちらつき防止と
+        // 本番 CSP（script-src 'self'）準拠を両立させる（Vite の非モジュール script 警告も回避）
+        return [
+          {
+            tag: 'script',
+            attrs: { src: './theme-init.js' },
+            injectTo: 'head',
+          },
+        ]
+      },
+    },
+  }
+}
+
 function headMetaPlugin(appTitle: string, faviconHref: string): Plugin {
   return {
     name: 'fragmenta-head-meta',
@@ -140,6 +160,7 @@ export default defineConfig(({ mode }) => {
       tailwindcss(),
       cspMetaPlugin(),
       headMetaPlugin(appTitle, faviconHref),
+      themeInitScriptPlugin(),
       thirdPartyLicensesPlugin(),
     ],
     build: {
