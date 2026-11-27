@@ -181,7 +181,7 @@ src/
 │   ├── masonry/     # メイソンリーグリッド, 付箋カード
 │   └── modal/       # 作成・編集, 連結フォーカス, 統合設定, ワークスペース管理/編集, デッキ作成/編集, カスタム並び替え, ライトボックス, 確認ダイアログ
 ├── domain/          # 純粋関数群（ファセット, デッキ, DAGチェーン, 関連抽出, 文字数, 画像, Markdown URL検証, エクスポート/インポート, Base16テーマ）
-├── hooks/           # 状態管理・同期フック (useNotes, useWorkspaces, useTheme, useNoteImage)
+├── hooks/           # 状態管理・同期フック (useNotes, useNoteFilters, useWorkspaces, useByosAuth, useTheme, useNoteImage)
 ├── repositories/    # 永続化抽象化 (NoteRepository, LocalNoteRepository, ByosNoteRepository, sampleData)
 ├── storage/         # IndexedDB / インメモリ ストア (snapshotStore, imageStore)
 ├── types/           # TypeScript 型定義
