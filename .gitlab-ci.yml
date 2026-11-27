@@ -30,10 +30,12 @@ test_and_build:
         - package-lock.json
         - tsconfig*.json
         - vite.config.ts
+        - eslint.config.js
         - .gitlab-ci.yml
       when: on_success
   script:
     - npm ci --cache .npm --prefer-offline
+    - npm run lint
     - npm test
     - npm run build
 

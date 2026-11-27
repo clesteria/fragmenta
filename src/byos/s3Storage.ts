@@ -139,6 +139,7 @@ export class S3StorageProvider implements RemoteStorageProvider {
       if (!hasS3Credentials(this.config)) {
         throw new Error(
           '公開データへのアクセスに失敗しました（バケットの Public Read / CORS 設定、またはエンドポイントが匿名アクセスに対応しているか確認してください）',
+          { cause: err },
         )
       }
       throw err
@@ -221,6 +222,7 @@ export class S3StorageProvider implements RemoteStorageProvider {
       if (!hasS3Credentials(this.config)) {
         throw new Error(
           '公開データへのアクセスに失敗しました（バケットの Public Read / CORS 設定、またはエンドポイントが匿名アクセスに対応しているか確認してください）',
+          { cause: err },
         )
       }
       throw err

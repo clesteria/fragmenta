@@ -67,7 +67,7 @@ export function parseBase16Scheme(input: string): Base16Palette {
     throw new Error('Base16 テーマ定義が空です')
   }
 
-  let rawMap: Record<string, unknown> | null = null
+  let rawMap: Record<string, unknown>
 
   if (trimmed.startsWith('{')) {
     let parsed: unknown

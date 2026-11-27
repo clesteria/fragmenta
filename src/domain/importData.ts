@@ -359,7 +359,7 @@ export async function parseImportedRepositoryZip(
     if (err instanceof Error && err.message.includes('総サイズ上限')) {
       throw err
     }
-    throw new Error('workspaces.json の解析に失敗しました')
+    throw new Error('workspaces.json の解析に失敗しました', { cause: err })
   }
 
   if (
@@ -382,6 +382,7 @@ export async function parseImportedRepositoryZip(
         const detail = err instanceof Error ? err.message : String(err)
         throw new Error(
           `ワークスペース「${meta.id}」（${meta.syncFilePath}）の読み込みに失敗しました: ${detail}`,
+          { cause: err },
         )
       }
     } else {
