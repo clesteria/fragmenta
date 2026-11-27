@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { shouldShowNotesLoading } from './LoadingStates'
+import { shouldShowNotesLoading } from './loadingStateUtils'
 
 describe('shouldShowNotesLoading', () => {
   it('初期読込中（isLoading=true）は常に true を返す', () => {

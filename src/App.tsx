@@ -23,8 +23,8 @@ import { FilterBreadcrumbBar } from './components/layout/FilterBreadcrumbBar'
 import {
   ModalLoadingFallback,
   NotesLoadingSkeleton,
-  shouldShowNotesLoading,
 } from './components/layout/LoadingStates'
+import { shouldShowNotesLoading } from './components/layout/loadingStateUtils'
 import { Sidebar } from './components/layout/Sidebar'
 import { TagManageBar } from './components/layout/TagManageBar'
 import { TopActionBar } from './components/layout/TopActionBar'

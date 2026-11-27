@@ -3,7 +3,8 @@ import { Check, X } from 'lucide-react'
 import { RemoteConflictError } from '../../byos'
 import { validateWorkspaceId } from '../../domain'
 import type { WorkspaceIconKey, WorkspaceMeta } from '../../types'
-import { WORKSPACE_ICONS, WorkspaceIcon } from '../workspaceIcons'
+import { WORKSPACE_ICONS } from '../workspaceIconOptions'
+import { WorkspaceIcon } from '../workspaceIcons'
 import { ConfirmDialog } from './ConfirmDialog'
 
 interface WorkspaceEditModalProps {

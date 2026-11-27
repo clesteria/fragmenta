@@ -502,7 +502,6 @@ export function useWorkspaces({
       byosToken,
       byosConfig,
       snapshotStore,
-      imageStore,
       commitManifestBatch,
     ],
   )
