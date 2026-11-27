@@ -1,4 +1,5 @@
 import { validateByosUrl, type ByosConfig } from './config'
+import { buildRemoteApiError, sanitizeErrorTextFragment } from './remoteStorage'
 
 export interface OAuthToken {
   access_token: string
@@ -119,8 +120,10 @@ async function requestToken(
   })
 
   if (!response.ok) {
-    const text = await response.text().catch(() => '')
-    throw new Error(`OAuth トークン取得に失敗しました (${response.status}): ${text}`)
+    throw await buildRemoteApiError(
+      'OAuth トークン取得に失敗しました',
+      response,
+    )
   }
 
   const data = (await response.json()) as {
@@ -175,7 +178,11 @@ export async function handlePkceCallback(
 
   if (error) {
     cleanUrl()
-    throw new Error(errorDescription || `OAuth 認証エラー: ${error}`)
+    const safeDesc = errorDescription
+      ? sanitizeErrorTextFragment(errorDescription)
+      : null
+    const safeError = sanitizeErrorTextFragment(error) ?? 'unknown_error'
+    throw new Error(safeDesc || `OAuth 認証エラー: ${safeError}`)
   }
 
   const pendingRaw = sessionStorage.getItem(PKCE_PENDING_KEY)

@@ -6,6 +6,8 @@ import {
   RemoteConflictError,
   decodeUtf8Base64,
   encodeUtf8Base64,
+  formatRemoteApiErrorMessage,
+  sanitizeRemoteErrorDetail,
 } from './remoteStorage'
 
 const baseConfig: ByosConfig = {
@@ -136,5 +138,57 @@ describe('GitLabStorageProvider', () => {
     })
     expect(authedRes.exists).toBe(false)
     expect(authedFetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('外部エラーレスポンスから安全な短い識別子のみ抽出し、HTML・制御文字・長文を露出しない', async () => {
+    // 長大な HTML エラーページは内容を露出しない
+    const htmlBody = `<!DOCTYPE html><html><head><title>502 Bad Gateway</title></head><body>${'SecretInternalInfo '.repeat(50)}</body></html>`
+    expect(sanitizeRemoteErrorDetail(htmlBody)).toBeNull()
+    expect(
+      formatRemoteApiErrorMessage('リモート取得に失敗しました', 502, htmlBody),
+    ).toBe('リモート取得に失敗しました (502)')
+
+    // S3 XML からは <Code> のみを抽出し、機密やタグを含めない
+    const s3Xml =
+      '<?xml version="1.0" encoding="UTF-8"?><Error><Code>AccessDenied</Code><Message>Secret bucket detail</Message></Error>'
+    expect(
+      formatRemoteApiErrorMessage('リモート保存に失敗しました', 403, s3Xml),
+    ).toBe('リモート保存に失敗しました (403: AccessDenied)')
+
+    // JSON からは制御文字除去・最大長制限付きで error / message を抽出する
+    const longMsg = 'Invalid\x00\n\t<b>token</b> ' + 'x'.repeat(200)
+    const jsonBody = JSON.stringify({
+      error: 'invalid_grant',
+      message: longMsg,
+      secret_debug_trace: 'SHOULD_NOT_APPEAR',
+    })
+    const formattedJson = formatRemoteApiErrorMessage(
+      'OAuth トークン取得に失敗しました',
+      400,
+      jsonBody,
+    )
+    expect(formattedJson).toContain('OAuth トークン取得に失敗しました (400: invalid_grant:')
+    expect(formattedJson).not.toContain('SHOULD_NOT_APPEAR')
+    expect(formattedJson).not.toContain('\x00')
+    expect(formattedJson).not.toContain('<b>')
+    expect(formattedJson.length).toBeLessThan(180)
+
+    // 非構造化プレーンテキスト（プロキシ応答等）も生文を露出しない
+    expect(
+      formatRemoteApiErrorMessage(
+        'リモート取得に失敗しました',
+        500,
+        'Authorization: Bearer secret-token-value stack trace...',
+      ),
+    ).toBe('リモート取得に失敗しました (500)')
+
+    // GitLabStorageProvider 実行時にも HTML エラー本文を露出しない
+    const htmlFetch = vi.fn(async () => new Response(htmlBody, { status: 502 })) as unknown as typeof fetch
+    const provider = new GitLabStorageProvider(baseConfig, htmlFetch)
+    const err = await provider
+      .pullRawFile({ filePath: 'notes.json', token: 'tok' })
+      .catch((e: unknown) => e)
+    expect(err).toBeInstanceOf(Error)
+    expect((err as Error).message).toBe('リモート取得に失敗しました (502)')
   })
 })

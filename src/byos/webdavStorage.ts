@@ -7,6 +7,7 @@ import {
 import {
   RemoteAuthError,
   RemoteConflictError,
+  buildRemoteApiError,
   buildRemotePullResult,
   decodeBase64Bytes,
   encodeUtf8Base64,
@@ -139,9 +140,9 @@ export class WebDavStorageProvider implements RemoteStorageProvider {
         continue
       }
 
-      const text = await response.text().catch(() => '')
-      throw new Error(
-        `WebDAV ディレクトリ作成に失敗しました (${response.status}): ${text}`,
+      throw await buildRemoteApiError(
+        'WebDAV ディレクトリ作成に失敗しました',
+        response,
       )
     }
   }
@@ -189,8 +190,7 @@ export class WebDavStorageProvider implements RemoteStorageProvider {
     }
 
     if (!response.ok) {
-      const text = await response.text().catch(() => '')
-      throw new Error(`リモート取得に失敗しました (${response.status}): ${text}`)
+      throw await buildRemoteApiError('リモート取得に失敗しました', response)
     }
 
     const content = await response.text()
@@ -279,8 +279,7 @@ export class WebDavStorageProvider implements RemoteStorageProvider {
       throw new RemoteConflictError()
     }
     if (!response.ok) {
-      const text = await response.text().catch(() => '')
-      throw new Error(`リモート保存に失敗しました (${response.status}): ${text}`)
+      throw await buildRemoteApiError('リモート保存に失敗しました', response)
     }
 
     return response.headers.get('ETag') ?? null
@@ -310,8 +309,7 @@ export class WebDavStorageProvider implements RemoteStorageProvider {
       return
     }
     if (!response.ok) {
-      const text = await response.text().catch(() => '')
-      throw new Error(`リモート削除に失敗しました (${response.status}): ${text}`)
+      throw await buildRemoteApiError('リモート削除に失敗しました', response)
     }
   }
 
