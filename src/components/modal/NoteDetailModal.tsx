@@ -1,17 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  AlertTriangle,
-  Check,
-  Pin,
-  RefreshCw,
-  Tag as TagIcon,
-  Trash2,
-  X,
-} from 'lucide-react'
-import {
   countNoteChars,
   getExcludedNextNoteIds,
-  getNoteSummary,
   processImageToWebp,
   sliceNoteChars,
 } from '../../domain'
@@ -26,10 +16,14 @@ import {
   type Tag,
   type UpdateNoteInput,
 } from '../../types'
-import { NOTE_COLORS, getNoteColorClass } from '../noteColors'
+import { getNoteColorClass } from '../noteColors'
 import { ConfirmDialog } from './ConfirmDialog'
+import { NoteBodyEditor } from './NoteBodyEditor'
+import { NoteDetailBanners } from './NoteDetailBanners'
+import { NoteDetailHeader } from './NoteDetailHeader'
 import { NoteImageSection } from './NoteImageSection'
 import { NoteLinksSection } from './NoteLinksSection'
+import { NoteTagEditor } from './NoteTagEditor'
 
 type PendingAction = { type: 'create' } | { type: 'save' } | { type: 'delete' }
 
@@ -640,285 +634,53 @@ export function NoteDetailModal({
           onClick={(e) => e.stopPropagation()}
           onPaste={handlePasteInModal}
         >
-          {/* ヘッダー */}
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-black/10 px-4 py-3 sm:px-5 dark:border-white/10">
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={handleTogglePin}
-                title={isPinned ? 'ピン留め解除' : 'ピン留め'}
-                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium transition-colors ${
-                  isPinned
-                    ? 'bg-[var(--th-warning-soft)] text-[var(--th-warning-text)]'
-                    : 'text-[var(--th-text-muted)] hover:bg-black/6 dark:hover:bg-[var(--th-surface)]/10'
-                }`}
-              >
-                <Pin
-                  className={`h-3.5 w-3.5 ${
-                    isPinned ? 'fill-[var(--th-warning)]' : ''
-                  }`}
-                  aria-hidden="true"
-                />
-                <span>{isPinned ? 'ピン留め中' : 'ピン留め'}</span>
-              </button>
+          <NoteDetailHeader
+            isCreateMode={isCreateMode}
+            isPinned={isPinned}
+            color={color}
+            isSaving={isSaving}
+            canSubmit={canSubmit}
+            onTogglePin={handleTogglePin}
+            onColorChange={handleColorChange}
+            onDelete={handleDelete}
+            onSubmit={isCreateMode ? handleCreateSubmit : handleSaveSubmit}
+            onClose={attemptClose}
+          />
 
-              {/* 背景色パレット */}
-              <div className="ml-1 flex items-center gap-1.5 sm:ml-2">
-                {NOTE_COLORS.map((c) => (
-                  <button
-                    key={c.id}
-                    type="button"
-                    onClick={() => handleColorChange(c.id)}
-                    title={c.label}
-                    className={`h-5 w-5 rounded-full border transition-transform ${c.swatchClass} ${
-                      color === c.id
-                        ? 'scale-110 ring-2 ring-[var(--th-accent)]'
-                        : ''
-                    }`}
-                  />
-                ))}
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2">
-              {isSaving && (
-                <span className="inline-flex items-center gap-1 text-xs text-[var(--th-text-muted)]">
-                  <RefreshCw
-                    className="h-3 w-3 animate-spin"
-                    aria-hidden="true"
-                  />
-                  同期中...
-                </span>
-              )}
-              {!isCreateMode && (
-                <button
-                  type="button"
-                  disabled={isSaving}
-                  onClick={handleDelete}
-                  title="付箋を削除"
-                  aria-label="付箋を削除"
-                  className="rounded-lg p-1.5 text-[var(--th-text-muted)] transition-colors hover:bg-[var(--th-danger-soft)] hover:text-[var(--th-danger)] disabled:opacity-45"
-                >
-                  <Trash2 className="h-4 w-4" aria-hidden="true" />
-                </button>
-              )}
-              <button
-                type="button"
-                disabled={!canSubmit}
-                onClick={isCreateMode ? handleCreateSubmit : handleSaveSubmit}
-                title={isCreateMode ? '付箋を作成' : '変更を保存'}
-                aria-label={isCreateMode ? '付箋を作成' : '変更を保存'}
-                className={`rounded-lg p-1.5 transition-colors ${
-                  canSubmit
-                    ? 'bg-[var(--th-accent)] text-[var(--th-on-accent)] shadow-xs hover:bg-[var(--th-accent-hover)]'
-                    : 'cursor-not-allowed bg-black/6 text-[var(--th-text-subtle)] dark:bg-white/6'
-                }`}
-              >
-                <Check className="h-4 w-4" aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                disabled={isSaving}
-                onClick={attemptClose}
-                title="破棄して閉じる"
-                aria-label="閉じる"
-                className="rounded-lg p-1.5 text-[var(--th-text-muted)] transition-colors hover:bg-black/8 hover:text-[var(--th-text)] disabled:opacity-45 dark:hover:bg-[var(--th-surface)]/10"
-              >
-                <X className="h-4 w-4" aria-hidden="true" />
-              </button>
-            </div>
-          </div>
-
-          {/* 連続作成時の親ノート案内 */}
-          {isCreateMode && parentNote && (
-            <div className="border-b border-[var(--th-warning-border)] bg-[var(--th-warning-soft)]/70 px-4 py-2 text-xs text-[var(--th-warning-text)] sm:px-6">
-              <span className="font-medium">連結先として作成: </span>
-              <span>
-                「{getNoteSummary(parentNote.content, 30) || parentNote.id}」
-              </span>
-            </div>
-          )}
-
-          {/* 競合・同期エラー通知バナー */}
-          {conflictState && (
-            <div className="border-b border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-900 sm:px-6">
-              <div className="flex items-start gap-2">
-                <AlertTriangle
-                  className="mt-0.5 h-4 w-4 shrink-0"
-                  aria-hidden="true"
-                />
-                <div className="min-w-0 flex-1">
-                  <p className="font-semibold">
-                    他の端末やブラウザでデータが更新されています
-                  </p>
-                  <p className="mt-0.5 opacity-90">
-                    最新のデータを読み込んで編集内容を破棄するか、この編集内容で上書きするかを選択してください。
-                  </p>
-                  <div className="mt-2 flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      disabled={isSaving}
-                      onClick={() => void handleResolveAcceptRemote()}
-                      className="rounded-md border border-amber-400 bg-[var(--th-surface)] px-2.5 py-1 font-medium text-amber-900 hover:bg-amber-100 disabled:opacity-50 dark:border-[#e5c07b]/50"
-                    >
-                      最新を読み込む（編集を破棄）
-                    </button>
-                    <button
-                      type="button"
-                      disabled={isSaving}
-                      onClick={handleResolveForceOverwrite}
-                      className="rounded-md bg-amber-600 px-2.5 py-1 font-semibold text-white hover:bg-amber-700 disabled:opacity-50"
-                    >
-                      この内容で上書きする
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {txError && (
-            <div className="border-b border-[var(--th-danger-border)] bg-[var(--th-danger-soft)] px-4 py-2.5 text-xs text-[var(--th-danger-text)] sm:px-6">
-              <div className="flex items-center justify-between gap-2">
-                <span>{txError}</span>
-                <button
-                  type="button"
-                  onClick={() => setTxError(null)}
-                  className="rounded px-1.5 py-0.5 font-medium hover:bg-black/8 dark:hover:bg-[var(--th-surface)]/10"
-                >
-                  閉じる
-                </button>
-              </div>
-            </div>
-          )}
+          <NoteDetailBanners
+            isCreateMode={isCreateMode}
+            parentNote={parentNote}
+            hasConflict={Boolean(conflictState)}
+            isSaving={isSaving}
+            txError={txError}
+            onAcceptRemoteConflict={() => void handleResolveAcceptRemote()}
+            onForceOverwriteConflict={handleResolveForceOverwrite}
+            onDismissTxError={() => setTxError(null)}
+          />
 
           {/* ボディ＋メタデータ */}
           <div className="px-4 py-4 sm:px-6 sm:py-5">
-            {/* 本文（編集専用） */}
-            <div>
-              <div className="mb-1.5 flex items-center gap-2">
-                <span className="text-xs font-medium text-[var(--th-text-muted)]">
-                  本文（Markdown）
-                </span>
-                <span
-                  className={`text-xs font-medium ${
-                    isOverLimit
-                      ? 'text-[var(--th-danger)]'
-                      : 'text-[var(--th-text-subtle)]'
-                  }`}
-                >
-                  {charCount} / {MAX_NOTE_CONTENT_LENGTH}
-                </span>
-              </div>
-
-              <textarea
-                value={content}
-                onChange={(e) => handleContentChange(e.target.value)}
-                onPaste={handleContentPaste}
-                rows={6}
-                autoFocus={isCreateMode}
-                placeholder="Markdown で本文を入力（200文字以内）..."
-                className="w-full resize-y rounded-xl border border-[var(--th-border)] bg-[var(--th-surface)]/90 p-3 text-base leading-relaxed text-[var(--th-text)] placeholder:text-[var(--th-text-subtle)] focus:border-[var(--th-accent)] focus:ring-2 focus:ring-[var(--th-accent)]/20 focus:outline-none md:text-sm"
-              />
-              {pasteTruncatedNotice && (
-                <div
-                  role="status"
-                  aria-live="polite"
-                  className="mt-2 flex items-start justify-between gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900"
-                >
-                  <div className="flex items-start gap-2">
-                    <AlertTriangle
-                      className="mt-0.5 h-3.5 w-3.5 shrink-0"
-                      aria-hidden="true"
-                    />
-                    <span>
-                      200文字の上限を超えたため末尾が切り捨てられました（続きは次の付箋として連結作成できます）
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setPasteTruncatedNotice(false)}
-                    aria-label="通知を閉じる"
-                    className="shrink-0 rounded p-0.5 hover:bg-amber-200/50 dark:hover:bg-[var(--th-surface)]/10"
-                  >
-                    <X className="h-3.5 w-3.5" aria-hidden="true" />
-                  </button>
-                </div>
-              )}
-            </div>
+            <NoteBodyEditor
+              content={content}
+              charCount={charCount}
+              isOverLimit={isOverLimit}
+              isCreateMode={isCreateMode}
+              pasteTruncatedNotice={pasteTruncatedNotice}
+              onContentChange={handleContentChange}
+              onContentPaste={handleContentPaste}
+              onDismissPasteNotice={() => setPasteTruncatedNotice(false)}
+            />
 
             {/* メタデータ設定領域 */}
             <div className="mt-5 space-y-4 border-t border-black/10 pt-4 dark:border-white/10">
-              {/* タグ編集 */}
-              <div>
-                <div className="mb-1.5 text-xs font-semibold text-[var(--th-text-muted)]">
-                  タグ
-                </div>
-                <div className="space-y-2">
-                  {/* 1段目: タグ入力欄 */}
-                  <div className="relative w-full sm:w-56">
-                    <div className="flex items-center gap-1.5 rounded-lg border border-[var(--th-border)] bg-[var(--th-surface)]/80 px-2.5 py-1.5">
-                      <TagIcon
-                        className="h-3.5 w-3.5 shrink-0 text-[var(--th-text-subtle)]"
-                        aria-hidden="true"
-                      />
-                      <input
-                        type="text"
-                        value={tagInput}
-                        onChange={(e) => setTagInput(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (
-                            e.key === 'Enter' &&
-                            !e.nativeEvent.isComposing &&
-                            e.keyCode !== 229
-                          ) {
-                            e.preventDefault()
-                            handleAddTag(tagInput)
-                          }
-                        }}
-                        placeholder="タグを追加..."
-                        className="w-full bg-transparent text-base text-[var(--th-text)] placeholder:text-[var(--th-text-subtle)] focus:outline-none md:text-xs"
-                      />
-                    </div>
-                    {tagSuggestions.length > 0 && (
-                      <div className="absolute top-full left-0 z-10 mt-1 max-h-40 w-full overflow-y-auto rounded-lg border border-[var(--th-border)] bg-[var(--th-surface)] py-1 shadow-lg">
-                        {tagSuggestions.map((s) => (
-                          <button
-                            key={s.id}
-                            type="button"
-                            onClick={() => handleAddTag(s.name)}
-                            className="block w-full px-3 py-1 text-left text-xs text-[var(--th-text)] hover:bg-[var(--th-accent-soft)]"
-                          >
-                            {s.name}
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-
-                  {/* 2段目: 確定済みタグ一覧 */}
-                  {tagNames.length > 0 && (
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      {tagNames.map((name) => (
-                        <span
-                          key={name}
-                          className="inline-flex items-center gap-1 rounded-full border border-[var(--th-border)] bg-[var(--th-subbar)] px-2.5 py-0.5 text-xs font-medium text-[var(--th-text)]"
-                        >
-                          {name}
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveTag(name)}
-                            aria-label={`${name}を削除`}
-                            className="rounded-full p-0.5 hover:bg-black/10 dark:hover:bg-[var(--th-surface)]/10"
-                          >
-                            <X className="h-3 w-3" aria-hidden="true" />
-                          </button>
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </div>
+              <NoteTagEditor
+                tagInput={tagInput}
+                tagSuggestions={tagSuggestions}
+                tagNames={tagNames}
+                onTagInputChange={setTagInput}
+                onAddTag={handleAddTag}
+                onRemoveTag={handleRemoveTag}
+              />
 
               {/* 画像添付（最大1枚） */}
               <NoteImageSection
