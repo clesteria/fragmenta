@@ -110,9 +110,12 @@ UI コンポーネントから独立した純粋関数群として実装し、�
 * **空間分離とローカル→外部移行**: `local`（`localStorage`）と `remote`（`IndexedDB` キャッシュ＋外部ストレージ）のデータ空間は独立して管理される。`local` から `remote` へ初めて切り替える際は `remoteMigration.ts` によりローカルデータの有無を確認し、「移行して切り替え」「移行せず切り替え」を選択できる。
 * **単一ワークスペース JSON**: `buildWorkspaceJsonExport` により `workspace`, `notes`, `tag_configs`, Base64 Data URI 埋め込み `images` を出力する。
 * **リポジトリ構成 ZIP**: `createRepositoryZipBlob` により `workspaces.json`・`data/<id>.json`・バイナリ WebP 画像を `JSZip` でアーカイブ化する。
-* **インポート**: `parseImportedWorkspaceJson` / `parseImportedRepositoryZip` により検証・復元する。「ローカル保存へインポート」（外部連携中であればローカルへ切り替え）に加え、認証済み外部連携時は「外部ストレージへ直接インポート（ローカルキャッシュへステージングし手動同期で反映）」を選択できる。
+* **インポート**: `parseImportedWorkspaceJson` / `parseImportedRepositoryZip` により検証・復元する。ZIP は圧縮後 100 MB・展開後総量 500 MB・10,000 エントリを上限とし、ワークスペース ID・`syncFilePath`・`imageId` の不正や許可外画像 MIME（SVG 等）を検出した場合は Fail-Close でエラー中断する。「ローカル保存へインポート」（外部連携中であればローカルへ切り替え）に加え、認証済み外部連携時は「外部ストレージへ直接インポート（ローカルキャッシュへステージングし手動同期で反映）」を選択できる。
 
-### セキュリティヘッダと CSP 設計（`vite.config.ts`）
+### セキュリティ設計・入力検証（`vite.config.ts`, `src/byos/`, `theme-init.js`）
+* **BYOS 接続先 URL 検証（`src/byos/config.ts`）**: `gitlabUrl` / `s3Endpoint` / `s3PublicUrl` / `webdavUrl` に対して `https:` を原則強制し（ローカル開発用の `localhost` / `127.0.0.1` / `[::1]` のみ `http:` を許可）、保存時・読込時（改ざん時フォールバック）・OAuth PKCE リダイレクト直前・各ストレージリクエスト発行前に多層検証する。
+* **外部 API エラーサニタイズ（`src/byos/remoteStorage.ts`）**: 非 2xx 応答の本文（HTML エラーページ等）をそのまま例外メッセージへ連結せず、ステータスコードと安全な識別子（S3 `<Code>`、JSON `error` / `message` 等）のみを制御文字除去・文字数制限付きで抽出する。
+* **初期テーマスクリプトの CSS 値検証（`public/theme-init.js`）**: `localStorage` のカスタムテーマ値に `/^#?[0-9a-fA-F]{6}$/` 検証と正規化を適用し、`base00` 不正時は通常テーマへフォールバックする。
 * **ビルド時 `<meta>` CSP の注入**: `vite.config.ts` の `cspMetaPlugin`（`apply: 'build'`）により、本番ビルドの `index.html` へ `<meta http-equiv="Content-Security-Policy">` を自動注入する。
   * `script-src 'self'` / `style-src 'self'` を適用し、`unsafe-inline` を許可しない（動的スタイルはすべて `theme-init.js`・`useTheme.ts`・React `style={{ ... }}` による CSSOM API 操作のみで完結しているため、`'unsafe-inline'` なしで動作する）。
   * `img-src 'self' blob: data: https:` および `connect-src 'self' https:` により、BYOS 先や外部画像への平文 `http:` 通信を抑止する（ローカル開発時は `apply: 'build'` のため注入されない）。
