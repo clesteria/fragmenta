@@ -1,7 +1,13 @@
-import { hasS3Credentials, type ByosConfig, type RemoteProviderType } from './config'
+import {
+  hasS3Credentials,
+  validateByosUrl,
+  type ByosConfig,
+  type RemoteProviderType,
+} from './config'
 import {
   RemoteAuthError,
   RemoteConflictError,
+  buildRemoteApiError,
   buildRemotePullResult,
   decodeBase64Bytes,
   getContentTypeForPath,
@@ -41,7 +47,10 @@ export class S3StorageProvider implements RemoteStorageProvider {
 
     const publicBase = this.config.s3PublicUrl.trim().replace(/\/+$/, '')
     if (options?.preferPublicUrl && publicBase) {
-      const publicUrl = new URL(publicBase)
+      const validatedPublicBase = validateByosUrl(publicBase, {
+        label: '公開閲覧用 URL',
+      })
+      const publicUrl = new URL(validatedPublicBase)
       const basePath = publicUrl.pathname.replace(/\/+$/, '')
       publicUrl.pathname = `${basePath}/${encodedKey}`
       return publicUrl
@@ -56,7 +65,10 @@ export class S3StorageProvider implements RemoteStorageProvider {
       throw new Error('S3 バケット名が設定されていません')
     }
 
-    const baseUrl = new URL(endpointRaw)
+    const validatedEndpoint = validateByosUrl(endpointRaw, {
+      label: 'S3 Endpoint URL',
+    })
+    const baseUrl = new URL(validatedEndpoint)
     if (this.config.s3ForcePathStyle) {
       const basePath = baseUrl.pathname.replace(/\/+$/, '')
       baseUrl.pathname = `${basePath}/${encodeURIComponent(bucket)}/${encodedKey}`
@@ -159,8 +171,7 @@ export class S3StorageProvider implements RemoteStorageProvider {
     }
 
     if (!response.ok) {
-      const text = await response.text().catch(() => '')
-      throw new Error(`リモート取得に失敗しました (${response.status}): ${text}`)
+      throw await buildRemoteApiError('リモート取得に失敗しました', response)
     }
 
     const content = await response.text()
@@ -271,8 +282,7 @@ export class S3StorageProvider implements RemoteStorageProvider {
       throw new RemoteConflictError()
     }
     if (!response.ok) {
-      const text = await response.text().catch(() => '')
-      throw new Error(`リモート保存に失敗しました (${response.status}): ${text}`)
+      throw await buildRemoteApiError('リモート保存に失敗しました', response)
     }
 
     return response.headers.get('ETag') ?? null
@@ -309,8 +319,7 @@ export class S3StorageProvider implements RemoteStorageProvider {
       return
     }
     if (!response.ok) {
-      const text = await response.text().catch(() => '')
-      throw new Error(`リモート削除に失敗しました (${response.status}): ${text}`)
+      throw await buildRemoteApiError('リモート削除に失敗しました', response)
     }
   }
 

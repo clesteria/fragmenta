@@ -4,7 +4,7 @@ import {
   type ExportedNote,
 } from '../domain'
 import type { Deck, TagConfig } from '../types'
-import type { ByosConfig, RemoteProviderType } from './config'
+import { validateByosUrl, type ByosConfig, type RemoteProviderType } from './config'
 
 export interface RemotePullResult {
   notes: ExportedNote[]
@@ -208,6 +208,108 @@ export class RemoteAuthError extends Error {
   }
 }
 
+const MAX_ERROR_DETAIL_LENGTH = 120
+const MAX_ERROR_BODY_SCAN_LENGTH = 16_384
+
+/**
+ * 制御文字・HTML タグ断片を除去し、最大長で切り詰める。
+ */
+export function sanitizeErrorTextFragment(
+  raw: string,
+  maxLength = MAX_ERROR_DETAIL_LENGTH,
+): string | null {
+  const cleaned = raw
+    .replace(/<[^>]*>/g, ' ')
+    // eslint-disable-next-line no-control-regex
+    .replace(/[\u0000-\u001f\u007f-\u009f]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+  if (!cleaned) return null
+  if (cleaned.length <= maxLength) return cleaned
+  return `${cleaned.slice(0, maxLength)}...`
+}
+
+/**
+ * 外部 API のエラーレスポンス本文から、原因切り分けに有用な短い識別子のみを安全に抽出する。
+ * HTML エラーページや非構造化の生本文は露出させない。
+ */
+export function sanitizeRemoteErrorDetail(rawBody: string): string | null {
+  const trimmed = rawBody.slice(0, MAX_ERROR_BODY_SCAN_LENGTH).trim()
+  if (!trimmed) return null
+
+  if (/^<!doctype\s+html/i.test(trimmed) || /^<html[\s>]/i.test(trimmed)) {
+    return null
+  }
+
+  if (trimmed.startsWith('{')) {
+    try {
+      const parsed = JSON.parse(trimmed) as Record<string, unknown>
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        const candidates = [
+          parsed.error,
+          parsed.code,
+          parsed.error_description,
+          parsed.message,
+        ]
+          .filter((v): v is string => typeof v === 'string' && v.trim().length > 0)
+          .map((v) => sanitizeErrorTextFragment(v))
+          .filter((v): v is string => Boolean(v))
+
+        const unique: string[] = []
+        for (const item of candidates) {
+          if (!unique.includes(item)) unique.push(item)
+        }
+        if (unique.length > 0) {
+          return sanitizeErrorTextFragment(unique.slice(0, 2).join(': '))
+        }
+      }
+    } catch {
+      // JSON パース失敗時は詳細なしとして扱う
+    }
+    return null
+  }
+
+  if (trimmed.startsWith('<')) {
+    const codeMatch =
+      /<(?:[a-zA-Z0-9_-]+:)?Code>([\s\S]*?)<\/(?:[a-zA-Z0-9_-]+:)?Code>/i.exec(
+        trimmed,
+      )
+    if (codeMatch?.[1]) {
+      return sanitizeErrorTextFragment(codeMatch[1])
+    }
+    return null
+  }
+
+  return null
+}
+
+/**
+ * 外部 API エラー用の整形済みメッセージを組み立てる。
+ */
+export function formatRemoteApiErrorMessage(
+  baseMessage: string,
+  status: number,
+  rawBody?: string,
+): string {
+  const detail = rawBody ? sanitizeRemoteErrorDetail(rawBody) : null
+  return detail
+    ? `${baseMessage} (${status}: ${detail})`
+    : `${baseMessage} (${status})`
+}
+
+/**
+ * 非 2xx の fetch Response から安全な Error インスタンスを生成する。
+ */
+export async function buildRemoteApiError(
+  baseMessage: string,
+  response: Response,
+): Promise<Error> {
+  const text = await response.text().catch(() => '')
+  return new Error(
+    formatRemoteApiErrorMessage(baseMessage, response.status, text),
+  )
+}
+
 interface GitLabFileApiResponse {
   file_name: string
   file_path: string
@@ -231,28 +333,32 @@ export class GitLabStorageProvider implements RemoteStorageProvider {
     this.fetchFn = (...args) => fetchFn(...args)
   }
 
+  private getBaseUrl(): string {
+    return validateByosUrl(this.config.gitlabUrl, { label: 'GitLab URL' })
+  }
+
   private getFileApiUrl(filePath = this.config.filePath): string {
     const encodedProject = encodeURIComponent(this.config.projectId)
     const encodedPath = encodeURIComponent(filePath)
     const encodedBranch = encodeURIComponent(this.config.branch)
-    return `${this.config.gitlabUrl}/api/v4/projects/${encodedProject}/repository/files/${encodedPath}?ref=${encodedBranch}`
+    return `${this.getBaseUrl()}/api/v4/projects/${encodedProject}/repository/files/${encodedPath}?ref=${encodedBranch}`
   }
 
   private getFileRawApiUrl(filePath: string): string {
     const encodedProject = encodeURIComponent(this.config.projectId)
     const encodedPath = encodeURIComponent(filePath)
     const encodedBranch = encodeURIComponent(this.config.branch)
-    return `${this.config.gitlabUrl}/api/v4/projects/${encodedProject}/repository/files/${encodedPath}/raw?ref=${encodedBranch}`
+    return `${this.getBaseUrl()}/api/v4/projects/${encodedProject}/repository/files/${encodedPath}/raw?ref=${encodedBranch}`
   }
 
   private getCommitsApiUrl(): string {
     const encodedProject = encodeURIComponent(this.config.projectId)
-    return `${this.config.gitlabUrl}/api/v4/projects/${encodedProject}/repository/commits`
+    return `${this.getBaseUrl()}/api/v4/projects/${encodedProject}/repository/commits`
   }
 
   private getProjectApiUrl(): string {
     const encodedProject = encodeURIComponent(this.config.projectId)
-    return `${this.config.gitlabUrl}/api/v4/projects/${encodedProject}`
+    return `${this.getBaseUrl()}/api/v4/projects/${encodedProject}`
   }
 
   private async verifyPublicProjectAccessible(): Promise<void> {
@@ -368,8 +474,7 @@ export class GitLabStorageProvider implements RemoteStorageProvider {
     }
 
     if (!response.ok) {
-      const text = await response.text().catch(() => '')
-      throw new Error(`リモート取得に失敗しました (${response.status}): ${text}`)
+      throw await buildRemoteApiError('リモート取得に失敗しました', response)
     }
 
     const payload = (await response.json()) as GitLabFileApiResponse
@@ -484,7 +589,13 @@ export class GitLabStorageProvider implements RemoteStorageProvider {
       ) {
         throw new RemoteConflictError()
       }
-      throw new Error(`リモート保存に失敗しました (${response.status}): ${text}`)
+      throw new Error(
+        formatRemoteApiErrorMessage(
+          'リモート保存に失敗しました',
+          response.status,
+          text,
+        ),
+      )
     }
 
     const commitData = (await response.json()) as { id?: string }

@@ -6,9 +6,20 @@ import {
   type ExportedNote,
   type WorkspaceJsonExport,
 } from './export'
-import { buildImageFilePath } from './image'
+import { ALLOWED_IMAGE_MIME_TYPES, buildImageFilePath } from './image'
 import { normalizeTagConfigs } from './tagConfig'
-import { buildWorkspaceFilePath } from './workspace'
+import { buildWorkspaceFilePath, validateWorkspaceId } from './workspace'
+
+/** ZIP インポート時のデフォルト上限値（静的 SPA のメモリキャッシュ前提） */
+export const MAX_IMPORT_ZIP_COMPRESSED_BYTES = 100 * 1024 * 1024
+export const MAX_IMPORT_ZIP_UNCOMPRESSED_BYTES = 500 * 1024 * 1024
+export const MAX_IMPORT_ZIP_ENTRIES = 10_000
+
+export interface ImportZipLimits {
+  maxCompressedBytes?: number
+  maxUncompressedBytes?: number
+  maxEntries?: number
+}
 
 export interface ImportedWorkspaceBundle {
   meta: WorkspaceMeta
@@ -30,14 +41,25 @@ export type ImportedData =
 
 /**
  * Base64 Data URI（例: "data:image/webp;base64,..."）を Blob へ変換する。
- * 形式不正時は null を返す。
+ * 許可されていない MIME タイプが指定された場合はエラーを送出する。
+ * 形式不正・デコード失敗時は null を返す。
  */
-export function dataUriToBlob(dataUri: string): Blob | null {
+export function dataUriToBlob(
+  dataUri: string,
+  context?: string,
+): Blob | null {
   const match = /^data:([^;,]+);base64,([A-Za-z0-9+/=]+)$/.exec(dataUri.trim())
   if (!match) return null
 
+  const mimeType = match[1].trim().toLowerCase()
+  const prefix = context ? `${context}: ` : ''
+  if (!ALLOWED_IMAGE_MIME_TYPES.has(mimeType)) {
+    throw new Error(
+      `${prefix}許可されていない画像 MIME タイプ（${mimeType}）です（JPEG / PNG / WebP / GIF のみ許可）`,
+    )
+  }
+
   try {
-    const mimeType = match[1]
     const binary = atob(match[2])
     const bytes = new Uint8Array(binary.length)
     for (let i = 0; i < binary.length; i++) {
@@ -49,24 +71,94 @@ export function dataUriToBlob(dataUri: string): Blob | null {
   }
 }
 
-function normalizeImportedWorkspaceMeta(raw: unknown): WorkspaceMeta {
+function validateSafeRelativePath(
+  rawPath: string,
+  label: string,
+  context?: string,
+): string {
+  const prefix = context ? `${context}: ` : ''
+  const trimmed = rawPath.trim()
+  if (!trimmed) {
+    throw new Error(`${prefix}${label} が空です`)
+  }
+  if (
+    /[\0\r\n]/.test(trimmed) ||
+    trimmed.includes('\\') ||
+    trimmed.startsWith('/') ||
+    /^[a-zA-Z]:/.test(trimmed)
+  ) {
+    throw new Error(
+      `${prefix}${label}「${trimmed}」に許可されていないパス表記が含まれています`,
+    )
+  }
+  const segments = trimmed.split('/')
+  if (segments.some((seg) => seg === '' || seg === '.' || seg === '..')) {
+    throw new Error(
+      `${prefix}${label}「${trimmed}」に不正なパスセグメント（.. や空セグメント）が含まれています`,
+    )
+  }
+  return trimmed
+}
+
+function validateSafeImageId(imageId: string, context?: string): string {
+  const prefix = context ? `${context}: ` : ''
+  const trimmed = imageId.trim()
+  if (
+    !trimmed ||
+    trimmed !== imageId ||
+    trimmed.startsWith('.') ||
+    trimmed.includes('..') ||
+    !/^[a-zA-Z0-9._-]+$/.test(trimmed)
+  ) {
+    throw new Error(`${prefix}画像 ID「${imageId}」の形式が不正です`)
+  }
+  return trimmed
+}
+
+function normalizeImportedWorkspaceMeta(
+  raw: unknown,
+  index?: number,
+): WorkspaceMeta {
+  const indexLabel =
+    typeof index === 'number' ? `（インデックス ${index}）` : ''
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
-    throw new Error('ワークスペースメタデータの形式が不正です')
+    throw new Error(
+      `ワークスペースメタデータ${indexLabel}の形式が不正です`,
+    )
   }
   const obj = raw as Partial<WorkspaceMeta>
   if (typeof obj.id !== 'string' || !obj.id.trim()) {
-    throw new Error('ワークスペース ID が不正です')
+    throw new Error(`ワークスペース ID${indexLabel}が不正です`)
   }
   const id = obj.id.trim()
+  const idError = validateWorkspaceId(id, [])
+  if (idError) {
+    throw new Error(
+      `ワークスペース ID「${id}」${indexLabel}が不正です: ${idError}`,
+    )
+  }
+
+  let syncFilePath: string
+  if (obj.syncFilePath === undefined) {
+    syncFilePath = buildWorkspaceFilePath(id)
+  } else if (typeof obj.syncFilePath !== 'string') {
+    throw new Error(
+      `ワークスペース「${id}」の syncFilePath が文字列ではありません`,
+    )
+  } else {
+    syncFilePath = validateSafeRelativePath(
+      obj.syncFilePath,
+      'syncFilePath',
+      `ワークスペース「${id}」`,
+    )
+  }
+
   const name =
     typeof obj.name === 'string' && obj.name.trim() ? obj.name.trim() : id
   return {
     id,
     name,
-    syncFilePath:
-      typeof obj.syncFilePath === 'string' && obj.syncFilePath.trim()
-        ? obj.syncFilePath.trim()
-        : buildWorkspaceFilePath(id),
+    syncFilePath,
     updatedAt:
       typeof obj.updatedAt === 'string' && obj.updatedAt
         ? obj.updatedAt
@@ -120,22 +212,49 @@ export function parseImportedWorkspaceJson(rawJson: string): ImportedData {
   const images: Array<{ id: string; blob: Blob }> = []
   const availableImageIds = new Set<string>()
   for (const [imageId, dataUri] of Object.entries(rawImages)) {
-    if (typeof dataUri !== 'string') continue
-    const blob = dataUriToBlob(dataUri)
-    if (!blob) continue
-    images.push({ id: imageId, blob })
-    availableImageIds.add(imageId)
+    const safeImageId = validateSafeImageId(
+      imageId,
+      `ワークスペース「${meta.id}」`,
+    )
+    if (typeof dataUri !== 'string') {
+      throw new Error(
+        `ワークスペース「${meta.id}」の画像「${safeImageId}」のデータ形式が不正です`,
+      )
+    }
+    const blob = dataUriToBlob(
+      dataUri,
+      `ワークスペース「${meta.id}」の画像「${safeImageId}」`,
+    )
+    if (!blob) {
+      throw new Error(
+        `ワークスペース「${meta.id}」の画像「${safeImageId}」の Data URI デコードに失敗しました`,
+      )
+    }
+    images.push({ id: safeImageId, blob })
+    availableImageIds.add(safeImageId)
   }
 
-  const validExportedNotes = obj.notes.map((item) => {
+  const validExportedNotes = obj.notes.map((item, idx) => {
     if (
       typeof item !== 'object' ||
       item === null ||
       typeof (item as ExportedNote).id !== 'string'
     ) {
-      throw new Error('付箋オブジェクトの形式が不正です')
+      throw new Error(
+        `ワークスペース「${meta.id}」の付箋オブジェクト（インデックス ${idx}）の形式が不正です`,
+      )
     }
-    return item as ExportedNote
+    const noteItem = item as ExportedNote
+    if (
+      typeof noteItem.image_id === 'string' &&
+      noteItem.image_id.length > 0
+    ) {
+      validateSafeImageId(
+        noteItem.image_id,
+        `ワークスペース「${meta.id}」の付箋「${noteItem.id}」`,
+      )
+    }
+    return noteItem
   })
 
   const cleanedNotes = stripMissingImageIds(
@@ -165,7 +284,20 @@ export function parseImportedWorkspaceJson(rawJson: string): ImportedData {
  */
 export async function parseImportedRepositoryZip(
   buffer: ArrayBuffer,
+  limits?: ImportZipLimits,
 ): Promise<ImportedData> {
+  const maxCompressedBytes =
+    limits?.maxCompressedBytes ?? MAX_IMPORT_ZIP_COMPRESSED_BYTES
+  const maxUncompressedBytes =
+    limits?.maxUncompressedBytes ?? MAX_IMPORT_ZIP_UNCOMPRESSED_BYTES
+  const maxEntries = limits?.maxEntries ?? MAX_IMPORT_ZIP_ENTRIES
+
+  if (buffer.byteLength > maxCompressedBytes) {
+    throw new Error(
+      `ZIP ファイルサイズ（${buffer.byteLength} bytes）が上限（${maxCompressedBytes} bytes）を超過しています`,
+    )
+  }
+
   const { default: JSZip } = await import('jszip')
   let zip: InstanceType<typeof JSZip>
   try {
@@ -174,6 +306,45 @@ export async function parseImportedRepositoryZip(
     throw new Error('ZIP ファイルの読み込みに失敗しました')
   }
 
+  const entryList = Object.values(zip.files)
+  if (entryList.length > maxEntries) {
+    throw new Error(
+      `ZIP 内のエントリ数（${entryList.length} 件）が上限（${maxEntries} 件）を超過しています`,
+    )
+  }
+
+  let totalDeclaredUncompressed = 0
+  for (const entry of entryList) {
+    const declaredSize = (entry as { _data?: { uncompressedSize?: number } })
+      ._data?.uncompressedSize
+    if (typeof declaredSize === 'number' && Number.isFinite(declaredSize)) {
+      totalDeclaredUncompressed += Math.max(0, declaredSize)
+      if (totalDeclaredUncompressed > maxUncompressedBytes) {
+        throw new Error(
+          `ZIP 内のエントリ「${entry.name}」で展開後総サイズ上限（${maxUncompressedBytes} bytes）を超過しています`,
+        )
+      }
+    }
+  }
+
+  let totalActualUncompressed = 0
+  const textDecoder = new TextDecoder()
+  const readEntryBytes = async (
+    entry: { name: string; async: (type: 'uint8array') => Promise<Uint8Array> },
+  ): Promise<Uint8Array> => {
+    const bytes = await entry.async('uint8array')
+    totalActualUncompressed += bytes.byteLength
+    if (totalActualUncompressed > maxUncompressedBytes) {
+      throw new Error(
+        `ZIP エントリ「${entry.name}」の展開で総サイズ上限（${maxUncompressedBytes} bytes）を超過しました`,
+      )
+    }
+    return bytes
+  }
+  const readEntryText = async (
+    entry: { name: string; async: (type: 'uint8array') => Promise<Uint8Array> },
+  ): Promise<string> => textDecoder.decode(await readEntryBytes(entry))
+
   const manifestEntry = zip.file('workspaces.json')
   if (!manifestEntry) {
     throw new Error('ZIP 内に workspaces.json が見つかりません')
@@ -181,10 +352,13 @@ export async function parseImportedRepositoryZip(
 
   let manifestObj: { workspaces?: unknown }
   try {
-    manifestObj = JSON.parse(await manifestEntry.async('string')) as {
+    manifestObj = JSON.parse(await readEntryText(manifestEntry)) as {
       workspaces?: unknown
     }
-  } catch {
+  } catch (err) {
+    if (err instanceof Error && err.message.includes('総サイズ上限')) {
+      throw err
+    }
     throw new Error('workspaces.json の解析に失敗しました')
   }
 
@@ -196,12 +370,23 @@ export async function parseImportedRepositoryZip(
   }
 
   const bundles: ImportedWorkspaceBundle[] = []
-  for (const rawMeta of manifestObj.workspaces) {
-    const meta = normalizeImportedWorkspaceMeta(rawMeta)
+  for (let i = 0; i < manifestObj.workspaces.length; i++) {
+    const rawMeta = manifestObj.workspaces[i]
+    const meta = normalizeImportedWorkspaceMeta(rawMeta, i)
     const dataEntry = zip.file(meta.syncFilePath)
-    const data = dataEntry
-      ? parseWorkspaceDataJson(await dataEntry.async('string'))
-      : { version: 2 as const, notes: [], tag_configs: [] }
+    let data
+    if (dataEntry) {
+      try {
+        data = parseWorkspaceDataJson(await readEntryText(dataEntry))
+      } catch (err) {
+        const detail = err instanceof Error ? err.message : String(err)
+        throw new Error(
+          `ワークスペース「${meta.id}」（${meta.syncFilePath}）の読み込みに失敗しました: ${detail}`,
+        )
+      }
+    } else {
+      data = { version: 2 as const, notes: [], tag_configs: [] }
+    }
 
     const imageIds = Array.from(
       new Set(
@@ -216,16 +401,20 @@ export async function parseImportedRepositoryZip(
     const images: Array<{ id: string; blob: Blob }> = []
     const availableImageIds = new Set<string>()
     for (const imageId of imageIds) {
-      const imgEntry = zip.file(buildImageFilePath(meta.id, imageId))
+      const safeImageId = validateSafeImageId(
+        imageId,
+        `ワークスペース「${meta.id}」`,
+      )
+      const imgEntry = zip.file(buildImageFilePath(meta.id, safeImageId))
       if (!imgEntry) continue
-      const bytes = await imgEntry.async('uint8array')
+      const bytes = await readEntryBytes(imgEntry)
       const copied = new Uint8Array(bytes.byteLength)
       copied.set(bytes)
       images.push({
-        id: imageId,
+        id: safeImageId,
         blob: new Blob([copied], { type: 'image/webp' }),
       })
-      availableImageIds.add(imageId)
+      availableImageIds.add(safeImageId)
     }
 
     const cleanedNotes = stripMissingImageIds(data.notes, availableImageIds)
