@@ -31,10 +31,13 @@ test_and_build:
         - tsconfig*.json
         - vite.config.ts
         - eslint.config.js
+        - .prettierrc
+        - .prettierignore
         - .gitlab-ci.yml
       when: on_success
   script:
     - npm ci --cache .npm --prefer-offline
+    - npm run format:check
     - npm run lint
     - npm test
     - npm run build
