@@ -1,5 +1,6 @@
 import {
   hasWebDavCredentials,
+  validateByosUrl,
   type ByosConfig,
   type RemoteProviderType,
 } from './config'
@@ -35,7 +36,8 @@ export class WebDavStorageProvider implements RemoteStorageProvider {
     if (!raw) {
       throw new Error('WebDAV URL が設定されていません')
     }
-    return new URL(raw)
+    const validated = validateByosUrl(raw, { label: 'WebDAV URL' })
+    return new URL(validated)
   }
 
   buildResourceUrl(relativePath: string, isDirectory = false): URL {

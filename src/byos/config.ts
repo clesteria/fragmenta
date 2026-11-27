@@ -104,29 +104,96 @@ function normalizeWebDavAuthType(value: unknown): WebDavAuthType {
   return 'basic'
 }
 
+export function isLocalhostHostname(hostname: string): boolean {
+  const normalized = hostname.toLowerCase()
+  return (
+    normalized === 'localhost' ||
+    normalized === '127.0.0.1' ||
+    normalized === '[::1]' ||
+    normalized === '::1'
+  )
+}
+
+/**
+ * BYOS 接続先 URL の形式とスキームを検証し、末尾スラッシュを除いた正規化済み URL を返す。
+ * 原則 `https:` のみ許可し、ローカル開発用途（localhost / 127.0.0.1 / [::1]）に限り `http:` を許可する。
+ */
+export function validateByosUrl(
+  rawUrl: string,
+  options?: { allowEmpty?: boolean; label?: string },
+): string {
+  const label = options?.label ?? 'URL'
+  const trimmed = rawUrl.trim().replace(/\/+$/, '')
+  if (!trimmed) {
+    if (options?.allowEmpty) return ''
+    throw new Error(`${label} を入力してください`)
+  }
+
+  let parsed: URL
+  try {
+    parsed = new URL(trimmed)
+  } catch {
+    throw new Error(`${label} の URL 形式が不正です`)
+  }
+
+  if (parsed.protocol === 'https:') {
+    return trimmed
+  }
+  if (parsed.protocol === 'http:' && isLocalhostHostname(parsed.hostname)) {
+    return trimmed
+  }
+  if (parsed.protocol === 'http:') {
+    throw new Error(
+      `${label} は https:// で始まる URL を指定してください（localhost / 127.0.0.1 / [::1] のみ http:// 可）`,
+    )
+  }
+  throw new Error(
+    `${label} に許可されていないスキーム（${parsed.protocol}）が指定されています`,
+  )
+}
+
+function sanitizeLoadedByosUrl(
+  rawUrl: unknown,
+  fallback: string,
+  options?: { allowEmpty?: boolean },
+): string {
+  if (typeof rawUrl !== 'string') return fallback
+  try {
+    return validateByosUrl(rawUrl, { allowEmpty: options?.allowEmpty })
+  } catch {
+    return fallback
+  }
+}
+
 export function getDefaultByosConfig(): ByosConfig {
   const envMode = import.meta.env.VITE_STORAGE_MODE
   const envProvider = import.meta.env.VITE_STORAGE_PROVIDER
   return {
     mode: envMode === 'remote' ? 'remote' : 'local',
     provider: normalizeProvider(envProvider),
-    gitlabUrl: import.meta.env.VITE_GITLAB_URL || 'https://gitlab.com',
+    gitlabUrl: sanitizeLoadedByosUrl(
+      import.meta.env.VITE_GITLAB_URL,
+      'https://gitlab.com',
+    ),
     projectId: import.meta.env.VITE_GITLAB_PROJECT_ID || '',
     branch: import.meta.env.VITE_GITLAB_BRANCH || 'main',
     filePath: import.meta.env.VITE_GITLAB_FILE_PATH || 'notes.json',
     clientId: import.meta.env.VITE_GITLAB_CLIENT_ID || '',
-    s3Endpoint: import.meta.env.VITE_S3_ENDPOINT || '',
+    s3Endpoint: sanitizeLoadedByosUrl(import.meta.env.VITE_S3_ENDPOINT, '', {
+      allowEmpty: true,
+    }),
     s3Region: import.meta.env.VITE_S3_REGION || 'auto',
     s3Bucket: import.meta.env.VITE_S3_BUCKET || '',
     s3Prefix: normalizePrefix(import.meta.env.VITE_S3_PREFIX || ''),
     s3AccessKeyId: '',
     s3SecretAccessKey: '',
     s3ForcePathStyle: import.meta.env.VITE_S3_FORCE_PATH_STYLE !== 'false',
-    s3PublicUrl: (import.meta.env.VITE_S3_PUBLIC_URL || '').replace(
-      /\/+$/,
-      '',
-    ),
-    webdavUrl: import.meta.env.VITE_WEBDAV_URL || '',
+    s3PublicUrl: sanitizeLoadedByosUrl(import.meta.env.VITE_S3_PUBLIC_URL, '', {
+      allowEmpty: true,
+    }),
+    webdavUrl: sanitizeLoadedByosUrl(import.meta.env.VITE_WEBDAV_URL, '', {
+      allowEmpty: true,
+    }),
     webdavRootPath: normalizePrefix(import.meta.env.VITE_WEBDAV_ROOT || ''),
     webdavAuthType: normalizeWebDavAuthType(
       import.meta.env.VITE_WEBDAV_AUTH_TYPE,
@@ -152,12 +219,14 @@ export function loadByosConfig(): ByosConfig {
             ? 'local'
             : defaults.mode,
       provider: normalizeProvider(parsed.provider ?? defaults.provider),
-      gitlabUrl: (parsed.gitlabUrl ?? defaults.gitlabUrl).replace(/\/+$/, ''),
+      gitlabUrl: sanitizeLoadedByosUrl(parsed.gitlabUrl, defaults.gitlabUrl),
       projectId: parsed.projectId ?? defaults.projectId,
       branch: parsed.branch ?? defaults.branch,
       filePath: parsed.filePath ?? defaults.filePath,
       clientId: parsed.clientId ?? defaults.clientId,
-      s3Endpoint: (parsed.s3Endpoint ?? defaults.s3Endpoint).replace(/\/+$/, ''),
+      s3Endpoint: sanitizeLoadedByosUrl(parsed.s3Endpoint, defaults.s3Endpoint, {
+        allowEmpty: true,
+      }),
       s3Region: parsed.s3Region ?? defaults.s3Region,
       s3Bucket: parsed.s3Bucket ?? defaults.s3Bucket,
       s3Prefix: normalizePrefix(parsed.s3Prefix ?? defaults.s3Prefix),
@@ -167,11 +236,14 @@ export function loadByosConfig(): ByosConfig {
         typeof parsed.s3ForcePathStyle === 'boolean'
           ? parsed.s3ForcePathStyle
           : defaults.s3ForcePathStyle,
-      s3PublicUrl: (parsed.s3PublicUrl ?? defaults.s3PublicUrl).replace(
-        /\/+$/,
-        '',
+      s3PublicUrl: sanitizeLoadedByosUrl(
+        parsed.s3PublicUrl,
+        defaults.s3PublicUrl,
+        { allowEmpty: true },
       ),
-      webdavUrl: (parsed.webdavUrl ?? defaults.webdavUrl).replace(/\/+$/, ''),
+      webdavUrl: sanitizeLoadedByosUrl(parsed.webdavUrl, defaults.webdavUrl, {
+        allowEmpty: true,
+      }),
       webdavRootPath: normalizePrefix(
         parsed.webdavRootPath ?? defaults.webdavRootPath,
       ),
@@ -188,25 +260,41 @@ export function loadByosConfig(): ByosConfig {
 }
 
 export function saveByosConfig(config: ByosConfig): ByosConfig {
+  const gitlabRaw = config.gitlabUrl.trim().replace(/\/+$/, '')
+  const gitlabUrl = gitlabRaw
+    ? validateByosUrl(gitlabRaw, { label: 'GitLab URL' })
+    : 'https://gitlab.com'
+  const s3Endpoint = validateByosUrl(config.s3Endpoint, {
+    allowEmpty: true,
+    label: 'S3 Endpoint URL',
+  })
+  const s3PublicUrl = validateByosUrl(config.s3PublicUrl, {
+    allowEmpty: true,
+    label: '公開閲覧用 URL',
+  })
+  const webdavUrl = validateByosUrl(config.webdavUrl, {
+    allowEmpty: true,
+    label: 'WebDAV URL',
+  })
+
   const normalized: ByosConfig = {
     ...config,
     mode: config.mode === 'remote' ? 'remote' : 'local',
     provider: normalizeProvider(config.provider),
-    gitlabUrl:
-      config.gitlabUrl.trim().replace(/\/+$/, '') || 'https://gitlab.com',
+    gitlabUrl,
     projectId: config.projectId.trim(),
     branch: config.branch.trim() || 'main',
     filePath: config.filePath.trim().replace(/^\/+/, '') || 'notes.json',
     clientId: config.clientId.trim(),
-    s3Endpoint: config.s3Endpoint.trim().replace(/\/+$/, ''),
+    s3Endpoint,
     s3Region: config.s3Region.trim() || 'auto',
     s3Bucket: config.s3Bucket.trim(),
     s3Prefix: normalizePrefix(config.s3Prefix),
     s3AccessKeyId: config.s3AccessKeyId.trim(),
     s3SecretAccessKey: config.s3SecretAccessKey.trim(),
     s3ForcePathStyle: config.s3ForcePathStyle,
-    s3PublicUrl: config.s3PublicUrl.trim().replace(/\/+$/, ''),
-    webdavUrl: config.webdavUrl.trim().replace(/\/+$/, ''),
+    s3PublicUrl,
+    webdavUrl,
     webdavRootPath: normalizePrefix(config.webdavRootPath),
     webdavAuthType: normalizeWebDavAuthType(config.webdavAuthType),
     webdavUsername: config.webdavUsername.trim(),

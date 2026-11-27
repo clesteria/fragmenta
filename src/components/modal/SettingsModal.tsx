@@ -17,11 +17,12 @@ import {
 import {
   getRedirectUri,
   getStorageProviderMeta,
+  validateByosUrl,
   type ByosConfig,
   type RemoteProviderType,
   type StorageMode,
   type WebDavAuthType,
-} from'../../byos'
+} from '../../byos'
 import {
   BASE16_KEYS,
   buildCommitUrl,
@@ -132,6 +133,7 @@ export function SettingsModal({
   const [importError, setImportError] = useState<string | null>(null)
   const [pendingImport, setPendingImport] = useState<ImportedData | null>(null)
   const [isConfirmingDiscard, setIsConfirmingDiscard] = useState(false)
+  const [storageError, setStorageError] = useState<string | null>(null)
   const importInputRef = useRef<HTMLInputElement>(null)
   const themeFileInputRef = useRef<HTMLInputElement>(null)
 
@@ -281,31 +283,55 @@ export function SettingsModal({
 
   const commitStorageConfig = () => {
     if (!canSubmitStorage) return
-    onSaveByosConfig({
-      ...config,
-      mode,
-      provider,
-      gitlabUrl,
-      projectId,
-      branch,
-      filePath,
-      clientId,
-      s3Endpoint,
-      s3Region,
-      s3Bucket,
-      s3Prefix,
-      s3AccessKeyId,
-      s3SecretAccessKey,
-      s3ForcePathStyle,
-      s3PublicUrl,
-      webdavUrl,
-      webdavRootPath,
-      webdavAuthType,
-      webdavUsername,
-      webdavPassword,
-      webdavToken,
-    })
-    onClose()
+    setStorageError(null)
+    try {
+      const gitlabRaw = gitlabUrl.trim().replace(/\/+$/, '')
+      if (gitlabRaw) {
+        validateByosUrl(gitlabRaw, { label: 'GitLab URL' })
+      }
+      validateByosUrl(s3Endpoint, {
+        allowEmpty: true,
+        label: 'S3 Endpoint URL',
+      })
+      validateByosUrl(s3PublicUrl, {
+        allowEmpty: true,
+        label: '公開閲覧用 URL',
+      })
+      validateByosUrl(webdavUrl, {
+        allowEmpty: true,
+        label: 'WebDAV URL',
+      })
+      onSaveByosConfig({
+        ...config,
+        mode,
+        provider,
+        gitlabUrl,
+        projectId,
+        branch,
+        filePath,
+        clientId,
+        s3Endpoint,
+        s3Region,
+        s3Bucket,
+        s3Prefix,
+        s3AccessKeyId,
+        s3SecretAccessKey,
+        s3ForcePathStyle,
+        s3PublicUrl,
+        webdavUrl,
+        webdavRootPath,
+        webdavAuthType,
+        webdavUsername,
+        webdavPassword,
+        webdavToken,
+      })
+      onClose()
+    } catch (err) {
+      setStorageError(
+        err instanceof Error ? err.message : '保存先設定の検証に失敗しました',
+      )
+      setActiveTab('storage')
+    }
   }
 
   const handleLogoutClick = () => {
@@ -674,6 +700,12 @@ export function SettingsModal({
                   </button>
                 </div>
               </div>
+
+              {storageError && (
+                <div className="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-[11px] text-red-700 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300">
+                  {storageError}
+                </div>
+              )}
 
               {mode ==='remote' && (
                 <div className="space-y-3 rounded-xl border border-[var(--th-border)] bg-[var(--th-subbar)] p-3.5">

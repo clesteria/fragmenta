@@ -6,8 +6,12 @@ import {
   getStorageProviderMeta,
   loadByosConfig,
   saveByosConfig,
+  validateByosUrl,
 } from './config'
 import { createRemoteStorageProvider } from './providerFactory'
+import { GitLabStorageProvider } from './remoteStorage'
+import { S3StorageProvider } from './s3Storage'
+import { WebDavStorageProvider } from './webdavStorage'
 
 function installMockLocalStorage() {
   const store = new Map<string, string>()
@@ -171,5 +175,93 @@ describe('byos config & providerFactory', () => {
     expect(defaults.webdavAuthType).toBe('bearer')
 
     vi.unstubAllEnvs()
+  })
+
+  it('validateByosUrl は https: と localhost 系 http: を許可し、他の http:・危険スキーム・不正文字列を拒否する', () => {
+    expect(validateByosUrl('https://gitlab.example.com/')).toBe(
+      'https://gitlab.example.com',
+    )
+    expect(validateByosUrl('http://localhost:8080/')).toBe(
+      'http://localhost:8080',
+    )
+    expect(validateByosUrl('http://127.0.0.1:9000')).toBe(
+      'http://127.0.0.1:9000',
+    )
+    expect(validateByosUrl('http://[::1]:8080/')).toBe('http://[::1]:8080')
+
+    expect(() => validateByosUrl('http://gitlab.example.com')).toThrow()
+    expect(() => validateByosUrl('http://192.168.1.10:9000')).toThrow()
+    expect(() => validateByosUrl('javascript:alert(1)')).toThrow()
+    expect(() => validateByosUrl('data:text/html,<script>')).toThrow()
+    expect(() => validateByosUrl('file:///etc/passwd')).toThrow()
+    expect(() => validateByosUrl('not a url')).toThrow()
+  })
+
+  it('saveByosConfig は不正な URL スキームを拒否して localStorage へ保存しない', () => {
+    const base = getDefaultByosConfig()
+    expect(() =>
+      saveByosConfig({ ...base, gitlabUrl: 'javascript:alert(1)' }),
+    ).toThrow()
+    expect(() =>
+      saveByosConfig({ ...base, s3Endpoint: 'http://s3.example.com' }),
+    ).toThrow()
+    expect(() =>
+      saveByosConfig({ ...base, s3PublicUrl: 'http://192.168.0.5:8080' }),
+    ).toThrow()
+    expect(() =>
+      saveByosConfig({ ...base, webdavUrl: 'file:///tmp/dav' }),
+    ).toThrow()
+    expect(localStorage.getItem('fragmenta_byos_config_v1')).toBeNull()
+  })
+
+  it('loadByosConfig は localStorage に改ざんされた不正 URL があっても安全な既定値へフォールバックする', () => {
+    localStorage.setItem(
+      'fragmenta_byos_config_v1',
+      JSON.stringify({
+        mode: 'remote',
+        provider: 's3',
+        gitlabUrl: 'javascript:alert(1)',
+        s3Endpoint: 'http://evil.example.com',
+        s3PublicUrl: 'data:text/plain,evil',
+        webdavUrl: 'http://192.168.1.20/dav',
+      }),
+    )
+
+    const loaded = loadByosConfig()
+    expect(loaded.gitlabUrl).toBe('https://gitlab.com')
+    expect(loaded.s3Endpoint).toBe('')
+    expect(loaded.s3PublicUrl).toBe('')
+    expect(loaded.webdavUrl).toBe('')
+  })
+
+  it('各ストレージプロバイダは実行時にも不正な URL スキームでのリクエスト生成を拒否する', async () => {
+    const base = getDefaultByosConfig()
+    const mockFetch = vi.fn()
+
+    const gitlab = new GitLabStorageProvider(
+      { ...base, mode: 'remote', provider: 'gitlab', gitlabUrl: 'http://evil.example', projectId: 'a/b' },
+      mockFetch as unknown as typeof fetch,
+    )
+    await expect(
+      gitlab.pullRawFile({ filePath: 'notes.json' }),
+    ).rejects.toThrow()
+
+    const s3 = new S3StorageProvider(
+      { ...base, mode: 'remote', provider: 's3', s3Endpoint: 'http://evil.example', s3Bucket: 'bucket' },
+      mockFetch as unknown as typeof fetch,
+    )
+    await expect(
+      s3.pullRawFile({ filePath: 'notes.json' }),
+    ).rejects.toThrow()
+
+    const webdav = new WebDavStorageProvider(
+      { ...base, mode: 'remote', provider: 'webdav', webdavUrl: 'javascript:alert(1)' },
+      mockFetch as unknown as typeof fetch,
+    )
+    await expect(
+      webdav.pullRawFile({ filePath: 'notes.json' }),
+    ).rejects.toThrow()
+
+    expect(mockFetch).not.toHaveBeenCalled()
   })
 })

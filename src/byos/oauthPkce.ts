@@ -1,4 +1,4 @@
-import type { ByosConfig } from './config'
+import { validateByosUrl, type ByosConfig } from './config'
 
 export interface OAuthToken {
   access_token: string
@@ -78,6 +78,7 @@ export async function startPkceLogin(config: ByosConfig): Promise<void> {
   if (!config.clientId) {
     throw new Error('OAuth Client ID が設定されていません')
   }
+  const baseUrl = validateByosUrl(config.gitlabUrl, { label: 'GitLab URL' })
 
   const codeVerifier = generateCodeVerifier()
   const codeChallenge = await computeCodeChallenge(codeVerifier)
@@ -97,7 +98,8 @@ export async function startPkceLogin(config: ByosConfig): Promise<void> {
     code_challenge_method: 'S256',
   })
 
-  const authorizeUrl = `${config.gitlabUrl}/oauth/authorize?${params.toString()}`
+  const authorizeUrl = `${baseUrl}/oauth/authorize?${params.toString()}`
+  validateByosUrl(authorizeUrl, { label: 'OAuth 認可 URL' })
   window.location.assign(authorizeUrl)
 }
 
@@ -106,7 +108,8 @@ async function requestToken(
   body: URLSearchParams,
   fetchFn: typeof fetch = fetch,
 ): Promise<OAuthToken> {
-  const response = await fetchFn(`${gitlabUrl}/oauth/token`, {
+  const baseUrl = validateByosUrl(gitlabUrl, { label: 'GitLab URL' })
+  const response = await fetchFn(`${baseUrl}/oauth/token`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/x-www-form-urlencoded',

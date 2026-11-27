@@ -4,7 +4,7 @@ import {
   type ExportedNote,
 } from '../domain'
 import type { Deck, TagConfig } from '../types'
-import type { ByosConfig, RemoteProviderType } from './config'
+import { validateByosUrl, type ByosConfig, type RemoteProviderType } from './config'
 
 export interface RemotePullResult {
   notes: ExportedNote[]
@@ -231,28 +231,32 @@ export class GitLabStorageProvider implements RemoteStorageProvider {
     this.fetchFn = (...args) => fetchFn(...args)
   }
 
+  private getBaseUrl(): string {
+    return validateByosUrl(this.config.gitlabUrl, { label: 'GitLab URL' })
+  }
+
   private getFileApiUrl(filePath = this.config.filePath): string {
     const encodedProject = encodeURIComponent(this.config.projectId)
     const encodedPath = encodeURIComponent(filePath)
     const encodedBranch = encodeURIComponent(this.config.branch)
-    return `${this.config.gitlabUrl}/api/v4/projects/${encodedProject}/repository/files/${encodedPath}?ref=${encodedBranch}`
+    return `${this.getBaseUrl()}/api/v4/projects/${encodedProject}/repository/files/${encodedPath}?ref=${encodedBranch}`
   }
 
   private getFileRawApiUrl(filePath: string): string {
     const encodedProject = encodeURIComponent(this.config.projectId)
     const encodedPath = encodeURIComponent(filePath)
     const encodedBranch = encodeURIComponent(this.config.branch)
-    return `${this.config.gitlabUrl}/api/v4/projects/${encodedProject}/repository/files/${encodedPath}/raw?ref=${encodedBranch}`
+    return `${this.getBaseUrl()}/api/v4/projects/${encodedProject}/repository/files/${encodedPath}/raw?ref=${encodedBranch}`
   }
 
   private getCommitsApiUrl(): string {
     const encodedProject = encodeURIComponent(this.config.projectId)
-    return `${this.config.gitlabUrl}/api/v4/projects/${encodedProject}/repository/commits`
+    return `${this.getBaseUrl()}/api/v4/projects/${encodedProject}/repository/commits`
   }
 
   private getProjectApiUrl(): string {
     const encodedProject = encodeURIComponent(this.config.projectId)
-    return `${this.config.gitlabUrl}/api/v4/projects/${encodedProject}`
+    return `${this.getBaseUrl()}/api/v4/projects/${encodedProject}`
   }
 
   private async verifyPublicProjectAccessible(): Promise<void> {
