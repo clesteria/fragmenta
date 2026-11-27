@@ -1,4 +1,4 @@
-# Task 06: 本番ビルド時の `theme-init.js` 警告の整理
+# Task 07: 本番ビルド時の `theme-init.js` 警告の整理
 
 ## 目的
 

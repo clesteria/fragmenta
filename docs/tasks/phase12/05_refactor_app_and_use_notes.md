@@ -1,4 +1,4 @@
-# Task 04: `App.tsx` と `useNotes.ts` の責務分割
+# Task 05: `App.tsx` と `useNotes.ts` の責務分割
 
 ## 目的
 
