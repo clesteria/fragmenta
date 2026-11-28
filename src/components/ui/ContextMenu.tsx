@@ -75,7 +75,7 @@ export interface MenuItemProps {
   onClick: (e: React.MouseEvent<HTMLButtonElement>) => void
   children: ReactNode
   icon?: ReactNode
-  variant?: 'default' | 'danger'
+  variant?: 'default' | 'danger' | 'warning'
   disabled?: boolean
   className?: string
 }
@@ -94,7 +94,9 @@ export function MenuItem({
   const variantClass =
     variant === 'danger'
       ? 'text-[var(--th-danger-text)] hover:bg-[var(--th-danger-soft)]'
-      : 'text-[var(--th-text)] hover:bg-[var(--th-accent-soft)]'
+      : variant === 'warning'
+        ? 'text-[var(--th-warning)] hover:bg-[var(--th-warning)]/12'
+        : 'text-[var(--th-text)] hover:bg-[var(--th-accent-soft)]'
 
   return (
     <button

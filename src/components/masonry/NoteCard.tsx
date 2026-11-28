@@ -1,5 +1,13 @@
 import { useEffect } from 'react'
-import { ImageOff, Pencil, Pin, PinOff, RotateCcw } from 'lucide-react'
+import {
+  ImageOff,
+  ListChecks,
+  Pencil,
+  Pin,
+  PinOff,
+  RotateCcw,
+  Trash2,
+} from 'lucide-react'
 import { useContextMenu, useNoteImage } from '../../hooks'
 import {
   hasTextSelectionWithin,
@@ -15,6 +23,8 @@ interface NoteCardProps {
   onClick: (note: Note) => void
   onEdit?: (note: Note) => void
   onTogglePin?: (note: Note) => void
+  onStartSelection?: (note: Note) => void
+  onDelete?: (note: Note) => void
   onTagClick?: (tagId: string) => void
   loadImageBlob?: (imageId: string) => Promise<Blob | null>
   onImageClick?: (imageId: string) => void
@@ -37,6 +47,8 @@ export function NoteCard({
   onClick,
   onEdit,
   onTogglePin,
+  onStartSelection,
+  onDelete,
   onTagClick,
   loadImageBlob,
   onImageClick,
@@ -57,7 +69,10 @@ export function NoteCard({
   const canShowMenu =
     !isReadOnly &&
     !isSelectionMode &&
-    (onEdit !== undefined || onTogglePin !== undefined)
+    (onEdit !== undefined ||
+      onTogglePin !== undefined ||
+      onStartSelection !== undefined ||
+      onDelete !== undefined)
 
   const {
     menuState: contextMenu,
@@ -265,29 +280,50 @@ export function NoteCard({
           )}
           {onTogglePin && (
             <MenuItem
+              variant="warning"
               onClick={() => {
                 closeMenu()
                 onTogglePin(contextMenu.target)
               }}
               icon={
                 contextMenu.target.is_pinned ? (
-                  <PinOff
-                    className="h-3.5 w-3.5 text-[var(--th-warning)]"
-                    aria-hidden="true"
-                  />
+                  <PinOff className="h-3.5 w-3.5" aria-hidden="true" />
                 ) : (
-                  <Pin
-                    className="h-3.5 w-3.5 text-[var(--th-text-muted)]"
-                    aria-hidden="true"
-                  />
+                  <Pin className="h-3.5 w-3.5" aria-hidden="true" />
                 )
               }
             >
               <span>
-                {contextMenu.target.is_pinned
-                  ? 'ピン留めを外す'
-                  : 'ピン留めする'}
+                {contextMenu.target.is_pinned ? 'ピン解除' : 'ピン留め'}
               </span>
+            </MenuItem>
+          )}
+          {onStartSelection && (
+            <MenuItem
+              onClick={() => {
+                closeMenu()
+                onStartSelection(contextMenu.target)
+              }}
+              icon={
+                <ListChecks
+                  className="h-3.5 w-3.5 text-[var(--th-text-muted)]"
+                  aria-hidden="true"
+                />
+              }
+            >
+              <span>複数選択</span>
+            </MenuItem>
+          )}
+          {onDelete && (
+            <MenuItem
+              variant="danger"
+              onClick={() => {
+                closeMenu()
+                onDelete(contextMenu.target)
+              }}
+              icon={<Trash2 className="h-3.5 w-3.5" aria-hidden="true" />}
+            >
+              <span>削除</span>
             </MenuItem>
           )}
         </ContextMenu>

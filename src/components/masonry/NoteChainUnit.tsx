@@ -6,6 +6,8 @@ interface NoteChainUnitProps {
   onNoteClick: (note: Note) => void
   onEditNote?: (note: Note) => void
   onTogglePinNote?: (note: Note) => void
+  onStartSelectionNote?: (note: Note) => void
+  onDeleteNote?: (note: Note) => void
   onTagClick?: (tagId: string) => void
   loadImageBlob?: (imageId: string) => Promise<Blob | null>
   onImageClick?: (imageId: string) => void
@@ -19,6 +21,8 @@ export function NoteChainUnit({
   onNoteClick,
   onEditNote,
   onTogglePinNote,
+  onStartSelectionNote,
+  onDeleteNote,
   onTagClick,
   loadImageBlob,
   onImageClick,
@@ -35,6 +39,8 @@ export function NoteChainUnit({
       onClick={onNoteClick}
       onEdit={onEditNote}
       onTogglePin={onTogglePinNote}
+      onStartSelection={onStartSelectionNote}
+      onDelete={onDeleteNote}
       onTagClick={onTagClick}
       loadImageBlob={loadImageBlob}
       onImageClick={onImageClick}

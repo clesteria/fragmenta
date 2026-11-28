@@ -15,6 +15,8 @@ interface MasonryGridProps {
   onNoteClick: (note: Note) => void
   onEditNote?: (note: Note) => void
   onTogglePinNote?: (note: Note) => void
+  onStartSelectionNote?: (note: Note) => void
+  onDeleteNote?: (note: Note) => void
   onTagClick?: (tagId: string) => void
   loadImageBlob?: (imageId: string) => Promise<Blob | null>
   onImageClick?: (imageId: string) => void
@@ -48,6 +50,8 @@ export function MasonryGrid({
   onNoteClick,
   onEditNote,
   onTogglePinNote,
+  onStartSelectionNote,
+  onDeleteNote,
   onTagClick,
   loadImageBlob,
   onImageClick,
@@ -182,6 +186,8 @@ export function MasonryGrid({
                     onNoteClick={onNoteClick}
                     onEditNote={onEditNote}
                     onTogglePinNote={onTogglePinNote}
+                    onStartSelectionNote={onStartSelectionNote}
+                    onDeleteNote={onDeleteNote}
                     onTagClick={onTagClick}
                     loadImageBlob={loadImageBlob}
                     onImageClick={onImageClick}
