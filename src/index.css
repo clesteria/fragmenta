@@ -70,10 +70,6 @@
   --th-note-purple-border: var(--b16-0E);
   --th-note-gray: var(--b16-04);
   --th-note-gray-border: var(--b16-04);
-
-  /* 暫定（Task 05 の重なり描画廃止時に削除予定） */
-  --th-stack-1: var(--b16-01);
-  --th-stack-2: var(--b16-02);
 }
 
 /* 既定ダークテーマ（One Dark Pro）の Base16 パレット */

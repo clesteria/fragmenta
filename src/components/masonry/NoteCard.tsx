@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import {
   Copy,
   ImageOff,
+  Link2,
   ListChecks,
   MoreVertical,
   Pencil,
@@ -74,8 +75,8 @@ export function NoteCard({
     retry: retryImageLoad,
     onImageError,
   } = useNoteImage(note.image_id, loadImageBlob ?? EMPTY_IMAGE_LOADER)
-  const hasMetadataRow = note.is_pinned || note.tags.length > 0
   const hasLinkedNotes = linkedCount > 0
+  const hasMetadataRow = hasLinkedNotes || note.is_pinned || note.tags.length > 0
   const canShowMenu =
     !isReadOnly &&
     !isSelectionMode &&
@@ -184,7 +185,7 @@ export function NoteCard({
         </div>
       )}
 
-      {/* メタデータ領域（ピン・タグ） */}
+      {/* メタデータ領域（連結・ピン・タグ） */}
       {hasMetadataRow && (
         <div
           className={`flex items-start justify-between gap-2 px-1 pb-2 ${
@@ -192,6 +193,15 @@ export function NoteCard({
           }`}
         >
           <div className="flex min-w-0 flex-wrap items-center gap-1">
+            {hasLinkedNotes && (
+              <span
+                title={`連結付箋（+${linkedCount}件）`}
+                aria-label={`連結付箋（後続${linkedCount}件）`}
+                className="mr-0.5 inline-flex shrink-0 items-center text-[var(--th-accent)]"
+              >
+                <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
+              </span>
+            )}
             {note.is_pinned && (
               <span
                 title="ピン留め"
@@ -281,33 +291,9 @@ export function NoteCard({
     </article>
   )
 
-  const renderedCard = !hasLinkedNotes ? (
-    cardElement
-  ) : (
-    <div
-      className={`relative ${linkedCount >= 2 ? 'pr-2 pb-2' : 'pr-1 pb-1'}`}
-    >
-      {linkedCount >= 2 && (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute top-2 right-0 bottom-0 left-2 rounded-sm border border-[var(--th-border-strong)] bg-[var(--th-stack-2)] shadow-2xs"
-        />
-      )}
-      <div
-        aria-hidden="true"
-        className={`pointer-events-none absolute rounded-sm border border-[var(--th-border-strong)] bg-[var(--th-bg)] shadow-2xs ${
-          linkedCount >= 2
-            ? 'top-1 right-1 bottom-1 left-1'
-            : 'top-1 right-0 bottom-0 left-1'
-        }`}
-      />
-      {cardElement}
-    </div>
-  )
-
   return (
     <>
-      {renderedCard}
+      {cardElement}
       {contextMenu && canShowMenu && (
         <ContextMenu
           x={contextMenu.x}
