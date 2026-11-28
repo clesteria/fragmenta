@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import {
   Ban,
   Check,
@@ -15,7 +15,9 @@ import {
   validateDeckLinks,
   type MediaFilter,
 } from '../../domain'
+import { useModalEscape } from '../../hooks'
 import type { Deck, DeckConditions, NoteColor, Tag } from '../../types'
+import { ModalOverlay } from '../ui/ModalOverlay'
 import { NOTE_COLORS } from '../noteColors'
 import { ConfirmDialog } from './ConfirmDialog'
 
@@ -145,18 +147,7 @@ export function DeckModal({
     setIsConfirmingDiscard(true)
   }, [isSubmitting, isDirty, onClose])
 
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || isConfirmingDiscard || isConfirmingDelete) {
-        return
-      }
-      e.stopPropagation()
-      e.stopImmediatePropagation()
-      attemptClose()
-    }
-    window.addEventListener('keydown', handleKeyDown, true)
-    return () => window.removeEventListener('keydown', handleKeyDown, true)
-  }, [attemptClose, isConfirmingDiscard, isConfirmingDelete])
+  useModalEscape({ onEscape: attemptClose })
 
   const toggleTagState = (tagName: string) => {
     const key = tagName.trim().toLowerCase()
@@ -356,13 +347,7 @@ export function DeckModal({
   }
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-[2px]"
-      onClick={(e) => {
-        e.stopPropagation()
-        attemptClose()
-      }}
-    >
+    <ModalOverlay onClose={attemptClose}>
       <div
         role="dialog"
         aria-modal="true"
@@ -717,6 +702,6 @@ export function DeckModal({
           onCancel={() => setIsConfirmingDelete(false)}
         />
       )}
-    </div>
+    </ModalOverlay>
   )
 }

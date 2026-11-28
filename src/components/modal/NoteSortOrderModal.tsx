@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { ArrowDown, ArrowUp, Check, GripVertical, X } from 'lucide-react'
 import { getNoteSummary } from '../../domain'
+import { useModalEscape } from '../../hooks'
 import type { Note } from '../../types'
+import { ModalOverlay } from '../ui/ModalOverlay'
 import { ConfirmDialog } from './ConfirmDialog'
 
 interface NoteSortOrderModalProps {
@@ -41,14 +43,7 @@ export function NoteSortOrderModal({
     setIsConfirmingDiscard(true)
   }, [isSubmitting, isDirty, onClose])
 
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || isConfirmingDiscard) return
-      attemptClose()
-    }
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [attemptClose, isConfirmingDiscard])
+  useModalEscape({ onEscape: attemptClose })
 
   const moveItem = (fromIndex: number, toIndex: number) => {
     if (
@@ -78,10 +73,7 @@ export function NoteSortOrderModal({
   }
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-[2px]"
-      onClick={attemptClose}
-    >
+    <ModalOverlay onClose={attemptClose}>
       <div
         role="dialog"
         aria-modal="true"
@@ -222,6 +214,6 @@ export function NoteSortOrderModal({
           onCancel={() => setIsConfirmingDiscard(false)}
         />
       )}
-    </div>
+    </ModalOverlay>
   )
 }

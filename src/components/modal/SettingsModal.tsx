@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useState, type FormEvent } from 'react'
 import { Check, X } from 'lucide-react'
 import {
   getStorageProviderMeta,
@@ -11,7 +11,8 @@ import {
   type Base16Palette,
   type ImportedData,
 } from '../../domain'
-import type { ThemePreference } from '../../hooks'
+import { useModalEscape, type ThemePreference } from '../../hooks'
+import { ModalOverlay } from '../ui/ModalOverlay'
 import { ConfirmDialog } from './ConfirmDialog'
 import { SettingsAboutTab } from './SettingsAboutTab'
 import { SettingsDisclaimerTab } from './SettingsDisclaimerTab'
@@ -169,22 +170,17 @@ export function SettingsModal({
     setIsConfirmingDiscard(true)
   }, [isImporting, isStorageDirty, onClose])
 
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return
-      if (pendingImport) {
-        if (!isImporting) {
-          e.stopPropagation()
-          setPendingImport(null)
-        }
-        return
-      }
-      if (isConfirmingDiscard) return
-      attemptClose()
-    }
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [attemptClose, isConfirmingDiscard, isImporting, pendingImport])
+  const isThreeChoiceImportOpen = Boolean(
+    pendingImport && config.mode === 'remote' && isAuthenticated,
+  )
+
+  useModalEscape({ onEscape: attemptClose })
+  useModalEscape({
+    enabled: isThreeChoiceImportOpen,
+    onEscape: () => {
+      if (!isImporting) setPendingImport(null)
+    },
+  })
 
   const commitStorageConfig = () => {
     if (!canSubmitStorage) return
@@ -246,10 +242,7 @@ export function SettingsModal({
   }
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-[1px]"
-      onClick={attemptClose}
-    >
+    <ModalOverlay onClose={attemptClose}>
       <div
         role="dialog"
         aria-modal="true"
@@ -363,10 +356,10 @@ export function SettingsModal({
         />
       )}
 
-      {pendingImport && config.mode === 'remote' && isAuthenticated && (
-        <div
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4 backdrop-blur-[1px]"
-          onClick={() => {
+      {isThreeChoiceImportOpen && pendingImport && (
+        <ModalOverlay
+          zIndexClassName="z-[60]"
+          onClose={() => {
             if (!isImporting) setPendingImport(null)
           }}
         >
@@ -412,7 +405,7 @@ export function SettingsModal({
               </button>
             </div>
           </div>
-        </div>
+        </ModalOverlay>
       )}
 
       {pendingImport && !(config.mode === 'remote' && isAuthenticated) && (
@@ -439,6 +432,6 @@ export function SettingsModal({
           onCancel={() => setPendingImport(null)}
         />
       )}
-    </div>
+    </ModalOverlay>
   )
 }

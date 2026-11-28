@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { Check, X } from 'lucide-react'
 import { RemoteConflictError } from '../../byos'
 import { validateWorkspaceId } from '../../domain'
+import { useModalEscape } from '../../hooks'
 import type { WorkspaceIconKey, WorkspaceMeta } from '../../types'
+import { ModalOverlay } from '../ui/ModalOverlay'
 import { WORKSPACE_ICONS } from '../workspaceIconOptions'
 import { WorkspaceIcon } from '../workspaceIcons'
 import { ConfirmDialog } from './ConfirmDialog'
@@ -62,16 +64,7 @@ export function WorkspaceEditModal({
     setIsConfirmingDiscard(true)
   }, [isSubmitting, isDirty, onClose])
 
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || isConfirmingDiscard) return
-      e.stopPropagation()
-      e.stopImmediatePropagation()
-      attemptClose()
-    }
-    window.addEventListener('keydown', handleKeyDown, true)
-    return () => window.removeEventListener('keydown', handleKeyDown, true)
-  }, [attemptClose, isConfirmingDiscard])
+  useModalEscape({ onEscape: attemptClose })
 
   const handleSubmit = async (e?: React.FormEvent) => {
     e?.preventDefault()
@@ -123,13 +116,7 @@ export function WorkspaceEditModal({
   }
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-[2px]"
-      onClick={(e) => {
-        e.stopPropagation()
-        attemptClose()
-      }}
-    >
+    <ModalOverlay onClose={attemptClose}>
       <div
         role="dialog"
         aria-modal="true"
@@ -260,6 +247,6 @@ export function WorkspaceEditModal({
           onCancel={() => setIsConfirmingDiscard(false)}
         />
       )}
-    </div>
+    </ModalOverlay>
   )
 }

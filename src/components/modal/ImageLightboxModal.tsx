@@ -1,6 +1,6 @@
-import { useEffect } from 'react'
 import { ImageOff, RotateCcw, X } from 'lucide-react'
-import { useNoteImage } from '../../hooks'
+import { useModalEscape, useNoteImage } from '../../hooks'
+import { ModalOverlay } from '../ui/ModalOverlay'
 
 interface ImageLightboxModalProps {
   imageId: string
@@ -21,21 +21,10 @@ export function ImageLightboxModal({
     loadImageBlob,
   )
 
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onClose()
-      }
-    }
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [onClose])
+  useModalEscape({ onEscape: onClose })
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-xs"
-      onClick={onClose}
-    >
+    <ModalOverlay variant="lightbox" onClose={onClose}>
       <button
         type="button"
         onClick={onClose}
@@ -75,6 +64,6 @@ export function ImageLightboxModal({
           </div>
         )}
       </div>
-    </div>
+    </ModalOverlay>
   )
 }

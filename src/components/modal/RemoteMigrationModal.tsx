@@ -1,4 +1,6 @@
+import { useModalEscape } from '../../hooks'
 import type { PendingRemoteMigration } from '../../hooks/useByosAuth'
+import { ModalOverlay } from '../ui/ModalOverlay'
 
 interface RemoteMigrationModalProps {
   migration: PendingRemoteMigration
@@ -18,8 +20,10 @@ export function RemoteMigrationModal({
   onUploadLocal,
   onUseRemote,
 }: RemoteMigrationModalProps) {
+  useModalEscape({ onEscape: () => {} })
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-[1px]">
+    <ModalOverlay>
       <div
         role="dialog"
         aria-modal="true"
@@ -109,6 +113,6 @@ export function RemoteMigrationModal({
           </>
         )}
       </div>
-    </div>
+    </ModalOverlay>
   )
 }

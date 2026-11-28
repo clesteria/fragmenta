@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowDown,
   ArrowUp,
@@ -9,9 +9,11 @@ import {
   X,
 } from 'lucide-react'
 import { findRelatedNotes, getNoteSummary } from '../../domain'
+import { useModalEscape } from '../../hooks'
 import type { Note } from '../../types'
 import { NoteCard } from '../masonry/NoteCard'
 import { getNoteColorClass } from '../noteColors'
+import { ModalOverlay } from '../ui/ModalOverlay'
 import { NoteRelatedSection } from './NoteRelatedSection'
 
 interface WirePath {
@@ -121,15 +123,7 @@ export function NoteChainFocusModal({
   }
 
   // Escapeキーで閉じる
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onClose()
-      }
-    }
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [onClose])
+  useModalEscape({ onEscape: onClose })
 
   // 上下の連結カードと中央カードの位置からワイヤー用 SVG パスを算出
   useLayoutEffect(() => {
@@ -286,12 +280,11 @@ export function NoteChainFocusModal({
         : 'animate-focus-enter'
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="付箋の連結フォーカスビュー"
-      className="animate-focus-overlay fixed inset-0 z-50 overflow-y-auto bg-black/55 p-3 backdrop-blur-[1px] sm:p-6 motion-reduce:animate-none"
-      onClick={onClose}
+    <ModalOverlay
+      variant="scrollable"
+      ariaLabel="付箋の連結フォーカスビュー"
+      className="animate-focus-overlay p-3 motion-reduce:animate-none"
+      onClose={onClose}
     >
       {/* 右上閉じるボタン */}
       <div className="mx-auto flex w-full max-w-3xl justify-end pb-2">
@@ -502,6 +495,6 @@ export function NoteChainFocusModal({
           </div>
         </>
       )}
-    </div>
+    </ModalOverlay>
   )
 }

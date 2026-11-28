@@ -1,4 +1,5 @@
-import { useEffect } from 'react'
+import { useModalEscape } from '../../hooks'
+import { ModalOverlay } from '../ui/ModalOverlay'
 
 interface ConfirmDialogProps {
   title: string
@@ -22,24 +23,16 @@ export function ConfirmDialog({
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return
-      e.stopPropagation()
-      e.stopImmediatePropagation()
+  useModalEscape({
+    onEscape: () => {
       if (!isSubmitting) {
         onCancel()
       }
-    }
-    window.addEventListener('keydown', handleKeyDown, true)
-    return () => window.removeEventListener('keydown', handleKeyDown, true)
-  }, [isSubmitting, onCancel])
+    },
+  })
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-[2px]"
-      onClick={() => !isSubmitting && onCancel()}
-    >
+    <ModalOverlay onClose={() => (!isSubmitting ? onCancel() : undefined)}>
       <div
         role="dialog"
         aria-modal="true"
@@ -70,6 +63,6 @@ export function ConfirmDialog({
           </button>
         </div>
       </div>
-    </div>
+    </ModalOverlay>
   )
 }

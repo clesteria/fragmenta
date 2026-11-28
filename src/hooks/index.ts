@@ -9,6 +9,10 @@ export {
   useDismissableLayer,
   type UseDismissableLayerOptions,
 } from './useDismissableLayer'
+export {
+  useModalEscape,
+  type UseModalEscapeOptions,
+} from './useModalEscape'
 export { useNoteFilters } from './useNoteFilters'
 export { useNoteImage } from './useNoteImage'
 export { useNotes, type DeleteUndoState } from './useNotes'
