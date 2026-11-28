@@ -9,6 +9,7 @@
 - **モーダルスタックによる `Escape` キー制御の共通化**
   - アクティブなモーダル／ダイアログをスタック（または最前面判定付き登録）で管理し、`Escape` キー押下時は **常に最前面のモーダルのみ** が閉じるようにする。
   - 二重モーダル・多重ダイアログ（例: `WorkspaceModal` → `WorkspaceEditModal`、親モーダル → `ConfirmDialog`、`NoteDetailModal` → `ImageLightboxModal` 等）で `Escape` を押した際、背面モーダルまで一気に閉じないことを保証する。
+  - `NoteChainFocusModal`（付箋強調表示）や `NoteDetailModal` 内で関連付箋・繋がる付箋へ移動する操作は同一モーダルインスタンス内の表示切替であり、モーダルスタックは積まれない前提を維持する。
   - 各モーダルでばらついていたキャプチャ／バブリングフェーズの違いや手書きガード（`editModalState !== null` 等）を整理する。
 - **背景オーバーレイ共通ラッパー（`ModalOverlay` 等）の導入**
   - `ConfirmDialog`、`WorkspaceEditModal`、`DeckModal`、`NoteSortOrderModal`、`NoteDetailModal`、`NoteChainFocusModal`、`SettingsModal`、`WorkspaceModal`、`ImageLightboxModal`、`RemoteMigrationModal` の `fixed inset-0` 背景オーバーレイを共通コンポーネントへ置き換える。
