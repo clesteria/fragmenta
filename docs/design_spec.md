@@ -132,7 +132,7 @@ UI コンポーネントから独立した純粋関数群として実装し、�
 
 - **Markdown・DOM の XSS 防御（`MarkdownRenderer.tsx`, `src/domain/markdown.ts`, `public/theme-init.js`）**:
   - `react-markdown` + `remark-gfm` により生 HTML の解釈を無効化し、`sanitizeMarkdownUrl` でリンク先 URL スキームを `http:` / `https:` / `mailto:` / 相対パスのみに制限している。`dangerouslySetInnerHTML`、`eval`、`innerHTML`、`document.write` 等の危険な DOM 操作は使用しない。
-  - `public/theme-init.js` では `localStorage` のカスタムテーマ値に `/^#?[0-9a-fA-F]{6}$/` 検証と正規化を適用し、`base00` 不正時は通常テーマへフォールバックする。
+  - `public/theme-init.js` では `localStorage` のテーマ設定値（`'system' | 'light' | 'dark'`）のみを参照し、未設定・不正値時は `'system'` として扱う。
 - **BYOS 通信・認証制御（`src/byos/config.ts`, `src/byos/oauthPkce.ts`, `src/byos/s3SigV4.ts`）**:
   - `validateByosUrl` により `gitlabUrl` / `s3Endpoint` / `s3PublicUrl` / `webdavUrl` のスキームを原則 `https:` のみに強制し（ローカル開発用途の `localhost` / `127.0.0.1` / `[::1]` に限り `http:` を許可）、設定保存・読込・OAuth PKCE リダイレクト直前・各 API リクエスト発行前に検証する。
   - GitLab 連携は Web Crypto API（`crypto.getRandomValues`, `SHA-256`）を用いた OAuth 2.0 PKCE（`S256`）と `state` 検証を実装し、コールバック処理後に `history.replaceState` で URL から `code` / `state` を除去する。S3 互換ストレージは Web Crypto API による SigV4 署名を使用する。
@@ -145,7 +145,7 @@ UI コンポーネントから独立した純粋関数群として実装し、�
   - `sanitizeRemoteErrorDetail` / `buildRemoteApiError` により、非 2xx 応答の HTML エラーページや生レスポンス全文をそのまま露出させず、ステータスコードと構造化フィールド（JSON `error` / `code` / `error_description` / `message`、S3 XML `<Code>`）のみを制御文字除去・最大 120 文字制限付きで抽出する。
 - **ビルド時 `<meta>` CSP とホスティング層セキュリティヘッダ（`vite.config.ts`）**:
   - `cspMetaPlugin`（`apply: 'build'`）により、本番ビルドの `index.html` 先頭へ `<meta http-equiv="Content-Security-Policy">` を注入する。
-  - 適用ディレクティブは `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data: https:; connect-src 'self' https:; object-src 'none'; base-uri 'self'; form-action 'self'` とし、`'unsafe-inline'` を許可しない（動的スタイルは `theme-init.js`・`useTheme.ts`・React `style={{ ... }}` による CSSOM 操作のみで完結）。
+  - 適用ディレクティブは `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data: https:; connect-src 'self' https:; object-src 'none'; base-uri 'self'; form-action 'self'` とし、`'unsafe-inline'` を許可しない（動的スタイルは React `style={{ ... }}` による CSSOM 操作のみで完結）。
   - HTML `<meta>` タグでは `frame-ancestors` や `X-Frame-Options` がブラウザに無視されるため、特定ホスティング固有ファイル（`public/_headers` 等）をビルド成果物へ同梱せず、配信環境側で `Content-Security-Policy`（`frame-ancestors 'none'` を含む）、`X-Frame-Options: DENY`、`X-Content-Type-Options: nosniff`、`Referrer-Policy: no-referrer` を設定する前提とする（設定例は `README.adoc` を参照）。
 
 ### OWASP Top 10 観点での確認方針
@@ -158,7 +158,7 @@ UI コンポーネントから独立した純粋関数群として実装し、�
 | ---------------------------------------------------- | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **A01: アクセス制御の不備**                          | 良好（外部委譲）             | アクセス制御は外部ストレージ（GitLab / S3 / WebDAV）側に委譲。インポート時のパス・ID 検証および BYOS リクエスト時の `encodeURIComponent` によりパストラバーサルを遮断。GitLab OAuth の `scope: 'api'` は全リポジトリ権限となるため、専用アカウントまたは自己ホスト環境での利用を前提としている。                |
 | **A02: 暗号化の失敗**                                | 制約受容（対策済＋構造制約） | `validateByosUrl` により原則 `https:` を強制し、SigV4・PKCE には Web Crypto API を使用。OAuth トークン・S3 キー・WebDAV 資格情報の `localStorage` 平文保存は静的 SPA の構造的制約として受容しており、XSS 防御と端末・ブラウザプロファイル非共有を前提とする。                                                   |
-| **A03: インジェクション**                            | 良好（極低リスク残存）       | Markdown サニタイズ、生 HTML 無効化、dangerouslySetInnerHTML 等不使用、`theme-init.js` の hex 検証、PKCE リダイレクト前の URL スキーム検証により XSS・オープンリダイレクトを抑止。ビルド時環境変数 `VITE_FAVICON_URL` を扱う `buildFaviconAttrs` のみスキーム検証未実施（開発者設定値のため影響は極めて低い）。 |
+| **A03: インジェクション**                            | 良好（極低リスク残存）       | Markdown サニタイズ、生 HTML 無効化、dangerouslySetInnerHTML 等不使用、PKCE リダイレクト前の URL スキーム検証により XSS・オープンリダイレクトを抑止。ビルド時環境変数 `VITE_FAVICON_URL` を扱う `buildFaviconAttrs` のみスキーム検証未実施（開発者設定値のため影響は極めて低い）。 |
 | **A04: 安全でない設計**                              | 良好（低リスク残存）         | ZIP インポートのサイズ／エントリ数上限と画像 MIME 制限を実装。単体 JSON インポート（`parseImportedWorkspaceJson`）には入力サイズ上限がなく、極端に巨大な JSON 読込時のメモリ消費リスクがわずかに残る。また ZIP 内画像は固定で `image/webp` 扱い（`<img>` 描画のみのためスクリプト実行リスクなし）。             |
 | **A05: セキュリティの設定ミス**                      | 良好（運用前提あり）         | 本番ビルドへ `script-src 'self'` / `style-src 'self'` / `connect-src 'self' https:` 等の厳格な `<meta>` CSP を自動注入（ローカル開発 `http://localhost` 接続は本番 CSP 適用時にはブロックされる安全側の挙動）。クリックジャッキング対策等はホスティング環境側の HTTP レスポンスヘッダ設定が前提となる。         |
 | **A06: 脆弱で古いコンポーネント**                    | 要定期確認                   | ランタイム依存は最小限（6 パッケージ）に抑え、CI での監査自動化は運用方針上見送っている。依存パッケージ更新時やオフライン制約のない環境での `npm audit` による照合が前提となる。                                                                                                                                |
@@ -184,16 +184,16 @@ UI コンポーネントから独立した純粋関数群として実装し、�
    - **パンくずバー（`FilterBreadcrumbBar.tsx`）**: 適用中の含む・除外条件（デッキ・タグ・カラー・画像有無・未分類）を横スクロール可能な荷札／ピル型チップで表示し、個別解除できる。
    - **メイソンリー／リストグリッド（`MasonryGrid.tsx`, `NoteCard.tsx`）**:
      - ピン留め／通常のグループ分割・折りたたみ・独立ソート・カスタム並び替えモーダル起動。
-     - カードはテーマ標準背景＋左端 `6px` カラーボーダーで表現し、連結ヘッドには重なり表現を付与する。カード右上のメニューボタン（PC はホバー時、モバイルは常時表示）から「編集」「ピン留め／解除」を行え、カード本体クリックで連結フォーカスビューを開く。
+     - カードはテーマ標準背景＋左端 `6px` カラーボーダーで表現し、連結ヘッドには左上メタデータ行の先頭へ連結アイコンを表示する。一覧表示時はテキスト選択を抑止し、右クリック／長押しによるコンテキストメニュー（表示中は透明フルスクリーンバックドロップで背景操作をブロック）から「編集」「本文のコピー」「ピン留め／解除」「複数選択」「削除」を行え、カード本体クリックで連結フォーカスビューを開く。
    - **一括操作バー（`BulkActionBar.tsx`）・タグ整理バー（`TagManageBar.tsx`）**: 選択モード／タグ整理モード時に画面下部へ高コントラストのフローティングドックを表示（付箋の一括タグ・色・ピン・削除／タグの全選択・一括ピン・削除）。
-   - **削除 Undo トースト（`UndoToast.tsx`）**: 単体／一括／タグ削除直後に一定時間「元に戻す」通知を表示。
+   - **トースト通知（`UndoToast.tsx`, `StatusToast.tsx`）**: 単体／一括／タグ削除直後に一定時間「元に戻す」通知（`UndoToast`）を、本文コピー実行時等に自動消去の完了通知（`StatusToast`）を表示。
    - **右下フローティングレイアウト切替**: デスクトップ表示時に `タイル表示` / `リスト表示` を切り替える（モバイル時は非表示）。
 
 ### モーダル群（`src/components/modal/`）
 
 - **共通操作ルール**: 入力・変更を伴うモーダルは、ヘッダー右上の確定（チェック印アイコン、未保存変更時のみアクティブ）とキャンセル（`×` / `Esc` / 外側クリック、未保存変更時は `ConfirmDialog` で破棄確認）に統一。即時反映型モーダル・パネルでは確定ボタンを持たず、`Esc` / `×` / 外側クリックで閉じる。
 - **`NoteDetailModal.tsx`**: ピン留め・色パレット・削除（編集時のみ）・確定・破棄、編集専用テキストエリア（200文字超過ペーストインライン通知、モバイル 16px フォント対応）、枠内の「つながる付箋」。
-- **`NoteChainFocusModal.tsx`**: カードクリック時に中央へシングルカラム幅のアクティブ付箋、上下に前後連結付箋をワイヤー UI 付きで表示（上下カードクリックで連続遷移、画面下部の引き出しバーのクリック／上スワイプで「関連する付箋」を展開）。
+- **`NoteChainFocusModal.tsx`**: カードクリック時に中央へシングルカラム幅のアクティブ付箋、上下に前後連結付箋を接続方向アニメーション付きワイヤー UI で表示（上下カードクリックで連続遷移、画面下部の引き出しバーのクリック／上スワイプで「関連する付箋」を展開）。中央カードでは本文の部分選択を許可し（長押しトリガー無効）、右上のメニューボタンまたは右クリックから操作メニューを開ける。
 - **`SettingsModal.tsx`**: 「一般・データ」タブ（カラーテーマ `System / Light / Dark`・完全バックアップ ZIP / ワークスペース JSON エクスポート・JSON / ZIP インポート、即時反映）、「保存先・外部連携」タブ（ローカル `local` / 外部ストレージ `remote`、プロバイダ選択 `GitLab / S3 互換 / WebDAV`、プロバイダ別設定・認証操作、ローカル→外部移行確認、変更時のみ右上チェックで確定）、および「アプリ情報」タブ（アプリ名・権利者表記・`AGPL-3.0` ライセンス・配布元 URL・ビルド情報・サードパーティライセンス表示、閲覧専用）の 3 タブ構成。
 - **`WorkspaceModal.tsx` / `WorkspaceEditModal.tsx`**: 管理モーダル（一覧・切替・削除確認・`workspaces.json` コンフリクト解決）と作成・編集モーダル（名前/ID/アイコン編集・確定）を分離。
 - **`DeckModal.tsx`**: デッキの作成・名称変更・条件（キーワード・タグ・未分類・画像・カラー・他デッキ参照）編集・削除用モーダル。循環参照になる他デッキは選択不可（disabled）として保護。
@@ -210,7 +210,7 @@ public/
 src/
 ├── byos/            # BYOS設定管理, プロバイダファクトリ, 認証クライアント, OAuth PKCE, GitLab/S3(SigV4)/WebDAV Provider, ローカル→外部移行
 ├── components/
-│   ├── layout/      # サイドバー, ワークスペース選択, 上部アクションバー, パンくずバー, 一括操作バー, タグ整理バー, Undoトースト
+│   ├── layout/      # サイドバー, ワークスペース選択, 上部アクションバー, パンくずバー, 一括操作バー, タグ整理バー, Undo/通知トースト
 │   ├── masonry/     # メイソンリーグリッド, 付箋カード
 │   └── modal/       # 作成・編集, 連結フォーカス, 統合設定, ワークスペース管理/編集, デッキ作成/編集, カスタム並び替え, ライトボックス, 確認ダイアログ
 ├── domain/          # 純粋関数群（ファセット, デッキ, DAGチェーン, 関連抽出, 文字数, 画像, Markdown URL検証, エクスポート/インポート）
