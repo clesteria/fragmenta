@@ -287,6 +287,15 @@
   }
 }
 
+@keyframes wire-flow {
+  from {
+    stroke-dashoffset: 28;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
 .animate-focus-overlay {
   animation: focus-overlay-fade-in 150ms ease-out both;
 }
@@ -303,11 +312,16 @@
   animation: focus-from-next 180ms ease-out both;
 }
 
+.animate-wire-flow {
+  animation: wire-flow 1.4s linear infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-focus-overlay,
   .animate-focus-enter,
   .animate-focus-from-prev,
-  .animate-focus-from-next {
+  .animate-focus-from-next,
+  .animate-wire-flow {
     animation: none;
   }
 }

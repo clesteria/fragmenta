@@ -396,9 +396,17 @@ export function NoteChainFocusModal({
                       <path
                         d={wire.d}
                         fill="none"
-                        className="stroke-white/75 stroke-[var(--th-accent)]/65"
+                        className="stroke-[var(--th-accent)]/35"
                         strokeWidth={2}
                         strokeLinecap="round"
+                      />
+                      <path
+                        d={wire.d}
+                        fill="none"
+                        className="animate-wire-flow stroke-[var(--th-accent)]/90"
+                        strokeWidth={2}
+                        strokeLinecap="round"
+                        strokeDasharray="6 8"
                       />
                       <circle
                         cx={wire.startX}
