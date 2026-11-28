@@ -3,6 +3,7 @@ import { AlertTriangle, Pencil, Plus, Trash2, X } from 'lucide-react'
 import { RemoteConflictError } from '../../byos'
 import { useModalEscape, type WorkspaceConflictState } from '../../hooks'
 import type { WorkspaceIconKey, WorkspaceMeta } from '../../types'
+import { IconButton } from '../ui/IconButton'
 import { ModalOverlay } from '../ui/ModalOverlay'
 import { WorkspaceIcon } from '../workspaceIcons'
 import { WorkspaceEditModal } from './WorkspaceEditModal'
@@ -137,14 +138,11 @@ export function WorkspaceModal({
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               <span>新規作成</span>
             </button>
-            <button
-              type="button"
+            <IconButton
+              icon={<X className="h-4.5 w-4.5" aria-hidden="true" />}
+              label="閉じる"
               onClick={onClose}
-              aria-label="閉じる"
-              className="rounded-lg p-1.5 text-[var(--th-text-muted)] hover:bg-black/5 hover:text-[var(--th-text)]"
-            >
-              <X className="h-4.5 w-4.5" aria-hidden="true" />
-            </button>
+            />
           </div>
         </div>
 

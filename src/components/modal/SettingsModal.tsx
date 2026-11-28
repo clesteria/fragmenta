@@ -12,6 +12,7 @@ import {
   type ImportedData,
 } from '../../domain'
 import { useModalEscape, type ThemePreference } from '../../hooks'
+import { IconButton } from '../ui/IconButton'
 import { ModalOverlay } from '../ui/ModalOverlay'
 import { ConfirmDialog } from './ConfirmDialog'
 import { SettingsAboutTab } from './SettingsAboutTab'
@@ -255,30 +256,20 @@ export function SettingsModal({
           <h2 className="text-sm font-bold text-[var(--th-text)]">設定</h2>
           <div className="flex items-center gap-1.5">
             {(activeTab === 'general' || activeTab === 'storage') && (
-              <button
-                type="button"
+              <IconButton
+                variant="primary"
                 disabled={!canSubmitStorage}
+                active={canSubmitStorage}
                 onClick={commitStorageConfig}
-                title="保存先設定を保存"
-                aria-label="保存先設定を保存"
-                className={`rounded-lg p-1.5 transition-colors ${
-                  canSubmitStorage
-                    ? 'bg-[var(--th-accent)] text-[var(--th-on-accent)] shadow-xs hover:bg-[var(--th-accent-hover)]'
-                    : 'cursor-not-allowed bg-black/6 text-[var(--th-text-subtle)] dark:bg-white/6'
-                }`}
-              >
-                <Check className="h-4 w-4" aria-hidden="true" />
-              </button>
+                label="保存先設定を保存"
+                icon={<Check className="h-4.5 w-4.5" aria-hidden="true" />}
+              />
             )}
-            <button
-              type="button"
+            <IconButton
               onClick={attemptClose}
-              title="閉じる"
-              aria-label="閉じる"
-              className="rounded-lg p-1.5 text-[var(--th-text-muted)] hover:bg-black/6 dark:hover:bg-[var(--th-surface)]/10"
-            >
-              <X className="h-4 w-4" aria-hidden="true" />
-            </button>
+              label="閉じる"
+              icon={<X className="h-4.5 w-4.5" aria-hidden="true" />}
+            />
           </div>
         </div>
 

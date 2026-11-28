@@ -4,6 +4,7 @@ import { RemoteConflictError } from '../../byos'
 import { validateWorkspaceId } from '../../domain'
 import { useModalEscape } from '../../hooks'
 import type { WorkspaceIconKey, WorkspaceMeta } from '../../types'
+import { IconButton } from '../ui/IconButton'
 import { ModalOverlay } from '../ui/ModalOverlay'
 import { WORKSPACE_ICONS } from '../workspaceIconOptions'
 import { WorkspaceIcon } from '../workspaceIcons'
@@ -135,32 +136,21 @@ export function WorkspaceEditModal({
               : 'ワークスペースを編集'}
           </h3>
           <div className="flex items-center gap-1.5">
-            <button
-              type="button"
+            <IconButton
+              variant="primary"
               disabled={!canSubmit}
+              active={canSubmit}
               onClick={() => void handleSubmit()}
-              title={mode === 'create' ? 'ワークスペースを作成' : '変更を保存'}
-              aria-label={
-                mode === 'create' ? 'ワークスペースを作成' : '変更を保存'
-              }
-              className={`rounded-lg p-1.5 transition-colors ${
-                canSubmit
-                  ? 'bg-[var(--th-accent)] text-[var(--th-on-accent)] shadow-xs hover:bg-[var(--th-accent-hover)]'
-                  : 'cursor-not-allowed bg-black/6 text-[var(--th-text-subtle)] dark:bg-white/6'
-              }`}
-            >
-              <Check className="h-4 w-4" aria-hidden="true" />
-            </button>
-            <button
-              type="button"
+              label={mode === 'create' ? 'ワークスペースを作成' : '変更を保存'}
+              icon={<Check className="h-4.5 w-4.5" aria-hidden="true" />}
+            />
+            <IconButton
               disabled={isSubmitting}
               onClick={attemptClose}
               title="破棄して閉じる"
-              aria-label="閉じる"
-              className="rounded-lg p-1.5 text-[var(--th-text-muted)] hover:bg-black/5 hover:text-[var(--th-text)] disabled:opacity-45"
-            >
-              <X className="h-4 w-4" aria-hidden="true" />
-            </button>
+              label="閉じる"
+              icon={<X className="h-4.5 w-4.5" aria-hidden="true" />}
+            />
           </div>
         </div>
 

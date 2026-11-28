@@ -13,6 +13,7 @@ import { useModalEscape } from '../../hooks'
 import type { Note } from '../../types'
 import { NoteCard } from '../masonry/NoteCard'
 import { getNoteColorClass } from '../noteColors'
+import { IconButton } from '../ui/IconButton'
 import { ModalOverlay } from '../ui/ModalOverlay'
 import { NoteRelatedSection } from './NoteRelatedSection'
 
@@ -288,19 +289,16 @@ export function NoteChainFocusModal({
     >
       {/* 右上閉じるボタン */}
       <div className="mx-auto flex w-full max-w-3xl justify-end pb-2">
-        <button
-          type="button"
+        <IconButton
+          icon={<X className="h-4.5 w-4.5" aria-hidden="true" />}
+          label="フォーカスビューを閉じる"
+          title="閉じる"
           onClick={(e) => {
             e.stopPropagation()
             onClose()
           }}
-          title="閉じる"
-          aria-label="フォーカスビューを閉じる"
-          className="inline-flex items-center gap-1 rounded-full bg-[var(--th-surface)]/90 px-3 py-1.5 text-xs font-medium text-[var(--th-text)] shadow-md transition-colors hover:bg-[var(--th-surface)]"
-        >
-          <X className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>閉じる</span>
-        </button>
+          className="rounded-full bg-[var(--th-surface)]/90 p-2 shadow-md hover:bg-[var(--th-surface)]"
+        />
       </div>
 
       {isRelatedExpanded ? (

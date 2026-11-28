@@ -3,6 +3,7 @@ import { ArrowDown, ArrowUp, Check, GripVertical, X } from 'lucide-react'
 import { getNoteSummary } from '../../domain'
 import { useModalEscape } from '../../hooks'
 import type { Note } from '../../types'
+import { IconButton } from '../ui/IconButton'
 import { ModalOverlay } from '../ui/ModalOverlay'
 import { ConfirmDialog } from './ConfirmDialog'
 
@@ -89,30 +90,21 @@ export function NoteSortOrderModal({
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
-            <button
-              type="button"
+            <IconButton
+              variant="primary"
               disabled={!canSubmit}
+              active={canSubmit}
               onClick={() => void handleSave()}
-              title="並び順を保存"
-              aria-label="並び順を保存"
-              className={`rounded-lg p-1.5 transition-colors ${
-                canSubmit
-                  ? 'bg-[var(--th-accent)] text-[var(--th-on-accent)] shadow-xs hover:bg-[var(--th-accent-hover)]'
-                  : 'cursor-not-allowed bg-black/6 text-[var(--th-text-subtle)] dark:bg-white/6'
-              }`}
-            >
-              <Check className="h-4 w-4" aria-hidden="true" />
-            </button>
-            <button
-              type="button"
+              label="並び順を保存"
+              icon={<Check className="h-4.5 w-4.5" aria-hidden="true" />}
+            />
+            <IconButton
               disabled={isSubmitting}
               onClick={attemptClose}
               title="破棄して閉じる"
-              aria-label="閉じる"
-              className="rounded-lg p-1.5 text-[var(--th-text-muted)] hover:bg-black/5 hover:text-[var(--th-text)] disabled:opacity-45"
-            >
-              <X className="h-4.5 w-4.5" aria-hidden="true" />
-            </button>
+              label="閉じる"
+              icon={<X className="h-4.5 w-4.5" aria-hidden="true" />}
+            />
           </div>
         </div>
 

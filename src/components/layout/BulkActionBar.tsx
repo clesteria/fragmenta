@@ -129,8 +129,9 @@ export function BulkActionBar({
               <button
                 type="button"
                 onClick={() => setActivePopover(null)}
+                title="閉じる"
                 aria-label="閉じる"
-                className="rounded p-0.5 text-[var(--th-text-muted)] hover:bg-black/5"
+                className="rounded p-0.5 text-[var(--th-text-muted)] hover:bg-black/6 hover:text-[var(--th-text)] dark:hover:bg-[var(--th-surface)]/10"
               >
                 <X className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
@@ -186,8 +187,9 @@ export function BulkActionBar({
               <button
                 type="button"
                 onClick={() => setActivePopover(null)}
+                title="閉じる"
                 aria-label="閉じる"
-                className="rounded p-0.5 text-[var(--th-text-muted)] hover:bg-black/5"
+                className="rounded p-0.5 text-[var(--th-text-muted)] hover:bg-black/6 hover:text-[var(--th-text)] dark:hover:bg-[var(--th-surface)]/10"
               >
                 <X className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
@@ -224,8 +226,9 @@ export function BulkActionBar({
               <button
                 type="button"
                 onClick={() => setActivePopover(null)}
+                title="閉じる"
                 aria-label="閉じる"
-                className="rounded p-0.5 text-[var(--th-text-muted)] hover:bg-black/5"
+                className="rounded p-0.5 text-[var(--th-text-muted)] hover:bg-black/6 hover:text-[var(--th-text)] dark:hover:bg-[var(--th-surface)]/10"
               >
                 <X className="h-3.5 w-3.5" aria-hidden="true" />
               </button>

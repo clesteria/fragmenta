@@ -28,6 +28,7 @@ export function ImageLightboxModal({
       <button
         type="button"
         onClick={onClose}
+        title="閉じる"
         aria-label="拡大表示を閉じる"
         className="absolute top-4 right-4 rounded-full bg-black/50 p-2 text-white/90 transition-colors hover:bg-black/75 hover:text-white"
       >

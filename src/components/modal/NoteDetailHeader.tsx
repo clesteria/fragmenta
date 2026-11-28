@@ -1,6 +1,7 @@
 import { Check, Pin, RefreshCw, Trash2, X } from 'lucide-react'
 import type { NoteColor } from '../../types'
 import { NOTE_COLORS } from '../noteColors'
+import { IconButton } from '../ui/IconButton'
 
 interface NoteDetailHeaderProps {
   isCreateMode: boolean
@@ -76,41 +77,29 @@ export function NoteDetailHeader({
           </span>
         )}
         {!isCreateMode && (
-          <button
-            type="button"
+          <IconButton
+            variant="danger"
             disabled={isSaving}
             onClick={onDelete}
-            title="付箋を削除"
-            aria-label="付箋を削除"
-            className="rounded-lg p-1.5 text-[var(--th-text-muted)] transition-colors hover:bg-[var(--th-danger-soft)] hover:text-[var(--th-danger)] disabled:opacity-45"
-          >
-            <Trash2 className="h-4 w-4" aria-hidden="true" />
-          </button>
+            label="付箋を削除"
+            icon={<Trash2 className="h-4.5 w-4.5" aria-hidden="true" />}
+          />
         )}
-        <button
-          type="button"
+        <IconButton
+          variant="primary"
           disabled={!canSubmit}
+          active={canSubmit}
           onClick={onSubmit}
-          title={isCreateMode ? '付箋を作成' : '変更を保存'}
-          aria-label={isCreateMode ? '付箋を作成' : '変更を保存'}
-          className={`rounded-lg p-1.5 transition-colors ${
-            canSubmit
-              ? 'bg-[var(--th-accent)] text-[var(--th-on-accent)] shadow-xs hover:bg-[var(--th-accent-hover)]'
-              : 'cursor-not-allowed bg-black/6 text-[var(--th-text-subtle)] dark:bg-white/6'
-          }`}
-        >
-          <Check className="h-4 w-4" aria-hidden="true" />
-        </button>
-        <button
-          type="button"
+          label={isCreateMode ? '付箋を作成' : '変更を保存'}
+          icon={<Check className="h-4.5 w-4.5" aria-hidden="true" />}
+        />
+        <IconButton
           disabled={isSaving}
           onClick={onClose}
           title="破棄して閉じる"
-          aria-label="閉じる"
-          className="rounded-lg p-1.5 text-[var(--th-text-muted)] transition-colors hover:bg-black/8 hover:text-[var(--th-text)] disabled:opacity-45 dark:hover:bg-[var(--th-surface)]/10"
-        >
-          <X className="h-4 w-4" aria-hidden="true" />
-        </button>
+          label="閉じる"
+          icon={<X className="h-4.5 w-4.5" aria-hidden="true" />}
+        />
       </div>
     </div>
   )
