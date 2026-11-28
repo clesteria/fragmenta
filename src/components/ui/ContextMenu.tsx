@@ -1,0 +1,111 @@
+import {
+  useLayoutEffect,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from 'react'
+import { createPortal } from 'react-dom'
+import { clampMenuPosition, type Point } from '../../hooks/menuUtils'
+
+/**
+ * コンテキストメニュー・ドロップダウンメニュー共通の表面スタイル。
+ */
+export const MENU_SURFACE_CLASS =
+  'rounded-xl border border-[var(--th-border)] bg-[var(--th-surface)] py-1 shadow-xl'
+
+export interface ContextMenuProps {
+  x: number
+  y: number
+  ariaLabel: string
+  menuRef: RefObject<HTMLDivElement | null>
+  children: ReactNode
+  className?: string
+}
+
+/**
+ * ポインタ座標起点で document.body 直下に Portal 描画される共通コンテキストメニュー。
+ * 実寸を計測してビューポート内に収まるよう上下左右へ自動クランプする。
+ */
+export function ContextMenu({
+  x,
+  y,
+  ariaLabel,
+  menuRef,
+  children,
+  className = '',
+}: ContextMenuProps) {
+  const [position, setPosition] = useState<Point>(() =>
+    clampMenuPosition(x, y, 160, 160, window.innerWidth, window.innerHeight),
+  )
+
+  useLayoutEffect(() => {
+    const el = menuRef.current
+    if (!el) return
+    const rect = el.getBoundingClientRect()
+    setPosition(
+      clampMenuPosition(
+        x,
+        y,
+        rect.width,
+        rect.height,
+        window.innerWidth,
+        window.innerHeight,
+      ),
+    )
+  }, [x, y, menuRef, children])
+
+  return createPortal(
+    <div
+      ref={menuRef}
+      role="menu"
+      aria-label={ariaLabel}
+      style={{
+        left: position.x,
+        top: position.y,
+      }}
+      className={`fixed z-50 min-w-[144px] ${MENU_SURFACE_CLASS} ${className}`.trim()}
+    >
+      {children}
+    </div>,
+    document.body,
+  )
+}
+
+export interface MenuItemProps {
+  onClick: (e: React.MouseEvent<HTMLButtonElement>) => void
+  children: ReactNode
+  icon?: ReactNode
+  variant?: 'default' | 'danger'
+  disabled?: boolean
+  className?: string
+}
+
+/**
+ * コンテキストメニューおよびアクションメニュー共通の項目ボタン。
+ */
+export function MenuItem({
+  onClick,
+  children,
+  icon,
+  variant = 'default',
+  disabled = false,
+  className = '',
+}: MenuItemProps) {
+  const variantClass =
+    variant === 'danger'
+      ? 'text-[var(--th-danger-text)] hover:bg-[var(--th-danger-soft)]'
+      : 'text-[var(--th-text)] hover:bg-[var(--th-accent-soft)]'
+
+  return (
+    <button
+      type="button"
+      role="menuitem"
+      disabled={disabled}
+      onClick={onClick}
+      className={`flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs transition-colors disabled:opacity-45 ${variantClass} ${className}`.trim()}
+    >
+      {icon}
+      {children}
+    </button>
+  )
+}

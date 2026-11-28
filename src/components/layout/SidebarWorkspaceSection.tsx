@@ -1,6 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { Check, ChevronDown, Settings } from 'lucide-react'
+import { useDismissableLayer } from '../../hooks'
 import type { WorkspaceMeta } from '../../types'
+import { MENU_SURFACE_CLASS } from '../ui/ContextMenu'
 import { WorkspaceIcon } from '../workspaceIcons'
 
 interface SidebarWorkspaceSectionProps {
@@ -35,31 +37,11 @@ export function SidebarWorkspaceSection({
     (id) => id !== activeWorkspaceId,
   )
 
-  useEffect(() => {
-    if (!isOpen) return
-
-    const handlePointerDown = (e: MouseEvent) => {
-      if (
-        containerRef.current &&
-        !containerRef.current.contains(e.target as Node)
-      ) {
-        setIsOpen(false)
-      }
-    }
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setIsOpen(false)
-      }
-    }
-
-    document.addEventListener('mousedown', handlePointerDown)
-    document.addEventListener('keydown', handleKeyDown)
-    return () => {
-      document.removeEventListener('mousedown', handlePointerDown)
-      document.removeEventListener('keydown', handleKeyDown)
-    }
-  }, [isOpen])
+  useDismissableLayer({
+    isOpen,
+    onDismiss: () => setIsOpen(false),
+    containerRef,
+  })
 
   return (
     <div ref={containerRef} className="relative min-w-0 flex-1">
@@ -96,7 +78,7 @@ export function SidebarWorkspaceSection({
         <div
           role="menu"
           aria-label="ワークスペース一覧"
-          className="absolute top-full left-0 z-30 mt-1.5 w-60 max-w-[calc(100vw-2rem)] rounded-xl border border-[var(--th-border)] bg-[var(--th-surface)] p-1.5 shadow-lg"
+          className={`absolute top-full left-0 z-30 mt-1.5 w-60 max-w-[calc(100vw-2rem)] ${MENU_SURFACE_CLASS} p-1.5`}
         >
           <div className="max-h-60 space-y-0.5 overflow-y-auto">
             {workspaces.map((ws) => {

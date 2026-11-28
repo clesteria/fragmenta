@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import {
   ArrowDown,
   ArrowUp,
@@ -15,7 +15,9 @@ import {
   Trash2,
 } from 'lucide-react'
 import type { MediaFilter } from '../../domain'
+import { useContextMenu } from '../../hooks'
 import type { NoteColor, TagFacet } from '../../types'
+import { ContextMenu, MenuItem } from '../ui/ContextMenu'
 import { NOTE_COLORS } from '../noteColors'
 import { ConfirmDialog } from '../modal/ConfirmDialog'
 
@@ -80,88 +82,18 @@ export function SidebarTagList({
     string[] | null
   >(null)
   const [isMutatingTags, setIsMutatingTags] = useState(false)
-  const [filterMenu, setFilterMenu] = useState<{
-    target: FilterMenuTarget
-    x: number
-    y: number
-  } | null>(null)
-  const filterMenuRef = useRef<HTMLDivElement>(null)
-  const longPressTimerRef = useRef<number | null>(null)
-  const longPressOriginRef = useRef<{ x: number; y: number } | null>(null)
-  const didLongPressRef = useRef(false)
-
-  const clearLongPress = useCallback(() => {
-    if (longPressTimerRef.current !== null) {
-      window.clearTimeout(longPressTimerRef.current)
-      longPressTimerRef.current = null
-    }
-    longPressOriginRef.current = null
-  }, [])
-
-  useEffect(() => clearLongPress, [clearLongPress])
-
-  useEffect(() => {
-    if (!filterMenu) return
-    const handleMouseDown = (e: MouseEvent) => {
-      if (
-        filterMenuRef.current &&
-        !filterMenuRef.current.contains(e.target as Node)
-      ) {
-        setFilterMenu(null)
-      }
-    }
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setFilterMenu(null)
-      }
-    }
-    document.addEventListener('mousedown', handleMouseDown)
-    window.addEventListener('keydown', handleKeyDown)
-    return () => {
-      document.removeEventListener('mousedown', handleMouseDown)
-      window.removeEventListener('keydown', handleKeyDown)
-    }
-  }, [filterMenu])
-
-  const createMenuInteractionHandlers = (
-    target: FilterMenuTarget,
-    disabled = false,
-  ) => ({
-    onPointerDown: (e: React.PointerEvent) => {
-      if (disabled || e.button !== 0) return
-      clearLongPress()
-      didLongPressRef.current = false
-      const x = e.clientX
-      const y = e.clientY
-      longPressOriginRef.current = { x, y }
-      longPressTimerRef.current = window.setTimeout(() => {
-        didLongPressRef.current = true
-        longPressTimerRef.current = null
-        longPressOriginRef.current = null
-        setFilterMenu({ target, x, y })
-      }, 450)
-    },
-    onPointerMove: (e: React.PointerEvent) => {
-      const origin = longPressOriginRef.current
-      if (!origin) return
-      if (Math.hypot(e.clientX - origin.x, e.clientY - origin.y) > 8) {
-        clearLongPress()
-      }
-    },
-    onPointerUp: clearLongPress,
-    onPointerCancel: clearLongPress,
-    onContextMenu: (e: React.MouseEvent) => {
-      e.preventDefault()
-      if (disabled) return
-      clearLongPress()
-      setFilterMenu({ target, x: e.clientX, y: e.clientY })
-    },
-  })
+  const {
+    menuState: filterMenu,
+    menuRef: filterMenuRef,
+    closeMenu: closeFilterMenu,
+    consumeLongPressClick,
+    getTriggerProps,
+  } = useContextMenu<FilterMenuTarget>()
 
   const handleMenuInclude = () => {
     if (!filterMenu) return
     const { target } = filterMenu
-    setFilterMenu(null)
+    closeFilterMenu()
     if (target.type === 'tag') {
       onSelectTag(target.tagId)
     } else if (target.type === 'media') {
@@ -174,7 +106,7 @@ export function SidebarTagList({
   const handleMenuExclude = () => {
     if (!filterMenu) return
     const { target } = filterMenu
-    setFilterMenu(null)
+    closeFilterMenu()
     if (target.type === 'tag') {
       onExcludeTag(target.tagId)
     } else if (target.type === 'media') {
@@ -247,15 +179,12 @@ export function SidebarTagList({
                     type="button"
                     disabled={isDisabled}
                     onClick={() => {
-                      if (didLongPressRef.current) {
-                        didLongPressRef.current = false
-                        return
-                      }
+                      if (consumeLongPressClick()) return
                       onToggleMediaFilter(mode)
                     }}
-                    {...createMenuInteractionHandlers(
+                    {...getTriggerProps(
                       { type: 'media', mode, label },
-                      isDisabled,
+                      { disabled: isDisabled },
                     )}
                     aria-pressed={isIncluded || isExcluded}
                     title={
@@ -289,15 +218,12 @@ export function SidebarTagList({
                     type="button"
                     disabled={isDisabled}
                     onClick={() => {
-                      if (didLongPressRef.current) {
-                        didLongPressRef.current = false
-                        return
-                      }
+                      if (consumeLongPressClick()) return
                       onToggleColorFilter(c.id)
                     }}
-                    {...createMenuInteractionHandlers(
+                    {...getTriggerProps(
                       { type: 'color', color: c.id, label: c.label },
-                      isDisabled,
+                      { disabled: isDisabled },
                     )}
                     title={
                       isDisabled
@@ -411,13 +337,10 @@ export function SidebarTagList({
                         <button
                           type="button"
                           onClick={() => {
-                            if (didLongPressRef.current) {
-                              didLongPressRef.current = false
-                              return
-                            }
+                            if (consumeLongPressClick()) return
                             onSelectTag(tag.id)
                           }}
-                          {...createMenuInteractionHandlers({
+                          {...getTriggerProps({
                             type: 'tag',
                             tagId: tag.id,
                             label: tag.name,
@@ -531,38 +454,31 @@ export function SidebarTagList({
       </div>
 
       {filterMenu && (
-        <div
-          ref={filterMenuRef}
-          role="menu"
-          aria-label={`${filterMenu.target.label}の絞り込み操作`}
-          style={{
-            left: Math.min(filterMenu.x, Math.max(8, window.innerWidth - 160)),
-            top: Math.min(filterMenu.y, Math.max(8, window.innerHeight - 96)),
-          }}
-          className="fixed z-50 min-w-[144px] rounded-xl border border-[var(--th-border)] bg-[var(--th-surface)] py-1 shadow-xl"
+        <ContextMenu
+          x={filterMenu.x}
+          y={filterMenu.y}
+          menuRef={filterMenuRef}
+          ariaLabel={`${filterMenu.target.label}の絞り込み操作`}
         >
-          <button
-            type="button"
-            role="menuitem"
+          <MenuItem
             onClick={handleMenuInclude}
-            className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs text-[var(--th-text)] hover:bg-[var(--th-accent-soft)]"
+            icon={
+              <Filter
+                className="h-3.5 w-3.5 text-[var(--th-accent)]"
+                aria-hidden="true"
+              />
+            }
           >
-            <Filter
-              className="h-3.5 w-3.5 text-[var(--th-accent)]"
-              aria-hidden="true"
-            />
             <span>絞り込む</span>
-          </button>
-          <button
-            type="button"
-            role="menuitem"
+          </MenuItem>
+          <MenuItem
+            variant="danger"
             onClick={handleMenuExclude}
-            className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs text-[var(--th-danger-text)] hover:bg-[var(--th-danger-soft)]"
+            icon={<Ban className="h-3.5 w-3.5" aria-hidden="true" />}
           >
-            <Ban className="h-3.5 w-3.5" aria-hidden="true" />
             <span>除外する</span>
-          </button>
-        </div>
+          </MenuItem>
+        </ContextMenu>
       )}
 
       {pendingDeleteTagNames && (

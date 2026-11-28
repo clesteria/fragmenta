@@ -7,10 +7,11 @@ import {
   PinOff,
   RotateCcw,
 } from 'lucide-react'
-import { useNoteImage } from '../../hooks'
+import { useDismissableLayer, useNoteImage } from '../../hooks'
 import type { Note } from '../../types'
 import { MarkdownRenderer } from '../MarkdownRenderer'
 import { getNoteColorClass } from '../noteColors'
+import { MENU_SURFACE_CLASS, MenuItem } from '../ui/ContextMenu'
 
 interface NoteCardProps {
   note: Note
@@ -67,30 +68,11 @@ export function NoteCard({
     (onEdit !== undefined || onTogglePin !== undefined)
 
   // メニュー外クリック・Escapeキーで閉じる
-  useEffect(() => {
-    if (!isMenuOpen) return
-    const handlePointerDown = (e: MouseEvent) => {
-      if (
-        menuContainerRef.current &&
-        !menuContainerRef.current.contains(e.target as Node)
-      ) {
-        setIsMenuOpen(false)
-      }
-    }
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.stopPropagation()
-        e.stopImmediatePropagation()
-        setIsMenuOpen(false)
-      }
-    }
-    document.addEventListener('mousedown', handlePointerDown)
-    window.addEventListener('keydown', handleKeyDown)
-    return () => {
-      document.removeEventListener('mousedown', handlePointerDown)
-      window.removeEventListener('keydown', handleKeyDown)
-    }
-  }, [isMenuOpen])
+  useDismissableLayer({
+    isOpen: isMenuOpen,
+    onDismiss: () => setIsMenuOpen(false),
+    containerRef: menuContainerRef,
+  })
 
   // 選択モードや閲覧専用に切り替わった場合はメニューを閉じる
   useEffect(() => {
@@ -152,55 +134,50 @@ export function NoteCard({
           {isMenuOpen && (
             <div
               role="menu"
-              className={`absolute right-0 z-30 min-w-[148px] rounded-xl border border-[var(--th-border)] bg-[var(--th-surface)] py-1 shadow-xl ${
+              className={`absolute right-0 z-30 min-w-[148px] ${MENU_SURFACE_CLASS} ${
                 openUpward ? 'bottom-full mb-1' : 'top-full mt-1'
               }`}
             >
               {onEdit && (
-                <button
-                  type="button"
-                  role="menuitem"
+                <MenuItem
                   onClick={() => {
                     setIsMenuOpen(false)
                     onEdit(note)
                   }}
-                  className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs text-[var(--th-text)] hover:bg-[var(--th-accent-soft)]"
+                  icon={
+                    <Pencil
+                      className="h-3.5 w-3.5 text-[var(--th-text-muted)]"
+                      aria-hidden="true"
+                    />
+                  }
                 >
-                  <Pencil
-                    className="h-3.5 w-3.5 text-[var(--th-text-muted)]"
-                    aria-hidden="true"
-                  />
                   <span>編集</span>
-                </button>
+                </MenuItem>
               )}
               {onTogglePin && (
-                <button
-                  type="button"
-                  role="menuitem"
+                <MenuItem
                   onClick={() => {
                     setIsMenuOpen(false)
                     onTogglePin(note)
                   }}
-                  className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs text-[var(--th-text)] hover:bg-[var(--th-accent-soft)]"
-                >
-                  {note.is_pinned ? (
-                    <>
+                  icon={
+                    note.is_pinned ? (
                       <PinOff
                         className="h-3.5 w-3.5 text-[var(--th-warning)]"
                         aria-hidden="true"
                       />
-                      <span>ピン留めを外す</span>
-                    </>
-                  ) : (
-                    <>
+                    ) : (
                       <Pin
                         className="h-3.5 w-3.5 text-[var(--th-text-muted)]"
                         aria-hidden="true"
                       />
-                      <span>ピン留めする</span>
-                    </>
-                  )}
-                </button>
+                    )
+                  }
+                >
+                  <span>
+                    {note.is_pinned ? 'ピン留めを外す' : 'ピン留めする'}
+                  </span>
+                </MenuItem>
               )}
             </div>
           )}

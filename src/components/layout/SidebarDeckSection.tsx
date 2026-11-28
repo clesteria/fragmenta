@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import {
   ArrowDown,
   ArrowUp,
@@ -12,7 +12,9 @@ import {
   X,
 } from 'lucide-react'
 import { getReferencingDecks } from '../../domain'
+import { useContextMenu } from '../../hooks'
 import type { Deck } from '../../types'
+import { ContextMenu, MenuItem } from '../ui/ContextMenu'
 import { ConfirmDialog } from '../modal/ConfirmDialog'
 
 interface SidebarDeckSectionProps {
@@ -57,46 +59,13 @@ export function SidebarDeckSection({
   const [isSaving, setIsSaving] = useState(false)
   const [pendingDeleteDeck, setPendingDeleteDeck] = useState<Deck | null>(null)
   const [isDeleting, setIsDeleting] = useState(false)
-  const [contextMenu, setContextMenu] = useState<{
-    deck: Deck
-    x: number
-    y: number
-  } | null>(null)
-
-  const menuRef = useRef<HTMLDivElement>(null)
-  const longPressTimerRef = useRef<number | null>(null)
-  const longPressOriginRef = useRef<{ x: number; y: number } | null>(null)
-  const didLongPressRef = useRef(false)
-
-  const clearLongPress = useCallback(() => {
-    if (longPressTimerRef.current !== null) {
-      window.clearTimeout(longPressTimerRef.current)
-      longPressTimerRef.current = null
-    }
-    longPressOriginRef.current = null
-  }, [])
-
-  useEffect(() => clearLongPress, [clearLongPress])
-
-  useEffect(() => {
-    if (!contextMenu) return
-    const handleMouseDown = (e: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
-        setContextMenu(null)
-      }
-    }
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setContextMenu(null)
-      }
-    }
-    document.addEventListener('mousedown', handleMouseDown)
-    window.addEventListener('keydown', handleKeyDown)
-    return () => {
-      document.removeEventListener('mousedown', handleMouseDown)
-      window.removeEventListener('keydown', handleKeyDown)
-    }
-  }, [contextMenu])
+  const {
+    menuState: contextMenu,
+    menuRef,
+    closeMenu,
+    consumeLongPressClick,
+    getTriggerProps,
+  } = useContextMenu<Deck>()
 
   const shouldRenderSection =
     decks.length > 0 || (!isReadOnly && hasActiveFilters)
@@ -237,43 +206,11 @@ export function SidebarDeckSection({
                   key={deck.id}
                   type="button"
                   onClick={() => {
-                    if (didLongPressRef.current) {
-                      didLongPressRef.current = false
-                      return
-                    }
+                    if (consumeLongPressClick()) return
                     onToggleDeck(deck.id)
                     onCloseMobile?.()
                   }}
-                  onPointerDown={(e) => {
-                    if (e.button !== 0) return
-                    clearLongPress()
-                    didLongPressRef.current = false
-                    const x = e.clientX
-                    const y = e.clientY
-                    longPressOriginRef.current = { x, y }
-                    longPressTimerRef.current = window.setTimeout(() => {
-                      didLongPressRef.current = true
-                      longPressTimerRef.current = null
-                      longPressOriginRef.current = null
-                      setContextMenu({ deck, x, y })
-                    }, 450)
-                  }}
-                  onPointerMove={(e) => {
-                    const origin = longPressOriginRef.current
-                    if (!origin) return
-                    if (
-                      Math.hypot(e.clientX - origin.x, e.clientY - origin.y) > 8
-                    ) {
-                      clearLongPress()
-                    }
-                  }}
-                  onPointerUp={clearLongPress}
-                  onPointerCancel={clearLongPress}
-                  onContextMenu={(e) => {
-                    e.preventDefault()
-                    clearLongPress()
-                    setContextMenu({ deck, x: e.clientX, y: e.clientY })
-                  }}
+                  {...getTriggerProps(deck)}
                   title="クリックで適用／解除、右クリック・長押しでメニュー"
                   className={`flex w-full select-none items-center gap-2 rounded-lg px-3 py-1 text-left text-sm transition-colors ${
                     isIncluded
@@ -300,104 +237,86 @@ export function SidebarDeckSection({
       </div>
 
       {contextMenu && (
-        <div
-          ref={menuRef}
-          role="menu"
-          aria-label={`${contextMenu.deck.name}のデッキ操作`}
-          style={{
-            left: Math.min(contextMenu.x, Math.max(8, window.innerWidth - 160)),
-            top: Math.min(contextMenu.y, Math.max(8, window.innerHeight - 160)),
-          }}
-          className="fixed z-50 min-w-[144px] rounded-xl border border-[var(--th-border)] bg-[var(--th-surface)] py-1 shadow-xl"
+        <ContextMenu
+          x={contextMenu.x}
+          y={contextMenu.y}
+          menuRef={menuRef}
+          ariaLabel={`${contextMenu.target.name}のデッキ操作`}
         >
-          <button
-            type="button"
-            role="menuitem"
+          <MenuItem
             onClick={() => {
-              onSelectDeck(contextMenu.deck.id)
-              setContextMenu(null)
+              onSelectDeck(contextMenu.target.id)
+              closeMenu()
               onCloseMobile?.()
             }}
-            className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs text-[var(--th-text)] hover:bg-[var(--th-accent-soft)]"
+            icon={
+              <Filter
+                className="h-3.5 w-3.5 text-[var(--th-accent)]"
+                aria-hidden="true"
+              />
+            }
           >
-            <Filter
-              className="h-3.5 w-3.5 text-[var(--th-accent)]"
-              aria-hidden="true"
-            />
             <span>絞り込む</span>
-          </button>
-          <button
-            type="button"
-            role="menuitem"
+          </MenuItem>
+          <MenuItem
+            variant="danger"
             onClick={() => {
-              onExcludeDeck(contextMenu.deck.id)
-              setContextMenu(null)
+              onExcludeDeck(contextMenu.target.id)
+              closeMenu()
               onCloseMobile?.()
             }}
-            className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs text-[var(--th-danger-text)] hover:bg-[var(--th-danger-soft)]"
+            icon={<Ban className="h-3.5 w-3.5" aria-hidden="true" />}
           >
-            <Ban className="h-3.5 w-3.5" aria-hidden="true" />
             <span>除外する</span>
-          </button>
+          </MenuItem>
           {!isReadOnly && onMoveDeckOrder && (
             <>
-              <button
-                type="button"
-                role="menuitem"
-                disabled={decks[0]?.id === contextMenu.deck.id}
+              <MenuItem
+                disabled={decks[0]?.id === contextMenu.target.id}
                 onClick={() => {
-                  void onMoveDeckOrder(contextMenu.deck.id, 'up')
-                  setContextMenu(null)
+                  void onMoveDeckOrder(contextMenu.target.id, 'up')
+                  closeMenu()
                 }}
-                className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs text-[var(--th-text)] hover:bg-black/5 disabled:opacity-40 dark:hover:bg-[var(--th-surface)]/10"
+                icon={<ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />}
               >
-                <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>上へ移動</span>
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                disabled={decks[decks.length - 1]?.id === contextMenu.deck.id}
+              </MenuItem>
+              <MenuItem
+                disabled={decks[decks.length - 1]?.id === contextMenu.target.id}
                 onClick={() => {
-                  void onMoveDeckOrder(contextMenu.deck.id, 'down')
-                  setContextMenu(null)
+                  void onMoveDeckOrder(contextMenu.target.id, 'down')
+                  closeMenu()
                 }}
-                className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs text-[var(--th-text)] hover:bg-black/5 disabled:opacity-40 dark:hover:bg-[var(--th-surface)]/10"
+                icon={<ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />}
               >
-                <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>下へ移動</span>
-              </button>
+              </MenuItem>
             </>
           )}
           {!isReadOnly && onEditDeck && (
-            <button
-              type="button"
-              role="menuitem"
+            <MenuItem
               onClick={() => {
-                onEditDeck(contextMenu.deck)
-                setContextMenu(null)
+                onEditDeck(contextMenu.target)
+                closeMenu()
               }}
-              className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs text-[var(--th-text)] hover:bg-black/5 dark:hover:bg-[var(--th-surface)]/10"
+              icon={<Pencil className="h-3.5 w-3.5" aria-hidden="true" />}
             >
-              <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
               <span>編集</span>
-            </button>
+            </MenuItem>
           )}
           {!isReadOnly && (
-            <button
-              type="button"
-              role="menuitem"
+            <MenuItem
+              variant="danger"
               onClick={() => {
-                setPendingDeleteDeck(contextMenu.deck)
-                setContextMenu(null)
+                setPendingDeleteDeck(contextMenu.target)
+                closeMenu()
               }}
-              className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs text-[var(--th-danger-text)] hover:bg-[var(--th-danger-soft)]"
+              icon={<Trash2 className="h-3.5 w-3.5" aria-hidden="true" />}
             >
-              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
               <span>削除</span>
-            </button>
+            </MenuItem>
           )}
-        </div>
+        </ContextMenu>
       )}
 
       {pendingDeleteDeck && (

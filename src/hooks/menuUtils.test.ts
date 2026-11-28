@@ -1,0 +1,57 @@
+import { describe, expect, it } from 'vitest'
+import {
+  clampMenuPosition,
+  hasExceededMoveThreshold,
+  LONG_PRESS_MOVE_THRESHOLD_PX,
+} from './menuUtils'
+
+describe('hasExceededMoveThreshold', () => {
+  it('移動距離が閾値以下の場合は false を返す', () => {
+    expect(hasExceededMoveThreshold({ x: 100, y: 100 }, { x: 100, y: 100 })).toBe(
+      false,
+    )
+    expect(
+      hasExceededMoveThreshold(
+        { x: 100, y: 100 },
+        { x: 100 + LONG_PRESS_MOVE_THRESHOLD_PX, y: 100 },
+      ),
+    ).toBe(false)
+  })
+
+  it('移動距離が閾値を超えた場合は true を返す', () => {
+    expect(hasExceededMoveThreshold({ x: 100, y: 100 }, { x: 106, y: 106 })).toBe(
+      true,
+    )
+    expect(hasExceededMoveThreshold({ x: 0, y: 0 }, { x: 0, y: 9 })).toBe(true)
+  })
+})
+
+describe('clampMenuPosition', () => {
+  it('ビューポート内に収まる座標はそのまま返す', () => {
+    expect(clampMenuPosition(200, 150, 160, 100, 1280, 720)).toEqual({
+      x: 200,
+      y: 150,
+    })
+  })
+
+  it('右端および下端をはみ出る場合は余白を残して内側にクランプする', () => {
+    expect(clampMenuPosition(1200, 680, 160, 100, 1280, 720)).toEqual({
+      x: 1112,
+      y: 612,
+    })
+  })
+
+  it('負の座標や左端・上端の余白未満の座標はパディング位置に補正する', () => {
+    expect(clampMenuPosition(-20, 2, 160, 100, 1280, 720)).toEqual({
+      x: 8,
+      y: 8,
+    })
+  })
+
+  it('ビューポートがメニューサイズより小さい場合でも最小パディング位置を下回らない', () => {
+    expect(clampMenuPosition(100, 100, 300, 200, 240, 180)).toEqual({
+      x: 8,
+      y: 8,
+    })
+  })
+})
