@@ -241,6 +241,7 @@ export function SidebarDeckSection({
           x={contextMenu.x}
           y={contextMenu.y}
           menuRef={menuRef}
+          onClose={closeMenu}
           ariaLabel={`${contextMenu.target.name}のデッキ操作`}
         >
           <MenuItem

@@ -4,6 +4,8 @@ export interface UseDismissableLayerOptions {
   isOpen: boolean
   onDismiss: () => void
   containerRef: RefObject<HTMLElement | null>
+  /** false の場合、外側クリック（mousedown）による自動閉じを無効化し Escape キーのみ処理する。 */
+  closeOnOutsideClick?: boolean
 }
 
 /**
@@ -14,6 +16,7 @@ export function useDismissableLayer({
   isOpen,
   onDismiss,
   containerRef,
+  closeOnOutsideClick = true,
 }: UseDismissableLayerOptions): void {
   const onDismissRef = useRef(onDismiss)
   onDismissRef.current = onDismiss
@@ -38,11 +41,15 @@ export function useDismissableLayer({
       }
     }
 
-    document.addEventListener('mousedown', handleMouseDown)
+    if (closeOnOutsideClick) {
+      document.addEventListener('mousedown', handleMouseDown)
+    }
     window.addEventListener('keydown', handleKeyDown, true)
     return () => {
-      document.removeEventListener('mousedown', handleMouseDown)
+      if (closeOnOutsideClick) {
+        document.removeEventListener('mousedown', handleMouseDown)
+      }
       window.removeEventListener('keydown', handleKeyDown, true)
     }
-  }, [isOpen, containerRef])
+  }, [isOpen, containerRef, closeOnOutsideClick])
 }

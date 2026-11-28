@@ -18,6 +18,7 @@ export interface ContextMenuProps {
   y: number
   ariaLabel: string
   menuRef: RefObject<HTMLDivElement | null>
+  onClose: () => void
   children: ReactNode
   className?: string
 }
@@ -25,12 +26,14 @@ export interface ContextMenuProps {
 /**
  * ポインタ座標起点で document.body 直下に Portal 描画される共通コンテキストメニュー。
  * 実寸を計測してビューポート内に収まるよう上下左右へ自動クランプする。
+ * メニュー表示中は透明なフルスクリーンバックドロップで背後の操作を遮断する。
  */
 export function ContextMenu({
   x,
   y,
   ariaLabel,
   menuRef,
+  onClose,
   children,
   className = '',
 }: ContextMenuProps) {
@@ -55,18 +58,39 @@ export function ContextMenu({
   }, [x, y, menuRef, children])
 
   return createPortal(
-    <div
-      ref={menuRef}
-      role="menu"
-      aria-label={ariaLabel}
-      style={{
-        left: position.x,
-        top: position.y,
-      }}
-      className={`fixed z-50 min-w-[144px] ${MENU_SURFACE_CLASS} ${className}`.trim()}
-    >
-      {children}
-    </div>,
+    <>
+      <div
+        aria-hidden="true"
+        className="fixed inset-0 z-[70] select-none"
+        onPointerDown={(e) => {
+          e.stopPropagation()
+        }}
+        onMouseDown={(e) => {
+          e.stopPropagation()
+        }}
+        onClick={(e) => {
+          e.stopPropagation()
+          onClose()
+        }}
+        onContextMenu={(e) => {
+          e.preventDefault()
+          e.stopPropagation()
+          onClose()
+        }}
+      />
+      <div
+        ref={menuRef}
+        role="menu"
+        aria-label={ariaLabel}
+        style={{
+          left: position.x,
+          top: position.y,
+        }}
+        className={`fixed z-[71] min-w-[144px] select-none ${MENU_SURFACE_CLASS} ${className}`.trim()}
+      >
+        {children}
+      </div>
+    </>,
     document.body,
   )
 }

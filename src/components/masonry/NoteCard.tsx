@@ -259,6 +259,7 @@ export function NoteCard({
           x={contextMenu.x}
           y={contextMenu.y}
           menuRef={menuRef}
+          onClose={closeMenu}
           ariaLabel="付箋の操作メニュー"
           className="min-w-[148px]"
         >

@@ -56,6 +56,7 @@ export function useContextMenu<T>(options?: UseContextMenuOptions) {
     isOpen: menuState !== null,
     onDismiss: closeMenu,
     containerRef: menuRef,
+    closeOnOutsideClick: false,
   })
 
   const consumeLongPressClick = useCallback(() => {
@@ -79,6 +80,7 @@ export function useContextMenu<T>(options?: UseContextMenuOptions) {
             didLongPressRef.current = true
             longPressTimerRef.current = null
             longPressOriginRef.current = null
+            window.getSelection()?.removeAllRanges()
             setMenuState({ target, x, y })
           }, LONG_PRESS_DURATION_MS)
         },
