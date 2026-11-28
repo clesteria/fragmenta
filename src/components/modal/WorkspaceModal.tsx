@@ -1,8 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { AlertTriangle, Pencil, Plus, Trash2, X } from 'lucide-react'
 import { RemoteConflictError } from '../../byos'
-import type { WorkspaceConflictState } from '../../hooks'
+import { useModalEscape, type WorkspaceConflictState } from '../../hooks'
 import type { WorkspaceIconKey, WorkspaceMeta } from '../../types'
+import { IconButton } from '../ui/IconButton'
+import { ModalOverlay } from '../ui/ModalOverlay'
 import { WorkspaceIcon } from '../workspaceIcons'
 import { WorkspaceEditModal } from './WorkspaceEditModal'
 
@@ -51,14 +53,7 @@ export function WorkspaceModal({
 
   const existingIds = workspaces.map((w) => w.id)
 
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || editModalState !== null) return
-      onClose()
-    }
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [onClose, editModalState])
+  useModalEscape({ onEscape: onClose })
 
   const handleDelete = async (id: string) => {
     setFormError(null)
@@ -116,10 +111,7 @@ export function WorkspaceModal({
   }
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-[2px]"
-      onClick={onClose}
-    >
+    <ModalOverlay onClose={onClose}>
       <div
         role="dialog"
         aria-modal="true"
@@ -146,14 +138,11 @@ export function WorkspaceModal({
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               <span>新規作成</span>
             </button>
-            <button
-              type="button"
+            <IconButton
+              icon={<X className="h-4.5 w-4.5" aria-hidden="true" />}
+              label="閉じる"
               onClick={onClose}
-              aria-label="閉じる"
-              className="rounded-lg p-1.5 text-[var(--th-text-muted)] hover:bg-black/5 hover:text-[var(--th-text)]"
-            >
-              <X className="h-4.5 w-4.5" aria-hidden="true" />
-            </button>
+            />
           </div>
         </div>
 
@@ -337,6 +326,6 @@ export function WorkspaceModal({
           onClose={() => setEditModalState(null)}
         />
       )}
-    </div>
+    </ModalOverlay>
   )
 }

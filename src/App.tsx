@@ -463,6 +463,8 @@ export function App() {
   const [lightboxImageId, setLightboxImageId] = useState<string | null>(null)
   const [isWorkspaceModalOpen, setIsWorkspaceModalOpen] = useState(false)
   const [isConfirmingDiscard, setIsConfirmingDiscard] = useState(false)
+  const [pendingDeleteNote, setPendingDeleteNote] = useState<Note | null>(null)
+  const [isDeletingNote, setIsDeletingNote] = useState(false)
   const [isSelectionMode, setIsSelectionMode] = useState(false)
   const [selectedNoteIds, setSelectedNoteIds] = useState<string[]>([])
   const [isManagingTags, setIsManagingTags] = useState(false)
@@ -1071,6 +1073,15 @@ export function App() {
                 if (isReadOnly) return
                 void bulkUpdatePinned([note.id], !note.is_pinned)
               }}
+              onStartSelectionNote={(note) => {
+                if (isReadOnly) return
+                setIsSelectionMode(true)
+                setSelectedNoteIds([note.id])
+              }}
+              onDeleteNote={(note) => {
+                if (isReadOnly) return
+                setPendingDeleteNote(note)
+              }}
               onTagClick={selectTag}
               loadImageBlob={getImageBlob}
               onImageClick={(imageId) => setLightboxImageId(imageId)}
@@ -1310,6 +1321,27 @@ export function App() {
           liftAboveBulkBar={isSelectionMode && selectedNoteIds.length > 0}
           onUndo={() => void undoDelete()}
           onDismiss={dismissDeleteUndo}
+        />
+      )}
+
+      {/* コンテキストメニューからの単体付箋削除確認ダイアログ */}
+      {!isReadOnly && pendingDeleteNote && (
+        <ConfirmDialog
+          title="この付箋を削除しますか？"
+          description="削除後も直後のトーストから元に戻すことができます。"
+          isSubmitting={isDeletingNote}
+          onConfirm={async () => {
+            setIsDeletingNote(true)
+            try {
+              await commitDeleteNote(pendingDeleteNote.id, revision)
+              setPendingDeleteNote(null)
+            } finally {
+              setIsDeletingNote(false)
+            }
+          }}
+          onCancel={() => {
+            if (!isDeletingNote) setPendingDeleteNote(null)
+          }}
         />
       )}
 

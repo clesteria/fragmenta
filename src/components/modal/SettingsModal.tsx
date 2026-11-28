@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useState, type FormEvent } from 'react'
 import { Check, X } from 'lucide-react'
 import {
   getStorageProviderMeta,
@@ -11,7 +11,9 @@ import {
   type Base16Palette,
   type ImportedData,
 } from '../../domain'
-import type { ThemePreference } from '../../hooks'
+import { useModalEscape, type ThemePreference } from '../../hooks'
+import { IconButton } from '../ui/IconButton'
+import { ModalOverlay } from '../ui/ModalOverlay'
 import { ConfirmDialog } from './ConfirmDialog'
 import { SettingsAboutTab } from './SettingsAboutTab'
 import { SettingsDisclaimerTab } from './SettingsDisclaimerTab'
@@ -169,22 +171,17 @@ export function SettingsModal({
     setIsConfirmingDiscard(true)
   }, [isImporting, isStorageDirty, onClose])
 
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return
-      if (pendingImport) {
-        if (!isImporting) {
-          e.stopPropagation()
-          setPendingImport(null)
-        }
-        return
-      }
-      if (isConfirmingDiscard) return
-      attemptClose()
-    }
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [attemptClose, isConfirmingDiscard, isImporting, pendingImport])
+  const isThreeChoiceImportOpen = Boolean(
+    pendingImport && config.mode === 'remote' && isAuthenticated,
+  )
+
+  useModalEscape({ onEscape: attemptClose })
+  useModalEscape({
+    enabled: isThreeChoiceImportOpen,
+    onEscape: () => {
+      if (!isImporting) setPendingImport(null)
+    },
+  })
 
   const commitStorageConfig = () => {
     if (!canSubmitStorage) return
@@ -246,10 +243,7 @@ export function SettingsModal({
   }
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-[1px]"
-      onClick={attemptClose}
-    >
+    <ModalOverlay onClose={attemptClose}>
       <div
         role="dialog"
         aria-modal="true"
@@ -262,30 +256,20 @@ export function SettingsModal({
           <h2 className="text-sm font-bold text-[var(--th-text)]">設定</h2>
           <div className="flex items-center gap-1.5">
             {(activeTab === 'general' || activeTab === 'storage') && (
-              <button
-                type="button"
+              <IconButton
+                variant="primary"
                 disabled={!canSubmitStorage}
+                active={canSubmitStorage}
                 onClick={commitStorageConfig}
-                title="保存先設定を保存"
-                aria-label="保存先設定を保存"
-                className={`rounded-lg p-1.5 transition-colors ${
-                  canSubmitStorage
-                    ? 'bg-[var(--th-accent)] text-[var(--th-on-accent)] shadow-xs hover:bg-[var(--th-accent-hover)]'
-                    : 'cursor-not-allowed bg-black/6 text-[var(--th-text-subtle)] dark:bg-white/6'
-                }`}
-              >
-                <Check className="h-4 w-4" aria-hidden="true" />
-              </button>
+                label="保存先設定を保存"
+                icon={<Check className="h-4.5 w-4.5" aria-hidden="true" />}
+              />
             )}
-            <button
-              type="button"
+            <IconButton
               onClick={attemptClose}
-              title="閉じる"
-              aria-label="閉じる"
-              className="rounded-lg p-1.5 text-[var(--th-text-muted)] hover:bg-black/6 dark:hover:bg-[var(--th-surface)]/10"
-            >
-              <X className="h-4 w-4" aria-hidden="true" />
-            </button>
+              label="閉じる"
+              icon={<X className="h-4.5 w-4.5" aria-hidden="true" />}
+            />
           </div>
         </div>
 
@@ -363,10 +347,10 @@ export function SettingsModal({
         />
       )}
 
-      {pendingImport && config.mode === 'remote' && isAuthenticated && (
-        <div
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4 backdrop-blur-[1px]"
-          onClick={() => {
+      {isThreeChoiceImportOpen && pendingImport && (
+        <ModalOverlay
+          zIndexClassName="z-[60]"
+          onClose={() => {
             if (!isImporting) setPendingImport(null)
           }}
         >
@@ -412,7 +396,7 @@ export function SettingsModal({
               </button>
             </div>
           </div>
-        </div>
+        </ModalOverlay>
       )}
 
       {pendingImport && !(config.mode === 'remote' && isAuthenticated) && (
@@ -439,6 +423,6 @@ export function SettingsModal({
           onCancel={() => setPendingImport(null)}
         />
       )}
-    </div>
+    </ModalOverlay>
   )
 }

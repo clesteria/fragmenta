@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import {
   Ban,
   Check,
@@ -15,7 +15,10 @@ import {
   validateDeckLinks,
   type MediaFilter,
 } from '../../domain'
+import { useModalEscape } from '../../hooks'
 import type { Deck, DeckConditions, NoteColor, Tag } from '../../types'
+import { IconButton } from '../ui/IconButton'
+import { ModalOverlay } from '../ui/ModalOverlay'
 import { NOTE_COLORS } from '../noteColors'
 import { ConfirmDialog } from './ConfirmDialog'
 
@@ -145,18 +148,7 @@ export function DeckModal({
     setIsConfirmingDiscard(true)
   }, [isSubmitting, isDirty, onClose])
 
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || isConfirmingDiscard || isConfirmingDelete) {
-        return
-      }
-      e.stopPropagation()
-      e.stopImmediatePropagation()
-      attemptClose()
-    }
-    window.addEventListener('keydown', handleKeyDown, true)
-    return () => window.removeEventListener('keydown', handleKeyDown, true)
-  }, [attemptClose, isConfirmingDiscard, isConfirmingDelete])
+  useModalEscape({ onEscape: attemptClose })
 
   const toggleTagState = (tagName: string) => {
     const key = tagName.trim().toLowerCase()
@@ -356,13 +348,7 @@ export function DeckModal({
   }
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-[2px]"
-      onClick={(e) => {
-        e.stopPropagation()
-        attemptClose()
-      }}
-    >
+    <ModalOverlay onClose={attemptClose}>
       <div
         role="dialog"
         aria-modal="true"
@@ -383,41 +369,29 @@ export function DeckModal({
           </div>
           <div className="flex items-center gap-1.5">
             {mode === 'edit' && onDelete && (
-              <button
-                type="button"
+              <IconButton
+                variant="danger"
                 disabled={isSubmitting}
                 onClick={() => setIsConfirmingDelete(true)}
-                title="このデッキを削除"
-                aria-label="このデッキを削除"
-                className="rounded-lg p-1.5 text-[var(--th-text-muted)] hover:bg-[var(--th-danger-soft)] hover:text-[var(--th-danger)] disabled:opacity-45"
-              >
-                <Trash2 className="h-4 w-4" aria-hidden="true" />
-              </button>
+                label="このデッキを削除"
+                icon={<Trash2 className="h-4.5 w-4.5" aria-hidden="true" />}
+              />
             )}
-            <button
-              type="button"
+            <IconButton
+              variant="primary"
               disabled={!canSubmit}
+              active={canSubmit}
               onClick={() => void handleSubmit()}
-              title={mode === 'create' ? 'デッキを作成' : '変更を保存'}
-              aria-label={mode === 'create' ? 'デッキを作成' : '変更を保存'}
-              className={`rounded-lg p-1.5 transition-colors ${
-                canSubmit
-                  ? 'bg-[var(--th-accent)] text-[var(--th-on-accent)] shadow-xs hover:bg-[var(--th-accent-hover)]'
-                  : 'cursor-not-allowed bg-black/6 text-[var(--th-text-subtle)] dark:bg-white/6'
-              }`}
-            >
-              <Check className="h-4 w-4" aria-hidden="true" />
-            </button>
-            <button
-              type="button"
+              label={mode === 'create' ? 'デッキを作成' : '変更を保存'}
+              icon={<Check className="h-4.5 w-4.5" aria-hidden="true" />}
+            />
+            <IconButton
               disabled={isSubmitting}
               onClick={attemptClose}
               title="破棄して閉じる"
-              aria-label="閉じる"
-              className="rounded-lg p-1.5 text-[var(--th-text-muted)] hover:bg-black/5 hover:text-[var(--th-text)] disabled:opacity-45"
-            >
-              <X className="h-4 w-4" aria-hidden="true" />
-            </button>
+              label="閉じる"
+              icon={<X className="h-4.5 w-4.5" aria-hidden="true" />}
+            />
           </div>
         </div>
 
@@ -717,6 +691,6 @@ export function DeckModal({
           onCancel={() => setIsConfirmingDelete(false)}
         />
       )}
-    </div>
+    </ModalOverlay>
   )
 }

@@ -5,7 +5,7 @@ import {
   processImageToWebp,
   sliceNoteChars,
 } from '../../domain'
-import { useNoteImage } from '../../hooks'
+import { useModalEscape, useNoteImage } from '../../hooks'
 import type { TransactionResult } from '../../repositories'
 import type { ImageStore } from '../../storage/imageStore'
 import {
@@ -17,6 +17,7 @@ import {
   type UpdateNoteInput,
 } from '../../types'
 import { getNoteColorClass } from '../noteColors'
+import { ModalOverlay } from '../ui/ModalOverlay'
 import { ConfirmDialog } from './ConfirmDialog'
 import { NoteBodyEditor } from './NoteBodyEditor'
 import { NoteDetailBanners } from './NoteDetailBanners'
@@ -413,19 +414,8 @@ export function NoteDetailModal({
     attemptDiscardAction({ type: 'createNext', parentNote: note })
   }, [note, attemptDiscardAction])
 
-  // Escapeキーで閉じる（確認ダイアログ表示中はダイアログのみ閉じる）
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return
-      if (pendingDiscardAction) {
-        if (!isSaving) setPendingDiscardAction(null)
-        return
-      }
-      attemptClose()
-    }
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [pendingDiscardAction, isSaving, attemptClose])
+  // Escapeキーで閉じる（確認ダイアログ表示中はダイアログがスタック最前面で処理）
+  useModalEscape({ onEscape: attemptClose })
 
   // 前後の連結付箋（編集モード時）
   const prevNotes = useMemo(
@@ -621,10 +611,7 @@ export function NoteDetailModal({
   }
 
   return (
-    <div
-      className="fixed inset-0 z-50 overflow-y-auto bg-black/50 p-2 backdrop-blur-[1px] sm:p-6"
-      onClick={attemptClose}
-    >
+    <ModalOverlay variant="scrollable" onClose={attemptClose}>
       <div className="mx-auto flex min-h-full w-full max-w-3xl flex-col items-center justify-center gap-4 py-2">
         {/* モーダル本体 */}
         <div
@@ -732,6 +719,6 @@ export function NoteDetailModal({
           onCancel={() => setPendingDiscardAction(null)}
         />
       )}
-    </div>
+    </ModalOverlay>
   )
 }
