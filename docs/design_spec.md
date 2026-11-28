@@ -38,7 +38,7 @@
 
 ---
 
-## データモデルと同期・セキュリティ仕様
+## データモデルと同期仕様
 
 ### コアエンティティ（`src/types/`）
 
@@ -122,17 +122,50 @@ UI コンポーネントから独立した純粋関数群として実装し、�
 - **リポジトリ構成 ZIP**: `createRepositoryZipBlob` により `workspaces.json`・`data/<id>.json`・バイナリ WebP 画像を `JSZip` でアーカイブ化する。
 - **インポート**: `parseImportedWorkspaceJson` / `parseImportedRepositoryZip` により検証・復元する。ZIP は圧縮後 100 MB・展開後総量 500 MB・10,000 エントリを上限とし、ワークスペース ID・`syncFilePath`・`imageId` の不正や許可外画像 MIME（SVG 等）を検出した場合は Fail-Close でエラー中断する。「ローカル保存へインポート」（外部連携中であればローカルへ切り替え）に加え、認証済み外部連携時は「外部ストレージへ直接インポート（ローカルキャッシュへステージングし手動同期で反映）」を選択できる。
 
-### セキュリティ設計・入力検証（`vite.config.ts`, `src/byos/`, `theme-init.js`）
+---
 
-- **BYOS 接続先 URL 検証（`src/byos/config.ts`）**: `gitlabUrl` / `s3Endpoint` / `s3PublicUrl` / `webdavUrl` に対して `https:` を原則強制し（ローカル開発用の `localhost` / `127.0.0.1` / `[::1]` のみ `http:` を許可）、保存時・読込時（改ざん時フォールバック）・OAuth PKCE リダイレクト直前・各ストレージリクエスト発行前に多層検証する。
-- **外部 API エラーサニタイズ（`src/byos/remoteStorage.ts`）**: 非 2xx 応答の本文（HTML エラーページ等）をそのまま例外メッセージへ連結せず、ステータスコードと安全な識別子（S3 `<Code>`、JSON `error` / `message` 等）のみを制御文字除去・文字数制限付きで抽出する。
-- **初期テーマスクリプトの CSS 値検証（`public/theme-init.js`）**: `localStorage` のカスタムテーマ値に `/^#?[0-9a-fA-F]{6}$/` 検証と正規化を適用し、`base00` 不正時は通常テーマへフォールバックする。
-- **ビルド時 `<meta>` CSP の注入**: `vite.config.ts` の `cspMetaPlugin`（`apply: 'build'`）により、本番ビルドの `index.html` へ `<meta http-equiv="Content-Security-Policy">` を自動注入する。
-  - `script-src 'self'` / `style-src 'self'` を適用し、`unsafe-inline` を許可しない（動的スタイルはすべて `theme-init.js`・`useTheme.ts`・React `style={{ ... }}` による CSSOM API 操作のみで完結しているため、`'unsafe-inline'` なしで動作する）。
-  - `img-src 'self' blob: data: https:` および `connect-src 'self' https:` により、BYOS 先や外部画像への平文 `http:` 通信を抑止する（ローカル開発時は `apply: 'build'` のため注入されない）。
-- **`<meta>` CSP の制約事項と HTTP レスポンスヘッダ**:
-  - HTML の `<meta>` タグによる CSP では `frame-ancestors` や `X-Frame-Options` を指定してもブラウザに無視されるため、クリックジャッキング対策はホスティング環境側の HTTP レスポンスヘッダで付与する必要がある。
-  - 特定ホスティング固有ファイル（`public/_headers` 等）はビルド成果物へ同梱せず、配信環境に応じて `Content-Security-Policy`（`frame-ancestors 'none'` を含む）、`X-Frame-Options: DENY`、`X-Content-Type-Options: nosniff`、`Referrer-Policy: no-referrer` を設定する（設定例は `README.adoc` を参照）。
+## セキュリティ対策
+
+### プロジェクト全体のセキュリティ対策
+
+本アプリはバックエンドサーバーを持たない完全静的 SPA（`base: './'`）＋個人用 BYOS（Bring Your Own Storage）構成を前提とし、以下の多層防御を実施している。
+
+- **Markdown・DOM の XSS 防御（`MarkdownRenderer.tsx`, `src/domain/markdown.ts`, `public/theme-init.js`）**:
+  - `react-markdown` + `remark-gfm` により生 HTML の解釈を無効化し、`sanitizeMarkdownUrl` でリンク先 URL スキームを `http:` / `https:` / `mailto:` / 相対パスのみに制限している。`dangerouslySetInnerHTML`、`eval`、`innerHTML`、`document.write` 等の危険な DOM 操作は使用しない。
+  - `public/theme-init.js` では `localStorage` のカスタムテーマ値に `/^#?[0-9a-fA-F]{6}$/` 検証と正規化を適用し、`base00` 不正時は通常テーマへフォールバックする。
+- **BYOS 通信・認証制御（`src/byos/config.ts`, `src/byos/oauthPkce.ts`, `src/byos/s3SigV4.ts`）**:
+  - `validateByosUrl` により `gitlabUrl` / `s3Endpoint` / `s3PublicUrl` / `webdavUrl` のスキームを原則 `https:` のみに強制し（ローカル開発用途の `localhost` / `127.0.0.1` / `[::1]` に限り `http:` を許可）、設定保存・読込・OAuth PKCE リダイレクト直前・各 API リクエスト発行前に検証する。
+  - GitLab 連携は Web Crypto API（`crypto.getRandomValues`, `SHA-256`）を用いた OAuth 2.0 PKCE（`S256`）と `state` 検証を実装し、コールバック処理後に `history.replaceState` で URL から `code` / `state` を除去する。S3 互換ストレージは Web Crypto API による SigV4 署名を使用する。
+  - `VITE_*` 環境変数にはビルド時バンドル埋め込みを前提として API シークレット等の機密値を含めない。
+- **インポートデータ検証・DoS 耐性（`src/domain/importData.ts`, `src/domain/image.ts`）**:
+  - ZIP インポート（`parseImportedRepositoryZip`）は圧縮後 100 MB・展開後総量 500 MB・10,000 エントリを上限とし、展開時の実バイト数も計測して超過時は中断する。
+  - `validateSafeRelativePath`・`validateSafeImageId`・`validateWorkspaceId` によりパストラバーサル（`..`、バックスラッシュ、先頭 `/`、ドライブレター、制御文字）を遮断する。
+  - 画像添付（`validateImageFile` / `processImageToWebp`）およびインポート Data URI 変換（`dataUriToBlob`）は JPEG / PNG / WebP / GIF のみ許可し、SVG 等を拒否する。
+- **外部 API エラーサニタイズ（`src/byos/remoteStorage.ts`）**:
+  - `sanitizeRemoteErrorDetail` / `buildRemoteApiError` により、非 2xx 応答の HTML エラーページや生レスポンス全文をそのまま露出させず、ステータスコードと構造化フィールド（JSON `error` / `code` / `error_description` / `message`、S3 XML `<Code>`）のみを制御文字除去・最大 120 文字制限付きで抽出する。
+- **ビルド時 `<meta>` CSP とホスティング層セキュリティヘッダ（`vite.config.ts`）**:
+  - `cspMetaPlugin`（`apply: 'build'`）により、本番ビルドの `index.html` 先頭へ `<meta http-equiv="Content-Security-Policy">` を注入する。
+  - 適用ディレクティブは `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data: https:; connect-src 'self' https:; object-src 'none'; base-uri 'self'; form-action 'self'` とし、`'unsafe-inline'` を許可しない（動的スタイルは `theme-init.js`・`useTheme.ts`・React `style={{ ... }}` による CSSOM 操作のみで完結）。
+  - HTML `<meta>` タグでは `frame-ancestors` や `X-Frame-Options` がブラウザに無視されるため、特定ホスティング固有ファイル（`public/_headers` 等）をビルド成果物へ同梱せず、配信環境側で `Content-Security-Policy`（`frame-ancestors 'none'` を含む）、`X-Frame-Options: DENY`、`X-Content-Type-Options: nosniff`、`Referrer-Policy: no-referrer` を設定する前提とする（設定例は `README.adoc` を参照）。
+
+### OWASP Top 10 観点での確認方針
+
+設計変更・外部連携追加・インポート／描画処理の改修や定期点検の際には、**OWASP Top 10 (2021)** の 10 カテゴリを基準として脅威と対策の妥当性を確認する。完全静的 SPA＋個人用 BYOS というアーキテクチャ上、サーバー側での制御が成立しない項目については、リスクの所在と受容条件・運用上の前提を明確にする。
+
+### OWASP Top 10 (2021) 対策の現状評価
+
+| カテゴリ                                             | 現状評価                     | 実装状況・設計前提・残存留意点                                                                                                                                                                                                                                                                                  |
+| ---------------------------------------------------- | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **A01: アクセス制御の不備**                          | 良好（外部委譲）             | アクセス制御は外部ストレージ（GitLab / S3 / WebDAV）側に委譲。インポート時のパス・ID 検証および BYOS リクエスト時の `encodeURIComponent` によりパストラバーサルを遮断。GitLab OAuth の `scope: 'api'` は全リポジトリ権限となるため、専用アカウントまたは自己ホスト環境での利用を前提としている。                |
+| **A02: 暗号化の失敗**                                | 制約受容（対策済＋構造制約） | `validateByosUrl` により原則 `https:` を強制し、SigV4・PKCE には Web Crypto API を使用。OAuth トークン・S3 キー・WebDAV 資格情報の `localStorage` 平文保存は静的 SPA の構造的制約として受容しており、XSS 防御と端末・ブラウザプロファイル非共有を前提とする。                                                   |
+| **A03: インジェクション**                            | 良好（極低リスク残存）       | Markdown サニタイズ、生 HTML 無効化、dangerouslySetInnerHTML 等不使用、`theme-init.js` の hex 検証、PKCE リダイレクト前の URL スキーム検証により XSS・オープンリダイレクトを抑止。ビルド時環境変数 `VITE_FAVICON_URL` を扱う `buildFaviconAttrs` のみスキーム検証未実施（開発者設定値のため影響は極めて低い）。 |
+| **A04: 安全でない設計**                              | 良好（低リスク残存）         | ZIP インポートのサイズ／エントリ数上限と画像 MIME 制限を実装。単体 JSON インポート（`parseImportedWorkspaceJson`）には入力サイズ上限がなく、極端に巨大な JSON 読込時のメモリ消費リスクがわずかに残る。また ZIP 内画像は固定で `image/webp` 扱い（`<img>` 描画のみのためスクリプト実行リスクなし）。             |
+| **A05: セキュリティの設定ミス**                      | 良好（運用前提あり）         | 本番ビルドへ `script-src 'self'` / `style-src 'self'` / `connect-src 'self' https:` 等の厳格な `<meta>` CSP を自動注入（ローカル開発 `http://localhost` 接続は本番 CSP 適用時にはブロックされる安全側の挙動）。クリックジャッキング対策等はホスティング環境側の HTTP レスポンスヘッダ設定が前提となる。         |
+| **A06: 脆弱で古いコンポーネント**                    | 要定期確認                   | ランタイム依存は最小限（6 パッケージ）に抑え、CI での監査自動化は運用方針上見送っている。依存パッケージ更新時やオフライン制約のない環境での `npm audit` による照合が前提となる。                                                                                                                                |
+| **A07: 識別と認証の失敗**                            | 良好（極低リスク残存）       | OAuth 2.0 PKCE（`S256`）＋`state` 検証＋ワンタイム破棄＋URL クリーンアップを実装。`handlePkceCallback` 内の `JSON.parse(pendingRaw)` は呼び出し元フックの `try-catch` で捕捉されるためクラッシュしないが、破損時は生例外メッセージが返る。                                                                      |
+| **A08: ソフトウェアとデータの整合性の不備**          | 良好                         | インポート時のワークスペースメタデータ・画像 MIME・ID 形式検証および `workspaces.json` / データファイル間の整合性チェックを単体テスト付きで維持している。                                                                                                                                                       |
+| **A09: セキュリティログとモニタリングの不備**        | 良好（静的 SPA 前提）        | `sanitizeRemoteErrorDetail` によりエラー応答からHTMLや長文・制御文字を排除し、安全なエラーコード等のみを UI へ通知する。集中監査ログは持たず、アクセス記録は外部ストレージ側のログに依存する。                                                                                                                  |
+| **A10: サーバーサイドリクエストフォージェリ (SSRF)** | 該当リスク極小               | サーバー側リクエスト処理が存在せず、クライアント `fetch` 先も `validateByosUrl` で `https:`（および開発用 `localhost` 系）へ制限されているため、LAN 内平文 HTTP サービスへのプローブ等を抑止している。                                                                                                          |
 
 ---
 
