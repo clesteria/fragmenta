@@ -120,7 +120,7 @@ export function MenuItem({
       ? 'text-[var(--th-danger-text)] hover:bg-[var(--th-danger-soft)]'
       : variant === 'warning'
         ? 'text-[var(--th-warning)] hover:bg-[var(--th-warning)]/12'
-        : 'text-[var(--th-text)] hover:bg-[var(--th-accent-soft)]'
+        : 'text-[var(--th-text)] hover:bg-[var(--th-surface-hover)]'
 
   return (
     <button
