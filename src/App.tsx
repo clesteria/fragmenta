@@ -307,14 +307,7 @@ export function App() {
     })
   }
 
-  const {
-    preference,
-    customTheme,
-    customThemeRaw,
-    setPreference,
-    applyCustomTheme,
-    resetCustomTheme,
-  } = useTheme()
+  const { preference, setPreference } = useTheme()
   const {
     notes,
     tags,
@@ -1278,12 +1271,8 @@ export function App() {
             config={byosConfig}
             isAuthenticated={isAuthenticated}
             themePreference={preference}
-            customTheme={customTheme}
-            customThemeRaw={customThemeRaw}
             totalNotesCount={notes.length}
             onThemeChange={setPreference}
-            onApplyCustomTheme={applyCustomTheme}
-            onResetCustomTheme={resetCustomTheme}
             onExportRepositoryZip={handleExportRepositoryZip}
             onExportWorkspaceJson={handleExportWorkspaceJson}
             onImportData={handleImportData}

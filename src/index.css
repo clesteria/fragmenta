@@ -2,97 +2,105 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* 既定テーマ（One Light）の Base16 パレットと共通セマンティックマッピング */
+/* 既定テーマ（One Light）のセマンティックカラー変数 */
 :root {
-  --b16-00: #fafafa;
-  --b16-01: #f0f0f2;
-  --b16-02: #e5e5e6;
-  --b16-03: #a0a1a7;
-  --b16-04: #696c77;
-  --b16-05: #383a42;
-  --b16-06: #1f2127;
-  --b16-07: #090a0c;
-  --b16-08: #e06c75;
-  --b16-09: #d19a66;
-  --b16-0A: #c18401;
-  --b16-0B: #50a14f;
-  --b16-0C: #0184bc;
-  --b16-0D: #4078f2;
-  --b16-0E: #a626a4;
-  --b16-0F: #986801;
-
+  --th-bg: #fafafa;
+  --th-surface: #ffffff;
+  --th-surface-hover: #f0f0f2;
+  --th-surface-elevated: #f0f0f2;
+  --th-sidebar: #f0f0f2;
+  --th-subbar: #f7f7f9;
+  --th-border: #dbdbdc;
+  --th-border-strong: #c8c8cc;
+  --th-text: #383a42;
+  --th-text-strong: #1f2127;
+  --th-text-muted: #696c77;
+  --th-text-subtle: #a0a1a7;
+  --th-accent: #4078f2;
+  --th-accent-hover: #3265d6;
   --th-on-accent: #ffffff;
+  --th-accent-soft: #e2e8f8;
+  --th-accent-text: #2850a7;
+  --th-selected-bg: #eef3fe;
+  --th-warning: #c18401;
   --th-on-warning: #ffffff;
+  --th-warning-soft: #fdf4df;
+  --th-warning-text: #986801;
+  --th-warning-border: #e5c07b;
+  --th-danger: #dc2626;
+  --th-danger-soft: #fef2f2;
+  --th-danger-text: #be123c;
+  --th-danger-border: #fda4af;
+  --th-success: #50a14f;
+  --th-dock-bg: rgba(40, 44, 52, 0.95);
+  --th-dock-text: #d7dae0;
 
-  /* 全テーマ共通の Base16 セマンティックマッピング（base00 を文字主領域の付箋・サーフェスへ割り当て） */
-  --th-surface: var(--b16-00);
-  --th-surface-hover: color-mix(in srgb, var(--b16-00) 50%, var(--b16-01));
-  --th-surface-elevated: var(--b16-00);
-  --th-bg: var(--b16-01);
-  --th-sidebar: var(--b16-02);
-  --th-subbar: var(--b16-01);
-  --th-border: color-mix(in srgb, var(--b16-02) 55%, var(--b16-03));
-  --th-border-strong: var(--b16-03);
-  --th-text: var(--b16-05);
-  --th-text-strong: var(--b16-06);
-  --th-text-muted: var(--b16-04);
-  --th-text-subtle: var(--b16-03);
-  --th-accent: var(--b16-0D);
-  --th-accent-hover: color-mix(in srgb, var(--b16-0D) 84%, var(--b16-07));
-  --th-accent-soft: color-mix(in srgb, var(--b16-0D) 18%, var(--b16-00));
-  --th-accent-text: var(--b16-0D);
-  --th-selected-bg: color-mix(in srgb, var(--b16-0D) 16%, var(--b16-00));
-  --th-warning: var(--b16-0A);
-  --th-warning-soft: color-mix(in srgb, var(--b16-0A) 18%, var(--b16-00));
-  --th-warning-text: var(--b16-0A);
-  --th-warning-border: color-mix(in srgb, var(--b16-0A) 45%, var(--b16-00));
-  --th-danger: var(--b16-08);
-  --th-danger-soft: color-mix(in srgb, var(--b16-08) 16%, var(--b16-00));
-  --th-danger-text: var(--b16-08);
-  --th-danger-border: color-mix(in srgb, var(--b16-08) 45%, var(--b16-00));
-  --th-success: var(--b16-0B);
-  --th-dock-bg: color-mix(in srgb, var(--b16-01) 96%, transparent);
-  --th-dock-text: var(--b16-06);
-
-  /* 付箋カラー（Base16 base08〜base0E + 無彩色 base03/base04） */
-  --th-note-default: var(--b16-03);
-  --th-note-default-swatch-bg: var(--b16-00);
-  --th-note-default-swatch-border: var(--b16-03);
-  --th-note-red: var(--b16-08);
-  --th-note-red-border: var(--b16-08);
-  --th-note-amber: var(--b16-09);
-  --th-note-amber-border: var(--b16-09);
-  --th-note-green: var(--b16-0B);
-  --th-note-green-border: var(--b16-0B);
-  --th-note-blue: var(--b16-0D);
-  --th-note-blue-border: var(--b16-0D);
-  --th-note-purple: var(--b16-0E);
-  --th-note-purple-border: var(--b16-0E);
-  --th-note-gray: var(--b16-04);
-  --th-note-gray-border: var(--b16-04);
+  /* 付箋カラー（デフォルト / スウォッチ） */
+  --th-note-default: #c8c8cc;
+  --th-note-default-swatch-bg: #ffffff;
+  --th-note-default-swatch-border: #c8c8cc;
+  --th-note-red: #e06c75;
+  --th-note-red-border: #c4555e;
+  --th-note-amber: #d19a66;
+  --th-note-amber-border: #b8824e;
+  --th-note-green: #50a14f;
+  --th-note-green-border: #3d853c;
+  --th-note-blue: #4078f2;
+  --th-note-blue-border: #2c5fd1;
+  --th-note-purple: #a626a4;
+  --th-note-purple-border: #871b85;
+  --th-note-gray: #8c8f99;
+  --th-note-gray-border: #71747d;
 }
 
-/* 既定ダークテーマ（One Dark Pro）の Base16 パレット */
+/* 既定ダークテーマ（One Dark Pro）のセマンティックカラー変数 */
 .dark {
-  --b16-00: #282c34;
-  --b16-01: #323741;
-  --b16-02: #3b414d;
-  --b16-03: #545862;
-  --b16-04: #9da5b4;
-  --b16-05: #abb2bf;
-  --b16-06: #d7dae0;
-  --b16-07: #ffffff;
-  --b16-08: #e06c75;
-  --b16-09: #e5c07b;
-  --b16-0A: #e5c07b;
-  --b16-0B: #98c379;
-  --b16-0C: #56b6c2;
-  --b16-0D: #61afef;
-  --b16-0E: #c678dd;
-  --b16-0F: #be5046;
-
+  --th-bg: #282c34;
+  --th-surface: #2c313c;
+  --th-surface-hover: #3e4451;
+  --th-surface-elevated: #2c313c;
+  --th-sidebar: #21252b;
+  --th-subbar: #1e2227;
+  --th-border: #3e4451;
+  --th-border-strong: #4b5263;
+  --th-text: #abb2bf;
+  --th-text-strong: #d7dae0;
+  --th-text-muted: #9da5b4;
+  --th-text-subtle: #5c6370;
+  --th-accent: #61afef;
+  --th-accent-hover: #74b9f2;
   --th-on-accent: #21252b;
+  --th-accent-soft: #2c313c;
+  --th-accent-text: #61afef;
+  --th-selected-bg: #2a3444;
+  --th-warning: #e5c07b;
   --th-on-warning: #21252b;
+  --th-warning-soft: #3b3325;
+  --th-warning-text: #e5c07b;
+  --th-warning-border: #6e5a33;
+  --th-danger: #e06c75;
+  --th-danger-soft: #3f292e;
+  --th-danger-text: #e06c75;
+  --th-danger-border: #6e424a;
+  --th-success: #98c379;
+  --th-dock-bg: rgba(24, 26, 31, 0.95);
+  --th-dock-text: #d7dae0;
+
+  --th-note-default: #4b5263;
+  --th-note-default-swatch-bg: #2c313c;
+  --th-note-default-swatch-border: #5c6370;
+  --th-note-red: #e06c75;
+  --th-note-red-border: #f08b93;
+  --th-note-amber: #e5c07b;
+  --th-note-amber-border: #f0d29c;
+  --th-note-green: #98c379;
+  --th-note-green-border: #b3d699;
+  --th-note-blue: #61afef;
+  --th-note-blue-border: #8cc7f5;
+  --th-note-purple: #c678dd;
+  --th-note-purple-border: #d89ce8;
+  --th-note-gray: #7f848e;
+  --th-note-gray-border: #9da3ad;
 }
 
 @layer base {

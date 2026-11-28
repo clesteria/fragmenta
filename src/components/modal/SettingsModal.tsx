@@ -8,7 +8,6 @@ import {
 import {
   parseImportedRepositoryZip,
   parseImportedWorkspaceJson,
-  type Base16Palette,
   type ImportedData,
 } from '../../domain'
 import { useModalEscape, type ThemePreference } from '../../hooks'
@@ -26,12 +25,8 @@ interface SettingsModalProps {
   config: ByosConfig
   isAuthenticated: boolean
   themePreference: ThemePreference
-  customTheme: Base16Palette | null
-  customThemeRaw: string
   totalNotesCount: number
   onThemeChange: (preference: ThemePreference) => void
-  onApplyCustomTheme: (rawInput: string) => Base16Palette
-  onResetCustomTheme: () => void
   onExportRepositoryZip: () => Promise<void>
   onExportWorkspaceJson: () => Promise<void>
   onImportData: (
@@ -77,12 +72,8 @@ export function SettingsModal({
   config,
   isAuthenticated,
   themePreference,
-  customTheme,
-  customThemeRaw,
   totalNotesCount,
   onThemeChange,
-  onApplyCustomTheme,
-  onResetCustomTheme,
   onExportRepositoryZip,
   onExportWorkspaceJson,
   onImportData,
@@ -302,14 +293,10 @@ export function SettingsModal({
           {activeTab === 'general' ? (
             <SettingsGeneralTab
               themePreference={themePreference}
-              customTheme={customTheme}
-              customThemeRaw={customThemeRaw}
               totalNotesCount={totalNotesCount}
               isImporting={isImporting}
               importError={importError}
               onThemeChange={onThemeChange}
-              onApplyCustomTheme={onApplyCustomTheme}
-              onResetCustomTheme={onResetCustomTheme}
               onExportRepositoryZip={onExportRepositoryZip}
               onExportWorkspaceJson={onExportWorkspaceJson}
               onSelectImportFile={handleSelectImportFile}

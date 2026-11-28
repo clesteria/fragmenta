@@ -40,7 +40,7 @@ export const SAMPLE_NOTES: Note[] = [
     user_id: LOCAL_USER_ID,
     next_note_ids: [],
     content:
-      '**設定・連携マニュアルの案内**\n\nGitLab 外部保存（BYOS）、公開閲覧モード、バックアップ（ZIP / JSON）、Base16 カスタムテーマなどの詳細は、左上のワークスペース切替から「設定詳細・連携」を参照。',
+      '**設定・連携マニュアルの案内**\n\nGitLab 外部保存（BYOS）、公開閲覧モード、バックアップ（ZIP / JSON）、カラーテーマ設定などの詳細は、左上のワークスペース切替から「設定詳細・連携」を参照。',
     color: 'purple',
     is_pinned: true,
     created_at: '2026-11-10T09:30:00.000Z',
@@ -402,39 +402,15 @@ export const SAMPLE_SETTINGS_NOTES: Note[] = [
     tags: [tagById('settings-tag-backup', SAMPLE_SETTINGS_TAGS)],
   },
   {
-    id: 'settings-theme-base16',
+    id: 'settings-theme',
     user_id: LOCAL_USER_ID,
-    next_note_ids: ['settings-theme-json-1'],
+    next_note_ids: [],
     content:
-      '**カラーテーマと Base16 カスタム**\n\nSystem / Light / Dark に加え Custom を選択可能。Base16（base00〜base0F）の JSON / YAML を貼り付けて「適用」すると即座に配色が反映される。',
+      '**カラーテーマ設定**\n\n設定モーダルの一般タブから System（OS 連動） / Light（One Light） / Dark（One Dark Pro）を切り替え可能。',
     color: 'purple',
     is_pinned: false,
     created_at: '2026-11-21T09:00:00.000Z',
     updated_at: '2026-11-25T13:00:00.000Z',
-    tags: [tagById('settings-tag-theme', SAMPLE_SETTINGS_TAGS)],
-  },
-  {
-    id: 'settings-theme-json-1',
-    user_id: LOCAL_USER_ID,
-    next_note_ids: ['settings-theme-json-2'],
-    content:
-      '**Base16 JSON 1/2**\n```json\n{"base00":"#2e3440","base01":"#3b4252","base02":"#434c5e","base03":"#4c566a","base04":"#d8dee9","base05":"#e5e9f0","base06":"#eceff4","base07":"#8fbcbb",\n```',
-    color: 'purple',
-    is_pinned: false,
-    created_at: '2026-11-21T09:30:00.000Z',
-    updated_at: '2026-11-25T13:10:00.000Z',
-    tags: [tagById('settings-tag-theme', SAMPLE_SETTINGS_TAGS)],
-  },
-  {
-    id: 'settings-theme-json-2',
-    user_id: LOCAL_USER_ID,
-    next_note_ids: [],
-    content:
-      '**Base16 JSON 2/2**\n```json\n"base08":"#bf616a","base09":"#d08770","base0A":"#ebcb8b","base0B":"#a3be8c","base0C":"#88c0d0","base0D":"#81a1c1","base0E":"#b48ead","base0F":"#5e81ac"}\n```',
-    color: 'purple',
-    is_pinned: false,
-    created_at: '2026-11-21T10:00:00.000Z',
-    updated_at: '2026-11-25T13:20:00.000Z',
     tags: [tagById('settings-tag-theme', SAMPLE_SETTINGS_TAGS)],
   },
   {
