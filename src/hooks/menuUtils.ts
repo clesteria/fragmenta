@@ -38,3 +38,36 @@ export function clampMenuPosition(
     y: Math.max(padding, Math.min(y, maxY)),
   }
 }
+
+export interface NoteContextMenuIgnoreInput {
+  hasSelection: boolean
+  isAnchorTarget: boolean
+}
+
+/**
+ * 付箋カード上の右クリック時に、ブラウザ標準コンテキストメニューを優先すべきか判定する。
+ * テキスト選択中または本文内リンク（a要素）上では標準メニューを優先する。
+ */
+export function shouldIgnoreNoteContextMenu({
+  hasSelection,
+  isAnchorTarget,
+}: NoteContextMenuIgnoreInput): boolean {
+  return hasSelection || isAnchorTarget
+}
+
+/**
+ * 指定コンテナ内のテキストが現在選択されているかを判定する。
+ * ドラッグによるテキスト選択直後の click 誤発火を抑止するために使用する。
+ */
+export function hasTextSelectionWithin(
+  selection: Pick<Selection, 'toString' | 'anchorNode' | 'focusNode'> | null,
+  container: Pick<Node, 'contains'> | null,
+): boolean {
+  if (!selection || !container) return false
+  if (selection.toString().length === 0) return false
+  return (
+    (selection.anchorNode !== null &&
+      container.contains(selection.anchorNode)) ||
+    (selection.focusNode !== null && container.contains(selection.focusNode))
+  )
+}

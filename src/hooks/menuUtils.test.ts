@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest'
 import {
   clampMenuPosition,
   hasExceededMoveThreshold,
+  hasTextSelectionWithin,
   LONG_PRESS_MOVE_THRESHOLD_PX,
+  shouldIgnoreNoteContextMenu,
 } from './menuUtils'
 
 describe('hasExceededMoveThreshold', () => {
@@ -53,5 +55,73 @@ describe('clampMenuPosition', () => {
       x: 8,
       y: 8,
     })
+  })
+})
+
+describe('shouldIgnoreNoteContextMenu', () => {
+  it('テキスト選択中またはリンク上の場合は標準メニューを優先して true を返す', () => {
+    expect(
+      shouldIgnoreNoteContextMenu({ hasSelection: true, isAnchorTarget: false }),
+    ).toBe(true)
+    expect(
+      shouldIgnoreNoteContextMenu({ hasSelection: false, isAnchorTarget: true }),
+    ).toBe(true)
+    expect(
+      shouldIgnoreNoteContextMenu({ hasSelection: true, isAnchorTarget: true }),
+    ).toBe(true)
+  })
+
+  it('未選択かつリンク外の場合は独自メニューを表示するため false を返す', () => {
+    expect(
+      shouldIgnoreNoteContextMenu({
+        hasSelection: false,
+        isAnchorTarget: false,
+      }),
+    ).toBe(false)
+  })
+})
+
+describe('hasTextSelectionWithin', () => {
+  it('選択文字列が空の場合は false を返す', () => {
+    const insideNode = {} as Node
+    const container = { contains: (n: Node | null) => n === insideNode }
+    expect(
+      hasTextSelectionWithin(
+        { toString: () => '', anchorNode: insideNode, focusNode: insideNode },
+        container,
+      ),
+    ).toBe(false)
+    expect(hasTextSelectionWithin(null, container)).toBe(false)
+  })
+
+  it('コンテナ内のノードでテキストが選択されている場合は true を返す', () => {
+    const insideNode = {} as Node
+    const outsideNode = {} as Node
+    const container = { contains: (n: Node | null) => n === insideNode }
+    expect(
+      hasTextSelectionWithin(
+        {
+          toString: () => '選択テキスト',
+          anchorNode: insideNode,
+          focusNode: outsideNode,
+        },
+        container,
+      ),
+    ).toBe(true)
+  })
+
+  it('コンテナ外のノードのみで選択されている場合は false を返す', () => {
+    const outsideNode = {} as Node
+    const container = { contains: () => false }
+    expect(
+      hasTextSelectionWithin(
+        {
+          toString: () => '別の付箋のテキスト',
+          anchorNode: outsideNode,
+          focusNode: outsideNode,
+        },
+        container,
+      ),
+    ).toBe(false)
   })
 })

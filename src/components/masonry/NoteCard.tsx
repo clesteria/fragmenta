@@ -1,17 +1,14 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect } from 'react'
+import { ImageOff, Pencil, Pin, PinOff, RotateCcw } from 'lucide-react'
+import { useContextMenu, useNoteImage } from '../../hooks'
 import {
-  ImageOff,
-  MoreVertical,
-  Pencil,
-  Pin,
-  PinOff,
-  RotateCcw,
-} from 'lucide-react'
-import { useDismissableLayer, useNoteImage } from '../../hooks'
+  hasTextSelectionWithin,
+  shouldIgnoreNoteContextMenu,
+} from '../../hooks/menuUtils'
 import type { Note } from '../../types'
 import { MarkdownRenderer } from '../MarkdownRenderer'
 import { getNoteColorClass } from '../noteColors'
-import { MENU_SURFACE_CLASS, MenuItem } from '../ui/ContextMenu'
+import { ContextMenu, MenuItem } from '../ui/ContextMenu'
 
 interface NoteCardProps {
   note: Note
@@ -55,11 +52,6 @@ export function NoteCard({
     retry: retryImageLoad,
     onImageError,
   } = useNoteImage(note.image_id, loadImageBlob ?? EMPTY_IMAGE_LOADER)
-  const [isMenuOpen, setIsMenuOpen] = useState(false)
-  const [openUpward, setOpenUpward] = useState(false)
-  const menuContainerRef = useRef<HTMLDivElement>(null)
-  const menuButtonRef = useRef<HTMLButtonElement>(null)
-
   const hasMetadataRow = note.is_pinned || note.tags.length > 0
   const hasLinkedNotes = linkedCount > 0
   const canShowMenu =
@@ -67,36 +59,59 @@ export function NoteCard({
     !isSelectionMode &&
     (onEdit !== undefined || onTogglePin !== undefined)
 
-  // メニュー外クリック・Escapeキーで閉じる
-  useDismissableLayer({
-    isOpen: isMenuOpen,
-    onDismiss: () => setIsMenuOpen(false),
-    containerRef: menuContainerRef,
+  const {
+    menuState: contextMenu,
+    menuRef,
+    closeMenu,
+    consumeLongPressClick,
+    getTriggerProps,
+  } = useContextMenu<Note>({
+    shouldIgnoreContextMenu: (e) =>
+      shouldIgnoreNoteContextMenu({
+        hasSelection:
+          (window.getSelection()?.toString() ?? '').trim().length > 0,
+        isAnchorTarget:
+          e.target instanceof Element && e.target.closest('a') !== null,
+      }),
   })
 
   // 選択モードや閲覧専用に切り替わった場合はメニューを閉じる
   useEffect(() => {
     if (isReadOnly || isSelectionMode) {
-      setIsMenuOpen(false)
+      closeMenu()
     }
-  }, [isReadOnly, isSelectionMode])
+  }, [isReadOnly, isSelectionMode, closeMenu])
 
-  const handleToggleMenu = (e: React.MouseEvent) => {
-    e.stopPropagation()
-    if (!isMenuOpen && menuButtonRef.current) {
-      const rect = menuButtonRef.current.getBoundingClientRect()
-      setOpenUpward(window.innerHeight - rect.bottom < 120)
-    }
-    setIsMenuOpen((prev) => !prev)
-  }
+  const { onPointerDown: handleContextPointerDown, ...contextTriggerProps } =
+    getTriggerProps(note, { disabled: !canShowMenu })
 
   const cardElement = (
     <article
-      onClick={isReadOnly ? undefined : () => onClick(note)}
+      onClick={
+        isReadOnly
+          ? undefined
+          : (e) => {
+              if (consumeLongPressClick()) return
+              if (
+                hasTextSelectionWithin(window.getSelection(), e.currentTarget)
+              ) {
+                return
+              }
+              onClick(note)
+            }
+      }
+      onPointerDown={(e) => {
+        if (
+          e.target instanceof Element &&
+          e.target.closest('button, a') !== null
+        ) {
+          return
+        }
+        handleContextPointerDown(e)
+      }}
+      {...contextTriggerProps}
       aria-selected={isSelectionMode ? isSelected : undefined}
-      className={`group relative rounded-sm border p-2.5 shadow-xs transition-all ${
-        isMenuOpen ? 'z-30' : 'z-10'
-      } ${
+      className={`group relative z-10 rounded-sm border p-2.5 shadow-xs transition-all ${
         isReadOnly || disableHoverLift
           ? ''
           : 'cursor-pointer hover:-translate-y-0.5 hover:shadow-md'
@@ -108,89 +123,9 @@ export function NoteCard({
             : ''
       }`}
     >
-      {/* カード右上アクションメニュー（PCはホバー時のみ、モバイルは薄く常時表示） */}
-      {canShowMenu && (
-        <div
-          ref={menuContainerRef}
-          onClick={(e) => e.stopPropagation()}
-          className="absolute top-1.5 right-1.5 z-20"
-        >
-          <button
-            ref={menuButtonRef}
-            type="button"
-            onClick={handleToggleMenu}
-            aria-label="付箋の操作メニュー"
-            aria-haspopup="menu"
-            aria-expanded={isMenuOpen}
-            className={`rounded-md bg-[var(--th-surface)]/85 p-1 text-[var(--th-text-muted)] transition-opacity backdrop-blur-[1px] ${
-              isMenuOpen
-                ? 'bg-black/8 text-[var(--th-text)] opacity-100 dark:bg-[var(--th-surface)]/12'
-                : 'opacity-65 hover:bg-black/8 hover:text-[var(--th-text)] hover:opacity-100 dark:hover:bg-[var(--th-surface)]/10 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-focus-within:opacity-100 [@media(hover:hover)]:group-hover:opacity-100'
-            }`}
-          >
-            <MoreVertical className="h-3.5 w-3.5" aria-hidden="true" />
-          </button>
-
-          {isMenuOpen && (
-            <div
-              role="menu"
-              className={`absolute right-0 z-30 min-w-[148px] ${MENU_SURFACE_CLASS} ${
-                openUpward ? 'bottom-full mb-1' : 'top-full mt-1'
-              }`}
-            >
-              {onEdit && (
-                <MenuItem
-                  onClick={() => {
-                    setIsMenuOpen(false)
-                    onEdit(note)
-                  }}
-                  icon={
-                    <Pencil
-                      className="h-3.5 w-3.5 text-[var(--th-text-muted)]"
-                      aria-hidden="true"
-                    />
-                  }
-                >
-                  <span>編集</span>
-                </MenuItem>
-              )}
-              {onTogglePin && (
-                <MenuItem
-                  onClick={() => {
-                    setIsMenuOpen(false)
-                    onTogglePin(note)
-                  }}
-                  icon={
-                    note.is_pinned ? (
-                      <PinOff
-                        className="h-3.5 w-3.5 text-[var(--th-warning)]"
-                        aria-hidden="true"
-                      />
-                    ) : (
-                      <Pin
-                        className="h-3.5 w-3.5 text-[var(--th-text-muted)]"
-                        aria-hidden="true"
-                      />
-                    )
-                  }
-                >
-                  <span>
-                    {note.is_pinned ? 'ピン留めを外す' : 'ピン留めする'}
-                  </span>
-                </MenuItem>
-              )}
-            </div>
-          )}
-        </div>
-      )}
-
       {/* メタデータ領域（ピン・タグ） */}
       {hasMetadataRow && (
-        <div
-          className={`flex items-start justify-between gap-2 px-1 pb-2 ${
-            canShowMenu ? 'pr-7' : ''
-          }`}
-        >
+        <div className="flex items-start justify-between gap-2 px-1 pb-2">
           <div className="flex min-w-0 flex-wrap items-center gap-1">
             {note.is_pinned && (
               <span
@@ -277,15 +212,11 @@ export function NoteCard({
     </article>
   )
 
-  if (!hasLinkedNotes) {
-    return cardElement
-  }
-
-  return (
+  const renderedCard = !hasLinkedNotes ? (
+    cardElement
+  ) : (
     <div
-      className={`relative ${isMenuOpen ? 'z-30' : ''} ${
-        linkedCount >= 2 ? 'pr-2 pb-2' : 'pr-1 pb-1'
-      }`}
+      className={`relative ${linkedCount >= 2 ? 'pr-2 pb-2' : 'pr-1 pb-1'}`}
     >
       {linkedCount >= 2 && (
         <div
@@ -303,5 +234,64 @@ export function NoteCard({
       />
       {cardElement}
     </div>
+  )
+
+  return (
+    <>
+      {renderedCard}
+      {contextMenu && canShowMenu && (
+        <ContextMenu
+          x={contextMenu.x}
+          y={contextMenu.y}
+          menuRef={menuRef}
+          ariaLabel="付箋の操作メニュー"
+          className="min-w-[148px]"
+        >
+          {onEdit && (
+            <MenuItem
+              onClick={() => {
+                closeMenu()
+                onEdit(contextMenu.target)
+              }}
+              icon={
+                <Pencil
+                  className="h-3.5 w-3.5 text-[var(--th-text-muted)]"
+                  aria-hidden="true"
+                />
+              }
+            >
+              <span>編集</span>
+            </MenuItem>
+          )}
+          {onTogglePin && (
+            <MenuItem
+              onClick={() => {
+                closeMenu()
+                onTogglePin(contextMenu.target)
+              }}
+              icon={
+                contextMenu.target.is_pinned ? (
+                  <PinOff
+                    className="h-3.5 w-3.5 text-[var(--th-warning)]"
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <Pin
+                    className="h-3.5 w-3.5 text-[var(--th-text-muted)]"
+                    aria-hidden="true"
+                  />
+                )
+              }
+            >
+              <span>
+                {contextMenu.target.is_pinned
+                  ? 'ピン留めを外す'
+                  : 'ピン留めする'}
+              </span>
+            </MenuItem>
+          )}
+        </ContextMenu>
+      )}
+    </>
   )
 }
