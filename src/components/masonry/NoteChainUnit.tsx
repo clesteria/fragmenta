@@ -5,6 +5,7 @@ interface NoteChainUnitProps {
   chain: NoteChain
   onNoteClick: (note: Note) => void
   onEditNote?: (note: Note) => void
+  onCopyNote?: (note: Note) => void
   onTogglePinNote?: (note: Note) => void
   onStartSelectionNote?: (note: Note) => void
   onDeleteNote?: (note: Note) => void
@@ -20,6 +21,7 @@ export function NoteChainUnit({
   chain,
   onNoteClick,
   onEditNote,
+  onCopyNote,
   onTogglePinNote,
   onStartSelectionNote,
   onDeleteNote,
@@ -38,6 +40,7 @@ export function NoteChainUnit({
       note={head}
       onClick={onNoteClick}
       onEdit={onEditNote}
+      onCopy={onCopyNote}
       onTogglePin={onTogglePinNote}
       onStartSelection={onStartSelectionNote}
       onDelete={onDeleteNote}

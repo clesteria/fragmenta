@@ -34,6 +34,7 @@ interface NoteChainFocusModalProps {
   onClose: () => void
   onSelectNote: (note: Note) => void
   onEditNote?: (note: Note) => void
+  onCopyNote?: (note: Note) => void
   onTogglePinNote?: (note: Note) => void
   onTagClick?: (tagId: string) => void
   onImageClick?: (imageId: string) => void
@@ -51,6 +52,7 @@ export function NoteChainFocusModal({
   onClose,
   onSelectNote,
   onEditNote,
+  onCopyNote,
   onTogglePinNote,
   onTagClick,
   onImageClick,
@@ -315,6 +317,7 @@ export function NoteChainFocusModal({
               note={note}
               onClick={() => {}}
               onEdit={onEditNote}
+              onCopy={onCopyNote}
               onTogglePin={onTogglePinNote}
               onTagClick={(tagId) => {
                 onClose()
@@ -325,6 +328,8 @@ export function NoteChainFocusModal({
               isReadOnly={isReadOnly}
               linkedCount={0}
               disableHoverLift
+              allowTextSelection
+              showMenuButton
             />
           </div>
 
@@ -431,6 +436,7 @@ export function NoteChainFocusModal({
                   note={note}
                   onClick={() => {}}
                   onEdit={onEditNote}
+                  onCopy={onCopyNote}
                   onTogglePin={onTogglePinNote}
                   onTagClick={(tagId) => {
                     onClose()
@@ -441,6 +447,8 @@ export function NoteChainFocusModal({
                   isReadOnly={isReadOnly}
                   linkedCount={0}
                   disableHoverLift
+                  allowTextSelection
+                  showMenuButton
                 />
               </div>
 

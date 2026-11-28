@@ -1,7 +1,9 @@
 import { useEffect } from 'react'
 import {
+  Copy,
   ImageOff,
   ListChecks,
+  MoreVertical,
   Pencil,
   Pin,
   PinOff,
@@ -22,6 +24,7 @@ interface NoteCardProps {
   note: Note
   onClick: (note: Note) => void
   onEdit?: (note: Note) => void
+  onCopy?: (note: Note) => void
   onTogglePin?: (note: Note) => void
   onStartSelection?: (note: Note) => void
   onDelete?: (note: Note) => void
@@ -38,6 +41,10 @@ interface NoteCardProps {
   linkedCount?: number
   /** フォーカスビュー等、ホバー時の浮き上がり移動・ポインターを抑止するか */
   disableHoverLift?: boolean
+  /** 本文の部分選択を許可するか（フォーカスビュー中央カード用。許可時は長押しメニューを無効化） */
+  allowTextSelection?: boolean
+  /** 明示的なコンテキストメニュー起動ボタンを表示するか */
+  showMenuButton?: boolean
 }
 
 const EMPTY_IMAGE_LOADER = async () => null
@@ -46,6 +53,7 @@ export function NoteCard({
   note,
   onClick,
   onEdit,
+  onCopy,
   onTogglePin,
   onStartSelection,
   onDelete,
@@ -57,6 +65,8 @@ export function NoteCard({
   isSelected = false,
   linkedCount = 0,
   disableHoverLift = false,
+  allowTextSelection = false,
+  showMenuButton = false,
 }: NoteCardProps) {
   const {
     imageUrl,
@@ -70,13 +80,16 @@ export function NoteCard({
     !isReadOnly &&
     !isSelectionMode &&
     (onEdit !== undefined ||
+      onCopy !== undefined ||
       onTogglePin !== undefined ||
       onStartSelection !== undefined ||
       onDelete !== undefined)
+  const shouldShowMenuButton = showMenuButton && canShowMenu
 
   const {
     menuState: contextMenu,
     menuRef,
+    openMenuAt,
     closeMenu,
     consumeLongPressClick,
     getTriggerProps,
@@ -98,7 +111,10 @@ export function NoteCard({
   }, [isReadOnly, isSelectionMode, closeMenu])
 
   const { onPointerDown: handleContextPointerDown, ...contextTriggerProps } =
-    getTriggerProps(note, { disabled: !canShowMenu })
+    getTriggerProps(note, {
+      disabled: !canShowMenu,
+      disableLongPress: allowTextSelection,
+    })
 
   const cardElement = (
     <article
@@ -127,6 +143,8 @@ export function NoteCard({
       {...contextTriggerProps}
       aria-selected={isSelectionMode ? isSelected : undefined}
       className={`group relative z-10 rounded-sm border p-2.5 shadow-xs transition-all ${
+        allowTextSelection ? 'select-text' : 'select-none touch-callout-none'
+      } ${
         isReadOnly || disableHoverLift
           ? ''
           : 'cursor-pointer hover:-translate-y-0.5 hover:shadow-md'
@@ -138,9 +156,41 @@ export function NoteCard({
             : ''
       }`}
     >
+      {/* フォーカスビュー用メニューボタン（カード右上・角丸四角ホバー強調） */}
+      {shouldShowMenuButton && (
+        <div
+          onClick={(e) => e.stopPropagation()}
+          className="absolute top-1.5 right-1.5 z-20"
+        >
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation()
+              const rect = e.currentTarget.getBoundingClientRect()
+              openMenuAt(note, rect.right, rect.bottom + 4)
+            }}
+            aria-label="付箋の操作メニューを開く"
+            aria-haspopup="menu"
+            aria-expanded={Boolean(contextMenu)}
+            title="操作メニュー"
+            className={`rounded-md p-1 transition-colors ${
+              contextMenu
+                ? 'bg-black/8 text-[var(--th-text)] dark:bg-white/12'
+                : 'text-[var(--th-text-muted)] hover:bg-black/8 hover:text-[var(--th-text)] dark:hover:bg-white/10'
+            }`}
+          >
+            <MoreVertical className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        </div>
+      )}
+
       {/* メタデータ領域（ピン・タグ） */}
       {hasMetadataRow && (
-        <div className="flex items-start justify-between gap-2 px-1 pb-2">
+        <div
+          className={`flex items-start justify-between gap-2 px-1 pb-2 ${
+            shouldShowMenuButton ? 'pr-7' : ''
+          }`}
+        >
           <div className="flex min-w-0 flex-wrap items-center gap-1">
             {note.is_pinned && (
               <span
@@ -174,7 +224,11 @@ export function NoteCard({
 
       {/* 本文（カード本体と一体化した高コントラスト表示 + Markdownレンダリング） */}
       {note.content && (
-        <div className="markdown-body line-clamp-12 px-1 py-0.5 text-[var(--th-text)]">
+        <div
+          className={`markdown-body line-clamp-12 px-1 py-0.5 text-[var(--th-text)] ${
+            shouldShowMenuButton && !hasMetadataRow ? 'pr-6' : ''
+          }`}
+        >
           <MarkdownRenderer content={note.content} />
         </div>
       )}
@@ -277,6 +331,23 @@ export function NoteCard({
               }
             >
               <span>編集</span>
+            </MenuItem>
+          )}
+          {onCopy && (
+            <MenuItem
+              disabled={!contextMenu.target.content}
+              onClick={() => {
+                closeMenu()
+                onCopy(contextMenu.target)
+              }}
+              icon={
+                <Copy
+                  className="h-3.5 w-3.5 text-[var(--th-text-muted)]"
+                  aria-hidden="true"
+                />
+              }
+            >
+              <span>本文のコピー</span>
             </MenuItem>
           )}
           {onTogglePin && (

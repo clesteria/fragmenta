@@ -17,6 +17,7 @@ import {
 } from './components/layout/LoadingStates'
 import { shouldShowNotesLoading } from './components/layout/loadingStateUtils'
 import { Sidebar } from './components/layout/Sidebar'
+import { StatusToast } from './components/layout/StatusToast'
 import { TagManageBar } from './components/layout/TagManageBar'
 import { TopActionBar } from './components/layout/TopActionBar'
 import { UndoToast } from './components/layout/UndoToast'
@@ -838,6 +839,41 @@ export function App() {
     setSelectedNoteIds([])
   }
 
+  const [statusToast, setStatusToast] = useState<string | null>(null)
+  const statusToastTimerRef = useRef<number | null>(null)
+
+  useEffect(() => {
+    return () => {
+      if (statusToastTimerRef.current !== null) {
+        window.clearTimeout(statusToastTimerRef.current)
+      }
+    }
+  }, [])
+
+  const showStatusToast = useCallback((message: string) => {
+    if (statusToastTimerRef.current !== null) {
+      window.clearTimeout(statusToastTimerRef.current)
+    }
+    setStatusToast(message)
+    statusToastTimerRef.current = window.setTimeout(() => {
+      statusToastTimerRef.current = null
+      setStatusToast(null)
+    }, 2200)
+  }, [])
+
+  const handleCopyNoteContent = useCallback(
+    async (target: Note) => {
+      if (!target.content) return
+      try {
+        await navigator.clipboard.writeText(target.content)
+        showStatusToast('本文をコピーしました')
+      } catch {
+        showStatusToast('コピーに失敗しました')
+      }
+    },
+    [showStatusToast],
+  )
+
   const displayError = authError ?? workspaceError ?? error
   const visibleError =
     displayError && displayError !== dismissedError ? displayError : null
@@ -1069,6 +1105,9 @@ export function App() {
                 if (isReadOnly) return
                 setModalState({ mode: 'edit', noteId: note.id })
               }}
+              onCopyNote={(note) => {
+                void handleCopyNoteContent(note)
+              }}
               onTogglePinNote={(note) => {
                 if (isReadOnly) return
                 void bulkUpdatePinned([note.id], !note.is_pinned)
@@ -1191,6 +1230,9 @@ export function App() {
             onEditNote={(target) =>
               setModalState({ mode: 'edit', noteId: target.id })
             }
+            onCopyNote={(target) => {
+              void handleCopyNoteContent(target)
+            }}
             onTogglePinNote={(target) => {
               if (isReadOnly) return
               void bulkUpdatePinned([target.id], !target.is_pinned)
@@ -1321,6 +1363,17 @@ export function App() {
           liftAboveBulkBar={isSelectionMode && selectedNoteIds.length > 0}
           onUndo={() => void undoDelete()}
           onDismiss={dismissDeleteUndo}
+        />
+      )}
+
+      {/* コピー完了等のフィードバックトースト */}
+      {statusToast && (
+        <StatusToast
+          message={statusToast}
+          liftAboveBulkBar={
+            (isSelectionMode && selectedNoteIds.length > 0) ||
+            Boolean(!isReadOnly && deleteUndo)
+          }
         />
       )}
 

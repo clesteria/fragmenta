@@ -321,3 +321,8 @@
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
+
+/* モバイル長押し時の OS 標準コールアウト抑止 */
+.touch-callout-none {
+  -webkit-touch-callout: none;
+}

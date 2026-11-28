@@ -52,6 +52,14 @@ export function useContextMenu<T>(options?: UseContextMenuOptions) {
     setMenuState(null)
   }, [])
 
+  const openMenuAt = useCallback(
+    (target: T, x: number, y: number) => {
+      clearLongPress()
+      setMenuState({ target, x, y })
+    },
+    [clearLongPress],
+  )
+
   useDismissableLayer({
     isOpen: menuState !== null,
     onDismiss: closeMenu,
@@ -66,11 +74,15 @@ export function useContextMenu<T>(options?: UseContextMenuOptions) {
   }, [])
 
   const getTriggerProps = useCallback(
-    (target: T, triggerOptions?: { disabled?: boolean }): ContextMenuTriggerProps => {
+    (
+      target: T,
+      triggerOptions?: { disabled?: boolean; disableLongPress?: boolean },
+    ): ContextMenuTriggerProps => {
       const disabled = triggerOptions?.disabled ?? false
+      const disableLongPress = triggerOptions?.disableLongPress ?? false
       return {
         onPointerDown: (e: React.PointerEvent) => {
-          if (disabled || e.button !== 0) return
+          if (disabled || disableLongPress || e.button !== 0) return
           clearLongPress()
           didLongPressRef.current = false
           const x = e.clientX
@@ -113,6 +125,7 @@ export function useContextMenu<T>(options?: UseContextMenuOptions) {
   return {
     menuState,
     menuRef,
+    openMenuAt,
     closeMenu,
     consumeLongPressClick,
     getTriggerProps,
