@@ -418,6 +418,7 @@ export function SidebarTagList({
           x={filterMenu.x}
           y={filterMenu.y}
           menuRef={filterMenuRef}
+          onClose={closeFilterMenu}
           ariaLabel={`${filterMenu.target.label}の絞り込み操作`}
         >
           <MenuItem

@@ -1,7 +1,10 @@
 import { useEffect } from 'react'
 import {
+  Copy,
   ImageOff,
+  Link2,
   ListChecks,
+  MoreVertical,
   Pencil,
   Pin,
   PinOff,
@@ -22,6 +25,7 @@ interface NoteCardProps {
   note: Note
   onClick: (note: Note) => void
   onEdit?: (note: Note) => void
+  onCopy?: (note: Note) => void
   onTogglePin?: (note: Note) => void
   onStartSelection?: (note: Note) => void
   onDelete?: (note: Note) => void
@@ -38,6 +42,10 @@ interface NoteCardProps {
   linkedCount?: number
   /** フォーカスビュー等、ホバー時の浮き上がり移動・ポインターを抑止するか */
   disableHoverLift?: boolean
+  /** 本文の部分選択を許可するか（フォーカスビュー中央カード用。許可時は長押しメニューを無効化） */
+  allowTextSelection?: boolean
+  /** 明示的なコンテキストメニュー起動ボタンを表示するか */
+  showMenuButton?: boolean
 }
 
 const EMPTY_IMAGE_LOADER = async () => null
@@ -46,6 +54,7 @@ export function NoteCard({
   note,
   onClick,
   onEdit,
+  onCopy,
   onTogglePin,
   onStartSelection,
   onDelete,
@@ -57,6 +66,8 @@ export function NoteCard({
   isSelected = false,
   linkedCount = 0,
   disableHoverLift = false,
+  allowTextSelection = false,
+  showMenuButton = false,
 }: NoteCardProps) {
   const {
     imageUrl,
@@ -64,19 +75,22 @@ export function NoteCard({
     retry: retryImageLoad,
     onImageError,
   } = useNoteImage(note.image_id, loadImageBlob ?? EMPTY_IMAGE_LOADER)
-  const hasMetadataRow = note.is_pinned || note.tags.length > 0
   const hasLinkedNotes = linkedCount > 0
+  const hasMetadataRow = hasLinkedNotes || note.is_pinned || note.tags.length > 0
   const canShowMenu =
     !isReadOnly &&
     !isSelectionMode &&
     (onEdit !== undefined ||
+      onCopy !== undefined ||
       onTogglePin !== undefined ||
       onStartSelection !== undefined ||
       onDelete !== undefined)
+  const shouldShowMenuButton = showMenuButton && canShowMenu
 
   const {
     menuState: contextMenu,
     menuRef,
+    openMenuAt,
     closeMenu,
     consumeLongPressClick,
     getTriggerProps,
@@ -98,7 +112,10 @@ export function NoteCard({
   }, [isReadOnly, isSelectionMode, closeMenu])
 
   const { onPointerDown: handleContextPointerDown, ...contextTriggerProps } =
-    getTriggerProps(note, { disabled: !canShowMenu })
+    getTriggerProps(note, {
+      disabled: !canShowMenu,
+      disableLongPress: allowTextSelection,
+    })
 
   const cardElement = (
     <article
@@ -127,6 +144,8 @@ export function NoteCard({
       {...contextTriggerProps}
       aria-selected={isSelectionMode ? isSelected : undefined}
       className={`group relative z-10 rounded-sm border p-2.5 shadow-xs transition-all ${
+        allowTextSelection ? 'select-text' : 'select-none touch-callout-none'
+      } ${
         isReadOnly || disableHoverLift
           ? ''
           : 'cursor-pointer hover:-translate-y-0.5 hover:shadow-md'
@@ -138,10 +157,51 @@ export function NoteCard({
             : ''
       }`}
     >
-      {/* メタデータ領域（ピン・タグ） */}
+      {/* フォーカスビュー用メニューボタン（カード右上・角丸四角ホバー強調） */}
+      {shouldShowMenuButton && (
+        <div
+          onClick={(e) => e.stopPropagation()}
+          className="absolute top-1.5 right-1.5 z-20"
+        >
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation()
+              const rect = e.currentTarget.getBoundingClientRect()
+              openMenuAt(note, rect.right, rect.bottom + 4)
+            }}
+            aria-label="付箋の操作メニューを開く"
+            aria-haspopup="menu"
+            aria-expanded={Boolean(contextMenu)}
+            title="操作メニュー"
+            className={`rounded-md p-1 transition-colors ${
+              contextMenu
+                ? 'bg-black/8 text-[var(--th-text)] dark:bg-white/12'
+                : 'text-[var(--th-text-muted)] hover:bg-black/8 hover:text-[var(--th-text)] dark:hover:bg-white/10'
+            }`}
+          >
+            <MoreVertical className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        </div>
+      )}
+
+      {/* メタデータ領域（連結・ピン・タグ） */}
       {hasMetadataRow && (
-        <div className="flex items-start justify-between gap-2 px-1 pb-2">
+        <div
+          className={`flex items-start justify-between gap-2 px-1 pb-2 ${
+            shouldShowMenuButton ? 'pr-7' : ''
+          }`}
+        >
           <div className="flex min-w-0 flex-wrap items-center gap-1">
+            {hasLinkedNotes && (
+              <span
+                title={`連結付箋（+${linkedCount}件）`}
+                aria-label={`連結付箋（後続${linkedCount}件）`}
+                className="mr-0.5 inline-flex shrink-0 items-center text-[var(--th-accent)]"
+              >
+                <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
+              </span>
+            )}
             {note.is_pinned && (
               <span
                 title="ピン留め"
@@ -174,7 +234,11 @@ export function NoteCard({
 
       {/* 本文（カード本体と一体化した高コントラスト表示 + Markdownレンダリング） */}
       {note.content && (
-        <div className="markdown-body line-clamp-12 px-1 py-0.5 text-[var(--th-text)]">
+        <div
+          className={`markdown-body line-clamp-12 px-1 py-0.5 text-[var(--th-text)] ${
+            shouldShowMenuButton && !hasMetadataRow ? 'pr-6' : ''
+          }`}
+        >
           <MarkdownRenderer content={note.content} />
         </div>
       )}
@@ -227,38 +291,15 @@ export function NoteCard({
     </article>
   )
 
-  const renderedCard = !hasLinkedNotes ? (
-    cardElement
-  ) : (
-    <div
-      className={`relative ${linkedCount >= 2 ? 'pr-2 pb-2' : 'pr-1 pb-1'}`}
-    >
-      {linkedCount >= 2 && (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute top-2 right-0 bottom-0 left-2 rounded-sm border border-[var(--th-border-strong)] bg-[var(--th-stack-2)] shadow-2xs"
-        />
-      )}
-      <div
-        aria-hidden="true"
-        className={`pointer-events-none absolute rounded-sm border border-[var(--th-border-strong)] bg-[var(--th-bg)] shadow-2xs ${
-          linkedCount >= 2
-            ? 'top-1 right-1 bottom-1 left-1'
-            : 'top-1 right-0 bottom-0 left-1'
-        }`}
-      />
-      {cardElement}
-    </div>
-  )
-
   return (
     <>
-      {renderedCard}
+      {cardElement}
       {contextMenu && canShowMenu && (
         <ContextMenu
           x={contextMenu.x}
           y={contextMenu.y}
           menuRef={menuRef}
+          onClose={closeMenu}
           ariaLabel="付箋の操作メニュー"
           className="min-w-[148px]"
         >
@@ -276,6 +317,23 @@ export function NoteCard({
               }
             >
               <span>編集</span>
+            </MenuItem>
+          )}
+          {onCopy && (
+            <MenuItem
+              disabled={!contextMenu.target.content}
+              onClick={() => {
+                closeMenu()
+                onCopy(contextMenu.target)
+              }}
+              icon={
+                <Copy
+                  className="h-3.5 w-3.5 text-[var(--th-text-muted)]"
+                  aria-hidden="true"
+                />
+              }
+            >
+              <span>本文のコピー</span>
             </MenuItem>
           )}
           {onTogglePin && (

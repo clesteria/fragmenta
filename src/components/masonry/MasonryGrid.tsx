@@ -14,6 +14,7 @@ interface MasonryGridProps {
   onOpenSortModal: (group: 'pinned' | 'normal') => void
   onNoteClick: (note: Note) => void
   onEditNote?: (note: Note) => void
+  onCopyNote?: (note: Note) => void
   onTogglePinNote?: (note: Note) => void
   onStartSelectionNote?: (note: Note) => void
   onDeleteNote?: (note: Note) => void
@@ -49,6 +50,7 @@ export function MasonryGrid({
   onOpenSortModal,
   onNoteClick,
   onEditNote,
+  onCopyNote,
   onTogglePinNote,
   onStartSelectionNote,
   onDeleteNote,
@@ -185,6 +187,7 @@ export function MasonryGrid({
                     chain={chain}
                     onNoteClick={onNoteClick}
                     onEditNote={onEditNote}
+                    onCopyNote={onCopyNote}
                     onTogglePinNote={onTogglePinNote}
                     onStartSelectionNote={onStartSelectionNote}
                     onDeleteNote={onDeleteNote}

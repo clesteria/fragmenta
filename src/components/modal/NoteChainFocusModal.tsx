@@ -34,6 +34,7 @@ interface NoteChainFocusModalProps {
   onClose: () => void
   onSelectNote: (note: Note) => void
   onEditNote?: (note: Note) => void
+  onCopyNote?: (note: Note) => void
   onTogglePinNote?: (note: Note) => void
   onTagClick?: (tagId: string) => void
   onImageClick?: (imageId: string) => void
@@ -51,6 +52,7 @@ export function NoteChainFocusModal({
   onClose,
   onSelectNote,
   onEditNote,
+  onCopyNote,
   onTogglePinNote,
   onTagClick,
   onImageClick,
@@ -315,6 +317,7 @@ export function NoteChainFocusModal({
               note={note}
               onClick={() => {}}
               onEdit={onEditNote}
+              onCopy={onCopyNote}
               onTogglePin={onTogglePinNote}
               onTagClick={(tagId) => {
                 onClose()
@@ -325,6 +328,8 @@ export function NoteChainFocusModal({
               isReadOnly={isReadOnly}
               linkedCount={0}
               disableHoverLift
+              allowTextSelection
+              showMenuButton
             />
           </div>
 
@@ -391,9 +396,17 @@ export function NoteChainFocusModal({
                       <path
                         d={wire.d}
                         fill="none"
-                        className="stroke-white/75 stroke-[var(--th-accent)]/65"
+                        className="stroke-[var(--th-accent)]/35"
                         strokeWidth={2}
                         strokeLinecap="round"
+                      />
+                      <path
+                        d={wire.d}
+                        fill="none"
+                        className="animate-wire-flow stroke-[var(--th-accent)]/90"
+                        strokeWidth={2}
+                        strokeLinecap="round"
+                        strokeDasharray="6 8"
                       />
                       <circle
                         cx={wire.startX}
@@ -431,6 +444,7 @@ export function NoteChainFocusModal({
                   note={note}
                   onClick={() => {}}
                   onEdit={onEditNote}
+                  onCopy={onCopyNote}
                   onTogglePin={onTogglePinNote}
                   onTagClick={(tagId) => {
                     onClose()
@@ -441,6 +455,8 @@ export function NoteChainFocusModal({
                   isReadOnly={isReadOnly}
                   linkedCount={0}
                   disableHoverLift
+                  allowTextSelection
+                  showMenuButton
                 />
               </div>
 

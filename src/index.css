@@ -51,10 +51,6 @@
   --th-note-purple-border: #871b85;
   --th-note-gray: #8c8f99;
   --th-note-gray-border: #71747d;
-
-  /* 重なり表現の背面カード */
-  --th-stack-1: #fafafa;
-  --th-stack-2: #f4f4f6;
 }
 
 /* 既定ダークテーマ（One Dark Pro）のセマンティックカラー変数 */
@@ -105,61 +101,6 @@
   --th-note-purple-border: #d89ce8;
   --th-note-gray: #7f848e;
   --th-note-gray-border: #9da3ad;
-
-  --th-stack-1: #272c36;
-  --th-stack-2: #21252b;
-}
-
-/* Base16 カスタムテーマ適用時の派生色マッピング */
-[data-theme-custom='true'] {
-  --th-bg: var(--b16-00);
-  --th-surface: color-mix(in srgb, var(--b16-00) 85%, var(--b16-01));
-  --th-surface-hover: var(--b16-02);
-  --th-surface-elevated: var(--b16-02);
-  --th-sidebar: var(--b16-01);
-  --th-subbar: color-mix(in srgb, var(--b16-00) 60%, var(--b16-01));
-  --th-border: color-mix(in srgb, var(--b16-02) 72%, var(--b16-03));
-  --th-border-strong: var(--b16-03);
-  --th-text: var(--b16-05);
-  --th-text-strong: var(--b16-06);
-  --th-text-muted: var(--b16-04);
-  --th-text-subtle: var(--b16-03);
-  --th-accent: var(--b16-0D);
-  --th-accent-hover: color-mix(in srgb, var(--b16-0D) 84%, var(--b16-07));
-  --th-accent-soft: color-mix(in srgb, var(--b16-0D) 18%, var(--b16-00));
-  --th-accent-text: var(--b16-0D);
-  --th-selected-bg: color-mix(in srgb, var(--b16-0D) 16%, var(--b16-00));
-  --th-warning: var(--b16-0A);
-  --th-warning-soft: color-mix(in srgb, var(--b16-0A) 18%, var(--b16-00));
-  --th-warning-text: var(--b16-0A);
-  --th-warning-border: color-mix(in srgb, var(--b16-0A) 45%, var(--b16-00));
-  --th-danger: var(--b16-08);
-  --th-danger-soft: color-mix(in srgb, var(--b16-08) 16%, var(--b16-00));
-  --th-danger-text: var(--b16-08);
-  --th-danger-border: color-mix(in srgb, var(--b16-08) 45%, var(--b16-00));
-  --th-success: var(--b16-0B);
-  --th-dock-bg: color-mix(in srgb, var(--b16-01) 96%, transparent);
-  --th-dock-text: var(--b16-06);
-
-  /* 付箋カラー（Base16 base08〜base0E + 無彩色 base03/base04） */
-  --th-note-default: var(--b16-03);
-  --th-note-default-swatch-bg: var(--b16-00);
-  --th-note-default-swatch-border: var(--b16-03);
-  --th-note-red: var(--b16-08);
-  --th-note-red-border: var(--b16-08);
-  --th-note-amber: var(--b16-09);
-  --th-note-amber-border: var(--b16-09);
-  --th-note-green: var(--b16-0B);
-  --th-note-green-border: var(--b16-0B);
-  --th-note-blue: var(--b16-0D);
-  --th-note-blue-border: var(--b16-0D);
-  --th-note-purple: var(--b16-0E);
-  --th-note-purple-border: var(--b16-0E);
-  --th-note-gray: var(--b16-04);
-  --th-note-gray-border: var(--b16-04);
-
-  --th-stack-1: color-mix(in srgb, var(--b16-00) 75%, var(--b16-01));
-  --th-stack-2: var(--b16-01);
 }
 
 @layer base {
@@ -287,6 +228,15 @@
   }
 }
 
+@keyframes wire-flow {
+  from {
+    stroke-dashoffset: 28;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
 .animate-focus-overlay {
   animation: focus-overlay-fade-in 150ms ease-out both;
 }
@@ -303,11 +253,16 @@
   animation: focus-from-next 180ms ease-out both;
 }
 
+.animate-wire-flow {
+  animation: wire-flow 1.4s linear infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-focus-overlay,
   .animate-focus-enter,
   .animate-focus-from-prev,
-  .animate-focus-from-next {
+  .animate-focus-from-next,
+  .animate-wire-flow {
     animation: none;
   }
 }
@@ -320,4 +275,9 @@
 
 .no-scrollbar::-webkit-scrollbar {
   display: none;
+}
+
+/* モバイル長押し時の OS 標準コールアウト抑止 */
+.touch-callout-none {
+  -webkit-touch-callout: none;
 }
