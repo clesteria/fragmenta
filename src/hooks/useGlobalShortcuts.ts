@@ -46,7 +46,39 @@ export function shouldHandleGlobalShortcut(
 }
 
 /**
- * 閲覧・一覧画面向けのグローバルワンキーショートカット（n / / / b / ?）を管理するフック。
+ * 押下されたキーに対応するグローバルショートカットを実行する。
+ * 処理した場合は true を返す。
+ */
+export function dispatchGlobalShortcut(
+  key: string,
+  handlers: GlobalShortcutHandlers,
+  isReadOnly: boolean,
+): boolean {
+  switch (key) {
+    case 'n':
+      if (isReadOnly) return false
+      handlers.onCreateNote()
+      return true
+    case 's':
+      if (isReadOnly) return false
+      handlers.onEnterSelectionMode()
+      return true
+    case '/':
+      handlers.onFocusSearch()
+      return true
+    case 'b':
+      handlers.onToggleSidebar()
+      return true
+    case '?':
+      handlers.onOpenHelp()
+      return true
+    default:
+      return false
+  }
+}
+
+/**
+ * 閲覧・一覧画面向けのグローバルワンキーショートカット（n / s / / / b / ?）を管理するフック。
  */
 export function useGlobalShortcuts({
   handlers,
@@ -64,31 +96,8 @@ export function useGlobalShortcuts({
         defaultModalStack.size() > 0 || hasOpenDismissableLayer()
       if (!shouldHandleGlobalShortcut(e, hasOverlayOpen)) return
 
-      switch (e.key) {
-        case 'n':
-          if (isReadOnly) return
-          e.preventDefault()
-          handlersRef.current.onCreateNote()
-          break
-        case 's':
-          if (isReadOnly) return
-          e.preventDefault()
-          handlersRef.current.onEnterSelectionMode()
-          break
-        case '/':
-          e.preventDefault()
-          handlersRef.current.onFocusSearch()
-          break
-        case 'b':
-          e.preventDefault()
-          handlersRef.current.onToggleSidebar()
-          break
-        case '?':
-          e.preventDefault()
-          handlersRef.current.onOpenHelp()
-          break
-        default:
-          break
+      if (dispatchGlobalShortcut(e.key, handlersRef.current, isReadOnly)) {
+        e.preventDefault()
       }
     }
 

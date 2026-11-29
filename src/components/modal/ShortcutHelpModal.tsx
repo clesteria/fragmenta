@@ -33,6 +33,7 @@ export function ShortcutHelpModal({ onClose }: ShortcutHelpModalProps) {
       if (e.ctrlKey || e.metaKey || e.altKey) return
       if (MODIFIER_ONLY_KEYS.has(e.key)) return
 
+      e.preventDefault()
       e.stopPropagation()
       e.stopImmediatePropagation()
       onClose()
