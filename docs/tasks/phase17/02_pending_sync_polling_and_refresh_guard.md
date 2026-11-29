@@ -11,6 +11,7 @@
   - 抑止中のツールチップ等で、変更の保存または破棄が先に必要であることが分かるようにする。
 - **変更待ち中の軽量ポーリング復活とリモート更新検知**
   - `src/repositories/byosNoteRepository.ts` に、ローカルキャッシュ・スナップショット・`currentRevision`・`currentEtag` を一切変更せず、`remoteProvider.pull({ filePath, token, ifNoneMatch })` を用いてリモートに新しい更新があるか（`!pulled.notModified && pulled.revision !== this.currentRevision`）のみを判定する読み取り専用メソッドを追加する。
+  - 一度リモート更新を検知した後は、変更の保存・破棄が完了するまで 30 秒ごとにファイル全体を再ダウンロードし続けないよう、検知済みの ETag をメモリ上に保持して次回 `ifNoneMatch` に使うか、検知済みフラグが立っている間はチェックをスキップする制御を入れる。
   - `src/App.tsx` の定期ポーリング（`POLLING_INTERVAL_MS`）において、`hasPendingChanges` が `true` の間も上記のリモート更新チェックのみを実行する。
   - リモートがローカルより新しいことを検知した場合は、エラー（失敗）ではなく**警告**として通知する（Task 01 で整備する通知ベル／Toast 機構と連携し、同一の警告を 30 秒ごとに重複生成しない）。
   - 未同期変更の保存（競合解決含む）または破棄が完了した時点で、当該リモート更新警告は自動的に解消する。
