@@ -16,6 +16,7 @@ import {
   NotesLoadingSkeleton,
 } from './components/layout/LoadingStates'
 import { shouldShowNotesLoading } from './components/layout/loadingStateUtils'
+import { PendingSyncToast } from './components/layout/PendingSyncToast'
 import { Sidebar } from './components/layout/Sidebar'
 import { StatusToast } from './components/layout/StatusToast'
 import { TagManageBar } from './components/layout/TagManageBar'
@@ -932,7 +933,6 @@ export function App() {
           )
         }}
         isSyncing={isSyncing}
-        hasPendingChanges={hasPendingChanges}
         workspaces={workspaces}
         activeWorkspaceId={activeWorkspaceId}
         pendingWorkspaceIds={pendingWorkspaceIds}
@@ -963,7 +963,6 @@ export function App() {
         onOpenCreateModal={() => setModalState({ mode: 'create' })}
         onOpenSettings={() => setIsByosSettingsOpen(true)}
         onSyncNow={() => void handleSyncNow()}
-        onDiscardPendingChanges={() => setIsConfirmingDiscard(true)}
       />
 
       {/* 右メインエリア */}
@@ -1121,7 +1120,10 @@ export function App() {
           )}
         </div>
 
-        {!isReadOnly && isSelectionMode && selectedNoteIds.length > 0 && (
+        {!isReadOnly &&
+          !deleteUndo &&
+          isSelectionMode &&
+          selectedNoteIds.length > 0 && (
           <BulkActionBar
             selectedCount={selectedNoteIds.length}
             allSelectedPinned={areAllSelectedPinned}
@@ -1345,15 +1347,27 @@ export function App() {
         )}
       </Suspense>
 
-      {/* 削除操作の Undo トースト */}
+      {/* 下部アクション UI（優先度: UndoToast > BulkActionBar > PendingSyncToast） */}
       {!isReadOnly && deleteUndo && (
         <UndoToast
           label={deleteUndo.label}
-          liftAboveBulkBar={isSelectionMode && selectedNoteIds.length > 0}
           onUndo={() => void undoDelete()}
           onDismiss={dismissDeleteUndo}
         />
       )}
+
+      {isAuthenticated &&
+        hasPendingChanges &&
+        !(!isReadOnly && deleteUndo) &&
+        !(!isReadOnly && isSelectionMode && selectedNoteIds.length > 0) &&
+        !(!isReadOnly && isManagingTags && tagFacets.length > 0) && (
+          <PendingSyncToast
+            storageProviderLabel={providerMeta.label}
+            isSyncing={isSyncing}
+            onSave={() => void handleSyncNow()}
+            onDiscard={() => setIsConfirmingDiscard(true)}
+          />
+        )}
 
       {/* コピー完了等のフィードバックトースト */}
       {statusToast && <StatusToast message={statusToast} />}
