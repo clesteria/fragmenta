@@ -1259,6 +1259,11 @@ export function App() {
                 if (isReadOnly) return
                 setModalState({ mode: 'edit', noteId: note.id })
               }}
+              onCreateLinkedNote={
+                isReadOnly
+                  ? undefined
+                  : (note) => setModalState({ mode: 'create', parentNote: note })
+              }
               onCopyNote={(note) => {
                 void handleCopyNoteContent(note)
               }}

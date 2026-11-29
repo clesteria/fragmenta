@@ -25,6 +25,7 @@ interface NoteCardProps {
   note: Note
   onClick: (note: Note) => void
   onEdit?: (note: Note) => void
+  onCreateLinkedNote?: (note: Note) => void
   onCopy?: (note: Note) => void
   onTogglePin?: (note: Note) => void
   onStartSelection?: (note: Note) => void
@@ -56,6 +57,7 @@ export function NoteCard({
   note,
   onClick,
   onEdit,
+  onCreateLinkedNote,
   onCopy,
   onTogglePin,
   onStartSelection,
@@ -84,6 +86,7 @@ export function NoteCard({
     !isReadOnly &&
     !isSelectionMode &&
     (onEdit !== undefined ||
+      onCreateLinkedNote !== undefined ||
       onCopy !== undefined ||
       onTogglePin !== undefined ||
       onStartSelection !== undefined ||
@@ -326,6 +329,22 @@ export function NoteCard({
               }
             >
               <span>編集</span>
+            </MenuItem>
+          )}
+          {onCreateLinkedNote && (
+            <MenuItem
+              onClick={() => {
+                closeMenu()
+                onCreateLinkedNote(contextMenu.target)
+              }}
+              icon={
+                <Link2
+                  className="h-3.5 w-3.5 text-[var(--th-text-muted)]"
+                  aria-hidden="true"
+                />
+              }
+            >
+              <span>連結先作成</span>
             </MenuItem>
           )}
           {onCopy && (
