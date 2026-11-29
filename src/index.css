@@ -228,12 +228,32 @@
   }
 }
 
-@keyframes wire-flow {
+@keyframes bottom-sheet-up {
   from {
-    stroke-dashoffset: 28;
+    opacity: 0;
+    transform: translateY(100%);
   }
   to {
-    stroke-dashoffset: 0;
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes bus-flow-down {
+  from {
+    background-position: 0 0;
+  }
+  to {
+    background-position: 0 16px;
+  }
+}
+
+@keyframes bus-flow-up {
+  from {
+    background-position: 0 16px;
+  }
+  to {
+    background-position: 0 0;
   }
 }
 
@@ -253,8 +273,29 @@
   animation: focus-from-next 180ms ease-out both;
 }
 
-.animate-wire-flow {
-  animation: wire-flow 1.4s linear infinite;
+.animate-bottom-sheet-up {
+  animation: bottom-sheet-up 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* 垂直バス配線の流れ表現（上流→中央、中央→下流） */
+.bus-wire-vertical-down {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    var(--th-accent) 0 6px,
+    color-mix(in srgb, var(--th-accent) 28%, transparent) 6px 16px
+  );
+  background-size: 2px 16px;
+  animation: bus-flow-down 1s linear infinite;
+}
+
+.bus-wire-vertical-up {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    var(--th-accent) 0 6px,
+    color-mix(in srgb, var(--th-accent) 28%, transparent) 6px 16px
+  );
+  background-size: 2px 16px;
+  animation: bus-flow-up 1s linear infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -262,7 +303,9 @@
   .animate-focus-enter,
   .animate-focus-from-prev,
   .animate-focus-from-next,
-  .animate-wire-flow {
+  .animate-bottom-sheet-up,
+  .bus-wire-vertical-down,
+  .bus-wire-vertical-up {
     animation: none;
   }
 }

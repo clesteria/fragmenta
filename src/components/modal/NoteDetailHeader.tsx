@@ -1,39 +1,33 @@
 import { Check, Pin, RefreshCw, Trash2, X } from 'lucide-react'
-import type { NoteColor } from '../../types'
-import { NOTE_COLORS } from '../noteColors'
 import { IconButton } from '../ui/IconButton'
 
 interface NoteDetailHeaderProps {
   isCreateMode: boolean
   isPinned: boolean
-  color: NoteColor
   isSaving: boolean
   canSubmit: boolean
   onTogglePin: () => void
-  onColorChange: (color: NoteColor) => void
   onDelete: () => void
   onSubmit: () => void
   onClose: () => void
 }
 
 /**
- * 付箋詳細モーダルの上部ヘッダー（ピン留め・背景色・削除/保存/閉じる操作）。
+ * 付箋詳細モーダルの上部ヘッダー（ピン留め・削除/保存/閉じる操作）。
  */
 export function NoteDetailHeader({
   isCreateMode,
   isPinned,
-  color,
   isSaving,
   canSubmit,
   onTogglePin,
-  onColorChange,
   onDelete,
   onSubmit,
   onClose,
 }: NoteDetailHeaderProps) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-black/10 px-4 py-3 sm:px-5 dark:border-white/10">
-      <div className="flex flex-wrap items-center gap-2">
+    <div className="flex items-center justify-between gap-2 border-b border-black/10 px-4 py-3 sm:px-5 dark:border-white/10">
+      <div className="flex items-center gap-2">
         <button
           type="button"
           onClick={onTogglePin}
@@ -52,24 +46,9 @@ export function NoteDetailHeader({
           />
           <span>{isPinned ? 'ピン留め中' : 'ピン留め'}</span>
         </button>
-
-        {/* 背景色パレット */}
-        <div className="ml-1 flex items-center gap-1.5 sm:ml-2">
-          {NOTE_COLORS.map((c) => (
-            <button
-              key={c.id}
-              type="button"
-              onClick={() => onColorChange(c.id)}
-              title={c.label}
-              className={`h-5 w-5 rounded-full border transition-transform ${c.swatchClass} ${
-                color === c.id ? 'scale-110 ring-2 ring-[var(--th-accent)]' : ''
-              }`}
-            />
-          ))}
-        </div>
       </div>
 
-      <div className="flex items-center gap-2">
+      <div className="flex shrink-0 items-center gap-2">
         {isSaving && (
           <span className="inline-flex items-center gap-1 text-xs text-[var(--th-text-muted)]">
             <RefreshCw className="h-3 w-3 animate-spin" aria-hidden="true" />

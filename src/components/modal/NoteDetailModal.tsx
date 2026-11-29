@@ -16,7 +16,7 @@ import {
   type Tag,
   type UpdateNoteInput,
 } from '../../types'
-import { getNoteColorClass } from '../noteColors'
+import { NOTE_COLORS, getNoteColorClass } from '../noteColors'
 import { ModalOverlay } from '../ui/ModalOverlay'
 import { ConfirmDialog } from './ConfirmDialog'
 import { NoteBodyEditor } from './NoteBodyEditor'
@@ -624,11 +624,9 @@ export function NoteDetailModal({
           <NoteDetailHeader
             isCreateMode={isCreateMode}
             isPinned={isPinned}
-            color={color}
             isSaving={isSaving}
             canSubmit={canSubmit}
             onTogglePin={handleTogglePin}
-            onColorChange={handleColorChange}
             onDelete={handleDelete}
             onSubmit={isCreateMode ? handleCreateSubmit : handleSaveSubmit}
             onClose={attemptClose}
@@ -660,6 +658,30 @@ export function NoteDetailModal({
 
             {/* メタデータ設定領域 */}
             <div className="mt-5 space-y-4 border-t border-black/10 pt-4 dark:border-white/10">
+              {/* 付箋カラー選択 */}
+              <div className="flex items-center gap-2.5">
+                <span className="text-xs font-semibold text-[var(--th-text-muted)]">
+                  色
+                </span>
+                <div className="flex items-center gap-2">
+                  {NOTE_COLORS.map((c) => (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => handleColorChange(c.id)}
+                      title={c.label}
+                      aria-label={`付箋の色: ${c.label}`}
+                      aria-pressed={color === c.id}
+                      className={`h-5 w-5 rounded-full border transition-transform ${c.swatchClass} ${
+                        color === c.id
+                          ? 'scale-110 ring-2 ring-[var(--th-accent)]'
+                          : ''
+                      }`}
+                    />
+                  ))}
+                </div>
+              </div>
+
               <NoteTagEditor
                 tagInput={tagInput}
                 tagSuggestions={tagSuggestions}

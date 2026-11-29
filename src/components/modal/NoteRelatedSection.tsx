@@ -1,4 +1,4 @@
-import { Pin, Sparkles } from 'lucide-react'
+import { Pin } from 'lucide-react'
 import type { Note, RelatedNote } from '../../types'
 import { MarkdownRenderer } from '../MarkdownRenderer'
 import { getNoteColorClass } from '../noteColors'
@@ -9,28 +9,17 @@ interface NoteRelatedSectionProps {
 }
 
 /**
- * 付箋詳細モーダル枠外の「関連する付箋（2ホップ関連）」エリア。
+ * フォーカスビューの引き出しモーダル内に表示する「関連する付箋（2ホップ関連）」一覧。
  */
 export function NoteRelatedSection({
   relatedNotes,
   onSelectNote,
 }: NoteRelatedSectionProps) {
-  return (
-    <div className="w-full px-1 pt-1">
-      <div
-        className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-black/45 px-3 py-1 text-xs font-semibold text-white/90 backdrop-blur-xs"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <Sparkles
-          className="h-3.5 w-3.5 text-[var(--th-warning)]"
-          aria-hidden="true"
-        />
-        <span>関連する付箋（{relatedNotes.length}件）</span>
-      </div>
+  if (relatedNotes.length === 0) return null
 
-      {relatedNotes.length > 0 && (
-        <div className="max-h-[38vh] overflow-y-auto pt-1 pr-1 pb-1">
-          <div className="grid grid-cols-1 items-start gap-2.5 sm:grid-cols-2">
+  return (
+    <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pt-1 pr-1 pb-1 sm:max-h-[60vh]">
+      <div className="grid grid-cols-1 items-start gap-2.5 sm:grid-cols-2">
             {relatedNotes.map(({ note: rel, sharedTags }) => {
               const sharedIdSet = new Set(sharedTags.map((t) => t.id))
               return (
@@ -58,10 +47,10 @@ export function NoteRelatedSection({
                       {rel.tags.map((t) => (
                         <span
                           key={t.id}
-                          className={`rounded-full border px-2 py-0.5 text-[11px] font-medium ${
+                          className={`rounded-full border px-2 py-0.5 text-[11px] ${
                             sharedIdSet.has(t.id)
-                              ? 'border-[var(--th-accent)]/30 bg-[var(--th-accent-soft)] text-[var(--th-accent-text)]'
-                              : 'border-[var(--th-border)] bg-[var(--th-subbar)] text-[var(--th-text)]'
+                              ? 'border-[var(--th-border)] bg-[var(--th-subbar)] font-medium text-[var(--th-text)]'
+                              : 'border-dashed border-[var(--th-border)] bg-transparent font-normal text-[var(--th-text-muted)]'
                           }`}
                         >
                           {t.name}
@@ -78,9 +67,7 @@ export function NoteRelatedSection({
                 </button>
               )
             })}
-          </div>
-        </div>
-      )}
+      </div>
     </div>
   )
 }
