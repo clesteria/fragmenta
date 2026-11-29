@@ -183,10 +183,12 @@ export function Sidebar({
       <aside
         className={`${
           isMobileOpen
-            ? 'fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] shadow-2xl'
+            ? 'fixed inset-y-0 left-0 z-50 flex w-[calc(100vw-3.5rem)] min-w-72 max-w-[min(24rem,85vw)] shadow-2xl'
             : 'hidden'
         } ${
-          isCollapsed ? 'md:hidden' : 'md:static md:flex md:w-68 md:shadow-none'
+          isCollapsed
+            ? 'md:hidden'
+            : 'md:static md:flex md:w-68 md:min-w-0 md:max-w-none md:shadow-none'
         } h-full shrink-0 flex-col border-r border-[var(--th-border)] bg-[var(--th-sidebar)] transition-all duration-200`}
       >
         {/* ヘッダー（ワークスペース選択） */}
