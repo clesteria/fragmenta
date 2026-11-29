@@ -100,7 +100,7 @@ UI コンポーネントから独立した純粋関数群として実装し、�
 - **一覧用ヘッド・連結群構築（`buildNoteChains` / `splitAndSortNoteChains`）**:
   1. 表示対象 `notes` 内で、他のどの付箋の `next_note_ids` からも参照されていない付箋を「ヘッド（先頭）」とみなす（フィルタにより親が除外された場合は、残った子付箋がヘッドとなる）。
   2. 各ヘッドから BFS で到達可能な子孫付箋を収集し、`NoteChain`（`[head, ...descendants]`）を構築する（訪問済み `Set` により無限ループを防止）。
-  3. ピン留めグループ・通常グループに分割し、各グループ独立で `updated_at` / `created_at` / `custom` でソートする。
+  3. ピン留めグループ・通常グループに分割し、各グループ独立で `updated_at_desc` / `updated_at_asc` / `created_at_desc` / `created_at_asc` / `custom` でソートする。
 - **循環参照防止バリデーション（`getExcludedNextNoteIds`, `wouldCreateCycle`）**:
   - 付箋 $X$ の連結先を選択・更新する際、$X$ 自身および $X$ から `next_note_ids` を逆向き（上流）に BFS で辿って到達可能なすべての先祖付箋を除外・拒否する。
 - **中間付箋削除時の繋ぎ直し（`relinkNotesOnDelete` / `deleteNotesAndCleanLinks`）**:
