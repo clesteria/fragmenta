@@ -199,7 +199,7 @@ export function NoteChainFocusModal({
             e.stopPropagation()
             onClose()
           }}
-          className="pointer-events-auto rounded-full bg-[var(--th-surface)]/90 p-2 shadow-md hover:bg-[var(--th-surface)]"
+          className="pointer-events-auto rounded-full bg-[var(--th-surface)]/90 p-2 shadow-md hover:bg-[var(--th-surface-hover)]"
         />
       </div>
 

@@ -37,7 +37,7 @@ export function IconButton({
         ? isPrimaryActive
           ? 'bg-[var(--th-accent)] text-[var(--th-on-accent)] shadow-xs hover:bg-[var(--th-accent-hover)]'
           : 'cursor-not-allowed bg-black/6 text-[var(--th-text-subtle)] dark:bg-white/6'
-        : 'text-[var(--th-text-muted)] hover:bg-black/6 hover:text-[var(--th-text)] disabled:opacity-45 dark:hover:bg-[var(--th-surface)]/10'
+        : 'text-[var(--th-text-muted)] hover:bg-[var(--th-surface-hover)] hover:text-[var(--th-text)] disabled:opacity-45'
 
   return (
     <button
