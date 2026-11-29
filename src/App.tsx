@@ -1356,15 +1356,7 @@ export function App() {
       )}
 
       {/* コピー完了等のフィードバックトースト */}
-      {statusToast && (
-        <StatusToast
-          message={statusToast}
-          liftAboveBulkBar={
-            (isSelectionMode && selectedNoteIds.length > 0) ||
-            Boolean(!isReadOnly && deleteUndo)
-          }
-        />
-      )}
+      {statusToast && <StatusToast message={statusToast} />}
 
       {/* コンテキストメニューからの単体付箋削除確認ダイアログ */}
       {!isReadOnly && pendingDeleteNote && (

@@ -118,7 +118,7 @@ export function BulkActionBar({
 
   return (
     <>
-      <div className="fixed bottom-4 left-1/2 z-40 flex w-max max-w-[calc(100vw-1.5rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-1.5 rounded-2xl border border-[var(--th-accent)]/70 bg-[var(--th-dock-bg)] px-3 py-2 text-[var(--th-dock-text)] shadow-2xl ring-1 ring-black/15 backdrop-blur-md sm:gap-2 sm:px-3.5 dark:ring-white/10">
+      <div className="fixed bottom-4 left-1/2 z-40 flex w-max max-w-[calc(100vw-1.5rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-2 rounded-2xl border border-[var(--th-accent)]/70 bg-[var(--th-dock-bg)] px-4 py-2.5 text-sm text-[var(--th-dock-text)] shadow-2xl ring-1 ring-black/15 backdrop-blur-md sm:gap-2.5 sm:px-4.5 dark:ring-white/10">
         {/* ポップオーバー */}
         {activePopover === 'addTag' && (
           <div className="absolute bottom-full left-1/2 mb-2 w-72 -translate-x-1/2 rounded-xl border border-[var(--th-border)] bg-[var(--th-surface)] p-3 shadow-2xl">
@@ -249,24 +249,24 @@ export function BulkActionBar({
           </div>
         )}
 
-        <span className="shrink-0 rounded-full bg-[var(--th-accent)] px-2.5 py-0.5 text-xs font-semibold text-[var(--th-on-accent)]">
+        <span className="shrink-0 rounded-full bg-[var(--th-accent)] px-3 py-1 text-[13px] font-semibold text-[var(--th-on-accent)]">
           {selectedCount}件選択
         </span>
 
-        <div className="hidden h-4 w-px bg-[var(--th-surface)]/15 sm:block" />
+        <div className="hidden h-5 w-px bg-[var(--th-surface)]/15 sm:block" />
 
-        <div className="flex flex-wrap items-center justify-center gap-1">
+        <div className="flex flex-wrap items-center justify-center gap-1.5">
           <button
             type="button"
             disabled={isSubmitting}
             onClick={() => togglePopover('addTag')}
-            className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium transition-colors sm:px-2.5 sm:py-1.5 ${
+            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[13px] font-medium transition-colors sm:px-3 ${
               activePopover === 'addTag'
                 ? 'bg-[var(--th-accent)] text-[var(--th-on-accent)]'
                 : 'text-[var(--th-dock-text)] hover:bg-[var(--th-surface)]/10 hover:text-white'
             }`}
           >
-            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+            <Plus className="h-4 w-4" aria-hidden="true" />
             <span>タグを追加</span>
           </button>
 
@@ -274,13 +274,13 @@ export function BulkActionBar({
             type="button"
             disabled={isSubmitting}
             onClick={() => togglePopover('removeTag')}
-            className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium transition-colors sm:px-2.5 sm:py-1.5 ${
+            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[13px] font-medium transition-colors sm:px-3 ${
               activePopover === 'removeTag'
                 ? 'bg-[var(--th-accent)] text-[var(--th-on-accent)]'
                 : 'text-[var(--th-dock-text)] hover:bg-[var(--th-surface)]/10 hover:text-white'
             }`}
           >
-            <TagIcon className="h-3.5 w-3.5" aria-hidden="true" />
+            <TagIcon className="h-4 w-4" aria-hidden="true" />
             <span>タグを解除</span>
           </button>
 
@@ -288,16 +288,16 @@ export function BulkActionBar({
             type="button"
             disabled={isSubmitting}
             onClick={() => void handleTogglePinned()}
-            className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-[var(--th-warning)] transition-colors hover:bg-[var(--th-surface)]/10 sm:px-2.5 sm:py-1.5"
+            className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[13px] font-medium text-[var(--th-warning)] transition-colors hover:bg-[var(--th-surface)]/10 sm:px-3"
           >
             {allSelectedPinned ? (
               <>
-                <PinOff className="h-3.5 w-3.5" aria-hidden="true" />
+                <PinOff className="h-4 w-4" aria-hidden="true" />
                 <span>ピン解除</span>
               </>
             ) : (
               <>
-                <Pin className="h-3.5 w-3.5" aria-hidden="true" />
+                <Pin className="h-4 w-4" aria-hidden="true" />
                 <span>ピン留め</span>
               </>
             )}
@@ -307,13 +307,13 @@ export function BulkActionBar({
             type="button"
             disabled={isSubmitting}
             onClick={() => togglePopover('color')}
-            className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium transition-colors sm:px-2.5 sm:py-1.5 ${
+            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[13px] font-medium transition-colors sm:px-3 ${
               activePopover === 'color'
                 ? 'bg-[var(--th-accent)] text-[var(--th-on-accent)]'
                 : 'text-[var(--th-dock-text)] hover:bg-[var(--th-surface)]/10 hover:text-white'
             }`}
           >
-            <Palette className="h-3.5 w-3.5" aria-hidden="true" />
+            <Palette className="h-4 w-4" aria-hidden="true" />
             <span>色を変更</span>
           </button>
 
@@ -324,9 +324,9 @@ export function BulkActionBar({
               setActivePopover(null)
               setIsConfirmingDelete(true)
             }}
-            className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-[var(--th-danger)] transition-colors hover:bg-[var(--th-danger)]/20 sm:px-2.5 sm:py-1.5"
+            className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[13px] font-medium text-[var(--th-danger)] transition-colors hover:bg-[var(--th-danger)]/20 sm:px-3"
           >
-            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+            <Trash2 className="h-4 w-4" aria-hidden="true" />
             <span>一括削除</span>
           </button>
         </div>
