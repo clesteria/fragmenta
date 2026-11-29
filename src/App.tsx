@@ -7,7 +7,7 @@ import {
   useRef,
   useState,
 } from 'react'
-import { AlertTriangle, LayoutGrid, Rows3, X } from 'lucide-react'
+import { AlertTriangle, LayoutGrid, Plus, Rows3 } from 'lucide-react'
 import { createRemoteStorageProvider, getByosSnapshotKey } from './byos'
 import { BulkActionBar } from './components/layout/BulkActionBar'
 import { FilterBreadcrumbBar } from './components/layout/FilterBreadcrumbBar'
@@ -71,6 +71,7 @@ const ShortcutHelpModal = lazy(() =>
 )
 import {
   buildWorkspaceJsonExport,
+  collectLinkedNoteIds,
   createRepositoryZipBlob,
   sortChainsBy,
   toExportedNotes,
@@ -82,6 +83,7 @@ import {
   useByosAuth,
   useGlobalShortcuts,
   useNotes,
+  useNotifications,
   useTheme,
   useWorkspaces,
 } from './hooks'
@@ -133,6 +135,16 @@ function isNoteSortBy(value: unknown): value is NoteSortBy {
   )
 }
 
+function loadBundleChainsPref(): boolean {
+  try {
+    const raw = localStorage.getItem('fragmenta_bundle_chains_v1')
+    if (raw === 'false') return false
+    return true
+  } catch {
+    return true
+  }
+}
+
 function loadSortPrefs(scopeKey: string): SortPrefs {
   try {
     const raw = localStorage.getItem(`fragmenta_sort_prefs_${scopeKey}_v1`)
@@ -150,9 +162,21 @@ function loadSortPrefs(scopeKey: string): SortPrefs {
 export function App() {
   const snapshotStore = useMemo(() => new IndexedDbSnapshotStore(), [])
   const imageStore = useMemo(() => new IndexedDbImageStore(), [])
-  const [dismissedError, setDismissedError] = useState<string | null>(null)
   const [isByosSettingsOpen, setIsByosSettingsOpen] = useState(false)
   const [modalState, setModalState] = useState<ModalState>(null)
+  const {
+    toasts,
+    notifications,
+    showToast,
+    dismissToastById,
+    pushPersistentNotification,
+    dismissNotificationById,
+    clearNotificationByKey,
+    clearAllNotifications,
+  } = useNotifications()
+  const dismissedNotificationMessagesRef = useRef<Record<string, string | null>>(
+    {},
+  )
 
   const handleRequireSettings = useCallback(() => {
     setIsByosSettingsOpen(true)
@@ -311,6 +335,22 @@ export function App() {
     setSortPrefs(loadSortPrefs(sortScopeKey))
   }, [sortScopeKey])
 
+  const [bundleChains, setBundleChains] = useState<boolean>(() =>
+    loadBundleChainsPref(),
+  )
+
+  const toggleBundleChains = useCallback(() => {
+    setBundleChains((prev) => {
+      const next = !prev
+      try {
+        localStorage.setItem('fragmenta_bundle_chains_v1', String(next))
+      } catch {
+        // ignore
+      }
+      return next
+    })
+  }, [])
+
   const updateSortPrefs = (patch: Partial<SortPrefs>) => {
     setSortPrefs((prev) => {
       const next = { ...prev, ...patch }
@@ -388,6 +428,7 @@ export function App() {
     deleteDeck,
     moveDeckOrder,
     syncFromRemote,
+    checkRemoteUpdate,
     discardPendingChanges,
     pushPendingChanges,
     commitCreateNote,
@@ -408,6 +449,7 @@ export function App() {
   } = useNotes(repository, {
     pinnedSortBy: isReadOnly ? 'custom' : sortPrefs.pinned,
     normalSortBy: isReadOnly ? 'custom' : sortPrefs.normal,
+    bundleChains,
   })
 
   const [syncConflict, setSyncConflict] = useState<{
@@ -552,6 +594,9 @@ export function App() {
     handlers: {
       onCreateNote: () => setModalState({ mode: 'create' }),
       onEnterSelectionMode: enterSelectionMode,
+      onToggleBundleChains: toggleBundleChains,
+      onToggleLayoutMode: () =>
+        handleToggleLayoutMode(layoutMode === 'masonry' ? 'single' : 'masonry'),
       onFocusSearch: () => topActionBarRef.current?.focusSearch(),
       onToggleSidebar: () => {
         if (window.matchMedia('(min-width: 768px)').matches) {
@@ -572,16 +617,49 @@ export function App() {
     lightboxImageId !== null ||
     pendingRemoteMigration !== null
 
-  // BYOS モード有効時の軽量定期ポーリング（If-None-Match、未同期変更・オフライン・モーダル表示時はスキップ）
+  // BYOS モード有効時の軽量定期ポーリング（変更待ち時は読み取り専用チェックのみ実行）
   useEffect(() => {
-    if (!isByos || hasPendingChanges || isAnyModalOpen) return
+    if (!isByos || isAnyModalOpen) return
     const timer = window.setInterval(() => {
       if (document.visibilityState !== 'visible') return
       if (typeof navigator !== 'undefined' && !navigator.onLine) return
+      if (hasPendingChanges) {
+        void checkRemoteUpdate().then((hasUpdate) => {
+          if (!hasUpdate) return
+          if (
+            dismissedNotificationMessagesRef.current['remote-update'] !== null &&
+            dismissedNotificationMessagesRef.current['remote-update'] !== undefined
+          ) {
+            return
+          }
+          pushPersistentNotification({
+            key: 'remote-update',
+            message:
+              'リモートに新しい更新があります。現在のローカル変更を保存または破棄してから最新状態を確認してください。',
+            variant: 'warning',
+          })
+        })
+        return
+      }
       void syncFromRemote(false, { silent: true })
     }, POLLING_INTERVAL_MS)
     return () => window.clearInterval(timer)
-  }, [isByos, hasPendingChanges, isAnyModalOpen, syncFromRemote])
+  }, [
+    isByos,
+    hasPendingChanges,
+    isAnyModalOpen,
+    syncFromRemote,
+    checkRemoteUpdate,
+    pushPersistentNotification,
+  ])
+
+  // 未同期変更が解消されたらリモート更新警告を自動で取り除く
+  useEffect(() => {
+    if (!isByos || !hasPendingChanges) {
+      dismissedNotificationMessagesRef.current['remote-update'] = null
+      clearNotificationByKey('remote-update')
+    }
+  }, [isByos, hasPendingChanges, clearNotificationByKey])
 
   // 未同期変更がある状態でページを離脱しようとした場合の警告
   useEffect(() => {
@@ -861,6 +939,11 @@ export function App() {
   const isFocusModalOpen =
     !isReadOnly && modalState?.mode === 'focus' && activeFocusNote !== null
 
+  const linkedNoteIds = useMemo(
+    () => (bundleChains ? undefined : collectLinkedNoteIds(notes)),
+    [bundleChains, notes],
+  )
+
   const visibleNoteIds = useMemo(() => chains.map((c) => c[0].id), [chains])
   const selectedNoteIdSet = useMemo(
     () => new Set(selectedNoteIds),
@@ -900,50 +983,79 @@ export function App() {
     setSelectedNoteIds([])
   }
 
-  const [statusToast, setStatusToast] = useState<string | null>(null)
-  const statusToastTimerRef = useRef<number | null>(null)
-
-  useEffect(() => {
-    return () => {
-      if (statusToastTimerRef.current !== null) {
-        window.clearTimeout(statusToastTimerRef.current)
-      }
-    }
-  }, [])
-
-  const showStatusToast = useCallback((message: string) => {
-    if (statusToastTimerRef.current !== null) {
-      window.clearTimeout(statusToastTimerRef.current)
-    }
-    setStatusToast(message)
-    statusToastTimerRef.current = window.setTimeout(() => {
-      statusToastTimerRef.current = null
-      setStatusToast(null)
-    }, 2200)
-  }, [])
-
   const handleCopyNoteContent = useCallback(
     async (target: Note) => {
       if (!target.content) return
       try {
         await navigator.clipboard.writeText(target.content)
-        showStatusToast('本文をコピーしました')
+        showToast('本文をコピーしました', 'success')
       } catch {
-        showStatusToast('コピーに失敗しました')
+        showToast('コピーに失敗しました', 'error')
       }
     },
-    [showStatusToast],
+    [showToast],
   )
 
-  const displayError = authError ?? workspaceError ?? error
-  const visibleError =
-    displayError && displayError !== dismissedError ? displayError : null
-
   useEffect(() => {
-    if (!displayError) {
-      setDismissedError(null)
+    const syncSourceNotification = (key: string, message: string | null) => {
+      if (!message) {
+        dismissedNotificationMessagesRef.current[key] = null
+        clearNotificationByKey(key)
+        return
+      }
+      if (dismissedNotificationMessagesRef.current[key] === message) {
+        return
+      }
+      pushPersistentNotification({
+        key,
+        message,
+        variant: 'error',
+      })
     }
-  }, [displayError])
+
+    syncSourceNotification('auth', authError)
+    syncSourceNotification('workspace', workspaceError)
+    syncSourceNotification('sync', error)
+  }, [
+    authError,
+    workspaceError,
+    error,
+    clearNotificationByKey,
+    pushPersistentNotification,
+  ])
+
+  const handleDismissNotification = useCallback(
+    (id: string) => {
+      const target = notifications.find((item) => item.id === id)
+      if (target) {
+        dismissedNotificationMessagesRef.current[target.key] = target.message
+        if (target.key === 'auth') {
+          setAuthError(null)
+        }
+      }
+      dismissNotificationById(id)
+    },
+    [dismissNotificationById, notifications, setAuthError],
+  )
+
+  const handleClearAllNotifications = useCallback(() => {
+    for (const item of notifications) {
+      dismissedNotificationMessagesRef.current[item.key] = item.message
+      if (item.key === 'auth') {
+        setAuthError(null)
+      }
+    }
+    clearAllNotifications()
+  }, [clearAllNotifications, notifications, setAuthError])
+
+  const showUndoToast = !isReadOnly && Boolean(deleteUndo)
+  const showPendingSyncToast =
+    isAuthenticated &&
+    hasPendingChanges &&
+    !showUndoToast &&
+    !(!isReadOnly && isSelectionMode && selectedNoteIds.length > 0) &&
+    !(!isReadOnly && isManagingTags && tagFacets.length > 0)
+  const hasBottomToast = showUndoToast || showPendingSyncToast
 
   return (
     <div className="flex h-dvh w-screen overflow-hidden bg-[var(--th-bg)] text-[var(--th-text)]">
@@ -1000,6 +1112,7 @@ export function App() {
           )
         }}
         isSyncing={isSyncing}
+        hasPendingChanges={hasPendingChanges}
         workspaces={workspaces}
         activeWorkspaceId={activeWorkspaceId}
         pendingWorkspaceIds={pendingWorkspaceIds}
@@ -1042,10 +1155,12 @@ export function App() {
           isSelectionMode={isSelectionMode}
           selectedCount={selectedNoteIds.length}
           visibleNotesCount={visibleNoteIds.length}
+          bundleChains={bundleChains}
+          onToggleBundleChains={toggleBundleChains}
+          notifications={notifications}
+          onDismissNotification={handleDismissNotification}
+          onClearAllNotifications={handleClearAllNotifications}
           onOpenMobileSidebar={() => setIsMobileSidebarOpen(true)}
-          onOpenCreateModal={
-            isReadOnly ? undefined : () => setModalState({ mode: 'create' })
-          }
           onEnterSelectionMode={enterSelectionMode}
           onSelectAllVisible={() => setSelectedNoteIds(visibleNoteIds)}
           onClearSelection={() => setSelectedNoteIds([])}
@@ -1111,23 +1226,6 @@ export function App() {
             </div>
           )}
 
-          {visibleError && (
-            <div className="mx-6 mt-4 flex items-start justify-between gap-3 rounded-xl border border-[var(--th-danger-border)] bg-[var(--th-danger-soft)] px-4 py-3 text-sm text-[var(--th-danger-text)]">
-              <span className="min-w-0 flex-1 break-words">{visibleError}</span>
-              <button
-                type="button"
-                onClick={() => {
-                  setAuthError(null)
-                  setDismissedError(visibleError)
-                }}
-                aria-label="エラー表示を閉じる"
-                className="shrink-0 rounded p-0.5 transition-colors hover:bg-black/10 dark:hover:bg-white/10"
-              >
-                <X className="h-4 w-4" aria-hidden="true" />
-              </button>
-            </div>
-          )}
-
           {shouldShowNotesLoading(
             isLoading,
             isSyncing,
@@ -1148,6 +1246,7 @@ export function App() {
               isReadOnly={isReadOnly}
               isSelectionMode={isSelectionMode}
               selectedNoteIds={selectedNoteIdSet}
+              linkedNoteIds={linkedNoteIds}
               onNoteClick={(note) => {
                 if (isReadOnly) return
                 if (isSelectionMode) {
@@ -1160,6 +1259,11 @@ export function App() {
                 if (isReadOnly) return
                 setModalState({ mode: 'edit', noteId: note.id })
               }}
+              onCreateLinkedNote={
+                isReadOnly
+                  ? undefined
+                  : (note) => setModalState({ mode: 'create', parentNote: note })
+              }
               onCopyNote={(note) => {
                 void handleCopyNoteContent(note)
               }}
@@ -1239,7 +1343,7 @@ export function App() {
             <div
               role="group"
               aria-label="表示レイアウト"
-              className="absolute right-6 bottom-6 z-30 hidden items-center rounded-lg border border-[var(--th-border)] bg-[var(--th-surface)]/95 p-0.5 shadow-md backdrop-blur-sm sm:inline-flex"
+              className="absolute right-6 bottom-6 z-30 hidden items-center rounded-lg border border-[var(--th-border)] bg-[var(--th-surface)]/95 p-0.5 shadow-md backdrop-blur-sm md:inline-flex"
             >
               <button
                 type="button"
@@ -1270,6 +1374,23 @@ export function App() {
                 <Rows3 className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
             </div>
+          )}
+
+        {!isReadOnly &&
+          !isMobileSidebarOpen &&
+          !isSelectionMode &&
+          !isManagingTags && (
+            <button
+              type="button"
+              onClick={() => setModalState({ mode: 'create' })}
+              title="付箋作成"
+              aria-label="付箋作成"
+              className={`absolute right-6 z-30 flex h-12 w-12 items-center justify-center rounded-full bg-[var(--th-accent)] text-[var(--th-on-accent)] shadow-lg transition-[bottom,background-color,transform] duration-200 hover:bg-[var(--th-accent-hover)] active:scale-95 md:hidden ${
+                hasBottomToast ? 'bottom-20' : 'bottom-6'
+              }`}
+            >
+              <Plus className="h-5 w-5" aria-hidden="true" />
+            </button>
           )}
       </main>
 
@@ -1423,7 +1544,7 @@ export function App() {
       </Suspense>
 
       {/* 下部アクション UI（優先度: UndoToast > BulkActionBar > PendingSyncToast） */}
-      {!isReadOnly && deleteUndo && (
+      {showUndoToast && deleteUndo && (
         <UndoToast
           label={deleteUndo.label}
           onUndo={() => void undoDelete()}
@@ -1431,21 +1552,17 @@ export function App() {
         />
       )}
 
-      {isAuthenticated &&
-        hasPendingChanges &&
-        !(!isReadOnly && deleteUndo) &&
-        !(!isReadOnly && isSelectionMode && selectedNoteIds.length > 0) &&
-        !(!isReadOnly && isManagingTags && tagFacets.length > 0) && (
-          <PendingSyncToast
-            storageProviderLabel={providerMeta.label}
-            isSyncing={isSyncing}
-            onSave={() => void handleSyncNow()}
-            onDiscard={() => setIsConfirmingDiscard(true)}
-          />
-        )}
+      {showPendingSyncToast && (
+        <PendingSyncToast
+          storageProviderLabel={providerMeta.label}
+          isSyncing={isSyncing}
+          onSave={() => void handleSyncNow()}
+          onDiscard={() => setIsConfirmingDiscard(true)}
+        />
+      )}
 
-      {/* コピー完了等のフィードバックトースト */}
-      {statusToast && <StatusToast message={statusToast} />}
+      {/* 操作完了・警告・エラーのトースト */}
+      <StatusToast toasts={toasts} onDismiss={dismissToastById} />
 
       {/* コンテキストメニューからの単体付箋削除確認ダイアログ */}
       {!isReadOnly && pendingDeleteNote && (

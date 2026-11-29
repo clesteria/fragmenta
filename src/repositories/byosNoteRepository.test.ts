@@ -853,4 +853,54 @@ describe('ByosNoteRepository (ローカル蓄積＋まとめ同期)', () => {
     expect(discarded.hasPendingChanges).toBe(false)
     expect(await repo.getDecks()).toEqual([])
   })
+
+  it('checkRemoteUpdate はローカル状態を変更せずリモート更新のみ検知し、保存・破棄まで再ダウンロードを抑止する', async () => {
+    const store = new InMemorySnapshotStore()
+    const imageStore = new InMemoryImageStore()
+    const remote = new MockRemoteStorageProvider(sampleExported, 'rev-1')
+    const repo = new ByosNoteRepository({
+      snapshotKey: 'check-remote-update-test',
+      snapshotStore: store,
+      remoteProvider: remote,
+      getToken: async () => 'token-1',
+      workspaceId: 'ws-1',
+      imageStore,
+    })
+
+    await repo.syncFromRemote(true)
+    await repo.createNote({ content: 'ローカル未同期メモ' })
+    expect(repo.hasPendingChanges()).toBe(true)
+    expect(repo.getRevision()).toBe('rev-1')
+
+    const pullCountBeforeCheck = remote.pullCount
+    // リモート未更新なら false
+    expect(await repo.checkRemoteUpdate()).toBe(false)
+    expect(remote.lastIfNoneMatch).toBe('rev-1')
+    expect(remote.pullCount).toBe(pullCountBeforeCheck + 1)
+
+    // リモートが更新されると true を返すが、ローカルの未同期状態・revision・ノート内容は維持される
+    remote.revision = 'rev-2'
+    remote.etag = 'rev-2'
+    expect(await repo.checkRemoteUpdate()).toBe(true)
+    expect(remote.pullCount).toBe(pullCountBeforeCheck + 2)
+    expect(repo.getRevision()).toBe('rev-1')
+    expect(repo.hasPendingChanges()).toBe(true)
+    const snapshot = await store.load('check-remote-update-test')
+    expect(snapshot?.revision).toBe('rev-1')
+    expect(snapshot?.hasPendingChanges).toBe(true)
+    expect(
+      snapshot?.notes.some((n) => n.content === 'ローカル未同期メモ'),
+    ).toBe(true)
+
+    // 2回目以降のチェックでは再ダウンロードを行わず true を返す
+    expect(await repo.checkRemoteUpdate()).toBe(true)
+    expect(remote.pullCount).toBe(pullCountBeforeCheck + 2)
+
+    // 変更破棄後は検知状態がリセットされ、最新リビジョンに対して false に戻る
+    await repo.discardPendingChanges()
+    expect(repo.hasPendingChanges()).toBe(false)
+    expect(repo.getRevision()).toBe('rev-2')
+    expect(await repo.checkRemoteUpdate()).toBe(false)
+    expect(remote.lastIfNoneMatch).toBe('rev-2')
+  })
 })

@@ -138,6 +138,13 @@ export class ByosNoteRepository implements NoteRepository {
   private currentRevision: string | null = null
   private currentEtag: string | null = null
   private pendingChanges = false
+  private detectedRemoteEtag: string | null = null
+  private hasDetectedRemoteUpdate = false
+
+  private resetRemoteUpdateDetection(): void {
+    this.detectedRemoteEtag = null
+    this.hasDetectedRemoteUpdate = false
+  }
 
   constructor(options: ByosNoteRepositoryOptions) {
     this.snapshotKey = options.snapshotKey
@@ -209,6 +216,35 @@ export class ByosNoteRepository implements NoteRepository {
     return this.pullAndOverwriteSnapshot(true)
   }
 
+  /**
+   * ローカルのキャッシュ・スナップショット・currentRevision・currentEtag を一切変更せず、
+   * リモートに新しい更新があるかのみを読み取り専用で確認する。
+   * 一度検知した後は、変更の保存または破棄まで再ダウンロードを抑止する。
+   */
+  async checkRemoteUpdate(): Promise<boolean> {
+    if (this.hasDetectedRemoteUpdate) {
+      return true
+    }
+
+    const token = await this.getToken()
+    const pulled = await this.remoteProvider.pull({
+      filePath: this.filePath,
+      token,
+      ifNoneMatch: this.detectedRemoteEtag ?? this.currentEtag,
+    })
+
+    if (pulled.notModified) {
+      return false
+    }
+
+    this.detectedRemoteEtag = pulled.etag
+    const hasUpdate = pulled.revision !== this.currentRevision
+    if (hasUpdate) {
+      this.hasDetectedRemoteUpdate = true
+    }
+    return hasUpdate
+  }
+
   private async pullAndOverwriteSnapshot(force: boolean): Promise<SyncResult> {
     const token = await this.getToken()
     const pulled = await this.remoteProvider.pull({
@@ -239,6 +275,7 @@ export class ByosNoteRepository implements NoteRepository {
     this.currentRevision = pulled.revision
     this.currentEtag = pulled.etag
     this.pendingChanges = false
+    this.resetRemoteUpdateDetection()
 
     await this.snapshotStore.save(this.snapshotKey, {
       notes: pulled.notes,
@@ -503,6 +540,7 @@ export class ByosNoteRepository implements NoteRepository {
       this.currentRevision = pushed.revision
       this.currentEtag = pushed.etag
       this.pendingChanges = false
+      this.resetRemoteUpdateDetection()
 
       await this.snapshotStore.save(this.snapshotKey, {
         notes: record.notes,
@@ -549,6 +587,7 @@ export class ByosNoteRepository implements NoteRepository {
     this.currentRevision = remoteRevision
     this.currentEtag = remoteRevision
     this.pendingChanges = false
+    this.resetRemoteUpdateDetection()
     await this.snapshotStore.save(this.snapshotKey, {
       notes: exported,
       syncedImageIds: collectReferencedImageIds(exported),

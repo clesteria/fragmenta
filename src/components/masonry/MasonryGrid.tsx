@@ -16,6 +16,7 @@ interface MasonryGridProps {
   onOpenSortModal: (group: 'pinned' | 'normal') => void
   onNoteClick: (note: Note) => void
   onEditNote?: (note: Note) => void
+  onCreateLinkedNote?: (note: Note) => void
   onCopyNote?: (note: Note) => void
   onTogglePinNote?: (note: Note) => void
   onStartSelectionNote?: (note: Note) => void
@@ -26,6 +27,7 @@ interface MasonryGridProps {
   isReadOnly?: boolean
   isSelectionMode?: boolean
   selectedNoteIds?: Set<string>
+  linkedNoteIds?: ReadonlySet<string>
 }
 
 const SORT_OPTIONS: Array<{ value: NoteSortBy; label: string }> = [
@@ -134,6 +136,7 @@ export function MasonryGrid({
   onOpenSortModal,
   onNoteClick,
   onEditNote,
+  onCreateLinkedNote,
   onCopyNote,
   onTogglePinNote,
   onStartSelectionNote,
@@ -144,6 +147,7 @@ export function MasonryGrid({
   isReadOnly = false,
   isSelectionMode = false,
   selectedNoteIds,
+  linkedNoteIds,
 }: MasonryGridProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const itemRefs = useRef<Map<string, HTMLDivElement>>(new Map())
@@ -271,6 +275,7 @@ export function MasonryGrid({
                     chain={chain}
                     onNoteClick={onNoteClick}
                     onEditNote={onEditNote}
+                    onCreateLinkedNote={onCreateLinkedNote}
                     onCopyNote={onCopyNote}
                     onTogglePinNote={onTogglePinNote}
                     onStartSelectionNote={onStartSelectionNote}
@@ -281,6 +286,7 @@ export function MasonryGrid({
                     isReadOnly={isReadOnly}
                     isSelectionMode={isSelectionMode}
                     isSelected={selectedNoteIds?.has(id) ?? false}
+                    linkedNoteIds={linkedNoteIds}
                   />
                 </div>
               )

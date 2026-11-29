@@ -48,7 +48,11 @@ const UNDO_TIMEOUT_MS = 6000
  */
 export function useNotes(
   repository: NoteRepository,
-  sortOptions?: { pinnedSortBy?: NoteSortBy; normalSortBy?: NoteSortBy },
+  sortOptions?: {
+    pinnedSortBy?: NoteSortBy
+    normalSortBy?: NoteSortBy
+    bundleChains?: boolean
+  },
 ) {
   const [notes, setNotes] = useState<Note[]>([])
   const [tags, setTags] = useState<Tag[]>([])
@@ -243,6 +247,18 @@ export function useNotes(
     },
     [repository],
   )
+
+  const checkRemoteUpdate = useCallback(async (): Promise<boolean> => {
+    if (!(repository instanceof ByosNoteRepository)) return false
+    try {
+      return await repository.checkRemoteUpdate()
+    } catch (e) {
+      if (e instanceof RemoteAuthError) {
+        setError(e.message)
+      }
+      return false
+    }
+  }, [repository])
 
   const discardPendingChanges = useCallback(async () => {
     if (!(repository instanceof ByosNoteRepository)) return
@@ -788,6 +804,7 @@ export function useNotes(
     deleteDeck,
     moveDeckOrder,
     syncFromRemote,
+    checkRemoteUpdate,
     discardPendingChanges,
     pushPendingChanges,
     commitCreateNote,

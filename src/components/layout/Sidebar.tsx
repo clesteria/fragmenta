@@ -4,7 +4,6 @@ import {
   Plus,
   RefreshCw,
   Settings,
-  X,
 } from 'lucide-react'
 import type { StorageMode } from '../../byos'
 import type { RemoteProviderType } from '../../byos'
@@ -38,6 +37,7 @@ interface SidebarProps {
   onToggleManageTags: () => void
   onToggleManageTagName: (tagName: string) => void
   isSyncing: boolean
+  hasPendingChanges?: boolean
   workspaces: WorkspaceMeta[]
   activeWorkspaceId: string
   pendingWorkspaceIds?: string[]
@@ -92,6 +92,7 @@ export function Sidebar({
   onToggleManageTags,
   onToggleManageTagName,
   isSyncing,
+  hasPendingChanges = false,
   workspaces,
   activeWorkspaceId,
   pendingWorkspaceIds = [],
@@ -214,7 +215,7 @@ export function Sidebar({
               aria-label="メニューを閉じる"
               className="shrink-0 rounded-lg p-1.5 text-[var(--th-text-muted)] transition-colors hover:bg-black/6 hover:text-[var(--th-text)] md:hidden"
             >
-              <X className="h-4.5 w-4.5" aria-hidden="true" />
+              <PanelLeftClose className="h-4.5 w-4.5" aria-hidden="true" />
             </button>
           )}
         </div>
@@ -297,11 +298,19 @@ export function Sidebar({
                 {storageMode === 'remote' && (
                   <button
                     type="button"
-                    disabled={isSyncing}
+                    disabled={isSyncing || hasPendingChanges}
                     onClick={onSyncNow}
-                    title="最新の状態に更新"
-                    aria-label="最新の状態に更新"
-                    className="rounded p-1 transition-colors hover:bg-black/6 disabled:opacity-45 dark:hover:bg-[var(--th-surface)]/10"
+                    title={
+                      hasPendingChanges
+                        ? '未同期の変更を保存または破棄してから更新してください'
+                        : '最新の状態に更新'
+                    }
+                    aria-label={
+                      hasPendingChanges
+                        ? '未同期の変更を保存または破棄してから更新してください'
+                        : '最新の状態に更新'
+                    }
+                    className="rounded p-1 transition-colors hover:bg-black/6 disabled:cursor-not-allowed disabled:opacity-45 dark:hover:bg-[var(--th-surface)]/10"
                   >
                     <RefreshCw
                       className={`h-3.5 w-3.5 ${isSyncing ? 'animate-spin' : ''}`}

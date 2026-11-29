@@ -25,6 +25,7 @@ interface NoteCardProps {
   note: Note
   onClick: (note: Note) => void
   onEdit?: (note: Note) => void
+  onCreateLinkedNote?: (note: Note) => void
   onCopy?: (note: Note) => void
   onTogglePin?: (note: Note) => void
   onStartSelection?: (note: Note) => void
@@ -40,6 +41,8 @@ interface NoteCardProps {
   isSelected?: boolean
   /** このヘッドから連結している後続ノートの件数 */
   linkedCount?: number
+  /** 非束ね表示時などに連結関係を持つ付箋であることを示すか */
+  isLinked?: boolean
   /** フォーカスビュー等、ホバー時の浮き上がり移動・ポインターを抑止するか */
   disableHoverLift?: boolean
   /** 本文の部分選択を許可するか（フォーカスビュー中央カード用。許可時は長押しメニューを無効化） */
@@ -54,6 +57,7 @@ export function NoteCard({
   note,
   onClick,
   onEdit,
+  onCreateLinkedNote,
   onCopy,
   onTogglePin,
   onStartSelection,
@@ -65,6 +69,7 @@ export function NoteCard({
   isSelectionMode = false,
   isSelected = false,
   linkedCount = 0,
+  isLinked = false,
   disableHoverLift = false,
   allowTextSelection = false,
   showMenuButton = false,
@@ -75,12 +80,13 @@ export function NoteCard({
     retry: retryImageLoad,
     onImageError,
   } = useNoteImage(note.image_id, loadImageBlob ?? EMPTY_IMAGE_LOADER)
-  const hasLinkedNotes = linkedCount > 0
+  const hasLinkedNotes = linkedCount > 0 || isLinked
   const hasMetadataRow = hasLinkedNotes || note.is_pinned || note.tags.length > 0
   const canShowMenu =
     !isReadOnly &&
     !isSelectionMode &&
     (onEdit !== undefined ||
+      onCreateLinkedNote !== undefined ||
       onCopy !== undefined ||
       onTogglePin !== undefined ||
       onStartSelection !== undefined ||
@@ -195,8 +201,14 @@ export function NoteCard({
           <div className="flex min-w-0 flex-wrap items-center gap-1">
             {hasLinkedNotes && (
               <span
-                title={`連結付箋（+${linkedCount}件）`}
-                aria-label={`連結付箋（後続${linkedCount}件）`}
+                title={
+                  linkedCount > 0 ? `連結付箋（+${linkedCount}件）` : '連結あり'
+                }
+                aria-label={
+                  linkedCount > 0
+                    ? `連結付箋（後続${linkedCount}件）`
+                    : '連結あり'
+                }
                 className="mr-0.5 inline-flex shrink-0 items-center text-[var(--th-accent)]"
               >
                 <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -317,6 +329,22 @@ export function NoteCard({
               }
             >
               <span>編集</span>
+            </MenuItem>
+          )}
+          {onCreateLinkedNote && (
+            <MenuItem
+              onClick={() => {
+                closeMenu()
+                onCreateLinkedNote(contextMenu.target)
+              }}
+              icon={
+                <Link2
+                  className="h-3.5 w-3.5 text-[var(--th-text-muted)]"
+                  aria-hidden="true"
+                />
+              }
+            >
+              <span>連結先作成</span>
             </MenuItem>
           )}
           {onCopy && (

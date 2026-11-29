@@ -25,6 +25,10 @@ export {
 } from './useModalSubmitShortcut'
 export { useNoteFilters } from './useNoteFilters'
 export { useNoteImage } from './useNoteImage'
+export {
+  useNotifications,
+  type PushPersistentNotificationOptions,
+} from './useNotifications'
 export { useNotes, type DeleteUndoState } from './useNotes'
 export { useTheme, type ResolvedTheme, type ThemePreference } from './useTheme'
 export {
