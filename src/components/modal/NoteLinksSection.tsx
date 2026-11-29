@@ -104,7 +104,7 @@ export function NoteLinksSection({
           className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-[var(--th-accent)] px-3 py-1.5 text-xs font-semibold text-[var(--th-on-accent)] shadow-xs transition-colors hover:bg-[var(--th-accent-hover)] disabled:opacity-45"
         >
           <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>次の付箋を作成する</span>
+          <span>連結先作成</span>
         </button>
 
         <span
