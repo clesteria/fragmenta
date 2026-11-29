@@ -38,7 +38,7 @@ export function NoteLinksSection({
           className="h-3.5 w-3.5 text-[var(--th-accent)]"
           aria-hidden="true"
         />
-        <span>つながる付箋</span>
+        <span>連結</span>
       </div>
 
       {(prevNotes.length > 0 || nextNotes.length > 0) && (

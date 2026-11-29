@@ -289,7 +289,7 @@ export function NoteChainFocusModal({
               e.stopPropagation()
               handleOpenRelated()
             }}
-            aria-label={`関連する付箋（${relatedNotes.length}件）を表示`}
+            aria-label={`関連（${relatedNotes.length}件）を表示`}
             className="pointer-events-auto flex select-none flex-col items-center gap-1 rounded-2xl border border-white/20 bg-[var(--th-surface)]/92 px-5 py-2 text-xs font-semibold text-[var(--th-text)] shadow-lg backdrop-blur-xs transition-colors hover:bg-[var(--th-surface)]"
           >
             <span
@@ -301,7 +301,7 @@ export function NoteChainFocusModal({
                 className="h-3.5 w-3.5 text-[var(--th-warning)]"
                 aria-hidden="true"
               />
-              <span>関連する付箋（{relatedNotes.length}件）</span>
+              <span>関連（{relatedNotes.length}件）</span>
               <ChevronUp
                 className="h-3.5 w-3.5 opacity-75"
                 aria-hidden="true"
@@ -311,12 +311,12 @@ export function NoteChainFocusModal({
         </div>
       )}
 
-      {/* 関連する付箋の引き出しモーダル（ボトムシート） */}
+      {/* 関連の引き出しモーダル（ボトムシート） */}
       {isRelatedOpen && relatedNotes.length > 0 && (
         <div
           role="dialog"
           aria-modal="true"
-          aria-label={`関連する付箋（${relatedNotes.length}件）`}
+          aria-label={`関連（${relatedNotes.length}件）`}
           onClick={(e) => {
             e.stopPropagation()
             handleCloseRelated()
@@ -338,11 +338,11 @@ export function NoteChainFocusModal({
                     className="h-3.5 w-3.5 text-[var(--th-warning)]"
                     aria-hidden="true"
                   />
-                  <span>関連する付箋（{relatedNotes.length}件）</span>
+                  <span>関連（{relatedNotes.length}件）</span>
                 </div>
                 <IconButton
                   icon={<X className="h-4.5 w-4.5" aria-hidden="true" />}
-                  label="関連する付箋を閉じる"
+                  label="関連を閉じる"
                   title="閉じる"
                   onClick={(e) => {
                     e.stopPropagation()

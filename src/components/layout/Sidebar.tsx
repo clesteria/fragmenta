@@ -160,8 +160,8 @@ export function Sidebar({
             <button
               type="button"
               onClick={onOpenCreateModal}
-              title="新しい付箋を作成"
-              aria-label="新しい付箋を作成"
+              title="付箋作成"
+              aria-label="付箋作成"
               className="mt-3 flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--th-accent)] text-[var(--th-on-accent)] shadow-xs transition-colors hover:bg-[var(--th-accent-hover)]"
             >
               <Plus className="h-4.5 w-4.5" aria-hidden="true" />
@@ -233,7 +233,7 @@ export function Sidebar({
               className="flex w-full items-center justify-center gap-2 rounded-lg bg-[var(--th-accent)] px-3 py-2 text-sm font-semibold text-[var(--th-on-accent)] shadow-xs transition-colors hover:bg-[var(--th-accent-hover)]"
             >
               <Plus className="h-4 w-4" aria-hidden="true" />
-              <span>新しい付箋を作成</span>
+              <span>付箋作成</span>
             </button>
           </div>
         )}
