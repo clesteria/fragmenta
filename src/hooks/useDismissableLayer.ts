@@ -1,5 +1,14 @@
 import { useEffect, useRef, type RefObject } from 'react'
 
+let activeDismissableLayerCount = 0
+
+/**
+ * ドロップダウンやコンテキストメニュー等の閉じ可能レイヤーが現在開いているかを返す。
+ */
+export function hasOpenDismissableLayer(): boolean {
+  return activeDismissableLayerCount > 0
+}
+
 export interface UseDismissableLayerOptions {
   isOpen: boolean
   onDismiss: () => void
@@ -45,7 +54,9 @@ export function useDismissableLayer({
       document.addEventListener('mousedown', handleMouseDown)
     }
     window.addEventListener('keydown', handleKeyDown, true)
+    activeDismissableLayerCount += 1
     return () => {
+      activeDismissableLayerCount = Math.max(0, activeDismissableLayerCount - 1)
       if (closeOnOutsideClick) {
         document.removeEventListener('mousedown', handleMouseDown)
       }

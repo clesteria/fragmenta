@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import { ArrowDown, ArrowUp, Check, GripVertical, X } from 'lucide-react'
 import { getNoteSummary } from '../../domain'
-import { useModalEscape } from '../../hooks'
+import { useModalEscape, useModalSubmitShortcut } from '../../hooks'
 import type { Note } from '../../types'
 import { IconButton } from '../ui/IconButton'
 import { ModalOverlay } from '../ui/ModalOverlay'
@@ -76,6 +76,11 @@ export function NoteSortOrderModal({
       setIsSubmitting(false)
     }
   }
+
+  useModalSubmitShortcut({
+    enabled: canSubmit && !isConfirmingDiscard,
+    onSubmit: () => void handleSave(),
+  })
 
   return (
     <ModalOverlay onClose={attemptClose}>

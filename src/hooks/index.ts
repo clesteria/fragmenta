@@ -6,13 +6,23 @@ export {
   type UseContextMenuOptions,
 } from './useContextMenu'
 export {
+  hasOpenDismissableLayer,
   useDismissableLayer,
   type UseDismissableLayerOptions,
 } from './useDismissableLayer'
 export {
+  useGlobalShortcuts,
+  type GlobalShortcutHandlers,
+  type UseGlobalShortcutsOptions,
+} from './useGlobalShortcuts'
+export {
   useModalEscape,
   type UseModalEscapeOptions,
 } from './useModalEscape'
+export {
+  useModalSubmitShortcut,
+  type UseModalSubmitShortcutOptions,
+} from './useModalSubmitShortcut'
 export { useNoteFilters } from './useNoteFilters'
 export { useNoteImage } from './useNoteImage'
 export { useNotes, type DeleteUndoState } from './useNotes'

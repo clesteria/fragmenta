@@ -15,7 +15,7 @@ import {
   validateDeckLinks,
   type MediaFilter,
 } from '../../domain'
-import { useModalEscape } from '../../hooks'
+import { useModalEscape, useModalSubmitShortcut } from '../../hooks'
 import type { Deck, DeckConditions, NoteColor, Tag } from '../../types'
 import { IconButton } from '../ui/IconButton'
 import { ModalOverlay } from '../ui/ModalOverlay'
@@ -335,6 +335,11 @@ export function DeckModal({
       setIsSubmitting(false)
     }
   }
+
+  useModalSubmitShortcut({
+    enabled: canSubmit && !isConfirmingDiscard && !isConfirmingDelete,
+    onSubmit: () => void handleSubmit(),
+  })
 
   const handleConfirmDelete = async () => {
     if (mode !== 'edit' || !deck || !onDelete || isSubmitting) return

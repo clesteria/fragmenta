@@ -5,7 +5,11 @@ import {
   processImageToWebp,
   sliceNoteChars,
 } from '../../domain'
-import { useModalEscape, useNoteImage } from '../../hooks'
+import {
+  useModalEscape,
+  useModalSubmitShortcut,
+  useNoteImage,
+} from '../../hooks'
 import type { TransactionResult } from '../../repositories'
 import type { ImageStore } from '../../storage/imageStore'
 import {
@@ -568,6 +572,11 @@ export function NoteDetailModal({
     if (isSaving) return
     void runPendingAction({ type: 'save' })
   }
+
+  useModalSubmitShortcut({
+    enabled: canSubmit && pendingDiscardAction === null && conflictState === null,
+    onSubmit: isCreateMode ? handleCreateSubmit : handleSaveSubmit,
+  })
 
   const handleDelete = () => {
     if (!note || isSaving) return
