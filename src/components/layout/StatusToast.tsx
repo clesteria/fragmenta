@@ -13,10 +13,10 @@ export function StatusToast({ message }: StatusToastProps) {
     <div
       role="status"
       aria-live="polite"
-      className="pointer-events-none fixed top-4 left-1/2 z-[70] flex w-max max-w-[calc(100vw-1.5rem)] -translate-x-1/2 items-center gap-2.5 rounded-xl border border-[var(--th-border)] bg-[var(--th-dock-bg)] px-4.5 py-2.5 text-sm font-medium text-[var(--th-dock-text)] shadow-2xl backdrop-blur-md"
+      className="pointer-events-none fixed top-4 left-1/2 z-[70] flex w-max max-w-[calc(100vw-1.5rem)] -translate-x-1/2 items-center gap-2 rounded-xl border border-[var(--th-border)] bg-[var(--th-dock-bg)] px-3.5 py-2 text-xs font-medium text-[var(--th-dock-text)] shadow-2xl backdrop-blur-md md:gap-2.5 md:px-4.5 md:py-2.5 md:text-sm"
     >
       <Check
-        className="h-4 w-4 shrink-0 text-[var(--th-accent)]"
+        className="h-3.5 w-3.5 shrink-0 text-[var(--th-accent)] md:h-4 md:w-4"
         aria-hidden="true"
       />
       <span className="truncate">{message}</span>
