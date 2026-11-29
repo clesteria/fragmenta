@@ -10,7 +10,7 @@ import { ConfirmDialog } from './ConfirmDialog'
 interface NoteSortOrderModalProps {
   title: string
   notes: Note[]
-  onSave: (orderedIds: string[]) => Promise<void>
+  onSave: (orderedIds: string[], isDirty: boolean) => Promise<void>
   onClose: () => void
 }
 
@@ -33,7 +33,8 @@ export function NoteSortOrderModal({
     () => orderedNotes.some((n, index) => n.id !== notes[index]?.id),
     [orderedNotes, notes],
   )
-  const canSubmit = isDirty && !isSubmitting
+  // 並び順を変えずに「任意」ソートへ確定したいケースもあるため、送信中以外は確定可能とする
+  const canSubmit = !isSubmitting
 
   const attemptClose = useCallback(() => {
     if (isSubmitting) return
@@ -66,7 +67,10 @@ export function NoteSortOrderModal({
     if (!canSubmit) return
     setIsSubmitting(true)
     try {
-      await onSave(orderedNotes.map((n) => n.id))
+      await onSave(
+        orderedNotes.map((n) => n.id),
+        isDirty,
+      )
       onClose()
     } finally {
       setIsSubmitting(false)

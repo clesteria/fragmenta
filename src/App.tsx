@@ -64,6 +64,7 @@ const DeckModal = lazy(() =>
 import {
   buildWorkspaceJsonExport,
   createRepositoryZipBlob,
+  sortChainsBy,
   toExportedNotes,
   type ImportedData,
 } from './domain'
@@ -112,20 +113,26 @@ interface SortPrefs {
 }
 
 function isNoteSortBy(value: unknown): value is NoteSortBy {
-  return value === 'updated_at' || value === 'created_at' || value === 'custom'
+  return (
+    value === 'updated_at_desc' ||
+    value === 'updated_at_asc' ||
+    value === 'created_at_desc' ||
+    value === 'created_at_asc' ||
+    value === 'custom'
+  )
 }
 
 function loadSortPrefs(scopeKey: string): SortPrefs {
   try {
     const raw = localStorage.getItem(`fragmenta_sort_prefs_${scopeKey}_v1`)
-    if (!raw) return { pinned: 'updated_at', normal: 'updated_at' }
+    if (!raw) return { pinned: 'updated_at_desc', normal: 'updated_at_desc' }
     const parsed = JSON.parse(raw) as Partial<SortPrefs>
     return {
-      pinned: isNoteSortBy(parsed.pinned) ? parsed.pinned : 'updated_at',
-      normal: isNoteSortBy(parsed.normal) ? parsed.normal : 'updated_at',
+      pinned: isNoteSortBy(parsed.pinned) ? parsed.pinned : 'updated_at_desc',
+      normal: isNoteSortBy(parsed.normal) ? parsed.normal : 'updated_at_desc',
     }
   } catch {
-    return { pinned: 'updated_at', normal: 'updated_at' }
+    return { pinned: 'updated_at_desc', normal: 'updated_at_desc' }
   }
 }
 
@@ -308,6 +315,9 @@ export function App() {
     })
   }
 
+  const isAuthenticated = authToken !== null
+  const isReadOnly = byosConfig.mode === 'remote' && !isAuthenticated
+
   const { preference, setPreference } = useTheme()
   const {
     notes,
@@ -385,8 +395,8 @@ export function App() {
     updateNoteOrders,
     getImageBlob,
   } = useNotes(repository, {
-    pinnedSortBy: sortPrefs.pinned,
-    normalSortBy: sortPrefs.normal,
+    pinnedSortBy: isReadOnly ? 'custom' : sortPrefs.pinned,
+    normalSortBy: isReadOnly ? 'custom' : sortPrefs.normal,
   })
 
   const [syncConflict, setSyncConflict] = useState<{
@@ -397,9 +407,6 @@ export function App() {
   const [deckModalState, setDeckModalState] = useState<
     { mode: 'create' } | { mode: 'edit'; deckId: string } | null
   >(null)
-
-  const isAuthenticated = authToken !== null
-  const isReadOnly = byosConfig.mode === 'remote' && !isAuthenticated
 
   const [storedPendingWorkspaceIds, setStoredPendingWorkspaceIds] = useState<
     string[]
@@ -1309,13 +1316,21 @@ export function App() {
                 ? 'ピン留め付箋の並び順を編集'
                 : '通常付箋の並び順を編集'
             }
-            notes={(sortModalGroup === 'pinned'
-              ? pinnedChains
-              : normalChains
+            notes={sortChainsBy(
+              sortModalGroup === 'pinned' ? pinnedChains : normalChains,
+              'custom',
+              sortModalGroup === 'pinned',
             ).map((c) => c[0])}
-            onSave={(orderedIds) =>
-              updateNoteOrders(sortModalGroup, orderedIds)
-            }
+            onSave={async (orderedIds, isDirty) => {
+              if (isDirty) {
+                await updateNoteOrders(sortModalGroup, orderedIds)
+              }
+              updateSortPrefs(
+                sortModalGroup === 'pinned'
+                  ? { pinned: 'custom' }
+                  : { normal: 'custom' },
+              )
+            }}
             onClose={() => setSortModalGroup(null)}
           />
         )}

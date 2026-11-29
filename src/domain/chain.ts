@@ -36,16 +36,29 @@ function getHeadCreatedAt(chain: NoteChain): number {
   return Number.isNaN(time) ? 0 : time
 }
 
-function sortChainsBy(
+/**
+ * 連結群配列を指定のソート基準で並び替えて返す。
+ */
+export function sortChainsBy(
   chains: NoteChain[],
   sortBy: NoteSortBy,
   isPinnedGroup: boolean,
 ): NoteChain[] {
   return [...chains].sort((a, b) => {
-    if (sortBy === 'created_at') {
+    if (sortBy === 'created_at_desc') {
       const diff = getHeadCreatedAt(b) - getHeadCreatedAt(a)
       if (diff !== 0) return diff
       return getChainLatestUpdatedAt(b) - getChainLatestUpdatedAt(a)
+    }
+
+    if (sortBy === 'created_at_asc') {
+      const diff = getHeadCreatedAt(a) - getHeadCreatedAt(b)
+      if (diff !== 0) return diff
+      return getChainLatestUpdatedAt(a) - getChainLatestUpdatedAt(b)
+    }
+
+    if (sortBy === 'updated_at_asc') {
+      return getChainLatestUpdatedAt(a) - getChainLatestUpdatedAt(b)
     }
 
     if (sortBy === 'custom') {
@@ -140,13 +153,16 @@ export function buildNoteChains(notes: Note[]): NoteChain[] {
 
 /**
  * 表示対象の付箋集合から連結群を構築し、ピン留めグループと通常グループへ分割した上で
- * それぞれ独立したソート基準（updated_at / created_at / custom）で並べて返す。
+ * それぞれ独立したソート基準（更新日時降順・昇順 / 作成日時降順・昇順 / 任意）で並べて返す。
  */
 export function splitAndSortNoteChains(
   notes: Note[],
   options: { pinnedSortBy?: NoteSortBy; normalSortBy?: NoteSortBy } = {},
 ): { pinnedChains: NoteChain[]; normalChains: NoteChain[] } {
-  const { pinnedSortBy = 'updated_at', normalSortBy = 'updated_at' } = options
+  const {
+    pinnedSortBy = 'updated_at_desc',
+    normalSortBy = 'updated_at_desc',
+  } = options
   const allChains = buildNoteChains(notes)
 
   const pinnedRaw: NoteChain[] = []

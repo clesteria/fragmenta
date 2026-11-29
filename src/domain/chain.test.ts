@@ -174,7 +174,7 @@ describe('relinkNotesOnDelete', () => {
 
     const customAndCreated = splitAndSortNoteChains([p1, p2, n1, n2, n3], {
       pinnedSortBy: 'custom',
-      normalSortBy: 'created_at',
+      normalSortBy: 'created_at_desc',
     })
     expect(customAndCreated.pinnedChains.map((c) => c[0].id)).toEqual([
       'p2',
@@ -187,7 +187,7 @@ describe('relinkNotesOnDelete', () => {
     ])
 
     const customNormal = splitAndSortNoteChains([p1, p2, n1, n2, n3], {
-      pinnedSortBy: 'updated_at',
+      pinnedSortBy: 'updated_at_desc',
       normalSortBy: 'custom',
     })
     expect(customNormal.pinnedChains.map((c) => c[0].id)).toEqual(['p2', 'p1'])
@@ -195,6 +195,17 @@ describe('relinkNotesOnDelete', () => {
       'n2',
       'n1',
       'n3',
+    ])
+
+    const ascSorted = splitAndSortNoteChains([p1, p2, n1, n2, n3], {
+      pinnedSortBy: 'updated_at_asc',
+      normalSortBy: 'created_at_asc',
+    })
+    expect(ascSorted.pinnedChains.map((c) => c[0].id)).toEqual(['p1', 'p2'])
+    expect(ascSorted.normalChains.map((c) => c[0].id)).toEqual([
+      'n2',
+      'n3',
+      'n1',
     ])
   })
 })
