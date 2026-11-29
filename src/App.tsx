@@ -153,6 +153,19 @@ export function App() {
   const imageStore = useMemo(() => new IndexedDbImageStore(), [])
   const [isByosSettingsOpen, setIsByosSettingsOpen] = useState(false)
   const [modalState, setModalState] = useState<ModalState>(null)
+  const {
+    toasts,
+    notifications,
+    showToast,
+    dismissToastById,
+    pushPersistentNotification,
+    dismissNotificationById,
+    clearNotificationByKey,
+    clearAllNotifications,
+  } = useNotifications()
+  const dismissedNotificationMessagesRef = useRef<Record<string, string | null>>(
+    {},
+  )
 
   const handleRequireSettings = useCallback(() => {
     setIsByosSettingsOpen(true)
@@ -388,6 +401,7 @@ export function App() {
     deleteDeck,
     moveDeckOrder,
     syncFromRemote,
+    checkRemoteUpdate,
     discardPendingChanges,
     pushPendingChanges,
     commitCreateNote,
@@ -572,16 +586,49 @@ export function App() {
     lightboxImageId !== null ||
     pendingRemoteMigration !== null
 
-  // BYOS モード有効時の軽量定期ポーリング（If-None-Match、未同期変更・オフライン・モーダル表示時はスキップ）
+  // BYOS モード有効時の軽量定期ポーリング（変更待ち時は読み取り専用チェックのみ実行）
   useEffect(() => {
-    if (!isByos || hasPendingChanges || isAnyModalOpen) return
+    if (!isByos || isAnyModalOpen) return
     const timer = window.setInterval(() => {
       if (document.visibilityState !== 'visible') return
       if (typeof navigator !== 'undefined' && !navigator.onLine) return
+      if (hasPendingChanges) {
+        void checkRemoteUpdate().then((hasUpdate) => {
+          if (!hasUpdate) return
+          if (
+            dismissedNotificationMessagesRef.current['remote-update'] !== null &&
+            dismissedNotificationMessagesRef.current['remote-update'] !== undefined
+          ) {
+            return
+          }
+          pushPersistentNotification({
+            key: 'remote-update',
+            message:
+              'リモートに新しい更新があります。現在のローカル変更を保存または破棄してから最新状態を確認してください。',
+            variant: 'warning',
+          })
+        })
+        return
+      }
       void syncFromRemote(false, { silent: true })
     }, POLLING_INTERVAL_MS)
     return () => window.clearInterval(timer)
-  }, [isByos, hasPendingChanges, isAnyModalOpen, syncFromRemote])
+  }, [
+    isByos,
+    hasPendingChanges,
+    isAnyModalOpen,
+    syncFromRemote,
+    checkRemoteUpdate,
+    pushPersistentNotification,
+  ])
+
+  // 未同期変更が解消されたらリモート更新警告を自動で取り除く
+  useEffect(() => {
+    if (!isByos || !hasPendingChanges) {
+      dismissedNotificationMessagesRef.current['remote-update'] = null
+      clearNotificationByKey('remote-update')
+    }
+  }, [isByos, hasPendingChanges, clearNotificationByKey])
 
   // 未同期変更がある状態でページを離脱しようとした場合の警告
   useEffect(() => {
@@ -900,20 +947,6 @@ export function App() {
     setSelectedNoteIds([])
   }
 
-  const {
-    toasts,
-    notifications,
-    showToast,
-    dismissToastById,
-    pushPersistentNotification,
-    dismissNotificationById,
-    clearNotificationByKey,
-    clearAllNotifications,
-  } = useNotifications()
-  const dismissedNotificationMessagesRef = useRef<Record<string, string | null>>(
-    {},
-  )
-
   const handleCopyNoteContent = useCallback(
     async (target: Note) => {
       if (!target.content) return
@@ -1034,6 +1067,7 @@ export function App() {
           )
         }}
         isSyncing={isSyncing}
+        hasPendingChanges={hasPendingChanges}
         workspaces={workspaces}
         activeWorkspaceId={activeWorkspaceId}
         pendingWorkspaceIds={pendingWorkspaceIds}

@@ -244,6 +244,18 @@ export function useNotes(
     [repository],
   )
 
+  const checkRemoteUpdate = useCallback(async (): Promise<boolean> => {
+    if (!(repository instanceof ByosNoteRepository)) return false
+    try {
+      return await repository.checkRemoteUpdate()
+    } catch (e) {
+      if (e instanceof RemoteAuthError) {
+        setError(e.message)
+      }
+      return false
+    }
+  }, [repository])
+
   const discardPendingChanges = useCallback(async () => {
     if (!(repository instanceof ByosNoteRepository)) return
     setIsSyncing(true)
@@ -788,6 +800,7 @@ export function useNotes(
     deleteDeck,
     moveDeckOrder,
     syncFromRemote,
+    checkRemoteUpdate,
     discardPendingChanges,
     pushPendingChanges,
     commitCreateNote,
