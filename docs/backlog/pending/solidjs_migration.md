@@ -1,0 +1,41 @@
+# React から SolidJS への UI ランタイム移行（保留）
+
+## 概要
+
+現行の React 19（`vendor-react`: 非圧縮 約 223 kB / gzip 約 69 kB）から SolidJS へ UI ランタイムを移行し、以下の改善を図る案。
+
+- **初期バンドルサイズの大幅削減**: ランタイムを gzip 数 kB 台へ圧縮し、初期ロード・パース負荷を下げる。
+- **仮想 DOM オーバーヘッドの排除**: 細粒度リアクティビティ（Signals）により、ノート数増加時の再レンダリング負荷や GC 圧迫を抑える。
+- **Hooks 制約と状態集中の解消**: `useEffect` / `useCallback` / `useMemo` の依存配列管理や stale closure のリスクをなくし、肥大化した [App.tsx](../../../src/App.tsx) および [useNotes.ts](../../../src/hooks/useNotes.ts) の状態管理を疎結合に整理する。
+
+なお、`src/domain/`・`src/repositories/`・`src/byos/`・`src/storage/` の純粋 TypeScript 層は UI 非依存のため変更対象外とする。
+
+## 検討メモ・課題
+
+- **保留理由**:
+  - 現行の React 実装で実運用上の機能・性能面の支障が出ておらず、全コンポーネント書き換えと手動検証コストに見合う緊急性がないため。
+  - UI コンポーネントの自動テストが存在しない状態でランタイムを全面移行するリスクが高い。
+- **再検討の条件**:
+  - 初期バンドルサイズの削減が明確な課題になった場合、または `App.tsx` / `useNotes.ts` の構造刷新を伴うメジャーアップデート（v2 相当）を実施する場合。
+
+## 移行スコープ・技術方針（再検討時の参照用）
+
+- **ビルド・TypeScript 設定**:
+  - `@vitejs/plugin-react` を `vite-plugin-solid` へ置き換え、[vite.config.ts](../../../vite.config.ts) の `manualChunks` を調整する。
+  - [tsconfig.app.json](../../../tsconfig.app.json) の `jsxImportSource` を `"solid-js"` に設定する。
+- **状態管理の再設計**:
+  - コンポーネント外で定義できる `createSignal` / `createStore` / `createMemo` を活用し、`App.tsx` 経由の props バケツリレーと多段 `useEffect` による連鎖更新を解消する。
+  - [useNoteImage.ts](../../../src/hooks/useNoteImage.ts) のような依存配列起因の再実行リスクを排除し、`onCleanup` による明示的なリソース解放（`URL.revokeObjectURL`）へ整理する。
+- **コンポーネント・組み込み API の移行**:
+  - `Suspense` / `lazy` による 6 モーダルの遅延ロードを SolidJS の `Suspense` / `lazy` へ移行する。
+  - クラスコンポーネントの [ErrorBoundary.tsx](../../../src/components/ErrorBoundary.tsx) を SolidJS 標準の `<ErrorBoundary>` へ置き換える。
+  - [MasonryGrid.tsx](../../../src/components/masonry/MasonryGrid.tsx) や [NoteChainFocusModal.tsx](../../../src/components/modal/NoteChainFocusModal.tsx) の `useLayoutEffect`・FLIP 計測を `onMount` / `createEffect` と `<For>` による DOM 再利用ベースへ整理する。
+- **エコシステムライブラリの置換**:
+  - `lucide-react` → `lucide-solid`
+  - `react-markdown`（[MarkdownRenderer.tsx](../../../src/components/MarkdownRenderer.tsx)）→ `solid-markdown` または `unified` / `remark-gfm` を用いた自前 HAST レンダラへ置換（`sanitizeMarkdownUrl`、外部リンク `target="_blank" rel="noopener noreferrer"`、`onClick` の `stopPropagation` 挙動を必ず維持する）。
+- **他候補を選外とした理由**:
+  - **Preact（`preact/compat`）**: サイズ削減は低リスクだが Hooks・仮想 DOM 構造の課題が残るため選外（サイズ削減のみを急ぐ場合の次点）。
+  - **Hono JSX（`hono/jsx/dom`）**: Hooks + 仮想 DOM モデルが同じであり、`react-markdown` / `lucide-react` 互換レイヤーも無いため選外。
+  - **Svelte 5**: JSX 資産を流用できず全コンポーネントを `.svelte` へ書き換える必要があるため選外。
+  - **Vue 3（Composition API）**: ランタイム削減幅が SolidJS に劣り `.vue` への全面書き換えを伴うため選外。
+  - **Lit / Vanilla TS**: 複雑なモーダル・Masonry・Markdown 描画の DOM 同期を自前実装すると保守性が低下するため選外。
