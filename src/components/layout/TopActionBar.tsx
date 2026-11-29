@@ -1,5 +1,16 @@
-import { useImperativeHandle, useRef, useState, type Ref } from 'react'
-import { CheckSquare, Menu, Plus, Search, X } from 'lucide-react'
+import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react'
+import {
+  AlertCircle,
+  AlertTriangle,
+  Bell,
+  CheckSquare,
+  Menu,
+  Plus,
+  Search,
+  X,
+} from 'lucide-react'
+import { useDismissableLayer } from '../../hooks/useDismissableLayer'
+import type { PersistentNotification } from '../../hooks/notificationUtils'
 
 export interface TopActionBarHandle {
   focusSearch: () => void
@@ -13,6 +24,9 @@ interface TopActionBarProps {
   isSelectionMode?: boolean
   selectedCount?: number
   visibleNotesCount?: number
+  notifications?: PersistentNotification[]
+  onDismissNotification?: (id: string) => void
+  onClearAllNotifications?: () => void
   onOpenMobileSidebar?: () => void
   onOpenCreateModal?: () => void
   onEnterSelectionMode?: () => void
@@ -32,6 +46,9 @@ export function TopActionBar({
   isSelectionMode = false,
   selectedCount = 0,
   visibleNotesCount = 0,
+  notifications = [],
+  onDismissNotification,
+  onClearAllNotifications,
   onOpenMobileSidebar,
   onOpenCreateModal,
   onEnterSelectionMode,
@@ -40,8 +57,22 @@ export function TopActionBar({
   onExitSelectionMode,
 }: TopActionBarProps) {
   const [isSearchOpen, setIsSearchOpen] = useState(false)
+  const [isNotificationsOpen, setIsNotificationsOpen] = useState(false)
   const searchInputRef = useRef<HTMLInputElement>(null)
+  const notificationMenuRef = useRef<HTMLDivElement>(null)
   const isSearchExpanded = isSearchOpen || searchQuery.length > 0
+
+  useEffect(() => {
+    if (notifications.length === 0) {
+      setIsNotificationsOpen(false)
+    }
+  }, [notifications.length])
+
+  useDismissableLayer({
+    isOpen: isNotificationsOpen && notifications.length > 0,
+    onDismiss: () => setIsNotificationsOpen(false),
+    containerRef: notificationMenuRef,
+  })
 
   const handleOpenSearch = () => {
     setIsSearchOpen(true)
@@ -138,6 +169,91 @@ export function TopActionBar({
       </div>
 
       <div className="flex shrink-0 items-center gap-1.5">
+        {notifications.length > 0 && (
+          <div ref={notificationMenuRef} className="relative">
+            <button
+              type="button"
+              onClick={() => setIsNotificationsOpen((prev) => !prev)}
+              title={`通知 (${notifications.length}件)`}
+              aria-label={`通知 (${notifications.length}件)`}
+              aria-expanded={isNotificationsOpen}
+              className="relative flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--th-danger-border)] bg-[var(--th-danger-soft)] text-[var(--th-danger)] transition-colors hover:brightness-95"
+            >
+              <Bell className="h-4 w-4" aria-hidden="true" />
+              <span className="absolute -top-1 -right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[var(--th-danger)] px-1 text-[10px] leading-none font-bold text-white">
+                {notifications.length > 99 ? '99+' : notifications.length}
+              </span>
+            </button>
+
+            {isNotificationsOpen && (
+              <div
+                role="dialog"
+                aria-label="通知一覧"
+                className="absolute top-full right-0 z-50 mt-2 w-80 max-w-[calc(100vw-1.5rem)] rounded-xl border border-[var(--th-border)] bg-[var(--th-surface)] p-2 shadow-xl"
+              >
+                <div className="mb-1.5 flex items-center justify-between px-2 py-1">
+                  <span className="text-xs font-semibold text-[var(--th-text-strong)]">
+                    通知 ({notifications.length})
+                  </span>
+                  {onClearAllNotifications && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClearAllNotifications()
+                        setIsNotificationsOpen(false)
+                      }}
+                      className="rounded px-1.5 py-0.5 text-[11px] font-medium text-[var(--th-text-muted)] transition-colors hover:bg-[var(--th-surface-hover)] hover:text-[var(--th-text)]"
+                    >
+                      すべてクリア
+                    </button>
+                  )}
+                </div>
+
+                <ul className="max-h-72 space-y-1.5 overflow-y-auto">
+                  {notifications.map((item) => {
+                    const isWarning = item.variant === 'warning'
+                    return (
+                      <li
+                        key={item.id}
+                        className={`flex items-start gap-2 rounded-lg border px-2.5 py-2 text-xs ${
+                          isWarning
+                            ? 'border-[var(--th-warning-border)] bg-[var(--th-warning-soft)] text-[var(--th-warning-text)]'
+                            : 'border-[var(--th-danger-border)] bg-[var(--th-danger-soft)] text-[var(--th-danger-text)]'
+                        }`}
+                      >
+                        {isWarning ? (
+                          <AlertTriangle
+                            className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--th-warning)]"
+                            aria-hidden="true"
+                          />
+                        ) : (
+                          <AlertCircle
+                            className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--th-danger)]"
+                            aria-hidden="true"
+                          />
+                        )}
+                        <span className="min-w-0 flex-1 break-words leading-relaxed">
+                          {item.message}
+                        </span>
+                        {onDismissNotification && (
+                          <button
+                            type="button"
+                            onClick={() => onDismissNotification(item.id)}
+                            aria-label="通知を削除"
+                            className="shrink-0 rounded p-0.5 transition-colors hover:bg-black/10 dark:hover:bg-white/10"
+                          >
+                            <X className="h-3.5 w-3.5" aria-hidden="true" />
+                          </button>
+                        )}
+                      </li>
+                    )
+                  })}
+                </ul>
+              </div>
+            )}
+          </div>
+        )}
+
         {!isReadOnly && (
           <>
             {isSelectionMode ? (

@@ -7,7 +7,7 @@ import {
   useRef,
   useState,
 } from 'react'
-import { AlertTriangle, LayoutGrid, Rows3, X } from 'lucide-react'
+import { AlertTriangle, LayoutGrid, Rows3 } from 'lucide-react'
 import { createRemoteStorageProvider, getByosSnapshotKey } from './byos'
 import { BulkActionBar } from './components/layout/BulkActionBar'
 import { FilterBreadcrumbBar } from './components/layout/FilterBreadcrumbBar'
@@ -82,6 +82,7 @@ import {
   useByosAuth,
   useGlobalShortcuts,
   useNotes,
+  useNotifications,
   useTheme,
   useWorkspaces,
 } from './hooks'
@@ -150,7 +151,6 @@ function loadSortPrefs(scopeKey: string): SortPrefs {
 export function App() {
   const snapshotStore = useMemo(() => new IndexedDbSnapshotStore(), [])
   const imageStore = useMemo(() => new IndexedDbImageStore(), [])
-  const [dismissedError, setDismissedError] = useState<string | null>(null)
   const [isByosSettingsOpen, setIsByosSettingsOpen] = useState(false)
   const [modalState, setModalState] = useState<ModalState>(null)
 
@@ -900,50 +900,84 @@ export function App() {
     setSelectedNoteIds([])
   }
 
-  const [statusToast, setStatusToast] = useState<string | null>(null)
-  const statusToastTimerRef = useRef<number | null>(null)
-
-  useEffect(() => {
-    return () => {
-      if (statusToastTimerRef.current !== null) {
-        window.clearTimeout(statusToastTimerRef.current)
-      }
-    }
-  }, [])
-
-  const showStatusToast = useCallback((message: string) => {
-    if (statusToastTimerRef.current !== null) {
-      window.clearTimeout(statusToastTimerRef.current)
-    }
-    setStatusToast(message)
-    statusToastTimerRef.current = window.setTimeout(() => {
-      statusToastTimerRef.current = null
-      setStatusToast(null)
-    }, 2200)
-  }, [])
+  const {
+    toasts,
+    notifications,
+    showToast,
+    dismissToastById,
+    pushPersistentNotification,
+    dismissNotificationById,
+    clearNotificationByKey,
+    clearAllNotifications,
+  } = useNotifications()
+  const dismissedNotificationMessagesRef = useRef<Record<string, string | null>>(
+    {},
+  )
 
   const handleCopyNoteContent = useCallback(
     async (target: Note) => {
       if (!target.content) return
       try {
         await navigator.clipboard.writeText(target.content)
-        showStatusToast('本文をコピーしました')
+        showToast('本文をコピーしました', 'success')
       } catch {
-        showStatusToast('コピーに失敗しました')
+        showToast('コピーに失敗しました', 'error')
       }
     },
-    [showStatusToast],
+    [showToast],
   )
 
-  const displayError = authError ?? workspaceError ?? error
-  const visibleError =
-    displayError && displayError !== dismissedError ? displayError : null
-
   useEffect(() => {
-    if (!displayError) {
-      setDismissedError(null)
+    const syncSourceNotification = (key: string, message: string | null) => {
+      if (!message) {
+        dismissedNotificationMessagesRef.current[key] = null
+        clearNotificationByKey(key)
+        return
+      }
+      if (dismissedNotificationMessagesRef.current[key] === message) {
+        return
+      }
+      pushPersistentNotification({
+        key,
+        message,
+        variant: 'error',
+      })
     }
-  }, [displayError])
+
+    syncSourceNotification('auth', authError)
+    syncSourceNotification('workspace', workspaceError)
+    syncSourceNotification('sync', error)
+  }, [
+    authError,
+    workspaceError,
+    error,
+    clearNotificationByKey,
+    pushPersistentNotification,
+  ])
+
+  const handleDismissNotification = useCallback(
+    (id: string) => {
+      const target = notifications.find((item) => item.id === id)
+      if (target) {
+        dismissedNotificationMessagesRef.current[target.key] = target.message
+        if (target.key === 'auth') {
+          setAuthError(null)
+        }
+      }
+      dismissNotificationById(id)
+    },
+    [dismissNotificationById, notifications, setAuthError],
+  )
+
+  const handleClearAllNotifications = useCallback(() => {
+    for (const item of notifications) {
+      dismissedNotificationMessagesRef.current[item.key] = item.message
+      if (item.key === 'auth') {
+        setAuthError(null)
+      }
+    }
+    clearAllNotifications()
+  }, [clearAllNotifications, notifications, setAuthError])
 
   return (
     <div className="flex h-dvh w-screen overflow-hidden bg-[var(--th-bg)] text-[var(--th-text)]">
@@ -1042,6 +1076,9 @@ export function App() {
           isSelectionMode={isSelectionMode}
           selectedCount={selectedNoteIds.length}
           visibleNotesCount={visibleNoteIds.length}
+          notifications={notifications}
+          onDismissNotification={handleDismissNotification}
+          onClearAllNotifications={handleClearAllNotifications}
           onOpenMobileSidebar={() => setIsMobileSidebarOpen(true)}
           onOpenCreateModal={
             isReadOnly ? undefined : () => setModalState({ mode: 'create' })
@@ -1108,23 +1145,6 @@ export function App() {
                   </div>
                 </div>
               </div>
-            </div>
-          )}
-
-          {visibleError && (
-            <div className="mx-6 mt-4 flex items-start justify-between gap-3 rounded-xl border border-[var(--th-danger-border)] bg-[var(--th-danger-soft)] px-4 py-3 text-sm text-[var(--th-danger-text)]">
-              <span className="min-w-0 flex-1 break-words">{visibleError}</span>
-              <button
-                type="button"
-                onClick={() => {
-                  setAuthError(null)
-                  setDismissedError(visibleError)
-                }}
-                aria-label="エラー表示を閉じる"
-                className="shrink-0 rounded p-0.5 transition-colors hover:bg-black/10 dark:hover:bg-white/10"
-              >
-                <X className="h-4 w-4" aria-hidden="true" />
-              </button>
             </div>
           )}
 
@@ -1444,8 +1464,8 @@ export function App() {
           />
         )}
 
-      {/* コピー完了等のフィードバックトースト */}
-      {statusToast && <StatusToast message={statusToast} />}
+      {/* 操作完了・警告・エラーのトースト */}
+      <StatusToast toasts={toasts} onDismiss={dismissToastById} />
 
       {/* コンテキストメニューからの単体付箋削除確認ダイアログ */}
       {!isReadOnly && pendingDeleteNote && (
