@@ -17,6 +17,7 @@ export {
 } from './facet'
 export {
   buildNoteChains,
+  collectLinkedNoteIds,
   deduplicateIds,
   deleteNotesAndCleanLinks,
   getExcludedNextNoteIds,

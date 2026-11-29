@@ -15,6 +15,7 @@ interface NoteChainUnitProps {
   isReadOnly?: boolean
   isSelectionMode?: boolean
   isSelected?: boolean
+  linkedNoteIds?: ReadonlySet<string>
 }
 
 export function NoteChainUnit({
@@ -31,9 +32,11 @@ export function NoteChainUnit({
   isReadOnly = false,
   isSelectionMode = false,
   isSelected = false,
+  linkedNoteIds,
 }: NoteChainUnitProps) {
   const head = chain[0]
   const linkedCount = Math.max(0, chain.length - 1)
+  const isLinked = linkedCount === 0 && (linkedNoteIds?.has(head.id) ?? false)
 
   return (
     <NoteCard
@@ -51,6 +54,7 @@ export function NoteChainUnit({
       isSelectionMode={isSelectionMode}
       isSelected={isSelected}
       linkedCount={linkedCount}
+      isLinked={isLinked}
     />
   )
 }

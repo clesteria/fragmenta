@@ -48,7 +48,11 @@ const UNDO_TIMEOUT_MS = 6000
  */
 export function useNotes(
   repository: NoteRepository,
-  sortOptions?: { pinnedSortBy?: NoteSortBy; normalSortBy?: NoteSortBy },
+  sortOptions?: {
+    pinnedSortBy?: NoteSortBy
+    normalSortBy?: NoteSortBy
+    bundleChains?: boolean
+  },
 ) {
   const [notes, setNotes] = useState<Note[]>([])
   const [tags, setTags] = useState<Tag[]>([])

@@ -21,7 +21,11 @@ interface UseNoteFiltersParams {
   tagConfigs: TagConfig[]
   decks: Deck[]
   resetKey: unknown
-  sortOptions?: { pinnedSortBy?: NoteSortBy; normalSortBy?: NoteSortBy }
+  sortOptions?: {
+    pinnedSortBy?: NoteSortBy
+    normalSortBy?: NoteSortBy
+    bundleChains?: boolean
+  }
 }
 
 /**
@@ -108,8 +112,14 @@ export function useNoteFilters({
       splitAndSortNoteChains(filteredNotes, {
         pinnedSortBy: sortOptions?.pinnedSortBy,
         normalSortBy: sortOptions?.normalSortBy,
+        bundleChains: sortOptions?.bundleChains,
       }),
-    [filteredNotes, sortOptions?.pinnedSortBy, sortOptions?.normalSortBy],
+    [
+      filteredNotes,
+      sortOptions?.pinnedSortBy,
+      sortOptions?.normalSortBy,
+      sortOptions?.bundleChains,
+    ],
   )
 
   const chains = useMemo(

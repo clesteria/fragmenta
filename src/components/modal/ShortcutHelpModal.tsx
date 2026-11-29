@@ -9,6 +9,7 @@ interface ShortcutHelpModalProps {
 const SHORTCUT_ITEMS: Array<{ keys: string; description: string }> = [
   { keys: 'n', description: '新規付箋を作成' },
   { keys: 's', description: '複数選択モードを開始' },
+  { keys: 'c', description: '連結付箋の束ね表示を切り替え' },
   { keys: '/', description: 'キーワード検索を開く・フォーカス' },
   { keys: 'b', description: 'サイドバーを開閉' },
   { keys: '?', description: 'このショートカット一覧を表示' },

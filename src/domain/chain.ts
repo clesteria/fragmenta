@@ -152,18 +152,25 @@ export function buildNoteChains(notes: Note[]): NoteChain[] {
 }
 
 /**
- * 表示対象の付箋集合から連結群を構築し、ピン留めグループと通常グループへ分割した上で
- * それぞれ独立したソート基準（更新日時降順・昇順 / 作成日時降順・昇順 / 任意）で並べて返す。
+ * 表示対象の付箋集合から連結群を構築（bundleChains=false 時は各付箋を個別展開）し、
+ * ピン留めグループと通常グループへ分割した上でそれぞれ独立したソート基準で並べて返す。
  */
 export function splitAndSortNoteChains(
   notes: Note[],
-  options: { pinnedSortBy?: NoteSortBy; normalSortBy?: NoteSortBy } = {},
+  options: {
+    pinnedSortBy?: NoteSortBy
+    normalSortBy?: NoteSortBy
+    bundleChains?: boolean
+  } = {},
 ): { pinnedChains: NoteChain[]; normalChains: NoteChain[] } {
   const {
     pinnedSortBy = 'updated_at_desc',
     normalSortBy = 'updated_at_desc',
+    bundleChains = true,
   } = options
-  const allChains = buildNoteChains(notes)
+  const allChains: NoteChain[] = bundleChains
+    ? buildNoteChains(notes)
+    : notes.map((note) => [note])
 
   const pinnedRaw: NoteChain[] = []
   const normalRaw: NoteChain[] = []
@@ -180,6 +187,25 @@ export function splitAndSortNoteChains(
     pinnedChains: sortChainsBy(pinnedRaw, pinnedSortBy, true),
     normalChains: sortChainsBy(normalRaw, normalSortBy, false),
   }
+}
+
+/**
+ * 付箋集合の中で有効な連結関係（親または後続）を持つ付箋 ID 集合を返す。
+ */
+export function collectLinkedNoteIds(
+  notes: Pick<Note, 'id' | 'next_note_ids'>[],
+): Set<string> {
+  const existingIds = new Set(notes.map((n) => n.id))
+  const linked = new Set<string>()
+  for (const note of notes) {
+    for (const nextId of note.next_note_ids) {
+      if (nextId !== note.id && existingIds.has(nextId)) {
+        linked.add(note.id)
+        linked.add(nextId)
+      }
+    }
+  }
+  return linked
 }
 
 /**

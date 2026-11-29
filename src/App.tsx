@@ -71,6 +71,7 @@ const ShortcutHelpModal = lazy(() =>
 )
 import {
   buildWorkspaceJsonExport,
+  collectLinkedNoteIds,
   createRepositoryZipBlob,
   sortChainsBy,
   toExportedNotes,
@@ -132,6 +133,16 @@ function isNoteSortBy(value: unknown): value is NoteSortBy {
     value === 'created_at_asc' ||
     value === 'custom'
   )
+}
+
+function loadBundleChainsPref(): boolean {
+  try {
+    const raw = localStorage.getItem('fragmenta_bundle_chains_v1')
+    if (raw === 'false') return false
+    return true
+  } catch {
+    return true
+  }
 }
 
 function loadSortPrefs(scopeKey: string): SortPrefs {
@@ -324,6 +335,22 @@ export function App() {
     setSortPrefs(loadSortPrefs(sortScopeKey))
   }, [sortScopeKey])
 
+  const [bundleChains, setBundleChains] = useState<boolean>(() =>
+    loadBundleChainsPref(),
+  )
+
+  const toggleBundleChains = useCallback(() => {
+    setBundleChains((prev) => {
+      const next = !prev
+      try {
+        localStorage.setItem('fragmenta_bundle_chains_v1', String(next))
+      } catch {
+        // ignore
+      }
+      return next
+    })
+  }, [])
+
   const updateSortPrefs = (patch: Partial<SortPrefs>) => {
     setSortPrefs((prev) => {
       const next = { ...prev, ...patch }
@@ -422,6 +449,7 @@ export function App() {
   } = useNotes(repository, {
     pinnedSortBy: isReadOnly ? 'custom' : sortPrefs.pinned,
     normalSortBy: isReadOnly ? 'custom' : sortPrefs.normal,
+    bundleChains,
   })
 
   const [syncConflict, setSyncConflict] = useState<{
@@ -566,6 +594,7 @@ export function App() {
     handlers: {
       onCreateNote: () => setModalState({ mode: 'create' }),
       onEnterSelectionMode: enterSelectionMode,
+      onToggleBundleChains: toggleBundleChains,
       onFocusSearch: () => topActionBarRef.current?.focusSearch(),
       onToggleSidebar: () => {
         if (window.matchMedia('(min-width: 768px)').matches) {
@@ -908,6 +937,11 @@ export function App() {
   const isFocusModalOpen =
     !isReadOnly && modalState?.mode === 'focus' && activeFocusNote !== null
 
+  const linkedNoteIds = useMemo(
+    () => (bundleChains ? undefined : collectLinkedNoteIds(notes)),
+    [bundleChains, notes],
+  )
+
   const visibleNoteIds = useMemo(() => chains.map((c) => c[0].id), [chains])
   const selectedNoteIdSet = useMemo(
     () => new Set(selectedNoteIds),
@@ -1110,6 +1144,8 @@ export function App() {
           isSelectionMode={isSelectionMode}
           selectedCount={selectedNoteIds.length}
           visibleNotesCount={visibleNoteIds.length}
+          bundleChains={bundleChains}
+          onToggleBundleChains={toggleBundleChains}
           notifications={notifications}
           onDismissNotification={handleDismissNotification}
           onClearAllNotifications={handleClearAllNotifications}
@@ -1202,6 +1238,7 @@ export function App() {
               isReadOnly={isReadOnly}
               isSelectionMode={isSelectionMode}
               selectedNoteIds={selectedNoteIdSet}
+              linkedNoteIds={linkedNoteIds}
               onNoteClick={(note) => {
                 if (isReadOnly) return
                 if (isSelectionMode) {

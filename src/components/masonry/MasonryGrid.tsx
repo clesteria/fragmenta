@@ -26,6 +26,7 @@ interface MasonryGridProps {
   isReadOnly?: boolean
   isSelectionMode?: boolean
   selectedNoteIds?: Set<string>
+  linkedNoteIds?: ReadonlySet<string>
 }
 
 const SORT_OPTIONS: Array<{ value: NoteSortBy; label: string }> = [
@@ -144,6 +145,7 @@ export function MasonryGrid({
   isReadOnly = false,
   isSelectionMode = false,
   selectedNoteIds,
+  linkedNoteIds,
 }: MasonryGridProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const itemRefs = useRef<Map<string, HTMLDivElement>>(new Map())
@@ -281,6 +283,7 @@ export function MasonryGrid({
                     isReadOnly={isReadOnly}
                     isSelectionMode={isSelectionMode}
                     isSelected={selectedNoteIds?.has(id) ?? false}
+                    linkedNoteIds={linkedNoteIds}
                   />
                 </div>
               )

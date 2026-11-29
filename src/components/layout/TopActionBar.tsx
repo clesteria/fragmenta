@@ -3,14 +3,18 @@ import {
   AlertCircle,
   AlertTriangle,
   Bell,
+  Check,
   CheckSquare,
+  Link2,
   Menu,
+  MoreVertical,
   Plus,
   Search,
   X,
 } from 'lucide-react'
 import { useDismissableLayer } from '../../hooks/useDismissableLayer'
 import type { PersistentNotification } from '../../hooks/notificationUtils'
+import { MENU_SURFACE_CLASS } from '../ui/ContextMenu'
 
 export interface TopActionBarHandle {
   focusSearch: () => void
@@ -24,6 +28,8 @@ interface TopActionBarProps {
   isSelectionMode?: boolean
   selectedCount?: number
   visibleNotesCount?: number
+  bundleChains?: boolean
+  onToggleBundleChains?: () => void
   notifications?: PersistentNotification[]
   onDismissNotification?: (id: string) => void
   onClearAllNotifications?: () => void
@@ -46,6 +52,8 @@ export function TopActionBar({
   isSelectionMode = false,
   selectedCount = 0,
   visibleNotesCount = 0,
+  bundleChains = true,
+  onToggleBundleChains,
   notifications = [],
   onDismissNotification,
   onClearAllNotifications,
@@ -58,9 +66,14 @@ export function TopActionBar({
 }: TopActionBarProps) {
   const [isSearchOpen, setIsSearchOpen] = useState(false)
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false)
+  const [isActionMenuOpen, setIsActionMenuOpen] = useState(false)
   const searchInputRef = useRef<HTMLInputElement>(null)
   const notificationMenuRef = useRef<HTMLDivElement>(null)
+  const actionMenuRef = useRef<HTMLDivElement>(null)
   const isSearchExpanded = isSearchOpen || searchQuery.length > 0
+  const canStartSelection =
+    !isReadOnly && visibleNotesCount > 0 && Boolean(onEnterSelectionMode)
+  const canOpenActionMenu = Boolean(onToggleBundleChains) || canStartSelection
 
   useEffect(() => {
     if (notifications.length === 0) {
@@ -68,10 +81,22 @@ export function TopActionBar({
     }
   }, [notifications.length])
 
+  useEffect(() => {
+    if (isSelectionMode) {
+      setIsActionMenuOpen(false)
+    }
+  }, [isSelectionMode])
+
   useDismissableLayer({
     isOpen: isNotificationsOpen && notifications.length > 0,
     onDismiss: () => setIsNotificationsOpen(false),
     containerRef: notificationMenuRef,
+  })
+
+  useDismissableLayer({
+    isOpen: isActionMenuOpen && !isSelectionMode,
+    onDismiss: () => setIsActionMenuOpen(false),
+    containerRef: actionMenuRef,
   })
 
   const handleOpenSearch = () => {
@@ -254,51 +279,99 @@ export function TopActionBar({
           </div>
         )}
 
-        {!isReadOnly && (
+        {!isReadOnly && isSelectionMode ? (
           <>
-            {isSelectionMode ? (
-              <>
-                <button
-                  type="button"
-                  disabled={visibleNotesCount === 0}
-                  onClick={onSelectAllVisible}
-                  className="rounded-lg border border-[var(--th-border)] bg-[var(--th-surface)] px-2.5 py-1 text-xs font-medium text-[var(--th-text)] transition-colors hover:bg-black/5 disabled:opacity-45"
-                >
-                  すべて選択
-                </button>
-                <button
-                  type="button"
-                  disabled={selectedCount === 0}
-                  onClick={onClearSelection}
-                  className="rounded-lg border border-[var(--th-border)] bg-[var(--th-surface)] px-2.5 py-1 text-xs font-medium text-[var(--th-text)] transition-colors hover:bg-black/5 disabled:opacity-45"
-                >
-                  選択解除
-                </button>
-                <button
-                  type="button"
-                  onClick={onExitSelectionMode}
-                  title="選択終了"
-                  aria-label="選択モードを終了"
-                  className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--th-accent)] text-[var(--th-on-accent)] transition-colors hover:bg-[var(--th-accent-hover)]"
-                >
-                  <X className="h-4 w-4" aria-hidden="true" />
-                </button>
-              </>
-            ) : (
-              visibleNotesCount > 0 &&
-              onEnterSelectionMode && (
-                <button
-                  type="button"
-                  onClick={onEnterSelectionMode}
-                  title="選択"
-                  aria-label="選択モードを開始"
-                  className="flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--th-border)] bg-[var(--th-surface)] text-[var(--th-text)] transition-colors hover:bg-black/5"
-                >
-                  <CheckSquare className="h-4 w-4" aria-hidden="true" />
-                </button>
-              )
-            )}
+            <button
+              type="button"
+              disabled={visibleNotesCount === 0}
+              onClick={onSelectAllVisible}
+              className="rounded-lg border border-[var(--th-border)] bg-[var(--th-surface)] px-2.5 py-1 text-xs font-medium text-[var(--th-text)] transition-colors hover:bg-black/5 disabled:opacity-45"
+            >
+              すべて選択
+            </button>
+            <button
+              type="button"
+              disabled={selectedCount === 0}
+              onClick={onClearSelection}
+              className="rounded-lg border border-[var(--th-border)] bg-[var(--th-surface)] px-2.5 py-1 text-xs font-medium text-[var(--th-text)] transition-colors hover:bg-black/5 disabled:opacity-45"
+            >
+              選択解除
+            </button>
+            <button
+              type="button"
+              onClick={onExitSelectionMode}
+              title="選択終了"
+              aria-label="選択モードを終了"
+              className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--th-accent)] text-[var(--th-on-accent)] transition-colors hover:bg-[var(--th-accent-hover)]"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
           </>
+        ) : (
+          canOpenActionMenu && (
+            <div ref={actionMenuRef} className="relative">
+              <button
+                type="button"
+                onClick={() => setIsActionMenuOpen((prev) => !prev)}
+                title="表示・操作メニュー"
+                aria-label="表示・操作メニュー"
+                aria-expanded={isActionMenuOpen}
+                className="flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--th-border)] bg-[var(--th-surface)] text-[var(--th-text)] transition-colors hover:bg-black/5"
+              >
+                <MoreVertical className="h-4 w-4" aria-hidden="true" />
+              </button>
+
+              {isActionMenuOpen && (
+                <div
+                  role="menu"
+                  aria-label="表示・操作メニュー"
+                  className={`${MENU_SURFACE_CLASS} absolute top-full right-0 z-50 mt-2 w-56`}
+                >
+                  {onToggleBundleChains && (
+                    <button
+                      type="button"
+                      role="menuitemcheckbox"
+                      aria-checked={bundleChains}
+                      onClick={() => {
+                        onToggleBundleChains()
+                        setIsActionMenuOpen(false)
+                      }}
+                      className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs font-medium text-[var(--th-text)] transition-colors hover:bg-[var(--th-surface-hover)]"
+                    >
+                      <span className="flex items-center gap-2">
+                        <Link2 className="h-3.5 w-3.5 text-[var(--th-text-muted)]" aria-hidden="true" />
+                        <span>連結付箋を束ねる</span>
+                      </span>
+                      {bundleChains && (
+                        <Check
+                          className="h-3.5 w-3.5 text-[var(--th-accent)]"
+                          aria-hidden="true"
+                        />
+                      )}
+                    </button>
+                  )}
+
+                  {canStartSelection && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setIsActionMenuOpen(false)
+                        onEnterSelectionMode?.()
+                      }}
+                      className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-medium text-[var(--th-text)] transition-colors hover:bg-[var(--th-surface-hover)]"
+                    >
+                      <CheckSquare
+                        className="h-3.5 w-3.5 text-[var(--th-text-muted)]"
+                        aria-hidden="true"
+                      />
+                      <span>複数選択</span>
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          )
         )}
 
         {onOpenCreateModal && !isSelectionMode && (

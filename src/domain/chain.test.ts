@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   buildNoteChains,
+  collectLinkedNoteIds,
   deleteNotesAndCleanLinks,
   getExcludedNextNoteIds,
   relinkNotesOnDelete,
@@ -207,5 +208,40 @@ describe('relinkNotesOnDelete', () => {
       'n3',
       'n1',
     ])
+  })
+
+  it('splitAndSortNoteChains は bundleChains=false で全付箋を個別展開し、各付箋のピン状態で分割・ソートする', () => {
+    const parent = makeNote('parent', {
+      is_pinned: false,
+      next_note_ids: ['child'],
+      updated_at: '2026-01-01T00:00:00.000Z',
+    })
+    const child = makeNote('child', {
+      is_pinned: true,
+      updated_at: '2026-01-03T00:00:00.000Z',
+    })
+    const standalone = makeNote('standalone', {
+      is_pinned: false,
+      updated_at: '2026-01-02T00:00:00.000Z',
+    })
+
+    const flat = splitAndSortNoteChains([parent, child, standalone], {
+      bundleChains: false,
+      pinnedSortBy: 'updated_at_desc',
+      normalSortBy: 'updated_at_desc',
+    })
+
+    expect(flat.pinnedChains.map((c) => c.map((n) => n.id))).toEqual([
+      ['child'],
+    ])
+    expect(flat.normalChains.map((c) => c.map((n) => n.id))).toEqual([
+      ['standalone'],
+      ['parent'],
+    ])
+
+    const linked = collectLinkedNoteIds([parent, child, standalone])
+    expect(linked.has('parent')).toBe(true)
+    expect(linked.has('child')).toBe(true)
+    expect(linked.has('standalone')).toBe(false)
   })
 })
