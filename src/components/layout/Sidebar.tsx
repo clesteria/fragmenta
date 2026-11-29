@@ -4,7 +4,6 @@ import {
   Plus,
   RefreshCw,
   Settings,
-  X,
 } from 'lucide-react'
 import type { StorageMode } from '../../byos'
 import type { RemoteProviderType } from '../../byos'
@@ -216,7 +215,7 @@ export function Sidebar({
               aria-label="メニューを閉じる"
               className="shrink-0 rounded-lg p-1.5 text-[var(--th-text-muted)] transition-colors hover:bg-black/6 hover:text-[var(--th-text)] md:hidden"
             >
-              <X className="h-4.5 w-4.5" aria-hidden="true" />
+              <PanelLeftClose className="h-4.5 w-4.5" aria-hidden="true" />
             </button>
           )}
         </div>

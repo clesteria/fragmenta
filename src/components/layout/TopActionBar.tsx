@@ -7,7 +7,7 @@ import {
   CheckSquare,
   Link2,
   Menu,
-  MoreVertical,
+  PanelLeftOpen,
   Search,
   X,
 } from 'lucide-react'
@@ -123,7 +123,7 @@ export function TopActionBar({
             aria-label="メニューを開く"
             className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[var(--th-text-muted)] transition-colors hover:bg-[var(--th-sidebar)] hover:text-[var(--th-text)] md:hidden"
           >
-            <Menu className="h-5 w-5" aria-hidden="true" />
+            <PanelLeftOpen className="h-5 w-5" aria-hidden="true" />
           </button>
         )}
 
@@ -315,7 +315,7 @@ export function TopActionBar({
                 aria-expanded={isActionMenuOpen}
                 className="flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--th-border)] bg-[var(--th-surface)] text-[var(--th-text)] transition-colors hover:bg-black/5"
               >
-                <MoreVertical className="h-4 w-4" aria-hidden="true" />
+                <Menu className="h-4 w-4" aria-hidden="true" />
               </button>
 
               {isActionMenuOpen && (
