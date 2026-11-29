@@ -1,11 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
-import {
-  ChevronDown,
-  ChevronUp,
-  Image as ImageIcon,
-  Sparkles,
-  X,
-} from 'lucide-react'
+import { ChevronUp, Image as ImageIcon, Sparkles, X } from 'lucide-react'
 import { findRelatedNotes, getNoteSummary } from '../../domain'
 import { useModalEscape } from '../../hooks'
 import type { Note } from '../../types'
@@ -51,9 +45,7 @@ export function NoteChainFocusModal({
   const [transitionDirection, setTransitionDirection] = useState<
     'initial' | 'from-prev' | 'from-next'
   >('initial')
-  const [isRelatedExpanded, setIsRelatedExpanded] = useState(false)
-  const swipeStartYRef = useRef<number | null>(null)
-  const didSwipeRef = useRef(false)
+  const [isRelatedOpen, setIsRelatedOpen] = useState(false)
 
   // 上流（この付箋へ繋がる付箋）と下流（この付箋から繋がる付箋）を算出
   const prevNotes = useMemo(
@@ -75,47 +67,20 @@ export function NoteChainFocusModal({
   )
 
   const handleOpenRelated = () => {
-    setTransitionDirection('from-next')
-    setIsRelatedExpanded(true)
+    setIsRelatedOpen(true)
   }
 
   const handleCloseRelated = () => {
-    setTransitionDirection('from-prev')
-    setIsRelatedExpanded(false)
+    setIsRelatedOpen(false)
   }
 
-  const handleDrawerPointerDown = (e: React.PointerEvent) => {
-    swipeStartYRef.current = e.clientY
-    didSwipeRef.current = false
-  }
-
-  const handleDrawerPointerMove = (
-    e: React.PointerEvent,
-    mode: 'open' | 'close',
-  ) => {
-    if (swipeStartYRef.current === null) return
-    const deltaY = e.clientY - swipeStartYRef.current
-    if (mode === 'open' && deltaY <= -28) {
-      swipeStartYRef.current = null
-      didSwipeRef.current = true
-      handleOpenRelated()
-    } else if (mode === 'close' && deltaY >= 28) {
-      swipeStartYRef.current = null
-      didSwipeRef.current = true
-      handleCloseRelated()
-    }
-  }
-
-  const handleDrawerPointerEnd = () => {
-    swipeStartYRef.current = null
-  }
-
-  // Escapeキーで閉じる
-  useModalEscape({ onEscape: onClose })
+  // Escapeキーで閉じる（引き出しモーダル表示中は引き出しのみ閉じる）
+  useModalEscape({
+    onEscape: isRelatedOpen ? handleCloseRelated : onClose,
+  })
 
   // 初期表示時およびフォーカス切り替え時にメイン付箋をビューポート中央付近へ配置
   useLayoutEffect(() => {
-    if (isRelatedExpanded) return
     const container = scrollContainerRef.current
     const center = centerCardRef.current
     if (!container || !center) return
@@ -141,7 +106,7 @@ export function NoteChainFocusModal({
     alignCenter()
     const rafId = requestAnimationFrame(alignCenter)
     return () => cancelAnimationFrame(rafId)
-  }, [note.id, isRelatedExpanded, prevNotes.length, nextNotes.length])
+  }, [note.id, prevNotes.length, nextNotes.length])
 
   const renderLinkedRow = (
     target: Note,
@@ -249,15 +214,32 @@ export function NoteChainFocusModal({
         }}
         className="relative h-full w-full overflow-y-auto overscroll-contain px-3 py-14 sm:px-6"
       >
-        {isRelatedExpanded ? (
+        <div className="mx-auto flex min-h-full w-full max-w-3xl flex-col items-center justify-center">
           <div
-            key={`related-${note.id}`}
-            className="animate-focus-from-next mx-auto flex w-full max-w-3xl flex-col items-center gap-3 pb-6 motion-reduce:animate-none"
+            key={note.id}
+            className={`flex w-full flex-col motion-reduce:animate-none ${canvasAnimationClass}`}
           >
-            {/* 上部へ移動したアクティブ付箋 */}
+            {/* 上流：この付箋へ繋がる付箋（垂直バス配線＋縦リスト） */}
+            {prevNotes.length > 0 && (
+              <div className="w-full">
+                <div className="flex flex-col">
+                  {prevNotes.map((prev, idx) =>
+                    renderLinkedRow(prev, 'prev', idx, prevNotes.length),
+                  )}
+                </div>
+                {/* 上流主幹からメイン付箋上端（同一 X 座標）への接続 */}
+                <div className="relative h-5 w-full" aria-hidden="true">
+                  <span className="bus-wire-vertical-down pointer-events-none absolute inset-y-0 left-4 w-0.5" />
+                  <span className="pointer-events-none absolute bottom-0 left-[17px] z-30 h-2.5 w-2.5 -translate-x-1/2 translate-y-1/2 rounded-full bg-[var(--th-accent)]" />
+                </div>
+              </div>
+            )}
+
+            {/* 中央：アクティブ付箋（シングルカラム幅・一覧カードそのままの見た目） */}
             <div
+              ref={centerCardRef}
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-3xl"
+              className="relative z-20 w-full max-w-3xl"
             >
               <NoteCard
                 note={note}
@@ -279,139 +261,40 @@ export function NoteChainFocusModal({
               />
             </div>
 
-            {/* 連結表示へ戻るバー（クリックまたは下スワイプ） */}
-            <button
-              type="button"
-              onPointerDown={handleDrawerPointerDown}
-              onPointerMove={(e) => handleDrawerPointerMove(e, 'close')}
-              onPointerUp={handleDrawerPointerEnd}
-              onPointerCancel={handleDrawerPointerEnd}
-              onClick={(e) => {
-                e.stopPropagation()
-                if (didSwipeRef.current) {
-                  didSwipeRef.current = false
-                  return
-                }
-                handleCloseRelated()
-              }}
-              className="inline-flex touch-none select-none items-center gap-1.5 rounded-full bg-[var(--th-surface)]/90 px-4 py-1.5 text-xs font-medium text-[var(--th-text)] shadow-md transition-colors hover:bg-[var(--th-surface)]"
-            >
-              <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>連結表示に戻る</span>
-            </button>
-
-            {/* 関連する付箋一覧 */}
-            <div className="w-full">
-              {relatedNotes.length > 0 ? (
-                <NoteRelatedSection
-                  relatedNotes={relatedNotes}
-                  onSelectNote={(target) => {
-                    setIsRelatedExpanded(false)
-                    setTransitionDirection('from-next')
-                    onSelectNote(target)
-                  }}
-                />
-              ) : (
-                <div
-                  onClick={(e) => e.stopPropagation()}
-                  className="rounded-xl border border-white/15 bg-black/40 px-4 py-6 text-center text-xs text-white/80 backdrop-blur-xs"
-                >
-                  共通のタグを持つ関連する付箋はありません
+            {/* 下流：この付箋から繋がる付箋（垂直バス配線＋縦リスト） */}
+            {nextNotes.length > 0 && (
+              <div className="w-full">
+                {/* メイン付箋下端から下流主幹（同一 X 座標）への接続 */}
+                <div className="relative h-5 w-full" aria-hidden="true">
+                  <span className="pointer-events-none absolute top-0 left-[17px] z-30 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[var(--th-accent)]" />
+                  <span className="bus-wire-vertical-down pointer-events-none absolute inset-y-0 left-4 w-0.5" />
                 </div>
-              )}
-            </div>
-          </div>
-        ) : (
-          <div className="mx-auto flex min-h-full w-full max-w-3xl flex-col items-center justify-center">
-            <div
-              key={note.id}
-              className={`flex w-full flex-col motion-reduce:animate-none ${canvasAnimationClass}`}
-            >
-              {/* 上流：この付箋へ繋がる付箋（垂直バス配線＋縦リスト） */}
-              {prevNotes.length > 0 && (
-                <div className="w-full">
-                  <div className="flex flex-col">
-                    {prevNotes.map((prev, idx) =>
-                      renderLinkedRow(prev, 'prev', idx, prevNotes.length),
-                    )}
-                  </div>
-                  {/* 上流主幹からメイン付箋上端（同一 X 座標）への接続 */}
-                  <div className="relative h-5 w-full" aria-hidden="true">
-                    <span className="bus-wire-vertical-down pointer-events-none absolute inset-y-0 left-4 w-0.5" />
-                    <span className="pointer-events-none absolute bottom-0 left-[17px] z-30 h-2.5 w-2.5 -translate-x-1/2 translate-y-1/2 rounded-full bg-[var(--th-accent)]" />
-                  </div>
+                <div className="flex flex-col">
+                  {nextNotes.map((next, idx) =>
+                    renderLinkedRow(next, 'next', idx, nextNotes.length),
+                  )}
                 </div>
-              )}
-
-              {/* 中央：アクティブ付箋（シングルカラム幅・一覧カードそのままの見た目） */}
-              <div
-                ref={centerCardRef}
-                onClick={(e) => e.stopPropagation()}
-                className="relative z-20 w-full max-w-3xl"
-              >
-                <NoteCard
-                  note={note}
-                  onClick={() => {}}
-                  onEdit={onEditNote}
-                  onCopy={onCopyNote}
-                  onTogglePin={onTogglePinNote}
-                  onTagClick={(tagId) => {
-                    onClose()
-                    onTagClick?.(tagId)
-                  }}
-                  loadImageBlob={loadImageBlob}
-                  onImageClick={onImageClick}
-                  isReadOnly={isReadOnly}
-                  linkedCount={0}
-                  disableHoverLift
-                  allowTextSelection
-                  showMenuButton
-                />
               </div>
-
-              {/* 下流：この付箋から繋がる付箋（垂直バス配線＋縦リスト） */}
-              {nextNotes.length > 0 && (
-                <div className="w-full">
-                  {/* メイン付箋下端から下流主幹（同一 X 座標）への接続 */}
-                  <div className="relative h-5 w-full" aria-hidden="true">
-                    <span className="pointer-events-none absolute top-0 left-[17px] z-30 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[var(--th-accent)]" />
-                    <span className="bus-wire-vertical-down pointer-events-none absolute inset-y-0 left-4 w-0.5" />
-                  </div>
-                  <div className="flex flex-col">
-                    {nextNotes.map((next, idx) =>
-                      renderLinkedRow(next, 'next', idx, nextNotes.length),
-                    )}
-                  </div>
-                </div>
-              )}
-            </div>
+            )}
           </div>
-        )}
+        </div>
       </div>
 
-      {/* 上位レイヤー：画面下部の関連する付箋（N件）引き出しバー */}
-      {!isRelatedExpanded && (
+      {/* 上位レイヤー：画面下部の関連する付箋（N件）引き出しバー（1件以上時のみ表示） */}
+      {relatedNotes.length > 0 && !isRelatedOpen && (
         <div className="pointer-events-none absolute inset-x-0 bottom-3 z-30 mx-auto flex w-full max-w-3xl justify-center px-3 sm:px-6">
           <button
             type="button"
-            onPointerDown={handleDrawerPointerDown}
-            onPointerMove={(e) => handleDrawerPointerMove(e, 'open')}
-            onPointerUp={handleDrawerPointerEnd}
-            onPointerCancel={handleDrawerPointerEnd}
             onClick={(e) => {
               e.stopPropagation()
-              if (didSwipeRef.current) {
-                didSwipeRef.current = false
-                return
-              }
               handleOpenRelated()
             }}
             aria-label={`関連する付箋（${relatedNotes.length}件）を表示`}
-            className="pointer-events-auto flex touch-none select-none flex-col items-center gap-1 rounded-2xl border border-white/20 bg-[var(--th-surface)]/92 px-5 py-2 text-xs font-semibold text-[var(--th-text)] shadow-lg backdrop-blur-xs transition-colors hover:bg-[var(--th-surface)]"
+            className="pointer-events-auto flex select-none flex-col items-center gap-1 rounded-2xl border border-white/20 bg-[var(--th-surface)]/92 px-5 py-2 text-xs font-semibold text-[var(--th-text)] shadow-lg backdrop-blur-xs transition-colors hover:bg-[var(--th-surface)]"
           >
             <span
               aria-hidden="true"
-              className="h-1 w-8 rounded-full bg-black/15 dark:bg-[var(--th-surface)]/20"
+              className="h-1 w-8 rounded-full bg-black/15 dark:bg-white/20"
             />
             <span className="inline-flex items-center gap-1.5">
               <Sparkles
@@ -425,6 +308,59 @@ export function NoteChainFocusModal({
               />
             </span>
           </button>
+        </div>
+      )}
+
+      {/* 関連する付箋の引き出しモーダル（ボトムシート） */}
+      {isRelatedOpen && relatedNotes.length > 0 && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`関連する付箋（${relatedNotes.length}件）`}
+          onClick={(e) => {
+            e.stopPropagation()
+            handleCloseRelated()
+          }}
+          className="animate-focus-overlay fixed inset-0 z-40 flex items-end justify-center bg-black/45 px-1.5 backdrop-blur-[1px] motion-reduce:animate-none sm:px-6"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="animate-bottom-sheet-up flex max-h-[90dvh] w-full max-w-3xl flex-col rounded-t-2xl border-x border-t border-[var(--th-border)] bg-[var(--th-bg)] px-3 pt-2.5 pb-6 shadow-2xl motion-reduce:animate-none sm:max-h-[75vh] sm:px-5"
+          >
+            <div className="mb-2 flex flex-col items-center gap-1.5">
+              <span
+                aria-hidden="true"
+                className="h-1 w-9 rounded-full bg-black/15 dark:bg-white/20"
+              />
+              <div className="flex w-full items-center justify-between">
+                <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--th-text)]">
+                  <Sparkles
+                    className="h-3.5 w-3.5 text-[var(--th-warning)]"
+                    aria-hidden="true"
+                  />
+                  <span>関連する付箋（{relatedNotes.length}件）</span>
+                </div>
+                <IconButton
+                  icon={<X className="h-4.5 w-4.5" aria-hidden="true" />}
+                  label="関連する付箋を閉じる"
+                  title="閉じる"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    handleCloseRelated()
+                  }}
+                />
+              </div>
+            </div>
+
+            <NoteRelatedSection
+              relatedNotes={relatedNotes}
+              onSelectNote={(target) => {
+                setIsRelatedOpen(false)
+                setTransitionDirection('from-next')
+                onSelectNote(target)
+              }}
+            />
+          </div>
         </div>
       )}
     </ModalOverlay>
