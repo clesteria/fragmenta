@@ -6,6 +6,7 @@ export interface GlobalShortcutHandlers {
   onCreateNote: () => void
   onEnterSelectionMode: () => void
   onToggleBundleChains: () => void
+  onToggleLayoutMode: () => void
   onFocusSearch: () => void
   onToggleSidebar: () => void
   onOpenHelp: () => void
@@ -67,6 +68,9 @@ export function dispatchGlobalShortcut(
     case 'c':
       handlers.onToggleBundleChains()
       return true
+    case 'l':
+      handlers.onToggleLayoutMode()
+      return true
     case '/':
       handlers.onFocusSearch()
       return true
@@ -82,7 +86,7 @@ export function dispatchGlobalShortcut(
 }
 
 /**
- * 閲覧・一覧画面向けのグローバルワンキーショートカット（n / s / c / / / b / ?）を管理するフック。
+ * 閲覧・一覧画面向けのグローバルワンキーショートカット（n / s / c / l / / / b / ?）を管理するフック。
  */
 export function useGlobalShortcuts({
   handlers,

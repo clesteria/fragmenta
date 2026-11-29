@@ -7,7 +7,7 @@ import {
   useRef,
   useState,
 } from 'react'
-import { AlertTriangle, LayoutGrid, Rows3 } from 'lucide-react'
+import { AlertTriangle, LayoutGrid, Plus, Rows3 } from 'lucide-react'
 import { createRemoteStorageProvider, getByosSnapshotKey } from './byos'
 import { BulkActionBar } from './components/layout/BulkActionBar'
 import { FilterBreadcrumbBar } from './components/layout/FilterBreadcrumbBar'
@@ -595,6 +595,8 @@ export function App() {
       onCreateNote: () => setModalState({ mode: 'create' }),
       onEnterSelectionMode: enterSelectionMode,
       onToggleBundleChains: toggleBundleChains,
+      onToggleLayoutMode: () =>
+        handleToggleLayoutMode(layoutMode === 'masonry' ? 'single' : 'masonry'),
       onFocusSearch: () => topActionBarRef.current?.focusSearch(),
       onToggleSidebar: () => {
         if (window.matchMedia('(min-width: 768px)').matches) {
@@ -1046,6 +1048,15 @@ export function App() {
     clearAllNotifications()
   }, [clearAllNotifications, notifications, setAuthError])
 
+  const showUndoToast = !isReadOnly && Boolean(deleteUndo)
+  const showPendingSyncToast =
+    isAuthenticated &&
+    hasPendingChanges &&
+    !showUndoToast &&
+    !(!isReadOnly && isSelectionMode && selectedNoteIds.length > 0) &&
+    !(!isReadOnly && isManagingTags && tagFacets.length > 0)
+  const hasBottomToast = showUndoToast || showPendingSyncToast
+
   return (
     <div className="flex h-dvh w-screen overflow-hidden bg-[var(--th-bg)] text-[var(--th-text)]">
       {/* 左サイドバー（PC: 常設ペイン / モバイル: ドロワー） */}
@@ -1150,9 +1161,6 @@ export function App() {
           onDismissNotification={handleDismissNotification}
           onClearAllNotifications={handleClearAllNotifications}
           onOpenMobileSidebar={() => setIsMobileSidebarOpen(true)}
-          onOpenCreateModal={
-            isReadOnly ? undefined : () => setModalState({ mode: 'create' })
-          }
           onEnterSelectionMode={enterSelectionMode}
           onSelectAllVisible={() => setSelectedNoteIds(visibleNoteIds)}
           onClearSelection={() => setSelectedNoteIds([])}
@@ -1330,7 +1338,7 @@ export function App() {
             <div
               role="group"
               aria-label="表示レイアウト"
-              className="absolute right-6 bottom-6 z-30 hidden items-center rounded-lg border border-[var(--th-border)] bg-[var(--th-surface)]/95 p-0.5 shadow-md backdrop-blur-sm sm:inline-flex"
+              className="absolute right-6 bottom-6 z-30 hidden items-center rounded-lg border border-[var(--th-border)] bg-[var(--th-surface)]/95 p-0.5 shadow-md backdrop-blur-sm md:inline-flex"
             >
               <button
                 type="button"
@@ -1361,6 +1369,23 @@ export function App() {
                 <Rows3 className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
             </div>
+          )}
+
+        {!isReadOnly &&
+          !isMobileSidebarOpen &&
+          !isSelectionMode &&
+          !isManagingTags && (
+            <button
+              type="button"
+              onClick={() => setModalState({ mode: 'create' })}
+              title="付箋作成"
+              aria-label="付箋作成"
+              className={`absolute right-6 z-30 flex h-12 w-12 items-center justify-center rounded-full bg-[var(--th-accent)] text-[var(--th-on-accent)] shadow-lg transition-[bottom,background-color,transform] duration-200 hover:bg-[var(--th-accent-hover)] active:scale-95 md:hidden ${
+                hasBottomToast ? 'bottom-20' : 'bottom-6'
+              }`}
+            >
+              <Plus className="h-5 w-5" aria-hidden="true" />
+            </button>
           )}
       </main>
 
@@ -1514,7 +1539,7 @@ export function App() {
       </Suspense>
 
       {/* 下部アクション UI（優先度: UndoToast > BulkActionBar > PendingSyncToast） */}
-      {!isReadOnly && deleteUndo && (
+      {showUndoToast && deleteUndo && (
         <UndoToast
           label={deleteUndo.label}
           onUndo={() => void undoDelete()}
@@ -1522,18 +1547,14 @@ export function App() {
         />
       )}
 
-      {isAuthenticated &&
-        hasPendingChanges &&
-        !(!isReadOnly && deleteUndo) &&
-        !(!isReadOnly && isSelectionMode && selectedNoteIds.length > 0) &&
-        !(!isReadOnly && isManagingTags && tagFacets.length > 0) && (
-          <PendingSyncToast
-            storageProviderLabel={providerMeta.label}
-            isSyncing={isSyncing}
-            onSave={() => void handleSyncNow()}
-            onDiscard={() => setIsConfirmingDiscard(true)}
-          />
-        )}
+      {showPendingSyncToast && (
+        <PendingSyncToast
+          storageProviderLabel={providerMeta.label}
+          isSyncing={isSyncing}
+          onSave={() => void handleSyncNow()}
+          onDiscard={() => setIsConfirmingDiscard(true)}
+        />
+      )}
 
       {/* 操作完了・警告・エラーのトースト */}
       <StatusToast toasts={toasts} onDismiss={dismissToastById} />

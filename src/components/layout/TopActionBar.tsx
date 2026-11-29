@@ -8,7 +8,6 @@ import {
   Link2,
   Menu,
   MoreVertical,
-  Plus,
   Search,
   X,
 } from 'lucide-react'
@@ -34,7 +33,6 @@ interface TopActionBarProps {
   onDismissNotification?: (id: string) => void
   onClearAllNotifications?: () => void
   onOpenMobileSidebar?: () => void
-  onOpenCreateModal?: () => void
   onEnterSelectionMode?: () => void
   onSelectAllVisible?: () => void
   onClearSelection?: () => void
@@ -58,7 +56,6 @@ export function TopActionBar({
   onDismissNotification,
   onClearAllNotifications,
   onOpenMobileSidebar,
-  onOpenCreateModal,
   onEnterSelectionMode,
   onSelectAllVisible,
   onClearSelection,
@@ -372,18 +369,6 @@ export function TopActionBar({
               )}
             </div>
           )
-        )}
-
-        {onOpenCreateModal && !isSelectionMode && (
-          <button
-            type="button"
-            onClick={onOpenCreateModal}
-            title="付箋作成"
-            aria-label="付箋作成"
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--th-accent)] text-[var(--th-on-accent)] shadow-xs transition-colors hover:bg-[var(--th-accent-hover)] md:hidden"
-          >
-            <Plus className="h-4.5 w-4.5" aria-hidden="true" />
-          </button>
         )}
       </div>
     </div>
