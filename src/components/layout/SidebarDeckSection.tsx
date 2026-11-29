@@ -67,8 +67,7 @@ export function SidebarDeckSection({
     getTriggerProps,
   } = useContextMenu<Deck>()
 
-  const shouldRenderSection =
-    decks.length > 0 || (!isReadOnly && hasActiveFilters)
+  const shouldRenderSection = decks.length > 0 || !isReadOnly
   if (!shouldRenderSection) {
     return null
   }
@@ -115,8 +114,7 @@ export function SidebarDeckSection({
     <>
       <div className="border-b border-[var(--th-border)]/70 px-2 pb-2 pt-1.5">
         <div className="flex items-center justify-between px-2 py-1">
-          <div className="flex items-center gap-1.5 text-xs font-semibold tracking-wider text-[var(--th-text-muted)]">
-            <Layers className="h-3.5 w-3.5" aria-hidden="true" />
+          <div className="flex items-center text-xs font-semibold tracking-wider text-[var(--th-text-muted)]">
             <span>デッキ</span>
           </div>
           {!isReadOnly && !isCreating && (
