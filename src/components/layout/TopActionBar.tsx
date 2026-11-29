@@ -1,7 +1,12 @@
-import { useRef, useState } from 'react'
+import { useImperativeHandle, useRef, useState, type Ref } from 'react'
 import { CheckSquare, Menu, Plus, Search, X } from 'lucide-react'
 
+export interface TopActionBarHandle {
+  focusSearch: () => void
+}
+
 interface TopActionBarProps {
+  ref?: Ref<TopActionBarHandle>
   searchQuery: string
   onSearchChange: (query: string) => void
   isReadOnly?: boolean
@@ -20,6 +25,7 @@ interface TopActionBarProps {
  * メインエリア上部のグローバル操作バー（モバイルメニュー・検索・一括選択・新規作成）。
  */
 export function TopActionBar({
+  ref,
   searchQuery,
   onSearchChange,
   isReadOnly = false,
@@ -43,6 +49,10 @@ export function TopActionBar({
       searchInputRef.current?.focus()
     })
   }
+
+  useImperativeHandle(ref, () => ({
+    focusSearch: handleOpenSearch,
+  }))
 
   const handleCloseOrClearSearch = () => {
     onSearchChange('')
@@ -104,6 +114,7 @@ export function TopActionBar({
                 }}
                 onKeyDown={(e) => {
                   if (e.key === 'Escape') {
+                    e.stopPropagation()
                     handleCloseOrClearSearch()
                   }
                 }}

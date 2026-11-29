@@ -5,7 +5,12 @@ export const MAX_NOTE_CONTENT_LENGTH = 200
 export type LayoutMode = 'masonry' | 'single'
 
 /** 付箋一覧のソート基準 */
-export type NoteSortBy = 'updated_at' | 'created_at' | 'custom'
+export type NoteSortBy =
+  | 'updated_at_desc'
+  | 'updated_at_asc'
+  | 'created_at_desc'
+  | 'created_at_asc'
+  | 'custom'
 
 /** 添付画像の有無フィルタ */
 export type MediaFilter = 'with_image' | 'without_image'

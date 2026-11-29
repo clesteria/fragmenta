@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { ArrowUpDown, ChevronDown, ChevronRight, Pin } from 'lucide-react'
+import { ArrowUpDown, Check, ChevronDown, ChevronRight, Pin } from 'lucide-react'
+import { useDismissableLayer } from '../../hooks'
 import type { LayoutMode, Note, NoteChain, NoteSortBy } from '../../types'
+import { MENU_SURFACE_CLASS } from '../ui/ContextMenu'
 import { NoteChainUnit } from './NoteChainUnit'
 
 interface MasonryGridProps {
@@ -27,10 +29,92 @@ interface MasonryGridProps {
 }
 
 const SORT_OPTIONS: Array<{ value: NoteSortBy; label: string }> = [
-  { value: 'updated_at', label: '更新日時順' },
-  { value: 'created_at', label: '作成日時順' },
-  { value: 'custom', label: 'カスタム順' },
+  { value: 'custom', label: '任意' },
+  { value: 'updated_at_desc', label: '更新日時（新しい順）' },
+  { value: 'updated_at_asc', label: '更新日時（古い順）' },
+  { value: 'created_at_desc', label: '作成日時（新しい順）' },
+  { value: 'created_at_asc', label: '作成日時（古い順）' },
 ]
+
+interface SortSelectMenuProps {
+  label: string
+  value: NoteSortBy
+  onChange: (sort: NoteSortBy) => void
+}
+
+function SortSelectMenu({ label, value, onChange }: SortSelectMenuProps) {
+  const [isOpen, setIsOpen] = useState(false)
+  const containerRef = useRef<HTMLDivElement>(null)
+
+  useDismissableLayer({
+    isOpen,
+    onDismiss: () => setIsOpen(false),
+    containerRef,
+  })
+
+  const currentOption =
+    SORT_OPTIONS.find((opt) => opt.value === value) ?? SORT_OPTIONS[1]
+
+  return (
+    <div ref={containerRef} className="relative">
+      <button
+        type="button"
+        onClick={() => setIsOpen((prev) => !prev)}
+        aria-haspopup="menu"
+        aria-expanded={isOpen}
+        aria-label={label}
+        className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--th-border)] bg-[var(--th-surface)] px-2.5 py-1 text-xs font-medium text-[var(--th-text)] transition-colors hover:bg-[var(--th-surface-hover)]"
+      >
+        <span>{currentOption.label}</span>
+        <ChevronDown
+          className={`h-3.5 w-3.5 shrink-0 text-[var(--th-text-muted)] transition-transform duration-150 ${
+            isOpen ? 'rotate-180' : ''
+          }`}
+          aria-hidden="true"
+        />
+      </button>
+
+      {isOpen && (
+        <div
+          role="menu"
+          aria-label={label}
+          className={`absolute top-full right-0 z-30 mt-1.5 w-48 ${MENU_SURFACE_CLASS} p-1.5`}
+        >
+          <div className="space-y-0.5">
+            {SORT_OPTIONS.map((opt) => {
+              const isSelected = opt.value === value
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={isSelected}
+                  onClick={() => {
+                    onChange(opt.value)
+                    setIsOpen(false)
+                  }}
+                  className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition-colors ${
+                    isSelected
+                      ? 'bg-[var(--th-accent-soft)] font-semibold text-[var(--th-accent-text)]'
+                      : 'text-[var(--th-text)] hover:bg-[var(--th-surface-hover)]'
+                  }`}
+                >
+                  <span>{opt.label}</span>
+                  {isSelected && (
+                    <Check
+                      className="h-3.5 w-3.5 shrink-0"
+                      aria-hidden="true"
+                    />
+                  )}
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
 
 function getColumnCount(width: number): number {
   if (width >= 1280) return 4
@@ -212,35 +296,32 @@ export function MasonryGrid({
     sortBy: NoteSortBy,
     onSortChange: (sort: NoteSortBy) => void,
     count: number,
-  ) => (
-    <div className="flex items-center gap-2">
-      <select
-        aria-label={
-          group === 'pinned' ? 'ピン留め付箋の並び順' : '通常付箋の並び順'
-        }
-        value={sortBy}
-        onChange={(e) => onSortChange(e.target.value as NoteSortBy)}
-        className="rounded-lg border border-[var(--th-border)] bg-[var(--th-surface)] px-2 py-1 text-base font-medium text-[var(--th-text)] focus:border-[var(--th-accent)] focus:outline-none md:text-xs"
-      >
-        {SORT_OPTIONS.map((opt) => (
-          <option key={opt.value} value={opt.value}>
-            {opt.label}
-          </option>
-        ))}
-      </select>
+  ) => {
+    if (isReadOnly) return null
 
-      {!isReadOnly && sortBy === 'custom' && count > 1 && (
+    return (
+      <div className="flex items-center gap-1.5">
+        <SortSelectMenu
+          label={
+            group === 'pinned' ? 'ピン留め付箋の並び順' : '通常付箋の並び順'
+          }
+          value={sortBy}
+          onChange={onSortChange}
+        />
+
         <button
           type="button"
+          disabled={count <= 1}
           onClick={() => onOpenSortModal(group)}
-          className="inline-flex items-center gap-1 rounded-lg border border-[var(--th-border)] bg-[var(--th-surface)] px-2.5 py-1 text-xs font-medium text-[var(--th-text)] transition-colors hover:bg-black/5"
+          title="並び順を編集"
+          aria-label="並び順を編集"
+          className="inline-flex items-center justify-center rounded-lg border border-[var(--th-border)] bg-[var(--th-surface)] p-1.5 text-[var(--th-text-muted)] transition-colors hover:bg-[var(--th-surface-hover)] hover:text-[var(--th-text)] disabled:cursor-not-allowed disabled:opacity-45"
         >
-          <ArrowUpDown className="h-3 w-3" aria-hidden="true" />
-          <span>順序を編集</span>
+          <ArrowUpDown className="h-3.5 w-3.5" aria-hidden="true" />
         </button>
-      )}
-    </div>
-  )
+      </div>
+    )
+  }
 
   const hasPinned = pinnedChains.length > 0
 

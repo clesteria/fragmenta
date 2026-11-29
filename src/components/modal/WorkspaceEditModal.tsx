@@ -2,7 +2,7 @@ import { useCallback, useMemo, useState } from 'react'
 import { Check, X } from 'lucide-react'
 import { RemoteConflictError } from '../../byos'
 import { validateWorkspaceId } from '../../domain'
-import { useModalEscape } from '../../hooks'
+import { useModalEscape, useModalSubmitShortcut } from '../../hooks'
 import type { WorkspaceIconKey, WorkspaceMeta } from '../../types'
 import { IconButton } from '../ui/IconButton'
 import { ModalOverlay } from '../ui/ModalOverlay'
@@ -115,6 +115,11 @@ export function WorkspaceEditModal({
       setIsSubmitting(false)
     }
   }
+
+  useModalSubmitShortcut({
+    enabled: canSubmit && !isConfirmingDiscard,
+    onSubmit: () => void handleSubmit(),
+  })
 
   return (
     <ModalOverlay onClose={attemptClose}>

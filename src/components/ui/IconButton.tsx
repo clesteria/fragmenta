@@ -36,7 +36,7 @@ export function IconButton({
       : variant === 'primary'
         ? isPrimaryActive
           ? 'bg-[var(--th-accent)] text-[var(--th-on-accent)] shadow-xs hover:bg-[var(--th-accent-hover)]'
-          : 'cursor-not-allowed bg-black/6 text-[var(--th-text-subtle)] dark:bg-white/6'
+          : 'cursor-not-allowed text-[var(--th-text-subtle)] ring-1 ring-inset ring-[var(--th-accent)]/35'
         : 'text-[var(--th-text-muted)] hover:bg-[var(--th-surface-hover)] hover:text-[var(--th-text)] disabled:opacity-45'
 
   return (

@@ -200,6 +200,30 @@ export const SAMPLE_NOTES: Note[] = [
     updated_at: '2026-11-25T10:10:00.000Z',
     tags: [tagById('tag-filter', SAMPLE_TAGS)],
   },
+  {
+    id: 'guide-shortcuts',
+    user_id: LOCAL_USER_ID,
+    next_note_ids: ['guide-shortcuts-modal'],
+    content:
+      '**キーボードショートカット（一覧画面）**\n\n一覧画面で入力欄にフォーカスがない時は、以下のキーで素早く操作できる。\n- `n`: 新規付箋を作成 / `s`: 複数選択を開始\n- `/`: 検索を開く / `b`: サイドバー開閉\n- `?`: ショートカット一覧を表示',
+    color: 'green',
+    is_pinned: false,
+    created_at: '2026-11-16T22:00:00.000Z',
+    updated_at: '2026-11-25T11:00:00.000Z',
+    tags: [tagById('tag-edit', SAMPLE_TAGS)],
+  },
+  {
+    id: 'guide-shortcuts-modal',
+    user_id: LOCAL_USER_ID,
+    next_note_ids: [],
+    content:
+      '**ショートカット（確定・キャンセル）**\n\nモーダルや検索入力では次のキーが使える。\n- `Cmd/Ctrl + Enter`: フォームモーダルの作成・保存を確定\n- `Escape`: モーダル・メニュー・複数選択をキャンセル、または検索入力をクリア',
+    color: 'green',
+    is_pinned: false,
+    created_at: '2026-11-16T22:10:00.000Z',
+    updated_at: '2026-11-25T11:10:00.000Z',
+    tags: [tagById('tag-edit', SAMPLE_TAGS)],
+  },
 ]
 
 // ============================================================================

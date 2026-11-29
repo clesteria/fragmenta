@@ -20,7 +20,10 @@ import { PendingSyncToast } from './components/layout/PendingSyncToast'
 import { Sidebar } from './components/layout/Sidebar'
 import { StatusToast } from './components/layout/StatusToast'
 import { TagManageBar } from './components/layout/TagManageBar'
-import { TopActionBar } from './components/layout/TopActionBar'
+import {
+  TopActionBar,
+  type TopActionBarHandle,
+} from './components/layout/TopActionBar'
 import { UndoToast } from './components/layout/UndoToast'
 import { MasonryGrid } from './components/masonry/MasonryGrid'
 import { ConfirmDialog } from './components/modal/ConfirmDialog'
@@ -61,19 +64,28 @@ const DeckModal = lazy(() =>
     default: m.DeckModal,
   })),
 )
+const ShortcutHelpModal = lazy(() =>
+  import('./components/modal/ShortcutHelpModal').then((m) => ({
+    default: m.ShortcutHelpModal,
+  })),
+)
 import {
   buildWorkspaceJsonExport,
   createRepositoryZipBlob,
+  sortChainsBy,
   toExportedNotes,
   type ImportedData,
 } from './domain'
 import {
   collectPendingWorkspaceIds,
+  hasOpenDismissableLayer,
   useByosAuth,
+  useGlobalShortcuts,
   useNotes,
   useTheme,
   useWorkspaces,
 } from './hooks'
+import { defaultModalStack } from './hooks/modalStack'
 import {
   ByosNoteRepository,
   LocalNoteRepository,
@@ -112,20 +124,26 @@ interface SortPrefs {
 }
 
 function isNoteSortBy(value: unknown): value is NoteSortBy {
-  return value === 'updated_at' || value === 'created_at' || value === 'custom'
+  return (
+    value === 'updated_at_desc' ||
+    value === 'updated_at_asc' ||
+    value === 'created_at_desc' ||
+    value === 'created_at_asc' ||
+    value === 'custom'
+  )
 }
 
 function loadSortPrefs(scopeKey: string): SortPrefs {
   try {
     const raw = localStorage.getItem(`fragmenta_sort_prefs_${scopeKey}_v1`)
-    if (!raw) return { pinned: 'updated_at', normal: 'updated_at' }
+    if (!raw) return { pinned: 'updated_at_desc', normal: 'updated_at_desc' }
     const parsed = JSON.parse(raw) as Partial<SortPrefs>
     return {
-      pinned: isNoteSortBy(parsed.pinned) ? parsed.pinned : 'updated_at',
-      normal: isNoteSortBy(parsed.normal) ? parsed.normal : 'updated_at',
+      pinned: isNoteSortBy(parsed.pinned) ? parsed.pinned : 'updated_at_desc',
+      normal: isNoteSortBy(parsed.normal) ? parsed.normal : 'updated_at_desc',
     }
   } catch {
-    return { pinned: 'updated_at', normal: 'updated_at' }
+    return { pinned: 'updated_at_desc', normal: 'updated_at_desc' }
   }
 }
 
@@ -308,6 +326,9 @@ export function App() {
     })
   }
 
+  const isAuthenticated = authToken !== null
+  const isReadOnly = byosConfig.mode === 'remote' && !isAuthenticated
+
   const { preference, setPreference } = useTheme()
   const {
     notes,
@@ -385,8 +406,8 @@ export function App() {
     updateNoteOrders,
     getImageBlob,
   } = useNotes(repository, {
-    pinnedSortBy: sortPrefs.pinned,
-    normalSortBy: sortPrefs.normal,
+    pinnedSortBy: isReadOnly ? 'custom' : sortPrefs.pinned,
+    normalSortBy: isReadOnly ? 'custom' : sortPrefs.normal,
   })
 
   const [syncConflict, setSyncConflict] = useState<{
@@ -397,9 +418,6 @@ export function App() {
   const [deckModalState, setDeckModalState] = useState<
     { mode: 'create' } | { mode: 'edit'; deckId: string } | null
   >(null)
-
-  const isAuthenticated = authToken !== null
-  const isReadOnly = byosConfig.mode === 'remote' && !isAuthenticated
 
   const [storedPendingWorkspaceIds, setStoredPendingWorkspaceIds] = useState<
     string[]
@@ -468,6 +486,8 @@ export function App() {
   >([])
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false)
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false)
+  const [isShortcutHelpOpen, setIsShortcutHelpOpen] = useState(false)
+  const topActionBarRef = useRef<TopActionBarHandle>(null)
   const [layoutMode, setLayoutMode] = useState<LayoutMode>(() => {
     try {
       const saved = localStorage.getItem('fragmenta_layout_v1')
@@ -496,6 +516,53 @@ export function App() {
       setSelectedNoteIds([])
     }
   }, [isReadOnly])
+
+  // 複数選択モード中の Escape キーはモード自身のキャンセルとして解除する
+  useEffect(() => {
+    if (!isSelectionMode) return
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      if (
+        defaultModalStack.size() > 0 ||
+        hasOpenDismissableLayer() ||
+        isShortcutHelpOpen
+      ) {
+        return
+      }
+      setIsSelectionMode(false)
+      setSelectedNoteIds([])
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [isSelectionMode, isShortcutHelpOpen])
+
+  const enterSelectionMode = useCallback(() => {
+    if (isReadOnly || isSelectionMode) return
+    setIsManagingTags(false)
+    setSelectedManageTagNames([])
+    setIsSelectionMode(true)
+    setSelectedNoteIds([])
+  }, [isReadOnly, isSelectionMode])
+
+  useGlobalShortcuts({
+    isReadOnly,
+    enabled: !isShortcutHelpOpen,
+    handlers: {
+      onCreateNote: () => setModalState({ mode: 'create' }),
+      onEnterSelectionMode: enterSelectionMode,
+      onFocusSearch: () => topActionBarRef.current?.focusSearch(),
+      onToggleSidebar: () => {
+        if (window.matchMedia('(min-width: 768px)').matches) {
+          setIsSidebarCollapsed((prev) => !prev)
+        } else {
+          setIsMobileSidebarOpen((prev) => !prev)
+        }
+      },
+      onOpenHelp: () => setIsShortcutHelpOpen(true),
+    },
+  })
 
   const isAnyModalOpen =
     modalState !== null ||
@@ -968,6 +1035,7 @@ export function App() {
       {/* 右メインエリア */}
       <main className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
         <TopActionBar
+          ref={topActionBarRef}
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
           isReadOnly={isReadOnly}
@@ -978,12 +1046,7 @@ export function App() {
           onOpenCreateModal={
             isReadOnly ? undefined : () => setModalState({ mode: 'create' })
           }
-          onEnterSelectionMode={() => {
-            setIsManagingTags(false)
-            setSelectedManageTagNames([])
-            setIsSelectionMode(true)
-            setSelectedNoteIds([])
-          }}
+          onEnterSelectionMode={enterSelectionMode}
           onSelectAllVisible={() => setSelectedNoteIds(visibleNoteIds)}
           onClearSelection={() => setSelectedNoteIds([])}
           onExitSelectionMode={handleExitSelectionMode}
@@ -1309,13 +1372,21 @@ export function App() {
                 ? 'ピン留め付箋の並び順を編集'
                 : '通常付箋の並び順を編集'
             }
-            notes={(sortModalGroup === 'pinned'
-              ? pinnedChains
-              : normalChains
+            notes={sortChainsBy(
+              sortModalGroup === 'pinned' ? pinnedChains : normalChains,
+              'custom',
+              sortModalGroup === 'pinned',
             ).map((c) => c[0])}
-            onSave={(orderedIds) =>
-              updateNoteOrders(sortModalGroup, orderedIds)
-            }
+            onSave={async (orderedIds, isDirty) => {
+              if (isDirty) {
+                await updateNoteOrders(sortModalGroup, orderedIds)
+              }
+              updateSortPrefs(
+                sortModalGroup === 'pinned'
+                  ? { pinned: 'custom' }
+                  : { normal: 'custom' },
+              )
+            }}
             onClose={() => setSortModalGroup(null)}
           />
         )}
@@ -1344,6 +1415,10 @@ export function App() {
             onDelete={deleteDeck}
             onClose={() => setDeckModalState(null)}
           />
+        )}
+        {/* キーボードショートカット一覧モーダル */}
+        {isShortcutHelpOpen && (
+          <ShortcutHelpModal onClose={() => setIsShortcutHelpOpen(false)} />
         )}
       </Suspense>
 
