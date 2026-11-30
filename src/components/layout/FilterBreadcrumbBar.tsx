@@ -6,7 +6,6 @@ import {
   Layers,
   RotateCcw,
   Tag as TagIcon,
-  X,
 } from 'lucide-react'
 import type { MediaFilter } from '../../domain'
 import type { Deck, NoteColor, Tag } from '../../types'
@@ -33,6 +32,9 @@ interface FilterBreadcrumbBarProps {
   onRemoveExcludedColorFilter: (color: NoteColor) => void
   onClearAll: () => void
 }
+
+const CHIP_BASE_CLASS =
+  'inline-flex shrink-0 cursor-pointer items-center rounded-md border px-2 py-0.5 text-xs font-medium transition-colors hover:line-through hover:opacity-80'
 
 /**
  * 適用中の絞り込み条件（含む・除外の双方）を横スクロール可能な荷札／ピル型チップ列で表示するバー。
@@ -93,58 +95,54 @@ export function FilterBreadcrumbBar({
       <div className="relative min-w-0 flex-1 overflow-hidden">
         <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pr-6">
           {selectedDecks.map((deck) => (
-            <span
+            <button
               key={`deck-${deck.id}`}
-              className="inline-flex shrink-0 items-center gap-1 rounded-md border border-[var(--th-accent)]/25 bg-[var(--th-accent-soft)] px-2 py-0.5 text-xs font-medium text-[var(--th-accent-text)]"
+              type="button"
+              onClick={() => onRemoveDeck(deck.id)}
+              title={`クリックでデッキ「${deck.name}」を解除`}
+              aria-label={`デッキ「${deck.name}」を解除`}
+              className={`${CHIP_BASE_CLASS} gap-1 border-[var(--th-accent)]/25 bg-[var(--th-accent-soft)] text-[var(--th-accent-text)]`}
             >
               <Layers className="h-3 w-3 shrink-0" aria-hidden="true" />
               <span>{deck.name}</span>
-              <button
-                type="button"
-                onClick={() => onRemoveDeck(deck.id)}
-                aria-label={`デッキ「${deck.name}」を解除`}
-                className="ml-0.5 rounded-full p-0.5 hover:bg-black/10 dark:hover:bg-[var(--th-surface)]/10"
-              >
-                <X className="h-3 w-3" aria-hidden="true" />
-              </button>
-            </span>
+            </button>
           ))}
 
           {excludedDecks.map((deck) => (
-            <span
+            <button
               key={`ex-deck-${deck.id}`}
-              className="inline-flex shrink-0 items-center gap-1 rounded-md border border-[var(--th-danger-border)] bg-[var(--th-danger-soft)] px-2 py-0.5 text-xs font-medium text-[var(--th-danger-text)]"
+              type="button"
+              onClick={() => onRemoveExcludedDeck(deck.id)}
+              title={`クリックで除外デッキ「${deck.name}」を解除`}
+              aria-label={`除外デッキ「${deck.name}」を解除`}
+              className={`${CHIP_BASE_CLASS} gap-1 border-[var(--th-danger-border)] bg-[var(--th-danger-soft)] text-[var(--th-danger-text)]`}
             >
               <Ban className="h-3 w-3 shrink-0" aria-hidden="true" />
               <span>除外: {deck.name}</span>
-              <button
-                type="button"
-                onClick={() => onRemoveExcludedDeck(deck.id)}
-                aria-label={`除外デッキ「${deck.name}」を解除`}
-                className="ml-0.5 rounded-full p-0.5 hover:bg-black/10 dark:hover:bg-[var(--th-surface)]/10"
-              >
-                <X className="h-3 w-3" aria-hidden="true" />
-              </button>
-            </span>
+            </button>
           ))}
 
           {untaggedOnly && (
-            <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-[var(--th-warning-border)] bg-[var(--th-warning-soft)] px-2 py-0.5 text-xs font-medium text-[var(--th-warning-text)]">
+            <button
+              type="button"
+              onClick={onClearUntagged}
+              title="クリックで未分類フィルタを解除"
+              aria-label="未分類フィルタを解除"
+              className={`${CHIP_BASE_CLASS} gap-1 border-[var(--th-warning-border)] bg-[var(--th-warning-soft)] text-[var(--th-warning-text)]`}
+            >
               <FolderX className="h-3 w-3 shrink-0" aria-hidden="true" />
               <span>未分類</span>
-              <button
-                type="button"
-                onClick={onClearUntagged}
-                aria-label="未分類フィルタを解除"
-                className="ml-0.5 rounded-full p-0.5 hover:bg-black/10 dark:hover:bg-[var(--th-surface)]/10"
-              >
-                <X className="h-3 w-3" aria-hidden="true" />
-              </button>
-            </span>
+            </button>
           )}
 
           {mediaFilter && (
-            <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-[var(--th-accent)]/25 bg-[var(--th-accent-soft)] px-2 py-0.5 text-xs font-medium text-[var(--th-accent-text)]">
+            <button
+              type="button"
+              onClick={onClearMediaFilter}
+              title="クリックで画像フィルタを解除"
+              aria-label="画像フィルタを解除"
+              className={`${CHIP_BASE_CLASS} gap-1 border-[var(--th-accent)]/25 bg-[var(--th-accent-soft)] text-[var(--th-accent-text)]`}
+            >
               {mediaFilter === 'with_image' ? (
                 <>
                   <ImageIcon className="h-3 w-3 shrink-0" aria-hidden="true" />
@@ -156,57 +154,43 @@ export function FilterBreadcrumbBar({
                   <span>画像なし</span>
                 </>
               )}
-              <button
-                type="button"
-                onClick={onClearMediaFilter}
-                aria-label="画像フィルタを解除"
-                className="ml-0.5 rounded-full p-0.5 hover:bg-black/10 dark:hover:bg-[var(--th-surface)]/10"
-              >
-                <X className="h-3 w-3" aria-hidden="true" />
-              </button>
-            </span>
+            </button>
           )}
 
           {excludedMediaFilter && (
-            <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-[var(--th-danger-border)] bg-[var(--th-danger-soft)] px-2 py-0.5 text-xs font-medium text-[var(--th-danger-text)]">
+            <button
+              type="button"
+              onClick={onClearExcludedMediaFilter}
+              title="クリックで除外画像フィルタを解除"
+              aria-label="除外画像フィルタを解除"
+              className={`${CHIP_BASE_CLASS} gap-1 border-[var(--th-danger-border)] bg-[var(--th-danger-soft)] text-[var(--th-danger-text)]`}
+            >
               <Ban className="h-3 w-3 shrink-0" aria-hidden="true" />
               <span>
                 除外:{' '}
                 {excludedMediaFilter === 'with_image' ? '画像あり' : '画像なし'}
               </span>
-              <button
-                type="button"
-                onClick={onClearExcludedMediaFilter}
-                aria-label="除外画像フィルタを解除"
-                className="ml-0.5 rounded-full p-0.5 hover:bg-black/10 dark:hover:bg-[var(--th-surface)]/10"
-              >
-                <X className="h-3 w-3" aria-hidden="true" />
-              </button>
-            </span>
+            </button>
           )}
 
           {selectedColors.map((colorId) => {
             const colorOption =
               NOTE_COLORS.find((c) => c.id === colorId) ?? NOTE_COLORS[0]
             return (
-              <span
+              <button
                 key={`color-${colorId}`}
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-[var(--th-border)] bg-[var(--th-surface)] px-2 py-0.5 text-xs font-medium text-[var(--th-text)]"
+                type="button"
+                onClick={() => onRemoveColorFilter(colorId)}
+                title={`クリックで${colorOption.label}フィルタを解除`}
+                aria-label={`${colorOption.label}フィルタを解除`}
+                className={`${CHIP_BASE_CLASS} gap-1.5 border-[var(--th-border)] bg-[var(--th-surface)] text-[var(--th-text)]`}
               >
                 <span
                   aria-hidden="true"
                   className={`h-2.5 w-2.5 rounded-full border ${colorOption.swatchClass}`}
                 />
                 <span>{colorOption.label}</span>
-                <button
-                  type="button"
-                  onClick={() => onRemoveColorFilter(colorId)}
-                  aria-label={`${colorOption.label}フィルタを解除`}
-                  className="ml-0.5 rounded-full p-0.5 hover:bg-black/10 dark:hover:bg-[var(--th-surface)]/10"
-                >
-                  <X className="h-3 w-3" aria-hidden="true" />
-                </button>
-              </span>
+              </button>
             )
           })}
 
@@ -214,9 +198,13 @@ export function FilterBreadcrumbBar({
             const colorOption =
               NOTE_COLORS.find((c) => c.id === colorId) ?? NOTE_COLORS[0]
             return (
-              <span
+              <button
                 key={`ex-color-${colorId}`}
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-[var(--th-danger-border)] bg-[var(--th-danger-soft)] px-2 py-0.5 text-xs font-medium text-[var(--th-danger-text)]"
+                type="button"
+                onClick={() => onRemoveExcludedColorFilter(colorId)}
+                title={`クリックで除外: ${colorOption.label}フィルタを解除`}
+                aria-label={`除外: ${colorOption.label}フィルタを解除`}
+                className={`${CHIP_BASE_CLASS} gap-1.5 border-[var(--th-danger-border)] bg-[var(--th-danger-soft)] text-[var(--th-danger-text)]`}
               >
                 <Ban className="h-3 w-3 shrink-0" aria-hidden="true" />
                 <span
@@ -224,52 +212,36 @@ export function FilterBreadcrumbBar({
                   className={`h-2.5 w-2.5 rounded-full border ${colorOption.swatchClass}`}
                 />
                 <span>除外: {colorOption.label}</span>
-                <button
-                  type="button"
-                  onClick={() => onRemoveExcludedColorFilter(colorId)}
-                  aria-label={`除外: ${colorOption.label}フィルタを解除`}
-                  className="ml-0.5 rounded-full p-0.5 hover:bg-black/10 dark:hover:bg-[var(--th-surface)]/10"
-                >
-                  <X className="h-3 w-3" aria-hidden="true" />
-                </button>
-              </span>
+              </button>
             )
           })}
 
           {selectedTags.map((tag) => (
-            <span
+            <button
               key={tag.id}
-              className="inline-flex shrink-0 items-center gap-1 rounded-md border border-[var(--th-accent)]/25 bg-[var(--th-accent-soft)] px-2 py-0.5 text-xs font-medium text-[var(--th-accent-text)]"
+              type="button"
+              onClick={() => onRemoveTag(tag.id)}
+              title={`クリックで「${tag.name}」を解除`}
+              aria-label={`${tag.name}を解除`}
+              className={`${CHIP_BASE_CLASS} gap-1 border-[var(--th-accent)]/25 bg-[var(--th-accent-soft)] text-[var(--th-accent-text)]`}
             >
               <TagIcon className="h-3 w-3 shrink-0" aria-hidden="true" />
               <span>{tag.name}</span>
-              <button
-                type="button"
-                onClick={() => onRemoveTag(tag.id)}
-                aria-label={`${tag.name}を解除`}
-                className="ml-0.5 rounded-full p-0.5 hover:bg-black/10 dark:hover:bg-[var(--th-surface)]/10"
-              >
-                <X className="h-3 w-3" aria-hidden="true" />
-              </button>
-            </span>
+            </button>
           ))}
 
           {excludedTags.map((tag) => (
-            <span
+            <button
               key={`ex-${tag.id}`}
-              className="inline-flex shrink-0 items-center gap-1 rounded-md border border-[var(--th-danger-border)] bg-[var(--th-danger-soft)] px-2 py-0.5 text-xs font-medium text-[var(--th-danger-text)]"
+              type="button"
+              onClick={() => onRemoveExcludedTag(tag.id)}
+              title={`クリックで除外: 「${tag.name}」を解除`}
+              aria-label={`除外: ${tag.name}を解除`}
+              className={`${CHIP_BASE_CLASS} gap-1 border-[var(--th-danger-border)] bg-[var(--th-danger-soft)] text-[var(--th-danger-text)]`}
             >
               <Ban className="h-3 w-3 shrink-0" aria-hidden="true" />
               <span>除外: {tag.name}</span>
-              <button
-                type="button"
-                onClick={() => onRemoveExcludedTag(tag.id)}
-                aria-label={`除外: ${tag.name}を解除`}
-                className="ml-0.5 rounded-full p-0.5 hover:bg-black/10 dark:hover:bg-[var(--th-surface)]/10"
-              >
-                <X className="h-3 w-3" aria-hidden="true" />
-              </button>
-            </span>
+            </button>
           ))}
         </div>
 

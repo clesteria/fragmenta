@@ -23,6 +23,7 @@ const SHORTCUT_ITEMS: Array<{ keys: string; description: string }> = [
     description: 'キャンセル（モーダル・メニュー・複数選択）',
   },
   { keys: 'Escape', description: 'クリア（検索）' },
+  { keys: 'Shift + Escape', description: '絞り込みをすべて解除' },
 ]
 
 const MODIFIER_ONLY_KEYS = new Set(['Shift', 'Control', 'Meta', 'Alt'])

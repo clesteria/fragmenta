@@ -13,11 +13,14 @@ export interface GlobalShortcutHandlers {
   onOpenHelp: () => void
   onSyncPending?: () => void
   onUndo?: () => void
+  onClearFilters?: () => void
 }
 
 export interface GlobalShortcutContext {
   canSyncPending?: boolean
   canUndo?: boolean
+  canClearFilters?: boolean
+  shiftKey?: boolean
 }
 
 export interface UseGlobalShortcutsOptions {
@@ -25,6 +28,7 @@ export interface UseGlobalShortcutsOptions {
   isReadOnly: boolean
   canSyncPending?: boolean
   canUndo?: boolean
+  canClearFilters?: boolean
   /** ヘルプモーダルなど modalStack 外のオーバーレイ表示中などに無効化するフラグ */
   enabled?: boolean
 }
@@ -106,19 +110,26 @@ export function dispatchGlobalShortcut(
     case '?':
       handlers.onOpenHelp()
       return true
+    case 'Escape':
+      if (!context?.shiftKey || !context?.canClearFilters || !handlers.onClearFilters) {
+        return false
+      }
+      handlers.onClearFilters()
+      return true
     default:
       return false
   }
 }
 
 /**
- * 閲覧・一覧画面向けのグローバルワンキーショートカット（n / s / c / l / t / p / u / / / b / ?）を管理するフック。
+ * 閲覧・一覧画面向けのグローバルワンキーショートカット（n / s / c / l / t / p / u / / / b / ? / Shift+Escape）を管理するフック。
  */
 export function useGlobalShortcuts({
   handlers,
   isReadOnly,
   canSyncPending = false,
   canUndo = false,
+  canClearFilters = false,
   enabled = true,
 }: UseGlobalShortcutsOptions): void {
   const handlersRef = useRef(handlers)
@@ -136,6 +147,8 @@ export function useGlobalShortcuts({
         dispatchGlobalShortcut(e.key, handlersRef.current, isReadOnly, {
           canSyncPending,
           canUndo,
+          canClearFilters,
+          shiftKey: e.shiftKey,
         })
       ) {
         e.preventDefault()
@@ -146,5 +159,5 @@ export function useGlobalShortcuts({
     return () => {
       window.removeEventListener('keydown', handleKeyDown)
     }
-  }, [enabled, isReadOnly, canSyncPending, canUndo])
+  }, [enabled, isReadOnly, canSyncPending, canUndo, canClearFilters])
 }

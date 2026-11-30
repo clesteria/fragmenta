@@ -64,6 +64,7 @@ describe('useGlobalShortcuts helpers', () => {
       onOpenHelp: vi.fn(),
       onSyncPending: vi.fn(),
       onUndo: vi.fn(),
+      onClearFilters: vi.fn(),
     })
 
     const writable = createHandlers()
@@ -88,17 +89,35 @@ describe('useGlobalShortcuts helpers', () => {
     expect(
       dispatchGlobalShortcut('u', writable, false, { canUndo: true }),
     ).toBe(true)
+    expect(
+      dispatchGlobalShortcut('Escape', writable, false, {
+        shiftKey: true,
+        canClearFilters: true,
+      }),
+    ).toBe(true)
     expect(dispatchGlobalShortcut('/', writable, false)).toBe(true)
     expect(dispatchGlobalShortcut('b', writable, false)).toBe(true)
     expect(dispatchGlobalShortcut('?', writable, false)).toBe(true)
     expect(dispatchGlobalShortcut('x', writable, false)).toBe(false)
 
-    // 条件未達時は p / u を発火しない
+    // 条件未達時は p / u / Escape(単独・フィルタなし) を発火しない
     expect(
       dispatchGlobalShortcut('p', writable, false, { canSyncPending: false }),
     ).toBe(false)
     expect(
       dispatchGlobalShortcut('u', writable, false, { canUndo: false }),
+    ).toBe(false)
+    expect(
+      dispatchGlobalShortcut('Escape', writable, false, {
+        shiftKey: false,
+        canClearFilters: true,
+      }),
+    ).toBe(false)
+    expect(
+      dispatchGlobalShortcut('Escape', writable, false, {
+        shiftKey: true,
+        canClearFilters: false,
+      }),
     ).toBe(false)
 
     expect(writable.onCreateNote).toHaveBeenCalledTimes(1)
@@ -108,6 +127,7 @@ describe('useGlobalShortcuts helpers', () => {
     expect(writable.onToggleTheme).toHaveBeenCalledTimes(1)
     expect(writable.onSyncPending).toHaveBeenCalledTimes(1)
     expect(writable.onUndo).toHaveBeenCalledTimes(1)
+    expect(writable.onClearFilters).toHaveBeenCalledTimes(1)
     expect(writable.onFocusSearch).toHaveBeenCalledTimes(1)
     expect(writable.onToggleSidebar).toHaveBeenCalledTimes(1)
     expect(writable.onOpenHelp).toHaveBeenCalledTimes(1)

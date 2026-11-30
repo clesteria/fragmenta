@@ -588,10 +588,22 @@ export function App() {
     setSelectedNoteIds([])
   }, [isReadOnly, isSelectionMode])
 
+  const hasBreadcrumbFilters =
+    selectedDecks.length > 0 ||
+    excludedDecks.length > 0 ||
+    untaggedOnly ||
+    mediaFilter !== null ||
+    excludedMediaFilter !== null ||
+    selectedColors.length > 0 ||
+    excludedColors.length > 0 ||
+    selectedTags.length > 0 ||
+    excludedTags.length > 0
+
   useGlobalShortcuts({
     isReadOnly,
     canSyncPending: isByos && hasPendingChanges && !isSyncing && !isReadOnly,
     canUndo: !isReadOnly && Boolean(deleteUndo),
+    canClearFilters: !isSelectionMode && hasBreadcrumbFilters,
     enabled: !isShortcutHelpOpen,
     handlers: {
       onCreateNote: () => setModalState({ mode: 'create' }),
@@ -603,6 +615,7 @@ export function App() {
         setPreference(resolvedTheme === 'dark' ? 'light' : 'dark'),
       onSyncPending: () => void handleSyncNow(),
       onUndo: () => void undoDelete(),
+      onClearFilters: clearFilters,
       onFocusSearch: () => topActionBarRef.current?.focusSearch(),
       onToggleSidebar: () => {
         if (window.matchMedia('(min-width: 768px)').matches) {
