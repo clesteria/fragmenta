@@ -7,7 +7,7 @@ import {
   useRef,
   useState,
 } from 'react'
-import { AlertTriangle, Plus } from 'lucide-react'
+import { AlertTriangle, SquarePen } from 'lucide-react'
 import { createRemoteStorageProvider, getByosSnapshotKey } from './byos'
 import { BulkActionBar } from './components/layout/BulkActionBar'
 import { FilterBreadcrumbBar } from './components/layout/FilterBreadcrumbBar'
@@ -1153,7 +1153,6 @@ export function App() {
         onPinTags={pinTags}
         onMovePinnedTag={movePinnedTag}
         onDeleteTags={deleteTags}
-        onOpenCreateModal={() => setModalState({ mode: 'create' })}
       />
 
       {/* 右メインエリア */}
@@ -1368,13 +1367,17 @@ export function App() {
             <button
               type="button"
               onClick={() => setModalState({ mode: 'create' })}
-              title="付箋作成"
-              aria-label="付箋作成"
-              className={`absolute right-6 z-30 flex h-12 w-12 items-center justify-center rounded-full bg-[var(--th-accent)] text-[var(--th-on-accent)] shadow-lg transition-[bottom,background-color,transform] duration-200 hover:bg-[var(--th-accent-hover)] active:scale-95 md:hidden ${
+              title="新規追加"
+              aria-label="新規追加"
+              className={`absolute right-6 z-30 flex h-12 w-12 items-center justify-center rounded-full bg-[var(--th-accent)] text-[var(--th-on-accent)] shadow-lg transition-[bottom,background-color,transform] duration-200 hover:bg-[var(--th-accent-hover)] active:scale-95 ${
                 hasBottomToast ? 'bottom-20' : 'bottom-6'
               }`}
             >
-              <Plus className="h-5 w-5" aria-hidden="true" />
+              <SquarePen
+                className="h-5 w-5"
+                strokeWidth={2.5}
+                aria-hidden="true"
+              />
             </button>
           )}
       </main>

@@ -1,11 +1,8 @@
-import {
-  PanelLeftClose,
-  PanelLeftOpen,
-  Plus,
-} from 'lucide-react'
+import { PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import type { MediaFilter } from '../../domain'
 import type { Deck, NoteColor, TagFacet, WorkspaceMeta } from '../../types'
 import { SidebarDeckSection } from './SidebarDeckSection'
+import { SidebarQuickFilters } from './SidebarQuickFilters'
 import { SidebarTagList } from './SidebarTagList'
 import { SidebarWorkspaceSection } from './SidebarWorkspaceSection'
 
@@ -53,7 +50,6 @@ interface SidebarProps {
   onPinTags: (tagNames: string[], pinned: boolean) => Promise<void>
   onMovePinnedTag: (tagName: string, direction: 'up' | 'down') => Promise<void>
   onDeleteTags: (tagNames: string[]) => Promise<void>
-  onOpenCreateModal: () => void
 }
 
 export function Sidebar({
@@ -100,7 +96,6 @@ export function Sidebar({
   onPinTags,
   onMovePinnedTag,
   onDeleteTags,
-  onOpenCreateModal,
 }: SidebarProps) {
   const handleSelectUntagged = () => {
     onSelectUntagged()
@@ -109,11 +104,6 @@ export function Sidebar({
 
   const handleSelectTag = (tagId: string) => {
     onSelectTag(tagId)
-    onCloseMobile?.()
-  }
-
-  const handleOpenCreateModal = () => {
-    onOpenCreateModal()
     onCloseMobile?.()
   }
 
@@ -131,18 +121,6 @@ export function Sidebar({
           >
             <PanelLeftOpen className="h-4.5 w-4.5" aria-hidden="true" />
           </button>
-
-          {!isReadOnly && (
-            <button
-              type="button"
-              onClick={onOpenCreateModal}
-              title="付箋作成"
-              aria-label="付箋作成"
-              className="mt-3 flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--th-accent)] text-[var(--th-on-accent)] shadow-xs transition-colors hover:bg-[var(--th-accent-hover)]"
-            >
-              <Plus className="h-4.5 w-4.5" aria-hidden="true" />
-            </button>
-          )}
         </aside>
       )}
 
@@ -200,65 +178,57 @@ export function Sidebar({
           )}
         </div>
 
-        {/* 新規付箋作成ボタン */}
-        {!isReadOnly && (
-          <div className="p-3">
-            <button
-              type="button"
-              onClick={handleOpenCreateModal}
-              className="flex w-full items-center justify-center gap-2 rounded-lg bg-[var(--th-accent)] px-3 py-2 text-sm font-semibold text-[var(--th-on-accent)] shadow-xs transition-colors hover:bg-[var(--th-accent-hover)]"
-            >
-              <Plus className="h-4 w-4" aria-hidden="true" />
-              <span>付箋作成</span>
-            </button>
-          </div>
-        )}
+        {/* デッキ・タグ一覧（可変領域） */}
+        <div className="flex min-h-0 flex-1 flex-col">
+          <SidebarDeckSection
+            decks={decks}
+            includedDeckIds={includedDeckIds}
+            excludedDeckIds={excludedDeckIds}
+            hasActiveFilters={hasActiveFilters}
+            isReadOnly={isReadOnly}
+            onToggleDeck={onToggleDeck}
+            onSelectDeck={onSelectDeck}
+            onExcludeDeck={onExcludeDeck}
+            onSaveCurrentAsDeck={onSaveCurrentAsDeck}
+            onCreateDeck={onCreateDeck}
+            onEditDeck={onEditDeck}
+            onMoveDeckOrder={onMoveDeckOrder}
+            onDeleteDeck={onDeleteDeck}
+            onCloseMobile={onCloseMobile}
+          />
 
-        {/* デッキ一覧 */}
-        <SidebarDeckSection
-          decks={decks}
-          includedDeckIds={includedDeckIds}
-          excludedDeckIds={excludedDeckIds}
-          hasActiveFilters={hasActiveFilters}
-          isReadOnly={isReadOnly}
-          onToggleDeck={onToggleDeck}
-          onSelectDeck={onSelectDeck}
-          onExcludeDeck={onExcludeDeck}
-          onSaveCurrentAsDeck={onSaveCurrentAsDeck}
-          onCreateDeck={onCreateDeck}
-          onEditDeck={onEditDeck}
-          onMoveDeckOrder={onMoveDeckOrder}
-          onDeleteDeck={onDeleteDeck}
-          onCloseMobile={onCloseMobile}
-        />
+          <SidebarTagList
+            tagFacets={tagFacets}
+            untaggedOnly={untaggedOnly}
+            isReadOnly={isReadOnly}
+            isManagingTags={isManagingTags}
+            selectedManageTagNames={selectedManageTagNames}
+            onToggleManageTags={onToggleManageTags}
+            onToggleManageTagName={onToggleManageTagName}
+            onSelectTag={handleSelectTag}
+            onExcludeTag={(tagId) => {
+              onExcludeTag(tagId)
+              onCloseMobile?.()
+            }}
+            onPinTags={onPinTags}
+            onMovePinnedTag={onMovePinnedTag}
+            onDeleteTags={onDeleteTags}
+          />
+        </div>
 
-        {/* 動的タグリスト */}
-        <SidebarTagList
-          tagFacets={tagFacets}
+        {/* 下部固定属性フィルタ（未分類・画像有無・カラー） */}
+        <SidebarQuickFilters
           untaggedCount={untaggedCount}
           untaggedOnly={untaggedOnly}
           mediaFilter={mediaFilter}
           excludedMediaFilter={excludedMediaFilter}
           selectedColors={selectedColors}
           excludedColors={excludedColors}
-          isReadOnly={isReadOnly}
-          isManagingTags={isManagingTags}
-          selectedManageTagNames={selectedManageTagNames}
-          onToggleManageTags={onToggleManageTags}
-          onToggleManageTagName={onToggleManageTagName}
           onSelectUntagged={handleSelectUntagged}
           onToggleMediaFilter={onToggleMediaFilter}
           onExcludeMediaFilter={onExcludeMediaFilter}
           onToggleColorFilter={onToggleColorFilter}
           onExcludeColorFilter={onExcludeColorFilter}
-          onSelectTag={handleSelectTag}
-          onExcludeTag={(tagId) => {
-            onExcludeTag(tagId)
-            onCloseMobile?.()
-          }}
-          onPinTags={onPinTags}
-          onMovePinnedTag={onMovePinnedTag}
-          onDeleteTags={onDeleteTags}
         />
       </aside>
     </>

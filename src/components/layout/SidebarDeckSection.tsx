@@ -112,7 +112,7 @@ export function SidebarDeckSection({
 
   return (
     <>
-      <div className="border-b border-[var(--th-border)]/70 px-2 pb-2 pt-1.5">
+      <div className="flex max-h-[34%] shrink-0 flex-col border-b border-[var(--th-border)]/70 px-2 pb-2 pt-1.5">
         <div className="flex items-center justify-between px-2 py-1">
           <div className="flex items-center text-xs font-semibold tracking-wider text-[var(--th-text-muted)]">
             <span>デッキ</span>
@@ -195,7 +195,7 @@ export function SidebarDeckSection({
         )}
 
         {decks.length > 0 && (
-          <div className="max-h-40 space-y-0.5 overflow-y-auto">
+          <div className="min-h-0 flex-1 space-y-0.5 overflow-y-auto">
             {decks.map((deck) => {
               const isIncluded = includedDeckIds.includes(deck.id)
               const isExcluded = excludedDeckIds.includes(deck.id)
