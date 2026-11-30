@@ -10,7 +10,7 @@ import {
   parseImportedWorkspaceJson,
   type ImportedData,
 } from '../../domain'
-import { useModalEscape, type ThemePreference } from '../../hooks'
+import { useModalEscape } from '../../hooks'
 import { IconButton } from '../ui/IconButton'
 import { ModalOverlay } from '../ui/ModalOverlay'
 import { ConfirmDialog } from './ConfirmDialog'
@@ -24,9 +24,7 @@ type SettingsTab = 'general' | 'storage' | 'about' | 'disclaimer'
 interface SettingsModalProps {
   config: ByosConfig
   isAuthenticated: boolean
-  themePreference: ThemePreference
   totalNotesCount: number
-  onThemeChange: (preference: ThemePreference) => void
   onExportRepositoryZip: () => Promise<void>
   onExportWorkspaceJson: () => Promise<void>
   onImportData: (
@@ -66,14 +64,12 @@ function isByosConfigEqual(a: ByosConfig, b: ByosConfig): boolean {
 }
 
 /**
- * テーマ・エクスポート・ビルド情報・データの保存先設定を集約した統合設定モーダル。
+ * エクスポート・インポート・ビルド情報・データの保存先設定を集約した統合設定モーダル。
  */
 export function SettingsModal({
   config,
   isAuthenticated,
-  themePreference,
   totalNotesCount,
-  onThemeChange,
   onExportRepositoryZip,
   onExportWorkspaceJson,
   onImportData,
@@ -268,7 +264,7 @@ export function SettingsModal({
         <div className="flex gap-1 overflow-x-auto border-b border-[var(--th-border)] px-5 pt-2.5">
           {(
             [
-              { id: 'general', label: '一般・データ' },
+              { id: 'general', label: 'データ' },
               { id: 'storage', label: '保存先・外部連携' },
               { id: 'about', label: 'アプリ情報' },
               { id: 'disclaimer', label: '免責' },
@@ -292,11 +288,9 @@ export function SettingsModal({
         <div className="overflow-y-auto p-5 text-xs">
           {activeTab === 'general' ? (
             <SettingsGeneralTab
-              themePreference={themePreference}
               totalNotesCount={totalNotesCount}
               isImporting={isImporting}
               importError={importError}
-              onThemeChange={onThemeChange}
               onExportRepositoryZip={onExportRepositoryZip}
               onExportWorkspaceJson={onExportWorkspaceJson}
               onSelectImportFile={handleSelectImportFile}

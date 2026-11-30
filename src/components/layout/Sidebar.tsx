@@ -2,11 +2,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
-  RefreshCw,
-  Settings,
 } from 'lucide-react'
-import type { StorageMode } from '../../byos'
-import type { RemoteProviderType } from '../../byos'
 import type { MediaFilter } from '../../domain'
 import type { Deck, NoteColor, TagFacet, WorkspaceMeta } from '../../types'
 import { SidebarDeckSection } from './SidebarDeckSection'
@@ -27,17 +23,11 @@ interface SidebarProps {
   tagFacets: TagFacet[]
   isCollapsed: boolean
   isMobileOpen?: boolean
-  storageMode: StorageMode
-  storageProvider?: RemoteProviderType
-  storageProviderLabel?: string
-  isAuthenticated: boolean
   isReadOnly: boolean
   isManagingTags: boolean
   selectedManageTagNames: string[]
   onToggleManageTags: () => void
   onToggleManageTagName: (tagName: string) => void
-  isSyncing: boolean
-  hasPendingChanges?: boolean
   workspaces: WorkspaceMeta[]
   activeWorkspaceId: string
   pendingWorkspaceIds?: string[]
@@ -64,8 +54,6 @@ interface SidebarProps {
   onMovePinnedTag: (tagName: string, direction: 'up' | 'down') => Promise<void>
   onDeleteTags: (tagNames: string[]) => Promise<void>
   onOpenCreateModal: () => void
-  onOpenSettings: () => void
-  onSyncNow: () => void
 }
 
 export function Sidebar({
@@ -82,17 +70,11 @@ export function Sidebar({
   tagFacets,
   isCollapsed,
   isMobileOpen = false,
-  storageMode,
-  storageProvider = 'gitlab',
-  storageProviderLabel = '外部ストレージ',
-  isAuthenticated,
   isReadOnly,
   isManagingTags,
   selectedManageTagNames,
   onToggleManageTags,
   onToggleManageTagName,
-  isSyncing,
-  hasPendingChanges = false,
   workspaces,
   activeWorkspaceId,
   pendingWorkspaceIds = [],
@@ -119,8 +101,6 @@ export function Sidebar({
   onMovePinnedTag,
   onDeleteTags,
   onOpenCreateModal,
-  onOpenSettings,
-  onSyncNow,
 }: SidebarProps) {
   const handleSelectUntagged = () => {
     onSelectUntagged()
@@ -280,60 +260,6 @@ export function Sidebar({
           onMovePinnedTag={onMovePinnedTag}
           onDeleteTags={onDeleteTags}
         />
-
-        {/* フッター領域（保存先状態・同期・設定・認証） */}
-        <div className="space-y-2 border-t border-[var(--th-border)] px-3 py-3">
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between gap-1 px-1 text-[11px] text-[var(--th-text-muted)]">
-              <span className="truncate">
-                {storageMode === 'local'
-                  ? 'このブラウザに保存'
-                  : isAuthenticated
-                    ? `${storageProviderLabel}連携（編集可能）`
-                    : storageProvider === 'webdav'
-                      ? `${storageProviderLabel}連携（認証未設定）`
-                      : `${storageProviderLabel}連携（閲覧専用）`}
-              </span>
-              <div className="flex shrink-0 items-center gap-1">
-                {storageMode === 'remote' && (
-                  <button
-                    type="button"
-                    disabled={isSyncing || hasPendingChanges}
-                    onClick={onSyncNow}
-                    title={
-                      hasPendingChanges
-                        ? '未同期の変更を保存または破棄してから更新してください'
-                        : '最新の状態に更新'
-                    }
-                    aria-label={
-                      hasPendingChanges
-                        ? '未同期の変更を保存または破棄してから更新してください'
-                        : '最新の状態に更新'
-                    }
-                    className="rounded p-1 transition-colors hover:bg-black/6 disabled:cursor-not-allowed disabled:opacity-45 dark:hover:bg-[var(--th-surface)]/10"
-                  >
-                    <RefreshCw
-                      className={`h-3.5 w-3.5 ${isSyncing ? 'animate-spin' : ''}`}
-                      aria-hidden="true"
-                    />
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => {
-                    onOpenSettings()
-                    onCloseMobile?.()
-                  }}
-                  title="設定"
-                  aria-label="設定"
-                  className="rounded p-1 hover:bg-black/6 dark:hover:bg-[var(--th-surface)]/10"
-                >
-                  <Settings className="h-3.5 w-3.5" aria-hidden="true" />
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
       </aside>
     </>
   )

@@ -5,15 +5,44 @@ import {
   Bell,
   Check,
   CheckSquare,
+  LayoutGrid,
   Link2,
   Menu,
+  Monitor,
+  Moon,
   PanelLeftOpen,
+  RefreshCw,
+  Rows3,
   Search,
+  Settings,
+  Sun,
   X,
 } from 'lucide-react'
+import type { RemoteProviderType, StorageMode } from '../../byos'
 import { useDismissableLayer } from '../../hooks/useDismissableLayer'
 import type { PersistentNotification } from '../../hooks/notificationUtils'
+import type { ThemePreference } from '../../hooks/useTheme'
+import type { LayoutMode } from '../../types'
 import { MENU_SURFACE_CLASS } from '../ui/ContextMenu'
+
+const LAYOUT_OPTIONS: Array<{
+  value: LayoutMode
+  label: string
+  Icon: typeof LayoutGrid
+}> = [
+  { value: 'masonry', label: 'タイル', Icon: LayoutGrid },
+  { value: 'single', label: 'リスト', Icon: Rows3 },
+]
+
+const THEME_OPTIONS: Array<{
+  value: ThemePreference
+  label: string
+  Icon: typeof Monitor
+}> = [
+  { value: 'system', label: 'システム', Icon: Monitor },
+  { value: 'light', label: 'ライト', Icon: Sun },
+  { value: 'dark', label: 'ダーク', Icon: Moon },
+]
 
 export interface TopActionBarHandle {
   focusSearch: () => void
@@ -29,6 +58,18 @@ interface TopActionBarProps {
   visibleNotesCount?: number
   bundleChains?: boolean
   onToggleBundleChains?: () => void
+  layoutMode?: LayoutMode
+  onChangeLayoutMode?: (mode: LayoutMode) => void
+  themePreference?: ThemePreference
+  onThemeChange?: (preference: ThemePreference) => void
+  storageMode?: StorageMode
+  storageProvider?: RemoteProviderType
+  storageProviderLabel?: string
+  isAuthenticated?: boolean
+  isSyncing?: boolean
+  hasPendingChanges?: boolean
+  onSyncNow?: () => void
+  onOpenSettings?: () => void
   notifications?: PersistentNotification[]
   onDismissNotification?: (id: string) => void
   onClearAllNotifications?: () => void
@@ -52,6 +93,18 @@ export function TopActionBar({
   visibleNotesCount = 0,
   bundleChains = true,
   onToggleBundleChains,
+  layoutMode = 'masonry',
+  onChangeLayoutMode,
+  themePreference = 'system',
+  onThemeChange,
+  storageMode = 'local',
+  storageProvider = 'gitlab',
+  storageProviderLabel = '外部ストレージ',
+  isAuthenticated = false,
+  isSyncing = false,
+  hasPendingChanges = false,
+  onSyncNow,
+  onOpenSettings,
   notifications = [],
   onDismissNotification,
   onClearAllNotifications,
@@ -70,7 +123,18 @@ export function TopActionBar({
   const isSearchExpanded = isSearchOpen || searchQuery.length > 0
   const canStartSelection =
     !isReadOnly && visibleNotesCount > 0 && Boolean(onEnterSelectionMode)
-  const canOpenActionMenu = Boolean(onToggleBundleChains) || canStartSelection
+  const hasActionGroup = Boolean(onToggleBundleChains) || canStartSelection
+  const hasDisplayGroup = Boolean(onChangeLayoutMode) || Boolean(onThemeChange)
+  const hasSystemGroup = Boolean(onOpenSettings) || Boolean(storageMode)
+  const canOpenActionMenu = hasActionGroup || hasDisplayGroup || hasSystemGroup
+  const storageStatusLabel =
+    storageMode === 'local'
+      ? 'このブラウザに保存'
+      : isAuthenticated
+        ? `${storageProviderLabel}連携（編集可能）`
+        : storageProvider === 'webdav'
+          ? `${storageProviderLabel}連携（認証未設定）`
+          : `${storageProviderLabel}連携（閲覧専用）`
 
   useEffect(() => {
     if (notifications.length === 0) {
@@ -322,7 +386,7 @@ export function TopActionBar({
                 <div
                   role="menu"
                   aria-label="表示・操作メニュー"
-                  className={`${MENU_SURFACE_CLASS} absolute top-full right-0 z-50 mt-2 w-56`}
+                  className={`${MENU_SURFACE_CLASS} absolute top-full right-0 z-50 mt-2 w-64`}
                 >
                   {onToggleBundleChains && (
                     <button
@@ -365,6 +429,129 @@ export function TopActionBar({
                       <span>複数選択</span>
                     </button>
                   )}
+
+                  {hasActionGroup && hasDisplayGroup && (
+                    <div className="my-1 border-t border-[var(--th-border)]" />
+                  )}
+
+                  {onChangeLayoutMode && (
+                    <div className="hidden items-center justify-between gap-2 px-3 py-1.5 md:flex">
+                      <span className="text-xs font-medium text-[var(--th-text-muted)]">
+                        表示
+                      </span>
+                      <div
+                        role="group"
+                        aria-label="表示レイアウト"
+                        className="inline-flex items-center rounded-lg border border-[var(--th-border)] bg-[var(--th-sidebar)] p-0.5"
+                      >
+                        {LAYOUT_OPTIONS.map(({ value, label, Icon }) => {
+                          const active = layoutMode === value
+                          return (
+                            <button
+                              key={value}
+                              type="button"
+                              onClick={() => onChangeLayoutMode(value)}
+                              aria-pressed={active}
+                              title={`${label}表示`}
+                              aria-label={`${label}表示`}
+                              className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium transition-colors ${
+                                active
+                                  ? 'bg-[var(--th-accent-soft)] text-[var(--th-accent-text)] shadow-2xs'
+                                  : 'text-[var(--th-text-muted)] hover:text-[var(--th-text)]'
+                              }`}
+                            >
+                              <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                              {active && <span>{label}</span>}
+                            </button>
+                          )
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {onThemeChange && (
+                    <div className="flex items-center justify-between gap-2 px-3 py-1.5">
+                      <span className="text-xs font-medium text-[var(--th-text-muted)]">
+                        テーマ
+                      </span>
+                      <div
+                        role="group"
+                        aria-label="カラーテーマ"
+                        className="inline-flex items-center rounded-lg border border-[var(--th-border)] bg-[var(--th-sidebar)] p-0.5"
+                      >
+                        {THEME_OPTIONS.map(({ value, label, Icon }) => {
+                          const active = themePreference === value
+                          return (
+                            <button
+                              key={value}
+                              type="button"
+                              onClick={() => onThemeChange(value)}
+                              aria-pressed={active}
+                              title={label}
+                              aria-label={label}
+                              className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium transition-colors ${
+                                active
+                                  ? 'bg-[var(--th-accent-soft)] text-[var(--th-accent-text)] shadow-2xs'
+                                  : 'text-[var(--th-text-muted)] hover:text-[var(--th-text)]'
+                              }`}
+                            >
+                              <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                              {active && <span>{label}</span>}
+                            </button>
+                          )
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {(hasActionGroup || hasDisplayGroup) && hasSystemGroup && (
+                    <div className="my-1 border-t border-[var(--th-border)]" />
+                  )}
+
+                  {onOpenSettings && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setIsActionMenuOpen(false)
+                        onOpenSettings()
+                      }}
+                      className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-medium text-[var(--th-text)] transition-colors hover:bg-[var(--th-surface-hover)]"
+                    >
+                      <Settings
+                        className="h-3.5 w-3.5 text-[var(--th-text-muted)]"
+                        aria-hidden="true"
+                      />
+                      <span>設定</span>
+                    </button>
+                  )}
+
+                  <div className="flex items-center justify-between gap-2 px-3 py-1.5 text-[11px] text-[var(--th-text-muted)]">
+                    <span className="truncate">{storageStatusLabel}</span>
+                    {storageMode === 'remote' && onSyncNow && (
+                      <button
+                        type="button"
+                        disabled={isSyncing || hasPendingChanges}
+                        onClick={onSyncNow}
+                        title={
+                          hasPendingChanges
+                            ? '未同期の変更を保存または破棄してから更新してください'
+                            : '最新の状態に更新'
+                        }
+                        aria-label={
+                          hasPendingChanges
+                            ? '未同期の変更を保存または破棄してから更新してください'
+                            : '最新の状態に更新'
+                        }
+                        className="shrink-0 rounded p-1 transition-colors hover:bg-black/6 disabled:cursor-not-allowed disabled:opacity-45 dark:hover:bg-[var(--th-surface)]/10"
+                      >
+                        <RefreshCw
+                          className={`h-3.5 w-3.5 ${isSyncing ? 'animate-spin' : ''}`}
+                          aria-hidden="true"
+                        />
+                      </button>
+                    )}
+                  </div>
                 </div>
               )}
             </div>
