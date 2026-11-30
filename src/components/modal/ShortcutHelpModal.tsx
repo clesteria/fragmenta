@@ -11,6 +11,9 @@ const SHORTCUT_ITEMS: Array<{ keys: string; description: string }> = [
   { keys: 's', description: '複数選択モードを開始' },
   { keys: 'c', description: '連結付箋の束ね表示を切り替え' },
   { keys: 'l', description: '表示レイアウトを切り替え（タイル / リスト）' },
+  { keys: 't', description: 'カラーテーマを切り替え（ライト / ダーク）' },
+  { keys: 'p', description: '未同期の変更を保存' },
+  { keys: 'u', description: '直前の削除を元に戻す（トースト表示中）' },
   { keys: '/', description: 'キーワード検索を開く・フォーカス' },
   { keys: 'b', description: 'サイドバーを開閉' },
   { keys: '?', description: 'このショートカット一覧を表示' },
@@ -20,6 +23,7 @@ const SHORTCUT_ITEMS: Array<{ keys: string; description: string }> = [
     description: 'キャンセル（モーダル・メニュー・複数選択）',
   },
   { keys: 'Escape', description: 'クリア（検索）' },
+  { keys: 'Shift + Escape', description: '絞り込みをすべて解除' },
 ]
 
 const MODIFIER_ONLY_KEYS = new Set(['Shift', 'Control', 'Meta', 'Alt'])

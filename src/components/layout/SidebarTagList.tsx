@@ -5,45 +5,32 @@ import {
   Ban,
   Check,
   Filter,
-  FolderX,
-  Image as ImageIcon,
-  ImageOff,
   ListChecks,
   Pin,
   PinOff,
   Tag as TagIcon,
   Trash2,
 } from 'lucide-react'
-import type { MediaFilter } from '../../domain'
 import { useContextMenu } from '../../hooks'
-import type { NoteColor, TagFacet } from '../../types'
+import type { TagFacet } from '../../types'
 import { ContextMenu, MenuItem } from '../ui/ContextMenu'
-import { NOTE_COLORS } from '../noteColors'
 import { ConfirmDialog } from '../modal/ConfirmDialog'
 
-type FilterMenuTarget =
-  | { type: 'tag'; tagId: string; label: string; isPinned: boolean }
-  | { type: 'media'; mode: MediaFilter; label: string }
-  | { type: 'color'; color: NoteColor; label: string }
+type TagMenuTarget = {
+  type: 'tag'
+  tagId: string
+  label: string
+  isPinned: boolean
+}
 
 interface SidebarTagListProps {
   tagFacets: TagFacet[]
-  untaggedCount: number
   untaggedOnly: boolean
-  mediaFilter: MediaFilter | null
-  excludedMediaFilter: MediaFilter | null
-  selectedColors: NoteColor[]
-  excludedColors: NoteColor[]
   isReadOnly: boolean
   isManagingTags: boolean
   selectedManageTagNames: string[]
   onToggleManageTags: () => void
   onToggleManageTagName: (tagName: string) => void
-  onSelectUntagged: () => void
-  onToggleMediaFilter: (mode: MediaFilter) => void
-  onExcludeMediaFilter: (mode: MediaFilter) => void
-  onToggleColorFilter: (color: NoteColor) => void
-  onExcludeColorFilter: (color: NoteColor) => void
   onSelectTag: (tagId: string) => void
   onExcludeTag: (tagId: string) => void
   onPinTags: (tagNames: string[], pinned: boolean) => Promise<void>
@@ -56,22 +43,12 @@ interface SidebarTagListProps {
  */
 export function SidebarTagList({
   tagFacets,
-  untaggedCount,
   untaggedOnly,
-  mediaFilter,
-  excludedMediaFilter,
-  selectedColors,
-  excludedColors,
   isReadOnly,
   isManagingTags,
   selectedManageTagNames,
   onToggleManageTags,
   onToggleManageTagName,
-  onSelectUntagged,
-  onToggleMediaFilter,
-  onExcludeMediaFilter,
-  onToggleColorFilter,
-  onExcludeColorFilter,
   onSelectTag,
   onExcludeTag,
   onPinTags,
@@ -88,32 +65,20 @@ export function SidebarTagList({
     closeMenu: closeFilterMenu,
     consumeLongPressClick,
     getTriggerProps,
-  } = useContextMenu<FilterMenuTarget>()
+  } = useContextMenu<TagMenuTarget>()
 
   const handleMenuInclude = () => {
     if (!filterMenu) return
     const { target } = filterMenu
     closeFilterMenu()
-    if (target.type === 'tag') {
-      onSelectTag(target.tagId)
-    } else if (target.type === 'media') {
-      onToggleMediaFilter(target.mode)
-    } else {
-      onToggleColorFilter(target.color)
-    }
+    onSelectTag(target.tagId)
   }
 
   const handleMenuExclude = () => {
     if (!filterMenu) return
     const { target } = filterMenu
     closeFilterMenu()
-    if (target.type === 'tag') {
-      onExcludeTag(target.tagId)
-    } else if (target.type === 'media') {
-      onExcludeMediaFilter(target.mode)
-    } else {
-      onExcludeColorFilter(target.color)
-    }
+    onExcludeTag(target.tagId)
   }
 
   const handleConfirmDeleteTags = async () => {
@@ -139,113 +104,6 @@ export function SidebarTagList({
   return (
     <>
       <div className="mt-2 flex min-h-0 flex-1 flex-col">
-        <div className="px-2">
-          {/* 未分類 */}
-          <div className="mb-1.5 border-b border-[var(--th-border)]/70 pb-1.5">
-            <button
-              type="button"
-              onClick={onSelectUntagged}
-              className={`flex w-full items-center justify-between rounded-lg px-3 py-1 text-sm transition-colors ${
-                untaggedOnly
-                  ? 'bg-[var(--th-accent-soft)] font-medium text-[var(--th-accent-text)] '
-                  : 'text-[var(--th-text-muted)] hover:bg-black/5 hover:text-[var(--th-text)]'
-              }`}
-            >
-              <span className="flex items-center gap-2 truncate">
-                <FolderX className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span className="truncate">未分類</span>
-              </span>
-              <span className="ml-1 shrink-0 rounded-full bg-[var(--th-surface)] px-2 py-0.5 text-xs font-medium text-[var(--th-text-muted)] shadow-2xs">
-                {untaggedCount}
-              </span>
-            </button>
-          </div>
-
-          {/* 画像有無・カラーによる絞り込み（2行構成） */}
-          <div className="mb-2.5 space-y-2 border-b border-[var(--th-border)]/70 pb-2.5">
-            <div className="grid grid-cols-2 gap-1.5">
-              {(
-                [
-                  { mode: 'with_image', label: '画像あり', Icon: ImageIcon },
-                  { mode: 'without_image', label: '画像なし', Icon: ImageOff },
-                ] as const
-              ).map(({ mode, label, Icon }) => {
-                const isIncluded = mediaFilter === mode
-                const isExcluded = excludedMediaFilter === mode
-                const isDisabled = isIncluded || isExcluded
-                return (
-                  <button
-                    key={mode}
-                    type="button"
-                    disabled={isDisabled}
-                    onClick={() => {
-                      if (consumeLongPressClick()) return
-                      onToggleMediaFilter(mode)
-                    }}
-                    {...getTriggerProps(
-                      { type: 'media', mode, label },
-                      { disabled: isDisabled },
-                    )}
-                    aria-pressed={isIncluded || isExcluded}
-                    title={
-                      isDisabled
-                        ? 'パンくずから解除できます'
-                        : 'クリックで絞り込み / 右クリック・長押しで除外'
-                    }
-                    className={`flex select-none items-center justify-center gap-1 rounded-lg px-2 py-1 text-xs font-medium transition-colors ${
-                      isIncluded
-                        ? 'cursor-default bg-[var(--th-accent-soft)] text-[var(--th-accent-text)] '
-                        : isExcluded
-                          ? 'cursor-default bg-[var(--th-danger-soft)] text-[var(--th-danger-text)]'
-                          : 'bg-[var(--th-surface)]/70 text-[var(--th-text)] hover:bg-black/5'
-                    }`}
-                  >
-                    <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    <span>{label}</span>
-                  </button>
-                )
-              })}
-            </div>
-
-            <div className="flex items-center justify-between gap-1 px-1">
-              {NOTE_COLORS.map((c) => {
-                const isIncluded = selectedColors.includes(c.id)
-                const isExcluded = excludedColors.includes(c.id)
-                const isDisabled = isIncluded || isExcluded
-                return (
-                  <button
-                    key={c.id}
-                    type="button"
-                    disabled={isDisabled}
-                    onClick={() => {
-                      if (consumeLongPressClick()) return
-                      onToggleColorFilter(c.id)
-                    }}
-                    {...getTriggerProps(
-                      { type: 'color', color: c.id, label: c.label },
-                      { disabled: isDisabled },
-                    )}
-                    title={
-                      isDisabled
-                        ? `${c.label}（パンくずから解除できます）`
-                        : `${c.label}（クリックで絞り込み / 右クリック・長押しで除外）`
-                    }
-                    aria-label={`${c.label}で絞り込みまたは除外`}
-                    aria-pressed={isIncluded || isExcluded}
-                    className={`h-5 w-5 rounded-full border transition-transform ${c.swatchClass} ${
-                      isIncluded
-                        ? 'scale-110 cursor-default ring-2 ring-[var(--th-accent)]'
-                        : isExcluded
-                          ? 'scale-110 cursor-default opacity-75 ring-2 ring-[var(--th-danger)] '
-                          : 'hover:scale-105'
-                    }`}
-                  />
-                )
-              })}
-            </div>
-          </div>
-        </div>
-
         <div className="flex items-center justify-between px-4 pb-1.5">
           <span className="text-xs font-semibold tracking-wider text-[var(--th-text-muted)] uppercase">
             タグ

@@ -1,15 +1,8 @@
-import {
-  PanelLeftClose,
-  PanelLeftOpen,
-  Plus,
-  RefreshCw,
-  Settings,
-} from 'lucide-react'
-import type { StorageMode } from '../../byos'
-import type { RemoteProviderType } from '../../byos'
+import { PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import type { MediaFilter } from '../../domain'
 import type { Deck, NoteColor, TagFacet, WorkspaceMeta } from '../../types'
 import { SidebarDeckSection } from './SidebarDeckSection'
+import { SidebarQuickFilters } from './SidebarQuickFilters'
 import { SidebarTagList } from './SidebarTagList'
 import { SidebarWorkspaceSection } from './SidebarWorkspaceSection'
 
@@ -27,17 +20,11 @@ interface SidebarProps {
   tagFacets: TagFacet[]
   isCollapsed: boolean
   isMobileOpen?: boolean
-  storageMode: StorageMode
-  storageProvider?: RemoteProviderType
-  storageProviderLabel?: string
-  isAuthenticated: boolean
   isReadOnly: boolean
   isManagingTags: boolean
   selectedManageTagNames: string[]
   onToggleManageTags: () => void
   onToggleManageTagName: (tagName: string) => void
-  isSyncing: boolean
-  hasPendingChanges?: boolean
   workspaces: WorkspaceMeta[]
   activeWorkspaceId: string
   pendingWorkspaceIds?: string[]
@@ -63,9 +50,6 @@ interface SidebarProps {
   onPinTags: (tagNames: string[], pinned: boolean) => Promise<void>
   onMovePinnedTag: (tagName: string, direction: 'up' | 'down') => Promise<void>
   onDeleteTags: (tagNames: string[]) => Promise<void>
-  onOpenCreateModal: () => void
-  onOpenSettings: () => void
-  onSyncNow: () => void
 }
 
 export function Sidebar({
@@ -82,17 +66,11 @@ export function Sidebar({
   tagFacets,
   isCollapsed,
   isMobileOpen = false,
-  storageMode,
-  storageProvider = 'gitlab',
-  storageProviderLabel = '外部ストレージ',
-  isAuthenticated,
   isReadOnly,
   isManagingTags,
   selectedManageTagNames,
   onToggleManageTags,
   onToggleManageTagName,
-  isSyncing,
-  hasPendingChanges = false,
   workspaces,
   activeWorkspaceId,
   pendingWorkspaceIds = [],
@@ -118,9 +96,6 @@ export function Sidebar({
   onPinTags,
   onMovePinnedTag,
   onDeleteTags,
-  onOpenCreateModal,
-  onOpenSettings,
-  onSyncNow,
 }: SidebarProps) {
   const handleSelectUntagged = () => {
     onSelectUntagged()
@@ -129,11 +104,6 @@ export function Sidebar({
 
   const handleSelectTag = (tagId: string) => {
     onSelectTag(tagId)
-    onCloseMobile?.()
-  }
-
-  const handleOpenCreateModal = () => {
-    onOpenCreateModal()
     onCloseMobile?.()
   }
 
@@ -151,18 +121,6 @@ export function Sidebar({
           >
             <PanelLeftOpen className="h-4.5 w-4.5" aria-hidden="true" />
           </button>
-
-          {!isReadOnly && (
-            <button
-              type="button"
-              onClick={onOpenCreateModal}
-              title="付箋作成"
-              aria-label="付箋作成"
-              className="mt-3 flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--th-accent)] text-[var(--th-on-accent)] shadow-xs transition-colors hover:bg-[var(--th-accent-hover)]"
-            >
-              <Plus className="h-4.5 w-4.5" aria-hidden="true" />
-            </button>
-          )}
         </aside>
       )}
 
@@ -220,120 +178,58 @@ export function Sidebar({
           )}
         </div>
 
-        {/* 新規付箋作成ボタン */}
-        {!isReadOnly && (
-          <div className="p-3">
-            <button
-              type="button"
-              onClick={handleOpenCreateModal}
-              className="flex w-full items-center justify-center gap-2 rounded-lg bg-[var(--th-accent)] px-3 py-2 text-sm font-semibold text-[var(--th-on-accent)] shadow-xs transition-colors hover:bg-[var(--th-accent-hover)]"
-            >
-              <Plus className="h-4 w-4" aria-hidden="true" />
-              <span>付箋作成</span>
-            </button>
-          </div>
-        )}
+        {/* デッキ・タグ一覧（可変領域） */}
+        <div className="flex min-h-0 flex-1 flex-col">
+          <SidebarDeckSection
+            decks={decks}
+            includedDeckIds={includedDeckIds}
+            excludedDeckIds={excludedDeckIds}
+            hasActiveFilters={hasActiveFilters}
+            isReadOnly={isReadOnly}
+            onToggleDeck={onToggleDeck}
+            onSelectDeck={onSelectDeck}
+            onExcludeDeck={onExcludeDeck}
+            onSaveCurrentAsDeck={onSaveCurrentAsDeck}
+            onCreateDeck={onCreateDeck}
+            onEditDeck={onEditDeck}
+            onMoveDeckOrder={onMoveDeckOrder}
+            onDeleteDeck={onDeleteDeck}
+            onCloseMobile={onCloseMobile}
+          />
 
-        {/* デッキ一覧 */}
-        <SidebarDeckSection
-          decks={decks}
-          includedDeckIds={includedDeckIds}
-          excludedDeckIds={excludedDeckIds}
-          hasActiveFilters={hasActiveFilters}
-          isReadOnly={isReadOnly}
-          onToggleDeck={onToggleDeck}
-          onSelectDeck={onSelectDeck}
-          onExcludeDeck={onExcludeDeck}
-          onSaveCurrentAsDeck={onSaveCurrentAsDeck}
-          onCreateDeck={onCreateDeck}
-          onEditDeck={onEditDeck}
-          onMoveDeckOrder={onMoveDeckOrder}
-          onDeleteDeck={onDeleteDeck}
-          onCloseMobile={onCloseMobile}
-        />
+          <SidebarTagList
+            tagFacets={tagFacets}
+            untaggedOnly={untaggedOnly}
+            isReadOnly={isReadOnly}
+            isManagingTags={isManagingTags}
+            selectedManageTagNames={selectedManageTagNames}
+            onToggleManageTags={onToggleManageTags}
+            onToggleManageTagName={onToggleManageTagName}
+            onSelectTag={handleSelectTag}
+            onExcludeTag={(tagId) => {
+              onExcludeTag(tagId)
+              onCloseMobile?.()
+            }}
+            onPinTags={onPinTags}
+            onMovePinnedTag={onMovePinnedTag}
+            onDeleteTags={onDeleteTags}
+          />
+        </div>
 
-        {/* 動的タグリスト */}
-        <SidebarTagList
-          tagFacets={tagFacets}
+        {/* 下部固定属性フィルタ（未分類・画像有無・カラー） */}
+        <SidebarQuickFilters
           untaggedCount={untaggedCount}
           untaggedOnly={untaggedOnly}
           mediaFilter={mediaFilter}
           excludedMediaFilter={excludedMediaFilter}
           selectedColors={selectedColors}
           excludedColors={excludedColors}
-          isReadOnly={isReadOnly}
-          isManagingTags={isManagingTags}
-          selectedManageTagNames={selectedManageTagNames}
-          onToggleManageTags={onToggleManageTags}
-          onToggleManageTagName={onToggleManageTagName}
           onSelectUntagged={handleSelectUntagged}
           onToggleMediaFilter={onToggleMediaFilter}
           onExcludeMediaFilter={onExcludeMediaFilter}
           onToggleColorFilter={onToggleColorFilter}
           onExcludeColorFilter={onExcludeColorFilter}
-          onSelectTag={handleSelectTag}
-          onExcludeTag={(tagId) => {
-            onExcludeTag(tagId)
-            onCloseMobile?.()
-          }}
-          onPinTags={onPinTags}
-          onMovePinnedTag={onMovePinnedTag}
-          onDeleteTags={onDeleteTags}
         />
-
-        {/* フッター領域（保存先状態・同期・設定・認証） */}
-        <div className="space-y-2 border-t border-[var(--th-border)] px-3 py-3">
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between gap-1 px-1 text-[11px] text-[var(--th-text-muted)]">
-              <span className="truncate">
-                {storageMode === 'local'
-                  ? 'このブラウザに保存'
-                  : isAuthenticated
-                    ? `${storageProviderLabel}連携（編集可能）`
-                    : storageProvider === 'webdav'
-                      ? `${storageProviderLabel}連携（認証未設定）`
-                      : `${storageProviderLabel}連携（閲覧専用）`}
-              </span>
-              <div className="flex shrink-0 items-center gap-1">
-                {storageMode === 'remote' && (
-                  <button
-                    type="button"
-                    disabled={isSyncing || hasPendingChanges}
-                    onClick={onSyncNow}
-                    title={
-                      hasPendingChanges
-                        ? '未同期の変更を保存または破棄してから更新してください'
-                        : '最新の状態に更新'
-                    }
-                    aria-label={
-                      hasPendingChanges
-                        ? '未同期の変更を保存または破棄してから更新してください'
-                        : '最新の状態に更新'
-                    }
-                    className="rounded p-1 transition-colors hover:bg-black/6 disabled:cursor-not-allowed disabled:opacity-45 dark:hover:bg-[var(--th-surface)]/10"
-                  >
-                    <RefreshCw
-                      className={`h-3.5 w-3.5 ${isSyncing ? 'animate-spin' : ''}`}
-                      aria-hidden="true"
-                    />
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => {
-                    onOpenSettings()
-                    onCloseMobile?.()
-                  }}
-                  title="設定"
-                  aria-label="設定"
-                  className="rounded p-1 hover:bg-black/6 dark:hover:bg-[var(--th-surface)]/10"
-                >
-                  <Settings className="h-3.5 w-3.5" aria-hidden="true" />
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
       </aside>
     </>
   )

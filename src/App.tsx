@@ -7,7 +7,7 @@ import {
   useRef,
   useState,
 } from 'react'
-import { AlertTriangle, LayoutGrid, Plus, Rows3 } from 'lucide-react'
+import { AlertTriangle, SquarePen } from 'lucide-react'
 import { createRemoteStorageProvider, getByosSnapshotKey } from './byos'
 import { BulkActionBar } from './components/layout/BulkActionBar'
 import { FilterBreadcrumbBar } from './components/layout/FilterBreadcrumbBar'
@@ -369,7 +369,7 @@ export function App() {
   const isAuthenticated = authToken !== null
   const isReadOnly = byosConfig.mode === 'remote' && !isAuthenticated
 
-  const { preference, setPreference } = useTheme()
+  const { preference, resolvedTheme, setPreference } = useTheme()
   const {
     notes,
     tags,
@@ -588,8 +588,22 @@ export function App() {
     setSelectedNoteIds([])
   }, [isReadOnly, isSelectionMode])
 
+  const hasBreadcrumbFilters =
+    selectedDecks.length > 0 ||
+    excludedDecks.length > 0 ||
+    untaggedOnly ||
+    mediaFilter !== null ||
+    excludedMediaFilter !== null ||
+    selectedColors.length > 0 ||
+    excludedColors.length > 0 ||
+    selectedTags.length > 0 ||
+    excludedTags.length > 0
+
   useGlobalShortcuts({
     isReadOnly,
+    canSyncPending: isByos && hasPendingChanges && !isSyncing && !isReadOnly,
+    canUndo: !isReadOnly && Boolean(deleteUndo),
+    canClearFilters: !isSelectionMode && hasBreadcrumbFilters,
     enabled: !isShortcutHelpOpen,
     handlers: {
       onCreateNote: () => setModalState({ mode: 'create' }),
@@ -597,6 +611,11 @@ export function App() {
       onToggleBundleChains: toggleBundleChains,
       onToggleLayoutMode: () =>
         handleToggleLayoutMode(layoutMode === 'masonry' ? 'single' : 'masonry'),
+      onToggleTheme: () =>
+        setPreference(resolvedTheme === 'dark' ? 'light' : 'dark'),
+      onSyncPending: () => void handleSyncNow(),
+      onUndo: () => void undoDelete(),
+      onClearFilters: clearFilters,
       onFocusSearch: () => topActionBarRef.current?.focusSearch(),
       onToggleSidebar: () => {
         if (window.matchMedia('(min-width: 768px)').matches) {
@@ -1085,10 +1104,6 @@ export function App() {
         tagFacets={tagFacets}
         isCollapsed={isSidebarCollapsed}
         isMobileOpen={isMobileSidebarOpen}
-        storageMode={byosConfig.mode}
-        storageProvider={byosConfig.provider}
-        storageProviderLabel={providerMeta.label}
-        isAuthenticated={isAuthenticated}
         isReadOnly={isReadOnly}
         isManagingTags={isManagingTags}
         selectedManageTagNames={selectedManageTagNames}
@@ -1111,8 +1126,6 @@ export function App() {
               : [...prev, tagName],
           )
         }}
-        isSyncing={isSyncing}
-        hasPendingChanges={hasPendingChanges}
         workspaces={workspaces}
         activeWorkspaceId={activeWorkspaceId}
         pendingWorkspaceIds={pendingWorkspaceIds}
@@ -1140,9 +1153,6 @@ export function App() {
         onPinTags={pinTags}
         onMovePinnedTag={movePinnedTag}
         onDeleteTags={deleteTags}
-        onOpenCreateModal={() => setModalState({ mode: 'create' })}
-        onOpenSettings={() => setIsByosSettingsOpen(true)}
-        onSyncNow={() => void handleSyncNow()}
       />
 
       {/* 右メインエリア */}
@@ -1157,6 +1167,18 @@ export function App() {
           visibleNotesCount={visibleNoteIds.length}
           bundleChains={bundleChains}
           onToggleBundleChains={toggleBundleChains}
+          layoutMode={layoutMode}
+          onChangeLayoutMode={handleToggleLayoutMode}
+          themePreference={preference}
+          onThemeChange={setPreference}
+          storageMode={byosConfig.mode}
+          storageProvider={byosConfig.provider}
+          storageProviderLabel={providerMeta.label}
+          isAuthenticated={isAuthenticated}
+          isSyncing={isSyncing}
+          hasPendingChanges={hasPendingChanges}
+          onSyncNow={() => void handleSyncNow()}
+          onOpenSettings={() => setIsByosSettingsOpen(true)}
           notifications={notifications}
           onDismissNotification={handleDismissNotification}
           onClearAllNotifications={handleClearAllNotifications}
@@ -1338,44 +1360,6 @@ export function App() {
           />
         )}
 
-        {!(isSelectionMode && selectedNoteIds.length > 0) &&
-          !isManagingTags && (
-            <div
-              role="group"
-              aria-label="表示レイアウト"
-              className="absolute right-6 bottom-6 z-30 hidden items-center rounded-lg border border-[var(--th-border)] bg-[var(--th-surface)]/95 p-0.5 shadow-md backdrop-blur-sm md:inline-flex"
-            >
-              <button
-                type="button"
-                onClick={() => handleToggleLayoutMode('masonry')}
-                aria-pressed={layoutMode === 'masonry'}
-                title="タイル表示"
-                aria-label="タイル表示"
-                className={`rounded-md p-1.5 transition-colors ${
-                  layoutMode === 'masonry'
-                    ? 'bg-[var(--th-accent-soft)] text-[var(--th-accent-text)] shadow-2xs'
-                    : 'text-[var(--th-text-muted)] hover:text-[var(--th-text)]'
-                }`}
-              >
-                <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                onClick={() => handleToggleLayoutMode('single')}
-                aria-pressed={layoutMode === 'single'}
-                title="リスト表示"
-                aria-label="リスト表示"
-                className={`rounded-md p-1.5 transition-colors ${
-                  layoutMode === 'single'
-                    ? 'bg-[var(--th-accent-soft)] text-[var(--th-accent-text)] shadow-2xs'
-                    : 'text-[var(--th-text-muted)] hover:text-[var(--th-text)]'
-                }`}
-              >
-                <Rows3 className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
-            </div>
-          )}
-
         {!isReadOnly &&
           !isMobileSidebarOpen &&
           !isSelectionMode &&
@@ -1383,13 +1367,17 @@ export function App() {
             <button
               type="button"
               onClick={() => setModalState({ mode: 'create' })}
-              title="付箋作成"
-              aria-label="付箋作成"
-              className={`absolute right-6 z-30 flex h-12 w-12 items-center justify-center rounded-full bg-[var(--th-accent)] text-[var(--th-on-accent)] shadow-lg transition-[bottom,background-color,transform] duration-200 hover:bg-[var(--th-accent-hover)] active:scale-95 md:hidden ${
+              title="新規追加"
+              aria-label="新規追加"
+              className={`absolute right-6 z-30 flex h-12 w-12 items-center justify-center rounded-full bg-[var(--th-accent)] text-[var(--th-on-accent)] shadow-lg transition-[bottom,background-color,transform] duration-200 hover:bg-[var(--th-accent-hover)] active:scale-95 ${
                 hasBottomToast ? 'bottom-20' : 'bottom-6'
               }`}
             >
-              <Plus className="h-5 w-5" aria-hidden="true" />
+              <SquarePen
+                className="h-5 w-5"
+                strokeWidth={2.5}
+                aria-hidden="true"
+              />
             </button>
           )}
       </main>
@@ -1456,9 +1444,7 @@ export function App() {
           <SettingsModal
             config={byosConfig}
             isAuthenticated={isAuthenticated}
-            themePreference={preference}
             totalNotesCount={notes.length}
-            onThemeChange={setPreference}
             onExportRepositoryZip={handleExportRepositoryZip}
             onExportWorkspaceJson={handleExportWorkspaceJson}
             onImportData={handleImportData}

@@ -52,31 +52,82 @@ describe('useGlobalShortcuts helpers', () => {
     ).toBe(false)
   })
 
-  it('dispatchGlobalShortcut は各キーを対応ハンドラへ振り分け、閲覧専用時は n / s を抑止する', () => {
+  it('dispatchGlobalShortcut は各キーを対応ハンドラへ振り分け、条件外では抑止する', () => {
     const createHandlers = () => ({
       onCreateNote: vi.fn(),
       onEnterSelectionMode: vi.fn(),
       onToggleBundleChains: vi.fn(),
       onToggleLayoutMode: vi.fn(),
+      onToggleTheme: vi.fn(),
       onFocusSearch: vi.fn(),
       onToggleSidebar: vi.fn(),
       onOpenHelp: vi.fn(),
+      onSyncPending: vi.fn(),
+      onUndo: vi.fn(),
+      onClearFilters: vi.fn(),
     })
 
     const writable = createHandlers()
-    expect(dispatchGlobalShortcut('n', writable, false)).toBe(true)
-    expect(dispatchGlobalShortcut('s', writable, false)).toBe(true)
+    expect(
+      dispatchGlobalShortcut('n', writable, false, {
+        canSyncPending: true,
+        canUndo: true,
+      }),
+    ).toBe(true)
+    expect(
+      dispatchGlobalShortcut('s', writable, false, {
+        canSyncPending: true,
+        canUndo: true,
+      }),
+    ).toBe(true)
     expect(dispatchGlobalShortcut('c', writable, false)).toBe(true)
     expect(dispatchGlobalShortcut('l', writable, false)).toBe(true)
+    expect(dispatchGlobalShortcut('t', writable, false)).toBe(true)
+    expect(
+      dispatchGlobalShortcut('p', writable, false, { canSyncPending: true }),
+    ).toBe(true)
+    expect(
+      dispatchGlobalShortcut('u', writable, false, { canUndo: true }),
+    ).toBe(true)
+    expect(
+      dispatchGlobalShortcut('Escape', writable, false, {
+        shiftKey: true,
+        canClearFilters: true,
+      }),
+    ).toBe(true)
     expect(dispatchGlobalShortcut('/', writable, false)).toBe(true)
     expect(dispatchGlobalShortcut('b', writable, false)).toBe(true)
     expect(dispatchGlobalShortcut('?', writable, false)).toBe(true)
     expect(dispatchGlobalShortcut('x', writable, false)).toBe(false)
 
+    // 条件未達時は p / u / Escape(単独・フィルタなし) を発火しない
+    expect(
+      dispatchGlobalShortcut('p', writable, false, { canSyncPending: false }),
+    ).toBe(false)
+    expect(
+      dispatchGlobalShortcut('u', writable, false, { canUndo: false }),
+    ).toBe(false)
+    expect(
+      dispatchGlobalShortcut('Escape', writable, false, {
+        shiftKey: false,
+        canClearFilters: true,
+      }),
+    ).toBe(false)
+    expect(
+      dispatchGlobalShortcut('Escape', writable, false, {
+        shiftKey: true,
+        canClearFilters: false,
+      }),
+    ).toBe(false)
+
     expect(writable.onCreateNote).toHaveBeenCalledTimes(1)
     expect(writable.onEnterSelectionMode).toHaveBeenCalledTimes(1)
     expect(writable.onToggleBundleChains).toHaveBeenCalledTimes(1)
     expect(writable.onToggleLayoutMode).toHaveBeenCalledTimes(1)
+    expect(writable.onToggleTheme).toHaveBeenCalledTimes(1)
+    expect(writable.onSyncPending).toHaveBeenCalledTimes(1)
+    expect(writable.onUndo).toHaveBeenCalledTimes(1)
+    expect(writable.onClearFilters).toHaveBeenCalledTimes(1)
     expect(writable.onFocusSearch).toHaveBeenCalledTimes(1)
     expect(writable.onToggleSidebar).toHaveBeenCalledTimes(1)
     expect(writable.onOpenHelp).toHaveBeenCalledTimes(1)
@@ -84,16 +135,26 @@ describe('useGlobalShortcuts helpers', () => {
     const readOnly = createHandlers()
     expect(dispatchGlobalShortcut('n', readOnly, true)).toBe(false)
     expect(dispatchGlobalShortcut('s', readOnly, true)).toBe(false)
+    expect(
+      dispatchGlobalShortcut('p', readOnly, true, { canSyncPending: true }),
+    ).toBe(false)
+    expect(
+      dispatchGlobalShortcut('u', readOnly, true, { canUndo: true }),
+    ).toBe(false)
     expect(dispatchGlobalShortcut('c', readOnly, true)).toBe(true)
     expect(dispatchGlobalShortcut('l', readOnly, true)).toBe(true)
+    expect(dispatchGlobalShortcut('t', readOnly, true)).toBe(true)
     expect(dispatchGlobalShortcut('/', readOnly, true)).toBe(true)
     expect(dispatchGlobalShortcut('b', readOnly, true)).toBe(true)
     expect(dispatchGlobalShortcut('?', readOnly, true)).toBe(true)
 
     expect(readOnly.onCreateNote).not.toHaveBeenCalled()
     expect(readOnly.onEnterSelectionMode).not.toHaveBeenCalled()
+    expect(readOnly.onSyncPending).not.toHaveBeenCalled()
+    expect(readOnly.onUndo).not.toHaveBeenCalled()
     expect(readOnly.onToggleBundleChains).toHaveBeenCalledTimes(1)
     expect(readOnly.onToggleLayoutMode).toHaveBeenCalledTimes(1)
+    expect(readOnly.onToggleTheme).toHaveBeenCalledTimes(1)
     expect(readOnly.onFocusSearch).toHaveBeenCalledTimes(1)
     expect(readOnly.onToggleSidebar).toHaveBeenCalledTimes(1)
     expect(readOnly.onOpenHelp).toHaveBeenCalledTimes(1)
