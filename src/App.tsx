@@ -369,7 +369,7 @@ export function App() {
   const isAuthenticated = authToken !== null
   const isReadOnly = byosConfig.mode === 'remote' && !isAuthenticated
 
-  const { preference, setPreference } = useTheme()
+  const { preference, resolvedTheme, setPreference } = useTheme()
   const {
     notes,
     tags,
@@ -590,6 +590,8 @@ export function App() {
 
   useGlobalShortcuts({
     isReadOnly,
+    canSyncPending: isByos && hasPendingChanges && !isSyncing && !isReadOnly,
+    canUndo: !isReadOnly && Boolean(deleteUndo),
     enabled: !isShortcutHelpOpen,
     handlers: {
       onCreateNote: () => setModalState({ mode: 'create' }),
@@ -597,6 +599,10 @@ export function App() {
       onToggleBundleChains: toggleBundleChains,
       onToggleLayoutMode: () =>
         handleToggleLayoutMode(layoutMode === 'masonry' ? 'single' : 'masonry'),
+      onToggleTheme: () =>
+        setPreference(resolvedTheme === 'dark' ? 'light' : 'dark'),
+      onSyncPending: () => void handleSyncNow(),
+      onUndo: () => void undoDelete(),
       onFocusSearch: () => topActionBarRef.current?.focusSearch(),
       onToggleSidebar: () => {
         if (window.matchMedia('(min-width: 768px)').matches) {

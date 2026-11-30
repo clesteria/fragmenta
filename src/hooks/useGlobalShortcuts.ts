@@ -7,14 +7,24 @@ export interface GlobalShortcutHandlers {
   onEnterSelectionMode: () => void
   onToggleBundleChains: () => void
   onToggleLayoutMode: () => void
+  onToggleTheme: () => void
   onFocusSearch: () => void
   onToggleSidebar: () => void
   onOpenHelp: () => void
+  onSyncPending?: () => void
+  onUndo?: () => void
+}
+
+export interface GlobalShortcutContext {
+  canSyncPending?: boolean
+  canUndo?: boolean
 }
 
 export interface UseGlobalShortcutsOptions {
   handlers: GlobalShortcutHandlers
   isReadOnly: boolean
+  canSyncPending?: boolean
+  canUndo?: boolean
   /** ヘルプモーダルなど modalStack 外のオーバーレイ表示中などに無効化するフラグ */
   enabled?: boolean
 }
@@ -55,6 +65,7 @@ export function dispatchGlobalShortcut(
   key: string,
   handlers: GlobalShortcutHandlers,
   isReadOnly: boolean,
+  context?: GlobalShortcutContext,
 ): boolean {
   switch (key) {
     case 'n':
@@ -71,6 +82,21 @@ export function dispatchGlobalShortcut(
     case 'l':
       handlers.onToggleLayoutMode()
       return true
+    case 't':
+      handlers.onToggleTheme()
+      return true
+    case 'p':
+      if (isReadOnly || !context?.canSyncPending || !handlers.onSyncPending) {
+        return false
+      }
+      handlers.onSyncPending()
+      return true
+    case 'u':
+      if (isReadOnly || !context?.canUndo || !handlers.onUndo) {
+        return false
+      }
+      handlers.onUndo()
+      return true
     case '/':
       handlers.onFocusSearch()
       return true
@@ -86,11 +112,13 @@ export function dispatchGlobalShortcut(
 }
 
 /**
- * 閲覧・一覧画面向けのグローバルワンキーショートカット（n / s / c / l / / / b / ?）を管理するフック。
+ * 閲覧・一覧画面向けのグローバルワンキーショートカット（n / s / c / l / t / p / u / / / b / ?）を管理するフック。
  */
 export function useGlobalShortcuts({
   handlers,
   isReadOnly,
+  canSyncPending = false,
+  canUndo = false,
   enabled = true,
 }: UseGlobalShortcutsOptions): void {
   const handlersRef = useRef(handlers)
@@ -104,7 +132,12 @@ export function useGlobalShortcuts({
         defaultModalStack.size() > 0 || hasOpenDismissableLayer()
       if (!shouldHandleGlobalShortcut(e, hasOverlayOpen)) return
 
-      if (dispatchGlobalShortcut(e.key, handlersRef.current, isReadOnly)) {
+      if (
+        dispatchGlobalShortcut(e.key, handlersRef.current, isReadOnly, {
+          canSyncPending,
+          canUndo,
+        })
+      ) {
         e.preventDefault()
       }
     }
@@ -113,5 +146,5 @@ export function useGlobalShortcuts({
     return () => {
       window.removeEventListener('keydown', handleKeyDown)
     }
-  }, [enabled, isReadOnly])
+  }, [enabled, isReadOnly, canSyncPending, canUndo])
 }
