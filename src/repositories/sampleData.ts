@@ -76,7 +76,7 @@ export const SAMPLE_NOTES: Note[] = [
     user_id: LOCAL_USER_ID,
     next_note_ids: [],
     content:
-      '**パンくずバーでの条件解除**\n\n適用中の含む・除外条件は上部のパンくずバーにチップとして並び、各チップの「×」で個別に解除できる。上部の検索欄と併用して本文の絞り込みも可能。',
+      '**パンくずバーでの条件解除**\n\n適用中の含む・除外条件は上部のパンくずバーにチップとして並び、各チップをクリックして個別に解除できる（`Shift + Escape` で全解除）。上部の検索欄と併用して本文の絞り込みも可能。',
     color: 'amber',
     is_pinned: false,
     created_at: '2026-11-11T11:00:00.000Z',
@@ -205,7 +205,7 @@ export const SAMPLE_NOTES: Note[] = [
     user_id: LOCAL_USER_ID,
     next_note_ids: ['guide-shortcuts-modal'],
     content:
-      '**キーボードショートカット（一覧画面）**\n\n一覧画面で入力欄にフォーカスがない時は、以下のキーで素早く操作できる。\n- `n`: 新規付箋を作成 / `s`: 複数選択を開始\n- `c`: 連結の束ね切替 / `l`: レイアウト切替\n- `/`: 検索を開く / `b`: サイドバー開閉\n- `?`: ショートカット一覧を表示',
+      '**キーボードショートカット（一覧画面）**\n\n入力欄外では以下のキーで操作できる。\n- `n`: 新規作成 / `s`: 複数選択\n- `c`: 束ね切替 / `l`: レイアウト切替\n- `t`: テーマ切替 / `p`: 変更を保存 / `u`: 元に戻す\n- `/`: 検索 / `b`: サイドバー開閉 / `?`: 一覧表示',
     color: 'green',
     is_pinned: false,
     created_at: '2026-11-16T22:00:00.000Z',
@@ -217,7 +217,7 @@ export const SAMPLE_NOTES: Note[] = [
     user_id: LOCAL_USER_ID,
     next_note_ids: [],
     content:
-      '**ショートカット（確定・キャンセル）**\n\nモーダルや検索入力では次のキーが使える。\n- `Cmd/Ctrl + Enter`: フォームモーダルの作成・保存を確定\n- `Escape`: モーダル・メニュー・複数選択をキャンセル、または検索入力をクリア',
+      '**ショートカット（確定・キャンセル）**\n\nモーダルや検索入力では次のキーが使える。\n- `Cmd/Ctrl + Enter`: フォームモーダルの作成・保存を確定\n- `Escape`: モーダル・メニュー・複数選択をキャンセル、または検索入力をクリア\n- `Shift + Escape`: 絞り込みをすべて解除',
     color: 'green',
     is_pinned: false,
     created_at: '2026-11-16T22:10:00.000Z',
@@ -406,7 +406,7 @@ export const SAMPLE_SETTINGS_NOTES: Note[] = [
     user_id: LOCAL_USER_ID,
     next_note_ids: ['settings-import'],
     content:
-      '**エクスポート（手元への切り離し）**\n\n一般・データタブから「完全バックアップ ZIP」または「ワークスペース JSON」を書き出せる。外部データを手元へ切り離す際もまずこれを使う。',
+      '**エクスポート（手元への切り離し）**\n\nデータタブから「完全バックアップ ZIP」または「ワークスペース JSON」を書き出せる。外部データを手元へ切り離す際もまずこれを使う。',
     color: 'blue',
     is_pinned: false,
     created_at: '2026-11-20T09:30:00.000Z',
@@ -430,7 +430,7 @@ export const SAMPLE_SETTINGS_NOTES: Note[] = [
     user_id: LOCAL_USER_ID,
     next_note_ids: [],
     content:
-      '**カラーテーマ設定**\n\n設定モーダルの一般タブから System（OS 連動） / Light（One Light） / Dark（One Dark Pro）を切り替え可能。',
+      '**カラーテーマ設定**\n\n画面右上のメニューから システム（OS 連動） / ライト（One Light） / ダーク（One Dark Pro）を切り替え可能（`t` キーでも切替可）。',
     color: 'purple',
     is_pinned: false,
     created_at: '2026-11-21T09:00:00.000Z',
