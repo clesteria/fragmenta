@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import type { MediaFilter } from '../../domain'
-import { prefersReducedMotion } from '../../hooks'
+import { prefersReducedMotion, useBackdropScrollLock } from '../../hooks'
 import type { Deck, NoteColor, TagFacet, WorkspaceMeta } from '../../types'
 import { SidebarDeckSection } from './SidebarDeckSection'
 import { SidebarQuickFilters } from './SidebarQuickFilters'
@@ -152,6 +152,9 @@ export function Sidebar({
   const prevMobileOpenRef = useRef(isMobileOpen)
   const mobileTimerRef = useRef<number | null>(null)
   const mobileRafRef = useRef<number | null>(null)
+  const mobileBackdropRef = useRef<HTMLDivElement>(null)
+
+  useBackdropScrollLock(mobileBackdropRef, { enabled: isMobileActive })
 
   useEffect(() => {
     if (prevMobileOpenRef.current === isMobileOpen) return
@@ -221,7 +224,8 @@ export function Sidebar({
       {/* モバイルドロワー用バックドロップ */}
       {isMobileMounted && (
         <div
-          className={`fixed inset-0 z-40 bg-black/45 backdrop-blur-[1px] transition-opacity duration-200 motion-reduce:transition-none md:hidden ${
+          ref={mobileBackdropRef}
+          className={`fixed inset-0 z-40 touch-none bg-black/45 backdrop-blur-[1px] transition-opacity duration-200 motion-reduce:transition-none md:hidden ${
             isMobileActive ? 'opacity-100' : 'pointer-events-none opacity-0'
           }`}
           onClick={onCloseMobile}

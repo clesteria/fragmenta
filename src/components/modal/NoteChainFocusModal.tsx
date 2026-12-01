@@ -1,7 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ChevronDown, ChevronUp, Image as ImageIcon, Sparkles, X } from 'lucide-react'
 import { findRelatedNotes, getNoteSummary } from '../../domain'
-import { useModalEscape } from '../../hooks'
+import { useBackdropScrollLock, useModalEscape } from '../../hooks'
 import type { Note } from '../../types'
 import { NoteCard } from '../masonry/NoteCard'
 import { getNoteColorClass } from '../noteColors'
@@ -43,6 +43,7 @@ export function NoteChainFocusModal({
 }: NoteChainFocusModalProps) {
   const scrollContainerRef = useRef<HTMLDivElement>(null)
   const centerCardRef = useRef<HTMLDivElement>(null)
+  const relatedOverlayRef = useRef<HTMLDivElement>(null)
   const [transitionDirection, setTransitionDirection] = useState<
     'initial' | 'from-prev' | 'from-next'
   >('initial')
@@ -78,6 +79,11 @@ export function NoteChainFocusModal({
   // Escapeキーで閉じる（引き出しモーダル表示中は引き出しのみ閉じる）
   useModalEscape({
     onEscape: isRelatedOpen ? handleCloseRelated : onClose,
+  })
+
+  useBackdropScrollLock(relatedOverlayRef, {
+    enabled: isRelatedOpen && relatedNotes.length > 0,
+    allowInnerScroll: true,
   })
 
   // 初期表示時およびフォーカス切り替え時にメイン付箋をビューポート中央付近へ配置
@@ -319,6 +325,7 @@ export function NoteChainFocusModal({
       >
         {({ isExiting }) => (
           <div
+            ref={relatedOverlayRef}
             role="dialog"
             aria-modal="true"
             aria-label={`関連（${relatedNotes.length}件）`}
@@ -326,7 +333,7 @@ export function NoteChainFocusModal({
               e.stopPropagation()
               handleCloseRelated()
             }}
-            className={`fixed inset-0 z-40 flex items-end justify-center bg-black/45 px-1.5 backdrop-blur-[1px] motion-reduce:animate-none sm:px-6 ${
+            className={`fixed inset-0 z-40 flex items-end justify-center overscroll-contain bg-black/45 px-1.5 backdrop-blur-[1px] motion-reduce:animate-none sm:px-6 ${
               isExiting
                 ? 'animate-focus-overlay-out pointer-events-none'
                 : 'animate-focus-overlay'

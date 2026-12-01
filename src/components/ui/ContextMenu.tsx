@@ -1,10 +1,12 @@
 import {
   useLayoutEffect,
+  useRef,
   useState,
   type ReactNode,
   type RefObject,
 } from 'react'
 import { createPortal } from 'react-dom'
+import { useBackdropScrollLock } from '../../hooks'
 import { clampMenuPosition, type Point } from '../../hooks/menuUtils'
 
 /**
@@ -37,6 +39,9 @@ export function ContextMenu({
   children,
   className = '',
 }: ContextMenuProps) {
+  const backdropRef = useRef<HTMLDivElement>(null)
+  useBackdropScrollLock(backdropRef)
+
   const [position, setPosition] = useState<Point>(() =>
     clampMenuPosition(x, y, 160, 160, window.innerWidth, window.innerHeight),
   )
@@ -60,8 +65,9 @@ export function ContextMenu({
   return createPortal(
     <>
       <div
+        ref={backdropRef}
         aria-hidden="true"
-        className="fixed inset-0 z-[70] select-none"
+        className="fixed inset-0 z-[70] touch-none select-none"
         onPointerDown={(e) => {
           e.stopPropagation()
         }}
