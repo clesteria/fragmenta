@@ -241,6 +241,26 @@
   }
 }
 
+@keyframes bottom-sheet-down {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(100%);
+  }
+}
+
+@keyframes focus-overlay-fade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
 @keyframes toast-enter-down {
   from {
     opacity: 0;
@@ -323,6 +343,14 @@
   animation: bottom-sheet-up 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+.animate-bottom-sheet-down {
+  animation: bottom-sheet-down 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-focus-overlay-out {
+  animation: focus-overlay-fade-out 180ms ease-in both;
+}
+
 .animate-toast-enter {
   animation: toast-enter-down 160ms ease-out both;
 }
@@ -362,10 +390,12 @@
 
 @media (prefers-reduced-motion: reduce) {
   .animate-focus-overlay,
+  .animate-focus-overlay-out,
   .animate-focus-enter,
   .animate-focus-from-prev,
   .animate-focus-from-next,
   .animate-bottom-sheet-up,
+  .animate-bottom-sheet-down,
   .animate-toast-enter,
   .animate-toast-exit,
   .animate-floating-enter,

@@ -1,10 +1,11 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { ChevronUp, Image as ImageIcon, Sparkles, X } from 'lucide-react'
+import { ChevronDown, ChevronUp, Image as ImageIcon, Sparkles, X } from 'lucide-react'
 import { findRelatedNotes, getNoteSummary } from '../../domain'
 import { useModalEscape } from '../../hooks'
 import type { Note } from '../../types'
 import { NoteCard } from '../masonry/NoteCard'
 import { getNoteColorClass } from '../noteColors'
+import { FloatingPresence } from '../ui/FloatingPresence'
 import { IconButton } from '../ui/IconButton'
 import { ModalOverlay } from '../ui/ModalOverlay'
 import { NoteRelatedSection } from './NoteRelatedSection'
@@ -312,57 +313,72 @@ export function NoteChainFocusModal({
       )}
 
       {/* 関連の引き出しモーダル（ボトムシート） */}
-      {isRelatedOpen && relatedNotes.length > 0 && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={`関連（${relatedNotes.length}件）`}
-          onClick={(e) => {
-            e.stopPropagation()
-            handleCloseRelated()
-          }}
-          className="animate-focus-overlay fixed inset-0 z-40 flex items-end justify-center bg-black/45 px-1.5 backdrop-blur-[1px] motion-reduce:animate-none sm:px-6"
-        >
+      <FloatingPresence
+        isOpen={isRelatedOpen && relatedNotes.length > 0}
+        exitDurationMs={200}
+      >
+        {({ isExiting }) => (
           <div
-            onClick={(e) => e.stopPropagation()}
-            className="animate-bottom-sheet-up flex max-h-[90dvh] w-full max-w-3xl flex-col rounded-t-2xl border-x border-t border-[var(--th-border)] bg-[var(--th-bg)] px-3 pt-2.5 pb-6 shadow-2xl motion-reduce:animate-none sm:max-h-[75vh] sm:px-5"
+            role="dialog"
+            aria-modal="true"
+            aria-label={`関連（${relatedNotes.length}件）`}
+            onClick={(e) => {
+              e.stopPropagation()
+              handleCloseRelated()
+            }}
+            className={`fixed inset-0 z-40 flex items-end justify-center bg-black/45 px-1.5 backdrop-blur-[1px] motion-reduce:animate-none sm:px-6 ${
+              isExiting
+                ? 'animate-focus-overlay-out pointer-events-none'
+                : 'animate-focus-overlay'
+            }`}
           >
-            <div className="mb-2 flex flex-col items-center gap-1.5">
-              <span
-                aria-hidden="true"
-                className="h-1 w-9 rounded-full bg-black/15 dark:bg-white/20"
-              />
-              <div className="flex w-full items-center justify-between">
-                <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--th-text)]">
-                  <Sparkles
-                    className="h-3.5 w-3.5 text-[var(--th-warning)]"
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className={`flex max-h-[90dvh] w-full max-w-3xl flex-col rounded-t-2xl border-x border-t border-[var(--th-border)] bg-[var(--th-bg)] px-3 pt-2 pb-6 shadow-2xl motion-reduce:animate-none sm:max-h-[75vh] sm:px-5 ${
+                isExiting ? 'animate-bottom-sheet-down' : 'animate-bottom-sheet-up'
+              }`}
+            >
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  handleCloseRelated()
+                }}
+                title="関連を閉じる"
+                aria-label={`関連（${relatedNotes.length}件）を閉じる`}
+                className="mb-2 flex w-full cursor-pointer select-none flex-col items-center gap-1.5 rounded-xl px-2 py-1.5 transition-colors hover:bg-black/5 dark:hover:bg-white/6"
+              >
+                <span
+                  aria-hidden="true"
+                  className="h-1 w-9 rounded-full bg-black/15 dark:bg-white/20"
+                />
+                <span className="flex w-full items-center justify-between text-xs font-semibold text-[var(--th-text)]">
+                  <span className="inline-flex items-center gap-1.5">
+                    <Sparkles
+                      className="h-3.5 w-3.5 text-[var(--th-warning)]"
+                      aria-hidden="true"
+                    />
+                    <span>関連（{relatedNotes.length}件）</span>
+                  </span>
+                  <ChevronDown
+                    className="h-4 w-4 text-[var(--th-text-muted)]"
                     aria-hidden="true"
                   />
-                  <span>関連（{relatedNotes.length}件）</span>
-                </div>
-                <IconButton
-                  icon={<X className="h-4.5 w-4.5" aria-hidden="true" />}
-                  label="関連を閉じる"
-                  title="閉じる"
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    handleCloseRelated()
-                  }}
-                />
-              </div>
-            </div>
+                </span>
+              </button>
 
-            <NoteRelatedSection
-              relatedNotes={relatedNotes}
-              onSelectNote={(target) => {
-                setIsRelatedOpen(false)
-                setTransitionDirection('from-next')
-                onSelectNote(target)
-              }}
-            />
+              <NoteRelatedSection
+                relatedNotes={relatedNotes}
+                onSelectNote={(target) => {
+                  setIsRelatedOpen(false)
+                  setTransitionDirection('from-next')
+                  onSelectNote(target)
+                }}
+              />
+            </div>
           </div>
-        </div>
-      )}
+        )}
+      </FloatingPresence>
     </ModalOverlay>
   )
 }
