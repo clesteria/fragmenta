@@ -183,7 +183,7 @@ export function BulkActionBar({
     <>
       <div
         ref={popoverContainerRef}
-        className={`absolute right-6 z-30 flex flex-col items-center gap-2 transition-[bottom] duration-200 ${
+        className={`absolute right-6 z-30 flex flex-col items-end gap-2 transition-[bottom] duration-200 ${
           hasBottomToast ? 'bottom-20' : 'bottom-6'
         } ${
           isExiting

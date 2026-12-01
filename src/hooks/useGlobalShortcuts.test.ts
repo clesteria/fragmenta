@@ -57,6 +57,7 @@ describe('useGlobalShortcuts helpers', () => {
   it('dispatchGlobalShortcut は各キーを対応ハンドラへ振り分け、条件外では抑止する', () => {
     const createHandlers = () => ({
       onCreateNote: vi.fn(),
+      onEditSelectedNote: vi.fn(),
       onSelectAllNotes: vi.fn(),
       onToggleBundleChains: vi.fn(),
       onToggleLayoutMode: vi.fn(),
@@ -76,6 +77,16 @@ describe('useGlobalShortcuts helpers', () => {
         canUndo: true,
       }),
     ).toBe(true)
+    expect(
+      dispatchGlobalShortcut('e', writable, false, {
+        canEditSelected: true,
+      }),
+    ).toBe(true)
+    expect(
+      dispatchGlobalShortcut('e', writable, false, {
+        canEditSelected: false,
+      }),
+    ).toBe(false)
     expect(dispatchGlobalShortcut('c', writable, false)).toBe(true)
     expect(dispatchGlobalShortcut('l', writable, false)).toBe(true)
     expect(dispatchGlobalShortcut('t', writable, false)).toBe(true)
@@ -129,6 +140,7 @@ describe('useGlobalShortcuts helpers', () => {
     ).toBe(false)
 
     expect(writable.onCreateNote).toHaveBeenCalledTimes(1)
+    expect(writable.onEditSelectedNote).toHaveBeenCalledTimes(1)
     expect(writable.onSelectAllNotes).toHaveBeenCalledTimes(1)
     expect(writable.onToggleBundleChains).toHaveBeenCalledTimes(1)
     expect(writable.onToggleLayoutMode).toHaveBeenCalledTimes(1)
@@ -142,6 +154,9 @@ describe('useGlobalShortcuts helpers', () => {
 
     const readOnly = createHandlers()
     expect(dispatchGlobalShortcut('n', readOnly, true)).toBe(false)
+    expect(
+      dispatchGlobalShortcut('e', readOnly, true, { canEditSelected: true }),
+    ).toBe(false)
     expect(
       dispatchGlobalShortcut('a', readOnly, true, {
         modKey: true,
@@ -162,6 +177,7 @@ describe('useGlobalShortcuts helpers', () => {
     expect(dispatchGlobalShortcut('?', readOnly, true)).toBe(true)
 
     expect(readOnly.onCreateNote).not.toHaveBeenCalled()
+    expect(readOnly.onEditSelectedNote).not.toHaveBeenCalled()
     expect(readOnly.onSelectAllNotes).not.toHaveBeenCalled()
     expect(readOnly.onSyncPending).not.toHaveBeenCalled()
     expect(readOnly.onUndo).not.toHaveBeenCalled()

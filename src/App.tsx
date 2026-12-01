@@ -940,15 +940,26 @@ export function App() {
 
   const visibleNoteIds = useMemo(() => chains.map((c) => c[0].id), [chains])
 
+  const singleSelectedNote = useMemo(() => {
+    if (selectedNoteIds.length !== 1) return null
+    return notes.find((n) => n.id === selectedNoteIds[0]) ?? null
+  }, [notes, selectedNoteIds])
+
   useGlobalShortcuts({
     isReadOnly,
     canSyncPending: isByos && hasPendingChanges && !isSyncing && !isReadOnly,
     canUndo: !isReadOnly && Boolean(deleteUndo),
     canClearFilters: selectedNoteIds.length === 0 && hasBreadcrumbFilters,
     canSelectAll: !isManagingTags && visibleNoteIds.length > 0,
+    canEditSelected: !isManagingTags && singleSelectedNote !== null,
     enabled: !isShortcutHelpOpen,
     handlers: {
       onCreateNote: () => setModalState({ mode: 'create' }),
+      onEditSelectedNote: () => {
+        if (singleSelectedNote) {
+          setModalState({ mode: 'edit', noteId: singleSelectedNote.id })
+        }
+      },
       onSelectAllNotes: () => setSelectedNoteIds(visibleNoteIds),
       onToggleBundleChains: toggleBundleChains,
       onToggleLayoutMode: () =>
@@ -974,10 +985,6 @@ export function App() {
     () => new Set(selectedNoteIds),
     [selectedNoteIds],
   )
-  const singleSelectedNote = useMemo(() => {
-    if (selectedNoteIds.length !== 1) return null
-    return notes.find((n) => n.id === selectedNoteIds[0]) ?? null
-  }, [notes, selectedNoteIds])
   const areAllSelectedPinned = useMemo(() => {
     const selectedNotes = notes.filter((note) => selectedNoteIdSet.has(note.id))
     return (

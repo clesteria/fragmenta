@@ -4,6 +4,7 @@ import { hasOpenDismissableLayer } from './useDismissableLayer'
 
 export interface GlobalShortcutHandlers {
   onCreateNote: () => void
+  onEditSelectedNote?: () => void
   onSelectAllNotes?: () => void
   onToggleBundleChains: () => void
   onToggleLayoutMode: () => void
@@ -21,6 +22,7 @@ export interface GlobalShortcutContext {
   canUndo?: boolean
   canClearFilters?: boolean
   canSelectAll?: boolean
+  canEditSelected?: boolean
   shiftKey?: boolean
   modKey?: boolean
 }
@@ -32,6 +34,7 @@ export interface UseGlobalShortcutsOptions {
   canUndo?: boolean
   canClearFilters?: boolean
   canSelectAll?: boolean
+  canEditSelected?: boolean
   /** ヘルプモーダルなど modalStack 外のオーバーレイ表示中などに無効化するフラグ */
   enabled?: boolean
 }
@@ -94,6 +97,16 @@ export function dispatchGlobalShortcut(
       if (isReadOnly) return false
       handlers.onCreateNote()
       return true
+    case 'e':
+      if (
+        isReadOnly ||
+        !context?.canEditSelected ||
+        !handlers.onEditSelectedNote
+      ) {
+        return false
+      }
+      handlers.onEditSelectedNote()
+      return true
     case 'c':
       handlers.onToggleBundleChains()
       return true
@@ -145,6 +158,7 @@ export function useGlobalShortcuts({
   canUndo = false,
   canClearFilters = false,
   canSelectAll = true,
+  canEditSelected = false,
   enabled = true,
 }: UseGlobalShortcutsOptions): void {
   const handlersRef = useRef(handlers)
@@ -164,6 +178,7 @@ export function useGlobalShortcuts({
           canUndo,
           canClearFilters,
           canSelectAll,
+          canEditSelected,
           shiftKey: e.shiftKey,
           modKey: e.ctrlKey || e.metaKey,
         })
@@ -176,5 +191,13 @@ export function useGlobalShortcuts({
     return () => {
       window.removeEventListener('keydown', handleKeyDown)
     }
-  }, [enabled, isReadOnly, canSyncPending, canUndo, canClearFilters, canSelectAll])
+  }, [
+    enabled,
+    isReadOnly,
+    canSyncPending,
+    canUndo,
+    canClearFilters,
+    canSelectAll,
+    canEditSelected,
+  ])
 }
