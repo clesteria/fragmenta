@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   Copy,
   ImageOff,
@@ -32,6 +32,8 @@ const SHOW_NOTE_DATE = resolveShowNoteDate(import.meta.env.VITE_SHOW_NOTE_DATE)
 const NOTE_DATE_FORMAT = resolveNoteDateFormat(
   import.meta.env.VITE_NOTE_DATE_FORMAT,
 )
+// 通常クリックの即座な反応と区別するため、90ms 押下継続後から残り 360ms でゆっくり縮小させる
+const LONG_PRESS_VISUAL_DELAY_MS = 90
 
 interface NoteCardProps {
   note: Note
@@ -139,8 +141,10 @@ export function NoteCard({
 
   // 一覧カード用の長押し（フォーカスビュー起動）検出
   const longPressTimerRef = useRef<number | null>(null)
+  const longPressVisualTimerRef = useRef<number | null>(null)
   const longPressOriginRef = useRef<Point | null>(null)
   const didLongPressRef = useRef(false)
+  const [isLongPressing, setIsLongPressing] = useState(false)
   const canLongPress = !isReadOnly && !allowTextSelection && onLongPress !== undefined
 
   const clearLongPress = useCallback(() => {
@@ -148,7 +152,12 @@ export function NoteCard({
       window.clearTimeout(longPressTimerRef.current)
       longPressTimerRef.current = null
     }
+    if (longPressVisualTimerRef.current !== null) {
+      window.clearTimeout(longPressVisualTimerRef.current)
+      longPressVisualTimerRef.current = null
+    }
     longPressOriginRef.current = null
+    setIsLongPressing(false)
   }, [])
 
   useEffect(() => clearLongPress, [clearLongPress])
@@ -180,10 +189,19 @@ export function NoteCard({
           clearLongPress()
           didLongPressRef.current = false
           longPressOriginRef.current = { x: e.clientX, y: e.clientY }
+          longPressVisualTimerRef.current = window.setTimeout(() => {
+            longPressVisualTimerRef.current = null
+            setIsLongPressing(true)
+          }, LONG_PRESS_VISUAL_DELAY_MS)
           longPressTimerRef.current = window.setTimeout(() => {
             didLongPressRef.current = true
             longPressTimerRef.current = null
+            if (longPressVisualTimerRef.current !== null) {
+              window.clearTimeout(longPressVisualTimerRef.current)
+              longPressVisualTimerRef.current = null
+            }
             longPressOriginRef.current = null
+            setIsLongPressing(false)
             window.getSelection()?.removeAllRanges()
             onLongPress(note)
           }, LONG_PRESS_DURATION_MS)
@@ -211,6 +229,9 @@ export function NoteCard({
         }
         clearLongPress()
       }}
+      onPointerLeave={() => {
+        clearLongPress()
+      }}
       onContextMenu={(e) => {
         if (canShowMenu) {
           contextTriggerProps.onContextMenu(e)
@@ -225,18 +246,24 @@ export function NoteCard({
         }
       }}
       aria-selected={!isReadOnly ? isSelected : undefined}
-      className={`group relative z-10 rounded-sm border p-2.5 shadow-xs transition-[transform,box-shadow,background-color,border-color] duration-150 motion-reduce:transition-none ${
+      className={`group relative z-10 rounded-sm border p-2.5 shadow-xs transition-[transform,scale,translate,box-shadow,background-color,border-color] motion-reduce:transition-none ${
+        isLongPressing ? 'duration-[360ms] ease-linear' : 'duration-150'
+      } ${
         allowTextSelection ? 'select-text' : 'select-none touch-callout-none'
       } ${
         disableHoverLift
           ? ''
-          : 'cursor-pointer hover:-translate-y-0.5 hover:shadow-md active:scale-[0.99]'
+          : isLongPressing
+            ? 'cursor-pointer translate-y-0 scale-[0.95] shadow-sm'
+            : 'cursor-pointer hover:-translate-y-0.5 hover:shadow-md active:scale-[0.99]'
       } ${getNoteColorClass(note.color)} ${
         !isReadOnly && isSelected
           ? 'bg-[var(--th-selected-bg)]! shadow-md ring-2 ring-[var(--th-accent)]'
-          : !isReadOnly && !disableHoverLift
-            ? 'hover:ring-2 hover:ring-[var(--th-accent)]/40'
-            : ''
+          : isLongPressing
+            ? 'ring-2 ring-[var(--th-accent)]/80'
+            : !isReadOnly && !disableHoverLift
+              ? 'hover:ring-2 hover:ring-[var(--th-accent)]/40'
+              : ''
       }`}
     >
       {/* フォーカスビュー用メニューボタン（カード右上・角丸四角ホバー強調） */}
