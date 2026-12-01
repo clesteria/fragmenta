@@ -1,16 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { prefersReducedMotion } from '../../hooks'
 
 interface FloatingPresenceProps {
   isOpen: boolean
   exitDurationMs?: number
   children: (state: { isExiting: boolean }) => ReactNode
-}
-
-function prefersReducedMotion(): boolean {
-  return (
-    typeof window !== 'undefined' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  )
 }
 
 /**

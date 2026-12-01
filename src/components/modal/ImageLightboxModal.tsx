@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { ImageOff, RotateCcw, X } from 'lucide-react'
-import { useModalEscape, useNoteImage } from '../../hooks'
+import { prefersReducedMotion, useModalEscape, useNoteImage } from '../../hooks'
 import { ModalOverlay } from '../ui/ModalOverlay'
 import {
   computeSwipeBackdropOpacity,
@@ -16,13 +16,6 @@ interface ImageLightboxModalProps {
 }
 
 const FLING_DURATION_MS = 180
-
-function prefersReducedMotion(): boolean {
-  return (
-    typeof window !== 'undefined' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  )
-}
 
 /**
  * 付箋の添付画像を拡大表示するライトボックスモーダル。

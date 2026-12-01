@@ -9,6 +9,7 @@ import {
   Tag as TagIcon,
 } from 'lucide-react'
 import type { MediaFilter } from '../../domain'
+import { prefersReducedMotion } from '../../hooks'
 import type { Deck, NoteColor, Tag } from '../../types'
 import { NOTE_COLORS } from '../noteColors'
 
@@ -151,11 +152,7 @@ export function FilterBreadcrumbBar({
       nextRects.set(key, el.getBoundingClientRect())
     }
 
-    const prefersReducedMotion =
-      typeof window !== 'undefined' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches
-
-    if (wasHasFiltersRef.current && !prefersReducedMotion) {
+    if (wasHasFiltersRef.current && !prefersReducedMotion()) {
       const animatingElements: HTMLButtonElement[] = []
 
       for (const [key, el] of chipRefs.current.entries()) {

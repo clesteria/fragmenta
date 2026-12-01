@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { AlertCircle, AlertTriangle, Check, X } from 'lucide-react'
+import { prefersReducedMotion } from '../../hooks'
 import type { ToastItem, ToastVariant } from '../../hooks/notificationUtils'
 
 interface StatusToastProps {
@@ -57,9 +58,7 @@ export function StatusToast({ toasts, onDismiss }: StatusToastProps) {
 
   useEffect(() => {
     const activeIds = new Set(toasts.map((t) => t.id))
-    const prefersReducedMotion =
-      typeof window !== 'undefined' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const reduceMotion = prefersReducedMotion()
 
     setRenderedToasts((prev) => {
       const next: RenderedToast[] = []
@@ -76,7 +75,7 @@ export function StatusToast({ toasts, onDismiss }: StatusToastProps) {
             exitTimersRef.current.delete(active.id)
           }
           next.push({ toast: active, exiting: false })
-        } else if (!prefersReducedMotion) {
+        } else if (!reduceMotion) {
           next.push({ toast: item.toast, exiting: true })
           if (!exitTimersRef.current.has(item.toast.id)) {
             const timerId = window.setTimeout(() => {

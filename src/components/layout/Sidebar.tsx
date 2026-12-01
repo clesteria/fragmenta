@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import type { MediaFilter } from '../../domain'
+import { prefersReducedMotion } from '../../hooks'
 import type { Deck, NoteColor, TagFacet, WorkspaceMeta } from '../../types'
 import { SidebarDeckSection } from './SidebarDeckSection'
 import { SidebarQuickFilters } from './SidebarQuickFilters'
@@ -54,13 +55,6 @@ interface SidebarProps {
 }
 
 const SIDEBAR_TRANSITION_MS = 200
-
-function prefersReducedMotion(): boolean {
-  return (
-    typeof window !== 'undefined' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  )
-}
 
 export function Sidebar({
   decks,

@@ -1,3 +1,4 @@
+export { prefersReducedMotion } from './motionUtils'
 export { useByosAuth, type PendingRemoteMigration } from './useByosAuth'
 export {
   useContextMenu,
