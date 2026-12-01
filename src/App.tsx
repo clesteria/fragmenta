@@ -568,9 +568,9 @@ export function App() {
     })
   }, [notes, selectedNoteIds.length])
 
-  // 付箋選択中の Escape キーは選択解除として扱う
+  // 付箋選択中・タグ整理中の Escape キーは選択解除／整理終了として扱う
   useEffect(() => {
-    if (selectedNoteIds.length === 0) return
+    if (selectedNoteIds.length === 0 && !isManagingTags) return
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return
       if (
@@ -580,13 +580,19 @@ export function App() {
       ) {
         return
       }
-      setSelectedNoteIds([])
+      if (isManagingTags) {
+        setIsManagingTags(false)
+        setSelectedManageTagNames([])
+      }
+      if (selectedNoteIds.length > 0) {
+        setSelectedNoteIds([])
+      }
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => {
       window.removeEventListener('keydown', handleKeyDown)
     }
-  }, [selectedNoteIds.length, isShortcutHelpOpen])
+  }, [selectedNoteIds.length, isManagingTags, isShortcutHelpOpen])
 
   const hasBreadcrumbFilters =
     selectedDecks.length > 0 ||
@@ -978,6 +984,15 @@ export function App() {
       selectedNotes.length > 0 && selectedNotes.every((note) => note.is_pinned)
     )
   }, [notes, selectedNoteIdSet])
+  const areAllSelectedTagsPinned = useMemo(() => {
+    if (selectedManageTagNames.length === 0) return false
+    const selectedSet = new Set(selectedManageTagNames)
+    const selectedFacets = tagFacets.filter((f) => selectedSet.has(f.tag.name))
+    return (
+      selectedFacets.length > 0 && selectedFacets.every((f) => f.isPinned)
+    )
+  }, [selectedManageTagNames, tagFacets])
+
   const selectedNotesTags = useMemo(() => {
     const tagMap = new Map<string, Tag>()
     for (const note of notes) {
@@ -1371,6 +1386,7 @@ export function App() {
               selectedCount={selectedManageTagNames.length}
               totalCount={tagFacets.length}
               selectedTagNames={selectedManageTagNames}
+              allSelectedPinned={areAllSelectedTagsPinned}
               isExiting={isExiting}
               onToggleSelectAll={() => {
                 if (selectedManageTagNames.length === tagFacets.length) {
@@ -1388,10 +1404,6 @@ export function App() {
                 setSelectedManageTagNames((prev) =>
                   prev.filter((name) => !tagNames.includes(name)),
                 )
-              }}
-              onExitManageMode={() => {
-                setIsManagingTags(false)
-                setSelectedManageTagNames([])
               }}
             />
           )}
