@@ -521,7 +521,6 @@ export function App() {
   const [isConfirmingDiscard, setIsConfirmingDiscard] = useState(false)
   const [pendingDeleteNote, setPendingDeleteNote] = useState<Note | null>(null)
   const [isDeletingNote, setIsDeletingNote] = useState(false)
-  const [isSelectionMode, setIsSelectionMode] = useState(false)
   const [selectedNoteIds, setSelectedNoteIds] = useState<string[]>([])
   const [isManagingTags, setIsManagingTags] = useState(false)
   const [selectedManageTagNames, setSelectedManageTagNames] = useState<
@@ -548,21 +547,29 @@ export function App() {
       setSearchQuery('')
       setModalState(null)
       setSyncConflict(null)
-      setIsSelectionMode(false)
       setSelectedNoteIds([])
     }
   }, [activeWorkspaceId, clearFilters, setSearchQuery])
 
   useEffect(() => {
     if (isReadOnly) {
-      setIsSelectionMode(false)
       setSelectedNoteIds([])
     }
   }, [isReadOnly])
 
-  // 複数選択モード中の Escape キーはモード自身のキャンセルとして解除する
+  // 削除などで存在しなくなった付箋 ID を選択状態から除外する
   useEffect(() => {
-    if (!isSelectionMode) return
+    if (selectedNoteIds.length === 0) return
+    const existingIds = new Set(notes.map((n) => n.id))
+    setSelectedNoteIds((prev) => {
+      const next = prev.filter((id) => existingIds.has(id))
+      return next.length === prev.length ? prev : next
+    })
+  }, [notes, selectedNoteIds.length])
+
+  // 付箋選択中の Escape キーは選択解除として扱う
+  useEffect(() => {
+    if (selectedNoteIds.length === 0) return
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return
       if (
@@ -572,22 +579,13 @@ export function App() {
       ) {
         return
       }
-      setIsSelectionMode(false)
       setSelectedNoteIds([])
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => {
       window.removeEventListener('keydown', handleKeyDown)
     }
-  }, [isSelectionMode, isShortcutHelpOpen])
-
-  const enterSelectionMode = useCallback(() => {
-    if (isReadOnly || isSelectionMode) return
-    setIsManagingTags(false)
-    setSelectedManageTagNames([])
-    setIsSelectionMode(true)
-    setSelectedNoteIds([])
-  }, [isReadOnly, isSelectionMode])
+  }, [selectedNoteIds.length, isShortcutHelpOpen])
 
   const hasBreadcrumbFilters =
     selectedDecks.length > 0 ||
@@ -599,35 +597,6 @@ export function App() {
     excludedColors.length > 0 ||
     selectedTags.length > 0 ||
     excludedTags.length > 0
-
-  useGlobalShortcuts({
-    isReadOnly,
-    canSyncPending: isByos && hasPendingChanges && !isSyncing && !isReadOnly,
-    canUndo: !isReadOnly && Boolean(deleteUndo),
-    canClearFilters: !isSelectionMode && hasBreadcrumbFilters,
-    enabled: !isShortcutHelpOpen,
-    handlers: {
-      onCreateNote: () => setModalState({ mode: 'create' }),
-      onEnterSelectionMode: enterSelectionMode,
-      onToggleBundleChains: toggleBundleChains,
-      onToggleLayoutMode: () =>
-        handleToggleLayoutMode(layoutMode === 'masonry' ? 'single' : 'masonry'),
-      onToggleTheme: () =>
-        setPreference(resolvedTheme === 'dark' ? 'light' : 'dark'),
-      onSyncPending: () => void handleSyncNow(),
-      onUndo: () => void undoDelete(),
-      onClearFilters: clearFilters,
-      onFocusSearch: () => topActionBarRef.current?.focusSearch(),
-      onToggleSidebar: () => {
-        if (window.matchMedia('(min-width: 768px)').matches) {
-          setIsSidebarCollapsed((prev) => !prev)
-        } else {
-          setIsMobileSidebarOpen((prev) => !prev)
-        }
-      },
-      onOpenHelp: () => setIsShortcutHelpOpen(true),
-    },
-  })
 
   const isAnyModalOpen =
     modalState !== null ||
@@ -839,7 +808,6 @@ export function App() {
         data.kind === 'workspace' ? data.workspace.meta.id : nextActiveId,
       )
       setModalState(null)
-      setIsSelectionMode(false)
       setSelectedNoteIds([])
       await reloadWorkspaces()
       await reload()
@@ -917,7 +885,6 @@ export function App() {
     }
 
     setModalState(null)
-    setIsSelectionMode(false)
     setSelectedNoteIds([])
 
     if (!wasByos) {
@@ -957,7 +924,7 @@ export function App() {
       (modalState?.mode === 'edit' && activeNote !== null))
 
   const isFocusModalOpen =
-    !isReadOnly && modalState?.mode === 'focus' && activeFocusNote !== null
+    modalState?.mode === 'focus' && activeFocusNote !== null
 
   const linkedNoteIds = useMemo(
     () => (bundleChains ? undefined : collectLinkedNoteIds(notes)),
@@ -965,10 +932,45 @@ export function App() {
   )
 
   const visibleNoteIds = useMemo(() => chains.map((c) => c[0].id), [chains])
+
+  useGlobalShortcuts({
+    isReadOnly,
+    canSyncPending: isByos && hasPendingChanges && !isSyncing && !isReadOnly,
+    canUndo: !isReadOnly && Boolean(deleteUndo),
+    canClearFilters: selectedNoteIds.length === 0 && hasBreadcrumbFilters,
+    canSelectAll: !isManagingTags && visibleNoteIds.length > 0,
+    enabled: !isShortcutHelpOpen,
+    handlers: {
+      onCreateNote: () => setModalState({ mode: 'create' }),
+      onSelectAllNotes: () => setSelectedNoteIds(visibleNoteIds),
+      onToggleBundleChains: toggleBundleChains,
+      onToggleLayoutMode: () =>
+        handleToggleLayoutMode(layoutMode === 'masonry' ? 'single' : 'masonry'),
+      onToggleTheme: () =>
+        setPreference(resolvedTheme === 'dark' ? 'light' : 'dark'),
+      onSyncPending: () => void handleSyncNow(),
+      onUndo: () => void undoDelete(),
+      onClearFilters: clearFilters,
+      onFocusSearch: () => topActionBarRef.current?.focusSearch(),
+      onToggleSidebar: () => {
+        if (window.matchMedia('(min-width: 768px)').matches) {
+          setIsSidebarCollapsed((prev) => !prev)
+        } else {
+          setIsMobileSidebarOpen((prev) => !prev)
+        }
+      },
+      onOpenHelp: () => setIsShortcutHelpOpen(true),
+    },
+  })
+
   const selectedNoteIdSet = useMemo(
     () => new Set(selectedNoteIds),
     [selectedNoteIds],
   )
+  const singleSelectedNote = useMemo(() => {
+    if (selectedNoteIds.length !== 1) return null
+    return notes.find((n) => n.id === selectedNoteIds[0]) ?? null
+  }, [notes, selectedNoteIds])
   const areAllSelectedPinned = useMemo(() => {
     const selectedNotes = notes.filter((note) => selectedNoteIdSet.has(note.id))
     return (
@@ -996,11 +998,6 @@ export function App() {
         ? prev.filter((id) => id !== noteId)
         : [...prev, noteId],
     )
-  }
-
-  const handleExitSelectionMode = () => {
-    setIsSelectionMode(false)
-    setSelectedNoteIds([])
   }
 
   const handleCopyNoteContent = useCallback(
@@ -1073,7 +1070,7 @@ export function App() {
     isAuthenticated &&
     hasPendingChanges &&
     !showUndoToast &&
-    !(!isReadOnly && isSelectionMode && selectedNoteIds.length > 0) &&
+    !(!isReadOnly && selectedNoteIds.length > 0) &&
     !(!isReadOnly && isManagingTags && tagFacets.length > 0)
   const hasBottomToast = showUndoToast || showPendingSyncToast
 
@@ -1112,7 +1109,6 @@ export function App() {
           setIsManagingTags((prev) => {
             const next = !prev
             if (next) {
-              setIsSelectionMode(false)
               setSelectedNoteIds([])
             } else {
               setSelectedManageTagNames([])
@@ -1162,10 +1158,6 @@ export function App() {
           ref={topActionBarRef}
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
-          isReadOnly={isReadOnly}
-          isSelectionMode={isSelectionMode}
-          selectedCount={selectedNoteIds.length}
-          visibleNotesCount={visibleNoteIds.length}
           bundleChains={bundleChains}
           onToggleBundleChains={toggleBundleChains}
           layoutMode={layoutMode}
@@ -1184,10 +1176,6 @@ export function App() {
           onDismissNotification={handleDismissNotification}
           onClearAllNotifications={handleClearAllNotifications}
           onOpenMobileSidebar={() => setIsMobileSidebarOpen(true)}
-          onEnterSelectionMode={enterSelectionMode}
-          onSelectAllVisible={() => setSelectedNoteIds(visibleNoteIds)}
-          onClearSelection={() => setSelectedNoteIds([])}
-          onExitSelectionMode={handleExitSelectionMode}
         />
         <FilterBreadcrumbBar
           selectedDecks={selectedDecks}
@@ -1267,42 +1255,24 @@ export function App() {
               onNormalSortByChange={(normal) => updateSortPrefs({ normal })}
               onOpenSortModal={(group) => setSortModalGroup(group)}
               isReadOnly={isReadOnly}
-              isSelectionMode={isSelectionMode}
               selectedNoteIds={selectedNoteIdSet}
               linkedNoteIds={linkedNoteIds}
               onNoteClick={(note) => {
-                if (isReadOnly) return
-                if (isSelectionMode) {
-                  handleToggleNoteSelection(note.id)
-                } else {
+                if (isReadOnly) {
                   setModalState({ mode: 'focus', noteId: note.id })
+                  return
                 }
+                if (isManagingTags) {
+                  setIsManagingTags(false)
+                  setSelectedManageTagNames([])
+                }
+                handleToggleNoteSelection(note.id)
               }}
-              onEditNote={(note) => {
-                if (isReadOnly) return
-                setModalState({ mode: 'edit', noteId: note.id })
-              }}
-              onCreateLinkedNote={
+              onNoteLongPress={
                 isReadOnly
                   ? undefined
-                  : (note) => setModalState({ mode: 'create', parentNote: note })
+                  : (note) => setModalState({ mode: 'focus', noteId: note.id })
               }
-              onCopyNote={(note) => {
-                void handleCopyNoteContent(note)
-              }}
-              onTogglePinNote={(note) => {
-                if (isReadOnly) return
-                void bulkUpdatePinned([note.id], !note.is_pinned)
-              }}
-              onStartSelectionNote={(note) => {
-                if (isReadOnly) return
-                setIsSelectionMode(true)
-                setSelectedNoteIds([note.id])
-              }}
-              onDeleteNote={(note) => {
-                if (isReadOnly) return
-                setPendingDeleteNote(note)
-              }}
               onTagClick={selectTag}
               loadImageBlob={getImageBlob}
               onImageClick={(imageId) => setLightboxImageId(imageId)}
@@ -1311,26 +1281,41 @@ export function App() {
         </div>
 
         {!isReadOnly &&
-          !deleteUndo &&
-          isSelectionMode &&
+          !isMobileSidebarOpen &&
+          !isManagingTags &&
           selectedNoteIds.length > 0 && (
-          <BulkActionBar
-            selectedCount={selectedNoteIds.length}
-            allSelectedPinned={areAllSelectedPinned}
-            allTags={tags}
-            selectedNotesTags={selectedNotesTags}
-            onAddTag={(tagName) => bulkAddTag(selectedNoteIds, tagName)}
-            onRemoveTag={(tagName) => bulkRemoveTag(selectedNoteIds, tagName)}
-            onUpdateColor={(color) => bulkUpdateColor(selectedNoteIds, color)}
-            onUpdatePinned={(isPinned) =>
-              bulkUpdatePinned(selectedNoteIds, isPinned)
-            }
-            onDeleteSelected={async () => {
-              await bulkDeleteNotes(selectedNoteIds)
-              setSelectedNoteIds([])
-            }}
-          />
-        )}
+            <BulkActionBar
+              selectedCount={selectedNoteIds.length}
+              singleSelectedNote={singleSelectedNote}
+              allSelectedPinned={areAllSelectedPinned}
+              allTags={tags}
+              selectedNotesTags={selectedNotesTags}
+              hasBottomToast={hasBottomToast}
+              onClearSelection={() => setSelectedNoteIds([])}
+              onEditNote={(note) =>
+                setModalState({ mode: 'edit', noteId: note.id })
+              }
+              onOpenFocus={(note) =>
+                setModalState({ mode: 'focus', noteId: note.id })
+              }
+              onCreateLinkedNote={(note) =>
+                setModalState({ mode: 'create', parentNote: note })
+              }
+              onCopyNote={(note) => {
+                void handleCopyNoteContent(note)
+              }}
+              onAddTag={(tagName) => bulkAddTag(selectedNoteIds, tagName)}
+              onRemoveTag={(tagName) => bulkRemoveTag(selectedNoteIds, tagName)}
+              onUpdateColor={(color) => bulkUpdateColor(selectedNoteIds, color)}
+              onUpdatePinned={(isPinned) =>
+                bulkUpdatePinned(selectedNoteIds, isPinned)
+              }
+              onDeleteSelected={async () => {
+                await bulkDeleteNotes(selectedNoteIds)
+                setSelectedNoteIds([])
+              }}
+            />
+          )}
 
         {!isReadOnly && isManagingTags && tagFacets.length > 0 && (
           <TagManageBar
@@ -1363,8 +1348,8 @@ export function App() {
 
         {!isReadOnly &&
           !isMobileSidebarOpen &&
-          !isSelectionMode &&
-          !isManagingTags && (
+          !isManagingTags &&
+          selectedNoteIds.length === 0 && (
             <button
               type="button"
               onClick={() => setModalState({ mode: 'create' })}

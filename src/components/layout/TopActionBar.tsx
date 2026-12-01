@@ -4,7 +4,6 @@ import {
   AlertTriangle,
   Bell,
   Check,
-  CheckSquare,
   LayoutGrid,
   Link2,
   Menu,
@@ -52,10 +51,6 @@ interface TopActionBarProps {
   ref?: Ref<TopActionBarHandle>
   searchQuery: string
   onSearchChange: (query: string) => void
-  isReadOnly?: boolean
-  isSelectionMode?: boolean
-  selectedCount?: number
-  visibleNotesCount?: number
   bundleChains?: boolean
   onToggleBundleChains?: () => void
   layoutMode?: LayoutMode
@@ -74,23 +69,15 @@ interface TopActionBarProps {
   onDismissNotification?: (id: string) => void
   onClearAllNotifications?: () => void
   onOpenMobileSidebar?: () => void
-  onEnterSelectionMode?: () => void
-  onSelectAllVisible?: () => void
-  onClearSelection?: () => void
-  onExitSelectionMode?: () => void
 }
 
 /**
- * メインエリア上部のグローバル操作バー（モバイルメニュー・検索・一括選択・新規作成）。
+ * メインエリア上部のグローバル操作バー（モバイルメニュー・検索・表示/システムメニュー）。
  */
 export function TopActionBar({
   ref,
   searchQuery,
   onSearchChange,
-  isReadOnly = false,
-  isSelectionMode = false,
-  selectedCount = 0,
-  visibleNotesCount = 0,
   bundleChains = true,
   onToggleBundleChains,
   layoutMode = 'masonry',
@@ -109,10 +96,6 @@ export function TopActionBar({
   onDismissNotification,
   onClearAllNotifications,
   onOpenMobileSidebar,
-  onEnterSelectionMode,
-  onSelectAllVisible,
-  onClearSelection,
-  onExitSelectionMode,
 }: TopActionBarProps) {
   const [isSearchOpen, setIsSearchOpen] = useState(false)
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false)
@@ -121,9 +104,7 @@ export function TopActionBar({
   const notificationMenuRef = useRef<HTMLDivElement>(null)
   const actionMenuRef = useRef<HTMLDivElement>(null)
   const isSearchExpanded = isSearchOpen || searchQuery.length > 0
-  const canStartSelection =
-    !isReadOnly && visibleNotesCount > 0 && Boolean(onEnterSelectionMode)
-  const hasActionGroup = Boolean(onToggleBundleChains) || canStartSelection
+  const hasActionGroup = Boolean(onToggleBundleChains)
   const hasDisplayGroup = Boolean(onChangeLayoutMode) || Boolean(onThemeChange)
   const hasSystemGroup = Boolean(onOpenSettings) || Boolean(storageMode)
   const canOpenActionMenu = hasActionGroup || hasDisplayGroup || hasSystemGroup
@@ -142,12 +123,6 @@ export function TopActionBar({
     }
   }, [notifications.length])
 
-  useEffect(() => {
-    if (isSelectionMode) {
-      setIsActionMenuOpen(false)
-    }
-  }, [isSelectionMode])
-
   useDismissableLayer({
     isOpen: isNotificationsOpen && notifications.length > 0,
     onDismiss: () => setIsNotificationsOpen(false),
@@ -155,7 +130,7 @@ export function TopActionBar({
   })
 
   useDismissableLayer({
-    isOpen: isActionMenuOpen && !isSelectionMode,
+    isOpen: isActionMenuOpen,
     onDismiss: () => setIsActionMenuOpen(false),
     containerRef: actionMenuRef,
   })
@@ -340,97 +315,50 @@ export function TopActionBar({
           </div>
         )}
 
-        {!isReadOnly && isSelectionMode ? (
-          <>
+        {canOpenActionMenu && (
+          <div ref={actionMenuRef} className="relative">
             <button
               type="button"
-              disabled={visibleNotesCount === 0}
-              onClick={onSelectAllVisible}
-              className="rounded-lg border border-[var(--th-border)] bg-[var(--th-surface)] px-2.5 py-1 text-xs font-medium text-[var(--th-text)] transition-colors hover:bg-black/5 disabled:opacity-45"
+              onClick={() => setIsActionMenuOpen((prev) => !prev)}
+              title="表示・操作メニュー"
+              aria-label="表示・操作メニュー"
+              aria-expanded={isActionMenuOpen}
+              className="flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--th-border)] bg-[var(--th-surface)] text-[var(--th-text)] transition-colors hover:bg-black/5"
             >
-              すべて選択
+              <Menu className="h-4 w-4" aria-hidden="true" />
             </button>
-            <button
-              type="button"
-              disabled={selectedCount === 0}
-              onClick={onClearSelection}
-              className="rounded-lg border border-[var(--th-border)] bg-[var(--th-surface)] px-2.5 py-1 text-xs font-medium text-[var(--th-text)] transition-colors hover:bg-black/5 disabled:opacity-45"
-            >
-              選択解除
-            </button>
-            <button
-              type="button"
-              onClick={onExitSelectionMode}
-              title="選択終了"
-              aria-label="選択モードを終了"
-              className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--th-accent)] text-[var(--th-on-accent)] transition-colors hover:bg-[var(--th-accent-hover)]"
-            >
-              <X className="h-4 w-4" aria-hidden="true" />
-            </button>
-          </>
-        ) : (
-          canOpenActionMenu && (
-            <div ref={actionMenuRef} className="relative">
-              <button
-                type="button"
-                onClick={() => setIsActionMenuOpen((prev) => !prev)}
-                title="表示・操作メニュー"
+
+            {isActionMenuOpen && (
+              <div
+                role="menu"
                 aria-label="表示・操作メニュー"
-                aria-expanded={isActionMenuOpen}
-                className="flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--th-border)] bg-[var(--th-surface)] text-[var(--th-text)] transition-colors hover:bg-black/5"
+                className={`${MENU_SURFACE_CLASS} absolute top-full right-0 z-50 mt-2 w-64`}
               >
-                <Menu className="h-4 w-4" aria-hidden="true" />
-              </button>
-
-              {isActionMenuOpen && (
-                <div
-                  role="menu"
-                  aria-label="表示・操作メニュー"
-                  className={`${MENU_SURFACE_CLASS} absolute top-full right-0 z-50 mt-2 w-64`}
-                >
-                  {onToggleBundleChains && (
-                    <button
-                      type="button"
-                      role="menuitemcheckbox"
-                      aria-checked={bundleChains}
-                      onClick={() => {
-                        onToggleBundleChains()
-                        setIsActionMenuOpen(false)
-                      }}
-                      className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs font-medium text-[var(--th-text)] transition-colors hover:bg-[var(--th-surface-hover)]"
-                    >
-                      <span className="flex items-center gap-2">
-                        <Link2 className="h-3.5 w-3.5 text-[var(--th-text-muted)]" aria-hidden="true" />
-                        <span>連結付箋を束ねる</span>
-                      </span>
-                      {bundleChains && (
-                        <Check
-                          className="h-3.5 w-3.5 text-[var(--th-accent)]"
-                          aria-hidden="true"
-                        />
-                      )}
-                    </button>
-                  )}
-
-                  {canStartSelection && (
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        setIsActionMenuOpen(false)
-                        onEnterSelectionMode?.()
-                      }}
-                      className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-medium text-[var(--th-text)] transition-colors hover:bg-[var(--th-surface-hover)]"
-                    >
-                      <CheckSquare
-                        className="h-3.5 w-3.5 text-[var(--th-text-muted)]"
+                {onToggleBundleChains && (
+                  <button
+                    type="button"
+                    role="menuitemcheckbox"
+                    aria-checked={bundleChains}
+                    onClick={() => {
+                      onToggleBundleChains()
+                      setIsActionMenuOpen(false)
+                    }}
+                    className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs font-medium text-[var(--th-text)] transition-colors hover:bg-[var(--th-surface-hover)]"
+                  >
+                    <span className="flex items-center gap-2">
+                      <Link2 className="h-3.5 w-3.5 text-[var(--th-text-muted)]" aria-hidden="true" />
+                      <span>連結付箋を束ねる</span>
+                    </span>
+                    {bundleChains && (
+                      <Check
+                        className="h-3.5 w-3.5 text-[var(--th-accent)]"
                         aria-hidden="true"
                       />
-                      <span>複数選択</span>
-                    </button>
-                  )}
+                    )}
+                  </button>
+                )}
 
-                  {hasActionGroup && hasDisplayGroup && (
+                {hasActionGroup && hasDisplayGroup && (
                     <div className="my-1 border-t border-[var(--th-border)]" />
                   )}
 
@@ -552,10 +480,9 @@ export function TopActionBar({
                       </button>
                     )}
                   </div>
-                </div>
-              )}
-            </div>
-          )
+              </div>
+            )}
+          </div>
         )}
       </div>
     </div>

@@ -157,7 +157,7 @@ export const SAMPLE_NOTES: Note[] = [
     user_id: LOCAL_USER_ID,
     next_note_ids: [],
     content:
-      '**並び替えと一括編集**\n\nピン留め済み・通常の各セクション右上から「手動並び替え」が可能。カード左上のチェックで複数選択すると、下部バーから一括タグ編集・色変更・削除を行える。',
+      '**並び替えと一括編集**\n\nピン留め済み・通常の各セクション右上から「手動並び替え」が可能。付箋をクリックして選択すると、右下パネルから編集・タグ編集・色変更・削除などをまとめて行える。',
     color: 'default',
     is_pinned: false,
     created_at: '2026-11-15T10:00:00.000Z',
@@ -205,7 +205,7 @@ export const SAMPLE_NOTES: Note[] = [
     user_id: LOCAL_USER_ID,
     next_note_ids: ['guide-shortcuts-modal'],
     content:
-      '**キーボードショートカット（一覧画面）**\n\n入力欄外では以下のキーで操作できる。\n- `n`: 新規作成 / `s`: 複数選択\n- `c`: 束ね切替 / `l`: レイアウト切替\n- `t`: テーマ切替 / `p`: 変更を保存 / `u`: 元に戻す\n- `/`: 検索 / `b`: サイドバー開閉 / `?`: 一覧表示',
+      '**キーボードショートカット（一覧画面）**\n\n入力欄外では以下のキーで操作できる。\n- `n`: 新規作成 / `c`: 束ね切替 / `l`: レイアウト切替\n- `t`: テーマ切替 / `p`: 変更を保存 / `u`: 元に戻す\n- `/`: 検索 / `b`: サイドバー開閉 / `?`: 一覧表示',
     color: 'green',
     is_pinned: false,
     created_at: '2026-11-16T22:00:00.000Z',
@@ -217,7 +217,7 @@ export const SAMPLE_NOTES: Note[] = [
     user_id: LOCAL_USER_ID,
     next_note_ids: [],
     content:
-      '**ショートカット（確定・キャンセル）**\n\nモーダルや検索入力では次のキーが使える。\n- `Cmd/Ctrl + Enter`: フォームモーダルの作成・保存を確定\n- `Escape`: モーダル・メニュー・複数選択をキャンセル、または検索入力をクリア\n- `Shift + Escape`: 絞り込みをすべて解除',
+      '**ショートカット（確定・キャンセル）**\n\nモーダルや検索入力では次のキーが使える。\n- `Cmd/Ctrl + A`: 一覧表示中の付箋をすべて選択\n- `Cmd/Ctrl + Enter`: フォームモーダルの作成・保存を確定\n- `Escape`: モーダル・メニュー・選択をキャンセル、または検索入力をクリア\n- `Shift + Escape`: 絞り込みをすべて解除',
     color: 'green',
     is_pinned: false,
     created_at: '2026-11-16T22:10:00.000Z',

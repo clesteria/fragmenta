@@ -1,9 +1,8 @@
-import { useEffect } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import {
   Copy,
   ImageOff,
   Link2,
-  ListChecks,
   MoreVertical,
   Pencil,
   Pin,
@@ -13,8 +12,11 @@ import {
 } from 'lucide-react'
 import { useContextMenu, useNoteImage } from '../../hooks'
 import {
+  hasExceededMoveThreshold,
   hasTextSelectionWithin,
+  LONG_PRESS_DURATION_MS,
   shouldIgnoreNoteContextMenu,
+  type Point,
 } from '../../hooks/menuUtils'
 import type { Note } from '../../types'
 import { MarkdownRenderer } from '../MarkdownRenderer'
@@ -24,19 +26,18 @@ import { ContextMenu, MenuItem } from '../ui/ContextMenu'
 interface NoteCardProps {
   note: Note
   onClick: (note: Note) => void
+  /** 一覧カード長押し時のコールバック（フォーカスビュー起動用） */
+  onLongPress?: (note: Note) => void
   onEdit?: (note: Note) => void
   onCreateLinkedNote?: (note: Note) => void
   onCopy?: (note: Note) => void
   onTogglePin?: (note: Note) => void
-  onStartSelection?: (note: Note) => void
   onDelete?: (note: Note) => void
   onTagClick?: (tagId: string) => void
   loadImageBlob?: (imageId: string) => Promise<Blob | null>
   onImageClick?: (imageId: string) => void
-  /** 閲覧専用モード時はカードクリックによる編集モーダル起動を無効化する */
+  /** 閲覧専用モードか */
   isReadOnly?: boolean
-  /** 一括編集用の複数選択モード中か */
-  isSelectionMode?: boolean
   /** 選択状態か */
   isSelected?: boolean
   /** このヘッドから連結している後続ノートの件数 */
@@ -56,17 +57,16 @@ const EMPTY_IMAGE_LOADER = async () => null
 export function NoteCard({
   note,
   onClick,
+  onLongPress,
   onEdit,
   onCreateLinkedNote,
   onCopy,
   onTogglePin,
-  onStartSelection,
   onDelete,
   onTagClick,
   loadImageBlob,
   onImageClick,
   isReadOnly = false,
-  isSelectionMode = false,
   isSelected = false,
   linkedCount = 0,
   isLinked = false,
@@ -82,14 +82,14 @@ export function NoteCard({
   } = useNoteImage(note.image_id, loadImageBlob ?? EMPTY_IMAGE_LOADER)
   const hasLinkedNotes = linkedCount > 0 || isLinked
   const hasMetadataRow = hasLinkedNotes || note.is_pinned || note.tags.length > 0
+  // 一覧カードではコンテキストメニューを廃止し、フォーカスビュー等 showMenuButton 指定時のみ許可する
   const canShowMenu =
+    showMenuButton &&
     !isReadOnly &&
-    !isSelectionMode &&
     (onEdit !== undefined ||
       onCreateLinkedNote !== undefined ||
       onCopy !== undefined ||
       onTogglePin !== undefined ||
-      onStartSelection !== undefined ||
       onDelete !== undefined)
   const shouldShowMenuButton = showMenuButton && canShowMenu
 
@@ -110,34 +110,48 @@ export function NoteCard({
       }),
   })
 
-  // 選択モードや閲覧専用に切り替わった場合はメニューを閉じる
+  // 閲覧専用に切り替わった場合はメニューを閉じる
   useEffect(() => {
-    if (isReadOnly || isSelectionMode) {
+    if (isReadOnly) {
       closeMenu()
     }
-  }, [isReadOnly, isSelectionMode, closeMenu])
+  }, [isReadOnly, closeMenu])
 
   const { onPointerDown: handleContextPointerDown, ...contextTriggerProps } =
     getTriggerProps(note, {
       disabled: !canShowMenu,
-      disableLongPress: allowTextSelection,
+      disableLongPress: true,
     })
+
+  // 一覧カード用の長押し（フォーカスビュー起動）検出
+  const longPressTimerRef = useRef<number | null>(null)
+  const longPressOriginRef = useRef<Point | null>(null)
+  const didLongPressRef = useRef(false)
+  const canLongPress = !isReadOnly && !allowTextSelection && onLongPress !== undefined
+
+  const clearLongPress = useCallback(() => {
+    if (longPressTimerRef.current !== null) {
+      window.clearTimeout(longPressTimerRef.current)
+      longPressTimerRef.current = null
+    }
+    longPressOriginRef.current = null
+  }, [])
+
+  useEffect(() => clearLongPress, [clearLongPress])
 
   const cardElement = (
     <article
-      onClick={
-        isReadOnly
-          ? undefined
-          : (e) => {
-              if (consumeLongPressClick()) return
-              if (
-                hasTextSelectionWithin(window.getSelection(), e.currentTarget)
-              ) {
-                return
-              }
-              onClick(note)
-            }
-      }
+      onClick={(e) => {
+        if (consumeLongPressClick()) return
+        if (didLongPressRef.current) {
+          didLongPressRef.current = false
+          return
+        }
+        if (hasTextSelectionWithin(window.getSelection(), e.currentTarget)) {
+          return
+        }
+        onClick(note)
+      }}
       onPointerDown={(e) => {
         if (
           e.target instanceof Element &&
@@ -145,20 +159,68 @@ export function NoteCard({
         ) {
           return
         }
-        handleContextPointerDown(e)
+        if (canShowMenu) {
+          handleContextPointerDown(e)
+        }
+        if (canLongPress && e.button === 0) {
+          clearLongPress()
+          didLongPressRef.current = false
+          longPressOriginRef.current = { x: e.clientX, y: e.clientY }
+          longPressTimerRef.current = window.setTimeout(() => {
+            didLongPressRef.current = true
+            longPressTimerRef.current = null
+            longPressOriginRef.current = null
+            window.getSelection()?.removeAllRanges()
+            onLongPress(note)
+          }, LONG_PRESS_DURATION_MS)
+        }
       }}
-      {...contextTriggerProps}
-      aria-selected={isSelectionMode ? isSelected : undefined}
+      onPointerMove={(e) => {
+        if (canShowMenu) {
+          contextTriggerProps.onPointerMove(e)
+        }
+        const origin = longPressOriginRef.current
+        if (!origin) return
+        if (hasExceededMoveThreshold(origin, { x: e.clientX, y: e.clientY })) {
+          clearLongPress()
+        }
+      }}
+      onPointerUp={() => {
+        if (canShowMenu) {
+          contextTriggerProps.onPointerUp()
+        }
+        clearLongPress()
+      }}
+      onPointerCancel={() => {
+        if (canShowMenu) {
+          contextTriggerProps.onPointerCancel()
+        }
+        clearLongPress()
+      }}
+      onContextMenu={(e) => {
+        if (canShowMenu) {
+          contextTriggerProps.onContextMenu(e)
+          return
+        }
+        // 一覧カードでは長押し時の標準コンテキストメニュー割り込みを抑止（リンク上は標準優先）
+        if (
+          !allowTextSelection &&
+          !(e.target instanceof Element && e.target.closest('a') !== null)
+        ) {
+          e.preventDefault()
+        }
+      }}
+      aria-selected={!isReadOnly ? isSelected : undefined}
       className={`group relative z-10 rounded-sm border p-2.5 shadow-xs transition-all ${
         allowTextSelection ? 'select-text' : 'select-none touch-callout-none'
       } ${
-        isReadOnly || disableHoverLift
+        disableHoverLift
           ? ''
           : 'cursor-pointer hover:-translate-y-0.5 hover:shadow-md'
       } ${getNoteColorClass(note.color)} ${
-        isSelectionMode && isSelected
+        !isReadOnly && isSelected
           ? 'bg-[var(--th-selected-bg)]! shadow-md ring-2 ring-[var(--th-accent)]'
-          : isSelectionMode
+          : !isReadOnly && !disableHoverLift
             ? 'hover:ring-2 hover:ring-[var(--th-accent)]/40'
             : ''
       }`}
@@ -231,7 +293,6 @@ export function NoteCard({
                 key={tag.id}
                 type="button"
                 onClick={(e) => {
-                  if (isSelectionMode) return
                   e.stopPropagation()
                   onTagClick?.(tag.id)
                 }}
@@ -262,7 +323,6 @@ export function NoteCard({
             <button
               type="button"
               onClick={(e) => {
-                if (isSelectionMode) return
                 e.stopPropagation()
                 retryImageLoad()
               }}
@@ -280,7 +340,6 @@ export function NoteCard({
             <button
               type="button"
               onClick={(e) => {
-                if (isSelectionMode) return
                 e.stopPropagation()
                 onImageClick?.(note.image_id!)
               }}
@@ -382,22 +441,6 @@ export function NoteCard({
               <span>
                 {contextMenu.target.is_pinned ? 'ピン解除' : 'ピン留め'}
               </span>
-            </MenuItem>
-          )}
-          {onStartSelection && (
-            <MenuItem
-              onClick={() => {
-                closeMenu()
-                onStartSelection(contextMenu.target)
-              }}
-              icon={
-                <ListChecks
-                  className="h-3.5 w-3.5 text-[var(--th-text-muted)]"
-                  aria-hidden="true"
-                />
-              }
-            >
-              <span>複数選択</span>
             </MenuItem>
           )}
           {onDelete && (

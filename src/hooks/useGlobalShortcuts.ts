@@ -4,7 +4,7 @@ import { hasOpenDismissableLayer } from './useDismissableLayer'
 
 export interface GlobalShortcutHandlers {
   onCreateNote: () => void
-  onEnterSelectionMode: () => void
+  onSelectAllNotes?: () => void
   onToggleBundleChains: () => void
   onToggleLayoutMode: () => void
   onToggleTheme: () => void
@@ -20,7 +20,9 @@ export interface GlobalShortcutContext {
   canSyncPending?: boolean
   canUndo?: boolean
   canClearFilters?: boolean
+  canSelectAll?: boolean
   shiftKey?: boolean
+  modKey?: boolean
 }
 
 export interface UseGlobalShortcutsOptions {
@@ -29,6 +31,7 @@ export interface UseGlobalShortcutsOptions {
   canSyncPending?: boolean
   canUndo?: boolean
   canClearFilters?: boolean
+  canSelectAll?: boolean
   /** ヘルプモーダルなど modalStack 外のオーバーレイ表示中などに無効化するフラグ */
   enabled?: boolean
 }
@@ -55,7 +58,8 @@ export function shouldHandleGlobalShortcut(
   hasOverlayOpen: boolean,
 ): boolean {
   if (e.isComposing) return false
-  if (e.ctrlKey || e.metaKey || e.altKey) return false
+  if (e.altKey) return false
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() !== 'a') return false
   if (isEditableTarget(e.target)) return false
   if (hasOverlayOpen) return false
   return true
@@ -71,14 +75,24 @@ export function dispatchGlobalShortcut(
   isReadOnly: boolean,
   context?: GlobalShortcutContext,
 ): boolean {
+  if (context?.modKey) {
+    if (
+      key.toLowerCase() === 'a' &&
+      !context.shiftKey &&
+      !isReadOnly &&
+      context.canSelectAll !== false &&
+      handlers.onSelectAllNotes
+    ) {
+      handlers.onSelectAllNotes()
+      return true
+    }
+    return false
+  }
+
   switch (key) {
     case 'n':
       if (isReadOnly) return false
       handlers.onCreateNote()
-      return true
-    case 's':
-      if (isReadOnly) return false
-      handlers.onEnterSelectionMode()
       return true
     case 'c':
       handlers.onToggleBundleChains()
@@ -130,6 +144,7 @@ export function useGlobalShortcuts({
   canSyncPending = false,
   canUndo = false,
   canClearFilters = false,
+  canSelectAll = true,
   enabled = true,
 }: UseGlobalShortcutsOptions): void {
   const handlersRef = useRef(handlers)
@@ -148,7 +163,9 @@ export function useGlobalShortcuts({
           canSyncPending,
           canUndo,
           canClearFilters,
+          canSelectAll,
           shiftKey: e.shiftKey,
+          modKey: e.ctrlKey || e.metaKey,
         })
       ) {
         e.preventDefault()
@@ -159,5 +176,5 @@ export function useGlobalShortcuts({
     return () => {
       window.removeEventListener('keydown', handleKeyDown)
     }
-  }, [enabled, isReadOnly, canSyncPending, canUndo, canClearFilters])
+  }, [enabled, isReadOnly, canSyncPending, canUndo, canClearFilters, canSelectAll])
 }
