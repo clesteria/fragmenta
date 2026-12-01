@@ -1,0 +1,36 @@
+---
+name: phase-close
+description: >-
+  Use this skill when the user asks to wrap up or close a phase (code cleanup
+  and refactoring check, build/test/lint verification, README/design_spec/sampleData
+  sync, and commits).
+---
+
+# Phase 締めくくり手順
+
+フェーズの実装タスク完了後、`main` へのマージ前（またはフェーズ完了時）に行う締めくくり作業は、以下の順序で実施する。各コミットの作成は [git-commit](../git-commit/SKILL.md) の規約に従う。
+
+## 手順
+
+1. **不要コード・テストの整備、リファクタリング確認**
+   - 当該フェーズの変更差分・追加ファイルを確認し、未使用の state・関数・import などの不要コードや重複ロジックがないか点検する。
+   - 必要に応じてリファクタリングおよび単体テスト（`src/**/*.test.ts`）の整備を行う。
+2. **ビルド・テスト・lint の実行（1 回目）**
+   - 以下をすべて実行し、エラーなくパスすることを確認する。
+     - `npm test`
+     - `npm run lint`
+     - `npm run build`
+3. **コード確認・整備のコミット作成**
+   - 手順 1 で変更が発生した場合のみ、関連変更をステージしてコミットを作成する（変更がなければスキップする）。
+4. **ドキュメント・サンプルデータの反映**
+   - 当該フェーズでの追加・更新内容から反映すべき事項を確認し、必要に応じて以下を更新する。
+     - `README.adoc`
+     - `docs/design_spec.md`
+     - `src/repositories/sampleData.ts`
+5. **ビルド・テスト・lint の実行（2 回目）**
+   - 手順 4 の更新（特にサンプルデータの変更等）を含めて問題がないか確認するため、以下をすべて再実行する。
+     - `npm test`
+     - `npm run lint`
+     - `npm run build`
+6. **ドキュメント更新のコミット作成**
+   - 手順 4 で変更が発生した場合のみ、関連変更をステージしてコミットを作成する（変更がなければスキップする）。
