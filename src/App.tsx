@@ -74,6 +74,7 @@ import {
   buildWorkspaceJsonExport,
   collectLinkedNoteIds,
   createRepositoryZipBlob,
+  resolveReadOnlySortBy,
   sortChainsBy,
   toExportedNotes,
   type ImportedData,
@@ -372,6 +373,10 @@ export function App() {
   const isReadOnly = byosConfig.mode === 'remote' && !isAuthenticated
 
   const { preference, resolvedTheme, setPreference } = useTheme()
+  const readOnlySortBy = resolveReadOnlySortBy(
+    import.meta.env.VITE_READONLY_SORT_BY,
+  )
+
   const {
     notes,
     tags,
@@ -449,8 +454,8 @@ export function App() {
     updateNoteOrders,
     getImageBlob,
   } = useNotes(repository, {
-    pinnedSortBy: isReadOnly ? 'custom' : sortPrefs.pinned,
-    normalSortBy: isReadOnly ? 'custom' : sortPrefs.normal,
+    pinnedSortBy: isReadOnly ? readOnlySortBy : sortPrefs.pinned,
+    normalSortBy: isReadOnly ? readOnlySortBy : sortPrefs.normal,
     bundleChains,
   })
 

@@ -10,6 +10,11 @@ import {
   RotateCcw,
   Trash2,
 } from 'lucide-react'
+import {
+  formatNoteDate,
+  resolveNoteDateFormat,
+  resolveShowNoteDate,
+} from '../../domain'
 import { useContextMenu, useNoteImage } from '../../hooks'
 import {
   hasExceededMoveThreshold,
@@ -22,6 +27,11 @@ import type { Note } from '../../types'
 import { MarkdownRenderer } from '../MarkdownRenderer'
 import { getNoteColorClass } from '../noteColors'
 import { ContextMenu, MenuItem } from '../ui/ContextMenu'
+
+const SHOW_NOTE_DATE = resolveShowNoteDate(import.meta.env.VITE_SHOW_NOTE_DATE)
+const NOTE_DATE_FORMAT = resolveNoteDateFormat(
+  import.meta.env.VITE_NOTE_DATE_FORMAT,
+)
 
 interface NoteCardProps {
   note: Note
@@ -80,6 +90,10 @@ export function NoteCard({
     retry: retryImageLoad,
     onImageError,
   } = useNoteImage(note.image_id, loadImageBlob ?? EMPTY_IMAGE_LOADER)
+  const formattedCreatedAt = SHOW_NOTE_DATE
+    ? formatNoteDate(note.created_at, NOTE_DATE_FORMAT)
+    : ''
+  const hasDateRow = formattedCreatedAt.length > 0
   const hasLinkedNotes = linkedCount > 0 || isLinked
   const hasMetadataRow = hasLinkedNotes || note.is_pinned || note.tags.length > 0
   // 一覧カードではコンテキストメニューを廃止し、フォーカスビュー等 showMenuButton 指定時のみ許可する
@@ -253,11 +267,27 @@ export function NoteCard({
         </div>
       )}
 
+      {/* 作成日時行（環境変数 VITE_SHOW_NOTE_DATE='true' 時のみ表示） */}
+      {hasDateRow && (
+        <div
+          className={`px-1 ${hasMetadataRow ? 'pb-1' : 'pb-1.5'} ${
+            shouldShowMenuButton ? 'pr-7' : ''
+          }`}
+        >
+          <time
+            dateTime={note.created_at}
+            className="block text-[11px] font-medium text-[var(--th-text-muted)] tabular-nums"
+          >
+            {formattedCreatedAt}
+          </time>
+        </div>
+      )}
+
       {/* メタデータ領域（連結・ピン・タグ） */}
       {hasMetadataRow && (
         <div
           className={`flex items-start justify-between gap-2 px-1 pb-2 ${
-            shouldShowMenuButton ? 'pr-7' : ''
+            !hasDateRow && shouldShowMenuButton ? 'pr-7' : ''
           }`}
         >
           <div className="flex min-w-0 flex-wrap items-center gap-1">
@@ -309,7 +339,7 @@ export function NoteCard({
       {note.content && (
         <div
           className={`markdown-body line-clamp-12 px-1 py-0.5 text-[var(--th-text)] ${
-            shouldShowMenuButton && !hasMetadataRow ? 'pr-6' : ''
+            shouldShowMenuButton && !hasMetadataRow && !hasDateRow ? 'pr-6' : ''
           }`}
         >
           <MarkdownRenderer content={note.content} />

@@ -440,13 +440,25 @@ export const SAMPLE_SETTINGS_NOTES: Note[] = [
   {
     id: 'settings-env-vars',
     user_id: LOCAL_USER_ID,
-    next_note_ids: [],
+    next_note_ids: ['settings-env-vars-microblog'],
     content:
       '**公開配信用の環境変数設定**\n\n`VITE_STORAGE_MODE=remote`、`VITE_STORAGE_PROVIDER`（`gitlab` / `s3`）および `VITE_GITLAB_*` / `VITE_S3_*` を指定すると初期接続先を固定できる。',
     color: 'default',
     is_pinned: false,
     created_at: '2026-11-21T11:00:00.000Z',
     updated_at: '2026-11-25T13:30:00.000Z',
+    tags: [tagById('settings-tag-public', SAMPLE_SETTINGS_TAGS)],
+  },
+  {
+    id: 'settings-env-vars-microblog',
+    user_id: LOCAL_USER_ID,
+    next_note_ids: [],
+    content:
+      '**マイクロブログ風公開の環境変数例**\n\n`VITE_SHOW_NOTE_DATE=true`、`VITE_NOTE_DATE_FORMAT=%Y/%m/%d(%a)`、`VITE_READONLY_SORT_BY=created_at_desc` を指定すると、作成日時付き・新着順で閲覧専用公開できる。',
+    color: 'default',
+    is_pinned: false,
+    created_at: '2026-11-21T11:30:00.000Z',
+    updated_at: '2026-11-25T13:35:00.000Z',
     tags: [tagById('settings-tag-public', SAMPLE_SETTINGS_TAGS)],
   },
   {

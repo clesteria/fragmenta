@@ -1,6 +1,12 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ChevronDown, ChevronUp, Image as ImageIcon, Sparkles, X } from 'lucide-react'
-import { findRelatedNotes, getNoteSummary } from '../../domain'
+import {
+  findRelatedNotes,
+  formatNoteDate,
+  getNoteSummary,
+  resolveNoteDateFormat,
+  resolveShowNoteDate,
+} from '../../domain'
 import { useBackdropScrollLock, useModalEscape } from '../../hooks'
 import type { Note } from '../../types'
 import { NoteCard } from '../masonry/NoteCard'
@@ -9,6 +15,11 @@ import { FloatingPresence } from '../ui/FloatingPresence'
 import { IconButton } from '../ui/IconButton'
 import { ModalOverlay } from '../ui/ModalOverlay'
 import { NoteRelatedSection } from './NoteRelatedSection'
+
+const SHOW_NOTE_DATE = resolveShowNoteDate(import.meta.env.VITE_SHOW_NOTE_DATE)
+const NOTE_DATE_FORMAT = resolveNoteDateFormat(
+  import.meta.env.VITE_NOTE_DATE_FORMAT,
+)
 
 interface NoteChainFocusModalProps {
   note: Note
@@ -122,6 +133,9 @@ export function NoteChainFocusModal({
     total: number,
   ) => {
     const summary = getNoteSummary(target.content, 80)
+    const formattedDate = SHOW_NOTE_DATE
+      ? formatNoteDate(target.created_at, NOTE_DATE_FORMAT)
+      : ''
     const isPrev = direction === 'prev'
     const trunkClass = isPrev
       ? index === 0
@@ -168,6 +182,14 @@ export function NoteChainFocusModal({
           )}`}
         >
           <p className="min-w-0 flex-1 truncate text-xs font-medium text-[var(--th-text)]">
+            {formattedDate && (
+              <time
+                dateTime={target.created_at}
+                className="mr-1.5 text-[11px] font-normal text-[var(--th-text-muted)] tabular-nums"
+              >
+                {formattedDate}
+              </time>
+            )}
             {summary ||
               (target.image_id ? '（画像のみの付箋）' : '（本文なし）')}
           </p>
