@@ -115,7 +115,7 @@ export function SidebarQuickFilters({
         </button>
 
         {/* 画像有無・カラー（二段階） */}
-        <div ref={colorPopoverRef} className="relative grid grid-cols-3 gap-1.5">
+        <div ref={colorPopoverRef} className="relative flex items-center gap-1.5">
           {(
             [
               { mode: 'with_image', label: '画像あり', Icon: ImageIcon },
@@ -144,7 +144,7 @@ export function SidebarQuickFilters({
                     ? 'パンくずから解除できます'
                     : 'クリックで絞り込み / 右クリック・長押しで除外'
                 }
-                className={`flex select-none items-center justify-center gap-1 rounded-lg px-1.5 py-1.5 text-xs font-medium transition-colors ${
+                className={`flex min-w-0 flex-1 select-none items-center justify-center gap-1 whitespace-nowrap rounded-lg px-2 py-1.5 text-xs font-medium transition-colors ${
                   isIncluded
                     ? 'cursor-default bg-[var(--th-accent-soft)] text-[var(--th-accent-text)]'
                     : isExcluded
@@ -162,8 +162,9 @@ export function SidebarQuickFilters({
             type="button"
             onClick={() => setIsColorOpen((prev) => !prev)}
             aria-expanded={isColorOpen}
+            aria-label="カラーで絞り込み・除外"
             title="カラーで絞り込み・除外"
-            className={`flex select-none items-center justify-center gap-1 rounded-lg px-1.5 py-1.5 text-xs font-medium transition-colors ${
+            className={`flex shrink-0 select-none items-center justify-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors ${
               activeColorCount > 0
                 ? 'bg-[var(--th-accent-soft)] text-[var(--th-accent-text)]'
                 : isColorOpen
@@ -172,7 +173,6 @@ export function SidebarQuickFilters({
             }`}
           >
             <Palette className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span>カラー</span>
             {activeColorCount > 0 ? (
               <span className="rounded-full bg-[var(--th-surface)] px-1 text-[10px] leading-tight font-semibold text-[var(--th-text)]">
                 {activeColorCount}
