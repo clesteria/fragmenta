@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   countNoteChars,
+  formatNoteDate,
   getExcludedNextNoteIds,
   processImageToWebp,
   sliceNoteChars,
@@ -29,6 +30,8 @@ import { NoteDetailHeader } from './NoteDetailHeader'
 import { NoteImageSection } from './NoteImageSection'
 import { NoteLinksSection } from './NoteLinksSection'
 import { NoteTagEditor } from './NoteTagEditor'
+
+const NOTE_DETAIL_TIMESTAMP_FORMAT = '%Y/%m/%d(%a) %H:%M'
 
 type PendingAction = { type: 'create' } | { type: 'save' } | { type: 'delete' }
 
@@ -619,6 +622,15 @@ export function NoteDetailModal({
     void runPendingAction(conflictState.pendingAction, true)
   }
 
+  const createdAtLabel =
+    !isCreateMode && note
+      ? formatNoteDate(note.created_at, NOTE_DETAIL_TIMESTAMP_FORMAT)
+      : ''
+  const updatedAtLabel =
+    !isCreateMode && note
+      ? formatNoteDate(note.updated_at, NOTE_DETAIL_TIMESTAMP_FORMAT)
+      : ''
+
   return (
     <ModalOverlay variant="scrollable" onClose={attemptClose}>
       <div className="mx-auto flex min-h-full w-full max-w-3xl flex-col items-center justify-center gap-4 py-2">
@@ -729,6 +741,24 @@ export function NoteDetailModal({
                     onAddNextNote={handleAddNextNote}
                     onRemoveNextNote={handleRemoveNextNote}
                   />
+                </div>
+              )}
+
+              {/* 作成日時・更新日時（編集時のみ、環境変数にかかわらず常時表示） */}
+              {!isCreateMode && note && (createdAtLabel || updatedAtLabel) && (
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-black/10 pt-3 text-xs text-[var(--th-text-muted)] tabular-nums dark:border-white/10">
+                  {createdAtLabel && (
+                    <span>
+                      作成:{' '}
+                      <time dateTime={note.created_at}>{createdAtLabel}</time>
+                    </span>
+                  )}
+                  {updatedAtLabel && (
+                    <span>
+                      更新:{' '}
+                      <time dateTime={note.updated_at}>{updatedAtLabel}</time>
+                    </span>
+                  )}
                 </div>
               )}
             </div>
