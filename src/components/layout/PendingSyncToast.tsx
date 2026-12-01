@@ -3,6 +3,7 @@ import { RefreshCw, RotateCcw } from 'lucide-react'
 interface PendingSyncToastProps {
   storageProviderLabel?: string
   isSyncing: boolean
+  isExiting?: boolean
   onSave: () => void
   onDiscard: () => void
 }
@@ -13,6 +14,7 @@ interface PendingSyncToastProps {
 export function PendingSyncToast({
   storageProviderLabel = '外部ストレージ',
   isSyncing,
+  isExiting = false,
   onSave,
   onDiscard,
 }: PendingSyncToastProps) {
@@ -20,7 +22,11 @@ export function PendingSyncToast({
     <div
       role="status"
       aria-live="polite"
-      className="fixed bottom-5 left-1/2 z-40 flex w-max max-w-[calc(100vw-1.5rem)] -translate-x-1/2 items-center gap-2.5 rounded-xl border border-[var(--th-warning)]/60 bg-[var(--th-dock-bg)] px-3.5 py-2 text-xs text-[var(--th-dock-text)] shadow-2xl backdrop-blur-md md:gap-3 md:px-4.5 md:py-2.5 md:text-sm"
+      className={`fixed bottom-5 left-1/2 z-40 flex w-max max-w-[calc(100vw-1.5rem)] -translate-x-1/2 items-center gap-2.5 rounded-xl border border-[var(--th-warning)]/60 bg-[var(--th-dock-bg)] px-3.5 py-2 text-xs text-[var(--th-dock-text)] shadow-2xl backdrop-blur-md md:gap-3 md:px-4.5 md:py-2.5 md:text-sm ${
+        isExiting
+          ? 'animate-floating-exit pointer-events-none'
+          : 'animate-floating-enter'
+      }`}
     >
       <span className="flex items-center gap-2 truncate font-medium">
         <span

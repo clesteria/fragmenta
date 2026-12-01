@@ -28,6 +28,7 @@ import { UndoToast } from './components/layout/UndoToast'
 import { MasonryGrid } from './components/masonry/MasonryGrid'
 import { ConfirmDialog } from './components/modal/ConfirmDialog'
 import { RemoteMigrationModal } from './components/modal/RemoteMigrationModal'
+import { FloatingPresence } from './components/ui/FloatingPresence'
 
 const ImageLightboxModal = lazy(() =>
   import('./components/modal/ImageLightboxModal').then((m) => ({
@@ -1073,6 +1074,29 @@ export function App() {
     !(!isReadOnly && selectedNoteIds.length > 0) &&
     !(!isReadOnly && isManagingTags && tagFacets.length > 0)
   const hasBottomToast = showUndoToast || showPendingSyncToast
+  const lastUndoLabelRef = useRef('')
+  if (deleteUndo) {
+    lastUndoLabelRef.current = deleteUndo.label
+  }
+  const lastBulkSnapshotRef = useRef<{
+    selectedCount: number
+    singleSelectedNote: Note | null
+    allSelectedPinned: boolean
+    selectedNotesTags: Tag[]
+  }>({
+    selectedCount: 0,
+    singleSelectedNote: null,
+    allSelectedPinned: false,
+    selectedNotesTags: [],
+  })
+  if (selectedNoteIds.length > 0) {
+    lastBulkSnapshotRef.current = {
+      selectedCount: selectedNoteIds.length,
+      singleSelectedNote,
+      allSelectedPinned: areAllSelectedPinned,
+      selectedNotesTags,
+    }
+  }
 
   return (
     <div className="flex h-dvh w-screen overflow-hidden bg-[var(--th-bg)] text-[var(--th-text)]">
@@ -1280,71 +1304,98 @@ export function App() {
           )}
         </div>
 
-        {!isReadOnly &&
-          !isMobileSidebarOpen &&
-          !isManagingTags &&
-          selectedNoteIds.length > 0 && (
-            <BulkActionBar
-              selectedCount={selectedNoteIds.length}
-              singleSelectedNote={singleSelectedNote}
-              allSelectedPinned={areAllSelectedPinned}
-              allTags={tags}
-              selectedNotesTags={selectedNotesTags}
-              hasBottomToast={hasBottomToast}
-              onClearSelection={() => setSelectedNoteIds([])}
-              onEditNote={(note) =>
-                setModalState({ mode: 'edit', noteId: note.id })
-              }
-              onOpenFocus={(note) =>
-                setModalState({ mode: 'focus', noteId: note.id })
-              }
-              onCreateLinkedNote={(note) =>
-                setModalState({ mode: 'create', parentNote: note })
-              }
-              onCopyNote={(note) => {
-                void handleCopyNoteContent(note)
+        <FloatingPresence
+          isOpen={
+            !isReadOnly &&
+            !isMobileSidebarOpen &&
+            !isManagingTags &&
+            selectedNoteIds.length > 0
+          }
+        >
+          {({ isExiting }) => {
+            const snapshot =
+              selectedNoteIds.length > 0
+                ? {
+                    selectedCount: selectedNoteIds.length,
+                    singleSelectedNote,
+                    allSelectedPinned: areAllSelectedPinned,
+                    selectedNotesTags,
+                  }
+                : lastBulkSnapshotRef.current
+            return (
+              <BulkActionBar
+                selectedCount={snapshot.selectedCount}
+                singleSelectedNote={snapshot.singleSelectedNote}
+                allSelectedPinned={snapshot.allSelectedPinned}
+                allTags={tags}
+                selectedNotesTags={snapshot.selectedNotesTags}
+                hasBottomToast={hasBottomToast}
+                isExiting={isExiting}
+                onClearSelection={() => setSelectedNoteIds([])}
+                onEditNote={(note) =>
+                  setModalState({ mode: 'edit', noteId: note.id })
+                }
+                onOpenFocus={(note) =>
+                  setModalState({ mode: 'focus', noteId: note.id })
+                }
+                onCreateLinkedNote={(note) =>
+                  setModalState({ mode: 'create', parentNote: note })
+                }
+                onCopyNote={(note) => {
+                  void handleCopyNoteContent(note)
+                }}
+                onAddTag={(tagName) => bulkAddTag(selectedNoteIds, tagName)}
+                onRemoveTag={(tagName) =>
+                  bulkRemoveTag(selectedNoteIds, tagName)
+                }
+                onUpdateColor={(color) =>
+                  bulkUpdateColor(selectedNoteIds, color)
+                }
+                onUpdatePinned={(isPinned) =>
+                  bulkUpdatePinned(selectedNoteIds, isPinned)
+                }
+                onDeleteSelected={async () => {
+                  await bulkDeleteNotes(selectedNoteIds)
+                  setSelectedNoteIds([])
+                }}
+              />
+            )
+          }}
+        </FloatingPresence>
+
+        <FloatingPresence
+          isOpen={!isReadOnly && isManagingTags && tagFacets.length > 0}
+        >
+          {({ isExiting }) => (
+            <TagManageBar
+              selectedCount={selectedManageTagNames.length}
+              totalCount={tagFacets.length}
+              selectedTagNames={selectedManageTagNames}
+              isExiting={isExiting}
+              onToggleSelectAll={() => {
+                if (selectedManageTagNames.length === tagFacets.length) {
+                  setSelectedManageTagNames([])
+                } else {
+                  setSelectedManageTagNames(tagFacets.map((f) => f.tag.name))
+                }
               }}
-              onAddTag={(tagName) => bulkAddTag(selectedNoteIds, tagName)}
-              onRemoveTag={(tagName) => bulkRemoveTag(selectedNoteIds, tagName)}
-              onUpdateColor={(color) => bulkUpdateColor(selectedNoteIds, color)}
-              onUpdatePinned={(isPinned) =>
-                bulkUpdatePinned(selectedNoteIds, isPinned)
-              }
-              onDeleteSelected={async () => {
-                await bulkDeleteNotes(selectedNoteIds)
-                setSelectedNoteIds([])
+              onBulkPin={async (pinned) => {
+                await pinTags(selectedManageTagNames, pinned)
+                setSelectedManageTagNames([])
+              }}
+              onBulkDelete={async (tagNames) => {
+                await deleteTags(tagNames)
+                setSelectedManageTagNames((prev) =>
+                  prev.filter((name) => !tagNames.includes(name)),
+                )
+              }}
+              onExitManageMode={() => {
+                setIsManagingTags(false)
+                setSelectedManageTagNames([])
               }}
             />
           )}
-
-        {!isReadOnly && isManagingTags && tagFacets.length > 0 && (
-          <TagManageBar
-            selectedCount={selectedManageTagNames.length}
-            totalCount={tagFacets.length}
-            selectedTagNames={selectedManageTagNames}
-            onToggleSelectAll={() => {
-              if (selectedManageTagNames.length === tagFacets.length) {
-                setSelectedManageTagNames([])
-              } else {
-                setSelectedManageTagNames(tagFacets.map((f) => f.tag.name))
-              }
-            }}
-            onBulkPin={async (pinned) => {
-              await pinTags(selectedManageTagNames, pinned)
-              setSelectedManageTagNames([])
-            }}
-            onBulkDelete={async (tagNames) => {
-              await deleteTags(tagNames)
-              setSelectedManageTagNames((prev) =>
-                prev.filter((name) => !tagNames.includes(name)),
-              )
-            }}
-            onExitManageMode={() => {
-              setIsManagingTags(false)
-              setSelectedManageTagNames([])
-            }}
-          />
-        )}
+        </FloatingPresence>
 
         {!isReadOnly &&
           !isMobileSidebarOpen &&
@@ -1516,22 +1567,28 @@ export function App() {
       </Suspense>
 
       {/* 下部アクション UI（優先度: UndoToast > BulkActionBar > PendingSyncToast） */}
-      {showUndoToast && deleteUndo && (
-        <UndoToast
-          label={deleteUndo.label}
-          onUndo={() => void undoDelete()}
-          onDismiss={dismissDeleteUndo}
-        />
-      )}
+      <FloatingPresence isOpen={showUndoToast && deleteUndo !== null}>
+        {({ isExiting }) => (
+          <UndoToast
+            label={deleteUndo?.label ?? lastUndoLabelRef.current}
+            isExiting={isExiting}
+            onUndo={() => void undoDelete()}
+            onDismiss={dismissDeleteUndo}
+          />
+        )}
+      </FloatingPresence>
 
-      {showPendingSyncToast && (
-        <PendingSyncToast
-          storageProviderLabel={providerMeta.label}
-          isSyncing={isSyncing}
-          onSave={() => void handleSyncNow()}
-          onDiscard={() => setIsConfirmingDiscard(true)}
-        />
-      )}
+      <FloatingPresence isOpen={showPendingSyncToast}>
+        {({ isExiting }) => (
+          <PendingSyncToast
+            storageProviderLabel={providerMeta.label}
+            isSyncing={isSyncing}
+            isExiting={isExiting}
+            onSave={() => void handleSyncNow()}
+            onDiscard={() => setIsConfirmingDiscard(true)}
+          />
+        )}
+      </FloatingPresence>
 
       {/* 操作完了・警告・エラーのトースト */}
       <StatusToast toasts={toasts} onDismiss={dismissToastById} />

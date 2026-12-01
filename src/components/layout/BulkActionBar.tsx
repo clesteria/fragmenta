@@ -28,6 +28,7 @@ interface BulkActionBarProps {
   allTags: Tag[]
   selectedNotesTags: Tag[]
   hasBottomToast?: boolean
+  isExiting?: boolean
   onClearSelection: () => void
   onEditNote?: (note: Note) => void
   onOpenFocus?: (note: Note) => void
@@ -81,6 +82,7 @@ export function BulkActionBar({
   allTags,
   selectedNotesTags,
   hasBottomToast = false,
+  isExiting = false,
   onClearSelection,
   onEditNote,
   onOpenFocus,
@@ -183,6 +185,10 @@ export function BulkActionBar({
         ref={popoverContainerRef}
         className={`absolute right-6 z-30 flex flex-col items-center gap-2 transition-[bottom] duration-200 ${
           hasBottomToast ? 'bottom-20' : 'bottom-6'
+        } ${
+          isExiting
+            ? 'animate-floating-exit pointer-events-none'
+            : 'animate-floating-enter'
         }`}
       >
         {/* 複数選択時のみ: 選択件数バッジと選択解除（パンくずリスト解除と同アイコン） */}

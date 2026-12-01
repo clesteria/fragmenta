@@ -6,6 +6,7 @@ interface TagManageBarProps {
   selectedCount: number
   totalCount: number
   selectedTagNames: string[]
+  isExiting?: boolean
   onToggleSelectAll: () => void
   onBulkPin: (pinned: boolean) => Promise<void>
   onBulkDelete: (tagNames: string[]) => Promise<void>
@@ -20,6 +21,7 @@ export function TagManageBar({
   selectedCount,
   totalCount,
   selectedTagNames,
+  isExiting = false,
   onToggleSelectAll,
   onBulkPin,
   onBulkDelete,
@@ -53,7 +55,13 @@ export function TagManageBar({
 
   return (
     <>
-      <div className="fixed bottom-4 left-1/2 z-50 flex w-max max-w-[calc(100vw-1.5rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-1.5 rounded-2xl border border-[var(--th-accent)]/70 bg-[var(--th-dock-bg)] px-3 py-2 text-xs text-[var(--th-dock-text)] shadow-2xl ring-1 ring-black/15 backdrop-blur-md sm:gap-2 sm:px-3.5 md:gap-2.5 md:px-4.5 md:py-2.5 md:text-sm dark:ring-white/10">
+      <div
+        className={`fixed bottom-4 left-1/2 z-50 flex w-max max-w-[calc(100vw-1.5rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-1.5 rounded-2xl border border-[var(--th-accent)]/70 bg-[var(--th-dock-bg)] px-3 py-2 text-xs text-[var(--th-dock-text)] shadow-2xl ring-1 ring-black/15 backdrop-blur-md sm:gap-2 sm:px-3.5 md:gap-2.5 md:px-4.5 md:py-2.5 md:text-sm dark:ring-white/10 ${
+          isExiting
+            ? 'animate-floating-exit pointer-events-none'
+            : 'animate-floating-enter'
+        }`}
+      >
         <span className="shrink-0 rounded-full bg-[var(--th-accent)] px-2.5 py-0.5 text-xs font-semibold text-[var(--th-on-accent)] md:px-3 md:py-1 md:text-[13px]">
           {selectedCount}件選択
         </span>

@@ -241,6 +241,50 @@
   }
 }
 
+@keyframes toast-enter-down {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes toast-exit-up {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-16px);
+  }
+}
+
+@keyframes floating-pop-up {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes floating-pop-down {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(16px) scale(0.97);
+  }
+}
+
 @keyframes bus-flow-down {
   from {
     background-position: 0 0;
@@ -279,6 +323,22 @@
   animation: bottom-sheet-up 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+.animate-toast-enter {
+  animation: toast-enter-down 160ms ease-out both;
+}
+
+.animate-toast-exit {
+  animation: toast-exit-up 180ms ease-in both;
+}
+
+.animate-floating-enter {
+  animation: floating-pop-up 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-floating-exit {
+  animation: floating-pop-down 160ms ease-in both;
+}
+
 /* 垂直バス配線の流れ表現（上流→中央、中央→下流） */
 .bus-wire-vertical-down {
   background-image: repeating-linear-gradient(
@@ -306,6 +366,10 @@
   .animate-focus-from-prev,
   .animate-focus-from-next,
   .animate-bottom-sheet-up,
+  .animate-toast-enter,
+  .animate-toast-exit,
+  .animate-floating-enter,
+  .animate-floating-exit,
   .bus-wire-vertical-down,
   .bus-wire-vertical-up {
     animation: none;
