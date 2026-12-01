@@ -1,6 +1,13 @@
+import { useEffect, useRef, useState } from 'react'
 import { ImageOff, RotateCcw, X } from 'lucide-react'
-import { useModalEscape, useNoteImage } from '../../hooks'
+import { prefersReducedMotion, useModalEscape, useNoteImage } from '../../hooks'
 import { ModalOverlay } from '../ui/ModalOverlay'
+import {
+  computeSwipeBackdropOpacity,
+  computeSwipeFlingTarget,
+  LIGHTBOX_BASE_BACKDROP_OPACITY,
+  shouldDismissLightboxSwipe,
+} from './lightboxSwipeUtils'
 
 interface ImageLightboxModalProps {
   imageId: string
@@ -8,8 +15,11 @@ interface ImageLightboxModalProps {
   onClose: () => void
 }
 
+const FLING_DURATION_MS = 180
+
 /**
  * 付箋の添付画像を拡大表示するライトボックスモーダル。
+ * モバイルのタッチ入力時は全方向スワイプで指に追従し、閾値超過でそのまま送り出して閉じる。
  */
 export function ImageLightboxModal({
   imageId,
@@ -21,22 +31,141 @@ export function ImageLightboxModal({
     loadImageBlob,
   )
 
+  const [offset, setOffset] = useState({ x: 0, y: 0 })
+  const [isDragging, setIsDragging] = useState(false)
+  const [isFlinging, setIsFlinging] = useState(false)
+  const touchStartRef = useRef<{ x: number; y: number; time: number } | null>(
+    null,
+  )
+  const flingTimerRef = useRef<number | null>(null)
+
   useModalEscape({ onEscape: onClose })
 
+  useEffect(() => {
+    return () => {
+      if (flingTimerRef.current !== null) {
+        window.clearTimeout(flingTimerRef.current)
+      }
+    }
+  }, [])
+
+  const resetSwipe = () => {
+    touchStartRef.current = null
+    setIsDragging(false)
+    setOffset({ x: 0, y: 0 })
+  }
+
+  const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (isFlinging) return
+    if (
+      e.target instanceof Element &&
+      e.target.closest('button') !== null
+    ) {
+      return
+    }
+    if (e.touches.length !== 1) {
+      resetSwipe()
+      return
+    }
+    const touch = e.touches[0]
+    touchStartRef.current = {
+      x: touch.clientX,
+      y: touch.clientY,
+      time: Date.now(),
+    }
+    setIsDragging(true)
+  }
+
+  const handleTouchMove = (e: React.TouchEvent<HTMLDivElement>) => {
+    const start = touchStartRef.current
+    if (!start || isFlinging) return
+    if (e.touches.length !== 1) {
+      resetSwipe()
+      return
+    }
+    const touch = e.touches[0]
+    setOffset({
+      x: touch.clientX - start.x,
+      y: touch.clientY - start.y,
+    })
+  }
+
+  const handleTouchEnd = () => {
+    const start = touchStartRef.current
+    if (!start || isFlinging) return
+    touchStartRef.current = null
+    setIsDragging(false)
+
+    const elapsedMs = Date.now() - start.time
+    if (!shouldDismissLightboxSwipe(offset.x, offset.y, elapsedMs)) {
+      setOffset({ x: 0, y: 0 })
+      return
+    }
+
+    if (prefersReducedMotion()) {
+      onClose()
+      return
+    }
+
+    const flingTarget = computeSwipeFlingTarget(
+      offset.x,
+      offset.y,
+      window.innerWidth,
+      window.innerHeight,
+    )
+    setIsFlinging(true)
+    setOffset(flingTarget)
+    flingTimerRef.current = window.setTimeout(() => {
+      flingTimerRef.current = null
+      onClose()
+    }, FLING_DURATION_MS)
+  }
+
+  const backdropOpacity = isFlinging
+    ? 0
+    : isDragging
+      ? computeSwipeBackdropOpacity(offset.x, offset.y)
+      : LIGHTBOX_BASE_BACKDROP_OPACITY
+
+  const contentTransition = isDragging
+    ? 'none'
+    : isFlinging
+      ? `transform ${FLING_DURATION_MS}ms ease-out, opacity ${FLING_DURATION_MS}ms ease-out`
+      : 'transform 200ms cubic-bezier(0.22, 1, 0.36, 1)'
+
   return (
-    <ModalOverlay variant="lightbox" onClose={onClose}>
+    <ModalOverlay
+      variant="lightbox"
+      onClose={onClose}
+      className="touch-none"
+      style={{
+        backgroundColor: `rgba(0, 0, 0, ${backdropOpacity})`,
+        transition: isDragging
+          ? 'none'
+          : `background-color ${FLING_DURATION_MS}ms ease-out`,
+      }}
+      onTouchStart={handleTouchStart}
+      onTouchMove={handleTouchMove}
+      onTouchEnd={handleTouchEnd}
+      onTouchCancel={resetSwipe}
+    >
       <button
         type="button"
         onClick={onClose}
         title="閉じる"
         aria-label="拡大表示を閉じる"
-        className="absolute top-4 right-4 rounded-full bg-black/50 p-2 text-white/90 transition-colors hover:bg-black/75 hover:text-white"
+        className="absolute top-4 right-4 z-10 rounded-full bg-black/50 p-2 text-white/90 transition-colors hover:bg-black/75 hover:text-white"
       >
         <X className="h-5 w-5" aria-hidden="true" />
       </button>
 
       <div
-        className="max-h-[90dvh] max-w-[92vw]"
+        className="max-h-[90dvh] max-w-[92vw] will-change-transform"
+        style={{
+          transform: `translate3d(${offset.x}px, ${offset.y}px, 0)`,
+          opacity: isFlinging ? 0 : 1,
+          transition: contentTransition,
+        }}
         onClick={(e) => e.stopPropagation()}
       >
         {hasError ? (
@@ -56,8 +185,9 @@ export function ImageLightboxModal({
           <img
             src={imageUrl}
             alt="添付画像の拡大表示"
+            draggable={false}
             onError={onImageError}
-            className="max-h-[90dvh] max-w-[92vw] rounded-xl object-contain shadow-2xl"
+            className="max-h-[90dvh] max-w-[92vw] rounded-xl object-contain shadow-2xl select-none"
           />
         ) : (
           <div className="rounded-xl bg-[#21252b] px-6 py-4 text-sm text-[#abb2bf]">

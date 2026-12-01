@@ -99,7 +99,7 @@ export function SidebarQuickFilters({
         <button
           type="button"
           onClick={onSelectUntagged}
-          className={`flex w-full items-center justify-between rounded-lg px-3 py-1 text-sm transition-colors ${
+          className={`flex w-full items-center justify-between rounded-lg px-3 py-1 text-sm transition-[background-color,color,transform] duration-150 active:scale-[0.98] motion-reduce:transition-none ${
             untaggedOnly
               ? 'bg-[var(--th-accent-soft)] font-medium text-[var(--th-accent-text)]'
               : 'text-[var(--th-text-muted)] hover:bg-black/5 hover:text-[var(--th-text)]'
@@ -115,7 +115,7 @@ export function SidebarQuickFilters({
         </button>
 
         {/* 画像有無・カラー（二段階） */}
-        <div ref={colorPopoverRef} className="relative grid grid-cols-3 gap-1.5">
+        <div ref={colorPopoverRef} className="relative flex items-center gap-1.5">
           {(
             [
               { mode: 'with_image', label: '画像あり', Icon: ImageIcon },
@@ -144,7 +144,7 @@ export function SidebarQuickFilters({
                     ? 'パンくずから解除できます'
                     : 'クリックで絞り込み / 右クリック・長押しで除外'
                 }
-                className={`flex select-none items-center justify-center gap-1 rounded-lg px-1.5 py-1.5 text-xs font-medium transition-colors ${
+                className={`flex min-w-0 flex-1 select-none items-center justify-center gap-1 whitespace-nowrap rounded-lg px-2 py-1.5 text-xs font-medium transition-[background-color,color,transform] duration-150 enabled:active:scale-95 motion-reduce:transition-none ${
                   isIncluded
                     ? 'cursor-default bg-[var(--th-accent-soft)] text-[var(--th-accent-text)]'
                     : isExcluded
@@ -162,8 +162,9 @@ export function SidebarQuickFilters({
             type="button"
             onClick={() => setIsColorOpen((prev) => !prev)}
             aria-expanded={isColorOpen}
+            aria-label="カラーで絞り込み・除外"
             title="カラーで絞り込み・除外"
-            className={`flex select-none items-center justify-center gap-1 rounded-lg px-1.5 py-1.5 text-xs font-medium transition-colors ${
+            className={`flex shrink-0 select-none items-center justify-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-[background-color,color,transform] duration-150 active:scale-95 motion-reduce:transition-none ${
               activeColorCount > 0
                 ? 'bg-[var(--th-accent-soft)] text-[var(--th-accent-text)]'
                 : isColorOpen
@@ -172,7 +173,6 @@ export function SidebarQuickFilters({
             }`}
           >
             <Palette className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span>カラー</span>
             {activeColorCount > 0 ? (
               <span className="rounded-full bg-[var(--th-surface)] px-1 text-[10px] leading-tight font-semibold text-[var(--th-text)]">
                 {activeColorCount}

@@ -8,7 +8,7 @@ interface ShortcutHelpModalProps {
 
 const SHORTCUT_ITEMS: Array<{ keys: string; description: string }> = [
   { keys: 'n', description: '新規付箋を作成' },
-  { keys: 's', description: '複数選択モードを開始' },
+  { keys: 'e', description: '選択中の付箋を編集（1件選択時）' },
   { keys: 'c', description: '連結付箋の束ね表示を切り替え' },
   { keys: 'l', description: '表示レイアウトを切り替え（タイル / リスト）' },
   { keys: 't', description: 'カラーテーマを切り替え（ライト / ダーク）' },
@@ -17,10 +17,11 @@ const SHORTCUT_ITEMS: Array<{ keys: string; description: string }> = [
   { keys: '/', description: 'キーワード検索を開く・フォーカス' },
   { keys: 'b', description: 'サイドバーを開閉' },
   { keys: '?', description: 'このショートカット一覧を表示' },
+  { keys: 'Cmd / Ctrl + A', description: '表示中の付箋をすべて選択' },
   { keys: 'Cmd / Ctrl + Enter', description: '確定（作成・保存）' },
   {
     keys: 'Escape',
-    description: 'キャンセル（モーダル・メニュー・複数選択）',
+    description: 'キャンセル（モーダル・メニュー・選択解除）',
   },
   { keys: 'Escape', description: 'クリア（検索）' },
   { keys: 'Shift + Escape', description: '絞り込みをすべて解除' },

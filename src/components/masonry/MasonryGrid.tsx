@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ArrowUpDown, Check, ChevronDown, ChevronRight, Pin } from 'lucide-react'
-import { useDismissableLayer } from '../../hooks'
+import { prefersReducedMotion, useDismissableLayer } from '../../hooks'
 import type { LayoutMode, Note, NoteChain, NoteSortBy } from '../../types'
 import { MENU_SURFACE_CLASS } from '../ui/ContextMenu'
 import { NoteChainUnit } from './NoteChainUnit'
@@ -15,17 +15,11 @@ interface MasonryGridProps {
   onNormalSortByChange: (sort: NoteSortBy) => void
   onOpenSortModal: (group: 'pinned' | 'normal') => void
   onNoteClick: (note: Note) => void
-  onEditNote?: (note: Note) => void
-  onCreateLinkedNote?: (note: Note) => void
-  onCopyNote?: (note: Note) => void
-  onTogglePinNote?: (note: Note) => void
-  onStartSelectionNote?: (note: Note) => void
-  onDeleteNote?: (note: Note) => void
+  onNoteLongPress?: (note: Note) => void
   onTagClick?: (tagId: string) => void
   loadImageBlob?: (imageId: string) => Promise<Blob | null>
   onImageClick?: (imageId: string) => void
   isReadOnly?: boolean
-  isSelectionMode?: boolean
   selectedNoteIds?: Set<string>
   linkedNoteIds?: ReadonlySet<string>
 }
@@ -135,17 +129,11 @@ export function MasonryGrid({
   onNormalSortByChange,
   onOpenSortModal,
   onNoteClick,
-  onEditNote,
-  onCreateLinkedNote,
-  onCopyNote,
-  onTogglePinNote,
-  onStartSelectionNote,
-  onDeleteNote,
+  onNoteLongPress,
   onTagClick,
   loadImageBlob,
   onImageClick,
   isReadOnly = false,
-  isSelectionMode = false,
   selectedNoteIds,
   linkedNoteIds,
 }: MasonryGridProps) {
@@ -184,9 +172,7 @@ export function MasonryGrid({
 
   // 絞り込みや列数変更時の位置移動・出現をささやかにアニメーションする（FLIP）
   useLayoutEffect(() => {
-    const prefersReducedMotion =
-      typeof window !== 'undefined' &&
-      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    const reduceMotion = prefersReducedMotion()
 
     const nextRects = new Map<string, DOMRect>()
     const prevRects = prevRectsRef.current
@@ -195,7 +181,7 @@ export function MasonryGrid({
       const rect = el.getBoundingClientRect()
       nextRects.set(id, rect)
 
-      if (prefersReducedMotion || !hasRenderedOnceRef.current) continue
+      if (reduceMotion || !hasRenderedOnceRef.current) continue
 
       const prev = prevRects.get(id)
       if (prev) {
@@ -274,17 +260,11 @@ export function MasonryGrid({
                   <NoteChainUnit
                     chain={chain}
                     onNoteClick={onNoteClick}
-                    onEditNote={onEditNote}
-                    onCreateLinkedNote={onCreateLinkedNote}
-                    onCopyNote={onCopyNote}
-                    onTogglePinNote={onTogglePinNote}
-                    onStartSelectionNote={onStartSelectionNote}
-                    onDeleteNote={onDeleteNote}
+                    onNoteLongPress={onNoteLongPress}
                     onTagClick={onTagClick}
                     loadImageBlob={loadImageBlob}
                     onImageClick={onImageClick}
                     isReadOnly={isReadOnly}
-                    isSelectionMode={isSelectionMode}
                     isSelected={selectedNoteIds?.has(id) ?? false}
                     linkedNoteIds={linkedNoteIds}
                   />
