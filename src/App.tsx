@@ -226,7 +226,8 @@ export function App() {
   } = useWorkspaces({
     mode: byosConfig.mode,
     byosConfig,
-    byosToken: authToken?.access_token ?? null,
+    isAuthenticated: authToken !== null,
+    getToken: getValidToken,
     snapshotStore,
     imageStore,
   })

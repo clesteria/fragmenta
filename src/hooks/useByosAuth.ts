@@ -26,6 +26,57 @@ interface UseByosAuthOptions {
   onSessionChanged?: () => void
 }
 
+export interface TokenResolutionResult {
+  token: string | null
+  updatedSession: OAuthToken | null
+  cleared: boolean
+}
+
+export interface SharedTokenResolver {
+  resolve: () => Promise<string | null>
+  invalidate: () => void
+}
+
+/**
+ * 同時に走ったトークン解決（リフレッシュ含む）を 1 本の Promise に集約するリゾルバを生成する。
+ * リフレッシュトークンのローテーション環境での二重リフレッシュ競合を防ぐ。
+ */
+export function createSharedTokenResolver(options: {
+  resolveValidToken: () => Promise<TokenResolutionResult>
+  onResolved: (result: TokenResolutionResult) => void
+}): SharedTokenResolver {
+  let inFlight: Promise<string | null> | null = null
+  let epoch = 0
+
+  return {
+    resolve() {
+      if (inFlight) {
+        return inFlight
+      }
+      const currentEpoch = epoch
+      const promise = options
+        .resolveValidToken()
+        .then((result) => {
+          if (currentEpoch === epoch) {
+            options.onResolved(result)
+          }
+          return result.token
+        })
+        .finally(() => {
+          if (inFlight === promise) {
+            inFlight = null
+          }
+        })
+      inFlight = promise
+      return promise
+    },
+    invalidate() {
+      epoch += 1
+      inFlight = null
+    },
+  }
+}
+
 /**
  * BYOS の接続設定・認証セッション・OAuth コールバック・初回リモート移行確認を管理するフック。
  */
@@ -57,6 +108,35 @@ export function useByosAuth({
   const authTokenRef = useRef<OAuthToken | null>(authToken)
   authTokenRef.current = authToken
 
+  const tokenResolver = useMemo(
+    () =>
+      createSharedTokenResolver({
+        resolveValidToken: () =>
+          authClient.resolveValidToken(byosConfig, authTokenRef.current),
+        onResolved: (resolved) => {
+          if (resolved.cleared) {
+            authTokenRef.current = null
+            setAuthToken(null)
+          } else if (
+            resolved.updatedSession &&
+            resolved.updatedSession !== authTokenRef.current
+          ) {
+            authTokenRef.current = resolved.updatedSession
+            setAuthToken(resolved.updatedSession)
+          }
+        },
+      }),
+    [authClient, byosConfig],
+  )
+  const tokenResolverRef = useRef(tokenResolver)
+  tokenResolverRef.current = tokenResolver
+
+  useEffect(() => {
+    return () => {
+      tokenResolver.invalidate()
+    }
+  }, [tokenResolver])
+
   // 初回マウント時の OAuth 2.0 PKCE 等の認証リダイレクトコールバック処理
   useEffect(() => {
     let active = true
@@ -64,6 +144,8 @@ export function useByosAuth({
       try {
         const token = await authClient.completeRedirectCallback(byosConfig)
         if (active && token) {
+          tokenResolverRef.current.invalidate()
+          authTokenRef.current = token
           setAuthToken(token)
           setAuthError(null)
           const latestConfig = loadByosConfig()
@@ -109,20 +191,8 @@ export function useByosAuth({
   }, [])
 
   const getValidToken = useCallback(async (): Promise<string | null> => {
-    const resolved = await authClient.resolveValidToken(
-      byosConfig,
-      authTokenRef.current,
-    )
-    if (resolved.cleared) {
-      setAuthToken(null)
-    } else if (
-      resolved.updatedSession &&
-      resolved.updatedSession !== authTokenRef.current
-    ) {
-      setAuthToken(resolved.updatedSession)
-    }
-    return resolved.token
-  }, [authClient, byosConfig])
+    return tokenResolver.resolve()
+  }, [tokenResolver])
 
   const startMigrationCheck = useCallback(
     async (nextConfig: ByosConfig, token: string) => {
@@ -204,8 +274,10 @@ export function useByosAuth({
         (byosConfig.mode !== 'remote' || prevKey !== nextKey)
 
       const saved = saveByosConfig(nextConfig)
+      tokenResolverRef.current.invalidate()
       setByosConfig(saved)
       const session = createAuthClient(saved.provider).loadSession()
+      authTokenRef.current = session
       setAuthToken(session)
       onSessionChanged?.()
 
@@ -237,16 +309,20 @@ export function useByosAuth({
   }, [onRequireSettings])
 
   const handleLogout = useCallback(() => {
+    tokenResolverRef.current.invalidate()
     authClient.clearSession()
     if (byosConfig.provider === 's3' || byosConfig.provider === 'webdav') {
       setByosConfig(loadByosConfig())
     }
+    authTokenRef.current = null
     setAuthToken(null)
     onSessionChanged?.()
   }, [authClient, byosConfig.provider, onSessionChanged])
 
   const switchToLocalMode = useCallback(() => {
+    tokenResolverRef.current.invalidate()
     authClient.clearSession()
+    authTokenRef.current = null
     setAuthToken(null)
     const localConfig = saveByosConfig({ ...byosConfig, mode: 'local' })
     setByosConfig(localConfig)

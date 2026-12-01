@@ -5,6 +5,7 @@ import {
   getByosSnapshotKey,
   type BatchCommitAction,
   type ByosConfig,
+  type RemoteStorageProvider,
 } from '../byos'
 import {
   buildImageFilePath,
@@ -106,10 +107,46 @@ export async function collectPendingWorkspaceIds(
   return results.filter((id): id is string => id !== null)
 }
 
+export async function pullWorkspacesManifest(options: {
+  provider: RemoteStorageProvider
+  getToken: () => Promise<string | null>
+}): Promise<{
+  exists: boolean
+  revision: string | null
+  workspaces: WorkspaceMeta[]
+}> {
+  const token = await options.getToken()
+  const res = await options.provider.pullRawFile({
+    filePath: MANIFEST_FILE_PATH,
+    token,
+  })
+
+  if (!res.exists) {
+    return {
+      exists: false,
+      revision: null,
+      workspaces: [createFallbackWorkspace()],
+    }
+  }
+
+  const parsed = JSON.parse(res.content) as Partial<WorkspacesManifest>
+  const workspaces =
+    Array.isArray(parsed.workspaces) && parsed.workspaces.length > 0
+      ? parsed.workspaces
+      : [createFallbackWorkspace()]
+
+  return {
+    exists: true,
+    revision: res.revision,
+    workspaces,
+  }
+}
+
 export interface UseWorkspacesOptions {
   mode: 'local' | 'remote'
   byosConfig: ByosConfig
-  byosToken: string | null
+  isAuthenticated: boolean
+  getToken: () => Promise<string | null>
   snapshotStore: SnapshotStore
   imageStore?: ImageStore
 }
@@ -120,7 +157,8 @@ export interface UseWorkspacesOptions {
 export function useWorkspaces({
   mode,
   byosConfig,
-  byosToken,
+  isAuthenticated,
+  getToken,
   snapshotStore,
   imageStore = new IndexedDbImageStore(),
 }: UseWorkspacesOptions) {
@@ -180,30 +218,16 @@ export function useWorkspaces({
     setIsLoadingWorkspaces(true)
     setWorkspaceError(null)
     try {
-      const res = await provider.pullRawFile({
-        filePath: MANIFEST_FILE_PATH,
-        token: byosToken,
+      const manifest = await pullWorkspacesManifest({
+        provider,
+        getToken,
       })
+      manifestExistsRef.current = manifest.exists
+      manifestRevisionRef.current = manifest.revision
 
-      let nextList: WorkspaceMeta[]
-      if (!res.exists) {
-        manifestExistsRef.current = false
-        manifestRevisionRef.current = null
-        nextList = [createFallbackWorkspace()]
-      } else {
-        manifestExistsRef.current = true
-        manifestRevisionRef.current = res.revision
-        const parsed = JSON.parse(res.content) as Partial<WorkspacesManifest>
-        if (Array.isArray(parsed.workspaces) && parsed.workspaces.length > 0) {
-          nextList = parsed.workspaces
-        } else {
-          nextList = [createFallbackWorkspace()]
-        }
-      }
-
-      setWorkspaces(nextList)
+      setWorkspaces(manifest.workspaces)
       setActiveWorkspaceId(
-        readActiveWorkspaceId(BYOS_ACTIVE_WORKSPACE_KEY, nextList),
+        readActiveWorkspaceId(BYOS_ACTIVE_WORKSPACE_KEY, manifest.workspaces),
       )
     } catch (err) {
       const msg =
@@ -214,11 +238,14 @@ export function useWorkspaces({
     } finally {
       setIsLoadingWorkspaces(false)
     }
-  }, [mode, provider, byosToken])
+  }, [mode, provider, getToken])
 
   useEffect(() => {
+    if (mode === 'remote' && !isAuthenticated) {
+      // 未認証（公開閲覧モード）でもマニフェスト取得を試みるためそのまま実行する
+    }
     void reloadWorkspaces()
-  }, [reloadWorkspaces])
+  }, [mode, isAuthenticated, reloadWorkspaces])
 
   const commitManifestBatch = useCallback(
     async (options: {
@@ -227,15 +254,19 @@ export function useWorkspaces({
       commitMessage: string
       onCommitted: () => Promise<void> | void
     }) => {
-      if (!provider || !byosToken) {
+      if (!provider || !isAuthenticated) {
         throw new Error('認証が必要です')
       }
 
       const runCommit = async (useLatestRevision: boolean) => {
+        const token = await getToken()
+        if (!token) {
+          throw new Error('認証が必要です')
+        }
         if (useLatestRevision) {
           const latest = await provider.pullRawFile({
             filePath: MANIFEST_FILE_PATH,
-            token: byosToken,
+            token,
           })
           manifestExistsRef.current = latest.exists
           manifestRevisionRef.current = latest.revision
@@ -256,7 +287,7 @@ export function useWorkspaces({
         )
 
         const res = await provider.commitBatch({
-          token: byosToken,
+          token,
           actions: resolvedActions,
           commitMessage: options.commitMessage,
         })
@@ -280,7 +311,7 @@ export function useWorkspaces({
         throw err
       }
     },
-    [provider, byosToken],
+    [provider, isAuthenticated, getToken],
   )
 
   const acceptRemoteWorkspaceConflict = useCallback(async () => {
@@ -329,7 +360,7 @@ export function useWorkspaces({
         return newMeta
       }
 
-      if (!provider || !byosToken) {
+      if (!provider || !isAuthenticated) {
         throw new Error('ワークスペースの作成には認証が必要です')
       }
 
@@ -364,7 +395,7 @@ export function useWorkspaces({
       workspaces,
       mode,
       provider,
-      byosToken,
+      isAuthenticated,
       selectWorkspace,
       commitManifestBatch,
     ],
@@ -432,7 +463,7 @@ export function useWorkspaces({
         return updatedMeta
       }
 
-      if (!provider || !byosToken) {
+      if (!provider || !isAuthenticated) {
         throw new Error('ワークスペースの編集には認証が必要です')
       }
 
@@ -448,9 +479,13 @@ export function useWorkspaces({
       ]
 
       if (idChanged) {
+        const token = await getToken()
+        if (!token) {
+          throw new Error('ワークスペースの編集には認証が必要です')
+        }
         const oldFile = await provider.pullRawFile({
           filePath: target.syncFilePath,
-          token: byosToken,
+          token,
         })
         if (oldFile.exists) {
           actions.push({
@@ -499,7 +534,8 @@ export function useWorkspaces({
       activeWorkspaceId,
       selectWorkspace,
       provider,
-      byosToken,
+      isAuthenticated,
+      getToken,
       byosConfig,
       snapshotStore,
       commitManifestBatch,
@@ -548,13 +584,18 @@ export function useWorkspaces({
         return
       }
 
-      if (!provider || !byosToken) {
+      if (!provider || !isAuthenticated) {
+        throw new Error('ワークスペースの削除には認証が必要です')
+      }
+
+      const token = await getToken()
+      if (!token) {
         throw new Error('ワークスペースの削除には認証が必要です')
       }
 
       const remoteFile = await provider.pullRawFile({
         filePath: target.syncFilePath,
-        token: byosToken,
+        token,
       })
 
       const actions: BatchCommitAction[] = [
@@ -616,7 +657,8 @@ export function useWorkspaces({
       activeWorkspaceId,
       selectWorkspace,
       provider,
-      byosToken,
+      isAuthenticated,
+      getToken,
       byosConfig,
       snapshotStore,
       imageStore,

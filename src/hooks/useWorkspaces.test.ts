@@ -1,8 +1,15 @@
-import { describe, expect, it } from 'vitest'
-import { getDefaultByosConfig, type ByosConfig } from '../byos'
+import { describe, expect, it, vi } from 'vitest'
+import {
+  getDefaultByosConfig,
+  type ByosConfig,
+  type RemoteStorageProvider,
+} from '../byos'
 import { InMemorySnapshotStore } from '../storage/snapshotStore'
 import type { WorkspaceMeta } from '../types'
-import { collectPendingWorkspaceIds } from './useWorkspaces'
+import {
+  collectPendingWorkspaceIds,
+  pullWorkspacesManifest,
+} from './useWorkspaces'
 
 const workspaces: WorkspaceMeta[] = [
   {
@@ -68,5 +75,51 @@ describe('collectPendingWorkspaceIds', () => {
       store,
     )
     expect(pending).toEqual([])
+  })
+})
+
+describe('pullWorkspacesManifest', () => {
+  it('getToken で解決した最新トークンを使ってマニフェストを取得する', async () => {
+    const pullRawFile = vi.fn().mockResolvedValue({
+      exists: true,
+      content: JSON.stringify({ workspaces }),
+      revision: 'rev-42',
+    })
+    const provider = { pullRawFile } as unknown as RemoteStorageProvider
+    const getToken = vi.fn().mockResolvedValue('refreshed-access-token')
+
+    const result = await pullWorkspacesManifest({ provider, getToken })
+
+    expect(getToken).toHaveBeenCalledTimes(1)
+    expect(pullRawFile).toHaveBeenCalledWith({
+      filePath: 'workspaces.json',
+      token: 'refreshed-access-token',
+    })
+    expect(result).toEqual({
+      exists: true,
+      revision: 'rev-42',
+      workspaces,
+    })
+  })
+
+  it('マニフェストが存在しない場合はフォールバックワークスペースを返す', async () => {
+    const pullRawFile = vi.fn().mockResolvedValue({
+      exists: false,
+      content: '',
+      revision: null,
+    })
+    const provider = { pullRawFile } as unknown as RemoteStorageProvider
+    const getToken = vi.fn().mockResolvedValue(null)
+
+    const result = await pullWorkspacesManifest({ provider, getToken })
+
+    expect(pullRawFile).toHaveBeenCalledWith({
+      filePath: 'workspaces.json',
+      token: null,
+    })
+    expect(result.exists).toBe(false)
+    expect(result.revision).toBeNull()
+    expect(result.workspaces).toHaveLength(1)
+    expect(result.workspaces[0].id).toBe('default')
   })
 })
