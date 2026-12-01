@@ -31,7 +31,6 @@ interface SidebarDeckSectionProps {
   onEditDeck?: (deck: Deck) => void
   onMoveDeckOrder?: (deckId: string, direction: 'up' | 'down') => Promise<void>
   onDeleteDeck: (deckId: string) => Promise<void>
-  onCloseMobile?: () => void
 }
 
 /**
@@ -51,7 +50,6 @@ export function SidebarDeckSection({
   onEditDeck,
   onMoveDeckOrder,
   onDeleteDeck,
-  onCloseMobile,
 }: SidebarDeckSectionProps) {
   const [isCreating, setIsCreating] = useState(false)
   const [newName, setNewName] = useState('')
@@ -206,7 +204,6 @@ export function SidebarDeckSection({
                   onClick={() => {
                     if (consumeLongPressClick()) return
                     onToggleDeck(deck.id)
-                    onCloseMobile?.()
                   }}
                   {...getTriggerProps(deck)}
                   title="クリックで適用／解除、右クリック・長押しでメニュー"
@@ -246,7 +243,6 @@ export function SidebarDeckSection({
             onClick={() => {
               onSelectDeck(contextMenu.target.id)
               closeMenu()
-              onCloseMobile?.()
             }}
             icon={
               <Filter
@@ -262,7 +258,6 @@ export function SidebarDeckSection({
             onClick={() => {
               onExcludeDeck(contextMenu.target.id)
               closeMenu()
-              onCloseMobile?.()
             }}
             icon={<Ban className="h-3.5 w-3.5" aria-hidden="true" />}
           >

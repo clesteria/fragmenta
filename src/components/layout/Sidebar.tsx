@@ -207,16 +207,6 @@ export function Sidebar({
     }
   }, [])
 
-  const handleSelectUntagged = () => {
-    onSelectUntagged()
-    onCloseMobile?.()
-  }
-
-  const handleSelectTag = (tagId: string) => {
-    onSelectTag(tagId)
-    onCloseMobile?.()
-  }
-
   return (
     <>
       {/* PC折りたたみ完了後のミニサイドバー */}
@@ -311,7 +301,6 @@ export function Sidebar({
             onEditDeck={onEditDeck}
             onMoveDeckOrder={onMoveDeckOrder}
             onDeleteDeck={onDeleteDeck}
-            onCloseMobile={onCloseMobile}
           />
 
           <SidebarTagList
@@ -322,11 +311,8 @@ export function Sidebar({
             selectedManageTagNames={selectedManageTagNames}
             onToggleManageTags={onToggleManageTags}
             onToggleManageTagName={onToggleManageTagName}
-            onSelectTag={handleSelectTag}
-            onExcludeTag={(tagId) => {
-              onExcludeTag(tagId)
-              onCloseMobile?.()
-            }}
+            onSelectTag={onSelectTag}
+            onExcludeTag={onExcludeTag}
             onPinTags={onPinTags}
             onMovePinnedTag={onMovePinnedTag}
             onDeleteTags={onDeleteTags}
@@ -341,7 +327,7 @@ export function Sidebar({
           excludedMediaFilter={excludedMediaFilter}
           selectedColors={selectedColors}
           excludedColors={excludedColors}
-          onSelectUntagged={handleSelectUntagged}
+          onSelectUntagged={onSelectUntagged}
           onToggleMediaFilter={onToggleMediaFilter}
           onExcludeMediaFilter={onExcludeMediaFilter}
           onToggleColorFilter={onToggleColorFilter}
