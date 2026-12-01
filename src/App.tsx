@@ -471,6 +471,47 @@ export function App() {
   const [storedPendingWorkspaceIds, setStoredPendingWorkspaceIds] = useState<
     string[]
   >([])
+  const [suppressFocusSelection, setSuppressFocusSelection] = useState(false)
+
+  // 長押しでフォーカスビューを開いた直後から指を離すまでテキスト選択・標準メニューを抑止
+  useEffect(() => {
+    if (!suppressFocusSelection) return
+
+    window.getSelection()?.removeAllRanges()
+    document.body.classList.add('select-none', 'touch-callout-none')
+
+    const releaseSuppression = () => {
+      window.getSelection()?.removeAllRanges()
+      setSuppressFocusSelection(false)
+    }
+
+    const preventSelection = (e: Event) => {
+      e.preventDefault()
+    }
+
+    window.addEventListener('pointerup', releaseSuppression)
+    window.addEventListener('pointercancel', releaseSuppression)
+    window.addEventListener('touchend', releaseSuppression)
+    window.addEventListener('touchcancel', releaseSuppression)
+    window.addEventListener('blur', releaseSuppression)
+    window.addEventListener('selectstart', preventSelection, { capture: true })
+    window.addEventListener('contextmenu', preventSelection, { capture: true })
+
+    return () => {
+      document.body.classList.remove('select-none', 'touch-callout-none')
+      window.removeEventListener('pointerup', releaseSuppression)
+      window.removeEventListener('pointercancel', releaseSuppression)
+      window.removeEventListener('touchend', releaseSuppression)
+      window.removeEventListener('touchcancel', releaseSuppression)
+      window.removeEventListener('blur', releaseSuppression)
+      window.removeEventListener('selectstart', preventSelection, {
+        capture: true,
+      })
+      window.removeEventListener('contextmenu', preventSelection, {
+        capture: true,
+      })
+    }
+  }, [suppressFocusSelection])
 
   useEffect(() => {
     const appTitle = import.meta.env.VITE_APP_TITLE || 'fragmenta'
@@ -1320,7 +1361,11 @@ export function App() {
               onNoteLongPress={
                 isReadOnly
                   ? undefined
-                  : (note) => setModalState({ mode: 'focus', noteId: note.id })
+                  : (note) => {
+                      window.getSelection()?.removeAllRanges()
+                      setSuppressFocusSelection(true)
+                      setModalState({ mode: 'focus', noteId: note.id })
+                    }
               }
               onTagClick={selectTag}
               loadImageBlob={getImageBlob}
@@ -1449,7 +1494,11 @@ export function App() {
             allNotes={notes}
             loadImageBlob={getImageBlob}
             isReadOnly={isReadOnly}
-            onClose={() => setModalState(null)}
+            suppressTextSelection={suppressFocusSelection}
+            onClose={() => {
+              setSuppressFocusSelection(false)
+              setModalState(null)
+            }}
             onSelectNote={(target) =>
               setModalState({ mode: 'focus', noteId: target.id })
             }
