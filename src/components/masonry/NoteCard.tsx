@@ -211,12 +211,12 @@ export function NoteCard({
         }
       }}
       aria-selected={!isReadOnly ? isSelected : undefined}
-      className={`group relative z-10 rounded-sm border p-2.5 shadow-xs transition-all ${
+      className={`group relative z-10 rounded-sm border p-2.5 shadow-xs transition-[transform,box-shadow,background-color,border-color] duration-150 motion-reduce:transition-none ${
         allowTextSelection ? 'select-text' : 'select-none touch-callout-none'
       } ${
         disableHoverLift
           ? ''
-          : 'cursor-pointer hover:-translate-y-0.5 hover:shadow-md'
+          : 'cursor-pointer hover:-translate-y-0.5 hover:shadow-md active:scale-[0.99]'
       } ${getNoteColorClass(note.color)} ${
         !isReadOnly && isSelected
           ? 'bg-[var(--th-selected-bg)]! shadow-md ring-2 ring-[var(--th-accent)]'
@@ -242,7 +242,7 @@ export function NoteCard({
             aria-haspopup="menu"
             aria-expanded={Boolean(contextMenu)}
             title="操作メニュー"
-            className={`rounded-md p-1 transition-colors ${
+            className={`rounded-md p-1 transition-[background-color,color,transform] duration-150 active:scale-95 motion-reduce:transition-none ${
               contextMenu
                 ? 'bg-black/8 text-[var(--th-text)] dark:bg-white/12'
                 : 'text-[var(--th-text-muted)] hover:bg-black/8 hover:text-[var(--th-text)] dark:hover:bg-white/10'
@@ -296,7 +296,7 @@ export function NoteCard({
                   e.stopPropagation()
                   onTagClick?.(tag.id)
                 }}
-                className="rounded-full border border-[var(--th-border)] bg-[var(--th-subbar)] px-2 py-0.5 text-[11px] font-medium text-[var(--th-text)] transition-colors hover:border-[var(--th-accent)]/40 hover:bg-[var(--th-accent-soft)] hover:text-[var(--th-accent-text)]"
+                className="rounded-full border border-[var(--th-border)] bg-[var(--th-subbar)] px-2 py-0.5 text-[11px] font-medium text-[var(--th-text)] transition-[background-color,color,border-color,transform] duration-150 hover:border-[var(--th-accent)]/40 hover:bg-[var(--th-accent-soft)] hover:text-[var(--th-accent-text)] active:scale-95 motion-reduce:transition-none"
               >
                 {tag.name}
               </button>

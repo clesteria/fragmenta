@@ -73,7 +73,7 @@ export function TagManageBar({
             type="button"
             disabled={isSubmitting || totalCount === 0}
             onClick={onToggleSelectAll}
-            className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-[var(--th-dock-text)] transition-colors hover:bg-[var(--th-surface)]/10 hover:text-white disabled:opacity-45 sm:px-2.5 sm:py-1.5 md:gap-1.5 md:px-3 md:text-[13px]"
+            className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-[var(--th-dock-text)] transition-[background-color,color,transform] duration-150 hover:bg-[var(--th-surface)]/10 hover:text-white enabled:active:scale-95 disabled:opacity-45 motion-reduce:transition-none sm:px-2.5 sm:py-1.5 md:gap-1.5 md:px-3 md:text-[13px]"
           >
             <CheckSquare
               className="h-3.5 w-3.5 md:h-4 md:w-4"
@@ -86,7 +86,7 @@ export function TagManageBar({
             type="button"
             disabled={selectedCount === 0 || isSubmitting}
             onClick={() => void handleBulkPin(true)}
-            className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-[var(--th-warning)] transition-colors hover:bg-[var(--th-surface)]/10 disabled:opacity-45 sm:px-2.5 sm:py-1.5 md:gap-1.5 md:px-3 md:text-[13px]"
+            className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-[var(--th-warning)] transition-[background-color,transform] duration-150 hover:bg-[var(--th-surface)]/10 enabled:active:scale-95 disabled:opacity-45 motion-reduce:transition-none sm:px-2.5 sm:py-1.5 md:gap-1.5 md:px-3 md:text-[13px]"
           >
             <Pin className="h-3.5 w-3.5 md:h-4 md:w-4" aria-hidden="true" />
             <span>ピン留め</span>
@@ -96,7 +96,7 @@ export function TagManageBar({
             type="button"
             disabled={selectedCount === 0 || isSubmitting}
             onClick={() => void handleBulkPin(false)}
-            className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-[var(--th-dock-text)] transition-colors hover:bg-[var(--th-surface)]/10 hover:text-white disabled:opacity-45 sm:px-2.5 sm:py-1.5 md:gap-1.5 md:px-3 md:text-[13px]"
+            className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-[var(--th-dock-text)] transition-[background-color,color,transform] duration-150 hover:bg-[var(--th-surface)]/10 hover:text-white enabled:active:scale-95 disabled:opacity-45 motion-reduce:transition-none sm:px-2.5 sm:py-1.5 md:gap-1.5 md:px-3 md:text-[13px]"
           >
             <PinOff className="h-3.5 w-3.5 md:h-4 md:w-4" aria-hidden="true" />
             <span>ピン解除</span>
@@ -106,7 +106,7 @@ export function TagManageBar({
             type="button"
             disabled={selectedCount === 0 || isSubmitting}
             onClick={() => setIsConfirmingDelete(true)}
-            className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-[var(--th-danger)] transition-colors hover:bg-[var(--th-danger)]/20 disabled:opacity-45 sm:px-2.5 sm:py-1.5 md:gap-1.5 md:px-3 md:text-[13px]"
+            className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-[var(--th-danger)] transition-[background-color,transform] duration-150 hover:bg-[var(--th-danger)]/20 enabled:active:scale-95 disabled:opacity-45 motion-reduce:transition-none sm:px-2.5 sm:py-1.5 md:gap-1.5 md:px-3 md:text-[13px]"
           >
             <Trash2 className="h-3.5 w-3.5 md:h-4 md:w-4" aria-hidden="true" />
             <span>削除</span>
@@ -118,7 +118,7 @@ export function TagManageBar({
             onClick={onExitManageMode}
             title="タグ整理を終了"
             aria-label="タグ整理を終了"
-            className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-[#9da5b4] transition-colors hover:bg-[var(--th-surface)]/10 hover:text-white disabled:opacity-45 sm:py-1.5 md:px-2.5 md:text-[13px]"
+            className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-[#9da5b4] transition-[background-color,color,transform] duration-150 hover:bg-[var(--th-surface)]/10 hover:text-white enabled:active:scale-95 disabled:opacity-45 motion-reduce:transition-none sm:py-1.5 md:px-2.5 md:text-[13px]"
           >
             <X className="h-3.5 w-3.5 md:h-4 md:w-4" aria-hidden="true" />
           </button>

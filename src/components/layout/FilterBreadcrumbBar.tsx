@@ -35,7 +35,7 @@ interface FilterBreadcrumbBarProps {
 }
 
 const CHIP_BASE_CLASS =
-  'inline-flex shrink-0 cursor-pointer items-center rounded-md border px-2 py-0.5 text-xs font-medium transition-colors hover:line-through hover:opacity-80'
+  'inline-flex shrink-0 cursor-pointer items-center rounded-md border px-2 py-0.5 text-xs font-medium transition-[opacity,transform] duration-150 hover:line-through hover:opacity-80 active:scale-95 motion-reduce:transition-none'
 
 const CHIP_SLIDE_TRANSITION =
   'transform 180ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease-out'
