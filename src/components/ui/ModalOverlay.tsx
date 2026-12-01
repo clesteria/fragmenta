@@ -1,4 +1,10 @@
-import type { CSSProperties, ReactNode, TouchEventHandler } from 'react'
+import {
+  useRef,
+  type CSSProperties,
+  type ReactNode,
+  type TouchEventHandler,
+} from 'react'
+import { useBackdropScrollLock } from '../../hooks'
 
 export type ModalOverlayVariant = 'default' | 'scrollable' | 'lightbox'
 
@@ -17,9 +23,12 @@ export interface ModalOverlayProps {
 }
 
 const VARIANT_CLASSES: Record<ModalOverlayVariant, string> = {
-  default: 'flex items-center justify-center bg-black/50 p-4 backdrop-blur-[2px]',
-  scrollable: 'overflow-y-auto bg-black/50 p-2 backdrop-blur-[2px] sm:p-6',
-  lightbox: 'flex items-center justify-center bg-black/80 p-4 backdrop-blur-xs',
+  default:
+    'flex items-center justify-center overscroll-contain bg-black/50 p-4 backdrop-blur-[2px]',
+  scrollable:
+    'overflow-y-auto overscroll-contain bg-black/50 p-2 backdrop-blur-[2px] sm:p-6',
+  lightbox:
+    'flex items-center justify-center overscroll-contain bg-black/80 p-4 backdrop-blur-xs',
 }
 
 /**
@@ -38,8 +47,12 @@ export function ModalOverlay({
   onTouchEnd,
   onTouchCancel,
 }: ModalOverlayProps) {
+  const overlayRef = useRef<HTMLDivElement>(null)
+  useBackdropScrollLock(overlayRef, { allowInnerScroll: true })
+
   return (
     <div
+      ref={overlayRef}
       role={ariaLabel ? 'dialog' : undefined}
       aria-modal={ariaLabel ? true : undefined}
       aria-label={ariaLabel}

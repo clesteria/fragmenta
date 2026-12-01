@@ -193,7 +193,7 @@ export function SidebarDeckSection({
         )}
 
         {decks.length > 0 && (
-          <div className="min-h-0 flex-1 space-y-0.5 overflow-y-auto">
+          <div className="min-h-0 flex-1 space-y-0.5 overflow-y-auto overscroll-contain">
             {decks.map((deck) => {
               const isIncluded = includedDeckIds.includes(deck.id)
               const isExcluded = excludedDeckIds.includes(deck.id)

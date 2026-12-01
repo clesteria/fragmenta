@@ -27,6 +27,13 @@ export {
   splitAndSortNoteChains,
   wouldCreateCycle,
 } from './chain'
+export {
+  DEFAULT_NOTE_DATE_FORMAT,
+  formatNoteDate,
+  resolveNoteDateFormat,
+  resolveReadOnlySortBy,
+  resolveShowNoteDate,
+} from './noteDate'
 export { findRelatedNotes } from './related'
 export {
   countNoteChars,

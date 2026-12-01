@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   Copy,
   ImageOff,
@@ -10,6 +10,11 @@ import {
   RotateCcw,
   Trash2,
 } from 'lucide-react'
+import {
+  formatNoteDate,
+  resolveNoteDateFormat,
+  resolveShowNoteDate,
+} from '../../domain'
 import { useContextMenu, useNoteImage } from '../../hooks'
 import {
   hasExceededMoveThreshold,
@@ -22,6 +27,13 @@ import type { Note } from '../../types'
 import { MarkdownRenderer } from '../MarkdownRenderer'
 import { getNoteColorClass } from '../noteColors'
 import { ContextMenu, MenuItem } from '../ui/ContextMenu'
+
+const SHOW_NOTE_DATE = resolveShowNoteDate(import.meta.env.VITE_SHOW_NOTE_DATE)
+const NOTE_DATE_FORMAT = resolveNoteDateFormat(
+  import.meta.env.VITE_NOTE_DATE_FORMAT,
+)
+// 通常クリックの即座な反応と区別するため、90ms 押下継続後から残り 360ms でゆっくり縮小させる
+const LONG_PRESS_VISUAL_DELAY_MS = 90
 
 interface NoteCardProps {
   note: Note
@@ -80,6 +92,10 @@ export function NoteCard({
     retry: retryImageLoad,
     onImageError,
   } = useNoteImage(note.image_id, loadImageBlob ?? EMPTY_IMAGE_LOADER)
+  const formattedCreatedAt = SHOW_NOTE_DATE
+    ? formatNoteDate(note.created_at, NOTE_DATE_FORMAT)
+    : ''
+  const hasDateRow = formattedCreatedAt.length > 0
   const hasLinkedNotes = linkedCount > 0 || isLinked
   const hasMetadataRow = hasLinkedNotes || note.is_pinned || note.tags.length > 0
   // 一覧カードではコンテキストメニューを廃止し、フォーカスビュー等 showMenuButton 指定時のみ許可する
@@ -125,8 +141,10 @@ export function NoteCard({
 
   // 一覧カード用の長押し（フォーカスビュー起動）検出
   const longPressTimerRef = useRef<number | null>(null)
+  const longPressVisualTimerRef = useRef<number | null>(null)
   const longPressOriginRef = useRef<Point | null>(null)
   const didLongPressRef = useRef(false)
+  const [isLongPressing, setIsLongPressing] = useState(false)
   const canLongPress = !isReadOnly && !allowTextSelection && onLongPress !== undefined
 
   const clearLongPress = useCallback(() => {
@@ -134,7 +152,12 @@ export function NoteCard({
       window.clearTimeout(longPressTimerRef.current)
       longPressTimerRef.current = null
     }
+    if (longPressVisualTimerRef.current !== null) {
+      window.clearTimeout(longPressVisualTimerRef.current)
+      longPressVisualTimerRef.current = null
+    }
     longPressOriginRef.current = null
+    setIsLongPressing(false)
   }, [])
 
   useEffect(() => clearLongPress, [clearLongPress])
@@ -166,10 +189,19 @@ export function NoteCard({
           clearLongPress()
           didLongPressRef.current = false
           longPressOriginRef.current = { x: e.clientX, y: e.clientY }
+          longPressVisualTimerRef.current = window.setTimeout(() => {
+            longPressVisualTimerRef.current = null
+            setIsLongPressing(true)
+          }, LONG_PRESS_VISUAL_DELAY_MS)
           longPressTimerRef.current = window.setTimeout(() => {
             didLongPressRef.current = true
             longPressTimerRef.current = null
+            if (longPressVisualTimerRef.current !== null) {
+              window.clearTimeout(longPressVisualTimerRef.current)
+              longPressVisualTimerRef.current = null
+            }
             longPressOriginRef.current = null
+            setIsLongPressing(false)
             window.getSelection()?.removeAllRanges()
             onLongPress(note)
           }, LONG_PRESS_DURATION_MS)
@@ -197,6 +229,9 @@ export function NoteCard({
         }
         clearLongPress()
       }}
+      onPointerLeave={() => {
+        clearLongPress()
+      }}
       onContextMenu={(e) => {
         if (canShowMenu) {
           contextTriggerProps.onContextMenu(e)
@@ -211,18 +246,24 @@ export function NoteCard({
         }
       }}
       aria-selected={!isReadOnly ? isSelected : undefined}
-      className={`group relative z-10 rounded-sm border p-2.5 shadow-xs transition-[transform,box-shadow,background-color,border-color] duration-150 motion-reduce:transition-none ${
+      className={`group relative z-10 rounded-sm border p-2.5 shadow-xs transition-[transform,scale,translate,box-shadow,background-color,border-color] motion-reduce:transition-none ${
+        isLongPressing ? 'duration-[360ms] ease-linear' : 'duration-150'
+      } ${
         allowTextSelection ? 'select-text' : 'select-none touch-callout-none'
       } ${
         disableHoverLift
           ? ''
-          : 'cursor-pointer hover:-translate-y-0.5 hover:shadow-md active:scale-[0.99]'
+          : isLongPressing
+            ? 'cursor-pointer translate-y-0 scale-[0.95] shadow-sm'
+            : 'cursor-pointer hover:-translate-y-0.5 hover:shadow-md active:scale-[0.99]'
       } ${getNoteColorClass(note.color)} ${
         !isReadOnly && isSelected
           ? 'bg-[var(--th-selected-bg)]! shadow-md ring-2 ring-[var(--th-accent)]'
-          : !isReadOnly && !disableHoverLift
-            ? 'hover:ring-2 hover:ring-[var(--th-accent)]/40'
-            : ''
+          : isLongPressing
+            ? 'ring-2 ring-[var(--th-accent)]/80'
+            : !isReadOnly && !disableHoverLift
+              ? 'hover:ring-2 hover:ring-[var(--th-accent)]/40'
+              : ''
       }`}
     >
       {/* フォーカスビュー用メニューボタン（カード右上・角丸四角ホバー強調） */}
@@ -253,11 +294,27 @@ export function NoteCard({
         </div>
       )}
 
+      {/* 作成日時行（環境変数 VITE_SHOW_NOTE_DATE='true' 時のみ表示） */}
+      {hasDateRow && (
+        <div
+          className={`px-1 ${hasMetadataRow ? 'pb-1' : 'pb-1.5'} ${
+            shouldShowMenuButton ? 'pr-7' : ''
+          }`}
+        >
+          <time
+            dateTime={note.created_at}
+            className="block text-[11px] font-medium text-[var(--th-text-muted)] tabular-nums"
+          >
+            {formattedCreatedAt}
+          </time>
+        </div>
+      )}
+
       {/* メタデータ領域（連結・ピン・タグ） */}
       {hasMetadataRow && (
         <div
           className={`flex items-start justify-between gap-2 px-1 pb-2 ${
-            shouldShowMenuButton ? 'pr-7' : ''
+            !hasDateRow && shouldShowMenuButton ? 'pr-7' : ''
           }`}
         >
           <div className="flex min-w-0 flex-wrap items-center gap-1">
@@ -309,7 +366,7 @@ export function NoteCard({
       {note.content && (
         <div
           className={`markdown-body line-clamp-12 px-1 py-0.5 text-[var(--th-text)] ${
-            shouldShowMenuButton && !hasMetadataRow ? 'pr-6' : ''
+            shouldShowMenuButton && !hasMetadataRow && !hasDateRow ? 'pr-6' : ''
           }`}
         >
           <MarkdownRenderer content={note.content} />

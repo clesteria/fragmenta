@@ -1,4 +1,8 @@
 export { prefersReducedMotion } from './motionUtils'
+export {
+  useBackdropScrollLock,
+  type UseBackdropScrollLockOptions,
+} from './useBackdropScrollLock'
 export { useByosAuth, type PendingRemoteMigration } from './useByosAuth'
 export {
   useContextMenu,

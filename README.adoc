@@ -41,6 +41,8 @@ cp .env.example .env
 * `VITE_APP_TITLE` / `VITE_FAVICON_URL`: アプリ表示名と favicon URL
 * `VITE_STORAGE_MODE` / `VITE_STORAGE_PROVIDER`: 既定の保存先モード（`local` / `remote`）とプロバイダ（`gitlab` / `s3` / `webdav`）
 * `VITE_GITLAB_*` / `VITE_S3_*` / `VITE_WEBDAV_*`: 各プロバイダ接続先の初期値（UI の設定画面からも変更可能）
+* `VITE_SHOW_NOTE_DATE` / `VITE_NOTE_DATE_FORMAT`: 付箋カード・フォーカスビューの作成日時（`created_at`）表示フラグ（`'true'` で有効）と `date` コマンド形式の日付フォーマット（未指定時 `%Y/%m/%d(%a)`、`ja-JP` 曜日）
+* `VITE_READONLY_SORT_BY`: 閲覧専用時の標準ソート順（`created_at_desc` 等 `NoteSortBy` 値、未指定時 `custom`）
 
 === 開発サーバーの起動
 

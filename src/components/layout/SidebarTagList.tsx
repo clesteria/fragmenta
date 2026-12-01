@@ -125,7 +125,7 @@ export function SidebarTagList({
           )}
         </div>
 
-        <div className="flex-1 space-y-0.5 overflow-y-auto px-2 pb-4">
+        <div className="flex-1 space-y-0.5 overflow-y-auto overscroll-contain px-2 pb-4">
           {tagFacets.length === 0 ? (
             <p className="px-3 py-2 text-xs text-[var(--th-text-subtle)]">
               {untaggedOnly
