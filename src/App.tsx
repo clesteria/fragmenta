@@ -649,10 +649,12 @@ export function App() {
         return
       }
       if (isManagingTags) {
+        e.preventDefault()
         setIsManagingTags(false)
         setSelectedManageTagNames([])
       }
       if (selectedNoteIds.length > 0) {
+        e.preventDefault()
         setSelectedNoteIds([])
       }
     }

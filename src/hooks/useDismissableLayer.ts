@@ -9,6 +9,24 @@ export function hasOpenDismissableLayer(): boolean {
   return activeDismissableLayerCount > 0
 }
 
+/**
+ * Escape キー押下時に閉じ処理を実行し、既定動作と他レイヤーへの伝播を抑止する。
+ */
+export function handleDismissableEscapeKeyDown(
+  e: Pick<
+    KeyboardEvent,
+    'key' | 'preventDefault' | 'stopPropagation' | 'stopImmediatePropagation'
+  >,
+  onDismiss: () => void,
+): boolean {
+  if (e.key !== 'Escape') return false
+  e.preventDefault()
+  e.stopPropagation()
+  e.stopImmediatePropagation()
+  onDismiss()
+  return true
+}
+
 export interface UseDismissableLayerOptions {
   isOpen: boolean
   onDismiss: () => void
@@ -43,11 +61,7 @@ export function useDismissableLayer({
     }
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.stopPropagation()
-        e.stopImmediatePropagation()
-        onDismissRef.current()
-      }
+      handleDismissableEscapeKeyDown(e, onDismissRef.current)
     }
 
     if (closeOnOutsideClick) {
