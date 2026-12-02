@@ -3,7 +3,6 @@ import {
   AlertCircle,
   AlertTriangle,
   Bell,
-  Check,
   LayoutGrid,
   Link2,
   Menu,
@@ -102,10 +101,12 @@ export function TopActionBar({
   const notificationMenuRef = useRef<HTMLDivElement>(null)
   const actionMenuRef = useRef<HTMLDivElement>(null)
   const isSearchExpanded = isSearchOpen || searchQuery.length > 0
-  const hasActionGroup = Boolean(onToggleBundleChains)
-  const hasDisplayGroup = Boolean(onChangeLayoutMode) || Boolean(onThemeChange)
+  const hasDisplayGroup =
+    Boolean(onToggleBundleChains) ||
+    Boolean(onChangeLayoutMode) ||
+    Boolean(onThemeChange)
   const hasSystemGroup = Boolean(onOpenSettings) || Boolean(storageMode)
-  const canOpenActionMenu = hasActionGroup || hasDisplayGroup || hasSystemGroup
+  const canOpenActionMenu = hasDisplayGroup || hasSystemGroup
   const storageStatusLabel =
     storageMode === 'local'
       ? 'このブラウザに保存'
@@ -333,32 +334,33 @@ export function TopActionBar({
                 {onToggleBundleChains && (
                   <button
                     type="button"
-                    role="menuitemcheckbox"
+                    role="switch"
                     aria-checked={bundleChains}
-                    onClick={() => {
-                      onToggleBundleChains()
-                      setIsActionMenuOpen(false)
-                    }}
-                    className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs font-medium text-[var(--th-text)] transition-colors hover:bg-[var(--th-surface-hover)]"
+                    onClick={onToggleBundleChains}
+                    className="flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left text-xs font-medium text-[var(--th-text-muted)] transition-colors hover:bg-[var(--th-surface-hover)] hover:text-[var(--th-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--th-accent)]"
                   >
-                    <span className="flex items-center gap-2">
-                      <Link2 className="h-3.5 w-3.5 text-[var(--th-text-muted)]" aria-hidden="true" />
+                    <span className="flex items-center gap-1.5">
+                      <Link2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                       <span>連結付箋を束ねる</span>
                     </span>
-                    {bundleChains && (
-                      <Check
-                        className="h-3.5 w-3.5 text-[var(--th-accent)]"
-                        aria-hidden="true"
+                    <span
+                      aria-hidden="true"
+                      className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors motion-reduce:transition-none ${
+                        bundleChains
+                          ? 'border-[var(--th-accent)] bg-[var(--th-accent)]'
+                          : 'border-[var(--th-border-strong)] bg-[var(--th-sidebar)]'
+                      }`}
+                    >
+                      <span
+                        className={`inline-block h-3.5 w-3.5 rounded-full bg-white shadow-xs transition-transform motion-reduce:transition-none ${
+                          bundleChains ? 'translate-x-[18px]' : 'translate-x-0.5'
+                        }`}
                       />
-                    )}
+                    </span>
                   </button>
                 )}
 
-                {hasActionGroup && hasDisplayGroup && (
-                    <div className="my-1 border-t border-[var(--th-border)]" />
-                  )}
-
-                  {onChangeLayoutMode && (
+                {onChangeLayoutMode && (
                     <div className="hidden items-center justify-between gap-2 px-3 py-1.5 md:flex">
                       <span className="text-xs font-medium text-[var(--th-text-muted)]">
                         表示
@@ -428,7 +430,7 @@ export function TopActionBar({
                     </div>
                   )}
 
-                  {(hasActionGroup || hasDisplayGroup) && hasSystemGroup && (
+                  {hasDisplayGroup && hasSystemGroup && (
                     <div className="my-1 border-t border-[var(--th-border)]" />
                   )}
 
