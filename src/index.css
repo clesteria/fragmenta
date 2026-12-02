@@ -323,6 +323,15 @@
   }
 }
 
+@keyframes note-long-press-shrink {
+  from {
+    scale: 0.99;
+  }
+  to {
+    scale: 0.95;
+  }
+}
+
 .animate-focus-overlay {
   animation: focus-overlay-fade-in 150ms ease-out both;
 }
@@ -367,6 +376,10 @@
   animation: floating-pop-down 160ms ease-in both;
 }
 
+.animate-note-long-press {
+  animation: note-long-press-shrink 360ms linear forwards;
+}
+
 /* 垂直バス配線の流れ表現（上流→中央、中央→下流） */
 .bus-wire-vertical-down {
   background-image: repeating-linear-gradient(
@@ -400,6 +413,7 @@
   .animate-toast-exit,
   .animate-floating-enter,
   .animate-floating-exit,
+  .animate-note-long-press,
   .bus-wire-vertical-down,
   .bus-wire-vertical-up {
     animation: none;

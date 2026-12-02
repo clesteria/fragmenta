@@ -246,15 +246,13 @@ export function NoteCard({
         }
       }}
       aria-selected={!isReadOnly ? isSelected : undefined}
-      className={`group relative z-10 rounded-sm border p-2.5 shadow-xs transition-[transform,scale,translate,box-shadow,background-color,border-color] motion-reduce:transition-none ${
-        isLongPressing ? 'duration-[360ms] ease-linear' : 'duration-150'
-      } ${
+      className={`group relative z-10 rounded-sm border p-2.5 shadow-xs transition-[transform,scale,translate,box-shadow,background-color,border-color] duration-150 motion-reduce:transition-none ${
         allowTextSelection ? 'select-text' : 'select-none touch-callout-none'
       } ${
         disableHoverLift
           ? ''
           : isLongPressing
-            ? 'cursor-pointer translate-y-0 scale-[0.95] shadow-sm'
+            ? 'cursor-pointer hover:-translate-y-0.5 shadow-sm animate-note-long-press'
             : 'cursor-pointer hover:-translate-y-0.5 hover:shadow-md active:scale-[0.99]'
       } ${getNoteColorClass(note.color)} ${
         !isReadOnly && isSelected
