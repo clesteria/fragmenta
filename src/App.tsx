@@ -1368,7 +1368,11 @@ export function App() {
               }
               onTagClick={selectTag}
               loadImageBlob={getImageBlob}
-              onImageClick={(imageId) => setLightboxImageId(imageId)}
+              onImageClick={
+                selectedNoteIds.length > 0
+                  ? undefined
+                  : (imageId) => setLightboxImageId(imageId)
+              }
             />
           )}
         </div>

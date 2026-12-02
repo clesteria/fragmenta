@@ -392,23 +392,38 @@ export function NoteCard({
               </span>
             </button>
           ) : imageUrl ? (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation()
-                onImageClick?.(note.image_id!)
-              }}
-              title="クリックして画像を拡大表示"
-              aria-label="添付画像を拡大表示"
-              className="block h-32 w-full overflow-hidden rounded-lg border border-black/8 bg-black/5 dark:border-white/8 dark:bg-black/20"
-            >
-              <img
-                src={imageUrl}
-                alt="添付画像"
-                onError={onImageError}
-                className="h-full w-full object-cover transition-transform duration-200 hover:scale-[1.02]"
-              />
-            </button>
+            (() => {
+              const thumbnailClass =
+                'block h-32 w-full overflow-hidden rounded-lg border border-black/8 bg-black/5 dark:border-white/8 dark:bg-black/20'
+              const thumbnailImage = (
+                <img
+                  src={imageUrl}
+                  alt="添付画像"
+                  onError={onImageError}
+                  className={`h-full w-full object-cover ${
+                    onImageClick
+                      ? 'transition-transform duration-200 hover:scale-[1.02]'
+                      : ''
+                  }`}
+                />
+              )
+              return onImageClick ? (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    onImageClick(note.image_id!)
+                  }}
+                  title="クリックして画像を拡大表示"
+                  aria-label="添付画像を拡大表示"
+                  className={thumbnailClass}
+                >
+                  {thumbnailImage}
+                </button>
+              ) : (
+                <div className={thumbnailClass}>{thumbnailImage}</div>
+              )
+            })()
           ) : (
             <div className="h-32 w-full animate-pulse rounded-lg bg-black/6 dark:bg-[var(--th-surface)]/6" />
           )}
