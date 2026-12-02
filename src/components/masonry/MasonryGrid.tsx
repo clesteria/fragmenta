@@ -229,7 +229,7 @@ export function MasonryGrid({
 
     prevRectsRef.current = nextRects
     hasRenderedOnceRef.current = true
-  }, [allChains, columnCount, isPinnedCollapsed, isNormalCollapsed])
+  }, [allChains, columnCount, layoutMode, isPinnedCollapsed, isNormalCollapsed])
 
   const setItemRef = (id: string) => (el: HTMLDivElement | null) => {
     if (el) {
