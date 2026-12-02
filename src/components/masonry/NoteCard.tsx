@@ -176,9 +176,11 @@ export function NoteCard({
         onClick(note)
       }}
       onPointerDown={(e) => {
+        const interactiveTarget =
+          e.target instanceof Element ? e.target.closest('button, a') : null
         if (
-          e.target instanceof Element &&
-          e.target.closest('button, a') !== null
+          interactiveTarget !== null &&
+          !interactiveTarget.hasAttribute('data-note-image-trigger')
         ) {
           return
         }
@@ -410,8 +412,13 @@ export function NoteCard({
               return onImageClick ? (
                 <button
                   type="button"
+                  data-note-image-trigger
                   onClick={(e) => {
                     e.stopPropagation()
+                    if (consumeLongPressClick() || didLongPressRef.current) {
+                      didLongPressRef.current = false
+                      return
+                    }
                     onImageClick(note.image_id!)
                   }}
                   title="クリックして画像を拡大表示"
