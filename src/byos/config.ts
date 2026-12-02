@@ -1,7 +1,6 @@
 export type StorageMode = 'local' | 'remote'
-export type RemoteProviderType = 'gitlab' | 's3' | 'webdav'
-export type AuthMethod = 'oauth_pkce' | 'pat' | 'sigv4' | 'webdav'
-export type WebDavAuthType = 'basic' | 'bearer'
+export type RemoteProviderType = 'gitlab' | 's3'
+export type AuthMethod = 'oauth_pkce' | 'pat' | 'sigv4'
 
 export interface StorageProviderMeta {
   id: RemoteProviderType
@@ -22,12 +21,6 @@ const STORAGE_PROVIDER_METAS: Record<RemoteProviderType, StorageProviderMeta> =
       id: 's3',
       label: 'S3 互換',
       authMethod: 'sigv4',
-      requiresClientId: false,
-    },
-    webdav: {
-      id: 'webdav',
-      label: 'WebDAV',
-      authMethod: 'webdav',
       requiresClientId: false,
     },
   }
@@ -71,18 +64,6 @@ export interface ByosConfig {
   s3ForcePathStyle: boolean
   /** S3 公開閲覧用ベース URL（任意・R2.dev / CDN 経由の匿名 GET 用、バケット名なし） */
   s3PublicUrl: string
-  /** WebDAV ベース URL（例: https://cloud.example.com/remote.php/dav/files/user） */
-  webdavUrl: string
-  /** WebDAV 格納ルートパス（任意） */
-  webdavRootPath: string
-  /** WebDAV 認証方式 */
-  webdavAuthType: WebDavAuthType
-  /** WebDAV Basic 認証ユーザー名 */
-  webdavUsername: string
-  /** WebDAV Basic 認証パスワード / アプリパスワード */
-  webdavPassword: string
-  /** WebDAV Bearer トークン */
-  webdavToken: string
 }
 
 const BYOS_CONFIG_STORAGE_KEY = 'fragmenta_byos_config_v1'
@@ -91,18 +72,12 @@ function normalizePrefix(prefix: string): string {
   return prefix.trim().replace(/^\/+|\/+$/g, '')
 }
 
-function normalizeProvider(value: unknown): RemoteProviderType {
-  if (value === 's3' || value === 'webdav' || value === 'gitlab') {
-    return value
-  }
-  return 'gitlab'
+function isSupportedProvider(value: unknown): value is RemoteProviderType {
+  return value === 's3' || value === 'gitlab'
 }
 
-function normalizeWebDavAuthType(value: unknown): WebDavAuthType {
-  if (value === 'bearer') {
-    return 'bearer'
-  }
-  return 'basic'
+function normalizeProvider(value: unknown): RemoteProviderType {
+  return isSupportedProvider(value) ? value : 'gitlab'
 }
 
 export function isLocalhostHostname(hostname: string): boolean {
@@ -192,16 +167,6 @@ export function getDefaultByosConfig(): ByosConfig {
     s3PublicUrl: sanitizeLoadedByosUrl(import.meta.env.VITE_S3_PUBLIC_URL, '', {
       allowEmpty: true,
     }),
-    webdavUrl: sanitizeLoadedByosUrl(import.meta.env.VITE_WEBDAV_URL, '', {
-      allowEmpty: true,
-    }),
-    webdavRootPath: normalizePrefix(import.meta.env.VITE_WEBDAV_ROOT || ''),
-    webdavAuthType: normalizeWebDavAuthType(
-      import.meta.env.VITE_WEBDAV_AUTH_TYPE,
-    ),
-    webdavUsername: '',
-    webdavPassword: '',
-    webdavToken: '',
   }
 }
 
@@ -210,11 +175,16 @@ export function loadByosConfig(): ByosConfig {
   try {
     const raw = localStorage.getItem(BYOS_CONFIG_STORAGE_KEY)
     if (!raw) return defaults
-    const parsed = JSON.parse(raw) as Partial<ByosConfig>
+    const parsed = JSON.parse(raw) as Omit<Partial<ByosConfig>, 'provider'> & {
+      provider?: unknown
+    }
+    const hasUnsupportedProvider =
+      parsed.provider !== undefined && !isSupportedProvider(parsed.provider)
     return {
-      mode:
-        parsed.mode === 'remote' ||
-        (parsed.mode as string | undefined) === 'byos'
+      mode: hasUnsupportedProvider
+        ? 'local'
+        : parsed.mode === 'remote' ||
+            (parsed.mode as string | undefined) === 'byos'
           ? 'remote'
           : parsed.mode === 'local'
             ? 'local'
@@ -246,18 +216,6 @@ export function loadByosConfig(): ByosConfig {
         defaults.s3PublicUrl,
         { allowEmpty: true },
       ),
-      webdavUrl: sanitizeLoadedByosUrl(parsed.webdavUrl, defaults.webdavUrl, {
-        allowEmpty: true,
-      }),
-      webdavRootPath: normalizePrefix(
-        parsed.webdavRootPath ?? defaults.webdavRootPath,
-      ),
-      webdavAuthType: normalizeWebDavAuthType(
-        parsed.webdavAuthType ?? defaults.webdavAuthType,
-      ),
-      webdavUsername: parsed.webdavUsername ?? defaults.webdavUsername,
-      webdavPassword: parsed.webdavPassword ?? defaults.webdavPassword,
-      webdavToken: parsed.webdavToken ?? defaults.webdavToken,
     }
   } catch {
     return defaults
@@ -277,10 +235,6 @@ export function saveByosConfig(config: ByosConfig): ByosConfig {
     allowEmpty: true,
     label: '公開閲覧用 URL',
   })
-  const webdavUrl = validateByosUrl(config.webdavUrl, {
-    allowEmpty: true,
-    label: 'WebDAV URL',
-  })
 
   const normalized: ByosConfig = {
     ...config,
@@ -299,12 +253,6 @@ export function saveByosConfig(config: ByosConfig): ByosConfig {
     s3SecretAccessKey: config.s3SecretAccessKey.trim(),
     s3ForcePathStyle: config.s3ForcePathStyle,
     s3PublicUrl,
-    webdavUrl,
-    webdavRootPath: normalizePrefix(config.webdavRootPath),
-    webdavAuthType: normalizeWebDavAuthType(config.webdavAuthType),
-    webdavUsername: config.webdavUsername.trim(),
-    webdavPassword: config.webdavPassword,
-    webdavToken: config.webdavToken.trim(),
   }
   try {
     localStorage.setItem(BYOS_CONFIG_STORAGE_KEY, JSON.stringify(normalized))
@@ -321,19 +269,6 @@ export function hasS3Credentials(config: ByosConfig): boolean {
   )
 }
 
-export function hasWebDavCredentials(config: ByosConfig): boolean {
-  if (config.webdavAuthType === 'basic') {
-    return (
-      config.webdavUsername.trim().length > 0 &&
-      config.webdavPassword.length > 0
-    )
-  }
-  if (config.webdavAuthType === 'bearer') {
-    return config.webdavToken.trim().length > 0
-  }
-  return false
-}
-
 export function getByosSnapshotKey(
   config: ByosConfig,
   filePathOverride?: string,
@@ -342,9 +277,6 @@ export function getByosSnapshotKey(
   if (config.provider === 's3') {
     const hostKey = config.s3Endpoint || config.s3PublicUrl
     return `s3:${hostKey}:${config.s3Bucket}:${config.s3Prefix}:${path}`
-  }
-  if (config.provider === 'webdav') {
-    return `webdav:${config.webdavUrl}:${config.webdavRootPath}:${path}`
   }
   return `${config.provider}:${config.gitlabUrl}:${config.projectId}:${config.branch}:${path}`
 }

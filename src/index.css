@@ -323,6 +323,21 @@
   }
 }
 
+@property --note-long-press-angle {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@keyframes note-long-press-ring {
+  from {
+    --note-long-press-angle: 0deg;
+  }
+  to {
+    --note-long-press-angle: 360deg;
+  }
+}
+
 .animate-focus-overlay {
   animation: focus-overlay-fade-in 150ms ease-out both;
 }
@@ -367,6 +382,21 @@
   animation: floating-pop-down 160ms ease-in both;
 }
 
+.note-long-press-ring-indicator {
+  --note-long-press-angle: 0deg;
+  position: absolute;
+  inset: -2px;
+  border-radius: calc(var(--radius-sm, 0.25rem) + 2px);
+  background: conic-gradient(
+    from 0deg,
+    var(--th-accent) 0deg var(--note-long-press-angle),
+    color-mix(in srgb, var(--th-accent) 30%, transparent)
+      var(--note-long-press-angle) 360deg
+  );
+  pointer-events: none;
+  animation: note-long-press-ring 320ms linear forwards;
+}
+
 /* 垂直バス配線の流れ表現（上流→中央、中央→下流） */
 .bus-wire-vertical-down {
   background-image: repeating-linear-gradient(
@@ -402,6 +432,11 @@
   .animate-floating-exit,
   .bus-wire-vertical-down,
   .bus-wire-vertical-up {
+    animation: none;
+  }
+
+  .note-long-press-ring-indicator {
+    --note-long-press-angle: 360deg;
     animation: none;
   }
 }

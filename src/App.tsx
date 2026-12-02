@@ -89,6 +89,7 @@ import {
   useTheme,
   useWorkspaces,
 } from './hooks'
+import { installGhostClickGuard } from './hooks/ghostClickGuard'
 import { defaultModalStack } from './hooks/modalStack'
 import {
   ByosNoteRepository,
@@ -480,8 +481,12 @@ export function App() {
     window.getSelection()?.removeAllRanges()
     document.body.classList.add('select-none', 'touch-callout-none')
 
+    let cleanupGhostClick: (() => void) | null = null
     const releaseSuppression = () => {
       window.getSelection()?.removeAllRanges()
+      if (!cleanupGhostClick) {
+        cleanupGhostClick = installGhostClickGuard(window)
+      }
       setSuppressFocusSelection(false)
     }
 
@@ -489,13 +494,29 @@ export function App() {
       e.preventDefault()
     }
 
+    const preventInteractionWhilePressed = (e: Event) => {
+      e.preventDefault()
+      e.stopPropagation()
+      if (
+        'stopImmediatePropagation' in e &&
+        typeof e.stopImmediatePropagation === 'function'
+      ) {
+        e.stopImmediatePropagation()
+      }
+    }
+
     window.addEventListener('pointerup', releaseSuppression)
     window.addEventListener('pointercancel', releaseSuppression)
     window.addEventListener('touchend', releaseSuppression)
     window.addEventListener('touchcancel', releaseSuppression)
     window.addEventListener('blur', releaseSuppression)
+    window.addEventListener('click', preventInteractionWhilePressed, {
+      capture: true,
+    })
     window.addEventListener('selectstart', preventSelection, { capture: true })
-    window.addEventListener('contextmenu', preventSelection, { capture: true })
+    window.addEventListener('contextmenu', preventInteractionWhilePressed, {
+      capture: true,
+    })
 
     return () => {
       document.body.classList.remove('select-none', 'touch-callout-none')
@@ -504,10 +525,13 @@ export function App() {
       window.removeEventListener('touchend', releaseSuppression)
       window.removeEventListener('touchcancel', releaseSuppression)
       window.removeEventListener('blur', releaseSuppression)
+      window.removeEventListener('click', preventInteractionWhilePressed, {
+        capture: true,
+      })
       window.removeEventListener('selectstart', preventSelection, {
         capture: true,
       })
-      window.removeEventListener('contextmenu', preventSelection, {
+      window.removeEventListener('contextmenu', preventInteractionWhilePressed, {
         capture: true,
       })
     }
@@ -1255,7 +1279,6 @@ export function App() {
           themePreference={preference}
           onThemeChange={setPreference}
           storageMode={byosConfig.mode}
-          storageProvider={byosConfig.provider}
           storageProviderLabel={providerMeta.label}
           isAuthenticated={isAuthenticated}
           isSyncing={isSyncing}
@@ -1369,7 +1392,11 @@ export function App() {
               }
               onTagClick={selectTag}
               loadImageBlob={getImageBlob}
-              onImageClick={(imageId) => setLightboxImageId(imageId)}
+              onImageClick={
+                selectedNoteIds.length > 0
+                  ? undefined
+                  : (imageId) => setLightboxImageId(imageId)
+              }
             />
           )}
         </div>

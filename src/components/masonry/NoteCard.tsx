@@ -176,9 +176,11 @@ export function NoteCard({
         onClick(note)
       }}
       onPointerDown={(e) => {
+        const interactiveTarget =
+          e.target instanceof Element ? e.target.closest('button, a') : null
         if (
-          e.target instanceof Element &&
-          e.target.closest('button, a') !== null
+          interactiveTarget !== null &&
+          !interactiveTarget.hasAttribute('data-note-image-trigger')
         ) {
           return
         }
@@ -246,26 +248,32 @@ export function NoteCard({
         }
       }}
       aria-selected={!isReadOnly ? isSelected : undefined}
-      className={`group relative z-10 rounded-sm border p-2.5 shadow-xs transition-[transform,scale,translate,box-shadow,background-color,border-color] motion-reduce:transition-none ${
-        isLongPressing ? 'duration-[360ms] ease-linear' : 'duration-150'
-      } ${
+      className={`group relative z-10 rounded-sm py-[11px] pr-[11px] pl-4 transition-transform duration-150 motion-reduce:transition-none ${
         allowTextSelection ? 'select-text' : 'select-none touch-callout-none'
-      } ${
-        disableHoverLift
-          ? ''
-          : isLongPressing
-            ? 'cursor-pointer translate-y-0 scale-[0.95] shadow-sm'
-            : 'cursor-pointer hover:-translate-y-0.5 hover:shadow-md active:scale-[0.99]'
-      } ${getNoteColorClass(note.color)} ${
-        !isReadOnly && isSelected
-          ? 'bg-[var(--th-selected-bg)]! shadow-md ring-2 ring-[var(--th-accent)]'
-          : isLongPressing
-            ? 'ring-2 ring-[var(--th-accent)]/80'
-            : !isReadOnly && !disableHoverLift
-              ? 'hover:ring-2 hover:ring-[var(--th-accent)]/40'
-              : ''
-      }`}
+      } ${disableHoverLift ? '' : 'cursor-pointer hover:-translate-y-0.5'}`}
     >
+      {/* 文字を縮小歪みさせないための背面枠線・背景レイヤーおよび長押し時計回りインジケータ */}
+      <div
+        aria-hidden="true"
+        className={`pointer-events-none absolute inset-0 -z-10 transition-transform duration-150 motion-reduce:transition-none ${
+          disableHoverLift ? '' : 'group-active:scale-[0.99]'
+        }`}
+      >
+        {isLongPressing && <span className="note-long-press-ring-indicator" />}
+        <div
+          className={`relative h-full w-full rounded-sm border shadow-xs transition-[box-shadow,background-color,border-color] duration-150 motion-reduce:transition-none ${
+            disableHoverLift ? '' : 'group-hover:shadow-md'
+          } ${getNoteColorClass(note.color)} ${
+            !isReadOnly && isSelected
+              ? 'bg-[var(--th-selected-bg)]! shadow-md ring-2 ring-[var(--th-accent)]'
+              : isLongPressing
+                ? 'shadow-sm'
+                : !isReadOnly && !disableHoverLift
+                  ? 'group-hover:ring-2 group-hover:ring-[var(--th-accent)]/40'
+                  : ''
+          }`}
+        />
+      </div>
       {/* フォーカスビュー用メニューボタン（カード右上・角丸四角ホバー強調） */}
       {shouldShowMenuButton && (
         <div
@@ -394,23 +402,44 @@ export function NoteCard({
               </span>
             </button>
           ) : imageUrl ? (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation()
-                onImageClick?.(note.image_id!)
-              }}
-              title="クリックして画像を拡大表示"
-              aria-label="添付画像を拡大表示"
-              className="block h-32 w-full overflow-hidden rounded-lg border border-black/8 bg-black/5 dark:border-white/8 dark:bg-black/20"
-            >
-              <img
-                src={imageUrl}
-                alt="添付画像"
-                onError={onImageError}
-                className="h-full w-full object-cover transition-transform duration-200 hover:scale-[1.02]"
-              />
-            </button>
+            (() => {
+              const thumbnailClass = `block h-32 w-full overflow-hidden rounded-lg border border-black/8 bg-black/5 transition-transform duration-150 motion-reduce:transition-none dark:border-white/8 dark:bg-black/20 ${
+                disableHoverLift ? '' : 'group-active:scale-[0.99]'
+              }`
+              const thumbnailImage = (
+                <img
+                  src={imageUrl}
+                  alt="添付画像"
+                  onError={onImageError}
+                  className={`h-full w-full object-cover ${
+                    onImageClick
+                      ? 'transition-transform duration-200 hover:scale-[1.02]'
+                      : ''
+                  }`}
+                />
+              )
+              return onImageClick ? (
+                <button
+                  type="button"
+                  data-note-image-trigger
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    if (consumeLongPressClick() || didLongPressRef.current) {
+                      didLongPressRef.current = false
+                      return
+                    }
+                    onImageClick(note.image_id!)
+                  }}
+                  title="クリックして画像を拡大表示"
+                  aria-label="添付画像を拡大表示"
+                  className={thumbnailClass}
+                >
+                  {thumbnailImage}
+                </button>
+              ) : (
+                <div className={thumbnailClass}>{thumbnailImage}</div>
+              )
+            })()
           ) : (
             <div className="h-32 w-full animate-pulse rounded-lg bg-black/6 dark:bg-[var(--th-surface)]/6" />
           )}

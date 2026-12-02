@@ -128,7 +128,7 @@ export function getContentTypeForPath(filePath: string): string {
 }
 
 /**
- * 非原子ストレージ（S3 / WebDAV）向けに commitBatch アクションを安全順序へ分類する。
+ * 非原子ストレージ（S3 等）向けに commitBatch アクションを安全順序へ分類する。
  */
 export function partitionNonAtomicActions(
   actions: BatchCommitAction[],

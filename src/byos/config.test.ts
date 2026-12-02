@@ -11,7 +11,6 @@ import {
 import { createRemoteStorageProvider } from './providerFactory'
 import { GitLabStorageProvider } from './remoteStorage'
 import { S3StorageProvider } from './s3Storage'
-import { WebDavStorageProvider } from './webdavStorage'
 
 function installMockLocalStorage() {
   const store = new Map<string, string>()
@@ -93,52 +92,22 @@ describe('byos config & providerFactory', () => {
     expect(authClient.loadSession()).toBeNull()
   })
 
-  it('WebDAV 設定の正規化・スナップショットキー・認証セッションが動作する', () => {
-    const saved = saveByosConfig({
-      ...getDefaultByosConfig(),
-      mode: 'remote',
-      provider: 'webdav',
-      webdavUrl: 'https://cloud.example.com/remote.php/dav/files/user/',
-      webdavRootPath: '/fragmenta/',
-      webdavAuthType: 'basic',
-      webdavUsername: 'alice',
-      webdavPassword: 'app-password',
-    })
-
-    expect(saved.webdavUrl).toBe(
-      'https://cloud.example.com/remote.php/dav/files/user',
-    )
-    expect(saved.webdavRootPath).toBe('fragmenta')
-    expect(getByosSnapshotKey(saved, 'data/ws-1.json')).toBe(
-      'webdav:https://cloud.example.com/remote.php/dav/files/user:fragmenta:data/ws-1.json',
-    )
-
-    const provider = createRemoteStorageProvider(saved)
-    expect(provider.providerType).toBe('webdav')
-
-    const authClient = createAuthClient('webdav')
-    expect(authClient.method).toBe('webdav')
-    expect(authClient.loadSession()?.access_token).toBe('webdav-credentials')
-
-    authClient.clearSession()
-    expect(authClient.loadSession()).toBeNull()
+  it('旧設定に廃止済み・未対応の provider が残っている場合は local モードと gitlab へ安全にフォールバックする', () => {
+    for (const unsupported of ['webdav', 'unknown-provider']) {
+      localStorage.setItem(
+        'fragmenta_byos_config_v1',
+        JSON.stringify({
+          mode: 'remote',
+          provider: unsupported,
+        }),
+      )
+      const loaded = loadByosConfig()
+      expect(loaded.mode).toBe('local')
+      expect(loaded.provider).toBe('gitlab')
+    }
   })
 
-  it('旧設定の webdavAuthType="none" は basic へフォールバックする', () => {
-    localStorage.setItem(
-      'fragmenta_byos_config_v1',
-      JSON.stringify({
-        mode: 'byos',
-        provider: 'webdav',
-        webdavUrl: 'https://cloud.example.com/dav',
-        webdavAuthType: 'none',
-      }),
-    )
-    const loaded = loadByosConfig()
-    expect(loaded.webdavAuthType).toBe('basic')
-  })
-
-  it('新環境変数名 (VITE_STORAGE_* / VITE_GITLAB_* / VITE_S3_* / VITE_WEBDAV_*) から初期値を読み込める', () => {
+  it('新環境変数名 (VITE_STORAGE_* / VITE_GITLAB_* / VITE_S3_*) から初期値を読み込める', () => {
     vi.stubEnv('VITE_STORAGE_MODE', 'remote')
     vi.stubEnv('VITE_STORAGE_PROVIDER', 's3')
     vi.stubEnv('VITE_GITLAB_URL', 'https://gitlab.example.net')
@@ -152,9 +121,6 @@ describe('byos config & providerFactory', () => {
     vi.stubEnv('VITE_S3_PREFIX', '/notes/')
     vi.stubEnv('VITE_S3_FORCE_PATH_STYLE', 'false')
     vi.stubEnv('VITE_S3_PUBLIC_URL', 'https://pub.example.net/')
-    vi.stubEnv('VITE_WEBDAV_URL', 'https://dav.example.net')
-    vi.stubEnv('VITE_WEBDAV_ROOT', '/davroot/')
-    vi.stubEnv('VITE_WEBDAV_AUTH_TYPE', 'bearer')
 
     const defaults = getDefaultByosConfig()
     expect(defaults.mode).toBe('remote')
@@ -170,9 +136,6 @@ describe('byos config & providerFactory', () => {
     expect(defaults.s3Prefix).toBe('notes')
     expect(defaults.s3ForcePathStyle).toBe(false)
     expect(defaults.s3PublicUrl).toBe('https://pub.example.net')
-    expect(defaults.webdavUrl).toBe('https://dav.example.net')
-    expect(defaults.webdavRootPath).toBe('davroot')
-    expect(defaults.webdavAuthType).toBe('bearer')
 
     vi.unstubAllEnvs()
   })
@@ -208,9 +171,6 @@ describe('byos config & providerFactory', () => {
     expect(() =>
       saveByosConfig({ ...base, s3PublicUrl: 'http://192.168.0.5:8080' }),
     ).toThrow()
-    expect(() =>
-      saveByosConfig({ ...base, webdavUrl: 'file:///tmp/dav' }),
-    ).toThrow()
     expect(localStorage.getItem('fragmenta_byos_config_v1')).toBeNull()
   })
 
@@ -223,7 +183,6 @@ describe('byos config & providerFactory', () => {
         gitlabUrl: 'javascript:alert(1)',
         s3Endpoint: 'http://evil.example.com',
         s3PublicUrl: 'data:text/plain,evil',
-        webdavUrl: 'http://192.168.1.20/dav',
       }),
     )
 
@@ -231,7 +190,6 @@ describe('byos config & providerFactory', () => {
     expect(loaded.gitlabUrl).toBe('https://gitlab.com')
     expect(loaded.s3Endpoint).toBe('')
     expect(loaded.s3PublicUrl).toBe('')
-    expect(loaded.webdavUrl).toBe('')
   })
 
   it('各ストレージプロバイダは実行時にも不正な URL スキームでのリクエスト生成を拒否する', async () => {
@@ -263,19 +221,6 @@ describe('byos config & providerFactory', () => {
       mockFetch as unknown as typeof fetch,
     )
     await expect(s3.pullRawFile({ filePath: 'notes.json' })).rejects.toThrow()
-
-    const webdav = new WebDavStorageProvider(
-      {
-        ...base,
-        mode: 'remote',
-        provider: 'webdav',
-        webdavUrl: 'javascript:alert(1)',
-      },
-      mockFetch as unknown as typeof fetch,
-    )
-    await expect(
-      webdav.pullRawFile({ filePath: 'notes.json' }),
-    ).rejects.toThrow()
 
     expect(mockFetch).not.toHaveBeenCalled()
   })

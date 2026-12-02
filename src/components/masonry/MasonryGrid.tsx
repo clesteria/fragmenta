@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ArrowUpDown, Check, ChevronDown, ChevronRight, Pin } from 'lucide-react'
 import { prefersReducedMotion, useDismissableLayer } from '../../hooks'
 import type { LayoutMode, Note, NoteChain, NoteSortBy } from '../../types'
@@ -141,7 +141,11 @@ export function MasonryGrid({
   const itemRefs = useRef<Map<string, HTMLDivElement>>(new Map())
   const prevRectsRef = useRef<Map<string, DOMRect>>(new Map())
   const hasRenderedOnceRef = useRef(false)
-  const [responsiveColumns, setResponsiveColumns] = useState(3)
+  const initialColumns =
+    typeof window !== 'undefined' ? getColumnCount(window.innerWidth) : 3
+  const initialColumnsRef = useRef(initialColumns)
+  const isColumnConfirmedRef = useRef(false)
+  const [responsiveColumns, setResponsiveColumns] = useState(initialColumns)
   const [isPinnedCollapsed, setIsPinnedCollapsed] = useState(false)
   const [isNormalCollapsed, setIsNormalCollapsed] = useState(false)
 
@@ -151,7 +155,7 @@ export function MasonryGrid({
     [pinnedChains, normalChains],
   )
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = containerRef.current
     if (!el) return
 
@@ -159,7 +163,12 @@ export function MasonryGrid({
       setResponsiveColumns(getColumnCount(width))
     }
 
-    updateColumns(el.clientWidth)
+    const initialMeasured = getColumnCount(el.clientWidth)
+    if (initialMeasured === initialColumnsRef.current) {
+      isColumnConfirmedRef.current = true
+    } else {
+      setResponsiveColumns(initialMeasured)
+    }
 
     const observer = new ResizeObserver((entries) => {
       for (const entry of entries) {
@@ -172,6 +181,11 @@ export function MasonryGrid({
 
   // 絞り込みや列数変更時の位置移動・出現をささやかにアニメーションする（FLIP）
   useLayoutEffect(() => {
+    if (layoutMode !== 'single' && !isColumnConfirmedRef.current) {
+      isColumnConfirmedRef.current = true
+      return
+    }
+
     const reduceMotion = prefersReducedMotion()
 
     const nextRects = new Map<string, DOMRect>()
@@ -215,7 +229,7 @@ export function MasonryGrid({
 
     prevRectsRef.current = nextRects
     hasRenderedOnceRef.current = true
-  }, [allChains, columnCount, isPinnedCollapsed, isNormalCollapsed])
+  }, [allChains, columnCount, layoutMode, isPinnedCollapsed, isNormalCollapsed])
 
   const setItemRef = (id: string) => (el: HTMLDivElement | null) => {
     if (el) {

@@ -293,7 +293,6 @@ export function useByosAuth({
     const latestMeta = getStorageProviderMeta(latestConfig.provider)
     if (
       latestMeta.authMethod === 'sigv4' ||
-      latestMeta.authMethod === 'webdav' ||
       (latestMeta.requiresClientId && !latestConfig.clientId)
     ) {
       onRequireSettings()
@@ -311,7 +310,7 @@ export function useByosAuth({
   const handleLogout = useCallback(() => {
     tokenResolverRef.current.invalidate()
     authClient.clearSession()
-    if (byosConfig.provider === 's3' || byosConfig.provider === 'webdav') {
+    if (byosConfig.provider === 's3') {
       setByosConfig(loadByosConfig())
     }
     authTokenRef.current = null

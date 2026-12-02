@@ -12,7 +12,7 @@ export const DISCLAIMER_SECTIONS: readonly DisclaimerSection[] = [
     id: 'external-storage',
     title: '外部ストレージの稼働・規約に関する免責',
     paragraphs: [
-      '連携先の外部ストレージ（GitLab / S3 互換ストレージ / WebDAV 等）の稼働状況、通信障害、仕様変更、利用制限またはサービス終了について、本アプリは保証しない。',
+      '連携先の外部ストレージ（GitLab / S3 互換ストレージ等）の稼働状況、通信障害、仕様変更、利用制限またはサービス終了について、本アプリは保証しない。',
       '各外部サービスの利用規約・API レート制限・料金体系への適合確認は、利用者自身の責任で行うこと。',
     ],
   },
@@ -20,7 +20,7 @@ export const DISCLAIMER_SECTIONS: readonly DisclaimerSection[] = [
     id: 'credentials-and-visibility',
     title: '認証情報と公開範囲の管理責任',
     paragraphs: [
-      'OAuth アプリケーション設定、アクセストークン、S3 認証キー、WebDAV 認証情報などの管理・保護は、利用者およびセルフホスト運用者の責任で行うこと。',
+      'OAuth アプリケーション設定、アクセストークン、S3 認証キーなどの管理・保護は、利用者およびセルフホスト運用者の責任で行うこと。',
       '連携先リポジトリやバケットの公開範囲設定、ならびに公開用 URL（VITE_S3_PUBLIC_URL 等）の設定誤りに起因する情報漏えいや不正アクセスについて、開発者は責任を負わない。',
     ],
   },

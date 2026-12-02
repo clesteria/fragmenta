@@ -29,7 +29,6 @@ describe('createAuthClient', () => {
     expect(createAuthClient().method).toBe('oauth_pkce')
     expect(createAuthClient('gitlab').method).toBe('oauth_pkce')
     expect(createAuthClient('s3').method).toBe('sigv4')
-    expect(createAuthClient('webdav').method).toBe('webdav')
   })
 })
 
@@ -155,46 +154,5 @@ describe('s3SigV4AuthClient.resolveValidToken', () => {
     expect(result.token).toBe('s3-sigv4')
     expect(result.cleared).toBe(false)
     expect(result.updatedSession?.token_type).toBe('SigV4')
-  })
-})
-
-describe('webdavAuthClient.resolveValidToken', () => {
-  const client = createAuthClient('webdav')
-
-  it('WebDAV 認証情報が未設定の場合は null を返し、既存セッションがあれば cleared: true になる', async () => {
-    const config = createConfig({
-      provider: 'webdav',
-      webdavAuthType: 'basic',
-      webdavUsername: '',
-      webdavPassword: '',
-    })
-    expect(await client.resolveValidToken(config, null)).toEqual({
-      token: null,
-      updatedSession: null,
-      cleared: false,
-    })
-
-    const dummySession: OAuthToken = {
-      access_token: 'webdav-credentials',
-      token_type: 'WebDAV',
-      expires_at: Number.MAX_SAFE_INTEGER,
-    }
-    expect(await client.resolveValidToken(config, dummySession)).toEqual({
-      token: null,
-      updatedSession: null,
-      cleared: true,
-    })
-  })
-
-  it('WebDAV 認証情報が設定されている場合は有効なセッションを返す', async () => {
-    const config = createConfig({
-      provider: 'webdav',
-      webdavAuthType: 'bearer',
-      webdavToken: 'bearer-secret',
-    })
-    const result = await client.resolveValidToken(config, null)
-    expect(result.token).toBe('webdav-credentials')
-    expect(result.cleared).toBe(false)
-    expect(result.updatedSession?.token_type).toBe('WebDAV')
   })
 })
