@@ -234,7 +234,6 @@ export const SAMPLE_SETTINGS_TAGS: Tag[] = [
   { id: 'settings-tag-storage', user_id: LOCAL_USER_ID, name: '保存先・分離' },
   { id: 'settings-tag-gitlab', user_id: LOCAL_USER_ID, name: 'GitLab連携' },
   { id: 'settings-tag-s3', user_id: LOCAL_USER_ID, name: 'S3互換' },
-  { id: 'settings-tag-webdav', user_id: LOCAL_USER_ID, name: 'WebDAV' },
   { id: 'settings-tag-public', user_id: LOCAL_USER_ID, name: '公開閲覧' },
   { id: 'settings-tag-backup', user_id: LOCAL_USER_ID, name: 'データ移行' },
   { id: 'settings-tag-theme', user_id: LOCAL_USER_ID, name: 'テーマ' },
@@ -361,30 +360,6 @@ export const SAMPLE_SETTINGS_NOTES: Note[] = [
       tagById('settings-tag-s3', SAMPLE_SETTINGS_TAGS),
       tagById('settings-tag-public', SAMPLE_SETTINGS_TAGS),
     ],
-  },
-  {
-    id: 'settings-webdav-1',
-    user_id: LOCAL_USER_ID,
-    next_note_ids: ['settings-webdav-2'],
-    content:
-      '**WebDAV 1/2：セルフホスト向け設定**\n\n自宅サーバや NAS 向けの個人専用ルート。プロバイダで「WebDAV」を選び、WebDAV URL と任意ルートパス、認証方式（Basic または Bearer）を設定する。',
-    color: 'default',
-    is_pinned: false,
-    created_at: '2026-11-19T11:00:00.000Z',
-    updated_at: '2026-11-25T11:30:00.000Z',
-    tags: [tagById('settings-tag-webdav', SAMPLE_SETTINGS_TAGS)],
-  },
-  {
-    id: 'settings-webdav-2',
-    user_id: LOCAL_USER_ID,
-    next_note_ids: [],
-    content:
-      '**WebDAV 2/2：CORS と認証必須仕様**\n\nWebDAV は公開閲覧モード非対応のため URL と認証情報が必須。サーバ側で MKCOL を含む CORS と ETag 露出を許可し、アプリ専用パスワードの利用を推奨。',
-    color: 'default',
-    is_pinned: false,
-    created_at: '2026-11-19T11:30:00.000Z',
-    updated_at: '2026-11-25T11:40:00.000Z',
-    tags: [tagById('settings-tag-webdav', SAMPLE_SETTINGS_TAGS)],
   },
   {
     id: 'settings-migration',

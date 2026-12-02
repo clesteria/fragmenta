@@ -1255,7 +1255,6 @@ export function App() {
           themePreference={preference}
           onThemeChange={setPreference}
           storageMode={byosConfig.mode}
-          storageProvider={byosConfig.provider}
           storageProviderLabel={providerMeta.label}
           isAuthenticated={isAuthenticated}
           isSyncing={isSyncing}

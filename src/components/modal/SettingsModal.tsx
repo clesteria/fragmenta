@@ -53,13 +53,7 @@ function isByosConfigEqual(a: ByosConfig, b: ByosConfig): boolean {
     a.s3AccessKeyId === b.s3AccessKeyId &&
     a.s3SecretAccessKey === b.s3SecretAccessKey &&
     a.s3ForcePathStyle === b.s3ForcePathStyle &&
-    a.s3PublicUrl === b.s3PublicUrl &&
-    a.webdavUrl === b.webdavUrl &&
-    a.webdavRootPath === b.webdavRootPath &&
-    a.webdavAuthType === b.webdavAuthType &&
-    a.webdavUsername === b.webdavUsername &&
-    a.webdavPassword === b.webdavPassword &&
-    a.webdavToken === b.webdavToken
+    a.s3PublicUrl === b.s3PublicUrl
   )
 }
 
@@ -131,23 +125,9 @@ export function SettingsModal({
   }
 
   const providerMeta = getStorageProviderMeta(draftConfig.provider)
-  const hasPendingWebDavCredentials =
-    (draftConfig.webdavAuthType === 'basic' &&
-      draftConfig.webdavUsername.trim().length > 0 &&
-      draftConfig.webdavPassword.length > 0) ||
-    (draftConfig.webdavAuthType === 'bearer' &&
-      draftConfig.webdavToken.trim().length > 0)
-  const isWebDavValid =
-    draftConfig.webdavUrl.trim().length > 0 && hasPendingWebDavCredentials
 
   const isStorageDirty = !isByosConfigEqual(draftConfig, config)
-  const canSubmitStorage =
-    isStorageDirty &&
-    !(
-      draftConfig.mode === 'remote' &&
-      draftConfig.provider === 'webdav' &&
-      !isWebDavValid
-    )
+  const canSubmitStorage = isStorageDirty
 
   const attemptClose = useCallback(() => {
     if (isImporting) return
@@ -186,10 +166,6 @@ export function SettingsModal({
         allowEmpty: true,
         label: '公開閲覧用 URL',
       })
-      validateByosUrl(draftConfig.webdavUrl, {
-        allowEmpty: true,
-        label: 'WebDAV URL',
-      })
       onSaveByosConfig(draftConfig)
       onClose()
     } catch (err) {
@@ -204,8 +180,6 @@ export function SettingsModal({
     updateDraft({
       s3AccessKeyId: '',
       s3SecretAccessKey: '',
-      webdavPassword: '',
-      webdavToken: '',
     })
     onLogout()
   }

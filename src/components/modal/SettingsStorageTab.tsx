@@ -84,12 +84,11 @@ export function SettingsStorageTab({
             <label className="mb-1.5 block font-medium text-[var(--th-text-muted)]">
               プロバイダ
             </label>
-            <div className="grid grid-cols-3 gap-1.5">
+            <div className="grid grid-cols-2 gap-1.5">
               {(
                 [
                   { id: 'gitlab', label: 'GitLab' },
                   { id: 's3', label: 'S3 互換' },
-                  { id: 'webdav', label: 'WebDAV' },
                 ] as const
               ).map((opt) => (
                 <button
@@ -117,15 +116,8 @@ export function SettingsStorageTab({
               onSaveGitLabAndLogin={onSaveGitLabAndLogin}
               onLogout={onLogout}
             />
-          ) : draftConfig.provider === 's3' ? (
-            <S3StorageFields
-              draftConfig={draftConfig}
-              isSelectedProviderAuthenticated={isSelectedProviderAuthenticated}
-              onUpdateDraft={onUpdateDraft}
-              onLogout={onLogout}
-            />
           ) : (
-            <WebDavStorageFields
+            <S3StorageFields
               draftConfig={draftConfig}
               isSelectedProviderAuthenticated={isSelectedProviderAuthenticated}
               onUpdateDraft={onUpdateDraft}
@@ -422,174 +414,6 @@ function S3StorageFields({
             className="rounded-md border border-[var(--th-danger-border)] px-2.5 py-1 font-medium text-[var(--th-danger-text)] hover:bg-[var(--th-danger-soft)]"
           >
             キーを削除
-          </button>
-        )}
-      </div>
-    </>
-  )
-}
-
-function WebDavStorageFields({
-  draftConfig,
-  isSelectedProviderAuthenticated,
-  onUpdateDraft,
-  onLogout,
-}: {
-  draftConfig: ByosConfig
-  isSelectedProviderAuthenticated: boolean
-  onUpdateDraft: (patch: Partial<ByosConfig>) => void
-  onLogout: () => void
-}) {
-  const hasPendingWebDavCredentials =
-    (draftConfig.webdavAuthType === 'basic' &&
-      draftConfig.webdavUsername.trim().length > 0 &&
-      draftConfig.webdavPassword.length > 0) ||
-    (draftConfig.webdavAuthType === 'bearer' &&
-      draftConfig.webdavToken.trim().length > 0)
-  const isWebDavValid =
-    draftConfig.webdavUrl.trim().length > 0 && hasPendingWebDavCredentials
-
-  return (
-    <>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <div>
-          <label className="mb-1 block font-medium text-[var(--th-text-muted)]">
-            WebDAV URL
-          </label>
-          <input
-            type="url"
-            value={draftConfig.webdavUrl}
-            onChange={(e) => onUpdateDraft({ webdavUrl: e.target.value })}
-            placeholder="https://cloud.example.com/remote.php/dav/files/user"
-            className={INPUT_CLASS}
-          />
-        </div>
-        <div>
-          <label className="mb-1 block font-medium text-[var(--th-text-muted)]">
-            格納ルートパス（任意）
-          </label>
-          <input
-            type="text"
-            value={draftConfig.webdavRootPath}
-            onChange={(e) => onUpdateDraft({ webdavRootPath: e.target.value })}
-            placeholder="fragmenta"
-            className={INPUT_CLASS}
-          />
-        </div>
-      </div>
-
-      <div>
-        <label className="mb-1.5 block font-medium text-[var(--th-text-muted)]">
-          認証方式（必須）
-        </label>
-        <div className="grid grid-cols-2 gap-1.5">
-          {(
-            [
-              { id: 'basic', label: 'Basic 認証' },
-              { id: 'bearer', label: 'Bearer トークン' },
-            ] as const
-          ).map((opt) => (
-            <button
-              key={opt.id}
-              type="button"
-              onClick={() => onUpdateDraft({ webdavAuthType: opt.id })}
-              className={`rounded-lg border px-2 py-1.5 text-center text-[11px] font-medium transition-colors ${
-                draftConfig.webdavAuthType === opt.id
-                  ? 'border-[var(--th-accent)] bg-[var(--th-accent-soft)] text-[var(--th-accent-text)]'
-                  : 'border-[var(--th-border)] bg-[var(--th-surface)] text-[var(--th-text-muted)] hover:bg-black/4'
-              }`}
-            >
-              {opt.label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {draftConfig.webdavAuthType === 'basic' && (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div>
-            <label className="mb-1 block font-medium text-[var(--th-text-muted)]">
-              ユーザー名
-            </label>
-            <input
-              type="text"
-              value={draftConfig.webdavUsername}
-              onChange={(e) =>
-                onUpdateDraft({ webdavUsername: e.target.value })
-              }
-              placeholder="username"
-              className={INPUT_CLASS}
-            />
-          </div>
-          <div>
-            <label className="mb-1 block font-medium text-[var(--th-text-muted)]">
-              アプリパスワード / パスワード
-            </label>
-            <input
-              type="password"
-              value={draftConfig.webdavPassword}
-              onChange={(e) =>
-                onUpdateDraft({ webdavPassword: e.target.value })
-              }
-              placeholder="••••••••"
-              className={INPUT_CLASS}
-            />
-          </div>
-        </div>
-      )}
-
-      {draftConfig.webdavAuthType === 'bearer' && (
-        <div>
-          <label className="mb-1 block font-medium text-[var(--th-text-muted)]">
-            Bearer トークン
-          </label>
-          <input
-            type="password"
-            value={draftConfig.webdavToken}
-            onChange={(e) => onUpdateDraft({ webdavToken: e.target.value })}
-            placeholder="••••••••"
-            className={INPUT_CLASS}
-          />
-        </div>
-      )}
-
-      <div className="rounded-lg border border-[var(--th-warning-border)] bg-[var(--th-warning-soft)] p-2.5 text-[11px] leading-relaxed text-[var(--th-warning-text)]">
-        <p>
-          ※ セルフホスト環境側で CORS（
-          <code>GET, PUT, DELETE, MKCOL, HEAD</code>
-          、ヘッダ{' '}
-          <code>Authorization, Content-Type, If-Match, If-None-Match</code>
-          、公開ヘッダ <code>ETag</code>）の許可が必要。
-        </p>
-        <p className="mt-1">
-          ※
-          認証情報はブラウザ内に保持されるため、主パスワードではなくアプリ専用パスワード等の発行を推奨する。
-        </p>
-      </div>
-
-      {!isWebDavValid && (
-        <p className="text-[11px] font-medium text-[var(--th-danger-text)]">
-          WebDAV URL
-          と選択した認証方式の認証情報の入力が必須です（認証なしの公開閲覧には非対応）。
-        </p>
-      )}
-
-      <div className="flex items-center justify-between border-t border-[var(--th-border)] pt-2.5">
-        <span className="text-[11px] text-[var(--th-text-muted)]">
-          認証状態:{' '}
-          {isSelectedProviderAuthenticated
-            ? '認証設定済み（利用可能）'
-            : hasPendingWebDavCredentials
-              ? '未保存（確定すると利用可能）'
-              : '未設定（認証情報が必須）'}
-        </span>
-        {isSelectedProviderAuthenticated && (
-          <button
-            type="button"
-            onClick={onLogout}
-            className="rounded-md border border-[var(--th-danger-border)] px-2.5 py-1 font-medium text-[var(--th-danger-text)] hover:bg-[var(--th-danger-soft)]"
-          >
-            認証情報を削除
           </button>
         )}
       </div>

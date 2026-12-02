@@ -30,8 +30,8 @@
   - `NoteRepository` インターフェース配下に、ブラウザ完結用の `LocalNoteRepository`（`localStorage`）と、外部ストレージ連携用の `ByosNoteRepository`（`IndexedDB` キャッシュ + リモート同期）を実装し切り替え可能とする。
 - **外部ストレージ連携・認証（`src/byos/`, `src/storage/`）**:
   - **ローカルキャッシュ**: ブラウザ標準の `IndexedDB`（`IndexedDbSnapshotStore`, `IndexedDbImageStore`）にスナップショット・リビジョン識別子・WebP 画像 Blob を保持する。
-  - **プロバイダ抽象化**: `ByosConfig`（`mode: 'local' | 'remote'`, `provider: 'gitlab' | 's3' | 'webdav'`）と `createRemoteStorageProvider` ファクトリ経由で `RemoteStorageProvider` 実装（`GitLabStorageProvider`, `S3StorageProvider` + `s3SigV4`, `WebDavStorageProvider`）を生成する。保存先ルートの `workspaces.json`、各ワークスペース実体 `data/<id>.json`（`WorkspaceDataFile`）、および添付画像 `images/<ws_id>/<image_id>.webp` を扱う。
-  - **認証・認可**: `ByosAuthClient`（`createAuthClient`）経由でプロバイダごとの認証ライフサイクル（GitLab: **OAuth 2.0 PKCE フロー**（`client_secret` 不要）、S3: アクセスキー認証、WebDAV: Basic / Bearer 認証）を扱い、取得した資格情報はブラウザ内にのみ保持する。ローカル保存モードへ戻す際は資格情報をクリアする。
+  - **プロバイダ抽象化**: `ByosConfig`（`mode: 'local' | 'remote'`, `provider: 'gitlab' | 's3'`）と `createRemoteStorageProvider` ファクトリ経由で `RemoteStorageProvider` 実装（`GitLabStorageProvider`, `S3StorageProvider` + `s3SigV4`）を生成する。保存先ルートの `workspaces.json`、各ワークスペース実体 `data/<id>.json`（`WorkspaceDataFile`）、および添付画像 `images/<ws_id>/<image_id>.webp` を扱う。
+  - **認証・認可**: `ByosAuthClient`（`createAuthClient`）経由でプロバイダごとの認証ライフサイクル（GitLab: **OAuth 2.0 PKCE フロー**（`client_secret` 不要）、S3: アクセスキー認証）を扱い、取得した資格情報はブラウザ内にのみ保持する。ローカル保存モードへ戻す際は資格情報をクリアする。
 
 > [!NOTE]
 > BYOS ではないサーバーバックエンド型（Cloudflare Workers / D1 / RDB 等）や将来の外部プロバイダ拡張などの検討事項は `docs/backlog/` 配下で管理する。
@@ -63,10 +63,9 @@
 - **未認証時（閲覧専用モード）**:
   - **GitLab**: 公開リポジトリ API（Public リポジトリ＋`projectId` 指定）からデータを読み取って閲覧のみ許可する。リポジトリが非公開または見つからない場合はプロジェクト可視性を確認し、Private リポジトリ向けのログイン案内メッセージを表示する。
   - **S3 互換**: `s3PublicUrl`（公開アクセス用ベース URL）が設定されている場合のみ、署名なし GET による閲覧専用表示を許可する。
-  - **WebDAV**: 認証情報必須（閲覧専用モードなし）。
   - 新規作成・一括選択・ワークスペース管理・カードメニュー操作や一覧カードクリックによるフォーカスビュー起動を無効化する。
 - **認証済み時（編集可能モード）**:
-  - 各プロバイダの資格情報（GitLab PKCE トークン / S3 アクセスキー / WebDAV Basic・Bearer 資格情報）を保持している場合のみ、作成・編集・削除・同期操作を有効化する。
+  - 各プロバイダの資格情報（GitLab PKCE トークン / S3 アクセスキー）を保持している場合のみ、作成・編集・削除・同期操作を有効化する。
 
 ### ローカル蓄積型トランザクションと競合制御（BYOS モード）
 
@@ -134,7 +133,7 @@ UI コンポーネントから独立した純粋関数群として実装し、�
   - `react-markdown` + `remark-gfm` により生 HTML の解釈を無効化し、`sanitizeMarkdownUrl` でリンク先 URL スキームを `http:` / `https:` / `mailto:` / 相対パスのみに制限している。`dangerouslySetInnerHTML`、`eval`、`innerHTML`、`document.write` 等の危険な DOM 操作は使用しない。
   - `public/theme-init.js` では `localStorage` のテーマ設定値（`'system' | 'light' | 'dark'`）のみを参照し、未設定・不正値時は `'system'` として扱う。
 - **BYOS 通信・認証制御（`src/byos/config.ts`, `src/byos/oauthPkce.ts`, `src/byos/s3SigV4.ts`）**:
-  - `validateByosUrl` により `gitlabUrl` / `s3Endpoint` / `s3PublicUrl` / `webdavUrl` のスキームを原則 `https:` のみに強制し（ローカル開発用途の `localhost` / `127.0.0.1` / `[::1]` に限り `http:` を許可）、設定保存・読込・OAuth PKCE リダイレクト直前・各 API リクエスト発行前に検証する。
+  - `validateByosUrl` により `gitlabUrl` / `s3Endpoint` / `s3PublicUrl` のスキームを原則 `https:` のみに強制し（ローカル開発用途の `localhost` / `127.0.0.1` / `[::1]` に限り `http:` を許可）、設定保存・読込・OAuth PKCE リダイレクト直前・各 API リクエスト発行前に検証する。
   - GitLab 連携は Web Crypto API（`crypto.getRandomValues`, `SHA-256`）を用いた OAuth 2.0 PKCE（`S256`）と `state` 検証を実装し、コールバック処理後に `history.replaceState` で URL から `code` / `state` を除去する。S3 互換ストレージは Web Crypto API による SigV4 署名を使用する。
   - `VITE_*` 環境変数にはビルド時バンドル埋め込みを前提として API シークレット等の機密値を含めない。
 - **インポートデータ検証・DoS 耐性（`src/domain/importData.ts`, `src/domain/image.ts`）**:
@@ -156,8 +155,8 @@ UI コンポーネントから独立した純粋関数群として実装し、�
 
 | カテゴリ                                             | 現状評価                     | 実装状況・設計前提・残存留意点                                                                                                                                                                                                                                                                                  |
 | ---------------------------------------------------- | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **A01: アクセス制御の不備**                          | 良好（外部委譲）             | アクセス制御は外部ストレージ（GitLab / S3 / WebDAV）側に委譲。インポート時のパス・ID 検証および BYOS リクエスト時の `encodeURIComponent` によりパストラバーサルを遮断。GitLab OAuth の `scope: 'api'` は全リポジトリ権限となるため、専用アカウントまたは自己ホスト環境での利用を前提としている。                |
-| **A02: 暗号化の失敗**                                | 制約受容（対策済＋構造制約） | `validateByosUrl` により原則 `https:` を強制し、SigV4・PKCE には Web Crypto API を使用。OAuth トークン・S3 キー・WebDAV 資格情報の `localStorage` 平文保存は静的 SPA の構造的制約として受容しており、XSS 防御と端末・ブラウザプロファイル非共有を前提とする。                                                   |
+| **A01: アクセス制御の不備**                          | 良好（外部委譲）             | アクセス制御は外部ストレージ（GitLab / S3 互換）側に委譲。インポート時のパス・ID 検証および BYOS リクエスト時の `encodeURIComponent` によりパストラバーサルを遮断。GitLab OAuth の `scope: 'api'` は全リポジトリ権限となるため、専用アカウントまたは自己ホスト環境での利用を前提としている。                |
+| **A02: 暗号化の失敗**                                | 制約受容（対策済＋構造制約） | `validateByosUrl` により原則 `https:` を強制し、SigV4・PKCE には Web Crypto API を使用。OAuth トークン・S3 キーの `localStorage` 平文保存は静的 SPA の構造的制約として受容しており、XSS 防御と端末・ブラウザプロファイル非共有を前提とする。                                                   |
 | **A03: インジェクション**                            | 良好（極低リスク残存）       | Markdown サニタイズ、生 HTML 無効化、dangerouslySetInnerHTML 等不使用、PKCE リダイレクト前の URL スキーム検証により XSS・オープンリダイレクトを抑止。ビルド時環境変数 `VITE_FAVICON_URL` を扱う `buildFaviconAttrs` のみスキーム検証未実施（開発者設定値のため影響は極めて低い）。 |
 | **A04: 安全でない設計**                              | 良好（低リスク残存）         | ZIP インポートのサイズ／エントリ数上限と画像 MIME 制限を実装。単体 JSON インポート（`parseImportedWorkspaceJson`）には入力サイズ上限がなく、極端に巨大な JSON 読込時のメモリ消費リスクがわずかに残る。また ZIP 内画像は固定で `image/webp` 扱い（`<img>` 描画のみのためスクリプト実行リスクなし）。             |
 | **A05: セキュリティの設定ミス**                      | 良好（運用前提あり）         | 本番ビルドへ `script-src 'self'` / `style-src 'self'` / `connect-src 'self' https:` 等の厳格な `<meta>` CSP を自動注入（ローカル開発 `http://localhost` 接続は本番 CSP 適用時にはブロックされる安全側の挙動）。クリックジャッキング対策等はホスティング環境側の HTTP レスポンスヘッダ設定が前提となる。         |
@@ -197,7 +196,7 @@ UI コンポーネントから独立した純粋関数群として実装し、�
 - **`NoteDetailModal.tsx`**: ヘッダー右上の操作（削除／保存／閉じる）を他モーダルと統一し、ピン留め・本文下の 7 色パレット・編集専用テキストエリア（200文字超過ペーストインライン通知、モバイル 16px フォント対応）・タグ・枠内の「連結」セクション・既存付箋編集時の作成日時／更新日時表示を備える。
 - **`NoteChainFocusModal.tsx`**: 長押し（閲覧専用時はクリック）時に中央へシングルカラム幅のアクティブ付箋、上下に前後連結付箋を CSS ベースの垂直バス配線＋コンパクトな縦リストで表示（全体スクロール＋初期表示時のメイン付箋中央合わせ、上下アイテムクリックで連続遷移、関連付箋がある場合は画面下部の「関連」バーのクリックで引き出しモーダルをスライド展開し、上部ハンドルバー領域クリックで下スライド閉じ）。中央カードでは本文の部分選択を許可し（長押しトリガー無効）、右上のメニューボタンまたは右クリックから操作メニューを開ける。
 - **`ImageLightboxModal.tsx`**: 添付画像の拡大表示モーダル。タッチ入力（単指）時は上下左右全方向へ指に追従し、一定距離・速度を超えるとスワイプ方向へ送り出して閉じる。
-- **`SettingsModal.tsx`**: 「データ」タブ（完全バックアップ ZIP / ワークスペース JSON エクスポート・JSON / ZIP インポート）、「保存先・外部連携」タブ（ローカル `local` / 外部ストレージ `remote`、プロバイダ選択 `GitLab / S3 互換 / WebDAV`、プロバイダ別設定・認証操作、ローカル→外部移行確認、変更時のみ右上チェックで確定）、「アプリ情報」タブ（アプリ名・権利者表記・`AGPL-3.0` ライセンス・配布元 URL・ビルド情報・サードパーティライセンス表示、閲覧専用）、および「免責」タブの 4 タブ構成。
+- **`SettingsModal.tsx`**: 「データ」タブ（完全バックアップ ZIP / ワークスペース JSON エクスポート・JSON / ZIP インポート）、「保存先・外部連携」タブ（ローカル `local` / 外部ストレージ `remote`、プロバイダ選択 `GitLab / S3 互換`、プロバイダ別設定・認証操作、ローカル→外部移行確認、変更時のみ右上チェックで確定）、「アプリ情報」タブ（アプリ名・権利者表記・`AGPL-3.0` ライセンス・配布元 URL・ビルド情報・サードパーティライセンス表示、閲覧専用）、および「免責」タブの 4 タブ構成。
 - **`WorkspaceModal.tsx` / `WorkspaceEditModal.tsx`**: 管理モーダル（一覧・切替・削除確認・`workspaces.json` コンフリクト解決）と作成・編集モーダル（名前/ID/アイコン編集・確定）を分離。
 - **`DeckModal.tsx`**: デッキの作成・名称変更・条件（キーワード・タグ・未分類・画像・カラー・他デッキ参照）編集・削除用モーダル。循環参照になる他デッキは選択不可（disabled）として保護。
 - **`ShortcutHelpModal.tsx`**: `?` キーで開く軽量ヘルプモーダル。閉じるボタンは設けず、任意のキー入力またはクリックで閉じる。
@@ -218,7 +217,7 @@ UI コンポーネントから独立した純粋関数群として実装し、�
 public/
 └── theme-init.js    # 初期描画時のテーマ適用スクリプト（FOUC 防止・CSP 'self' 対応）
 src/
-├── byos/            # BYOS設定管理, プロバイダファクトリ, 認証クライアント, OAuth PKCE, GitLab/S3(SigV4)/WebDAV Provider, ローカル→外部移行
+├── byos/            # BYOS設定管理, プロバイダファクトリ, 認証クライアント, OAuth PKCE, GitLab/S3(SigV4) Provider, ローカル→外部移行
 ├── components/
 │   ├── layout/      # サイドバー, ワークスペース選択, 上部アクションバー, パンくずバー, 一括操作バー, タグ整理バー, Undo/通知トースト
 │   ├── masonry/     # メイソンリーグリッド, 付箋カード

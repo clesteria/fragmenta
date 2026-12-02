@@ -17,7 +17,7 @@ import {
   Sun,
   X,
 } from 'lucide-react'
-import type { RemoteProviderType, StorageMode } from '../../byos'
+import type { StorageMode } from '../../byos'
 import { useDismissableLayer } from '../../hooks/useDismissableLayer'
 import type { PersistentNotification } from '../../hooks/notificationUtils'
 import type { ThemePreference } from '../../hooks/useTheme'
@@ -58,7 +58,6 @@ interface TopActionBarProps {
   themePreference?: ThemePreference
   onThemeChange?: (preference: ThemePreference) => void
   storageMode?: StorageMode
-  storageProvider?: RemoteProviderType
   storageProviderLabel?: string
   isAuthenticated?: boolean
   isSyncing?: boolean
@@ -85,7 +84,6 @@ export function TopActionBar({
   themePreference = 'system',
   onThemeChange,
   storageMode = 'local',
-  storageProvider = 'gitlab',
   storageProviderLabel = '外部ストレージ',
   isAuthenticated = false,
   isSyncing = false,
@@ -113,9 +111,7 @@ export function TopActionBar({
       ? 'このブラウザに保存'
       : isAuthenticated
         ? `${storageProviderLabel}連携（編集可能）`
-        : storageProvider === 'webdav'
-          ? `${storageProviderLabel}連携（認証未設定）`
-          : `${storageProviderLabel}連携（閲覧専用）`
+        : `${storageProviderLabel}連携（閲覧専用）`
 
   useEffect(() => {
     if (notifications.length === 0) {
