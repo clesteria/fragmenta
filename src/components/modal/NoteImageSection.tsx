@@ -112,7 +112,10 @@ export function NoteImageSection({
           </div>
         </div>
       ) : (
-        <div
+        <button
+          type="button"
+          disabled={isProcessingImage || isSaving}
+          onClick={() => fileInputRef.current?.click()}
           onDragOver={(e) => {
             e.preventDefault()
             setIsDraggingImage(true)
@@ -126,27 +129,22 @@ export function NoteImageSection({
               void onAttachFile(file)
             }
           }}
-          className={`flex flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed px-4 py-4 text-center transition-colors ${
+          className={`group flex w-full cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed px-4 py-4 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--th-accent)] disabled:cursor-not-allowed disabled:opacity-50 ${
             isDraggingImage
               ? 'border-[var(--th-accent)] bg-[var(--th-accent)]/8'
-              : 'border-[var(--th-border-strong)] bg-[var(--th-surface)]/50'
+              : 'border-[var(--th-border-strong)] bg-[var(--th-surface)]/50 hover:border-[var(--th-accent)]/60 hover:bg-[var(--th-surface)]/80'
           }`}
         >
-          <button
-            type="button"
-            disabled={isProcessingImage || isSaving}
-            onClick={() => fileInputRef.current?.click()}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--th-border)] bg-[var(--th-surface)] px-3 py-1.5 text-xs font-medium text-[var(--th-text)] shadow-2xs hover:bg-black/5 disabled:opacity-50"
-          >
+          <span className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--th-border)] bg-[var(--th-surface)] px-3 py-1.5 text-xs font-medium text-[var(--th-text)] shadow-2xs transition-colors group-hover:bg-black/5">
             <ImagePlus className="h-3.5 w-3.5" aria-hidden="true" />
             <span>
               {isProcessingImage ? '画像を最適化中...' : '画像を選択'}
             </span>
-          </button>
-          <p className="text-[11px] text-[var(--th-text-muted)]">
+          </span>
+          <span className="block text-[11px] text-[var(--th-text-muted)]">
             ドラッグ＆ドロップ、またはペースト（JPEG / PNG / WebP / GIF）
-          </p>
-        </div>
+          </span>
+        </button>
       )}
     </div>
   )
