@@ -1020,12 +1020,18 @@ export function App() {
     canClearFilters: selectedNoteIds.length === 0 && hasBreadcrumbFilters,
     canSelectAll: !isManagingTags && visibleNoteIds.length > 0,
     canEditSelected: !isManagingTags && singleSelectedNote !== null,
+    canFocusSelected: !isManagingTags && singleSelectedNote !== null,
     enabled: !isShortcutHelpOpen,
     handlers: {
       onCreateNote: () => setModalState({ mode: 'create' }),
       onEditSelectedNote: () => {
         if (singleSelectedNote) {
           setModalState({ mode: 'edit', noteId: singleSelectedNote.id })
+        }
+      },
+      onFocusSelectedNote: () => {
+        if (singleSelectedNote) {
+          setModalState({ mode: 'focus', noteId: singleSelectedNote.id })
         }
       },
       onSelectAllNotes: () => setSelectedNoteIds(visibleNoteIds),
