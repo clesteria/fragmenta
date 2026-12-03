@@ -76,7 +76,7 @@ export const SAMPLE_NOTES: Note[] = [
     user_id: LOCAL_USER_ID,
     next_note_ids: [],
     content:
-      '**パンくずバーでの条件解除**\n\n適用中の含む・除外条件は上部のパンくずバーにチップとして並び、各チップをクリックして個別に解除できる（`Shift + Escape` で全解除）。上部の検索欄と併用して本文の絞り込みも可能。',
+      '**パンくずバーでの条件解除**\n\n適用中の含む・除外条件は上部のパンくずバーにチップとして並び、各チップをクリックして個別に解除できる（`x` で全解除）。上部の検索欄と併用して本文の絞り込みも可能。',
     color: 'amber',
     is_pinned: false,
     created_at: '2026-11-11T11:00:00.000Z',
@@ -217,7 +217,7 @@ export const SAMPLE_NOTES: Note[] = [
     user_id: LOCAL_USER_ID,
     next_note_ids: [],
     content:
-      '**ショートカット（確定・キャンセル）**\n\nモーダルや検索入力では次のキーが使える。\n- `Cmd/Ctrl + A`: 一覧表示中の付箋をすべて選択\n- `Cmd/Ctrl + Enter`: フォームモーダルの作成・保存を確定\n- `Escape`: モーダル・メニュー・選択をキャンセル、または検索入力をクリア\n- `Shift + Escape`: 絞り込みをすべて解除',
+      '**ショートカット（確定・キャンセル）**\n\nモーダルや検索入力では次のキーが使える。\n- `Cmd/Ctrl + A`: 一覧表示中の付箋をすべて選択\n- `Cmd/Ctrl + Enter`: フォームモーダルの作成・保存を確定\n- `Escape`: モーダル・メニュー・選択をキャンセル、または検索入力をクリア\n- `x`: 絞り込みをすべて解除',
     color: 'green',
     is_pinned: false,
     created_at: '2026-11-16T22:10:00.000Z',
