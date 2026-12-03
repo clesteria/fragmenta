@@ -9,26 +9,18 @@ export interface DisclaimerSection {
  */
 export const DISCLAIMER_SECTIONS: readonly DisclaimerSection[] = [
   {
-    id: 'external-storage',
-    title: '外部ストレージの稼働・規約に関する免責',
-    paragraphs: [
-      '連携先の外部ストレージ（GitLab / S3 互換ストレージ等）の稼働状況、通信障害、仕様変更、利用制限またはサービス終了について、本アプリは保証しない。',
-      '各外部サービスの利用規約・API レート制限・料金体系への適合確認は、利用者自身の責任で行うこと。',
-    ],
-  },
-  {
-    id: 'credentials-and-visibility',
-    title: '認証情報と公開範囲の管理責任',
-    paragraphs: [
-      'OAuth アプリケーション設定、アクセストークン、S3 認証キーなどの管理・保護は、利用者およびセルフホスト運用者の責任で行うこと。',
-      '連携先リポジトリやバケットの公開範囲設定、ならびに公開用 URL（VITE_S3_PUBLIC_URL 等）の設定誤りに起因する情報漏えいや不正アクセスについて、開発者は責任を負わない。',
-    ],
-  },
-  {
     id: 'data-and-as-is',
     title: '無保証（AS IS）',
     paragraphs: [
       '本アプリは同梱の LICENSE に基づき現状有姿（AS IS）で提供され、特定目的への適合性を含め、明示・黙示を問わず一切の保証を行わない。',
+    ],
+  },
+  {
+    id: 'usage-responsibility',
+    title: 'データの保全と利用者の責任',
+    paragraphs: [
+      '保存データのバックアップ、利用環境の管理、および外部ストレージ連携を使用する場合のサービス選定・利用規約遵守・認証情報や公開設定の管理は、利用者および運用者自身の責任で行うこと。',
+      'データの消失・破損、設定誤りに伴う情報漏えい、連携先サービスの障害・仕様変更・終了等に起因する損害について、開発者は責任を負わない。',
     ],
   },
 ] as const

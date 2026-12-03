@@ -1,5 +1,5 @@
 import { useCallback, useState, type FormEvent } from 'react'
-import { Check, KeyRound, X } from 'lucide-react'
+import { AlertTriangle, Check, Info, KeyRound, X } from 'lucide-react'
 import {
   getRedirectUri,
   getStorageProviderMeta,
@@ -62,6 +62,7 @@ export function StorageSettingsModal({
 }: StorageSettingsModalProps) {
   const [draftConfig, setDraftConfig] = useState<ByosConfig>(config)
   const [isConfirmingDiscard, setIsConfirmingDiscard] = useState(false)
+  const [isS3NoticeOpen, setIsS3NoticeOpen] = useState(false)
   const [storageError, setStorageError] = useState<string | null>(null)
 
   const updateDraft = useCallback((patch: Partial<ByosConfig>) => {
@@ -205,15 +206,9 @@ export function StorageSettingsModal({
             )}
 
             {draftConfig.mode === 'local' ? (
-              <div className="rounded-xl border border-[var(--th-border)] bg-[var(--th-bg)] p-3.5">
-                <ul className="list-disc space-y-1.5 pl-4 text-[11px] leading-relaxed text-[var(--th-text-muted)]">
-                  {STORAGE_LOCAL_NOTICES.map((notice, index) => (
-                    <li key={index}>{notice}</li>
-                  ))}
-                </ul>
-              </div>
+              <StorageNoticeBox notices={STORAGE_LOCAL_NOTICES} />
             ) : (
-              <div className="space-y-3 rounded-xl border border-[var(--th-border)] bg-[var(--th-subbar)] p-3.5">
+              <div className="space-y-3">
                 {draftConfig.provider === 'gitlab' ? (
                   <GitLabStorageFields
                     draftConfig={draftConfig}
@@ -232,20 +227,21 @@ export function StorageSettingsModal({
                       isSelectedProviderAuthenticated
                     }
                     onUpdateDraft={updateDraft}
+                    onOpenS3Notice={() => setIsS3NoticeOpen(true)}
                     onLogout={handleLogoutClick}
                   />
                 )}
 
-                <ul className="list-disc space-y-1.5 border-t border-[var(--th-border)] pt-3 pl-4 text-[11px] leading-relaxed text-[var(--th-text-muted)]">
-                  {STORAGE_REMOTE_NOTICES.map((notice, index) => (
-                    <li key={index}>{notice}</li>
-                  ))}
-                </ul>
+                <StorageNoticeBox notices={STORAGE_REMOTE_NOTICES} />
               </div>
             )}
           </form>
         </div>
       </div>
+
+      {isS3NoticeOpen && (
+        <S3NoticeModal onClose={() => setIsS3NoticeOpen(false)} />
+      )}
 
       {isConfirmingDiscard && (
         <ConfirmDialog
@@ -260,6 +256,77 @@ export function StorageSettingsModal({
           onCancel={() => setIsConfirmingDiscard(false)}
         />
       )}
+    </ModalOverlay>
+  )
+}
+
+function StorageNoticeBox({ notices }: { notices: readonly string[] }) {
+  return (
+    <div className="rounded-xl border border-[var(--th-accent)]/35 bg-[var(--th-accent-soft)] p-3.5">
+      <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold text-[var(--th-accent-text)]">
+        <Info className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+        <span>保存に関するご注意</span>
+      </div>
+      <ul className="list-disc space-y-1.5 pl-4 text-[11px] leading-relaxed text-[var(--th-text)]">
+        {notices.map((notice, index) => (
+          <li key={index}>{notice}</li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+function S3NoticeModal({ onClose }: { onClose: () => void }) {
+  useModalEscape({ onEscape: onClose })
+
+  return (
+    <ModalOverlay zIndexClassName="z-[60]" onClose={onClose}>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="S3 互換ストレージ設定の注意点"
+        className="flex max-h-[90dvh] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-[var(--th-border)] bg-[var(--th-surface)] shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between border-b border-[var(--th-border)] px-5 py-3.5">
+          <div className="flex items-center gap-2">
+            <AlertTriangle
+              className="h-4 w-4 text-[var(--th-warning)]"
+              aria-hidden="true"
+            />
+            <h3 className="text-sm font-bold text-[var(--th-text)]">
+              CORS・権限設定の注意点
+            </h3>
+          </div>
+          <IconButton
+            onClick={onClose}
+            label="閉じる"
+            icon={<X className="h-4.5 w-4.5" aria-hidden="true" />}
+          />
+        </div>
+
+        <div className="overflow-y-auto p-5 text-xs">
+          <div className="space-y-2.5 rounded-xl border border-[var(--th-warning-border)] bg-[var(--th-warning-soft)] p-3.5 text-[11px] leading-relaxed text-[var(--th-warning-text)]">
+            <p>
+              ※ バケット側で CORS（<code>GET, PUT, DELETE, HEAD</code>、ヘッダ{' '}
+              <code>
+                Authorization, Content-Type, If-Match, If-None-Match, x-amz-*
+              </code>
+              、公開ヘッダ <code>ETag</code>）の設定が必要。
+            </p>
+            <p>
+              ※
+              キーはブラウザ内に保持されるため、対象バケット／プレフィックスのみに絞った最小権限ポリシーの発行を推奨する。
+            </p>
+            <p>
+              ※ 公開閲覧（Public
+              Read）を使う場合は専用バケット／プレフィックス限定とし、
+              <code>s3:ListBucket</code>{' '}
+              は許可しないこと（転送料課金にも留意）。
+            </p>
+          </div>
+        </div>
+      </div>
     </ModalOverlay>
   )
 }
@@ -388,11 +455,13 @@ function S3StorageFields({
   draftConfig,
   isSelectedProviderAuthenticated,
   onUpdateDraft,
+  onOpenS3Notice,
   onLogout,
 }: {
   draftConfig: ByosConfig
   isSelectedProviderAuthenticated: boolean
   onUpdateDraft: (patch: Partial<ByosConfig>) => void
+  onOpenS3Notice: () => void
   onLogout: () => void
 }) {
   const hasPendingS3Keys =
@@ -513,23 +582,15 @@ function S3StorageFields({
         </div>
       </div>
 
-      <div className="rounded-lg border border-[var(--th-warning-border)] bg-[var(--th-warning-soft)] p-2.5 text-[11px] leading-relaxed text-[var(--th-warning-text)]">
-        <p>
-          ※ バケット側で CORS（<code>GET, PUT, DELETE, HEAD</code>、ヘッダ{' '}
-          <code>
-            Authorization, Content-Type, If-Match, If-None-Match, x-amz-*
-          </code>
-          、公開ヘッダ <code>ETag</code>）の設定が必要。
-        </p>
-        <p className="mt-1">
-          ※
-          キーはブラウザ内に保持されるため、対象バケット／プレフィックスのみに絞った最小権限ポリシーの発行を推奨する。
-        </p>
-        <p className="mt-1">
-          ※ 公開閲覧（Public
-          Read）を使う場合は専用バケット／プレフィックス限定とし、
-          <code>s3:ListBucket</code> は許可しないこと（転送料課金にも留意）。
-        </p>
+      <div className="flex items-center justify-between">
+        <button
+          type="button"
+          onClick={onOpenS3Notice}
+          className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[var(--th-warning-text)] hover:underline"
+        >
+          <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <span>CORS・権限設定の注意点を確認する</span>
+        </button>
       </div>
 
       <div className="flex items-center justify-between border-t border-[var(--th-border)] pt-2.5">

@@ -6,11 +6,10 @@ import {
 } from './disclaimer'
 
 describe('disclaimer constants', () => {
-  it('必要な免責事項3セクションが重複ない ID と本文付きで定義されている', () => {
+  it('必要な免責事項セクションが重複ない ID と本文付きで定義されている', () => {
     expect(DISCLAIMER_SECTIONS.map((s) => s.id)).toEqual([
-      'external-storage',
-      'credentials-and-visibility',
       'data-and-as-is',
+      'usage-responsibility',
     ])
 
     for (const section of DISCLAIMER_SECTIONS) {
