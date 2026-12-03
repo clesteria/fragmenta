@@ -3,6 +3,7 @@ import { ArrowUpDown, Check, ChevronDown, ChevronRight, Pin } from 'lucide-react
 import { prefersReducedMotion, useDismissableLayer } from '../../hooks'
 import type { LayoutMode, Note, NoteChain, NoteSortBy } from '../../types'
 import { MENU_SURFACE_CLASS } from '../ui/ContextMenu'
+import { distributeChainsToColumns } from './masonryLayout'
 import { NoteChainUnit } from './NoteChainUnit'
 
 interface MasonryGridProps {
@@ -137,6 +138,8 @@ export function MasonryGrid({
 }: MasonryGridProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const itemRefs = useRef<Map<string, HTMLDivElement>>(new Map())
+  const elToIdRef = useRef<WeakMap<Element, string>>(new WeakMap())
+  const itemResizeObserverRef = useRef<ResizeObserver | null>(null)
   const prevRectsRef = useRef<Map<string, DOMRect>>(new Map())
   const hasRenderedOnceRef = useRef(false)
   const initialColumns =
@@ -144,6 +147,11 @@ export function MasonryGrid({
   const initialColumnsRef = useRef(initialColumns)
   const isColumnConfirmedRef = useRef(false)
   const [responsiveColumns, setResponsiveColumns] = useState(initialColumns)
+  const [itemHeights, setItemHeights] = useState<Map<string, number>>(
+    () => new Map(),
+  )
+  const itemHeightsRef = useRef(itemHeights)
+  itemHeightsRef.current = itemHeights
   const [isPinnedCollapsed, setIsPinnedCollapsed] = useState(false)
   const [isNormalCollapsed, setIsNormalCollapsed] = useState(false)
 
@@ -151,6 +159,14 @@ export function MasonryGrid({
   const allChains = useMemo(
     () => [...pinnedChains, ...normalChains],
     [pinnedChains, normalChains],
+  )
+  const pinnedColumns = useMemo(
+    () => distributeChainsToColumns(pinnedChains, columnCount, itemHeights),
+    [pinnedChains, columnCount, itemHeights],
+  )
+  const normalColumns = useMemo(
+    () => distributeChainsToColumns(normalChains, columnCount, itemHeights),
+    [normalChains, columnCount, itemHeights],
   )
 
   useLayoutEffect(() => {
@@ -176,6 +192,63 @@ export function MasonryGrid({
     observer.observe(el)
     return () => observer.disconnect()
   }, [])
+
+  // 画像読み込みや列幅変化に伴うカード高さの変更を監視し、列配置を再計算する
+  useLayoutEffect(() => {
+    const observer = new ResizeObserver((entries) => {
+      let changed = false
+      const next = new Map(itemHeightsRef.current)
+
+      for (const entry of entries) {
+        const id = elToIdRef.current.get(entry.target)
+        if (!id) continue
+        const nextHeight =
+          entry.borderBoxSize?.[0]?.blockSize ?? entry.contentRect.height
+        if (nextHeight <= 0) continue
+        const prevHeight = next.get(id)
+        if (prevHeight === undefined || Math.abs(prevHeight - nextHeight) >= 1) {
+          next.set(id, nextHeight)
+          changed = true
+        }
+      }
+
+      if (changed) {
+        setItemHeights(next)
+      }
+    })
+
+    itemResizeObserverRef.current = observer
+    for (const el of itemRefs.current.values()) {
+      observer.observe(el)
+    }
+
+    return () => {
+      observer.disconnect()
+      itemResizeObserverRef.current = null
+    }
+  }, [])
+
+  // 描画後に全アイテムの実測高さを一括読み取りし、初回や新規表示時の概算配置を補正する
+  useLayoutEffect(() => {
+    if (columnCount <= 1) return
+
+    let changed = false
+    const next = new Map(itemHeightsRef.current)
+
+    for (const [id, el] of itemRefs.current.entries()) {
+      const nextHeight = el.getBoundingClientRect().height
+      if (nextHeight <= 0) continue
+      const prevHeight = next.get(id)
+      if (prevHeight === undefined || Math.abs(prevHeight - nextHeight) >= 1) {
+        next.set(id, nextHeight)
+        changed = true
+      }
+    }
+
+    if (changed) {
+      setItemHeights(next)
+    }
+  }, [allChains, columnCount, layoutMode, isPinnedCollapsed, isNormalCollapsed])
 
   // 絞り込みや列数変更時の位置移動・出現をささやかにアニメーションする（FLIP）
   useLayoutEffect(() => {
@@ -227,11 +300,18 @@ export function MasonryGrid({
 
     prevRectsRef.current = nextRects
     hasRenderedOnceRef.current = true
-  }, [allChains, columnCount, layoutMode, isPinnedCollapsed, isNormalCollapsed])
+  }, [pinnedColumns, normalColumns, layoutMode, isPinnedCollapsed, isNormalCollapsed])
 
   const setItemRef = (id: string) => (el: HTMLDivElement | null) => {
+    const prevEl = itemRefs.current.get(id)
+    if (prevEl && prevEl !== el) {
+      itemResizeObserverRef.current?.unobserve(prevEl)
+      elToIdRef.current.delete(prevEl)
+    }
     if (el) {
       itemRefs.current.set(id, el)
+      elToIdRef.current.set(el, id)
+      itemResizeObserverRef.current?.observe(el)
     } else {
       itemRefs.current.delete(id)
     }
@@ -247,13 +327,7 @@ export function MasonryGrid({
     )
   }
 
-  const renderChainGrid = (chains: NoteChain[]) => {
-    // 左から右への視覚的順序を維持するため、列数に応じてラウンドロビンで振り分ける
-    const columns: NoteChain[][] = Array.from({ length: columnCount }, () => [])
-    chains.forEach((chain, idx) => {
-      columns[idx % columnCount].push(chain)
-    })
-
+  const renderChainGrid = (columns: NoteChain[][]) => {
     return (
       <div
         className={`grid gap-3 md:gap-4 ${
@@ -361,7 +435,7 @@ export function MasonryGrid({
             )}
           </div>
 
-          {!isPinnedCollapsed && renderChainGrid(pinnedChains)}
+          {!isPinnedCollapsed && renderChainGrid(pinnedColumns)}
         </section>
       )}
 
@@ -406,7 +480,7 @@ export function MasonryGrid({
             )}
           </div>
 
-          {(!hasPinned || !isNormalCollapsed) && renderChainGrid(normalChains)}
+          {(!hasPinned || !isNormalCollapsed) && renderChainGrid(normalColumns)}
         </section>
       )}
     </div>
