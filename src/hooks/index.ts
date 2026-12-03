@@ -16,6 +16,10 @@ export {
   type UseContextMenuOptions,
 } from './useContextMenu'
 export {
+  useDataTransfer,
+  type UseDataTransferOptions,
+} from './useDataTransfer'
+export {
   hasOpenDismissableLayer,
   useDismissableLayer,
   type UseDismissableLayerOptions,

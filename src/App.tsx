@@ -8,7 +8,6 @@ import {
   useState,
 } from 'react'
 import { SquarePen } from 'lucide-react'
-import { createRemoteStorageProvider, getByosSnapshotKey } from './byos'
 import { BulkActionBar } from './components/layout/BulkActionBar'
 import { FilterBreadcrumbBar } from './components/layout/FilterBreadcrumbBar'
 import {
@@ -87,21 +86,16 @@ const ShortcutHelpModal = lazy(() =>
   })),
 )
 import {
-  buildWorkspaceJsonExport,
   collectLinkedNoteIds,
-  createRepositoryZipBlob,
-  parseImportedRepositoryZip,
-  parseImportedWorkspaceJson,
   resolveReadOnlySortBy,
   sortChainsBy,
-  toExportedNotes,
-  type ImportedData,
 } from './domain'
 import {
   hasOpenDismissableLayer,
   resolveSortScopeKey,
   useByosAuth,
   useByosSync,
+  useDataTransfer,
   useGlobalShortcuts,
   useNoteRepository,
   useNotes,
@@ -112,29 +106,9 @@ import {
   useWorkspaces,
 } from './hooks'
 import { defaultModalStack } from './hooks/modalStack'
-import {
-  ByosNoteRepository,
-  LocalNoteRepository,
-  getLocalWorkspaceStorageKeys,
-} from './repositories'
 import { IndexedDbImageStore } from './storage/imageStore'
 import { IndexedDbSnapshotStore } from './storage/snapshotStore'
 import type { Note, Tag } from './types'
-
-function triggerDownload(blob: Blob, filename: string): void {
-  const url = URL.createObjectURL(blob)
-  const link = document.createElement('a')
-  link.href = url
-  link.download = filename
-  document.body.appendChild(link)
-  link.click()
-  document.body.removeChild(link)
-  URL.revokeObjectURL(url)
-}
-
-function getDateStamp(): string {
-  return new Date().toISOString().slice(0, 10).replace(/-/g, '')
-}
 
 type ModalState =
   | { mode: 'create'; parentNote?: Note }
@@ -148,9 +122,6 @@ export function App() {
   const [isStorageSettingsOpen, setIsStorageSettingsOpen] = useState(false)
   const [isAboutModalOpen, setIsAboutModalOpen] = useState(false)
   const [isDisclaimerModalOpen, setIsDisclaimerModalOpen] = useState(false)
-  const [pendingImport, setPendingImport] = useState<ImportedData | null>(null)
-  const [isImporting, setIsImporting] = useState(false)
-  const [importError, setImportError] = useState<string | null>(null)
   const [modalState, setModalState] = useState<ModalState>(null)
   const {
     toasts,
@@ -353,6 +324,40 @@ export function App() {
   const [isShortcutHelpOpen, setIsShortcutHelpOpen] = useState(false)
   const topActionBarRef = useRef<TopActionBarHandle>(null)
 
+  const handleImportCompleted = useCallback(() => {
+    setModalState(null)
+    setSelectedNoteIds([])
+  }, [])
+
+  const {
+    pendingImport,
+    isImporting,
+    importError,
+    handleExportWorkspaceJson,
+    handleExportRepositoryZip,
+    handleSelectImportFile,
+    handleConfirmImport,
+    cancelPendingImport,
+    clearImportError,
+  } = useDataTransfer({
+    workspaces,
+    activeWorkspace,
+    activeWorkspaceId,
+    notes,
+    tagConfigs,
+    decks,
+    getImageBlob,
+    byosConfig,
+    snapshotStore,
+    imageStore,
+    getValidToken,
+    selectWorkspace,
+    switchToLocalMode,
+    reloadWorkspaces,
+    reload,
+    onImportCompleted: handleImportCompleted,
+  })
+
   const prevWorkspaceIdRef = useRef(activeWorkspaceId)
   useEffect(() => {
     if (prevWorkspaceIdRef.current !== activeWorkspaceId) {
@@ -515,221 +520,6 @@ export function App() {
     isNotificationDismissed,
     resetDismissedNotification,
   })
-
-  const handleExportWorkspaceJson = async () => {
-    const json = await buildWorkspaceJsonExport({
-      workspace: activeWorkspace,
-      notes,
-      tagConfigs,
-      decks,
-      getImageBlob,
-    })
-    const blob = new Blob([json], { type: 'application/json;charset=utf-8' })
-    triggerDownload(
-      blob,
-      `fragmenta-${activeWorkspace.id}-${getDateStamp()}.json`,
-    )
-  }
-
-  const handleExportRepositoryZip = async () => {
-    const createRepoForWorkspace = (ws: (typeof workspaces)[number]) =>
-      byosConfig.mode === 'remote'
-        ? new ByosNoteRepository({
-            snapshotKey: getByosSnapshotKey(byosConfig, ws.syncFilePath),
-            snapshotStore,
-            remoteProvider: createRemoteStorageProvider(byosConfig),
-            getToken: getValidToken,
-            filePath: ws.syncFilePath,
-            workspaceId: ws.id,
-            imageStore,
-          })
-        : new LocalNoteRepository(ws.id, imageStore)
-
-    const blob = await createRepositoryZipBlob({
-      workspaces,
-      loadWorkspaceData: async (ws) => {
-        if (ws.id === activeWorkspaceId) {
-          return {
-            notes: toExportedNotes(notes),
-            tagConfigs,
-            decks,
-          }
-        }
-        const repo = createRepoForWorkspace(ws)
-        const [wsNotes, wsTagConfigs, wsDecks] = await Promise.all([
-          repo.getAllNotes(),
-          repo.getTagConfigs(),
-          repo.getDecks(),
-        ])
-        return {
-          notes: toExportedNotes(wsNotes),
-          tagConfigs: wsTagConfigs,
-          decks: wsDecks,
-        }
-      },
-      loadImageBlob: async (wsId, imageId) => {
-        if (wsId === activeWorkspaceId) {
-          return getImageBlob(imageId)
-        }
-        const ws = workspaces.find((w) => w.id === wsId)
-        if (!ws) return null
-        return createRepoForWorkspace(ws).getImageBlob(imageId)
-      },
-    })
-    triggerDownload(blob, `fragmenta-backup-${getDateStamp()}.zip`)
-  }
-
-  const handleSelectImportFile = async (file: File) => {
-    setImportError(null)
-    try {
-      const lowerName = file.name.toLowerCase()
-      if (lowerName.endsWith('.zip')) {
-        const buffer = await file.arrayBuffer()
-        const parsed = await parseImportedRepositoryZip(buffer)
-        setPendingImport(parsed)
-      } else {
-        const text = await file.text()
-        const parsed = parseImportedWorkspaceJson(text)
-        setPendingImport(parsed)
-      }
-    } catch (err) {
-      setImportError(
-        err instanceof Error
-          ? err.message
-          : 'インポートファイルの読み込みに失敗しました',
-      )
-    }
-  }
-
-  const handleConfirmImport = async (target: 'local' | 'remote') => {
-    if (!pendingImport || isImporting) return
-    setIsImporting(true)
-    setImportError(null)
-    try {
-      await handleImportData(pendingImport, target)
-      setPendingImport(null)
-    } catch (err) {
-      setImportError(
-        err instanceof Error ? err.message : 'データのインポートに失敗しました',
-      )
-      setPendingImport(null)
-    } finally {
-      setIsImporting(false)
-    }
-  }
-
-  const handleImportData = async (
-    data: ImportedData,
-    target: 'local' | 'remote' = 'local',
-  ) => {
-    if (target === 'remote') {
-      const token = await getValidToken()
-      if (!token) {
-        throw new Error('外部データストアへの反映には認証が必要です')
-      }
-      const provider = createRemoteStorageProvider(byosConfig)
-      const { pushWorkspaceBundlesToRemote } =
-        await import('./byos/remoteMigration')
-      const bundles =
-        data.kind === 'workspace' ? [data.workspace] : data.workspaces
-      const { activeWorkspaceId: nextActiveId } =
-        await pushWorkspaceBundlesToRemote({
-          provider,
-          token,
-          config: byosConfig,
-          snapshotStore,
-          imageStore,
-          bundles,
-          mode: data.kind === 'workspace' ? 'upsert_single' : 'replace_all',
-        })
-      selectWorkspace(
-        data.kind === 'workspace' ? data.workspace.meta.id : nextActiveId,
-      )
-      setModalState(null)
-      setSelectedNoteIds([])
-      await reloadWorkspaces()
-      await reload()
-      return
-    }
-
-    const LOCAL_WORKSPACES_KEY = 'fragmenta_workspaces_v1'
-    const LOCAL_ACTIVE_WORKSPACE_KEY = 'fragmenta_active_workspace_v1'
-    const wasByos = byosConfig.mode === 'remote'
-
-    if (wasByos) {
-      switchToLocalMode()
-    }
-
-    if (data.kind === 'workspace') {
-      let existingList: typeof workspaces = []
-      try {
-        const raw = localStorage.getItem(LOCAL_WORKSPACES_KEY)
-        const parsed: unknown = raw ? JSON.parse(raw) : null
-        if (Array.isArray(parsed)) {
-          existingList = parsed as typeof workspaces
-        }
-      } catch {
-        existingList = []
-      }
-
-      const exists = existingList.some((w) => w.id === data.workspace.meta.id)
-      const nextList = exists
-        ? existingList.map((w) =>
-            w.id === data.workspace.meta.id ? data.workspace.meta : w,
-          )
-        : [...existingList, data.workspace.meta]
-
-      localStorage.setItem(LOCAL_WORKSPACES_KEY, JSON.stringify(nextList))
-      localStorage.setItem(LOCAL_ACTIVE_WORKSPACE_KEY, data.workspace.meta.id)
-
-      const repo = new LocalNoteRepository(data.workspace.meta.id, imageStore)
-      await repo.restoreSnapshot({
-        notes: data.workspace.notes,
-        tagConfigs: data.workspace.tagConfigs,
-        decks: data.workspace.decks ?? [],
-        images: data.workspace.images,
-      })
-    } else {
-      try {
-        const raw = localStorage.getItem(LOCAL_WORKSPACES_KEY)
-        const oldList: unknown = raw ? JSON.parse(raw) : null
-        if (Array.isArray(oldList)) {
-          for (const ws of oldList as Array<{ id?: string }>) {
-            if (!ws?.id) continue
-            const keys = getLocalWorkspaceStorageKeys(ws.id)
-            localStorage.removeItem(keys.notesKey)
-            localStorage.removeItem(keys.tagsKey)
-            localStorage.removeItem(keys.tagConfigsKey)
-            localStorage.removeItem(keys.decksKey)
-          }
-        }
-      } catch {
-        // ignore
-      }
-
-      const nextList = data.workspaces.map((w) => w.meta)
-      localStorage.setItem(LOCAL_WORKSPACES_KEY, JSON.stringify(nextList))
-      localStorage.setItem(LOCAL_ACTIVE_WORKSPACE_KEY, nextList[0].id)
-
-      for (const bundle of data.workspaces) {
-        const repo = new LocalNoteRepository(bundle.meta.id, imageStore)
-        await repo.restoreSnapshot({
-          notes: bundle.notes,
-          tagConfigs: bundle.tagConfigs,
-          decks: bundle.decks ?? [],
-          images: bundle.images,
-        })
-      }
-    }
-
-    setModalState(null)
-    setSelectedNoteIds([])
-
-    if (!wasByos) {
-      await reloadWorkspaces()
-      await reload()
-    }
-  }
 
   const handleMigrationUploadLocal = async () => {
     await executeMigrationUploadLocal(async (nextActiveId) => {
@@ -1289,10 +1079,8 @@ export function App() {
             isAuthenticated={isAuthenticated}
             isImporting={isImporting}
             onConfirmImport={(target) => void handleConfirmImport(target)}
-            onCancelPendingImport={() => {
-              if (!isImporting) setPendingImport(null)
-            }}
-            onClearImportError={() => setImportError(null)}
+            onCancelPendingImport={cancelPendingImport}
+            onClearImportError={clearImportError}
           />
         )}
 

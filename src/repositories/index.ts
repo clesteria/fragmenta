@@ -14,3 +14,11 @@ export {
   getProtectedImageIds,
   type GetProtectedImageIdsOptions,
 } from './protectedImages'
+export {
+  exportRepositoryZipBlob,
+  pushImportedDataToRemote,
+  restoreImportedDataToLocal,
+  type ExportRepositoryZipOptions,
+  type PushImportedDataToRemoteOptions,
+  type RestoreImportedDataToLocalOptions,
+} from './dataTransfer'
