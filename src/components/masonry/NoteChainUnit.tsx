@@ -1,10 +1,10 @@
+import { memo } from 'react'
 import type { Note, NoteChain } from '../../types'
 import { NoteCard } from './NoteCard'
 
 interface NoteChainUnitProps {
   chain: NoteChain
   onNoteClick: (note: Note) => void
-  onNoteLongPress?: (note: Note) => void
   onTagClick?: (tagId: string) => void
   loadImageBlob?: (imageId: string) => Promise<Blob | null>
   onImageClick?: (imageId: string) => void
@@ -13,10 +13,9 @@ interface NoteChainUnitProps {
   linkedNoteIds?: ReadonlySet<string>
 }
 
-export function NoteChainUnit({
+export const NoteChainUnit = memo(function NoteChainUnit({
   chain,
   onNoteClick,
-  onNoteLongPress,
   onTagClick,
   loadImageBlob,
   onImageClick,
@@ -32,7 +31,6 @@ export function NoteChainUnit({
     <NoteCard
       note={head}
       onClick={onNoteClick}
-      onLongPress={onNoteLongPress}
       onTagClick={onTagClick}
       loadImageBlob={loadImageBlob}
       onImageClick={onImageClick}
@@ -42,4 +40,4 @@ export function NoteChainUnit({
       isLinked={isLinked}
     />
   )
-}
+})

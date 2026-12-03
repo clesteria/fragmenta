@@ -3,12 +3,28 @@ import { defaultModalStack } from './modalStack'
 
 let activeListenerCount = 0
 
-function handleGlobalKeyDown(e: KeyboardEvent) {
-  if (e.key !== 'Escape') return
-  if (defaultModalStack.triggerTopEscape()) {
+/**
+ * 最前面モーダルの Escape 処理を実行し、消費した場合は既定動作と伝播を抑止する。
+ */
+export function handleModalEscapeKeyDown(
+  e: Pick<
+    KeyboardEvent,
+    'key' | 'preventDefault' | 'stopPropagation' | 'stopImmediatePropagation'
+  >,
+  stack = defaultModalStack,
+): boolean {
+  if (e.key !== 'Escape') return false
+  if (stack.triggerTopEscape()) {
+    e.preventDefault()
     e.stopPropagation()
     e.stopImmediatePropagation()
+    return true
   }
+  return false
+}
+
+function handleGlobalKeyDown(e: KeyboardEvent) {
+  handleModalEscapeKeyDown(e)
 }
 
 export interface UseModalEscapeOptions {

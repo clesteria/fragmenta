@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect } from 'react'
 import {
   Copy,
   ImageOff,
@@ -17,11 +17,8 @@ import {
 } from '../../domain'
 import { useContextMenu, useNoteImage } from '../../hooks'
 import {
-  hasExceededMoveThreshold,
   hasTextSelectionWithin,
-  LONG_PRESS_DURATION_MS,
   shouldIgnoreNoteContextMenu,
-  type Point,
 } from '../../hooks/menuUtils'
 import type { Note } from '../../types'
 import { MarkdownRenderer } from '../MarkdownRenderer'
@@ -32,14 +29,10 @@ const SHOW_NOTE_DATE = resolveShowNoteDate(import.meta.env.VITE_SHOW_NOTE_DATE)
 const NOTE_DATE_FORMAT = resolveNoteDateFormat(
   import.meta.env.VITE_NOTE_DATE_FORMAT,
 )
-// 通常クリックの即座な反応と区別するため、90ms 押下継続後から残り 360ms でゆっくり縮小させる
-const LONG_PRESS_VISUAL_DELAY_MS = 90
 
 interface NoteCardProps {
   note: Note
   onClick: (note: Note) => void
-  /** 一覧カード長押し時のコールバック（フォーカスビュー起動用） */
-  onLongPress?: (note: Note) => void
   onEdit?: (note: Note) => void
   onCreateLinkedNote?: (note: Note) => void
   onCopy?: (note: Note) => void
@@ -58,8 +51,6 @@ interface NoteCardProps {
   isLinked?: boolean
   /** フォーカスビュー等、ホバー時の浮き上がり移動・ポインターを抑止するか */
   disableHoverLift?: boolean
-  /** 本文の部分選択を許可するか（フォーカスビュー中央カード用。許可時は長押しメニューを無効化） */
-  allowTextSelection?: boolean
   /** 明示的なコンテキストメニュー起動ボタンを表示するか */
   showMenuButton?: boolean
 }
@@ -69,7 +60,6 @@ const EMPTY_IMAGE_LOADER = async () => null
 export function NoteCard({
   note,
   onClick,
-  onLongPress,
   onEdit,
   onCreateLinkedNote,
   onCopy,
@@ -83,7 +73,6 @@ export function NoteCard({
   linkedCount = 0,
   isLinked = false,
   disableHoverLift = false,
-  allowTextSelection = false,
   showMenuButton = false,
 }: NoteCardProps) {
   const {
@@ -139,37 +128,10 @@ export function NoteCard({
       disableLongPress: true,
     })
 
-  // 一覧カード用の長押し（フォーカスビュー起動）検出
-  const longPressTimerRef = useRef<number | null>(null)
-  const longPressVisualTimerRef = useRef<number | null>(null)
-  const longPressOriginRef = useRef<Point | null>(null)
-  const didLongPressRef = useRef(false)
-  const [isLongPressing, setIsLongPressing] = useState(false)
-  const canLongPress = !isReadOnly && !allowTextSelection && onLongPress !== undefined
-
-  const clearLongPress = useCallback(() => {
-    if (longPressTimerRef.current !== null) {
-      window.clearTimeout(longPressTimerRef.current)
-      longPressTimerRef.current = null
-    }
-    if (longPressVisualTimerRef.current !== null) {
-      window.clearTimeout(longPressVisualTimerRef.current)
-      longPressVisualTimerRef.current = null
-    }
-    longPressOriginRef.current = null
-    setIsLongPressing(false)
-  }, [])
-
-  useEffect(() => clearLongPress, [clearLongPress])
-
   const cardElement = (
     <article
       onClick={(e) => {
         if (consumeLongPressClick()) return
-        if (didLongPressRef.current) {
-          didLongPressRef.current = false
-          return
-        }
         if (hasTextSelectionWithin(window.getSelection(), e.currentTarget)) {
           return
         }
@@ -187,90 +149,48 @@ export function NoteCard({
         if (canShowMenu) {
           handleContextPointerDown(e)
         }
-        if (canLongPress && e.button === 0) {
-          clearLongPress()
-          didLongPressRef.current = false
-          longPressOriginRef.current = { x: e.clientX, y: e.clientY }
-          longPressVisualTimerRef.current = window.setTimeout(() => {
-            longPressVisualTimerRef.current = null
-            setIsLongPressing(true)
-          }, LONG_PRESS_VISUAL_DELAY_MS)
-          longPressTimerRef.current = window.setTimeout(() => {
-            didLongPressRef.current = true
-            longPressTimerRef.current = null
-            if (longPressVisualTimerRef.current !== null) {
-              window.clearTimeout(longPressVisualTimerRef.current)
-              longPressVisualTimerRef.current = null
-            }
-            longPressOriginRef.current = null
-            setIsLongPressing(false)
-            window.getSelection()?.removeAllRanges()
-            onLongPress(note)
-          }, LONG_PRESS_DURATION_MS)
-        }
       }}
       onPointerMove={(e) => {
         if (canShowMenu) {
           contextTriggerProps.onPointerMove(e)
-        }
-        const origin = longPressOriginRef.current
-        if (!origin) return
-        if (hasExceededMoveThreshold(origin, { x: e.clientX, y: e.clientY })) {
-          clearLongPress()
         }
       }}
       onPointerUp={() => {
         if (canShowMenu) {
           contextTriggerProps.onPointerUp()
         }
-        clearLongPress()
       }}
       onPointerCancel={() => {
         if (canShowMenu) {
           contextTriggerProps.onPointerCancel()
         }
-        clearLongPress()
-      }}
-      onPointerLeave={() => {
-        clearLongPress()
       }}
       onContextMenu={(e) => {
         if (canShowMenu) {
           contextTriggerProps.onContextMenu(e)
-          return
-        }
-        // 一覧カードでは長押し時の標準コンテキストメニュー割り込みを抑止（リンク上は標準優先）
-        if (
-          !allowTextSelection &&
-          !(e.target instanceof Element && e.target.closest('a') !== null)
-        ) {
-          e.preventDefault()
         }
       }}
       aria-selected={!isReadOnly ? isSelected : undefined}
-      className={`group relative z-10 rounded-sm py-[11px] pr-[11px] pl-4 transition-transform duration-150 motion-reduce:transition-none ${
-        allowTextSelection ? 'select-text' : 'select-none touch-callout-none'
-      } ${disableHoverLift ? '' : 'cursor-pointer hover:-translate-y-0.5'}`}
+      className={`group relative z-10 select-text rounded-sm py-[11px] pr-[11px] pl-4 transition-transform duration-150 motion-reduce:transition-none ${
+        disableHoverLift ? '' : 'cursor-pointer hover:-translate-y-0.5'
+      }`}
     >
-      {/* 文字を縮小歪みさせないための背面枠線・背景レイヤーおよび長押し時計回りインジケータ */}
+      {/* 文字を縮小歪みさせないための背面枠線・背景レイヤー */}
       <div
         aria-hidden="true"
         className={`pointer-events-none absolute inset-0 -z-10 transition-transform duration-150 motion-reduce:transition-none ${
           disableHoverLift ? '' : 'group-active:scale-[0.99]'
         }`}
       >
-        {isLongPressing && <span className="note-long-press-ring-indicator" />}
         <div
           className={`relative h-full w-full rounded-sm border shadow-xs transition-[box-shadow,background-color,border-color] duration-150 motion-reduce:transition-none ${
             disableHoverLift ? '' : 'group-hover:shadow-md'
           } ${getNoteColorClass(note.color)} ${
             !isReadOnly && isSelected
               ? 'bg-[var(--th-selected-bg)]! shadow-md ring-2 ring-[var(--th-accent)]'
-              : isLongPressing
-                ? 'shadow-sm'
-                : !isReadOnly && !disableHoverLift
-                  ? 'group-hover:ring-2 group-hover:ring-[var(--th-accent)]/40'
-                  : ''
+              : !isReadOnly && !disableHoverLift
+                ? 'group-hover:ring-2 group-hover:ring-[var(--th-accent)]/40'
+                : ''
           }`}
         />
       </div>
@@ -424,10 +344,7 @@ export function NoteCard({
                   data-note-image-trigger
                   onClick={(e) => {
                     e.stopPropagation()
-                    if (consumeLongPressClick() || didLongPressRef.current) {
-                      didLongPressRef.current = false
-                      return
-                    }
+                    if (consumeLongPressClick()) return
                     onImageClick(note.image_id!)
                   }}
                   title="クリックして画像を拡大表示"

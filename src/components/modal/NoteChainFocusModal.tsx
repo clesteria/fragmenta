@@ -26,8 +26,6 @@ interface NoteChainFocusModalProps {
   allNotes: Note[]
   loadImageBlob?: (imageId: string) => Promise<Blob | null>
   isReadOnly?: boolean
-  /** 長押し起動直後からポインタ解放までの間、テキスト選択を抑止するか */
-  suppressTextSelection?: boolean
   onClose: () => void
   onSelectNote: (note: Note) => void
   onEditNote?: (note: Note) => void
@@ -46,7 +44,6 @@ export function NoteChainFocusModal({
   allNotes,
   loadImageBlob,
   isReadOnly = false,
-  suppressTextSelection = false,
   onClose,
   onSelectNote,
   onEditNote,
@@ -218,9 +215,7 @@ export function NoteChainFocusModal({
     <ModalOverlay
       variant="scrollable"
       ariaLabel="付箋の連結フォーカスビュー"
-      className={`animate-focus-overlay !overflow-hidden !p-0 motion-reduce:animate-none ${
-        suppressTextSelection ? 'select-none touch-callout-none' : ''
-      }`}
+      className="animate-focus-overlay !overflow-hidden !p-0 motion-reduce:animate-none"
       onClose={onClose}
     >
       {/* 上位レイヤー：右上閉じるボタン */}
@@ -290,7 +285,6 @@ export function NoteChainFocusModal({
                 isReadOnly={isReadOnly}
                 linkedCount={0}
                 disableHoverLift
-                allowTextSelection={!suppressTextSelection}
                 showMenuButton
               />
             </div>

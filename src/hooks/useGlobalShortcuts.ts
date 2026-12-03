@@ -5,6 +5,7 @@ import { hasOpenDismissableLayer } from './useDismissableLayer'
 export interface GlobalShortcutHandlers {
   onCreateNote: () => void
   onEditSelectedNote?: () => void
+  onFocusSelectedNote?: () => void
   onSelectAllNotes?: () => void
   onToggleBundleChains: () => void
   onToggleLayoutMode: () => void
@@ -23,6 +24,7 @@ export interface GlobalShortcutContext {
   canClearFilters?: boolean
   canSelectAll?: boolean
   canEditSelected?: boolean
+  canFocusSelected?: boolean
   shiftKey?: boolean
   modKey?: boolean
 }
@@ -35,6 +37,7 @@ export interface UseGlobalShortcutsOptions {
   canClearFilters?: boolean
   canSelectAll?: boolean
   canEditSelected?: boolean
+  canFocusSelected?: boolean
   /** ヘルプモーダルなど modalStack 外のオーバーレイ表示中などに無効化するフラグ */
   enabled?: boolean
 }
@@ -107,6 +110,12 @@ export function dispatchGlobalShortcut(
       }
       handlers.onEditSelectedNote()
       return true
+    case 'f':
+      if (!context?.canFocusSelected || !handlers.onFocusSelectedNote) {
+        return false
+      }
+      handlers.onFocusSelectedNote()
+      return true
     case 'c':
       handlers.onToggleBundleChains()
       return true
@@ -149,7 +158,7 @@ export function dispatchGlobalShortcut(
 }
 
 /**
- * 閲覧・一覧画面向けのグローバルワンキーショートカット（n / s / c / l / t / p / u / / / b / ? / Shift+Escape）を管理するフック。
+ * 閲覧・一覧画面向けのグローバルワンキーショートカット（n / e / f / c / l / t / p / u / / / b / ? / Shift+Escape）を管理するフック。
  */
 export function useGlobalShortcuts({
   handlers,
@@ -159,6 +168,7 @@ export function useGlobalShortcuts({
   canClearFilters = false,
   canSelectAll = true,
   canEditSelected = false,
+  canFocusSelected = false,
   enabled = true,
 }: UseGlobalShortcutsOptions): void {
   const handlersRef = useRef(handlers)
@@ -179,6 +189,7 @@ export function useGlobalShortcuts({
           canClearFilters,
           canSelectAll,
           canEditSelected,
+          canFocusSelected,
           shiftKey: e.shiftKey,
           modKey: e.ctrlKey || e.metaKey,
         })
@@ -199,5 +210,6 @@ export function useGlobalShortcuts({
     canClearFilters,
     canSelectAll,
     canEditSelected,
+    canFocusSelected,
   ])
 }

@@ -1,8 +1,20 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import { ArrowUpDown, Check, ChevronDown, ChevronRight, Pin } from 'lucide-react'
 import { prefersReducedMotion, useDismissableLayer } from '../../hooks'
 import type { LayoutMode, Note, NoteChain, NoteSortBy } from '../../types'
 import { MENU_SURFACE_CLASS } from '../ui/ContextMenu'
+import {
+  distributeChainsToColumns,
+  getInitialVisibleCount,
+  getNextVisibleCount,
+} from './masonryLayout'
 import { NoteChainUnit } from './NoteChainUnit'
 
 interface MasonryGridProps {
@@ -15,13 +27,14 @@ interface MasonryGridProps {
   onNormalSortByChange: (sort: NoteSortBy) => void
   onOpenSortModal: (group: 'pinned' | 'normal') => void
   onNoteClick: (note: Note) => void
-  onNoteLongPress?: (note: Note) => void
   onTagClick?: (tagId: string) => void
   loadImageBlob?: (imageId: string) => Promise<Blob | null>
   onImageClick?: (imageId: string) => void
   isReadOnly?: boolean
   selectedNoteIds?: Set<string>
   linkedNoteIds?: ReadonlySet<string>
+  /** 検索・絞り込み・ワークスペース・ソート条件が変わった際に段階表示件数をリセットするためのキー */
+  listResetKey?: string
 }
 
 const SORT_OPTIONS: Array<{ value: NoteSortBy; label: string }> = [
@@ -129,31 +142,113 @@ export function MasonryGrid({
   onNormalSortByChange,
   onOpenSortModal,
   onNoteClick,
-  onNoteLongPress,
   onTagClick,
   loadImageBlob,
   onImageClick,
   isReadOnly = false,
   selectedNoteIds,
   linkedNoteIds,
+  listResetKey,
 }: MasonryGridProps) {
   const containerRef = useRef<HTMLDivElement>(null)
+  const loadMoreSentinelRef = useRef<HTMLDivElement>(null)
   const itemRefs = useRef<Map<string, HTMLDivElement>>(new Map())
+  const itemRefCallbacksRef = useRef<
+    Map<string, (el: HTMLDivElement | null) => void>
+  >(new Map())
+  const elToIdRef = useRef<WeakMap<Element, string>>(new WeakMap())
+  const itemResizeObserverRef = useRef<ResizeObserver | null>(null)
   const prevRectsRef = useRef<Map<string, DOMRect>>(new Map())
   const hasRenderedOnceRef = useRef(false)
+  const skipNextFlipRef = useRef(false)
+  const isAppendingRef = useRef(false)
   const initialColumns =
     typeof window !== 'undefined' ? getColumnCount(window.innerWidth) : 3
   const initialColumnsRef = useRef(initialColumns)
   const isColumnConfirmedRef = useRef(false)
   const [responsiveColumns, setResponsiveColumns] = useState(initialColumns)
+  const [itemHeights, setItemHeights] = useState<Map<string, number>>(
+    () => new Map(),
+  )
+  const itemHeightsRef = useRef(itemHeights)
+  itemHeightsRef.current = itemHeights
   const [isPinnedCollapsed, setIsPinnedCollapsed] = useState(false)
   const [isNormalCollapsed, setIsNormalCollapsed] = useState(false)
 
   const columnCount = layoutMode === 'single' ? 1 : responsiveColumns
-  const allChains = useMemo(
-    () => [...pinnedChains, ...normalChains],
-    [pinnedChains, normalChains],
+  const [visibleNormalCount, setVisibleNormalCount] = useState(() =>
+    getInitialVisibleCount(columnCount),
   )
+
+  useEffect(() => {
+    isAppendingRef.current = false
+    setVisibleNormalCount(getInitialVisibleCount(columnCount))
+    // listResetKey または並び順が変わった時のみ初期件数へリセットする
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [listResetKey, normalSortBy])
+
+  useEffect(() => {
+    const minVisible = getInitialVisibleCount(columnCount)
+    setVisibleNormalCount((prev) => (prev < minVisible ? minVisible : prev))
+  }, [columnCount])
+
+  const visibleNormalChains = useMemo(
+    () => normalChains.slice(0, visibleNormalCount),
+    [normalChains, visibleNormalCount],
+  )
+  const hasMoreNormal = visibleNormalCount < normalChains.length
+  const remainingNormalCount = Math.max(
+    0,
+    normalChains.length - visibleNormalChains.length,
+  )
+
+  const allChains = useMemo(
+    () => [...pinnedChains, ...visibleNormalChains],
+    [pinnedChains, visibleNormalChains],
+  )
+  const pinnedColumns = useMemo(
+    () => distributeChainsToColumns(pinnedChains, columnCount, itemHeights),
+    [pinnedChains, columnCount, itemHeights],
+  )
+  const normalColumns = useMemo(
+    () =>
+      distributeChainsToColumns(visibleNormalChains, columnCount, itemHeights),
+    [visibleNormalChains, columnCount, itemHeights],
+  )
+
+  useEffect(() => {
+    if (!hasMoreNormal || (pinnedChains.length > 0 && isNormalCollapsed)) {
+      return
+    }
+    const sentinel = loadMoreSentinelRef.current
+    if (!sentinel) return
+
+    if (typeof IntersectionObserver === 'undefined') {
+      setVisibleNormalCount(normalChains.length)
+      return
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          isAppendingRef.current = true
+          setVisibleNormalCount((prev) =>
+            getNextVisibleCount(prev, normalChains.length, columnCount),
+          )
+        }
+      },
+      { rootMargin: '800px 0px' },
+    )
+    observer.observe(sentinel)
+    return () => observer.disconnect()
+  }, [
+    hasMoreNormal,
+    visibleNormalCount,
+    normalChains.length,
+    columnCount,
+    pinnedChains.length,
+    isNormalCollapsed,
+  ])
 
   useLayoutEffect(() => {
     const el = containerRef.current
@@ -179,12 +274,90 @@ export function MasonryGrid({
     return () => observer.disconnect()
   }, [])
 
+  // 画像読み込みや列幅変化に伴うカード高さの変更を監視し、列配置を再計算する
+  useLayoutEffect(() => {
+    const observer = new ResizeObserver((entries) => {
+      let changed = false
+      const next = new Map(itemHeightsRef.current)
+
+      for (const entry of entries) {
+        const id = elToIdRef.current.get(entry.target)
+        if (!id) continue
+        const nextHeight =
+          entry.borderBoxSize?.[0]?.blockSize ?? entry.contentRect.height
+        if (nextHeight <= 0) continue
+        const prevHeight = next.get(id)
+        if (prevHeight === undefined || Math.abs(prevHeight - nextHeight) >= 1) {
+          next.set(id, nextHeight)
+          changed = true
+        }
+      }
+
+      if (changed) {
+        setItemHeights(next)
+      }
+    })
+
+    itemResizeObserverRef.current = observer
+    for (const el of itemRefs.current.values()) {
+      observer.observe(el)
+    }
+
+    return () => {
+      observer.disconnect()
+      itemResizeObserverRef.current = null
+    }
+  }, [])
+
+  const prevColumnCountRef = useRef(columnCount)
+
+  // 描画後に未計測アイテムの実測高さを読み取り、初回や新規表示時の概算配置を補正する
+  // 列数変更時はカード幅が変わるため全件を再計測する
+  useLayoutEffect(() => {
+    if (columnCount <= 1) {
+      prevColumnCountRef.current = columnCount
+      return
+    }
+
+    const columnsChanged = prevColumnCountRef.current !== columnCount
+    prevColumnCountRef.current = columnCount
+
+    let changed = false
+    const next = new Map(itemHeightsRef.current)
+
+    for (const [id, el] of itemRefs.current.entries()) {
+      if (!columnsChanged && next.has(id)) continue
+      const nextHeight = el.getBoundingClientRect().height
+      if (nextHeight <= 0) continue
+      const prevHeight = next.get(id)
+      if (prevHeight === undefined || Math.abs(prevHeight - nextHeight) >= 1) {
+        next.set(id, nextHeight)
+        changed = true
+      }
+    }
+
+    if (changed) {
+      skipNextFlipRef.current = true
+      setItemHeights(next)
+    }
+  }, [allChains, columnCount, layoutMode, isPinnedCollapsed, isNormalCollapsed])
+
   // 絞り込みや列数変更時の位置移動・出現をささやかにアニメーションする（FLIP）
   useLayoutEffect(() => {
+    const shouldSkipFlip = skipNextFlipRef.current
+    skipNextFlipRef.current = false
+
     if (layoutMode !== 'single' && !isColumnConfirmedRef.current) {
       isColumnConfirmedRef.current = true
       return
     }
+
+    if (shouldSkipFlip) {
+      return
+    }
+
+    const isAppending = isAppendingRef.current
+    isAppendingRef.current = false
 
     const reduceMotion = prefersReducedMotion()
 
@@ -213,7 +386,7 @@ export function MasonryGrid({
             },
           )
         }
-      } else {
+      } else if (!isAppending) {
         el.animate(
           [
             { opacity: 0, transform: 'translateY(6px) scale(0.985)' },
@@ -229,15 +402,29 @@ export function MasonryGrid({
 
     prevRectsRef.current = nextRects
     hasRenderedOnceRef.current = true
-  }, [allChains, columnCount, layoutMode, isPinnedCollapsed, isNormalCollapsed])
+  }, [pinnedColumns, normalColumns, layoutMode, isPinnedCollapsed, isNormalCollapsed])
 
-  const setItemRef = (id: string) => (el: HTMLDivElement | null) => {
-    if (el) {
-      itemRefs.current.set(id, el)
-    } else {
-      itemRefs.current.delete(id)
+  const setItemRef = useCallback((id: string) => {
+    let cb = itemRefCallbacksRef.current.get(id)
+    if (!cb) {
+      cb = (el: HTMLDivElement | null) => {
+        const prevEl = itemRefs.current.get(id)
+        if (prevEl && prevEl !== el) {
+          itemResizeObserverRef.current?.unobserve(prevEl)
+          elToIdRef.current.delete(prevEl)
+        }
+        if (el) {
+          itemRefs.current.set(id, el)
+          elToIdRef.current.set(el, id)
+          itemResizeObserverRef.current?.observe(el)
+        } else {
+          itemRefs.current.delete(id)
+        }
+      }
+      itemRefCallbacksRef.current.set(id, cb)
     }
-  }
+    return cb
+  }, [])
 
   if (pinnedChains.length === 0 && normalChains.length === 0) {
     return (
@@ -249,13 +436,7 @@ export function MasonryGrid({
     )
   }
 
-  const renderChainGrid = (chains: NoteChain[]) => {
-    // 左から右への視覚的順序を維持するため、列数に応じてラウンドロビンで振り分ける
-    const columns: NoteChain[][] = Array.from({ length: columnCount }, () => [])
-    chains.forEach((chain, idx) => {
-      columns[idx % columnCount].push(chain)
-    })
-
+  const renderChainGrid = (columns: NoteChain[][]) => {
     return (
       <div
         className={`grid gap-3 md:gap-4 ${
@@ -274,7 +455,6 @@ export function MasonryGrid({
                   <NoteChainUnit
                     chain={chain}
                     onNoteClick={onNoteClick}
-                    onNoteLongPress={onNoteLongPress}
                     onTagClick={onTagClick}
                     loadImageBlob={loadImageBlob}
                     onImageClick={onImageClick}
@@ -364,7 +544,7 @@ export function MasonryGrid({
             )}
           </div>
 
-          {!isPinnedCollapsed && renderChainGrid(pinnedChains)}
+          {!isPinnedCollapsed && renderChainGrid(pinnedColumns)}
         </section>
       )}
 
@@ -409,7 +589,34 @@ export function MasonryGrid({
             )}
           </div>
 
-          {(!hasPinned || !isNormalCollapsed) && renderChainGrid(normalChains)}
+          {(!hasPinned || !isNormalCollapsed) && (
+            <>
+              {renderChainGrid(normalColumns)}
+              {hasMoreNormal && (
+                <div
+                  ref={loadMoreSentinelRef}
+                  className="mt-4 flex justify-center py-2"
+                >
+                  <button
+                    type="button"
+                    onClick={() => {
+                      isAppendingRef.current = true
+                      setVisibleNormalCount((prev) =>
+                        getNextVisibleCount(
+                          prev,
+                          normalChains.length,
+                          columnCount,
+                        ),
+                      )
+                    }}
+                    className="rounded-lg border border-[var(--th-border)] bg-[var(--th-surface)] px-3 py-1.5 text-xs font-medium text-[var(--th-text-muted)] transition-colors hover:bg-[var(--th-surface-hover)] hover:text-[var(--th-text)]"
+                  >
+                    さらに表示（残り {remainingNormalCount} 件）
+                  </button>
+                </div>
+              )}
+            </>
+          )}
         </section>
       )}
     </div>

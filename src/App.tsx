@@ -50,9 +50,24 @@ const NoteSortOrderModal = lazy(() =>
     default: m.NoteSortOrderModal,
   })),
 )
-const SettingsModal = lazy(() =>
-  import('./components/modal/SettingsModal').then((m) => ({
-    default: m.SettingsModal,
+const StorageSettingsModal = lazy(() =>
+  import('./components/modal/StorageSettingsModal').then((m) => ({
+    default: m.StorageSettingsModal,
+  })),
+)
+const AboutModal = lazy(() =>
+  import('./components/modal/AboutModal').then((m) => ({
+    default: m.AboutModal,
+  })),
+)
+const DisclaimerModal = lazy(() =>
+  import('./components/modal/DisclaimerModal').then((m) => ({
+    default: m.DisclaimerModal,
+  })),
+)
+const ImportConfirmModal = lazy(() =>
+  import('./components/modal/ImportConfirmModal').then((m) => ({
+    default: m.ImportConfirmModal,
   })),
 )
 const WorkspaceModal = lazy(() =>
@@ -74,6 +89,8 @@ import {
   buildWorkspaceJsonExport,
   collectLinkedNoteIds,
   createRepositoryZipBlob,
+  parseImportedRepositoryZip,
+  parseImportedWorkspaceJson,
   resolveReadOnlySortBy,
   sortChainsBy,
   toExportedNotes,
@@ -89,7 +106,6 @@ import {
   useTheme,
   useWorkspaces,
 } from './hooks'
-import { installGhostClickGuard } from './hooks/ghostClickGuard'
 import { defaultModalStack } from './hooks/modalStack'
 import {
   ByosNoteRepository,
@@ -165,7 +181,12 @@ function loadSortPrefs(scopeKey: string): SortPrefs {
 export function App() {
   const snapshotStore = useMemo(() => new IndexedDbSnapshotStore(), [])
   const imageStore = useMemo(() => new IndexedDbImageStore(), [])
-  const [isByosSettingsOpen, setIsByosSettingsOpen] = useState(false)
+  const [isStorageSettingsOpen, setIsStorageSettingsOpen] = useState(false)
+  const [isAboutModalOpen, setIsAboutModalOpen] = useState(false)
+  const [isDisclaimerModalOpen, setIsDisclaimerModalOpen] = useState(false)
+  const [pendingImport, setPendingImport] = useState<ImportedData | null>(null)
+  const [isImporting, setIsImporting] = useState(false)
+  const [importError, setImportError] = useState<string | null>(null)
   const [modalState, setModalState] = useState<ModalState>(null)
   const {
     toasts,
@@ -182,7 +203,7 @@ export function App() {
   )
 
   const handleRequireSettings = useCallback(() => {
-    setIsByosSettingsOpen(true)
+    setIsStorageSettingsOpen(true)
   }, [])
 
   const handleSessionChanged = useCallback(() => {
@@ -472,70 +493,6 @@ export function App() {
   const [storedPendingWorkspaceIds, setStoredPendingWorkspaceIds] = useState<
     string[]
   >([])
-  const [suppressFocusSelection, setSuppressFocusSelection] = useState(false)
-
-  // 長押しでフォーカスビューを開いた直後から指を離すまでテキスト選択・標準メニューを抑止
-  useEffect(() => {
-    if (!suppressFocusSelection) return
-
-    window.getSelection()?.removeAllRanges()
-    document.body.classList.add('select-none', 'touch-callout-none')
-
-    let cleanupGhostClick: (() => void) | null = null
-    const releaseSuppression = () => {
-      window.getSelection()?.removeAllRanges()
-      if (!cleanupGhostClick) {
-        cleanupGhostClick = installGhostClickGuard(window)
-      }
-      setSuppressFocusSelection(false)
-    }
-
-    const preventSelection = (e: Event) => {
-      e.preventDefault()
-    }
-
-    const preventInteractionWhilePressed = (e: Event) => {
-      e.preventDefault()
-      e.stopPropagation()
-      if (
-        'stopImmediatePropagation' in e &&
-        typeof e.stopImmediatePropagation === 'function'
-      ) {
-        e.stopImmediatePropagation()
-      }
-    }
-
-    window.addEventListener('pointerup', releaseSuppression)
-    window.addEventListener('pointercancel', releaseSuppression)
-    window.addEventListener('touchend', releaseSuppression)
-    window.addEventListener('touchcancel', releaseSuppression)
-    window.addEventListener('blur', releaseSuppression)
-    window.addEventListener('click', preventInteractionWhilePressed, {
-      capture: true,
-    })
-    window.addEventListener('selectstart', preventSelection, { capture: true })
-    window.addEventListener('contextmenu', preventInteractionWhilePressed, {
-      capture: true,
-    })
-
-    return () => {
-      document.body.classList.remove('select-none', 'touch-callout-none')
-      window.removeEventListener('pointerup', releaseSuppression)
-      window.removeEventListener('pointercancel', releaseSuppression)
-      window.removeEventListener('touchend', releaseSuppression)
-      window.removeEventListener('touchcancel', releaseSuppression)
-      window.removeEventListener('blur', releaseSuppression)
-      window.removeEventListener('click', preventInteractionWhilePressed, {
-        capture: true,
-      })
-      window.removeEventListener('selectstart', preventSelection, {
-        capture: true,
-      })
-      window.removeEventListener('contextmenu', preventInteractionWhilePressed, {
-        capture: true,
-      })
-    }
-  }, [suppressFocusSelection])
 
   useEffect(() => {
     const appTitle = import.meta.env.VITE_APP_TITLE || 'fragmenta'
@@ -649,10 +606,12 @@ export function App() {
         return
       }
       if (isManagingTags) {
+        e.preventDefault()
         setIsManagingTags(false)
         setSelectedManageTagNames([])
       }
       if (selectedNoteIds.length > 0) {
+        e.preventDefault()
         setSelectedNoteIds([])
       }
     }
@@ -673,9 +632,45 @@ export function App() {
     selectedTags.length > 0 ||
     excludedTags.length > 0
 
+  const masonryListKey = useMemo(
+    () =>
+      JSON.stringify([
+        activeWorkspaceId,
+        sortPrefs.normal,
+        searchQuery,
+        selectedDecks,
+        excludedDecks,
+        untaggedOnly,
+        mediaFilter,
+        excludedMediaFilter,
+        selectedColors,
+        excludedColors,
+        selectedTags,
+        excludedTags,
+      ]),
+    [
+      activeWorkspaceId,
+      sortPrefs.normal,
+      searchQuery,
+      selectedDecks,
+      excludedDecks,
+      untaggedOnly,
+      mediaFilter,
+      excludedMediaFilter,
+      selectedColors,
+      excludedColors,
+      selectedTags,
+      excludedTags,
+    ],
+  )
+
   const isAnyModalOpen =
     modalState !== null ||
-    isByosSettingsOpen ||
+    isStorageSettingsOpen ||
+    isAboutModalOpen ||
+    isDisclaimerModalOpen ||
+    pendingImport !== null ||
+    importError !== null ||
     isWorkspaceModalOpen ||
     sortModalGroup !== null ||
     lightboxImageId !== null ||
@@ -855,6 +850,45 @@ export function App() {
     triggerDownload(blob, `fragmenta-backup-${getDateStamp()}.zip`)
   }
 
+  const handleSelectImportFile = async (file: File) => {
+    setImportError(null)
+    try {
+      const lowerName = file.name.toLowerCase()
+      if (lowerName.endsWith('.zip')) {
+        const buffer = await file.arrayBuffer()
+        const parsed = await parseImportedRepositoryZip(buffer)
+        setPendingImport(parsed)
+      } else {
+        const text = await file.text()
+        const parsed = parseImportedWorkspaceJson(text)
+        setPendingImport(parsed)
+      }
+    } catch (err) {
+      setImportError(
+        err instanceof Error
+          ? err.message
+          : 'インポートファイルの読み込みに失敗しました',
+      )
+    }
+  }
+
+  const handleConfirmImport = async (target: 'local' | 'remote') => {
+    if (!pendingImport || isImporting) return
+    setIsImporting(true)
+    setImportError(null)
+    try {
+      await handleImportData(pendingImport, target)
+      setPendingImport(null)
+    } catch (err) {
+      setImportError(
+        err instanceof Error ? err.message : 'データのインポートに失敗しました',
+      )
+      setPendingImport(null)
+    } finally {
+      setIsImporting(false)
+    }
+  }
+
   const handleImportData = async (
     data: ImportedData,
     target: 'local' | 'remote' = 'local',
@@ -1020,12 +1054,18 @@ export function App() {
     canClearFilters: selectedNoteIds.length === 0 && hasBreadcrumbFilters,
     canSelectAll: !isManagingTags && visibleNoteIds.length > 0,
     canEditSelected: !isManagingTags && singleSelectedNote !== null,
+    canFocusSelected: !isManagingTags && singleSelectedNote !== null,
     enabled: !isShortcutHelpOpen,
     handlers: {
       onCreateNote: () => setModalState({ mode: 'create' }),
       onEditSelectedNote: () => {
         if (singleSelectedNote) {
           setModalState({ mode: 'edit', noteId: singleSelectedNote.id })
+        }
+      },
+      onFocusSelectedNote: () => {
+        if (singleSelectedNote) {
+          setModalState({ mode: 'focus', noteId: singleSelectedNote.id })
         }
       },
       onSelectAllNotes: () => setSelectedNoteIds(visibleNoteIds),
@@ -1284,7 +1324,13 @@ export function App() {
           isSyncing={isSyncing}
           hasPendingChanges={hasPendingChanges}
           onSyncNow={() => void handleSyncNow()}
-          onOpenSettings={() => setIsByosSettingsOpen(true)}
+          onOpenAbout={() => setIsAboutModalOpen(true)}
+          onOpenStorageSettings={() => setIsStorageSettingsOpen(true)}
+          totalNotesCount={notes.length}
+          onExportRepositoryZip={handleExportRepositoryZip}
+          onExportWorkspaceJson={handleExportWorkspaceJson}
+          onSelectImportFile={handleSelectImportFile}
+          isImporting={isImporting}
           notifications={notifications}
           onDismissNotification={handleDismissNotification}
           onClearAllNotifications={handleClearAllNotifications}
@@ -1370,6 +1416,7 @@ export function App() {
               isReadOnly={isReadOnly}
               selectedNoteIds={selectedNoteIdSet}
               linkedNoteIds={linkedNoteIds}
+              listResetKey={masonryListKey}
               onNoteClick={(note) => {
                 if (isReadOnly) {
                   setModalState({ mode: 'focus', noteId: note.id })
@@ -1381,15 +1428,6 @@ export function App() {
                 }
                 handleToggleNoteSelection(note.id)
               }}
-              onNoteLongPress={
-                isReadOnly
-                  ? undefined
-                  : (note) => {
-                      window.getSelection()?.removeAllRanges()
-                      setSuppressFocusSelection(true)
-                      setModalState({ mode: 'focus', noteId: note.id })
-                    }
-              }
               onTagClick={selectTag}
               loadImageBlob={getImageBlob}
               onImageClick={
@@ -1521,11 +1559,7 @@ export function App() {
             allNotes={notes}
             loadImageBlob={getImageBlob}
             isReadOnly={isReadOnly}
-            suppressTextSelection={suppressFocusSelection}
-            onClose={() => {
-              setSuppressFocusSelection(false)
-              setModalState(null)
-            }}
+            onClose={() => setModalState(null)}
             onSelectNote={(target) =>
               setModalState({ mode: 'focus', noteId: target.id })
             }
@@ -1574,19 +1608,44 @@ export function App() {
           />
         )}
 
-        {/* 統合設定モーダル */}
-        {isByosSettingsOpen && (
-          <SettingsModal
+        {/* 保存先・外部連携設定モーダル */}
+        {isStorageSettingsOpen && (
+          <StorageSettingsModal
             config={byosConfig}
             isAuthenticated={isAuthenticated}
-            totalNotesCount={notes.length}
-            onExportRepositoryZip={handleExportRepositoryZip}
-            onExportWorkspaceJson={handleExportWorkspaceJson}
-            onImportData={handleImportData}
             onSaveByosConfig={handleSaveByosConfig}
             onLogin={handleLogin}
             onLogout={handleLogout}
-            onClose={() => setIsByosSettingsOpen(false)}
+            onClose={() => setIsStorageSettingsOpen(false)}
+          />
+        )}
+
+        {/* アプリ情報モーダル */}
+        {isAboutModalOpen && (
+          <AboutModal
+            onOpenDisclaimer={() => setIsDisclaimerModalOpen(true)}
+            onClose={() => setIsAboutModalOpen(false)}
+          />
+        )}
+
+        {/* 免責事項モーダル */}
+        {isDisclaimerModalOpen && (
+          <DisclaimerModal onClose={() => setIsDisclaimerModalOpen(false)} />
+        )}
+
+        {/* データインポート確認・エラーモーダル */}
+        {(pendingImport !== null || importError !== null) && (
+          <ImportConfirmModal
+            pendingImport={pendingImport}
+            importError={importError}
+            config={byosConfig}
+            isAuthenticated={isAuthenticated}
+            isImporting={isImporting}
+            onConfirmImport={(target) => void handleConfirmImport(target)}
+            onCancelPendingImport={() => {
+              if (!isImporting) setPendingImport(null)
+            }}
+            onClearImportError={() => setImportError(null)}
           />
         )}
 

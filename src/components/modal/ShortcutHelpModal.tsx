@@ -9,6 +9,7 @@ interface ShortcutHelpModalProps {
 const SHORTCUT_ITEMS: Array<{ keys: string; description: string }> = [
   { keys: 'n', description: '新規付箋を作成' },
   { keys: 'e', description: '選択中の付箋を編集（1件選択時）' },
+  { keys: 'f', description: '選択中の付箋をフォーカス表示（1件選択時）' },
   { keys: 'c', description: '連結付箋の束ね表示を切り替え' },
   { keys: 'l', description: '表示レイアウトを切り替え（タイル / リスト）' },
   { keys: 't', description: 'カラーテーマを切り替え（ライト / ダーク）' },
