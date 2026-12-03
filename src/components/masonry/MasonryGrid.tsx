@@ -161,6 +161,7 @@ export function MasonryGrid({
   const prevRectsRef = useRef<Map<string, DOMRect>>(new Map())
   const hasRenderedOnceRef = useRef(false)
   const skipNextFlipRef = useRef(false)
+  const isAppendingRef = useRef(false)
   const initialColumns =
     typeof window !== 'undefined' ? getColumnCount(window.innerWidth) : 3
   const initialColumnsRef = useRef(initialColumns)
@@ -180,6 +181,7 @@ export function MasonryGrid({
   )
 
   useEffect(() => {
+    isAppendingRef.current = false
     setVisibleNormalCount(getInitialVisibleCount(columnCount))
     // listResetKey または並び順が変わった時のみ初期件数へリセットする
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -229,12 +231,13 @@ export function MasonryGrid({
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries.some((entry) => entry.isIntersecting)) {
+          isAppendingRef.current = true
           setVisibleNormalCount((prev) =>
             getNextVisibleCount(prev, normalChains.length, columnCount),
           )
         }
       },
-      { rootMargin: '400px 0px' },
+      { rootMargin: '800px 0px' },
     )
     observer.observe(sentinel)
     return () => observer.disconnect()
@@ -353,6 +356,9 @@ export function MasonryGrid({
       return
     }
 
+    const isAppending = isAppendingRef.current
+    isAppendingRef.current = false
+
     const reduceMotion = prefersReducedMotion()
 
     const nextRects = new Map<string, DOMRect>()
@@ -380,7 +386,7 @@ export function MasonryGrid({
             },
           )
         }
-      } else {
+      } else if (!isAppending) {
         el.animate(
           [
             { opacity: 0, transform: 'translateY(6px) scale(0.985)' },
@@ -593,7 +599,8 @@ export function MasonryGrid({
                 >
                   <button
                     type="button"
-                    onClick={() =>
+                    onClick={() => {
+                      isAppendingRef.current = true
                       setVisibleNormalCount((prev) =>
                         getNextVisibleCount(
                           prev,
@@ -601,7 +608,7 @@ export function MasonryGrid({
                           columnCount,
                         ),
                       )
-                    }
+                    }}
                     className="rounded-lg border border-[var(--th-border)] bg-[var(--th-surface)] px-3 py-1.5 text-xs font-medium text-[var(--th-text-muted)] transition-colors hover:bg-[var(--th-surface-hover)] hover:text-[var(--th-text)]"
                   >
                     さらに表示（残り {remainingNormalCount} 件）

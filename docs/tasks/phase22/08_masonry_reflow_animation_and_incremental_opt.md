@@ -10,8 +10,11 @@ Task 04・05 で導入した最短列配置および段階的読み込みにお�
   - 初回描画や段階的読み込みで新規追加されたカードが、概算高さによる仮配置から実測高さ確定後の正規列へ移動する際、FLIP アニメーション（`el.animate(...)`）を発火させないようにする。
   - 高さ確定前の仮位置を `prevRectsRef` に記録しない、または実測補正起因の再配置をアニメーション対象外とする制御を行い、「一旦元の並びで描画されてから低い列へ移動する動き」を見えなくする。
   - 絞り込み・並び替え・列数変更など、ユーザー操作に伴う配置変化に対する FLIP アニメーションは維持する。
-- **追加読み込み時の再描画・計測コスト低減（`src/components/masonry/MasonryGrid.tsx`, `src/components/masonry/NoteChainUnit.tsx`）**
-  - `visibleNormalCount` 増加による追加読み込み時に、既に高さ計測済みの既存カードに対する不要な再計測や子コンポーネントの再実行を抑える（必要に応じ `NoteChainUnit` の `React.memo` 化や計測対象の限定を行う）。
+- **追加読み込み時の再描画・計測コストと段付き低減（`src/components/masonry/MasonryGrid.tsx`, `src/components/masonry/NoteChainUnit.tsx`, `src/components/masonry/masonryLayout.ts`）**
+  - `visibleNormalCount` 増加による追加読み込み時に、既に高さ計測済みの既存カードに対する不要な再計測や子コンポーネントの再実行を抑える（`NoteChainUnit` の `React.memo` 化、`setItemRef` コールバックのキャッシュ、未計測カードのみ計測）。
+  - 追加読み込みで末尾に増えたカードには `opacity: 0` / `translateY(6px)` の出現アニメーションをかけず、段付き感をなくす。
+  - 追加読み込みのチャンクサイズを少し抑え（4 行・最小 12 件）、`IntersectionObserver` の先読みマージンを `800px` へ広げて画面外で余裕をもって読み込む。
+  - `ESTIMATED_IMAGE_HEIGHT_PX` を `NoteCard` の固定サムネイル高さ（`h-32` + 余白相当の `136px`）に合わせる。
 
 ## 完了条件
 

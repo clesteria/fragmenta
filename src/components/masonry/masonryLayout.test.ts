@@ -110,12 +110,13 @@ describe('masonryLayout', () => {
     expect(getInitialVisibleCount(3)).toBe(24)
     expect(getInitialVisibleCount(4)).toBe(32)
 
-    expect(getLoadMoreChunkSize(1)).toBe(16)
-    expect(getLoadMoreChunkSize(3)).toBe(18)
-    expect(getLoadMoreChunkSize(4)).toBe(24)
+    expect(getLoadMoreChunkSize(1)).toBe(12)
+    expect(getLoadMoreChunkSize(3)).toBe(12)
+    expect(getLoadMoreChunkSize(4)).toBe(16)
 
-    expect(getNextVisibleCount(24, 50, 3)).toBe(42)
-    expect(getNextVisibleCount(42, 50, 3)).toBe(50)
+    expect(getNextVisibleCount(24, 50, 3)).toBe(36)
+    expect(getNextVisibleCount(36, 50, 3)).toBe(48)
+    expect(getNextVisibleCount(48, 50, 3)).toBe(50)
     expect(getNextVisibleCount(10, 0, 3)).toBe(0)
   })
 })
