@@ -6,6 +6,39 @@ const ESTIMATED_CHARS_PER_LINE = 26
 const ESTIMATED_IMAGE_HEIGHT_PX = 180
 const ESTIMATED_METADATA_HEIGHT_PX = 28
 const DEFAULT_COLUMN_GAP_PX = 16
+const INITIAL_ROWS_PER_CHUNK = 8
+const LOAD_MORE_ROWS_PER_CHUNK = 6
+const MIN_INITIAL_VISIBLE_COUNT = 24
+const MIN_LOAD_MORE_COUNT = 16
+
+/**
+ * 列数に応じた初期表示件数（通常付箋側）を算出する。
+ */
+export function getInitialVisibleCount(columnCount: number): number {
+  const safeCols = Math.max(1, Math.floor(columnCount))
+  return Math.max(MIN_INITIAL_VISIBLE_COUNT, safeCols * INITIAL_ROWS_PER_CHUNK)
+}
+
+/**
+ * 追加読み込み時のチャンク増分（件数）を算出する。
+ */
+export function getLoadMoreChunkSize(columnCount: number): number {
+  const safeCols = Math.max(1, Math.floor(columnCount))
+  return Math.max(MIN_LOAD_MORE_COUNT, safeCols * LOAD_MORE_ROWS_PER_CHUNK)
+}
+
+/**
+ * 次の表示件数を算出する（総件数を上限とする）。
+ */
+export function getNextVisibleCount(
+  currentCount: number,
+  totalCount: number,
+  columnCount: number,
+): number {
+  const safeTotal = Math.max(0, totalCount)
+  const base = Math.max(0, currentCount)
+  return Math.min(safeTotal, base + getLoadMoreChunkSize(columnCount))
+}
 
 /**
  * 未計測の付箋チェーンに対する概算高さ（px）を算出する。

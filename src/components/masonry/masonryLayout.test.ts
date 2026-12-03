@@ -3,6 +3,9 @@ import type { Note, NoteChain } from '../../types'
 import {
   distributeChainsToColumns,
   estimateChainHeight,
+  getInitialVisibleCount,
+  getLoadMoreChunkSize,
+  getNextVisibleCount,
 } from './masonryLayout'
 
 function createNote(id: string, overrides: Partial<Note> = {}): Note {
@@ -100,5 +103,19 @@ describe('masonryLayout', () => {
     )
     expect(columns[0].map((c) => c[0].id)).toEqual(['tall'])
     expect(columns[1].map((c) => c[0].id)).toEqual(['short', 'next'])
+  })
+
+  it('段階表示の初期件数と追加チャンク件数を列数に応じて算出する', () => {
+    expect(getInitialVisibleCount(1)).toBe(24)
+    expect(getInitialVisibleCount(3)).toBe(24)
+    expect(getInitialVisibleCount(4)).toBe(32)
+
+    expect(getLoadMoreChunkSize(1)).toBe(16)
+    expect(getLoadMoreChunkSize(3)).toBe(18)
+    expect(getLoadMoreChunkSize(4)).toBe(24)
+
+    expect(getNextVisibleCount(24, 50, 3)).toBe(42)
+    expect(getNextVisibleCount(42, 50, 3)).toBe(50)
+    expect(getNextVisibleCount(10, 0, 3)).toBe(0)
   })
 })

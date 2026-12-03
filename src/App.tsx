@@ -610,6 +610,38 @@ export function App() {
     selectedTags.length > 0 ||
     excludedTags.length > 0
 
+  const masonryListKey = useMemo(
+    () =>
+      JSON.stringify([
+        activeWorkspaceId,
+        sortPrefs.normal,
+        searchQuery,
+        selectedDecks,
+        excludedDecks,
+        untaggedOnly,
+        mediaFilter,
+        excludedMediaFilter,
+        selectedColors,
+        excludedColors,
+        selectedTags,
+        excludedTags,
+      ]),
+    [
+      activeWorkspaceId,
+      sortPrefs.normal,
+      searchQuery,
+      selectedDecks,
+      excludedDecks,
+      untaggedOnly,
+      mediaFilter,
+      excludedMediaFilter,
+      selectedColors,
+      excludedColors,
+      selectedTags,
+      excludedTags,
+    ],
+  )
+
   const isAnyModalOpen =
     modalState !== null ||
     isByosSettingsOpen ||
@@ -1313,6 +1345,7 @@ export function App() {
               isReadOnly={isReadOnly}
               selectedNoteIds={selectedNoteIdSet}
               linkedNoteIds={linkedNoteIds}
+              listResetKey={masonryListKey}
               onNoteClick={(note) => {
                 if (isReadOnly) {
                   setModalState({ mode: 'focus', noteId: note.id })

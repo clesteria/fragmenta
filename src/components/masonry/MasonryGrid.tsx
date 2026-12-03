@@ -1,9 +1,13 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ArrowUpDown, Check, ChevronDown, ChevronRight, Pin } from 'lucide-react'
 import { prefersReducedMotion, useDismissableLayer } from '../../hooks'
 import type { LayoutMode, Note, NoteChain, NoteSortBy } from '../../types'
 import { MENU_SURFACE_CLASS } from '../ui/ContextMenu'
-import { distributeChainsToColumns } from './masonryLayout'
+import {
+  distributeChainsToColumns,
+  getInitialVisibleCount,
+  getNextVisibleCount,
+} from './masonryLayout'
 import { NoteChainUnit } from './NoteChainUnit'
 
 interface MasonryGridProps {
@@ -22,6 +26,8 @@ interface MasonryGridProps {
   isReadOnly?: boolean
   selectedNoteIds?: Set<string>
   linkedNoteIds?: ReadonlySet<string>
+  /** 検索・絞り込み・ワークスペース・ソート条件が変わった際に段階表示件数をリセットするためのキー */
+  listResetKey?: string
 }
 
 const SORT_OPTIONS: Array<{ value: NoteSortBy; label: string }> = [
@@ -135,8 +141,10 @@ export function MasonryGrid({
   isReadOnly = false,
   selectedNoteIds,
   linkedNoteIds,
+  listResetKey,
 }: MasonryGridProps) {
   const containerRef = useRef<HTMLDivElement>(null)
+  const loadMoreSentinelRef = useRef<HTMLDivElement>(null)
   const itemRefs = useRef<Map<string, HTMLDivElement>>(new Map())
   const elToIdRef = useRef<WeakMap<Element, string>>(new WeakMap())
   const itemResizeObserverRef = useRef<ResizeObserver | null>(null)
@@ -156,18 +164,77 @@ export function MasonryGrid({
   const [isNormalCollapsed, setIsNormalCollapsed] = useState(false)
 
   const columnCount = layoutMode === 'single' ? 1 : responsiveColumns
+  const [visibleNormalCount, setVisibleNormalCount] = useState(() =>
+    getInitialVisibleCount(columnCount),
+  )
+
+  useEffect(() => {
+    setVisibleNormalCount(getInitialVisibleCount(columnCount))
+    // listResetKey または並び順が変わった時のみ初期件数へリセットする
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [listResetKey, normalSortBy])
+
+  useEffect(() => {
+    const minVisible = getInitialVisibleCount(columnCount)
+    setVisibleNormalCount((prev) => (prev < minVisible ? minVisible : prev))
+  }, [columnCount])
+
+  const visibleNormalChains = useMemo(
+    () => normalChains.slice(0, visibleNormalCount),
+    [normalChains, visibleNormalCount],
+  )
+  const hasMoreNormal = visibleNormalCount < normalChains.length
+  const remainingNormalCount = Math.max(
+    0,
+    normalChains.length - visibleNormalChains.length,
+  )
+
   const allChains = useMemo(
-    () => [...pinnedChains, ...normalChains],
-    [pinnedChains, normalChains],
+    () => [...pinnedChains, ...visibleNormalChains],
+    [pinnedChains, visibleNormalChains],
   )
   const pinnedColumns = useMemo(
     () => distributeChainsToColumns(pinnedChains, columnCount, itemHeights),
     [pinnedChains, columnCount, itemHeights],
   )
   const normalColumns = useMemo(
-    () => distributeChainsToColumns(normalChains, columnCount, itemHeights),
-    [normalChains, columnCount, itemHeights],
+    () =>
+      distributeChainsToColumns(visibleNormalChains, columnCount, itemHeights),
+    [visibleNormalChains, columnCount, itemHeights],
   )
+
+  useEffect(() => {
+    if (!hasMoreNormal || (pinnedChains.length > 0 && isNormalCollapsed)) {
+      return
+    }
+    const sentinel = loadMoreSentinelRef.current
+    if (!sentinel) return
+
+    if (typeof IntersectionObserver === 'undefined') {
+      setVisibleNormalCount(normalChains.length)
+      return
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setVisibleNormalCount((prev) =>
+            getNextVisibleCount(prev, normalChains.length, columnCount),
+          )
+        }
+      },
+      { rootMargin: '400px 0px' },
+    )
+    observer.observe(sentinel)
+    return () => observer.disconnect()
+  }, [
+    hasMoreNormal,
+    visibleNormalCount,
+    normalChains.length,
+    columnCount,
+    pinnedChains.length,
+    isNormalCollapsed,
+  ])
 
   useLayoutEffect(() => {
     const el = containerRef.current
@@ -480,7 +547,33 @@ export function MasonryGrid({
             )}
           </div>
 
-          {(!hasPinned || !isNormalCollapsed) && renderChainGrid(normalColumns)}
+          {(!hasPinned || !isNormalCollapsed) && (
+            <>
+              {renderChainGrid(normalColumns)}
+              {hasMoreNormal && (
+                <div
+                  ref={loadMoreSentinelRef}
+                  className="mt-4 flex justify-center py-2"
+                >
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setVisibleNormalCount((prev) =>
+                        getNextVisibleCount(
+                          prev,
+                          normalChains.length,
+                          columnCount,
+                        ),
+                      )
+                    }
+                    className="rounded-lg border border-[var(--th-border)] bg-[var(--th-surface)] px-3 py-1.5 text-xs font-medium text-[var(--th-text-muted)] transition-colors hover:bg-[var(--th-surface-hover)] hover:text-[var(--th-text)]"
+                  >
+                    さらに表示（残り {remainingNormalCount} 件）
+                  </button>
+                </div>
+              )}
+            </>
+          )}
         </section>
       )}
     </div>
