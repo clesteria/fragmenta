@@ -50,9 +50,24 @@ const NoteSortOrderModal = lazy(() =>
     default: m.NoteSortOrderModal,
   })),
 )
-const SettingsModal = lazy(() =>
-  import('./components/modal/SettingsModal').then((m) => ({
-    default: m.SettingsModal,
+const StorageSettingsModal = lazy(() =>
+  import('./components/modal/StorageSettingsModal').then((m) => ({
+    default: m.StorageSettingsModal,
+  })),
+)
+const AboutModal = lazy(() =>
+  import('./components/modal/AboutModal').then((m) => ({
+    default: m.AboutModal,
+  })),
+)
+const DisclaimerModal = lazy(() =>
+  import('./components/modal/DisclaimerModal').then((m) => ({
+    default: m.DisclaimerModal,
+  })),
+)
+const ImportConfirmModal = lazy(() =>
+  import('./components/modal/ImportConfirmModal').then((m) => ({
+    default: m.ImportConfirmModal,
   })),
 )
 const WorkspaceModal = lazy(() =>
@@ -74,6 +89,8 @@ import {
   buildWorkspaceJsonExport,
   collectLinkedNoteIds,
   createRepositoryZipBlob,
+  parseImportedRepositoryZip,
+  parseImportedWorkspaceJson,
   resolveReadOnlySortBy,
   sortChainsBy,
   toExportedNotes,
@@ -164,7 +181,12 @@ function loadSortPrefs(scopeKey: string): SortPrefs {
 export function App() {
   const snapshotStore = useMemo(() => new IndexedDbSnapshotStore(), [])
   const imageStore = useMemo(() => new IndexedDbImageStore(), [])
-  const [isByosSettingsOpen, setIsByosSettingsOpen] = useState(false)
+  const [isStorageSettingsOpen, setIsStorageSettingsOpen] = useState(false)
+  const [isAboutModalOpen, setIsAboutModalOpen] = useState(false)
+  const [isDisclaimerModalOpen, setIsDisclaimerModalOpen] = useState(false)
+  const [pendingImport, setPendingImport] = useState<ImportedData | null>(null)
+  const [isImporting, setIsImporting] = useState(false)
+  const [importError, setImportError] = useState<string | null>(null)
   const [modalState, setModalState] = useState<ModalState>(null)
   const {
     toasts,
@@ -181,7 +203,7 @@ export function App() {
   )
 
   const handleRequireSettings = useCallback(() => {
-    setIsByosSettingsOpen(true)
+    setIsStorageSettingsOpen(true)
   }, [])
 
   const handleSessionChanged = useCallback(() => {
@@ -644,7 +666,11 @@ export function App() {
 
   const isAnyModalOpen =
     modalState !== null ||
-    isByosSettingsOpen ||
+    isStorageSettingsOpen ||
+    isAboutModalOpen ||
+    isDisclaimerModalOpen ||
+    pendingImport !== null ||
+    importError !== null ||
     isWorkspaceModalOpen ||
     sortModalGroup !== null ||
     lightboxImageId !== null ||
@@ -822,6 +848,45 @@ export function App() {
       },
     })
     triggerDownload(blob, `fragmenta-backup-${getDateStamp()}.zip`)
+  }
+
+  const handleSelectImportFile = async (file: File) => {
+    setImportError(null)
+    try {
+      const lowerName = file.name.toLowerCase()
+      if (lowerName.endsWith('.zip')) {
+        const buffer = await file.arrayBuffer()
+        const parsed = await parseImportedRepositoryZip(buffer)
+        setPendingImport(parsed)
+      } else {
+        const text = await file.text()
+        const parsed = parseImportedWorkspaceJson(text)
+        setPendingImport(parsed)
+      }
+    } catch (err) {
+      setImportError(
+        err instanceof Error
+          ? err.message
+          : 'インポートファイルの読み込みに失敗しました',
+      )
+    }
+  }
+
+  const handleConfirmImport = async (target: 'local' | 'remote') => {
+    if (!pendingImport || isImporting) return
+    setIsImporting(true)
+    setImportError(null)
+    try {
+      await handleImportData(pendingImport, target)
+      setPendingImport(null)
+    } catch (err) {
+      setImportError(
+        err instanceof Error ? err.message : 'データのインポートに失敗しました',
+      )
+      setPendingImport(null)
+    } finally {
+      setIsImporting(false)
+    }
   }
 
   const handleImportData = async (
@@ -1259,7 +1324,13 @@ export function App() {
           isSyncing={isSyncing}
           hasPendingChanges={hasPendingChanges}
           onSyncNow={() => void handleSyncNow()}
-          onOpenSettings={() => setIsByosSettingsOpen(true)}
+          onOpenAbout={() => setIsAboutModalOpen(true)}
+          onOpenStorageSettings={() => setIsStorageSettingsOpen(true)}
+          totalNotesCount={notes.length}
+          onExportRepositoryZip={handleExportRepositoryZip}
+          onExportWorkspaceJson={handleExportWorkspaceJson}
+          onSelectImportFile={handleSelectImportFile}
+          isImporting={isImporting}
           notifications={notifications}
           onDismissNotification={handleDismissNotification}
           onClearAllNotifications={handleClearAllNotifications}
@@ -1537,19 +1608,44 @@ export function App() {
           />
         )}
 
-        {/* 統合設定モーダル */}
-        {isByosSettingsOpen && (
-          <SettingsModal
+        {/* 保存先・外部連携設定モーダル */}
+        {isStorageSettingsOpen && (
+          <StorageSettingsModal
             config={byosConfig}
             isAuthenticated={isAuthenticated}
-            totalNotesCount={notes.length}
-            onExportRepositoryZip={handleExportRepositoryZip}
-            onExportWorkspaceJson={handleExportWorkspaceJson}
-            onImportData={handleImportData}
             onSaveByosConfig={handleSaveByosConfig}
             onLogin={handleLogin}
             onLogout={handleLogout}
-            onClose={() => setIsByosSettingsOpen(false)}
+            onClose={() => setIsStorageSettingsOpen(false)}
+          />
+        )}
+
+        {/* アプリ情報モーダル */}
+        {isAboutModalOpen && (
+          <AboutModal
+            onOpenDisclaimer={() => setIsDisclaimerModalOpen(true)}
+            onClose={() => setIsAboutModalOpen(false)}
+          />
+        )}
+
+        {/* 免責事項モーダル */}
+        {isDisclaimerModalOpen && (
+          <DisclaimerModal onClose={() => setIsDisclaimerModalOpen(false)} />
+        )}
+
+        {/* データインポート確認・エラーモーダル */}
+        {(pendingImport !== null || importError !== null) && (
+          <ImportConfirmModal
+            pendingImport={pendingImport}
+            importError={importError}
+            config={byosConfig}
+            isAuthenticated={isAuthenticated}
+            isImporting={isImporting}
+            onConfirmImport={(target) => void handleConfirmImport(target)}
+            onCancelPendingImport={() => {
+              if (!isImporting) setPendingImport(null)
+            }}
+            onClearImportError={() => setImportError(null)}
           />
         )}
 

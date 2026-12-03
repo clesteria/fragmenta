@@ -4,7 +4,6 @@ import {
   AlertTriangle,
   Bell,
   LayoutGrid,
-  Link2,
   Menu,
   Monitor,
   Moon,
@@ -62,7 +61,13 @@ interface TopActionBarProps {
   isSyncing?: boolean
   hasPendingChanges?: boolean
   onSyncNow?: () => void
-  onOpenSettings?: () => void
+  onOpenAbout?: () => void
+  onOpenStorageSettings?: () => void
+  totalNotesCount?: number
+  onExportRepositoryZip?: () => Promise<void>
+  onExportWorkspaceJson?: () => Promise<void>
+  onSelectImportFile?: (file: File) => Promise<void>
+  isImporting?: boolean
   notifications?: PersistentNotification[]
   onDismissNotification?: (id: string) => void
   onClearAllNotifications?: () => void
@@ -88,7 +93,13 @@ export function TopActionBar({
   isSyncing = false,
   hasPendingChanges = false,
   onSyncNow,
-  onOpenSettings,
+  onOpenAbout,
+  onOpenStorageSettings,
+  totalNotesCount = 0,
+  onExportRepositoryZip,
+  onExportWorkspaceJson,
+  onSelectImportFile,
+  isImporting = false,
   notifications = [],
   onDismissNotification,
   onClearAllNotifications,
@@ -97,16 +108,23 @@ export function TopActionBar({
   const [isSearchOpen, setIsSearchOpen] = useState(false)
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false)
   const [isActionMenuOpen, setIsActionMenuOpen] = useState(false)
+  const [isExporting, setIsExporting] = useState(false)
   const searchInputRef = useRef<HTMLInputElement>(null)
   const notificationMenuRef = useRef<HTMLDivElement>(null)
   const actionMenuRef = useRef<HTMLDivElement>(null)
+  const importInputRef = useRef<HTMLInputElement>(null)
   const isSearchExpanded = isSearchOpen || searchQuery.length > 0
   const hasDisplayGroup =
     Boolean(onToggleBundleChains) ||
     Boolean(onChangeLayoutMode) ||
     Boolean(onThemeChange)
-  const hasSystemGroup = Boolean(onOpenSettings) || Boolean(storageMode)
-  const canOpenActionMenu = hasDisplayGroup || hasSystemGroup
+  const hasDataGroup =
+    Boolean(onExportRepositoryZip) ||
+    Boolean(onExportWorkspaceJson) ||
+    Boolean(onSelectImportFile)
+  const hasSystemGroup =
+    Boolean(onOpenAbout) || Boolean(onOpenStorageSettings) || Boolean(storageMode)
+  const canOpenActionMenu = hasDisplayGroup || hasDataGroup || hasSystemGroup
   const storageStatusLabel =
     storageMode === 'local'
       ? 'このブラウザに保存'
@@ -314,15 +332,30 @@ export function TopActionBar({
 
         {canOpenActionMenu && (
           <div ref={actionMenuRef} className="relative">
+            {onSelectImportFile && (
+              <input
+                ref={importInputRef}
+                type="file"
+                accept=".json,.zip,application/json,application/zip"
+                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0]
+                  if (file) {
+                    void onSelectImportFile(file)
+                  }
+                  e.target.value = ''
+                }}
+              />
+            )}
             <button
               type="button"
               onClick={() => setIsActionMenuOpen((prev) => !prev)}
               title="表示・操作メニュー"
               aria-label="表示・操作メニュー"
               aria-expanded={isActionMenuOpen}
-              className="flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--th-border)] bg-[var(--th-surface)] text-[var(--th-text)] transition-[background-color,transform] duration-150 hover:bg-black/5 active:scale-95 motion-reduce:transition-none"
+              className="flex h-8 w-8 items-center justify-center rounded-lg text-[var(--th-text-muted)] transition-colors hover:bg-[var(--th-sidebar)] hover:text-[var(--th-text)] active:scale-95 motion-reduce:transition-none"
             >
-              <Menu className="h-4 w-4" aria-hidden="true" />
+              <Menu className="h-4.5 w-4.5" aria-hidden="true" />
             </button>
 
             {isActionMenuOpen && (
@@ -331,6 +364,25 @@ export function TopActionBar({
                 aria-label="表示・操作メニュー"
                 className={`${MENU_SURFACE_CLASS} absolute top-full right-0 z-50 mt-2 w-64`}
               >
+                {onOpenAbout && (
+                  <>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setIsActionMenuOpen(false)
+                        onOpenAbout()
+                      }}
+                      className="flex w-full items-center px-3 py-2 text-left text-xs font-medium text-[var(--th-text)] transition-colors hover:bg-[var(--th-surface-hover)]"
+                    >
+                      このアプリについて
+                    </button>
+                    {(hasDisplayGroup || hasDataGroup || Boolean(storageMode)) && (
+                      <div className="my-1 border-t border-[var(--th-border)]" />
+                    )}
+                  </>
+                )}
+
                 {onToggleBundleChains && (
                   <button
                     type="button"
@@ -339,10 +391,7 @@ export function TopActionBar({
                     onClick={onToggleBundleChains}
                     className="flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left text-xs font-medium text-[var(--th-text-muted)] transition-colors hover:bg-[var(--th-surface-hover)] hover:text-[var(--th-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--th-accent)]"
                   >
-                    <span className="flex items-center gap-1.5">
-                      <Link2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                      <span>連結付箋を束ねる</span>
-                    </span>
+                    <span>連結付箋を束ねる</span>
                     <span
                       aria-hidden="true"
                       className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors motion-reduce:transition-none ${
@@ -361,99 +410,157 @@ export function TopActionBar({
                 )}
 
                 {onChangeLayoutMode && (
-                    <div className="hidden items-center justify-between gap-2 px-3 py-1.5 md:flex">
-                      <span className="text-xs font-medium text-[var(--th-text-muted)]">
-                        表示
-                      </span>
-                      <div
-                        role="group"
-                        aria-label="表示レイアウト"
-                        className="inline-flex items-center rounded-lg border border-[var(--th-border)] bg-[var(--th-sidebar)] p-0.5"
-                      >
-                        {LAYOUT_OPTIONS.map(({ value, label, Icon }) => {
-                          const active = layoutMode === value
-                          return (
-                            <button
-                              key={value}
-                              type="button"
-                              onClick={() => onChangeLayoutMode(value)}
-                              aria-pressed={active}
-                              title={`${label}表示`}
-                              aria-label={`${label}表示`}
-                              className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium transition-colors ${
-                                active
-                                  ? 'bg-[var(--th-accent-soft)] text-[var(--th-accent-text)] shadow-2xs'
-                                  : 'text-[var(--th-text-muted)] hover:text-[var(--th-text)]'
-                              }`}
-                            >
-                              <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                              {active && <span>{label}</span>}
-                            </button>
-                          )
-                        })}
-                      </div>
-                    </div>
-                  )}
-
-                  {onThemeChange && (
-                    <div className="flex items-center justify-between gap-2 px-3 py-1.5">
-                      <span className="text-xs font-medium text-[var(--th-text-muted)]">
-                        テーマ
-                      </span>
-                      <div
-                        role="group"
-                        aria-label="カラーテーマ"
-                        className="inline-flex items-center rounded-lg border border-[var(--th-border)] bg-[var(--th-sidebar)] p-0.5"
-                      >
-                        {THEME_OPTIONS.map(({ value, label, Icon }) => {
-                          const active = themePreference === value
-                          return (
-                            <button
-                              key={value}
-                              type="button"
-                              onClick={() => onThemeChange(value)}
-                              aria-pressed={active}
-                              title={label}
-                              aria-label={label}
-                              className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium transition-colors ${
-                                active
-                                  ? 'bg-[var(--th-accent-soft)] text-[var(--th-accent-text)] shadow-2xs'
-                                  : 'text-[var(--th-text-muted)] hover:text-[var(--th-text)]'
-                              }`}
-                            >
-                              <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                              {active && <span>{label}</span>}
-                            </button>
-                          )
-                        })}
-                      </div>
-                    </div>
-                  )}
-
-                  {hasDisplayGroup && hasSystemGroup && (
-                    <div className="my-1 border-t border-[var(--th-border)]" />
-                  )}
-
-                  {onOpenSettings && (
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        setIsActionMenuOpen(false)
-                        onOpenSettings()
-                      }}
-                      className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-medium text-[var(--th-text)] transition-colors hover:bg-[var(--th-surface-hover)]"
+                  <div className="hidden items-center justify-between gap-2 px-3 py-1.5 md:flex">
+                    <span className="text-xs font-medium text-[var(--th-text-muted)]">
+                      表示
+                    </span>
+                    <div
+                      role="group"
+                      aria-label="表示レイアウト"
+                      className="inline-flex items-center rounded-lg border border-[var(--th-border)] bg-[var(--th-sidebar)] p-0.5"
                     >
-                      <Settings
-                        className="h-3.5 w-3.5 text-[var(--th-text-muted)]"
-                        aria-hidden="true"
-                      />
-                      <span>設定</span>
-                    </button>
-                  )}
+                      {LAYOUT_OPTIONS.map(({ value, label, Icon }) => {
+                        const active = layoutMode === value
+                        return (
+                          <button
+                            key={value}
+                            type="button"
+                            onClick={() => onChangeLayoutMode(value)}
+                            aria-pressed={active}
+                            title={`${label}表示`}
+                            aria-label={`${label}表示`}
+                            className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium transition-colors ${
+                              active
+                                ? 'bg-[var(--th-accent-soft)] text-[var(--th-accent-text)] shadow-2xs'
+                                : 'text-[var(--th-text-muted)] hover:text-[var(--th-text)]'
+                            }`}
+                          >
+                            <Icon
+                              className="h-3.5 w-3.5 shrink-0"
+                              aria-hidden="true"
+                            />
+                            {active && <span>{label}</span>}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </div>
+                )}
 
-                  <div className="flex items-center justify-between gap-2 px-3 py-1.5 text-[11px] text-[var(--th-text-muted)]">
-                    <span className="truncate">{storageStatusLabel}</span>
+                {onThemeChange && (
+                  <div className="flex items-center justify-between gap-2 px-3 py-1.5">
+                    <span className="text-xs font-medium text-[var(--th-text-muted)]">
+                      テーマ
+                    </span>
+                    <div
+                      role="group"
+                      aria-label="カラーテーマ"
+                      className="inline-flex items-center rounded-lg border border-[var(--th-border)] bg-[var(--th-sidebar)] p-0.5"
+                    >
+                      {THEME_OPTIONS.map(({ value, label, Icon }) => {
+                        const active = themePreference === value
+                        return (
+                          <button
+                            key={value}
+                            type="button"
+                            onClick={() => onThemeChange(value)}
+                            aria-pressed={active}
+                            title={label}
+                            aria-label={label}
+                            className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium transition-colors ${
+                              active
+                                ? 'bg-[var(--th-accent-soft)] text-[var(--th-accent-text)] shadow-2xs'
+                                : 'text-[var(--th-text-muted)] hover:text-[var(--th-text)]'
+                            }`}
+                          >
+                            <Icon
+                              className="h-3.5 w-3.5 shrink-0"
+                              aria-hidden="true"
+                            />
+                            {active && <span>{label}</span>}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {hasDataGroup && (
+                  <>
+                    {hasDisplayGroup && (
+                      <div className="my-1 border-t border-[var(--th-border)]" />
+                    )}
+
+                    {(onExportRepositoryZip || onExportWorkspaceJson) && (
+                      <div className="flex items-center justify-between gap-2 px-3 py-1.5">
+                        <span className="text-xs font-medium text-[var(--th-text-muted)]">
+                          エクスポート
+                        </span>
+                        <div
+                          role="group"
+                          aria-label="データエクスポート"
+                          className="inline-flex items-center rounded-lg border border-[var(--th-border)] bg-[var(--th-sidebar)] p-0.5"
+                        >
+                          {onExportRepositoryZip && (
+                            <button
+                              type="button"
+                              disabled={isExporting}
+                              onClick={() => {
+                                setIsExporting(true)
+                                void onExportRepositoryZip().finally(() =>
+                                  setIsExporting(false),
+                                )
+                              }}
+                              title="完全バックアップ ZIP をエクスポート"
+                              className="rounded-md px-2 py-1 text-[11px] font-medium text-[var(--th-text-muted)] transition-colors hover:bg-[var(--th-surface)] hover:text-[var(--th-text)] disabled:cursor-not-allowed disabled:opacity-45"
+                            >
+                              ZIP
+                            </button>
+                          )}
+                          {onExportWorkspaceJson && (
+                            <button
+                              type="button"
+                              disabled={totalNotesCount === 0 || isExporting}
+                              onClick={() => {
+                                setIsExporting(true)
+                                void onExportWorkspaceJson().finally(() =>
+                                  setIsExporting(false),
+                                )
+                              }}
+                              title="ワークスペース JSON をエクスポート"
+                              className="rounded-md px-2 py-1 text-[11px] font-medium text-[var(--th-text-muted)] transition-colors hover:bg-[var(--th-surface)] hover:text-[var(--th-text)] disabled:cursor-not-allowed disabled:opacity-45"
+                            >
+                              JSON
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    )}
+
+                    {onSelectImportFile && (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        disabled={isImporting}
+                        onClick={() => {
+                          setIsActionMenuOpen(false)
+                          importInputRef.current?.click()
+                        }}
+                        className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs font-medium text-[var(--th-text-muted)] transition-colors hover:bg-[var(--th-surface-hover)] hover:text-[var(--th-text)] disabled:cursor-not-allowed disabled:opacity-45"
+                      >
+                        <span>インポート…</span>
+                      </button>
+                    )}
+                  </>
+                )}
+
+                {(hasDisplayGroup || hasDataGroup) && (
+                  <div className="my-1 border-t border-[var(--th-border)]" />
+                )}
+
+                <div className="flex items-center justify-between gap-2 px-3 py-1.5 text-[11px] text-[var(--th-text-muted)]">
+                  <span className="truncate">{storageStatusLabel}</span>
+                  <div className="flex shrink-0 items-center gap-0.5">
                     {storageMode === 'remote' && onSyncNow && (
                       <button
                         type="button"
@@ -469,7 +576,7 @@ export function TopActionBar({
                             ? '未同期の変更を保存または破棄してから更新してください'
                             : '最新の状態に更新'
                         }
-                        className="shrink-0 rounded p-1 transition-colors hover:bg-black/6 disabled:cursor-not-allowed disabled:opacity-45 dark:hover:bg-[var(--th-surface)]/10"
+                        className="rounded p-1 transition-colors hover:bg-black/6 hover:text-[var(--th-text)] disabled:cursor-not-allowed disabled:opacity-45 dark:hover:bg-[var(--th-surface)]/10"
                       >
                         <RefreshCw
                           className={`h-3.5 w-3.5 ${isSyncing ? 'animate-spin' : ''}`}
@@ -477,7 +584,22 @@ export function TopActionBar({
                         />
                       </button>
                     )}
+                    {onOpenStorageSettings && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsActionMenuOpen(false)
+                          onOpenStorageSettings()
+                        }}
+                        title="保存先・外部連携を設定"
+                        aria-label="保存先・外部連携を設定"
+                        className="rounded p-1 transition-colors hover:bg-black/6 hover:text-[var(--th-text)] dark:hover:bg-[var(--th-surface)]/10"
+                      >
+                        <Settings className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                    )}
                   </div>
+                </div>
               </div>
             )}
           </div>

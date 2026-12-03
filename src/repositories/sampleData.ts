@@ -246,7 +246,7 @@ export const SAMPLE_SETTINGS_NOTES: Note[] = [
     user_id: LOCAL_USER_ID,
     next_note_ids: [],
     content:
-      '**設定・運用の詳細マニュアル**\n\n左下「設定」からテーマ・バックアップ・外部ストレージ連携を管理できる。保存先・外部連携タブの変更は、編集時のみ右上チェックで確定する。',
+      '**設定・運用の詳細マニュアル**\n\n右上メニューからテーマ・エクスポート／インポート・保存先設定を管理できる。保存先・外部連携の変更は、編集時のみ右上チェックで確定する。',
     color: 'blue',
     is_pinned: true,
     created_at: '2026-11-18T09:00:00.000Z',
@@ -261,7 +261,7 @@ export const SAMPLE_SETTINGS_NOTES: Note[] = [
     user_id: LOCAL_USER_ID,
     next_note_ids: [],
     content:
-      '**重要：保存スペース分離仕様**\n\n「このブラウザのみ」と「外部ストレージ」は保存領域が別々。外部連携を解除してローカルへ戻すと、元のブラウザ内データ（未編集時はサンプル）が表示される。',
+      '**重要：保存スペース分離仕様**\n\n「ローカル」と外部ストレージ（GitLab / S3 互換）は保存領域が別々。外部連携を解除してローカルへ戻すと、元のブラウザ内データ（未編集時はサンプル）が表示される。',
     color: 'red',
     is_pinned: true,
     created_at: '2026-11-18T09:30:00.000Z',
@@ -300,7 +300,7 @@ export const SAMPLE_SETTINGS_NOTES: Note[] = [
     user_id: LOCAL_USER_ID,
     next_note_ids: ['settings-gitlab-4'],
     content:
-      '**GitLab連携 3/4：fragmenta 側設定**\n\n設定の「保存先・外部連携」で「外部ストレージ」→「GitLab」を選択。URL・Project ID・ブランチ・Client ID を入力して保存後、「GitLab でログイン」を実行。',
+      '**GitLab連携 3/4：fragmenta 側設定**\n\n右上メニューの歯車アイコンから「保存先・外部連携」を開き、保存先で「GitLab」を選択。URL・Project ID・ブランチ・Client ID を入力して保存後、「GitLab でログイン」を実行。',
     color: 'amber',
     is_pinned: false,
     created_at: '2026-11-18T11:00:00.000Z',
@@ -312,7 +312,7 @@ export const SAMPLE_SETTINGS_NOTES: Note[] = [
     user_id: LOCAL_USER_ID,
     next_note_ids: [],
     content:
-      '**GitLab連携 4/4：同期と公開閲覧**\n\n変更はローカルに蓄積し、左下更新ボタンで 1 コミット同期。未ログインで Public リポジトリを開くと閲覧専用になる（Private 時はログイン案内を表示）。',
+      '**GitLab連携 4/4：同期と公開閲覧**\n\n変更はローカルに蓄積し、更新ボタン（同期）で 1 コミット同期。未ログインで Public リポジトリを開くと閲覧専用になる（Private 時はログイン案内を表示）。',
     color: 'amber',
     is_pinned: false,
     created_at: '2026-11-18T11:30:00.000Z',
@@ -327,7 +327,7 @@ export const SAMPLE_SETTINGS_NOTES: Note[] = [
     user_id: LOCAL_USER_ID,
     next_note_ids: ['settings-s3-2'],
     content:
-      '**S3互換 1/3：基本設定**\n\nプロバイダで「S3 互換」を選び、Endpoint URL・Region・Bucket 名・任意プレフィックスを入力。R2 / MinIO 等では Path-Style URL をオンにする。',
+      '**S3互換 1/3：基本設定**\n\n保存先で「S3 互換」を選び、Endpoint URL・Region・Bucket 名・任意プレフィックスを入力。R2 / MinIO 等では Path-Style URL をオンにする。',
     color: 'green',
     is_pinned: false,
     created_at: '2026-11-19T09:00:00.000Z',
@@ -381,7 +381,7 @@ export const SAMPLE_SETTINGS_NOTES: Note[] = [
     user_id: LOCAL_USER_ID,
     next_note_ids: ['settings-import'],
     content:
-      '**エクスポート（手元への切り離し）**\n\nデータタブから「完全バックアップ ZIP」または「ワークスペース JSON」を書き出せる。外部データを手元へ切り離す際もまずこれを使う。',
+      '**エクスポート（手元への切り離し）**\n\n右上メニューのエクスポートから「ZIP（完全バックアップ）」または「JSON（ワークスペース）」を書き出せる。外部データを手元へ切り離す際もまずこれを使う。',
     color: 'blue',
     is_pinned: false,
     created_at: '2026-11-20T09:30:00.000Z',
