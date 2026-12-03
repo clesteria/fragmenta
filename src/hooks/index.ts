@@ -5,6 +5,11 @@ export {
 } from './useBackdropScrollLock'
 export { useByosAuth, type PendingRemoteMigration } from './useByosAuth'
 export {
+  useByosSync,
+  type SyncConflictState,
+  type UseByosSyncOptions,
+} from './useByosSync'
+export {
   useContextMenu,
   type ContextMenuState,
   type ContextMenuTriggerProps,

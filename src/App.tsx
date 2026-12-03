@@ -7,7 +7,7 @@ import {
   useRef,
   useState,
 } from 'react'
-import { AlertTriangle, SquarePen } from 'lucide-react'
+import { SquarePen } from 'lucide-react'
 import { createRemoteStorageProvider, getByosSnapshotKey } from './byos'
 import { BulkActionBar } from './components/layout/BulkActionBar'
 import { FilterBreadcrumbBar } from './components/layout/FilterBreadcrumbBar'
@@ -19,6 +19,7 @@ import { shouldShowNotesLoading } from './components/layout/loadingStateUtils'
 import { PendingSyncToast } from './components/layout/PendingSyncToast'
 import { Sidebar } from './components/layout/Sidebar'
 import { StatusToast } from './components/layout/StatusToast'
+import { SyncConflictBanner } from './components/layout/SyncConflictBanner'
 import { TagManageBar } from './components/layout/TagManageBar'
 import {
   TopActionBar,
@@ -97,10 +98,10 @@ import {
   type ImportedData,
 } from './domain'
 import {
-  collectPendingWorkspaceIds,
   hasOpenDismissableLayer,
   resolveSortScopeKey,
   useByosAuth,
+  useByosSync,
   useGlobalShortcuts,
   useNoteRepository,
   useNotes,
@@ -140,8 +141,6 @@ type ModalState =
   | { mode: 'edit'; noteId: string }
   | { mode: 'focus'; noteId: string }
   | null
-
-const POLLING_INTERVAL_MS = 30_000
 
 export function App() {
   const snapshotStore = useMemo(() => new IndexedDbSnapshotStore(), [])
@@ -328,65 +327,15 @@ export function App() {
     bundleChains,
   })
 
-  const [syncConflict, setSyncConflict] = useState<{
-    remoteNotes: Note[]
-    remoteTags: Tag[]
-    remoteRevision: string | null
-  } | null>(null)
   const [deckModalState, setDeckModalState] = useState<
     { mode: 'create' } | { mode: 'edit'; deckId: string } | null
   >(null)
-
-  const [storedPendingWorkspaceIds, setStoredPendingWorkspaceIds] = useState<
-    string[]
-  >([])
 
   useEffect(() => {
     const appTitle = import.meta.env.VITE_APP_TITLE || 'fragmenta'
     const workspaceName = activeWorkspace?.name?.trim()
     document.title = workspaceName ? `${workspaceName} | ${appTitle}` : appTitle
   }, [activeWorkspace?.name])
-
-  useEffect(() => {
-    if (byosConfig.mode !== 'remote') {
-      setStoredPendingWorkspaceIds([])
-      return
-    }
-    let cancelled = false
-    void collectPendingWorkspaceIds(workspaces, byosConfig, snapshotStore).then(
-      (ids) => {
-        if (!cancelled) {
-          setStoredPendingWorkspaceIds(ids)
-        }
-      },
-    )
-    return () => {
-      cancelled = true
-    }
-  }, [
-    workspaces,
-    byosConfig,
-    snapshotStore,
-    activeWorkspaceId,
-    hasPendingChanges,
-    revision,
-  ])
-
-  const pendingWorkspaceIds = useMemo(() => {
-    if (byosConfig.mode !== 'remote') return []
-    const set = new Set(storedPendingWorkspaceIds)
-    if (hasPendingChanges) {
-      set.add(activeWorkspaceId)
-    } else {
-      set.delete(activeWorkspaceId)
-    }
-    return Array.from(set)
-  }, [
-    byosConfig.mode,
-    storedPendingWorkspaceIds,
-    hasPendingChanges,
-    activeWorkspaceId,
-  ])
 
   const [sortModalGroup, setSortModalGroup] = useState<
     'pinned' | 'normal' | null
@@ -411,7 +360,6 @@ export function App() {
       clearFilters()
       setSearchQuery('')
       setModalState(null)
-      setSyncConflict(null)
       setSelectedNoteIds([])
     }
   }, [activeWorkspaceId, clearFilters, setSearchQuery])
@@ -542,110 +490,31 @@ export function App() {
     clearAllNotifications,
   })
 
-  // BYOS モード有効時の軽量定期ポーリング（変更待ち時は読み取り専用チェックのみ実行）
-  useEffect(() => {
-    if (!isByos || isAnyModalOpen) return
-    const timer = window.setInterval(() => {
-      if (document.visibilityState !== 'visible') return
-      if (typeof navigator !== 'undefined' && !navigator.onLine) return
-      if (hasPendingChanges) {
-        void checkRemoteUpdate().then((hasUpdate) => {
-          if (!hasUpdate) return
-          if (isNotificationDismissed('remote-update')) {
-            return
-          }
-          pushPersistentNotification({
-            key: 'remote-update',
-            message:
-              'リモートに新しい更新があります。現在のローカル変更を保存または破棄してから最新状態を確認してください。',
-            variant: 'warning',
-          })
-        })
-        return
-      }
-      void syncFromRemote(false, { silent: true })
-    }, POLLING_INTERVAL_MS)
-    return () => window.clearInterval(timer)
-  }, [
+  const {
+    syncConflict,
+    pendingWorkspaceIds,
+    handleSyncNow,
+    handleResolveSyncAcceptRemote,
+    handleResolveSyncForceOverwrite,
+  } = useByosSync({
+    byosConfig,
+    workspaces,
+    activeWorkspaceId,
+    snapshotStore,
     isByos,
-    hasPendingChanges,
+    isAuthenticated,
     isAnyModalOpen,
+    hasPendingChanges,
+    revision,
     syncFromRemote,
     checkRemoteUpdate,
+    pushPendingChanges,
+    acceptRemoteConflict,
     pushPersistentNotification,
-    isNotificationDismissed,
-  ])
-
-  // 未同期変更が解消されたらリモート更新警告を自動で取り除く
-  useEffect(() => {
-    if (!isByos || !hasPendingChanges) {
-      resetDismissedNotification('remote-update')
-      clearNotificationByKey('remote-update')
-    }
-  }, [
-    isByos,
-    hasPendingChanges,
     clearNotificationByKey,
+    isNotificationDismissed,
     resetDismissedNotification,
-  ])
-
-  // 未同期変更がある状態でページを離脱しようとした場合の警告
-  useEffect(() => {
-    if (!isByos || !hasPendingChanges) return
-    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
-      e.preventDefault()
-      e.returnValue = ''
-    }
-    window.addEventListener('beforeunload', handleBeforeUnload)
-    return () => window.removeEventListener('beforeunload', handleBeforeUnload)
-  }, [isByos, hasPendingChanges])
-
-  const handleSyncNow = async () => {
-    if (!isByos) return
-    setSyncConflict(null)
-    if (isAuthenticated && hasPendingChanges) {
-      try {
-        const result = await pushPendingChanges()
-        if (result.status === 'conflict') {
-          setSyncConflict({
-            remoteNotes: result.remoteNotes,
-            remoteTags: result.remoteTags,
-            remoteRevision: result.remoteRevision,
-          })
-        }
-      } catch {
-        // エラーメッセージは useNotes 側の error に設定される
-      }
-      return
-    }
-    await syncFromRemote(false)
-  }
-
-  const handleResolveSyncAcceptRemote = async () => {
-    if (!syncConflict) return
-    await acceptRemoteConflict(
-      syncConflict.remoteNotes,
-      syncConflict.remoteTags,
-      syncConflict.remoteRevision,
-    )
-    setSyncConflict(null)
-  }
-
-  const handleResolveSyncForceOverwrite = async () => {
-    setSyncConflict(null)
-    try {
-      const result = await pushPendingChanges({ forceOverwrite: true })
-      if (result.status === 'conflict') {
-        setSyncConflict({
-          remoteNotes: result.remoteNotes,
-          remoteTags: result.remoteTags,
-          remoteRevision: result.remoteRevision,
-        })
-      }
-    } catch {
-      // エラーメッセージは useNotes 側の error に設定される
-    }
-  }
+  })
 
   const handleExportWorkspaceJson = async () => {
     const json = await buildWorkspaceJsonExport({
@@ -1167,40 +1036,11 @@ export function App() {
 
         <div className="flex-1 overflow-y-auto">
           {syncConflict && (
-            <div className="mx-6 mt-4 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-900">
-              <div className="flex items-start gap-2.5">
-                <AlertTriangle
-                  className="mt-0.5 h-4 w-4 shrink-0"
-                  aria-hidden="true"
-                />
-                <div className="min-w-0 flex-1">
-                  <p className="font-semibold">
-                    他の端末やブラウザでデータが更新されています
-                  </p>
-                  <p className="mt-0.5 opacity-90">
-                    最新のデータを読み込んで未同期の変更を破棄するか、ローカルの変更で上書きするかを選択してください。
-                  </p>
-                  <div className="mt-2 flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      disabled={isSyncing}
-                      onClick={() => void handleResolveSyncAcceptRemote()}
-                      className="rounded-md border border-amber-400 bg-[var(--th-surface)] px-2.5 py-1 font-medium text-amber-900 hover:bg-amber-100 disabled:opacity-50 dark:border-[#e5c07b]/50"
-                    >
-                      最新を読み込む（ローカル変更を破棄）
-                    </button>
-                    <button
-                      type="button"
-                      disabled={isSyncing}
-                      onClick={() => void handleResolveSyncForceOverwrite()}
-                      className="rounded-md bg-amber-600 px-2.5 py-1 font-semibold text-white hover:bg-amber-700 disabled:opacity-50"
-                    >
-                      ローカルの変更で上書きする
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
+            <SyncConflictBanner
+              isSyncing={isSyncing}
+              onAcceptRemote={() => void handleResolveSyncAcceptRemote()}
+              onForceOverwrite={() => void handleResolveSyncForceOverwrite()}
+            />
           )}
 
           {shouldShowNotesLoading(
