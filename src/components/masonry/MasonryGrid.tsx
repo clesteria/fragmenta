@@ -1,4 +1,11 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import { ArrowUpDown, Check, ChevronDown, ChevronRight, Pin } from 'lucide-react'
 import { prefersReducedMotion, useDismissableLayer } from '../../hooks'
 import type { LayoutMode, Note, NoteChain, NoteSortBy } from '../../types'
@@ -146,10 +153,14 @@ export function MasonryGrid({
   const containerRef = useRef<HTMLDivElement>(null)
   const loadMoreSentinelRef = useRef<HTMLDivElement>(null)
   const itemRefs = useRef<Map<string, HTMLDivElement>>(new Map())
+  const itemRefCallbacksRef = useRef<
+    Map<string, (el: HTMLDivElement | null) => void>
+  >(new Map())
   const elToIdRef = useRef<WeakMap<Element, string>>(new WeakMap())
   const itemResizeObserverRef = useRef<ResizeObserver | null>(null)
   const prevRectsRef = useRef<Map<string, DOMRect>>(new Map())
   const hasRenderedOnceRef = useRef(false)
+  const skipNextFlipRef = useRef(false)
   const initialColumns =
     typeof window !== 'undefined' ? getColumnCount(window.innerWidth) : 3
   const initialColumnsRef = useRef(initialColumns)
@@ -295,14 +306,24 @@ export function MasonryGrid({
     }
   }, [])
 
-  // 描画後に全アイテムの実測高さを一括読み取りし、初回や新規表示時の概算配置を補正する
+  const prevColumnCountRef = useRef(columnCount)
+
+  // 描画後に未計測アイテムの実測高さを読み取り、初回や新規表示時の概算配置を補正する
+  // 列数変更時はカード幅が変わるため全件を再計測する
   useLayoutEffect(() => {
-    if (columnCount <= 1) return
+    if (columnCount <= 1) {
+      prevColumnCountRef.current = columnCount
+      return
+    }
+
+    const columnsChanged = prevColumnCountRef.current !== columnCount
+    prevColumnCountRef.current = columnCount
 
     let changed = false
     const next = new Map(itemHeightsRef.current)
 
     for (const [id, el] of itemRefs.current.entries()) {
+      if (!columnsChanged && next.has(id)) continue
       const nextHeight = el.getBoundingClientRect().height
       if (nextHeight <= 0) continue
       const prevHeight = next.get(id)
@@ -313,14 +334,22 @@ export function MasonryGrid({
     }
 
     if (changed) {
+      skipNextFlipRef.current = true
       setItemHeights(next)
     }
   }, [allChains, columnCount, layoutMode, isPinnedCollapsed, isNormalCollapsed])
 
   // 絞り込みや列数変更時の位置移動・出現をささやかにアニメーションする（FLIP）
   useLayoutEffect(() => {
+    const shouldSkipFlip = skipNextFlipRef.current
+    skipNextFlipRef.current = false
+
     if (layoutMode !== 'single' && !isColumnConfirmedRef.current) {
       isColumnConfirmedRef.current = true
+      return
+    }
+
+    if (shouldSkipFlip) {
       return
     }
 
@@ -369,20 +398,27 @@ export function MasonryGrid({
     hasRenderedOnceRef.current = true
   }, [pinnedColumns, normalColumns, layoutMode, isPinnedCollapsed, isNormalCollapsed])
 
-  const setItemRef = (id: string) => (el: HTMLDivElement | null) => {
-    const prevEl = itemRefs.current.get(id)
-    if (prevEl && prevEl !== el) {
-      itemResizeObserverRef.current?.unobserve(prevEl)
-      elToIdRef.current.delete(prevEl)
+  const setItemRef = useCallback((id: string) => {
+    let cb = itemRefCallbacksRef.current.get(id)
+    if (!cb) {
+      cb = (el: HTMLDivElement | null) => {
+        const prevEl = itemRefs.current.get(id)
+        if (prevEl && prevEl !== el) {
+          itemResizeObserverRef.current?.unobserve(prevEl)
+          elToIdRef.current.delete(prevEl)
+        }
+        if (el) {
+          itemRefs.current.set(id, el)
+          elToIdRef.current.set(el, id)
+          itemResizeObserverRef.current?.observe(el)
+        } else {
+          itemRefs.current.delete(id)
+        }
+      }
+      itemRefCallbacksRef.current.set(id, cb)
     }
-    if (el) {
-      itemRefs.current.set(id, el)
-      elToIdRef.current.set(el, id)
-      itemResizeObserverRef.current?.observe(el)
-    } else {
-      itemRefs.current.delete(id)
-    }
-  }
+    return cb
+  }, [])
 
   if (pinnedChains.length === 0 && normalChains.length === 0) {
     return (

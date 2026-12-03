@@ -1,3 +1,4 @@
+import { memo } from 'react'
 import type { Note, NoteChain } from '../../types'
 import { NoteCard } from './NoteCard'
 
@@ -12,7 +13,7 @@ interface NoteChainUnitProps {
   linkedNoteIds?: ReadonlySet<string>
 }
 
-export function NoteChainUnit({
+export const NoteChainUnit = memo(function NoteChainUnit({
   chain,
   onNoteClick,
   onTagClick,
@@ -39,4 +40,4 @@ export function NoteChainUnit({
       isLinked={isLinked}
     />
   )
-}
+})
