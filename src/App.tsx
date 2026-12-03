@@ -89,7 +89,6 @@ import {
   useTheme,
   useWorkspaces,
 } from './hooks'
-import { installGhostClickGuard } from './hooks/ghostClickGuard'
 import { defaultModalStack } from './hooks/modalStack'
 import {
   ByosNoteRepository,
@@ -472,70 +471,6 @@ export function App() {
   const [storedPendingWorkspaceIds, setStoredPendingWorkspaceIds] = useState<
     string[]
   >([])
-  const [suppressFocusSelection, setSuppressFocusSelection] = useState(false)
-
-  // 長押しでフォーカスビューを開いた直後から指を離すまでテキスト選択・標準メニューを抑止
-  useEffect(() => {
-    if (!suppressFocusSelection) return
-
-    window.getSelection()?.removeAllRanges()
-    document.body.classList.add('select-none', 'touch-callout-none')
-
-    let cleanupGhostClick: (() => void) | null = null
-    const releaseSuppression = () => {
-      window.getSelection()?.removeAllRanges()
-      if (!cleanupGhostClick) {
-        cleanupGhostClick = installGhostClickGuard(window)
-      }
-      setSuppressFocusSelection(false)
-    }
-
-    const preventSelection = (e: Event) => {
-      e.preventDefault()
-    }
-
-    const preventInteractionWhilePressed = (e: Event) => {
-      e.preventDefault()
-      e.stopPropagation()
-      if (
-        'stopImmediatePropagation' in e &&
-        typeof e.stopImmediatePropagation === 'function'
-      ) {
-        e.stopImmediatePropagation()
-      }
-    }
-
-    window.addEventListener('pointerup', releaseSuppression)
-    window.addEventListener('pointercancel', releaseSuppression)
-    window.addEventListener('touchend', releaseSuppression)
-    window.addEventListener('touchcancel', releaseSuppression)
-    window.addEventListener('blur', releaseSuppression)
-    window.addEventListener('click', preventInteractionWhilePressed, {
-      capture: true,
-    })
-    window.addEventListener('selectstart', preventSelection, { capture: true })
-    window.addEventListener('contextmenu', preventInteractionWhilePressed, {
-      capture: true,
-    })
-
-    return () => {
-      document.body.classList.remove('select-none', 'touch-callout-none')
-      window.removeEventListener('pointerup', releaseSuppression)
-      window.removeEventListener('pointercancel', releaseSuppression)
-      window.removeEventListener('touchend', releaseSuppression)
-      window.removeEventListener('touchcancel', releaseSuppression)
-      window.removeEventListener('blur', releaseSuppression)
-      window.removeEventListener('click', preventInteractionWhilePressed, {
-        capture: true,
-      })
-      window.removeEventListener('selectstart', preventSelection, {
-        capture: true,
-      })
-      window.removeEventListener('contextmenu', preventInteractionWhilePressed, {
-        capture: true,
-      })
-    }
-  }, [suppressFocusSelection])
 
   useEffect(() => {
     const appTitle = import.meta.env.VITE_APP_TITLE || 'fragmenta'
@@ -1389,15 +1324,6 @@ export function App() {
                 }
                 handleToggleNoteSelection(note.id)
               }}
-              onNoteLongPress={
-                isReadOnly
-                  ? undefined
-                  : (note) => {
-                      window.getSelection()?.removeAllRanges()
-                      setSuppressFocusSelection(true)
-                      setModalState({ mode: 'focus', noteId: note.id })
-                    }
-              }
               onTagClick={selectTag}
               loadImageBlob={getImageBlob}
               onImageClick={
@@ -1529,11 +1455,7 @@ export function App() {
             allNotes={notes}
             loadImageBlob={getImageBlob}
             isReadOnly={isReadOnly}
-            suppressTextSelection={suppressFocusSelection}
-            onClose={() => {
-              setSuppressFocusSelection(false)
-              setModalState(null)
-            }}
+            onClose={() => setModalState(null)}
             onSelectNote={(target) =>
               setModalState({ mode: 'focus', noteId: target.id })
             }
