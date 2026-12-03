@@ -38,6 +38,11 @@ export {
   useNotifications,
   type PushPersistentNotificationOptions,
 } from './useNotifications'
+export {
+  useSourceErrorNotifications,
+  type ErrorNotificationSource,
+  type UseSourceErrorNotificationsOptions,
+} from './useSourceErrorNotifications'
 export { useNotes, type DeleteUndoState } from './useNotes'
 export { useTheme, type ResolvedTheme, type ThemePreference } from './useTheme'
 export {

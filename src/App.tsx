@@ -105,6 +105,7 @@ import {
   useNoteRepository,
   useNotes,
   useNotifications,
+  useSourceErrorNotifications,
   useTheme,
   useViewPreferences,
   useWorkspaces,
@@ -162,9 +163,6 @@ export function App() {
     clearNotificationByKey,
     clearAllNotifications,
   } = useNotifications()
-  const dismissedNotificationMessagesRef = useRef<Record<string, string | null>>(
-    {},
-  )
 
   const handleRequireSettings = useCallback(() => {
     setIsStorageSettingsOpen(true)
@@ -517,6 +515,33 @@ export function App() {
     lightboxImageId !== null ||
     pendingRemoteMigration !== null
 
+  const errorNotificationSources = useMemo(
+    () => [
+      {
+        key: 'auth',
+        message: authError,
+        onDismiss: () => setAuthError(null),
+      },
+      { key: 'workspace', message: workspaceError },
+      { key: 'sync', message: error },
+    ],
+    [authError, workspaceError, error, setAuthError],
+  )
+
+  const {
+    handleDismissNotification,
+    handleClearAllNotifications,
+    isNotificationDismissed,
+    resetDismissedNotification,
+  } = useSourceErrorNotifications({
+    sources: errorNotificationSources,
+    notifications,
+    pushPersistentNotification,
+    dismissNotificationById,
+    clearNotificationByKey,
+    clearAllNotifications,
+  })
+
   // BYOS モード有効時の軽量定期ポーリング（変更待ち時は読み取り専用チェックのみ実行）
   useEffect(() => {
     if (!isByos || isAnyModalOpen) return
@@ -526,10 +551,7 @@ export function App() {
       if (hasPendingChanges) {
         void checkRemoteUpdate().then((hasUpdate) => {
           if (!hasUpdate) return
-          if (
-            dismissedNotificationMessagesRef.current['remote-update'] !== null &&
-            dismissedNotificationMessagesRef.current['remote-update'] !== undefined
-          ) {
+          if (isNotificationDismissed('remote-update')) {
             return
           }
           pushPersistentNotification({
@@ -551,15 +573,21 @@ export function App() {
     syncFromRemote,
     checkRemoteUpdate,
     pushPersistentNotification,
+    isNotificationDismissed,
   ])
 
   // 未同期変更が解消されたらリモート更新警告を自動で取り除く
   useEffect(() => {
     if (!isByos || !hasPendingChanges) {
-      dismissedNotificationMessagesRef.current['remote-update'] = null
+      resetDismissedNotification('remote-update')
       clearNotificationByKey('remote-update')
     }
-  }, [isByos, hasPendingChanges, clearNotificationByKey])
+  }, [
+    isByos,
+    hasPendingChanges,
+    clearNotificationByKey,
+    resetDismissedNotification,
+  ])
 
   // 未同期変更がある状態でページを離脱しようとした場合の警告
   useEffect(() => {
@@ -974,58 +1002,6 @@ export function App() {
     },
     [showToast],
   )
-
-  useEffect(() => {
-    const syncSourceNotification = (key: string, message: string | null) => {
-      if (!message) {
-        dismissedNotificationMessagesRef.current[key] = null
-        clearNotificationByKey(key)
-        return
-      }
-      if (dismissedNotificationMessagesRef.current[key] === message) {
-        return
-      }
-      pushPersistentNotification({
-        key,
-        message,
-        variant: 'error',
-      })
-    }
-
-    syncSourceNotification('auth', authError)
-    syncSourceNotification('workspace', workspaceError)
-    syncSourceNotification('sync', error)
-  }, [
-    authError,
-    workspaceError,
-    error,
-    clearNotificationByKey,
-    pushPersistentNotification,
-  ])
-
-  const handleDismissNotification = useCallback(
-    (id: string) => {
-      const target = notifications.find((item) => item.id === id)
-      if (target) {
-        dismissedNotificationMessagesRef.current[target.key] = target.message
-        if (target.key === 'auth') {
-          setAuthError(null)
-        }
-      }
-      dismissNotificationById(id)
-    },
-    [dismissNotificationById, notifications, setAuthError],
-  )
-
-  const handleClearAllNotifications = useCallback(() => {
-    for (const item of notifications) {
-      dismissedNotificationMessagesRef.current[item.key] = item.message
-      if (item.key === 'auth') {
-        setAuthError(null)
-      }
-    }
-    clearAllNotifications()
-  }, [clearAllNotifications, notifications, setAuthError])
 
   const showUndoToast = !isReadOnly && Boolean(deleteUndo)
   const showPendingSyncToast =
