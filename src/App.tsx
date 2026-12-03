@@ -1,6 +1,4 @@
 import {
-  Suspense,
-  lazy,
   useCallback,
   useEffect,
   useMemo,
@@ -10,10 +8,7 @@ import {
 import { SquarePen } from 'lucide-react'
 import { BulkActionBar } from './components/layout/BulkActionBar'
 import { FilterBreadcrumbBar } from './components/layout/FilterBreadcrumbBar'
-import {
-  ModalLoadingFallback,
-  NotesLoadingSkeleton,
-} from './components/layout/LoadingStates'
+import { NotesLoadingSkeleton } from './components/layout/LoadingStates'
 import { shouldShowNotesLoading } from './components/layout/loadingStateUtils'
 import { PendingSyncToast } from './components/layout/PendingSyncToast'
 import { Sidebar } from './components/layout/Sidebar'
@@ -26,65 +21,14 @@ import {
 } from './components/layout/TopActionBar'
 import { UndoToast } from './components/layout/UndoToast'
 import { MasonryGrid } from './components/masonry/MasonryGrid'
+import {
+  AppModals,
+  type DeckModalState,
+  type ModalState,
+} from './components/modal/AppModals'
 import { ConfirmDialog } from './components/modal/ConfirmDialog'
 import { RemoteMigrationModal } from './components/modal/RemoteMigrationModal'
 import { FloatingPresence } from './components/ui/FloatingPresence'
-
-const ImageLightboxModal = lazy(() =>
-  import('./components/modal/ImageLightboxModal').then((m) => ({
-    default: m.ImageLightboxModal,
-  })),
-)
-const NoteDetailModal = lazy(() =>
-  import('./components/modal/NoteDetailModal').then((m) => ({
-    default: m.NoteDetailModal,
-  })),
-)
-const NoteChainFocusModal = lazy(() =>
-  import('./components/modal/NoteChainFocusModal').then((m) => ({
-    default: m.NoteChainFocusModal,
-  })),
-)
-const NoteSortOrderModal = lazy(() =>
-  import('./components/modal/NoteSortOrderModal').then((m) => ({
-    default: m.NoteSortOrderModal,
-  })),
-)
-const StorageSettingsModal = lazy(() =>
-  import('./components/modal/StorageSettingsModal').then((m) => ({
-    default: m.StorageSettingsModal,
-  })),
-)
-const AboutModal = lazy(() =>
-  import('./components/modal/AboutModal').then((m) => ({
-    default: m.AboutModal,
-  })),
-)
-const DisclaimerModal = lazy(() =>
-  import('./components/modal/DisclaimerModal').then((m) => ({
-    default: m.DisclaimerModal,
-  })),
-)
-const ImportConfirmModal = lazy(() =>
-  import('./components/modal/ImportConfirmModal').then((m) => ({
-    default: m.ImportConfirmModal,
-  })),
-)
-const WorkspaceModal = lazy(() =>
-  import('./components/modal/WorkspaceModal').then((m) => ({
-    default: m.WorkspaceModal,
-  })),
-)
-const DeckModal = lazy(() =>
-  import('./components/modal/DeckModal').then((m) => ({
-    default: m.DeckModal,
-  })),
-)
-const ShortcutHelpModal = lazy(() =>
-  import('./components/modal/ShortcutHelpModal').then((m) => ({
-    default: m.ShortcutHelpModal,
-  })),
-)
 import {
   collectLinkedNoteIds,
   resolveReadOnlySortBy,
@@ -110,11 +54,7 @@ import { IndexedDbImageStore } from './storage/imageStore'
 import { IndexedDbSnapshotStore } from './storage/snapshotStore'
 import type { Note, Tag } from './types'
 
-type ModalState =
-  | { mode: 'create'; parentNote?: Note }
-  | { mode: 'edit'; noteId: string }
-  | { mode: 'focus'; noteId: string }
-  | null
+const EMPTY_NOTES: Note[] = []
 
 export function App() {
   const snapshotStore = useMemo(() => new IndexedDbSnapshotStore(), [])
@@ -298,9 +238,7 @@ export function App() {
     bundleChains,
   })
 
-  const [deckModalState, setDeckModalState] = useState<
-    { mode: 'create' } | { mode: 'edit'; deckId: string } | null
-  >(null)
+  const [deckModalState, setDeckModalState] = useState<DeckModalState>(null)
 
   useEffect(() => {
     const appTitle = import.meta.env.VITE_APP_TITLE || 'fragmenta'
@@ -694,6 +632,62 @@ export function App() {
     }
   }
 
+  const sortModalNotes = useMemo(() => {
+    if (isReadOnly || sortModalGroup === null) return EMPTY_NOTES
+    return sortChainsBy(
+      sortModalGroup === 'pinned' ? pinnedChains : normalChains,
+      'custom',
+      sortModalGroup === 'pinned',
+    ).map((c) => c[0])
+  }, [isReadOnly, sortModalGroup, pinnedChains, normalChains])
+
+  const handleSaveSortOrder = useCallback(
+    async (
+      group: 'pinned' | 'normal',
+      orderedIds: string[],
+      isDirty: boolean,
+    ) => {
+      if (isDirty) {
+        await updateNoteOrders(group, orderedIds)
+      }
+      updateSortPrefs(
+        group === 'pinned' ? { pinned: 'custom' } : { normal: 'custom' },
+      )
+    },
+    [updateNoteOrders, updateSortPrefs],
+  )
+
+  const handleCloseModalState = useCallback(() => setModalState(null), [])
+  const handleSelectFocusNote = useCallback(
+    (target: Note) => setModalState({ mode: 'focus', noteId: target.id }),
+    [],
+  )
+  const handleSelectEditNote = useCallback(
+    (target: Note) => setModalState({ mode: 'edit', noteId: target.id }),
+    [],
+  )
+  const handleStartCreateLinkedNote = useCallback(
+    (parentNote: Note) => setModalState({ mode: 'create', parentNote }),
+    [],
+  )
+  const handleCopyFocusNote = useCallback(
+    (target: Note) => {
+      void handleCopyNoteContent(target)
+    },
+    [handleCopyNoteContent],
+  )
+  const handleTogglePinFocusNote = useCallback(
+    (target: Note) => {
+      if (isReadOnly) return
+      void bulkUpdatePinned([target.id], !target.is_pinned)
+    },
+    [isReadOnly, bulkUpdatePinned],
+  )
+  const handleOpenLightbox = useCallback(
+    (imageId: string) => setLightboxImageId(imageId),
+    [],
+  )
+
   return (
     <div className="flex h-dvh w-screen overflow-hidden bg-[var(--th-bg)] text-[var(--th-text)]">
       {/* 左サイドバー（PC: 常設ペイン / モバイル: ドロワー） */}
@@ -894,7 +888,7 @@ export function App() {
                     selectedNotesTags,
                   }
                 : lastBulkSnapshotRef.current
-            return (
+          return (
               <BulkActionBar
                 selectedCount={snapshot.selectedCount}
                 singleSelectedNote={snapshot.singleSelectedNote}
@@ -988,175 +982,75 @@ export function App() {
           )}
       </main>
 
-      <Suspense fallback={<ModalLoadingFallback />}>
-        {/* 付箋クリック時: 連結フォーカスビュー */}
-        {isFocusModalOpen && activeFocusNote && (
-          <NoteChainFocusModal
-            note={activeFocusNote}
-            allNotes={notes}
-            loadImageBlob={getImageBlob}
-            isReadOnly={isReadOnly}
-            onClose={() => setModalState(null)}
-            onSelectNote={(target) =>
-              setModalState({ mode: 'focus', noteId: target.id })
-            }
-            onEditNote={(target) =>
-              setModalState({ mode: 'edit', noteId: target.id })
-            }
-            onCopyNote={(target) => {
-              void handleCopyNoteContent(target)
-            }}
-            onTogglePinNote={(target) => {
-              if (isReadOnly) return
-              void bulkUpdatePinned([target.id], !target.is_pinned)
-            }}
-            onTagClick={selectTag}
-            onImageClick={(imageId) => setLightboxImageId(imageId)}
-          />
-        )}
-
-        {/* 付箋作成・詳細編集モーダル */}
-        {isModalOpen && (
-          <NoteDetailModal
-            note={modalState.mode === 'edit' ? activeNote : null}
-            parentNote={
-              modalState.mode === 'create'
-                ? (modalState.parentNote ?? null)
-                : null
-            }
-            defaultTags={selectedTags}
-            allNotes={notes}
-            allTags={tags}
-            currentRevision={revision}
-            imageStore={imageStore}
-            loadImageBlob={getImageBlob}
-            onClose={() => setModalState(null)}
-            onSelectNote={(note) =>
-              setModalState({ mode: 'edit', noteId: note.id })
-            }
-            onStartCreateLinkedNote={(parentNote) =>
-              setModalState({ mode: 'create', parentNote })
-            }
-            onCommitCreate={commitCreateNote}
-            onCommitCreateLinked={commitCreateLinkedNote}
-            onCommitUpdate={commitUpdateNote}
-            onCommitDelete={commitDeleteNote}
-            onAcceptRemoteConflict={acceptRemoteConflict}
-          />
-        )}
-
-        {/* 保存先・外部連携設定モーダル */}
-        {isStorageSettingsOpen && (
-          <StorageSettingsModal
-            config={byosConfig}
-            isAuthenticated={isAuthenticated}
-            onSaveByosConfig={handleSaveByosConfig}
-            onLogin={handleLogin}
-            onLogout={handleLogout}
-            onClose={() => setIsStorageSettingsOpen(false)}
-          />
-        )}
-
-        {/* アプリ情報モーダル */}
-        {isAboutModalOpen && (
-          <AboutModal
-            onOpenDisclaimer={() => setIsDisclaimerModalOpen(true)}
-            onClose={() => setIsAboutModalOpen(false)}
-          />
-        )}
-
-        {/* 免責事項モーダル */}
-        {isDisclaimerModalOpen && (
-          <DisclaimerModal onClose={() => setIsDisclaimerModalOpen(false)} />
-        )}
-
-        {/* データインポート確認・エラーモーダル */}
-        {(pendingImport !== null || importError !== null) && (
-          <ImportConfirmModal
-            pendingImport={pendingImport}
-            importError={importError}
-            config={byosConfig}
-            isAuthenticated={isAuthenticated}
-            isImporting={isImporting}
-            onConfirmImport={(target) => void handleConfirmImport(target)}
-            onCancelPendingImport={cancelPendingImport}
-            onClearImportError={clearImportError}
-          />
-        )}
-
-        {/* ワークスペース管理モーダル */}
-        {!isReadOnly && isWorkspaceModalOpen && (
-          <WorkspaceModal
-            workspaces={workspaces}
-            activeWorkspaceId={activeWorkspaceId}
-            workspaceConflict={workspaceConflict}
-            onSelectWorkspace={selectWorkspace}
-            onCreateWorkspace={createWorkspace}
-            onUpdateWorkspace={updateWorkspace}
-            onDeleteWorkspace={deleteWorkspace}
-            onAcceptRemoteConflict={acceptRemoteWorkspaceConflict}
-            onOverwriteConflict={overwriteWorkspaceConflict}
-            onClose={() => setIsWorkspaceModalOpen(false)}
-          />
-        )}
-
-        {/* カスタム並び替えモーダル */}
-        {!isReadOnly && sortModalGroup !== null && (
-          <NoteSortOrderModal
-            title={
-              sortModalGroup === 'pinned'
-                ? 'ピン留め付箋の並び順を編集'
-                : '通常付箋の並び順を編集'
-            }
-            notes={sortChainsBy(
-              sortModalGroup === 'pinned' ? pinnedChains : normalChains,
-              'custom',
-              sortModalGroup === 'pinned',
-            ).map((c) => c[0])}
-            onSave={async (orderedIds, isDirty) => {
-              if (isDirty) {
-                await updateNoteOrders(sortModalGroup, orderedIds)
-              }
-              updateSortPrefs(
-                sortModalGroup === 'pinned'
-                  ? { pinned: 'custom' }
-                  : { normal: 'custom' },
-              )
-            }}
-            onClose={() => setSortModalGroup(null)}
-          />
-        )}
-        {/* 添付画像ライトボックス */}
-        {lightboxImageId && (
-          <ImageLightboxModal
-            imageId={lightboxImageId}
-            loadImageBlob={getImageBlob}
-            onClose={() => setLightboxImageId(null)}
-          />
-        )}
-        {/* デッキ作成・編集モーダル */}
-        {!isReadOnly && deckModalState && (
-          <DeckModal
-            mode={deckModalState.mode}
-            deck={
-              deckModalState.mode === 'edit'
-                ? decks.find((d) => d.id === deckModalState.deckId)
-                : undefined
-            }
-            allDecks={decks}
-            availableTags={tags}
-            onSubmit={async (input) => {
-              await saveDeck(input)
-            }}
-            onDelete={deleteDeck}
-            onClose={() => setDeckModalState(null)}
-          />
-        )}
-        {/* キーボードショートカット一覧モーダル */}
-        {isShortcutHelpOpen && (
-          <ShortcutHelpModal onClose={() => setIsShortcutHelpOpen(false)} />
-        )}
-      </Suspense>
+      <AppModals
+        isReadOnly={isReadOnly}
+        modalState={modalState}
+        isFocusModalOpen={isFocusModalOpen}
+        activeFocusNote={activeFocusNote}
+        isModalOpen={isModalOpen}
+        activeNote={activeNote}
+        modalAllNotes={isFocusModalOpen || isModalOpen ? notes : EMPTY_NOTES}
+        selectedTags={selectedTags}
+        tags={tags}
+        revision={revision}
+        imageStore={imageStore}
+        getImageBlob={getImageBlob}
+        onCloseModalState={handleCloseModalState}
+        onSelectFocusNote={handleSelectFocusNote}
+        onSelectEditNote={handleSelectEditNote}
+        onStartCreateLinkedNote={handleStartCreateLinkedNote}
+        onCopyNoteContent={handleCopyFocusNote}
+        onTogglePinNote={handleTogglePinFocusNote}
+        onSelectTag={selectTag}
+        onOpenLightbox={handleOpenLightbox}
+        onCommitCreateNote={commitCreateNote}
+        onCommitCreateLinkedNote={commitCreateLinkedNote}
+        onCommitUpdateNote={commitUpdateNote}
+        onCommitDeleteNote={commitDeleteNote}
+        onAcceptRemoteConflict={acceptRemoteConflict}
+        isStorageSettingsOpen={isStorageSettingsOpen}
+        byosConfig={byosConfig}
+        isAuthenticated={isAuthenticated}
+        onSaveByosConfig={handleSaveByosConfig}
+        onLogin={handleLogin}
+        onLogout={handleLogout}
+        onCloseStorageSettings={() => setIsStorageSettingsOpen(false)}
+        isAboutModalOpen={isAboutModalOpen}
+        onOpenDisclaimer={() => setIsDisclaimerModalOpen(true)}
+        onCloseAboutModal={() => setIsAboutModalOpen(false)}
+        isDisclaimerModalOpen={isDisclaimerModalOpen}
+        onCloseDisclaimerModal={() => setIsDisclaimerModalOpen(false)}
+        pendingImport={pendingImport}
+        importError={importError}
+        isImporting={isImporting}
+        onConfirmImport={(target) => void handleConfirmImport(target)}
+        onCancelPendingImport={cancelPendingImport}
+        onClearImportError={clearImportError}
+        isWorkspaceModalOpen={isWorkspaceModalOpen}
+        workspaces={workspaces}
+        activeWorkspaceId={activeWorkspaceId}
+        workspaceConflict={workspaceConflict}
+        onSelectWorkspace={selectWorkspace}
+        onCreateWorkspace={createWorkspace}
+        onUpdateWorkspace={updateWorkspace}
+        onDeleteWorkspace={deleteWorkspace}
+        onAcceptRemoteWorkspaceConflict={acceptRemoteWorkspaceConflict}
+        onOverwriteWorkspaceConflict={overwriteWorkspaceConflict}
+        onCloseWorkspaceModal={() => setIsWorkspaceModalOpen(false)}
+        sortModalGroup={sortModalGroup}
+        sortModalNotes={sortModalNotes}
+        onSaveSortOrder={handleSaveSortOrder}
+        onCloseSortModal={() => setSortModalGroup(null)}
+        lightboxImageId={lightboxImageId}
+        onCloseLightbox={() => setLightboxImageId(null)}
+        deckModalState={deckModalState}
+        decks={decks}
+        onSaveDeck={saveDeck}
+        onDeleteDeck={deleteDeck}
+        onCloseDeckModal={() => setDeckModalState(null)}
+        isShortcutHelpOpen={isShortcutHelpOpen}
+        onCloseShortcutHelp={() => setIsShortcutHelpOpen(false)}
+      />
 
       {/* 下部アクション UI（優先度: UndoToast > BulkActionBar > PendingSyncToast） */}
       <FloatingPresence isOpen={showUndoToast && deleteUndo !== null}>
