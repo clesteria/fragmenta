@@ -53,6 +53,10 @@ interface NoteCardProps {
   disableHoverLift?: boolean
   /** 明示的なコンテキストメニュー起動ボタンを表示するか */
   showMenuButton?: boolean
+  /** 作成日時表示フラグ（省略時は環境変数 VITE_SHOW_NOTE_DATE の解決値を使用） */
+  showNoteDate?: boolean
+  /** 日付フォーマット（省略時は環境変数 VITE_NOTE_DATE_FORMAT の解決値を使用） */
+  noteDateFormat?: string
 }
 
 const EMPTY_IMAGE_LOADER = async () => null
@@ -74,6 +78,8 @@ export function NoteCard({
   isLinked = false,
   disableHoverLift = false,
   showMenuButton = false,
+  showNoteDate,
+  noteDateFormat,
 }: NoteCardProps) {
   const {
     imageUrl,
@@ -81,8 +87,10 @@ export function NoteCard({
     retry: retryImageLoad,
     onImageError,
   } = useNoteImage(note.image_id, loadImageBlob ?? EMPTY_IMAGE_LOADER)
-  const formattedCreatedAt = SHOW_NOTE_DATE
-    ? formatNoteDate(note.created_at, NOTE_DATE_FORMAT)
+  const effectiveShowNoteDate = showNoteDate ?? SHOW_NOTE_DATE
+  const effectiveNoteDateFormat = noteDateFormat ?? NOTE_DATE_FORMAT
+  const formattedCreatedAt = effectiveShowNoteDate
+    ? formatNoteDate(note.created_at, effectiveNoteDateFormat)
     : ''
   const hasDateRow = formattedCreatedAt.length > 0
   const hasLinkedNotes = linkedCount > 0 || isLinked

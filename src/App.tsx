@@ -31,7 +31,7 @@ import { RemoteMigrationModal } from './components/modal/RemoteMigrationModal'
 import { FloatingPresence } from './components/ui/FloatingPresence'
 import {
   collectLinkedNoteIds,
-  resolveReadOnlySortBy,
+  resolveWorkspaceDisplayPreferences,
   sortChainsBy,
 } from './domain'
 import {
@@ -152,8 +152,14 @@ export function App() {
   const isReadOnly = byosConfig.mode === 'remote' && !isAuthenticated
 
   const { preference, resolvedTheme, setPreference } = useTheme()
-  const readOnlySortBy = resolveReadOnlySortBy(
-    import.meta.env.VITE_READONLY_SORT_BY,
+  const displayPrefs = useMemo(
+    () =>
+      resolveWorkspaceDisplayPreferences(activeWorkspace, {
+        showNoteDate: import.meta.env.VITE_SHOW_NOTE_DATE,
+        noteDateFormat: import.meta.env.VITE_NOTE_DATE_FORMAT,
+        readOnlySortBy: import.meta.env.VITE_READONLY_SORT_BY,
+      }),
+    [activeWorkspace],
   )
 
   const {
@@ -233,8 +239,8 @@ export function App() {
     updateNoteOrders,
     getImageBlob,
   } = useNotes(repository, {
-    pinnedSortBy: isReadOnly ? readOnlySortBy : sortPrefs.pinned,
-    normalSortBy: isReadOnly ? readOnlySortBy : sortPrefs.normal,
+    pinnedSortBy: isReadOnly ? displayPrefs.readOnlySortBy : sortPrefs.pinned,
+    normalSortBy: isReadOnly ? displayPrefs.readOnlySortBy : sortPrefs.normal,
     bundleChains,
   })
 
@@ -848,6 +854,8 @@ export function App() {
               selectedNoteIds={selectedNoteIdSet}
               linkedNoteIds={linkedNoteIds}
               listResetKey={masonryListKey}
+              showNoteDate={displayPrefs.showNoteDate}
+              noteDateFormat={displayPrefs.noteDateFormat}
               onNoteClick={(note) => {
                 if (isReadOnly) {
                   setModalState({ mode: 'focus', noteId: note.id })
@@ -1003,6 +1011,8 @@ export function App() {
         onTogglePinNote={handleTogglePinFocusNote}
         onSelectTag={selectTag}
         onOpenLightbox={handleOpenLightbox}
+        showNoteDate={displayPrefs.showNoteDate}
+        noteDateFormat={displayPrefs.noteDateFormat}
         onCommitCreateNote={commitCreateNote}
         onCommitCreateLinkedNote={commitCreateLinkedNote}
         onCommitUpdateNote={commitUpdateNote}

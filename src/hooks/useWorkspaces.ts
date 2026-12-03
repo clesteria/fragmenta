@@ -11,6 +11,7 @@ import {
   buildImageFilePath,
   buildWorkspaceFilePath,
   generateWorkspaceId,
+  normalizeWorkspaceDisplayPreferences,
   parseWorkspaceDataJson,
   serializeWorkspaceData,
   validateWorkspaceId,
@@ -22,6 +23,7 @@ import {
 import { IndexedDbImageStore, type ImageStore } from '../storage/imageStore'
 import type { SnapshotStore } from '../storage/snapshotStore'
 import type {
+  NoteSortBy,
   WorkspaceIconKey,
   WorkspaceMeta,
   WorkspacesManifest,
@@ -329,6 +331,9 @@ export function useWorkspaces({
       name: string
       id?: string
       icon?: WorkspaceIconKey
+      showNoteDate?: boolean
+      noteDateFormat?: string
+      readOnlySortBy?: NoteSortBy
     }): Promise<WorkspaceMeta> => {
       const name = input.name.trim()
       if (!name) {
@@ -342,6 +347,7 @@ export function useWorkspaces({
         throw new Error(idError)
       }
 
+      const displayPrefs = normalizeWorkspaceDisplayPreferences(input)
       const newMeta: WorkspaceMeta = {
         id,
         name,
@@ -350,6 +356,7 @@ export function useWorkspaces({
         ...(input.icon && input.icon !== 'sticky-note'
           ? { icon: input.icon }
           : {}),
+        ...displayPrefs,
       }
       const nextList = [...workspaces, newMeta]
 
@@ -404,7 +411,14 @@ export function useWorkspaces({
   const updateWorkspace = useCallback(
     async (
       oldId: string,
-      input: { name: string; id: string; icon?: WorkspaceIconKey },
+      input: {
+        name: string
+        id: string
+        icon?: WorkspaceIconKey
+        showNoteDate?: boolean
+        noteDateFormat?: string
+        readOnlySortBy?: NoteSortBy
+      },
     ): Promise<WorkspaceMeta> => {
       const target = workspaces.find((w) => w.id === oldId)
       if (!target) {
@@ -425,12 +439,14 @@ export function useWorkspaces({
 
       const newPath = buildWorkspaceFilePath(newId)
       const nextIcon = input.icon !== undefined ? input.icon : target.icon
+      const displayPrefs = normalizeWorkspaceDisplayPreferences(input)
       const updatedMeta: WorkspaceMeta = {
         id: newId,
         name,
         syncFilePath: newPath,
         updatedAt: new Date().toISOString(),
         ...(nextIcon && nextIcon !== 'sticky-note' ? { icon: nextIcon } : {}),
+        ...displayPrefs,
       }
       const nextList = workspaces.map((w) => (w.id === oldId ? updatedMeta : w))
       const idChanged = oldId !== newId

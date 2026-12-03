@@ -30,9 +30,15 @@ export {
 export {
   DEFAULT_NOTE_DATE_FORMAT,
   formatNoteDate,
+  isValidNoteSortBy,
+  normalizeWorkspaceDisplayPreferences,
   resolveNoteDateFormat,
   resolveReadOnlySortBy,
   resolveShowNoteDate,
+  resolveWorkspaceDisplayPreferences,
+  validateNoteDateFormat,
+  type ResolvedWorkspaceDisplayPreferences,
+  type WorkspaceDisplayPreferences,
 } from './noteDate'
 export { findRelatedNotes } from './related'
 export {

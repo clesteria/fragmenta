@@ -11,6 +11,8 @@ interface NoteChainUnitProps {
   isReadOnly?: boolean
   isSelected?: boolean
   linkedNoteIds?: ReadonlySet<string>
+  showNoteDate?: boolean
+  noteDateFormat?: string
 }
 
 export const NoteChainUnit = memo(function NoteChainUnit({
@@ -22,6 +24,8 @@ export const NoteChainUnit = memo(function NoteChainUnit({
   isReadOnly = false,
   isSelected = false,
   linkedNoteIds,
+  showNoteDate,
+  noteDateFormat,
 }: NoteChainUnitProps) {
   const head = chain[0]
   const linkedCount = Math.max(0, chain.length - 1)
@@ -38,6 +42,8 @@ export const NoteChainUnit = memo(function NoteChainUnit({
       isSelected={isSelected}
       linkedCount={linkedCount}
       isLinked={isLinked}
+      showNoteDate={showNoteDate}
+      noteDateFormat={noteDateFormat}
     />
   )
 })

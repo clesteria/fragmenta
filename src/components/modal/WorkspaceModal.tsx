@@ -2,7 +2,11 @@ import { useState } from 'react'
 import { AlertTriangle, Pencil, Plus, Trash2, X } from 'lucide-react'
 import { RemoteConflictError } from '../../byos'
 import { useModalEscape, type WorkspaceConflictState } from '../../hooks'
-import type { WorkspaceIconKey, WorkspaceMeta } from '../../types'
+import type {
+  NoteSortBy,
+  WorkspaceIconKey,
+  WorkspaceMeta,
+} from '../../types'
 import { IconButton } from '../ui/IconButton'
 import { ModalOverlay } from '../ui/ModalOverlay'
 import { WorkspaceIcon } from '../workspaceIcons'
@@ -17,10 +21,20 @@ interface WorkspaceModalProps {
     name: string
     id?: string
     icon?: WorkspaceIconKey
+    showNoteDate?: boolean
+    noteDateFormat?: string
+    readOnlySortBy?: NoteSortBy
   }) => Promise<WorkspaceMeta>
   onUpdateWorkspace: (
     oldId: string,
-    input: { name: string; id: string; icon?: WorkspaceIconKey },
+    input: {
+      name: string
+      id: string
+      icon?: WorkspaceIconKey
+      showNoteDate?: boolean
+      noteDateFormat?: string
+      readOnlySortBy?: NoteSortBy
+    },
   ) => Promise<WorkspaceMeta>
   onDeleteWorkspace: (id: string) => Promise<void>
   onAcceptRemoteConflict?: () => Promise<void>
@@ -308,18 +322,31 @@ export function WorkspaceModal({
               : undefined
           }
           existingIds={existingIds}
-          onSubmit={async ({ name, id, icon }) => {
+          onSubmit={async ({
+            name,
+            id,
+            icon,
+            showNoteDate,
+            noteDateFormat,
+            readOnlySortBy,
+          }) => {
             if (editModalState.mode === 'create') {
               await onCreateWorkspace({
                 name,
                 id: id || undefined,
                 icon,
+                showNoteDate,
+                noteDateFormat,
+                readOnlySortBy,
               })
             } else {
               await onUpdateWorkspace(editModalState.workspace.id, {
                 name,
                 id,
                 icon,
+                showNoteDate,
+                noteDateFormat,
+                readOnlySortBy,
               })
             }
           }}

@@ -102,6 +102,8 @@ export interface AppModalsProps {
   onTogglePinNote: (note: Note) => void
   onSelectTag: (tagName: string) => void
   onOpenLightbox: (imageId: string) => void
+  showNoteDate?: boolean
+  noteDateFormat?: string
   onCommitCreateNote: ComponentProps<typeof NoteDetailModalType>['onCommitCreate']
   onCommitCreateLinkedNote: ComponentProps<
     typeof NoteDetailModalType
@@ -197,6 +199,8 @@ export function AppModals({
   onTogglePinNote,
   onSelectTag,
   onOpenLightbox,
+  showNoteDate,
+  noteDateFormat,
   onCommitCreateNote,
   onCommitCreateLinkedNote,
   onCommitUpdateNote,
@@ -261,6 +265,8 @@ export function AppModals({
           onTogglePinNote={onTogglePinNote}
           onTagClick={onSelectTag}
           onImageClick={onOpenLightbox}
+          showNoteDate={showNoteDate}
+          noteDateFormat={noteDateFormat}
         />
       )}
 

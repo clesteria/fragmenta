@@ -1,4 +1,4 @@
-import type { NoteSortBy } from '../types'
+import type { NoteSortBy, WorkspaceMeta } from '../types'
 
 /**
  * 日付表示フラグ有効かつフォーマット未指定時の標準フォーマット。
@@ -49,6 +49,115 @@ export function resolveReadOnlySortBy(rawValue?: string): NoteSortBy {
     return trimmed
   }
   return 'custom'
+}
+
+/**
+ * 値が有効な NoteSortBy かどうかを判定する型ガード。
+ */
+export function isValidNoteSortBy(value: unknown): value is NoteSortBy {
+  return (
+    typeof value === 'string' && VALID_SORT_BY_VALUES.has(value as NoteSortBy)
+  )
+}
+
+const VALID_DATE_FORMAT_TOKEN = /^%(%|-d|[YymdeHMSaAFTR])/
+
+/**
+ * 日付フォーマット文字列を検証し、不正な場合はエラーメッセージを返す。問題なければ null。
+ */
+export function validateNoteDateFormat(format: string): string | null {
+  const trimmed = format.trim()
+  if (!trimmed) {
+    return '日付フォーマットを入力してください'
+  }
+
+  let hasDateToken = false
+  for (let i = 0; i < trimmed.length; i++) {
+    if (trimmed[i] !== '%') continue
+    const match = VALID_DATE_FORMAT_TOKEN.exec(trimmed.slice(i))
+    if (!match) {
+      return 'サポートされていない書式指定子が含まれています（使用可能: %Y, %y, %m, %d, %-d, %e, %H, %M, %S, %a, %A, %F, %T, %R, %%）'
+    }
+    if (match[1] !== '%') {
+      hasDateToken = true
+    }
+    i += match[0].length - 1
+  }
+
+  if (!hasDateToken) {
+    return '日付・時刻の書式指定子（%Y, %m, %d など）を 1 つ以上含めてください'
+  }
+
+  return null
+}
+
+export type WorkspaceDisplayPreferences = Pick<
+  WorkspaceMeta,
+  'showNoteDate' | 'noteDateFormat' | 'readOnlySortBy'
+>
+
+export interface ResolvedWorkspaceDisplayPreferences {
+  showNoteDate: boolean
+  noteDateFormat: string
+  readOnlySortBy: NoteSortBy
+}
+
+/**
+ * ワークスペースメタデータ内の表示・ソート設定を正規化する。
+ * 未指定または不正値（無効なフォーマットやソート種別）は undefined として除去する。
+ */
+export function normalizeWorkspaceDisplayPreferences(
+  raw: Partial<WorkspaceDisplayPreferences>,
+): WorkspaceDisplayPreferences {
+  const result: WorkspaceDisplayPreferences = {}
+
+  if (typeof raw.showNoteDate === 'boolean') {
+    result.showNoteDate = raw.showNoteDate
+  }
+
+  if (typeof raw.noteDateFormat === 'string') {
+    const trimmed = raw.noteDateFormat.trim()
+    if (trimmed && validateNoteDateFormat(trimmed) === null) {
+      result.noteDateFormat = trimmed
+    }
+  }
+
+  if (isValidNoteSortBy(raw.readOnlySortBy)) {
+    result.readOnlySortBy = raw.readOnlySortBy
+  }
+
+  return result
+}
+
+/**
+ * ワークスペース個別の表示・ソート設定と環境変数既定値（VITE_*）をマージして解決する。
+ */
+export function resolveWorkspaceDisplayPreferences(
+  workspace: Partial<WorkspaceDisplayPreferences> | null | undefined,
+  env?: {
+    showNoteDate?: string
+    noteDateFormat?: string
+    readOnlySortBy?: string
+  },
+): ResolvedWorkspaceDisplayPreferences {
+  const normalized = workspace
+    ? normalizeWorkspaceDisplayPreferences(workspace)
+    : {}
+
+  return {
+    showNoteDate:
+      normalized.showNoteDate !== undefined
+        ? normalized.showNoteDate
+        : resolveShowNoteDate(env?.showNoteDate),
+    noteDateFormat:
+      normalized.noteDateFormat !== undefined
+        ? normalized.noteDateFormat
+        : resolveNoteDateFormat(env?.noteDateFormat),
+    readOnlySortBy:
+      normalized.readOnlySortBy !== undefined
+        ? normalized.readOnlySortBy
+        : resolveReadOnlySortBy(env?.readOnlySortBy),
+  }
 }
 
 /**

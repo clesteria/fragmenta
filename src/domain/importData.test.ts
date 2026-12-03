@@ -300,4 +300,45 @@ describe('importData domain', () => {
     })
     expect(() => parseImportedWorkspaceJson(badMimeJson)).toThrow(/img-svg/)
   })
+
+  it('ワークスペースメタの表示・ソート設定を JSON エクスポート／インポートで保持し不正値を安全にフォールバックする', async () => {
+    const customWs = {
+      ...ws1,
+      showNoteDate: true,
+      noteDateFormat: '%Y-%m-%d',
+      readOnlySortBy: 'created_at_desc' as const,
+    }
+    const json = await buildWorkspaceJsonExport({
+      workspace: customWs,
+      notes: [],
+      tagConfigs: [],
+      getImageBlob: async () => null,
+    })
+    const parsed = parseImportedWorkspaceJson(json)
+    expect(parsed.kind).toBe('workspace')
+    if (parsed.kind === 'workspace') {
+      expect(parsed.workspace.meta.showNoteDate).toBe(true)
+      expect(parsed.workspace.meta.noteDateFormat).toBe('%Y-%m-%d')
+      expect(parsed.workspace.meta.readOnlySortBy).toBe('created_at_desc')
+    }
+
+    const brokenPrefsJson = JSON.stringify({
+      version: 2,
+      workspace: {
+        ...ws1,
+        showNoteDate: 'yes',
+        noteDateFormat: '%Z',
+        readOnlySortBy: 'invalid',
+      },
+      notes: [],
+      tag_configs: [],
+      images: {},
+    })
+    const parsedBroken = parseImportedWorkspaceJson(brokenPrefsJson)
+    if (parsedBroken.kind === 'workspace') {
+      expect(parsedBroken.workspace.meta.showNoteDate).toBeUndefined()
+      expect(parsedBroken.workspace.meta.noteDateFormat).toBeUndefined()
+      expect(parsedBroken.workspace.meta.readOnlySortBy).toBeUndefined()
+    }
+  })
 })

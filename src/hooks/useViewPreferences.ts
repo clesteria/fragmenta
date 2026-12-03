@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ByosConfig } from '../byos'
+import { isValidNoteSortBy } from '../domain'
 import type { LayoutMode, NoteSortBy } from '../types'
 
 const BUNDLE_CHAINS_STORAGE_KEY = 'fragmenta_bundle_chains_v1'
@@ -20,15 +21,7 @@ const DEFAULT_SORT_PREFS: SortPrefs = {
 /**
  * 値が有効な NoteSortBy かどうかを判定する型ガード。
  */
-export function isNoteSortBy(value: unknown): value is NoteSortBy {
-  return (
-    value === 'updated_at_desc' ||
-    value === 'updated_at_asc' ||
-    value === 'created_at_desc' ||
-    value === 'created_at_asc' ||
-    value === 'custom'
-  )
-}
+export const isNoteSortBy = isValidNoteSortBy
 
 /**
  * 現在の接続モードとワークスペースに応じたソート設定のスコープキーを返す。
