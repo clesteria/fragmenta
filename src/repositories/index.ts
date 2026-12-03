@@ -10,3 +10,7 @@ export {
   type SyncResult,
   type TransactionResult,
 } from './byosNoteRepository'
+export {
+  getProtectedImageIds,
+  type GetProtectedImageIdsOptions,
+} from './protectedImages'

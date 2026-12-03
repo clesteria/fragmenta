@@ -31,6 +31,10 @@ export {
 export { useNoteFilters } from './useNoteFilters'
 export { useNoteImage } from './useNoteImage'
 export {
+  useNoteRepository,
+  type UseNoteRepositoryOptions,
+} from './useNoteRepository'
+export {
   useNotifications,
   type PushPersistentNotificationOptions,
 } from './useNotifications'

@@ -102,6 +102,7 @@ import {
   resolveSortScopeKey,
   useByosAuth,
   useGlobalShortcuts,
+  useNoteRepository,
   useNotes,
   useNotifications,
   useTheme,
@@ -219,97 +220,14 @@ export function App() {
     imageStore,
   })
 
-  const cacheContextRef = useRef({
+  const repository = useNoteRepository({
+    byosConfig,
     workspaces,
     activeWorkspace,
-    byosConfig,
-  })
-  cacheContextRef.current = {
-    workspaces,
-    activeWorkspace,
-    byosConfig,
-  }
-
-  const getProtectedImageIds = useCallback(async (): Promise<
-    ReadonlySet<string>
-  > => {
-    const protectedIds = new Set<string>()
-    try {
-      const rawWs = localStorage.getItem('fragmenta_workspaces_v1')
-      if (rawWs) {
-        const parsed = JSON.parse(rawWs) as Array<{ id?: unknown }>
-        if (Array.isArray(parsed)) {
-          for (const ws of parsed) {
-            if (typeof ws?.id !== 'string') continue
-            const rawNotes = localStorage.getItem(
-              getLocalWorkspaceStorageKeys(ws.id).notesKey,
-            )
-            if (!rawNotes) continue
-            const localNotes = JSON.parse(rawNotes) as Array<{
-              image_id?: unknown
-            }>
-            if (Array.isArray(localNotes)) {
-              for (const n of localNotes) {
-                if (typeof n?.image_id === 'string' && n.image_id) {
-                  protectedIds.add(n.image_id)
-                }
-              }
-            }
-          }
-        }
-      }
-    } catch {
-      // localStorage 読み取り失敗時はスキップ
-    }
-
-    const {
-      workspaces: currentWorkspaces,
-      activeWorkspace: currentActiveWorkspace,
-      byosConfig: currentByosConfig,
-    } = cacheContextRef.current
-
-    for (const ws of currentWorkspaces) {
-      const key = getByosSnapshotKey(currentByosConfig, ws.syncFilePath)
-      const snap = await snapshotStore.load(key)
-      if (!snap) continue
-      const isCurrentWorkspace = ws.id === currentActiveWorkspace.id
-      if (isCurrentWorkspace || snap.hasPendingChanges) {
-        for (const n of snap.notes) {
-          if (n.image_id) {
-            protectedIds.add(n.image_id)
-          }
-        }
-      }
-    }
-    return protectedIds
-  }, [snapshotStore])
-
-  const repository = useMemo(() => {
-    if (byosConfig.mode === 'remote') {
-      return new ByosNoteRepository({
-        snapshotKey: getByosSnapshotKey(
-          byosConfig,
-          activeWorkspace.syncFilePath,
-        ),
-        snapshotStore,
-        remoteProvider: createRemoteStorageProvider(byosConfig),
-        getToken: getValidToken,
-        filePath: activeWorkspace.syncFilePath,
-        workspaceId: activeWorkspace.id,
-        imageStore,
-        getProtectedImageIds,
-      })
-    }
-    return new LocalNoteRepository(activeWorkspace.id, imageStore)
-  }, [
-    byosConfig,
-    activeWorkspace.id,
-    activeWorkspace.syncFilePath,
     snapshotStore,
     imageStore,
     getValidToken,
-    getProtectedImageIds,
-  ])
+  })
 
   const sortScopeKey = resolveSortScopeKey(byosConfig.mode, activeWorkspace)
   const {
