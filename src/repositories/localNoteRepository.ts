@@ -79,7 +79,8 @@ export class LocalNoteRepository implements NoteRepository {
       if (
         this.workspaceId === 'ws-guide' ||
         this.workspaceId === 'ws-settings' ||
-        this.workspaceId === 'ws-dev'
+        this.workspaceId === 'ws-dev' ||
+        this.workspaceId === 'ws-log'
       ) {
         const sample = await import('./sampleData')
         const seedByWorkspace: Record<string, { tags: Tag[]; notes: Note[] }> =
@@ -95,6 +96,10 @@ export class LocalNoteRepository implements NoteRepository {
             'ws-dev': {
               tags: sample.SAMPLE_DEV_TAGS,
               notes: sample.SAMPLE_DEV_NOTES,
+            },
+            'ws-log': {
+              tags: sample.SAMPLE_LOG_TAGS,
+              notes: sample.SAMPLE_LOG_NOTES,
             },
           }
         const seed = seedByWorkspace[this.workspaceId]
