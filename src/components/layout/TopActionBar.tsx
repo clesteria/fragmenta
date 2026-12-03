@@ -3,6 +3,7 @@ import {
   AlertCircle,
   AlertTriangle,
   Bell,
+  Download,
   LayoutGrid,
   Menu,
   Monitor,
@@ -13,6 +14,7 @@ import {
   Search,
   Settings,
   Sun,
+  Upload,
   X,
 } from 'lucide-react'
 import type { StorageMode } from '../../byos'
@@ -499,7 +501,7 @@ export function TopActionBar({
                         <div
                           role="group"
                           aria-label="データエクスポート"
-                          className="inline-flex items-center rounded-lg border border-[var(--th-border)] bg-[var(--th-sidebar)] p-0.5"
+                          className="inline-flex items-center gap-1.5"
                         >
                           {onExportRepositoryZip && (
                             <button
@@ -512,9 +514,13 @@ export function TopActionBar({
                                 )
                               }}
                               title="完全バックアップ ZIP をエクスポート"
-                              className="rounded-md px-2 py-1 text-[11px] font-medium text-[var(--th-text-muted)] transition-colors hover:bg-[var(--th-surface)] hover:text-[var(--th-text)] disabled:cursor-not-allowed disabled:opacity-45"
+                              className="inline-flex items-center gap-1 rounded-md border border-[var(--th-border)] bg-[var(--th-surface)] px-2 py-1 text-[11px] font-medium text-[var(--th-text)] shadow-2xs transition-colors hover:border-[var(--th-border-strong)] hover:bg-[var(--th-surface-hover)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45"
                             >
-                              ZIP
+                              <Download
+                                className="h-3 w-3 shrink-0"
+                                aria-hidden="true"
+                              />
+                              <span>ZIP</span>
                             </button>
                           )}
                           {onExportWorkspaceJson && (
@@ -528,9 +534,13 @@ export function TopActionBar({
                                 )
                               }}
                               title="ワークスペース JSON をエクスポート"
-                              className="rounded-md px-2 py-1 text-[11px] font-medium text-[var(--th-text-muted)] transition-colors hover:bg-[var(--th-surface)] hover:text-[var(--th-text)] disabled:cursor-not-allowed disabled:opacity-45"
+                              className="inline-flex items-center gap-1 rounded-md border border-[var(--th-border)] bg-[var(--th-surface)] px-2 py-1 text-[11px] font-medium text-[var(--th-text)] shadow-2xs transition-colors hover:border-[var(--th-border-strong)] hover:bg-[var(--th-surface-hover)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45"
                             >
-                              JSON
+                              <Download
+                                className="h-3 w-3 shrink-0"
+                                aria-hidden="true"
+                              />
+                              <span>JSON</span>
                             </button>
                           )}
                         </div>
@@ -538,18 +548,28 @@ export function TopActionBar({
                     )}
 
                     {onSelectImportFile && (
-                      <button
-                        type="button"
-                        role="menuitem"
-                        disabled={isImporting}
-                        onClick={() => {
-                          setIsActionMenuOpen(false)
-                          importInputRef.current?.click()
-                        }}
-                        className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs font-medium text-[var(--th-text-muted)] transition-colors hover:bg-[var(--th-surface-hover)] hover:text-[var(--th-text)] disabled:cursor-not-allowed disabled:opacity-45"
-                      >
-                        <span>インポート…</span>
-                      </button>
+                      <div className="flex items-center justify-between gap-2 px-3 py-1.5">
+                        <span className="text-xs font-medium text-[var(--th-text-muted)]">
+                          インポート
+                        </span>
+                        <button
+                          type="button"
+                          disabled={isImporting}
+                          onClick={() => {
+                            setIsActionMenuOpen(false)
+                            importInputRef.current?.click()
+                          }}
+                          title="ZIP または JSON ファイルをインポート"
+                          aria-label="ZIP または JSON ファイルをインポート"
+                          className="inline-flex items-center gap-1 rounded-md border border-[var(--th-border)] bg-[var(--th-surface)] px-2 py-1 text-[11px] font-medium text-[var(--th-text)] shadow-2xs transition-colors hover:border-[var(--th-border-strong)] hover:bg-[var(--th-surface-hover)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45"
+                        >
+                          <Upload
+                            className="h-3 w-3 shrink-0"
+                            aria-hidden="true"
+                          />
+                          <span>ZIP / JSON</span>
+                        </button>
+                      </div>
                     )}
                   </>
                 )}
