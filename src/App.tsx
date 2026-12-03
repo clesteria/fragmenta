@@ -99,11 +99,13 @@ import {
 import {
   collectPendingWorkspaceIds,
   hasOpenDismissableLayer,
+  resolveSortScopeKey,
   useByosAuth,
   useGlobalShortcuts,
   useNotes,
   useNotifications,
   useTheme,
+  useViewPreferences,
   useWorkspaces,
 } from './hooks'
 import { defaultModalStack } from './hooks/modalStack'
@@ -114,7 +116,7 @@ import {
 } from './repositories'
 import { IndexedDbImageStore } from './storage/imageStore'
 import { IndexedDbSnapshotStore } from './storage/snapshotStore'
-import type { LayoutMode, Note, NoteSortBy, Tag } from './types'
+import type { Note, Tag } from './types'
 
 function triggerDownload(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob)
@@ -138,45 +140,6 @@ type ModalState =
   | null
 
 const POLLING_INTERVAL_MS = 30_000
-
-interface SortPrefs {
-  pinned: NoteSortBy
-  normal: NoteSortBy
-}
-
-function isNoteSortBy(value: unknown): value is NoteSortBy {
-  return (
-    value === 'updated_at_desc' ||
-    value === 'updated_at_asc' ||
-    value === 'created_at_desc' ||
-    value === 'created_at_asc' ||
-    value === 'custom'
-  )
-}
-
-function loadBundleChainsPref(): boolean {
-  try {
-    const raw = localStorage.getItem('fragmenta_bundle_chains_v1')
-    if (raw === 'false') return false
-    return true
-  } catch {
-    return true
-  }
-}
-
-function loadSortPrefs(scopeKey: string): SortPrefs {
-  try {
-    const raw = localStorage.getItem(`fragmenta_sort_prefs_${scopeKey}_v1`)
-    if (!raw) return { pinned: 'updated_at_desc', normal: 'updated_at_desc' }
-    const parsed = JSON.parse(raw) as Partial<SortPrefs>
-    return {
-      pinned: isNoteSortBy(parsed.pinned) ? parsed.pinned : 'updated_at_desc',
-      normal: isNoteSortBy(parsed.normal) ? parsed.normal : 'updated_at_desc',
-    }
-  } catch {
-    return { pinned: 'updated_at_desc', normal: 'updated_at_desc' }
-  }
-}
 
 export function App() {
   const snapshotStore = useMemo(() => new IndexedDbSnapshotStore(), [])
@@ -348,48 +311,16 @@ export function App() {
     getProtectedImageIds,
   ])
 
-  const sortScopeKey =
-    byosConfig.mode === 'remote'
-      ? `byos_${activeWorkspace.syncFilePath}`
-      : `local_${activeWorkspace.id}`
-  const [sortPrefs, setSortPrefs] = useState<SortPrefs>(() =>
-    loadSortPrefs(sortScopeKey),
-  )
-
-  useEffect(() => {
-    setSortPrefs(loadSortPrefs(sortScopeKey))
-  }, [sortScopeKey])
-
-  const [bundleChains, setBundleChains] = useState<boolean>(() =>
-    loadBundleChainsPref(),
-  )
-
-  const toggleBundleChains = useCallback(() => {
-    setBundleChains((prev) => {
-      const next = !prev
-      try {
-        localStorage.setItem('fragmenta_bundle_chains_v1', String(next))
-      } catch {
-        // ignore
-      }
-      return next
-    })
-  }, [])
-
-  const updateSortPrefs = (patch: Partial<SortPrefs>) => {
-    setSortPrefs((prev) => {
-      const next = { ...prev, ...patch }
-      try {
-        localStorage.setItem(
-          `fragmenta_sort_prefs_${sortScopeKey}_v1`,
-          JSON.stringify(next),
-        )
-      } catch {
-        // ignore
-      }
-      return next
-    })
-  }
+  const sortScopeKey = resolveSortScopeKey(byosConfig.mode, activeWorkspace)
+  const {
+    sortPrefs,
+    updateSortPrefs,
+    bundleChains,
+    toggleBundleChains,
+    layoutMode,
+    changeLayoutMode,
+    toggleLayoutMode,
+  } = useViewPreferences(sortScopeKey)
 
   const isAuthenticated = authToken !== null
   const isReadOnly = byosConfig.mode === 'remote' && !isAuthenticated
@@ -556,14 +487,6 @@ export function App() {
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false)
   const [isShortcutHelpOpen, setIsShortcutHelpOpen] = useState(false)
   const topActionBarRef = useRef<TopActionBarHandle>(null)
-  const [layoutMode, setLayoutMode] = useState<LayoutMode>(() => {
-    try {
-      const saved = localStorage.getItem('fragmenta_layout_v1')
-      return saved === 'single' ? 'single' : 'masonry'
-    } catch {
-      return 'masonry'
-    }
-  })
 
   const prevWorkspaceIdRef = useRef(activeWorkspaceId)
   useEffect(() => {
@@ -775,15 +698,6 @@ export function App() {
       }
     } catch {
       // エラーメッセージは useNotes 側の error に設定される
-    }
-  }
-
-  const handleToggleLayoutMode = (mode: LayoutMode) => {
-    setLayoutMode(mode)
-    try {
-      localStorage.setItem('fragmenta_layout_v1', mode)
-    } catch {
-      // ignore
     }
   }
 
@@ -1070,8 +984,7 @@ export function App() {
       },
       onSelectAllNotes: () => setSelectedNoteIds(visibleNoteIds),
       onToggleBundleChains: toggleBundleChains,
-      onToggleLayoutMode: () =>
-        handleToggleLayoutMode(layoutMode === 'masonry' ? 'single' : 'masonry'),
+      onToggleLayoutMode: toggleLayoutMode,
       onToggleTheme: () =>
         setPreference(resolvedTheme === 'dark' ? 'light' : 'dark'),
       onSyncPending: () => void handleSyncNow(),
@@ -1315,7 +1228,7 @@ export function App() {
           bundleChains={bundleChains}
           onToggleBundleChains={toggleBundleChains}
           layoutMode={layoutMode}
-          onChangeLayoutMode={handleToggleLayoutMode}
+          onChangeLayoutMode={changeLayoutMode}
           themePreference={preference}
           onThemeChange={setPreference}
           storageMode={byosConfig.mode}

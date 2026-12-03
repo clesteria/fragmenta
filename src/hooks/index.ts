@@ -37,6 +37,11 @@ export {
 export { useNotes, type DeleteUndoState } from './useNotes'
 export { useTheme, type ResolvedTheme, type ThemePreference } from './useTheme'
 export {
+  resolveSortScopeKey,
+  useViewPreferences,
+  type SortPrefs,
+} from './useViewPreferences'
+export {
   collectPendingWorkspaceIds,
   useWorkspaces,
   type UseWorkspacesOptions,
