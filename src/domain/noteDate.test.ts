@@ -2,9 +2,13 @@ import { describe, expect, it } from 'vitest'
 import {
   DEFAULT_NOTE_DATE_FORMAT,
   formatNoteDate,
+  isValidNoteSortBy,
+  normalizeWorkspaceDisplayPreferences,
   resolveNoteDateFormat,
   resolveReadOnlySortBy,
   resolveShowNoteDate,
+  resolveWorkspaceDisplayPreferences,
+  validateNoteDateFormat,
 } from './noteDate'
 
 describe('resolveShowNoteDate', () => {
@@ -53,5 +57,76 @@ describe('formatNoteDate', () => {
   it('不正な日時文字列に対しては空文字を返す', () => {
     expect(formatNoteDate('not-a-date')).toBe('')
     expect(formatNoteDate('')).toBe('')
+  })
+})
+
+describe('validateNoteDateFormat', () => {
+  it('有効なフォーマット指定を許容し、不正な指定子・空欄を拒否する', () => {
+    expect(validateNoteDateFormat('%Y/%m/%d(%a)')).toBeNull()
+    expect(validateNoteDateFormat('%F %R %%')).toBeNull()
+    expect(validateNoteDateFormat('   ')).not.toBeNull()
+    expect(validateNoteDateFormat('%Z')).not.toBeNull()
+    expect(validateNoteDateFormat('%Y-%')).not.toBeNull()
+    expect(validateNoteDateFormat('plain text %%')).not.toBeNull()
+  })
+})
+
+describe('isValidNoteSortBy / normalizeWorkspaceDisplayPreferences / resolveWorkspaceDisplayPreferences', () => {
+  it('isValidNoteSortBy は有効なソート種別のみ true を返す', () => {
+    expect(isValidNoteSortBy('created_at_desc')).toBe(true)
+    expect(isValidNoteSortBy('custom')).toBe(true)
+    expect(isValidNoteSortBy('unknown')).toBe(false)
+    expect(isValidNoteSortBy(null)).toBe(false)
+  })
+
+  it('normalizeWorkspaceDisplayPreferences は有効値のみ残し不正値を除去する', () => {
+    expect(
+      normalizeWorkspaceDisplayPreferences({
+        showNoteDate: true,
+        noteDateFormat: ' %F %R ',
+        readOnlySortBy: 'created_at_desc',
+      }),
+    ).toEqual({
+      showNoteDate: true,
+      noteDateFormat: '%F %R',
+      readOnlySortBy: 'created_at_desc',
+    })
+
+    expect(
+      normalizeWorkspaceDisplayPreferences({
+        showNoteDate: 'true' as unknown as boolean,
+        noteDateFormat: '%Z',
+        readOnlySortBy: 'invalid' as never,
+      }),
+    ).toEqual({})
+  })
+
+  it('resolveWorkspaceDisplayPreferences はワークスペース設定を優先し未指定時に VITE_* 既定値へフォールバックする', () => {
+    const env = {
+      showNoteDate: 'true',
+      noteDateFormat: '%Y-%m-%d',
+      readOnlySortBy: 'created_at_desc',
+    }
+
+    expect(resolveWorkspaceDisplayPreferences(undefined, env)).toEqual({
+      showNoteDate: true,
+      noteDateFormat: '%Y-%m-%d',
+      readOnlySortBy: 'created_at_desc',
+    })
+
+    expect(
+      resolveWorkspaceDisplayPreferences(
+        {
+          showNoteDate: false,
+          noteDateFormat: '%m/%d',
+          readOnlySortBy: 'updated_at_asc',
+        },
+        env,
+      ),
+    ).toEqual({
+      showNoteDate: false,
+      noteDateFormat: '%m/%d',
+      readOnlySortBy: 'updated_at_asc',
+    })
   })
 })

@@ -1,4 +1,4 @@
-# Task 07: ワークスペース単位のマイクロブログ表示・ソート設定
+# Task 08: ワークスペース単位のマイクロブログ表示・ソート設定
 
 ## 目的
 
@@ -10,7 +10,7 @@ Phase 20（[03_microblog_mode_build_config.md](../../tasks/phase20/03_microblog_
   - `WorkspaceMeta`（`workspaces.json`）に日付表示フラグ・日付フォーマット・リードオンリー時標準ソート順のオプショナルフィールドを追加する。
   - 単一ワークスペース JSON / ZIP のエクスポート・インポート（`WorkspaceJsonExport`）および正規化処理に含める。
   - 既存の `VITE_*` 環境変数はアプリ全体のフォールバック（既定値）として維持し、ワークスペース側が未指定（`undefined`）の場合に `VITE_*` を参照する。
-- **編集 UI と既存ソート設定との棲み分け（[src/components/modal/WorkspaceEditModal.tsx](../../../src/components/modal/WorkspaceEditModal.tsx), `src/hooks/useViewPreferences.ts`）**
+- **編集 UI と既存ソート設定との棲み分け（[src/components/modal/WorkspaceEditModal.tsx](../../../src/components/modal/WorkspaceEditModal.tsx), [src/hooks/useViewPreferences.ts](../../../src/hooks/useViewPreferences.ts)）**
   - `WorkspaceEditModal.tsx` 等からワークスペースごとの表示・ソート設定を切り替え・編集できるようにする（不正フォーマットを許容しない入力検証を含む）。
   - 認証後・ローカルモード時の端末ローカルソート設定（`localStorage`）と、ワークスペースメタデータの標準ソート順との優先順位・適用境界を明確にする。
 - **単体テスト・ドキュメント同期**

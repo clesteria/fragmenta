@@ -76,7 +76,7 @@ export const SAMPLE_NOTES: Note[] = [
     user_id: LOCAL_USER_ID,
     next_note_ids: [],
     content:
-      '**パンくずバーでの条件解除**\n\n適用中の含む・除外条件は上部のパンくずバーにチップとして並び、各チップをクリックして個別に解除できる（`Shift + Escape` で全解除）。上部の検索欄と併用して本文の絞り込みも可能。',
+      '**パンくずバーでの条件解除**\n\n適用中の含む・除外条件は上部のパンくずバーにチップとして並び、各チップをクリックして個別に解除できる（`x` で全解除）。上部の検索欄と併用して本文の絞り込みも可能。',
     color: 'amber',
     is_pinned: false,
     created_at: '2026-11-11T11:00:00.000Z',
@@ -217,7 +217,7 @@ export const SAMPLE_NOTES: Note[] = [
     user_id: LOCAL_USER_ID,
     next_note_ids: [],
     content:
-      '**ショートカット（確定・キャンセル）**\n\nモーダルや検索入力では次のキーが使える。\n- `Cmd/Ctrl + A`: 一覧表示中の付箋をすべて選択\n- `Cmd/Ctrl + Enter`: フォームモーダルの作成・保存を確定\n- `Escape`: モーダル・メニュー・選択をキャンセル、または検索入力をクリア\n- `Shift + Escape`: 絞り込みをすべて解除',
+      '**ショートカット（確定・キャンセル）**\n\nモーダルや検索入力では次のキーが使える。\n- `Cmd/Ctrl + A`: 一覧表示中の付箋をすべて選択\n- `Cmd/Ctrl + Enter`: フォームモーダルの作成・保存を確定\n- `Escape`: モーダル・メニュー・選択をキャンセル、または検索入力をクリア\n- `x`: 絞り込みをすべて解除',
     color: 'green',
     is_pinned: false,
     created_at: '2026-11-16T22:10:00.000Z',
@@ -429,7 +429,7 @@ export const SAMPLE_SETTINGS_NOTES: Note[] = [
     user_id: LOCAL_USER_ID,
     next_note_ids: [],
     content:
-      '**マイクロブログ風公開の環境変数例**\n\n`VITE_SHOW_NOTE_DATE=true`、`VITE_NOTE_DATE_FORMAT=%Y/%m/%d(%a)`、`VITE_READONLY_SORT_BY=created_at_desc` を指定すると、作成日時付き・新着順で閲覧専用公開できる。',
+      '**マイクロブログ風公開の環境変数と上書き**\n\n`VITE_SHOW_NOTE_DATE=true`、`VITE_NOTE_DATE_FORMAT`、`VITE_READONLY_SORT_BY=created_at_desc` で全体既定を指定でき、ワークスペース編集画面から個別上書きも可能。',
     color: 'default',
     is_pinned: false,
     created_at: '2026-11-21T11:30:00.000Z',
@@ -441,7 +441,7 @@ export const SAMPLE_SETTINGS_NOTES: Note[] = [
     user_id: LOCAL_USER_ID,
     next_note_ids: [],
     content:
-      '**マルチワークスペース管理**\n\n左上のワークスペース名から管理モーダルを開き、用途別にワークスペースを追加・名称変更・アイコン設定・削除できる。ローカル・外部連携の双方に対応。',
+      '**マルチワークスペース管理**\n\n左上のワークスペース名から管理モーダルを開き、追加・名称変更・アイコン設定・日時表示や閲覧専用時ソート順の設定・削除が行える。ローカル・外部連携の双方に対応。',
     color: 'default',
     is_pinned: false,
     created_at: '2026-11-21T12:00:00.000Z',
@@ -570,5 +570,81 @@ export const SAMPLE_DEV_NOTES: Note[] = [
     created_at: '2026-11-22T08:00:00.000Z',
     updated_at: '2026-11-22T11:15:00.000Z',
     tags: [],
+  },
+]
+
+// ============================================================================
+// 4. マイクロブログ風ワークスペース (ws-log)
+// ============================================================================
+
+export const SAMPLE_LOG_TAGS: Tag[] = [
+  { id: 'log-tag-daily', user_id: LOCAL_USER_ID, name: '日常' },
+  { id: 'log-tag-reading', user_id: LOCAL_USER_ID, name: '読書' },
+  { id: 'log-tag-walk', user_id: LOCAL_USER_ID, name: '散歩' },
+]
+
+export const SAMPLE_LOG_NOTES: Note[] = [
+  {
+    id: 'log-note-1',
+    user_id: LOCAL_USER_ID,
+    next_note_ids: [],
+    content:
+      '**このワークスペースについて**\n\nワークスペース設定で作成日時表示を有効にし、閲覧専用時の標準ソートを作成日時（新しい順）に指定したマイクロブログ風のサンプル。',
+    color: 'blue',
+    is_pinned: true,
+    created_at: '2026-11-18T09:00:00.000Z',
+    updated_at: '2026-11-18T09:00:00.000Z',
+    tags: [],
+  },
+  {
+    id: 'log-note-2',
+    user_id: LOCAL_USER_ID,
+    next_note_ids: [],
+    content:
+      '朝のうちに近所の公園を一周。空気が澄んでいて歩きやすかった。帰りに駅前のパン屋でバゲットを買って帰宅。',
+    color: 'default',
+    is_pinned: false,
+    created_at: '2026-11-19T08:15:00.000Z',
+    updated_at: '2026-11-19T08:15:00.000Z',
+    tags: [
+      tagById('log-tag-daily', SAMPLE_LOG_TAGS),
+      tagById('log-tag-walk', SAMPLE_LOG_TAGS),
+    ],
+  },
+  {
+    id: 'log-note-3',
+    user_id: LOCAL_USER_ID,
+    next_note_ids: ['log-note-4'],
+    content:
+      '積んでいた技術書をようやく読み始めた。前半の設計パターンの章が簡潔でわかりやすく、要点だけ手元に抜き出しておく。',
+    color: 'green',
+    is_pinned: false,
+    created_at: '2026-11-20T18:30:00.000Z',
+    updated_at: '2026-11-20T18:30:00.000Z',
+    tags: [tagById('log-tag-reading', SAMPLE_LOG_TAGS)],
+  },
+  {
+    id: 'log-note-4',
+    user_id: LOCAL_USER_ID,
+    next_note_ids: [],
+    content:
+      '（続き）後半のテスト戦略の章も週末に読み切る予定。具体例が多い本は頭に入りやすくて助かる。',
+    color: 'green',
+    is_pinned: false,
+    created_at: '2026-11-20T18:45:00.000Z',
+    updated_at: '2026-11-20T18:45:00.000Z',
+    tags: [tagById('log-tag-reading', SAMPLE_LOG_TAGS)],
+  },
+  {
+    id: 'log-note-5',
+    user_id: LOCAL_USER_ID,
+    next_note_ids: [],
+    content:
+      '夜は深煎りのコーヒーを淹れて一息。明日は少し早起きして、部屋の机まわりを片付けよう。',
+    color: 'amber',
+    is_pinned: false,
+    created_at: '2026-11-22T21:10:00.000Z',
+    updated_at: '2026-11-22T21:10:00.000Z',
+    tags: [tagById('log-tag-daily', SAMPLE_LOG_TAGS)],
   },
 ]

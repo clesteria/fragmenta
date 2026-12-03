@@ -108,8 +108,7 @@ describe('useGlobalShortcuts helpers', () => {
       dispatchGlobalShortcut('u', writable, false, { canUndo: true }),
     ).toBe(true)
     expect(
-      dispatchGlobalShortcut('Escape', writable, false, {
-        shiftKey: true,
+      dispatchGlobalShortcut('x', writable, false, {
         canClearFilters: true,
       }),
     ).toBe(true)
@@ -128,9 +127,9 @@ describe('useGlobalShortcuts helpers', () => {
         canSelectAll: false,
       }),
     ).toBe(false)
-    expect(dispatchGlobalShortcut('x', writable, false)).toBe(false)
+    expect(dispatchGlobalShortcut('z', writable, false)).toBe(false)
 
-    // 条件未達時は p / u / Escape(単独・フィルタなし) を発火しない
+    // 条件未達時や旧 Shift+Escape は発火しない
     expect(
       dispatchGlobalShortcut('p', writable, false, { canSyncPending: false }),
     ).toBe(false)
@@ -138,15 +137,14 @@ describe('useGlobalShortcuts helpers', () => {
       dispatchGlobalShortcut('u', writable, false, { canUndo: false }),
     ).toBe(false)
     expect(
-      dispatchGlobalShortcut('Escape', writable, false, {
-        shiftKey: false,
-        canClearFilters: true,
+      dispatchGlobalShortcut('x', writable, false, {
+        canClearFilters: false,
       }),
     ).toBe(false)
     expect(
       dispatchGlobalShortcut('Escape', writable, false, {
         shiftKey: true,
-        canClearFilters: false,
+        canClearFilters: true,
       }),
     ).toBe(false)
 
@@ -192,6 +190,9 @@ describe('useGlobalShortcuts helpers', () => {
     expect(dispatchGlobalShortcut('t', readOnly, true)).toBe(true)
     expect(dispatchGlobalShortcut('/', readOnly, true)).toBe(true)
     expect(dispatchGlobalShortcut('b', readOnly, true)).toBe(true)
+    expect(
+      dispatchGlobalShortcut('x', readOnly, true, { canClearFilters: true }),
+    ).toBe(true)
     expect(dispatchGlobalShortcut('?', readOnly, true)).toBe(true)
 
     expect(readOnly.onCreateNote).not.toHaveBeenCalled()
@@ -205,6 +206,7 @@ describe('useGlobalShortcuts helpers', () => {
     expect(readOnly.onToggleTheme).toHaveBeenCalledTimes(1)
     expect(readOnly.onFocusSearch).toHaveBeenCalledTimes(1)
     expect(readOnly.onToggleSidebar).toHaveBeenCalledTimes(1)
+    expect(readOnly.onClearFilters).toHaveBeenCalledTimes(1)
     expect(readOnly.onOpenHelp).toHaveBeenCalledTimes(1)
   })
 })

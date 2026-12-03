@@ -5,11 +5,20 @@ export {
 } from './useBackdropScrollLock'
 export { useByosAuth, type PendingRemoteMigration } from './useByosAuth'
 export {
+  useByosSync,
+  type SyncConflictState,
+  type UseByosSyncOptions,
+} from './useByosSync'
+export {
   useContextMenu,
   type ContextMenuState,
   type ContextMenuTriggerProps,
   type UseContextMenuOptions,
 } from './useContextMenu'
+export {
+  useDataTransfer,
+  type UseDataTransferOptions,
+} from './useDataTransfer'
 export {
   hasOpenDismissableLayer,
   useDismissableLayer,
@@ -31,11 +40,25 @@ export {
 export { useNoteFilters } from './useNoteFilters'
 export { useNoteImage } from './useNoteImage'
 export {
+  useNoteRepository,
+  type UseNoteRepositoryOptions,
+} from './useNoteRepository'
+export {
   useNotifications,
   type PushPersistentNotificationOptions,
 } from './useNotifications'
+export {
+  useSourceErrorNotifications,
+  type ErrorNotificationSource,
+  type UseSourceErrorNotificationsOptions,
+} from './useSourceErrorNotifications'
 export { useNotes, type DeleteUndoState } from './useNotes'
 export { useTheme, type ResolvedTheme, type ThemePreference } from './useTheme'
+export {
+  resolveSortScopeKey,
+  useViewPreferences,
+  type SortPrefs,
+} from './useViewPreferences'
 export {
   collectPendingWorkspaceIds,
   useWorkspaces,

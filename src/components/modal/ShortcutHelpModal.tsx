@@ -6,26 +6,78 @@ interface ShortcutHelpModalProps {
   onClose: () => void
 }
 
-const SHORTCUT_ITEMS: Array<{ keys: string; description: string }> = [
-  { keys: 'n', description: '新規付箋を作成' },
-  { keys: 'e', description: '選択中の付箋を編集（1件選択時）' },
-  { keys: 'f', description: '選択中の付箋をフォーカス表示（1件選択時）' },
-  { keys: 'c', description: '連結付箋の束ね表示を切り替え' },
-  { keys: 'l', description: '表示レイアウトを切り替え（タイル / リスト）' },
-  { keys: 't', description: 'カラーテーマを切り替え（ライト / ダーク）' },
-  { keys: 'p', description: '未同期の変更を保存' },
-  { keys: 'u', description: '直前の削除を元に戻す（トースト表示中）' },
-  { keys: '/', description: 'キーワード検索を開く・フォーカス' },
-  { keys: 'b', description: 'サイドバーを開閉' },
-  { keys: '?', description: 'このショートカット一覧を表示' },
-  { keys: 'Cmd / Ctrl + A', description: '表示中の付箋をすべて選択' },
-  { keys: 'Cmd / Ctrl + Enter', description: '確定（作成・保存）' },
+interface ShortcutItem {
+  keys: string
+  description: string
+  note?: string
+}
+
+interface ShortcutGroup {
+  title: string
+  items: ShortcutItem[]
+}
+
+const SHORTCUT_GROUPS: ShortcutGroup[] = [
   {
-    keys: 'Escape',
-    description: 'キャンセル（モーダル・メニュー・選択解除）',
+    title: '付箋の操作',
+    items: [
+      { keys: 'n', description: '新規付箋を作成' },
+      {
+        keys: 'e',
+        description: '選択中の付箋を編集',
+        note: '（1件選択時）',
+      },
+      {
+        keys: 'f',
+        description: '選択中の付箋をフォーカス表示',
+        note: '（1件選択時）',
+      },
+      { keys: 'Cmd / Ctrl + A', description: '表示中の付箋をすべて選択' },
+      {
+        keys: 'u',
+        description: '直前の削除を元に戻す',
+        note: '（トースト表示中）',
+      },
+    ],
   },
-  { keys: 'Escape', description: 'クリア（検索）' },
-  { keys: 'Shift + Escape', description: '絞り込みをすべて解除' },
+  {
+    title: '表示・レイアウト',
+    items: [
+      { keys: 'c', description: '連結付箋の束ね表示を切り替え' },
+      {
+        keys: 'l',
+        description: '表示レイアウトを切り替え',
+        note: '（タイル / リスト）',
+      },
+      {
+        keys: 't',
+        description: 'カラーテーマを切り替え',
+        note: '（ライト / ダーク）',
+      },
+      { keys: 'b', description: 'サイドバーを開閉' },
+    ],
+  },
+  {
+    title: '検索・絞り込み',
+    items: [
+      { keys: '/', description: 'キーワード検索を開く・フォーカス' },
+      { keys: 'x', description: '絞り込みをすべて解除' },
+      { keys: 'Escape', description: 'クリア', note: '（検索）' },
+    ],
+  },
+  {
+    title: '同期・確定・ヘルプ',
+    items: [
+      { keys: 'p', description: '未同期の変更を保存' },
+      { keys: 'Cmd / Ctrl + Enter', description: '確定', note: '（作成・保存）' },
+      {
+        keys: 'Escape',
+        description: 'キャンセル',
+        note: '（モーダル・メニュー・選択解除）',
+      },
+      { keys: '?', description: 'このショートカット一覧を表示' },
+    ],
+  },
 ]
 
 const MODIFIER_ONLY_KEYS = new Set(['Shift', 'Control', 'Meta', 'Alt'])
@@ -66,7 +118,7 @@ export function ShortcutHelpModal({ onClose }: ShortcutHelpModalProps) {
           e.stopPropagation()
           onClose()
         }}
-        className="w-full max-w-md cursor-pointer overflow-hidden rounded-2xl border border-[var(--th-border)] bg-[var(--th-bg)] shadow-2xl"
+        className="w-full max-w-md cursor-pointer overflow-hidden rounded-2xl border border-[var(--th-border)] bg-[var(--th-bg)] shadow-2xl md:max-w-3xl"
       >
         <div className="flex items-center gap-2 border-b border-[var(--th-border)] px-5 py-3.5">
           <Keyboard
@@ -78,21 +130,35 @@ export function ShortcutHelpModal({ onClose }: ShortcutHelpModalProps) {
           </h2>
         </div>
 
-        <div className="divide-y divide-[var(--th-border)]/70 px-5 py-2">
-          {SHORTCUT_ITEMS.map((item, index) => (
-            <div
-              key={`${item.keys}-${index}`}
-              className="grid grid-cols-[auto_1fr] items-center gap-4 py-2.5 text-xs"
-            >
-              <div className="min-w-28">
-                <kbd className="inline-block rounded-md border border-[var(--th-border)] bg-[var(--th-surface)] px-2 py-0.5 font-mono text-[11px] font-medium text-[var(--th-text-muted)]">
-                  {item.keys}
-                </kbd>
+        <div className="grid max-h-[75vh] grid-cols-1 gap-x-8 gap-y-5 overflow-y-auto px-5 py-4 md:grid-cols-2">
+          {SHORTCUT_GROUPS.map((group) => (
+            <section key={group.title}>
+              <h3 className="mb-1.5 text-[11px] font-semibold tracking-wide text-[var(--th-text-subtle)]">
+                {group.title}
+              </h3>
+              <div className="divide-y divide-[var(--th-border)]/70">
+                {group.items.map((item, index) => (
+                  <div
+                    key={`${item.keys}-${index}`}
+                    className="grid grid-cols-[auto_1fr] items-center gap-3 py-2 text-xs"
+                  >
+                    <div className="min-w-28">
+                      <kbd className="inline-block rounded-md border border-[var(--th-border)] bg-[var(--th-surface)] px-2 py-0.5 font-mono text-[11px] font-medium text-[var(--th-text-muted)]">
+                        {item.keys}
+                      </kbd>
+                    </div>
+                    <div className="text-right leading-snug text-[var(--th-text)]">
+                      <span>{item.description}</span>
+                      {item.note && (
+                        <span className="block text-[11px] text-[var(--th-text-subtle)]">
+                          {item.note}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                ))}
               </div>
-              <span className="text-right text-[var(--th-text)]">
-                {item.description}
-              </span>
-            </div>
+            </section>
           ))}
         </div>
 

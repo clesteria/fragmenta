@@ -146,8 +146,8 @@ export function dispatchGlobalShortcut(
     case '?':
       handlers.onOpenHelp()
       return true
-    case 'Escape':
-      if (!context?.shiftKey || !context?.canClearFilters || !handlers.onClearFilters) {
+    case 'x':
+      if (!context?.canClearFilters || !handlers.onClearFilters) {
         return false
       }
       handlers.onClearFilters()
@@ -158,7 +158,7 @@ export function dispatchGlobalShortcut(
 }
 
 /**
- * 閲覧・一覧画面向けのグローバルワンキーショートカット（n / e / f / c / l / t / p / u / / / b / ? / Shift+Escape）を管理するフック。
+ * 閲覧・一覧画面向けのグローバルワンキーショートカット（n / e / f / c / l / t / p / u / / / b / x / ?）を管理するフック。
  */
 export function useGlobalShortcuts({
   handlers,

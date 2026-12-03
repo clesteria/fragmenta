@@ -8,6 +8,7 @@ import {
 } from './export'
 import { ALLOWED_IMAGE_MIME_TYPES, buildImageFilePath } from './image'
 import { normalizeTagConfigs } from './tagConfig'
+import { normalizeWorkspaceDisplayPreferences } from './noteDate'
 import { buildWorkspaceFilePath, validateWorkspaceId } from './workspace'
 
 /** ZIP インポート時のデフォルト上限値（静的 SPA のメモリキャッシュ前提） */
@@ -150,6 +151,7 @@ function normalizeImportedWorkspaceMeta(
 
   const name =
     typeof obj.name === 'string' && obj.name.trim() ? obj.name.trim() : id
+  const displayPrefs = normalizeWorkspaceDisplayPreferences(obj)
   return {
     id,
     name,
@@ -159,6 +161,7 @@ function normalizeImportedWorkspaceMeta(
         ? obj.updatedAt
         : new Date().toISOString(),
     ...(typeof obj.icon === 'string' && obj.icon ? { icon: obj.icon } : {}),
+    ...displayPrefs,
   }
 }
 

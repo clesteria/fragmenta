@@ -22,4 +22,14 @@ export const SAMPLE_WORKSPACES: WorkspaceMeta[] = [
     syncFilePath: 'data/ws-dev.json',
     updatedAt: '2026-11-22T00:00:00.000Z',
   },
+  {
+    id: 'ws-log',
+    name: '日常ログ（マイクロブログ例）',
+    icon: 'sparkles',
+    syncFilePath: 'data/ws-log.json',
+    updatedAt: '2026-11-22T00:00:00.000Z',
+    showNoteDate: true,
+    noteDateFormat: '%Y/%m/%d(%a) %H:%M',
+    readOnlySortBy: 'created_at_desc',
+  },
 ]

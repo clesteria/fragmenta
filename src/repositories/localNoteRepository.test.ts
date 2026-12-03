@@ -4,6 +4,7 @@ import { InMemoryImageStore } from '../storage/imageStore'
 import { LocalNoteRepository } from './localNoteRepository'
 import {
   SAMPLE_DEV_NOTES,
+  SAMPLE_LOG_NOTES,
   SAMPLE_NOTES,
   SAMPLE_SETTINGS_NOTES,
   SAMPLE_WORKSPACES,
@@ -143,17 +144,22 @@ describe('LocalNoteRepository', () => {
     ).toBe(false)
   })
 
-  it('3つの初期ワークスペースと全サンプル付箋が200文字制限・参照整合性を満たす', () => {
+  it('4つの初期ワークスペースと全サンプル付箋が200文字制限・参照整合性を満たす', () => {
     expect(SAMPLE_WORKSPACES.map((w) => w.id)).toEqual([
       'ws-guide',
       'ws-settings',
       'ws-dev',
+      'ws-log',
     ])
+    const logWorkspace = SAMPLE_WORKSPACES.find((w) => w.id === 'ws-log')
+    expect(logWorkspace?.showNoteDate).toBe(true)
+    expect(logWorkspace?.readOnlySortBy).toBe('created_at_desc')
 
     for (const notes of [
       SAMPLE_NOTES,
       SAMPLE_SETTINGS_NOTES,
       SAMPLE_DEV_NOTES,
+      SAMPLE_LOG_NOTES,
     ]) {
       const idSet = new Set(notes.map((n) => n.id))
       expect(idSet.size).toBe(notes.length)

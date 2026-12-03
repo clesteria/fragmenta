@@ -35,6 +35,8 @@ interface MasonryGridProps {
   linkedNoteIds?: ReadonlySet<string>
   /** 検索・絞り込み・ワークスペース・ソート条件が変わった際に段階表示件数をリセットするためのキー */
   listResetKey?: string
+  showNoteDate?: boolean
+  noteDateFormat?: string
 }
 
 const SORT_OPTIONS: Array<{ value: NoteSortBy; label: string }> = [
@@ -149,6 +151,8 @@ export function MasonryGrid({
   selectedNoteIds,
   linkedNoteIds,
   listResetKey,
+  showNoteDate,
+  noteDateFormat,
 }: MasonryGridProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const loadMoreSentinelRef = useRef<HTMLDivElement>(null)
@@ -461,6 +465,8 @@ export function MasonryGrid({
                     isReadOnly={isReadOnly}
                     isSelected={selectedNoteIds?.has(id) ?? false}
                     linkedNoteIds={linkedNoteIds}
+                    showNoteDate={showNoteDate}
+                    noteDateFormat={noteDateFormat}
                   />
                 </div>
               )

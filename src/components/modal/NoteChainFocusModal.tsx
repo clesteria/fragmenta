@@ -33,6 +33,8 @@ interface NoteChainFocusModalProps {
   onTogglePinNote?: (note: Note) => void
   onTagClick?: (tagId: string) => void
   onImageClick?: (imageId: string) => void
+  showNoteDate?: boolean
+  noteDateFormat?: string
 }
 
 /**
@@ -51,7 +53,11 @@ export function NoteChainFocusModal({
   onTogglePinNote,
   onTagClick,
   onImageClick,
+  showNoteDate,
+  noteDateFormat,
 }: NoteChainFocusModalProps) {
+  const effectiveShowNoteDate = showNoteDate ?? SHOW_NOTE_DATE
+  const effectiveNoteDateFormat = noteDateFormat ?? NOTE_DATE_FORMAT
   const scrollContainerRef = useRef<HTMLDivElement>(null)
   const centerCardRef = useRef<HTMLDivElement>(null)
   const relatedOverlayRef = useRef<HTMLDivElement>(null)
@@ -133,8 +139,8 @@ export function NoteChainFocusModal({
     total: number,
   ) => {
     const summary = getNoteSummary(target.content, 80)
-    const formattedDate = SHOW_NOTE_DATE
-      ? formatNoteDate(target.created_at, NOTE_DATE_FORMAT)
+    const formattedDate = effectiveShowNoteDate
+      ? formatNoteDate(target.created_at, effectiveNoteDateFormat)
       : ''
     const isPrev = direction === 'prev'
     const trunkClass = isPrev
@@ -286,6 +292,8 @@ export function NoteChainFocusModal({
                 linkedCount={0}
                 disableHoverLift
                 showMenuButton
+                showNoteDate={effectiveShowNoteDate}
+                noteDateFormat={effectiveNoteDateFormat}
               />
             </div>
 
