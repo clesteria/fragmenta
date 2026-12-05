@@ -1,6 +1,10 @@
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { getDefaultByosConfig } from '../byos'
 import {
   createSharedTokenResolver,
+  getSharedTokenResolver,
+  getTokenResolverScopeKey,
+  resetSharedTokenResolversForTest,
   type TokenResolutionResult,
 } from './useByosAuth'
 
@@ -119,5 +123,86 @@ describe('createSharedTokenResolver', () => {
     await expect(resolver.resolve()).rejects.toThrow('network error')
     expect(await resolver.resolve()).toBe('recovered-token')
     expect(onResolved).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('getSharedTokenResolver', () => {
+  beforeEach(() => {
+    resetSharedTokenResolversForTest()
+  })
+
+  it('再マウントを跨いでも同じスコープキーの進行中リフレッシュを維持し新しい購読者へ通知する', async () => {
+    const config = {
+      ...getDefaultByosConfig(),
+      provider: 'gitlab' as const,
+      gitlabUrl: 'https://gitlab.example.com',
+      projectId: '123',
+      branch: 'main',
+    }
+    const scopeKey = getTokenResolverScopeKey(config)
+
+    let release!: (value: TokenResolutionResult) => void
+    const resolveValidToken = vi.fn(
+      () =>
+        new Promise<TokenResolutionResult>((resolve) => {
+          release = resolve
+        }),
+    )
+
+    // 初回マウント: リフレッシュ開始後にアンマウント（購読解除のみ、invalidate しない）
+    const firstMountListener = vi.fn()
+    const resolver1 = getSharedTokenResolver(scopeKey)
+    const unsubscribe1 = resolver1.subscribe(firstMountListener)
+    const p1 = resolver1.resolve(resolveValidToken)
+    unsubscribe1()
+
+    // 再マウント: 同じスコープキーの resolver を取得して再呼び出し
+    const secondMountListener = vi.fn()
+    const resolver2 = getSharedTokenResolver(scopeKey)
+    const unsubscribe2 = resolver2.subscribe(secondMountListener)
+    const p2 = resolver2.resolve(resolveValidToken)
+
+    expect(resolver1).toBe(resolver2)
+    expect(resolveValidToken).toHaveBeenCalledTimes(1)
+
+    const result: TokenResolutionResult = {
+      token: 'rotated-access-token',
+      updatedSession: {
+        access_token: 'rotated-access-token',
+        refresh_token: 'rotated-refresh-token',
+        token_type: 'Bearer',
+        expires_at: Date.now() + 7200_000,
+      },
+      cleared: false,
+    }
+    release(result)
+
+    expect(await Promise.all([p1, p2])).toEqual([
+      'rotated-access-token',
+      'rotated-access-token',
+    ])
+    expect(firstMountListener).not.toHaveBeenCalled()
+    expect(secondMountListener).toHaveBeenCalledTimes(1)
+    expect(secondMountListener).toHaveBeenCalledWith(result)
+    unsubscribe2()
+  })
+
+  it('接続設定キーが異なる場合は別のリゾルバとして分離される', () => {
+    const configA = {
+      ...getDefaultByosConfig(),
+      provider: 'gitlab' as const,
+      gitlabUrl: 'https://gitlab-a.example.com',
+      projectId: '1',
+    }
+    const configB = {
+      ...getDefaultByosConfig(),
+      provider: 'gitlab' as const,
+      gitlabUrl: 'https://gitlab-b.example.com',
+      projectId: '2',
+    }
+
+    const resolverA = getSharedTokenResolver(getTokenResolverScopeKey(configA))
+    const resolverB = getSharedTokenResolver(getTokenResolverScopeKey(configB))
+    expect(resolverA).not.toBe(resolverB)
   })
 })

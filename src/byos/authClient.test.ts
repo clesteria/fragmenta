@@ -2,8 +2,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createAuthClient } from './authClient'
 import { getDefaultByosConfig, type ByosConfig } from './config'
 import type { OAuthToken } from './oauthPkce'
+import { RemoteApiError } from './remoteStorage'
 
 const mockClearAuthToken = vi.fn()
+const mockGetStoredAuthToken = vi.fn<() => OAuthToken | null>()
 const mockRefreshAccessToken = vi.fn()
 const mockIsTokenExpired = vi.fn()
 
@@ -12,6 +14,7 @@ vi.mock('./oauthPkce', async (importOriginal) => {
   return {
     ...actual,
     clearAuthToken: (...args: unknown[]) => mockClearAuthToken(...args),
+    getStoredAuthToken: () => mockGetStoredAuthToken(),
     refreshAccessToken: (...args: unknown[]) => mockRefreshAccessToken(...args),
     isTokenExpired: (...args: unknown[]) => mockIsTokenExpired(...args),
   }
@@ -38,6 +41,8 @@ describe('gitlabPkceAuthClient.resolveValidToken', () => {
 
   beforeEach(() => {
     mockClearAuthToken.mockReset()
+    mockGetStoredAuthToken.mockReset()
+    mockGetStoredAuthToken.mockReturnValue(null)
     mockRefreshAccessToken.mockReset()
     mockIsTokenExpired.mockReset()
   })
@@ -97,15 +102,46 @@ describe('gitlabPkceAuthClient.resolveValidToken', () => {
     expect(mockClearAuthToken).not.toHaveBeenCalled()
   })
 
-  it('期限切れかつリフレッシュ失敗時はセッションをクリアし cleared: true を返す', async () => {
+  it('期限切れかつ localStorage に別タブ等で更新済みの有効なトークンがある場合はリフレッシュせず再利用する', async () => {
     const current: OAuthToken = {
       access_token: 'expired-token',
       refresh_token: 'refresh-1',
       token_type: 'Bearer',
       expires_at: Date.now() - 10_000,
     }
+    const storedValid: OAuthToken = {
+      access_token: 'tab-refreshed-token',
+      refresh_token: 'refresh-2',
+      token_type: 'Bearer',
+      expires_at: Date.now() + 60_000,
+    }
+    mockGetStoredAuthToken.mockReturnValue(storedValid)
+    mockIsTokenExpired.mockImplementation(
+      (token: OAuthToken) => token.access_token === 'expired-token',
+    )
+
+    const result = await client.resolveValidToken(config, current)
+    expect(mockRefreshAccessToken).not.toHaveBeenCalled()
+    expect(mockClearAuthToken).not.toHaveBeenCalled()
+    expect(result).toEqual({
+      token: 'tab-refreshed-token',
+      updatedSession: storedValid,
+      cleared: false,
+    })
+  })
+
+  it('明確な認可失効（400/401）かつ未更新時はセッションをクリアし cleared: true を返す', async () => {
+    const current: OAuthToken = {
+      access_token: 'expired-token',
+      refresh_token: 'refresh-1',
+      token_type: 'Bearer',
+      expires_at: Date.now() - 10_000,
+    }
+    mockGetStoredAuthToken.mockReturnValue(current)
     mockIsTokenExpired.mockReturnValue(true)
-    mockRefreshAccessToken.mockRejectedValue(new Error('invalid_grant'))
+    mockRefreshAccessToken.mockRejectedValue(
+      new RemoteApiError('OAuth トークン取得に失敗しました', 400, 'invalid_grant'),
+    )
 
     const result = await client.resolveValidToken(config, current)
     expect(mockClearAuthToken).toHaveBeenCalledTimes(1)
@@ -113,6 +149,70 @@ describe('gitlabPkceAuthClient.resolveValidToken', () => {
       token: null,
       updatedSession: null,
       cleared: true,
+    })
+  })
+
+  it('401 認可失効時も失敗後に localStorage が有効なトークンへ更新済みなら破棄せず再利用する', async () => {
+    const current: OAuthToken = {
+      access_token: 'expired-token',
+      refresh_token: 'refresh-1',
+      token_type: 'Bearer',
+      expires_at: Date.now() - 10_000,
+    }
+    const storedAfterRace: OAuthToken = {
+      access_token: 'other-tab-token',
+      refresh_token: 'refresh-2',
+      token_type: 'Bearer',
+      expires_at: Date.now() + 60_000,
+    }
+    mockGetStoredAuthToken
+      .mockReturnValueOnce(current)
+      .mockReturnValueOnce(storedAfterRace)
+    mockIsTokenExpired.mockImplementation(
+      (token: OAuthToken) => token.access_token === 'expired-token',
+    )
+    mockRefreshAccessToken.mockRejectedValue(
+      new RemoteApiError('OAuth トークン取得に失敗しました', 401, 'unauthorized'),
+    )
+
+    const result = await client.resolveValidToken(config, current)
+    expect(mockClearAuthToken).not.toHaveBeenCalled()
+    expect(result).toEqual({
+      token: 'other-tab-token',
+      updatedSession: storedAfterRace,
+      cleared: false,
+    })
+  })
+
+  it('一時的な通信エラーや 5xx エラーではセッションを破棄せずトークンを保持する', async () => {
+    const current: OAuthToken = {
+      access_token: 'expired-token',
+      refresh_token: 'refresh-1',
+      token_type: 'Bearer',
+      expires_at: Date.now() - 10_000,
+    }
+    mockGetStoredAuthToken.mockReturnValue(current)
+    mockIsTokenExpired.mockReturnValue(true)
+    mockRefreshAccessToken.mockRejectedValue(new TypeError('Failed to fetch'))
+
+    const networkResult = await client.resolveValidToken(config, current)
+    expect(mockClearAuthToken).not.toHaveBeenCalled()
+    expect(networkResult).toEqual({
+      token: null,
+      updatedSession: current,
+      cleared: false,
+    })
+
+    mockRefreshAccessToken.mockRejectedValue(
+      new RemoteApiError('OAuth トークン取得に失敗しました', 503, 'Service Unavailable'),
+    )
+
+    const serverErrorResult = await client.resolveValidToken(config, current)
+    expect(mockClearAuthToken).not.toHaveBeenCalled()
+    expect(serverErrorResult).toEqual({
+      token: null,
+      updatedSession: current,
+      cleared: false,
     })
   })
 })
