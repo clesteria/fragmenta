@@ -45,6 +45,8 @@ interface NoteCardProps {
   isReadOnly?: boolean
   /** 選択状態か */
   isSelected?: boolean
+  /** キーボード等の論理フォーカス中か */
+  isFocused?: boolean
   /** このヘッドから連結している後続ノートの件数 */
   linkedCount?: number
   /** 非束ね表示時などに連結関係を持つ付箋であることを示すか */
@@ -74,6 +76,7 @@ export function NoteCard({
   onImageClick,
   isReadOnly = false,
   isSelected = false,
+  isFocused = false,
   linkedCount = 0,
   isLinked = false,
   disableHoverLift = false,
@@ -179,6 +182,7 @@ export function NoteCard({
         }
       }}
       aria-selected={!isReadOnly ? isSelected : undefined}
+      data-focused={isFocused ? 'true' : undefined}
       className={`group relative z-10 select-text rounded-sm py-[11px] pr-[11px] pl-4 transition-transform duration-150 motion-reduce:transition-none ${
         disableHoverLift ? '' : 'cursor-pointer hover:-translate-y-0.5'
       }`}
@@ -192,15 +196,21 @@ export function NoteCard({
       >
         <div
           className={`relative h-full w-full rounded-sm border shadow-xs transition-[box-shadow,background-color,border-color] duration-150 motion-reduce:transition-none ${
-            disableHoverLift ? '' : 'group-hover:shadow-md'
+            disableHoverLift
+              ? ''
+              : 'group-hover:shadow-[0_10px_18px_-8px_rgba(0,0,0,0.22)] dark:group-hover:shadow-[0_10px_18px_-8px_rgba(0,0,0,0.55)]'
           } ${getNoteColorClass(note.color)} ${
             !isReadOnly && isSelected
               ? 'bg-[var(--th-selected-bg)]! shadow-md ring-2 ring-[var(--th-accent)]'
-              : !isReadOnly && !disableHoverLift
-                ? 'group-hover:ring-2 group-hover:ring-[var(--th-accent)]/40'
-                : ''
+              : ''
           }`}
         />
+        {isFocused && (
+          <div
+            aria-hidden="true"
+            className="note-cursor-beam pointer-events-none absolute -inset-[2px] rounded-[4px]"
+          />
+        )}
       </div>
       {/* フォーカスビュー用メニューボタン（カード右上・角丸四角ホバー強調） */}
       {shouldShowMenuButton && (

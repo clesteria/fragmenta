@@ -1,4 +1,8 @@
 import { useEffect, useRef } from 'react'
+import {
+  type FocusDirection,
+  type LogicalFocusAction,
+} from './logicalFocus'
 import { defaultModalStack } from './modalStack'
 import { hasOpenDismissableLayer } from './useDismissableLayer'
 
@@ -16,6 +20,8 @@ export interface GlobalShortcutHandlers {
   onSyncPending?: () => void
   onUndo?: () => void
   onClearFilters?: () => void
+  onLogicalFocusAction?: (action: LogicalFocusAction) => boolean
+  onTriggerBulkAction?: (index: number) => boolean
 }
 
 export interface GlobalShortcutContext {
@@ -25,6 +31,8 @@ export interface GlobalShortcutContext {
   canSelectAll?: boolean
   canEditSelected?: boolean
   canFocusSelected?: boolean
+  canTriggerBulkAction?: boolean
+  isInteractiveTarget?: boolean
   shiftKey?: boolean
   modKey?: boolean
 }
@@ -38,6 +46,7 @@ export interface UseGlobalShortcutsOptions {
   canSelectAll?: boolean
   canEditSelected?: boolean
   canFocusSelected?: boolean
+  canTriggerBulkAction?: boolean
   /** ヘルプモーダルなど modalStack 外のオーバーレイ表示中などに無効化するフラグ */
   enabled?: boolean
 }
@@ -51,6 +60,20 @@ export function isEditableTarget(target: EventTarget | null): boolean {
   if (el.isContentEditable) return true
   const tagName = el.tagName?.toUpperCase()
   return tagName === 'INPUT' || tagName === 'TEXTAREA' || tagName === 'SELECT'
+}
+
+/**
+ * フォーカス先が Enter キーで自身のクリックを発火するインタラクティブ要素かを判定する。
+ */
+export function isInteractiveElementTarget(target: EventTarget | null): boolean {
+  if (!target || typeof target !== 'object') return false
+  const el = target as { closest?: (selector: string) => unknown }
+  if (typeof el.closest !== 'function') return false
+  return (
+    el.closest(
+      'button, a, input, textarea, select, [role="button"], [role="menuitem"]',
+    ) !== null
+  )
 }
 
 /**
@@ -69,6 +92,13 @@ export function shouldHandleGlobalShortcut(
   if (isEditableTarget(e.target)) return false
   if (hasOverlayOpen) return false
   return true
+}
+
+const ARROW_KEY_TO_DIRECTION: Record<string, FocusDirection> = {
+  ArrowUp: 'up',
+  ArrowDown: 'down',
+  ArrowLeft: 'left',
+  ArrowRight: 'right',
 }
 
 /**
@@ -93,6 +123,37 @@ export function dispatchGlobalShortcut(
       return true
     }
     return false
+  }
+
+  const arrowDirection = ARROW_KEY_TO_DIRECTION[key]
+  if (arrowDirection) {
+    return (
+      handlers.onLogicalFocusAction?.({
+        type: 'move',
+        direction: arrowDirection,
+      }) ?? false
+    )
+  }
+
+  if (key === 'Enter') {
+    if (context?.isInteractiveTarget) return false
+    return handlers.onLogicalFocusAction?.({ type: 'confirm' }) ?? false
+  }
+
+  if (key === 'z') {
+    if (isReadOnly) return false
+    return handlers.onLogicalFocusAction?.({ type: 'toggleSelect' }) ?? false
+  }
+
+  if (key === 'Escape') {
+    return handlers.onLogicalFocusAction?.({ type: 'cancel' }) ?? false
+  }
+
+  if (/^[1-9]$/.test(key)) {
+    if (!context?.canTriggerBulkAction || !handlers.onTriggerBulkAction) {
+      return false
+    }
+    return handlers.onTriggerBulkAction(Number(key) - 1)
   }
 
   switch (key) {
@@ -169,6 +230,7 @@ export function useGlobalShortcuts({
   canSelectAll = true,
   canEditSelected = false,
   canFocusSelected = false,
+  canTriggerBulkAction = false,
   enabled = true,
 }: UseGlobalShortcutsOptions): void {
   const handlersRef = useRef(handlers)
@@ -190,6 +252,8 @@ export function useGlobalShortcuts({
           canSelectAll,
           canEditSelected,
           canFocusSelected,
+          canTriggerBulkAction,
+          isInteractiveTarget: isInteractiveElementTarget(e.target),
           shiftKey: e.shiftKey,
           modKey: e.ctrlKey || e.metaKey,
         })
@@ -211,5 +275,6 @@ export function useGlobalShortcuts({
     canSelectAll,
     canEditSelected,
     canFocusSelected,
+    canTriggerBulkAction,
   ])
 }

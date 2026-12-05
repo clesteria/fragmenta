@@ -389,6 +389,43 @@
   animation: bus-flow-up 1s linear infinite;
 }
 
+@property --note-cursor-angle {
+  syntax: '<angle>';
+  initial-value: 35deg;
+  inherits: false;
+}
+
+@keyframes note-cursor-orbit {
+  to {
+    --note-cursor-angle: 395deg;
+  }
+}
+
+.note-cursor-beam {
+  padding: 2px;
+  background: conic-gradient(
+    from var(--note-cursor-angle),
+    transparent 0deg,
+    transparent 190deg,
+    color-mix(in srgb, var(--th-accent) 65%, transparent) 265deg,
+    color-mix(in srgb, var(--th-text-strong) 92%, var(--th-accent)) 335deg,
+    var(--th-text-strong) 356deg,
+    transparent 360deg
+  );
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  filter: drop-shadow(
+    0 0 4px color-mix(in srgb, var(--th-text-strong) 45%, transparent)
+  );
+  animation: note-cursor-orbit 2.8s linear infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-focus-overlay,
   .animate-focus-overlay-out,
@@ -402,7 +439,8 @@
   .animate-floating-enter,
   .animate-floating-exit,
   .bus-wire-vertical-down,
-  .bus-wire-vertical-up {
+  .bus-wire-vertical-up,
+  .note-cursor-beam {
     animation: none;
   }
 }

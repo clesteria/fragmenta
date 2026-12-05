@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { forwardRef, useImperativeHandle, useRef, useState } from 'react'
 import {
   BrushCleaning,
   Copy,
@@ -41,8 +41,27 @@ interface BulkActionBarProps {
   onDeleteSelected: () => Promise<void>
 }
 
+export interface BulkActionBarHandle {
+  /** 表示中のアクションを上から 0 始まりインデックスで実行する */
+  triggerActionByIndex: (index: number) => boolean
+}
+
 const SUB_FAB_CLASS =
-  'group flex h-10 w-10 items-center justify-center rounded-full border border-[var(--th-border-strong)] bg-[var(--th-dock-bg)] text-[var(--th-dock-text)] shadow-lg backdrop-blur-md transition-[background-color,color,border-color,transform] duration-150 hover:bg-[var(--th-surface)] hover:text-[var(--th-text)] active:scale-95 disabled:cursor-not-allowed disabled:opacity-45'
+  'group relative flex h-10 w-10 items-center justify-center rounded-full border border-[var(--th-border-strong)] bg-[var(--th-dock-bg)] text-[var(--th-dock-text)] shadow-lg backdrop-blur-md transition-[background-color,color,border-color,transform] duration-150 hover:bg-[var(--th-surface)] hover:text-[var(--th-text)] active:scale-95 disabled:cursor-not-allowed disabled:opacity-45'
+
+/**
+ * FAB 左下角に表示する可変幅のキーアサインヒントバッジ（非タッチ環境のみ表示）。
+ */
+function KeyHintBadge({ label }: { label: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      className="pointer-events-none absolute -bottom-1 -left-1 z-10 hidden h-4 min-w-4 items-center justify-center rounded-full border border-[var(--th-border-strong)] bg-[var(--th-surface)] px-1 text-[10px] leading-none font-semibold text-[var(--th-text-muted)] shadow-xs [@media(hover:hover)_and_(pointer:fine)]:inline-flex"
+    >
+      {label}
+    </span>
+  )
+}
 
 /**
  * 袋文字（縁取り）付きのプラス／マイナスバッジを右下に重ねる。
@@ -103,40 +122,68 @@ function LinkCreateIcon() {
 /**
  * 付箋選択時に右下へ表示する丸アイコン FAB 群（1件時は編集FAB＋単体操作、2件以上時は一括操作）。
  */
-export function BulkActionBar({
-  selectedCount,
-  singleSelectedNote,
-  allSelectedPinned,
-  allTags,
-  selectedNotesTags,
-  hasBottomToast = false,
-  isExiting = false,
-  onClearSelection,
-  onEditNote,
-  onOpenFocus,
-  onCreateLinkedNote,
-  onCopyNote,
-  onAddTag,
-  onRemoveTag,
-  onUpdateColor,
-  onUpdatePinned,
-  onDeleteSelected,
-}: BulkActionBarProps) {
-  const [activePopover, setActivePopover] = useState<ActivePopover>(null)
-  const [tagInput, setTagInput] = useState('')
-  const [isConfirmingDelete, setIsConfirmingDelete] = useState(false)
-  const [isSubmitting, setIsSubmitting] = useState(false)
-  const popoverContainerRef = useRef<HTMLDivElement>(null)
+export const BulkActionBar = forwardRef<BulkActionBarHandle, BulkActionBarProps>(
+  function BulkActionBar(
+    {
+      selectedCount,
+      singleSelectedNote,
+      allSelectedPinned,
+      allTags,
+      selectedNotesTags,
+      hasBottomToast = false,
+      isExiting = false,
+      onClearSelection,
+      onEditNote,
+      onOpenFocus,
+      onCreateLinkedNote,
+      onCopyNote,
+      onAddTag,
+      onRemoveTag,
+      onUpdateColor,
+      onUpdatePinned,
+      onDeleteSelected,
+    },
+    ref,
+  ) {
+    const [activePopover, setActivePopover] = useState<ActivePopover>(null)
+    const [tagInput, setTagInput] = useState('')
+    const [isConfirmingDelete, setIsConfirmingDelete] = useState(false)
+    const [isSubmitting, setIsSubmitting] = useState(false)
+    const popoverContainerRef = useRef<HTMLDivElement>(null)
+    const actionHandlersRef = useRef<Array<() => void>>([])
 
-  useDismissableLayer({
-    isOpen: activePopover !== null,
-    onDismiss: () => setActivePopover(null),
-    containerRef: popoverContainerRef,
-  })
+    useDismissableLayer({
+      isOpen: activePopover !== null,
+      onDismiss: () => setActivePopover(null),
+      containerRef: popoverContainerRef,
+    })
 
-  if (selectedCount === 0) return null
+    useImperativeHandle(
+      ref,
+      () => ({
+        triggerActionByIndex(index: number) {
+          if (isSubmitting || isConfirmingDelete || isExiting) return false
+          const handler = actionHandlersRef.current[index]
+          if (!handler) return false
+          handler()
+          return true
+        },
+      }),
+      [isSubmitting, isConfirmingDelete, isExiting],
+    )
 
-  const isSingleSelection = selectedCount === 1 && singleSelectedNote !== null
+    if (selectedCount === 0) {
+      actionHandlersRef.current = []
+      return null
+    }
+
+    const isSingleSelection = selectedCount === 1 && singleSelectedNote !== null
+    const actionHandlers: Array<() => void> = []
+    const registerAction = (handler: () => void): string => {
+      actionHandlers.push(handler)
+      return String(actionHandlers.length)
+    }
+    actionHandlersRef.current = actionHandlers
 
   const normalizedQuery = tagInput.trim().toLowerCase()
   const tagSuggestions = normalizedQuery
@@ -220,65 +267,78 @@ export function BulkActionBar({
         }`}
       >
         {/* 複数選択時のみ: 選択件数バッジと選択解除（パンくずリスト解除と同アイコン） */}
-        {!isSingleSelection && (
-          <>
-            <span className="rounded-full bg-[var(--th-accent)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--th-on-accent)] shadow-md">
-              {selectedCount}件
-            </span>
-            <button
-              type="button"
-              disabled={isSubmitting}
-              onClick={() => {
-                setActivePopover(null)
-                onClearSelection()
-              }}
-              title="選択解除 (Esc)"
-              aria-label="選択をすべて解除"
-              className={SUB_FAB_CLASS}
-            >
-              <BrushCleaning className="h-4 w-4" aria-hidden="true" />
-            </button>
-          </>
-        )}
+        {!isSingleSelection && (() => {
+          const handleClear = () => {
+            setActivePopover(null)
+            onClearSelection()
+          }
+          const clearHint = registerAction(handleClear)
+          return (
+            <>
+              <span className="rounded-full bg-[var(--th-accent)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--th-on-accent)] shadow-md">
+                {selectedCount}件
+              </span>
+              <button
+                type="button"
+                disabled={isSubmitting}
+                onClick={handleClear}
+                title={`選択解除 (Esc / ${clearHint})`}
+                aria-label="選択をすべて解除"
+                className={SUB_FAB_CLASS}
+              >
+                <BrushCleaning className="h-4 w-4" aria-hidden="true" />
+                <KeyHintBadge label={clearHint} />
+              </button>
+            </>
+          )
+        })()}
 
         {/* 単体選択時のみ: フォーカスビュー */}
-        {isSingleSelection && onOpenFocus && (
-          <button
-            type="button"
-            disabled={isSubmitting}
-            onClick={() => {
-              setActivePopover(null)
-              onOpenFocus(singleSelectedNote)
-            }}
-            title="フォーカスビューを開く"
-            aria-label="フォーカスビューを開く"
-            className={SUB_FAB_CLASS}
-          >
-            <Maximize2 className="h-4 w-4" aria-hidden="true" />
-          </button>
-        )}
-
-        {/* 複数選択時のみ: タグ追加（ボタン横にポップオーバー展開） */}
-        {!isSingleSelection && (
-          <div className="relative">
+        {isSingleSelection && onOpenFocus && (() => {
+          const handleOpenFocus = () => {
+            setActivePopover(null)
+            onOpenFocus(singleSelectedNote)
+          }
+          const focusHint = registerAction(handleOpenFocus)
+          return (
             <button
               type="button"
               disabled={isSubmitting}
-              onClick={() => togglePopover('addTag')}
-              title="タグを追加"
-              aria-label="タグを追加"
-              aria-expanded={activePopover === 'addTag'}
-              className={
-                activePopover === 'addTag'
-                  ? 'flex h-10 w-10 items-center justify-center rounded-full border border-[var(--th-accent)] bg-[var(--th-accent)] text-[var(--th-on-accent)] shadow-lg transition-transform duration-150 active:scale-95'
-                  : SUB_FAB_CLASS
-              }
+              onClick={handleOpenFocus}
+              title={`フォーカスビューを開く (${focusHint})`}
+              aria-label="フォーカスビューを開く"
+              className={SUB_FAB_CLASS}
             >
-              <TagActionIcon
-                mode="add"
-                isActive={activePopover === 'addTag'}
-              />
+              <Maximize2 className="h-4 w-4" aria-hidden="true" />
+              <KeyHintBadge label={focusHint} />
             </button>
+          )
+        })()}
+
+        {/* 複数選択時のみ: タグ追加（ボタン横にポップオーバー展開） */}
+        {!isSingleSelection && (() => {
+          const addTagHint = registerAction(() => togglePopover('addTag'))
+          return (
+            <div className="relative">
+              <button
+                type="button"
+                disabled={isSubmitting}
+                onClick={() => togglePopover('addTag')}
+                title={`タグを追加 (${addTagHint})`}
+                aria-label="タグを追加"
+                aria-expanded={activePopover === 'addTag'}
+                className={
+                  activePopover === 'addTag'
+                    ? 'relative flex h-10 w-10 items-center justify-center rounded-full border border-[var(--th-accent)] bg-[var(--th-accent)] text-[var(--th-on-accent)] shadow-lg transition-transform duration-150 active:scale-95'
+                    : SUB_FAB_CLASS
+                }
+              >
+                <TagActionIcon
+                  mode="add"
+                  isActive={activePopover === 'addTag'}
+                />
+                <KeyHintBadge label={addTagHint} />
+              </button>
 
             {activePopover === 'addTag' && (
               <div className="absolute right-full bottom-0 mr-2.5 w-64 max-w-[calc(100vw-5.5rem)] rounded-xl border border-[var(--th-border)] bg-[var(--th-surface)] p-3 shadow-2xl">
@@ -337,30 +397,34 @@ export function BulkActionBar({
                 )}
               </div>
             )}
-          </div>
-        )}
+            </div>
+          )
+        })()}
 
         {/* 複数選択時のみ: タグ解除（ボタン横にポップオーバー展開） */}
-        {!isSingleSelection && (
-          <div className="relative">
-            <button
-              type="button"
-              disabled={isSubmitting}
-              onClick={() => togglePopover('removeTag')}
-              title="タグを解除"
-              aria-label="タグを解除"
-              aria-expanded={activePopover === 'removeTag'}
-              className={
-                activePopover === 'removeTag'
-                  ? 'flex h-10 w-10 items-center justify-center rounded-full border border-[var(--th-accent)] bg-[var(--th-accent)] text-[var(--th-on-accent)] shadow-lg transition-transform duration-150 active:scale-95'
-                  : SUB_FAB_CLASS
-              }
-            >
-              <TagActionIcon
-                mode="remove"
-                isActive={activePopover === 'removeTag'}
-              />
-            </button>
+        {!isSingleSelection && (() => {
+          const removeTagHint = registerAction(() => togglePopover('removeTag'))
+          return (
+            <div className="relative">
+              <button
+                type="button"
+                disabled={isSubmitting}
+                onClick={() => togglePopover('removeTag')}
+                title={`タグを解除 (${removeTagHint})`}
+                aria-label="タグを解除"
+                aria-expanded={activePopover === 'removeTag'}
+                className={
+                  activePopover === 'removeTag'
+                    ? 'relative flex h-10 w-10 items-center justify-center rounded-full border border-[var(--th-accent)] bg-[var(--th-accent)] text-[var(--th-on-accent)] shadow-lg transition-transform duration-150 active:scale-95'
+                    : SUB_FAB_CLASS
+                }
+              >
+                <TagActionIcon
+                  mode="remove"
+                  isActive={activePopover === 'removeTag'}
+                />
+                <KeyHintBadge label={removeTagHint} />
+              </button>
 
             {activePopover === 'removeTag' && (
               <div className="absolute right-full bottom-0 mr-2.5 w-64 max-w-[calc(100vw-5.5rem)] rounded-xl border border-[var(--th-border)] bg-[var(--th-surface)] p-3 shadow-2xl">
@@ -400,27 +464,31 @@ export function BulkActionBar({
                 )}
               </div>
             )}
-          </div>
-        )}
+            </div>
+          )
+        })()}
 
         {/* 複数選択時のみ: 色を変更（ボタン横にポップオーバー展開） */}
-        {!isSingleSelection && (
-          <div className="relative">
-            <button
-              type="button"
-              disabled={isSubmitting}
-              onClick={() => togglePopover('color')}
-              title="色を変更"
-              aria-label="色を変更"
-              aria-expanded={activePopover === 'color'}
-              className={
-                activePopover === 'color'
-                  ? 'flex h-10 w-10 items-center justify-center rounded-full border border-[var(--th-accent)] bg-[var(--th-accent)] text-[var(--th-on-accent)] shadow-lg transition-transform duration-150 active:scale-95'
-                  : SUB_FAB_CLASS
-              }
-            >
-              <Palette className="h-4 w-4" aria-hidden="true" />
-            </button>
+        {!isSingleSelection && (() => {
+          const colorHint = registerAction(() => togglePopover('color'))
+          return (
+            <div className="relative">
+              <button
+                type="button"
+                disabled={isSubmitting}
+                onClick={() => togglePopover('color')}
+                title={`色を変更 (${colorHint})`}
+                aria-label="色を変更"
+                aria-expanded={activePopover === 'color'}
+                className={
+                  activePopover === 'color'
+                    ? 'relative flex h-10 w-10 items-center justify-center rounded-full border border-[var(--th-accent)] bg-[var(--th-accent)] text-[var(--th-on-accent)] shadow-lg transition-transform duration-150 active:scale-95'
+                    : SUB_FAB_CLASS
+                }
+              >
+                <Palette className="h-4 w-4" aria-hidden="true" />
+                <KeyHintBadge label={colorHint} />
+              </button>
 
             {activePopover === 'color' && (
               <div className="absolute right-full bottom-0 mr-2.5 max-w-[calc(100vw-5.5rem)] rounded-xl border border-[var(--th-border)] bg-[var(--th-surface)] p-3 shadow-2xl">
@@ -453,89 +521,119 @@ export function BulkActionBar({
                 </div>
               </div>
             )}
-          </div>
-        )}
+            </div>
+          )
+        })()}
 
         {/* 単体選択時のみ: 連結先作成・本文コピー */}
-        {isSingleSelection && onCreateLinkedNote && (
-          <button
-            type="button"
-            disabled={isSubmitting}
-            onClick={() => {
-              setActivePopover(null)
-              onCreateLinkedNote(singleSelectedNote)
-            }}
-            title="連結先作成"
-            aria-label="連結先作成"
-            className={SUB_FAB_CLASS}
-          >
-            <LinkCreateIcon />
-          </button>
-        )}
+        {isSingleSelection && onCreateLinkedNote && (() => {
+          const handleLink = () => {
+            setActivePopover(null)
+            onCreateLinkedNote(singleSelectedNote)
+          }
+          const linkHint = registerAction(handleLink)
+          return (
+            <button
+              type="button"
+              disabled={isSubmitting}
+              onClick={handleLink}
+              title={`連結先作成 (${linkHint})`}
+              aria-label="連結先作成"
+              className={SUB_FAB_CLASS}
+            >
+              <LinkCreateIcon />
+              <KeyHintBadge label={linkHint} />
+            </button>
+          )
+        })()}
 
-        {isSingleSelection && onCopyNote && (
-          <button
-            type="button"
-            disabled={isSubmitting || !singleSelectedNote.content}
-            onClick={() => {
-              setActivePopover(null)
-              onCopyNote(singleSelectedNote)
-            }}
-            title="本文をコピー"
-            aria-label="本文をコピー"
-            className={SUB_FAB_CLASS}
-          >
-            <Copy className="h-4 w-4" aria-hidden="true" />
-          </button>
-        )}
+        {isSingleSelection && onCopyNote && (() => {
+          const handleCopy = () => {
+            if (!singleSelectedNote.content) return
+            setActivePopover(null)
+            onCopyNote(singleSelectedNote)
+          }
+          const copyHint = registerAction(handleCopy)
+          return (
+            <button
+              type="button"
+              disabled={isSubmitting || !singleSelectedNote.content}
+              onClick={handleCopy}
+              title={`本文をコピー (${copyHint})`}
+              aria-label="本文をコピー"
+              className={SUB_FAB_CLASS}
+            >
+              <Copy className="h-4 w-4" aria-hidden="true" />
+              <KeyHintBadge label={copyHint} />
+            </button>
+          )
+        })()}
 
         {/* ピン留め / 解除（編集FABを除いた下から2番目に配置） */}
-        <button
-          type="button"
-          disabled={isSubmitting}
-          onClick={() => void handleTogglePinned()}
-          title={allSelectedPinned ? 'ピン解除' : 'ピン留め'}
-          aria-label={allSelectedPinned ? 'ピン解除' : 'ピン留め'}
-          className={`${SUB_FAB_CLASS} text-[var(--th-warning)]!`}
-        >
-          {allSelectedPinned ? (
-            <PinOff className="h-4 w-4" aria-hidden="true" />
-          ) : (
-            <Pin className="h-4 w-4" aria-hidden="true" />
-          )}
-        </button>
+        {(() => {
+          const pinHint = registerAction(() => void handleTogglePinned())
+          return (
+            <button
+              type="button"
+              disabled={isSubmitting}
+              onClick={() => void handleTogglePinned()}
+              title={`${allSelectedPinned ? 'ピン解除' : 'ピン留め'} (${pinHint})`}
+              aria-label={allSelectedPinned ? 'ピン解除' : 'ピン留め'}
+              className={`${SUB_FAB_CLASS} text-[var(--th-warning)]!`}
+            >
+              {allSelectedPinned ? (
+                <PinOff className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <Pin className="h-4 w-4" aria-hidden="true" />
+              )}
+              <KeyHintBadge label={pinHint} />
+            </button>
+          )
+        })()}
 
         {/* 削除 / 一括削除（編集FABを除いた一番下に配置） */}
-        <button
-          type="button"
-          disabled={isSubmitting}
-          onClick={() => {
+        {(() => {
+          const handleDeleteClick = () => {
             setActivePopover(null)
             setIsConfirmingDelete(true)
-          }}
-          title={isSingleSelection ? '削除' : '一括削除'}
-          aria-label={isSingleSelection ? '削除' : '一括削除'}
-          className={`${SUB_FAB_CLASS} text-[var(--th-danger)]! hover:border-[var(--th-danger)] hover:bg-[var(--th-danger-soft)]!`}
-        >
-          <Trash2 className="h-4 w-4" aria-hidden="true" />
-        </button>
+          }
+          const deleteHint = registerAction(handleDeleteClick)
+          return (
+            <button
+              type="button"
+              disabled={isSubmitting}
+              onClick={handleDeleteClick}
+              title={`${isSingleSelection ? '削除' : '一括削除'} (${deleteHint})`}
+              aria-label={isSingleSelection ? '削除' : '一括削除'}
+              className={`${SUB_FAB_CLASS} text-[var(--th-danger)]! hover:border-[var(--th-danger)] hover:bg-[var(--th-danger-soft)]!`}
+            >
+              <Trash2 className="h-4 w-4" aria-hidden="true" />
+              <KeyHintBadge label={deleteHint} />
+            </button>
+          )
+        })()}
 
         {/* 単体選択時のみ「編集」FABを表示（新規追加 FAB と色・アイコンを区別） */}
-        {isSingleSelection && onEditNote && (
-          <button
-            type="button"
-            disabled={isSubmitting}
-            onClick={() => {
-              setActivePopover(null)
-              onEditNote(singleSelectedNote)
-            }}
-            title="選択中の付箋を編集"
-            aria-label="選択中の付箋を編集"
-            className="mt-0.5 flex h-12 w-12 items-center justify-center rounded-full border-2 border-[var(--th-accent)] bg-[var(--th-surface)] text-[var(--th-accent-text)] shadow-lg transition-[background-color,box-shadow,transform] duration-150 hover:scale-105 hover:bg-[var(--th-accent-soft)] hover:shadow-xl active:scale-95 motion-reduce:transition-none"
-          >
-            <Pencil className="h-5 w-5" strokeWidth={2.25} aria-hidden="true" />
-          </button>
-        )}
+        {isSingleSelection && onEditNote && (() => {
+          const handleEdit = () => {
+            setActivePopover(null)
+            onEditNote(singleSelectedNote)
+          }
+          const editHint = registerAction(handleEdit)
+          return (
+            <button
+              type="button"
+              disabled={isSubmitting}
+              onClick={handleEdit}
+              title={`選択中の付箋を編集 (${editHint})`}
+              aria-label="選択中の付箋を編集"
+              className="relative mt-0.5 flex h-12 w-12 items-center justify-center rounded-full border-2 border-[var(--th-accent)] bg-[var(--th-surface)] text-[var(--th-accent-text)] shadow-lg transition-[background-color,box-shadow,transform] duration-150 hover:scale-105 hover:bg-[var(--th-accent-soft)] hover:shadow-xl active:scale-95 motion-reduce:transition-none"
+            >
+              <Pencil className="h-5 w-5" strokeWidth={2.25} aria-hidden="true" />
+              <KeyHintBadge label={editHint} />
+            </button>
+          )
+        })()}
       </div>
 
       {/* 削除確認ダイアログ */}
@@ -554,4 +652,4 @@ export function BulkActionBar({
       )}
     </>
   )
-}
+})

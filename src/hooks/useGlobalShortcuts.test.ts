@@ -209,4 +209,84 @@ describe('useGlobalShortcuts helpers', () => {
     expect(readOnly.onClearFilters).toHaveBeenCalledTimes(1)
     expect(readOnly.onOpenHelp).toHaveBeenCalledTimes(1)
   })
+
+  it('方向キー・Enter・z・Escape・数字キーを論理フォーカス／BulkAction へ振り分ける', () => {
+    const onLogicalFocusAction = vi.fn().mockReturnValue(true)
+    const onTriggerBulkAction = vi.fn().mockReturnValue(true)
+    const handlers = {
+      onCreateNote: vi.fn(),
+      onToggleBundleChains: vi.fn(),
+      onToggleLayoutMode: vi.fn(),
+      onToggleTheme: vi.fn(),
+      onFocusSearch: vi.fn(),
+      onToggleSidebar: vi.fn(),
+      onOpenHelp: vi.fn(),
+      onLogicalFocusAction,
+      onTriggerBulkAction,
+    }
+
+    expect(dispatchGlobalShortcut('ArrowUp', handlers, false)).toBe(true)
+    expect(dispatchGlobalShortcut('ArrowDown', handlers, false)).toBe(true)
+    expect(dispatchGlobalShortcut('ArrowLeft', handlers, false)).toBe(true)
+    expect(dispatchGlobalShortcut('ArrowRight', handlers, false)).toBe(true)
+    expect(onLogicalFocusAction).toHaveBeenNthCalledWith(1, {
+      type: 'move',
+      direction: 'up',
+    })
+    expect(onLogicalFocusAction).toHaveBeenNthCalledWith(2, {
+      type: 'move',
+      direction: 'down',
+    })
+    expect(onLogicalFocusAction).toHaveBeenNthCalledWith(3, {
+      type: 'move',
+      direction: 'left',
+    })
+    expect(onLogicalFocusAction).toHaveBeenNthCalledWith(4, {
+      type: 'move',
+      direction: 'right',
+    })
+
+    // Enter は非インタラクティブ要素上のみ決定アクションを発火する
+    expect(
+      dispatchGlobalShortcut('Enter', handlers, false, {
+        isInteractiveTarget: true,
+      }),
+    ).toBe(false)
+    expect(
+      dispatchGlobalShortcut('Enter', handlers, false, {
+        isInteractiveTarget: false,
+      }),
+    ).toBe(true)
+    expect(onLogicalFocusAction).toHaveBeenNthCalledWith(5, { type: 'confirm' })
+
+    // z は書き込み可能時のみ選択トグルを発火する
+    expect(dispatchGlobalShortcut('z', handlers, true)).toBe(false)
+    expect(dispatchGlobalShortcut('z', handlers, false)).toBe(true)
+    expect(onLogicalFocusAction).toHaveBeenNthCalledWith(6, {
+      type: 'toggleSelect',
+    })
+
+    // Escape はキャンセルを発火する
+    expect(dispatchGlobalShortcut('Escape', handlers, true)).toBe(true)
+    expect(onLogicalFocusAction).toHaveBeenNthCalledWith(7, { type: 'cancel' })
+
+    // 数字キー 1〜9 は canTriggerBulkAction 有効時のみ 0 始まりインデックスで呼び出す
+    expect(
+      dispatchGlobalShortcut('1', handlers, false, {
+        canTriggerBulkAction: false,
+      }),
+    ).toBe(false)
+    expect(
+      dispatchGlobalShortcut('1', handlers, false, {
+        canTriggerBulkAction: true,
+      }),
+    ).toBe(true)
+    expect(
+      dispatchGlobalShortcut('6', handlers, false, {
+        canTriggerBulkAction: true,
+      }),
+    ).toBe(true)
+    expect(onTriggerBulkAction).toHaveBeenNthCalledWith(1, 0)
+    expect(onTriggerBulkAction).toHaveBeenNthCalledWith(2, 5)
+  })
 })
