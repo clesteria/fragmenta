@@ -11,6 +11,7 @@
   --th-surface-elevated: #f0f0f2;
   --th-sidebar: #f0f0f2;
   --th-subbar: #f7f7f9;
+  --th-header-bg: var(--th-bg);
   --th-border: #dbdbdc;
   --th-border-strong: #c8c8cc;
   --th-text: #383a42;
@@ -445,4 +446,9 @@
 /* スクロールバー表示・非表示切り替え時のレイアウトガタつき防止 */
 .notes-scroll-container {
   scrollbar-gutter: stable both-edges;
+}
+
+/* ヘッダー下端のスクロール境界フェード */
+.top-header-fade {
+  background: linear-gradient(to bottom, var(--th-header-bg), transparent);
 }

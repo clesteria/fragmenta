@@ -220,7 +220,7 @@ export function FilterBreadcrumbBar({
   return (
     <nav
       aria-label="適用中の絞り込み条件"
-      className="flex items-center gap-2 border-b border-[var(--th-border)] bg-[var(--th-subbar)] px-3 py-1.5 md:px-6"
+      className="flex items-center gap-2 bg-[var(--th-header-bg)] px-3 py-1.5 md:px-6"
     >
       <button
         type="button"
@@ -418,7 +418,7 @@ export function FilterBreadcrumbBar({
         {/* 左端フェードマスク（左スクロール可能な場合のみ表示） */}
         <div
           aria-hidden="true"
-          className={`pointer-events-none absolute top-0 bottom-0 left-0 w-6 bg-gradient-to-r from-[var(--th-subbar)] to-transparent transition-opacity duration-150 motion-reduce:transition-none ${
+          className={`pointer-events-none absolute top-0 bottom-0 left-0 w-6 bg-gradient-to-r from-[var(--th-header-bg)] to-transparent transition-opacity duration-150 motion-reduce:transition-none ${
             canScrollLeft ? 'opacity-100' : 'opacity-0'
           }`}
         />
@@ -426,7 +426,7 @@ export function FilterBreadcrumbBar({
         {/* 右端フェードマスク（右スクロール可能な場合のみ表示） */}
         <div
           aria-hidden="true"
-          className={`pointer-events-none absolute top-0 right-0 bottom-0 w-6 bg-gradient-to-l from-[var(--th-subbar)] to-transparent transition-opacity duration-150 motion-reduce:transition-none ${
+          className={`pointer-events-none absolute top-0 right-0 bottom-0 w-6 bg-gradient-to-l from-[var(--th-header-bg)] to-transparent transition-opacity duration-150 motion-reduce:transition-none ${
             canScrollRight ? 'opacity-100' : 'opacity-0'
           }`}
         />

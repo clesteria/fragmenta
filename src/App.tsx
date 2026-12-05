@@ -774,7 +774,8 @@ export function App() {
 
       {/* 右メインエリア */}
       <main className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
-        <TopActionBar
+        <div className="relative z-20 shrink-0 bg-[var(--th-header-bg)]">
+          <TopActionBar
           ref={topActionBarRef}
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
@@ -823,6 +824,11 @@ export function App() {
           onRemoveExcludedColorFilter={removeExcludedColorFilter}
           onClearAll={clearFilters}
         />
+          <div
+            aria-hidden="true"
+            className="top-header-fade pointer-events-none absolute inset-x-0 top-full h-2"
+          />
+        </div>
 
         <div className="notes-scroll-container flex-1 overflow-y-auto">
           {syncConflict && (

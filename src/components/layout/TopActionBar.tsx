@@ -169,7 +169,7 @@ export function TopActionBar({
   }
 
   return (
-    <div className="flex items-center justify-between gap-2 border-b border-[var(--th-border)] bg-[var(--th-surface)] px-3 py-2.5 md:px-6 md:py-3">
+    <div className="flex items-center justify-between gap-2 bg-[var(--th-header-bg)] px-3 py-2.5 md:px-6 md:py-3">
       <div className="flex min-w-0 items-center gap-2">
         {onOpenMobileSidebar && (
           <button
@@ -185,7 +185,7 @@ export function TopActionBar({
 
         {/* 展開式キーワード検索 */}
         <div
-          className={`relative flex h-8 shrink-0 items-center overflow-hidden rounded-full border border-[var(--th-border)] bg-[var(--th-bg)] transition-[width] duration-200 ease-out ${
+          className={`relative flex h-8 shrink-0 items-center overflow-hidden rounded-full border-2 border-[var(--th-border-strong)] bg-[var(--th-bg)] transition-[width] duration-200 ease-out ${
             isSearchExpanded
               ? 'w-44 focus-within:border-[var(--th-accent)] focus-within:ring-2 focus-within:ring-[var(--th-accent)]/20 sm:w-64'
               : 'w-8 hover:bg-[var(--th-sidebar)]'
@@ -200,7 +200,7 @@ export function TopActionBar({
                 ? 'キーワード検索にフォーカス'
                 : 'キーワード検索を開く'
             }
-            className={`flex h-full w-[30px] shrink-0 items-center justify-center transition-colors ${
+            className={`flex h-full w-7 shrink-0 items-center justify-center transition-colors ${
               isSearchExpanded
                 ? 'text-[var(--th-text-subtle)]'
                 : 'text-[var(--th-text-muted)] hover:text-[var(--th-text)]'
