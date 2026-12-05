@@ -11,7 +11,7 @@
 - **プラスマイナス付きアイコンの袋文字化・中央配置（[src/components/layout/BulkActionBar.tsx](../../../src/components/layout/BulkActionBar.tsx)）**
   - `TagActionIcon`（タグ追加／解除）および `LinkCreateIcon`（連結先作成）において、メインアイコン（`TagIcon` / `Link2`）の縮小・`translate` ずらしを廃止し、通常サイズ（`h-4.5 w-4.5`）で中央配置する。
   - `+` / `-` バッジを荷札の傾き反転（Task 04）に合わせた右下（`-right-1 -bottom-1`）へ配置する。
-  - 背面ストローク（`stroke-[6]`）にボタン背景色（通常時 `--th-dock-bg`、ホバー時 `--th-surface`、ポップオーバー展開中 `--th-accent`）を連動させ、前面ストローク（`stroke-[2.75]`）を重ねることで袋文字（縁取り）を表現する。
+  - 背面ストローク（`stroke-[7]`）にボタン背景色（通常時 `--th-dock-bg`、ホバー時 `--th-surface`、ポップオーバー展開中 `--th-accent`）を連動させ、前面ストローク（`stroke-[2.75]`）を重ねることで袋文字（縁取り）を表現する。
 
 ## 完了条件
 
