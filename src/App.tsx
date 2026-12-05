@@ -774,7 +774,8 @@ export function App() {
 
       {/* 右メインエリア */}
       <main className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
-        <TopActionBar
+        <div className="relative z-20 shrink-0 bg-[var(--th-header-bg)]">
+          <TopActionBar
           ref={topActionBarRef}
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
@@ -823,8 +824,13 @@ export function App() {
           onRemoveExcludedColorFilter={removeExcludedColorFilter}
           onClearAll={clearFilters}
         />
+          <div
+            aria-hidden="true"
+            className="top-header-fade pointer-events-none absolute inset-x-0 top-full h-2"
+          />
+        </div>
 
-        <div className="flex-1 overflow-y-auto">
+        <div className="notes-scroll-container flex-1 overflow-y-auto">
           {syncConflict && (
             <SyncConflictBanner
               isSyncing={isSyncing}
@@ -977,7 +983,7 @@ export function App() {
               onClick={() => setModalState({ mode: 'create' })}
               title="新規追加"
               aria-label="新規追加"
-              className={`absolute right-6 z-30 flex h-12 w-12 items-center justify-center rounded-full bg-[var(--th-accent)] text-[var(--th-on-accent)] shadow-lg transition-[bottom,background-color,transform] duration-200 hover:bg-[var(--th-accent-hover)] active:scale-95 ${
+              className={`absolute right-6 z-30 flex h-12 w-12 items-center justify-center rounded-full bg-[var(--th-accent)] text-[var(--th-on-accent)] shadow-lg transition-[bottom,background-color,box-shadow,transform] duration-200 hover:scale-105 hover:bg-[var(--th-accent-hover)] hover:shadow-xl active:scale-95 motion-reduce:transition-none ${
                 hasBottomToast ? 'bottom-20' : 'bottom-6'
               }`}
             >

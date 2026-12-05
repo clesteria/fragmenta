@@ -12,7 +12,7 @@
   - `TopActionBar.tsx` および `FilterBreadcrumbBar.tsx` の背景を `bg-[var(--th-header-bg)]` に統一し、下端 `border-b` を削除する。
   - トップバー背景と同化しないよう、検索ボタン／入力欄のボーダーを `border-2 border-[var(--th-border-strong)]` に強化し、閉じた状態でのアイコン中央揃えのためボタン幅を `w-7` に調整する。
 - **下端フェード背景の追従配置（[src/App.tsx](../../../src/App.tsx)）**
-  - `TopActionBar` と `FilterBreadcrumbBar` を `relative z-20 shrink-0 bg-[var(--th-header-bg)]` のラッパーで囲み、その直下（`top-full`）に `.top-header-fade`（`pointer-events-none absolute inset-x-0 top-full h-5`）を配置する。
+  - `TopActionBar` と `FilterBreadcrumbBar` を `relative z-20 shrink-0 bg-[var(--th-header-bg)]` のラッパーで囲み、その直下（`top-full`）に `.top-header-fade`（`pointer-events-none absolute inset-x-0 top-full h-2`）を配置する。
   - 条件バー非表示時はトップバー直下、条件バー表示時は条件バーの下限位置がフェード開始位置になるようにする。
 
 ## 完了条件

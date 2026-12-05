@@ -514,7 +514,7 @@ export function MasonryGrid({
   return (
     <div
       ref={containerRef}
-      className="space-y-6 px-3 pt-3 pb-24 md:px-6 md:pt-5 md:pb-24"
+      className="space-y-6 px-1 pt-3 pb-24 md:px-4 md:pt-5 md:pb-24"
     >
       {/* ピン留めグループ（1件以上ある場合のみ上側に表示） */}
       {hasPinned && (
