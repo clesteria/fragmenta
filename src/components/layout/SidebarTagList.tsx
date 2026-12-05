@@ -16,21 +16,28 @@ import { ContextMenu, MenuItem } from '../ui/ContextMenu'
 import { TagIcon } from '../ui/TagIcon'
 import { ConfirmDialog } from '../modal/ConfirmDialog'
 
-type TagMenuTarget = {
-  type: 'tag'
-  tagId: string
-  label: string
-  isPinned: boolean
-}
+type TagMenuTarget =
+  | {
+      type: 'tag'
+      tagId: string
+      label: string
+      isPinned: boolean
+    }
+  | {
+      type: 'untagged'
+      label: string
+    }
 
 interface SidebarTagListProps {
   tagFacets: TagFacet[]
   untaggedCount: number
   untaggedOnly: boolean
+  excludeUntagged: boolean
   isReadOnly: boolean
   isManagingTags: boolean
   selectedManageTagNames: string[]
   onSelectUntagged: () => void
+  onExcludeUntagged: () => void
   onToggleManageTags: () => void
   onToggleManageTagName: (tagName: string) => void
   onSelectTag: (tagId: string) => void
@@ -47,10 +54,12 @@ export function SidebarTagList({
   tagFacets,
   untaggedCount,
   untaggedOnly,
+  excludeUntagged,
   isReadOnly,
   isManagingTags,
   selectedManageTagNames,
   onSelectUntagged,
+  onExcludeUntagged,
   onToggleManageTags,
   onToggleManageTagName,
   onSelectTag,
@@ -75,6 +84,10 @@ export function SidebarTagList({
     if (!filterMenu) return
     const { target } = filterMenu
     closeFilterMenu()
+    if (target.type === 'untagged') {
+      onSelectUntagged()
+      return
+    }
     onSelectTag(target.tagId)
   }
 
@@ -82,6 +95,10 @@ export function SidebarTagList({
     if (!filterMenu) return
     const { target } = filterMenu
     closeFilterMenu()
+    if (target.type === 'untagged') {
+      onExcludeUntagged()
+      return
+    }
     onExcludeTag(target.tagId)
   }
 
@@ -134,18 +151,30 @@ export function SidebarTagList({
           {!(isManagingTags && !isReadOnly) && (
             <button
               type="button"
-              onClick={onSelectUntagged}
-              aria-pressed={untaggedOnly}
-              className={`flex w-full items-center justify-between gap-1 rounded-lg px-2 py-1 text-sm transition-colors ${
+              onClick={() => {
+                if (consumeLongPressClick()) return
+                onSelectUntagged()
+              }}
+              {...getTriggerProps({
+                type: 'untagged',
+                label: '未分類',
+              })}
+              aria-pressed={untaggedOnly || excludeUntagged}
+              title="クリックで絞り込み / 右クリック・長押しで除外"
+              className={`flex w-full select-none items-center justify-between gap-1 rounded-lg px-2 py-1 text-sm transition-colors ${
                 untaggedOnly
                   ? 'bg-[var(--th-accent-soft)] font-medium text-[var(--th-accent-text)]'
-                  : 'text-[var(--th-text)] hover:bg-black/6 dark:hover:bg-white/8'
+                  : excludeUntagged
+                    ? 'bg-[var(--th-danger-soft)] font-medium text-[var(--th-danger-text)]'
+                    : 'text-[var(--th-text)] hover:bg-black/6 dark:hover:bg-white/8'
               }`}
             >
               <span className="flex min-w-0 flex-1 items-center gap-2 py-0.5 pl-1 text-left">
                 <FolderX
                   className={`h-4 w-4 shrink-0 ${
-                    untaggedOnly ? '' : 'text-[var(--th-text-muted)]'
+                    untaggedOnly || excludeUntagged
+                      ? ''
+                      : 'text-[var(--th-text-muted)]'
                   }`}
                   aria-hidden="true"
                 />

@@ -94,6 +94,8 @@ export interface DeckConditions {
   excludedTagNames: string[]
   /** タグなし付箋のみを抽出するか */
   untaggedOnly: boolean
+  /** タグなし付箋を除外するか */
+  excludeUntagged?: boolean
   /** 検索キーワード */
   searchQuery: string
   /** 添付画像の有無フィルタ（含む） */

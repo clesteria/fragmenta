@@ -178,6 +178,7 @@ export function App() {
     includedDeckIds,
     excludedDeckIds,
     untaggedOnly,
+    excludeUntagged,
     untaggedCount,
     mediaFilter,
     excludedMediaFilter,
@@ -201,6 +202,8 @@ export function App() {
     removeExcludedTag,
     selectUntagged,
     clearUntagged,
+    selectExcludeUntagged,
+    clearExcludeUntagged,
     toggleMediaFilter,
     excludeMediaFilter,
     clearMediaFilter,
@@ -361,6 +364,7 @@ export function App() {
     selectedDecks.length > 0 ||
     excludedDecks.length > 0 ||
     untaggedOnly ||
+    excludeUntagged ||
     mediaFilter !== null ||
     excludedMediaFilter !== null ||
     selectedColors.length > 0 ||
@@ -377,6 +381,7 @@ export function App() {
         selectedDecks,
         excludedDecks,
         untaggedOnly,
+        excludeUntagged,
         mediaFilter,
         excludedMediaFilter,
         selectedColors,
@@ -391,6 +396,7 @@ export function App() {
       selectedDecks,
       excludedDecks,
       untaggedOnly,
+      excludeUntagged,
       mediaFilter,
       excludedMediaFilter,
       selectedColors,
@@ -707,6 +713,7 @@ export function App() {
           includedDeckIds.length > 0 ||
           excludedDeckIds.length > 0 ||
           untaggedOnly ||
+          excludeUntagged ||
           mediaFilter !== null ||
           excludedMediaFilter !== null ||
           selectedColors.length > 0 ||
@@ -715,6 +722,7 @@ export function App() {
         }
         untaggedCount={untaggedCount}
         untaggedOnly={untaggedOnly}
+        excludeUntagged={excludeUntagged}
         mediaFilter={mediaFilter}
         excludedMediaFilter={excludedMediaFilter}
         selectedColors={selectedColors}
@@ -751,6 +759,7 @@ export function App() {
         onCloseMobile={() => setIsMobileSidebarOpen(false)}
         onToggleCollapse={() => setIsSidebarCollapsed((prev) => !prev)}
         onSelectUntagged={selectUntagged}
+        onExcludeUntagged={selectExcludeUntagged}
         onToggleMediaFilter={toggleMediaFilter}
         onExcludeMediaFilter={excludeMediaFilter}
         onToggleColorFilter={toggleColorFilter}
@@ -809,6 +818,7 @@ export function App() {
           selectedTags={selectedTags}
           excludedTags={excludedTags}
           untaggedOnly={untaggedOnly}
+          excludeUntagged={excludeUntagged}
           mediaFilter={mediaFilter}
           excludedMediaFilter={excludedMediaFilter}
           selectedColors={selectedColors}
@@ -818,6 +828,7 @@ export function App() {
           onRemoveTag={removeTag}
           onRemoveExcludedTag={removeExcludedTag}
           onClearUntagged={clearUntagged}
+          onClearExcludeUntagged={clearExcludeUntagged}
           onClearMediaFilter={clearMediaFilter}
           onClearExcludedMediaFilter={clearExcludedMediaFilter}
           onRemoveColorFilter={removeColorFilter}

@@ -44,6 +44,7 @@ export function useNoteFilters({
   const [includedDeckIds, setIncludedDeckIds] = useState<string[]>([])
   const [excludedDeckIds, setExcludedDeckIds] = useState<string[]>([])
   const [untaggedOnly, setUntaggedOnly] = useState(false)
+  const [excludeUntagged, setExcludeUntagged] = useState(false)
   const [mediaFilter, setMediaFilter] = useState<MediaFilter | null>(null)
   const [excludedMediaFilter, setExcludedMediaFilter] =
     useState<MediaFilter | null>(null)
@@ -55,6 +56,7 @@ export function useNoteFilters({
     setExcludedTagIds([])
     setIncludedDeckIds([])
     setExcludedDeckIds([])
+    setExcludeUntagged(false)
     setMediaFilter(null)
     setExcludedMediaFilter(null)
     setSelectedColors([])
@@ -69,6 +71,7 @@ export function useNoteFilters({
         selectedTagIds,
         excludedTagIds,
         untaggedOnly,
+        excludeUntagged,
         searchQuery,
         mediaFilter,
         excludedMediaFilter,
@@ -83,6 +86,7 @@ export function useNoteFilters({
       selectedTagIds,
       excludedTagIds,
       untaggedOnly,
+      excludeUntagged,
       searchQuery,
       mediaFilter,
       excludedMediaFilter,
@@ -194,11 +198,21 @@ export function useNoteFilters({
 
   const selectUntagged = useCallback(() => {
     setSelectedTagIds([])
+    setExcludeUntagged(false)
     setUntaggedOnly(true)
   }, [])
 
   const clearUntagged = useCallback(() => {
     setUntaggedOnly(false)
+  }, [])
+
+  const selectExcludeUntagged = useCallback(() => {
+    setUntaggedOnly(false)
+    setExcludeUntagged(true)
+  }, [])
+
+  const clearExcludeUntagged = useCallback(() => {
+    setExcludeUntagged(false)
   }, [])
 
   const toggleMediaFilter = useCallback(
@@ -259,6 +273,7 @@ export function useNoteFilters({
     setIncludedDeckIds([])
     setExcludedDeckIds([])
     setUntaggedOnly(false)
+    setExcludeUntagged(false)
     setMediaFilter(null)
     setExcludedMediaFilter(null)
     setSelectedColors([])
@@ -325,6 +340,7 @@ export function useNoteFilters({
     includedDeckIds,
     excludedDeckIds,
     untaggedOnly,
+    excludeUntagged,
     untaggedCount,
     mediaFilter,
     excludedMediaFilter,
@@ -339,6 +355,8 @@ export function useNoteFilters({
     navigateBreadcrumb,
     selectUntagged,
     clearUntagged,
+    selectExcludeUntagged,
+    clearExcludeUntagged,
     toggleMediaFilter,
     excludeMediaFilter,
     clearMediaFilter,

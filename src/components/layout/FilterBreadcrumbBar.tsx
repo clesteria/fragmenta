@@ -19,6 +19,7 @@ interface FilterBreadcrumbBarProps {
   selectedTags: Tag[]
   excludedTags: Tag[]
   untaggedOnly: boolean
+  excludeUntagged: boolean
   mediaFilter: MediaFilter | null
   excludedMediaFilter: MediaFilter | null
   selectedColors: NoteColor[]
@@ -28,6 +29,7 @@ interface FilterBreadcrumbBarProps {
   onRemoveTag: (tagId: string) => void
   onRemoveExcludedTag: (tagId: string) => void
   onClearUntagged: () => void
+  onClearExcludeUntagged: () => void
   onClearMediaFilter: () => void
   onClearExcludedMediaFilter: () => void
   onRemoveColorFilter: (color: NoteColor) => void
@@ -51,6 +53,7 @@ export function FilterBreadcrumbBar({
   selectedTags,
   excludedTags,
   untaggedOnly,
+  excludeUntagged,
   mediaFilter,
   excludedMediaFilter,
   selectedColors,
@@ -60,6 +63,7 @@ export function FilterBreadcrumbBar({
   onRemoveTag,
   onRemoveExcludedTag,
   onClearUntagged,
+  onClearExcludeUntagged,
   onClearMediaFilter,
   onClearExcludedMediaFilter,
   onRemoveColorFilter,
@@ -70,6 +74,7 @@ export function FilterBreadcrumbBar({
     selectedDecks.length > 0 ||
     excludedDecks.length > 0 ||
     untaggedOnly ||
+    excludeUntagged ||
     mediaFilter !== null ||
     excludedMediaFilter !== null ||
     selectedColors.length > 0 ||
@@ -131,6 +136,7 @@ export function FilterBreadcrumbBar({
     selectedDecks,
     excludedDecks,
     untaggedOnly,
+    excludeUntagged,
     mediaFilter,
     excludedMediaFilter,
     selectedColors,
@@ -205,6 +211,7 @@ export function FilterBreadcrumbBar({
     selectedDecks,
     excludedDecks,
     untaggedOnly,
+    excludeUntagged,
     mediaFilter,
     excludedMediaFilter,
     selectedColors,
@@ -286,6 +293,21 @@ export function FilterBreadcrumbBar({
             >
               <FolderX className="h-3 w-3 shrink-0" aria-hidden="true" />
               <span>未分類</span>
+            </button>
+          )}
+
+          {excludeUntagged && (
+            <button
+              key="ex-untagged"
+              ref={setChipRef('ex-untagged')}
+              type="button"
+              onClick={onClearExcludeUntagged}
+              title="クリックで未分類除外フィルタを解除"
+              aria-label="未分類除外フィルタを解除"
+              className={`${CHIP_BASE_CLASS} gap-1 border-[var(--th-danger-border)] bg-[var(--th-danger-soft)] text-[var(--th-danger-text)]`}
+            >
+              <Ban className="h-3 w-3 shrink-0" aria-hidden="true" />
+              <span>除外: 未分類</span>
             </button>
           )}
 

@@ -62,6 +62,26 @@ describe('filterNotes', () => {
     expect(result.map((n) => n.id)).toEqual(['n4'])
   })
 
+  it('excludeUntagged が true の場合はタグなし付箋を除外しタグあり付箋のみ返す', () => {
+    const result = filterNotes(notes, {
+      selectedTagIds: [],
+      untaggedOnly: false,
+      excludeUntagged: true,
+      searchQuery: '',
+    })
+    expect(result.map((n) => n.id)).toEqual(['n1', 'n2', 'n3'])
+  })
+
+  it('excludeUntagged と untaggedOnly が同時に true の場合は該当なしになる', () => {
+    const result = filterNotes(notes, {
+      selectedTagIds: [],
+      untaggedOnly: true,
+      excludeUntagged: true,
+      searchQuery: '',
+    })
+    expect(result).toEqual([])
+  })
+
   it('searchQuery で本文を大文字小文字区別なく部分一致検索する', () => {
     const notesWithEn = [
       ...notes,
