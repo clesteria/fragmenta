@@ -452,17 +452,21 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .animate-focus-overlay,
-  .animate-focus-overlay-out,
   .animate-focus-enter,
+  .animate-bottom-sheet-up,
+  .animate-toast-enter,
+  .animate-floating-enter {
+    animation-name: focus-overlay-fade-in;
+  }
+
+  .animate-bottom-sheet-down,
+  .animate-toast-exit,
+  .animate-floating-exit {
+    animation-name: focus-overlay-fade-out;
+  }
+
   .animate-focus-from-prev,
   .animate-focus-from-next,
-  .animate-bottom-sheet-up,
-  .animate-bottom-sheet-down,
-  .animate-toast-enter,
-  .animate-toast-exit,
-  .animate-floating-enter,
-  .animate-floating-exit,
   .bus-wire-vertical-down,
   .bus-wire-vertical-up,
   .note-cursor-beam {

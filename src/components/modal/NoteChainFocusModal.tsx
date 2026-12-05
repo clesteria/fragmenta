@@ -221,7 +221,7 @@ export function NoteChainFocusModal({
     <ModalOverlay
       variant="scrollable"
       ariaLabel="付箋の連結フォーカスビュー"
-      className="animate-focus-overlay !overflow-hidden !p-0 motion-reduce:animate-none"
+      className="animate-focus-overlay !overflow-hidden !p-0"
       onClose={onClose}
     >
       {/* 上位レイヤー：右上閉じるボタン */}
@@ -362,7 +362,7 @@ export function NoteChainFocusModal({
               e.stopPropagation()
               handleCloseRelated()
             }}
-            className={`fixed inset-0 z-40 flex items-end justify-center overscroll-contain bg-black/45 px-1.5 backdrop-blur-[1px] motion-reduce:animate-none sm:px-6 ${
+            className={`fixed inset-0 z-40 flex items-end justify-center overscroll-contain bg-black/45 px-1.5 backdrop-blur-[1px] sm:px-6 ${
               isExiting
                 ? 'animate-focus-overlay-out pointer-events-none'
                 : 'animate-focus-overlay'
@@ -370,7 +370,7 @@ export function NoteChainFocusModal({
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className={`flex max-h-[90dvh] w-full max-w-3xl flex-col rounded-t-2xl border-x border-t border-[var(--th-border)] bg-[var(--th-bg)] px-3 pt-2 pb-6 shadow-2xl motion-reduce:animate-none sm:max-h-[75vh] sm:px-5 ${
+              className={`flex max-h-[90dvh] w-full max-w-3xl flex-col rounded-t-2xl border-x border-t border-[var(--th-border)] bg-[var(--th-bg)] px-3 pt-2 pb-6 shadow-2xl sm:max-h-[75vh] sm:px-5 ${
                 isExiting ? 'animate-bottom-sheet-down' : 'animate-bottom-sheet-up'
               }`}
             >

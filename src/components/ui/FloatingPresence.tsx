@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { prefersReducedMotion } from '../../hooks'
 
 interface FloatingPresenceProps {
   isOpen: boolean
@@ -32,12 +31,6 @@ export function FloatingPresence({
     }
 
     if (!shouldRender) return
-
-    if (prefersReducedMotion()) {
-      setIsExiting(false)
-      setShouldRender(false)
-      return
-    }
 
     setIsExiting(true)
     timerRef.current = window.setTimeout(() => {
