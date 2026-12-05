@@ -42,20 +42,48 @@ interface BulkActionBarProps {
 }
 
 const SUB_FAB_CLASS =
-  'flex h-10 w-10 items-center justify-center rounded-full border border-[var(--th-border-strong)] bg-[var(--th-dock-bg)] text-[var(--th-dock-text)] shadow-lg backdrop-blur-md transition-[background-color,color,border-color,transform] duration-150 hover:bg-[var(--th-surface)] hover:text-[var(--th-text)] active:scale-95 disabled:cursor-not-allowed disabled:opacity-45'
+  'group flex h-10 w-10 items-center justify-center rounded-full border border-[var(--th-border-strong)] bg-[var(--th-dock-bg)] text-[var(--th-dock-text)] shadow-lg backdrop-blur-md transition-[background-color,color,border-color,transform] duration-150 hover:bg-[var(--th-surface)] hover:text-[var(--th-text)] active:scale-95 disabled:cursor-not-allowed disabled:opacity-45'
 
-function TagActionIcon({ mode }: { mode: 'add' | 'remove' }) {
+/**
+ * 袋文字（縁取り）付きのプラス／マイナスバッジを右下に重ねる。
+ */
+function OutlinedActionBadge({
+  mode,
+  isActive = false,
+}: {
+  mode: 'add' | 'remove'
+  isActive?: boolean
+}) {
+  const Icon = mode === 'add' ? Plus : Minus
+  const outlineClass = isActive
+    ? 'text-[var(--th-accent)]'
+    : 'text-[var(--th-dock-bg)] transition-colors duration-150 group-hover:text-[var(--th-surface)]'
+
+  return (
+    <span className="pointer-events-none absolute -right-1 -bottom-1 inline-flex h-3 w-3 items-center justify-center">
+      <Icon
+        className={`absolute inset-0 h-3 w-3 stroke-[7] ${outlineClass}`}
+        aria-hidden="true"
+      />
+      <Icon className="relative h-3 w-3 stroke-[2.75]" aria-hidden="true" />
+    </span>
+  )
+}
+
+function TagActionIcon({
+  mode,
+  isActive = false,
+}: {
+  mode: 'add' | 'remove'
+  isActive?: boolean
+}) {
   return (
     <span
       className="relative inline-flex h-5 w-5 items-center justify-center"
       aria-hidden="true"
     >
-      <TagIcon className="h-4.5 w-4.5 translate-x-0.5 -translate-y-0.5" />
-      {mode === 'add' ? (
-        <Plus className="absolute -bottom-0.5 -left-0.5 h-2.5 w-2.5 stroke-[3]" />
-      ) : (
-        <Minus className="absolute -bottom-0.5 -left-0.5 h-2.5 w-2.5 stroke-[3]" />
-      )}
+      <TagIcon className="h-4.5 w-4.5" />
+      <OutlinedActionBadge mode={mode} isActive={isActive} />
     </span>
   )
 }
@@ -66,8 +94,8 @@ function LinkCreateIcon() {
       className="relative inline-flex h-5 w-5 items-center justify-center"
       aria-hidden="true"
     >
-      <Link2 className="h-4.5 w-4.5 translate-x-0.5 -translate-y-0.5" />
-      <Plus className="absolute -bottom-0.5 -left-0.5 h-2.5 w-2.5 stroke-[3]" />
+      <Link2 className="h-4.5 w-4.5" />
+      <OutlinedActionBadge mode="add" />
     </span>
   )
 }
@@ -246,7 +274,10 @@ export function BulkActionBar({
                   : SUB_FAB_CLASS
               }
             >
-              <TagActionIcon mode="add" />
+              <TagActionIcon
+                mode="add"
+                isActive={activePopover === 'addTag'}
+              />
             </button>
 
             {activePopover === 'addTag' && (
@@ -325,7 +356,10 @@ export function BulkActionBar({
                   : SUB_FAB_CLASS
               }
             >
-              <TagActionIcon mode="remove" />
+              <TagActionIcon
+                mode="remove"
+                isActive={activePopover === 'removeTag'}
+              />
             </button>
 
             {activePopover === 'removeTag' && (
@@ -497,7 +531,7 @@ export function BulkActionBar({
             }}
             title="選択中の付箋を編集"
             aria-label="選択中の付箋を編集"
-            className="mt-0.5 flex h-12 w-12 items-center justify-center rounded-full border-2 border-[var(--th-accent)] bg-[var(--th-surface)] text-[var(--th-accent-text)] shadow-lg transition-[background-color,transform] duration-150 hover:bg-[var(--th-accent-soft)] active:scale-95"
+            className="mt-0.5 flex h-12 w-12 items-center justify-center rounded-full border-2 border-[var(--th-accent)] bg-[var(--th-surface)] text-[var(--th-accent-text)] shadow-lg transition-[background-color,box-shadow,transform] duration-150 hover:scale-105 hover:bg-[var(--th-accent-soft)] hover:shadow-xl active:scale-95 motion-reduce:transition-none"
           >
             <Pencil className="h-5 w-5" strokeWidth={2.25} aria-hidden="true" />
           </button>

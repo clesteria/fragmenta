@@ -983,7 +983,7 @@ export function App() {
               onClick={() => setModalState({ mode: 'create' })}
               title="新規追加"
               aria-label="新規追加"
-              className={`absolute right-6 z-30 flex h-12 w-12 items-center justify-center rounded-full bg-[var(--th-accent)] text-[var(--th-on-accent)] shadow-lg transition-[bottom,background-color,transform] duration-200 hover:bg-[var(--th-accent-hover)] active:scale-95 ${
+              className={`absolute right-6 z-30 flex h-12 w-12 items-center justify-center rounded-full bg-[var(--th-accent)] text-[var(--th-on-accent)] shadow-lg transition-[bottom,background-color,box-shadow,transform] duration-200 hover:scale-105 hover:bg-[var(--th-accent-hover)] hover:shadow-xl active:scale-95 motion-reduce:transition-none ${
                 hasBottomToast ? 'bottom-20' : 'bottom-6'
               }`}
             >
