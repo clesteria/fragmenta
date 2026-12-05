@@ -66,7 +66,7 @@ export function TagManageBar({
           type="button"
           disabled={isSubmitting || totalCount === 0}
           onClick={onToggleSelectAll}
-          className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-[var(--th-dock-text)] transition-[background-color,color,transform] duration-150 hover:bg-[var(--th-surface)]/10 hover:text-white enabled:active:scale-95 disabled:opacity-45 motion-reduce:transition-none sm:px-2.5 sm:py-1.5 md:gap-1.5 md:px-3 md:text-[13px]"
+          className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-[var(--th-dock-text)] transition-[background-color,color,transform] duration-150 hover:bg-[var(--th-surface)]/10 hover:text-white enabled:active:scale-95 disabled:opacity-45 sm:px-2.5 sm:py-1.5 md:gap-1.5 md:px-3 md:text-[13px]"
         >
           <CheckSquare
             className="h-3.5 w-3.5 md:h-4 md:w-4"
@@ -79,7 +79,7 @@ export function TagManageBar({
           type="button"
           disabled={selectedCount === 0 || isSubmitting}
           onClick={() => void handleTogglePin()}
-          className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-[var(--th-warning)] transition-[background-color,transform] duration-150 hover:bg-[var(--th-surface)]/10 enabled:active:scale-95 disabled:opacity-45 motion-reduce:transition-none sm:px-2.5 sm:py-1.5 md:gap-1.5 md:px-3 md:text-[13px]"
+          className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-[var(--th-warning)] transition-[background-color,transform] duration-150 hover:bg-[var(--th-surface)]/10 enabled:active:scale-95 disabled:opacity-45 sm:px-2.5 sm:py-1.5 md:gap-1.5 md:px-3 md:text-[13px]"
         >
           {allSelectedPinned ? (
             <>
@@ -101,7 +101,7 @@ export function TagManageBar({
           type="button"
           disabled={selectedCount === 0 || isSubmitting}
           onClick={() => setIsConfirmingDelete(true)}
-          className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-[var(--th-danger)] transition-[background-color,transform] duration-150 hover:bg-[var(--th-danger)]/20 enabled:active:scale-95 disabled:opacity-45 motion-reduce:transition-none sm:px-2.5 sm:py-1.5 md:gap-1.5 md:px-3 md:text-[13px]"
+          className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-[var(--th-danger)] transition-[background-color,transform] duration-150 hover:bg-[var(--th-danger)]/20 enabled:active:scale-95 disabled:opacity-45 sm:px-2.5 sm:py-1.5 md:gap-1.5 md:px-3 md:text-[13px]"
         >
           <Trash2 className="h-3.5 w-3.5 md:h-4 md:w-4" aria-hidden="true" />
           <span>削除</span>

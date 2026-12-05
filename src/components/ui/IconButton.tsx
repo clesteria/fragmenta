@@ -46,7 +46,7 @@ export function IconButton({
       onClick={onClick}
       title={title ?? label}
       aria-label={label}
-      className={`rounded-lg p-1.5 transition-[background-color,color,transform] duration-150 enabled:active:scale-95 motion-reduce:transition-none ${variantClass} ${className}`.trim()}
+      className={`rounded-lg p-1.5 transition-[background-color,color,transform] duration-150 enabled:active:scale-95 ${variantClass} ${className}`.trim()}
     >
       {icon}
     </button>

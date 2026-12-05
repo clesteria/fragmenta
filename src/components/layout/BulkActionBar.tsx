@@ -627,7 +627,7 @@ export const BulkActionBar = forwardRef<BulkActionBarHandle, BulkActionBarProps>
               onClick={handleEdit}
               title={`選択中の付箋を編集 (${editHint})`}
               aria-label="選択中の付箋を編集"
-              className="relative mt-0.5 flex h-12 w-12 items-center justify-center rounded-full border-2 border-[var(--th-accent)] bg-[var(--th-surface)] text-[var(--th-accent-text)] shadow-lg transition-[background-color,box-shadow,transform] duration-150 hover:scale-105 hover:bg-[var(--th-accent-soft)] hover:shadow-xl active:scale-95 motion-reduce:transition-none"
+              className="relative mt-0.5 flex h-12 w-12 items-center justify-center rounded-full border-2 border-[var(--th-accent)] bg-[var(--th-surface)] text-[var(--th-accent-text)] shadow-lg transition-[background-color,box-shadow,transform] duration-150 hover:scale-105 hover:bg-[var(--th-accent-soft)] hover:shadow-xl active:scale-95"
             >
               <Pencil className="h-5 w-5" strokeWidth={2.25} aria-hidden="true" />
               <KeyHintBadge label={editHint} />

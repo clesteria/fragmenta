@@ -30,7 +30,7 @@ export function UndoToast({
       <button
         type="button"
         onClick={onUndo}
-        className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-[var(--th-accent)] px-2.5 py-1 font-semibold text-[var(--th-on-accent)] transition-[background-color,transform] duration-150 hover:bg-[var(--th-accent-hover)] active:scale-95 motion-reduce:transition-none md:gap-1.5 md:px-3 md:py-1.5 md:text-[13px]"
+        className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-[var(--th-accent)] px-2.5 py-1 font-semibold text-[var(--th-on-accent)] transition-[background-color,transform] duration-150 hover:bg-[var(--th-accent-hover)] active:scale-95 md:gap-1.5 md:px-3 md:py-1.5 md:text-[13px]"
       >
         <RotateCcw
           className="h-3 w-3 md:h-3.5 md:w-3.5"
@@ -43,7 +43,7 @@ export function UndoToast({
         onClick={onDismiss}
         title="閉じる"
         aria-label="通知を閉じる"
-        className="shrink-0 rounded p-0.5 text-[#9da5b4] transition-[background-color,color,transform] duration-150 hover:bg-[var(--th-surface)]/10 hover:text-white active:scale-95 motion-reduce:transition-none md:p-1"
+        className="shrink-0 rounded p-0.5 text-[#9da5b4] transition-[background-color,color,transform] duration-150 hover:bg-[var(--th-surface)]/10 hover:text-white active:scale-95 md:p-1"
       >
         <X className="h-3.5 w-3.5 md:h-4 md:w-4" aria-hidden="true" />
       </button>
