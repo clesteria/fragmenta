@@ -212,7 +212,7 @@ export function SidebarDeckSection({
                       ? 'bg-[var(--th-accent-soft)] font-medium text-[var(--th-accent-text)]'
                       : isExcluded
                         ? 'bg-[var(--th-danger-soft)] font-medium text-[var(--th-danger-text)] line-through'
-                        : 'text-[var(--th-text-muted)] hover:bg-black/5 hover:text-[var(--th-text)]'
+                        : 'text-[var(--th-text-muted)] hover:bg-black/6 hover:text-[var(--th-text)] dark:hover:bg-white/8'
                   }`}
                 >
                   {isExcluded ? (

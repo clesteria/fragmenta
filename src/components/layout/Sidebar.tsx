@@ -303,10 +303,12 @@ export function Sidebar({
 
           <SidebarTagList
             tagFacets={tagFacets}
+            untaggedCount={untaggedCount}
             untaggedOnly={untaggedOnly}
             isReadOnly={isReadOnly}
             isManagingTags={isManagingTags}
             selectedManageTagNames={selectedManageTagNames}
+            onSelectUntagged={onSelectUntagged}
             onToggleManageTags={onToggleManageTags}
             onToggleManageTagName={onToggleManageTagName}
             onSelectTag={onSelectTag}
@@ -317,15 +319,12 @@ export function Sidebar({
           />
         </div>
 
-        {/* 下部固定属性フィルタ（未分類・画像有無・カラー） */}
+        {/* 下部固定属性フィルタ（画像有無・カラー） */}
         <SidebarQuickFilters
-          untaggedCount={untaggedCount}
-          untaggedOnly={untaggedOnly}
           mediaFilter={mediaFilter}
           excludedMediaFilter={excludedMediaFilter}
           selectedColors={selectedColors}
           excludedColors={excludedColors}
-          onSelectUntagged={onSelectUntagged}
           onToggleMediaFilter={onToggleMediaFilter}
           onExcludeMediaFilter={onExcludeMediaFilter}
           onToggleColorFilter={onToggleColorFilter}

@@ -3,8 +3,8 @@ import {
   ArrowDown,
   ArrowUp,
   Ban,
-  Check,
   Filter,
+  FolderX,
   ListChecks,
   Pin,
   PinOff,
@@ -25,10 +25,12 @@ type TagMenuTarget = {
 
 interface SidebarTagListProps {
   tagFacets: TagFacet[]
+  untaggedCount: number
   untaggedOnly: boolean
   isReadOnly: boolean
   isManagingTags: boolean
   selectedManageTagNames: string[]
+  onSelectUntagged: () => void
   onToggleManageTags: () => void
   onToggleManageTagName: (tagName: string) => void
   onSelectTag: (tagId: string) => void
@@ -43,10 +45,12 @@ interface SidebarTagListProps {
  */
 export function SidebarTagList({
   tagFacets,
+  untaggedCount,
   untaggedOnly,
   isReadOnly,
   isManagingTags,
   selectedManageTagNames,
+  onSelectUntagged,
   onToggleManageTags,
   onToggleManageTagName,
   onSelectTag,
@@ -104,7 +108,7 @@ export function SidebarTagList({
   return (
     <>
       <div className="mt-2 flex min-h-0 flex-1 flex-col">
-        <div className="flex items-center justify-between px-4 pb-1.5">
+        <div className="flex min-h-7 items-center justify-between px-4 pb-1.5">
           <span className="text-xs font-semibold tracking-wider text-[var(--th-text-muted)] uppercase">
             タグ
           </span>
@@ -126,6 +130,33 @@ export function SidebarTagList({
         </div>
 
         <div className="flex-1 space-y-0.5 overflow-y-auto overscroll-contain px-2 pb-4">
+          {/* 未分類（管理モード中は対象外のため非表示） */}
+          {!(isManagingTags && !isReadOnly) && (
+            <button
+              type="button"
+              onClick={onSelectUntagged}
+              aria-pressed={untaggedOnly}
+              className={`flex w-full items-center justify-between gap-1 rounded-lg px-2 py-1 text-sm transition-colors ${
+                untaggedOnly
+                  ? 'bg-[var(--th-accent-soft)] font-medium text-[var(--th-accent-text)]'
+                  : 'text-[var(--th-text)] hover:bg-black/6 dark:hover:bg-white/8'
+              }`}
+            >
+              <span className="flex min-w-0 flex-1 items-center gap-2 py-0.5 pl-1 text-left">
+                <FolderX
+                  className={`h-4 w-4 shrink-0 ${
+                    untaggedOnly ? '' : 'text-[var(--th-text-muted)]'
+                  }`}
+                  aria-hidden="true"
+                />
+                <span className="truncate">未分類</span>
+              </span>
+              <span className="ml-1 shrink-0 rounded-full bg-[var(--th-surface)] px-2 py-0.5 text-xs font-medium text-[var(--th-text-muted)] shadow-2xs">
+                {untaggedCount}
+              </span>
+            </button>
+          )}
+
           {tagFacets.length === 0 ? (
             <p className="px-3 py-2 text-xs text-[var(--th-text-subtle)]">
               {untaggedOnly
@@ -155,24 +186,14 @@ export function SidebarTagList({
                       <button
                         type="button"
                         onClick={() => onToggleManageTagName(tag.name)}
-                        className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-sm transition-colors ${
+                        aria-pressed={isSelectedForManage}
+                        className={`flex w-full items-center justify-between rounded-lg px-3 py-1.5 text-sm transition-colors ${
                           isSelectedForManage
-                            ? 'bg-[var(--th-accent-soft)] text-[var(--th-accent-text)] '
-                            : 'text-[var(--th-text)] hover:bg-black/5'
+                            ? 'bg-black/10 font-medium text-[var(--th-text-strong)] dark:bg-white/12'
+                            : 'text-[var(--th-text)] hover:bg-black/6 dark:hover:bg-white/8'
                         }`}
                       >
                         <span className="flex min-w-0 items-center gap-2">
-                          <span
-                            className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${
-                              isSelectedForManage
-                                ? 'border-[var(--th-accent)] bg-[var(--th-accent)] text-[var(--th-on-accent)]'
-                                : 'border-[var(--th-border-strong)] bg-[var(--th-surface)]'
-                            }`}
-                          >
-                            {isSelectedForManage && (
-                              <Check className="h-3 w-3" aria-hidden="true" />
-                            )}
-                          </span>
                           {isPinned ? (
                             <Pin
                               className="h-3.5 w-3.5 shrink-0 fill-[var(--th-warning)] text-[var(--th-warning)]"
@@ -180,7 +201,7 @@ export function SidebarTagList({
                             />
                           ) : (
                             <TagIcon
-                              className="h-4 w-4 shrink-0 text-[var(--th-text-subtle)]"
+                              className="h-4 w-4 shrink-0 text-[var(--th-text-muted)]"
                               aria-hidden="true"
                             />
                           )}
@@ -191,7 +212,7 @@ export function SidebarTagList({
                         </span>
                       </button>
                     ) : (
-                      <div className="group flex items-center justify-between gap-1 rounded-lg px-2 py-1 text-sm text-[var(--th-text)] transition-colors hover:bg-black/5">
+                      <div className="group flex items-center justify-between gap-1 rounded-lg px-2 py-1 text-sm text-[var(--th-text)] transition-colors hover:bg-black/6 dark:hover:bg-white/8">
                         <button
                           type="button"
                           onClick={() => {
@@ -213,7 +234,7 @@ export function SidebarTagList({
                             />
                           ) : (
                             <TagIcon
-                              className="h-4 w-4 shrink-0 text-[var(--th-text-subtle)]"
+                              className="h-4 w-4 shrink-0 text-[var(--th-text-muted)]"
                               aria-hidden="true"
                             />
                           )}
