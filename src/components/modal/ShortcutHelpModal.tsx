@@ -21,6 +21,22 @@ const SHORTCUT_GROUPS: ShortcutGroup[] = [
   {
     title: '付箋の操作',
     items: [
+      { keys: '↑ / ↓ / ← / →', description: '付箋カーソルを移動' },
+      {
+        keys: 'Enter',
+        description: 'カーソル中の付箋をフォーカス表示',
+        note: '（カーソル表示中）',
+      },
+      {
+        keys: 'z',
+        description: 'カーソル中の付箋を選択 / 解除',
+        note: '（カーソル表示中）',
+      },
+      {
+        keys: '1 〜 6',
+        description: '選択中アクション（FAB）を実行',
+        note: '（選択中）',
+      },
       { keys: 'n', description: '新規付箋を作成' },
       {
         keys: 'e',
