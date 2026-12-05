@@ -1,5 +1,6 @@
-import { Tag as TagIcon, X } from 'lucide-react'
+import { X } from 'lucide-react'
 import type { Tag } from '../../types'
+import { TagIcon } from '../ui/TagIcon'
 
 interface NoteTagEditorProps {
   tagInput: string

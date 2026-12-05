@@ -8,12 +8,12 @@ import {
   ListChecks,
   Pin,
   PinOff,
-  Tag as TagIcon,
   Trash2,
 } from 'lucide-react'
 import { useContextMenu } from '../../hooks'
 import type { TagFacet } from '../../types'
 import { ContextMenu, MenuItem } from '../ui/ContextMenu'
+import { TagIcon } from '../ui/TagIcon'
 import { ConfirmDialog } from '../modal/ConfirmDialog'
 
 type TagMenuTarget = {

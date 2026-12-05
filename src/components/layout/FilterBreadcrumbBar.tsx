@@ -6,12 +6,12 @@ import {
   Image as ImageIcon,
   ImageOff,
   Layers,
-  Tag as TagIcon,
 } from 'lucide-react'
 import type { MediaFilter } from '../../domain'
 import { prefersReducedMotion } from '../../hooks'
 import type { Deck, NoteColor, Tag } from '../../types'
 import { NOTE_COLORS } from '../noteColors'
+import { TagIcon } from '../ui/TagIcon'
 
 interface FilterBreadcrumbBarProps {
   selectedDecks: Deck[]

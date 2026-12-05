@@ -10,7 +10,6 @@ import {
   Pin,
   PinOff,
   Plus,
-  Tag as TagIcon,
   Trash2,
   X,
 } from 'lucide-react'
@@ -18,6 +17,7 @@ import { useDismissableLayer } from '../../hooks'
 import type { Note, NoteColor, Tag } from '../../types'
 import { ConfirmDialog } from '../modal/ConfirmDialog'
 import { NOTE_COLORS } from '../noteColors'
+import { TagIcon } from '../ui/TagIcon'
 
 type ActivePopover = 'addTag' | 'removeTag' | 'color' | null
 
