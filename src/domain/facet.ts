@@ -19,6 +19,8 @@ export interface FilterNotesOptions {
   excludedTagIds?: string[]
   /** タグなし付箋のみを抽出する特殊フィルタ */
   untaggedOnly: boolean
+  /** タグなし付箋を除外するフィルタ */
+  excludeUntagged?: boolean
   /** 検索キーワード（部分一致、先頭 '-' 時は単一フレーズ除外検索） */
   searchQuery: string
   /** 添付画像の有無フィルタ */
@@ -43,6 +45,7 @@ interface NormalizedConditions {
   includedTagNames: string[]
   excludedTagNames: string[]
   untaggedOnly: boolean
+  excludeUntagged: boolean
   searchQuery: string
   mediaFilter: MediaFilter | null
   excludedMediaFilter: MediaFilter | null
@@ -65,6 +68,11 @@ function matchesConditions(
   const normalizedQuery = cond.searchQuery.trim().toLowerCase()
   const noteTagIds = new Set(note.tags.map((t) => t.id))
   const noteTagNames = new Set(note.tags.map((t) => normalizeTagName(t.name)))
+
+  // 未分類除外フィルタが有効な場合はタグが0件の付箋を除外
+  if (cond.excludeUntagged && note.tags.length === 0) {
+    return false
+  }
 
   // 未分類フィルタが有効な場合はタグが0件の付箋のみ対象
   if (cond.untaggedOnly) {
@@ -164,6 +172,7 @@ function deckConditionsToNormalized(c: DeckConditions): NormalizedConditions {
     includedTagNames: c.includedTagNames ?? [],
     excludedTagNames: c.excludedTagNames ?? [],
     untaggedOnly: c.untaggedOnly,
+    excludeUntagged: Boolean(c.excludeUntagged),
     searchQuery: c.searchQuery ?? '',
     mediaFilter: c.mediaFilter ?? null,
     excludedMediaFilter: c.excludedMediaFilter ?? null,
@@ -214,6 +223,7 @@ export function filterNotes(
     includedTagNames: [],
     excludedTagNames: [],
     untaggedOnly: options.untaggedOnly,
+    excludeUntagged: Boolean(options.excludeUntagged),
     searchQuery: options.searchQuery,
     mediaFilter: options.mediaFilter ?? null,
     excludedMediaFilter: options.excludedMediaFilter ?? null,

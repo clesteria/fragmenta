@@ -15,6 +15,7 @@ interface SidebarProps {
   hasActiveFilters: boolean
   untaggedCount: number
   untaggedOnly: boolean
+  excludeUntagged: boolean
   mediaFilter: MediaFilter | null
   excludedMediaFilter: MediaFilter | null
   selectedColors: NoteColor[]
@@ -35,6 +36,7 @@ interface SidebarProps {
   onCloseMobile?: () => void
   onToggleCollapse: () => void
   onSelectUntagged: () => void
+  onExcludeUntagged: () => void
   onToggleMediaFilter: (mode: MediaFilter) => void
   onExcludeMediaFilter: (mode: MediaFilter) => void
   onToggleColorFilter: (color: NoteColor) => void
@@ -63,6 +65,7 @@ export function Sidebar({
   hasActiveFilters,
   untaggedCount,
   untaggedOnly,
+  excludeUntagged,
   mediaFilter,
   excludedMediaFilter,
   selectedColors,
@@ -83,6 +86,7 @@ export function Sidebar({
   onCloseMobile,
   onToggleCollapse,
   onSelectUntagged,
+  onExcludeUntagged,
   onToggleMediaFilter,
   onExcludeMediaFilter,
   onToggleColorFilter,
@@ -305,10 +309,12 @@ export function Sidebar({
             tagFacets={tagFacets}
             untaggedCount={untaggedCount}
             untaggedOnly={untaggedOnly}
+            excludeUntagged={excludeUntagged}
             isReadOnly={isReadOnly}
             isManagingTags={isManagingTags}
             selectedManageTagNames={selectedManageTagNames}
             onSelectUntagged={onSelectUntagged}
+            onExcludeUntagged={onExcludeUntagged}
             onToggleManageTags={onToggleManageTags}
             onToggleManageTagName={onToggleManageTagName}
             onSelectTag={onSelectTag}

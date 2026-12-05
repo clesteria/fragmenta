@@ -15,6 +15,41 @@ import {
   startPkceLogin,
   type OAuthToken,
 } from './oauthPkce'
+import { RemoteApiError } from './remoteStorage'
+
+function isSameAuthToken(a: OAuthToken, b: OAuthToken): boolean {
+  return (
+    a.access_token === b.access_token &&
+    a.refresh_token === b.refresh_token &&
+    a.expires_at === b.expires_at
+  )
+}
+
+function getErrorStatus(error: unknown): number | null {
+  if (error instanceof RemoteApiError) {
+    return error.status
+  }
+  if (
+    typeof error === 'object' &&
+    error !== null &&
+    'status' in error &&
+    typeof (error as { status: unknown }).status === 'number'
+  ) {
+    return (error as { status: number }).status
+  }
+  return null
+}
+
+function isAuthRevocationError(
+  error: unknown,
+  targetToken: OAuthToken,
+): boolean {
+  if (!targetToken.refresh_token) {
+    return true
+  }
+  const status = getErrorStatus(error)
+  return status === 400 || status === 401
+}
 
 /**
  * 認証方式（OAuth PKCE / PAT / SigV4 等）のライフサイクルを抽象化するクライアント契約。
@@ -52,16 +87,51 @@ const gitlabPkceAuthClient: ByosAuthClient = {
         cleared: false,
       }
     }
+
+    // リフレッシュ実行前に localStorage から最新トークンを再読込し、更新済みなら再利用する
+    const latestBeforeRefresh = getStoredAuthToken()
+    if (latestBeforeRefresh && !isTokenExpired(latestBeforeRefresh)) {
+      return {
+        token: latestBeforeRefresh.access_token,
+        updatedSession: latestBeforeRefresh,
+        cleared: false,
+      }
+    }
+
+    const targetToken = latestBeforeRefresh ?? current
+
     try {
-      const refreshed = await refreshAccessToken(config, current)
+      const refreshed = await refreshAccessToken(config, targetToken)
       return {
         token: refreshed.access_token,
         updatedSession: refreshed,
         cleared: false,
       }
-    } catch {
-      clearAuthToken()
-      return { token: null, updatedSession: null, cleared: true }
+    } catch (error) {
+      // 失敗後も別タブ等による更新を確認し、未更新かつ明確な認可失効時のみ破棄する
+      const latestAfterFailure = getStoredAuthToken()
+      if (latestAfterFailure && !isTokenExpired(latestAfterFailure)) {
+        return {
+          token: latestAfterFailure.access_token,
+          updatedSession: latestAfterFailure,
+          cleared: false,
+        }
+      }
+
+      const tokenChangedInStorage =
+        latestAfterFailure !== null &&
+        !isSameAuthToken(latestAfterFailure, targetToken)
+
+      if (!tokenChangedInStorage && isAuthRevocationError(error, targetToken)) {
+        clearAuthToken()
+        return { token: null, updatedSession: null, cleared: true }
+      }
+
+      return {
+        token: null,
+        updatedSession: latestAfterFailure ?? current,
+        cleared: false,
+      }
     }
   },
 }

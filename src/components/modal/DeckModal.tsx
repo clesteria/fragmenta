@@ -40,6 +40,7 @@ const EMPTY_CONDITIONS: DeckConditions = {
   includedTagNames: [],
   excludedTagNames: [],
   untaggedOnly: false,
+  excludeUntagged: false,
   searchQuery: '',
   mediaFilter: null,
   excludedMediaFilter: null,
@@ -54,6 +55,7 @@ function normalizeConditionsSnapshot(c: DeckConditions): DeckConditions {
     includedTagNames: [...(c.includedTagNames ?? [])],
     excludedTagNames: [...(c.excludedTagNames ?? [])],
     untaggedOnly: Boolean(c.untaggedOnly),
+    excludeUntagged: Boolean(c.excludeUntagged) && !c.untaggedOnly,
     searchQuery: c.searchQuery ?? '',
     mediaFilter: c.mediaFilter ?? null,
     excludedMediaFilter: c.excludedMediaFilter ?? null,
@@ -300,6 +302,9 @@ export function DeckModal({
           : conditions.includedTagNames,
         excludedTagNames: conditions.excludedTagNames,
         untaggedOnly: conditions.untaggedOnly,
+        ...(conditions.excludeUntagged && !conditions.untaggedOnly
+          ? { excludeUntagged: true }
+          : {}),
         searchQuery: conditions.searchQuery,
         ...(conditions.mediaFilter
           ? { mediaFilter: conditions.mediaFilter }
@@ -451,20 +456,38 @@ export function DeckModal({
               <span className="text-xs font-medium text-[var(--th-text)]">
                 タグ条件（クリックで 含む → 除外 → 解除）
               </span>
-              <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-[var(--th-text-muted)]">
-                <input
-                  type="checkbox"
-                  checked={conditions.untaggedOnly}
-                  onChange={(e) =>
-                    setConditions((prev) => ({
-                      ...prev,
-                      untaggedOnly: e.target.checked,
-                    }))
-                  }
-                  className="rounded border-[var(--th-border)]"
-                />
-                <span>未分類のみ</span>
-              </label>
+              <div className="flex flex-wrap items-center gap-3">
+                <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-[var(--th-text-muted)]">
+                  <input
+                    type="checkbox"
+                    checked={conditions.untaggedOnly}
+                    onChange={(e) =>
+                      setConditions((prev) => ({
+                        ...prev,
+                        untaggedOnly: e.target.checked,
+                        ...(e.target.checked ? { excludeUntagged: false } : {}),
+                      }))
+                    }
+                    className="rounded border-[var(--th-border)]"
+                  />
+                  <span>未分類のみ</span>
+                </label>
+                <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-[var(--th-text-muted)]">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(conditions.excludeUntagged)}
+                    onChange={(e) =>
+                      setConditions((prev) => ({
+                        ...prev,
+                        excludeUntagged: e.target.checked,
+                        ...(e.target.checked ? { untaggedOnly: false } : {}),
+                      }))
+                    }
+                    className="rounded border-[var(--th-border)]"
+                  />
+                  <span>未分類を除外</span>
+                </label>
+              </div>
             </div>
 
             <div className="flex flex-wrap gap-1.5">

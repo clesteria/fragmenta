@@ -18,12 +18,12 @@
   --th-text-strong: #1f2127;
   --th-text-muted: #696c77;
   --th-text-subtle: #a0a1a7;
-  --th-accent: #4078f2;
-  --th-accent-hover: #3265d6;
+  --th-accent: var(--th-note-red);
+  --th-accent-hover: color-mix(in srgb, var(--th-accent) 86%, #000000);
   --th-on-accent: #ffffff;
-  --th-accent-soft: #e2e8f8;
-  --th-accent-text: #2850a7;
-  --th-selected-bg: #eef3fe;
+  --th-accent-soft: color-mix(in srgb, var(--th-accent) 14%, var(--th-surface));
+  --th-accent-text: color-mix(in srgb, var(--th-accent) 72%, #000000);
+  --th-selected-bg: color-mix(in srgb, var(--th-accent) 9%, var(--th-surface));
   --th-warning: #c18401;
   --th-on-warning: #ffffff;
   --th-warning-soft: #fdf4df;
@@ -70,12 +70,11 @@
   --th-text-strong: #d7dae0;
   --th-text-muted: #9da5b4;
   --th-text-subtle: #5c6370;
-  --th-accent: #61afef;
-  --th-accent-hover: #74b9f2;
+  --th-accent-hover: color-mix(in srgb, var(--th-accent) 85%, #ffffff);
   --th-on-accent: #21252b;
-  --th-accent-soft: #2c313c;
-  --th-accent-text: #61afef;
-  --th-selected-bg: #2a3444;
+  --th-accent-soft: color-mix(in srgb, var(--th-accent) 18%, var(--th-surface));
+  --th-accent-text: color-mix(in srgb, var(--th-accent) 82%, #ffffff);
+  --th-selected-bg: color-mix(in srgb, var(--th-accent) 12%, var(--th-surface));
   --th-warning: #e5c07b;
   --th-on-warning: #21252b;
   --th-warning-soft: #3b3325;
@@ -104,6 +103,32 @@
   --th-note-purple-border: #d89ce8;
   --th-note-gray: #7f848e;
   --th-note-gray-border: #9da3ad;
+}
+
+/* アクセントカラー切替（付箋カラー変数を参照し、派生色は color-mix で自動導出） */
+:root[data-accent='amber'] {
+  --th-accent: var(--th-note-amber);
+  --th-on-accent: #1f2127;
+}
+
+.dark[data-accent='amber'] {
+  --th-on-accent: #21252b;
+}
+
+:root[data-accent='green'] {
+  --th-accent: var(--th-note-green);
+}
+
+:root[data-accent='blue'] {
+  --th-accent: var(--th-note-blue);
+}
+
+:root[data-accent='purple'] {
+  --th-accent: var(--th-note-purple);
+}
+
+:root[data-accent='gray'] {
+  --th-accent: var(--th-note-gray);
 }
 
 @layer base {
@@ -389,6 +414,43 @@
   animation: bus-flow-up 1s linear infinite;
 }
 
+@property --note-cursor-angle {
+  syntax: '<angle>';
+  initial-value: 35deg;
+  inherits: false;
+}
+
+@keyframes note-cursor-orbit {
+  to {
+    --note-cursor-angle: 395deg;
+  }
+}
+
+.note-cursor-beam {
+  padding: 2px;
+  background: conic-gradient(
+    from var(--note-cursor-angle),
+    transparent 0deg,
+    transparent 190deg,
+    color-mix(in srgb, var(--th-accent) 65%, transparent) 265deg,
+    color-mix(in srgb, var(--th-text-strong) 92%, var(--th-accent)) 335deg,
+    var(--th-text-strong) 356deg,
+    transparent 360deg
+  );
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  filter: drop-shadow(
+    0 0 4px color-mix(in srgb, var(--th-text-strong) 45%, transparent)
+  );
+  animation: note-cursor-orbit 2.8s linear infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-focus-overlay,
   .animate-focus-overlay-out,
@@ -402,7 +464,8 @@
   .animate-floating-enter,
   .animate-floating-exit,
   .bus-wire-vertical-down,
-  .bus-wire-vertical-up {
+  .bus-wire-vertical-up,
+  .note-cursor-beam {
     animation: none;
   }
 }

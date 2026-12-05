@@ -6,7 +6,10 @@ import {
   useState,
 } from 'react'
 import { SquarePen } from 'lucide-react'
-import { BulkActionBar } from './components/layout/BulkActionBar'
+import {
+  BulkActionBar,
+  type BulkActionBarHandle,
+} from './components/layout/BulkActionBar'
 import { FilterBreadcrumbBar } from './components/layout/FilterBreadcrumbBar'
 import { NotesLoadingSkeleton } from './components/layout/LoadingStates'
 import { shouldShowNotesLoading } from './components/layout/loadingStateUtils'
@@ -20,7 +23,10 @@ import {
   type TopActionBarHandle,
 } from './components/layout/TopActionBar'
 import { UndoToast } from './components/layout/UndoToast'
-import { MasonryGrid } from './components/masonry/MasonryGrid'
+import {
+  MasonryGrid,
+  type MasonryGridHandle,
+} from './components/masonry/MasonryGrid'
 import {
   AppModals,
   type DeckModalState,
@@ -35,7 +41,9 @@ import {
   sortChainsBy,
 } from './domain'
 import {
-  hasOpenDismissableLayer,
+  INITIAL_LOGICAL_FOCUS_STATE,
+  findNextSpatialItem,
+  reduceLogicalFocusState,
   resolveSortScopeKey,
   useByosAuth,
   useByosSync,
@@ -48,8 +56,9 @@ import {
   useTheme,
   useViewPreferences,
   useWorkspaces,
+  type LogicalFocusAction,
+  type LogicalFocusState,
 } from './hooks'
-import { defaultModalStack } from './hooks/modalStack'
 import { IndexedDbImageStore } from './storage/imageStore'
 import { IndexedDbSnapshotStore } from './storage/snapshotStore'
 import type { Note, Tag } from './types'
@@ -151,7 +160,8 @@ export function App() {
   const isAuthenticated = authToken !== null
   const isReadOnly = byosConfig.mode === 'remote' && !isAuthenticated
 
-  const { preference, resolvedTheme, setPreference } = useTheme()
+  const { preference, resolvedTheme, accentColor, setPreference, setAccentColor } =
+    useTheme()
   const displayPrefs = useMemo(
     () =>
       resolveWorkspaceDisplayPreferences(activeWorkspace, {
@@ -178,6 +188,7 @@ export function App() {
     includedDeckIds,
     excludedDeckIds,
     untaggedOnly,
+    excludeUntagged,
     untaggedCount,
     mediaFilter,
     excludedMediaFilter,
@@ -201,6 +212,8 @@ export function App() {
     removeExcludedTag,
     selectUntagged,
     clearUntagged,
+    selectExcludeUntagged,
+    clearExcludeUntagged,
     toggleMediaFilter,
     excludeMediaFilter,
     clearMediaFilter,
@@ -266,7 +279,12 @@ export function App() {
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false)
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false)
   const [isShortcutHelpOpen, setIsShortcutHelpOpen] = useState(false)
+  const [logicalFocus, setLogicalFocus] = useState<LogicalFocusState>(
+    INITIAL_LOGICAL_FOCUS_STATE,
+  )
   const topActionBarRef = useRef<TopActionBarHandle>(null)
+  const masonryGridRef = useRef<MasonryGridHandle>(null)
+  const bulkActionBarRef = useRef<BulkActionBarHandle>(null)
 
   const handleImportCompleted = useCallback(() => {
     setModalState(null)
@@ -310,6 +328,7 @@ export function App() {
       setSearchQuery('')
       setModalState(null)
       setSelectedNoteIds([])
+      setLogicalFocus(INITIAL_LOGICAL_FOCUS_STATE)
     }
   }, [activeWorkspaceId, clearFilters, setSearchQuery])
 
@@ -329,38 +348,11 @@ export function App() {
     })
   }, [notes, selectedNoteIds.length])
 
-  // 付箋選択中・タグ整理中の Escape キーは選択解除／整理終了として扱う
-  useEffect(() => {
-    if (selectedNoteIds.length === 0 && !isManagingTags) return
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return
-      if (
-        defaultModalStack.size() > 0 ||
-        hasOpenDismissableLayer() ||
-        isShortcutHelpOpen
-      ) {
-        return
-      }
-      if (isManagingTags) {
-        e.preventDefault()
-        setIsManagingTags(false)
-        setSelectedManageTagNames([])
-      }
-      if (selectedNoteIds.length > 0) {
-        e.preventDefault()
-        setSelectedNoteIds([])
-      }
-    }
-    window.addEventListener('keydown', handleKeyDown)
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown)
-    }
-  }, [selectedNoteIds.length, isManagingTags, isShortcutHelpOpen])
-
   const hasBreadcrumbFilters =
     selectedDecks.length > 0 ||
     excludedDecks.length > 0 ||
     untaggedOnly ||
+    excludeUntagged ||
     mediaFilter !== null ||
     excludedMediaFilter !== null ||
     selectedColors.length > 0 ||
@@ -377,6 +369,7 @@ export function App() {
         selectedDecks,
         excludedDecks,
         untaggedOnly,
+        excludeUntagged,
         mediaFilter,
         excludedMediaFilter,
         selectedColors,
@@ -391,6 +384,7 @@ export function App() {
       selectedDecks,
       excludedDecks,
       untaggedOnly,
+      excludeUntagged,
       mediaFilter,
       excludedMediaFilter,
       selectedColors,
@@ -505,6 +499,99 @@ export function App() {
 
   const visibleNoteIds = useMemo(() => chains.map((c) => c[0].id), [chains])
 
+  useEffect(() => {
+    if (!logicalFocus.itemId) return
+    if (!visibleNoteIds.includes(logicalFocus.itemId)) {
+      setLogicalFocus((prev) => reduceLogicalFocusState(prev, null, false))
+    }
+  }, [visibleNoteIds, logicalFocus.itemId])
+
+  const handleToggleNoteSelection = useCallback((noteId: string) => {
+    setSelectedNoteIds((prev) =>
+      prev.includes(noteId)
+        ? prev.filter((id) => id !== noteId)
+        : [...prev, noteId],
+    )
+  }, [])
+
+  const handleLogicalFocusAction = useCallback(
+    (action: LogicalFocusAction): boolean => {
+      switch (action.type) {
+        case 'move': {
+          const items = masonryGridRef.current?.getSpatialItems() ?? []
+          const nextId = findNextSpatialItem(
+            items,
+            logicalFocus.itemId,
+            action.direction,
+          )
+          if (!nextId) {
+            if (
+              !logicalFocus.isVisible &&
+              logicalFocus.itemId !== null &&
+              items.some((item) => item.id === logicalFocus.itemId)
+            ) {
+              const targetId = logicalFocus.itemId
+              setLogicalFocus((prev) =>
+                reduceLogicalFocusState(prev, targetId, true),
+              )
+              masonryGridRef.current?.scrollItemIntoView(targetId)
+              return true
+            }
+            return false
+          }
+          setLogicalFocus((prev) => reduceLogicalFocusState(prev, nextId, true))
+          masonryGridRef.current?.scrollItemIntoView(nextId)
+          return true
+        }
+        case 'confirm': {
+          if (!logicalFocus.isVisible || !logicalFocus.itemId) return false
+          const target = notes.find((n) => n.id === logicalFocus.itemId)
+          if (!target) return false
+          setModalState({ mode: 'focus', noteId: target.id })
+          return true
+        }
+        case 'toggleSelect': {
+          if (isReadOnly || !logicalFocus.isVisible || !logicalFocus.itemId) {
+            return false
+          }
+          if (isManagingTags) {
+            setIsManagingTags(false)
+            setSelectedManageTagNames([])
+          }
+          handleToggleNoteSelection(logicalFocus.itemId)
+          return true
+        }
+        case 'cancel': {
+          if (isManagingTags) {
+            setIsManagingTags(false)
+            setSelectedManageTagNames([])
+            return true
+          }
+          if (selectedNoteIds.length > 0) {
+            setSelectedNoteIds([])
+            return true
+          }
+          if (logicalFocus.isVisible && logicalFocus.itemId !== null) {
+            setLogicalFocus((prev) =>
+              reduceLogicalFocusState(prev, null, false),
+            )
+            return true
+          }
+          return false
+        }
+      }
+    },
+    [
+      logicalFocus.itemId,
+      logicalFocus.isVisible,
+      notes,
+      isReadOnly,
+      isManagingTags,
+      selectedNoteIds.length,
+      handleToggleNoteSelection,
+    ],
+  )
+
   const singleSelectedNote = useMemo(() => {
     if (selectedNoteIds.length !== 1) return null
     return notes.find((n) => n.id === selectedNoteIds[0]) ?? null
@@ -518,7 +605,12 @@ export function App() {
     canSelectAll: !isManagingTags && visibleNoteIds.length > 0,
     canEditSelected: !isManagingTags && singleSelectedNote !== null,
     canFocusSelected: !isManagingTags && singleSelectedNote !== null,
-    enabled: !isShortcutHelpOpen,
+    canTriggerBulkAction:
+      !isReadOnly &&
+      !isMobileSidebarOpen &&
+      !isManagingTags &&
+      selectedNoteIds.length > 0,
+    enabled: !isShortcutHelpOpen && !isAnyModalOpen,
     handlers: {
       onCreateNote: () => setModalState({ mode: 'create' }),
       onEditSelectedNote: () => {
@@ -548,6 +640,9 @@ export function App() {
         }
       },
       onOpenHelp: () => setIsShortcutHelpOpen(true),
+      onLogicalFocusAction: handleLogicalFocusAction,
+      onTriggerBulkAction: (index) =>
+        bulkActionBarRef.current?.triggerActionByIndex(index) ?? false,
     },
   })
 
@@ -584,14 +679,6 @@ export function App() {
       a.name.localeCompare(b.name, 'ja'),
     )
   }, [notes, selectedNoteIdSet])
-
-  const handleToggleNoteSelection = (noteId: string) => {
-    setSelectedNoteIds((prev) =>
-      prev.includes(noteId)
-        ? prev.filter((id) => id !== noteId)
-        : [...prev, noteId],
-    )
-  }
 
   const handleCopyNoteContent = useCallback(
     async (target: Note) => {
@@ -707,6 +794,7 @@ export function App() {
           includedDeckIds.length > 0 ||
           excludedDeckIds.length > 0 ||
           untaggedOnly ||
+          excludeUntagged ||
           mediaFilter !== null ||
           excludedMediaFilter !== null ||
           selectedColors.length > 0 ||
@@ -715,6 +803,7 @@ export function App() {
         }
         untaggedCount={untaggedCount}
         untaggedOnly={untaggedOnly}
+        excludeUntagged={excludeUntagged}
         mediaFilter={mediaFilter}
         excludedMediaFilter={excludedMediaFilter}
         selectedColors={selectedColors}
@@ -751,6 +840,7 @@ export function App() {
         onCloseMobile={() => setIsMobileSidebarOpen(false)}
         onToggleCollapse={() => setIsSidebarCollapsed((prev) => !prev)}
         onSelectUntagged={selectUntagged}
+        onExcludeUntagged={selectExcludeUntagged}
         onToggleMediaFilter={toggleMediaFilter}
         onExcludeMediaFilter={excludeMediaFilter}
         onToggleColorFilter={toggleColorFilter}
@@ -785,6 +875,8 @@ export function App() {
           onChangeLayoutMode={changeLayoutMode}
           themePreference={preference}
           onThemeChange={setPreference}
+          accentColor={accentColor}
+          onAccentColorChange={setAccentColor}
           storageMode={byosConfig.mode}
           storageProviderLabel={providerMeta.label}
           isAuthenticated={isAuthenticated}
@@ -809,6 +901,7 @@ export function App() {
           selectedTags={selectedTags}
           excludedTags={excludedTags}
           untaggedOnly={untaggedOnly}
+          excludeUntagged={excludeUntagged}
           mediaFilter={mediaFilter}
           excludedMediaFilter={excludedMediaFilter}
           selectedColors={selectedColors}
@@ -818,6 +911,7 @@ export function App() {
           onRemoveTag={removeTag}
           onRemoveExcludedTag={removeExcludedTag}
           onClearUntagged={clearUntagged}
+          onClearExcludeUntagged={clearExcludeUntagged}
           onClearMediaFilter={clearMediaFilter}
           onClearExcludedMediaFilter={clearExcludedMediaFilter}
           onRemoveColorFilter={removeColorFilter}
@@ -848,6 +942,7 @@ export function App() {
             <NotesLoadingSkeleton />
           ) : (
             <MasonryGrid
+              ref={masonryGridRef}
               pinnedChains={pinnedChains}
               normalChains={normalChains}
               layoutMode={layoutMode}
@@ -858,11 +953,19 @@ export function App() {
               onOpenSortModal={(group) => setSortModalGroup(group)}
               isReadOnly={isReadOnly}
               selectedNoteIds={selectedNoteIdSet}
+              focusedNoteId={
+                logicalFocus.region === 'main' && logicalFocus.isVisible
+                  ? logicalFocus.itemId
+                  : null
+              }
               linkedNoteIds={linkedNoteIds}
               listResetKey={masonryListKey}
               showNoteDate={displayPrefs.showNoteDate}
               noteDateFormat={displayPrefs.noteDateFormat}
               onNoteClick={(note) => {
+                setLogicalFocus((prev) =>
+                  reduceLogicalFocusState(prev, note.id, false),
+                )
                 if (isReadOnly) {
                   setModalState({ mode: 'focus', noteId: note.id })
                   return
@@ -904,6 +1007,7 @@ export function App() {
                 : lastBulkSnapshotRef.current
           return (
               <BulkActionBar
+                ref={bulkActionBarRef}
                 selectedCount={snapshot.selectedCount}
                 singleSelectedNote={snapshot.singleSelectedNote}
                 allSelectedPinned={snapshot.allSelectedPinned}

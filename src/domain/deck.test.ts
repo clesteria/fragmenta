@@ -278,4 +278,21 @@ describe('deck domain', () => {
     expect(afterDeleteTag[0].conditions.includedTagNames).toEqual(['仕事'])
     expect(afterDeleteTag[0].conditions.excludedTagNames).toEqual([])
   })
+
+  it('excludeUntagged を含む条件を DeckConditions と FilterNotesOptions 間で往復変換できる', () => {
+    const deckCond = filterOptionsToDeckConditions(
+      {
+        selectedTagIds: [],
+        untaggedOnly: false,
+        excludeUntagged: true,
+        searchQuery: '',
+      },
+      [],
+    )
+    expect(deckCond.excludeUntagged).toBe(true)
+
+    const filterOpt = deckConditionsToFilterOptions(deckCond, [])
+    expect(filterOpt.excludeUntagged).toBe(true)
+    expect(filterOpt.untaggedOnly).toBe(false)
+  })
 })

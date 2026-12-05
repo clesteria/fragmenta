@@ -1,5 +1,16 @@
 export { prefersReducedMotion } from './motionUtils'
 export {
+  INITIAL_LOGICAL_FOCUS_STATE,
+  findNextSpatialItem,
+  reduceLogicalFocusState,
+  type FocusDirection,
+  type FocusRegion,
+  type LogicalFocusAction,
+  type LogicalFocusState,
+  type SpatialItem,
+  type SpatialRect,
+} from './logicalFocus'
+export {
   useBackdropScrollLock,
   type UseBackdropScrollLockOptions,
 } from './useBackdropScrollLock'
@@ -53,7 +64,14 @@ export {
   type UseSourceErrorNotificationsOptions,
 } from './useSourceErrorNotifications'
 export { useNotes, type DeleteUndoState } from './useNotes'
-export { useTheme, type ResolvedTheme, type ThemePreference } from './useTheme'
+export {
+  ACCENT_COLOR_OPTIONS,
+  useTheme,
+  type AccentColor,
+  type AccentColorOption,
+  type ResolvedTheme,
+  type ThemePreference,
+} from './useTheme'
 export {
   resolveSortScopeKey,
   useViewPreferences,

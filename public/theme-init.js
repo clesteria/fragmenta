@@ -14,5 +14,16 @@
     } else {
       root.dataset.theme = 'light'
     }
+
+    var accent = localStorage.getItem('fragmenta_accent_v1')
+    var validAccents = {
+      red: true,
+      amber: true,
+      green: true,
+      blue: true,
+      purple: true,
+      gray: true,
+    }
+    root.dataset.accent = validAccents[accent] ? accent : 'red'
   } catch (e) {}
 })()

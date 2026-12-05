@@ -226,7 +226,7 @@ export function WorkspaceModal({
                       className="min-w-0 flex-1 text-left"
                     >
                       <div className="flex items-center gap-2">
-                        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[var(--th-warning)] text-[var(--th-on-warning)]">
+                        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[var(--th-accent)] text-[var(--th-on-accent)]">
                           <WorkspaceIcon
                             icon={ws.icon}
                             className="h-3.5 w-3.5"

@@ -1,13 +1,19 @@
 import {
+  forwardRef,
   useCallback,
   useEffect,
+  useImperativeHandle,
   useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from 'react'
 import { ArrowUpDown, Check, ChevronDown, ChevronRight, Pin } from 'lucide-react'
-import { prefersReducedMotion, useDismissableLayer } from '../../hooks'
+import {
+  prefersReducedMotion,
+  useDismissableLayer,
+  type SpatialItem,
+} from '../../hooks'
 import type { LayoutMode, Note, NoteChain, NoteSortBy } from '../../types'
 import { MENU_SURFACE_CLASS } from '../ui/ContextMenu'
 import {
@@ -32,6 +38,7 @@ interface MasonryGridProps {
   onImageClick?: (imageId: string) => void
   isReadOnly?: boolean
   selectedNoteIds?: Set<string>
+  focusedNoteId?: string | null
   linkedNoteIds?: ReadonlySet<string>
   /** 検索・絞り込み・ワークスペース・ソート条件が変わった際に段階表示件数をリセットするためのキー */
   listResetKey?: string
@@ -134,29 +141,67 @@ function getColumnCount(width: number): number {
   return 1
 }
 
-export function MasonryGrid({
-  pinnedChains,
-  normalChains,
-  layoutMode,
-  pinnedSortBy,
-  normalSortBy,
-  onPinnedSortByChange,
-  onNormalSortByChange,
-  onOpenSortModal,
-  onNoteClick,
-  onTagClick,
-  loadImageBlob,
-  onImageClick,
-  isReadOnly = false,
-  selectedNoteIds,
-  linkedNoteIds,
-  listResetKey,
-  showNoteDate,
-  noteDateFormat,
-}: MasonryGridProps) {
+export interface MasonryGridHandle {
+  getSpatialItems: () => SpatialItem[]
+  scrollItemIntoView: (noteId: string) => void
+}
+
+export const MasonryGrid = forwardRef<MasonryGridHandle, MasonryGridProps>(
+  function MasonryGrid(
+    {
+      pinnedChains,
+      normalChains,
+      layoutMode,
+      pinnedSortBy,
+      normalSortBy,
+      onPinnedSortByChange,
+      onNormalSortByChange,
+      onOpenSortModal,
+      onNoteClick,
+      onTagClick,
+      loadImageBlob,
+      onImageClick,
+      isReadOnly = false,
+      selectedNoteIds,
+      focusedNoteId = null,
+      linkedNoteIds,
+      listResetKey,
+      showNoteDate,
+      noteDateFormat,
+    },
+    ref,
+  ) {
   const containerRef = useRef<HTMLDivElement>(null)
   const loadMoreSentinelRef = useRef<HTMLDivElement>(null)
   const itemRefs = useRef<Map<string, HTMLDivElement>>(new Map())
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      getSpatialItems() {
+        const items: SpatialItem[] = []
+        for (const [id, el] of itemRefs.current.entries()) {
+          const rect = el.getBoundingClientRect()
+          if (rect.width <= 0 || rect.height <= 0) continue
+          items.push({
+            id,
+            rect: {
+              left: rect.left,
+              top: rect.top,
+              width: rect.width,
+              height: rect.height,
+            },
+          })
+        }
+        return items
+      },
+      scrollItemIntoView(noteId: string) {
+        const el = itemRefs.current.get(noteId)
+        el?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+      },
+    }),
+    [],
+  )
   const itemRefCallbacksRef = useRef<
     Map<string, (el: HTMLDivElement | null) => void>
   >(new Map())
@@ -464,6 +509,7 @@ export function MasonryGrid({
                     onImageClick={onImageClick}
                     isReadOnly={isReadOnly}
                     isSelected={selectedNoteIds?.has(id) ?? false}
+                    isFocused={focusedNoteId === id}
                     linkedNoteIds={linkedNoteIds}
                     showNoteDate={showNoteDate}
                     noteDateFormat={noteDateFormat}
@@ -627,4 +673,4 @@ export function MasonryGrid({
       )}
     </div>
   )
-}
+})

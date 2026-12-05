@@ -10,6 +10,7 @@ interface NoteChainUnitProps {
   onImageClick?: (imageId: string) => void
   isReadOnly?: boolean
   isSelected?: boolean
+  isFocused?: boolean
   linkedNoteIds?: ReadonlySet<string>
   showNoteDate?: boolean
   noteDateFormat?: string
@@ -23,6 +24,7 @@ export const NoteChainUnit = memo(function NoteChainUnit({
   onImageClick,
   isReadOnly = false,
   isSelected = false,
+  isFocused = false,
   linkedNoteIds,
   showNoteDate,
   noteDateFormat,
@@ -40,6 +42,7 @@ export const NoteChainUnit = memo(function NoteChainUnit({
       onImageClick={onImageClick}
       isReadOnly={isReadOnly}
       isSelected={isSelected}
+      isFocused={isFocused}
       linkedCount={linkedCount}
       isLinked={isLinked}
       showNoteDate={showNoteDate}

@@ -33,7 +33,10 @@ export interface TokenResolutionResult {
 }
 
 export interface SharedTokenResolver {
-  resolve: () => Promise<string | null>
+  resolve: (
+    overrideResolveValidToken?: () => Promise<TokenResolutionResult>,
+  ) => Promise<string | null>
+  subscribe: (listener: (result: TokenResolutionResult) => void) => () => void
   invalidate: () => void
 }
 
@@ -41,24 +44,33 @@ export interface SharedTokenResolver {
  * 同時に走ったトークン解決（リフレッシュ含む）を 1 本の Promise に集約するリゾルバを生成する。
  * リフレッシュトークンのローテーション環境での二重リフレッシュ競合を防ぐ。
  */
-export function createSharedTokenResolver(options: {
-  resolveValidToken: () => Promise<TokenResolutionResult>
-  onResolved: (result: TokenResolutionResult) => void
+export function createSharedTokenResolver(options?: {
+  resolveValidToken?: () => Promise<TokenResolutionResult>
+  onResolved?: (result: TokenResolutionResult) => void
 }): SharedTokenResolver {
   let inFlight: Promise<string | null> | null = null
   let epoch = 0
+  const listeners = new Set<(result: TokenResolutionResult) => void>()
 
   return {
-    resolve() {
+    resolve(overrideResolveValidToken) {
       if (inFlight) {
         return inFlight
       }
+      const execute = overrideResolveValidToken ?? options?.resolveValidToken
+      if (!execute) {
+        return Promise.reject(
+          new Error('トークン解決処理が設定されていません'),
+        )
+      }
       const currentEpoch = epoch
-      const promise = options
-        .resolveValidToken()
+      const promise = execute()
         .then((result) => {
           if (currentEpoch === epoch) {
-            options.onResolved(result)
+            options?.onResolved?.(result)
+            for (const listener of listeners) {
+              listener(result)
+            }
           }
           return result.token
         })
@@ -70,11 +82,48 @@ export function createSharedTokenResolver(options: {
       inFlight = promise
       return promise
     },
+    subscribe(listener) {
+      listeners.add(listener)
+      return () => {
+        listeners.delete(listener)
+      }
+    },
     invalidate() {
       epoch += 1
       inFlight = null
     },
   }
+}
+
+const sharedTokenResolvers = new Map<string, SharedTokenResolver>()
+
+/**
+ * 接続設定キー・プロバイダ単位のトークンリゾルバ共有スコープキーを返す。
+ */
+export function getTokenResolverScopeKey(config: ByosConfig): string {
+  return getByosSnapshotKey(config, '')
+}
+
+/**
+ * React コンポーネント寿命から独立したモジュールスコープの共有トークンリゾルバを取得する。
+ */
+export function getSharedTokenResolver(scopeKey: string): SharedTokenResolver {
+  let resolver = sharedTokenResolvers.get(scopeKey)
+  if (!resolver) {
+    resolver = createSharedTokenResolver()
+    sharedTokenResolvers.set(scopeKey, resolver)
+  }
+  return resolver
+}
+
+/**
+ * テスト用にモジュールスコープのリゾルバキャッシュを初期化する。
+ */
+export function resetSharedTokenResolversForTest(): void {
+  for (const resolver of sharedTokenResolvers.values()) {
+    resolver.invalidate()
+  }
+  sharedTokenResolvers.clear()
 }
 
 /**
@@ -108,33 +157,30 @@ export function useByosAuth({
   const authTokenRef = useRef<OAuthToken | null>(authToken)
   authTokenRef.current = authToken
 
+  const resolverScopeKey = useMemo(
+    () => getTokenResolverScopeKey(byosConfig),
+    [byosConfig],
+  )
   const tokenResolver = useMemo(
-    () =>
-      createSharedTokenResolver({
-        resolveValidToken: () =>
-          authClient.resolveValidToken(byosConfig, authTokenRef.current),
-        onResolved: (resolved) => {
-          if (resolved.cleared) {
-            authTokenRef.current = null
-            setAuthToken(null)
-          } else if (
-            resolved.updatedSession &&
-            resolved.updatedSession !== authTokenRef.current
-          ) {
-            authTokenRef.current = resolved.updatedSession
-            setAuthToken(resolved.updatedSession)
-          }
-        },
-      }),
-    [authClient, byosConfig],
+    () => getSharedTokenResolver(resolverScopeKey),
+    [resolverScopeKey],
   )
   const tokenResolverRef = useRef(tokenResolver)
   tokenResolverRef.current = tokenResolver
 
   useEffect(() => {
-    return () => {
-      tokenResolver.invalidate()
-    }
+    return tokenResolver.subscribe((resolved) => {
+      if (resolved.cleared) {
+        authTokenRef.current = null
+        setAuthToken(null)
+      } else if (
+        resolved.updatedSession &&
+        resolved.updatedSession !== authTokenRef.current
+      ) {
+        authTokenRef.current = resolved.updatedSession
+        setAuthToken(resolved.updatedSession)
+      }
+    })
   }, [tokenResolver])
 
   // 初回マウント時の OAuth 2.0 PKCE 等の認証リダイレクトコールバック処理
@@ -191,8 +237,10 @@ export function useByosAuth({
   }, [])
 
   const getValidToken = useCallback(async (): Promise<string | null> => {
-    return tokenResolver.resolve()
-  }, [tokenResolver])
+    return tokenResolver.resolve(() =>
+      authClient.resolveValidToken(byosConfig, authTokenRef.current),
+    )
+  }, [tokenResolver, authClient, byosConfig])
 
   const startMigrationCheck = useCallback(
     async (nextConfig: ByosConfig, token: string) => {

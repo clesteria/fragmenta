@@ -304,16 +304,27 @@ export function formatRemoteApiErrorMessage(
 }
 
 /**
+ * HTTP ステータスコードを保持する外部 API エラー。
+ */
+export class RemoteApiError extends Error {
+  readonly status: number
+
+  constructor(baseMessage: string, status: number, rawBody?: string) {
+    super(formatRemoteApiErrorMessage(baseMessage, status, rawBody))
+    this.name = 'RemoteApiError'
+    this.status = status
+  }
+}
+
+/**
  * 非 2xx の fetch Response から安全な Error インスタンスを生成する。
  */
 export async function buildRemoteApiError(
   baseMessage: string,
   response: Response,
-): Promise<Error> {
+): Promise<RemoteApiError> {
   const text = await response.text().catch(() => '')
-  return new Error(
-    formatRemoteApiErrorMessage(baseMessage, response.status, text),
-  )
+  return new RemoteApiError(baseMessage, response.status, text)
 }
 
 interface GitLabFileApiResponse {

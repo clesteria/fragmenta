@@ -44,6 +44,9 @@ export function filterOptionsToDeckConditions(
     includedTagNames,
     excludedTagNames,
     untaggedOnly: options.untaggedOnly,
+    ...(options.excludeUntagged && !options.untaggedOnly
+      ? { excludeUntagged: true }
+      : {}),
     searchQuery: options.searchQuery,
     ...(options.mediaFilter ? { mediaFilter: options.mediaFilter } : {}),
     ...(options.excludedMediaFilter
@@ -88,6 +91,7 @@ export function deckConditionsToFilterOptions(
     selectedTagIds,
     excludedTagIds,
     untaggedOnly: conditions.untaggedOnly,
+    excludeUntagged: Boolean(conditions.excludeUntagged),
     searchQuery: conditions.searchQuery,
     mediaFilter: conditions.mediaFilter ?? null,
     excludedMediaFilter: conditions.excludedMediaFilter ?? null,
@@ -256,6 +260,9 @@ export function normalizeDecks(raw: unknown): Deck[] {
         toStringArray(rawCond.excludedTagNames),
       ),
       untaggedOnly: Boolean(rawCond.untaggedOnly),
+      ...(rawCond.excludeUntagged && !rawCond.untaggedOnly
+        ? { excludeUntagged: true }
+        : {}),
       searchQuery:
         typeof rawCond.searchQuery === 'string' ? rawCond.searchQuery : '',
       ...(rawCond.mediaFilter === 'with_image' ||
