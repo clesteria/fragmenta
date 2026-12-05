@@ -64,7 +64,14 @@ export {
   type UseSourceErrorNotificationsOptions,
 } from './useSourceErrorNotifications'
 export { useNotes, type DeleteUndoState } from './useNotes'
-export { useTheme, type ResolvedTheme, type ThemePreference } from './useTheme'
+export {
+  ACCENT_COLOR_OPTIONS,
+  useTheme,
+  type AccentColor,
+  type AccentColorOption,
+  type ResolvedTheme,
+  type ThemePreference,
+} from './useTheme'
 export {
   resolveSortScopeKey,
   useViewPreferences,

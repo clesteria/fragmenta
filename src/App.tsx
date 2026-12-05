@@ -160,7 +160,8 @@ export function App() {
   const isAuthenticated = authToken !== null
   const isReadOnly = byosConfig.mode === 'remote' && !isAuthenticated
 
-  const { preference, resolvedTheme, setPreference } = useTheme()
+  const { preference, resolvedTheme, accentColor, setPreference, setAccentColor } =
+    useTheme()
   const displayPrefs = useMemo(
     () =>
       resolveWorkspaceDisplayPreferences(activeWorkspace, {
@@ -874,6 +875,8 @@ export function App() {
           onChangeLayoutMode={changeLayoutMode}
           themePreference={preference}
           onThemeChange={setPreference}
+          accentColor={accentColor}
+          onAccentColorChange={setAccentColor}
           storageMode={byosConfig.mode}
           storageProviderLabel={providerMeta.label}
           isAuthenticated={isAuthenticated}

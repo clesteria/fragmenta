@@ -8,7 +8,7 @@
 
 - **テーマ・アクセントカラー永続化と FOUC 防止（[src/hooks/useTheme.ts](../../../src/hooks/useTheme.ts), [public/theme-init.js](../../../public/theme-init.js)）**
   - 保存単位はアプリ全体（`localStorage`、例: `fragmenta_accent_v1`）とする。
-  - カラープリセットは付箋カラーから背景に埋没する「デフォルト」を除いた 6 色（`red` / `amber` / `green` / `blue`〔既定〕 / `purple` / `gray`）とする。
+  - カラープリセットは付箋カラーから背景に埋没する「デフォルト」を除いた 6 色（`red`〔既定〕 / `amber` / `green` / `blue` / `purple` / `gray`）とする。
   - 初期描画時のチラつき（FOUC）を防ぐため、[public/theme-init.js](../../../public/theme-init.js) でも `document.documentElement.dataset.accent` を同期適用する。
 - **CSS カラートークン定義（[src/index.css](../../../src/index.css)）**
   - `[data-accent="..."]` および `.dark[data-accent="..."]` で 6 色分の派生トークン（`--th-accent`, `--th-accent-hover`, `--th-on-accent`, `--th-accent-soft`, `--th-accent-text`, `--th-selected-bg`）を定義し、ライト／ダーク双方で適切なコントラストを維持する。

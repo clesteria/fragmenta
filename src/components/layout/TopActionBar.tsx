@@ -20,7 +20,11 @@ import {
 import type { StorageMode } from '../../byos'
 import { useDismissableLayer } from '../../hooks/useDismissableLayer'
 import type { PersistentNotification } from '../../hooks/notificationUtils'
-import type { ThemePreference } from '../../hooks/useTheme'
+import {
+  ACCENT_COLOR_OPTIONS,
+  type AccentColor,
+  type ThemePreference,
+} from '../../hooks/useTheme'
 import type { LayoutMode } from '../../types'
 import { MENU_SURFACE_CLASS } from '../ui/ContextMenu'
 
@@ -57,6 +61,8 @@ interface TopActionBarProps {
   onChangeLayoutMode?: (mode: LayoutMode) => void
   themePreference?: ThemePreference
   onThemeChange?: (preference: ThemePreference) => void
+  accentColor?: AccentColor
+  onAccentColorChange?: (color: AccentColor) => void
   storageMode?: StorageMode
   storageProviderLabel?: string
   isAuthenticated?: boolean
@@ -89,6 +95,8 @@ export function TopActionBar({
   onChangeLayoutMode,
   themePreference = 'system',
   onThemeChange,
+  accentColor = 'red',
+  onAccentColorChange,
   storageMode = 'local',
   storageProviderLabel = '外部ストレージ',
   isAuthenticated = false,
@@ -110,6 +118,7 @@ export function TopActionBar({
   const [isSearchOpen, setIsSearchOpen] = useState(false)
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false)
   const [isActionMenuOpen, setIsActionMenuOpen] = useState(false)
+  const [isAccentPopoverOpen, setIsAccentPopoverOpen] = useState(false)
   const [isExporting, setIsExporting] = useState(false)
   const searchInputRef = useRef<HTMLInputElement>(null)
   const notificationMenuRef = useRef<HTMLDivElement>(null)
@@ -119,7 +128,11 @@ export function TopActionBar({
   const hasDisplayGroup =
     Boolean(onToggleBundleChains) ||
     Boolean(onChangeLayoutMode) ||
-    Boolean(onThemeChange)
+    Boolean(onThemeChange) ||
+    Boolean(onAccentColorChange)
+  const currentAccentOption =
+    ACCENT_COLOR_OPTIONS.find((opt) => opt.id === accentColor) ??
+    ACCENT_COLOR_OPTIONS[0]
   const hasDataGroup =
     Boolean(onExportRepositoryZip) ||
     Boolean(onExportWorkspaceJson) ||
@@ -148,7 +161,10 @@ export function TopActionBar({
 
   useDismissableLayer({
     isOpen: isActionMenuOpen,
-    onDismiss: () => setIsActionMenuOpen(false),
+    onDismiss: () => {
+      setIsActionMenuOpen(false)
+      setIsAccentPopoverOpen(false)
+    },
     containerRef: actionMenuRef,
   })
 
@@ -351,7 +367,13 @@ export function TopActionBar({
             )}
             <button
               type="button"
-              onClick={() => setIsActionMenuOpen((prev) => !prev)}
+              onClick={() => {
+                setIsActionMenuOpen((prev) => {
+                  const next = !prev
+                  if (!next) setIsAccentPopoverOpen(false)
+                  return next
+                })
+              }}
               title="表示・操作メニュー"
               aria-label="表示・操作メニュー"
               aria-expanded={isActionMenuOpen}
@@ -484,6 +506,59 @@ export function TopActionBar({
                         )
                       })}
                     </div>
+                  </div>
+                )}
+
+                {onAccentColorChange && (
+                  <div className="relative flex items-center justify-between gap-2 px-3 py-1.5">
+                    <span className="text-xs font-medium text-[var(--th-text-muted)]">
+                      アクセントカラー
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setIsAccentPopoverOpen((prev) => !prev)}
+                      aria-haspopup="listbox"
+                      aria-expanded={isAccentPopoverOpen}
+                      aria-label={`アクセントカラーを変更（現在: ${currentAccentOption.label}）`}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--th-border)] bg-[var(--th-sidebar)] px-2.5 py-1 text-[11px] font-medium text-[var(--th-text)] transition-colors hover:bg-[var(--th-surface-hover)]"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className={`h-3 w-3 shrink-0 rounded-full border ${currentAccentOption.swatchClass}`}
+                      />
+                      <span>{currentAccentOption.label}</span>
+                    </button>
+
+                    {isAccentPopoverOpen && (
+                      <div
+                        role="listbox"
+                        aria-label="アクセントカラーを選択"
+                        className="absolute top-full right-3 z-10 mt-1 flex items-center gap-2 rounded-xl border border-[var(--th-border)] bg-[var(--th-surface)] p-2.5 shadow-xl"
+                      >
+                        {ACCENT_COLOR_OPTIONS.map((option) => {
+                          const isSelected = option.id === accentColor
+                          return (
+                            <button
+                              key={option.id}
+                              type="button"
+                              role="option"
+                              aria-selected={isSelected}
+                              onClick={() => {
+                                onAccentColorChange(option.id)
+                                setIsAccentPopoverOpen(false)
+                              }}
+                              title={option.label}
+                              aria-label={option.label}
+                              className={`h-6 w-6 rounded-full border transition-transform hover:scale-110 ${option.swatchClass} ${
+                                isSelected
+                                  ? 'ring-2 ring-[var(--th-accent)] ring-offset-2 ring-offset-[var(--th-surface)]'
+                                  : ''
+                              }`}
+                            />
+                          )
+                        })}
+                      </div>
+                    )}
                   </div>
                 )}
 
