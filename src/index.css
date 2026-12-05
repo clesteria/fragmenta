@@ -441,3 +441,8 @@
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
+
+/* スクロールバー表示・非表示切り替え時のレイアウトガタつき防止 */
+.notes-scroll-container {
+  scrollbar-gutter: stable both-edges;
+}

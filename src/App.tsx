@@ -824,7 +824,7 @@ export function App() {
           onClearAll={clearFilters}
         />
 
-        <div className="flex-1 overflow-y-auto">
+        <div className="notes-scroll-container flex-1 overflow-y-auto">
           {syncConflict && (
             <SyncConflictBanner
               isSyncing={isSyncing}
