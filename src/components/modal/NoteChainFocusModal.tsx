@@ -1,5 +1,5 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { ChevronDown, ChevronUp, Image as ImageIcon, Sparkles, X } from 'lucide-react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Image as ImageIcon, Waypoints, X } from 'lucide-react'
 import {
   findRelatedNotes,
   formatNoteDate,
@@ -7,14 +7,29 @@ import {
   resolveNoteDateFormat,
   resolveShowNoteDate,
 } from '../../domain'
-import { useBackdropScrollLock, useModalEscape } from '../../hooks'
+import {
+  prefersReducedMotion,
+  useBackdropScrollLock,
+  useModalEscape,
+} from '../../hooks'
 import type { Note } from '../../types'
 import { NoteCard } from '../masonry/NoteCard'
 import { getNoteColorClass } from '../noteColors'
 import { FloatingPresence } from '../ui/FloatingPresence'
 import { IconButton } from '../ui/IconButton'
 import { ModalOverlay } from '../ui/ModalOverlay'
+import {
+  SUB_FAB_CLASS,
+  SingleNoteActionFabs,
+} from '../ui/SingleNoteActionFabs'
 import { NoteRelatedSection } from './NoteRelatedSection'
+import {
+  SHEET_FLING_MAX_DURATION_MS,
+  clampSheetDragOffsetY,
+  computeRelatedSheetBackdropOpacity,
+  computeRelatedSheetFlingDurationMs,
+  shouldDismissRelatedSheetSwipe,
+} from './relatedSheetSwipeUtils'
 
 const SHOW_NOTE_DATE = resolveShowNoteDate(import.meta.env.VITE_SHOW_NOTE_DATE)
 const NOTE_DATE_FORMAT = resolveNoteDateFormat(
@@ -29,8 +44,8 @@ interface NoteChainFocusModalProps {
   onClose: () => void
   onSelectNote: (note: Note) => void
   onEditNote?: (note: Note) => void
+  onCreateLinkedNote?: (note: Note) => void
   onCopyNote?: (note: Note) => void
-  onTogglePinNote?: (note: Note) => void
   onTagClick?: (tagId: string) => void
   onImageClick?: (imageId: string) => void
   showNoteDate?: boolean
@@ -49,8 +64,8 @@ export function NoteChainFocusModal({
   onClose,
   onSelectNote,
   onEditNote,
+  onCreateLinkedNote,
   onCopyNote,
-  onTogglePinNote,
   onTagClick,
   onImageClick,
   showNoteDate,
@@ -61,10 +76,34 @@ export function NoteChainFocusModal({
   const scrollContainerRef = useRef<HTMLDivElement>(null)
   const centerCardRef = useRef<HTMLDivElement>(null)
   const relatedOverlayRef = useRef<HTMLDivElement>(null)
+  const sheetRef = useRef<HTMLDivElement>(null)
+  const flingTimerRef = useRef<number | null>(null)
+  const lastPointerTypeRef = useRef<string>('')
+  const sheetDragStartRef = useRef<{
+    pointerId: number
+    startY: number
+    startTime: number
+  } | null>(null)
   const [transitionDirection, setTransitionDirection] = useState<
     'initial' | 'from-prev' | 'from-next'
   >('initial')
   const [isRelatedOpen, setIsRelatedOpen] = useState(false)
+  const [hasEnteredSheet, setHasEnteredSheet] = useState(false)
+  const [sheetDragOffsetY, setSheetDragOffsetY] = useState(0)
+  const [isDraggingSheet, setIsDraggingSheet] = useState(false)
+  const [isFlingingSheet, setIsFlingingSheet] = useState(false)
+  const [flingDurationMs, setFlingDurationMs] = useState(
+    SHEET_FLING_MAX_DURATION_MS,
+  )
+
+  useEffect(() => {
+    return () => {
+      if (flingTimerRef.current !== null) {
+        window.clearTimeout(flingTimerRef.current)
+        flingTimerRef.current = null
+      }
+    }
+  }, [])
 
   // 上流（この付箋へ繋がる付箋）と下流（この付箋から繋がる付箋）を算出
   const prevNotes = useMemo(
@@ -85,12 +124,103 @@ export function NoteChainFocusModal({
     [note, allNotes],
   )
 
+  const clearFlingTimer = () => {
+    if (flingTimerRef.current !== null) {
+      window.clearTimeout(flingTimerRef.current)
+      flingTimerRef.current = null
+    }
+  }
+
   const handleOpenRelated = () => {
+    if (relatedNotes.length === 0) return
+    clearFlingTimer()
+    setHasEnteredSheet(false)
+    setSheetDragOffsetY(0)
+    setIsDraggingSheet(false)
+    setIsFlingingSheet(false)
     setIsRelatedOpen(true)
   }
 
   const handleCloseRelated = () => {
+    clearFlingTimer()
+    sheetDragStartRef.current = null
+    setHasEnteredSheet(false)
+    setIsDraggingSheet(false)
+    setIsFlingingSheet(false)
+    setSheetDragOffsetY(0)
     setIsRelatedOpen(false)
+  }
+
+  const handleSheetHeaderPointerDown = (
+    e: React.PointerEvent<HTMLDivElement>,
+  ) => {
+    lastPointerTypeRef.current = e.pointerType
+    if (e.pointerType === 'mouse' || e.button !== 0 || isFlingingSheet) return
+    e.stopPropagation()
+    e.currentTarget.setPointerCapture(e.pointerId)
+    sheetDragStartRef.current = {
+      pointerId: e.pointerId,
+      startY: e.clientY,
+      startTime: performance.now(),
+    }
+    setHasEnteredSheet(true)
+    setIsDraggingSheet(true)
+    setSheetDragOffsetY(0)
+  }
+
+  const handleSheetHeaderPointerMove = (
+    e: React.PointerEvent<HTMLDivElement>,
+  ) => {
+    const drag = sheetDragStartRef.current
+    if (!drag || drag.pointerId !== e.pointerId) return
+    const nextOffset = clampSheetDragOffsetY(e.clientY - drag.startY)
+    setSheetDragOffsetY(nextOffset)
+  }
+
+  const finishSheetHeaderDrag = (
+    e: React.PointerEvent<HTMLDivElement>,
+    allowDismiss: boolean,
+  ) => {
+    const drag = sheetDragStartRef.current
+    if (!drag || drag.pointerId !== e.pointerId) return
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId)
+    }
+    sheetDragStartRef.current = null
+    setIsDraggingSheet(false)
+
+    const dy = clampSheetDragOffsetY(e.clientY - drag.startY)
+    const elapsed = performance.now() - drag.startTime
+    if (allowDismiss && shouldDismissRelatedSheetSwipe(dy, elapsed)) {
+      if (prefersReducedMotion()) {
+        handleCloseRelated()
+        return
+      }
+      const sheetHeight = sheetRef.current?.offsetHeight ?? 400
+      const targetY = Math.max(sheetHeight + 24, dy + 160)
+      const remaining = Math.max(0, targetY - dy)
+      const duration = computeRelatedSheetFlingDurationMs(
+        dy,
+        elapsed,
+        remaining,
+      )
+      setFlingDurationMs(duration)
+      setIsFlingingSheet(true)
+      setSheetDragOffsetY(targetY)
+      clearFlingTimer()
+      flingTimerRef.current = window.setTimeout(() => {
+        flingTimerRef.current = null
+        setIsRelatedOpen(false)
+      }, duration)
+      return
+    }
+    setSheetDragOffsetY(0)
+  }
+
+  const handleSheetHeaderClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    e.stopPropagation()
+    if (lastPointerTypeRef.current === 'touch' || isFlingingSheet) return
+    handleCloseRelated()
   }
 
   // Escapeキーで閉じる（引き出しモーダル表示中は引き出しのみ閉じる）
@@ -267,7 +397,7 @@ export function NoteChainFocusModal({
           WebkitMaskImage:
             'linear-gradient(to bottom, transparent 0px, black 28px, black calc(100% - 28px), transparent 100%)',
         }}
-        className="relative h-full w-full overflow-y-auto overscroll-contain px-3 py-14 sm:px-6"
+        className="relative h-full w-full overflow-y-auto overscroll-contain px-3 pt-14 pb-24 sm:px-6"
       >
         <div className="mx-auto flex min-h-full w-full max-w-3xl flex-col items-center justify-center">
           <div
@@ -299,9 +429,6 @@ export function NoteChainFocusModal({
               <NoteCard
                 note={note}
                 onClick={() => {}}
-                onEdit={onEditNote}
-                onCopy={onCopyNote}
-                onTogglePin={onTogglePinNote}
                 onTagClick={(tagId) => {
                   onClose()
                   onTagClick?.(tagId)
@@ -311,7 +438,6 @@ export function NoteChainFocusModal({
                 isReadOnly={isReadOnly}
                 linkedCount={0}
                 disableHoverLift
-                showMenuButton
                 showNoteDate={effectiveShowNoteDate}
                 noteDateFormat={effectiveNoteDateFormat}
               />
@@ -336,104 +462,174 @@ export function NoteChainFocusModal({
         </div>
       </div>
 
-      {/* 上位レイヤー：画面下部の関連する付箋（N件）引き出しバー（1件以上時のみ表示） */}
-      {relatedNotes.length > 0 && !isRelatedOpen && (
-        <div className="pointer-events-none absolute inset-x-0 bottom-3 z-30 mx-auto flex w-full max-w-3xl justify-center px-3 sm:px-6">
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation()
-              handleOpenRelated()
-            }}
-            aria-label={`関連（${relatedNotes.length}件）を表示`}
-            className="pointer-events-auto flex select-none flex-col items-center gap-1 rounded-2xl border border-white/20 bg-[var(--th-surface)]/92 px-5 py-2 text-xs font-semibold text-[var(--th-text)] shadow-lg backdrop-blur-xs transition-colors hover:bg-[var(--th-surface)]"
-          >
-            <span
-              aria-hidden="true"
-              className="h-1 w-8 rounded-full bg-black/15 dark:bg-white/20"
+      {/* 上位レイヤー：右下操作 FAB 群 */}
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="animate-floating-enter absolute right-6 bottom-6 z-30 flex flex-col items-end gap-2"
+      >
+        {(() => {
+          const relatedCount = relatedNotes.length
+          const hasRelated = relatedCount > 0
+          const relatedFab = (
+            <button
+              type="button"
+              disabled={!hasRelated}
+              onClick={handleOpenRelated}
+              title={
+                hasRelated
+                  ? `関連する付箋 (${relatedCount}件)`
+                  : '関連する付箋はありません'
+              }
+              aria-label={
+                hasRelated
+                  ? `関連する付箋 (${relatedCount}件)`
+                  : '関連する付箋はありません'
+              }
+              className={SUB_FAB_CLASS}
+            >
+              <Waypoints className="h-4 w-4" aria-hidden="true" />
+              {hasRelated && (
+                <span className="absolute -top-1 -right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[var(--th-accent)] px-1 text-[10px] leading-none font-bold text-[var(--th-on-accent)]">
+                  {relatedCount > 99 ? '99+' : relatedCount}
+                </span>
+              )}
+            </button>
+          )
+
+          if (isReadOnly) {
+            return relatedFab
+          }
+
+          return (
+            <SingleNoteActionFabs
+              note={note}
+              topSlot={relatedFab}
+              onCreateLinkedNote={onCreateLinkedNote}
+              onCopyNote={onCopyNote}
+              onEditNote={onEditNote}
             />
-            <span className="inline-flex items-center gap-1.5">
-              <Sparkles
-                className="h-3.5 w-3.5 text-[var(--th-warning)]"
-                aria-hidden="true"
-              />
-              <span>関連（{relatedNotes.length}件）</span>
-              <ChevronUp
-                className="h-3.5 w-3.5 opacity-75"
-                aria-hidden="true"
-              />
-            </span>
-          </button>
-        </div>
-      )}
+          )
+        })()}
+      </div>
 
       {/* 関連の引き出しモーダル（ボトムシート） */}
       <FloatingPresence
         isOpen={isRelatedOpen && relatedNotes.length > 0}
-        exitDurationMs={200}
+        exitDurationMs={isFlingingSheet ? 0 : 200}
       >
-        {({ isExiting }) => (
-          <div
-            ref={relatedOverlayRef}
-            role="dialog"
-            aria-modal="true"
-            aria-label={`関連（${relatedNotes.length}件）`}
-            onClick={(e) => {
-              e.stopPropagation()
-              handleCloseRelated()
-            }}
-            className={`fixed inset-0 z-40 flex items-end justify-center overscroll-contain bg-black/45 px-1.5 backdrop-blur-[1px] sm:px-6 ${
-              isExiting
-                ? 'animate-focus-overlay-out pointer-events-none'
-                : 'animate-focus-overlay'
-            }`}
-          >
+        {({ isExiting }) => {
+          const shouldPlaySheetEnterAnimation =
+            !isFlingingSheet &&
+            !isExiting &&
+            !hasEnteredSheet &&
+            !isDraggingSheet &&
+            sheetDragOffsetY === 0
+
+          return (
             <div
-              onClick={(e) => e.stopPropagation()}
-              className={`flex max-h-[90dvh] w-full max-w-3xl flex-col rounded-t-2xl border-x border-t border-[var(--th-border)] bg-[var(--th-bg)] px-3 pt-2 pb-6 shadow-2xl sm:max-h-[75vh] sm:px-5 ${
-                isExiting ? 'animate-bottom-sheet-down' : 'animate-bottom-sheet-up'
+              ref={relatedOverlayRef}
+              role="dialog"
+              aria-modal="true"
+              aria-label={`関連（${relatedNotes.length}件）`}
+              onClick={(e) => {
+                e.stopPropagation()
+                handleCloseRelated()
+              }}
+              style={
+                isFlingingSheet
+                  ? {
+                      backgroundColor: 'rgba(0, 0, 0, 0)',
+                      transition: `background-color ${flingDurationMs}ms ease-out`,
+                    }
+                  : sheetDragOffsetY > 0
+                    ? {
+                        backgroundColor: `rgba(0, 0, 0, ${computeRelatedSheetBackdropOpacity(sheetDragOffsetY)})`,
+                      }
+                    : undefined
+              }
+              className={`fixed inset-0 z-40 flex items-end justify-center overscroll-contain bg-black/45 px-1.5 backdrop-blur-[1px] sm:px-6 ${
+                isFlingingSheet
+                  ? isExiting
+                    ? 'pointer-events-none'
+                    : ''
+                  : isExiting
+                    ? 'animate-focus-overlay-out pointer-events-none'
+                    : shouldPlaySheetEnterAnimation
+                      ? 'animate-focus-overlay'
+                      : ''
               }`}
             >
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation()
-                  handleCloseRelated()
+              <div
+                ref={sheetRef}
+                onClick={(e) => e.stopPropagation()}
+                onAnimationEnd={(e) => {
+                  if (
+                    e.target === e.currentTarget &&
+                    !isExiting &&
+                    !isFlingingSheet
+                  ) {
+                    setHasEnteredSheet(true)
+                  }
                 }}
-                title="関連を閉じる"
+                style={
+                  !shouldPlaySheetEnterAnimation &&
+                  (!isExiting || isFlingingSheet)
+                    ? {
+                        transform: `translateY(${sheetDragOffsetY}px)`,
+                        transition: isDraggingSheet
+                          ? 'none'
+                          : isFlingingSheet
+                            ? `transform ${flingDurationMs}ms ease-out`
+                            : 'transform 150ms ease-out',
+                      }
+                    : undefined
+                }
+                className={`flex max-h-[90dvh] w-full max-w-3xl flex-col rounded-t-2xl border-x border-t border-[var(--th-border)] bg-[var(--th-bg)] px-3 pt-2 pb-6 shadow-2xl will-change-transform sm:max-h-[75vh] sm:px-5 ${
+                  isFlingingSheet
+                    ? ''
+                    : isExiting
+                      ? 'animate-bottom-sheet-down'
+                      : shouldPlaySheetEnterAnimation
+                        ? 'animate-bottom-sheet-up'
+                        : ''
+                }`}
+              >
+              <div
+                onClick={handleSheetHeaderClick}
+                onPointerDown={handleSheetHeaderPointerDown}
+                onPointerMove={handleSheetHeaderPointerMove}
+                onPointerUp={(e) => finishSheetHeaderDrag(e, true)}
+                onPointerCancel={(e) => finishSheetHeaderDrag(e, false)}
                 aria-label={`関連（${relatedNotes.length}件）を閉じる`}
-                className="mb-2 flex w-full cursor-pointer select-none flex-col items-center gap-1.5 rounded-xl px-2 py-1.5 transition-colors hover:bg-black/5 dark:hover:bg-white/6"
+                className="mb-2 flex w-full cursor-pointer touch-none select-none flex-col items-center gap-1.5 rounded-xl px-2 py-1.5 transition-colors hover:bg-black/5 dark:hover:bg-white/6"
               >
                 <span
                   aria-hidden="true"
                   className="h-1 w-9 rounded-full bg-black/15 dark:bg-white/20"
                 />
-                <span className="flex w-full items-center justify-between text-xs font-semibold text-[var(--th-text)]">
+                <span className="flex w-full items-center text-xs font-semibold text-[var(--th-text)]">
                   <span className="inline-flex items-center gap-1.5">
-                    <Sparkles
-                      className="h-3.5 w-3.5 text-[var(--th-warning)]"
+                    <Waypoints
+                      className="h-3.5 w-3.5 text-[var(--th-accent)]"
                       aria-hidden="true"
                     />
                     <span>関連（{relatedNotes.length}件）</span>
                   </span>
-                  <ChevronDown
-                    className="h-4 w-4 text-[var(--th-text-muted)]"
-                    aria-hidden="true"
-                  />
                 </span>
-              </button>
+              </div>
 
               <NoteRelatedSection
                 relatedNotes={relatedNotes}
                 onSelectNote={(target) => {
-                  setIsRelatedOpen(false)
+                  handleCloseRelated()
                   setTransitionDirection('from-next')
                   onSelectNote(target)
                 }}
               />
             </div>
           </div>
-        )}
+          )
+        }}
       </FloatingPresence>
     </ModalOverlay>
   )

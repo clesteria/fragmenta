@@ -854,13 +854,6 @@ export function App() {
     },
     [handleCopyNoteContent],
   )
-  const handleTogglePinFocusNote = useCallback(
-    (target: Note) => {
-      if (isReadOnly) return
-      void bulkUpdatePinned([target.id], !target.is_pinned)
-    },
-    [isReadOnly, bulkUpdatePinned],
-  )
   const handleOpenLightbox = useCallback(
     (imageId: string) => setLightboxImageId(imageId),
     [],
@@ -1246,7 +1239,6 @@ export function App() {
         onSelectEditNote={handleSelectEditNote}
         onStartCreateLinkedNote={handleStartCreateLinkedNote}
         onCopyNoteContent={handleCopyFocusNote}
-        onTogglePinNote={handleTogglePinFocusNote}
         onSelectTag={selectTag}
         onOpenLightbox={handleOpenLightbox}
         showNoteDate={displayPrefs.showNoteDate}

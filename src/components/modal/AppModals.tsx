@@ -99,7 +99,6 @@ export interface AppModalsProps {
   onSelectEditNote: (note: Note) => void
   onStartCreateLinkedNote: (parentNote: Note) => void
   onCopyNoteContent: (note: Note) => void
-  onTogglePinNote: (note: Note) => void
   onSelectTag: (tagName: string) => void
   onOpenLightbox: (imageId: string) => void
   showNoteDate?: boolean
@@ -196,7 +195,6 @@ export function AppModals({
   onSelectEditNote,
   onStartCreateLinkedNote,
   onCopyNoteContent,
-  onTogglePinNote,
   onSelectTag,
   onOpenLightbox,
   showNoteDate,
@@ -261,8 +259,8 @@ export function AppModals({
           onClose={onCloseModalState}
           onSelectNote={onSelectFocusNote}
           onEditNote={onSelectEditNote}
+          onCreateLinkedNote={onStartCreateLinkedNote}
           onCopyNote={onCopyNoteContent}
-          onTogglePinNote={onTogglePinNote}
           onTagClick={onSelectTag}
           onImageClick={onOpenLightbox}
           showNoteDate={showNoteDate}
