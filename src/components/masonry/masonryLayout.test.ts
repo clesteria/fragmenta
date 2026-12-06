@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Note, NoteChain } from '../../types'
 import {
+  computeScrollTopWithMargin,
   distributeChainsToColumns,
   estimateChainHeight,
   getInitialVisibleCount,
@@ -138,5 +139,28 @@ describe('masonryLayout', () => {
     expect(shouldPrefetchNextBatch(visible, 24, 3, 'n-23')).toBe(false)
     expect(shouldPrefetchNextBatch(visible, 50, 3, null)).toBe(false)
     expect(shouldPrefetchNextBatch(visible, 50, 3, 'unknown')).toBe(false)
+  })
+
+  it('上下10%のマージンを保ったスクロール追従位置を算出し先頭末尾でクランプする', () => {
+    // 安全帯 [100, 900] 内に収まっている場合はスクロール不要
+    expect(computeScrollTopWithMargin(200, 120, 0, 1000, 500, 3000)).toBeNull()
+
+    // 下側マージン超過（relativeBottom = 940 > 900 → +40）
+    expect(computeScrollTopWithMargin(820, 120, 0, 1000, 500, 3000)).toBe(540)
+
+    // 上側マージン超過（relativeTop = 40 < 100 → -60）
+    expect(computeScrollTopWithMargin(40, 120, 0, 1000, 500, 3000)).toBe(440)
+
+    // 先頭・末尾クランプ
+    expect(computeScrollTopWithMargin(-30, 100, 0, 1000, 20, 3000)).toBe(0)
+    expect(computeScrollTopWithMargin(880, 100, 0, 1000, 1950, 3000)).toBe(
+      2000,
+    )
+
+    // 巨大カード（safeHeight=800 を超える 900px）は上端基準にフォールバック
+    expect(computeScrollTopWithMargin(120, 900, 0, 1000, 500, 3000)).toBeNull()
+    expect(computeScrollTopWithMargin(950, 900, 0, 1000, 500, 3000)).toBe(
+      1350,
+    )
   })
 })

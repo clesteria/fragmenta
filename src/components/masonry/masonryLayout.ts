@@ -11,6 +11,55 @@ const LOAD_MORE_ROWS_PER_CHUNK = 4
 const MIN_INITIAL_VISIBLE_COUNT = 24
 const MIN_LOAD_MORE_COUNT = 12
 const PREFETCH_TRAILING_ROWS = 2
+const DEFAULT_SCROLL_MARGIN_RATIO = 0.1
+
+/**
+ * 可視領域の上下マージン（既定 10%）を保って対象要素を収めるためのスクロール位置を算出する。
+ * すでに安全帯内に収まっている場合や移動不要時は null を返す。
+ */
+export function computeScrollTopWithMargin(
+  itemTopInViewport: number,
+  itemHeight: number,
+  viewportTopInViewport: number,
+  viewportHeight: number,
+  currentScrollTop: number,
+  scrollHeight: number,
+  marginRatio = DEFAULT_SCROLL_MARGIN_RATIO,
+): number | null {
+  if (viewportHeight <= 0) return null
+  const maxScrollTop = Math.max(0, scrollHeight - viewportHeight)
+  const margin = viewportHeight * marginRatio
+  const safeTop = margin
+  const safeBottom = viewportHeight - margin
+  const safeHeight = safeBottom - safeTop
+
+  const relativeTop = itemTopInViewport - viewportTopInViewport
+  const relativeBottom = relativeTop + itemHeight
+
+  let delta = 0
+  if (itemHeight > safeHeight) {
+    if (relativeTop < safeTop || relativeTop > safeBottom) {
+      delta = relativeTop - safeTop
+    } else {
+      return null
+    }
+  } else if (relativeTop < safeTop) {
+    delta = relativeTop - safeTop
+  } else if (relativeBottom > safeBottom) {
+    delta = relativeBottom - safeBottom
+  } else {
+    return null
+  }
+
+  const nextScrollTop = Math.max(
+    0,
+    Math.min(maxScrollTop, currentScrollTop + delta),
+  )
+  if (Math.abs(nextScrollTop - currentScrollTop) < 0.5) {
+    return null
+  }
+  return Math.round(nextScrollTop)
+}
 
 /**
  * 指定 ID のチェーンが描画済み通常グループ末尾付近（残り数行以内）にあるか判定する。

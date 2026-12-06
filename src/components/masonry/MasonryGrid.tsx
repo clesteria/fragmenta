@@ -17,6 +17,7 @@ import {
 import type { LayoutMode, Note, NoteChain, NoteSortBy } from '../../types'
 import { MENU_SURFACE_CLASS } from '../ui/ContextMenu'
 import {
+  computeScrollTopWithMargin,
   distributeChainsToColumns,
   getInitialVisibleCount,
   getNextVisibleCount,
@@ -262,7 +263,26 @@ export const MasonryGrid = forwardRef<MasonryGridHandle, MasonryGridProps>(
       },
       scrollItemIntoView(noteId: string) {
         const el = itemRefs.current.get(noteId)
-        el?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+        if (!el) return
+        const scrollContainer =
+          containerRef.current?.closest('.notes-scroll-container') ?? null
+        if (scrollContainer) {
+          const itemRect = el.getBoundingClientRect()
+          const containerRect = scrollContainer.getBoundingClientRect()
+          const nextTop = computeScrollTopWithMargin(
+            itemRect.top,
+            itemRect.height,
+            containerRect.top,
+            scrollContainer.clientHeight,
+            scrollContainer.scrollTop,
+            scrollContainer.scrollHeight,
+          )
+          if (nextTop !== null) {
+            scrollContainer.scrollTop = nextTop
+          }
+          return
+        }
+        el.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
       },
       prefetchMoreNormal: appendNextNormalBatch,
     }),
