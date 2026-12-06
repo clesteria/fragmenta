@@ -6,6 +6,7 @@ import {
   getInitialVisibleCount,
   getLoadMoreChunkSize,
   getNextVisibleCount,
+  shouldPrefetchNextBatch,
 } from './masonryLayout'
 
 function createNote(id: string, overrides: Partial<Note> = {}): Note {
@@ -118,5 +119,24 @@ describe('masonryLayout', () => {
     expect(getNextVisibleCount(36, 50, 3)).toBe(48)
     expect(getNextVisibleCount(48, 50, 3)).toBe(50)
     expect(getNextVisibleCount(10, 0, 3)).toBe(0)
+  })
+
+  it('描画済み通常グループ末尾付近へのカーソル到達で次バッチ先読みを判定する', () => {
+    const visible = Array.from({ length: 24 }, (_, i) =>
+      createChain(`n-${i}`),
+    )
+
+    // 先頭や中盤では先読み不要
+    expect(shouldPrefetchNextBatch(visible, 50, 3, 'n-0')).toBe(false)
+    expect(shouldPrefetchNextBatch(visible, 50, 3, 'n-16')).toBe(false)
+
+    // 3列 × 2行 = 末尾から 6件以内（index 17〜23）に入ったら先読み
+    expect(shouldPrefetchNextBatch(visible, 50, 3, 'n-17')).toBe(true)
+    expect(shouldPrefetchNextBatch(visible, 50, 3, 'n-23')).toBe(true)
+
+    // 全件描画済み・未フォーカス・存在しないIDでは false
+    expect(shouldPrefetchNextBatch(visible, 24, 3, 'n-23')).toBe(false)
+    expect(shouldPrefetchNextBatch(visible, 50, 3, null)).toBe(false)
+    expect(shouldPrefetchNextBatch(visible, 50, 3, 'unknown')).toBe(false)
   })
 })

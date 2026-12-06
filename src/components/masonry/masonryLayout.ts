@@ -10,6 +10,27 @@ const INITIAL_ROWS_PER_CHUNK = 8
 const LOAD_MORE_ROWS_PER_CHUNK = 4
 const MIN_INITIAL_VISIBLE_COUNT = 24
 const MIN_LOAD_MORE_COUNT = 12
+const PREFETCH_TRAILING_ROWS = 2
+
+/**
+ * 指定 ID のチェーンが描画済み通常グループ末尾付近（残り数行以内）にあるか判定する。
+ */
+export function shouldPrefetchNextBatch(
+  visibleNormalChains: readonly NoteChain[],
+  totalNormalCount: number,
+  columnCount: number,
+  focusedItemId: string | null,
+): boolean {
+  if (!focusedItemId) return false
+  if (visibleNormalChains.length >= totalNormalCount) return false
+  const index = visibleNormalChains.findIndex(
+    (chain) => chain[0]?.id === focusedItemId,
+  )
+  if (index < 0) return false
+  const thresholdCount =
+    Math.max(1, Math.floor(columnCount)) * PREFETCH_TRAILING_ROWS
+  return visibleNormalChains.length - 1 - index <= thresholdCount
+}
 
 /**
  * 列数に応じた初期表示件数（通常付箋側）を算出する。

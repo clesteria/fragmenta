@@ -572,6 +572,9 @@ export function App() {
               masonryGridRef.current?.scrollItemIntoView(targetId)
               return true
             }
+            if (action.direction === 'down') {
+              return masonryGridRef.current?.prefetchMoreNormal() ?? false
+            }
             return false
           }
           setLogicalFocus((prev) => reduceLogicalFocusState(prev, nextId, true))
