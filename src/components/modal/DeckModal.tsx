@@ -2,10 +2,10 @@ import { useCallback, useMemo, useState } from 'react'
 import {
   Ban,
   Check,
+  FolderX,
   Image as ImageIcon,
   ImageOff,
   Layers,
-  Plus,
   Trash2,
   X,
 } from 'lucide-react'
@@ -90,7 +90,6 @@ export function DeckModal({
   const [name, setName] = useState(initialName)
   const [conditions, setConditions] =
     useState<DeckConditions>(initialConditions)
-  const [customTagInput, setCustomTagInput] = useState('')
   const [formError, setFormError] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [isConfirmingDiscard, setIsConfirmingDiscard] = useState(false)
@@ -185,24 +184,26 @@ export function DeckModal({
     }
   }
 
-  const handleAddCustomTag = () => {
-    const trimmed = customTagInput.trim()
-    if (!trimmed) return
-    const key = trimmed.toLowerCase()
-    const existsInIncluded = conditions.includedTagNames.some(
-      (n) => n.trim().toLowerCase() === key,
-    )
-    if (!existsInIncluded) {
+  const toggleUntaggedState = () => {
+    if (!conditions.untaggedOnly && !conditions.excludeUntagged) {
+      setConditions((prev) => ({
+        ...prev,
+        untaggedOnly: true,
+        excludeUntagged: false,
+      }))
+    } else if (conditions.untaggedOnly) {
       setConditions((prev) => ({
         ...prev,
         untaggedOnly: false,
-        includedTagNames: [...prev.includedTagNames, trimmed],
-        excludedTagNames: prev.excludedTagNames.filter(
-          (n) => n.trim().toLowerCase() !== key,
-        ),
+        excludeUntagged: true,
+      }))
+    } else {
+      setConditions((prev) => ({
+        ...prev,
+        untaggedOnly: false,
+        excludeUntagged: false,
       }))
     }
-    setCustomTagInput('')
   }
 
   const toggleMediaState = (modeVal: MediaFilter) => {
@@ -450,192 +451,37 @@ export function DeckModal({
             />
           </div>
 
-          {/* タグ条件 */}
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-[var(--th-text)]">
-                タグ条件（クリックで 含む → 除外 → 解除）
-              </span>
-              <div className="flex flex-wrap items-center gap-3">
-                <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-[var(--th-text-muted)]">
-                  <input
-                    type="checkbox"
-                    checked={conditions.untaggedOnly}
-                    onChange={(e) =>
-                      setConditions((prev) => ({
-                        ...prev,
-                        untaggedOnly: e.target.checked,
-                        ...(e.target.checked ? { excludeUntagged: false } : {}),
-                      }))
-                    }
-                    className="rounded border-[var(--th-border)]"
-                  />
-                  <span>未分類のみ</span>
-                </label>
-                <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-[var(--th-text-muted)]">
-                  <input
-                    type="checkbox"
-                    checked={Boolean(conditions.excludeUntagged)}
-                    onChange={(e) =>
-                      setConditions((prev) => ({
-                        ...prev,
-                        excludeUntagged: e.target.checked,
-                        ...(e.target.checked ? { untaggedOnly: false } : {}),
-                      }))
-                    }
-                    className="rounded border-[var(--th-border)]"
-                  />
-                  <span>未分類を除外</span>
-                </label>
-              </div>
-            </div>
+          {/* 共通操作ガイド */}
+          <div className="space-y-4 border-t border-[var(--th-border)] pt-3">
+            <p className="text-[11px] text-[var(--th-text-muted)]">
+              各条件はクリックで「含む → 除外 → 解除」を切り替えられます
+            </p>
 
-            <div className="flex flex-wrap gap-1.5">
-              {allTagNames.map((tagName) => {
-                const key = tagName.trim().toLowerCase()
-                const isInc =
-                  !conditions.untaggedOnly &&
-                  conditions.includedTagNames.some(
-                    (n) => n.trim().toLowerCase() === key,
-                  )
-                const isExc = conditions.excludedTagNames.some(
-                  (n) => n.trim().toLowerCase() === key,
-                )
-                return (
-                  <button
-                    key={key}
-                    type="button"
-                    disabled={isSubmitting}
-                    onClick={() => toggleTagState(tagName)}
-                    className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-medium transition-colors ${
-                      isInc
-                        ? 'border-[var(--th-accent)]/30 bg-[var(--th-accent-soft)] text-[var(--th-accent-text)]'
-                        : isExc
-                          ? 'border-[var(--th-danger-border)] bg-[var(--th-danger-soft)] text-[var(--th-danger-text)] line-through'
-                          : 'border-[var(--th-border)] bg-[var(--th-surface)] text-[var(--th-text-muted)] hover:text-[var(--th-text)]'
-                    }`}
-                  >
-                    {isExc && <Ban className="h-3 w-3" aria-hidden="true" />}
-                    <span>{tagName}</span>
-                  </button>
-                )
-              })}
-            </div>
-
-            <div className="flex items-center gap-1.5">
-              <input
-                type="text"
-                value={customTagInput}
-                onChange={(e) => setCustomTagInput(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault()
-                    handleAddCustomTag()
-                  }
-                }}
-                placeholder="一覧にないタグ名を追加"
-                disabled={isSubmitting}
-                className="min-w-0 flex-1 rounded-lg border border-[var(--th-border)] bg-[var(--th-surface)] px-2.5 py-1 text-xs text-[var(--th-text)] placeholder:text-[var(--th-text-subtle)] focus:border-[var(--th-accent)] focus:outline-none"
-              />
-              <button
-                type="button"
-                onClick={handleAddCustomTag}
-                disabled={isSubmitting || !customTagInput.trim()}
-                className="inline-flex items-center gap-1 rounded-lg border border-[var(--th-border)] bg-[var(--th-surface)] px-2.5 py-1 text-xs font-medium text-[var(--th-text)] hover:bg-black/5 disabled:opacity-40"
-              >
-                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>追加</span>
-              </button>
-            </div>
-          </div>
-
-          {/* 画像・カラー条件 */}
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div>
-              <span className="mb-1.5 block text-xs font-medium text-[var(--th-text)]">
-                画像（含む / 除外）
-              </span>
-              <div className="flex gap-1.5">
-                {(
-                  [
-                    { mode: 'with_image', label: '画像あり', Icon: ImageIcon },
-                    {
-                      mode: 'without_image',
-                      label: '画像なし',
-                      Icon: ImageOff,
-                    },
-                  ] as const
-                ).map(({ mode: m, label, Icon }) => {
-                  const isInc = conditions.mediaFilter === m
-                  const isExc = conditions.excludedMediaFilter === m
-                  return (
-                    <button
-                      key={m}
-                      type="button"
-                      disabled={isSubmitting}
-                      onClick={() => toggleMediaState(m)}
-                      className={`inline-flex flex-1 items-center justify-center gap-1 rounded-lg border px-2 py-1 text-xs font-medium transition-colors ${
-                        isInc
-                          ? 'border-[var(--th-accent)]/30 bg-[var(--th-accent-soft)] text-[var(--th-accent-text)]'
-                          : isExc
-                            ? 'border-[var(--th-danger-border)] bg-[var(--th-danger-soft)] text-[var(--th-danger-text)] line-through'
-                            : 'border-[var(--th-border)] bg-[var(--th-surface)] text-[var(--th-text-muted)]'
-                      }`}
-                    >
-                      <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>{label}</span>
-                    </button>
-                  )
-                })}
-              </div>
-            </div>
-
-            <div>
-              <span className="mb-1.5 block text-xs font-medium text-[var(--th-text)]">
-                カラー（含む / 除外）
-              </span>
-              <div className="flex flex-wrap gap-1.5">
-                {NOTE_COLORS.map((colorOption) => {
-                  const isInc = (conditions.selectedColors ?? []).includes(
-                    colorOption.id,
-                  )
-                  const isExc = (conditions.excludedColors ?? []).includes(
-                    colorOption.id,
-                  )
-                  return (
-                    <button
-                      key={colorOption.id}
-                      type="button"
-                      disabled={isSubmitting}
-                      onClick={() => toggleColorState(colorOption.id)}
-                      title={`${colorOption.label}（クリックで 含む → 除外 → 解除）`}
-                      className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-medium transition-colors ${
-                        isInc
-                          ? 'border-[var(--th-accent)]/40 bg-[var(--th-accent-soft)] text-[var(--th-accent-text)]'
-                          : isExc
-                            ? 'border-[var(--th-danger-border)] bg-[var(--th-danger-soft)] text-[var(--th-danger-text)] line-through'
-                            : 'border-[var(--th-border)] bg-[var(--th-surface)] text-[var(--th-text-muted)]'
-                      }`}
-                    >
-                      <span
-                        className={`h-2.5 w-2.5 rounded-full border ${colorOption.swatchClass}`}
-                        aria-hidden="true"
-                      />
-                      <span>{colorOption.label}</span>
-                    </button>
-                  )
-                })}
-              </div>
-            </div>
-          </div>
-
-          {/* 他デッキ参照条件 */}
-          {allDecks.length > 0 && (
-            <div className="space-y-1.5">
+            {/* 未分類・他デッキ・タグ条件 */}
+            <div className="space-y-2">
               <span className="block text-xs font-medium text-[var(--th-text)]">
-                他のデッキを条件に含める / 除外する
+                未分類・他デッキ・タグ
               </span>
-              <div className="max-h-36 space-y-1 overflow-y-auto rounded-lg border border-[var(--th-border)] bg-[var(--th-surface)] p-2">
+
+              <div className="flex flex-wrap gap-1.5">
+                {/* 未分類（3状態トグルチップ） */}
+                <button
+                  type="button"
+                  disabled={isSubmitting}
+                  onClick={toggleUntaggedState}
+                  className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-medium transition-colors ${
+                    conditions.untaggedOnly
+                      ? 'border-[var(--th-accent)]/30 bg-[var(--th-accent-soft)] text-[var(--th-accent-text)]'
+                      : conditions.excludeUntagged
+                        ? 'border-[var(--th-danger-border)] bg-[var(--th-danger-soft)] text-[var(--th-danger-text)] line-through'
+                        : 'border-[var(--th-border)] bg-[var(--th-surface)] text-[var(--th-text-muted)] hover:text-[var(--th-text)]'
+                  }`}
+                >
+                  <FolderX className="h-3 w-3 shrink-0" aria-hidden="true" />
+                  <span>未分類</span>
+                </button>
+
+                {/* 他デッキ */}
                 {allDecks.map((candidate) => {
                   const isRisk = circularRiskIds.has(candidate.id)
                   const isInc = (conditions.includedDeckIds ?? []).includes(
@@ -644,55 +490,149 @@ export function DeckModal({
                   const isExc = (conditions.excludedDeckIds ?? []).includes(
                     candidate.id,
                   )
+                  const disabledTitle = isRisk
+                    ? candidate.id === deck?.id
+                      ? '編集中のデッキ自身は選択できません'
+                      : '循環参照になるため選択できません'
+                    : undefined
                   return (
                     <button
-                      key={candidate.id}
+                      key={`deck:${candidate.id}`}
                       type="button"
                       disabled={isSubmitting || isRisk}
+                      title={disabledTitle}
                       onClick={() => toggleDeckRefState(candidate.id)}
-                      className={`flex w-full items-center justify-between rounded-md px-2.5 py-1 text-left text-xs transition-colors ${
+                      className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-medium transition-colors ${
                         isRisk
-                          ? 'cursor-not-allowed text-[var(--th-text-subtle)] opacity-55'
+                          ? 'cursor-not-allowed border-[var(--th-border)] bg-[var(--th-surface)] text-[var(--th-text-subtle)] opacity-45'
                           : isInc
-                            ? 'bg-[var(--th-accent-soft)] font-medium text-[var(--th-accent-text)]'
+                            ? 'border-[var(--th-accent)]/30 bg-[var(--th-accent-soft)] text-[var(--th-accent-text)]'
                             : isExc
-                              ? 'bg-[var(--th-danger-soft)] font-medium text-[var(--th-danger-text)]'
-                              : 'text-[var(--th-text)] hover:bg-black/5 dark:hover:bg-white/5'
+                              ? 'border-[var(--th-danger-border)] bg-[var(--th-danger-soft)] text-[var(--th-danger-text)] line-through'
+                              : 'border-[var(--th-border)] bg-[var(--th-surface)] text-[var(--th-text-muted)] hover:text-[var(--th-text)]'
                       }`}
                     >
-                      <span className="flex items-center gap-1.5 truncate">
-                        {isExc ? (
-                          <Ban
-                            className="h-3.5 w-3.5 shrink-0"
-                            aria-hidden="true"
-                          />
-                        ) : (
-                          <Layers
-                            className="h-3.5 w-3.5 shrink-0"
-                            aria-hidden="true"
-                          />
-                        )}
-                        <span className={isExc ? 'line-through' : ''}>
-                          {candidate.name}
-                        </span>
-                      </span>
-                      <span className="ml-2 shrink-0 text-[11px]">
-                        {isRisk
-                          ? candidate.id === deck?.id
-                            ? '編集中'
-                            : '循環参照のため不可'
-                          : isInc
-                            ? '含む'
-                            : isExc
-                              ? '除外'
-                              : '未指定'}
-                      </span>
+                      <Layers
+                        className="h-3 w-3 shrink-0"
+                        aria-hidden="true"
+                      />
+                      <span>{candidate.name}</span>
+                    </button>
+                  )
+                })}
+
+                {/* タグ */}
+                {allTagNames.map((tagName) => {
+                  const key = tagName.trim().toLowerCase()
+                  const isInc =
+                    !conditions.untaggedOnly &&
+                    conditions.includedTagNames.some(
+                      (n) => n.trim().toLowerCase() === key,
+                    )
+                  const isExc = conditions.excludedTagNames.some(
+                    (n) => n.trim().toLowerCase() === key,
+                  )
+                  return (
+                    <button
+                      key={`tag:${key}`}
+                      type="button"
+                      disabled={isSubmitting}
+                      onClick={() => toggleTagState(tagName)}
+                      className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-medium transition-colors ${
+                        isInc
+                          ? 'border-[var(--th-accent)]/30 bg-[var(--th-accent-soft)] text-[var(--th-accent-text)]'
+                          : isExc
+                            ? 'border-[var(--th-danger-border)] bg-[var(--th-danger-soft)] text-[var(--th-danger-text)] line-through'
+                            : 'border-[var(--th-border)] bg-[var(--th-surface)] text-[var(--th-text-muted)] hover:text-[var(--th-text)]'
+                      }`}
+                    >
+                      {isExc && <Ban className="h-3 w-3" aria-hidden="true" />}
+                      <span>{tagName}</span>
                     </button>
                   )
                 })}
               </div>
             </div>
-          )}
+
+            {/* 画像・カラー条件 */}
+            <div className="grid grid-cols-[auto_1fr] gap-4">
+              <div>
+                <span className="mb-1.5 block text-xs font-medium text-[var(--th-text)]">
+                  画像
+                </span>
+                <div className="flex flex-col gap-1.5">
+                  {(
+                    [
+                      { mode: 'with_image', label: '画像あり', Icon: ImageIcon },
+                      {
+                        mode: 'without_image',
+                        label: '画像なし',
+                        Icon: ImageOff,
+                      },
+                    ] as const
+                  ).map(({ mode: m, label, Icon }) => {
+                    const isInc = conditions.mediaFilter === m
+                    const isExc = conditions.excludedMediaFilter === m
+                    return (
+                      <button
+                        key={m}
+                        type="button"
+                        disabled={isSubmitting}
+                        onClick={() => toggleMediaState(m)}
+                        className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-colors ${
+                          isInc
+                            ? 'border-[var(--th-accent)]/30 bg-[var(--th-accent-soft)] text-[var(--th-accent-text)]'
+                            : isExc
+                              ? 'border-[var(--th-danger-border)] bg-[var(--th-danger-soft)] text-[var(--th-danger-text)] line-through'
+                              : 'border-[var(--th-border)] bg-[var(--th-surface)] text-[var(--th-text-muted)] hover:text-[var(--th-text)]'
+                        }`}
+                      >
+                        <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>{label}</span>
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+
+              <div className="min-w-0">
+                <span className="mb-1.5 block text-xs font-medium text-[var(--th-text)]">
+                  カラー
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {NOTE_COLORS.map((colorOption) => {
+                    const isInc = (conditions.selectedColors ?? []).includes(
+                      colorOption.id,
+                    )
+                    const isExc = (conditions.excludedColors ?? []).includes(
+                      colorOption.id,
+                    )
+                    return (
+                      <button
+                        key={colorOption.id}
+                        type="button"
+                        disabled={isSubmitting}
+                        onClick={() => toggleColorState(colorOption.id)}
+                        className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-medium transition-colors ${
+                          isInc
+                            ? 'border-[var(--th-accent)]/40 bg-[var(--th-accent-soft)] text-[var(--th-accent-text)]'
+                            : isExc
+                              ? 'border-[var(--th-danger-border)] bg-[var(--th-danger-soft)] text-[var(--th-danger-text)] line-through'
+                              : 'border-[var(--th-border)] bg-[var(--th-surface)] text-[var(--th-text-muted)] hover:text-[var(--th-text)]'
+                        }`}
+                      >
+                        <span
+                          className={`h-2.5 w-2.5 rounded-full border ${colorOption.swatchClass}`}
+                          aria-hidden="true"
+                        />
+                        <span>{colorOption.label}</span>
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            </div>
+          </div>
         </form>
       </div>
 

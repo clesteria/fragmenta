@@ -1,29 +1,14 @@
-import { useEffect } from 'react'
-import {
-  Copy,
-  ImageOff,
-  Link2,
-  MoreVertical,
-  Pencil,
-  Pin,
-  PinOff,
-  RotateCcw,
-  Trash2,
-} from 'lucide-react'
+import { ImageOff, Link2, Pin, RotateCcw } from 'lucide-react'
 import {
   formatNoteDate,
   resolveNoteDateFormat,
   resolveShowNoteDate,
 } from '../../domain'
-import { useContextMenu, useNoteImage } from '../../hooks'
-import {
-  hasTextSelectionWithin,
-  shouldIgnoreNoteContextMenu,
-} from '../../hooks/menuUtils'
+import { useNoteImage } from '../../hooks'
+import { hasTextSelectionWithin } from '../../hooks/menuUtils'
 import type { Note } from '../../types'
 import { MarkdownRenderer } from '../MarkdownRenderer'
 import { getNoteColorClass } from '../noteColors'
-import { ContextMenu, MenuItem } from '../ui/ContextMenu'
 
 const SHOW_NOTE_DATE = resolveShowNoteDate(import.meta.env.VITE_SHOW_NOTE_DATE)
 const NOTE_DATE_FORMAT = resolveNoteDateFormat(
@@ -33,11 +18,6 @@ const NOTE_DATE_FORMAT = resolveNoteDateFormat(
 interface NoteCardProps {
   note: Note
   onClick: (note: Note) => void
-  onEdit?: (note: Note) => void
-  onCreateLinkedNote?: (note: Note) => void
-  onCopy?: (note: Note) => void
-  onTogglePin?: (note: Note) => void
-  onDelete?: (note: Note) => void
   onTagClick?: (tagId: string) => void
   loadImageBlob?: (imageId: string) => Promise<Blob | null>
   onImageClick?: (imageId: string) => void
@@ -53,8 +33,6 @@ interface NoteCardProps {
   isLinked?: boolean
   /** フォーカスビュー等、ホバー時の浮き上がり移動・ポインターを抑止するか */
   disableHoverLift?: boolean
-  /** 明示的なコンテキストメニュー起動ボタンを表示するか */
-  showMenuButton?: boolean
   /** 作成日時表示フラグ（省略時は環境変数 VITE_SHOW_NOTE_DATE の解決値を使用） */
   showNoteDate?: boolean
   /** 日付フォーマット（省略時は環境変数 VITE_NOTE_DATE_FORMAT の解決値を使用） */
@@ -66,11 +44,6 @@ const EMPTY_IMAGE_LOADER = async () => null
 export function NoteCard({
   note,
   onClick,
-  onEdit,
-  onCreateLinkedNote,
-  onCopy,
-  onTogglePin,
-  onDelete,
   onTagClick,
   loadImageBlob,
   onImageClick,
@@ -80,7 +53,6 @@ export function NoteCard({
   linkedCount = 0,
   isLinked = false,
   disableHoverLift = false,
-  showMenuButton = false,
   showNoteDate,
   noteDateFormat,
 }: NoteCardProps) {
@@ -98,88 +70,14 @@ export function NoteCard({
   const hasDateRow = formattedCreatedAt.length > 0
   const hasLinkedNotes = linkedCount > 0 || isLinked
   const hasMetadataRow = hasLinkedNotes || note.is_pinned || note.tags.length > 0
-  // 一覧カードではコンテキストメニューを廃止し、フォーカスビュー等 showMenuButton 指定時のみ許可する
-  const canShowMenu =
-    showMenuButton &&
-    !isReadOnly &&
-    (onEdit !== undefined ||
-      onCreateLinkedNote !== undefined ||
-      onCopy !== undefined ||
-      onTogglePin !== undefined ||
-      onDelete !== undefined)
-  const shouldShowMenuButton = showMenuButton && canShowMenu
 
-  const {
-    menuState: contextMenu,
-    menuRef,
-    openMenuAt,
-    closeMenu,
-    consumeLongPressClick,
-    getTriggerProps,
-  } = useContextMenu<Note>({
-    shouldIgnoreContextMenu: (e) =>
-      shouldIgnoreNoteContextMenu({
-        hasSelection:
-          (window.getSelection()?.toString() ?? '').trim().length > 0,
-        isAnchorTarget:
-          e.target instanceof Element && e.target.closest('a') !== null,
-      }),
-  })
-
-  // 閲覧専用に切り替わった場合はメニューを閉じる
-  useEffect(() => {
-    if (isReadOnly) {
-      closeMenu()
-    }
-  }, [isReadOnly, closeMenu])
-
-  const { onPointerDown: handleContextPointerDown, ...contextTriggerProps } =
-    getTriggerProps(note, {
-      disabled: !canShowMenu,
-      disableLongPress: true,
-    })
-
-  const cardElement = (
+  return (
     <article
       onClick={(e) => {
-        if (consumeLongPressClick()) return
         if (hasTextSelectionWithin(window.getSelection(), e.currentTarget)) {
           return
         }
         onClick(note)
-      }}
-      onPointerDown={(e) => {
-        const interactiveTarget =
-          e.target instanceof Element ? e.target.closest('button, a') : null
-        if (
-          interactiveTarget !== null &&
-          !interactiveTarget.hasAttribute('data-note-image-trigger')
-        ) {
-          return
-        }
-        if (canShowMenu) {
-          handleContextPointerDown(e)
-        }
-      }}
-      onPointerMove={(e) => {
-        if (canShowMenu) {
-          contextTriggerProps.onPointerMove(e)
-        }
-      }}
-      onPointerUp={() => {
-        if (canShowMenu) {
-          contextTriggerProps.onPointerUp()
-        }
-      }}
-      onPointerCancel={() => {
-        if (canShowMenu) {
-          contextTriggerProps.onPointerCancel()
-        }
-      }}
-      onContextMenu={(e) => {
-        if (canShowMenu) {
-          contextTriggerProps.onContextMenu(e)
-        }
       }}
       aria-selected={!isReadOnly ? isSelected : undefined}
       data-focused={isFocused ? 'true' : undefined}
@@ -212,41 +110,10 @@ export function NoteCard({
           />
         )}
       </div>
-      {/* フォーカスビュー用メニューボタン（カード右上・角丸四角ホバー強調） */}
-      {shouldShowMenuButton && (
-        <div
-          onClick={(e) => e.stopPropagation()}
-          className="absolute top-1.5 right-1.5 z-20"
-        >
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation()
-              const rect = e.currentTarget.getBoundingClientRect()
-              openMenuAt(note, rect.right, rect.bottom + 4)
-            }}
-            aria-label="付箋の操作メニューを開く"
-            aria-haspopup="menu"
-            aria-expanded={Boolean(contextMenu)}
-            title="操作メニュー"
-            className={`rounded-md p-1 transition-[background-color,color,transform] duration-150 active:scale-95 ${
-              contextMenu
-                ? 'bg-black/8 text-[var(--th-text)] dark:bg-white/12'
-                : 'text-[var(--th-text-muted)] hover:bg-black/8 hover:text-[var(--th-text)] dark:hover:bg-white/10'
-            }`}
-          >
-            <MoreVertical className="h-3.5 w-3.5" aria-hidden="true" />
-          </button>
-        </div>
-      )}
 
       {/* 作成日時行（環境変数 VITE_SHOW_NOTE_DATE='true' 時のみ表示） */}
       {hasDateRow && (
-        <div
-          className={`px-1 ${hasMetadataRow ? 'pb-1' : 'pb-1.5'} ${
-            shouldShowMenuButton ? 'pr-7' : ''
-          }`}
-        >
+        <div className={`px-1 ${hasMetadataRow ? 'pb-1' : 'pb-1.5'}`}>
           <time
             dateTime={note.created_at}
             className="block text-[11px] font-medium text-[var(--th-text-muted)] tabular-nums"
@@ -258,11 +125,7 @@ export function NoteCard({
 
       {/* メタデータ領域（連結・ピン・タグ） */}
       {hasMetadataRow && (
-        <div
-          className={`flex items-start justify-between gap-2 px-1 pb-2 ${
-            !hasDateRow && shouldShowMenuButton ? 'pr-7' : ''
-          }`}
-        >
+        <div className="flex items-start justify-between gap-2 px-1 pb-2">
           <div className="flex min-w-0 flex-wrap items-center gap-1">
             {hasLinkedNotes && (
               <span
@@ -310,11 +173,7 @@ export function NoteCard({
 
       {/* 本文（カード本体と一体化した高コントラスト表示 + Markdownレンダリング） */}
       {note.content && (
-        <div
-          className={`markdown-body line-clamp-12 px-1 py-0.5 text-[var(--th-text)] ${
-            shouldShowMenuButton && !hasMetadataRow && !hasDateRow ? 'pr-6' : ''
-          }`}
-        >
+        <div className="markdown-body line-clamp-12 px-1 py-0.5 text-[var(--th-text)]">
           <MarkdownRenderer content={note.content} />
         </div>
       )}
@@ -362,7 +221,6 @@ export function NoteCard({
                   data-note-image-trigger
                   onClick={(e) => {
                     e.stopPropagation()
-                    if (consumeLongPressClick()) return
                     onImageClick(note.image_id!)
                   }}
                   title="クリックして画像を拡大表示"
@@ -381,103 +239,5 @@ export function NoteCard({
         </div>
       )}
     </article>
-  )
-
-  return (
-    <>
-      {cardElement}
-      {contextMenu && canShowMenu && (
-        <ContextMenu
-          x={contextMenu.x}
-          y={contextMenu.y}
-          menuRef={menuRef}
-          onClose={closeMenu}
-          ariaLabel="付箋の操作メニュー"
-          className="min-w-[148px]"
-        >
-          {onEdit && (
-            <MenuItem
-              onClick={() => {
-                closeMenu()
-                onEdit(contextMenu.target)
-              }}
-              icon={
-                <Pencil
-                  className="h-3.5 w-3.5 text-[var(--th-text-muted)]"
-                  aria-hidden="true"
-                />
-              }
-            >
-              <span>編集</span>
-            </MenuItem>
-          )}
-          {onCreateLinkedNote && (
-            <MenuItem
-              onClick={() => {
-                closeMenu()
-                onCreateLinkedNote(contextMenu.target)
-              }}
-              icon={
-                <Link2
-                  className="h-3.5 w-3.5 text-[var(--th-text-muted)]"
-                  aria-hidden="true"
-                />
-              }
-            >
-              <span>連結先作成</span>
-            </MenuItem>
-          )}
-          {onCopy && (
-            <MenuItem
-              disabled={!contextMenu.target.content}
-              onClick={() => {
-                closeMenu()
-                onCopy(contextMenu.target)
-              }}
-              icon={
-                <Copy
-                  className="h-3.5 w-3.5 text-[var(--th-text-muted)]"
-                  aria-hidden="true"
-                />
-              }
-            >
-              <span>本文のコピー</span>
-            </MenuItem>
-          )}
-          {onTogglePin && (
-            <MenuItem
-              variant="warning"
-              onClick={() => {
-                closeMenu()
-                onTogglePin(contextMenu.target)
-              }}
-              icon={
-                contextMenu.target.is_pinned ? (
-                  <PinOff className="h-3.5 w-3.5" aria-hidden="true" />
-                ) : (
-                  <Pin className="h-3.5 w-3.5" aria-hidden="true" />
-                )
-              }
-            >
-              <span>
-                {contextMenu.target.is_pinned ? 'ピン解除' : 'ピン留め'}
-              </span>
-            </MenuItem>
-          )}
-          {onDelete && (
-            <MenuItem
-              variant="danger"
-              onClick={() => {
-                closeMenu()
-                onDelete(contextMenu.target)
-              }}
-              icon={<Trash2 className="h-3.5 w-3.5" aria-hidden="true" />}
-            >
-              <span>削除</span>
-            </MenuItem>
-          )}
-        </ContextMenu>
-      )}
-    </>
   )
 }

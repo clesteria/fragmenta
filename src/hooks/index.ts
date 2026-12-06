@@ -2,13 +2,16 @@ export { prefersReducedMotion } from './motionUtils'
 export {
   INITIAL_LOGICAL_FOCUS_STATE,
   findNextSpatialItem,
+  findSectionEdgeSpatialItem,
   reduceLogicalFocusState,
   type FocusDirection,
+  type FocusEdge,
   type FocusRegion,
   type LogicalFocusAction,
   type LogicalFocusState,
   type SpatialItem,
   type SpatialRect,
+  type SpatialSection,
 } from './logicalFocus'
 export {
   useBackdropScrollLock,
@@ -36,6 +39,8 @@ export {
   type UseDismissableLayerOptions,
 } from './useDismissableLayer'
 export {
+  isEditableTarget,
+  isInteractiveElementTarget,
   useGlobalShortcuts,
   type GlobalShortcutHandlers,
   type UseGlobalShortcutsOptions,

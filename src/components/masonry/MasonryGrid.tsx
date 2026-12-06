@@ -198,6 +198,11 @@ export const MasonryGrid = forwardRef<MasonryGridHandle, MasonryGridProps>(
   )
   const itemHeightsRef = useRef(itemHeights)
   itemHeightsRef.current = itemHeights
+  const pinnedChainIdsRef = useRef<Set<string>>(new Set())
+  pinnedChainIdsRef.current = useMemo(
+    () => new Set(pinnedChains.map((chain) => chain[0].id)),
+    [pinnedChains],
+  )
   const [isPinnedCollapsed, setIsPinnedCollapsed] = useState(false)
   const [isNormalCollapsed, setIsNormalCollapsed] = useState(false)
 
@@ -257,6 +262,7 @@ export const MasonryGrid = forwardRef<MasonryGridHandle, MasonryGridProps>(
               width: rect.width,
               height: rect.height,
             },
+            section: pinnedChainIdsRef.current.has(id) ? 'pinned' : 'normal',
           })
         }
         return items
@@ -645,7 +651,7 @@ export const MasonryGrid = forwardRef<MasonryGridHandle, MasonryGridProps>(
   return (
     <div
       ref={containerRef}
-      className="space-y-6 px-1 pt-3 pb-24 md:px-4 md:pt-5 md:pb-24"
+      className="space-y-6 px-3 pt-3 pb-24 md:px-4 md:pt-5 md:pb-24"
     >
       {/* ピン留めグループ（1件以上ある場合のみ上側に表示） */}
       {hasPinned && (
