@@ -132,6 +132,16 @@ export function dispatchGlobalShortcut(
     )
   }
 
+  if (key === 'Home' || key === 'End') {
+    if (context?.shiftKey) return false
+    return (
+      handlers.onLogicalFocusAction?.({
+        type: 'moveToEdge',
+        edge: key === 'Home' ? 'start' : 'end',
+      }) ?? false
+    )
+  }
+
   if (key === 'Enter') {
     if (context?.isInteractiveTarget) return false
     return handlers.onLogicalFocusAction?.({ type: 'confirm' }) ?? false

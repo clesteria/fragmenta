@@ -198,6 +198,11 @@ export const MasonryGrid = forwardRef<MasonryGridHandle, MasonryGridProps>(
   )
   const itemHeightsRef = useRef(itemHeights)
   itemHeightsRef.current = itemHeights
+  const pinnedChainIdsRef = useRef<Set<string>>(new Set())
+  pinnedChainIdsRef.current = useMemo(
+    () => new Set(pinnedChains.map((chain) => chain[0].id)),
+    [pinnedChains],
+  )
   const [isPinnedCollapsed, setIsPinnedCollapsed] = useState(false)
   const [isNormalCollapsed, setIsNormalCollapsed] = useState(false)
 
@@ -257,6 +262,7 @@ export const MasonryGrid = forwardRef<MasonryGridHandle, MasonryGridProps>(
               width: rect.width,
               height: rect.height,
             },
+            section: pinnedChainIdsRef.current.has(id) ? 'pinned' : 'normal',
           })
         }
         return items

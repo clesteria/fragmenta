@@ -44,6 +44,7 @@ import {
 import {
   INITIAL_LOGICAL_FOCUS_STATE,
   findNextSpatialItem,
+  findSectionEdgeSpatialItem,
   reduceLogicalFocusState,
   resolveSortScopeKey,
   useByosAuth,
@@ -607,6 +608,29 @@ export function App() {
           masonryGridRef.current?.scrollItemIntoView(nextId)
           return true
         }
+        case 'moveToEdge': {
+          if (
+            logicalFocus.region !== 'main' ||
+            !logicalFocus.isVisible ||
+            !logicalFocus.itemId
+          ) {
+            return false
+          }
+          const items = masonryGridRef.current?.getSpatialItems() ?? []
+          const targetId = findSectionEdgeSpatialItem(
+            items,
+            logicalFocus.itemId,
+            action.edge,
+          )
+          if (!targetId) return false
+          if (targetId !== logicalFocus.itemId) {
+            setLogicalFocus((prev) =>
+              reduceLogicalFocusState(prev, targetId, true),
+            )
+          }
+          masonryGridRef.current?.scrollItemIntoView(targetId)
+          return true
+        }
         case 'confirm': {
           if (isManagingTags) return false
           const targetId =
@@ -651,6 +675,7 @@ export function App() {
       }
     },
     [
+      logicalFocus.region,
       logicalFocus.itemId,
       logicalFocus.isVisible,
       notes,

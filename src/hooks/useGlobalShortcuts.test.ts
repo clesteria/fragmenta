@@ -227,6 +227,21 @@ describe('useGlobalShortcuts helpers', () => {
       direction: 'right',
     })
 
+    // Home / End は Shift なしのとき moveToEdge を発火する
+    expect(dispatchGlobalShortcut('Home', handlers, true)).toBe(true)
+    expect(dispatchGlobalShortcut('End', handlers, false)).toBe(true)
+    expect(
+      dispatchGlobalShortcut('Home', handlers, false, { shiftKey: true }),
+    ).toBe(false)
+    expect(onLogicalFocusAction).toHaveBeenNthCalledWith(5, {
+      type: 'moveToEdge',
+      edge: 'start',
+    })
+    expect(onLogicalFocusAction).toHaveBeenNthCalledWith(6, {
+      type: 'moveToEdge',
+      edge: 'end',
+    })
+
     // Enter は非インタラクティブ要素上のみ決定アクションを発火する
     expect(
       dispatchGlobalShortcut('Enter', handlers, false, {
@@ -238,18 +253,18 @@ describe('useGlobalShortcuts helpers', () => {
         isInteractiveTarget: false,
       }),
     ).toBe(true)
-    expect(onLogicalFocusAction).toHaveBeenNthCalledWith(5, { type: 'confirm' })
+    expect(onLogicalFocusAction).toHaveBeenNthCalledWith(7, { type: 'confirm' })
 
     // z は書き込み可能時のみ選択トグルを発火する
     expect(dispatchGlobalShortcut('z', handlers, true)).toBe(false)
     expect(dispatchGlobalShortcut('z', handlers, false)).toBe(true)
-    expect(onLogicalFocusAction).toHaveBeenNthCalledWith(6, {
+    expect(onLogicalFocusAction).toHaveBeenNthCalledWith(8, {
       type: 'toggleSelect',
     })
 
     // Escape はキャンセルを発火する
     expect(dispatchGlobalShortcut('Escape', handlers, true)).toBe(true)
-    expect(onLogicalFocusAction).toHaveBeenNthCalledWith(7, { type: 'cancel' })
+    expect(onLogicalFocusAction).toHaveBeenNthCalledWith(9, { type: 'cancel' })
 
     // 数字キー 1〜9 は canTriggerBulkAction 有効時のみ 0 始まりインデックスで呼び出す
     expect(

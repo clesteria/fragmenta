@@ -2,6 +2,10 @@ export type FocusRegion = 'main' | 'sidebar' | 'topBar' | 'bulkBar'
 
 export type FocusDirection = 'up' | 'down' | 'left' | 'right'
 
+export type FocusEdge = 'start' | 'end'
+
+export type SpatialSection = 'pinned' | 'normal'
+
 export interface LogicalFocusState {
   region: FocusRegion
   itemId: string | null
@@ -10,6 +14,7 @@ export interface LogicalFocusState {
 
 export type LogicalFocusAction =
   | { type: 'move'; direction: FocusDirection }
+  | { type: 'moveToEdge'; edge: FocusEdge }
   | { type: 'confirm' }
   | { type: 'cancel' }
   | { type: 'toggleSelect' }
@@ -24,6 +29,7 @@ export interface SpatialRect {
 export interface SpatialItem {
   id: string
   rect: SpatialRect
+  section?: SpatialSection
 }
 
 export const INITIAL_LOGICAL_FOCUS_STATE: LogicalFocusState = {
@@ -131,6 +137,40 @@ export function findNextSpatialItem(
   }
 
   return bestId
+}
+
+/**
+ * 現在カーソルがあるセクション内の先頭（一番左上）または表示中範囲の末尾（一番右下：右側優先）の要素 ID を返す。
+ * ピン留めセクションと通常セクションを跨がず、対象要素が見つからない場合は null を返す。
+ */
+export function findSectionEdgeSpatialItem(
+  items: readonly SpatialItem[],
+  currentId: string,
+  edge: FocusEdge,
+): string | null {
+  if (items.length === 0) return null
+  const currentItem = items.find((item) => item.id === currentId)
+  if (!currentItem) return null
+
+  const sectionItems = items.filter(
+    (item) => item.section === currentItem.section,
+  )
+  if (sectionItems.length === 0) return null
+
+  const sorted = [...sectionItems].sort((a, b) => {
+    if (edge === 'start') {
+      const dy = a.rect.top - b.rect.top
+      if (Math.abs(dy) > 4) return dy
+      return a.rect.left - b.rect.left
+    }
+    const aRight = a.rect.left + a.rect.width
+    const bRight = b.rect.left + b.rect.width
+    const dRight = bRight - aRight
+    if (Math.abs(dRight) > 4) return dRight
+    return b.rect.top + b.rect.height - (a.rect.top + a.rect.height)
+  })
+
+  return sorted[0].id
 }
 
 /**

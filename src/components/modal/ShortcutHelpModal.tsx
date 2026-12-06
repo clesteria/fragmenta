@@ -23,6 +23,11 @@ const SHORTCUT_GROUPS: ShortcutGroup[] = [
     items: [
       { keys: '↑ / ↓ / ← / →', description: '付箋カーソルを移動' },
       {
+        keys: 'Home / End',
+        description: '現在セクションの先頭 / 末尾へ移動',
+        note: '（カーソル表示中）',
+      },
+      {
         keys: 'Enter',
         description: '対象の付箋をフォーカス表示',
         note: '（カーソル表示中 / 1件選択時）',
