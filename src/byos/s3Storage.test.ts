@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
 import { getDefaultByosConfig, type ByosConfig } from './config'
-import { RemoteAuthError, RemoteConflictError } from './remoteStorage'
+import {
+  RemoteAuthError,
+  RemoteConflictError,
+  RemotePartialSyncError,
+} from './remoteStorage'
 import { S3StorageProvider } from './s3Storage'
 
 const s3Config: ByosConfig = {
@@ -199,6 +203,39 @@ describe('S3StorageProvider', () => {
     await authedProvider.pull({ filePath: 'data/ws-guide.json' })
     expect(fetchMock.mock.calls[2]?.[0]).toBe(
       'https://r2.example.com/fragmenta-bucket/vault/data/ws-guide.json',
+    )
+  })
+
+  it('JSON PUT 成功後に不要画像 DELETE が失敗した場合は RemotePartialSyncError で更新済みリビジョンを通知する', async () => {
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        new Response(null, { status: 200, headers: { ETag: '"etag-json-new"' } }),
+      )
+      .mockResolvedValueOnce(new Response('server error', { status: 500 }))
+
+    const provider = new S3StorageProvider(s3Config, fetchMock)
+    await expect(
+      provider.commitBatch({
+        token: 'sigv4',
+        actions: [
+          {
+            action: 'update',
+            filePath: 'data/ws-guide.json',
+            content: '{"version":2,"notes":[],"tag_configs":[]}',
+            lastCommitId: '"etag-json-old"',
+          },
+          {
+            action: 'delete',
+            filePath: 'images/ws-guide/old.webp',
+          },
+        ],
+      }),
+    ).rejects.toSatisfy(
+      (err: unknown) =>
+        err instanceof RemotePartialSyncError &&
+        err.updatedRevision === '"etag-json-new"' &&
+        err.updatedEtag === '"etag-json-new"',
     )
   })
 })

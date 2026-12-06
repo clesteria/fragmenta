@@ -130,6 +130,7 @@ export function App() {
     handleSaveByosConfig,
     handleLogin,
     handleLogout,
+    invalidateAuthSession,
     switchToLocalMode,
     resolvePublicConfigConflict,
   } = useByosAuth({
@@ -287,6 +288,7 @@ export function App() {
     normalSortBy: isReadOnly ? displayPrefs.readOnlySortBy : sortPrefs.normal,
     bundleChains,
     onWarning: (msg) => showToast(msg, 'warning'),
+    onAuthExpired: invalidateAuthSession,
   })
 
   const [deckModalState, setDeckModalState] = useState<DeckModalState>(null)
@@ -1423,6 +1425,8 @@ export function App() {
         isStorageSettingsOpen={isStorageSettingsOpen}
         byosConfig={byosConfig}
         isAuthenticated={isAuthenticated}
+        hasPendingChanges={hasPendingChanges}
+        onExportBackupZip={handleExportRepositoryZip}
         onSaveByosConfig={handleSaveByosConfig}
         onLogin={handleLogin}
         onLogout={handleLogout}

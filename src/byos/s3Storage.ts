@@ -7,6 +7,7 @@ import {
 import {
   RemoteAuthError,
   RemoteConflictError,
+  RemotePartialSyncError,
   buildRemoteApiError,
   buildRemotePullResult,
   decodeBase64Bytes,
@@ -356,7 +357,19 @@ export class S3StorageProvider implements RemoteStorageProvider {
     }
 
     for (const item of deletes) {
-      await this.deleteObject(item)
+      try {
+        await this.deleteObject(item)
+      } catch (err) {
+        if (err instanceof RemoteAuthError) {
+          throw err
+        }
+        const detail = err instanceof Error ? err.message : String(err)
+        throw new RemotePartialSyncError(
+          `付箋データの保存は完了しましたが、一部の画像同期処理に失敗しました（${detail}）。再試行してください。`,
+          lastEtag,
+          lastEtag,
+        )
+      }
     }
 
     return {

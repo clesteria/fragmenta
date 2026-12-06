@@ -1,11 +1,13 @@
 import { useCallback, useState, type FormEvent } from 'react'
-import { AlertTriangle, Check, Info, KeyRound, X } from 'lucide-react'
+import { AlertTriangle, Check, Download, Info, KeyRound, X } from 'lucide-react'
 import {
   getRedirectUri,
   getStorageProviderMeta,
+  shouldConfirmStorageTargetSwitch,
   validateByosUrl,
   type ByosConfig,
 } from '../../byos'
+import { ActionButton } from '../ui/ActionButton'
 import {
   STORAGE_LOCAL_NOTICES,
   STORAGE_REMOTE_NOTICES,
@@ -23,6 +25,8 @@ type StorageTargetValue = 'local' | ByosConfig['provider']
 interface StorageSettingsModalProps {
   config: ByosConfig
   isAuthenticated: boolean
+  hasPendingChanges?: boolean
+  onExportBackupZip?: () => Promise<void>
   onSaveByosConfig: (nextConfig: ByosConfig) => void
   onLogin: () => void
   onLogout: () => void
@@ -55,6 +59,8 @@ function isByosConfigEqual(a: ByosConfig, b: ByosConfig): boolean {
 export function StorageSettingsModal({
   config,
   isAuthenticated,
+  hasPendingChanges = false,
+  onExportBackupZip,
   onSaveByosConfig,
   onLogin,
   onLogout,
@@ -62,6 +68,13 @@ export function StorageSettingsModal({
 }: StorageSettingsModalProps) {
   const [draftConfig, setDraftConfig] = useState<ByosConfig>(config)
   const [isConfirmingDiscard, setIsConfirmingDiscard] = useState(false)
+  const [pendingSwitchAction, setPendingSwitchAction] = useState<{
+    nextConfig: ByosConfig
+    triggerLogin: boolean
+  } | null>(null)
+  const [isExportingBackup, setIsExportingBackup] = useState(false)
+  const [backupExportDone, setBackupExportDone] = useState(false)
+  const [backupExportError, setBackupExportError] = useState<string | null>(null)
   const [isS3NoticeOpen, setIsS3NoticeOpen] = useState(false)
   const [storageError, setStorageError] = useState<string | null>(null)
 
@@ -97,6 +110,14 @@ export function StorageSettingsModal({
         allowEmpty: true,
         label: '公開閲覧用 URL',
       })
+      if (
+        shouldConfirmStorageTargetSwitch(config, draftConfig, hasPendingChanges)
+      ) {
+        setBackupExportDone(false)
+        setBackupExportError(null)
+        setPendingSwitchAction({ nextConfig: draftConfig, triggerLogin: false })
+        return
+      }
       onSaveByosConfig(draftConfig)
       onClose()
     } catch (err) {
@@ -120,7 +141,7 @@ export function StorageSettingsModal({
   }
 
   const handleSaveGitLabAndLogin = () => {
-    onSaveByosConfig({
+    const nextConfig: ByosConfig = {
       ...config,
       mode: draftConfig.mode,
       provider: draftConfig.provider,
@@ -129,8 +150,45 @@ export function StorageSettingsModal({
       branch: draftConfig.branch,
       filePath: draftConfig.filePath,
       clientId: draftConfig.clientId,
-    })
+    }
+    if (shouldConfirmStorageTargetSwitch(config, nextConfig, hasPendingChanges)) {
+      setBackupExportDone(false)
+      setBackupExportError(null)
+      setPendingSwitchAction({ nextConfig, triggerLogin: true })
+      return
+    }
+    onSaveByosConfig(nextConfig)
     onLogin()
+  }
+
+  const handleExportSwitchBackup = async () => {
+    if (!onExportBackupZip || isExportingBackup) return
+    setIsExportingBackup(true)
+    setBackupExportError(null)
+    try {
+      await onExportBackupZip()
+      setBackupExportDone(true)
+    } catch (err) {
+      setBackupExportError(
+        err instanceof Error
+          ? err.message
+          : 'バックアップ ZIP のエクスポートに失敗しました',
+      )
+    } finally {
+      setIsExportingBackup(false)
+    }
+  }
+
+  const handleConfirmSwitch = () => {
+    if (!pendingSwitchAction) return
+    const { nextConfig, triggerLogin } = pendingSwitchAction
+    setPendingSwitchAction(null)
+    onSaveByosConfig(nextConfig)
+    if (triggerLogin) {
+      onLogin()
+    } else {
+      onClose()
+    }
   }
 
   const selectedTarget: StorageTargetValue =
@@ -247,6 +305,68 @@ export function StorageSettingsModal({
           }}
           onCancel={() => setIsConfirmingDiscard(false)}
         />
+      )}
+
+      {pendingSwitchAction && (
+        <ModalOverlay onClose={() => setPendingSwitchAction(null)}>
+          <DialogShell
+            ariaLabel="保存先切替前のバックアップ確認"
+            size="md"
+            surface="surface"
+            padding
+          >
+            <h3 className="text-sm font-bold text-th-text">
+              保存先を切り替える前にデータを退避できます
+            </h3>
+            <p className="mt-2 text-xs leading-relaxed text-th-text-muted">
+              {hasPendingChanges
+                ? '現在の保存先に未同期の変更が残っています。切り替える前にバックアップ ZIP をエクスポートして手元へ退避できます。'
+                : '別の保存先またはローカル保存へ切り替えます。必要に応じて現在のデータをバックアップ ZIP として退避してから切り替えてください。'}
+            </p>
+
+            {backupExportDone && (
+              <p className="mt-2 rounded-lg bg-th-surface-subtle px-3 py-2 text-xs text-th-text">
+                バックアップ ZIP をエクスポートしました。
+              </p>
+            )}
+            {backupExportError && (
+              <p className="mt-2 rounded-lg bg-th-danger-soft px-3 py-2 text-xs text-th-danger-text">
+                {backupExportError}
+              </p>
+            )}
+
+            <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:justify-end">
+              {onExportBackupZip && (
+                <ActionButton
+                  variant="secondary"
+                  disabled={isExportingBackup}
+                  onClick={() => void handleExportSwitchBackup()}
+                >
+                  <Download className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>
+                    {isExportingBackup
+                      ? 'エクスポート中...'
+                      : 'バックアップ ZIP をエクスポート'}
+                  </span>
+                </ActionButton>
+              )}
+              <ActionButton
+                variant="secondary"
+                disabled={isExportingBackup}
+                onClick={() => setPendingSwitchAction(null)}
+              >
+                キャンセル
+              </ActionButton>
+              <ActionButton
+                variant="primary"
+                disabled={isExportingBackup}
+                onClick={handleConfirmSwitch}
+              >
+                保存先を切り替える
+              </ActionButton>
+            </div>
+          </DialogShell>
+        </ModalOverlay>
       )}
     </ModalOverlay>
   )

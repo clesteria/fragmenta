@@ -120,6 +120,8 @@ export interface AppModalsProps {
   isStorageSettingsOpen: boolean
   byosConfig: ByosConfig
   isAuthenticated: boolean
+  hasPendingChanges?: boolean
+  onExportBackupZip?: () => Promise<void>
   onSaveByosConfig: (config: ByosConfig) => void
   onLogin: () => void
   onLogout: () => void
@@ -211,6 +213,8 @@ export function AppModals({
   isStorageSettingsOpen,
   byosConfig,
   isAuthenticated,
+  hasPendingChanges,
+  onExportBackupZip,
   onSaveByosConfig,
   onLogin,
   onLogout,
@@ -305,6 +309,8 @@ export function AppModals({
         <StorageSettingsModal
           config={byosConfig}
           isAuthenticated={isAuthenticated}
+          hasPendingChanges={hasPendingChanges}
+          onExportBackupZip={onExportBackupZip}
           onSaveByosConfig={onSaveByosConfig}
           onLogin={onLogin}
           onLogout={onLogout}

@@ -20,6 +20,7 @@ import {
 } from '../domain'
 import {
   RemoteConflictError,
+  RemotePartialSyncError,
   type BatchCommitAction,
   type RemoteStorageProvider,
 } from '../byos'
@@ -318,12 +319,14 @@ export class ByosNoteRepository implements NoteRepository {
       tagConfigs: normalizedTagConfigs,
       decks: normalizedDecks,
       syncedImageIds: collectReferencedImageIds(rescued.notes),
+      stagedRemoteImageIds: [],
       revision: pulled.revision,
       baseRevision: pulled.revision,
       hasPendingChanges: false,
       updatedAt: new Date().toISOString(),
     })
 
+    await this.rollbackStagedRemoteImages(previousRecord, rescued.notes, token)
     await this.cleanupOrphanedLocalImages(
       previousRecord?.notes ?? [],
       rescued.notes,
@@ -392,6 +395,7 @@ export class ByosNoteRepository implements NoteRepository {
       tagConfigs,
       decks,
       syncedImageIds: record?.syncedImageIds,
+      stagedRemoteImageIds: record?.stagedRemoteImageIds,
       revision: this.currentRevision,
       baseRevision: baseRev,
       hasPendingChanges: true,
@@ -549,16 +553,28 @@ export class ByosNoteRepository implements NoteRepository {
           : (record.syncedImageIds ?? []),
       )
 
+      const uploadCandidateImageIds: string[] = []
       for (const imageId of localImageIds) {
         if (remoteImageSet.has(imageId)) continue
         const blob = await this.imageStore.get(imageId)
         if (!blob) continue
+        uploadCandidateImageIds.push(imageId)
         const base64 = await blobToBase64(blob)
         actions.push({
           action: 'create',
           filePath: buildImageFilePath(this.workspaceId, imageId),
           content: base64,
           encoding: 'base64',
+        })
+      }
+
+      if (uploadCandidateImageIds.length > 0) {
+        await this.snapshotStore.save(this.snapshotKey, {
+          ...record,
+          stagedRemoteImageIds: deduplicateIds([
+            ...(record.stagedRemoteImageIds ?? []),
+            ...uploadCandidateImageIds,
+          ]),
         })
       }
 
@@ -589,6 +605,7 @@ export class ByosNoteRepository implements NoteRepository {
         tagConfigs: record.tagConfigs ?? [],
         decks: record.decks ?? [],
         syncedImageIds: localImageIds,
+        stagedRemoteImageIds: [],
         revision: pushed.revision,
         baseRevision: pushed.revision,
         hasPendingChanges: false,
@@ -603,6 +620,23 @@ export class ByosNoteRepository implements NoteRepository {
         revision: pushed.revision,
       }
     } catch (error) {
+      if (error instanceof RemotePartialSyncError) {
+        this.currentRevision = error.updatedRevision
+        this.currentEtag = error.updatedEtag
+        this.pendingChanges = true
+        await this.snapshotStore.save(this.snapshotKey, {
+          notes: record.notes,
+          tagConfigs: record.tagConfigs ?? [],
+          decks: record.decks ?? [],
+          syncedImageIds: record.syncedImageIds,
+          stagedRemoteImageIds: [],
+          revision: error.updatedRevision,
+          baseRevision: error.updatedRevision,
+          hasPendingChanges: true,
+          updatedAt: new Date().toISOString(),
+        })
+        throw error
+      }
       if (error instanceof RemoteConflictError) {
         const latest = await this.remoteProvider.pull({ token })
         const latestHydrated = hydrateExportedNotes(latest.notes)
@@ -633,13 +667,48 @@ export class ByosNoteRepository implements NoteRepository {
     await this.snapshotStore.save(this.snapshotKey, {
       notes: exported,
       syncedImageIds: collectReferencedImageIds(exported),
+      stagedRemoteImageIds: [],
       revision: remoteRevision,
       baseRevision: remoteRevision,
       hasPendingChanges: false,
       updatedAt: new Date().toISOString(),
     })
 
+    const token = await this.getToken().catch(() => null)
+    await this.rollbackStagedRemoteImages(previousRecord, exported, token)
     await this.cleanupOrphanedLocalImages(previousRecord?.notes ?? [], exported)
+  }
+
+  /**
+   * 競合・部分失敗時にリモートへ先行アップロードされた未確定画像のうち、
+   * 確定後のリモートデータから参照されていない画像をロールバック削除する（ベストエフォート）。
+   */
+  private async rollbackStagedRemoteImages(
+    previousRecord: Awaited<ReturnType<SnapshotStore['load']>>,
+    nextNotes: ExportedNote[],
+    token: string | null,
+  ): Promise<void> {
+    const stagedIds = previousRecord?.stagedRemoteImageIds ?? []
+    if (stagedIds.length === 0 || !token) return
+
+    const referencedInNext = new Set(collectReferencedImageIds(nextNotes))
+    const rollbackActions: BatchCommitAction[] = stagedIds
+      .filter((id) => !referencedInNext.has(id))
+      .map((id) => ({
+        action: 'delete',
+        filePath: buildImageFilePath(this.workspaceId, id),
+      }))
+    if (rollbackActions.length === 0) return
+
+    try {
+      await this.remoteProvider.commitBatch({
+        token,
+        actions: rollbackActions,
+        commitMessage: 'fragmenta: rollback staged images on conflict/discard',
+      })
+    } catch {
+      // リモートロールバック失敗時はローカル破棄・リモート優先解消を継続する
+    }
   }
 
   /**

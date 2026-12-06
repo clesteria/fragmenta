@@ -8,6 +8,7 @@ import {
   getStorageProviderMeta,
   loadByosConfig,
   saveByosConfig,
+  shouldConfirmStorageTargetSwitch,
   validateByosUrl,
 } from './config'
 import { createRemoteStorageProvider } from './providerFactory'
@@ -319,6 +320,52 @@ describe('byos config & providerFactory', () => {
       canUsePublicSharingTarget(
         { ...buildPublic, projectId: 'other/repo' },
         buildPublic,
+      ),
+    ).toBe(false)
+  })
+
+  it('shouldConfirmStorageTargetSwitch は未同期変更またはリモート切替時にバックアップ確認を要求する', () => {
+    const localCfg = { ...getDefaultByosConfig(), mode: 'local' as const }
+    const gitlabCfg = {
+      ...getDefaultByosConfig(),
+      mode: 'remote' as const,
+      provider: 'gitlab' as const,
+      projectId: 'org/repo-a',
+    }
+    const gitlabOtherCfg = {
+      ...gitlabCfg,
+      projectId: 'org/repo-b',
+    }
+    const s3Cfg = {
+      ...getDefaultByosConfig(),
+      mode: 'remote' as const,
+      provider: 's3' as const,
+      s3Bucket: 'bucket-a',
+    }
+
+    // 未同期変更なし + local -> remote は RemoteMigrationModal に任せるため false
+    expect(shouldConfirmStorageTargetSwitch(localCfg, gitlabCfg, false)).toBe(
+      false,
+    )
+    // 未同期変更あり + local -> remote は確認必要
+    expect(shouldConfirmStorageTargetSwitch(localCfg, gitlabCfg, true)).toBe(
+      true,
+    )
+    // remote -> local は確認必要
+    expect(shouldConfirmStorageTargetSwitch(gitlabCfg, localCfg, false)).toBe(
+      true,
+    )
+    // remote プロバイダ切替 (gitlab -> s3) / 別プロジェクト切替 (repo-a -> repo-b) は確認必要
+    expect(shouldConfirmStorageTargetSwitch(gitlabCfg, s3Cfg, false)).toBe(true)
+    expect(
+      shouldConfirmStorageTargetSwitch(gitlabCfg, gitlabOtherCfg, false),
+    ).toBe(true)
+    // 同一ターゲット内の clientId 等だけの更新は確認不要
+    expect(
+      shouldConfirmStorageTargetSwitch(
+        gitlabCfg,
+        { ...gitlabCfg, clientId: 'new-client' },
+        true,
       ),
     ).toBe(false)
   })

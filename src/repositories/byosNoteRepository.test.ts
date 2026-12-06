@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import type {
-  BatchCommitAction,
-  RemotePullRawResult,
-  RemotePullResult,
-  RemoteStorageProvider,
+import {
+  RemoteAuthError,
+  RemoteConflictError,
+  RemotePartialSyncError,
+  type BatchCommitAction,
+  type RemotePullRawResult,
+  type RemotePullResult,
+  type RemoteStorageProvider,
 } from '../byos'
 import { parseWorkspaceDataJson, type ExportedNote } from '../domain'
 import { InMemoryImageStore } from '../storage/imageStore'
@@ -92,6 +95,11 @@ class MockRemoteStorageProvider implements RemoteStorageProvider {
     )
     if (notesAction?.content) {
       this.notes = parseWorkspaceDataJson(notesAction.content).notes
+    }
+    for (const action of options.actions) {
+      if (action.action === 'delete') {
+        this.binaryFiles.delete(action.filePath)
+      }
     }
     const nextRevNum = this.revision
       ? Number(this.revision.replace('rev-', '')) + 1
@@ -954,5 +962,130 @@ describe('ByosNoteRepository (ローカル蓄積＋まとめ同期)', () => {
     const warnings = repo.consumeRepairWarnings()
     expect(warnings).toHaveLength(2)
     expect(repo.consumeRepairWarnings()).toEqual([])
+  })
+
+  it('JSON 保存後の画像同期部分失敗（RemotePartialSyncError）時は hasPendingChanges を維持して更新リビジョンを保持し再試行で収束する', async () => {
+    const store = new InMemorySnapshotStore()
+    const remote = new MockRemoteStorageProvider([], 'rev-1')
+    const repo = new ByosNoteRepository({
+      snapshotKey: 'partial-sync-test',
+      snapshotStore: store,
+      remoteProvider: remote,
+      getToken: async () => 'token-1',
+    })
+
+    await repo.syncFromRemote(true)
+    await repo.createNote({ content: '部分失敗テスト' })
+
+    const origCommitBatch = remote.commitBatch.bind(remote)
+    let shouldFailPartial = true
+    remote.commitBatch = async (opts) => {
+      if (shouldFailPartial) {
+        shouldFailPartial = false
+        // JSON 自体は保存されて rev-2 になった想定
+        remote.revision = 'rev-2'
+        remote.etag = 'rev-2'
+        throw new RemotePartialSyncError(
+          'JSON 保存後の画像削除に失敗しました',
+          'rev-2',
+          'rev-2',
+        )
+      }
+      return origCommitBatch(opts)
+    }
+
+    await expect(repo.pushPendingChanges()).rejects.toThrow(
+      RemotePartialSyncError,
+    )
+    expect(repo.hasPendingChanges()).toBe(true)
+    expect(repo.getRevision()).toBe('rev-2')
+    const midSnap = await store.load('partial-sync-test')
+    expect(midSnap?.hasPendingChanges).toBe(true)
+    expect(midSnap?.baseRevision).toBe('rev-2')
+
+    // 再試行で競合せずに収束する
+    const retryResult = await repo.pushPendingChanges()
+    expect(retryResult.status).toBe('committed')
+    expect(repo.hasPendingChanges()).toBe(false)
+  })
+
+  it('画像アップロード後に競合が発生した場合、リモート優先時にローカル未同期画像を削除しリモート先行アップロード画像をロールバックする', async () => {
+    const store = new InMemorySnapshotStore()
+    const imageStore = new InMemoryImageStore()
+    const remote = new MockRemoteStorageProvider([], 'rev-1')
+    const repo = new ByosNoteRepository({
+      snapshotKey: 'conflict-image-rollback-test',
+      snapshotStore: store,
+      remoteProvider: remote,
+      getToken: async () => 'token-1',
+      workspaceId: 'ws-img',
+      imageStore,
+    })
+
+    await repo.syncFromRemote(true)
+    await imageStore.save('img-unsynced', new Blob(['local-img']))
+    await repo.createNote({
+      content: 'ローカル画像付きメモ',
+      image_id: 'img-unsynced',
+    })
+
+    // 1回目の push: 画像アップロード後に JSON が 409/412 競合した想定
+    const origCommitBatch = remote.commitBatch.bind(remote)
+    remote.commitBatch = async (opts) => {
+      for (const action of opts.actions) {
+        if (action.encoding === 'base64') {
+          remote.binaryFiles.set(action.filePath, new Blob(['uploaded-img']))
+        }
+      }
+      remote.revision = 'rev-2'
+      remote.etag = 'rev-2'
+      throw new RemoteConflictError()
+    }
+
+    const conflictResult = await repo.pushPendingChanges()
+    expect(conflictResult.status).toBe('conflict')
+    // 競合解消前はローカル画像もリモート先行画像も残っている
+    expect(await imageStore.get('img-unsynced')).not.toBeNull()
+    expect(remote.binaryFiles.has('images/ws-img/img-unsynced.webp')).toBe(true)
+
+    // ロールバック用に通常の commitBatch へ戻す
+    remote.commitBatch = origCommitBatch
+
+    // リモート優先で解消するとローカル未同期画像は破棄され、リモート先行画像もロールバック削除される
+    if (conflictResult.status === 'conflict') {
+      await repo.acceptRemoteSnapshot(
+        conflictResult.remoteNotes,
+        conflictResult.remoteRevision,
+      )
+    }
+    expect(await imageStore.get('img-unsynced')).toBeNull()
+    expect(remote.binaryFiles.has('images/ws-img/img-unsynced.webp')).toBe(false)
+  })
+
+  it('同期時に 401 認証エラー（RemoteAuthError）が発生しても未同期スナップショットと hasPendingChanges を保持する', async () => {
+    const store = new InMemorySnapshotStore()
+    const remote = new MockRemoteStorageProvider([], 'rev-1')
+    const repo = new ByosNoteRepository({
+      snapshotKey: 'auth-error-preserve-test',
+      snapshotStore: store,
+      remoteProvider: remote,
+      getToken: async () => 'expired-token',
+    })
+
+    await repo.syncFromRemote(true)
+    await repo.createNote({ content: '消えてはいけない未同期メモ' })
+    expect(repo.hasPendingChanges()).toBe(true)
+
+    remote.pull = async () => {
+      throw new RemoteAuthError('認証エラー (401)')
+    }
+
+    await expect(repo.pushPendingChanges()).rejects.toThrow(RemoteAuthError)
+    expect(repo.hasPendingChanges()).toBe(true)
+    const snap = await store.load('auth-error-preserve-test')
+    expect(snap?.hasPendingChanges).toBe(true)
+    expect(snap?.notes.some((n) => n.content === '消えてはいけない未同期メモ')).toBe(
+      true,
+    )
   })
 })

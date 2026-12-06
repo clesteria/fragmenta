@@ -14,6 +14,8 @@ export interface SnapshotRecord {
   decks?: Deck[]
   /** 最後にリモート同期した時点でリモートに存在していた image_id 一覧 */
   syncedImageIds?: string[]
+  /** 部分失敗や競合時にリモートへ先行アップロードされた可能性のある未確定画像 ID 一覧 */
+  stagedRemoteImageIds?: string[]
   /** 未同期変更がある場合に、編集開始時点のリモートリビジョンを保持する */
   baseRevision?: string | null
   /** ローカルに未同期の編集・作成・削除があるか */

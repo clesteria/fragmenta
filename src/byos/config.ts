@@ -376,3 +376,20 @@ export function canUsePublicSharingTarget(
   }
   return config.projectId.trim().length > 0
 }
+
+/**
+ * 設定画面で保存先・プロバイダを切り替える際、ZIP バックアップ退避付きの確認ダイアログが必要か判定する。
+ * 未同期変更がある場合、またはリモート保存先から別の保存先・ローカルへ切り替える場合に true を返す。
+ */
+export function shouldConfirmStorageTargetSwitch(
+  prevConfig: ByosConfig,
+  nextConfig: ByosConfig,
+  hasPendingChanges: boolean,
+): boolean {
+  const targetChanged =
+    prevConfig.mode !== nextConfig.mode ||
+    (nextConfig.mode === 'remote' &&
+      getByosSnapshotKey(prevConfig, '') !== getByosSnapshotKey(nextConfig, ''))
+  if (!targetChanged) return false
+  return hasPendingChanges || prevConfig.mode === 'remote'
+}
