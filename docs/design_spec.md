@@ -25,7 +25,7 @@
   - _設計方針_: 個人利用の規模（数百〜数千件）を前提とし、起動時にアクティブワークスペースの付箋・タグをクライアントメモリにキャッシュする。検索・タグドリルダウン・関連抽出はクライアント側の配列演算で行う。
 - **Markdown 描画**: 自前ライト実装（`src/domain/markdown.ts` + `MarkdownRenderer.tsx`。段落・コードブロック・引用・1 段リスト・太字・斜体・取り消し線・インラインコード・リンク／自動リンクに対応し、生 HTML 解釈無効・URL スキームを `http:` / `https:` / `mailto:` / 相対パスのみに制限）
 - **アーカイブ処理**: `jszip`（エクスポート・インポート実行時のみ `import('jszip')` で動的ロード）
-- **テスト**: Vitest
+- **テスト**: Vitest（単体テスト） / Playwright（Blink・WebKit・Gecko の 3 エンジン E2E テスト）
 - **データアクセス抽象化（`src/repositories/`）**:
   - `NoteRepository` インターフェース配下に、ブラウザ完結用の `LocalNoteRepository`（`localStorage`）と、外部ストレージ連携用の `ByosNoteRepository`（`IndexedDB` キャッシュ + リモート同期）を実装し切り替え可能とする。
 - **外部ストレージ連携・認証（`src/byos/`, `src/storage/`）**:
