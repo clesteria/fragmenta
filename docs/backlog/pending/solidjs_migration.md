@@ -10,6 +10,16 @@
 
 なお、`src/domain/`・`src/repositories/`・`src/byos/`・`src/storage/` の純粋 TypeScript 層は UI 非依存のため変更対象外とする。
 
+## Fragmenta の性質との適合性
+
+- **SolidJS の方が向いている性質**:
+  - **高密度なキー操作・フォーカス制御・DOM 密着型の動作**: グローバルショートカット（[useGlobalShortcuts.ts](../../../src/hooks/useGlobalShortcuts.ts)）、論理フォーカス移動（[logicalFocus.ts](../../../src/hooks/logicalFocus.ts)）、モーダル制御・リソース解放（[useNoteImage.ts](../../../src/hooks/useNoteImage.ts)）など、最新状態を参照しながらイベントや寿命を管理する処理が多く、Signal 呼び出し＋`onCleanup` のモデルと相性が良い。
+  - **完全静的 SPA・ローカルファースト**: ランタイム軽量化と初期ロード負荷の低減がアプリ全体のコンセプトと一致する。
+  - **付箋一覧の局所更新**: コンポーネント関数を再実行せず該当 DOM のみを更新できるため、付箋数増加時の再レンダリング抑制コストを下げやすい。
+- **過度な期待を避けるべき点（移行しても変わらない部分）**:
+  - **Masonry レイアウトの計測・再配置コスト**: [MasonryGrid.tsx](../../../src/components/masonry/MasonryGrid.tsx) や [NoteChainFocusModal.tsx](../../../src/components/modal/NoteChainFocusModal.tsx) の DOM 高さ計測・座標計算・FLIP アニメーションの複雑さ自体は、SolidJS へ移行しても残る（`<For>` による DOM 再利用で不要な再生成を抑えやすくなる範囲の改善に留まる）。
+  - **状態境界とチャンク分割の設計**: 状態責務の整理や [AppModals.tsx](../../../src/components/modal/AppModals.tsx) での遅延ロード境界の維持は、ランタイムに関わらず設計上の配慮が必要になる。
+
 ## 検討メモ・課題
 
 - **保留理由**:
