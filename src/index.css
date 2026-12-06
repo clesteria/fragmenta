@@ -465,8 +465,6 @@
     animation-name: focus-overlay-fade-out;
   }
 
-  .animate-focus-from-prev,
-  .animate-focus-from-next,
   .bus-wire-vertical-down,
   .bus-wire-vertical-up,
   .note-cursor-beam {

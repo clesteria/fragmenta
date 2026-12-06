@@ -252,7 +252,7 @@ export function NoteChainFocusModal({
         <div className="mx-auto flex min-h-full w-full max-w-3xl flex-col items-center justify-center">
           <div
             key={note.id}
-            className={`flex w-full flex-col motion-reduce:animate-none ${canvasAnimationClass}`}
+            className={`flex w-full flex-col ${canvasAnimationClass}`}
           >
             {/* 上流：この付箋へ繋がる付箋（垂直バス配線＋縦リスト） */}
             {prevNotes.length > 0 && (
