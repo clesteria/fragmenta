@@ -286,6 +286,7 @@ export function App() {
   const topActionBarRef = useRef<TopActionBarHandle>(null)
   const masonryGridRef = useRef<MasonryGridHandle>(null)
   const bulkActionBarRef = useRef<BulkActionBarHandle>(null)
+  const mainScrollContainerRef = useRef<HTMLDivElement>(null)
 
   const handleImportCompleted = useCallback(() => {
     setModalState(null)
@@ -525,11 +526,36 @@ export function App() {
     return notes.find((n) => n.id === selectedNoteIds[0]) ?? null
   }, [notes, selectedNoteIds])
 
+  const isOverlayOpen =
+    isAnyModalOpen ||
+    isShortcutHelpOpen ||
+    isMobileSidebarOpen ||
+    deckModalState !== null
+
+  const wasOverlayOpenRef = useRef(isOverlayOpen)
+  const hasInitializedMainFocusRef = useRef(false)
+
+  useEffect(() => {
+    const wasOverlayOpen = wasOverlayOpenRef.current
+    wasOverlayOpenRef.current = isOverlayOpen
+
+    const isInitialFocusPending = !hasInitializedMainFocusRef.current
+    if (isInitialFocusPending) {
+      hasInitializedMainFocusRef.current = true
+    }
+
+    if (isOverlayOpen) return
+    if (!isInitialFocusPending && !wasOverlayOpen) return
+
+    const activeEl = document.activeElement
+    if (activeEl && activeEl !== document.body) return
+
+    // リロード直後やモーダル終了後に PageUp/PageDown/Home/End がそのまま効くようメイン領域へフォーカスする
+    mainScrollContainerRef.current?.focus({ preventScroll: true })
+  }, [isOverlayOpen])
+
   const isGridCursorVisible =
-    !isAnyModalOpen &&
-    !isShortcutHelpOpen &&
-    !isMobileSidebarOpen &&
-    deckModalState === null &&
+    !isOverlayOpen &&
     logicalFocus.region === 'main' &&
     logicalFocus.isVisible &&
     logicalFocus.itemId !== null
@@ -958,7 +984,11 @@ export function App() {
           />
         </div>
 
-        <div className="notes-scroll-container flex-1 overflow-y-auto">
+        <div
+          ref={mainScrollContainerRef}
+          tabIndex={-1}
+          className="notes-scroll-container flex-1 overflow-y-auto focus:outline-none"
+        >
           {syncConflict && (
             <SyncConflictBanner
               isSyncing={isSyncing}
