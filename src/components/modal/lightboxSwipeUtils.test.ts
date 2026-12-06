@@ -8,19 +8,20 @@ import {
 
 describe('lightboxSwipeUtils', () => {
   it('移動距離が閾値以上なら速度に関わらず解除判定する', () => {
-    expect(shouldDismissLightboxSwipe(96, 0, 1000)).toBe(true)
-    expect(shouldDismissLightboxSwipe(0, -100, 1000)).toBe(true)
-    expect(shouldDismissLightboxSwipe(-70, 70, 1000)).toBe(true)
+    expect(shouldDismissLightboxSwipe(180, 0, 1000)).toBe(true)
+    expect(shouldDismissLightboxSwipe(0, -190, 1000)).toBe(true)
+    expect(shouldDismissLightboxSwipe(-130, 130, 1000)).toBe(true)
   })
 
   it('移動距離が短くても十分なスワイプ速度があれば解除判定する', () => {
-    expect(shouldDismissLightboxSwipe(0, 40, 50)).toBe(true)
-    expect(shouldDismissLightboxSwipe(-30, 0, 40)).toBe(true)
+    expect(shouldDismissLightboxSwipe(0, 60, 50)).toBe(true)
+    expect(shouldDismissLightboxSwipe(-50, 0, 50)).toBe(true)
   })
 
-  it('移動距離が極端に短い場合や低速・小移動では解除しない', () => {
-    expect(shouldDismissLightboxSwipe(10, 0, 5)).toBe(false)
-    expect(shouldDismissLightboxSwipe(40, 20, 400)).toBe(false)
+  it('移動距離が短い場合や低速ドラッグでは解除しない', () => {
+    expect(shouldDismissLightboxSwipe(20, 0, 5)).toBe(false)
+    expect(shouldDismissLightboxSwipe(96, 0, 1000)).toBe(false)
+    expect(shouldDismissLightboxSwipe(100, 50, 400)).toBe(false)
   })
 
   it('スワイプ距離に応じて背景不透明度が低下し下限 0.15 を下回らない', () => {

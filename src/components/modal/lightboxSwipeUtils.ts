@@ -1,6 +1,7 @@
-export const SWIPE_DISMISS_DISTANCE_PX = 96
-export const SWIPE_DISMISS_MIN_VELOCITY_DISTANCE_PX = 24
-export const SWIPE_DISMISS_VELOCITY_PX_PER_MS = 0.55
+export const SWIPE_DISMISS_DISTANCE_PX = 180
+export const SWIPE_DISMISS_MIN_VELOCITY_DISTANCE_PX = 48
+export const SWIPE_DISMISS_VELOCITY_PX_PER_MS = 0.75
+export const SWIPE_BACKDROP_FADE_DISTANCE_PX = 320
 export const LIGHTBOX_BASE_BACKDROP_OPACITY = 0.8
 
 /**
@@ -28,7 +29,7 @@ export function computeSwipeBackdropOpacity(
   baseOpacity = LIGHTBOX_BASE_BACKDROP_OPACITY,
 ): number {
   const distance = Math.hypot(dx, dy)
-  const ratio = Math.min(1, distance / 260)
+  const ratio = Math.min(1, distance / SWIPE_BACKDROP_FADE_DISTANCE_PX)
   return Math.max(0.15, Number((baseOpacity * (1 - ratio * 0.8)).toFixed(3)))
 }
 
