@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { RemoteAuthError } from '../byos'
+import { RemoteAuthError, RemotePartialSyncError } from '../byos'
 import {
   filterOptionsToDeckConditions,
   movePinnedTagOrder,
@@ -52,6 +52,8 @@ export function useNotes(
     pinnedSortBy?: NoteSortBy
     normalSortBy?: NoteSortBy
     bundleChains?: boolean
+    onWarning?: (message: string) => void
+    onAuthExpired?: () => void
   },
 ) {
   const [notes, setNotes] = useState<Note[]>([])
@@ -63,6 +65,18 @@ export function useNotes(
     useState<NoteRepository | null>(null)
   const activeRepositoryRef = useRef(repository)
   activeRepositoryRef.current = repository
+  const onWarningRef = useRef(sortOptions?.onWarning)
+  onWarningRef.current = sortOptions?.onWarning
+  const onAuthExpiredRef = useRef(sortOptions?.onAuthExpired)
+  onAuthExpiredRef.current = sortOptions?.onAuthExpired
+
+  const flushRepairWarnings = useCallback(() => {
+    const warnings = repository.consumeRepairWarnings?.()
+    if (!warnings || warnings.length === 0) return
+    for (const msg of warnings) {
+      onWarningRef.current?.(msg)
+    }
+  }, [repository])
   const [isSyncing, setIsSyncing] = useState(false)
   const [hasPendingChanges, setHasPendingChanges] = useState(false)
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null)
@@ -199,6 +213,7 @@ export function useNotes(
         setHasPendingChanges(false)
       }
       setError(null)
+      flushRepairWarnings()
     } catch (e) {
       if (activeRepositoryRef.current !== repository) return
       setError(
@@ -209,7 +224,7 @@ export function useNotes(
         setIsLoading(false)
       }
     }
-  }, [repository])
+  }, [repository, flushRepairWarnings])
 
   const undoDelete = useCallback(async () => {
     if (!deleteUndo) return
@@ -247,7 +262,11 @@ export function useNotes(
           setLastSyncedAt(new Date().toISOString())
         }
         setError(null)
+        flushRepairWarnings()
       } catch (e) {
+        if (e instanceof RemoteAuthError) {
+          onAuthExpiredRef.current?.()
+        }
         if (!options?.silent || e instanceof RemoteAuthError) {
           setError(
             e instanceof Error ? e.message : 'リモート同期に失敗しました',
@@ -257,7 +276,7 @@ export function useNotes(
         setIsSyncing(false)
       }
     },
-    [repository],
+    [repository, flushRepairWarnings],
   )
 
   const checkRemoteUpdate = useCallback(async (): Promise<boolean> => {
@@ -266,6 +285,7 @@ export function useNotes(
       return await repository.checkRemoteUpdate()
     } catch (e) {
       if (e instanceof RemoteAuthError) {
+        onAuthExpiredRef.current?.()
         setError(e.message)
       }
       return false
@@ -289,6 +309,7 @@ export function useNotes(
       setHasPendingChanges(result.hasPendingChanges)
       setLastSyncedAt(new Date().toISOString())
       setError(null)
+      flushRepairWarnings()
     } catch (e) {
       setError(
         e instanceof Error
@@ -298,7 +319,7 @@ export function useNotes(
     } finally {
       setIsSyncing(false)
     }
-  }, [repository])
+  }, [repository, flushRepairWarnings])
 
   useEffect(() => {
     let cancelled = false
@@ -492,6 +513,13 @@ export function useNotes(
         }
         return result
       } catch (e) {
+        if (e instanceof RemoteAuthError) {
+          onAuthExpiredRef.current?.()
+        }
+        if (e instanceof RemotePartialSyncError) {
+          setRevision(e.updatedRevision)
+          setHasPendingChanges(true)
+        }
         const message =
           e instanceof Error ? e.message : 'リモートへの同期に失敗しました'
         setError(message)

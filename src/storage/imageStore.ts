@@ -21,6 +21,7 @@ export interface ImageStore {
   get(imageId: string): Promise<Blob | null>
   save(imageId: string, blob: Blob): Promise<void>
   delete(imageId: string): Promise<void>
+  listIds?(): Promise<string[]>
   evictLru?(options?: ImageCacheEvictionOptions): Promise<string[]>
 }
 
@@ -166,6 +167,24 @@ export class IndexedDbImageStore implements ImageStore {
     }
   }
 
+  async listIds(): Promise<string[]> {
+    const db = await openImageDatabase()
+    try {
+      return await new Promise<string[]>((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, 'readonly')
+        const store = tx.objectStore(STORE_NAME)
+        const req = store.getAllKeys()
+        req.onsuccess = () => {
+          const keys = (req.result as unknown[] | undefined) ?? []
+          resolve(keys.filter((k): k is string => typeof k === 'string'))
+        }
+        req.onerror = () => reject(req.error)
+      })
+    } finally {
+      db.close()
+    }
+  }
+
   async evictLru(options: ImageCacheEvictionOptions = {}): Promise<string[]> {
     const {
       maxBytes = DEFAULT_IMAGE_CACHE_MAX_BYTES,
@@ -231,6 +250,10 @@ export class InMemoryImageStore implements ImageStore {
 
   async delete(imageId: string): Promise<void> {
     this.store.delete(imageId)
+  }
+
+  async listIds(): Promise<string[]> {
+    return Array.from(this.store.keys())
   }
 
   async evictLru(options: ImageCacheEvictionOptions = {}): Promise<string[]> {

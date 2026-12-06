@@ -361,16 +361,20 @@ export function useByosAuth({
       })
   }, [onRequireSettings])
 
-  const handleLogout = useCallback(() => {
+  const invalidateAuthSession = useCallback(() => {
     tokenResolverRef.current.invalidate()
     authClient.clearSession()
+    authTokenRef.current = null
+    setAuthToken(null)
+  }, [authClient])
+
+  const handleLogout = useCallback(() => {
+    invalidateAuthSession()
     if (byosConfig.provider === 's3') {
       setByosConfig(loadByosConfig())
     }
-    authTokenRef.current = null
-    setAuthToken(null)
     onSessionChanged?.()
-  }, [authClient, byosConfig.provider, onSessionChanged])
+  }, [invalidateAuthSession, byosConfig.provider, onSessionChanged])
 
   const switchToLocalMode = useCallback(() => {
     tokenResolverRef.current.invalidate()
@@ -410,6 +414,7 @@ export function useByosAuth({
     handleSaveByosConfig,
     handleLogin,
     handleLogout,
+    invalidateAuthSession,
     switchToLocalMode,
     resolvePublicConfigConflict,
   }

@@ -90,3 +90,15 @@ export {
   type ImportedData,
   type ImportedWorkspaceBundle,
 } from './importData'
+export {
+  VALID_NOTE_COLORS,
+  isValidIsoDateString,
+  normalizeNoteColor,
+  normalizeNoteTagNames,
+  rescueStoredNotes,
+  resolveRescuedNoteDates,
+  sanitizeNoteGraphLinks,
+  validateAndNormalizeImportedNotes,
+  type RawNoteRecordLike,
+  type RescueNotesResult,
+} from './noteIntegrity'

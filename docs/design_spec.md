@@ -82,6 +82,11 @@
 - 未同期変更を破棄してリモート最新へ巻き戻す `discardPendingChanges`、および変更破棄・競合解決時のローカル未同期画像クリーンアップを備える。
 - `workspaces.json` 側の作成・更新・削除時に競合が起きた場合も、`WorkspaceModal` 上でリロード破棄または上書きを選択できる。
 - 未同期変更なし・オンライン・モーダル非表示時は、`If-None-Match` を用いた 30 秒間隔の軽量ポーリングでリモート更新を検知・反映する。未同期変更がある間はローカル状態を変更しない読み取り専用チェックのみを行い、リモート更新を検知した場合は警告通知（Toast＋通知ベル）で知らせる（同一警告の重複や毎回の再ダウンロードは抑止し、保存・破棄で解消）。
+- **部分失敗・競合解消・認証失効・保存先切替時の状態整合**:
+  - S3 等の非原子ストレージで画像 PUT 成功後に JSON PUT が失敗／競合した場合、再試行経路ではアップロード済み画像をロールバック削除せず冪等再送で収束させ、競合解消待ちの間は画像を保持する。「リモート優先」または「破棄」確定時はローカル未同期画像を削除し、先行アップロードされた未確定画像（`stagedRemoteImageIds`）があればリモートからもロールバック削除する。
+  - JSON PUT 成功後に不要画像削除等の後続処理が失敗した場合は `RemotePartialSyncError` で更新済みリビジョン（`baseRevision`）を反映しつつ `hasPendingChanges = true` を維持し、警告通知の上で再試行可能とする。
+  - 401 認証失効（`RemoteAuthError`）および PKCE 失敗時はローカルスナップショット・`hasPendingChanges`・既存設定を一切消去せず保持し、再認証を促す状態へ遷移する。
+  - 設定画面（`StorageSettingsModal`）で未同期変更を保持したまま保存先を切り替える場合、またはリモート保存先から別保存先・ローカルへ切り替える場合（`shouldConfirmStorageTargetSwitch`）は、バックアップ ZIP エクスポート退避付きの確認ダイアログを経由させる。
 
 ---
 
@@ -125,6 +130,17 @@ UI コンポーネントから独立した純粋関数群として実装し、�
 - **単一ワークスペース JSON**: `buildWorkspaceJsonExport` により `workspace`, `notes`, `tag_configs`, Base64 Data URI 埋め込み `images` を出力する。
 - **リポジトリ構成 ZIP**: `createRepositoryZipBlob` により `workspaces.json`・`data/<id>.json`・バイナリ WebP 画像を `JSZip` でアーカイブ化する。
 - **インポート**: `parseImportedWorkspaceJson` / `parseImportedRepositoryZip` により検証・復元する。ZIP は圧縮後 100 MB・展開後総量 500 MB・10,000 エントリを上限とし、ワークスペース ID・`syncFilePath`・`imageId` の不正や許可外画像 MIME（SVG 等）を検出した場合は Fail-Close でエラー中断する。「ローカル保存へインポート」（外部連携中であればローカルへ切り替え）に加え、認証済み外部連携時は「外部ストレージへ直接インポート（ローカルキャッシュへステージングし手動同期で反映）」を選択できる。
+
+### データモデルの不変条件・孤立データ回収（`noteIntegrity.ts`, `protectedImages.ts`）
+
+- **不変条件と正規化（インポート時 vs 既存データ読込時）**:
+  - 不正な付箋背景色（`color`）は既定色 `'default'` へフォールバックし、存在しない付箋 ID を指す `next_note_ids` や不正なタグ要素は自動削除する。
+  - 自己参照・循環参照および不正な日付文字列（`created_at` / `updated_at`）について、インポート時（`validateAndNormalizeImportedNotes`）はバリデーションエラーとして拒否し、既存ストレージ（IndexedDB / `localStorage`）読込時（`rescueStoredNotes`）は起動不能を防ぐため自己参照・循環参照の除去および日付フォールバック（片方が有効なら引き継ぎ、両方不正な場合のみ現在時刻）で自動救済した上で警告トーストを通知する。
+- **孤立画像 Blob の保護と回収**:
+  - 付箋削除・画像解除・ワークスペース削除時には、`getProtectedImageIds` により他ワークスペースや未同期 BYOS スナップショットで参照されていないことを確認した上でローカル画像 Blob を即座に削除する。
+  - 起動時およびインポート完了時には `collectOrphanedImages` を実行し、保護対象外の孤立画像 Blob をガベージコレクションする。
+- **ワークスペース削除時の付随データ掃除**:
+  - ワークスペース削除時には、紐づくスナップショット・画像参照に加えて `localStorage` 上の付箋・タグ・タグ設定・デッキ（`decksKey`）およびスコープ別ソート設定（`fragmenta_sort_prefs_*`）を即座に削除する。
 
 ---
 
@@ -229,7 +245,7 @@ src/
 │   ├── layout/      # サイドバー, ワークスペース選択, 上部アクションバー, パンくずバー, 一括操作バー, タグ整理バー, Undo/通知トースト
 │   ├── masonry/     # メイソンリーグリッド, 付箋カード
 │   └── modal/       # 作成・編集, 連結フォーカス, 保存先・外部連携, アプリ情報, 免責, インポート確認, ワークスペース管理/編集, デッキ作成/編集, カスタム並び替え, ショートカット一覧, ライトボックス, 確認ダイアログ
-├── domain/          # 純粋関数群（ファセット, デッキ, DAGチェーン, 関連抽出, 文字数, 画像, Markdown URL検証, エクスポート/インポート）
+├── domain/          # 純粋関数群（ファセット, デッキ, DAGチェーン, 関連抽出, 文字数, 画像, Markdown URL検証, エクスポート/インポート, データ整合・正規化）
 ├── hooks/           # 状態管理・ショートカット・同期フック (useNotes, useNoteFilters, useWorkspaces, useByosAuth, useTheme, useNoteImage, useNotifications, useGlobalShortcuts, useModalSubmitShortcut, logicalFocus)
 ├── repositories/    # 永続化抽象化 (NoteRepository, LocalNoteRepository, ByosNoteRepository, sampleData)
 ├── storage/         # IndexedDB / インメモリ ストア (snapshotStore, imageStore)

@@ -77,6 +77,17 @@ export function saveSortPrefs(scopeKey: string, prefs: SortPrefs): void {
 }
 
 /**
+ * 指定スコープのソート設定を localStorage から削除する。
+ */
+export function removeSortPrefs(scopeKey: string): void {
+  try {
+    localStorage.removeItem(getSortPrefsStorageKey(scopeKey))
+  } catch {
+    // ストレージ削除不可時は無視する
+  }
+}
+
+/**
  * チェーン連結表示設定を localStorage から読み込む。既定値は true。
  */
 export function loadBundleChainsPref(): boolean {

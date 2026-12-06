@@ -19,7 +19,9 @@ import {
 import {
   SAMPLE_WORKSPACES,
   getLocalWorkspaceStorageKeys,
+  getProtectedImageIds,
 } from '../repositories'
+import { removeSortPrefs, resolveSortScopeKey } from './useViewPreferences'
 import { IndexedDbImageStore, type ImageStore } from '../storage/imageStore'
 import type { SnapshotStore } from '../storage/snapshotStore'
 import type {
@@ -458,6 +460,7 @@ export function useWorkspaces({
           const oldNotes = localStorage.getItem(oldKeys.notesKey)
           const oldTags = localStorage.getItem(oldKeys.tagsKey)
           const oldTagConfigs = localStorage.getItem(oldKeys.tagConfigsKey)
+          const oldDecks = localStorage.getItem(oldKeys.decksKey)
           if (oldNotes !== null) {
             localStorage.setItem(newKeys.notesKey, oldNotes)
           }
@@ -467,9 +470,14 @@ export function useWorkspaces({
           if (oldTagConfigs !== null) {
             localStorage.setItem(newKeys.tagConfigsKey, oldTagConfigs)
           }
+          if (oldDecks !== null) {
+            localStorage.setItem(newKeys.decksKey, oldDecks)
+          }
           localStorage.removeItem(oldKeys.notesKey)
           localStorage.removeItem(oldKeys.tagsKey)
           localStorage.removeItem(oldKeys.tagConfigsKey)
+          localStorage.removeItem(oldKeys.decksKey)
+          removeSortPrefs(resolveSortScopeKey('local', { id: oldId, syncFilePath: oldId }))
         }
         writeLocalWorkspaces(nextList)
         setWorkspaces(nextList)
@@ -572,6 +580,7 @@ export function useWorkspaces({
 
       if (mode === 'local') {
         const keys = getLocalWorkspaceStorageKeys(id)
+        const candidateImageIds: string[] = []
         const rawNotes = localStorage.getItem(keys.notesKey)
         if (rawNotes) {
           try {
@@ -581,7 +590,7 @@ export function useWorkspaces({
             if (Array.isArray(parsed)) {
               for (const note of parsed) {
                 if (typeof note?.image_id === 'string' && note.image_id) {
-                  await imageStore.delete(note.image_id)
+                  candidateImageIds.push(note.image_id)
                 }
               }
             }
@@ -592,7 +601,24 @@ export function useWorkspaces({
         localStorage.removeItem(keys.notesKey)
         localStorage.removeItem(keys.tagsKey)
         localStorage.removeItem(keys.tagConfigsKey)
+        localStorage.removeItem(keys.decksKey)
+        removeSortPrefs(resolveSortScopeKey('local', target))
         writeLocalWorkspaces(nextList)
+        if (candidateImageIds.length > 0) {
+          const nextActiveId =
+            activeWorkspaceId === id ? nextList[0].id : activeWorkspaceId
+          const protectedIds = await getProtectedImageIds({
+            workspaces: nextList,
+            activeWorkspaceId: nextActiveId,
+            byosConfig,
+            snapshotStore,
+          })
+          for (const imgId of new Set(candidateImageIds)) {
+            if (!protectedIds.has(imgId)) {
+              await imageStore.delete(imgId)
+            }
+          }
+        }
         setWorkspaces(nextList)
         if (activeWorkspaceId === id) {
           selectWorkspace(nextList[0].id)
@@ -654,12 +680,25 @@ export function useWorkspaces({
         actions,
         commitMessage: `chore: ワークスペース「${target.name}」を削除`,
         onCommitted: async () => {
-          for (const imgId of deletedImageIds) {
-            await imageStore.delete(imgId)
-          }
           await snapshotStore.clear(
             getByosSnapshotKey(byosConfig, target.syncFilePath),
           )
+          removeSortPrefs(resolveSortScopeKey('remote', target))
+          if (deletedImageIds.length > 0) {
+            const nextActiveId =
+              activeWorkspaceId === id ? nextList[0].id : activeWorkspaceId
+            const protectedIds = await getProtectedImageIds({
+              workspaces: nextList,
+              activeWorkspaceId: nextActiveId,
+              byosConfig,
+              snapshotStore,
+            })
+            for (const imgId of deletedImageIds) {
+              if (!protectedIds.has(imgId)) {
+                await imageStore.delete(imgId)
+              }
+            }
+          }
           setWorkspaces(nextList)
           if (activeWorkspaceId === id) {
             selectWorkspace(nextList[0].id)

@@ -212,6 +212,26 @@ export class RemoteAuthError extends Error {
   }
 }
 
+/**
+ * JSON 保存成功後に不要画像削除等の後続処理が部分失敗したことを表すエラー。
+ * 既に更新されたリモートリビジョンを保持し、未同期状態のまま再試行可能にする。
+ */
+export class RemotePartialSyncError extends Error {
+  readonly updatedRevision: string | null
+  readonly updatedEtag: string | null
+
+  constructor(
+    message: string,
+    updatedRevision: string | null,
+    updatedEtag: string | null,
+  ) {
+    super(message)
+    this.name = 'RemotePartialSyncError'
+    this.updatedRevision = updatedRevision
+    this.updatedEtag = updatedEtag
+  }
+}
+
 const MAX_ERROR_DETAIL_LENGTH = 120
 const MAX_ERROR_BODY_SCAN_LENGTH = 16_384
 

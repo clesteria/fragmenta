@@ -78,7 +78,9 @@ export function useNoteRepository({
         getProtectedImageIds: resolveProtectedImageIds,
       })
     }
-    return new LocalNoteRepository(activeWorkspace.id, imageStore)
+    return new LocalNoteRepository(activeWorkspace.id, imageStore, {
+      getProtectedImageIds: resolveProtectedImageIds,
+    })
   }, [
     byosConfig,
     activeWorkspace.id,

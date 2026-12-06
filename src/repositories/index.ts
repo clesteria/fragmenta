@@ -11,7 +11,9 @@ export {
   type TransactionResult,
 } from './byosNoteRepository'
 export {
+  collectOrphanedImages,
   getProtectedImageIds,
+  type CollectOrphanedImagesOptions,
   type GetProtectedImageIdsOptions,
 } from './protectedImages'
 export {

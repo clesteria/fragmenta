@@ -121,4 +121,135 @@ test.describe('データエクスポート・インポート', () => {
 
     await expect(noteCardByText(page, uniqueNote)).toBeVisible()
   })
+
+  test('画像付き付箋を ZIP / JSON エクスポート→削除→再インポートして画像が復元・描画される', async ({
+    page,
+  }, testInfo) => {
+    const TINY_PNG_BUFFER = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+      'base64',
+    )
+
+    await gotoApp(page)
+
+    const noteContent = 'E2E 画像付き往復インポートテスト付箋'
+    await page.getByRole('button', { name: '新規追加' }).click()
+    const createDialog = page.getByRole('dialog', {
+      name: '新しい付箋を作成',
+    })
+    await expect(createDialog).toBeVisible()
+    await createDialog
+      .getByPlaceholder('Markdown で本文を入力（200文字以内）...')
+      .fill(noteContent)
+
+    const [imgChooser] = await Promise.all([
+      page.waitForEvent('filechooser'),
+      createDialog.getByRole('button', { name: /画像を選択/ }).click(),
+    ])
+    await imgChooser.setFiles({
+      name: 'tiny-roundtrip.png',
+      mimeType: 'image/png',
+      buffer: TINY_PNG_BUFFER,
+    })
+    await expect(
+      createDialog.getByRole('img', { name: '添付画像プレビュー' }),
+    ).toBeVisible()
+    await createDialog.getByRole('button', { name: '付箋を作成' }).click()
+    await expect(createDialog).toBeHidden()
+
+    const card = noteCardByText(page, noteContent)
+    await expect(
+      card.getByRole('button', { name: '添付画像を拡大表示' }),
+    ).toBeVisible()
+
+    // 1. ZIP と JSON を両方エクスポート
+    await page.getByRole('button', { name: '表示・操作メニュー' }).click()
+    const [zipDownload] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: 'ZIP', exact: true }).click(),
+    ])
+    const zipPath = testInfo.outputPath(zipDownload.suggestedFilename())
+    await zipDownload.saveAs(zipPath)
+
+    const [jsonDownload] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: 'JSON', exact: true }).click(),
+    ])
+    const jsonPath = testInfo.outputPath(jsonDownload.suggestedFilename())
+    await jsonDownload.saveAs(jsonPath)
+    await page.keyboard.press('Escape')
+
+    // 2. 付箋を削除して画像参照とローカル画像 Blob を消す
+    await card.getByText(noteContent).click()
+    await expect(card).toHaveAttribute('aria-selected', 'true')
+    await page.getByRole('button', { name: '削除', exact: true }).click()
+    await page
+      .getByRole('dialog')
+      .getByRole('button', { name: '削除する' })
+      .click()
+    await expect(noteCardByText(page, noteContent)).toHaveCount(0)
+
+    // 3. ZIP インポートで復元し、リロード後も画像が描画されることを確認
+    await page.getByRole('button', { name: '表示・操作メニュー' }).click()
+    const [zipImportChooser] = await Promise.all([
+      page.waitForEvent('filechooser'),
+      page
+        .getByRole('button', { name: 'ZIP または JSON ファイルをインポート' })
+        .click(),
+    ])
+    await zipImportChooser.setFiles(zipPath)
+    const zipImportDialog = page.getByRole('dialog', {
+      name: 'データをインポートしますか？',
+    })
+    await zipImportDialog.getByRole('button', { name: 'インポートを実行' }).click()
+    await expect(zipImportDialog).toBeHidden()
+
+    await page.reload()
+    const restoredByZip = noteCardByText(page, noteContent)
+    await expect(
+      restoredByZip.getByRole('button', { name: '添付画像を拡大表示' }),
+    ).toBeVisible()
+
+    // 4. 再度削除してから JSON インポートでも画像が復元・ライトボックス描画されることを確認
+    await restoredByZip.getByText(noteContent).click()
+    await page.getByRole('button', { name: '削除', exact: true }).click()
+    await page
+      .getByRole('dialog')
+      .getByRole('button', { name: '削除する' })
+      .click()
+    await expect(noteCardByText(page, noteContent)).toHaveCount(0)
+
+    await page.getByRole('button', { name: '表示・操作メニュー' }).click()
+    const [jsonImportChooser] = await Promise.all([
+      page.waitForEvent('filechooser'),
+      page
+        .getByRole('button', { name: 'ZIP または JSON ファイルをインポート' })
+        .click(),
+    ])
+    await jsonImportChooser.setFiles(jsonPath)
+    const jsonImportDialog = page.getByRole('dialog', {
+      name: 'データをインポートしますか？',
+    })
+    await jsonImportDialog
+      .getByRole('button', { name: 'インポートを実行' })
+      .click()
+    await expect(jsonImportDialog).toBeHidden()
+
+    const restoredByJson = noteCardByText(page, noteContent)
+    const expandBtn = restoredByJson.getByRole('button', {
+      name: '添付画像を拡大表示',
+    })
+    await expect(expandBtn).toBeVisible()
+    await expandBtn.click()
+    const lightboxImg = page.getByRole('img', { name: '添付画像の拡大表示' })
+    await expect(lightboxImg).toBeVisible()
+    await expect
+      .poll(() =>
+        lightboxImg.evaluate(
+          (el) => (el as unknown as { naturalWidth: number }).naturalWidth,
+        ),
+      )
+      .toBeGreaterThan(0)
+    await page.getByRole('button', { name: '拡大表示を閉じる' }).click()
+  })
 })

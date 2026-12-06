@@ -11,6 +11,7 @@ import {
   normalizeTagConfigs,
   relinkNotesOnDelete,
   removeTagConfigs,
+  rescueStoredNotes,
   serializeWorkspaceData,
   toExportedNotes,
   validateNoteContent,
@@ -19,6 +20,7 @@ import {
 } from '../domain'
 import {
   RemoteConflictError,
+  RemotePartialSyncError,
   type BatchCommitAction,
   type RemoteStorageProvider,
 } from '../byos'
@@ -140,10 +142,25 @@ export class ByosNoteRepository implements NoteRepository {
   private pendingChanges = false
   private detectedRemoteEtag: string | null = null
   private hasDetectedRemoteUpdate = false
+  private pendingRepairWarnings: string[] = []
 
   private resetRemoteUpdateDetection(): void {
     this.detectedRemoteEtag = null
     this.hasDetectedRemoteUpdate = false
+  }
+
+  private pushRepairWarnings(warnings: string[]): void {
+    for (const msg of warnings) {
+      if (!this.pendingRepairWarnings.includes(msg)) {
+        this.pendingRepairWarnings.push(msg)
+      }
+    }
+  }
+
+  consumeRepairWarnings(): string[] {
+    const warnings = [...this.pendingRepairWarnings]
+    this.pendingRepairWarnings = []
+    return warnings
   }
 
   constructor(options: ByosNoteRepositoryOptions) {
@@ -177,7 +194,20 @@ export class ByosNoteRepository implements NoteRepository {
     if (!record) return null
     this.currentRevision = record.revision
     this.pendingChanges = Boolean(record.hasPendingChanges)
-    const hydrated = hydrateExportedNotes(record.notes)
+    const rescued = rescueStoredNotes<ExportedNote>(record.notes, {
+      defaultUserId: this.userId,
+      mode: 'exported',
+    })
+    if (rescued.repaired) {
+      await this.snapshotStore.save(this.snapshotKey, {
+        ...record,
+        notes: rescued.notes,
+      })
+    }
+    if (rescued.warnings.length > 0) {
+      this.pushRepairWarnings(rescued.warnings)
+    }
+    const hydrated = hydrateExportedNotes(rescued.notes)
     return {
       notes: hydrated.notes,
       tags: hydrated.tags,
@@ -268,7 +298,14 @@ export class ByosNoteRepository implements NoteRepository {
     }
 
     const previousRecord = await this.snapshotStore.load(this.snapshotKey)
-    const hydrated = hydrateExportedNotes(pulled.notes)
+    const rescued = rescueStoredNotes<ExportedNote>(pulled.notes, {
+      defaultUserId: this.userId,
+      mode: 'exported',
+    })
+    if (rescued.warnings.length > 0) {
+      this.pushRepairWarnings(rescued.warnings)
+    }
+    const hydrated = hydrateExportedNotes(rescued.notes)
     const normalizedTagConfigs = normalizeTagConfigs(pulled.tagConfigs)
     const normalizedDecks = normalizeDecks(pulled.decks ?? [])
     const isRevisionChanged = pulled.revision !== this.currentRevision
@@ -278,19 +315,21 @@ export class ByosNoteRepository implements NoteRepository {
     this.resetRemoteUpdateDetection()
 
     await this.snapshotStore.save(this.snapshotKey, {
-      notes: pulled.notes,
+      notes: rescued.notes,
       tagConfigs: normalizedTagConfigs,
       decks: normalizedDecks,
-      syncedImageIds: collectReferencedImageIds(pulled.notes),
+      syncedImageIds: collectReferencedImageIds(rescued.notes),
+      stagedRemoteImageIds: [],
       revision: pulled.revision,
       baseRevision: pulled.revision,
       hasPendingChanges: false,
       updatedAt: new Date().toISOString(),
     })
 
+    await this.rollbackStagedRemoteImages(previousRecord, rescued.notes, token)
     await this.cleanupOrphanedLocalImages(
       previousRecord?.notes ?? [],
-      pulled.notes,
+      rescued.notes,
     )
 
     return {
@@ -356,6 +395,7 @@ export class ByosNoteRepository implements NoteRepository {
       tagConfigs,
       decks,
       syncedImageIds: record?.syncedImageIds,
+      stagedRemoteImageIds: record?.stagedRemoteImageIds,
       revision: this.currentRevision,
       baseRevision: baseRev,
       hasPendingChanges: true,
@@ -418,19 +458,25 @@ export class ByosNoteRepository implements NoteRepository {
     const nextExported: ExportedNote[] = toExportedNotes(nextNotes)
     const nextHydrated = hydrateExportedNotes(nextExported)
 
-    const prevImageIds = collectReferencedImageIds(currentExported)
-    const nextImageIdSet = new Set(collectReferencedImageIds(nextExported))
-    for (const prevId of prevImageIds) {
-      if (!nextImageIdSet.has(prevId)) {
-        await this.imageStore.delete(prevId)
-      }
-    }
-
     await this.savePendingSnapshot(
       record,
       nextExported,
       record?.tagConfigs ?? [],
     )
+
+    const prevImageIds = collectReferencedImageIds(currentExported)
+    const nextImageIdSet = new Set(collectReferencedImageIds(nextExported))
+    const orphanedIds = prevImageIds.filter((id) => !nextImageIdSet.has(id))
+    if (orphanedIds.length > 0) {
+      const protectedIds = this.getProtectedImageIds
+        ? await this.getProtectedImageIds()
+        : undefined
+      for (const prevId of orphanedIds) {
+        if (!protectedIds?.has(prevId)) {
+          await this.imageStore.delete(prevId)
+        }
+      }
+    }
 
     return {
       status: 'committed',
@@ -507,16 +553,28 @@ export class ByosNoteRepository implements NoteRepository {
           : (record.syncedImageIds ?? []),
       )
 
+      const uploadCandidateImageIds: string[] = []
       for (const imageId of localImageIds) {
         if (remoteImageSet.has(imageId)) continue
         const blob = await this.imageStore.get(imageId)
         if (!blob) continue
+        uploadCandidateImageIds.push(imageId)
         const base64 = await blobToBase64(blob)
         actions.push({
           action: 'create',
           filePath: buildImageFilePath(this.workspaceId, imageId),
           content: base64,
           encoding: 'base64',
+        })
+      }
+
+      if (uploadCandidateImageIds.length > 0) {
+        await this.snapshotStore.save(this.snapshotKey, {
+          ...record,
+          stagedRemoteImageIds: deduplicateIds([
+            ...(record.stagedRemoteImageIds ?? []),
+            ...uploadCandidateImageIds,
+          ]),
         })
       }
 
@@ -547,6 +605,7 @@ export class ByosNoteRepository implements NoteRepository {
         tagConfigs: record.tagConfigs ?? [],
         decks: record.decks ?? [],
         syncedImageIds: localImageIds,
+        stagedRemoteImageIds: [],
         revision: pushed.revision,
         baseRevision: pushed.revision,
         hasPendingChanges: false,
@@ -561,6 +620,23 @@ export class ByosNoteRepository implements NoteRepository {
         revision: pushed.revision,
       }
     } catch (error) {
+      if (error instanceof RemotePartialSyncError) {
+        this.currentRevision = error.updatedRevision
+        this.currentEtag = error.updatedEtag
+        this.pendingChanges = true
+        await this.snapshotStore.save(this.snapshotKey, {
+          notes: record.notes,
+          tagConfigs: record.tagConfigs ?? [],
+          decks: record.decks ?? [],
+          syncedImageIds: record.syncedImageIds,
+          stagedRemoteImageIds: [],
+          revision: error.updatedRevision,
+          baseRevision: error.updatedRevision,
+          hasPendingChanges: true,
+          updatedAt: new Date().toISOString(),
+        })
+        throw error
+      }
       if (error instanceof RemoteConflictError) {
         const latest = await this.remoteProvider.pull({ token })
         const latestHydrated = hydrateExportedNotes(latest.notes)
@@ -591,13 +667,48 @@ export class ByosNoteRepository implements NoteRepository {
     await this.snapshotStore.save(this.snapshotKey, {
       notes: exported,
       syncedImageIds: collectReferencedImageIds(exported),
+      stagedRemoteImageIds: [],
       revision: remoteRevision,
       baseRevision: remoteRevision,
       hasPendingChanges: false,
       updatedAt: new Date().toISOString(),
     })
 
+    const token = await this.getToken().catch(() => null)
+    await this.rollbackStagedRemoteImages(previousRecord, exported, token)
     await this.cleanupOrphanedLocalImages(previousRecord?.notes ?? [], exported)
+  }
+
+  /**
+   * 競合・部分失敗時にリモートへ先行アップロードされた未確定画像のうち、
+   * 確定後のリモートデータから参照されていない画像をロールバック削除する（ベストエフォート）。
+   */
+  private async rollbackStagedRemoteImages(
+    previousRecord: Awaited<ReturnType<SnapshotStore['load']>>,
+    nextNotes: ExportedNote[],
+    token: string | null,
+  ): Promise<void> {
+    const stagedIds = previousRecord?.stagedRemoteImageIds ?? []
+    if (stagedIds.length === 0 || !token) return
+
+    const referencedInNext = new Set(collectReferencedImageIds(nextNotes))
+    const rollbackActions: BatchCommitAction[] = stagedIds
+      .filter((id) => !referencedInNext.has(id))
+      .map((id) => ({
+        action: 'delete',
+        filePath: buildImageFilePath(this.workspaceId, id),
+      }))
+    if (rollbackActions.length === 0) return
+
+    try {
+      await this.remoteProvider.commitBatch({
+        token,
+        actions: rollbackActions,
+        commitMessage: 'fragmenta: rollback staged images on conflict/discard',
+      })
+    } catch {
+      // リモートロールバック失敗時はローカル破棄・リモート優先解消を継続する
+    }
   }
 
   /**
@@ -612,8 +723,14 @@ export class ByosNoteRepository implements NoteRepository {
     if (prevIds.length === 0) return
 
     const nextSet = new Set(collectReferencedImageIds(nextNotes))
-    for (const prevId of prevIds) {
-      if (!nextSet.has(prevId)) {
+    const orphanedIds = prevIds.filter((id) => !nextSet.has(id))
+    if (orphanedIds.length === 0) return
+
+    const protectedIds = this.getProtectedImageIds
+      ? await this.getProtectedImageIds()
+      : undefined
+    for (const prevId of orphanedIds) {
+      if (!protectedIds?.has(prevId)) {
         await this.imageStore.delete(prevId)
       }
     }

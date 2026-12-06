@@ -77,4 +77,7 @@ export interface NoteRepository {
     decks?: Deck[]
     images?: Array<{ id: string; blob: Blob }>
   }): Promise<void>
+
+  /** 既存データ読込時の自動修復で発生した警告メッセージを取り出してクリアする */
+  consumeRepairWarnings?(): string[]
 }
