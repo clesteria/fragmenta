@@ -108,7 +108,7 @@ describe('thirdPartyLicenses', () => {
     expect(text).toContain('Package: react@')
     expect(text).toContain('Package: lucide-react@')
     expect(text).toContain('Package: jszip@')
-    expect(text).toContain('Package: react-markdown@')
+    expect(text).not.toContain('Package: react-markdown@')
     expect(text).not.toContain('Package: vitest@')
     expect(text).not.toContain('Package: typescript@')
   })

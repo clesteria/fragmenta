@@ -174,18 +174,6 @@ export default defineConfig(({ mode }) => {
             if (id.includes('/lucide-react/')) {
               return 'vendor-icons'
             }
-            if (
-              id.includes('react-markdown') ||
-              id.includes('remark') ||
-              id.includes('rehype') ||
-              id.includes('unified') ||
-              id.includes('mdast') ||
-              id.includes('micromark') ||
-              id.includes('hast') ||
-              id.includes('unist')
-            ) {
-              return 'vendor-markdown'
-            }
           },
         },
       },

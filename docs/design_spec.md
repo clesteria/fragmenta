@@ -23,7 +23,7 @@
 - **スタイリング**: Tailwind CSS v4 + Lucide React（アイコン）
 - **状態管理・キャッシュ**: React Hooks（`src/hooks/useNotes.ts`, `useWorkspaces.ts`）
   - _設計方針_: 個人利用の規模（数百〜数千件）を前提とし、起動時にアクティブワークスペースの付箋・タグをクライアントメモリにキャッシュする。検索・タグドリルダウン・関連抽出はクライアント側の配列演算で行う。
-- **Markdown 描画**: `react-markdown` + `remark-gfm`（`MarkdownRenderer.tsx` により生 HTML 解釈を無効化し、URL スキームを `http:` / `https:` / `mailto:` / 相対パスのみに制限して XSS を防止）
+- **Markdown 描画**: 自前ライト実装（`src/domain/markdown.ts` + `MarkdownRenderer.tsx`。段落・コードブロック・引用・1 段リスト・太字・斜体・取り消し線・インラインコード・リンク／自動リンクに対応し、生 HTML 解釈無効・URL スキームを `http:` / `https:` / `mailto:` / 相対パスのみに制限）
 - **アーカイブ処理**: `jszip`（エクスポート・インポート実行時のみ `import('jszip')` で動的ロード）
 - **テスト**: Vitest
 - **データアクセス抽象化（`src/repositories/`）**:
@@ -130,7 +130,7 @@ UI コンポーネントから独立した純粋関数群として実装し、�
 本アプリはバックエンドサーバーを持たない完全静的 SPA（`base: './'`）＋個人用 BYOS（Bring Your Own Storage）構成を前提とし、以下の多層防御を実施している。
 
 - **Markdown・DOM の XSS 防御（`MarkdownRenderer.tsx`, `src/domain/markdown.ts`, `public/theme-init.js`）**:
-  - `react-markdown` + `remark-gfm` により生 HTML の解釈を無効化し、`sanitizeMarkdownUrl` でリンク先 URL スキームを `http:` / `https:` / `mailto:` / 相対パスのみに制限している。`dangerouslySetInnerHTML`、`eval`、`innerHTML`、`document.write` 等の危険な DOM 操作は使用しない。
+  - 軽量 Markdown パーサ（`src/domain/markdown.ts`）および `MarkdownRenderer.tsx` により生 HTML の解釈を無効化し、`sanitizeMarkdownUrl` でリンク先 URL スキームを `http:` / `https:` / `mailto:` / 相対パスのみに制限している。`dangerouslySetInnerHTML`、`eval`、`innerHTML`、`document.write` 等の危険な DOM 操作は使用しない。
   - `public/theme-init.js` では `localStorage` のテーマ設定値（`'system' | 'light' | 'dark'`、未設定・不正値時は `'system'`）およびアクセントカラー設定値（`'red' | 'amber' | 'green' | 'blue' | 'purple' | 'gray'`、未設定・不正値時は `'red'`）のみを参照し、初期描画時の `data-theme` / `data-accent` を同期適用する。
 - **BYOS 通信・認証制御（`src/byos/config.ts`, `src/byos/oauthPkce.ts`, `src/byos/s3SigV4.ts`）**:
   - `validateByosUrl` により `gitlabUrl` / `s3Endpoint` / `s3PublicUrl` のスキームを原則 `https:` のみに強制し（ローカル開発用途の `localhost` / `127.0.0.1` / `[::1]` に限り `http:` を許可）、設定保存・読込・OAuth PKCE リダイレクト直前・各 API リクエスト発行前に検証する。
