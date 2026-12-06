@@ -465,6 +465,16 @@
   }
 }
 
+@keyframes note-cursor-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.1;
+  }
+}
+
 .note-cursor-beam {
   padding: 2px;
   background: conic-gradient(
@@ -514,7 +524,8 @@
   }
 
   .note-cursor-beam {
-    animation: none;
+    background: color-mix(in srgb, var(--th-text-strong) 85%, var(--th-accent));
+    animation: note-cursor-pulse 3.4s ease-in-out infinite;
   }
 }
 
