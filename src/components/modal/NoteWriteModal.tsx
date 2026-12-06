@@ -47,7 +47,7 @@ interface ConflictState {
   pendingAction: PendingAction
 }
 
-interface NoteDetailModalProps {
+interface NoteWriteModalProps {
   /** null の場合は新規作成モード、Note が渡された場合は編集モード */
   note: Note | null
   /** 「次のノートを作成する」から遷移した場合の親ノート */
@@ -90,7 +90,7 @@ interface NoteDetailModalProps {
   ) => Promise<void>
 }
 
-export function NoteDetailModal({
+export function NoteWriteModal({
   note,
   parentNote = null,
   defaultTags = [],
@@ -107,7 +107,7 @@ export function NoteDetailModal({
   onCommitUpdate,
   onCommitDelete,
   onAcceptRemoteConflict,
-}: NoteDetailModalProps) {
+}: NoteWriteModalProps) {
   const isCreateMode = note === null
 
   const initialTags = useMemo(() => {
