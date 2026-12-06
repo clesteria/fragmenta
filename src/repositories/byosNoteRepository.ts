@@ -11,6 +11,7 @@ import {
   normalizeTagConfigs,
   relinkNotesOnDelete,
   removeTagConfigs,
+  rescueStoredNotes,
   serializeWorkspaceData,
   toExportedNotes,
   validateNoteContent,
@@ -140,10 +141,25 @@ export class ByosNoteRepository implements NoteRepository {
   private pendingChanges = false
   private detectedRemoteEtag: string | null = null
   private hasDetectedRemoteUpdate = false
+  private pendingRepairWarnings: string[] = []
 
   private resetRemoteUpdateDetection(): void {
     this.detectedRemoteEtag = null
     this.hasDetectedRemoteUpdate = false
+  }
+
+  private pushRepairWarnings(warnings: string[]): void {
+    for (const msg of warnings) {
+      if (!this.pendingRepairWarnings.includes(msg)) {
+        this.pendingRepairWarnings.push(msg)
+      }
+    }
+  }
+
+  consumeRepairWarnings(): string[] {
+    const warnings = [...this.pendingRepairWarnings]
+    this.pendingRepairWarnings = []
+    return warnings
   }
 
   constructor(options: ByosNoteRepositoryOptions) {
@@ -177,7 +193,20 @@ export class ByosNoteRepository implements NoteRepository {
     if (!record) return null
     this.currentRevision = record.revision
     this.pendingChanges = Boolean(record.hasPendingChanges)
-    const hydrated = hydrateExportedNotes(record.notes)
+    const rescued = rescueStoredNotes<ExportedNote>(record.notes, {
+      defaultUserId: this.userId,
+      mode: 'exported',
+    })
+    if (rescued.repaired) {
+      await this.snapshotStore.save(this.snapshotKey, {
+        ...record,
+        notes: rescued.notes,
+      })
+    }
+    if (rescued.warnings.length > 0) {
+      this.pushRepairWarnings(rescued.warnings)
+    }
+    const hydrated = hydrateExportedNotes(rescued.notes)
     return {
       notes: hydrated.notes,
       tags: hydrated.tags,
@@ -268,7 +297,14 @@ export class ByosNoteRepository implements NoteRepository {
     }
 
     const previousRecord = await this.snapshotStore.load(this.snapshotKey)
-    const hydrated = hydrateExportedNotes(pulled.notes)
+    const rescued = rescueStoredNotes<ExportedNote>(pulled.notes, {
+      defaultUserId: this.userId,
+      mode: 'exported',
+    })
+    if (rescued.warnings.length > 0) {
+      this.pushRepairWarnings(rescued.warnings)
+    }
+    const hydrated = hydrateExportedNotes(rescued.notes)
     const normalizedTagConfigs = normalizeTagConfigs(pulled.tagConfigs)
     const normalizedDecks = normalizeDecks(pulled.decks ?? [])
     const isRevisionChanged = pulled.revision !== this.currentRevision
@@ -278,10 +314,10 @@ export class ByosNoteRepository implements NoteRepository {
     this.resetRemoteUpdateDetection()
 
     await this.snapshotStore.save(this.snapshotKey, {
-      notes: pulled.notes,
+      notes: rescued.notes,
       tagConfigs: normalizedTagConfigs,
       decks: normalizedDecks,
-      syncedImageIds: collectReferencedImageIds(pulled.notes),
+      syncedImageIds: collectReferencedImageIds(rescued.notes),
       revision: pulled.revision,
       baseRevision: pulled.revision,
       hasPendingChanges: false,
@@ -290,7 +326,7 @@ export class ByosNoteRepository implements NoteRepository {
 
     await this.cleanupOrphanedLocalImages(
       previousRecord?.notes ?? [],
-      pulled.notes,
+      rescued.notes,
     )
 
     return {
@@ -418,19 +454,25 @@ export class ByosNoteRepository implements NoteRepository {
     const nextExported: ExportedNote[] = toExportedNotes(nextNotes)
     const nextHydrated = hydrateExportedNotes(nextExported)
 
-    const prevImageIds = collectReferencedImageIds(currentExported)
-    const nextImageIdSet = new Set(collectReferencedImageIds(nextExported))
-    for (const prevId of prevImageIds) {
-      if (!nextImageIdSet.has(prevId)) {
-        await this.imageStore.delete(prevId)
-      }
-    }
-
     await this.savePendingSnapshot(
       record,
       nextExported,
       record?.tagConfigs ?? [],
     )
+
+    const prevImageIds = collectReferencedImageIds(currentExported)
+    const nextImageIdSet = new Set(collectReferencedImageIds(nextExported))
+    const orphanedIds = prevImageIds.filter((id) => !nextImageIdSet.has(id))
+    if (orphanedIds.length > 0) {
+      const protectedIds = this.getProtectedImageIds
+        ? await this.getProtectedImageIds()
+        : undefined
+      for (const prevId of orphanedIds) {
+        if (!protectedIds?.has(prevId)) {
+          await this.imageStore.delete(prevId)
+        }
+      }
+    }
 
     return {
       status: 'committed',
@@ -612,8 +654,14 @@ export class ByosNoteRepository implements NoteRepository {
     if (prevIds.length === 0) return
 
     const nextSet = new Set(collectReferencedImageIds(nextNotes))
-    for (const prevId of prevIds) {
-      if (!nextSet.has(prevId)) {
+    const orphanedIds = prevIds.filter((id) => !nextSet.has(id))
+    if (orphanedIds.length === 0) return
+
+    const protectedIds = this.getProtectedImageIds
+      ? await this.getProtectedImageIds()
+      : undefined
+    for (const prevId of orphanedIds) {
+      if (!protectedIds?.has(prevId)) {
         await this.imageStore.delete(prevId)
       }
     }

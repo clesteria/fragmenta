@@ -1,4 +1,5 @@
 import { getByosSnapshotKey, type ByosConfig } from '../byos'
+import type { ImageStore } from '../storage/imageStore'
 import type { SnapshotStore } from '../storage/snapshotStore'
 import type { WorkspaceMeta } from '../types'
 import { getLocalWorkspaceStorageKeys } from './localNoteRepository'
@@ -78,4 +79,31 @@ export async function getProtectedImageIds({
   }
 
   return protectedIds
+}
+
+export interface CollectOrphanedImagesOptions extends GetProtectedImageIdsOptions {
+  imageStore: ImageStore
+}
+
+/**
+ * ImageStore に保存されている全画像のうち、どの保護対象（ローカル全ワークスペース・BYOS スナップショット）からも
+ * 参照されていない孤立画像 Blob を削除し、削除した画像 ID 一覧を返す。
+ */
+export async function collectOrphanedImages({
+  imageStore,
+  ...protectedOptions
+}: CollectOrphanedImagesOptions): Promise<string[]> {
+  if (!imageStore.listIds) return []
+  const storedIds = await imageStore.listIds()
+  if (storedIds.length === 0) return []
+
+  const protectedIds = await getProtectedImageIds(protectedOptions)
+  const deletedIds: string[] = []
+  for (const id of storedIds) {
+    if (!protectedIds.has(id)) {
+      await imageStore.delete(id)
+      deletedIds.push(id)
+    }
+  }
+  return deletedIds
 }

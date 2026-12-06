@@ -341,4 +341,102 @@ describe('importData domain', () => {
       expect(parsedBroken.workspace.meta.readOnlySortBy).toBeUndefined()
     }
   })
+
+  it('インポート時は不正色のフォールバックと存在しないリンク・タグの除去を行い、自己参照・循環参照・不正日付は拒否する', () => {
+    const repairableJson = JSON.stringify({
+      version: 2,
+      workspace: ws1,
+      notes: [
+        {
+          id: 'n1',
+          user_id: 'u1',
+          content: '補正対象',
+          color: 'invalid-color',
+          is_pinned: false,
+          next_note_ids: ['n2', 'missing-note'],
+          tags: ['有効タグ', '', 123, '有効タグ'],
+          created_at: '2026-12-01T00:00:00Z',
+          updated_at: '2026-12-01T01:00:00Z',
+        },
+        {
+          id: 'n2',
+          user_id: 'u1',
+          content: 'リンク先',
+          color: 'blue',
+          is_pinned: false,
+          next_note_ids: [],
+          tags: [],
+          created_at: '2026-12-01T00:00:00Z',
+          updated_at: '2026-12-01T01:00:00Z',
+        },
+      ],
+      tag_configs: [],
+      images: {},
+    })
+
+    const parsed = parseImportedWorkspaceJson(repairableJson)
+    expect(parsed.kind).toBe('workspace')
+    if (parsed.kind === 'workspace') {
+      expect(parsed.workspace.notes[0].color).toBe('default')
+      expect(parsed.workspace.notes[0].next_note_ids).toEqual(['n2'])
+      expect(parsed.workspace.notes[0].tags.map((t) => t.name)).toEqual([
+        '有効タグ',
+      ])
+    }
+
+    const cyclicJson = JSON.stringify({
+      version: 2,
+      workspace: ws1,
+      notes: [
+        {
+          id: 'n1',
+          user_id: 'u1',
+          content: 'A',
+          color: 'default',
+          is_pinned: false,
+          next_note_ids: ['n2'],
+          tags: [],
+          created_at: '2026-12-01T00:00:00Z',
+          updated_at: '2026-12-01T01:00:00Z',
+        },
+        {
+          id: 'n2',
+          user_id: 'u1',
+          content: 'B',
+          color: 'default',
+          is_pinned: false,
+          next_note_ids: ['n1'],
+          tags: [],
+          created_at: '2026-12-01T00:00:00Z',
+          updated_at: '2026-12-01T01:00:00Z',
+        },
+      ],
+      tag_configs: [],
+      images: {},
+    })
+    expect(() => parseImportedWorkspaceJson(cyclicJson)).toThrow(
+      /自己参照または循環参照/,
+    )
+
+    const badDateJson = JSON.stringify({
+      version: 2,
+      workspace: ws1,
+      notes: [
+        {
+          id: 'n1',
+          user_id: 'u1',
+          content: 'A',
+          color: 'default',
+          is_pinned: false,
+          next_note_ids: [],
+          tags: [],
+          created_at: 'not-a-date',
+          updated_at: '2026-12-01T01:00:00Z',
+        },
+      ],
+      tag_configs: [],
+      images: {},
+    })
+    expect(() => parseImportedWorkspaceJson(badDateJson)).toThrow(/created_at/)
+  })
 })

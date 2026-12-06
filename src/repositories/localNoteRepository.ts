@@ -7,6 +7,7 @@ import {
   normalizeTagConfigs,
   relinkNotesOnDelete,
   removeTagConfigs,
+  rescueStoredNotes,
   validateNoteContent,
   wouldCreateCycle,
 } from '../domain'
@@ -58,18 +59,38 @@ export class LocalNoteRepository implements NoteRepository {
   private readonly decksKey: string
   private readonly workspaceId: string
   private readonly imageStore: ImageStore
+  private readonly getProtectedImageIds?: () => Promise<ReadonlySet<string>>
+  private pendingRepairWarnings: string[] = []
 
   constructor(
     workspaceId = 'ws-guide',
     imageStore: ImageStore = new IndexedDbImageStore(),
+    options?: {
+      getProtectedImageIds?: () => Promise<ReadonlySet<string>>
+    },
   ) {
     this.workspaceId = workspaceId
     this.imageStore = imageStore
+    this.getProtectedImageIds = options?.getProtectedImageIds
     const keys = getLocalWorkspaceStorageKeys(workspaceId)
     this.notesKey = keys.notesKey
     this.tagsKey = keys.tagsKey
     this.tagConfigsKey = keys.tagConfigsKey
     this.decksKey = keys.decksKey
+  }
+
+  private pushRepairWarnings(warnings: string[]): void {
+    for (const msg of warnings) {
+      if (!this.pendingRepairWarnings.includes(msg)) {
+        this.pendingRepairWarnings.push(msg)
+      }
+    }
+  }
+
+  consumeRepairWarnings(): string[] {
+    const warnings = [...this.pendingRepairWarnings]
+    this.pendingRepairWarnings = []
+    return warnings
   }
 
   private async ensureInitialized(): Promise<void> {
@@ -128,7 +149,21 @@ export class LocalNoteRepository implements NoteRepository {
     await this.ensureInitialized()
     const raw = localStorage.getItem(this.tagsKey)
     if (!raw) return []
-    return JSON.parse(raw) as Tag[]
+    try {
+      const parsed: unknown = JSON.parse(raw)
+      if (!Array.isArray(parsed)) return []
+      return parsed.filter(
+        (t): t is Tag =>
+          Boolean(t) &&
+          typeof t === 'object' &&
+          typeof (t as Tag).id === 'string' &&
+          (t as Tag).id.trim().length > 0 &&
+          typeof (t as Tag).name === 'string' &&
+          (t as Tag).name.trim().length > 0,
+      )
+    } catch {
+      return []
+    }
   }
 
   private writeTags(tags: Tag[]): void {
@@ -139,7 +174,33 @@ export class LocalNoteRepository implements NoteRepository {
     await this.ensureInitialized()
     const raw = localStorage.getItem(this.notesKey)
     if (!raw) return []
-    return JSON.parse(raw) as StoredNote[]
+    try {
+      const parsed: unknown = JSON.parse(raw)
+      if (!Array.isArray(parsed)) {
+        this.pushRepairWarnings([
+          '保存されていた付箋データの形式が不正だったため初期化しました',
+        ])
+        this.writeStoredNotes([])
+        return []
+      }
+      const rescued = rescueStoredNotes<StoredNote>(parsed, {
+        defaultUserId: LOCAL_USER_ID,
+        mode: 'localStored',
+      })
+      if (rescued.repaired) {
+        this.writeStoredNotes(rescued.notes)
+      }
+      if (rescued.warnings.length > 0) {
+        this.pushRepairWarnings(rescued.warnings)
+      }
+      return rescued.notes
+    } catch {
+      this.pushRepairWarnings([
+        '保存されていた付箋データの形式が不正だったため初期化しました',
+      ])
+      this.writeStoredNotes([])
+      return []
+    }
   }
 
   private writeStoredNotes(notes: StoredNote[]): void {
@@ -232,8 +293,11 @@ export class LocalNoteRepository implements NoteRepository {
         .map((n) => n.image_id)
         .filter((id): id is string => typeof id === 'string' && id.length > 0),
     )
+    const protectedIds = this.getProtectedImageIds
+      ? await this.getProtectedImageIds()
+      : undefined
     for (const id of candidateIds) {
-      if (id && !referenced.has(id)) {
+      if (id && !referenced.has(id) && !protectedIds?.has(id)) {
         await this.imageStore.delete(id)
       }
     }

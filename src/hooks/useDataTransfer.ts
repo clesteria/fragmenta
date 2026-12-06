@@ -7,6 +7,7 @@ import {
   type ImportedData,
 } from '../domain'
 import {
+  collectOrphanedImages,
   exportRepositoryZipBlob,
   pushImportedDataToRemote,
   restoreImportedDataToLocal,
@@ -150,6 +151,16 @@ export function useDataTransfer({
         onImportCompleted()
         await reloadWorkspaces()
         await reload()
+        await collectOrphanedImages({
+          imageStore,
+          workspaces:
+            data.kind === 'repository'
+              ? data.workspaces.map((w) => w.meta)
+              : workspaces,
+          activeWorkspaceId: nextActiveId,
+          byosConfig,
+          snapshotStore,
+        }).catch(() => undefined)
         return
       }
 
@@ -160,6 +171,21 @@ export function useDataTransfer({
 
       await restoreImportedDataToLocal({ data, imageStore })
       onImportCompleted()
+      const nextWorkspaces =
+        data.kind === 'repository'
+          ? data.workspaces.map((w) => w.meta)
+          : workspaces
+      const nextActiveId =
+        data.kind === 'repository'
+          ? data.workspaces[0].meta.id
+          : data.workspace.meta.id
+      await collectOrphanedImages({
+        imageStore,
+        workspaces: nextWorkspaces,
+        activeWorkspaceId: nextActiveId,
+        byosConfig: wasByos ? { ...byosConfig, mode: 'local' } : byosConfig,
+        snapshotStore,
+      }).catch(() => undefined)
 
       if (!wasByos) {
         await reloadWorkspaces()
@@ -168,6 +194,7 @@ export function useDataTransfer({
     },
     [
       byosConfig,
+      workspaces,
       snapshotStore,
       imageStore,
       getValidToken,

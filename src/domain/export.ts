@@ -9,6 +9,7 @@ import type {
 } from '../types'
 import { normalizeDecks } from './deck'
 import { blobToBase64, buildImageFilePath } from './image'
+import { normalizeNoteColor, normalizeNoteTagNames } from './noteIntegrity'
 import { normalizeTagConfigs } from './tagConfig'
 
 /** JSON エクスポート時の非正規化付箋オブジェクト */
@@ -124,9 +125,8 @@ export function hydrateExportedNotes(exported: ExportedNote[]): {
     const seenNames = new Set<string>()
     const userId = item.user_id || 'byos-user'
 
-    for (const rawName of item.tags ?? []) {
-      const name = rawName.trim()
-      if (!name) continue
+    const normalizedTagNames = normalizeNoteTagNames(item.tags)
+    for (const name of normalizedTagNames) {
       const key = name.toLowerCase()
       if (seenNames.has(key)) continue
       seenNames.add(key)
@@ -143,14 +143,16 @@ export function hydrateExportedNotes(exported: ExportedNote[]): {
       noteTags.push(tag)
     }
 
+    const { color } = normalizeNoteColor(item.color)
+
     return {
       id: item.id,
       user_id: userId,
       next_note_ids: Array.isArray(item.next_note_ids)
         ? [...item.next_note_ids]
         : [],
-      content: item.content ?? '',
-      color: item.color ?? null,
+      content: typeof item.content === 'string' ? item.content : '',
+      color,
       is_pinned: Boolean(item.is_pinned),
       ...(typeof item.sort_order === 'number'
         ? { sort_order: item.sort_order }

@@ -7,6 +7,7 @@ import {
   type WorkspaceJsonExport,
 } from './export'
 import { ALLOWED_IMAGE_MIME_TYPES, buildImageFilePath } from './image'
+import { validateAndNormalizeImportedNotes } from './noteIntegrity'
 import { normalizeTagConfigs } from './tagConfig'
 import { normalizeWorkspaceDisplayPreferences } from './noteDate'
 import { buildWorkspaceFilePath, validateWorkspaceId } from './workspace'
@@ -256,7 +257,11 @@ export function parseImportedWorkspaceJson(rawJson: string): ImportedData {
     validExportedNotes,
     availableImageIds,
   )
-  const hydrated = hydrateExportedNotes(cleanedNotes)
+  const validatedNotes = validateAndNormalizeImportedNotes(
+    cleanedNotes,
+    `ワークスペース「${meta.id}」`,
+  )
+  const hydrated = hydrateExportedNotes(validatedNotes)
   const tagConfigs = Array.isArray(obj.tag_configs)
     ? normalizeTagConfigs(obj.tag_configs)
     : []
@@ -416,7 +421,11 @@ export async function parseImportedRepositoryZip(
     }
 
     const cleanedNotes = stripMissingImageIds(data.notes, availableImageIds)
-    const hydrated = hydrateExportedNotes(cleanedNotes)
+    const validatedNotes = validateAndNormalizeImportedNotes(
+      cleanedNotes,
+      `ワークスペース「${meta.id}」`,
+    )
+    const hydrated = hydrateExportedNotes(validatedNotes)
 
     bundles.push({
       meta,

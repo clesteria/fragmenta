@@ -71,6 +71,7 @@ import {
   type LogicalFocusAction,
   type LogicalFocusState,
 } from './hooks'
+import { collectOrphanedImages } from './repositories'
 import { IndexedDbImageStore } from './storage/imageStore'
 import { IndexedDbSnapshotStore } from './storage/snapshotStore'
 import type { Note, Tag } from './types'
@@ -285,9 +286,32 @@ export function App() {
     pinnedSortBy: isReadOnly ? displayPrefs.readOnlySortBy : sortPrefs.pinned,
     normalSortBy: isReadOnly ? displayPrefs.readOnlySortBy : sortPrefs.normal,
     bundleChains,
+    onWarning: (msg) => showToast(msg, 'warning'),
   })
 
   const [deckModalState, setDeckModalState] = useState<DeckModalState>(null)
+  const hasRunStartupImageGcRef = useRef(false)
+
+  useEffect(() => {
+    if (hasRunStartupImageGcRef.current) return
+    if (isLoadingWorkspaces || !isCurrentRepositoryLoaded) return
+    hasRunStartupImageGcRef.current = true
+    void collectOrphanedImages({
+      imageStore,
+      workspaces,
+      activeWorkspaceId,
+      byosConfig,
+      snapshotStore,
+    }).catch(() => undefined)
+  }, [
+    isLoadingWorkspaces,
+    isCurrentRepositoryLoaded,
+    imageStore,
+    workspaces,
+    activeWorkspaceId,
+    byosConfig,
+    snapshotStore,
+  ])
 
   useEffect(() => {
     const appTitle = import.meta.env.VITE_APP_TITLE || 'fragmenta'

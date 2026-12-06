@@ -4,6 +4,7 @@ import {
   loadBundleChainsPref,
   loadLayoutModePref,
   loadSortPrefs,
+  removeSortPrefs,
   resolveSortScopeKey,
   saveBundleChainsPref,
   saveLayoutModePref,
@@ -179,6 +180,23 @@ describe('useViewPreferences helpers', () => {
 
       saveLayoutModePref('masonry')
       expect(loadLayoutModePref()).toBe('masonry')
+    })
+  })
+
+  describe('removeSortPrefs', () => {
+    it('指定スコープのソート設定を localStorage から削除する', () => {
+      saveSortPrefs('local_ws_del', {
+        pinned: 'custom',
+        normal: 'created_at_asc',
+      })
+      expect(
+        localStorage.getItem('fragmenta_sort_prefs_local_ws_del_v1'),
+      ).not.toBeNull()
+
+      removeSortPrefs('local_ws_del')
+      expect(
+        localStorage.getItem('fragmenta_sort_prefs_local_ws_del_v1'),
+      ).toBeNull()
     })
   })
 })

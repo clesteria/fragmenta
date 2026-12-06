@@ -1,7 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { validateNoteContent } from '../domain'
 import { InMemoryImageStore } from '../storage/imageStore'
-import { LocalNoteRepository } from './localNoteRepository'
+import {
+  LocalNoteRepository,
+  getLocalWorkspaceStorageKeys,
+} from './localNoteRepository'
 import {
   SAMPLE_DEV_NOTES,
   SAMPLE_LOG_NOTES,
@@ -372,5 +375,74 @@ describe('LocalNoteRepository', () => {
       ],
     })
     expect((await repo.getDecks()).map((d) => d.id)).toEqual(['d-restored'])
+  })
+
+  it('localStorage 読込時に不正データ（色・存在しないリンク・循環参照・不正日付）を救済し警告を返す', async () => {
+    const keys = getLocalWorkspaceStorageKeys('ws-rescue')
+    localStorage.setItem(keys.tagsKey, JSON.stringify([]))
+    localStorage.setItem(
+      keys.notesKey,
+      JSON.stringify([
+        {
+          id: 'n1',
+          user_id: 'local-user',
+          content: '循環',
+          color: 'bad-color',
+          is_pinned: false,
+          next_note_ids: ['n1', 'n2', 'ghost'],
+          tagIds: [],
+          created_at: '2026-12-01T00:00:00Z',
+          updated_at: 'invalid',
+        },
+        {
+          id: 'n2',
+          user_id: 'local-user',
+          content: '子',
+          color: 'green',
+          is_pinned: false,
+          next_note_ids: ['n1'],
+          tagIds: [],
+          created_at: 'bad1',
+          updated_at: 'bad2',
+        },
+      ]),
+    )
+
+    const repo = new LocalNoteRepository('ws-rescue', new InMemoryImageStore())
+    const notes = await repo.getAllNotes()
+    expect(notes).toHaveLength(2)
+    expect(notes[0].color).toBe('default')
+    expect(notes[0].next_note_ids).toEqual(['n2'])
+    expect(notes[0].updated_at).toBe('2026-12-01T00:00:00Z')
+    expect(notes[1].next_note_ids).toEqual([])
+    expect(Number.isNaN(Date.parse(notes[1].created_at))).toBe(false)
+
+    const warnings = repo.consumeRepairWarnings()
+    expect(warnings).toHaveLength(2)
+    expect(repo.consumeRepairWarnings()).toEqual([])
+  })
+
+  it('ノート削除時に getProtectedImageIds で保護されている画像は ImageStore から削除しない', async () => {
+    const imageStore = new InMemoryImageStore()
+    await imageStore.save('img-shared', new Blob(['shared']))
+    await imageStore.save('img-local-only', new Blob(['only']))
+
+    const repo = new LocalNoteRepository('ws-protected', imageStore, {
+      getProtectedImageIds: async () => new Set(['img-shared']),
+    })
+    const n1 = await repo.createNote({
+      content: '共有画像',
+      image_id: 'img-shared',
+    })
+    const n2 = await repo.createNote({
+      content: '単独画像',
+      image_id: 'img-local-only',
+    })
+
+    await repo.deleteNote(n1.id)
+    await repo.deleteNote(n2.id)
+
+    expect(await imageStore.get('img-shared')).not.toBeNull()
+    expect(await imageStore.get('img-local-only')).toBeNull()
   })
 })

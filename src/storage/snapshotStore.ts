@@ -60,7 +60,16 @@ export class IndexedDbSnapshotStore implements SnapshotStore {
         const store = tx.objectStore(STORE_NAME)
         const req = store.get(key)
         req.onsuccess = () => {
-          resolve((req.result as SnapshotRecord | undefined) ?? null)
+          const raw = req.result as unknown
+          if (
+            !raw ||
+            typeof raw !== 'object' ||
+            !Array.isArray((raw as SnapshotRecord).notes)
+          ) {
+            resolve(null)
+            return
+          }
+          resolve(raw as SnapshotRecord)
         }
         req.onerror = () =>
           reject(req.error ?? new Error('IndexedDB の読み込みに失敗しました'))

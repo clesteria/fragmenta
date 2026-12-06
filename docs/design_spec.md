@@ -126,6 +126,17 @@ UI コンポーネントから独立した純粋関数群として実装し、�
 - **リポジトリ構成 ZIP**: `createRepositoryZipBlob` により `workspaces.json`・`data/<id>.json`・バイナリ WebP 画像を `JSZip` でアーカイブ化する。
 - **インポート**: `parseImportedWorkspaceJson` / `parseImportedRepositoryZip` により検証・復元する。ZIP は圧縮後 100 MB・展開後総量 500 MB・10,000 エントリを上限とし、ワークスペース ID・`syncFilePath`・`imageId` の不正や許可外画像 MIME（SVG 等）を検出した場合は Fail-Close でエラー中断する。「ローカル保存へインポート」（外部連携中であればローカルへ切り替え）に加え、認証済み外部連携時は「外部ストレージへ直接インポート（ローカルキャッシュへステージングし手動同期で反映）」を選択できる。
 
+### データモデルの不変条件・孤立データ回収（`noteIntegrity.ts`, `protectedImages.ts`）
+
+- **不変条件と正規化（インポート時 vs 既存データ読込時）**:
+  - 不正な付箋背景色（`color`）は既定色 `'default'` へフォールバックし、存在しない付箋 ID を指す `next_note_ids` や不正なタグ要素は自動削除する。
+  - 自己参照・循環参照および不正な日付文字列（`created_at` / `updated_at`）について、インポート時（`validateAndNormalizeImportedNotes`）はバリデーションエラーとして拒否し、既存ストレージ（IndexedDB / `localStorage`）読込時（`rescueStoredNotes`）は起動不能を防ぐため自己参照・循環参照の除去および日付フォールバック（片方が有効なら引き継ぎ、両方不正な場合のみ現在時刻）で自動救済した上で警告トーストを通知する。
+- **孤立画像 Blob の保護と回収**:
+  - 付箋削除・画像解除・ワークスペース削除時には、`getProtectedImageIds` により他ワークスペースや未同期 BYOS スナップショットで参照されていないことを確認した上でローカル画像 Blob を即座に削除する。
+  - 起動時およびインポート完了時には `collectOrphanedImages` を実行し、保護対象外の孤立画像 Blob をガベージコレクションする。
+- **ワークスペース削除時の付随データ掃除**:
+  - ワークスペース削除時には、紐づくスナップショット・画像参照に加えて `localStorage` 上の付箋・タグ・タグ設定・デッキ（`decksKey`）およびスコープ別ソート設定（`fragmenta_sort_prefs_*`）を即座に削除する。
+
 ---
 
 ## セキュリティ対策
@@ -229,7 +240,7 @@ src/
 │   ├── layout/      # サイドバー, ワークスペース選択, 上部アクションバー, パンくずバー, 一括操作バー, タグ整理バー, Undo/通知トースト
 │   ├── masonry/     # メイソンリーグリッド, 付箋カード
 │   └── modal/       # 作成・編集, 連結フォーカス, 保存先・外部連携, アプリ情報, 免責, インポート確認, ワークスペース管理/編集, デッキ作成/編集, カスタム並び替え, ショートカット一覧, ライトボックス, 確認ダイアログ
-├── domain/          # 純粋関数群（ファセット, デッキ, DAGチェーン, 関連抽出, 文字数, 画像, Markdown URL検証, エクスポート/インポート）
+├── domain/          # 純粋関数群（ファセット, デッキ, DAGチェーン, 関連抽出, 文字数, 画像, Markdown URL検証, エクスポート/インポート, データ整合・正規化）
 ├── hooks/           # 状態管理・ショートカット・同期フック (useNotes, useNoteFilters, useWorkspaces, useByosAuth, useTheme, useNoteImage, useNotifications, useGlobalShortcuts, useModalSubmitShortcut, logicalFocus)
 ├── repositories/    # 永続化抽象化 (NoteRepository, LocalNoteRepository, ByosNoteRepository, sampleData)
 ├── storage/         # IndexedDB / インメモリ ストア (snapshotStore, imageStore)

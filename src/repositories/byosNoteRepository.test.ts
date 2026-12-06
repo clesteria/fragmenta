@@ -903,4 +903,56 @@ describe('ByosNoteRepository (ローカル蓄積＋まとめ同期)', () => {
     expect(await repo.checkRemoteUpdate()).toBe(false)
     expect(remote.lastIfNoneMatch).toBe('rev-2')
   })
+
+  it('スナップショット読込時に不正データ（色・存在しないリンク・循環参照・不正日付）を救済し警告を返す', async () => {
+    const store = new InMemorySnapshotStore()
+    const remote = new MockRemoteStorageProvider()
+    await store.save('rescue-snapshot-test', {
+      notes: [
+        {
+          id: 'n1',
+          user_id: 'byos-user',
+          content: '循環と不正日付',
+          color: 'unknown-color' as never,
+          is_pinned: false,
+          next_note_ids: ['n1', 'n2', 'missing-id'],
+          tags: ['有効', '', '有効'],
+          created_at: '2026-12-01T00:00:00Z',
+          updated_at: 'broken-date',
+        },
+        {
+          id: 'n2',
+          user_id: 'byos-user',
+          content: '子',
+          color: 'blue',
+          is_pinned: false,
+          next_note_ids: ['n1'],
+          tags: [],
+          created_at: 'broken-1',
+          updated_at: 'broken-2',
+        },
+      ],
+      revision: 'rev-1',
+      updatedAt: '2026-12-01T00:00:00Z',
+    })
+
+    const repo = new ByosNoteRepository({
+      snapshotKey: 'rescue-snapshot-test',
+      snapshotStore: store,
+      remoteProvider: remote,
+      getToken: async () => 'token-1',
+    })
+
+    const notes = await repo.getAllNotes()
+    expect(notes).toHaveLength(2)
+    expect(notes[0].color).toBe('default')
+    expect(notes[0].next_note_ids).toEqual(['n2'])
+    expect(notes[0].updated_at).toBe('2026-12-01T00:00:00Z')
+    expect(notes[1].next_note_ids).toEqual([])
+    expect(Number.isNaN(Date.parse(notes[1].created_at))).toBe(false)
+
+    const warnings = repo.consumeRepairWarnings()
+    expect(warnings).toHaveLength(2)
+    expect(repo.consumeRepairWarnings()).toEqual([])
+  })
 })
