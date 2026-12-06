@@ -13,4 +13,4 @@
   - タッチ端末には `Cmd` / `Ctrl` キーが存在せず、Phase 22 Task 03 で長押し操作も廃止しているため、`Cmd / Ctrl + クリック` 選択へ切り替えるとタッチ端末で複数選択が困難になる。
   - 精密ポインタ環境のみ分岐する案（案 A）では、2-in-1 PC や PC・スマホ併用ユーザー（BYOS 等）において操作のメンタルモデルが端末間で割れる。
 - **今後の拡張バックログとの整合性**:
-  - 今後の [grid_cursor_home_end_navigation.md](../grid_cursor_home_end_navigation.md) や [focus_navigation_and_gamepad_support.md](../focus_navigation_and_gamepad_support.md) 等も現行の論理カーソル＋選択モデルを前提として設計されており、クリック／タップ＝選択・フォーカス／編集は `Enter`・`e`・FAB という一貫した操作体系を維持する方が妥当と判断した。
+  - 今後の [grid_cursor_home_end_navigation.md](../grid_cursor_home_end_navigation.md) や [region_focus_controls.md](../region_focus_controls.md)・[cross_region_focus_and_gamepad_integration.md](../cross_region_focus_and_gamepad_integration.md) 等も現行の論理カーソル＋選択モデルを前提として設計されており、クリック／タップ＝選択・フォーカス／編集は `Enter`・`e`・FAB という一貫した操作体系を維持する方が妥当と判断した。
