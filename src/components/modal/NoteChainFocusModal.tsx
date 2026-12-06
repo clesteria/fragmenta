@@ -143,13 +143,23 @@ export function NoteChainFocusModal({
       ? formatNoteDate(target.created_at, effectiveNoteDateFormat)
       : ''
     const isPrev = direction === 'prev'
+    const isFirst = index === 0
+    const isLast = index === total - 1
     const trunkClass = isPrev
-      ? index === 0
-        ? 'top-1/2 bottom-0'
-        : 'inset-y-0'
-      : index === total - 1
-        ? 'top-0 h-1/2'
-        : 'inset-y-0'
+      ? isFirst && isLast
+        ? 'top-1/2 -bottom-3'
+        : isFirst
+          ? 'top-1/2 bottom-0'
+          : isLast
+            ? 'top-0 -bottom-3'
+            : 'inset-y-0'
+      : isFirst && isLast
+        ? '-top-5 bottom-1/2'
+        : isFirst
+          ? '-top-5 bottom-0'
+          : isLast
+            ? 'top-0 bottom-1/2'
+            : 'inset-y-0'
 
     return (
       <div
@@ -164,12 +174,22 @@ export function NoteChainFocusModal({
         {/* 分岐接続点と横枝 */}
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute top-1/2 left-[13px] h-2 w-2 -translate-y-1/2 rounded-full bg-[var(--th-accent)]"
+          className="pointer-events-none absolute top-1/2 left-[14px] h-1.5 w-1.5 -translate-y-1/2 rounded-full bg-[var(--th-accent)]"
         />
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute top-1/2 left-4 h-0.5 w-5 -translate-y-1/2 bg-[var(--th-accent)]/75 sm:w-6"
+          className={`pointer-events-none absolute top-1/2 left-4 h-0.5 -translate-y-1/2 ${
+            isPrev
+              ? 'bus-wire-horizontal-left w-5 sm:w-6'
+              : 'bus-wire-horizontal-right w-3.5 sm:w-4.5'
+          }`}
         />
+        {!isPrev && (
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute top-1/2 left-[28px] z-20 h-0 w-0 -translate-y-1/2 border-y-[5px] border-l-[8px] border-y-transparent border-l-[var(--th-accent)] sm:left-[32px]"
+          />
+        )}
 
         <button
           type="button"
@@ -221,7 +241,7 @@ export function NoteChainFocusModal({
     <ModalOverlay
       variant="scrollable"
       ariaLabel="付箋の連結フォーカスビュー"
-      className="animate-focus-overlay !overflow-hidden !p-0 motion-reduce:animate-none"
+      className="animate-focus-overlay !overflow-hidden !bg-black/75 !p-0 !backdrop-blur-sm"
       onClose={onClose}
     >
       {/* 上位レイヤー：右上閉じるボタン */}
@@ -252,21 +272,21 @@ export function NoteChainFocusModal({
         <div className="mx-auto flex min-h-full w-full max-w-3xl flex-col items-center justify-center">
           <div
             key={note.id}
-            className={`flex w-full flex-col motion-reduce:animate-none ${canvasAnimationClass}`}
+            className={`flex w-full flex-col ${canvasAnimationClass}`}
           >
             {/* 上流：この付箋へ繋がる付箋（垂直バス配線＋縦リスト） */}
             {prevNotes.length > 0 && (
-              <div className="w-full">
+              <div className="relative w-full pb-5">
                 <div className="flex flex-col">
                   {prevNotes.map((prev, idx) =>
                     renderLinkedRow(prev, 'prev', idx, prevNotes.length),
                   )}
                 </div>
-                {/* 上流主幹からメイン付箋上端（同一 X 座標）への接続 */}
-                <div className="relative h-5 w-full" aria-hidden="true">
-                  <span className="bus-wire-vertical-down pointer-events-none absolute inset-y-0 left-4 w-0.5" />
-                  <span className="pointer-events-none absolute bottom-0 left-[17px] z-30 h-2.5 w-2.5 -translate-x-1/2 translate-y-1/2 rounded-full bg-[var(--th-accent)]" />
-                </div>
+                {/* 上流主幹からメイン付箋上端（同一 X 座標）への矢印終点 */}
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute bottom-0 left-[17px] z-30 h-0 w-0 -translate-x-1/2 border-x-[6px] border-t-[9px] border-x-transparent border-t-[var(--th-accent)]"
+                />
               </div>
             )}
 
@@ -299,12 +319,12 @@ export function NoteChainFocusModal({
 
             {/* 下流：この付箋から繋がる付箋（垂直バス配線＋縦リスト） */}
             {nextNotes.length > 0 && (
-              <div className="w-full">
-                {/* メイン付箋下端から下流主幹（同一 X 座標）への接続 */}
-                <div className="relative h-5 w-full" aria-hidden="true">
-                  <span className="pointer-events-none absolute top-0 left-[17px] z-30 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[var(--th-accent)]" />
-                  <span className="bus-wire-vertical-down pointer-events-none absolute inset-y-0 left-4 w-0.5" />
-                </div>
+              <div className="relative w-full pt-5">
+                {/* メイン付箋下端から下流主幹（同一 X 座標）への接続起点 */}
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute top-0 left-[17px] z-30 h-1.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[var(--th-accent)]"
+                />
                 <div className="flex flex-col">
                   {nextNotes.map((next, idx) =>
                     renderLinkedRow(next, 'next', idx, nextNotes.length),
@@ -362,7 +382,7 @@ export function NoteChainFocusModal({
               e.stopPropagation()
               handleCloseRelated()
             }}
-            className={`fixed inset-0 z-40 flex items-end justify-center overscroll-contain bg-black/45 px-1.5 backdrop-blur-[1px] motion-reduce:animate-none sm:px-6 ${
+            className={`fixed inset-0 z-40 flex items-end justify-center overscroll-contain bg-black/45 px-1.5 backdrop-blur-[1px] sm:px-6 ${
               isExiting
                 ? 'animate-focus-overlay-out pointer-events-none'
                 : 'animate-focus-overlay'
@@ -370,7 +390,7 @@ export function NoteChainFocusModal({
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className={`flex max-h-[90dvh] w-full max-w-3xl flex-col rounded-t-2xl border-x border-t border-[var(--th-border)] bg-[var(--th-bg)] px-3 pt-2 pb-6 shadow-2xl motion-reduce:animate-none sm:max-h-[75vh] sm:px-5 ${
+              className={`flex max-h-[90dvh] w-full max-w-3xl flex-col rounded-t-2xl border-x border-t border-[var(--th-border)] bg-[var(--th-bg)] px-3 pt-2 pb-6 shadow-2xl sm:max-h-[75vh] sm:px-5 ${
                 isExiting ? 'animate-bottom-sheet-down' : 'animate-bottom-sheet-up'
               }`}
             >

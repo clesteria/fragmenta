@@ -183,19 +183,19 @@ export function NoteCard({
       }}
       aria-selected={!isReadOnly ? isSelected : undefined}
       data-focused={isFocused ? 'true' : undefined}
-      className={`group relative z-10 select-text rounded-sm py-[11px] pr-[11px] pl-4 transition-transform duration-150 motion-reduce:transition-none ${
+      className={`group relative z-10 select-text rounded-sm py-[11px] pr-[11px] pl-4 transition-transform duration-150 ${
         disableHoverLift ? '' : 'cursor-pointer hover:-translate-y-0.5'
       }`}
     >
       {/* 文字を縮小歪みさせないための背面枠線・背景レイヤー */}
       <div
         aria-hidden="true"
-        className={`pointer-events-none absolute inset-0 -z-10 transition-transform duration-150 motion-reduce:transition-none ${
+        className={`pointer-events-none absolute inset-0 -z-10 transition-transform duration-150 ${
           disableHoverLift ? '' : 'group-active:scale-[0.99]'
         }`}
       >
         <div
-          className={`relative h-full w-full rounded-sm border shadow-xs transition-[box-shadow,background-color,border-color] duration-150 motion-reduce:transition-none ${
+          className={`relative h-full w-full rounded-sm border shadow-xs transition-[box-shadow,background-color,border-color] duration-150 ${
             disableHoverLift
               ? ''
               : 'group-hover:shadow-[0_10px_18px_-8px_rgba(0,0,0,0.22)] dark:group-hover:shadow-[0_10px_18px_-8px_rgba(0,0,0,0.55)]'
@@ -229,7 +229,7 @@ export function NoteCard({
             aria-haspopup="menu"
             aria-expanded={Boolean(contextMenu)}
             title="操作メニュー"
-            className={`rounded-md p-1 transition-[background-color,color,transform] duration-150 active:scale-95 motion-reduce:transition-none ${
+            className={`rounded-md p-1 transition-[background-color,color,transform] duration-150 active:scale-95 ${
               contextMenu
                 ? 'bg-black/8 text-[var(--th-text)] dark:bg-white/12'
                 : 'text-[var(--th-text-muted)] hover:bg-black/8 hover:text-[var(--th-text)] dark:hover:bg-white/10'
@@ -299,7 +299,7 @@ export function NoteCard({
                   e.stopPropagation()
                   onTagClick?.(tag.id)
                 }}
-                className="rounded-full border border-[var(--th-border)] bg-[var(--th-subbar)] px-2 py-0.5 text-[11px] font-medium text-[var(--th-text)] transition-[background-color,color,border-color,transform] duration-150 hover:border-[var(--th-accent)]/40 hover:bg-[var(--th-accent-soft)] hover:text-[var(--th-accent-text)] active:scale-95 motion-reduce:transition-none"
+                className="rounded-full border border-[var(--th-border)] bg-[var(--th-subbar)] px-2 py-0.5 text-[11px] font-medium text-[var(--th-text)] transition-[background-color,color,border-color,transform] duration-150 hover:border-[var(--th-accent)]/40 hover:bg-[var(--th-accent-soft)] hover:text-[var(--th-accent-text)] active:scale-95"
               >
                 {tag.name}
               </button>
@@ -341,7 +341,7 @@ export function NoteCard({
             </button>
           ) : imageUrl ? (
             (() => {
-              const thumbnailClass = `block h-32 w-full overflow-hidden rounded-lg border border-black/8 bg-black/5 transition-transform duration-150 motion-reduce:transition-none dark:border-white/8 dark:bg-black/20 ${
+              const thumbnailClass = `block h-32 w-full overflow-hidden rounded-lg border border-black/8 bg-black/5 transition-transform duration-150 dark:border-white/8 dark:bg-black/20 ${
                 disableHoverLift ? '' : 'group-active:scale-[0.99]'
               }`
               const thumbnailImage = (

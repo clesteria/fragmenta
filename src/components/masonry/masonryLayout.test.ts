@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import type { Note, NoteChain } from '../../types'
 import {
+  computeScrollTopWithMargin,
   distributeChainsToColumns,
   estimateChainHeight,
   getInitialVisibleCount,
   getLoadMoreChunkSize,
   getNextVisibleCount,
+  shouldPrefetchNextBatch,
 } from './masonryLayout'
 
 function createNote(id: string, overrides: Partial<Note> = {}): Note {
@@ -118,5 +120,47 @@ describe('masonryLayout', () => {
     expect(getNextVisibleCount(36, 50, 3)).toBe(48)
     expect(getNextVisibleCount(48, 50, 3)).toBe(50)
     expect(getNextVisibleCount(10, 0, 3)).toBe(0)
+  })
+
+  it('描画済み通常グループ末尾付近へのカーソル到達で次バッチ先読みを判定する', () => {
+    const visible = Array.from({ length: 24 }, (_, i) =>
+      createChain(`n-${i}`),
+    )
+
+    // 先頭や中盤では先読み不要
+    expect(shouldPrefetchNextBatch(visible, 50, 3, 'n-0')).toBe(false)
+    expect(shouldPrefetchNextBatch(visible, 50, 3, 'n-16')).toBe(false)
+
+    // 3列 × 2行 = 末尾から 6件以内（index 17〜23）に入ったら先読み
+    expect(shouldPrefetchNextBatch(visible, 50, 3, 'n-17')).toBe(true)
+    expect(shouldPrefetchNextBatch(visible, 50, 3, 'n-23')).toBe(true)
+
+    // 全件描画済み・未フォーカス・存在しないIDでは false
+    expect(shouldPrefetchNextBatch(visible, 24, 3, 'n-23')).toBe(false)
+    expect(shouldPrefetchNextBatch(visible, 50, 3, null)).toBe(false)
+    expect(shouldPrefetchNextBatch(visible, 50, 3, 'unknown')).toBe(false)
+  })
+
+  it('上下10%のマージンを保ったスクロール追従位置を算出し先頭末尾でクランプする', () => {
+    // 安全帯 [100, 900] 内に収まっている場合はスクロール不要
+    expect(computeScrollTopWithMargin(200, 120, 0, 1000, 500, 3000)).toBeNull()
+
+    // 下側マージン超過（relativeBottom = 940 > 900 → +40）
+    expect(computeScrollTopWithMargin(820, 120, 0, 1000, 500, 3000)).toBe(540)
+
+    // 上側マージン超過（relativeTop = 40 < 100 → -60）
+    expect(computeScrollTopWithMargin(40, 120, 0, 1000, 500, 3000)).toBe(440)
+
+    // 先頭・末尾クランプ
+    expect(computeScrollTopWithMargin(-30, 100, 0, 1000, 20, 3000)).toBe(0)
+    expect(computeScrollTopWithMargin(880, 100, 0, 1000, 1950, 3000)).toBe(
+      2000,
+    )
+
+    // 巨大カード（safeHeight=800 を超える 900px）は上端基準にフォールバック
+    expect(computeScrollTopWithMargin(120, 900, 0, 1000, 500, 3000)).toBeNull()
+    expect(computeScrollTopWithMargin(950, 900, 0, 1000, 500, 3000)).toBe(
+      1350,
+    )
   })
 })

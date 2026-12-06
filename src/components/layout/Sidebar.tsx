@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import type { MediaFilter } from '../../domain'
-import { prefersReducedMotion, useBackdropScrollLock } from '../../hooks'
+import { useBackdropScrollLock } from '../../hooks'
 import type { Deck, NoteColor, TagFacet, WorkspaceMeta } from '../../types'
 import { SidebarDeckSection } from './SidebarDeckSection'
 import { SidebarQuickFilters } from './SidebarQuickFilters'
@@ -125,12 +125,6 @@ export function Sidebar({
       pcRafRef.current = null
     }
 
-    if (prefersReducedMotion()) {
-      setIsPcExpandedWidth(!isCollapsed)
-      setShowMiniSidebar(isCollapsed)
-      return
-    }
-
     if (isCollapsed) {
       // まず幅を w-14 へ縮め、遷移完了後にミニサイドバー DOM へ切り替える
       setShowMiniSidebar(false)
@@ -171,12 +165,6 @@ export function Sidebar({
     if (mobileRafRef.current !== null) {
       window.cancelAnimationFrame(mobileRafRef.current)
       mobileRafRef.current = null
-    }
-
-    if (prefersReducedMotion()) {
-      setIsMobileMounted(isMobileOpen)
-      setIsMobileActive(isMobileOpen)
-      return
     }
 
     if (isMobileOpen) {
@@ -229,7 +217,7 @@ export function Sidebar({
       {isMobileMounted && (
         <div
           ref={mobileBackdropRef}
-          className={`fixed inset-0 z-40 touch-none bg-black/45 backdrop-blur-[1px] transition-opacity duration-200 motion-reduce:transition-none md:hidden ${
+          className={`fixed inset-0 z-40 touch-none bg-black/45 backdrop-blur-[1px] transition-opacity duration-200 md:hidden ${
             isMobileActive ? 'opacity-100' : 'pointer-events-none opacity-0'
           }`}
           onClick={onCloseMobile}
@@ -241,7 +229,7 @@ export function Sidebar({
       <aside
         className={`${
           isMobileMounted
-            ? `fixed inset-y-0 left-0 z-50 flex w-[calc(100vw-3.5rem)] min-w-72 max-w-[min(24rem,85vw)] shadow-2xl transition-transform duration-200 ease-out motion-reduce:transition-none ${
+            ? `fixed inset-y-0 left-0 z-50 flex w-[calc(100vw-3.5rem)] min-w-72 max-w-[min(24rem,85vw)] shadow-2xl transition-transform duration-200 ease-out ${
                 isMobileActive ? 'translate-x-0' : '-translate-x-full'
               }`
             : 'hidden'

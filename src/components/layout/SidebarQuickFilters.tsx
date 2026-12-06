@@ -143,7 +143,7 @@ export function SidebarQuickFilters({
                     ? 'パンくずから解除できます'
                     : 'クリックで絞り込み / 右クリック・長押しで除外'
                 }
-                className={`flex min-w-0 flex-1 select-none items-center justify-center gap-1 whitespace-nowrap rounded-lg px-2 py-1.5 text-xs font-medium transition-[background-color,color,transform] duration-150 enabled:active:scale-95 motion-reduce:transition-none ${
+                className={`flex min-w-0 flex-1 select-none items-center justify-center gap-1 whitespace-nowrap rounded-lg px-2 py-1.5 text-xs font-medium transition-[background-color,color,transform] duration-150 enabled:active:scale-95 ${
                   isIncluded
                     ? 'cursor-default bg-[var(--th-accent-soft)] text-[var(--th-accent-text)]'
                     : isExcluded

@@ -9,7 +9,6 @@ import { hasOpenDismissableLayer } from './useDismissableLayer'
 export interface GlobalShortcutHandlers {
   onCreateNote: () => void
   onEditSelectedNote?: () => void
-  onFocusSelectedNote?: () => void
   onSelectAllNotes?: () => void
   onToggleBundleChains: () => void
   onToggleLayoutMode: () => void
@@ -30,7 +29,6 @@ export interface GlobalShortcutContext {
   canClearFilters?: boolean
   canSelectAll?: boolean
   canEditSelected?: boolean
-  canFocusSelected?: boolean
   canTriggerBulkAction?: boolean
   isInteractiveTarget?: boolean
   shiftKey?: boolean
@@ -45,7 +43,6 @@ export interface UseGlobalShortcutsOptions {
   canClearFilters?: boolean
   canSelectAll?: boolean
   canEditSelected?: boolean
-  canFocusSelected?: boolean
   canTriggerBulkAction?: boolean
   /** ヘルプモーダルなど modalStack 外のオーバーレイ表示中などに無効化するフラグ */
   enabled?: boolean
@@ -171,12 +168,6 @@ export function dispatchGlobalShortcut(
       }
       handlers.onEditSelectedNote()
       return true
-    case 'f':
-      if (!context?.canFocusSelected || !handlers.onFocusSelectedNote) {
-        return false
-      }
-      handlers.onFocusSelectedNote()
-      return true
     case 'c':
       handlers.onToggleBundleChains()
       return true
@@ -219,7 +210,7 @@ export function dispatchGlobalShortcut(
 }
 
 /**
- * 閲覧・一覧画面向けのグローバルワンキーショートカット（n / e / f / c / l / t / p / u / / / b / x / ?）を管理するフック。
+ * 閲覧・一覧画面向けのグローバルワンキーショートカット（n / e / c / l / t / p / u / / / b / x / ?）を管理するフック。
  */
 export function useGlobalShortcuts({
   handlers,
@@ -229,7 +220,6 @@ export function useGlobalShortcuts({
   canClearFilters = false,
   canSelectAll = true,
   canEditSelected = false,
-  canFocusSelected = false,
   canTriggerBulkAction = false,
   enabled = true,
 }: UseGlobalShortcutsOptions): void {
@@ -251,7 +241,6 @@ export function useGlobalShortcuts({
           canClearFilters,
           canSelectAll,
           canEditSelected,
-          canFocusSelected,
           canTriggerBulkAction,
           isInteractiveTarget: isInteractiveElementTarget(e.target),
           shiftKey: e.shiftKey,
@@ -274,7 +263,6 @@ export function useGlobalShortcuts({
     canClearFilters,
     canSelectAll,
     canEditSelected,
-    canFocusSelected,
     canTriggerBulkAction,
   ])
 }

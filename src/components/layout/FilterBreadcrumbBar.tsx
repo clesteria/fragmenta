@@ -8,7 +8,6 @@ import {
   Layers,
 } from 'lucide-react'
 import type { MediaFilter } from '../../domain'
-import { prefersReducedMotion } from '../../hooks'
 import type { Deck, NoteColor, Tag } from '../../types'
 import { NOTE_COLORS } from '../noteColors'
 import { TagIcon } from '../ui/TagIcon'
@@ -38,7 +37,7 @@ interface FilterBreadcrumbBarProps {
 }
 
 const CHIP_BASE_CLASS =
-  'inline-flex shrink-0 cursor-pointer items-center rounded-md border px-2 py-0.5 text-xs font-medium transition-[opacity,transform] duration-150 hover:line-through hover:opacity-80 active:scale-95 motion-reduce:transition-none'
+  'inline-flex shrink-0 cursor-pointer items-center rounded-md border px-2 py-0.5 text-xs font-medium transition-[opacity,transform] duration-150 hover:line-through hover:opacity-80 active:scale-95'
 
 const CHIP_SLIDE_TRANSITION =
   'transform 180ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease-out'
@@ -158,7 +157,7 @@ export function FilterBreadcrumbBar({
       nextRects.set(key, el.getBoundingClientRect())
     }
 
-    if (wasHasFiltersRef.current && !prefersReducedMotion()) {
+    if (wasHasFiltersRef.current) {
       const animatingElements: HTMLButtonElement[] = []
 
       for (const [key, el] of chipRefs.current.entries()) {
@@ -440,7 +439,7 @@ export function FilterBreadcrumbBar({
         {/* 左端フェードマスク（左スクロール可能な場合のみ表示） */}
         <div
           aria-hidden="true"
-          className={`pointer-events-none absolute top-0 bottom-0 left-0 w-6 bg-gradient-to-r from-[var(--th-header-bg)] to-transparent transition-opacity duration-150 motion-reduce:transition-none ${
+          className={`pointer-events-none absolute top-0 bottom-0 left-0 w-6 bg-gradient-to-r from-[var(--th-header-bg)] to-transparent transition-opacity duration-150 ${
             canScrollLeft ? 'opacity-100' : 'opacity-0'
           }`}
         />
@@ -448,7 +447,7 @@ export function FilterBreadcrumbBar({
         {/* 右端フェードマスク（右スクロール可能な場合のみ表示） */}
         <div
           aria-hidden="true"
-          className={`pointer-events-none absolute top-0 right-0 bottom-0 w-6 bg-gradient-to-l from-[var(--th-header-bg)] to-transparent transition-opacity duration-150 motion-reduce:transition-none ${
+          className={`pointer-events-none absolute top-0 right-0 bottom-0 w-6 bg-gradient-to-l from-[var(--th-header-bg)] to-transparent transition-opacity duration-150 ${
             canScrollRight ? 'opacity-100' : 'opacity-0'
           }`}
         />

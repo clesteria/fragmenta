@@ -253,7 +253,7 @@ export function TopActionBar({
                 onClick={handleCloseOrClearSearch}
                 title="検索をクリアして閉じる"
                 aria-label="検索をクリアして閉じる"
-                className="absolute top-1/2 right-1.5 -translate-y-1/2 rounded-full p-0.5 text-[var(--th-text-muted)] transition-[background-color,color,transform] duration-150 hover:bg-black/6 hover:text-[var(--th-text)] active:scale-95 motion-reduce:transition-none dark:hover:bg-[var(--th-surface)]/10"
+                className="absolute top-1/2 right-1.5 -translate-y-1/2 rounded-full p-0.5 text-[var(--th-text-muted)] transition-[background-color,color,transform] duration-150 hover:bg-black/6 hover:text-[var(--th-text)] active:scale-95 dark:hover:bg-[var(--th-surface)]/10"
               >
                 <X className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
@@ -271,7 +271,7 @@ export function TopActionBar({
               title={`通知 (${notifications.length}件)`}
               aria-label={`通知 (${notifications.length}件)`}
               aria-expanded={isNotificationsOpen}
-              className="relative flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--th-danger-border)] bg-[var(--th-danger-soft)] text-[var(--th-danger)] transition-[filter,transform] duration-150 hover:brightness-95 active:scale-95 motion-reduce:transition-none"
+              className="relative flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--th-danger-border)] bg-[var(--th-danger-soft)] text-[var(--th-danger)] transition-[filter,transform] duration-150 hover:brightness-95 active:scale-95"
             >
               <Bell className="h-4 w-4" aria-hidden="true" />
               <span className="absolute -top-1 -right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[var(--th-danger)] px-1 text-[10px] leading-none font-bold text-white">
@@ -377,7 +377,7 @@ export function TopActionBar({
               title="表示・操作メニュー"
               aria-label="表示・操作メニュー"
               aria-expanded={isActionMenuOpen}
-              className="flex h-8 w-8 items-center justify-center rounded-lg text-[var(--th-text-muted)] transition-colors hover:bg-[var(--th-sidebar)] hover:text-[var(--th-text)] active:scale-95 motion-reduce:transition-none"
+              className="flex h-8 w-8 items-center justify-center rounded-lg text-[var(--th-text-muted)] transition-colors hover:bg-[var(--th-sidebar)] hover:text-[var(--th-text)] active:scale-95"
             >
               <Menu className="h-4.5 w-4.5" aria-hidden="true" />
             </button>
@@ -418,14 +418,14 @@ export function TopActionBar({
                     <span>連結付箋を束ねる</span>
                     <span
                       aria-hidden="true"
-                      className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors motion-reduce:transition-none ${
+                      className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors ${
                         bundleChains
                           ? 'border-[var(--th-accent)] bg-[var(--th-accent)]'
                           : 'border-[var(--th-border-strong)] bg-[var(--th-sidebar)]'
                       }`}
                     >
                       <span
-                        className={`inline-block h-3.5 w-3.5 rounded-full bg-white shadow-xs transition-transform motion-reduce:transition-none ${
+                        className={`inline-block h-3.5 w-3.5 rounded-full bg-white shadow-xs transition-transform ${
                           bundleChains ? 'translate-x-[18px]' : 'translate-x-0.5'
                         }`}
                       />

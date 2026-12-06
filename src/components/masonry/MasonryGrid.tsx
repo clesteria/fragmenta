@@ -17,9 +17,11 @@ import {
 import type { LayoutMode, Note, NoteChain, NoteSortBy } from '../../types'
 import { MENU_SURFACE_CLASS } from '../ui/ContextMenu'
 import {
+  computeScrollTopWithMargin,
   distributeChainsToColumns,
   getInitialVisibleCount,
   getNextVisibleCount,
+  shouldPrefetchNextBatch,
 } from './masonryLayout'
 import { NoteChainUnit } from './NoteChainUnit'
 
@@ -144,6 +146,7 @@ function getColumnCount(width: number): number {
 export interface MasonryGridHandle {
   getSpatialItems: () => SpatialItem[]
   scrollItemIntoView: (noteId: string) => void
+  prefetchMoreNormal: () => boolean
 }
 
 export const MasonryGrid = forwardRef<MasonryGridHandle, MasonryGridProps>(
@@ -174,40 +177,14 @@ export const MasonryGrid = forwardRef<MasonryGridHandle, MasonryGridProps>(
   const containerRef = useRef<HTMLDivElement>(null)
   const loadMoreSentinelRef = useRef<HTMLDivElement>(null)
   const itemRefs = useRef<Map<string, HTMLDivElement>>(new Map())
-
-  useImperativeHandle(
-    ref,
-    () => ({
-      getSpatialItems() {
-        const items: SpatialItem[] = []
-        for (const [id, el] of itemRefs.current.entries()) {
-          const rect = el.getBoundingClientRect()
-          if (rect.width <= 0 || rect.height <= 0) continue
-          items.push({
-            id,
-            rect: {
-              left: rect.left,
-              top: rect.top,
-              width: rect.width,
-              height: rect.height,
-            },
-          })
-        }
-        return items
-      },
-      scrollItemIntoView(noteId: string) {
-        const el = itemRefs.current.get(noteId)
-        el?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
-      },
-    }),
-    [],
-  )
   const itemRefCallbacksRef = useRef<
     Map<string, (el: HTMLDivElement | null) => void>
   >(new Map())
   const elToIdRef = useRef<WeakMap<Element, string>>(new WeakMap())
   const itemResizeObserverRef = useRef<ResizeObserver | null>(null)
-  const prevRectsRef = useRef<Map<string, DOMRect>>(new Map())
+  const prevRectsRef = useRef<Map<string, { left: number; top: number }>>(
+    new Map(),
+  )
   const hasRenderedOnceRef = useRef(false)
   const skipNextFlipRef = useRef(false)
   const isAppendingRef = useRef(false)
@@ -246,6 +223,71 @@ export const MasonryGrid = forwardRef<MasonryGridHandle, MasonryGridProps>(
     [normalChains, visibleNormalCount],
   )
   const hasMoreNormal = visibleNormalCount < normalChains.length
+
+  const appendNextNormalBatch = useCallback(() => {
+    if (!hasMoreNormal || (pinnedChains.length > 0 && isNormalCollapsed)) {
+      return false
+    }
+    isAppendingRef.current = true
+    setVisibleNormalCount((prev) =>
+      getNextVisibleCount(prev, normalChains.length, columnCount),
+    )
+    return true
+  }, [
+    hasMoreNormal,
+    pinnedChains.length,
+    isNormalCollapsed,
+    normalChains.length,
+    columnCount,
+  ])
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      getSpatialItems() {
+        const items: SpatialItem[] = []
+        for (const [id, el] of itemRefs.current.entries()) {
+          const rect = el.getBoundingClientRect()
+          if (rect.width <= 0 || rect.height <= 0) continue
+          items.push({
+            id,
+            rect: {
+              left: rect.left,
+              top: rect.top,
+              width: rect.width,
+              height: rect.height,
+            },
+          })
+        }
+        return items
+      },
+      scrollItemIntoView(noteId: string) {
+        const el = itemRefs.current.get(noteId)
+        if (!el) return
+        const scrollContainer =
+          containerRef.current?.closest('.notes-scroll-container') ?? null
+        if (scrollContainer) {
+          const itemRect = el.getBoundingClientRect()
+          const containerRect = scrollContainer.getBoundingClientRect()
+          const nextTop = computeScrollTopWithMargin(
+            itemRect.top,
+            itemRect.height,
+            containerRect.top,
+            scrollContainer.clientHeight,
+            scrollContainer.scrollTop,
+            scrollContainer.scrollHeight,
+          )
+          if (nextTop !== null) {
+            scrollContainer.scrollTop = nextTop
+          }
+          return
+        }
+        el.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+      },
+      prefetchMoreNormal: appendNextNormalBatch,
+    }),
+    [appendNextNormalBatch],
+  )
   const remainingNormalCount = Math.max(
     0,
     normalChains.length - visibleNormalChains.length,
@@ -280,10 +322,7 @@ export const MasonryGrid = forwardRef<MasonryGridHandle, MasonryGridProps>(
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries.some((entry) => entry.isIntersecting)) {
-          isAppendingRef.current = true
-          setVisibleNormalCount((prev) =>
-            getNextVisibleCount(prev, normalChains.length, columnCount),
-          )
+          appendNextNormalBatch()
         }
       },
       { rootMargin: '800px 0px' },
@@ -297,6 +336,28 @@ export const MasonryGrid = forwardRef<MasonryGridHandle, MasonryGridProps>(
     columnCount,
     pinnedChains.length,
     isNormalCollapsed,
+    appendNextNormalBatch,
+  ])
+
+  useEffect(() => {
+    if (
+      !focusedNoteId ||
+      !shouldPrefetchNextBatch(
+        visibleNormalChains,
+        normalChains.length,
+        columnCount,
+        focusedNoteId,
+      )
+    ) {
+      return
+    }
+    appendNextNormalBatch()
+  }, [
+    focusedNoteId,
+    visibleNormalChains,
+    normalChains.length,
+    columnCount,
+    appendNextNormalBatch,
   ])
 
   useLayoutEffect(() => {
@@ -396,28 +457,52 @@ export const MasonryGrid = forwardRef<MasonryGridHandle, MasonryGridProps>(
     const shouldSkipFlip = skipNextFlipRef.current
     skipNextFlipRef.current = false
 
+    const containerRect = containerRef.current?.getBoundingClientRect()
+    const originLeft = containerRect?.left ?? 0
+    const originTop = containerRect?.top ?? 0
+
+    const captureRects = () => {
+      const rects = new Map<string, { left: number; top: number }>()
+      for (const [id, el] of itemRefs.current.entries()) {
+        const rect = el.getBoundingClientRect()
+        rects.set(id, {
+          left: rect.left - originLeft,
+          top: rect.top - originTop,
+        })
+      }
+      return rects
+    }
+
     if (layoutMode !== 'single' && !isColumnConfirmedRef.current) {
       isColumnConfirmedRef.current = true
+      prevRectsRef.current = captureRects()
       return
     }
 
     if (shouldSkipFlip) {
+      prevRectsRef.current = captureRects()
       return
     }
 
     const isAppending = isAppendingRef.current
     isAppendingRef.current = false
 
-    const reduceMotion = prefersReducedMotion()
+    const nextRects = captureRects()
 
-    const nextRects = new Map<string, DOMRect>()
+    if (
+      isAppending ||
+      prefersReducedMotion() ||
+      !hasRenderedOnceRef.current
+    ) {
+      prevRectsRef.current = nextRects
+      hasRenderedOnceRef.current = true
+      return
+    }
+
     const prevRects = prevRectsRef.current
-
     for (const [id, el] of itemRefs.current.entries()) {
-      const rect = el.getBoundingClientRect()
-      nextRects.set(id, rect)
-
-      if (reduceMotion || !hasRenderedOnceRef.current) continue
+      const rect = nextRects.get(id)
+      if (!rect) continue
 
       const prev = prevRects.get(id)
       if (prev) {
@@ -435,7 +520,7 @@ export const MasonryGrid = forwardRef<MasonryGridHandle, MasonryGridProps>(
             },
           )
         }
-      } else if (!isAppending) {
+      } else {
         el.animate(
           [
             { opacity: 0, transform: 'translateY(6px) scale(0.985)' },
