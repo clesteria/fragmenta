@@ -1,5 +1,18 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Image as ImageIcon, Waypoints, X } from 'lucide-react'
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
+import {
+  BookOpen,
+  CornerDownLeft,
+  Image as ImageIcon,
+  Waypoints,
+  X,
+} from 'lucide-react'
 import {
   findRelatedNotes,
   formatNoteDate,
@@ -8,21 +21,30 @@ import {
   resolveShowNoteDate,
 } from '../../domain'
 import {
+  isEditableTarget,
+  isInteractiveElementTarget,
   prefersReducedMotion,
   useBackdropScrollLock,
   useModalEscape,
 } from '../../hooks'
+import { defaultModalStack } from '../../hooks/modalStack'
 import type { Note } from '../../types'
 import { NoteCard } from '../masonry/NoteCard'
 import { getNoteColorClass } from '../noteColors'
 import { FloatingPresence } from '../ui/FloatingPresence'
 import { IconButton } from '../ui/IconButton'
+import { KeyHintBadge } from '../ui/KeyHintBadge'
 import { ModalOverlay } from '../ui/ModalOverlay'
 import {
   SUB_FAB_CLASS,
   SingleNoteActionFabs,
 } from '../ui/SingleNoteActionFabs'
 import { NoteRelatedSection } from './NoteRelatedSection'
+import {
+  buildFocusCursorEntries,
+  dispatchFocusModalKey,
+  moveFocusCursorIndex,
+} from './focusCursorUtils'
 import {
   SHEET_FLING_MAX_DURATION_MS,
   clampSheetDragOffsetY,
@@ -75,6 +97,7 @@ export function NoteChainFocusModal({
   const effectiveNoteDateFormat = noteDateFormat ?? NOTE_DATE_FORMAT
   const scrollContainerRef = useRef<HTMLDivElement>(null)
   const centerCardRef = useRef<HTMLDivElement>(null)
+  const entryRefs = useRef<Map<string, HTMLElement>>(new Map())
   const relatedOverlayRef = useRef<HTMLDivElement>(null)
   const sheetRef = useRef<HTMLDivElement>(null)
   const flingTimerRef = useRef<number | null>(null)
@@ -124,14 +147,79 @@ export function NoteChainFocusModal({
     [note, allNotes],
   )
 
-  const clearFlingTimer = () => {
+  const cursorEntries = useMemo(
+    () => buildFocusCursorEntries(prevNotes, note, nextNotes),
+    [prevNotes, note, nextNotes],
+  )
+  const centerCursorIndex = prevNotes.length
+  const [cursorIndex, setCursorIndex] = useState(centerCursorIndex)
+  const [isCursorVisible, setIsCursorVisible] = useState(false)
+
+  useEffect(() => {
+    setIsCursorVisible(false)
+    setCursorIndex(prevNotes.length)
+  }, [note.id, prevNotes.length])
+
+  const activeCursorEntry = isCursorVisible
+    ? (cursorEntries[cursorIndex] ?? null)
+    : null
+  const isLinkedCursorActive =
+    activeCursorEntry !== null && activeCursorEntry.kind !== 'center'
+
+  const setEntryRef = useCallback(
+    (key: string) => (el: HTMLElement | null) => {
+      if (el) {
+        entryRefs.current.set(key, el)
+      } else {
+        entryRefs.current.delete(key)
+      }
+    },
+    [],
+  )
+
+  const scrollEntryIntoView = useCallback(
+    (key: string) => {
+      const container = scrollContainerRef.current
+      const el =
+        key === `center-${note.id}`
+          ? centerCardRef.current
+          : entryRefs.current.get(key)
+      if (!container || !el) return
+
+      const margin = 48
+      const containerRect = container.getBoundingClientRect()
+      const elRect = el.getBoundingClientRect()
+      const topDelta = elRect.top - (containerRect.top + margin)
+      const bottomDelta = elRect.bottom - (containerRect.bottom - margin)
+
+      if (topDelta < 0) {
+        container.scrollTop = Math.max(0, container.scrollTop + topDelta)
+      } else if (bottomDelta > 0) {
+        container.scrollTop = Math.min(
+          container.scrollHeight - container.clientHeight,
+          container.scrollTop + bottomDelta,
+        )
+      }
+    },
+    [note.id],
+  )
+
+  const handleNavigateToNote = useCallback(
+    (target: Note, direction: 'prev' | 'next') => {
+      setTransitionDirection(direction === 'prev' ? 'from-prev' : 'from-next')
+      onSelectNote(target)
+    },
+    [onSelectNote],
+  )
+
+  const clearFlingTimer = useCallback(() => {
     if (flingTimerRef.current !== null) {
       window.clearTimeout(flingTimerRef.current)
       flingTimerRef.current = null
     }
-  }
+  }, [])
 
-  const handleOpenRelated = () => {
+  const handleOpenRelated = useCallback(() => {
     if (relatedNotes.length === 0) return
     clearFlingTimer()
     setHasEnteredSheet(false)
@@ -139,7 +227,7 @@ export function NoteChainFocusModal({
     setIsDraggingSheet(false)
     setIsFlingingSheet(false)
     setIsRelatedOpen(true)
-  }
+  }, [relatedNotes.length, clearFlingTimer])
 
   const handleCloseRelated = () => {
     clearFlingTimer()
@@ -233,6 +321,106 @@ export function NoteChainFocusModal({
     allowInnerScroll: true,
   })
 
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (defaultModalStack.size() > 1) return
+
+      const cmd = dispatchFocusModalKey({
+        key: e.key,
+        isComposing: e.isComposing,
+        ctrlKey: e.ctrlKey,
+        metaKey: e.metaKey,
+        altKey: e.altKey,
+        isEditableTarget: isEditableTarget(e.target),
+        isInteractiveTarget: isInteractiveElementTarget(e.target),
+        isRelatedOpen,
+        isLinkedCursorActive,
+        isReadOnly,
+      })
+      if (!cmd) return
+
+      if (cmd.type === 'moveCursor') {
+        e.preventDefault()
+        const moved = moveFocusCursorIndex({
+          currentIndex: cursorIndex,
+          isVisible: isCursorVisible,
+          totalCount: cursorEntries.length,
+          centerIndex: centerCursorIndex,
+          direction: cmd.direction,
+        })
+        setIsCursorVisible(moved.isVisible)
+        setCursorIndex(moved.nextIndex)
+        const targetEntry = cursorEntries[moved.nextIndex]
+        if (targetEntry) {
+          requestAnimationFrame(() => scrollEntryIntoView(targetEntry.key))
+        }
+        return
+      }
+
+      if (cmd.type === 'confirmLinked') {
+        if (!activeCursorEntry || activeCursorEntry.kind === 'center') return
+        e.preventDefault()
+        handleNavigateToNote(activeCursorEntry.note, activeCursorEntry.kind)
+        return
+      }
+
+      if (cmd.type === 'edit') {
+        if (!onEditNote) return
+        e.preventDefault()
+        onEditNote(note)
+        return
+      }
+
+      if (cmd.type === 'fabAction') {
+        const actions: Array<{ disabled: boolean; run: () => void }> = [
+          { disabled: relatedNotes.length === 0, run: handleOpenRelated },
+        ]
+        if (!isReadOnly) {
+          if (onCreateLinkedNote) {
+            actions.push({
+              disabled: false,
+              run: () => onCreateLinkedNote(note),
+            })
+          }
+          if (onCopyNote) {
+            actions.push({
+              disabled: !note.content,
+              run: () => onCopyNote(note),
+            })
+          }
+        }
+        const targetAction = actions[cmd.index]
+        if (!targetAction) return
+        e.preventDefault()
+        if (!targetAction.disabled) {
+          targetAction.run()
+        }
+      }
+    }
+
+    window.addEventListener('keydown', handleKeyDown)
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [
+    isRelatedOpen,
+    isLinkedCursorActive,
+    isReadOnly,
+    cursorIndex,
+    isCursorVisible,
+    cursorEntries,
+    centerCursorIndex,
+    activeCursorEntry,
+    scrollEntryIntoView,
+    handleNavigateToNote,
+    onEditNote,
+    note,
+    relatedNotes.length,
+    handleOpenRelated,
+    onCreateLinkedNote,
+    onCopyNote,
+  ])
+
   // 初期表示時およびフォーカス切り替え時にメイン付箋をビューポート中央付近へ配置
   useLayoutEffect(() => {
     const container = scrollContainerRef.current
@@ -291,9 +479,13 @@ export function NoteChainFocusModal({
             ? 'top-0 bottom-1/2'
             : 'inset-y-0'
 
+    const rowKey = `${direction}-${index}-${target.id}`
+    const isEntryFocused =
+      isCursorVisible && activeCursorEntry?.key === rowKey
+
     return (
       <div
-        key={`${direction}-${target.id}`}
+        key={rowKey}
         className="relative flex items-center py-1 pl-9 sm:pl-10"
       >
         {/* 垂直主幹ワイヤー */}
@@ -321,41 +513,49 @@ export function NoteChainFocusModal({
           />
         )}
 
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation()
-            setTransitionDirection(isPrev ? 'from-prev' : 'from-next')
-            onSelectNote(target)
-          }}
-          title={
-            isPrev
-              ? 'この付箋へフォーカスを移動（上流）'
-              : 'この付箋へフォーカスを移動（下流）'
-          }
-          className={`relative z-10 flex min-w-0 flex-1 items-center justify-between gap-2 rounded-sm border px-3 py-2 text-left shadow-sm transition-all hover:shadow-md hover:ring-1 hover:ring-[var(--th-accent)]/70 hover:brightness-[0.98] dark:hover:brightness-110 ${getNoteColorClass(
-            target.color,
-          )}`}
-        >
-          <p className="min-w-0 flex-1 truncate text-xs font-medium text-[var(--th-text)]">
-            {formattedDate && (
-              <time
-                dateTime={target.created_at}
-                className="mr-1.5 text-[11px] font-normal text-[var(--th-text-muted)] tabular-nums"
-              >
-                {formattedDate}
-              </time>
-            )}
-            {summary ||
-              (target.image_id ? '（画像のみの付箋）' : '（本文なし）')}
-          </p>
-          {target.image_id && (
-            <ImageIcon
-              className="h-3.5 w-3.5 shrink-0 text-[var(--th-text-muted)]"
+        <div ref={setEntryRef(rowKey)} className="relative flex min-w-0 flex-1">
+          {isEntryFocused && (
+            <span
               aria-hidden="true"
+              className="note-cursor-beam pointer-events-none absolute -inset-[2px] rounded-sm"
             />
           )}
-        </button>
+          <button
+            type="button"
+            data-focused={isEntryFocused ? 'true' : undefined}
+            onClick={(e) => {
+              e.stopPropagation()
+              handleNavigateToNote(target, direction)
+            }}
+            title={
+              isPrev
+                ? 'この付箋へフォーカスを移動（上流）'
+                : 'この付箋へフォーカスを移動（下流）'
+            }
+            className={`relative z-10 flex min-w-0 flex-1 items-center justify-between gap-2 rounded-sm border px-3 py-2 text-left shadow-sm transition-all hover:shadow-md hover:ring-1 hover:ring-[var(--th-accent)]/70 hover:brightness-[0.98] dark:hover:brightness-110 ${getNoteColorClass(
+              target.color,
+            )}`}
+          >
+            <p className="min-w-0 flex-1 truncate text-xs font-medium text-[var(--th-text)]">
+              {formattedDate && (
+                <time
+                  dateTime={target.created_at}
+                  className="mr-1.5 text-[11px] font-normal text-[var(--th-text-muted)] tabular-nums"
+                >
+                  {formattedDate}
+                </time>
+              )}
+              {summary ||
+                (target.image_id ? '（画像のみの付箋）' : '（本文なし）')}
+            </p>
+            {target.image_id && (
+              <ImageIcon
+                className="h-3.5 w-3.5 shrink-0 text-[var(--th-text-muted)]"
+                aria-hidden="true"
+              />
+            )}
+          </button>
+        </div>
       </div>
     )
   }
@@ -436,6 +636,9 @@ export function NoteChainFocusModal({
                 loadImageBlob={loadImageBlob}
                 onImageClick={onImageClick}
                 isReadOnly={isReadOnly}
+                isFocused={
+                  isCursorVisible && activeCursorEntry?.kind === 'center'
+                }
                 linkedCount={0}
                 disableHoverLift
                 showNoteDate={effectiveShowNoteDate}
@@ -468,6 +671,34 @@ export function NoteChainFocusModal({
         className="animate-floating-enter absolute right-6 bottom-6 z-30 flex flex-col items-end gap-2"
       >
         {(() => {
+          if (isLinkedCursorActive && activeCursorEntry) {
+            return (
+              <button
+                type="button"
+                onClick={() =>
+                  handleNavigateToNote(
+                    activeCursorEntry.note,
+                    activeCursorEntry.kind as 'prev' | 'next',
+                  )
+                }
+                title="この付箋へ移動 (Enter)"
+                aria-label="この付箋へ移動"
+                className={SUB_FAB_CLASS}
+              >
+                <BookOpen className="h-4 w-4" aria-hidden="true" />
+                <KeyHintBadge
+                  label={
+                    <CornerDownLeft
+                      className="h-2.5 w-2.5"
+                      strokeWidth={2.5}
+                      aria-hidden="true"
+                    />
+                  }
+                />
+              </button>
+            )
+          }
+
           const relatedCount = relatedNotes.length
           const hasRelated = relatedCount > 0
           const relatedFab = (
@@ -477,8 +708,8 @@ export function NoteChainFocusModal({
               onClick={handleOpenRelated}
               title={
                 hasRelated
-                  ? `関連する付箋 (${relatedCount}件)`
-                  : '関連する付箋はありません'
+                  ? `関連する付箋 (${relatedCount}件) (1)`
+                  : '関連する付箋はありません (1)'
               }
               aria-label={
                 hasRelated
@@ -493,6 +724,7 @@ export function NoteChainFocusModal({
                   {relatedCount > 99 ? '99+' : relatedCount}
                 </span>
               )}
+              <KeyHintBadge label="1" />
             </button>
           )
 
@@ -504,6 +736,11 @@ export function NoteChainFocusModal({
             <SingleNoteActionFabs
               note={note}
               topSlot={relatedFab}
+              hints={{
+                link: onCreateLinkedNote ? '2' : undefined,
+                copy: onCopyNote ? '3' : undefined,
+                edit: onEditNote ? 'e' : undefined,
+              }}
               onCreateLinkedNote={onCreateLinkedNote}
               onCopyNote={onCopyNote}
               onEditNote={onEditNote}

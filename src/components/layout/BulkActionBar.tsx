@@ -5,9 +5,9 @@ import {
   useState,
 } from 'react'
 import {
+  BookOpen,
   BrushCleaning,
   CornerDownLeft,
-  Maximize2,
   Minus,
   Palette,
   Pin,
@@ -278,7 +278,7 @@ export const BulkActionBar = forwardRef<BulkActionBarHandle, BulkActionBarProps>
               aria-label="フォーカスビューを開く"
               className={SUB_FAB_CLASS}
             >
-              <Maximize2 className="h-4 w-4" aria-hidden="true" />
+              <BookOpen className="h-4 w-4" aria-hidden="true" />
               <KeyHintBadge
                 label={
                   <CornerDownLeft

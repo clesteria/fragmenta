@@ -39,6 +39,8 @@ export {
   type UseDismissableLayerOptions,
 } from './useDismissableLayer'
 export {
+  isEditableTarget,
+  isInteractiveElementTarget,
   useGlobalShortcuts,
   type GlobalShortcutHandlers,
   type UseGlobalShortcutsOptions,
