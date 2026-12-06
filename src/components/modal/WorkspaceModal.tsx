@@ -1,14 +1,14 @@
 import { useState } from 'react'
-import { AlertTriangle, Pencil, Plus, Trash2, X } from 'lucide-react'
+import { Pencil, Plus, Trash2, X } from 'lucide-react'
 import { RemoteConflictError } from '../../byos'
 import { useModalEscape, type WorkspaceConflictState } from '../../hooks'
-import type {
-  NoteSortBy,
-  WorkspaceIconKey,
-  WorkspaceMeta,
-} from '../../types'
+import type { NoteSortBy, WorkspaceIconKey, WorkspaceMeta } from '../../types'
+import { ActionButton } from '../ui/ActionButton'
+import { ConflictBanner } from '../ui/ConflictBanner'
+import { DialogShell } from '../ui/DialogShell'
 import { IconButton } from '../ui/IconButton'
 import { ModalOverlay } from '../ui/ModalOverlay'
+import { StatusBanner } from '../ui/StatusBanner'
 import { WorkspaceIcon } from '../workspaceIcons'
 import { WorkspaceEditModal } from './WorkspaceEditModal'
 
@@ -126,16 +126,15 @@ export function WorkspaceModal({
 
   return (
     <ModalOverlay onClose={onClose}>
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="ワークスペースの管理"
-        className="flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-[var(--th-border)] bg-[var(--th-bg)] shadow-2xl"
-        onClick={(e) => e.stopPropagation()}
+      <DialogShell
+        ariaLabel="ワークスペースの管理"
+        size="lg"
+        surface="bg"
+        scrollable
       >
         {/* ヘッダー */}
-        <div className="flex items-center justify-between border-b border-[var(--th-border)] px-5 py-4">
-          <h2 className="text-base font-bold text-[var(--th-text)]">
+        <div className="flex items-center justify-between border-b border-th-border px-5 py-4">
+          <h2 className="text-base font-bold text-th-text">
             ワークスペースの管理
           </h2>
           <div className="flex items-center gap-1.5">
@@ -147,7 +146,7 @@ export function WorkspaceModal({
                 setConfirmDeleteId(null)
                 setEditModalState({ mode: 'create' })
               }}
-              className="inline-flex items-center gap-1 rounded-lg bg-[var(--th-accent)] px-2.5 py-1.5 text-xs font-semibold text-[var(--th-on-accent)] shadow-xs transition-colors hover:bg-[var(--th-accent-hover)] disabled:opacity-45"
+              className="inline-flex items-center gap-1 rounded-lg bg-th-accent px-2.5 py-1.5 text-xs font-semibold text-th-on-accent shadow-xs transition-colors hover:bg-th-accent-hover disabled:opacity-45"
             >
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               <span>新規作成</span>
@@ -162,47 +161,20 @@ export function WorkspaceModal({
 
         <div className="space-y-4 overflow-y-auto p-5">
           {workspaceConflict && (
-            <div className="rounded-xl border border-amber-300 bg-amber-50 p-3.5 text-xs text-amber-900">
-              <div className="flex items-start gap-2">
-                <AlertTriangle
-                  className="mt-0.5 h-4 w-4 shrink-0"
-                  aria-hidden="true"
-                />
-                <div className="min-w-0 flex-1">
-                  <p className="font-semibold">
-                    他の端末やブラウザでワークスペース一覧が更新されています
-                  </p>
-                  <p className="mt-0.5 opacity-90">
-                    {workspaceConflict.operationLabel}
-                    の反映中に競合が発生しました。最新の一覧を読み込むか、現在の操作で上書きするかを選択してください。
-                  </p>
-                  <div className="mt-2.5 flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      disabled={isSubmitting}
-                      onClick={() => void handleAcceptRemote()}
-                      className="rounded-md border border-amber-400 bg-[var(--th-surface)] px-2.5 py-1 font-medium text-amber-900 hover:bg-amber-100 disabled:opacity-50 dark:border-[#e5c07b]/50"
-                    >
-                      最新を読み込む（変更を破棄）
-                    </button>
-                    <button
-                      type="button"
-                      disabled={isSubmitting}
-                      onClick={() => void handleForceOverwrite()}
-                      className="rounded-md bg-amber-600 px-2.5 py-1 font-semibold text-white hover:bg-amber-700 disabled:opacity-50"
-                    >
-                      この内容で上書きする
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
+            <ConflictBanner
+              title="他の端末やブラウザでワークスペース一覧が更新されています"
+              description={`${workspaceConflict.operationLabel}の反映中に競合が発生しました。最新の一覧を読み込むか、現在の操作で上書きするかを選択してください。`}
+              acceptLabel="最新を読み込む（変更を破棄）"
+              overwriteLabel="この内容で上書きする"
+              disabled={isSubmitting}
+              onAcceptRemote={() => void handleAcceptRemote()}
+              onForceOverwrite={() => void handleForceOverwrite()}
+              className="rounded-xl p-3.5"
+            />
           )}
 
           {formError && (
-            <div className="rounded-lg border border-[var(--th-danger-border)] bg-[var(--th-danger-soft)] px-3 py-2 text-xs text-[var(--th-danger-text)]">
-              {formError}
-            </div>
+            <StatusBanner variant="danger">{formError}</StatusBanner>
           )}
 
           <div className="space-y-2">
@@ -215,8 +187,8 @@ export function WorkspaceModal({
                   key={ws.id}
                   className={`rounded-xl border p-3 transition-colors ${
                     isActive
-                      ? 'border-[var(--th-accent)] bg-[var(--th-accent)]/5'
-                      : 'border-[var(--th-border)] bg-[var(--th-surface)]'
+                      ? 'border-th-accent bg-th-accent/5'
+                      : 'border-th-border bg-th-surface'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
@@ -226,22 +198,22 @@ export function WorkspaceModal({
                       className="min-w-0 flex-1 text-left"
                     >
                       <div className="flex items-center gap-2">
-                        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[var(--th-accent)] text-[var(--th-on-accent)]">
+                        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-th-accent text-th-on-accent">
                           <WorkspaceIcon
                             icon={ws.icon}
                             className="h-3.5 w-3.5"
                           />
                         </span>
-                        <span className="truncate text-sm font-semibold text-[var(--th-text)]">
+                        <span className="truncate text-sm font-semibold text-th-text">
                           {ws.name}
                         </span>
                         {isActive && (
-                          <span className="shrink-0 rounded-full bg-[var(--th-accent)]/15 px-2 py-0.5 text-[10px] font-semibold text-[var(--th-accent)]">
+                          <span className="shrink-0 rounded-full bg-th-accent/15 px-2 py-0.5 text-3xs font-semibold text-th-accent">
                             使用中
                           </span>
                         )}
                       </div>
-                      <div className="mt-0.5 truncate font-mono text-[11px] text-[var(--th-text-muted)]">
+                      <div className="mt-0.5 truncate font-mono text-2xs text-th-text-muted">
                         {ws.id}
                       </div>
                     </button>
@@ -249,22 +221,22 @@ export function WorkspaceModal({
                     <div className="flex shrink-0 items-center gap-1">
                       {isConfirmingDelete ? (
                         <>
-                          <button
-                            type="button"
+                          <ActionButton
+                            variant="secondary"
+                            size="xs"
                             disabled={isSubmitting}
                             onClick={() => setConfirmDeleteId(null)}
-                            className="rounded-md border border-[var(--th-border)] px-2 py-1 text-[11px] font-medium text-[var(--th-text)] hover:bg-black/5"
                           >
                             取消
-                          </button>
-                          <button
-                            type="button"
+                          </ActionButton>
+                          <ActionButton
+                            variant="danger"
+                            size="xs"
                             disabled={isSubmitting}
                             onClick={() => void handleDelete(ws.id)}
-                            className="rounded-md bg-rose-600 px-2 py-1 text-[11px] font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
                           >
                             削除確定
-                          </button>
+                          </ActionButton>
                         </>
                       ) : (
                         <>
@@ -278,7 +250,7 @@ export function WorkspaceModal({
                             }}
                             title="名前・IDを編集"
                             aria-label={`${ws.name} を編集`}
-                            className="rounded-lg p-1.5 text-[var(--th-text-muted)] hover:bg-black/5 hover:text-[var(--th-text)] disabled:opacity-50"
+                            className="rounded-lg p-1.5 text-th-text-muted hover:bg-black/5 hover:text-th-text disabled:opacity-50"
                           >
                             <Pencil
                               className="h-3.5 w-3.5"
@@ -295,7 +267,7 @@ export function WorkspaceModal({
                                 : 'ワークスペースを削除'
                             }
                             aria-label={`${ws.name} を削除`}
-                            className="rounded-lg p-1.5 text-[var(--th-text-muted)] hover:bg-[var(--th-danger-soft)] hover:text-[var(--th-danger)] disabled:cursor-not-allowed disabled:opacity-40"
+                            className="rounded-lg p-1.5 text-th-text-muted hover:bg-th-danger-soft hover:text-th-danger disabled:cursor-not-allowed disabled:opacity-40"
                           >
                             <Trash2
                               className="h-3.5 w-3.5"
@@ -311,7 +283,7 @@ export function WorkspaceModal({
             })}
           </div>
         </div>
-      </div>
+      </DialogShell>
 
       {editModalState && (
         <WorkspaceEditModal

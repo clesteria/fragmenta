@@ -13,7 +13,7 @@ import { clampMenuPosition, type Point } from '../../hooks/menuUtils'
  * コンテキストメニュー・ドロップダウンメニュー共通の表面スタイル。
  */
 export const MENU_SURFACE_CLASS =
-  'rounded-xl border border-[var(--th-border)] bg-[var(--th-surface)] py-1.5 shadow-xl'
+  'rounded-xl border border-th-border bg-th-surface py-1.5 shadow-xl'
 
 export interface ContextMenuProps {
   x: number
@@ -123,10 +123,10 @@ export function MenuItem({
 }: MenuItemProps) {
   const variantClass =
     variant === 'danger'
-      ? 'text-[var(--th-danger-text)] hover:bg-[var(--th-danger-soft)]'
+      ? 'text-th-danger-text hover:bg-th-danger-soft'
       : variant === 'warning'
-        ? 'text-[var(--th-warning)] hover:bg-[var(--th-warning)]/12'
-        : 'text-[var(--th-text)] hover:bg-[var(--th-surface-hover)]'
+        ? 'text-th-warning hover:bg-th-warning/12'
+        : 'text-th-text hover:bg-th-surface-hover'
 
   return (
     <button
@@ -134,7 +134,7 @@ export function MenuItem({
       role="menuitem"
       disabled={disabled}
       onClick={onClick}
-      className={`flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-[13px] transition-colors disabled:opacity-45 ${variantClass} ${className}`.trim()}
+      className={`flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-13 transition-colors disabled:opacity-45 ${variantClass} ${className}`.trim()}
     >
       {icon}
       {children}

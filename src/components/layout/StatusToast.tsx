@@ -20,18 +20,18 @@ const VARIANT_STYLES: Record<
 > = {
   success: {
     container:
-      'bg-[var(--th-dock-bg)] text-[var(--th-dock-text)] border border-transparent',
-    iconColor: 'text-[var(--th-success)]',
+      'bg-th-dock-bg text-th-dock-text border border-transparent',
+    iconColor: 'text-th-success',
   },
   warning: {
     container:
-      'pointer-events-auto border border-[var(--th-warning-border)] bg-[var(--th-warning-soft)] text-[var(--th-warning-text)]',
-    iconColor: 'text-[var(--th-warning)]',
+      'pointer-events-auto border border-th-warning-border bg-th-warning-soft text-th-warning-text',
+    iconColor: 'text-th-warning',
   },
   error: {
     container:
-      'pointer-events-auto border border-[var(--th-danger-border)] bg-[var(--th-danger-soft)] text-[var(--th-danger-text)]',
-    iconColor: 'text-[var(--th-danger)]',
+      'pointer-events-auto border border-th-danger-border bg-th-danger-soft text-th-danger-text',
+    iconColor: 'text-th-danger',
   },
 }
 

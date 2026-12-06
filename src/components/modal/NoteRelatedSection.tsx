@@ -30,7 +30,7 @@ export function NoteRelatedSection({
                     e.stopPropagation()
                     onSelectNote(rel)
                   }}
-                  className={`flex flex-col items-stretch justify-start rounded-sm border p-2.5 text-left shadow-lg transition-all hover:shadow-xl hover:ring-1 hover:ring-[var(--th-accent)]/70 hover:brightness-[0.98] dark:hover:brightness-110 ${getNoteColorClass(
+                  className={`flex flex-col items-stretch justify-start rounded-sm border p-2.5 text-left shadow-lg transition-all hover:shadow-xl hover:ring-1 hover:ring-th-accent/70 hover:brightness-[0.98] dark:hover:brightness-110 ${getNoteColorClass(
                     rel.color,
                   )}`}
                 >
@@ -39,7 +39,7 @@ export function NoteRelatedSection({
                       {rel.is_pinned && (
                         <span className="mr-0.5 inline-flex shrink-0 items-center">
                           <Pin
-                            className="h-3.5 w-3.5 fill-[var(--th-warning)] text-[var(--th-warning)]"
+                            className="h-3.5 w-3.5 fill-th-warning text-th-warning"
                             aria-hidden="true"
                           />
                         </span>
@@ -47,10 +47,10 @@ export function NoteRelatedSection({
                       {rel.tags.map((t) => (
                         <span
                           key={t.id}
-                          className={`rounded-full border px-2 py-0.5 text-[11px] ${
+                          className={`rounded-full border px-2 py-0.5 text-2xs ${
                             sharedIdSet.has(t.id)
-                              ? 'border-[var(--th-border)] bg-[var(--th-subbar)] font-medium text-[var(--th-text)]'
-                              : 'border-dashed border-[var(--th-border)] bg-transparent font-normal text-[var(--th-text-muted)]'
+                              ? 'border-th-border bg-th-subbar font-medium text-th-text'
+                              : 'border-dashed border-th-border bg-transparent font-normal text-th-text-muted'
                           }`}
                         >
                           {t.name}
@@ -60,7 +60,7 @@ export function NoteRelatedSection({
                   )}
 
                   {rel.content && (
-                    <div className="markdown-body line-clamp-6 px-1 py-0.5 text-[var(--th-text)]">
+                    <div className="markdown-body line-clamp-6 px-1 py-0.5 text-th-text">
                       <MarkdownRenderer content={rel.content} />
                     </div>
                   )}

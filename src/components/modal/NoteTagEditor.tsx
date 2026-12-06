@@ -24,15 +24,15 @@ export function NoteTagEditor({
 }: NoteTagEditorProps) {
   return (
     <div>
-      <div className="mb-1.5 text-xs font-semibold text-[var(--th-text-muted)]">
+      <div className="mb-1.5 text-xs font-semibold text-th-text-muted">
         タグ
       </div>
       <div className="space-y-2">
         {/* 1段目: タグ入力欄 */}
         <div className="relative w-full sm:w-56">
-          <div className="flex items-center gap-1.5 rounded-lg border border-[var(--th-border)] bg-[var(--th-surface)]/80 px-2.5 py-1.5">
+          <div className="flex items-center gap-1.5 rounded-lg border border-th-border bg-th-surface/80 px-2.5 py-1.5">
             <TagIcon
-              className="h-3.5 w-3.5 shrink-0 text-[var(--th-text-subtle)]"
+              className="h-3.5 w-3.5 shrink-0 text-th-text-subtle"
               aria-hidden="true"
             />
             <input
@@ -50,17 +50,17 @@ export function NoteTagEditor({
                 }
               }}
               placeholder="タグを追加..."
-              className="w-full bg-transparent text-base text-[var(--th-text)] placeholder:text-[var(--th-text-subtle)] focus:outline-none md:text-xs"
+              className="w-full bg-transparent text-base text-th-text placeholder:text-th-text-subtle focus:outline-none md:text-xs"
             />
           </div>
           {tagSuggestions.length > 0 && (
-            <div className="absolute top-full left-0 z-10 mt-1 max-h-40 w-full overflow-y-auto rounded-lg border border-[var(--th-border)] bg-[var(--th-surface)] py-1 shadow-lg">
+            <div className="absolute top-full left-0 z-10 mt-1 max-h-40 w-full overflow-y-auto rounded-lg border border-th-border bg-th-surface py-1 shadow-lg">
               {tagSuggestions.map((s) => (
                 <button
                   key={s.id}
                   type="button"
                   onClick={() => onAddTag(s.name)}
-                  className="block w-full px-3 py-1 text-left text-xs text-[var(--th-text)] hover:bg-[var(--th-accent-soft)]"
+                  className="block w-full px-3 py-1 text-left text-xs text-th-text hover:bg-th-accent-soft"
                 >
                   {s.name}
                 </button>
@@ -75,14 +75,14 @@ export function NoteTagEditor({
             {tagNames.map((name) => (
               <span
                 key={name}
-                className="inline-flex items-center gap-1 rounded-full border border-[var(--th-border)] bg-[var(--th-subbar)] px-2.5 py-0.5 text-xs font-medium text-[var(--th-text)]"
+                className="inline-flex items-center gap-1 rounded-full border border-th-border bg-th-subbar px-2.5 py-0.5 text-xs font-medium text-th-text"
               >
                 {name}
                 <button
                   type="button"
                   onClick={() => onRemoveTag(name)}
                   aria-label={`${name}を削除`}
-                  className="rounded-full p-0.5 hover:bg-black/10 dark:hover:bg-[var(--th-surface)]/10"
+                  className="rounded-full p-0.5 hover:bg-black/10 dark:hover:bg-th-surface/10"
                 >
                   <X className="h-3 w-3" aria-hidden="true" />
                 </button>

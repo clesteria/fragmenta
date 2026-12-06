@@ -1,7 +1,10 @@
 import { getStorageProviderMeta, type ByosConfig } from '../../byos'
 import type { ImportedData } from '../../domain'
 import { useModalEscape } from '../../hooks'
+import { ActionButton } from '../ui/ActionButton'
+import { DialogShell } from '../ui/DialogShell'
 import { ModalOverlay } from '../ui/ModalOverlay'
+import { StatusBanner } from '../ui/StatusBanner'
 import { ConfirmDialog } from './ConfirmDialog'
 
 interface ImportConfirmModalProps {
@@ -53,48 +56,45 @@ export function ImportConfirmModal({
           if (!isImporting) onCancelPendingImport()
         }}
       >
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="インポートデータの反映先を選択"
-          onClick={(e) => e.stopPropagation()}
-          className="w-full max-w-md rounded-2xl border border-[var(--th-border)] bg-[var(--th-surface)] p-5 shadow-2xl"
+        <DialogShell
+          ariaLabel="インポートデータの反映先を選択"
+          size="md"
+          surface="surface"
+          padding
         >
-          <h3 className="text-sm font-bold text-[var(--th-text)]">
+          <h3 className="text-sm font-bold text-th-text">
             インポートデータの反映先を選択
           </h3>
-          <p className="mt-2 text-xs leading-relaxed text-[var(--th-text-muted)]">
+          <p className="mt-2 text-xs leading-relaxed text-th-text-muted">
             {pendingImport.kind === 'repository'
               ? `完全バックアップの内容を、連携中の ${providerMeta.label} へ反映（全ワークスペース置換）するか、連携を解除してローカル保存へ復元するかを選択してください。`
               : `ワークスペース「${pendingImport.workspace.meta.name}」の内容を、連携中の ${providerMeta.label} へ反映するか、連携を解除してローカル保存へ復元するかを選択してください。`}
           </p>
           <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:justify-end">
-            <button
-              type="button"
+            <ActionButton
+              variant="secondary"
               disabled={isImporting}
               onClick={onCancelPendingImport}
-              className="rounded-lg border border-[var(--th-border)] px-3 py-1.5 text-xs font-medium text-[var(--th-text-muted)] transition-colors hover:bg-[var(--th-surface-hover)] disabled:opacity-50"
+              className="text-th-text-muted"
             >
               キャンセル
-            </button>
-            <button
-              type="button"
+            </ActionButton>
+            <ActionButton
+              variant="danger-soft"
               disabled={isImporting}
               onClick={() => onConfirmImport('local')}
-              className="rounded-lg border border-[var(--th-danger-border)] bg-[var(--th-danger-soft)] px-3 py-1.5 text-xs font-medium text-[var(--th-danger-text)] transition-colors hover:opacity-90 disabled:opacity-50"
             >
               連携解除してローカルへ復元
-            </button>
-            <button
-              type="button"
+            </ActionButton>
+            <ActionButton
+              variant="primary"
               disabled={isImporting}
               onClick={() => onConfirmImport('remote')}
-              className="rounded-lg bg-[var(--th-accent)] px-3 py-1.5 text-xs font-semibold text-[var(--th-on-accent)] transition-colors hover:bg-[var(--th-accent-hover)] disabled:opacity-50"
             >
               {isImporting ? '反映中...' : `${providerMeta.label} へ反映`}
-            </button>
+            </ActionButton>
           </div>
-        </div>
+        </DialogShell>
       </ModalOverlay>
     )
   }
@@ -129,29 +129,28 @@ export function ImportConfirmModal({
   if (importError) {
     return (
       <ModalOverlay zIndexClassName="z-[60]" onClose={onClearImportError}>
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="インポートエラー"
-          onClick={(e) => e.stopPropagation()}
-          className="w-full max-w-md rounded-2xl border border-[var(--th-border)] bg-[var(--th-surface)] p-5 shadow-2xl"
+        <DialogShell
+          ariaLabel="インポートエラー"
+          size="md"
+          surface="surface"
+          padding
         >
-          <h3 className="text-sm font-bold text-[var(--th-text)]">
+          <h3 className="text-sm font-bold text-th-text">
             データのインポートに失敗しました
           </h3>
-          <p className="mt-2 rounded-lg border border-[var(--th-danger-border)] bg-[var(--th-danger-soft)] px-3 py-2 text-xs leading-relaxed text-[var(--th-danger-text)]">
+          <StatusBanner variant="danger" className="mt-2 leading-relaxed">
             {importError}
-          </p>
+          </StatusBanner>
           <div className="mt-4 flex justify-end">
-            <button
-              type="button"
+            <ActionButton
+              variant="primary"
               onClick={onClearImportError}
-              className="rounded-lg bg-[var(--th-accent)] px-3.5 py-1.5 text-xs font-semibold text-[var(--th-on-accent)] transition-colors hover:bg-[var(--th-accent-hover)]"
+              className="px-3.5"
             >
               閉じる
-            </button>
+            </ActionButton>
           </div>
-        </div>
+        </DialogShell>
       </ModalOverlay>
     )
   }

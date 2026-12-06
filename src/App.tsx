@@ -860,7 +860,7 @@ export function App() {
   )
 
   return (
-    <div className="flex h-dvh w-screen overflow-hidden bg-[var(--th-bg)] text-[var(--th-text)]">
+    <div className="flex h-dvh w-screen overflow-hidden bg-th-bg text-th-text">
       {/* 左サイドバー（PC: 常設ペイン / モバイル: ドロワー） */}
       <Sidebar
         decks={decks}
@@ -942,7 +942,7 @@ export function App() {
 
       {/* 右メインエリア */}
       <main className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
-        <div className="relative z-20 shrink-0 bg-[var(--th-header-bg)]">
+        <div className="relative z-20 shrink-0 bg-th-header-bg">
           <TopActionBar
           ref={topActionBarRef}
           searchQuery={searchQuery}
@@ -1166,7 +1166,7 @@ export function App() {
                 onClick={() => setModalState({ mode: 'create' })}
                 title="新規追加 (n)"
                 aria-label="新規追加"
-                className={`absolute right-6 z-30 flex h-12 w-12 items-center justify-center rounded-full bg-[var(--th-accent)] text-[var(--th-on-accent)] shadow-lg transition-[bottom,background-color,box-shadow,transform] duration-200 hover:scale-105 hover:bg-[var(--th-accent-hover)] hover:shadow-xl active:scale-95 ${
+                className={`absolute right-6 z-30 flex h-12 w-12 items-center justify-center rounded-full bg-th-accent text-th-on-accent shadow-lg transition-[bottom,background-color,box-shadow,transform] duration-200 hover:scale-105 hover:bg-th-accent-hover hover:shadow-xl active:scale-95 ${
                   activeCursorNote !== null
                     ? hasBottomToast
                       ? 'bottom-34'
@@ -1199,7 +1199,7 @@ export function App() {
                       }
                       title="カーソル中の付箋を編集 (e)"
                       aria-label="カーソル中の付箋を編集"
-                      className={`absolute right-6 z-30 flex h-12 w-12 items-center justify-center rounded-full border-2 border-[var(--th-accent)] bg-[var(--th-surface)] text-[var(--th-accent-text)] shadow-lg transition-[bottom,background-color,box-shadow,transform] duration-200 hover:scale-105 hover:bg-[var(--th-accent-soft)] hover:shadow-xl active:scale-95 ${
+                      className={`absolute right-6 z-30 flex h-12 w-12 items-center justify-center rounded-full border-2 border-th-accent bg-th-surface text-th-accent-text shadow-lg transition-[bottom,background-color,box-shadow,transform] duration-200 hover:scale-105 hover:bg-th-accent-soft hover:shadow-xl active:scale-95 ${
                         hasBottomToast ? 'bottom-20' : 'bottom-6'
                       } ${
                         isExiting

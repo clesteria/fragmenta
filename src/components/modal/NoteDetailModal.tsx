@@ -684,7 +684,7 @@ export function NoteDetailModal({
             <div className="mt-5 space-y-4 border-t border-black/10 pt-4 dark:border-white/10">
               {/* 付箋カラー選択 */}
               <div className="flex items-center gap-2.5">
-                <span className="text-xs font-semibold text-[var(--th-text-muted)]">
+                <span className="text-xs font-semibold text-th-text-muted">
                   色
                 </span>
                 <div className="flex items-center gap-2">
@@ -698,7 +698,7 @@ export function NoteDetailModal({
                       aria-pressed={color === c.id}
                       className={`h-5 w-5 rounded-full border transition-transform ${c.swatchClass} ${
                         color === c.id
-                          ? 'scale-110 ring-2 ring-[var(--th-accent)]'
+                          ? 'scale-110 ring-2 ring-th-accent'
                           : ''
                       }`}
                     />
@@ -749,7 +749,7 @@ export function NoteDetailModal({
 
               {/* 作成日時・更新日時（編集時のみ、環境変数にかかわらず常時表示） */}
               {!isCreateMode && note && (createdAtLabel || updatedAtLabel) && (
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-black/10 pt-3 text-xs text-[var(--th-text-muted)] tabular-nums dark:border-white/10">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-black/10 pt-3 text-xs text-th-text-muted tabular-nums dark:border-white/10">
                   {createdAtLabel && (
                     <span>
                       作成:{' '}

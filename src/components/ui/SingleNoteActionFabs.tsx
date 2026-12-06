@@ -4,10 +4,10 @@ import type { Note } from '../../types'
 import { KeyHintBadge } from './KeyHintBadge'
 
 export const SUB_FAB_CLASS =
-  'group relative flex h-10 w-10 items-center justify-center rounded-full border border-[var(--th-border-strong)] bg-[var(--th-surface)] text-[var(--th-text)] shadow-lg transition-[background-color,color,border-color,transform] duration-150 hover:bg-[var(--th-surface-hover)] hover:text-[var(--th-text-strong)] active:scale-95 disabled:cursor-not-allowed disabled:opacity-45'
+  'group relative flex h-10 w-10 items-center justify-center rounded-full border border-th-border-strong bg-th-surface text-th-text shadow-lg transition-[background-color,color,border-color,transform] duration-150 hover:bg-th-surface-hover hover:text-th-text-strong active:scale-95 disabled:cursor-not-allowed disabled:opacity-45'
 
 export const EDIT_FAB_CLASS =
-  'relative mt-0.5 flex h-12 w-12 items-center justify-center rounded-full border-2 border-[var(--th-accent)] bg-[var(--th-surface)] text-[var(--th-accent-text)] shadow-lg transition-[background-color,box-shadow,transform] duration-150 hover:scale-105 hover:bg-[var(--th-accent-soft)] hover:shadow-xl active:scale-95 disabled:cursor-not-allowed disabled:opacity-45'
+  'relative mt-0.5 flex h-12 w-12 items-center justify-center rounded-full border-2 border-th-accent bg-th-surface text-th-accent-text shadow-lg transition-[background-color,box-shadow,transform] duration-150 hover:scale-105 hover:bg-th-accent-soft hover:shadow-xl active:scale-95 disabled:cursor-not-allowed disabled:opacity-45'
 
 export function LinkCreateIcon() {
   return (
@@ -18,7 +18,7 @@ export function LinkCreateIcon() {
       <Link2 className="h-4.5 w-4.5" />
       <span className="pointer-events-none absolute -right-1 -bottom-1 inline-flex h-3 w-3 items-center justify-center">
         <Plus
-          className="absolute inset-0 h-3 w-3 stroke-[7] text-[var(--th-surface)] transition-colors duration-150 group-hover:text-[var(--th-surface-hover)]"
+          className="absolute inset-0 h-3 w-3 stroke-[7] text-th-surface transition-colors duration-150 group-hover:text-th-surface-hover"
           aria-hidden="true"
         />
         <Plus className="relative h-3 w-3 stroke-[2.75]" aria-hidden="true" />
@@ -123,7 +123,7 @@ export function SingleNoteActionFabs({
           }}
           title={pinTitle}
           aria-label={pinLabel}
-          className={`${SUB_FAB_CLASS} text-[var(--th-warning)]!`}
+          className={`${SUB_FAB_CLASS} text-th-warning!`}
         >
           {note.is_pinned ? (
             <PinOff className="h-4 w-4" aria-hidden="true" />
@@ -144,7 +144,7 @@ export function SingleNoteActionFabs({
           }}
           title={deleteTitle}
           aria-label="削除"
-          className={`${SUB_FAB_CLASS} text-[var(--th-danger)]! hover:border-[var(--th-danger)] hover:bg-[var(--th-danger-soft)]!`}
+          className={`${SUB_FAB_CLASS} text-th-danger! hover:border-th-danger hover:bg-th-danger-soft!`}
         >
           <Trash2 className="h-4 w-4" aria-hidden="true" />
           {hints?.delete && <KeyHintBadge label={hints.delete} />}

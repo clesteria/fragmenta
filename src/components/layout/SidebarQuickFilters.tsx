@@ -70,7 +70,7 @@ export function SidebarQuickFilters({
 
   return (
     <>
-      <div className="shrink-0 space-y-2 border-t border-[var(--th-border)] px-2 py-2.5">
+      <div className="shrink-0 space-y-2 border-t border-th-border px-2 py-2.5">
         {/* カラー（常時展開） */}
         <div
           role="group"
@@ -103,9 +103,9 @@ export function SidebarQuickFilters({
                 aria-pressed={isIncluded || isExcluded}
                 className={`h-5 w-5 rounded-full border transition-transform ${c.swatchClass} ${
                   isIncluded
-                    ? 'scale-110 cursor-default ring-2 ring-[var(--th-accent)]'
+                    ? 'scale-110 cursor-default ring-2 ring-th-accent'
                     : isExcluded
-                      ? 'scale-110 cursor-default opacity-75 ring-2 ring-[var(--th-danger)]'
+                      ? 'scale-110 cursor-default opacity-75 ring-2 ring-th-danger'
                       : 'hover:scale-105'
                 }`}
               />
@@ -145,10 +145,10 @@ export function SidebarQuickFilters({
                 }
                 className={`flex min-w-0 flex-1 select-none items-center justify-center gap-1 whitespace-nowrap rounded-lg px-2 py-1.5 text-xs font-medium transition-[background-color,color,transform] duration-150 enabled:active:scale-95 ${
                   isIncluded
-                    ? 'cursor-default bg-[var(--th-accent-soft)] text-[var(--th-accent-text)]'
+                    ? 'cursor-default bg-th-accent-soft text-th-accent-text'
                     : isExcluded
-                      ? 'cursor-default bg-[var(--th-danger-soft)] text-[var(--th-danger-text)]'
-                      : 'bg-[var(--th-surface)]/70 text-[var(--th-text)] hover:bg-black/6 dark:hover:bg-white/8'
+                      ? 'cursor-default bg-th-danger-soft text-th-danger-text'
+                      : 'bg-th-surface/70 text-th-text hover:bg-black/6 dark:hover:bg-white/8'
                 }`}
               >
                 <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -171,7 +171,7 @@ export function SidebarQuickFilters({
             onClick={handleMenuInclude}
             icon={
               <Filter
-                className="h-3.5 w-3.5 text-[var(--th-accent)]"
+                className="h-3.5 w-3.5 text-th-accent"
                 aria-hidden="true"
               />
             }

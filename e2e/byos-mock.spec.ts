@@ -263,7 +263,11 @@ test.describe('BYOS（S3 / GitLab）モック検証', () => {
       .click()
     await expect(settingsDialog).toBeHidden()
 
-    // 4. GitLab モックから読み込まれた公開付箋が表示されること
+    // 4. GitLab モックから読み込まれた公開ワークスペースへ切り替わり、公開付箋が表示されること
+    await expect(
+      page.getByRole('button', { name: 'ワークスペースを切り替え' }),
+    ).toContainText('GitLab 公開ノート', { timeout: 10000 })
+    await page.reload()
     await expect(noteCardByText(page, remoteSampleNote)).toBeVisible({
       timeout: 10000,
     })

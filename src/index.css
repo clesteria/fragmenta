@@ -2,6 +2,64 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* Tailwind v4 セマンティックトークン（動的テーマ変数へインライン展開） */
+@theme inline {
+  --color-th-bg: var(--th-bg);
+  --color-th-surface: var(--th-surface);
+  --color-th-surface-hover: var(--th-surface-hover);
+  --color-th-surface-elevated: var(--th-surface-elevated);
+  --color-th-sidebar: var(--th-sidebar);
+  --color-th-subbar: var(--th-subbar);
+  --color-th-header-bg: var(--th-header-bg);
+  --color-th-border: var(--th-border);
+  --color-th-border-strong: var(--th-border-strong);
+  --color-th-tint-border: var(--th-tint-border);
+  --color-th-hover-tint: var(--th-hover-tint);
+  --color-th-text: var(--th-text);
+  --color-th-text-strong: var(--th-text-strong);
+  --color-th-text-muted: var(--th-text-muted);
+  --color-th-text-subtle: var(--th-text-subtle);
+  --color-th-accent: var(--th-accent);
+  --color-th-accent-hover: var(--th-accent-hover);
+  --color-th-on-accent: var(--th-on-accent);
+  --color-th-accent-soft: var(--th-accent-soft);
+  --color-th-accent-text: var(--th-accent-text);
+  --color-th-selected-bg: var(--th-selected-bg);
+  --color-th-warning: var(--th-warning);
+  --color-th-on-warning: var(--th-on-warning);
+  --color-th-warning-soft: var(--th-warning-soft);
+  --color-th-warning-text: var(--th-warning-text);
+  --color-th-warning-border: var(--th-warning-border);
+  --color-th-danger: var(--th-danger);
+  --color-th-danger-soft: var(--th-danger-soft);
+  --color-th-danger-text: var(--th-danger-text);
+  --color-th-danger-border: var(--th-danger-border);
+  --color-th-success: var(--th-success);
+  --color-th-dock-bg: var(--th-dock-bg);
+  --color-th-dock-text: var(--th-dock-text);
+  --color-th-dock-muted: var(--th-dock-muted);
+
+  --color-th-note-default: var(--th-note-default);
+  --color-th-note-default-swatch-bg: var(--th-note-default-swatch-bg);
+  --color-th-note-default-swatch-border: var(--th-note-default-swatch-border);
+  --color-th-note-red: var(--th-note-red);
+  --color-th-note-red-border: var(--th-note-red-border);
+  --color-th-note-amber: var(--th-note-amber);
+  --color-th-note-amber-border: var(--th-note-amber-border);
+  --color-th-note-green: var(--th-note-green);
+  --color-th-note-green-border: var(--th-note-green-border);
+  --color-th-note-blue: var(--th-note-blue);
+  --color-th-note-blue-border: var(--th-note-blue-border);
+  --color-th-note-purple: var(--th-note-purple);
+  --color-th-note-purple-border: var(--th-note-purple-border);
+  --color-th-note-gray: var(--th-note-gray);
+  --color-th-note-gray-border: var(--th-note-gray-border);
+
+  --text-3xs: 0.625rem;
+  --text-2xs: 0.6875rem;
+  --text-13: 0.8125rem;
+}
+
 /* 既定テーマ（One Light）のセマンティックカラー変数 */
 :root {
   color-scheme: light;
@@ -36,6 +94,9 @@
   --th-success: #50a14f;
   --th-dock-bg: rgba(40, 44, 52, 0.95);
   --th-dock-text: #d7dae0;
+  --th-dock-muted: #9da5b4;
+  --th-hover-tint: rgba(0, 0, 0, 0.06);
+  --th-tint-border: rgba(0, 0, 0, 0.1);
 
   /* 付箋カラー（デフォルト / スウォッチ） */
   --th-note-default: #c8c8cc;
@@ -87,6 +148,9 @@
   --th-success: #98c379;
   --th-dock-bg: rgba(24, 26, 31, 0.95);
   --th-dock-text: #d7dae0;
+  --th-dock-muted: #9da5b4;
+  --th-hover-tint: rgba(255, 255, 255, 0.08);
+  --th-tint-border: rgba(255, 255, 255, 0.1);
 
   --th-note-default: #4b5263;
   --th-note-default-swatch-bg: #2c313c;

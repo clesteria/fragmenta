@@ -88,13 +88,13 @@ export function NoteSortOrderModal({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="flex max-h-[85dvh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-[var(--th-border)] bg-[var(--th-bg)] shadow-2xl"
+        className="flex max-h-[85dvh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-th-border bg-th-bg shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between gap-2 border-b border-[var(--th-border)] px-5 py-3.5">
+        <div className="flex items-center justify-between gap-2 border-b border-th-border px-5 py-3.5">
           <div className="min-w-0">
-            <h2 className="text-sm font-bold text-[var(--th-text)]">{title}</h2>
-            <p className="mt-0.5 text-[11px] text-[var(--th-text-muted)]">
+            <h2 className="text-sm font-bold text-th-text">{title}</h2>
+            <p className="mt-0.5 text-2xs text-th-text-muted">
               ドラッグまたは上下ボタンで表示順を変更できます
             </p>
           </div>
@@ -154,24 +154,24 @@ export function NoteSortOrderModal({
                   setDragIndex(null)
                   setDragOverIndex(null)
                 }}
-                className={`flex items-center gap-2 rounded-xl border bg-[var(--th-surface)] px-3 py-2 text-xs transition-all ${
+                className={`flex items-center gap-2 rounded-xl border bg-th-surface px-3 py-2 text-xs transition-all ${
                   isDragging
                     ? 'opacity-50'
                     : isDragOver
-                      ? 'border-[var(--th-accent)] ring-2 ring-[var(--th-accent)]/30'
-                      : 'border-[var(--th-border)]'
+                      ? 'border-th-accent ring-2 ring-th-accent/30'
+                      : 'border-th-border'
                 }`}
               >
                 <span
-                  className="cursor-grab text-[var(--th-text-subtle)] active:cursor-grabbing"
+                  className="cursor-grab text-th-text-subtle active:cursor-grabbing"
                   aria-hidden="true"
                 >
                   <GripVertical className="h-4 w-4" />
                 </span>
-                <span className="w-5 shrink-0 text-right font-mono text-[11px] text-[var(--th-text-subtle)]">
+                <span className="w-5 shrink-0 text-right font-mono text-2xs text-th-text-subtle">
                   {index + 1}
                 </span>
-                <span className="min-w-0 flex-1 truncate font-medium text-[var(--th-text)]">
+                <span className="min-w-0 flex-1 truncate font-medium text-th-text">
                   {preview}
                 </span>
                 <div className="flex shrink-0 items-center gap-0.5">
@@ -181,7 +181,7 @@ export function NoteSortOrderModal({
                     onClick={() => moveItem(index, index - 1)}
                     title="上へ移動"
                     aria-label={`${preview} を上へ移動`}
-                    className="rounded p-1 text-[var(--th-text-muted)] hover:bg-black/6 hover:text-[var(--th-text)] disabled:opacity-30"
+                    className="rounded p-1 text-th-text-muted hover:bg-black/6 hover:text-th-text disabled:opacity-30"
                   >
                     <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
@@ -191,7 +191,7 @@ export function NoteSortOrderModal({
                     onClick={() => moveItem(index, index + 1)}
                     title="下へ移動"
                     aria-label={`${preview} を下へ移動`}
-                    className="rounded p-1 text-[var(--th-text-muted)] hover:bg-black/6 hover:text-[var(--th-text)] disabled:opacity-30"
+                    className="rounded p-1 text-th-text-muted hover:bg-black/6 hover:text-th-text disabled:opacity-30"
                   >
                     <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>

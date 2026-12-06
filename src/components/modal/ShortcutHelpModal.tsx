@@ -134,14 +134,14 @@ export function ShortcutHelpModal({ onClose }: ShortcutHelpModalProps) {
           e.stopPropagation()
           onClose()
         }}
-        className="w-full max-w-md cursor-pointer overflow-hidden rounded-2xl border border-[var(--th-border)] bg-[var(--th-bg)] shadow-2xl md:max-w-3xl"
+        className="w-full max-w-md cursor-pointer overflow-hidden rounded-2xl border border-th-border bg-th-bg shadow-2xl md:max-w-3xl"
       >
-        <div className="flex items-center gap-2 border-b border-[var(--th-border)] px-5 py-3.5">
+        <div className="flex items-center gap-2 border-b border-th-border px-5 py-3.5">
           <Keyboard
-            className="h-4 w-4 text-[var(--th-accent)]"
+            className="h-4 w-4 text-th-accent"
             aria-hidden="true"
           />
-          <h2 className="text-sm font-bold text-[var(--th-text)]">
+          <h2 className="text-sm font-bold text-th-text">
             キーボードショートカット
           </h2>
         </div>
@@ -149,24 +149,24 @@ export function ShortcutHelpModal({ onClose }: ShortcutHelpModalProps) {
         <div className="grid max-h-[75vh] grid-cols-1 gap-x-8 gap-y-5 overflow-y-auto px-5 py-4 md:grid-cols-2">
           {SHORTCUT_GROUPS.map((group) => (
             <section key={group.title}>
-              <h3 className="mb-1.5 text-[11px] font-semibold tracking-wide text-[var(--th-text-subtle)]">
+              <h3 className="mb-1.5 text-2xs font-semibold tracking-wide text-th-text-subtle">
                 {group.title}
               </h3>
-              <div className="divide-y divide-[var(--th-border)]/70">
+              <div className="divide-y divide-th-border/70">
                 {group.items.map((item, index) => (
                   <div
                     key={`${item.keys}-${index}`}
                     className="grid grid-cols-[auto_1fr] items-center gap-3 py-2 text-xs"
                   >
                     <div className="min-w-28">
-                      <kbd className="inline-block rounded-md border border-[var(--th-border)] bg-[var(--th-surface)] px-2 py-0.5 font-mono text-[11px] font-medium text-[var(--th-text-muted)]">
+                      <kbd className="inline-block rounded-md border border-th-border bg-th-surface px-2 py-0.5 font-mono text-2xs font-medium text-th-text-muted">
                         {item.keys}
                       </kbd>
                     </div>
-                    <div className="text-right leading-snug text-[var(--th-text)]">
+                    <div className="text-right leading-snug text-th-text">
                       <span>{item.description}</span>
                       {item.note && (
-                        <span className="block text-[11px] text-[var(--th-text-subtle)]">
+                        <span className="block text-2xs text-th-text-subtle">
                           {item.note}
                         </span>
                       )}
@@ -178,7 +178,7 @@ export function ShortcutHelpModal({ onClose }: ShortcutHelpModalProps) {
           ))}
         </div>
 
-        <div className="border-t border-[var(--th-border)] bg-[var(--th-surface)]/50 px-5 py-2.5 text-center text-[11px] text-[var(--th-text-subtle)]">
+        <div className="border-t border-th-border bg-th-surface/50 px-5 py-2.5 text-center text-2xs text-th-text-subtle">
           任意のキー入力またはクリックで閉じます
         </div>
       </div>

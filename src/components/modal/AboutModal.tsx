@@ -29,12 +29,12 @@ export function AboutModal({ onOpenDisclaimer, onClose }: AboutModalProps) {
         role="dialog"
         aria-modal="true"
         aria-label="このアプリについて"
-        className="flex max-h-[90dvh] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-[var(--th-border)] bg-[var(--th-surface)] shadow-2xl"
+        className="flex max-h-[90dvh] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-th-border bg-th-surface shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* ヘッダー */}
-        <div className="flex items-center justify-between border-b border-[var(--th-border)] px-5 py-3.5">
-          <h2 className="text-sm font-bold text-[var(--th-text)]">
+        <div className="flex items-center justify-between border-b border-th-border px-5 py-3.5">
+          <h2 className="text-sm font-bold text-th-text">
             このアプリについて
           </h2>
           <IconButton
@@ -52,22 +52,22 @@ export function AboutModal({ onOpenDisclaimer, onClose }: AboutModalProps) {
               alt="fragmenta ロゴ"
               className="h-18 w-18 shrink-0 rounded-2xl"
             />
-            <div className="mt-3 mb-2 text-2xl font-bold tracking-tight text-[var(--th-text)]">
+            <div className="mt-3 mb-2 text-2xl font-bold tracking-tight text-th-text">
               fragmenta
             </div>
-            <div className="text-[11px] text-[var(--th-text-muted)]">
+            <div className="text-2xs text-th-text-muted">
               Copyright (c) 2026 clesteria
             </div>
           </div>
 
           {/* 配布リポジトリ・ビルド情報グループ */}
-          <div className="mt-6 w-full space-y-1.5 text-[11px]">
+          <div className="mt-6 w-full space-y-1.5 text-2xs">
             <div>
               <a
                 href={repoUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center justify-center gap-1 break-all text-[var(--th-text)] transition-colors hover:text-[var(--th-accent-text)] hover:underline"
+                className="inline-flex items-center justify-center gap-1 break-all text-th-text transition-colors hover:text-th-accent-text hover:underline"
               >
                 <span>{repoUrl}</span>
                 <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
@@ -81,7 +81,7 @@ export function AboutModal({ onOpenDisclaimer, onClose }: AboutModalProps) {
                   target="_blank"
                   rel="noopener noreferrer"
                   title={__APP_COMMIT_HASH__}
-                  className="inline-flex max-w-full items-center justify-center gap-1 font-mono text-[var(--th-text)] transition-colors hover:text-[var(--th-accent-text)] hover:underline"
+                  className="inline-flex max-w-full items-center justify-center gap-1 font-mono text-th-text transition-colors hover:text-th-accent-text hover:underline"
                 >
                   <span className="truncate">Build: {__APP_COMMIT_HASH__}</span>
                   <ExternalLink
@@ -92,7 +92,7 @@ export function AboutModal({ onOpenDisclaimer, onClose }: AboutModalProps) {
               ) : (
                 <div
                   title={__APP_COMMIT_HASH__}
-                  className="truncate font-mono text-[var(--th-text)]"
+                  className="truncate font-mono text-th-text"
                 >
                   Build: {__APP_COMMIT_HASH__}
                 </div>
@@ -101,17 +101,17 @@ export function AboutModal({ onOpenDisclaimer, onClose }: AboutModalProps) {
           </div>
 
           {/* ライセンス */}
-          <div className="mt-6 pb-1 text-[11px] text-[var(--th-text-muted)]">
+          <div className="mt-6 pb-1 text-2xs text-th-text-muted">
             GNU Affero General Public License v3.0 (AGPL-3.0)
           </div>
         </div>
 
         {/* 右下フッターリンク */}
-        <div className="flex items-center justify-end gap-4 whitespace-nowrap border-t border-[var(--th-border)] px-5 py-3 text-[11px]">
+        <div className="flex items-center justify-end gap-4 whitespace-nowrap border-t border-th-border px-5 py-3 text-2xs">
           <button
             type="button"
             onClick={onOpenDisclaimer}
-            className="text-[var(--th-text-muted)] transition-colors hover:text-[var(--th-text)] hover:underline"
+            className="text-th-text-muted transition-colors hover:text-th-text hover:underline"
           >
             免責
           </button>
@@ -119,7 +119,7 @@ export function AboutModal({ onOpenDisclaimer, onClose }: AboutModalProps) {
             href="./THIRD-PARTY-LICENSES.txt"
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 text-[var(--th-text-muted)] transition-colors hover:text-[var(--th-text)] hover:underline"
+            className="inline-flex items-center gap-1 text-th-text-muted transition-colors hover:text-th-text hover:underline"
           >
             <span>サードパーティライセンス</span>
             <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />

@@ -17,10 +17,23 @@ import {
 } from '../../domain'
 import { useModalEscape, useModalSubmitShortcut } from '../../hooks'
 import type { Deck, DeckConditions, NoteColor, Tag } from '../../types'
+import { DialogShell } from '../ui/DialogShell'
+import { FieldInput } from '../ui/FieldInput'
 import { IconButton } from '../ui/IconButton'
 import { ModalOverlay } from '../ui/ModalOverlay'
+import { StatusBanner } from '../ui/StatusBanner'
+import { TriStateChip, type TriStateChipMode } from '../ui/TriStateChip'
 import { NOTE_COLORS } from '../noteColors'
 import { ConfirmDialog } from './ConfirmDialog'
+
+function resolveTriStateMode(
+  isIncluded: boolean,
+  isExcluded: boolean,
+): TriStateChipMode {
+  if (isIncluded) return 'include'
+  if (isExcluded) return 'exclude'
+  return 'none'
+}
 
 interface DeckModalProps {
   mode: 'create' | 'edit'
@@ -360,21 +373,18 @@ export function DeckModal({
 
   return (
     <ModalOverlay onClose={attemptClose}>
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label={mode === 'create' ? '新しいデッキを作成' : 'デッキを編集'}
-        className="flex max-h-[88dvh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-[var(--th-border)] bg-[var(--th-bg)] shadow-2xl"
-        onClick={(e) => e.stopPropagation()}
+      <DialogShell
+        ariaLabel={mode === 'create' ? '新しいデッキを作成' : 'デッキを編集'}
+        size="lg"
+        surface="bg"
+        scrollable
+        className="max-h-[88dvh]"
       >
         {/* ヘッダー */}
-        <div className="flex shrink-0 items-center justify-between border-b border-[var(--th-border)] px-5 py-3.5">
+        <div className="flex shrink-0 items-center justify-between border-b border-th-border px-5 py-3.5">
           <div className="flex items-center gap-2">
-            <Layers
-              className="h-4 w-4 text-[var(--th-accent)]"
-              aria-hidden="true"
-            />
-            <h3 className="text-sm font-bold text-[var(--th-text)]">
+            <Layers className="h-4 w-4 text-th-accent" aria-hidden="true" />
+            <h3 className="text-sm font-bold text-th-text">
               {mode === 'create' ? '新しいデッキを作成' : 'デッキを編集'}
             </h3>
           </div>
@@ -412,31 +422,29 @@ export function DeckModal({
           className="flex-1 space-y-4 overflow-y-auto p-5"
         >
           {formError && (
-            <div className="rounded-lg border border-[var(--th-danger-border)] bg-[var(--th-danger-soft)] px-3 py-2 text-xs text-[var(--th-danger-text)]">
-              {formError}
-            </div>
+            <StatusBanner variant="danger">{formError}</StatusBanner>
           )}
 
           <div>
-            <label className="mb-1 block text-xs font-medium text-[var(--th-text)]">
-              デッキ名 <span className="text-[var(--th-danger)]">*</span>
+            <label className="mb-1 block text-xs font-medium text-th-text">
+              デッキ名 <span className="text-th-danger">*</span>
             </label>
-            <input
+            <FieldInput
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="例: 未整理TODO"
               autoFocus
               disabled={isSubmitting}
-              className="w-full rounded-lg border border-[var(--th-border)] bg-[var(--th-surface)] px-3 py-1.5 text-base text-[var(--th-text)] placeholder:text-[var(--th-text-subtle)] focus:border-[var(--th-accent)] focus:outline-none md:text-sm"
+              className="px-3 md:text-sm"
             />
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-medium text-[var(--th-text)]">
+            <label className="mb-1 block text-xs font-medium text-th-text">
               検索キーワード
             </label>
-            <input
+            <FieldInput
               type="text"
               value={conditions.searchQuery}
               onChange={(e) =>
@@ -447,39 +455,35 @@ export function DeckModal({
               }
               placeholder="本文に含まれる語（先頭 - で除外）"
               disabled={isSubmitting}
-              className="w-full rounded-lg border border-[var(--th-border)] bg-[var(--th-surface)] px-3 py-1.5 text-base text-[var(--th-text)] placeholder:text-[var(--th-text-subtle)] focus:border-[var(--th-accent)] focus:outline-none md:text-sm"
+              className="px-3 md:text-sm"
             />
           </div>
 
           {/* 共通操作ガイド */}
-          <div className="space-y-4 border-t border-[var(--th-border)] pt-3">
-            <p className="text-[11px] text-[var(--th-text-muted)]">
+          <div className="space-y-4 border-t border-th-border pt-3">
+            <p className="text-2xs text-th-text-muted">
               各条件はクリックで「含む → 除外 → 解除」を切り替えられます
             </p>
 
             {/* 未分類・他デッキ・タグ条件 */}
             <div className="space-y-2">
-              <span className="block text-xs font-medium text-[var(--th-text)]">
+              <span className="block text-xs font-medium text-th-text">
                 未分類・他デッキ・タグ
               </span>
 
               <div className="flex flex-wrap gap-1.5">
                 {/* 未分類（3状態トグルチップ） */}
-                <button
-                  type="button"
+                <TriStateChip
+                  mode={resolveTriStateMode(
+                    Boolean(conditions.untaggedOnly),
+                    Boolean(conditions.excludeUntagged),
+                  )}
                   disabled={isSubmitting}
                   onClick={toggleUntaggedState}
-                  className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-medium transition-colors ${
-                    conditions.untaggedOnly
-                      ? 'border-[var(--th-accent)]/30 bg-[var(--th-accent-soft)] text-[var(--th-accent-text)]'
-                      : conditions.excludeUntagged
-                        ? 'border-[var(--th-danger-border)] bg-[var(--th-danger-soft)] text-[var(--th-danger-text)] line-through'
-                        : 'border-[var(--th-border)] bg-[var(--th-surface)] text-[var(--th-text-muted)] hover:text-[var(--th-text)]'
-                  }`}
                 >
                   <FolderX className="h-3 w-3 shrink-0" aria-hidden="true" />
                   <span>未分類</span>
-                </button>
+                </TriStateChip>
 
                 {/* 他デッキ */}
                 {allDecks.map((candidate) => {
@@ -496,28 +500,17 @@ export function DeckModal({
                       : '循環参照になるため選択できません'
                     : undefined
                   return (
-                    <button
+                    <TriStateChip
                       key={`deck:${candidate.id}`}
-                      type="button"
+                      mode={resolveTriStateMode(isInc, isExc)}
                       disabled={isSubmitting || isRisk}
+                      mutedDisabled={isRisk}
                       title={disabledTitle}
                       onClick={() => toggleDeckRefState(candidate.id)}
-                      className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-medium transition-colors ${
-                        isRisk
-                          ? 'cursor-not-allowed border-[var(--th-border)] bg-[var(--th-surface)] text-[var(--th-text-subtle)] opacity-45'
-                          : isInc
-                            ? 'border-[var(--th-accent)]/30 bg-[var(--th-accent-soft)] text-[var(--th-accent-text)]'
-                            : isExc
-                              ? 'border-[var(--th-danger-border)] bg-[var(--th-danger-soft)] text-[var(--th-danger-text)] line-through'
-                              : 'border-[var(--th-border)] bg-[var(--th-surface)] text-[var(--th-text-muted)] hover:text-[var(--th-text)]'
-                      }`}
                     >
-                      <Layers
-                        className="h-3 w-3 shrink-0"
-                        aria-hidden="true"
-                      />
+                      <Layers className="h-3 w-3 shrink-0" aria-hidden="true" />
                       <span>{candidate.name}</span>
-                    </button>
+                    </TriStateChip>
                   )
                 })}
 
@@ -533,22 +526,15 @@ export function DeckModal({
                     (n) => n.trim().toLowerCase() === key,
                   )
                   return (
-                    <button
+                    <TriStateChip
                       key={`tag:${key}`}
-                      type="button"
+                      mode={resolveTriStateMode(isInc, isExc)}
                       disabled={isSubmitting}
                       onClick={() => toggleTagState(tagName)}
-                      className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-medium transition-colors ${
-                        isInc
-                          ? 'border-[var(--th-accent)]/30 bg-[var(--th-accent-soft)] text-[var(--th-accent-text)]'
-                          : isExc
-                            ? 'border-[var(--th-danger-border)] bg-[var(--th-danger-soft)] text-[var(--th-danger-text)] line-through'
-                            : 'border-[var(--th-border)] bg-[var(--th-surface)] text-[var(--th-text-muted)] hover:text-[var(--th-text)]'
-                      }`}
                     >
                       {isExc && <Ban className="h-3 w-3" aria-hidden="true" />}
                       <span>{tagName}</span>
-                    </button>
+                    </TriStateChip>
                   )
                 })}
               </div>
@@ -557,13 +543,17 @@ export function DeckModal({
             {/* 画像・カラー条件 */}
             <div className="grid grid-cols-[auto_1fr] gap-4">
               <div>
-                <span className="mb-1.5 block text-xs font-medium text-[var(--th-text)]">
+                <span className="mb-1.5 block text-xs font-medium text-th-text">
                   画像
                 </span>
                 <div className="flex flex-col gap-1.5">
                   {(
                     [
-                      { mode: 'with_image', label: '画像あり', Icon: ImageIcon },
+                      {
+                        mode: 'with_image',
+                        label: '画像あり',
+                        Icon: ImageIcon,
+                      },
                       {
                         mode: 'without_image',
                         label: '画像なし',
@@ -574,29 +564,23 @@ export function DeckModal({
                     const isInc = conditions.mediaFilter === m
                     const isExc = conditions.excludedMediaFilter === m
                     return (
-                      <button
+                      <TriStateChip
                         key={m}
-                        type="button"
+                        mode={resolveTriStateMode(isInc, isExc)}
                         disabled={isSubmitting}
                         onClick={() => toggleMediaState(m)}
-                        className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-colors ${
-                          isInc
-                            ? 'border-[var(--th-accent)]/30 bg-[var(--th-accent-soft)] text-[var(--th-accent-text)]'
-                            : isExc
-                              ? 'border-[var(--th-danger-border)] bg-[var(--th-danger-soft)] text-[var(--th-danger-text)] line-through'
-                              : 'border-[var(--th-border)] bg-[var(--th-surface)] text-[var(--th-text-muted)] hover:text-[var(--th-text)]'
-                        }`}
+                        className="gap-1.5 px-2.5 py-1 whitespace-nowrap"
                       >
                         <Icon className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>{label}</span>
-                      </button>
+                      </TriStateChip>
                     )
                   })}
                 </div>
               </div>
 
               <div className="min-w-0">
-                <span className="mb-1.5 block text-xs font-medium text-[var(--th-text)]">
+                <span className="mb-1.5 block text-xs font-medium text-th-text">
                   カラー
                 </span>
                 <div className="flex flex-wrap gap-1.5">
@@ -608,25 +592,19 @@ export function DeckModal({
                       colorOption.id,
                     )
                     return (
-                      <button
+                      <TriStateChip
                         key={colorOption.id}
-                        type="button"
+                        mode={resolveTriStateMode(isInc, isExc)}
                         disabled={isSubmitting}
                         onClick={() => toggleColorState(colorOption.id)}
-                        className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-medium transition-colors ${
-                          isInc
-                            ? 'border-[var(--th-accent)]/40 bg-[var(--th-accent-soft)] text-[var(--th-accent-text)]'
-                            : isExc
-                              ? 'border-[var(--th-danger-border)] bg-[var(--th-danger-soft)] text-[var(--th-danger-text)] line-through'
-                              : 'border-[var(--th-border)] bg-[var(--th-surface)] text-[var(--th-text-muted)] hover:text-[var(--th-text)]'
-                        }`}
+                        className="text-2xs"
                       >
                         <span
                           className={`h-2.5 w-2.5 rounded-full border ${colorOption.swatchClass}`}
                           aria-hidden="true"
                         />
                         <span>{colorOption.label}</span>
-                      </button>
+                      </TriStateChip>
                     )
                   })}
                 </div>
@@ -634,7 +612,7 @@ export function DeckModal({
             </div>
           </div>
         </form>
-      </div>
+      </DialogShell>
 
       {isConfirmingDiscard && (
         <ConfirmDialog

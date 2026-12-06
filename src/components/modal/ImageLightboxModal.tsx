@@ -57,10 +57,7 @@ export function ImageLightboxModal({
 
   const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
     if (isFlinging) return
-    if (
-      e.target instanceof Element &&
-      e.target.closest('button') !== null
-    ) {
+    if (e.target instanceof Element && e.target.closest('button') !== null) {
       return
     }
     if (e.touches.length !== 1) {
@@ -169,13 +166,13 @@ export function ImageLightboxModal({
         onClick={(e) => e.stopPropagation()}
       >
         {hasError ? (
-          <div className="flex flex-col items-center gap-3 rounded-xl bg-[#21252b] px-6 py-5 text-sm text-[#abb2bf] shadow-2xl">
+          <div className="flex flex-col items-center gap-3 rounded-xl bg-th-dock-bg px-6 py-5 text-sm text-th-dock-text shadow-2xl">
             <ImageOff className="h-7 w-7 opacity-80" aria-hidden="true" />
             <span>画像を読み込めませんでした</span>
             <button
               type="button"
               onClick={retry}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-white/20"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-medium text-th-dock-text transition-colors hover:bg-white/20"
             >
               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
               再試行
@@ -190,7 +187,7 @@ export function ImageLightboxModal({
             className="max-h-[90dvh] max-w-[92vw] rounded-xl object-contain shadow-2xl select-none"
           />
         ) : (
-          <div className="rounded-xl bg-[#21252b] px-6 py-4 text-sm text-[#abb2bf]">
+          <div className="rounded-xl bg-th-dock-bg px-6 py-4 text-sm text-th-dock-text">
             画像を読み込み中...
           </div>
         )}
