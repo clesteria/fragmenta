@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createAuthClient } from './authClient'
 import {
+  detectPublicByosConfigConflict,
   getByosSnapshotKey,
   getDefaultByosConfig,
   getStorageProviderMeta,
@@ -223,5 +224,65 @@ describe('byos config & providerFactory', () => {
     await expect(s3.pullRawFile({ filePath: 'notes.json' })).rejects.toThrow()
 
     expect(mockFetch).not.toHaveBeenCalled()
+  })
+
+  it('detectPublicByosConfigConflict はビルド時公開設定と異なる localStorage 設定があるときのみ競合を返す', () => {
+    vi.stubEnv('VITE_STORAGE_MODE', 'local')
+    saveByosConfig({ ...getDefaultByosConfig(), mode: 'local' })
+    expect(detectPublicByosConfigConflict()).toBeNull()
+
+    vi.stubEnv('VITE_STORAGE_MODE', 'remote')
+    vi.stubEnv('VITE_STORAGE_PROVIDER', 'gitlab')
+    vi.stubEnv('VITE_GITLAB_URL', 'https://gitlab.example.net')
+    vi.stubEnv('VITE_GITLAB_PROJECT_ID', 'org/public-notes')
+    vi.stubEnv('VITE_GITLAB_BRANCH', 'main')
+    vi.stubEnv('VITE_GITLAB_FILE_PATH', 'notes.json')
+
+    // localStorage 未保存時は競合なし
+    localStorage.clear()
+    expect(detectPublicByosConfigConflict()).toBeNull()
+
+    // 同一ターゲットで clientId のみ追加されている場合は競合なし
+    saveByosConfig({
+      ...getDefaultByosConfig(),
+      clientId: 'owner-client-id',
+    })
+    expect(detectPublicByosConfigConflict()).toBeNull()
+
+    // local モードが残っている場合は競合あり
+    saveByosConfig({
+      ...getDefaultByosConfig(),
+      mode: 'local',
+      projectId: '',
+    })
+    const localConflict = detectPublicByosConfigConflict()
+    expect(localConflict).not.toBeNull()
+    expect(localConflict?.buildDefaultConfig.projectId).toBe('org/public-notes')
+    expect(localConflict?.storedConfig.mode).toBe('local')
+
+    // 別プロジェクト ID が残っている場合は競合あり
+    saveByosConfig({
+      ...getDefaultByosConfig(),
+      projectId: 'other/repo',
+    })
+    const diffProjectConflict = detectPublicByosConfigConflict()
+    expect(diffProjectConflict).not.toBeNull()
+    expect(diffProjectConflict?.storedConfig.projectId).toBe('other/repo')
+
+    // S3 公開設定で別 s3PublicUrl が残っている場合も競合あり
+    vi.stubEnv('VITE_STORAGE_PROVIDER', 's3')
+    vi.stubEnv('VITE_S3_PUBLIC_URL', 'https://pub-public.r2.dev')
+    saveByosConfig({
+      ...getDefaultByosConfig(),
+      s3PublicUrl: 'https://pub-other.r2.dev',
+    })
+    const s3Conflict = detectPublicByosConfigConflict()
+    expect(s3Conflict).not.toBeNull()
+    expect(s3Conflict?.buildDefaultConfig.s3PublicUrl).toBe(
+      'https://pub-public.r2.dev',
+    )
+    expect(s3Conflict?.storedConfig.s3PublicUrl).toBe(
+      'https://pub-other.r2.dev',
+    )
   })
 })

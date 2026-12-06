@@ -33,6 +33,7 @@ import {
   type ModalState,
 } from './components/modal/AppModals'
 import { ConfirmDialog } from './components/modal/ConfirmDialog'
+import { PublicConfigConflictModal } from './components/modal/PublicConfigConflictModal'
 import { RemoteMigrationModal } from './components/modal/RemoteMigrationModal'
 import { FloatingPresence } from './components/ui/FloatingPresence'
 import { KeyHintBadge } from './components/ui/KeyHintBadge'
@@ -102,6 +103,7 @@ export function App() {
     pendingRemoteMigration,
     setPendingRemoteMigration,
     isMigratingRemote,
+    publicConfigConflict,
     getValidToken,
     executeMigrationUploadLocal,
     executeMigrationUseRemote,
@@ -109,6 +111,7 @@ export function App() {
     handleLogin,
     handleLogout,
     switchToLocalMode,
+    resolvePublicConfigConflict,
   } = useByosAuth({
     snapshotStore,
     imageStore,
@@ -964,9 +967,11 @@ export function App() {
           onOpenAbout={() => setIsAboutModalOpen(true)}
           onOpenStorageSettings={() => setIsStorageSettingsOpen(true)}
           totalNotesCount={notes.length}
-          onExportRepositoryZip={handleExportRepositoryZip}
+          onExportRepositoryZip={
+            isReadOnly ? undefined : handleExportRepositoryZip
+          }
           onExportWorkspaceJson={handleExportWorkspaceJson}
-          onSelectImportFile={handleSelectImportFile}
+          onSelectImportFile={isReadOnly ? undefined : handleSelectImportFile}
           isImporting={isImporting}
           notifications={notifications}
           onDismissNotification={handleDismissNotification}
@@ -1346,6 +1351,13 @@ export function App() {
           }
           onUploadLocal={() => void handleMigrationUploadLocal()}
           onUseRemote={() => void handleMigrationUseRemote()}
+        />
+      )}
+
+      {publicConfigConflict && (
+        <PublicConfigConflictModal
+          onExportBackupZip={handleExportRepositoryZip}
+          onSwitchToPublicConfig={resolvePublicConfigConflict}
         />
       )}
     </div>

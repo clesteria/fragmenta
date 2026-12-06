@@ -280,3 +280,78 @@ export function getByosSnapshotKey(
   }
   return `${config.provider}:${config.gitlabUrl}:${config.projectId}:${config.branch}:${path}`
 }
+
+/**
+ * ビルド時公開設定とブラウザ保存設定が競合している状態を表す情報。
+ */
+export interface PublicByosConfigConflict {
+  buildDefaultConfig: ByosConfig
+  storedConfig: ByosConfig
+}
+
+/**
+ * 設定が公開配信・リモート接続に必要な識別子を保持しているかを返す。
+ */
+export function hasPublicDeliveryConfig(config: ByosConfig): boolean {
+  if (config.mode !== 'remote') return false
+  if (config.provider === 'gitlab') {
+    return config.projectId.trim().length > 0
+  }
+  return (
+    config.s3PublicUrl.trim().length > 0 ||
+    (config.s3Endpoint.trim().length > 0 && config.s3Bucket.trim().length > 0)
+  )
+}
+
+/**
+ * 2 つの BYOS 設定が同一の保存先ターゲット（認証情報を除く）を指しているかを判定する。
+ */
+export function isSameByosRemoteTarget(
+  a: ByosConfig,
+  b: ByosConfig,
+): boolean {
+  if (a.mode !== b.mode || a.provider !== b.provider) return false
+  if (a.mode === 'local') return true
+  if (a.provider === 'gitlab') {
+    const normalizePath = (value: string) =>
+      value.trim().replace(/^\/+/, '') || 'notes.json'
+    return (
+      a.gitlabUrl.trim().replace(/\/+$/, '') ===
+        b.gitlabUrl.trim().replace(/\/+$/, '') &&
+      a.projectId.trim() === b.projectId.trim() &&
+      (a.branch.trim() || 'main') === (b.branch.trim() || 'main') &&
+      normalizePath(a.filePath) === normalizePath(b.filePath)
+    )
+  }
+  return (
+    a.s3PublicUrl.trim().replace(/\/+$/, '') ===
+      b.s3PublicUrl.trim().replace(/\/+$/, '') &&
+    a.s3Endpoint.trim().replace(/\/+$/, '') ===
+      b.s3Endpoint.trim().replace(/\/+$/, '') &&
+    a.s3Bucket.trim() === b.s3Bucket.trim() &&
+    normalizePrefix(a.s3Prefix) === normalizePrefix(b.s3Prefix)
+  )
+}
+
+/**
+ * ビルド時環境変数の公開リモート設定と localStorage 上の既存設定が衝突しているか検知する。
+ * 同一保存先に認証情報のみ保存されている場合や localStorage 未保存時は null を返す。
+ */
+export function detectPublicByosConfigConflict(): PublicByosConfigConflict | null {
+  const buildDefaultConfig = getDefaultByosConfig()
+  if (!hasPublicDeliveryConfig(buildDefaultConfig)) {
+    return null
+  }
+  try {
+    if (typeof localStorage === 'undefined') return null
+    const raw = localStorage.getItem(BYOS_CONFIG_STORAGE_KEY)
+    if (!raw) return null
+  } catch {
+    return null
+  }
+  const storedConfig = loadByosConfig()
+  if (isSameByosRemoteTarget(buildDefaultConfig, storedConfig)) {
+    return null
+  }
+  return { buildDefaultConfig, storedConfig }
+}
