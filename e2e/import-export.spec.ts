@@ -245,7 +245,9 @@ test.describe('データエクスポート・インポート', () => {
     await expect(lightboxImg).toBeVisible()
     await expect
       .poll(() =>
-        lightboxImg.evaluate((el) => (el as HTMLImageElement).naturalWidth),
+        lightboxImg.evaluate(
+          (el) => (el as unknown as { naturalWidth: number }).naturalWidth,
+        ),
       )
       .toBeGreaterThan(0)
     await page.getByRole('button', { name: '拡大表示を閉じる' }).click()

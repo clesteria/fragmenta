@@ -202,7 +202,38 @@ test.describe('BYOS 同期競合・認証復旧・画像同期', () => {
       page.evaluate(
         () =>
           new Promise<number>((resolve, reject) => {
-            const req = indexedDB.open('fragmenta_images_v1', 1)
+            const idb = (
+              globalThis as unknown as {
+                indexedDB: {
+                  open: (
+                    name: string,
+                    version: number,
+                  ) => {
+                    onsuccess: (() => void) | null
+                    onerror: (() => void) | null
+                    error: unknown
+                    result: {
+                      objectStoreNames: { contains: (name: string) => boolean }
+                      close: () => void
+                      transaction: (
+                        store: string,
+                        mode: string,
+                      ) => {
+                        objectStore: (store: string) => {
+                          count: () => {
+                            onsuccess: (() => void) | null
+                            onerror: (() => void) | null
+                            error: unknown
+                            result: number
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            ).indexedDB
+            const req = idb.open('fragmenta_images_v1', 1)
             req.onsuccess = () => {
               const db = req.result
               if (!db.objectStoreNames.contains('images')) {
@@ -452,12 +483,15 @@ test.describe('BYOS 同期競合・認証復旧・画像同期', () => {
 
     // 3. PKCE コールバック URL へ復帰（state 検証＋トークン交換）
     await page.evaluate(() => {
+      const origin = (
+        globalThis as unknown as { location: { origin: string } }
+      ).location.origin
       sessionStorage.setItem(
         'fragmenta_byos_pkce_pending_v1',
         JSON.stringify({
           state: 'pkce-state-1',
           codeVerifier: 'verifier-1',
-          redirectUri: `${window.location.origin}/`,
+          redirectUri: `${origin}/`,
         }),
       )
     })
@@ -613,7 +647,34 @@ test.describe('BYOS 同期競合・認証復旧・画像同期', () => {
     await page.evaluate(
       () =>
         new Promise<void>((resolve, reject) => {
-          const req = indexedDB.open('fragmenta_images_v1', 1)
+          const idb = (
+            globalThis as unknown as {
+              indexedDB: {
+                open: (
+                  name: string,
+                  version: number,
+                ) => {
+                  onsuccess: (() => void) | null
+                  onerror: (() => void) | null
+                  error: unknown
+                  result: {
+                    objectStoreNames: { contains: (name: string) => boolean }
+                    close: () => void
+                    transaction: (
+                      store: string,
+                      mode: string,
+                    ) => {
+                      objectStore: (store: string) => { clear: () => void }
+                      oncomplete: (() => void) | null
+                      onerror: (() => void) | null
+                      error: unknown
+                    }
+                  }
+                }
+              }
+            }
+          ).indexedDB
+          const req = idb.open('fragmenta_images_v1', 1)
           req.onsuccess = () => {
             const db = req.result
             if (!db.objectStoreNames.contains('images')) {
@@ -646,7 +707,9 @@ test.describe('BYOS 同期競合・認証復旧・画像同期', () => {
     await expect(lightboxImg).toBeVisible()
     await expect
       .poll(() =>
-        lightboxImg.evaluate((el) => (el as HTMLImageElement).naturalWidth),
+        lightboxImg.evaluate(
+          (el) => (el as unknown as { naturalWidth: number }).naturalWidth,
+        ),
       )
       .toBeGreaterThan(0)
   })

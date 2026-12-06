@@ -59,9 +59,15 @@ test.describe('手動並び替え（sort_order / pinned_sort_order）', () => {
     await page.keyboard.press('Escape')
 
     const readTexts = async () =>
-      page.getByRole('article').evaluateAll((els) =>
-        els.map((el) => el.textContent ?? ''),
-      )
+      page
+        .getByRole('article')
+        .evaluateAll((els) =>
+          els.map(
+            (el) =>
+              (el as unknown as { textContent: string | null }).textContent ??
+              '',
+          ),
+        )
 
     const textsBeforeReload = await readTexts()
     const idxPinnedA = textsBeforeReload.findIndex((t) => t.includes(pinnedA))
