@@ -954,7 +954,12 @@ export function App() {
               isReadOnly={isReadOnly}
               selectedNoteIds={selectedNoteIdSet}
               focusedNoteId={
-                logicalFocus.region === 'main' && logicalFocus.isVisible
+                !isAnyModalOpen &&
+                !isShortcutHelpOpen &&
+                !isMobileSidebarOpen &&
+                deckModalState === null &&
+                logicalFocus.region === 'main' &&
+                logicalFocus.isVisible
                   ? logicalFocus.itemId
                   : null
               }
