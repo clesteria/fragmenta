@@ -5,7 +5,7 @@ import {
   useRef,
   useState,
 } from 'react'
-import { SquarePen } from 'lucide-react'
+import { Pencil, SquarePen } from 'lucide-react'
 import {
   BulkActionBar,
   type BulkActionBarHandle,
@@ -35,6 +35,7 @@ import {
 import { ConfirmDialog } from './components/modal/ConfirmDialog'
 import { RemoteMigrationModal } from './components/modal/RemoteMigrationModal'
 import { FloatingPresence } from './components/ui/FloatingPresence'
+import { KeyHintBadge } from './components/ui/KeyHintBadge'
 import {
   collectLinkedNoteIds,
   resolveWorkspaceDisplayPreferences,
@@ -524,6 +525,30 @@ export function App() {
     return notes.find((n) => n.id === selectedNoteIds[0]) ?? null
   }, [notes, selectedNoteIds])
 
+  const isGridCursorVisible =
+    !isAnyModalOpen &&
+    !isShortcutHelpOpen &&
+    !isMobileSidebarOpen &&
+    deckModalState === null &&
+    logicalFocus.region === 'main' &&
+    logicalFocus.isVisible &&
+    logicalFocus.itemId !== null
+
+  const activeCursorNote = useMemo(() => {
+    if (!isGridCursorVisible || !logicalFocus.itemId) return null
+    return notes.find((n) => n.id === logicalFocus.itemId) ?? null
+  }, [isGridCursorVisible, logicalFocus.itemId, notes])
+
+  const lastCursorNoteRef = useRef(activeCursorNote)
+  if (activeCursorNote) {
+    lastCursorNoteRef.current = activeCursorNote
+  }
+  const cursorEditFabNote = activeCursorNote ?? lastCursorNoteRef.current
+
+  const editableTargetNote =
+    singleSelectedNote ??
+    (selectedNoteIds.length === 0 ? activeCursorNote : null)
+
   const handleLogicalFocusAction = useCallback(
     (action: LogicalFocusAction): boolean => {
       switch (action.type) {
@@ -615,7 +640,7 @@ export function App() {
     canUndo: !isReadOnly && Boolean(deleteUndo),
     canClearFilters: selectedNoteIds.length === 0 && hasBreadcrumbFilters,
     canSelectAll: !isManagingTags && visibleNoteIds.length > 0,
-    canEditSelected: !isManagingTags && singleSelectedNote !== null,
+    canEditSelected: !isManagingTags && editableTargetNote !== null,
     canTriggerBulkAction:
       !isReadOnly &&
       !isMobileSidebarOpen &&
@@ -625,8 +650,8 @@ export function App() {
     handlers: {
       onCreateNote: () => setModalState({ mode: 'create' }),
       onEditSelectedNote: () => {
-        if (singleSelectedNote) {
-          setModalState({ mode: 'edit', noteId: singleSelectedNote.id })
+        if (editableTargetNote) {
+          setModalState({ mode: 'edit', noteId: editableTargetNote.id })
         }
       },
       onSelectAllNotes: () => setSelectedNoteIds(visibleNoteIds),
@@ -959,16 +984,7 @@ export function App() {
               onOpenSortModal={(group) => setSortModalGroup(group)}
               isReadOnly={isReadOnly}
               selectedNoteIds={selectedNoteIdSet}
-              focusedNoteId={
-                !isAnyModalOpen &&
-                !isShortcutHelpOpen &&
-                !isMobileSidebarOpen &&
-                deckModalState === null &&
-                logicalFocus.region === 'main' &&
-                logicalFocus.isVisible
-                  ? logicalFocus.itemId
-                  : null
-              }
+              focusedNoteId={isGridCursorVisible ? logicalFocus.itemId : null}
               linkedNoteIds={linkedNoteIds}
               listResetKey={masonryListKey}
               showNoteDate={displayPrefs.showNoteDate}
@@ -1093,21 +1109,64 @@ export function App() {
           !isMobileSidebarOpen &&
           !isManagingTags &&
           selectedNoteIds.length === 0 && (
-            <button
-              type="button"
-              onClick={() => setModalState({ mode: 'create' })}
-              title="新規追加"
-              aria-label="新規追加"
-              className={`absolute right-6 z-30 flex h-12 w-12 items-center justify-center rounded-full bg-[var(--th-accent)] text-[var(--th-on-accent)] shadow-lg transition-[bottom,background-color,box-shadow,transform] duration-200 hover:scale-105 hover:bg-[var(--th-accent-hover)] hover:shadow-xl active:scale-95 ${
-                hasBottomToast ? 'bottom-20' : 'bottom-6'
-              }`}
-            >
-              <SquarePen
-                className="h-5 w-5"
-                strokeWidth={2.5}
-                aria-hidden="true"
-              />
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={() => setModalState({ mode: 'create' })}
+                title="新規追加 (n)"
+                aria-label="新規追加"
+                className={`absolute right-6 z-30 flex h-12 w-12 items-center justify-center rounded-full bg-[var(--th-accent)] text-[var(--th-on-accent)] shadow-lg transition-[bottom,background-color,box-shadow,transform] duration-200 hover:scale-105 hover:bg-[var(--th-accent-hover)] hover:shadow-xl active:scale-95 ${
+                  activeCursorNote !== null
+                    ? hasBottomToast
+                      ? 'bottom-34'
+                      : 'bottom-20'
+                    : hasBottomToast
+                      ? 'bottom-20'
+                      : 'bottom-6'
+                }`}
+              >
+                <SquarePen
+                  className="h-5 w-5"
+                  strokeWidth={2.5}
+                  aria-hidden="true"
+                />
+                <KeyHintBadge label="n" />
+              </button>
+              <FloatingPresence
+                isOpen={activeCursorNote !== null}
+                exitDurationMs={160}
+              >
+                {({ isExiting }) =>
+                  cursorEditFabNote ? (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setModalState({
+                          mode: 'edit',
+                          noteId: cursorEditFabNote.id,
+                        })
+                      }
+                      title="カーソル中の付箋を編集 (e)"
+                      aria-label="カーソル中の付箋を編集"
+                      className={`absolute right-6 z-30 flex h-12 w-12 items-center justify-center rounded-full border-2 border-[var(--th-accent)] bg-[var(--th-surface)] text-[var(--th-accent-text)] shadow-lg transition-[bottom,background-color,box-shadow,transform] duration-200 hover:scale-105 hover:bg-[var(--th-accent-soft)] hover:shadow-xl active:scale-95 ${
+                        hasBottomToast ? 'bottom-20' : 'bottom-6'
+                      } ${
+                        isExiting
+                          ? 'animate-floating-exit pointer-events-none'
+                          : 'animate-floating-enter'
+                      }`}
+                    >
+                      <Pencil
+                        className="h-5 w-5"
+                        strokeWidth={2.25}
+                        aria-hidden="true"
+                      />
+                      <KeyHintBadge label="e" />
+                    </button>
+                  ) : null
+                }
+              </FloatingPresence>
+            </>
           )}
       </main>
 

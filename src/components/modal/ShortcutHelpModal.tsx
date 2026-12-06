@@ -40,8 +40,8 @@ const SHORTCUT_GROUPS: ShortcutGroup[] = [
       { keys: 'n', description: '新規付箋を作成' },
       {
         keys: 'e',
-        description: '選択中の付箋を編集',
-        note: '（1件選択時）',
+        description: '対象の付箋を編集',
+        note: '（カーソル表示中 / 1件選択時）',
       },
       { keys: 'Cmd / Ctrl + A', description: '表示中の付箋をすべて選択' },
       {

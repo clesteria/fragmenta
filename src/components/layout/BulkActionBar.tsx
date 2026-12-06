@@ -3,7 +3,6 @@ import {
   useImperativeHandle,
   useRef,
   useState,
-  type ReactNode,
 } from 'react'
 import {
   BrushCleaning,
@@ -24,6 +23,7 @@ import { useDismissableLayer } from '../../hooks'
 import type { Note, NoteColor, Tag } from '../../types'
 import { ConfirmDialog } from '../modal/ConfirmDialog'
 import { NOTE_COLORS } from '../noteColors'
+import { KeyHintBadge } from '../ui/KeyHintBadge'
 import { TagIcon } from '../ui/TagIcon'
 
 type ActivePopover = 'addTag' | 'removeTag' | 'color' | null
@@ -55,20 +55,6 @@ export interface BulkActionBarHandle {
 
 const SUB_FAB_CLASS =
   'group relative flex h-10 w-10 items-center justify-center rounded-full border border-[var(--th-border-strong)] bg-[var(--th-dock-bg)] text-[var(--th-dock-text)] shadow-lg backdrop-blur-md transition-[background-color,color,border-color,transform] duration-150 hover:bg-[var(--th-surface)] hover:text-[var(--th-text)] active:scale-95 disabled:cursor-not-allowed disabled:opacity-45'
-
-/**
- * FAB 左下角に表示する可変幅のキーアサインヒントバッジ（非タッチ環境のみ表示）。
- */
-function KeyHintBadge({ label }: { label: ReactNode }) {
-  return (
-    <span
-      aria-hidden="true"
-      className="pointer-events-none absolute -bottom-1 -left-1 z-10 hidden h-4 min-w-4 items-center justify-center rounded-full border border-[var(--th-border-strong)] bg-[var(--th-surface)] px-1 text-[10px] leading-none font-semibold text-[var(--th-text-muted)] shadow-xs [@media(hover:hover)_and_(pointer:fine)]:inline-flex"
-    >
-      {label}
-    </span>
-  )
-}
 
 /**
  * 袋文字（縁取り）付きのプラス／マイナスバッジを右下に重ねる。
