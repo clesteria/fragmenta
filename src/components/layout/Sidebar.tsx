@@ -200,13 +200,13 @@ export function Sidebar({
     <>
       {/* PC折りたたみ完了後のミニサイドバー */}
       {showMiniSidebar && (
-        <aside className="hidden h-full w-14 shrink-0 flex-col items-center border-r border-[var(--th-border)] bg-[var(--th-sidebar)] py-3 md:flex">
+        <aside className="hidden h-full w-14 shrink-0 flex-col items-center border-r border-th-border bg-th-sidebar py-3 md:flex">
           <button
             type="button"
             onClick={onToggleCollapse}
             title="サイドバーを開く"
             aria-label="サイドバーを開く"
-            className="flex h-9 w-9 items-center justify-center rounded-lg text-[var(--th-text-muted)] transition-colors hover:bg-black/6 hover:text-[var(--th-text)]"
+            className="flex h-9 w-9 items-center justify-center rounded-lg text-th-text-muted transition-colors hover:bg-black/6 hover:text-th-text"
           >
             <PanelLeftOpen className="h-4.5 w-4.5" aria-hidden="true" />
           </button>
@@ -239,11 +239,11 @@ export function Sidebar({
             : `md:static md:flex md:min-w-0 md:max-w-none md:translate-x-0 md:overflow-hidden md:shadow-none md:transition-[width] md:duration-200 md:ease-out ${
                 isPcExpandedWidth ? 'md:w-68' : 'md:w-14'
               }`
-        } h-full shrink-0 flex-col border-r border-[var(--th-border)] bg-[var(--th-sidebar)]`}
+        } h-full shrink-0 flex-col border-r border-th-border bg-th-sidebar`}
       >
         <div className="flex h-full w-full min-w-0 flex-col md:w-68 md:shrink-0">
         {/* ヘッダー（ワークスペース選択） */}
-        <div className="flex items-center justify-between gap-1.5 border-b border-[var(--th-border)] px-3 py-2.5">
+        <div className="flex items-center justify-between gap-1.5 border-b border-th-border px-3 py-2.5">
           <SidebarWorkspaceSection
             workspaces={workspaces}
             activeWorkspaceId={activeWorkspaceId}
@@ -258,7 +258,7 @@ export function Sidebar({
             onClick={onToggleCollapse}
             title="サイドバーを閉じる"
             aria-label="サイドバーを閉じる"
-            className="hidden shrink-0 rounded-lg p-1.5 text-[var(--th-text-muted)] transition-colors hover:bg-black/6 hover:text-[var(--th-text)] md:inline-flex"
+            className="hidden shrink-0 rounded-lg p-1.5 text-th-text-muted transition-colors hover:bg-black/6 hover:text-th-text md:inline-flex"
           >
             <PanelLeftClose className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -268,7 +268,7 @@ export function Sidebar({
               onClick={onCloseMobile}
               title="メニューを閉じる"
               aria-label="メニューを閉じる"
-              className="shrink-0 rounded-lg p-1.5 text-[var(--th-text-muted)] transition-colors hover:bg-black/6 hover:text-[var(--th-text)] md:hidden"
+              className="shrink-0 rounded-lg p-1.5 text-th-text-muted transition-colors hover:bg-black/6 hover:text-th-text md:hidden"
             >
               <PanelLeftClose className="h-4.5 w-4.5" aria-hidden="true" />
             </button>

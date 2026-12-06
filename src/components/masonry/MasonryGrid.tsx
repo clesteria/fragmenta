@@ -83,11 +83,11 @@ function SortSelectMenu({ label, value, onChange }: SortSelectMenuProps) {
         aria-haspopup="menu"
         aria-expanded={isOpen}
         aria-label={label}
-        className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--th-border)] bg-[var(--th-surface)] px-2.5 py-1 text-xs font-medium text-[var(--th-text)] transition-colors hover:bg-[var(--th-surface-hover)]"
+        className="inline-flex items-center gap-1.5 rounded-lg border border-th-border bg-th-surface px-2.5 py-1 text-xs font-medium text-th-text transition-colors hover:bg-th-surface-hover"
       >
         <span>{currentOption.label}</span>
         <ChevronDown
-          className={`h-3.5 w-3.5 shrink-0 text-[var(--th-text-muted)] transition-transform duration-150 ${
+          className={`h-3.5 w-3.5 shrink-0 text-th-text-muted transition-transform duration-150 ${
             isOpen ? 'rotate-180' : ''
           }`}
           aria-hidden="true"
@@ -115,8 +115,8 @@ function SortSelectMenu({ label, value, onChange }: SortSelectMenuProps) {
                   }}
                   className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition-colors ${
                     isSelected
-                      ? 'bg-[var(--th-accent-soft)] font-semibold text-[var(--th-accent-text)]'
-                      : 'text-[var(--th-text)] hover:bg-[var(--th-surface-hover)]'
+                      ? 'bg-th-accent-soft font-semibold text-th-accent-text'
+                      : 'text-th-text hover:bg-th-surface-hover'
                   }`}
                 >
                   <span>{opt.label}</span>
@@ -569,7 +569,7 @@ export const MasonryGrid = forwardRef<MasonryGridHandle, MasonryGridProps>(
   if (pinnedChains.length === 0 && normalChains.length === 0) {
     return (
       <div ref={containerRef} className="px-6 py-16 text-center">
-        <p className="text-sm text-[var(--th-text-muted)]">
+        <p className="text-sm text-th-text-muted">
           条件に一致する付箋がありません。
         </p>
       </div>
@@ -638,7 +638,7 @@ export const MasonryGrid = forwardRef<MasonryGridHandle, MasonryGridProps>(
           onClick={() => onOpenSortModal(group)}
           title="並び順を編集"
           aria-label="並び順を編集"
-          className="inline-flex items-center justify-center rounded-lg border border-[var(--th-border)] bg-[var(--th-surface)] p-1.5 text-[var(--th-text-muted)] transition-colors hover:bg-[var(--th-surface-hover)] hover:text-[var(--th-text)] disabled:cursor-not-allowed disabled:opacity-45"
+          className="inline-flex items-center justify-center rounded-lg border border-th-border bg-th-surface p-1.5 text-th-text-muted transition-colors hover:bg-th-surface-hover hover:text-th-text disabled:cursor-not-allowed disabled:opacity-45"
         >
           <ArrowUpDown className="h-3.5 w-3.5" aria-hidden="true" />
         </button>
@@ -665,7 +665,7 @@ export const MasonryGrid = forwardRef<MasonryGridHandle, MasonryGridProps>(
               type="button"
               onClick={() => setIsPinnedCollapsed((v) => !v)}
               aria-expanded={!isPinnedCollapsed}
-              className="inline-flex items-center gap-1.5 rounded-lg px-1.5 py-1 text-xs font-semibold tracking-wider text-[var(--th-warning-text)] uppercase transition-colors hover:bg-black/5 dark:hover:bg-[var(--th-surface)]/5"
+              className="inline-flex items-center gap-1.5 rounded-lg px-1.5 py-1 text-xs font-semibold tracking-wider text-th-warning-text uppercase transition-colors hover:bg-black/5 dark:hover:bg-th-surface/5"
             >
               {isPinnedCollapsed ? (
                 <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -673,7 +673,7 @@ export const MasonryGrid = forwardRef<MasonryGridHandle, MasonryGridProps>(
                 <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
               )}
               <Pin
-                className="h-3.5 w-3.5 fill-[var(--th-warning)] text-[var(--th-warning)]"
+                className="h-3.5 w-3.5 fill-th-warning text-th-warning"
                 aria-hidden="true"
               />
               <span>ピン留め（{pinnedChains.length}）</span>
@@ -696,7 +696,7 @@ export const MasonryGrid = forwardRef<MasonryGridHandle, MasonryGridProps>(
         <section
           aria-label="通常の付箋"
           className={
-            hasPinned ? 'border-t border-[var(--th-border)]/80 pt-5' : ''
+            hasPinned ? 'border-t border-th-border/80 pt-5' : ''
           }
         >
           <div
@@ -709,7 +709,7 @@ export const MasonryGrid = forwardRef<MasonryGridHandle, MasonryGridProps>(
                 type="button"
                 onClick={() => setIsNormalCollapsed((v) => !v)}
                 aria-expanded={!isNormalCollapsed}
-                className="inline-flex items-center gap-1.5 rounded-lg px-1.5 py-1 text-xs font-semibold tracking-wider text-[var(--th-text-muted)] uppercase transition-colors hover:bg-black/5 dark:hover:bg-[var(--th-surface)]/5"
+                className="inline-flex items-center gap-1.5 rounded-lg px-1.5 py-1 text-xs font-semibold tracking-wider text-th-text-muted uppercase transition-colors hover:bg-black/5 dark:hover:bg-th-surface/5"
               >
                 {isNormalCollapsed ? (
                   <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -719,7 +719,7 @@ export const MasonryGrid = forwardRef<MasonryGridHandle, MasonryGridProps>(
                 <span>その他（{normalChains.length}）</span>
               </button>
             ) : (
-              <span className="px-1 text-xs font-medium text-[var(--th-text-muted)]">
+              <span className="px-1 text-xs font-medium text-th-text-muted">
                 {normalChains.length}件の付箋
               </span>
             )}
@@ -752,7 +752,7 @@ export const MasonryGrid = forwardRef<MasonryGridHandle, MasonryGridProps>(
                         ),
                       )
                     }}
-                    className="rounded-lg border border-[var(--th-border)] bg-[var(--th-surface)] px-3 py-1.5 text-xs font-medium text-[var(--th-text-muted)] transition-colors hover:bg-[var(--th-surface-hover)] hover:text-[var(--th-text)]"
+                    className="rounded-lg border border-th-border bg-th-surface px-3 py-1.5 text-xs font-medium text-th-text-muted transition-colors hover:bg-th-surface-hover hover:text-th-text"
                   >
                     さらに表示（残り {remainingNormalCount} 件）
                   </button>

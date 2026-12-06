@@ -20,11 +20,11 @@ export function DisclaimerModal({ onClose }: DisclaimerModalProps) {
         role="dialog"
         aria-modal="true"
         aria-label="免責事項"
-        className="flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-[var(--th-border)] bg-[var(--th-surface)] shadow-2xl"
+        className="flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-th-border bg-th-surface shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-[var(--th-border)] px-5 py-3.5">
-          <h2 className="text-sm font-bold text-[var(--th-text)]">免責事項</h2>
+        <div className="flex items-center justify-between border-b border-th-border px-5 py-3.5">
+          <h2 className="text-sm font-bold text-th-text">免責事項</h2>
           <IconButton
             onClick={onClose}
             label="閉じる"
@@ -36,12 +36,12 @@ export function DisclaimerModal({ onClose }: DisclaimerModalProps) {
           {DISCLAIMER_SECTIONS.map((section) => (
             <section
               key={section.id}
-              className="rounded-xl border border-[var(--th-border)] bg-[var(--th-bg)] p-3.5"
+              className="rounded-xl border border-th-border bg-th-bg p-3.5"
             >
-              <h3 className="mb-1.5 font-semibold text-[var(--th-text)]">
+              <h3 className="mb-1.5 font-semibold text-th-text">
                 {section.title}
               </h3>
-              <div className="space-y-1.5 leading-relaxed text-[var(--th-text-muted)]">
+              <div className="space-y-1.5 leading-relaxed text-th-text-muted">
                 {section.paragraphs.map((paragraph, index) => (
                   <p key={index}>{paragraph}</p>
                 ))}

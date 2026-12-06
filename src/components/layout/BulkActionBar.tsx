@@ -66,8 +66,8 @@ function OutlinedActionBadge({
 }) {
   const Icon = mode === 'add' ? Plus : Minus
   const outlineClass = isActive
-    ? 'text-[var(--th-accent)]'
-    : 'text-[var(--th-surface)] transition-colors duration-150 group-hover:text-[var(--th-surface-hover)]'
+    ? 'text-th-accent'
+    : 'text-th-surface transition-colors duration-150 group-hover:text-th-surface-hover'
 
   return (
     <span className="pointer-events-none absolute -right-1 -bottom-1 inline-flex h-3 w-3 items-center justify-center">
@@ -321,7 +321,7 @@ export const BulkActionBar = forwardRef<BulkActionBarHandle, BulkActionBarProps>
           }
           return (
             <>
-              <span className="rounded-full bg-[var(--th-accent)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--th-on-accent)] shadow-md">
+              <span className="rounded-full bg-th-accent px-2.5 py-0.5 text-2xs font-semibold text-th-on-accent shadow-md">
                 {selectedCount}件
               </span>
               <button
@@ -353,7 +353,7 @@ export const BulkActionBar = forwardRef<BulkActionBarHandle, BulkActionBarProps>
                 aria-expanded={activePopover === 'addTag'}
                 className={
                   activePopover === 'addTag'
-                    ? 'relative flex h-10 w-10 items-center justify-center rounded-full border border-[var(--th-accent)] bg-[var(--th-accent)] text-[var(--th-on-accent)] shadow-lg transition-transform duration-150 active:scale-95'
+                    ? 'relative flex h-10 w-10 items-center justify-center rounded-full border border-th-accent bg-th-accent text-th-on-accent shadow-lg transition-transform duration-150 active:scale-95'
                     : SUB_FAB_CLASS
                 }
               >
@@ -365,9 +365,9 @@ export const BulkActionBar = forwardRef<BulkActionBarHandle, BulkActionBarProps>
               </button>
 
             {activePopover === 'addTag' && (
-              <div className="absolute right-full bottom-0 mr-2.5 w-64 max-w-[calc(100vw-5.5rem)] rounded-xl border border-[var(--th-border)] bg-[var(--th-surface)] p-3 shadow-2xl">
+              <div className="absolute right-full bottom-0 mr-2.5 w-64 max-w-[calc(100vw-5.5rem)] rounded-xl border border-th-border bg-th-surface p-3 shadow-2xl">
                 <div className="mb-2 flex items-center justify-between">
-                  <span className="text-xs font-semibold text-[var(--th-text)]">
+                  <span className="text-xs font-semibold text-th-text">
                     タグを追加
                   </span>
                   <button
@@ -375,7 +375,7 @@ export const BulkActionBar = forwardRef<BulkActionBarHandle, BulkActionBarProps>
                     onClick={() => setActivePopover(null)}
                     title="閉じる"
                     aria-label="閉じる"
-                    className="rounded p-0.5 text-[var(--th-text-muted)] hover:bg-black/6 hover:text-[var(--th-text)] dark:hover:bg-[var(--th-surface)]/10"
+                    className="rounded p-0.5 text-th-text-muted hover:bg-black/6 hover:text-th-text dark:hover:bg-th-surface/10"
                   >
                     <X className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
@@ -394,12 +394,12 @@ export const BulkActionBar = forwardRef<BulkActionBarHandle, BulkActionBarProps>
                     placeholder="タグ名を入力..."
                     autoFocus
                     disabled={isSubmitting}
-                    className="min-w-0 flex-1 rounded-lg border border-[var(--th-border)] bg-[var(--th-bg)] px-2.5 py-1 text-base text-[var(--th-text)] focus:border-[var(--th-accent)] focus:outline-none md:text-xs"
+                    className="min-w-0 flex-1 rounded-lg border border-th-border bg-th-bg px-2.5 py-1 text-base text-th-text focus:border-th-accent focus:outline-none md:text-xs"
                   />
                   <button
                     type="submit"
                     disabled={!tagInput.trim() || isSubmitting}
-                    className="rounded-lg bg-[var(--th-accent)] px-2.5 py-1 text-xs font-semibold text-[var(--th-on-accent)] hover:bg-[var(--th-accent-hover)] disabled:opacity-45"
+                    className="rounded-lg bg-th-accent px-2.5 py-1 text-xs font-semibold text-th-on-accent hover:bg-th-accent-hover disabled:opacity-45"
                   >
                     追加
                   </button>
@@ -412,7 +412,7 @@ export const BulkActionBar = forwardRef<BulkActionBarHandle, BulkActionBarProps>
                         type="button"
                         disabled={isSubmitting}
                         onClick={() => void handleAddTagSubmit(t.name)}
-                        className="rounded-full bg-black/6 px-2 py-0.5 text-[11px] font-medium text-[var(--th-text)] hover:bg-[var(--th-accent-soft)] hover:text-[var(--th-accent-text)] dark:bg-[var(--th-surface)]/8"
+                        className="rounded-full bg-black/6 px-2 py-0.5 text-2xs font-medium text-th-text hover:bg-th-accent-soft hover:text-th-accent-text dark:bg-th-surface/8"
                       >
                         {t.name}
                       </button>
@@ -439,7 +439,7 @@ export const BulkActionBar = forwardRef<BulkActionBarHandle, BulkActionBarProps>
                 aria-expanded={activePopover === 'removeTag'}
                 className={
                   activePopover === 'removeTag'
-                    ? 'relative flex h-10 w-10 items-center justify-center rounded-full border border-[var(--th-accent)] bg-[var(--th-accent)] text-[var(--th-on-accent)] shadow-lg transition-transform duration-150 active:scale-95'
+                    ? 'relative flex h-10 w-10 items-center justify-center rounded-full border border-th-accent bg-th-accent text-th-on-accent shadow-lg transition-transform duration-150 active:scale-95'
                     : SUB_FAB_CLASS
                 }
               >
@@ -451,9 +451,9 @@ export const BulkActionBar = forwardRef<BulkActionBarHandle, BulkActionBarProps>
               </button>
 
             {activePopover === 'removeTag' && (
-              <div className="absolute right-full bottom-0 mr-2.5 w-64 max-w-[calc(100vw-5.5rem)] rounded-xl border border-[var(--th-border)] bg-[var(--th-surface)] p-3 shadow-2xl">
+              <div className="absolute right-full bottom-0 mr-2.5 w-64 max-w-[calc(100vw-5.5rem)] rounded-xl border border-th-border bg-th-surface p-3 shadow-2xl">
                 <div className="mb-2 flex items-center justify-between">
-                  <span className="text-xs font-semibold text-[var(--th-text)]">
+                  <span className="text-xs font-semibold text-th-text">
                     解除するタグを選択
                   </span>
                   <button
@@ -461,13 +461,13 @@ export const BulkActionBar = forwardRef<BulkActionBarHandle, BulkActionBarProps>
                     onClick={() => setActivePopover(null)}
                     title="閉じる"
                     aria-label="閉じる"
-                    className="rounded p-0.5 text-[var(--th-text-muted)] hover:bg-black/6 hover:text-[var(--th-text)] dark:hover:bg-[var(--th-surface)]/10"
+                    className="rounded p-0.5 text-th-text-muted hover:bg-black/6 hover:text-th-text dark:hover:bg-th-surface/10"
                   >
                     <X className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
                 </div>
                 {selectedNotesTags.length === 0 ? (
-                  <p className="text-xs text-[var(--th-text-muted)]">
+                  <p className="text-xs text-th-text-muted">
                     選択中の付箋に付与されているタグはありません。
                   </p>
                 ) : (
@@ -478,7 +478,7 @@ export const BulkActionBar = forwardRef<BulkActionBarHandle, BulkActionBarProps>
                         type="button"
                         disabled={isSubmitting}
                         onClick={() => void handleRemoveTag(t.name)}
-                        className="inline-flex items-center gap-1 rounded-full bg-black/6 px-2.5 py-0.5 text-xs font-medium text-[var(--th-text)] hover:bg-[var(--th-danger-soft)] hover:text-[var(--th-danger-text)] dark:bg-[var(--th-surface)]/8"
+                        className="inline-flex items-center gap-1 rounded-full bg-black/6 px-2.5 py-0.5 text-xs font-medium text-th-text hover:bg-th-danger-soft hover:text-th-danger-text dark:bg-th-surface/8"
                       >
                         <span>{t.name}</span>
                         <X className="h-3 w-3" aria-hidden="true" />
@@ -506,7 +506,7 @@ export const BulkActionBar = forwardRef<BulkActionBarHandle, BulkActionBarProps>
                 aria-expanded={activePopover === 'color'}
                 className={
                   activePopover === 'color'
-                    ? 'relative flex h-10 w-10 items-center justify-center rounded-full border border-[var(--th-accent)] bg-[var(--th-accent)] text-[var(--th-on-accent)] shadow-lg transition-transform duration-150 active:scale-95'
+                    ? 'relative flex h-10 w-10 items-center justify-center rounded-full border border-th-accent bg-th-accent text-th-on-accent shadow-lg transition-transform duration-150 active:scale-95'
                     : SUB_FAB_CLASS
                 }
               >
@@ -515,9 +515,9 @@ export const BulkActionBar = forwardRef<BulkActionBarHandle, BulkActionBarProps>
               </button>
 
             {activePopover === 'color' && (
-              <div className="absolute right-full bottom-0 mr-2.5 max-w-[calc(100vw-5.5rem)] rounded-xl border border-[var(--th-border)] bg-[var(--th-surface)] p-3 shadow-2xl">
+              <div className="absolute right-full bottom-0 mr-2.5 max-w-[calc(100vw-5.5rem)] rounded-xl border border-th-border bg-th-surface p-3 shadow-2xl">
                 <div className="mb-2 flex items-center justify-between gap-4">
-                  <span className="text-xs font-semibold text-[var(--th-text)]">
+                  <span className="text-xs font-semibold text-th-text">
                     色を変更
                   </span>
                   <button
@@ -525,7 +525,7 @@ export const BulkActionBar = forwardRef<BulkActionBarHandle, BulkActionBarProps>
                     onClick={() => setActivePopover(null)}
                     title="閉じる"
                     aria-label="閉じる"
-                    className="rounded p-0.5 text-[var(--th-text-muted)] hover:bg-black/6 hover:text-[var(--th-text)] dark:hover:bg-[var(--th-surface)]/10"
+                    className="rounded p-0.5 text-th-text-muted hover:bg-black/6 hover:text-th-text dark:hover:bg-th-surface/10"
                   >
                     <X className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
@@ -559,7 +559,7 @@ export const BulkActionBar = forwardRef<BulkActionBarHandle, BulkActionBarProps>
               onClick={() => void handleTogglePinned()}
               title={`${allSelectedPinned ? 'ピン解除' : 'ピン留め'} (${pinHint})`}
               aria-label={allSelectedPinned ? 'ピン解除' : 'ピン留め'}
-              className={`${SUB_FAB_CLASS} text-[var(--th-warning)]!`}
+              className={`${SUB_FAB_CLASS} text-th-warning!`}
             >
               {allSelectedPinned ? (
                 <PinOff className="h-4 w-4" aria-hidden="true" />
@@ -584,7 +584,7 @@ export const BulkActionBar = forwardRef<BulkActionBarHandle, BulkActionBarProps>
               onClick={handleDeleteClick}
               title={`一括削除 (${deleteHint})`}
               aria-label="一括削除"
-              className={`${SUB_FAB_CLASS} text-[var(--th-danger)]! hover:border-[var(--th-danger)] hover:bg-[var(--th-danger-soft)]!`}
+              className={`${SUB_FAB_CLASS} text-th-danger! hover:border-th-danger hover:bg-th-danger-soft!`}
             >
               <Trash2 className="h-4 w-4" aria-hidden="true" />
               <KeyHintBadge label={deleteHint} />

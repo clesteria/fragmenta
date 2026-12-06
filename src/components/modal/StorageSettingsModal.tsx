@@ -11,8 +11,11 @@ import {
   STORAGE_REMOTE_NOTICES,
 } from '../../domain/disclaimer'
 import { useModalEscape } from '../../hooks'
+import { DialogShell } from '../ui/DialogShell'
+import { FIELD_INPUT_CLASS } from '../ui/FieldInput'
 import { IconButton } from '../ui/IconButton'
 import { ModalOverlay } from '../ui/ModalOverlay'
+import { StatusBanner } from '../ui/StatusBanner'
 import { ConfirmDialog } from './ConfirmDialog'
 
 type StorageTargetValue = 'local' | ByosConfig['provider']
@@ -25,9 +28,6 @@ interface StorageSettingsModalProps {
   onLogout: () => void
   onClose: () => void
 }
-
-const INPUT_CLASS =
-  'w-full rounded-lg border border-[var(--th-border)] bg-[var(--th-surface)] px-2.5 py-1.5 text-base text-[var(--th-text)] focus:border-[var(--th-accent)] focus:outline-none md:text-xs'
 
 function isByosConfigEqual(a: ByosConfig, b: ByosConfig): boolean {
   return (
@@ -141,18 +141,10 @@ export function StorageSettingsModal({
 
   return (
     <ModalOverlay onClose={attemptClose}>
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="保存先・外部連携"
-        className="flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-[var(--th-border)] bg-[var(--th-surface)] shadow-2xl"
-        onClick={(e) => e.stopPropagation()}
-      >
+      <DialogShell ariaLabel="保存先・外部連携" size="lg" scrollable>
         {/* ヘッダー */}
-        <div className="flex items-center justify-between border-b border-[var(--th-border)] px-5 py-3.5">
-          <h2 className="text-sm font-bold text-[var(--th-text)]">
-            保存先・外部連携
-          </h2>
+        <div className="flex items-center justify-between border-b border-th-border px-5 py-3.5">
+          <h2 className="text-sm font-bold text-th-text">保存先・外部連携</h2>
           <div className="flex items-center gap-1.5">
             <IconButton
               variant="primary"
@@ -176,7 +168,7 @@ export function StorageSettingsModal({
             <div>
               <label
                 htmlFor="storage-target-select"
-                className="mb-1.5 block font-semibold text-[var(--th-text)]"
+                className="mb-1.5 block font-semibold text-th-text"
               >
                 保存先
               </label>
@@ -191,7 +183,7 @@ export function StorageSettingsModal({
                     updateDraft({ mode: 'remote', provider: next })
                   }
                 }}
-                className={INPUT_CLASS}
+                className={FIELD_INPUT_CLASS}
               >
                 <option value="local">ローカル</option>
                 <option value="gitlab">GitLab</option>
@@ -200,9 +192,9 @@ export function StorageSettingsModal({
             </div>
 
             {storageError && (
-              <div className="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-[11px] text-red-700 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300">
+              <StatusBanner variant="danger" className="text-2xs">
                 {storageError}
-              </div>
+              </StatusBanner>
             )}
 
             {draftConfig.mode === 'local' ? (
@@ -237,7 +229,7 @@ export function StorageSettingsModal({
             )}
           </form>
         </div>
-      </div>
+      </DialogShell>
 
       {isS3NoticeOpen && (
         <S3NoticeModal onClose={() => setIsS3NoticeOpen(false)} />
@@ -262,12 +254,12 @@ export function StorageSettingsModal({
 
 function StorageNoticeBox({ notices }: { notices: readonly string[] }) {
   return (
-    <div className="rounded-xl border border-[var(--th-accent)]/35 bg-[var(--th-accent-soft)] p-3.5">
-      <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold text-[var(--th-accent-text)]">
+    <div className="rounded-xl border border-th-accent/35 bg-th-accent-soft p-3.5">
+      <div className="mb-1.5 flex items-center gap-1.5 text-2xs font-semibold text-th-accent-text">
         <Info className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
         <span>保存に関するご注意</span>
       </div>
-      <ul className="list-disc space-y-1.5 pl-4 text-[11px] leading-relaxed text-[var(--th-text)]">
+      <ul className="list-disc space-y-1.5 pl-4 text-2xs leading-relaxed text-th-text">
         {notices.map((notice, index) => (
           <li key={index}>{notice}</li>
         ))}
@@ -281,20 +273,18 @@ function S3NoticeModal({ onClose }: { onClose: () => void }) {
 
   return (
     <ModalOverlay zIndexClassName="z-[60]" onClose={onClose}>
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="S3 互換ストレージ設定の注意点"
-        className="flex max-h-[90dvh] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-[var(--th-border)] bg-[var(--th-surface)] shadow-2xl"
-        onClick={(e) => e.stopPropagation()}
+      <DialogShell
+        ariaLabel="S3 互換ストレージ設定の注意点"
+        size="md"
+        scrollable
       >
-        <div className="flex items-center justify-between border-b border-[var(--th-border)] px-5 py-3.5">
+        <div className="flex items-center justify-between border-b border-th-border px-5 py-3.5">
           <div className="flex items-center gap-2">
             <AlertTriangle
-              className="h-4 w-4 text-[var(--th-warning)]"
+              className="h-4 w-4 text-th-warning"
               aria-hidden="true"
             />
-            <h3 className="text-sm font-bold text-[var(--th-text)]">
+            <h3 className="text-sm font-bold text-th-text">
               CORS・権限設定の注意点
             </h3>
           </div>
@@ -306,7 +296,7 @@ function S3NoticeModal({ onClose }: { onClose: () => void }) {
         </div>
 
         <div className="overflow-y-auto p-5 text-xs">
-          <div className="space-y-2.5 rounded-xl border border-[var(--th-warning-border)] bg-[var(--th-warning-soft)] p-3.5 text-[11px] leading-relaxed text-[var(--th-warning-text)]">
+          <div className="space-y-2.5 rounded-xl border border-th-warning-border bg-th-warning-soft p-3.5 text-2xs leading-relaxed text-th-warning-text">
             <p>
               ※ バケット側で CORS（<code>GET, PUT, DELETE, HEAD</code>、ヘッダ{' '}
               <code>
@@ -326,7 +316,7 @@ function S3NoticeModal({ onClose }: { onClose: () => void }) {
             </p>
           </div>
         </div>
-      </div>
+      </DialogShell>
     </ModalOverlay>
   )
 }
@@ -352,7 +342,7 @@ function GitLabStorageFields({
     <>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div>
-          <label className="mb-1 block font-medium text-[var(--th-text-muted)]">
+          <label className="mb-1 block font-medium text-th-text-muted">
             {providerLabel} の URL
           </label>
           <input
@@ -360,11 +350,11 @@ function GitLabStorageFields({
             value={draftConfig.gitlabUrl}
             onChange={(e) => onUpdateDraft({ gitlabUrl: e.target.value })}
             placeholder="https://gitlab.com"
-            className={INPUT_CLASS}
+            className={FIELD_INPUT_CLASS}
           />
         </div>
         <div>
-          <label className="mb-1 block font-medium text-[var(--th-text-muted)]">
+          <label className="mb-1 block font-medium text-th-text-muted">
             プロジェクト（ID または パス）
           </label>
           <input
@@ -372,14 +362,14 @@ function GitLabStorageFields({
             value={draftConfig.projectId}
             onChange={(e) => onUpdateDraft({ projectId: e.target.value })}
             placeholder="username/my-notes"
-            className={INPUT_CLASS}
+            className={FIELD_INPUT_CLASS}
           />
         </div>
       </div>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div>
-          <label className="mb-1 block font-medium text-[var(--th-text-muted)]">
+          <label className="mb-1 block font-medium text-th-text-muted">
             ブランチ
           </label>
           <input
@@ -387,11 +377,11 @@ function GitLabStorageFields({
             value={draftConfig.branch}
             onChange={(e) => onUpdateDraft({ branch: e.target.value })}
             placeholder="main"
-            className={INPUT_CLASS}
+            className={FIELD_INPUT_CLASS}
           />
         </div>
         <div>
-          <label className="mb-1 block font-medium text-[var(--th-text-muted)]">
+          <label className="mb-1 block font-medium text-th-text-muted">
             保存ファイル名
           </label>
           <input
@@ -399,13 +389,13 @@ function GitLabStorageFields({
             value={draftConfig.filePath}
             onChange={(e) => onUpdateDraft({ filePath: e.target.value })}
             placeholder="notes.json"
-            className={INPUT_CLASS}
+            className={FIELD_INPUT_CLASS}
           />
         </div>
       </div>
 
       <div>
-        <label className="mb-1 block font-medium text-[var(--th-text-muted)]">
+        <label className="mb-1 block font-medium text-th-text-muted">
           アプリ連携用 Client ID（編集する場合のみ）
         </label>
         <input
@@ -413,15 +403,15 @@ function GitLabStorageFields({
           value={draftConfig.clientId}
           onChange={(e) => onUpdateDraft({ clientId: e.target.value })}
           placeholder={`${providerLabel} で発行した Client ID`}
-          className={INPUT_CLASS}
+          className={FIELD_INPUT_CLASS}
         />
-        <p className="mt-1 text-[11px] text-[var(--th-text-muted)]">
+        <p className="mt-1 text-2xs text-th-text-muted">
           コールバック URL: <code className="select-all">{redirectUri}</code>
         </p>
       </div>
 
-      <div className="flex items-center justify-between border-t border-[var(--th-border)] pt-2.5">
-        <span className="text-[11px] text-[var(--th-text-muted)]">
+      <div className="flex items-center justify-between border-t border-th-border pt-2.5">
+        <span className="text-2xs text-th-text-muted">
           ログイン状態:{' '}
           {isSelectedProviderAuthenticated
             ? 'ログイン済み（編集可能）'
@@ -431,7 +421,7 @@ function GitLabStorageFields({
           <button
             type="button"
             onClick={onLogout}
-            className="rounded-md border border-[var(--th-danger-border)] px-2.5 py-1 font-medium text-[var(--th-danger-text)] hover:bg-[var(--th-danger-soft)]"
+            className="rounded-md border border-th-danger-border px-2.5 py-1 font-medium text-th-danger-text hover:bg-th-danger-soft"
           >
             ログアウト
           </button>
@@ -440,7 +430,7 @@ function GitLabStorageFields({
             type="button"
             disabled={!draftConfig.clientId.trim()}
             onClick={onSaveGitLabAndLogin}
-            className="inline-flex items-center gap-1 rounded-md bg-[var(--th-accent)] px-2.5 py-1 font-semibold text-[var(--th-on-accent)] hover:bg-[var(--th-accent-hover)] disabled:opacity-45"
+            className="inline-flex items-center gap-1 rounded-md bg-th-accent px-2.5 py-1 font-semibold text-th-on-accent hover:bg-th-accent-hover disabled:opacity-45"
           >
             <KeyRound className="h-3 w-3" aria-hidden="true" />
             <span>{providerLabel} でログイン</span>
@@ -472,7 +462,7 @@ function S3StorageFields({
     <>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div>
-          <label className="mb-1 block font-medium text-[var(--th-text-muted)]">
+          <label className="mb-1 block font-medium text-th-text-muted">
             Endpoint URL
           </label>
           <input
@@ -480,11 +470,11 @@ function S3StorageFields({
             value={draftConfig.s3Endpoint}
             onChange={(e) => onUpdateDraft({ s3Endpoint: e.target.value })}
             placeholder="https://<account>.r2.cloudflarestorage.com"
-            className={INPUT_CLASS}
+            className={FIELD_INPUT_CLASS}
           />
         </div>
         <div>
-          <label className="mb-1 block font-medium text-[var(--th-text-muted)]">
+          <label className="mb-1 block font-medium text-th-text-muted">
             Region
           </label>
           <input
@@ -492,14 +482,14 @@ function S3StorageFields({
             value={draftConfig.s3Region}
             onChange={(e) => onUpdateDraft({ s3Region: e.target.value })}
             placeholder="auto / ap-northeast-1"
-            className={INPUT_CLASS}
+            className={FIELD_INPUT_CLASS}
           />
         </div>
       </div>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div>
-          <label className="mb-1 block font-medium text-[var(--th-text-muted)]">
+          <label className="mb-1 block font-medium text-th-text-muted">
             Bucket 名
           </label>
           <input
@@ -507,11 +497,11 @@ function S3StorageFields({
             value={draftConfig.s3Bucket}
             onChange={(e) => onUpdateDraft({ s3Bucket: e.target.value })}
             placeholder="my-fragmenta-bucket"
-            className={INPUT_CLASS}
+            className={FIELD_INPUT_CLASS}
           />
         </div>
         <div>
-          <label className="mb-1 block font-medium text-[var(--th-text-muted)]">
+          <label className="mb-1 block font-medium text-th-text-muted">
             キープレフィックス（任意）
           </label>
           <input
@@ -519,25 +509,25 @@ function S3StorageFields({
             value={draftConfig.s3Prefix}
             onChange={(e) => onUpdateDraft({ s3Prefix: e.target.value })}
             placeholder="fragmenta"
-            className={INPUT_CLASS}
+            className={FIELD_INPUT_CLASS}
           />
         </div>
       </div>
 
-      <label className="flex cursor-pointer items-center gap-2 text-[11px] text-[var(--th-text-muted)]">
+      <label className="flex cursor-pointer items-center gap-2 text-2xs text-th-text-muted">
         <input
           type="checkbox"
           checked={draftConfig.s3ForcePathStyle}
           onChange={(e) =>
             onUpdateDraft({ s3ForcePathStyle: e.target.checked })
           }
-          className="rounded border-[var(--th-border)]"
+          className="rounded border-th-border"
         />
         <span>Path-Style URL を使用（R2 / MinIO 等で推奨）</span>
       </label>
 
       <div>
-        <label className="mb-1 block font-medium text-[var(--th-text-muted)]">
+        <label className="mb-1 block font-medium text-th-text-muted">
           公開閲覧用 URL（任意・R2.dev / CDN 用）
         </label>
         <input
@@ -545,9 +535,9 @@ function S3StorageFields({
           value={draftConfig.s3PublicUrl}
           onChange={(e) => onUpdateDraft({ s3PublicUrl: e.target.value })}
           placeholder="https://pub-xxxx.r2.dev"
-          className={INPUT_CLASS}
+          className={FIELD_INPUT_CLASS}
         />
-        <p className="mt-1 text-[11px] text-[var(--th-text-muted)]">
+        <p className="mt-1 text-2xs text-th-text-muted">
           設定時はキー未入力（閲覧専用）の読み込みにこの
           URL（バケット名なし）を使用します。
         </p>
@@ -555,7 +545,7 @@ function S3StorageFields({
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div>
-          <label className="mb-1 block font-medium text-[var(--th-text-muted)]">
+          <label className="mb-1 block font-medium text-th-text-muted">
             Access Key ID（編集時のみ）
           </label>
           <input
@@ -563,11 +553,11 @@ function S3StorageFields({
             value={draftConfig.s3AccessKeyId}
             onChange={(e) => onUpdateDraft({ s3AccessKeyId: e.target.value })}
             placeholder="未入力時は公開閲覧モード"
-            className={INPUT_CLASS}
+            className={FIELD_INPUT_CLASS}
           />
         </div>
         <div>
-          <label className="mb-1 block font-medium text-[var(--th-text-muted)]">
+          <label className="mb-1 block font-medium text-th-text-muted">
             Secret Access Key（編集時のみ）
           </label>
           <input
@@ -577,7 +567,7 @@ function S3StorageFields({
               onUpdateDraft({ s3SecretAccessKey: e.target.value })
             }
             placeholder="••••••••"
-            className={INPUT_CLASS}
+            className={FIELD_INPUT_CLASS}
           />
         </div>
       </div>
@@ -586,15 +576,15 @@ function S3StorageFields({
         <button
           type="button"
           onClick={onOpenS3Notice}
-          className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[var(--th-warning-text)] hover:underline"
+          className="inline-flex items-center gap-1.5 text-2xs font-medium text-th-warning-text hover:underline"
         >
           <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           <span>CORS・権限設定の注意点を確認する</span>
         </button>
       </div>
 
-      <div className="flex items-center justify-between border-t border-[var(--th-border)] pt-2.5">
-        <span className="text-[11px] text-[var(--th-text-muted)]">
+      <div className="flex items-center justify-between border-t border-th-border pt-2.5">
+        <span className="text-2xs text-th-text-muted">
           認証状態:{' '}
           {isSelectedProviderAuthenticated
             ? 'キー設定済み（編集可能）'
@@ -606,7 +596,7 @@ function S3StorageFields({
           <button
             type="button"
             onClick={onLogout}
-            className="rounded-md border border-[var(--th-danger-border)] px-2.5 py-1 font-medium text-[var(--th-danger-text)] hover:bg-[var(--th-danger-soft)]"
+            className="rounded-md border border-th-danger-border px-2.5 py-1 font-medium text-th-danger-text hover:bg-th-danger-soft"
           >
             キーを削除
           </button>

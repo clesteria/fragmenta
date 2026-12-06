@@ -126,7 +126,7 @@ export function SidebarTagList({
     <>
       <div className="mt-2 flex min-h-0 flex-1 flex-col">
         <div className="flex min-h-7 items-center justify-between px-4 pb-1.5">
-          <span className="text-xs font-semibold tracking-wider text-[var(--th-text-muted)] uppercase">
+          <span className="text-xs font-semibold tracking-wider text-th-text-muted uppercase">
             タグ
           </span>
           {!isReadOnly && tagFacets.length > 0 && (
@@ -137,8 +137,8 @@ export function SidebarTagList({
               aria-label={isManagingTags ? 'タグ整理を完了' : 'タグを整理'}
               className={`inline-flex items-center gap-1 rounded-md p-1 transition-colors ${
                 isManagingTags
-                  ? 'bg-[var(--th-accent)] text-[var(--th-on-accent)]'
-                  : 'text-[var(--th-text-muted)] hover:bg-black/6 hover:text-[var(--th-text)]'
+                  ? 'bg-th-accent text-th-on-accent'
+                  : 'text-th-text-muted hover:bg-black/6 hover:text-th-text'
               }`}
             >
               <ListChecks className="h-3.5 w-3.5" aria-hidden="true" />
@@ -163,10 +163,10 @@ export function SidebarTagList({
               title="クリックで絞り込み / 右クリック・長押しで除外"
               className={`flex w-full select-none items-center justify-between gap-1 rounded-lg px-2 py-1 text-sm transition-colors ${
                 untaggedOnly
-                  ? 'bg-[var(--th-accent-soft)] font-medium text-[var(--th-accent-text)]'
+                  ? 'bg-th-accent-soft font-medium text-th-accent-text'
                   : excludeUntagged
-                    ? 'bg-[var(--th-danger-soft)] font-medium text-[var(--th-danger-text)]'
-                    : 'text-[var(--th-text)] hover:bg-black/6 dark:hover:bg-white/8'
+                    ? 'bg-th-danger-soft font-medium text-th-danger-text'
+                    : 'text-th-text hover:bg-black/6 dark:hover:bg-white/8'
               }`}
             >
               <span className="flex min-w-0 flex-1 items-center gap-2 py-0.5 pl-1 text-left">
@@ -174,20 +174,20 @@ export function SidebarTagList({
                   className={`h-4 w-4 shrink-0 ${
                     untaggedOnly || excludeUntagged
                       ? ''
-                      : 'text-[var(--th-text-muted)]'
+                      : 'text-th-text-muted'
                   }`}
                   aria-hidden="true"
                 />
                 <span className="truncate">未分類</span>
               </span>
-              <span className="ml-1 shrink-0 rounded-full bg-[var(--th-surface)] px-2 py-0.5 text-xs font-medium text-[var(--th-text-muted)] shadow-2xs">
+              <span className="ml-1 shrink-0 rounded-full bg-th-surface px-2 py-0.5 text-xs font-medium text-th-text-muted shadow-2xs">
                 {untaggedCount}
               </span>
             </button>
           )}
 
           {tagFacets.length === 0 ? (
-            <p className="px-3 py-2 text-xs text-[var(--th-text-subtle)]">
+            <p className="px-3 py-2 text-xs text-th-text-subtle">
               {untaggedOnly
                 ? '未分類表示中です'
                 : 'さらに絞り込めるタグはありません'}
@@ -209,7 +209,7 @@ export function SidebarTagList({
                 return (
                   <div key={tag.id}>
                     {showDivider && (
-                      <div className="my-1.5 border-t border-[var(--th-border)]/70" />
+                      <div className="my-1.5 border-t border-th-border/70" />
                     )}
                     {isManagingTags && !isReadOnly ? (
                       <button
@@ -218,30 +218,30 @@ export function SidebarTagList({
                         aria-pressed={isSelectedForManage}
                         className={`flex w-full items-center justify-between rounded-lg px-3 py-1.5 text-sm transition-colors ${
                           isSelectedForManage
-                            ? 'bg-black/10 font-medium text-[var(--th-text-strong)] dark:bg-white/12'
-                            : 'text-[var(--th-text)] hover:bg-black/6 dark:hover:bg-white/8'
+                            ? 'bg-black/10 font-medium text-th-text-strong dark:bg-white/12'
+                            : 'text-th-text hover:bg-black/6 dark:hover:bg-white/8'
                         }`}
                       >
                         <span className="flex min-w-0 items-center gap-2">
                           {isPinned ? (
                             <Pin
-                              className="h-3.5 w-3.5 shrink-0 fill-[var(--th-warning)] text-[var(--th-warning)]"
+                              className="h-3.5 w-3.5 shrink-0 fill-th-warning text-th-warning"
                               aria-hidden="true"
                             />
                           ) : (
                             <TagIcon
-                              className="h-4 w-4 shrink-0 text-[var(--th-text-muted)]"
+                              className="h-4 w-4 shrink-0 text-th-text-muted"
                               aria-hidden="true"
                             />
                           )}
                           <span className="truncate">{tag.name}</span>
                         </span>
-                        <span className="ml-2 shrink-0 rounded-full bg-[var(--th-surface)] px-2 py-0.5 text-xs font-medium text-[var(--th-text-muted)] shadow-2xs">
+                        <span className="ml-2 shrink-0 rounded-full bg-th-surface px-2 py-0.5 text-xs font-medium text-th-text-muted shadow-2xs">
                           {count}
                         </span>
                       </button>
                     ) : (
-                      <div className="group flex items-center justify-between gap-1 rounded-lg px-2 py-1 text-sm text-[var(--th-text)] transition-colors hover:bg-black/6 dark:hover:bg-white/8">
+                      <div className="group flex items-center justify-between gap-1 rounded-lg px-2 py-1 text-sm text-th-text transition-colors hover:bg-black/6 dark:hover:bg-white/8">
                         <button
                           type="button"
                           onClick={() => {
@@ -258,12 +258,12 @@ export function SidebarTagList({
                         >
                           {isPinned ? (
                             <Pin
-                              className="h-3.5 w-3.5 shrink-0 fill-[var(--th-warning)] text-[var(--th-warning)]"
+                              className="h-3.5 w-3.5 shrink-0 fill-th-warning text-th-warning"
                               aria-hidden="true"
                             />
                           ) : (
                             <TagIcon
-                              className="h-4 w-4 shrink-0 text-[var(--th-text-muted)]"
+                              className="h-4 w-4 shrink-0 text-th-text-muted"
                               aria-hidden="true"
                             />
                           )}
@@ -280,7 +280,7 @@ export function SidebarTagList({
                               }
                               title="上へ移動"
                               aria-label={`${tag.name} を上へ移動`}
-                              className="rounded p-1 text-[var(--th-text-muted)] hover:bg-black/8 hover:text-[var(--th-text)] disabled:opacity-30 dark:hover:bg-[var(--th-surface)]/10"
+                              className="rounded p-1 text-th-text-muted hover:bg-black/8 hover:text-th-text disabled:opacity-30 dark:hover:bg-th-surface/10"
                             >
                               <ArrowUp
                                 className="h-3 w-3"
@@ -298,7 +298,7 @@ export function SidebarTagList({
                               }
                               title="下へ移動"
                               aria-label={`${tag.name} を下へ移動`}
-                              className="rounded p-1 text-[var(--th-text-muted)] hover:bg-black/8 hover:text-[var(--th-text)] disabled:opacity-30 dark:hover:bg-[var(--th-surface)]/10"
+                              className="rounded p-1 text-th-text-muted hover:bg-black/8 hover:text-th-text disabled:opacity-30 dark:hover:bg-th-surface/10"
                             >
                               <ArrowDown
                                 className="h-3 w-3"
@@ -308,7 +308,7 @@ export function SidebarTagList({
                           </div>
                         )}
 
-                        <span className="ml-1 shrink-0 rounded-full bg-[var(--th-surface)] px-2 py-0.5 text-xs font-medium text-[var(--th-text-muted)] shadow-2xs">
+                        <span className="ml-1 shrink-0 rounded-full bg-th-surface px-2 py-0.5 text-xs font-medium text-th-text-muted shadow-2xs">
                           {count}
                         </span>
                       </div>
@@ -333,7 +333,7 @@ export function SidebarTagList({
             onClick={handleMenuInclude}
             icon={
               <Filter
-                className="h-3.5 w-3.5 text-[var(--th-accent)]"
+                className="h-3.5 w-3.5 text-th-accent"
                 aria-hidden="true"
               />
             }
@@ -349,7 +349,7 @@ export function SidebarTagList({
           </MenuItem>
           {filterMenu.target.type === 'tag' && !isReadOnly && (
             <>
-              <div className="my-1 border-t border-[var(--th-border)]" />
+              <div className="my-1 border-t border-th-border" />
               <MenuItem
                 variant="warning"
                 disabled={isMutatingTags}

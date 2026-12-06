@@ -32,12 +32,12 @@ export function IconButton({
   const isPrimaryActive = active ?? !disabled
   const variantClass =
     variant === 'danger'
-      ? 'text-[var(--th-text-muted)] hover:bg-[var(--th-danger-soft)] hover:text-[var(--th-danger)] disabled:opacity-45'
+      ? 'text-th-text-muted hover:bg-th-danger-soft hover:text-th-danger disabled:opacity-45'
       : variant === 'primary'
         ? isPrimaryActive
-          ? 'bg-[var(--th-accent)] text-[var(--th-on-accent)] shadow-xs hover:bg-[var(--th-accent-hover)]'
-          : 'cursor-not-allowed text-[var(--th-text-subtle)] ring-1 ring-inset ring-[var(--th-accent)]/35'
-        : 'text-[var(--th-text-muted)] hover:bg-[var(--th-surface-hover)] hover:text-[var(--th-text)] disabled:opacity-45'
+          ? 'bg-th-accent text-th-on-accent shadow-xs hover:bg-th-accent-hover'
+          : 'cursor-not-allowed text-th-text-subtle ring-1 ring-inset ring-th-accent/35'
+        : 'text-th-text-muted hover:bg-th-surface-hover hover:text-th-text disabled:opacity-45'
 
   return (
     <button

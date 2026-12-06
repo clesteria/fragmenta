@@ -1,0 +1,280 @@
+import { expect, test } from '@playwright/test'
+import { createNote, gotoApp, noteCardByText } from './helpers'
+
+test.describe('BYOS（S3 / GitLab）モック検証', () => {
+  test('S3 互換のバリデーション・移行保存・未同期反映・エラー表示を検証できる', async ({
+    page,
+  }) => {
+    const s3Objects = new Map<string, { body: string; etag: string }>()
+    let etagCounter = 1
+    let forceNextPutError = false
+
+    await page.route('https://s3.mock.local/**', async (route) => {
+      const request = route.request()
+      const method = request.method().toUpperCase()
+      const url = new URL(request.url())
+      const key = url.pathname
+
+      if (method === 'GET') {
+        const stored = s3Objects.get(key)
+        if (!stored) {
+          await route.fulfill({ status: 404, body: 'Not Found' })
+          return
+        }
+        await route.fulfill({
+          status: 200,
+          headers: {
+            'Content-Type': 'application/json',
+            ETag: stored.etag,
+          },
+          body: stored.body,
+        })
+        return
+      }
+
+      if (method === 'PUT') {
+        if (forceNextPutError) {
+          forceNextPutError = false
+          await route.fulfill({
+            status: 500,
+            body: 'Internal Server Error',
+          })
+          return
+        }
+        const body = request.postData() ?? ''
+        const nextEtag = `"etag-${etagCounter++}"`
+        s3Objects.set(key, { body, etag: nextEtag })
+        await route.fulfill({
+          status: 200,
+          headers: {
+            ETag: nextEtag,
+          },
+          body: '',
+        })
+        return
+      }
+
+      await route.fulfill({ status: 200, body: '' })
+    })
+
+    await gotoApp(page)
+
+    // 1. 保存先・外部連携モーダルを開き S3 互換を選択
+    await page.getByRole('button', { name: '表示・操作メニュー' }).click()
+    await page.getByRole('button', { name: '保存先・外部連携を設定' }).click()
+
+    const settingsDialog = page.getByRole('dialog', {
+      name: '保存先・外部連携',
+    })
+    await expect(settingsDialog).toBeVisible()
+
+    await settingsDialog
+      .getByLabel('保存先', { exact: true })
+      .selectOption('s3')
+
+    // 2. 不正 URL（https 以外）のバリデーションエラーを確認
+    await settingsDialog
+      .getByPlaceholder('https://<account>.r2.cloudflarestorage.com')
+      .fill('http://insecure.example.com')
+    await settingsDialog
+      .getByRole('button', { name: '保存先設定を保存' })
+      .click()
+    await expect(settingsDialog).toContainText('https://')
+
+    // 3. 正常な S3 互換設定を入力して保存
+    await settingsDialog
+      .getByPlaceholder('https://<account>.r2.cloudflarestorage.com')
+      .fill('https://s3.mock.local')
+    await settingsDialog
+      .getByPlaceholder('auto / ap-northeast-1')
+      .fill('ap-northeast-1')
+    await settingsDialog
+      .getByPlaceholder('my-fragmenta-bucket')
+      .fill('test-bucket')
+    await settingsDialog
+      .getByPlaceholder('未入力時は公開閲覧モード')
+      .fill('AKIA_MOCK_KEY')
+    await settingsDialog.getByPlaceholder('••••••••').fill('SECRET_MOCK_KEY')
+    await settingsDialog
+      .getByRole('button', { name: '保存先設定を保存' })
+      .click()
+    await expect(settingsDialog).toBeHidden()
+
+    // 4. 初回移行モーダルが表示され、「ローカルデータを保存して開始」で S3 へ PUT されること
+    const migrationDialog = page.getByRole('dialog', {
+      name: '外部データストアへの移行確認',
+    })
+    await expect(migrationDialog).toBeVisible()
+    await migrationDialog
+      .getByRole('button', { name: 'ローカルデータを保存して開始' })
+      .click()
+    await expect(migrationDialog).toBeHidden()
+    expect(s3Objects.size).toBeGreaterThan(0)
+
+    // 5. リモートモードで付箋を作成し、未同期トーストから S3 へ保存できること
+    const remoteNote = 'E2E S3 同期テスト付箋'
+    await createNote(page, { content: remoteNote })
+    await expect(noteCardByText(page, remoteNote)).toBeVisible()
+
+    const syncButton = page.getByRole('button', {
+      name: /未同期の変更を S3 互換 へ保存/,
+    })
+    await expect(syncButton).toBeVisible()
+    await syncButton.click()
+    await expect(syncButton).toBeHidden()
+
+    // 6. PUT 失敗（500）時にエラー通知が表示され、未同期状態が維持されること
+    forceNextPutError = true
+    const errorNote = 'E2E S3 エラー検証付箋'
+    await createNote(page, { content: errorNote })
+    await expect(syncButton).toBeVisible()
+    await syncButton.click()
+
+    await expect(page.getByRole('alert').first()).toBeVisible()
+    await expect(syncButton).toBeVisible()
+  })
+
+  test('GitLab 連携のバリデーション・公開データ取得モック・エラー通知を検証できる', async ({
+    page,
+  }) => {
+    const remoteSampleNote = 'E2E GitLab モック公開付箋'
+    let forceGitLabError = false
+
+    const workspacesPayload = {
+      workspaces: [
+        {
+          id: 'ws-gitlab',
+          name: 'GitLab 公開ノート',
+          icon: 'globe',
+          syncFilePath: 'data/ws-gitlab.json',
+          updatedAt: '2026-12-01T00:00:00.000Z',
+        },
+      ],
+    }
+
+    const notesPayload = {
+      notes: [
+        {
+          id: 'gl-note-1',
+          user_id: 'gitlab-user',
+          next_note_ids: [],
+          content: remoteSampleNote,
+          color: 'blue',
+          is_pinned: false,
+          created_at: '2026-12-01T00:00:00.000Z',
+          updated_at: '2026-12-01T00:00:00.000Z',
+          tags: [],
+        },
+      ],
+      tagConfigs: [],
+      decks: [],
+    }
+
+    await page.route('https://gitlab.mock.local/api/v4/**', async (route) => {
+      if (forceGitLabError) {
+        await route.fulfill({
+          status: 500,
+          contentType: 'application/json',
+          body: JSON.stringify({ message: 'Mock GitLab Server Error' }),
+        })
+        return
+      }
+
+      const url = route.request().url()
+      if (url.endsWith('/projects/user%2Fnotes')) {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ id: 1, path_with_namespace: 'user/notes' }),
+        })
+        return
+      }
+
+      if (url.includes('workspaces.json')) {
+        const base64 = Buffer.from(
+          JSON.stringify(workspacesPayload),
+          'utf-8',
+        ).toString('base64')
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            content: base64,
+            encoding: 'base64',
+            commit_id: 'commit-ws-1',
+          }),
+        })
+        return
+      }
+
+      if (url.includes('ws-gitlab.json')) {
+        const base64 = Buffer.from(
+          JSON.stringify(notesPayload),
+          'utf-8',
+        ).toString('base64')
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            content: base64,
+            encoding: 'base64',
+            commit_id: 'commit-notes-1',
+          }),
+        })
+        return
+      }
+
+      await route.fulfill({ status: 404, body: 'Not Found' })
+    })
+
+    await gotoApp(page)
+
+    // 1. 保存先・外部連携モーダルを開き GitLab を選択
+    await page.getByRole('button', { name: '表示・操作メニュー' }).click()
+    await page.getByRole('button', { name: '保存先・外部連携を設定' }).click()
+
+    const settingsDialog = page.getByRole('dialog', {
+      name: '保存先・外部連携',
+    })
+    await expect(settingsDialog).toBeVisible()
+
+    await settingsDialog
+      .getByLabel('保存先', { exact: true })
+      .selectOption('gitlab')
+
+    // 2. 不正 URL のバリデーションエラーを確認
+    await settingsDialog
+      .getByPlaceholder('https://gitlab.com')
+      .fill('http://invalid-gitlab.example')
+    await settingsDialog
+      .getByRole('button', { name: '保存先設定を保存' })
+      .click()
+    await expect(settingsDialog).toContainText('https://')
+
+    // 3. 公開閲覧用（Client ID 未入力）のモック GitLab 設定を保存
+    await settingsDialog
+      .getByPlaceholder('https://gitlab.com')
+      .fill('https://gitlab.mock.local')
+    await settingsDialog
+      .getByPlaceholder('username/my-notes')
+      .fill('user/notes')
+    await settingsDialog
+      .getByRole('button', { name: '保存先設定を保存' })
+      .click()
+    await expect(settingsDialog).toBeHidden()
+
+    // 4. GitLab モックから読み込まれた公開ワークスペースへ切り替わり、公開付箋が表示されること
+    await expect(
+      page.getByRole('button', { name: 'ワークスペースを切り替え' }),
+    ).toContainText('GitLab 公開ノート', { timeout: 10000 })
+    await page.reload()
+    await expect(noteCardByText(page, remoteSampleNote)).toBeVisible({
+      timeout: 10000,
+    })
+
+    // 5. リロード前に API エラーを発生させ、エラー通知が表示されること
+    forceGitLabError = true
+    await page.reload()
+    await expect(page.getByRole('alert').first()).toBeVisible()
+  })
+})

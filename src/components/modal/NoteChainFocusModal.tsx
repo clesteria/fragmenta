@@ -496,7 +496,7 @@ export function NoteChainFocusModal({
         {/* 分岐接続点と横枝 */}
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute top-1/2 left-[14px] h-1.5 w-1.5 -translate-y-1/2 rounded-full bg-[var(--th-accent)]"
+          className="pointer-events-none absolute top-1/2 left-[14px] h-1.5 w-1.5 -translate-y-1/2 rounded-full bg-th-accent"
         />
         <span
           aria-hidden="true"
@@ -509,7 +509,7 @@ export function NoteChainFocusModal({
         {!isPrev && (
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute top-1/2 left-[28px] z-20 h-0 w-0 -translate-y-1/2 border-y-[5px] border-l-[8px] border-y-transparent border-l-[var(--th-accent)] sm:left-[32px]"
+            className="pointer-events-none absolute top-1/2 left-[28px] z-20 h-0 w-0 -translate-y-1/2 border-y-[5px] border-l-[8px] border-y-transparent border-l-th-accent sm:left-[32px]"
           />
         )}
 
@@ -532,15 +532,15 @@ export function NoteChainFocusModal({
                 ? 'この付箋へフォーカスを移動（上流）'
                 : 'この付箋へフォーカスを移動（下流）'
             }
-            className={`relative z-10 flex min-w-0 flex-1 items-center justify-between gap-2 rounded-sm border px-3 py-2 text-left shadow-sm transition-all hover:shadow-md hover:ring-1 hover:ring-[var(--th-accent)]/70 hover:brightness-[0.98] dark:hover:brightness-110 ${getNoteColorClass(
+            className={`relative z-10 flex min-w-0 flex-1 items-center justify-between gap-2 rounded-sm border px-3 py-2 text-left shadow-sm transition-all hover:shadow-md hover:ring-1 hover:ring-th-accent/70 hover:brightness-[0.98] dark:hover:brightness-110 ${getNoteColorClass(
               target.color,
             )}`}
           >
-            <p className="min-w-0 flex-1 truncate text-xs font-medium text-[var(--th-text)]">
+            <p className="min-w-0 flex-1 truncate text-xs font-medium text-th-text">
               {formattedDate && (
                 <time
                   dateTime={target.created_at}
-                  className="mr-1.5 text-[11px] font-normal text-[var(--th-text-muted)] tabular-nums"
+                  className="mr-1.5 text-2xs font-normal text-th-text-muted tabular-nums"
                 >
                   {formattedDate}
                 </time>
@@ -550,7 +550,7 @@ export function NoteChainFocusModal({
             </p>
             {target.image_id && (
               <ImageIcon
-                className="h-3.5 w-3.5 shrink-0 text-[var(--th-text-muted)]"
+                className="h-3.5 w-3.5 shrink-0 text-th-text-muted"
                 aria-hidden="true"
               />
             )}
@@ -584,7 +584,7 @@ export function NoteChainFocusModal({
             e.stopPropagation()
             onClose()
           }}
-          className="pointer-events-auto rounded-full bg-[var(--th-surface)]/90 p-2 shadow-md hover:bg-[var(--th-surface-hover)]"
+          className="pointer-events-auto rounded-full bg-th-surface/90 p-2 shadow-md hover:bg-th-surface-hover"
         />
       </div>
 
@@ -615,7 +615,7 @@ export function NoteChainFocusModal({
                 {/* 上流主幹からメイン付箋上端（同一 X 座標）への矢印終点 */}
                 <span
                   aria-hidden="true"
-                  className="pointer-events-none absolute bottom-0 left-[17px] z-30 h-0 w-0 -translate-x-1/2 border-x-[6px] border-t-[9px] border-x-transparent border-t-[var(--th-accent)]"
+                  className="pointer-events-none absolute bottom-0 left-[17px] z-30 h-0 w-0 -translate-x-1/2 border-x-[6px] border-t-[9px] border-x-transparent border-t-th-accent"
                 />
               </div>
             )}
@@ -652,7 +652,7 @@ export function NoteChainFocusModal({
                 {/* メイン付箋下端から下流主幹（同一 X 座標）への接続起点 */}
                 <span
                   aria-hidden="true"
-                  className="pointer-events-none absolute top-0 left-[17px] z-30 h-1.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[var(--th-accent)]"
+                  className="pointer-events-none absolute top-0 left-[17px] z-30 h-1.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-th-accent"
                 />
                 <div className="flex flex-col">
                   {nextNotes.map((next, idx) =>
@@ -720,7 +720,7 @@ export function NoteChainFocusModal({
             >
               <Waypoints className="h-4 w-4" aria-hidden="true" />
               {hasRelated && (
-                <span className="absolute -top-1 -right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[var(--th-accent)] px-1 text-[10px] leading-none font-bold text-[var(--th-on-accent)]">
+                <span className="absolute -top-1 -right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-th-accent px-1 text-3xs leading-none font-bold text-th-on-accent">
                   {relatedCount > 99 ? '99+' : relatedCount}
                 </span>
               )}
@@ -821,7 +821,7 @@ export function NoteChainFocusModal({
                       }
                     : undefined
                 }
-                className={`flex max-h-[90dvh] w-full max-w-3xl flex-col rounded-t-2xl border-x border-t border-[var(--th-border)] bg-[var(--th-bg)] px-3 pt-2 pb-6 shadow-2xl will-change-transform sm:max-h-[75vh] sm:px-5 ${
+                className={`flex max-h-[90dvh] w-full max-w-3xl flex-col rounded-t-2xl border-x border-t border-th-border bg-th-bg px-3 pt-2 pb-6 shadow-2xl will-change-transform sm:max-h-[75vh] sm:px-5 ${
                   isFlingingSheet
                     ? ''
                     : isExiting
@@ -844,10 +844,10 @@ export function NoteChainFocusModal({
                   aria-hidden="true"
                   className="h-1 w-9 rounded-full bg-black/15 dark:bg-white/20"
                 />
-                <span className="flex w-full items-center text-xs font-semibold text-[var(--th-text)]">
+                <span className="flex w-full items-center text-xs font-semibold text-th-text">
                   <span className="inline-flex items-center gap-1.5">
                     <Waypoints
-                      className="h-3.5 w-3.5 text-[var(--th-accent)]"
+                      className="h-3.5 w-3.5 text-th-accent"
                       aria-hidden="true"
                     />
                     <span>関連（{relatedNotes.length}件）</span>

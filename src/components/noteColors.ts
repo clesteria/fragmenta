@@ -10,54 +10,54 @@ export interface NoteColorOption {
 }
 
 const BASE_CARD_CLASS =
-  'bg-[var(--th-surface)] border-[var(--th-border-strong)] border-l-[6px]'
+  'bg-th-surface border-th-border-strong border-l-[6px]'
 
 export const NOTE_COLORS: NoteColorOption[] = [
   {
     id: 'default',
     label: 'デフォルト',
-    cardClass: `${BASE_CARD_CLASS} border-l-[var(--th-note-default)]`,
+    cardClass: `${BASE_CARD_CLASS} border-l-th-note-default`,
     swatchClass:
-      'bg-[var(--th-note-default-swatch-bg)] border-[var(--th-note-default-swatch-border)]',
+      'bg-th-note-default-swatch-bg border-th-note-default-swatch-border',
   },
   {
     id: 'red',
     label: 'レッド',
-    cardClass: `${BASE_CARD_CLASS} border-l-[var(--th-note-red)]`,
-    swatchClass: 'bg-[var(--th-note-red)] border-[var(--th-note-red-border)]',
+    cardClass: `${BASE_CARD_CLASS} border-l-th-note-red`,
+    swatchClass: 'bg-th-note-red border-th-note-red-border',
   },
   {
     id: 'amber',
     label: 'アンバー',
-    cardClass: `${BASE_CARD_CLASS} border-l-[var(--th-note-amber)]`,
+    cardClass: `${BASE_CARD_CLASS} border-l-th-note-amber`,
     swatchClass:
-      'bg-[var(--th-note-amber)] border-[var(--th-note-amber-border)]',
+      'bg-th-note-amber border-th-note-amber-border',
   },
   {
     id: 'green',
     label: 'グリーン',
-    cardClass: `${BASE_CARD_CLASS} border-l-[var(--th-note-green)]`,
+    cardClass: `${BASE_CARD_CLASS} border-l-th-note-green`,
     swatchClass:
-      'bg-[var(--th-note-green)] border-[var(--th-note-green-border)]',
+      'bg-th-note-green border-th-note-green-border',
   },
   {
     id: 'blue',
     label: 'ブルー',
-    cardClass: `${BASE_CARD_CLASS} border-l-[var(--th-note-blue)]`,
-    swatchClass: 'bg-[var(--th-note-blue)] border-[var(--th-note-blue-border)]',
+    cardClass: `${BASE_CARD_CLASS} border-l-th-note-blue`,
+    swatchClass: 'bg-th-note-blue border-th-note-blue-border',
   },
   {
     id: 'purple',
     label: 'パープル',
-    cardClass: `${BASE_CARD_CLASS} border-l-[var(--th-note-purple)]`,
+    cardClass: `${BASE_CARD_CLASS} border-l-th-note-purple`,
     swatchClass:
-      'bg-[var(--th-note-purple)] border-[var(--th-note-purple-border)]',
+      'bg-th-note-purple border-th-note-purple-border',
   },
   {
     id: 'gray',
     label: 'グレー',
-    cardClass: `${BASE_CARD_CLASS} border-l-[var(--th-note-gray)]`,
-    swatchClass: 'bg-[var(--th-note-gray)] border-[var(--th-note-gray-border)]',
+    cardClass: `${BASE_CARD_CLASS} border-l-th-note-gray`,
+    swatchClass: 'bg-th-note-gray border-th-note-gray-border',
   },
 ]
 

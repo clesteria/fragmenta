@@ -99,7 +99,7 @@ export function NoteCard({
               : 'group-hover:shadow-[0_10px_18px_-8px_rgba(0,0,0,0.22)] dark:group-hover:shadow-[0_10px_18px_-8px_rgba(0,0,0,0.55)]'
           } ${getNoteColorClass(note.color)} ${
             !isReadOnly && isSelected
-              ? 'bg-[var(--th-selected-bg)]! shadow-md ring-2 ring-[var(--th-accent)]'
+              ? 'bg-th-selected-bg! shadow-md ring-2 ring-th-accent'
               : ''
           }`}
         />
@@ -116,7 +116,7 @@ export function NoteCard({
         <div className={`px-1 ${hasMetadataRow ? 'pb-1' : 'pb-1.5'}`}>
           <time
             dateTime={note.created_at}
-            className="block text-[11px] font-medium text-[var(--th-text-muted)] tabular-nums"
+            className="block text-2xs font-medium text-th-text-muted tabular-nums"
           >
             {formattedCreatedAt}
           </time>
@@ -137,7 +137,7 @@ export function NoteCard({
                     ? `連結付箋（後続${linkedCount}件）`
                     : '連結あり'
                 }
-                className="mr-0.5 inline-flex shrink-0 items-center text-[var(--th-accent)]"
+                className="mr-0.5 inline-flex shrink-0 items-center text-th-accent"
               >
                 <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
               </span>
@@ -149,7 +149,7 @@ export function NoteCard({
                 className="mr-0.5 inline-flex shrink-0 items-center"
               >
                 <Pin
-                  className="h-3.5 w-3.5 fill-[var(--th-warning)] text-[var(--th-warning)]"
+                  className="h-3.5 w-3.5 fill-th-warning text-th-warning"
                   aria-hidden="true"
                 />
               </span>
@@ -162,7 +162,7 @@ export function NoteCard({
                   e.stopPropagation()
                   onTagClick?.(tag.id)
                 }}
-                className="rounded-full border border-[var(--th-border)] bg-[var(--th-subbar)] px-2 py-0.5 text-[11px] font-medium text-[var(--th-text)] transition-[background-color,color,border-color,transform] duration-150 hover:border-[var(--th-accent)]/40 hover:bg-[var(--th-accent-soft)] hover:text-[var(--th-accent-text)] active:scale-95"
+                className="rounded-full border border-th-border bg-th-subbar px-2 py-0.5 text-2xs font-medium text-th-text transition-[background-color,color,border-color,transform] duration-150 hover:border-th-accent/40 hover:bg-th-accent-soft hover:text-th-accent-text active:scale-95"
               >
                 {tag.name}
               </button>
@@ -173,7 +173,7 @@ export function NoteCard({
 
       {/* 本文（カード本体と一体化した高コントラスト表示 + Markdownレンダリング） */}
       {note.content && (
-        <div className="markdown-body line-clamp-12 px-1 py-0.5 text-[var(--th-text)]">
+        <div className="markdown-body line-clamp-12 px-1 py-0.5 text-th-text">
           <MarkdownRenderer content={note.content} />
         </div>
       )}
@@ -189,11 +189,11 @@ export function NoteCard({
                 retryImageLoad()
               }}
               aria-label="画像の読み込みに失敗しました。クリックして再試行"
-              className="flex h-32 w-full flex-col items-center justify-center gap-1.5 rounded-lg border border-[var(--th-border)] bg-[var(--th-subbar)] px-3 text-center text-xs text-[var(--th-text-muted)] transition-colors hover:border-[var(--th-accent)]/50 hover:text-[var(--th-text)]"
+              className="flex h-32 w-full flex-col items-center justify-center gap-1.5 rounded-lg border border-th-border bg-th-subbar px-3 text-center text-xs text-th-text-muted transition-colors hover:border-th-accent/50 hover:text-th-text"
             >
               <ImageOff className="h-5 w-5 opacity-70" aria-hidden="true" />
               <span className="font-medium">画像を読み込めません</span>
-              <span className="inline-flex items-center gap-1 text-[11px] text-[var(--th-accent-text)]">
+              <span className="inline-flex items-center gap-1 text-2xs text-th-accent-text">
                 <RotateCcw className="h-3 w-3" aria-hidden="true" />
                 再試行
               </span>
@@ -234,7 +234,7 @@ export function NoteCard({
               )
             })()
           ) : (
-            <div className="h-32 w-full animate-pulse rounded-lg bg-black/6 dark:bg-[var(--th-surface)]/6" />
+            <div className="h-32 w-full animate-pulse rounded-lg bg-black/6 dark:bg-th-surface/6" />
           )}
         </div>
       )}

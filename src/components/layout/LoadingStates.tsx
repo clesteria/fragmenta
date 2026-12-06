@@ -17,9 +17,9 @@ export function NotesLoadingSkeleton() {
       role="status"
       aria-label="付箋を読み込み中"
     >
-      <div className="flex items-center justify-center gap-2.5 text-sm text-[var(--th-text-muted)]">
+      <div className="flex items-center justify-center gap-2.5 text-sm text-th-text-muted">
         <span
-          className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-[var(--th-border)] border-t-[var(--th-accent)]"
+          className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-th-border border-t-th-accent"
           aria-hidden="true"
         />
         <span>付箋を読み込み中...</span>
@@ -31,20 +31,20 @@ export function NotesLoadingSkeleton() {
         {SKELETON_CARDS.map((card) => (
           <div
             key={card.id}
-            className="animate-pulse rounded-xl border border-[var(--th-border)] bg-[var(--th-surface)] p-4 shadow-xs"
+            className="animate-pulse rounded-xl border border-th-border bg-th-surface p-4 shadow-xs"
           >
-            <div className="mb-3 h-3 w-1/3 rounded bg-[var(--th-surface-hover)]" />
+            <div className="mb-3 h-3 w-1/3 rounded bg-th-surface-hover" />
             <div className="space-y-2">
               {card.lines.map((widthClass, index) => (
                 <div
                   key={index}
-                  className={`h-3 rounded bg-[var(--th-surface-hover)] ${widthClass}`}
+                  className={`h-3 rounded bg-th-surface-hover ${widthClass}`}
                 />
               ))}
             </div>
             <div className="mt-4 flex gap-1.5">
-              <div className="h-5 w-12 rounded-full bg-[var(--th-surface-hover)]" />
-              <div className="h-5 w-14 rounded-full bg-[var(--th-surface-hover)]" />
+              <div className="h-5 w-12 rounded-full bg-th-surface-hover" />
+              <div className="h-5 w-14 rounded-full bg-th-surface-hover" />
             </div>
           </div>
         ))}
@@ -63,9 +63,9 @@ export function ModalLoadingFallback() {
       role="status"
       aria-label="読み込み中"
     >
-      <div className="flex items-center gap-2.5 rounded-xl border border-[var(--th-border)] bg-[var(--th-surface)] px-4 py-3 text-sm text-[var(--th-text-muted)] shadow-lg">
+      <div className="flex items-center gap-2.5 rounded-xl border border-th-border bg-th-surface px-4 py-3 text-sm text-th-text-muted shadow-lg">
         <span
-          className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-[var(--th-border)] border-t-[var(--th-accent)]"
+          className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-th-border border-t-th-accent"
           aria-hidden="true"
         />
         <span>読み込み中...</span>

@@ -1,6 +1,7 @@
 import type { ClipboardEvent } from 'react'
 import { AlertTriangle, X } from 'lucide-react'
 import { MAX_NOTE_CONTENT_LENGTH } from '../../types'
+import { StatusBanner } from '../ui/StatusBanner'
 
 interface NoteBodyEditorProps {
   content: string
@@ -29,14 +30,12 @@ export function NoteBodyEditor({
   return (
     <div>
       <div className="mb-1.5 flex items-center gap-2">
-        <span className="text-xs font-medium text-[var(--th-text-muted)]">
+        <span className="text-xs font-medium text-th-text-muted">
           本文（Markdown）
         </span>
         <span
           className={`text-xs font-medium ${
-            isOverLimit
-              ? 'text-[var(--th-danger)]'
-              : 'text-[var(--th-text-subtle)]'
+            isOverLimit ? 'text-th-danger' : 'text-th-text-subtle'
           }`}
         >
           {charCount} / {MAX_NOTE_CONTENT_LENGTH}
@@ -50,13 +49,13 @@ export function NoteBodyEditor({
         rows={6}
         autoFocus={isCreateMode}
         placeholder="Markdown で本文を入力（200文字以内）..."
-        className="w-full resize-y rounded-xl border border-[var(--th-border)] bg-[var(--th-surface)]/90 p-3 text-base leading-relaxed text-[var(--th-text)] placeholder:text-[var(--th-text-subtle)] focus:border-[var(--th-accent)] focus:ring-2 focus:ring-[var(--th-accent)]/20 focus:outline-none md:text-sm"
+        className="w-full resize-y rounded-xl border border-th-border bg-th-surface/90 p-3 text-base leading-relaxed text-th-text placeholder:text-th-text-subtle focus:border-th-accent focus:ring-2 focus:ring-th-accent/20 focus:outline-none md:text-sm"
       />
       {pasteTruncatedNotice && (
-        <div
+        <StatusBanner
+          variant="warning"
           role="status"
-          aria-live="polite"
-          className="mt-2 flex items-start justify-between gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900"
+          className="mt-2 flex items-start justify-between gap-2"
         >
           <div className="flex items-start gap-2">
             <AlertTriangle
@@ -71,11 +70,11 @@ export function NoteBodyEditor({
             type="button"
             onClick={onDismissPasteNotice}
             aria-label="通知を閉じる"
-            className="shrink-0 rounded p-0.5 hover:bg-amber-200/50 dark:hover:bg-[var(--th-surface)]/10"
+            className="shrink-0 rounded p-0.5 hover:bg-th-hover-tint"
           >
             <X className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
-        </div>
+        </StatusBanner>
       )}
     </div>
   )

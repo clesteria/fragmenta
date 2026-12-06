@@ -110,9 +110,9 @@ export function SidebarDeckSection({
 
   return (
     <>
-      <div className="flex max-h-[34%] shrink-0 flex-col border-b border-[var(--th-border)]/70 px-2 pb-2 pt-1.5">
+      <div className="flex max-h-[34%] shrink-0 flex-col border-b border-th-border/70 px-2 pb-2 pt-1.5">
         <div className="flex items-center justify-between px-2 py-1">
-          <div className="flex items-center text-xs font-semibold tracking-wider text-[var(--th-text-muted)]">
+          <div className="flex items-center text-xs font-semibold tracking-wider text-th-text-muted">
             <span>デッキ</span>
           </div>
           {!isReadOnly && !isCreating && (
@@ -126,7 +126,7 @@ export function SidebarDeckSection({
                   }}
                   title="現在の絞り込み条件をデッキに保存"
                   aria-label="現在の絞り込み条件をデッキに保存"
-                  className="rounded p-1 text-[var(--th-accent-text)] transition-colors hover:bg-[var(--th-accent-soft)]"
+                  className="rounded p-1 text-th-accent-text transition-colors hover:bg-th-accent-soft"
                 >
                   <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
@@ -137,7 +137,7 @@ export function SidebarDeckSection({
                     onClick={onCreateDeck}
                     title="新しいデッキを作成"
                     aria-label="新しいデッキを作成"
-                    className="rounded p-1 text-[var(--th-text-muted)] transition-colors hover:bg-black/6 hover:text-[var(--th-text)] dark:hover:bg-[var(--th-surface)]/10"
+                    className="rounded p-1 text-th-text-muted transition-colors hover:bg-black/6 hover:text-th-text dark:hover:bg-th-surface/10"
                   >
                     <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
@@ -150,7 +150,7 @@ export function SidebarDeckSection({
         {isCreating && (
           <form
             onSubmit={(e) => void handleSaveSubmit(e)}
-            className="mx-1 mb-1.5 space-y-1 rounded-lg border border-[var(--th-border)] bg-[var(--th-surface)] p-1.5"
+            className="mx-1 mb-1.5 space-y-1 rounded-lg border border-th-border bg-th-surface p-1.5"
           >
             <div className="flex items-center gap-1">
               <input
@@ -159,14 +159,14 @@ export function SidebarDeckSection({
                 onChange={(e) => setNewName(e.target.value)}
                 placeholder="デッキ名を入力"
                 autoFocus
-                className="min-w-0 flex-1 rounded border border-[var(--th-border)] bg-[var(--th-bg)] px-2 py-1 text-xs text-[var(--th-text)] outline-none focus:border-[var(--th-accent)]"
+                className="min-w-0 flex-1 rounded border border-th-border bg-th-bg px-2 py-1 text-xs text-th-text outline-none focus:border-th-accent"
               />
               <button
                 type="submit"
                 disabled={isSaving}
                 title="保存"
                 aria-label="デッキを保存"
-                className="rounded bg-[var(--th-accent)] p-1 text-[var(--th-on-accent)] hover:bg-[var(--th-accent-hover)] disabled:opacity-50"
+                className="rounded bg-th-accent p-1 text-th-on-accent hover:bg-th-accent-hover disabled:opacity-50"
               >
                 <Check className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
@@ -179,13 +179,13 @@ export function SidebarDeckSection({
                 }}
                 title="キャンセル"
                 aria-label="デッキ保存をキャンセル"
-                className="rounded p-1 text-[var(--th-text-muted)] hover:bg-black/6 dark:hover:bg-[var(--th-surface)]/10"
+                className="rounded p-1 text-th-text-muted hover:bg-th-hover-tint"
               >
                 <X className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
             </div>
             {saveError && (
-              <p className="px-1 text-[11px] text-[var(--th-danger-text)]">
+              <p className="px-1 text-2xs text-th-danger-text">
                 {saveError}
               </p>
             )}
@@ -209,10 +209,10 @@ export function SidebarDeckSection({
                   title="クリックで適用／解除、右クリック・長押しでメニュー"
                   className={`flex w-full select-none items-center gap-2 rounded-lg px-3 py-1 text-left text-sm transition-colors ${
                     isIncluded
-                      ? 'bg-[var(--th-accent-soft)] font-medium text-[var(--th-accent-text)]'
+                      ? 'bg-th-accent-soft font-medium text-th-accent-text'
                       : isExcluded
-                        ? 'bg-[var(--th-danger-soft)] font-medium text-[var(--th-danger-text)] line-through'
-                        : 'text-[var(--th-text-muted)] hover:bg-black/6 hover:text-[var(--th-text)] dark:hover:bg-white/8'
+                        ? 'bg-th-danger-soft font-medium text-th-danger-text line-through'
+                        : 'text-th-text-muted hover:bg-black/6 hover:text-th-text dark:hover:bg-white/8'
                   }`}
                 >
                   {isExcluded ? (
@@ -246,7 +246,7 @@ export function SidebarDeckSection({
             }}
             icon={
               <Filter
-                className="h-3.5 w-3.5 text-[var(--th-accent)]"
+                className="h-3.5 w-3.5 text-th-accent"
                 aria-hidden="true"
               />
             }

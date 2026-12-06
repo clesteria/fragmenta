@@ -185,7 +185,7 @@ export function TopActionBar({
   }
 
   return (
-    <div className="flex items-center justify-between gap-2 bg-[var(--th-header-bg)] px-3 py-2.5 md:px-6 md:py-3">
+    <div className="flex items-center justify-between gap-2 bg-th-header-bg px-3 py-2.5 md:px-6 md:py-3">
       <div className="flex min-w-0 items-center gap-2">
         {onOpenMobileSidebar && (
           <button
@@ -193,7 +193,7 @@ export function TopActionBar({
             onClick={onOpenMobileSidebar}
             title="メニューを開く"
             aria-label="メニューを開く"
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[var(--th-text-muted)] transition-colors hover:bg-[var(--th-sidebar)] hover:text-[var(--th-text)] md:hidden"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-th-text-muted transition-colors hover:bg-th-sidebar hover:text-th-text md:hidden"
           >
             <PanelLeftOpen className="h-5 w-5" aria-hidden="true" />
           </button>
@@ -201,10 +201,10 @@ export function TopActionBar({
 
         {/* 展開式キーワード検索 */}
         <div
-          className={`relative flex h-8 shrink-0 items-center overflow-hidden rounded-full border-2 border-[var(--th-border-strong)] bg-[var(--th-bg)] transition-[width] duration-200 ease-out ${
+          className={`relative flex h-8 shrink-0 items-center overflow-hidden rounded-full border-2 border-th-border-strong bg-th-bg transition-[width] duration-200 ease-out ${
             isSearchExpanded
-              ? 'w-44 focus-within:border-[var(--th-accent)] focus-within:ring-2 focus-within:ring-[var(--th-accent)]/20 sm:w-64'
-              : 'w-8 hover:bg-[var(--th-sidebar)]'
+              ? 'w-44 focus-within:border-th-accent focus-within:ring-2 focus-within:ring-th-accent/20 sm:w-64'
+              : 'w-8 hover:bg-th-sidebar'
           }`}
         >
           <button
@@ -218,8 +218,8 @@ export function TopActionBar({
             }
             className={`flex h-full w-7 shrink-0 items-center justify-center transition-colors ${
               isSearchExpanded
-                ? 'text-[var(--th-text-subtle)]'
-                : 'text-[var(--th-text-muted)] hover:text-[var(--th-text)]'
+                ? 'text-th-text-subtle'
+                : 'text-th-text-muted hover:text-th-text'
             }`}
           >
             <Search className="h-4 w-4" aria-hidden="true" />
@@ -245,7 +245,7 @@ export function TopActionBar({
                 }}
                 placeholder="キーワード検索..."
                 aria-label="キーワード検索"
-                className="min-w-0 flex-1 bg-transparent py-1 pr-7 text-base text-[var(--th-text)] placeholder:text-[var(--th-text-subtle)] focus:outline-none md:text-sm"
+                className="min-w-0 flex-1 bg-transparent py-1 pr-7 text-base text-th-text placeholder:text-th-text-subtle focus:outline-none md:text-sm"
               />
               <button
                 type="button"
@@ -253,7 +253,7 @@ export function TopActionBar({
                 onClick={handleCloseOrClearSearch}
                 title="検索をクリアして閉じる"
                 aria-label="検索をクリアして閉じる"
-                className="absolute top-1/2 right-1.5 -translate-y-1/2 rounded-full p-0.5 text-[var(--th-text-muted)] transition-[background-color,color,transform] duration-150 hover:bg-black/6 hover:text-[var(--th-text)] active:scale-95 dark:hover:bg-[var(--th-surface)]/10"
+                className="absolute top-1/2 right-1.5 -translate-y-1/2 rounded-full p-0.5 text-th-text-muted transition-[background-color,color,transform] duration-150 hover:bg-black/6 hover:text-th-text active:scale-95 dark:hover:bg-th-surface/10"
               >
                 <X className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
@@ -271,10 +271,10 @@ export function TopActionBar({
               title={`通知 (${notifications.length}件)`}
               aria-label={`通知 (${notifications.length}件)`}
               aria-expanded={isNotificationsOpen}
-              className="relative flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--th-danger-border)] bg-[var(--th-danger-soft)] text-[var(--th-danger)] transition-[filter,transform] duration-150 hover:brightness-95 active:scale-95"
+              className="relative flex h-8 w-8 items-center justify-center rounded-lg border border-th-danger-border bg-th-danger-soft text-th-danger transition-[filter,transform] duration-150 hover:brightness-95 active:scale-95"
             >
               <Bell className="h-4 w-4" aria-hidden="true" />
-              <span className="absolute -top-1 -right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[var(--th-danger)] px-1 text-[10px] leading-none font-bold text-white">
+              <span className="absolute -top-1 -right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-th-danger px-1 text-3xs leading-none font-bold text-white">
                 {notifications.length > 99 ? '99+' : notifications.length}
               </span>
             </button>
@@ -283,10 +283,10 @@ export function TopActionBar({
               <div
                 role="dialog"
                 aria-label="通知一覧"
-                className="absolute top-full right-0 z-50 mt-2 w-80 max-w-[calc(100vw-1.5rem)] rounded-xl border border-[var(--th-border)] bg-[var(--th-surface)] p-2 shadow-xl"
+                className="absolute top-full right-0 z-50 mt-2 w-80 max-w-[calc(100vw-1.5rem)] rounded-xl border border-th-border bg-th-surface p-2 shadow-xl"
               >
                 <div className="mb-1.5 flex items-center justify-between px-2 py-1">
-                  <span className="text-xs font-semibold text-[var(--th-text-strong)]">
+                  <span className="text-xs font-semibold text-th-text-strong">
                     通知 ({notifications.length})
                   </span>
                   {onClearAllNotifications && (
@@ -296,7 +296,7 @@ export function TopActionBar({
                         onClearAllNotifications()
                         setIsNotificationsOpen(false)
                       }}
-                      className="rounded px-1.5 py-0.5 text-[11px] font-medium text-[var(--th-text-muted)] transition-colors hover:bg-[var(--th-surface-hover)] hover:text-[var(--th-text)]"
+                      className="rounded px-1.5 py-0.5 text-2xs font-medium text-th-text-muted transition-colors hover:bg-th-surface-hover hover:text-th-text"
                     >
                       すべてクリア
                     </button>
@@ -311,18 +311,18 @@ export function TopActionBar({
                         key={item.id}
                         className={`flex items-start gap-2 rounded-lg border px-2.5 py-2 text-xs ${
                           isWarning
-                            ? 'border-[var(--th-warning-border)] bg-[var(--th-warning-soft)] text-[var(--th-warning-text)]'
-                            : 'border-[var(--th-danger-border)] bg-[var(--th-danger-soft)] text-[var(--th-danger-text)]'
+                            ? 'border-th-warning-border bg-th-warning-soft text-th-warning-text'
+                            : 'border-th-danger-border bg-th-danger-soft text-th-danger-text'
                         }`}
                       >
                         {isWarning ? (
                           <AlertTriangle
-                            className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--th-warning)]"
+                            className="mt-0.5 h-3.5 w-3.5 shrink-0 text-th-warning"
                             aria-hidden="true"
                           />
                         ) : (
                           <AlertCircle
-                            className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--th-danger)]"
+                            className="mt-0.5 h-3.5 w-3.5 shrink-0 text-th-danger"
                             aria-hidden="true"
                           />
                         )}
@@ -377,7 +377,7 @@ export function TopActionBar({
               title="表示・操作メニュー"
               aria-label="表示・操作メニュー"
               aria-expanded={isActionMenuOpen}
-              className="flex h-8 w-8 items-center justify-center rounded-lg text-[var(--th-text-muted)] transition-colors hover:bg-[var(--th-sidebar)] hover:text-[var(--th-text)] active:scale-95"
+              className="flex h-8 w-8 items-center justify-center rounded-lg text-th-text-muted transition-colors hover:bg-th-sidebar hover:text-th-text active:scale-95"
             >
               <Menu className="h-4.5 w-4.5" aria-hidden="true" />
             </button>
@@ -397,12 +397,12 @@ export function TopActionBar({
                         setIsActionMenuOpen(false)
                         onOpenAbout()
                       }}
-                      className="flex w-full items-center px-3 py-2 text-left text-xs font-medium text-[var(--th-text)] transition-colors hover:bg-[var(--th-surface-hover)]"
+                      className="flex w-full items-center px-3 py-2 text-left text-xs font-medium text-th-text transition-colors hover:bg-th-surface-hover"
                     >
                       このアプリについて
                     </button>
                     {(hasDisplayGroup || hasDataGroup || Boolean(storageMode)) && (
-                      <div className="my-1 border-t border-[var(--th-border)]" />
+                      <div className="my-1 border-t border-th-border" />
                     )}
                   </>
                 )}
@@ -413,15 +413,15 @@ export function TopActionBar({
                     role="switch"
                     aria-checked={bundleChains}
                     onClick={onToggleBundleChains}
-                    className="flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left text-xs font-medium text-[var(--th-text-muted)] transition-colors hover:bg-[var(--th-surface-hover)] hover:text-[var(--th-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--th-accent)]"
+                    className="flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left text-xs font-medium text-th-text-muted transition-colors hover:bg-th-surface-hover hover:text-th-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-th-accent"
                   >
                     <span>連結付箋を束ねる</span>
                     <span
                       aria-hidden="true"
                       className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors ${
                         bundleChains
-                          ? 'border-[var(--th-accent)] bg-[var(--th-accent)]'
-                          : 'border-[var(--th-border-strong)] bg-[var(--th-sidebar)]'
+                          ? 'border-th-accent bg-th-accent'
+                          : 'border-th-border-strong bg-th-sidebar'
                       }`}
                     >
                       <span
@@ -435,13 +435,13 @@ export function TopActionBar({
 
                 {onChangeLayoutMode && (
                   <div className="hidden items-center justify-between gap-2 px-3 py-1.5 md:flex">
-                    <span className="text-xs font-medium text-[var(--th-text-muted)]">
+                    <span className="text-xs font-medium text-th-text-muted">
                       表示
                     </span>
                     <div
                       role="group"
                       aria-label="表示レイアウト"
-                      className="inline-flex items-center rounded-lg border border-[var(--th-border)] bg-[var(--th-sidebar)] p-0.5"
+                      className="inline-flex items-center rounded-lg border border-th-border bg-th-sidebar p-0.5"
                     >
                       {LAYOUT_OPTIONS.map(({ value, label, Icon }) => {
                         const active = layoutMode === value
@@ -453,10 +453,10 @@ export function TopActionBar({
                             aria-pressed={active}
                             title={`${label}表示`}
                             aria-label={`${label}表示`}
-                            className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium transition-colors ${
+                            className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-2xs font-medium transition-colors ${
                               active
-                                ? 'bg-[var(--th-accent-soft)] text-[var(--th-accent-text)] shadow-2xs'
-                                : 'text-[var(--th-text-muted)] hover:text-[var(--th-text)]'
+                                ? 'bg-th-accent-soft text-th-accent-text shadow-2xs'
+                                : 'text-th-text-muted hover:text-th-text'
                             }`}
                           >
                             <Icon
@@ -473,13 +473,13 @@ export function TopActionBar({
 
                 {onThemeChange && (
                   <div className="flex items-center justify-between gap-2 px-3 py-1.5">
-                    <span className="text-xs font-medium text-[var(--th-text-muted)]">
+                    <span className="text-xs font-medium text-th-text-muted">
                       テーマ
                     </span>
                     <div
                       role="group"
                       aria-label="カラーテーマ"
-                      className="inline-flex items-center rounded-lg border border-[var(--th-border)] bg-[var(--th-sidebar)] p-0.5"
+                      className="inline-flex items-center rounded-lg border border-th-border bg-th-sidebar p-0.5"
                     >
                       {THEME_OPTIONS.map(({ value, label, Icon }) => {
                         const active = themePreference === value
@@ -491,10 +491,10 @@ export function TopActionBar({
                             aria-pressed={active}
                             title={label}
                             aria-label={label}
-                            className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium transition-colors ${
+                            className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-2xs font-medium transition-colors ${
                               active
-                                ? 'bg-[var(--th-accent-soft)] text-[var(--th-accent-text)] shadow-2xs'
-                                : 'text-[var(--th-text-muted)] hover:text-[var(--th-text)]'
+                                ? 'bg-th-accent-soft text-th-accent-text shadow-2xs'
+                                : 'text-th-text-muted hover:text-th-text'
                             }`}
                           >
                             <Icon
@@ -511,7 +511,7 @@ export function TopActionBar({
 
                 {onAccentColorChange && (
                   <div className="relative flex items-center justify-between gap-2 px-3 py-1.5">
-                    <span className="text-xs font-medium text-[var(--th-text-muted)]">
+                    <span className="text-xs font-medium text-th-text-muted">
                       アクセントカラー
                     </span>
                     <button
@@ -520,7 +520,7 @@ export function TopActionBar({
                       aria-haspopup="listbox"
                       aria-expanded={isAccentPopoverOpen}
                       aria-label={`アクセントカラーを変更（現在: ${currentAccentOption.label}）`}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--th-border)] bg-[var(--th-sidebar)] px-2.5 py-1 text-[11px] font-medium text-[var(--th-text)] transition-colors hover:bg-[var(--th-surface-hover)]"
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-th-border bg-th-sidebar px-2.5 py-1 text-2xs font-medium text-th-text transition-colors hover:bg-th-surface-hover"
                     >
                       <span
                         aria-hidden="true"
@@ -533,7 +533,7 @@ export function TopActionBar({
                       <div
                         role="listbox"
                         aria-label="アクセントカラーを選択"
-                        className="absolute top-full right-3 z-10 mt-1 flex items-center gap-2 rounded-xl border border-[var(--th-border)] bg-[var(--th-surface)] p-2.5 shadow-xl"
+                        className="absolute top-full right-3 z-10 mt-1 flex items-center gap-2 rounded-xl border border-th-border bg-th-surface p-2.5 shadow-xl"
                       >
                         {ACCENT_COLOR_OPTIONS.map((option) => {
                           const isSelected = option.id === accentColor
@@ -551,7 +551,7 @@ export function TopActionBar({
                               aria-label={option.label}
                               className={`h-6 w-6 rounded-full border transition-transform hover:scale-110 ${option.swatchClass} ${
                                 isSelected
-                                  ? 'ring-2 ring-[var(--th-accent)] ring-offset-2 ring-offset-[var(--th-surface)]'
+                                  ? 'ring-2 ring-th-accent ring-offset-2 ring-offset-th-surface'
                                   : ''
                               }`}
                             />
@@ -565,12 +565,12 @@ export function TopActionBar({
                 {hasDataGroup && (
                   <>
                     {hasDisplayGroup && (
-                      <div className="my-1 border-t border-[var(--th-border)]" />
+                      <div className="my-1 border-t border-th-border" />
                     )}
 
                     {(onExportRepositoryZip || onExportWorkspaceJson) && (
                       <div className="flex items-center justify-between gap-2 px-3 py-1.5">
-                        <span className="text-xs font-medium text-[var(--th-text-muted)]">
+                        <span className="text-xs font-medium text-th-text-muted">
                           エクスポート
                         </span>
                         <div
@@ -589,7 +589,7 @@ export function TopActionBar({
                                 )
                               }}
                               title="完全バックアップ ZIP をエクスポート"
-                              className="inline-flex items-center gap-1 rounded-md border border-[var(--th-border)] bg-[var(--th-surface)] px-2 py-1 text-[11px] font-medium text-[var(--th-text)] shadow-2xs transition-colors hover:border-[var(--th-border-strong)] hover:bg-[var(--th-surface-hover)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45"
+                              className="inline-flex items-center gap-1 rounded-md border border-th-border bg-th-surface px-2 py-1 text-2xs font-medium text-th-text shadow-2xs transition-colors hover:border-th-border-strong hover:bg-th-surface-hover active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45"
                             >
                               <Download
                                 className="h-3 w-3 shrink-0"
@@ -609,7 +609,7 @@ export function TopActionBar({
                                 )
                               }}
                               title="ワークスペース JSON をエクスポート"
-                              className="inline-flex items-center gap-1 rounded-md border border-[var(--th-border)] bg-[var(--th-surface)] px-2 py-1 text-[11px] font-medium text-[var(--th-text)] shadow-2xs transition-colors hover:border-[var(--th-border-strong)] hover:bg-[var(--th-surface-hover)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45"
+                              className="inline-flex items-center gap-1 rounded-md border border-th-border bg-th-surface px-2 py-1 text-2xs font-medium text-th-text shadow-2xs transition-colors hover:border-th-border-strong hover:bg-th-surface-hover active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45"
                             >
                               <Download
                                 className="h-3 w-3 shrink-0"
@@ -624,7 +624,7 @@ export function TopActionBar({
 
                     {onSelectImportFile && (
                       <div className="flex items-center justify-between gap-2 px-3 py-1.5">
-                        <span className="text-xs font-medium text-[var(--th-text-muted)]">
+                        <span className="text-xs font-medium text-th-text-muted">
                           インポート
                         </span>
                         <button
@@ -636,7 +636,7 @@ export function TopActionBar({
                           }}
                           title="ZIP または JSON ファイルをインポート"
                           aria-label="ZIP または JSON ファイルをインポート"
-                          className="inline-flex items-center gap-1 rounded-md border border-[var(--th-border)] bg-[var(--th-surface)] px-2 py-1 text-[11px] font-medium text-[var(--th-text)] shadow-2xs transition-colors hover:border-[var(--th-border-strong)] hover:bg-[var(--th-surface-hover)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45"
+                          className="inline-flex items-center gap-1 rounded-md border border-th-border bg-th-surface px-2 py-1 text-2xs font-medium text-th-text shadow-2xs transition-colors hover:border-th-border-strong hover:bg-th-surface-hover active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45"
                         >
                           <Upload
                             className="h-3 w-3 shrink-0"
@@ -650,10 +650,10 @@ export function TopActionBar({
                 )}
 
                 {(hasDisplayGroup || hasDataGroup) && (
-                  <div className="my-1 border-t border-[var(--th-border)]" />
+                  <div className="my-1 border-t border-th-border" />
                 )}
 
-                <div className="flex items-center justify-between gap-2 px-3 py-1.5 text-[11px] text-[var(--th-text-muted)]">
+                <div className="flex items-center justify-between gap-2 px-3 py-1.5 text-2xs text-th-text-muted">
                   <span className="truncate">{storageStatusLabel}</span>
                   <div className="flex shrink-0 items-center gap-0.5">
                     {storageMode === 'remote' && onSyncNow && (
@@ -671,7 +671,7 @@ export function TopActionBar({
                             ? '未同期の変更を保存または破棄してから更新してください'
                             : '最新の状態に更新'
                         }
-                        className="rounded p-1 transition-colors hover:bg-black/6 hover:text-[var(--th-text)] disabled:cursor-not-allowed disabled:opacity-45 dark:hover:bg-[var(--th-surface)]/10"
+                        className="rounded p-1 transition-colors hover:bg-black/6 hover:text-th-text disabled:cursor-not-allowed disabled:opacity-45 dark:hover:bg-th-surface/10"
                       >
                         <RefreshCw
                           className={`h-3.5 w-3.5 ${isSyncing ? 'animate-spin' : ''}`}
@@ -688,7 +688,7 @@ export function TopActionBar({
                         }}
                         title="保存先・外部連携を設定"
                         aria-label="保存先・外部連携を設定"
-                        className="rounded p-1 transition-colors hover:bg-black/6 hover:text-[var(--th-text)] dark:hover:bg-[var(--th-surface)]/10"
+                        className="rounded p-1 transition-colors hover:bg-black/6 hover:text-th-text dark:hover:bg-th-surface/10"
                       >
                         <Settings className="h-3.5 w-3.5" aria-hidden="true" />
                       </button>

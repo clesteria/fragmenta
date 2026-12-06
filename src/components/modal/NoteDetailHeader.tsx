@@ -34,13 +34,13 @@ export function NoteDetailHeader({
           title={isPinned ? 'ピン留め解除' : 'ピン留め'}
           className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium transition-colors ${
             isPinned
-              ? 'bg-[var(--th-warning-soft)] text-[var(--th-warning-text)]'
-              : 'text-[var(--th-text-muted)] hover:bg-black/6 dark:hover:bg-[var(--th-surface)]/10'
+              ? 'bg-th-warning-soft text-th-warning-text'
+              : 'text-th-text-muted hover:bg-th-hover-tint'
           }`}
         >
           <Pin
             className={`h-3.5 w-3.5 ${
-              isPinned ? 'fill-[var(--th-warning)]' : ''
+              isPinned ? 'fill-th-warning' : ''
             }`}
             aria-hidden="true"
           />
@@ -50,7 +50,7 @@ export function NoteDetailHeader({
 
       <div className="flex shrink-0 items-center gap-2">
         {isSaving && (
-          <span className="inline-flex items-center gap-1 text-xs text-[var(--th-text-muted)]">
+          <span className="inline-flex items-center gap-1 text-xs text-th-text-muted">
             <RefreshCw className="h-3 w-3 animate-spin" aria-hidden="true" />
             同期中...
           </span>

@@ -20,35 +20,35 @@ export const ACCENT_COLOR_OPTIONS: AccentColorOption[] = [
   {
     id: 'red',
     label: 'レッド',
-    swatchClass: 'bg-[var(--th-note-red)] border-[var(--th-note-red-border)]',
+    swatchClass: 'bg-th-note-red border-th-note-red-border',
   },
   {
     id: 'amber',
     label: 'アンバー',
     swatchClass:
-      'bg-[var(--th-note-amber)] border-[var(--th-note-amber-border)]',
+      'bg-th-note-amber border-th-note-amber-border',
   },
   {
     id: 'green',
     label: 'グリーン',
     swatchClass:
-      'bg-[var(--th-note-green)] border-[var(--th-note-green-border)]',
+      'bg-th-note-green border-th-note-green-border',
   },
   {
     id: 'blue',
     label: 'ブルー',
-    swatchClass: 'bg-[var(--th-note-blue)] border-[var(--th-note-blue-border)]',
+    swatchClass: 'bg-th-note-blue border-th-note-blue-border',
   },
   {
     id: 'purple',
     label: 'パープル',
     swatchClass:
-      'bg-[var(--th-note-purple)] border-[var(--th-note-purple-border)]',
+      'bg-th-note-purple border-th-note-purple-border',
   },
   {
     id: 'gray',
     label: 'グレー',
-    swatchClass: 'bg-[var(--th-note-gray)] border-[var(--th-note-gray-border)]',
+    swatchClass: 'bg-th-note-gray border-th-note-gray-border',
   },
 ]
 

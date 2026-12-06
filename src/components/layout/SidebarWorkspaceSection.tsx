@@ -51,23 +51,23 @@ export function SidebarWorkspaceSection({
         aria-haspopup="menu"
         aria-expanded={isOpen}
         aria-label="ワークスペースを切り替え"
-        className="flex w-full min-w-0 items-center gap-2.5 rounded-lg px-1.5 py-1 text-left transition-colors hover:bg-black/5 dark:hover:bg-[var(--th-surface)]/6"
+        className="flex w-full min-w-0 items-center gap-2.5 rounded-lg px-1.5 py-1 text-left transition-colors hover:bg-th-hover-tint"
       >
-        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--th-accent)] text-[var(--th-on-accent)] shadow-xs">
+        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-th-accent text-th-on-accent shadow-xs">
           <WorkspaceIcon icon={activeWorkspace?.icon} className="h-4.5 w-4.5" />
         </div>
-        <span className="min-w-0 flex-1 truncate text-sm font-bold tracking-tight text-[var(--th-text)]">
+        <span className="min-w-0 flex-1 truncate text-sm font-bold tracking-tight text-th-text">
           {activeWorkspace?.name ?? 'ワークスペース'}
         </span>
         {hasOtherPending && (
           <span
             title="他のワークスペースに未同期の変更があります"
             aria-label="他のワークスペースに未同期の変更があります"
-            className="h-2 w-2 shrink-0 rounded-full bg-[var(--th-warning)]"
+            className="h-2 w-2 shrink-0 rounded-full bg-th-warning"
           />
         )}
         <ChevronDown
-          className={`h-4 w-4 shrink-0 text-[var(--th-text-muted)] transition-transform duration-150 ${
+          className={`h-4 w-4 shrink-0 text-th-text-muted transition-transform duration-150 ${
             isOpen ? 'rotate-180' : ''
           }`}
           aria-hidden="true"
@@ -97,8 +97,8 @@ export function SidebarWorkspaceSection({
                   }}
                   className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition-colors ${
                     isSelected
-                      ? 'bg-[var(--th-accent-soft)] font-semibold text-[var(--th-accent-text)] '
-                      : 'text-[var(--th-text)] hover:bg-black/5 dark:hover:bg-[var(--th-surface)]/6'
+                      ? 'bg-th-accent-soft font-semibold text-th-accent-text '
+                      : 'text-th-text hover:bg-th-hover-tint'
                   }`}
                 >
                   <WorkspaceIcon
@@ -110,7 +110,7 @@ export function SidebarWorkspaceSection({
                     <span
                       title="未同期の変更あり"
                       aria-label="未同期の変更あり"
-                      className="h-2 w-2 shrink-0 rounded-full bg-[var(--th-warning)]"
+                      className="h-2 w-2 shrink-0 rounded-full bg-th-warning"
                     />
                   )}
                   {isSelected && (
@@ -126,7 +126,7 @@ export function SidebarWorkspaceSection({
 
           {!isReadOnly && (
             <>
-              <div className="my-1 border-t border-[var(--th-border)]" />
+              <div className="my-1 border-t border-th-border" />
               <button
                 type="button"
                 role="menuitem"
@@ -135,7 +135,7 @@ export function SidebarWorkspaceSection({
                   onOpenWorkspaceModal()
                   onCloseMobile?.()
                 }}
-                className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-[var(--th-text-muted)] transition-colors hover:bg-black/5 hover:text-[var(--th-text)] dark:hover:bg-[var(--th-surface)]/6"
+                className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-th-text-muted transition-colors hover:bg-black/5 hover:text-th-text dark:hover:bg-th-surface/6"
               >
                 <Settings className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 <span>ワークスペース管理</span>

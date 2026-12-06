@@ -22,7 +22,7 @@ export function PendingSyncToast({
     <div
       role="status"
       aria-live="polite"
-      className={`fixed bottom-5 left-1/2 z-40 flex w-max max-w-[calc(100vw-1.5rem)] -translate-x-1/2 items-center gap-2.5 rounded-xl border border-[var(--th-warning)]/60 bg-[var(--th-dock-bg)] px-3.5 py-2 text-xs text-[var(--th-dock-text)] shadow-2xl backdrop-blur-md md:gap-3 md:px-4.5 md:py-2.5 md:text-sm ${
+      className={`fixed bottom-5 left-1/2 z-40 flex w-max max-w-[calc(100vw-1.5rem)] -translate-x-1/2 items-center gap-2.5 rounded-xl border border-th-warning/60 bg-th-dock-bg px-3.5 py-2 text-xs text-th-dock-text shadow-2xl backdrop-blur-md md:gap-3 md:px-4.5 md:py-2.5 md:text-sm ${
         isExiting
           ? 'animate-floating-exit pointer-events-none'
           : 'animate-floating-enter'
@@ -31,7 +31,7 @@ export function PendingSyncToast({
       <span className="flex items-center gap-2 truncate font-medium">
         <span
           aria-hidden="true"
-          className="h-2 w-2 shrink-0 rounded-full bg-[var(--th-warning)]"
+          className="h-2 w-2 shrink-0 rounded-full bg-th-warning"
         />
         <span>未同期の変更あり</span>
       </span>
@@ -43,7 +43,7 @@ export function PendingSyncToast({
           onClick={onSave}
           title={`未同期の変更を ${storageProviderLabel} へ保存`}
           aria-label={`未同期の変更を ${storageProviderLabel} へ保存`}
-          className="inline-flex items-center gap-1 rounded-lg bg-[var(--th-warning)] px-2.5 py-1 text-xs font-semibold text-[var(--th-on-warning)] transition-[opacity,transform] duration-150 hover:opacity-90 enabled:active:scale-95 disabled:opacity-45 md:gap-1.5 md:px-3 md:py-1.5 md:text-[13px]"
+          className="inline-flex items-center gap-1 rounded-lg bg-th-warning px-2.5 py-1 text-xs font-semibold text-th-on-warning transition-[opacity,transform] duration-150 hover:opacity-90 enabled:active:scale-95 disabled:opacity-45 md:gap-1.5 md:px-3 md:py-1.5 md:text-13"
         >
           <RefreshCw
             className={`h-3 w-3 md:h-3.5 md:w-3.5 ${isSyncing ? 'animate-spin' : ''}`}
@@ -58,7 +58,7 @@ export function PendingSyncToast({
           onClick={onDiscard}
           title="未同期の変更を破棄"
           aria-label="未同期の変更を破棄"
-          className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-[var(--th-dock-text)] transition-[background-color,color,transform] duration-150 hover:bg-[var(--th-danger)]/20 hover:text-[var(--th-danger)] enabled:active:scale-95 disabled:opacity-45 md:gap-1.5 md:px-2.5 md:py-1.5 md:text-[13px]"
+          className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-th-dock-text transition-[background-color,color,transform] duration-150 hover:bg-th-danger/20 hover:text-th-danger enabled:active:scale-95 disabled:opacity-45 md:gap-1.5 md:px-2.5 md:py-1.5 md:text-13"
         >
           <RotateCcw
             className="h-3 w-3 md:h-3.5 md:w-3.5"

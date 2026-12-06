@@ -226,14 +226,14 @@ export function FilterBreadcrumbBar({
   return (
     <nav
       aria-label="適用中の絞り込み条件"
-      className="flex items-center gap-2 bg-[var(--th-header-bg)] px-3 py-1.5 md:px-6"
+      className="flex items-center gap-2 bg-th-header-bg px-3 py-1.5 md:px-6"
     >
       <button
         type="button"
         onClick={onClearAll}
         title="絞り込みをすべて解除"
         aria-label="絞り込みをすべて解除"
-        className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-[var(--th-border)] bg-[var(--th-surface)] text-[var(--th-text-muted)] transition-[background-color,color,transform] duration-150 hover:bg-[var(--th-sidebar)] hover:text-[var(--th-text)] active:scale-95"
+        className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-th-border bg-th-surface text-th-text-muted transition-[background-color,color,transform] duration-150 hover:bg-th-sidebar hover:text-th-text active:scale-95"
       >
         <BrushCleaning className="h-3.5 w-3.5" aria-hidden="true" />
       </button>
@@ -254,7 +254,7 @@ export function FilterBreadcrumbBar({
                 onClick={() => onRemoveDeck(deck.id)}
                 title={`クリックでデッキ「${deck.name}」を解除`}
                 aria-label={`デッキ「${deck.name}」を解除`}
-                className={`${CHIP_BASE_CLASS} gap-1 border-[var(--th-accent)]/25 bg-[var(--th-accent-soft)] text-[var(--th-accent-text)]`}
+                className={`${CHIP_BASE_CLASS} gap-1 border-th-accent/25 bg-th-accent-soft text-th-accent-text`}
               >
                 <Layers className="h-3 w-3 shrink-0" aria-hidden="true" />
                 <span>{deck.name}</span>
@@ -272,7 +272,7 @@ export function FilterBreadcrumbBar({
                 onClick={() => onRemoveExcludedDeck(deck.id)}
                 title={`クリックで除外デッキ「${deck.name}」を解除`}
                 aria-label={`除外デッキ「${deck.name}」を解除`}
-                className={`${CHIP_BASE_CLASS} gap-1 border-[var(--th-danger-border)] bg-[var(--th-danger-soft)] text-[var(--th-danger-text)]`}
+                className={`${CHIP_BASE_CLASS} gap-1 border-th-danger-border bg-th-danger-soft text-th-danger-text`}
               >
                 <Ban className="h-3 w-3 shrink-0" aria-hidden="true" />
                 <span>除外: {deck.name}</span>
@@ -288,7 +288,7 @@ export function FilterBreadcrumbBar({
               onClick={onClearUntagged}
               title="クリックで未分類フィルタを解除"
               aria-label="未分類フィルタを解除"
-              className={`${CHIP_BASE_CLASS} gap-1 border-[var(--th-warning-border)] bg-[var(--th-warning-soft)] text-[var(--th-warning-text)]`}
+              className={`${CHIP_BASE_CLASS} gap-1 border-th-warning-border bg-th-warning-soft text-th-warning-text`}
             >
               <FolderX className="h-3 w-3 shrink-0" aria-hidden="true" />
               <span>未分類</span>
@@ -303,7 +303,7 @@ export function FilterBreadcrumbBar({
               onClick={onClearExcludeUntagged}
               title="クリックで未分類除外フィルタを解除"
               aria-label="未分類除外フィルタを解除"
-              className={`${CHIP_BASE_CLASS} gap-1 border-[var(--th-danger-border)] bg-[var(--th-danger-soft)] text-[var(--th-danger-text)]`}
+              className={`${CHIP_BASE_CLASS} gap-1 border-th-danger-border bg-th-danger-soft text-th-danger-text`}
             >
               <Ban className="h-3 w-3 shrink-0" aria-hidden="true" />
               <span>除外: 未分類</span>
@@ -318,7 +318,7 @@ export function FilterBreadcrumbBar({
               onClick={onClearMediaFilter}
               title="クリックで画像フィルタを解除"
               aria-label="画像フィルタを解除"
-              className={`${CHIP_BASE_CLASS} gap-1 border-[var(--th-accent)]/25 bg-[var(--th-accent-soft)] text-[var(--th-accent-text)]`}
+              className={`${CHIP_BASE_CLASS} gap-1 border-th-accent/25 bg-th-accent-soft text-th-accent-text`}
             >
               {mediaFilter === 'with_image' ? (
                 <>
@@ -342,7 +342,7 @@ export function FilterBreadcrumbBar({
               onClick={onClearExcludedMediaFilter}
               title="クリックで除外画像フィルタを解除"
               aria-label="除外画像フィルタを解除"
-              className={`${CHIP_BASE_CLASS} gap-1 border-[var(--th-danger-border)] bg-[var(--th-danger-soft)] text-[var(--th-danger-text)]`}
+              className={`${CHIP_BASE_CLASS} gap-1 border-th-danger-border bg-th-danger-soft text-th-danger-text`}
             >
               <Ban className="h-3 w-3 shrink-0" aria-hidden="true" />
               <span>
@@ -364,7 +364,7 @@ export function FilterBreadcrumbBar({
                 onClick={() => onRemoveColorFilter(colorId)}
                 title={`クリックで${colorOption.label}フィルタを解除`}
                 aria-label={`${colorOption.label}フィルタを解除`}
-                className={`${CHIP_BASE_CLASS} gap-1.5 border-[var(--th-border)] bg-[var(--th-surface)] text-[var(--th-text)]`}
+                className={`${CHIP_BASE_CLASS} gap-1.5 border-th-border bg-th-surface text-th-text`}
               >
                 <span
                   aria-hidden="true"
@@ -387,7 +387,7 @@ export function FilterBreadcrumbBar({
                 onClick={() => onRemoveExcludedColorFilter(colorId)}
                 title={`クリックで除外: ${colorOption.label}フィルタを解除`}
                 aria-label={`除外: ${colorOption.label}フィルタを解除`}
-                className={`${CHIP_BASE_CLASS} gap-1.5 border-[var(--th-danger-border)] bg-[var(--th-danger-soft)] text-[var(--th-danger-text)]`}
+                className={`${CHIP_BASE_CLASS} gap-1.5 border-th-danger-border bg-th-danger-soft text-th-danger-text`}
               >
                 <Ban className="h-3 w-3 shrink-0" aria-hidden="true" />
                 <span
@@ -409,7 +409,7 @@ export function FilterBreadcrumbBar({
                 onClick={() => onRemoveTag(tag.id)}
                 title={`クリックで「${tag.name}」を解除`}
                 aria-label={`${tag.name}を解除`}
-                className={`${CHIP_BASE_CLASS} gap-1 border-[var(--th-accent)]/25 bg-[var(--th-accent-soft)] text-[var(--th-accent-text)]`}
+                className={`${CHIP_BASE_CLASS} gap-1 border-th-accent/25 bg-th-accent-soft text-th-accent-text`}
               >
                 <TagIcon className="h-3 w-3 shrink-0" aria-hidden="true" />
                 <span>{tag.name}</span>
@@ -427,7 +427,7 @@ export function FilterBreadcrumbBar({
                 onClick={() => onRemoveExcludedTag(tag.id)}
                 title={`クリックで除外: 「${tag.name}」を解除`}
                 aria-label={`除外: ${tag.name}を解除`}
-                className={`${CHIP_BASE_CLASS} gap-1 border-[var(--th-danger-border)] bg-[var(--th-danger-soft)] text-[var(--th-danger-text)]`}
+                className={`${CHIP_BASE_CLASS} gap-1 border-th-danger-border bg-th-danger-soft text-th-danger-text`}
               >
                 <Ban className="h-3 w-3 shrink-0" aria-hidden="true" />
                 <span>除外: {tag.name}</span>
@@ -439,7 +439,7 @@ export function FilterBreadcrumbBar({
         {/* 左端フェードマスク（左スクロール可能な場合のみ表示） */}
         <div
           aria-hidden="true"
-          className={`pointer-events-none absolute top-0 bottom-0 left-0 w-6 bg-gradient-to-r from-[var(--th-header-bg)] to-transparent transition-opacity duration-150 ${
+          className={`pointer-events-none absolute top-0 bottom-0 left-0 w-6 bg-gradient-to-r from-th-header-bg to-transparent transition-opacity duration-150 ${
             canScrollLeft ? 'opacity-100' : 'opacity-0'
           }`}
         />
@@ -447,7 +447,7 @@ export function FilterBreadcrumbBar({
         {/* 右端フェードマスク（右スクロール可能な場合のみ表示） */}
         <div
           aria-hidden="true"
-          className={`pointer-events-none absolute top-0 right-0 bottom-0 w-6 bg-gradient-to-l from-[var(--th-header-bg)] to-transparent transition-opacity duration-150 ${
+          className={`pointer-events-none absolute top-0 right-0 bottom-0 w-6 bg-gradient-to-l from-th-header-bg to-transparent transition-opacity duration-150 ${
             canScrollRight ? 'opacity-100' : 'opacity-0'
           }`}
         />
