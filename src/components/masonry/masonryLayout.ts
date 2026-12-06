@@ -36,7 +36,7 @@ export function computeScrollTopWithMargin(
   const relativeTop = itemTopInViewport - viewportTopInViewport
   const relativeBottom = relativeTop + itemHeight
 
-  let delta = 0
+  let delta: number
   if (itemHeight > safeHeight) {
     if (relativeTop < safeTop || relativeTop > safeBottom) {
       delta = relativeTop - safeTop
