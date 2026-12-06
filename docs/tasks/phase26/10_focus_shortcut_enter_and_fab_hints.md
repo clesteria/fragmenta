@@ -11,7 +11,7 @@
   - [App.tsx](../../../src/App.tsx) の `Enter`（非インタラクティブ要素上）の挙動を「カーソル表示中ならカーソル位置の付箋を開く。カーソル非表示中かつ 1 件のみ選択中（`singleSelectedNote !== null`）ならその付箋を開く」へ統合する。
 - **FAB ヒントバッジのワンキー表記と番号スキップ**
   - `BulkActionBar.tsx` で、既存のワンキーショートカットに対応するボタンには固定ヒントラベルを表示し、数字キー（`1`〜）の連番アサインを飛ばす。
-    - 単体選択時: フォーカスビュー（`Enter`）、編集（`e`）を固定表記とし、残りのボタンへ `1`〜`4` を割り当てる。
+    - 単体選択時: フォーカスビュー（`Enter`、バッジ上は視認性の高い折り返し矢印記号 `CornerDownLeft`）、編集（`e`）を固定表記とし、残りのボタンへ `1`〜`4` を割り当てる。
     - 複数選択時: 選択解除（`Esc`）を固定表記とし、残りのボタンへ `1`〜`5` を割り当てる。
 - **ドキュメント・ヘルプ・テストの同期**
   - [ShortcutHelpModal.tsx](../../../src/components/modal/ShortcutHelpModal.tsx)、[useGlobalShortcuts.test.ts](../../../src/hooks/useGlobalShortcuts.test.ts)、[design_spec.md](../../design_spec.md)、[sampleData.ts](../../../src/repositories/sampleData.ts) を更新する。

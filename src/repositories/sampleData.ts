@@ -205,7 +205,7 @@ export const SAMPLE_NOTES: Note[] = [
     user_id: LOCAL_USER_ID,
     next_note_ids: ['guide-shortcuts-modal'],
     content:
-      '**キーボードショートカット（一覧画面）**\n\n入力欄外では以下のキーで操作できる。\n- `↑↓←→`: 移動 / `Enter`: 集中 / `z`: 選択\n- `1〜6`: 選択中アクション（FAB）\n- `n`: 新規 / `e`: 編集 / `c`: 束ね / `l`: 配置 / `t`: テーマ\n- `/`: 検索 / `b`: サイドバー / `?`: 一覧',
+      '**キーボードショートカット（一覧画面）**\n\n入力欄外では以下のキーで操作できる。\n- `↑↓←→`: 移動 / `Enter`: 集中 / `z`: 選択\n- `1〜5`: 選択中アクション（FAB）\n- `n`: 新規 / `e`: 編集 / `c`: 束ね / `l`: 配置 / `t`: テーマ\n- `/`: 検索 / `b`: サイドバー / `?`: 一覧',
     color: 'green',
     is_pinned: false,
     created_at: '2026-11-16T22:00:00.000Z',

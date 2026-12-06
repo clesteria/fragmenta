@@ -24,8 +24,8 @@ const SHORTCUT_GROUPS: ShortcutGroup[] = [
       { keys: '↑ / ↓ / ← / →', description: '付箋カーソルを移動' },
       {
         keys: 'Enter',
-        description: 'カーソル中の付箋をフォーカス表示',
-        note: '（カーソル表示中）',
+        description: '対象の付箋をフォーカス表示',
+        note: '（カーソル表示中 / 1件選択時）',
       },
       {
         keys: 'z',
@@ -33,7 +33,7 @@ const SHORTCUT_GROUPS: ShortcutGroup[] = [
         note: '（カーソル表示中）',
       },
       {
-        keys: '1 〜 6',
+        keys: '1 〜 5',
         description: '選択中アクション（FAB）を実行',
         note: '（選択中）',
       },
@@ -41,11 +41,6 @@ const SHORTCUT_GROUPS: ShortcutGroup[] = [
       {
         keys: 'e',
         description: '選択中の付箋を編集',
-        note: '（1件選択時）',
-      },
-      {
-        keys: 'f',
-        description: '選択中の付箋をフォーカス表示',
         note: '（1件選択時）',
       },
       { keys: 'Cmd / Ctrl + A', description: '表示中の付箋をすべて選択' },

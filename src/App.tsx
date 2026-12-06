@@ -519,6 +519,11 @@ export function App() {
     setLogicalFocus((prev) => reduceLogicalFocusState(prev, prev.itemId, false))
   }, [])
 
+  const singleSelectedNote = useMemo(() => {
+    if (selectedNoteIds.length !== 1) return null
+    return notes.find((n) => n.id === selectedNoteIds[0]) ?? null
+  }, [notes, selectedNoteIds])
+
   const handleLogicalFocusAction = useCallback(
     (action: LogicalFocusAction): boolean => {
       switch (action.type) {
@@ -549,8 +554,13 @@ export function App() {
           return true
         }
         case 'confirm': {
-          if (!logicalFocus.isVisible || !logicalFocus.itemId) return false
-          const target = notes.find((n) => n.id === logicalFocus.itemId)
+          if (isManagingTags) return false
+          const targetId =
+            logicalFocus.isVisible && logicalFocus.itemId
+              ? logicalFocus.itemId
+              : (singleSelectedNote?.id ?? null)
+          if (!targetId) return false
+          const target = notes.find((n) => n.id === targetId)
           if (!target) return false
           setModalState({ mode: 'focus', noteId: target.id })
           return true
@@ -593,15 +603,11 @@ export function App() {
       isReadOnly,
       isManagingTags,
       selectedNoteIds.length,
+      singleSelectedNote,
       handleClearSelection,
       handleToggleNoteSelection,
     ],
   )
-
-  const singleSelectedNote = useMemo(() => {
-    if (selectedNoteIds.length !== 1) return null
-    return notes.find((n) => n.id === selectedNoteIds[0]) ?? null
-  }, [notes, selectedNoteIds])
 
   useGlobalShortcuts({
     isReadOnly,
@@ -610,7 +616,6 @@ export function App() {
     canClearFilters: selectedNoteIds.length === 0 && hasBreadcrumbFilters,
     canSelectAll: !isManagingTags && visibleNoteIds.length > 0,
     canEditSelected: !isManagingTags && singleSelectedNote !== null,
-    canFocusSelected: !isManagingTags && singleSelectedNote !== null,
     canTriggerBulkAction:
       !isReadOnly &&
       !isMobileSidebarOpen &&
@@ -622,11 +627,6 @@ export function App() {
       onEditSelectedNote: () => {
         if (singleSelectedNote) {
           setModalState({ mode: 'edit', noteId: singleSelectedNote.id })
-        }
-      },
-      onFocusSelectedNote: () => {
-        if (singleSelectedNote) {
-          setModalState({ mode: 'focus', noteId: singleSelectedNote.id })
         }
       },
       onSelectAllNotes: () => setSelectedNoteIds(visibleNoteIds),

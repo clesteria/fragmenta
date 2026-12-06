@@ -58,7 +58,6 @@ describe('useGlobalShortcuts helpers', () => {
     const createHandlers = () => ({
       onCreateNote: vi.fn(),
       onEditSelectedNote: vi.fn(),
-      onFocusSelectedNote: vi.fn(),
       onSelectAllNotes: vi.fn(),
       onToggleBundleChains: vi.fn(),
       onToggleLayoutMode: vi.fn(),
@@ -86,16 +85,6 @@ describe('useGlobalShortcuts helpers', () => {
     expect(
       dispatchGlobalShortcut('e', writable, false, {
         canEditSelected: false,
-      }),
-    ).toBe(false)
-    expect(
-      dispatchGlobalShortcut('f', writable, false, {
-        canFocusSelected: true,
-      }),
-    ).toBe(true)
-    expect(
-      dispatchGlobalShortcut('f', writable, false, {
-        canFocusSelected: false,
       }),
     ).toBe(false)
     expect(dispatchGlobalShortcut('c', writable, false)).toBe(true)
@@ -150,7 +139,6 @@ describe('useGlobalShortcuts helpers', () => {
 
     expect(writable.onCreateNote).toHaveBeenCalledTimes(1)
     expect(writable.onEditSelectedNote).toHaveBeenCalledTimes(1)
-    expect(writable.onFocusSelectedNote).toHaveBeenCalledTimes(1)
     expect(writable.onSelectAllNotes).toHaveBeenCalledTimes(1)
     expect(writable.onToggleBundleChains).toHaveBeenCalledTimes(1)
     expect(writable.onToggleLayoutMode).toHaveBeenCalledTimes(1)
@@ -166,12 +154,6 @@ describe('useGlobalShortcuts helpers', () => {
     expect(dispatchGlobalShortcut('n', readOnly, true)).toBe(false)
     expect(
       dispatchGlobalShortcut('e', readOnly, true, { canEditSelected: true }),
-    ).toBe(false)
-    expect(
-      dispatchGlobalShortcut('f', readOnly, true, { canFocusSelected: true }),
-    ).toBe(true)
-    expect(
-      dispatchGlobalShortcut('f', readOnly, true, { canFocusSelected: false }),
     ).toBe(false)
     expect(
       dispatchGlobalShortcut('a', readOnly, true, {
@@ -197,7 +179,6 @@ describe('useGlobalShortcuts helpers', () => {
 
     expect(readOnly.onCreateNote).not.toHaveBeenCalled()
     expect(readOnly.onEditSelectedNote).not.toHaveBeenCalled()
-    expect(readOnly.onFocusSelectedNote).toHaveBeenCalledTimes(1)
     expect(readOnly.onSelectAllNotes).not.toHaveBeenCalled()
     expect(readOnly.onSyncPending).not.toHaveBeenCalled()
     expect(readOnly.onUndo).not.toHaveBeenCalled()

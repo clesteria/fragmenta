@@ -1,7 +1,14 @@
-import { forwardRef, useImperativeHandle, useRef, useState } from 'react'
+import {
+  forwardRef,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
 import {
   BrushCleaning,
   Copy,
+  CornerDownLeft,
   Link2,
   Maximize2,
   Minus,
@@ -52,7 +59,7 @@ const SUB_FAB_CLASS =
 /**
  * FAB 左下角に表示する可変幅のキーアサインヒントバッジ（非タッチ環境のみ表示）。
  */
-function KeyHintBadge({ label }: { label: string }) {
+function KeyHintBadge({ label }: { label: ReactNode }) {
   return (
     <span
       aria-hidden="true"
@@ -272,7 +279,6 @@ export const BulkActionBar = forwardRef<BulkActionBarHandle, BulkActionBarProps>
             setActivePopover(null)
             onClearSelection()
           }
-          const clearHint = registerAction(handleClear)
           return (
             <>
               <span className="rounded-full bg-[var(--th-accent)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--th-on-accent)] shadow-md">
@@ -282,12 +288,12 @@ export const BulkActionBar = forwardRef<BulkActionBarHandle, BulkActionBarProps>
                 type="button"
                 disabled={isSubmitting}
                 onClick={handleClear}
-                title={`選択解除 (Esc / ${clearHint})`}
+                title="選択解除 (Esc)"
                 aria-label="選択をすべて解除"
                 className={SUB_FAB_CLASS}
               >
                 <BrushCleaning className="h-4 w-4" aria-hidden="true" />
-                <KeyHintBadge label={clearHint} />
+                <KeyHintBadge label="Esc" />
               </button>
             </>
           )
@@ -299,18 +305,25 @@ export const BulkActionBar = forwardRef<BulkActionBarHandle, BulkActionBarProps>
             setActivePopover(null)
             onOpenFocus(singleSelectedNote)
           }
-          const focusHint = registerAction(handleOpenFocus)
           return (
             <button
               type="button"
               disabled={isSubmitting}
               onClick={handleOpenFocus}
-              title={`フォーカスビューを開く (${focusHint})`}
+              title="フォーカスビューを開く (Enter)"
               aria-label="フォーカスビューを開く"
               className={SUB_FAB_CLASS}
             >
               <Maximize2 className="h-4 w-4" aria-hidden="true" />
-              <KeyHintBadge label={focusHint} />
+              <KeyHintBadge
+                label={
+                  <CornerDownLeft
+                    className="h-2.5 w-2.5"
+                    strokeWidth={2.5}
+                    aria-hidden="true"
+                  />
+                }
+              />
             </button>
           )
         })()}
@@ -619,18 +632,17 @@ export const BulkActionBar = forwardRef<BulkActionBarHandle, BulkActionBarProps>
             setActivePopover(null)
             onEditNote(singleSelectedNote)
           }
-          const editHint = registerAction(handleEdit)
           return (
             <button
               type="button"
               disabled={isSubmitting}
               onClick={handleEdit}
-              title={`選択中の付箋を編集 (${editHint})`}
+              title="選択中の付箋を編集 (e)"
               aria-label="選択中の付箋を編集"
               className="relative mt-0.5 flex h-12 w-12 items-center justify-center rounded-full border-2 border-[var(--th-accent)] bg-[var(--th-surface)] text-[var(--th-accent-text)] shadow-lg transition-[background-color,box-shadow,transform] duration-150 hover:scale-105 hover:bg-[var(--th-accent-soft)] hover:shadow-xl active:scale-95"
             >
               <Pencil className="h-5 w-5" strokeWidth={2.25} aria-hidden="true" />
-              <KeyHintBadge label={editHint} />
+              <KeyHintBadge label="e" />
             </button>
           )
         })()}
