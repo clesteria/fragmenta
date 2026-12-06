@@ -15,6 +15,9 @@
   - 編集・構造変更系操作（新規作成・編集・削除・ピン留め・一括選択・並び替え・インポート・ZIP エクスポート・設定変更等）および [src/hooks/useGlobalShortcuts.ts](../../../src/hooks/useGlobalShortcuts.ts) の該当キーボードショートカットは一貫して抑止・非表示化する。
 - **公開閲覧時の表示仕様**
   - [src/domain/noteDate.ts](../../../src/domain/noteDate.ts) の `resolveWorkspaceDisplayPreferences` と `VITE_SHOW_NOTE_DATE`・`VITE_NOTE_DATE_FORMAT`・`VITE_READONLY_SORT_BY` のフォールバックが、リードオンリー状態のワークスペース切り替え時にも破綻なく適用されることを検証する。
+- **テスト方針**
+  - 未認証リードオンリー状態における操作境界（編集・ZIP エクスポート等の抑止と検索・フィルタ・JSON エクスポート許可）は、既存の [playwright.config.ts](../../../playwright.config.ts) 上で `addInitScript`（`localStorage` 公開設定）＋ `page.route` モックを用いて E2E テストを追加する。
+  - ビルド時環境変数（`VITE_STORAGE_MODE=remote`）と `localStorage` の衝突検知ロジック・ZIP 退避・設定切替は純粋 TypeScript 層の単体テストと公開ビルド時の手動確認で担保し、別ビルド用 E2E サーバーの常設は行わない。
 
 ## 完了条件
 

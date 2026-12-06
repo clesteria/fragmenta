@@ -18,6 +18,8 @@
   - 公開 Ready 時は一覧カードおよび `NoteChainFocusModal` の FAB に共有リンクボタンを配置し、[src/hooks/useGlobalShortcuts.ts](../../../src/hooks/useGlobalShortcuts.ts) に `s` キーを割り当てる。
   - 未同期の変更（`hasPendingChanges`）を含む付箋については共有ボタンを無効化する。
   - 存在しないワークスペース／付箋 ID が指定された場合はトースト通知を表示し、URL クエリを除去して付箋一覧へフォールバックする。
+- **テスト方針**
+  - 既存の `e2e/` 基盤（`addInitScript` + `page.route`）を用いて、GitLab `visibility === 'public'` 判定、共有ボタン状態（非公開時非表示・未同期時無効化）、`/?ws=<id>&note=<uuid>` 直開き→`replaceState` クエリ除去、存在しない ID のフォールバック通知、および共有操作（`navigator.clipboard.writeText` スパイ・`s` キー含む）を E2E テストで検証する。
 
 ## 完了条件
 
