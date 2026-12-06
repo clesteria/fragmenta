@@ -466,7 +466,12 @@
   }
 
   .bus-wire-vertical-down,
-  .bus-wire-vertical-up,
+  .bus-wire-vertical-up {
+    animation: none;
+    background-image: none;
+    background-color: color-mix(in srgb, var(--th-accent) 75%, transparent);
+  }
+
   .note-cursor-beam {
     animation: none;
   }

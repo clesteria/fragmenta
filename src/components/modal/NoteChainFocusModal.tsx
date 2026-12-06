@@ -168,8 +168,16 @@ export function NoteChainFocusModal({
         />
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute top-1/2 left-4 h-0.5 w-5 -translate-y-1/2 bg-[var(--th-accent)]/75 sm:w-6"
+          className={`pointer-events-none absolute top-1/2 left-4 h-0.5 -translate-y-1/2 bg-[var(--th-accent)]/75 ${
+            isPrev ? 'w-5 sm:w-6' : 'w-4 sm:w-5'
+          }`}
         />
+        {!isPrev && (
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute top-1/2 left-[30px] z-20 h-0 w-0 -translate-y-1/2 border-y-[4px] border-l-[6px] border-y-transparent border-l-[var(--th-accent)] sm:left-[34px]"
+          />
+        )}
 
         <button
           type="button"
@@ -264,8 +272,8 @@ export function NoteChainFocusModal({
                 </div>
                 {/* 上流主幹からメイン付箋上端（同一 X 座標）への接続 */}
                 <div className="relative h-5 w-full" aria-hidden="true">
-                  <span className="bus-wire-vertical-down pointer-events-none absolute inset-y-0 left-4 w-0.5" />
-                  <span className="pointer-events-none absolute bottom-0 left-[17px] z-30 h-2.5 w-2.5 -translate-x-1/2 translate-y-1/2 rounded-full bg-[var(--th-accent)]" />
+                  <span className="bus-wire-vertical-down pointer-events-none absolute top-0 bottom-1.5 left-4 w-0.5" />
+                  <span className="pointer-events-none absolute bottom-0 left-[17px] z-30 h-0 w-0 -translate-x-1/2 border-x-[5px] border-t-[7px] border-x-transparent border-t-[var(--th-accent)]" />
                 </div>
               </div>
             )}
