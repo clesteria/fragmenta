@@ -514,6 +514,11 @@ export function App() {
     )
   }, [])
 
+  const handleClearSelection = useCallback(() => {
+    setSelectedNoteIds([])
+    setLogicalFocus((prev) => reduceLogicalFocusState(prev, prev.itemId, false))
+  }, [])
+
   const handleLogicalFocusAction = useCallback(
     (action: LogicalFocusAction): boolean => {
       switch (action.type) {
@@ -568,7 +573,7 @@ export function App() {
             return true
           }
           if (selectedNoteIds.length > 0) {
-            setSelectedNoteIds([])
+            handleClearSelection()
             return true
           }
           if (logicalFocus.isVisible && logicalFocus.itemId !== null) {
@@ -588,6 +593,7 @@ export function App() {
       isReadOnly,
       isManagingTags,
       selectedNoteIds.length,
+      handleClearSelection,
       handleToggleNoteSelection,
     ],
   )
@@ -1020,7 +1026,7 @@ export function App() {
                 selectedNotesTags={snapshot.selectedNotesTags}
                 hasBottomToast={hasBottomToast}
                 isExiting={isExiting}
-                onClearSelection={() => setSelectedNoteIds([])}
+                onClearSelection={handleClearSelection}
                 onEditNote={(note) =>
                   setModalState({ mode: 'edit', noteId: note.id })
                 }
