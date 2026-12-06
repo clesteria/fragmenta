@@ -9,6 +9,7 @@ import { hasOpenDismissableLayer } from './useDismissableLayer'
 export interface GlobalShortcutHandlers {
   onCreateNote: () => void
   onEditSelectedNote?: () => void
+  onShareSelectedNote?: () => void
   onSelectAllNotes?: () => void
   onToggleBundleChains: () => void
   onToggleLayoutMode: () => void
@@ -29,6 +30,7 @@ export interface GlobalShortcutContext {
   canClearFilters?: boolean
   canSelectAll?: boolean
   canEditSelected?: boolean
+  canShareSelected?: boolean
   canTriggerBulkAction?: boolean
   isInteractiveTarget?: boolean
   shiftKey?: boolean
@@ -43,6 +45,7 @@ export interface UseGlobalShortcutsOptions {
   canClearFilters?: boolean
   canSelectAll?: boolean
   canEditSelected?: boolean
+  canShareSelected?: boolean
   canTriggerBulkAction?: boolean
   /** ヘルプモーダルなど modalStack 外のオーバーレイ表示中などに無効化するフラグ */
   enabled?: boolean
@@ -178,6 +181,12 @@ export function dispatchGlobalShortcut(
       }
       handlers.onEditSelectedNote()
       return true
+    case 's':
+      if (!context?.canShareSelected || !handlers.onShareSelectedNote) {
+        return false
+      }
+      handlers.onShareSelectedNote()
+      return true
     case 'c':
       handlers.onToggleBundleChains()
       return true
@@ -230,6 +239,7 @@ export function useGlobalShortcuts({
   canClearFilters = false,
   canSelectAll = true,
   canEditSelected = false,
+  canShareSelected = false,
   canTriggerBulkAction = false,
   enabled = true,
 }: UseGlobalShortcutsOptions): void {
@@ -251,6 +261,7 @@ export function useGlobalShortcuts({
           canClearFilters,
           canSelectAll,
           canEditSelected,
+          canShareSelected,
           canTriggerBulkAction,
           isInteractiveTarget: isInteractiveElementTarget(e.target),
           shiftKey: e.shiftKey,
@@ -273,6 +284,7 @@ export function useGlobalShortcuts({
     canClearFilters,
     canSelectAll,
     canEditSelected,
+    canShareSelected,
     canTriggerBulkAction,
   ])
 }

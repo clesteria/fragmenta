@@ -70,6 +70,10 @@ export {
 } from './useSourceErrorNotifications'
 export { useNotes, type DeleteUndoState } from './useNotes'
 export {
+  usePublicReady,
+  type UsePublicReadyOptions,
+} from './usePublicReady'
+export {
   ACCENT_COLOR_OPTIONS,
   useTheme,
   type AccentColor,

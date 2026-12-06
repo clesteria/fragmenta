@@ -400,6 +400,28 @@ export class GitLabStorageProvider implements RemoteStorageProvider {
     }
   }
 
+  /**
+   * 対象 GitLab プロジェクトの公開状態（visibility === 'public'）を確認する。
+   */
+  async isPublicProject(token?: string | null): Promise<boolean> {
+    if (!this.config.projectId.trim()) return false
+    const headers: Record<string, string> = { Accept: 'application/json' }
+    if (token) {
+      headers.Authorization = `Bearer ${token}`
+    }
+    try {
+      const response = await this.fetchFn(this.getProjectApiUrl(), {
+        method: 'GET',
+        headers,
+      })
+      if (!response.ok) return false
+      const data = (await response.json()) as { visibility?: unknown }
+      return data.visibility === 'public'
+    } catch {
+      return false
+    }
+  }
+
   async pullBinaryFile(options: {
     filePath: string
     token?: string | null

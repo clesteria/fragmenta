@@ -1,0 +1,299 @@
+import { expect, test } from '@playwright/test'
+import { createNote, ensureNoteSelected, noteCardByText } from './helpers'
+
+test.describe('付箋 UUID パーマリンク共有と公開 Ready 判定', () => {
+  test('GitLab 公開リポジトリでパーマリンク直開き・replaceState除去・フォーカス/一覧の共有とsキーが動作する', async ({
+    page,
+  }) => {
+    const workspacesPayload = {
+      workspaces: [
+        {
+          id: 'ws-1',
+          name: '公開スペース 1',
+          icon: 'globe',
+          syncFilePath: 'data/ws-1.json',
+          updatedAt: '2026-12-01T00:00:00.000Z',
+        },
+        {
+          id: 'ws-2',
+          name: '公開スペース 2',
+          icon: 'book',
+          syncFilePath: 'data/ws-2.json',
+          updatedAt: '2026-12-01T00:00:00.000Z',
+        },
+      ],
+    }
+
+    const ws1Payload = {
+      notes: [
+        {
+          id: 'note-1-1',
+          user_id: 'owner',
+          next_note_ids: [],
+          content: 'ワークスペース 1 の付箋',
+          color: 'blue',
+          is_pinned: false,
+          created_at: '2026-12-01T00:00:00.000Z',
+          updated_at: '2026-12-01T00:00:00.000Z',
+          tags: [],
+        },
+      ],
+      tagConfigs: [],
+      decks: [],
+    }
+
+    const ws2Payload = {
+      notes: [
+        {
+          id: 'note-2-1',
+          user_id: 'owner',
+          next_note_ids: [],
+          content: 'パーマリンク直開き対象の付箋',
+          color: 'green',
+          is_pinned: false,
+          created_at: '2026-12-02T00:00:00.000Z',
+          updated_at: '2026-12-02T00:00:00.000Z',
+          tags: [],
+        },
+      ],
+      tagConfigs: [],
+      decks: [],
+    }
+
+    await page.addInitScript(() => {
+      localStorage.setItem(
+        'fragmenta_byos_config_v1',
+        JSON.stringify({
+          mode: 'remote',
+          provider: 'gitlab',
+          gitlabUrl: 'https://gitlab.mock.local',
+          projectId: 'user/public-notes',
+          branch: 'main',
+          filePath: 'notes.json',
+          clientId: '',
+        }),
+      )
+      const copied: string[] = []
+      ;(globalThis as unknown as { __copiedLinks: string[] }).__copiedLinks =
+        copied
+      try {
+        Object.defineProperty(navigator, 'clipboard', {
+          configurable: true,
+          value: {
+            writeText: async (text: string) => {
+              copied.push(text)
+            },
+          },
+        })
+      } catch {
+        const nav = navigator as unknown as {
+          clipboard?: { writeText: (text: string) => Promise<void> }
+        }
+        if (nav.clipboard) {
+          nav.clipboard.writeText = async (text: string) => {
+            copied.push(text)
+          }
+        }
+      }
+    })
+
+    await page.route('https://gitlab.mock.local/api/v4/**', async (route) => {
+      const url = route.request().url()
+      if (url.endsWith('/projects/user%2Fpublic-notes')) {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            id: 1,
+            path_with_namespace: 'user/public-notes',
+            visibility: 'public',
+          }),
+        })
+        return
+      }
+      if (url.includes('workspaces.json')) {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            content: Buffer.from(JSON.stringify(workspacesPayload)).toString(
+              'base64',
+            ),
+            encoding: 'base64',
+            commit_id: 'c-ws',
+          }),
+        })
+        return
+      }
+      if (url.includes('ws-1.json')) {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            content: Buffer.from(JSON.stringify(ws1Payload)).toString('base64'),
+            encoding: 'base64',
+            commit_id: 'c-1',
+          }),
+        })
+        return
+      }
+      if (url.includes('ws-2.json')) {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            content: Buffer.from(JSON.stringify(ws2Payload)).toString('base64'),
+            encoding: 'base64',
+            commit_id: 'c-2',
+          }),
+        })
+        return
+      }
+      await route.fulfill({ status: 404, body: 'Not Found' })
+    })
+
+    await page.goto('/?ws=ws-2&note=note-2-1')
+
+    // 該当ワークスペースの付箋がフォーカスモーダルで直開きされること
+    const dialog = page.getByRole('dialog')
+    await expect(dialog).toBeVisible()
+    await expect(dialog).toContainText('パーマリンク直開き対象の付箋')
+
+    // 表示完了後に URL クエリが除去されていること
+    await expect.poll(() => new URL(page.url()).search).toBe('')
+
+    // フォーカスモーダルの共有 FAB と s キーでパーマリンクをコピーできること
+    await dialog.getByRole('button', { name: '共有リンクをコピー' }).click()
+    await expect(page.getByText('共有リンクをコピーしました')).toBeVisible()
+    await page.keyboard.press('s')
+
+    const copiedInFocus = await page.evaluate(
+      () =>
+        (globalThis as unknown as { __copiedLinks: string[] }).__copiedLinks,
+    )
+    expect(copiedInFocus.length).toBe(2)
+    expect(copiedInFocus[0]).toContain('ws=ws-2')
+    expect(copiedInFocus[0]).toContain('note=note-2-1')
+
+    // モーダルを閉じて一覧でも矢印キー＋共有 FAB / s キーが使えること
+    await page.keyboard.press('Escape')
+    await expect(dialog).toBeHidden()
+    await expect(
+      noteCardByText(page, 'パーマリンク直開き対象の付箋'),
+    ).toBeVisible()
+
+    await page.keyboard.press('ArrowDown')
+    await expect(
+      page.getByRole('button', { name: '共有リンクをコピー' }),
+    ).toBeVisible()
+    await page.keyboard.press('s')
+
+    const copiedAfterList = await page.evaluate(
+      () =>
+        (globalThis as unknown as { __copiedLinks: string[] }).__copiedLinks,
+    )
+    expect(copiedAfterList.length).toBe(3)
+    expect(copiedAfterList[2]).toContain('ws=ws-2')
+    expect(copiedAfterList[2]).toContain('note=note-2-1')
+  })
+
+  test('非公開時は共有ボタン非表示・存在しないIDはフォールバック・未同期時は共有ボタン無効化となる', async ({
+    page,
+  }) => {
+    // 1. ローカルモード（非公開）では共有ボタンが表示されないこと
+    await page.goto('/')
+    await expect(noteCardByText(page, 'fragmenta の基本概念')).toBeVisible()
+    await page.keyboard.press('ArrowDown')
+    await expect(
+      page.getByRole('button', { name: '共有リンクをコピー' }),
+    ).toBeHidden()
+
+    // 2. S3 公開設定で存在しない付箋 ID を指定した場合はトースト通知＋一覧フォールバックになること
+    const s3Workspaces = {
+      workspaces: [
+        {
+          id: 'ws-pub',
+          name: 'S3 公開ノート',
+          icon: 'globe',
+          syncFilePath: 'data/ws-pub.json',
+          updatedAt: '2026-12-01T00:00:00.000Z',
+        },
+      ],
+    }
+    const s3Notes = {
+      notes: [
+        {
+          id: 's3-note-1',
+          user_id: 'owner',
+          next_note_ids: [],
+          content: 'S3 公開付箋 1',
+          color: 'blue',
+          is_pinned: false,
+          created_at: '2026-12-01T00:00:00.000Z',
+          updated_at: '2026-12-01T00:00:00.000Z',
+          tags: [],
+        },
+      ],
+      tagConfigs: [],
+      decks: [],
+    }
+
+    await page.addInitScript(() => {
+      localStorage.setItem(
+        'fragmenta_byos_config_v1',
+        JSON.stringify({
+          mode: 'remote',
+          provider: 's3',
+          s3PublicUrl: 'https://pub.mock.local',
+          s3Endpoint: 'https://s3.mock.local',
+          s3Region: 'auto',
+          s3Bucket: 'pub-bucket',
+          s3Prefix: '',
+          s3AccessKeyId: 'AKIA_TEST',
+          s3SecretAccessKey: 'SECRET_TEST',
+          s3ForcePathStyle: true,
+        }),
+      )
+    })
+
+    await page.route('https://s3.mock.local/**', async (route) => {
+      const key = new URL(route.request().url()).pathname
+      if (key.endsWith('/workspaces.json')) {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          headers: { ETag: '"etag-ws"' },
+          body: JSON.stringify(s3Workspaces),
+        })
+        return
+      }
+      if (key.endsWith('/data/ws-pub.json')) {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          headers: { ETag: '"etag-1"' },
+          body: JSON.stringify(s3Notes),
+        })
+        return
+      }
+      await route.fulfill({ status: 404, body: 'Not Found' })
+    })
+
+    await page.goto('/?ws=ws-pub&note=missing-note-id')
+    await expect(
+      page.getByText('指定された共有リンクの付箋が見つかりません'),
+    ).toBeVisible()
+    await expect(noteCardByText(page, 'S3 公開付箋 1')).toBeVisible()
+    await expect.poll(() => new URL(page.url()).search).toBe('')
+
+    // 3. 未同期の付箋を作成した状態では共有ボタンが無効化されること
+    await createNote(page, { content: '未同期ローカル新規付箋' })
+    await ensureNoteSelected(noteCardByText(page, '未同期ローカル新規付箋'))
+    await page.getByRole('button', { name: 'フォーカスビューを開く' }).click()
+    const focusDialog = page.getByRole('dialog')
+    await expect(focusDialog).toBeVisible()
+    await expect(
+      focusDialog.getByRole('button', { name: '共有リンクをコピー' }),
+    ).toBeDisabled()
+  })
+})

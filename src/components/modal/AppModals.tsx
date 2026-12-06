@@ -97,6 +97,8 @@ export interface AppModalsProps {
   onCloseModalState: () => void
   onSelectFocusNote: (note: Note) => void
   onSelectEditNote: (note: Note) => void
+  onShareNote?: (note: Note) => void
+  isShareDisabled?: boolean
   onStartCreateLinkedNote: (parentNote: Note) => void
   onCopyNoteContent: (note: Note) => void
   onSelectTag: (tagName: string) => void
@@ -193,6 +195,8 @@ export function AppModals({
   onCloseModalState,
   onSelectFocusNote,
   onSelectEditNote,
+  onShareNote,
+  isShareDisabled = false,
   onStartCreateLinkedNote,
   onCopyNoteContent,
   onSelectTag,
@@ -256,8 +260,10 @@ export function AppModals({
           allNotes={modalAllNotes}
           loadImageBlob={getImageBlob}
           isReadOnly={isReadOnly}
+          isShareDisabled={isShareDisabled}
           onClose={onCloseModalState}
           onSelectNote={onSelectFocusNote}
+          onShareNote={onShareNote}
           onEditNote={onSelectEditNote}
           onCreateLinkedNote={onStartCreateLinkedNote}
           onCopyNote={onCopyNoteContent}

@@ -25,6 +25,7 @@ export type FocusModalKeyCommand =
   | { type: 'moveCursor'; direction: 'up' | 'down' }
   | { type: 'confirmLinked' }
   | { type: 'edit' }
+  | { type: 'share' }
   | { type: 'fabAction'; index: number }
 
 export interface DispatchFocusModalKeyInput {
@@ -138,6 +139,10 @@ export function dispatchFocusModalKey({
   if (key === 'e') {
     if (isReadOnly) return null
     return { type: 'edit' }
+  }
+
+  if (key === 's') {
+    return { type: 'share' }
   }
 
   if (/^[1-9]$/.test(key)) {

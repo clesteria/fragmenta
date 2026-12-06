@@ -63,8 +63,10 @@ interface NoteChainFocusModalProps {
   allNotes: Note[]
   loadImageBlob?: (imageId: string) => Promise<Blob | null>
   isReadOnly?: boolean
+  isShareDisabled?: boolean
   onClose: () => void
   onSelectNote: (note: Note) => void
+  onShareNote?: (note: Note) => void
   onEditNote?: (note: Note) => void
   onCreateLinkedNote?: (note: Note) => void
   onCopyNote?: (note: Note) => void
@@ -83,8 +85,10 @@ export function NoteChainFocusModal({
   allNotes,
   loadImageBlob,
   isReadOnly = false,
+  isShareDisabled = false,
   onClose,
   onSelectNote,
+  onShareNote,
   onEditNote,
   onCreateLinkedNote,
   onCopyNote,
@@ -371,6 +375,13 @@ export function NoteChainFocusModal({
         return
       }
 
+      if (cmd.type === 'share') {
+        if (!onShareNote || isShareDisabled) return
+        e.preventDefault()
+        onShareNote(note)
+        return
+      }
+
       if (cmd.type === 'fabAction') {
         const actions: Array<{ disabled: boolean; run: () => void }> = [
           { disabled: relatedNotes.length === 0, run: handleOpenRelated },
@@ -414,6 +425,8 @@ export function NoteChainFocusModal({
     scrollEntryIntoView,
     handleNavigateToNote,
     onEditNote,
+    onShareNote,
+    isShareDisabled,
     note,
     relatedNotes.length,
     handleOpenRelated,
@@ -729,18 +742,32 @@ export function NoteChainFocusModal({
           )
 
           if (isReadOnly) {
-            return relatedFab
+            if (!onShareNote) {
+              return relatedFab
+            }
+            return (
+              <SingleNoteActionFabs
+                note={note}
+                isShareDisabled={isShareDisabled}
+                topSlot={relatedFab}
+                hints={{ share: 's' }}
+                onShareNote={onShareNote}
+              />
+            )
           }
 
           return (
             <SingleNoteActionFabs
               note={note}
+              isShareDisabled={isShareDisabled}
               topSlot={relatedFab}
               hints={{
+                share: onShareNote ? 's' : undefined,
                 link: onCreateLinkedNote ? '2' : undefined,
                 copy: onCopyNote ? '3' : undefined,
                 edit: onEditNote ? 'e' : undefined,
               }}
+              onShareNote={onShareNote}
               onCreateLinkedNote={onCreateLinkedNote}
               onCopyNote={onCopyNote}
               onEditNote={onEditNote}

@@ -73,3 +73,24 @@ export function ModalLoadingFallback() {
     </div>
   )
 }
+
+/**
+ * パーマリンク解決中の初回データロード完了まで背景非透過で待機する全画面ロード表示
+ */
+export function PermalinkLoadingOverlay() {
+  return (
+    <div
+      className="fixed inset-0 z-50 flex touch-none items-center justify-center bg-th-bg"
+      role="status"
+      aria-label="共有付箋を読み込み中"
+    >
+      <div className="flex items-center gap-2.5 text-sm text-th-text-muted">
+        <span
+          className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-th-border border-t-th-accent"
+          aria-hidden="true"
+        />
+        <span>読み込み中...</span>
+      </div>
+    </div>
+  )
+}

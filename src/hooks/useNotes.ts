@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { RemoteAuthError } from '../byos'
 import {
   filterOptionsToDeckConditions,
@@ -59,6 +59,10 @@ export function useNotes(
   const [tagConfigs, setTagConfigs] = useState<TagConfig[]>([])
   const [decks, setDecks] = useState<Deck[]>([])
   const [isLoading, setIsLoading] = useState(true)
+  const [loadedRepository, setLoadedRepository] =
+    useState<NoteRepository | null>(null)
+  const activeRepositoryRef = useRef(repository)
+  activeRepositoryRef.current = repository
   const [isSyncing, setIsSyncing] = useState(false)
   const [hasPendingChanges, setHasPendingChanges] = useState(false)
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null)
@@ -182,6 +186,7 @@ export function useNotes(
           repository.getTagConfigs(),
           repository.getDecks(),
         ])
+      if (activeRepositoryRef.current !== repository) return
       setNotes(loadedNotes)
       setTags(loadedTags)
       setTagConfigs(loadedTagConfigs)
@@ -195,11 +200,14 @@ export function useNotes(
       }
       setError(null)
     } catch (e) {
+      if (activeRepositoryRef.current !== repository) return
       setError(
         e instanceof Error ? e.message : 'データの読み込みに失敗しました',
       )
     } finally {
-      setIsLoading(false)
+      if (activeRepositoryRef.current === repository) {
+        setIsLoading(false)
+      }
     }
   }, [repository])
 
@@ -222,6 +230,7 @@ export function useNotes(
       setIsSyncing(true)
       try {
         const result = await repository.syncFromRemote(force)
+        if (activeRepositoryRef.current !== repository) return
         if (result.updated) {
           setNotes(result.notes)
           setTags(result.tags)
@@ -302,6 +311,9 @@ export function useNotes(
         (typeof navigator === 'undefined' || navigator.onLine)
       ) {
         await syncFromRemote(false, { silent: true })
+      }
+      if (!cancelled) {
+        setLoadedRepository(repository)
       }
     }
     void init()
@@ -553,6 +565,7 @@ export function useNotes(
           repository.getTagConfigs(),
           repository.getDecks(),
         ])
+      if (activeRepositoryRef.current !== repository) return
       setNotes(loadedNotes)
       setTags(loadedTags)
       setTagConfigs(loadedTagConfigs)
@@ -773,6 +786,7 @@ export function useNotes(
     excludedColors,
     searchQuery,
     isLoading,
+    isCurrentRepositoryLoaded: loadedRepository === repository,
     isSyncing,
     hasPendingChanges,
     isByos,

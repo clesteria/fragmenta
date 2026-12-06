@@ -1,4 +1,5 @@
 export {
+  canUsePublicSharingTarget,
   detectPublicByosConfigConflict,
   getByosSnapshotKey,
   getDefaultByosConfig,

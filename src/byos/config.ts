@@ -355,3 +355,24 @@ export function detectPublicByosConfigConflict(): PublicByosConfigConflict | nul
   }
   return { buildDefaultConfig, storedConfig }
 }
+
+/**
+ * 現在の BYOS 設定がパーマリンク共有の対象となり得る公開設定条件を満たすか判定する。
+ * ビルド時に公開配信設定が指定されている場合は、現在設定がそれと一致していることを必須とする。
+ */
+export function canUsePublicSharingTarget(
+  config: ByosConfig,
+  buildDefaultConfig: ByosConfig = getDefaultByosConfig(),
+): boolean {
+  if (config.mode !== 'remote') return false
+  if (
+    hasPublicDeliveryConfig(buildDefaultConfig) &&
+    !isSameByosRemoteTarget(config, buildDefaultConfig)
+  ) {
+    return false
+  }
+  if (config.provider === 's3') {
+    return config.s3PublicUrl.trim().length > 0
+  }
+  return config.projectId.trim().length > 0
+}

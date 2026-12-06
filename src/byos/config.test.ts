@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createAuthClient } from './authClient'
 import {
+  canUsePublicSharingTarget,
   detectPublicByosConfigConflict,
   getByosSnapshotKey,
   getDefaultByosConfig,
@@ -284,5 +285,41 @@ describe('byos config & providerFactory', () => {
     expect(s3Conflict?.storedConfig.s3PublicUrl).toBe(
       'https://pub-other.r2.dev',
     )
+  })
+
+  it('canUsePublicSharingTarget は公開設定条件とビルド時設定一致を判定する', () => {
+    vi.stubEnv('VITE_STORAGE_MODE', 'local')
+    const base = getDefaultByosConfig()
+    expect(canUsePublicSharingTarget(base)).toBe(false)
+    expect(
+      canUsePublicSharingTarget({
+        ...base,
+        mode: 'remote',
+        provider: 's3',
+        s3PublicUrl: 'https://pub.r2.dev',
+      }),
+    ).toBe(true)
+    expect(
+      canUsePublicSharingTarget({
+        ...base,
+        mode: 'remote',
+        provider: 's3',
+        s3Endpoint: 'https://s3.example.com',
+        s3Bucket: 'private-bucket',
+        s3PublicUrl: '',
+      }),
+    ).toBe(false)
+
+    vi.stubEnv('VITE_STORAGE_MODE', 'remote')
+    vi.stubEnv('VITE_STORAGE_PROVIDER', 'gitlab')
+    vi.stubEnv('VITE_GITLAB_PROJECT_ID', 'org/pub')
+    const buildPublic = getDefaultByosConfig()
+    expect(canUsePublicSharingTarget(buildPublic, buildPublic)).toBe(true)
+    expect(
+      canUsePublicSharingTarget(
+        { ...buildPublic, projectId: 'other/repo' },
+        buildPublic,
+      ),
+    ).toBe(false)
   })
 })

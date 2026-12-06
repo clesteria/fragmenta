@@ -5,13 +5,16 @@ import {
   useRef,
   useState,
 } from 'react'
-import { Pencil, SquarePen } from 'lucide-react'
+import { Pencil, Share2, SquarePen } from 'lucide-react'
 import {
   BulkActionBar,
   type BulkActionBarHandle,
 } from './components/layout/BulkActionBar'
 import { FilterBreadcrumbBar } from './components/layout/FilterBreadcrumbBar'
-import { NotesLoadingSkeleton } from './components/layout/LoadingStates'
+import {
+  NotesLoadingSkeleton,
+  PermalinkLoadingOverlay,
+} from './components/layout/LoadingStates'
 import { shouldShowNotesLoading } from './components/layout/loadingStateUtils'
 import { PendingSyncToast } from './components/layout/PendingSyncToast'
 import { Sidebar } from './components/layout/Sidebar'
@@ -38,9 +41,14 @@ import { RemoteMigrationModal } from './components/modal/RemoteMigrationModal'
 import { FloatingPresence } from './components/ui/FloatingPresence'
 import { KeyHintBadge } from './components/ui/KeyHintBadge'
 import {
+  buildNotePermalinkUrl,
   collectLinkedNoteIds,
+  hasNotePermalinkParams,
+  parseNotePermalinkSearch,
   resolveWorkspaceDisplayPreferences,
   sortChainsBy,
+  stripNotePermalinkSearch,
+  type NotePermalinkParams,
 } from './domain'
 import {
   INITIAL_LOGICAL_FOCUS_STATE,
@@ -55,6 +63,7 @@ import {
   useNoteRepository,
   useNotes,
   useNotifications,
+  usePublicReady,
   useSourceErrorNotifications,
   useTheme,
   useViewPreferences,
@@ -75,6 +84,16 @@ export function App() {
   const [isAboutModalOpen, setIsAboutModalOpen] = useState(false)
   const [isDisclaimerModalOpen, setIsDisclaimerModalOpen] = useState(false)
   const [modalState, setModalState] = useState<ModalState>(null)
+  const [pendingPermalink, setPendingPermalink] =
+    useState<NotePermalinkParams | null>(() => {
+      if (!hasNotePermalinkParams(window.location.search)) return null
+      return (
+        parseNotePermalinkSearch(window.location.search) ?? {
+          workspaceId: '',
+          noteId: '',
+        }
+      )
+    })
   const {
     toasts,
     notifications,
@@ -164,6 +183,11 @@ export function App() {
 
   const isAuthenticated = authToken !== null
   const isReadOnly = byosConfig.mode === 'remote' && !isAuthenticated
+  const isPublicReady = usePublicReady({
+    byosConfig,
+    getValidToken,
+    isAuthenticated,
+  })
 
   const { preference, resolvedTheme, accentColor, setPreference, setAccentColor } =
     useTheme()
@@ -201,6 +225,7 @@ export function App() {
     excludedColors,
     searchQuery,
     isLoading,
+    isCurrentRepositoryLoaded,
     isSyncing,
     hasPendingChanges,
     isByos,
@@ -465,6 +490,74 @@ export function App() {
     resetDismissedNotification,
   })
 
+  const handleShareNote = useCallback(
+    async (target: Note) => {
+      if (!isPublicReady || hasPendingChanges) return
+      const url = buildNotePermalinkUrl(window.location.href, {
+        workspaceId: activeWorkspaceId,
+        noteId: target.id,
+      })
+      try {
+        await navigator.clipboard.writeText(url)
+        showToast('共有リンクをコピーしました')
+      } catch {
+        showToast('共有リンクのコピーに失敗しました', 'error')
+      }
+    },
+    [activeWorkspaceId, hasPendingChanges, isPublicReady, showToast],
+  )
+
+  useEffect(() => {
+    if (!pendingPermalink || publicConfigConflict) return
+    if (isLoadingWorkspaces) return
+
+    const clearUrlQuery = () => {
+      const cleaned = stripNotePermalinkSearch(window.location.href)
+      if (cleaned) {
+        window.history.replaceState(null, '', cleaned)
+      }
+    }
+
+    if (
+      workspaceError ||
+      !pendingPermalink.workspaceId ||
+      workspaces.every((ws) => ws.id !== pendingPermalink.workspaceId)
+    ) {
+      clearUrlQuery()
+      showToast('指定された共有リンクのワークスペースが見つかりません', 'warning')
+      setPendingPermalink(null)
+      return
+    }
+
+    if (activeWorkspaceId !== pendingPermalink.workspaceId) {
+      selectWorkspace(pendingPermalink.workspaceId)
+      return
+    }
+
+    if (isLoading || !isCurrentRepositoryLoaded) return
+
+    const targetNote = notes.find((n) => n.id === pendingPermalink.noteId)
+    if (targetNote) {
+      setModalState({ mode: 'focus', noteId: targetNote.id })
+    } else {
+      showToast('指定された共有リンクの付箋が見つかりません', 'warning')
+    }
+    clearUrlQuery()
+    setPendingPermalink(null)
+  }, [
+    activeWorkspaceId,
+    isCurrentRepositoryLoaded,
+    isLoading,
+    isLoadingWorkspaces,
+    notes,
+    pendingPermalink,
+    publicConfigConflict,
+    selectWorkspace,
+    showToast,
+    workspaceError,
+    workspaces,
+  ])
+
   const handleMigrationUploadLocal = async () => {
     await executeMigrationUploadLocal(async (nextActiveId) => {
       selectWorkspace(nextActiveId)
@@ -698,6 +791,11 @@ export function App() {
     canClearFilters: selectedNoteIds.length === 0 && hasBreadcrumbFilters,
     canSelectAll: !isManagingTags && visibleNoteIds.length > 0,
     canEditSelected: !isManagingTags && editableTargetNote !== null,
+    canShareSelected:
+      isPublicReady &&
+      !hasPendingChanges &&
+      !isManagingTags &&
+      editableTargetNote !== null,
     canTriggerBulkAction:
       !isReadOnly &&
       !isMobileSidebarOpen &&
@@ -709,6 +807,11 @@ export function App() {
       onEditSelectedNote: () => {
         if (editableTargetNote) {
           setModalState({ mode: 'edit', noteId: editableTargetNote.id })
+        }
+      },
+      onShareSelectedNote: () => {
+        if (editableTargetNote) {
+          void handleShareNote(editableTargetNote)
         }
       },
       onSelectAllNotes: () => setSelectedNoteIds(visibleNoteIds),
@@ -1224,6 +1327,42 @@ export function App() {
               </FloatingPresence>
             </>
           )}
+
+        {isPublicReady &&
+          !isMobileSidebarOpen &&
+          !isManagingTags &&
+          selectedNoteIds.length === 0 && (
+            <FloatingPresence
+              isOpen={activeCursorNote !== null}
+              exitDurationMs={160}
+            >
+              {({ isExiting }) =>
+                cursorEditFabNote ? (
+                  <button
+                    type="button"
+                    disabled={hasPendingChanges}
+                    onClick={() => void handleShareNote(cursorEditFabNote)}
+                    title={
+                      hasPendingChanges
+                        ? '未同期の変更があるため共有できません'
+                        : '共有リンクをコピー (s)'
+                    }
+                    aria-label="共有リンクをコピー"
+                    className={`absolute z-30 flex h-10 w-10 items-center justify-center rounded-full border border-th-border-strong bg-th-surface text-th-text shadow-lg transition-[bottom,right,background-color,color,border-color,transform] duration-200 hover:bg-th-surface-hover hover:text-th-text-strong active:scale-95 disabled:cursor-not-allowed disabled:opacity-45 ${
+                      isReadOnly ? 'right-6' : 'right-22'
+                    } ${hasBottomToast ? 'bottom-20' : 'bottom-6'} ${
+                      isExiting
+                        ? 'animate-floating-exit pointer-events-none'
+                        : 'animate-floating-enter'
+                    }`}
+                  >
+                    <Share2 className="h-4 w-4" aria-hidden="true" />
+                    {!hasPendingChanges && <KeyHintBadge label="s" />}
+                  </button>
+                ) : null
+              }
+            </FloatingPresence>
+          )}
       </main>
 
       <AppModals
@@ -1242,6 +1381,10 @@ export function App() {
         onCloseModalState={handleCloseModalState}
         onSelectFocusNote={handleSelectFocusNote}
         onSelectEditNote={handleSelectEditNote}
+        onShareNote={
+          isPublicReady ? (target) => void handleShareNote(target) : undefined
+        }
+        isShareDisabled={hasPendingChanges}
         onStartCreateLinkedNote={handleStartCreateLinkedNote}
         onCopyNoteContent={handleCopyFocusNote}
         onSelectTag={selectTag}
@@ -1359,6 +1502,10 @@ export function App() {
           onExportBackupZip={handleExportRepositoryZip}
           onSwitchToPublicConfig={resolvePublicConfigConflict}
         />
+      )}
+
+      {!publicConfigConflict && pendingPermalink !== null && (
+        <PermalinkLoadingOverlay />
       )}
     </div>
   )

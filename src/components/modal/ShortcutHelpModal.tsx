@@ -48,6 +48,11 @@ const SHORTCUT_GROUPS: ShortcutGroup[] = [
         description: '対象の付箋を編集',
         note: '（カーソル表示中 / 1件選択時）',
       },
+      {
+        keys: 's',
+        description: '共有リンクをコピー',
+        note: '（公開設定時・カーソル／フォーカス表示中）',
+      },
       { keys: 'Cmd / Ctrl + A', description: '表示中の付箋をすべて選択' },
       {
         keys: 'u',
