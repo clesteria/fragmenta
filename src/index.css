@@ -349,6 +349,24 @@
   }
 }
 
+@keyframes bus-flow-left {
+  from {
+    background-position: 16px 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+
+@keyframes bus-flow-right {
+  from {
+    background-position: 0 0;
+  }
+  to {
+    background-position: 16px 0;
+  }
+}
+
 .animate-focus-overlay {
   animation: focus-overlay-fade-in 150ms ease-out both;
 }
@@ -414,6 +432,27 @@
   animation: bus-flow-up 1s linear infinite;
 }
 
+/* 横向きバス枝線の流れ表現（上流カード→主幹、主幹→下流カード） */
+.bus-wire-horizontal-left {
+  background-image: repeating-linear-gradient(
+    to right,
+    var(--th-accent) 0 6px,
+    color-mix(in srgb, var(--th-accent) 28%, transparent) 6px 16px
+  );
+  background-size: 16px 2px;
+  animation: bus-flow-left 1s linear infinite;
+}
+
+.bus-wire-horizontal-right {
+  background-image: repeating-linear-gradient(
+    to right,
+    var(--th-accent) 0 6px,
+    color-mix(in srgb, var(--th-accent) 28%, transparent) 6px 16px
+  );
+  background-size: 16px 2px;
+  animation: bus-flow-right 1s linear infinite;
+}
+
 @property --note-cursor-angle {
   syntax: '<angle>';
   initial-value: 35deg;
@@ -466,7 +505,9 @@
   }
 
   .bus-wire-vertical-down,
-  .bus-wire-vertical-up {
+  .bus-wire-vertical-up,
+  .bus-wire-horizontal-left,
+  .bus-wire-horizontal-right {
     animation: none;
     background-image: none;
     background-color: color-mix(in srgb, var(--th-accent) 75%, transparent);
