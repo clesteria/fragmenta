@@ -54,7 +54,7 @@ export interface BulkActionBarHandle {
 }
 
 const SUB_FAB_CLASS =
-  'group relative flex h-10 w-10 items-center justify-center rounded-full border border-[var(--th-border-strong)] bg-[var(--th-dock-bg)] text-[var(--th-dock-text)] shadow-lg backdrop-blur-md transition-[background-color,color,border-color,transform] duration-150 hover:bg-[var(--th-surface)] hover:text-[var(--th-text)] active:scale-95 disabled:cursor-not-allowed disabled:opacity-45'
+  'group relative flex h-10 w-10 items-center justify-center rounded-full border border-[var(--th-border-strong)] bg-[var(--th-surface)] text-[var(--th-text)] shadow-lg transition-[background-color,color,border-color,transform] duration-150 hover:bg-[var(--th-surface-hover)] hover:text-[var(--th-text-strong)] active:scale-95 disabled:cursor-not-allowed disabled:opacity-45'
 
 /**
  * 袋文字（縁取り）付きのプラス／マイナスバッジを右下に重ねる。
@@ -69,7 +69,7 @@ function OutlinedActionBadge({
   const Icon = mode === 'add' ? Plus : Minus
   const outlineClass = isActive
     ? 'text-[var(--th-accent)]'
-    : 'text-[var(--th-dock-bg)] transition-colors duration-150 group-hover:text-[var(--th-surface)]'
+    : 'text-[var(--th-surface)] transition-colors duration-150 group-hover:text-[var(--th-surface-hover)]'
 
   return (
     <span className="pointer-events-none absolute -right-1 -bottom-1 inline-flex h-3 w-3 items-center justify-center">
