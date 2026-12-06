@@ -181,7 +181,9 @@ export const MasonryGrid = forwardRef<MasonryGridHandle, MasonryGridProps>(
   >(new Map())
   const elToIdRef = useRef<WeakMap<Element, string>>(new WeakMap())
   const itemResizeObserverRef = useRef<ResizeObserver | null>(null)
-  const prevRectsRef = useRef<Map<string, DOMRect>>(new Map())
+  const prevRectsRef = useRef<Map<string, { left: number; top: number }>>(
+    new Map(),
+  )
   const hasRenderedOnceRef = useRef(false)
   const skipNextFlipRef = useRef(false)
   const isAppendingRef = useRef(false)
@@ -435,28 +437,52 @@ export const MasonryGrid = forwardRef<MasonryGridHandle, MasonryGridProps>(
     const shouldSkipFlip = skipNextFlipRef.current
     skipNextFlipRef.current = false
 
+    const containerRect = containerRef.current?.getBoundingClientRect()
+    const originLeft = containerRect?.left ?? 0
+    const originTop = containerRect?.top ?? 0
+
+    const captureRects = () => {
+      const rects = new Map<string, { left: number; top: number }>()
+      for (const [id, el] of itemRefs.current.entries()) {
+        const rect = el.getBoundingClientRect()
+        rects.set(id, {
+          left: rect.left - originLeft,
+          top: rect.top - originTop,
+        })
+      }
+      return rects
+    }
+
     if (layoutMode !== 'single' && !isColumnConfirmedRef.current) {
       isColumnConfirmedRef.current = true
+      prevRectsRef.current = captureRects()
       return
     }
 
     if (shouldSkipFlip) {
+      prevRectsRef.current = captureRects()
       return
     }
 
     const isAppending = isAppendingRef.current
     isAppendingRef.current = false
 
-    const reduceMotion = prefersReducedMotion()
+    const nextRects = captureRects()
 
-    const nextRects = new Map<string, DOMRect>()
+    if (
+      isAppending ||
+      prefersReducedMotion() ||
+      !hasRenderedOnceRef.current
+    ) {
+      prevRectsRef.current = nextRects
+      hasRenderedOnceRef.current = true
+      return
+    }
+
     const prevRects = prevRectsRef.current
-
     for (const [id, el] of itemRefs.current.entries()) {
-      const rect = el.getBoundingClientRect()
-      nextRects.set(id, rect)
-
-      if (reduceMotion || !hasRenderedOnceRef.current) continue
+      const rect = nextRects.get(id)
+      if (!rect) continue
 
       const prev = prevRects.get(id)
       if (prev) {
@@ -474,7 +500,7 @@ export const MasonryGrid = forwardRef<MasonryGridHandle, MasonryGridProps>(
             },
           )
         }
-      } else if (!isAppending) {
+      } else {
         el.animate(
           [
             { opacity: 0, transform: 'translateY(6px) scale(0.985)' },
