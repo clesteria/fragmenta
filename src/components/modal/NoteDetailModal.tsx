@@ -636,6 +636,9 @@ export function NoteDetailModal({
       <div className="mx-auto flex min-h-full w-full max-w-3xl flex-col items-center justify-center gap-4 py-2">
         {/* モーダル本体 */}
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={isCreateMode ? '新しい付箋を作成' : '付箋を編集'}
           className={`flex w-full flex-col overflow-hidden rounded-md border shadow-2xl ${getNoteColorClass(
             color,
           )}`}
