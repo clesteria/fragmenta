@@ -177,6 +177,19 @@ describe('useGlobalShortcuts helpers', () => {
     ).toBe(true)
     expect(dispatchGlobalShortcut('?', readOnly, true)).toBe(true)
 
+    const shareHandler = vi.fn()
+    expect(
+      dispatchGlobalShortcut('s', { ...readOnly, onShareSelectedNote: shareHandler }, true, {
+        canShareSelected: true,
+      }),
+    ).toBe(true)
+    expect(
+      dispatchGlobalShortcut('s', { ...readOnly, onShareSelectedNote: shareHandler }, true, {
+        canShareSelected: false,
+      }),
+    ).toBe(false)
+    expect(shareHandler).toHaveBeenCalledTimes(1)
+
     expect(readOnly.onCreateNote).not.toHaveBeenCalled()
     expect(readOnly.onEditSelectedNote).not.toHaveBeenCalled()
     expect(readOnly.onSelectAllNotes).not.toHaveBeenCalled()

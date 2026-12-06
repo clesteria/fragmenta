@@ -78,6 +78,13 @@ export {
   type WorkspaceJsonExport,
 } from './export'
 export {
+  buildNotePermalinkUrl,
+  hasNotePermalinkParams,
+  parseNotePermalinkSearch,
+  stripNotePermalinkSearch,
+  type NotePermalinkParams,
+} from './permalink'
+export {
   parseImportedRepositoryZip,
   parseImportedWorkspaceJson,
   type ImportedData,

@@ -11,7 +11,7 @@ import type {
 } from '../../types'
 import { ModalLoadingFallback } from '../layout/LoadingStates'
 import type { DeckModal as DeckModalType } from './DeckModal'
-import type { NoteDetailModal as NoteDetailModalType } from './NoteDetailModal'
+import type { NoteWriteModal as NoteWriteModalType } from './NoteWriteModal'
 import type { WorkspaceModal as WorkspaceModalType } from './WorkspaceModal'
 
 const ImageLightboxModal = lazy(() =>
@@ -19,9 +19,9 @@ const ImageLightboxModal = lazy(() =>
     default: m.ImageLightboxModal,
   })),
 )
-const NoteDetailModal = lazy(() =>
-  import('./NoteDetailModal').then((m) => ({
-    default: m.NoteDetailModal,
+const NoteWriteModal = lazy(() =>
+  import('./NoteWriteModal').then((m) => ({
+    default: m.NoteWriteModal,
   })),
 )
 const NoteChainFocusModal = lazy(() =>
@@ -97,18 +97,20 @@ export interface AppModalsProps {
   onCloseModalState: () => void
   onSelectFocusNote: (note: Note) => void
   onSelectEditNote: (note: Note) => void
+  onShareNote?: (note: Note) => void
+  isShareDisabled?: boolean
   onStartCreateLinkedNote: (parentNote: Note) => void
   onCopyNoteContent: (note: Note) => void
   onSelectTag: (tagName: string) => void
   onOpenLightbox: (imageId: string) => void
   showNoteDate?: boolean
   noteDateFormat?: string
-  onCommitCreateNote: ComponentProps<typeof NoteDetailModalType>['onCommitCreate']
+  onCommitCreateNote: ComponentProps<typeof NoteWriteModalType>['onCommitCreate']
   onCommitCreateLinkedNote: ComponentProps<
-    typeof NoteDetailModalType
+    typeof NoteWriteModalType
   >['onCommitCreateLinked']
-  onCommitUpdateNote: ComponentProps<typeof NoteDetailModalType>['onCommitUpdate']
-  onCommitDeleteNote: ComponentProps<typeof NoteDetailModalType>['onCommitDelete']
+  onCommitUpdateNote: ComponentProps<typeof NoteWriteModalType>['onCommitUpdate']
+  onCommitDeleteNote: ComponentProps<typeof NoteWriteModalType>['onCommitDelete']
   onAcceptRemoteConflict: (
     remoteNotes: Note[],
     remoteTags: Tag[],
@@ -193,6 +195,8 @@ export function AppModals({
   onCloseModalState,
   onSelectFocusNote,
   onSelectEditNote,
+  onShareNote,
+  isShareDisabled = false,
   onStartCreateLinkedNote,
   onCopyNoteContent,
   onSelectTag,
@@ -256,8 +260,10 @@ export function AppModals({
           allNotes={modalAllNotes}
           loadImageBlob={getImageBlob}
           isReadOnly={isReadOnly}
+          isShareDisabled={isShareDisabled}
           onClose={onCloseModalState}
           onSelectNote={onSelectFocusNote}
+          onShareNote={onShareNote}
           onEditNote={onSelectEditNote}
           onCreateLinkedNote={onStartCreateLinkedNote}
           onCopyNote={onCopyNoteContent}
@@ -270,7 +276,7 @@ export function AppModals({
 
       {/* 付箋作成・詳細編集モーダル */}
       {isModalOpen && (
-        <NoteDetailModal
+        <NoteWriteModal
           note={modalState?.mode === 'edit' ? activeNote : null}
           parentNote={
             modalState?.mode === 'create'

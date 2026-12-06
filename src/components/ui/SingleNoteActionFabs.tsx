@@ -1,5 +1,14 @@
 import type { ReactNode } from 'react'
-import { Copy, Link2, Pencil, Pin, PinOff, Plus, Trash2 } from 'lucide-react'
+import {
+  Copy,
+  Link2,
+  Pencil,
+  Pin,
+  PinOff,
+  Plus,
+  Share2,
+  Trash2,
+} from 'lucide-react'
 import type { Note } from '../../types'
 import { KeyHintBadge } from './KeyHintBadge'
 
@@ -28,6 +37,7 @@ export function LinkCreateIcon() {
 }
 
 export interface SingleNoteActionHints {
+  share?: string
   link?: string
   copy?: string
   pin?: string
@@ -38,9 +48,12 @@ export interface SingleNoteActionHints {
 interface SingleNoteActionFabsProps {
   note: Note
   isSubmitting?: boolean
+  isShareDisabled?: boolean
+  shareDisabledReason?: string
   topSlot?: ReactNode
   hints?: SingleNoteActionHints
   onBeforeAction?: () => void
+  onShareNote?: (note: Note) => void
   onCreateLinkedNote?: (note: Note) => void
   onCopyNote?: (note: Note) => void
   onTogglePin?: () => void
@@ -54,15 +67,23 @@ interface SingleNoteActionFabsProps {
 export function SingleNoteActionFabs({
   note,
   isSubmitting = false,
+  isShareDisabled = false,
+  shareDisabledReason = '未同期の変更があるため共有できません',
   topSlot,
   hints,
   onBeforeAction,
+  onShareNote,
   onCreateLinkedNote,
   onCopyNote,
   onTogglePin,
   onRequestDelete,
   onEditNote,
 }: SingleNoteActionFabsProps) {
+  const shareTitle = isShareDisabled
+    ? shareDisabledReason
+    : hints?.share
+      ? `共有リンクをコピー (${hints.share})`
+      : '共有リンクをコピー'
   const linkTitle = hints?.link ? `連結先作成 (${hints.link})` : '連結先作成'
   const copyTitle = hints?.copy
     ? `本文をコピー (${hints.copy})`
@@ -77,6 +98,26 @@ export function SingleNoteActionFabs({
   return (
     <>
       {topSlot}
+
+      {onShareNote && (
+        <button
+          type="button"
+          disabled={isSubmitting || isShareDisabled}
+          onClick={() => {
+            if (isShareDisabled) return
+            onBeforeAction?.()
+            onShareNote(note)
+          }}
+          title={shareTitle}
+          aria-label="共有リンクをコピー"
+          className={SUB_FAB_CLASS}
+        >
+          <Share2 className="h-4 w-4" aria-hidden="true" />
+          {!isShareDisabled && hints?.share && (
+            <KeyHintBadge label={hints.share} />
+          )}
+        </button>
+      )}
 
       {onCreateLinkedNote && (
         <button

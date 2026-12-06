@@ -157,6 +157,24 @@ describe('focusCursorUtils', () => {
 
     expect(
       dispatchFocusModalKey({
+        key: 's',
+        isRelatedOpen: false,
+        isLinkedCursorActive: false,
+        isReadOnly: true,
+      }),
+    ).toEqual({ type: 'share' })
+
+    expect(
+      dispatchFocusModalKey({
+        key: 's',
+        isRelatedOpen: false,
+        isLinkedCursorActive: true,
+        isReadOnly: false,
+      }),
+    ).toBeNull()
+
+    expect(
+      dispatchFocusModalKey({
         key: 'Enter',
         isRelatedOpen: false,
         isLinkedCursorActive: false,

@@ -2,12 +2,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   createAuthClient,
   createRemoteStorageProvider,
+  detectPublicByosConfigConflict,
   getByosSnapshotKey,
   getStorageProviderMeta,
   loadByosConfig,
   saveByosConfig,
   type ByosConfig,
   type OAuthToken,
+  type PublicByosConfigConflict,
 } from '../byos'
 import type { ImageStore } from '../storage/imageStore'
 import type { SnapshotStore } from '../storage/snapshotStore'
@@ -153,6 +155,10 @@ export function useByosAuth({
   const [pendingRemoteMigration, setPendingRemoteMigration] =
     useState<PendingRemoteMigration | null>(null)
   const [isMigratingRemote, setIsMigratingRemote] = useState(false)
+  const [publicConfigConflict, setPublicConfigConflict] =
+    useState<PublicByosConfigConflict | null>(() =>
+      detectPublicByosConfigConflict(),
+    )
 
   const authTokenRef = useRef<OAuthToken | null>(authToken)
   authTokenRef.current = authToken
@@ -375,6 +381,18 @@ export function useByosAuth({
     setByosConfig(localConfig)
   }, [authClient, byosConfig])
 
+  const resolvePublicConfigConflict = useCallback(() => {
+    if (!publicConfigConflict) return
+    tokenResolverRef.current.invalidate()
+    authClient.clearSession()
+    authTokenRef.current = null
+    setAuthToken(null)
+    const saved = saveByosConfig(publicConfigConflict.buildDefaultConfig)
+    setByosConfig(saved)
+    setPublicConfigConflict(null)
+    onSessionChanged?.()
+  }, [authClient, onSessionChanged, publicConfigConflict])
+
   return {
     byosConfig,
     providerMeta,
@@ -384,6 +402,7 @@ export function useByosAuth({
     pendingRemoteMigration,
     setPendingRemoteMigration,
     isMigratingRemote,
+    publicConfigConflict,
     getValidToken,
     startMigrationCheck,
     executeMigrationUploadLocal,
@@ -392,5 +411,6 @@ export function useByosAuth({
     handleLogin,
     handleLogout,
     switchToLocalMode,
+    resolvePublicConfigConflict,
   }
 }

@@ -1,0 +1,187 @@
+import { expect, test } from '@playwright/test'
+import { noteCardByText } from './helpers'
+
+test.describe('公開配信・リードオンリー状態の操作境界', () => {
+  test('未認証リードオンリー状態で複数ワークスペース閲覧とJSON出力のみ許可され編集・ZIP・インポートが抑止される', async ({
+    page,
+  }) => {
+    const workspacesPayload = {
+      workspaces: [
+        {
+          id: 'ws-public-1',
+          name: '公開ノート 1',
+          icon: 'globe',
+          syncFilePath: 'data/ws-public-1.json',
+          updatedAt: '2026-12-01T00:00:00.000Z',
+        },
+        {
+          id: 'ws-public-2',
+          name: '公開ノート 2',
+          icon: 'book',
+          syncFilePath: 'data/ws-public-2.json',
+          updatedAt: '2026-12-01T00:00:00.000Z',
+        },
+      ],
+    }
+
+    const ws1Payload = {
+      notes: [
+        {
+          id: 'pub-note-1',
+          user_id: 'public-owner',
+          next_note_ids: [],
+          content: '公開リードオンリー付箋 A #pub',
+          color: 'blue',
+          is_pinned: false,
+          created_at: '2026-12-01T00:00:00.000Z',
+          updated_at: '2026-12-01T00:00:00.000Z',
+          tags: ['pub'],
+        },
+        {
+          id: 'pub-note-2',
+          user_id: 'public-owner',
+          next_note_ids: [],
+          content: '検索フィルタ確認用付箋 B',
+          color: 'yellow',
+          is_pinned: false,
+          created_at: '2026-12-02T00:00:00.000Z',
+          updated_at: '2026-12-02T00:00:00.000Z',
+          tags: [],
+        },
+      ],
+      tagConfigs: [],
+      decks: [],
+    }
+
+    const ws2Payload = {
+      notes: [
+        {
+          id: 'pub-note-3',
+          user_id: 'public-owner',
+          next_note_ids: [],
+          content: '公開ワークスペース 2 の付箋 C',
+          color: 'green',
+          is_pinned: false,
+          created_at: '2026-12-03T00:00:00.000Z',
+          updated_at: '2026-12-03T00:00:00.000Z',
+          tags: [],
+        },
+      ],
+      tagConfigs: [],
+      decks: [],
+    }
+
+    await page.addInitScript(() => {
+      localStorage.setItem(
+        'fragmenta_byos_config_v1',
+        JSON.stringify({
+          mode: 'remote',
+          provider: 's3',
+          s3PublicUrl: 'https://pub.mock.local',
+          s3Endpoint: '',
+          s3Bucket: '',
+          s3Prefix: '',
+          s3Region: 'auto',
+          s3AccessKeyId: '',
+          s3SecretAccessKey: '',
+          s3ForcePathStyle: true,
+        }),
+      )
+    })
+
+    await page.route('https://pub.mock.local/**', async (route) => {
+      const key = new URL(route.request().url()).pathname
+      if (key.endsWith('/workspaces.json')) {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify(workspacesPayload),
+        })
+        return
+      }
+      if (key.endsWith('/data/ws-public-1.json')) {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify(ws1Payload),
+        })
+        return
+      }
+      if (key.endsWith('/data/ws-public-2.json')) {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify(ws2Payload),
+        })
+        return
+      }
+      await route.fulfill({ status: 404, body: 'Not Found' })
+    })
+
+    await page.goto('/')
+
+    await expect(
+      noteCardByText(page, '公開リードオンリー付箋 A'),
+    ).toBeVisible()
+    await expect(noteCardByText(page, '検索フィルタ確認用付箋 B')).toBeVisible()
+
+    // 編集用の新規追加ボタンは非表示
+    await expect(page.getByRole('button', { name: '新規追加' })).toBeHidden()
+
+    // 操作メニューでは JSON エクスポートのみ許可され、ZIP・インポートは非表示
+    await page.getByRole('button', { name: '表示・操作メニュー' }).click()
+    const menu = page.getByRole('menu', { name: '表示・操作メニュー' })
+    await expect(menu).toBeVisible()
+    await expect(menu.getByText('S3 互換連携（閲覧専用）')).toBeVisible()
+    await expect(
+      menu.getByRole('button', { name: 'JSON', exact: true }),
+    ).toBeVisible()
+    await expect(
+      menu.getByRole('button', { name: 'ZIP', exact: true }),
+    ).toBeHidden()
+    await expect(
+      menu.getByRole('button', {
+        name: 'ZIP または JSON ファイルをインポート',
+      }),
+    ).toBeHidden()
+
+    // JSON エクスポートがダウンロード可能であること
+    const downloadPromise = page.waitForEvent('download')
+    await menu.getByRole('button', { name: 'JSON', exact: true }).click()
+    const download = await downloadPromise
+    expect(download.suggestedFilename()).toMatch(
+      /^fragmenta-ws-public-1-\d{8}\.json$/,
+    )
+
+    // メニューを閉じてショートカット境界を確認（n は抑止、/ は有効）
+    await page.keyboard.press('Escape')
+    await expect(menu).toBeHidden()
+    await page.keyboard.press('n')
+    await expect(page.getByRole('dialog')).toBeHidden()
+
+    await page.keyboard.press('/')
+    const searchInput = page.getByPlaceholder('キーワード検索...')
+    await expect(searchInput).toBeFocused()
+    await searchInput.fill('検索フィルタ確認用')
+    await expect(noteCardByText(page, '公開リードオンリー付箋 A')).toBeHidden()
+    await expect(noteCardByText(page, '検索フィルタ確認用付箋 B')).toBeVisible()
+    await searchInput.fill('')
+
+    // 付箋を開いたフォーカスモーダルでも編集操作は非表示
+    await noteCardByText(page, '公開リードオンリー付箋 A').click()
+    const focusDialog = page.getByRole('dialog')
+    await expect(focusDialog).toBeVisible()
+    await expect(
+      focusDialog.getByRole('button', { name: '編集' }),
+    ).toBeHidden()
+    await page.keyboard.press('Escape')
+    await expect(focusDialog).toBeHidden()
+
+    // 複数ワークスペースの切り替えが機能すること
+    await page.getByRole('button', { name: 'ワークスペースを切り替え' }).click()
+    await page.getByRole('menuitemradio', { name: /公開ノート 2/ }).click()
+    await expect(
+      noteCardByText(page, '公開ワークスペース 2 の付箋 C'),
+    ).toBeVisible()
+  })
+})

@@ -140,6 +140,27 @@ describe('GitLabStorageProvider', () => {
     expect(authedFetch).toHaveBeenCalledTimes(1)
   })
 
+  it('isPublicProject は visibility === "public" のときのみ true を返す', async () => {
+    const publicFetch = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ id: 1, visibility: 'public' }), {
+          status: 200,
+        }),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ id: 1, visibility: 'private' }), {
+          status: 200,
+        }),
+      )
+      .mockResolvedValueOnce(new Response(null, { status: 404 }))
+
+    const provider = new GitLabStorageProvider(baseConfig, publicFetch)
+    expect(await provider.isPublicProject()).toBe(true)
+    expect(await provider.isPublicProject('token')).toBe(false)
+    expect(await provider.isPublicProject()).toBe(false)
+  })
+
   it('外部エラーレスポンスから安全な短い識別子のみ抽出し、HTML・制御文字・長文を露出しない', async () => {
     // 長大な HTML エラーページは内容を露出しない
     const htmlBody = `<!DOCTYPE html><html><head><title>502 Bad Gateway</title></head><body>${'SecretInternalInfo '.repeat(50)}</body></html>`
