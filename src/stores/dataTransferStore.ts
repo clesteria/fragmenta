@@ -1,17 +1,7 @@
 import { createSignal, type Accessor } from 'solid-js'
 import type { ByosConfig } from '../byos'
-import {
-  buildWorkspaceJsonExport,
-  parseImportedRepositoryZip,
-  parseImportedWorkspaceJson,
-  type ImportedData,
-} from '../domain'
-import {
-  collectOrphanedImages,
-  exportRepositoryZipBlob,
-  pushImportedDataToRemote,
-  restoreImportedDataToLocal,
-} from '../repositories'
+import type { ImportedData } from '../domain'
+import { collectOrphanedImages } from '../repositories/protectedImages'
 import type { ImageStore } from '../storage/imageStore'
 import type { SnapshotStore } from '../storage/snapshotStore'
 import type { Deck, Note, TagConfig, WorkspaceMeta } from '../types'
@@ -64,6 +54,7 @@ export function createDataTransferStore(
 
   const handleExportWorkspaceJson = async () => {
     const ws = options.activeWorkspace()
+    const { buildWorkspaceJsonExport } = await import('../domain/export')
     const json = await buildWorkspaceJsonExport({
       workspace: ws,
       notes: options.notes(),
@@ -76,6 +67,9 @@ export function createDataTransferStore(
   }
 
   const handleExportRepositoryZip = async () => {
+    const { exportRepositoryZipBlob } = await import(
+      '../repositories/dataTransfer'
+    )
     const blob = await exportRepositoryZipBlob({
       workspaces: options.workspaces(),
       activeWorkspaceId: options.activeWorkspaceId(),
@@ -97,6 +91,8 @@ export function createDataTransferStore(
     setImportError(null)
     try {
       const lowerName = file.name.toLowerCase()
+      const { parseImportedRepositoryZip, parseImportedWorkspaceJson } =
+        await import('../domain/importData')
       if (lowerName.endsWith('.zip')) {
         const buffer = await file.arrayBuffer()
         const parsed = await parseImportedRepositoryZip(buffer)
@@ -120,6 +116,8 @@ export function createDataTransferStore(
     target: 'local' | 'remote' = 'local',
   ) => {
     const config = options.byosConfig()
+    const { pushImportedDataToRemote, restoreImportedDataToLocal } =
+      await import('../repositories/dataTransfer')
     if (target === 'remote') {
       const nextActiveId = await pushImportedDataToRemote({
         data,

@@ -1,17 +1,17 @@
 import {
   Show,
+  Suspense,
   createEffect,
   createMemo,
   createSignal,
+  lazy,
   on,
 } from 'solid-js'
 import { Pencil, Share2, SquarePen } from 'lucide-solid'
-import {
-  BulkActionBar,
-  type BulkActionBarHandle,
-} from './components/layout/BulkActionBar'
+import type { BulkActionBarHandle } from './components/layout/BulkActionBar'
 import { FilterBreadcrumbBar } from './components/layout/FilterBreadcrumbBar'
 import {
+  ModalLoadingFallback,
   NotesLoadingSkeleton,
   PermalinkLoadingOverlay,
 } from './components/layout/LoadingStates'
@@ -19,8 +19,6 @@ import { shouldShowNotesLoading } from './components/layout/loadingStateUtils'
 import { PendingSyncToast } from './components/layout/PendingSyncToast'
 import { Sidebar } from './components/layout/Sidebar'
 import { StatusToast } from './components/layout/StatusToast'
-import { SyncConflictBanner } from './components/layout/SyncConflictBanner'
-import { TagManageBar } from './components/layout/TagManageBar'
 import {
   TopActionBar,
   type TopActionBarHandle,
@@ -36,8 +34,6 @@ import {
   type ModalState,
 } from './components/modal/AppModals'
 import { ConfirmDialog } from './components/modal/ConfirmDialog'
-import { PublicConfigConflictModal } from './components/modal/PublicConfigConflictModal'
-import { RemoteMigrationModal } from './components/modal/RemoteMigrationModal'
 import { FloatingPresence } from './components/ui/FloatingPresence'
 import { KeyHintBadge } from './components/ui/KeyHintBadge'
 import {
@@ -79,6 +75,32 @@ import {
 import type { Note, Tag } from './types'
 
 const EMPTY_NOTES: Note[] = []
+
+const BulkActionBar = lazy(() =>
+  import('./components/layout/BulkActionBar').then((m) => ({
+    default: m.BulkActionBar,
+  })),
+)
+const TagManageBar = lazy(() =>
+  import('./components/layout/TagManageBar').then((m) => ({
+    default: m.TagManageBar,
+  })),
+)
+const SyncConflictBanner = lazy(() =>
+  import('./components/layout/SyncConflictBanner').then((m) => ({
+    default: m.SyncConflictBanner,
+  })),
+)
+const RemoteMigrationModal = lazy(() =>
+  import('./components/modal/RemoteMigrationModal').then((m) => ({
+    default: m.RemoteMigrationModal,
+  })),
+)
+const PublicConfigConflictModal = lazy(() =>
+  import('./components/modal/PublicConfigConflictModal').then((m) => ({
+    default: m.PublicConfigConflictModal,
+  })),
+)
 
 export function App() {
   const snapshotStore = new IndexedDbSnapshotStore()
@@ -1112,11 +1134,13 @@ export function App() {
           class="notes-scroll-container flex-1 overflow-y-auto focus:outline-none"
         >
           <Show when={syncConflict()}>
-            <SyncConflictBanner
-              isSyncing={isSyncing()}
-              onAcceptRemote={() => void handleResolveSyncAcceptRemote()}
-              onForceOverwrite={() => void handleResolveSyncForceOverwrite()}
-            />
+            <Suspense>
+              <SyncConflictBanner
+                isSyncing={isSyncing()}
+                onAcceptRemote={() => void handleResolveSyncAcceptRemote()}
+                onForceOverwrite={() => void handleResolveSyncForceOverwrite()}
+              />
+            </Suspense>
           </Show>
 
           <Show
@@ -1185,45 +1209,47 @@ export function App() {
           {({ isExiting }) => {
             const snapshot = bulkSnapshot()
             return (
-              <BulkActionBar
-                onHandleReady={(handle) => {
-                  bulkActionBarHandle = handle
-                }}
-                selectedCount={snapshot.selectedCount}
-                singleSelectedNote={snapshot.singleSelectedNote}
-                allSelectedPinned={snapshot.allSelectedPinned}
-                allTags={tags()}
-                selectedNotesTags={snapshot.selectedNotesTags}
-                hasBottomToast={hasBottomToast()}
-                isExiting={isExiting}
-                onClearSelection={handleClearSelection}
-                onEditNote={(note) =>
-                  setModalState({ mode: 'edit', noteId: note.id })
-                }
-                onOpenFocus={(note) =>
-                  setModalState({ mode: 'focus', noteId: note.id })
-                }
-                onCreateLinkedNote={(note) =>
-                  setModalState({ mode: 'create', parentNote: note })
-                }
-                onCopyNote={(note) => {
-                  void handleCopyNoteContent(note)
-                }}
-                onAddTag={(tagName) => bulkAddTag(selectedNoteIds(), tagName)}
-                onRemoveTag={(tagName) =>
-                  bulkRemoveTag(selectedNoteIds(), tagName)
-                }
-                onUpdateColor={(color) =>
-                  bulkUpdateColor(selectedNoteIds(), color)
-                }
-                onUpdatePinned={(isPinned) =>
-                  bulkUpdatePinned(selectedNoteIds(), isPinned)
-                }
-                onDeleteSelected={async () => {
-                  await bulkDeleteNotes(selectedNoteIds())
-                  setSelectedNoteIds([])
-                }}
-              />
+              <Suspense>
+                <BulkActionBar
+                  onHandleReady={(handle) => {
+                    bulkActionBarHandle = handle
+                  }}
+                  selectedCount={snapshot.selectedCount}
+                  singleSelectedNote={snapshot.singleSelectedNote}
+                  allSelectedPinned={snapshot.allSelectedPinned}
+                  allTags={tags()}
+                  selectedNotesTags={snapshot.selectedNotesTags}
+                  hasBottomToast={hasBottomToast()}
+                  isExiting={isExiting}
+                  onClearSelection={handleClearSelection}
+                  onEditNote={(note) =>
+                    setModalState({ mode: 'edit', noteId: note.id })
+                  }
+                  onOpenFocus={(note) =>
+                    setModalState({ mode: 'focus', noteId: note.id })
+                  }
+                  onCreateLinkedNote={(note) =>
+                    setModalState({ mode: 'create', parentNote: note })
+                  }
+                  onCopyNote={(note) => {
+                    void handleCopyNoteContent(note)
+                  }}
+                  onAddTag={(tagName) => bulkAddTag(selectedNoteIds(), tagName)}
+                  onRemoveTag={(tagName) =>
+                    bulkRemoveTag(selectedNoteIds(), tagName)
+                  }
+                  onUpdateColor={(color) =>
+                    bulkUpdateColor(selectedNoteIds(), color)
+                  }
+                  onUpdatePinned={(isPinned) =>
+                    bulkUpdatePinned(selectedNoteIds(), isPinned)
+                  }
+                  onDeleteSelected={async () => {
+                    await bulkDeleteNotes(selectedNoteIds())
+                    setSelectedNoteIds([])
+                  }}
+                />
+              </Suspense>
             )
           }}
         </FloatingPresence>
@@ -1232,30 +1258,34 @@ export function App() {
           isOpen={!isReadOnly() && isManagingTags() && tagFacets().length > 0}
         >
           {({ isExiting }) => (
-            <TagManageBar
-              selectedCount={selectedManageTagNames().length}
-              totalCount={tagFacets().length}
-              selectedTagNames={selectedManageTagNames()}
-              allSelectedPinned={areAllSelectedTagsPinned()}
-              isExiting={isExiting}
-              onToggleSelectAll={() => {
-                if (selectedManageTagNames().length === tagFacets().length) {
+            <Suspense>
+              <TagManageBar
+                selectedCount={selectedManageTagNames().length}
+                totalCount={tagFacets().length}
+                selectedTagNames={selectedManageTagNames()}
+                allSelectedPinned={areAllSelectedTagsPinned()}
+                isExiting={isExiting}
+                onToggleSelectAll={() => {
+                  if (selectedManageTagNames().length === tagFacets().length) {
+                    setSelectedManageTagNames([])
+                  } else {
+                    setSelectedManageTagNames(
+                      tagFacets().map((f) => f.tag.name),
+                    )
+                  }
+                }}
+                onBulkPin={async (pinned) => {
+                  await pinTags(selectedManageTagNames(), pinned)
                   setSelectedManageTagNames([])
-                } else {
-                  setSelectedManageTagNames(tagFacets().map((f) => f.tag.name))
-                }
-              }}
-              onBulkPin={async (pinned) => {
-                await pinTags(selectedManageTagNames(), pinned)
-                setSelectedManageTagNames([])
-              }}
-              onBulkDelete={async (tagNames) => {
-                await deleteTags(tagNames)
-                setSelectedManageTagNames((prev) =>
-                  prev.filter((name) => !tagNames.includes(name)),
-                )
-              }}
-            />
+                }}
+                onBulkDelete={async (tagNames) => {
+                  await deleteTags(tagNames)
+                  setSelectedManageTagNames((prev) =>
+                    prev.filter((name) => !tagNames.includes(name)),
+                  )
+                }}
+              />
+            </Suspense>
           )}
         </FloatingPresence>
 
@@ -1495,26 +1525,30 @@ export function App() {
 
       <Show when={pendingRemoteMigration()}>
         {(migration) => (
-          <RemoteMigrationModal
-            migration={migration()}
-            isMigrating={isMigratingRemote()}
-            onConfirmOverwriteChange={(confirmingOverwrite) =>
-              setPendingRemoteMigration({
-                ...migration(),
-                confirmingOverwrite,
-              })
-            }
-            onUploadLocal={() => void handleMigrationUploadLocal()}
-            onUseRemote={() => void handleMigrationUseRemote()}
-          />
+          <Suspense fallback={<ModalLoadingFallback />}>
+            <RemoteMigrationModal
+              migration={migration()}
+              isMigrating={isMigratingRemote()}
+              onConfirmOverwriteChange={(confirmingOverwrite) =>
+                setPendingRemoteMigration({
+                  ...migration(),
+                  confirmingOverwrite,
+                })
+              }
+              onUploadLocal={() => void handleMigrationUploadLocal()}
+              onUseRemote={() => void handleMigrationUseRemote()}
+            />
+          </Suspense>
         )}
       </Show>
 
       <Show when={publicConfigConflict()}>
-        <PublicConfigConflictModal
-          onExportBackupZip={handleExportRepositoryZip}
-          onSwitchToPublicConfig={resolvePublicConfigConflict}
-        />
+        <Suspense fallback={<ModalLoadingFallback />}>
+          <PublicConfigConflictModal
+            onExportBackupZip={handleExportRepositoryZip}
+            onSwitchToPublicConfig={resolvePublicConfigConflict}
+          />
+        </Suspense>
       </Show>
 
       <Show when={!publicConfigConflict() && pendingPermalink() !== null}>
