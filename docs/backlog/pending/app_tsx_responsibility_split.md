@@ -5,7 +5,7 @@
 単一ファイルとして約 55 KB（1,727 行）に達している `src/App.tsx` を、レイアウト構成・コンテキストメニュー・ショートカット・同期制御などの責務ごとにコンポーネントおよびカスタムフックへ分割し、見通しと保守性を改善する。
 
 > [!NOTE]
-> 初期バンドル削減の関連項目として [initial_bundle_lazy_loading.md](./initial_bundle_lazy_loading.md) も参照。
+> 初期バンドル削減の関連項目として [04_initial_bundle_lazy_loading.md](../../tasks/phase31/04_initial_bundle_lazy_loading.md) も参照。
 
 ## 検討メモ・課題
 

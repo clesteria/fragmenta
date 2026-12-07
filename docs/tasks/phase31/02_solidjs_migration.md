@@ -4,7 +4,7 @@
 > 本タスクは [Task 01](./01_e2e_performance_benchmark.md) のベンチマーク作成および現行 React 版の計測結果記録を完了した後に、その実測結果を踏まえて実施可否を判断する（実施見送り・保留とする場合は、本タスクファイルをクローズまたは `docs/backlog/` へ戻す）。
 
 > [!NOTE]
-> 関連する保留バックログとして [app_tsx_responsibility_split.md](../../backlog/pending/app_tsx_responsibility_split.md)・[initial_bundle_lazy_loading.md](../../backlog/pending/initial_bundle_lazy_loading.md)・[masonry_virtual_scroll.md](../../backlog/pending/masonry_virtual_scroll.md) が存在する。
+> 関連するバックログ・タスクとして [app_tsx_responsibility_split.md](../../backlog/pending/app_tsx_responsibility_split.md)・[Task 04](./04_initial_bundle_lazy_loading.md)・[masonry_virtual_scroll.md](../../backlog/pending/masonry_virtual_scroll.md) が存在する。
 
 ## 目的
 
@@ -24,11 +24,15 @@
 - **3. テスト方針と設計書同期**
   - **Store 単体 + E2E の二層テスト**: 独立ストアへ切り出した状態遷移ロジックについて Vitest（`createRoot` 等）で Store 単体テストを整備し、実 DOM 計測・フォーカス・3 ブラウザ差異の担保は `e2e/` の Playwright E2E テストで行う。
   - 移行に伴い構成・ビルド・依存ライブラリが変化する箇所について、[docs/design_spec.md](../../../docs/design_spec.md)（および必要に応じ `README.adoc`）を同期する。
+- **4. 付箋移動アニメーション（FLIP）の安定化**
+  - [MasonryGrid.tsx](../../../src/components/masonry/MasonryGrid.tsx) におけるカード再配置時の FLIP アニメーションで、進行中の Web Animations（`el.animate()`）と `getBoundingClientRect()` による座標計測が干渉してガタつき・ワープが起きないよう、計測前に進行中アニメーションをキャンセルしてレイアウト座標を正確に取得する。
+  - `ResizeObserver` によるカード高さ更新が短時間に連続発火した際は `requestAnimationFrame` 等で高さ反映をまとめ、アニメーション中の多重再配置を抑制する。
 
 ## 完了条件
 
 - 既存機能が維持され、`e2e/` の全 Playwright E2E テスト、`npm test`、`npm run lint`、および `npm run build` がパスすること。
 - [Task 01](./01_e2e_performance_benchmark.md) で取得した現行 React 版のベンチマーク実測値（初期表示・フィルタ切り替え・1 件編集等）と同一条件で比較し、劣化がないこと（局所更新では改善していること）。
+- フィルタ切り替え・並び替え・ピン留め等による付箋移動時の FLIP アニメーションで、連続再計測や進行中アニメーションとの干渉によるガタつきが発生しないこと。
 
 ## SolidJS 移行後の計測結果（React 版との比較）
 

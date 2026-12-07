@@ -5,7 +5,7 @@
 [MarkdownRenderer.tsx](../../../src/components/MarkdownRenderer.tsx) で使用している `react-markdown` + `remark-gfm` を、利用書式を絞った自前の軽量パーサ＋JSX レンダラへ置き換え、`vendor-markdown` バンドル（約 163.7 KiB raw / 約 49.4 KiB gzip）を大幅に削減する。
 
 > [!NOTE]
-> 初期バンドルサイズ削減の関連項目として [initial_bundle_lazy_loading.md](../../backlog/pending/initial_bundle_lazy_loading.md) も参照。
+> 初期バンドルサイズ削減の関連項目として [04_initial_bundle_lazy_loading.md](../phase31/04_initial_bundle_lazy_loading.md) も参照。
 
 ## 要件・仕様
 
