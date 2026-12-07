@@ -126,11 +126,11 @@ export function BulkActionBar(props: BulkActionBarProps) {
   }
 
   const singleActions = createMemo(() => {
-    const handlers: Array<() => void> = []
+    const actions: Array<'link' | 'copy' | 'pin' | 'delete'> = []
     const single = props.singleSelectedNote
     if (!single)
       return {
-        handlers,
+        actions,
         linkHint: undefined,
         copyHint: undefined,
         pinHint: '1',
@@ -138,41 +138,66 @@ export function BulkActionBar(props: BulkActionBarProps) {
       }
     let linkHint: string | undefined
     if (props.onCreateLinkedNote) {
-      handlers.push(() => {
-        setActivePopover(null)
-        props.onCreateLinkedNote?.(single)
-      })
-      linkHint = String(handlers.length)
+      actions.push('link')
+      linkHint = String(actions.length)
     }
     let copyHint: string | undefined
     if (props.onCopyNote) {
-      handlers.push(() => {
+      actions.push('copy')
+      copyHint = String(actions.length)
+    }
+    actions.push('pin')
+    const pinHint = String(actions.length)
+    actions.push('delete')
+    const deleteHint = String(actions.length)
+    return { actions, linkHint, copyHint, pinHint, deleteHint }
+  })
+
+  const multiActions: Array<
+    'addTag' | 'removeTag' | 'color' | 'pin' | 'delete'
+  > = ['addTag', 'removeTag', 'color', 'pin', 'delete']
+
+  const executeSingleAction = (action: 'link' | 'copy' | 'pin' | 'delete') => {
+    const single = props.singleSelectedNote
+    if (!single) return
+    switch (action) {
+      case 'link':
+        setActivePopover(null)
+        props.onCreateLinkedNote?.(single)
+        break
+      case 'copy':
         if (!single.content) return
         setActivePopover(null)
         props.onCopyNote?.(single)
-      })
-      copyHint = String(handlers.length)
+        break
+      case 'pin':
+        void handleTogglePinned()
+        break
+      case 'delete':
+        setActivePopover(null)
+        setIsConfirmingDelete(true)
+        break
     }
-    handlers.push(() => void handleTogglePinned())
-    const pinHint = String(handlers.length)
-    handlers.push(() => {
-      setActivePopover(null)
-      setIsConfirmingDelete(true)
-    })
-    const deleteHint = String(handlers.length)
-    return { handlers, linkHint, copyHint, pinHint, deleteHint }
-  })
+  }
 
-  const multiHandlers: Array<() => void> = [
-    () => togglePopover('addTag'),
-    () => togglePopover('removeTag'),
-    () => togglePopover('color'),
-    () => void handleTogglePinned(),
-    () => {
-      setActivePopover(null)
-      setIsConfirmingDelete(true)
-    },
-  ]
+  const executeMultiAction = (
+    action: 'addTag' | 'removeTag' | 'color' | 'pin' | 'delete',
+  ) => {
+    switch (action) {
+      case 'addTag':
+      case 'removeTag':
+      case 'color':
+        togglePopover(action)
+        break
+      case 'pin':
+        void handleTogglePinned()
+        break
+      case 'delete':
+        setActivePopover(null)
+        setIsConfirmingDelete(true)
+        break
+    }
+  }
 
   onMount(() => {
     props.onHandleReady?.({
@@ -185,12 +210,15 @@ export function BulkActionBar(props: BulkActionBarProps) {
         ) {
           return false
         }
-        const handlers = isSingleSelection()
-          ? singleActions().handlers
-          : multiHandlers
-        const handler = handlers[index]
-        if (!handler) return false
-        handler()
+        if (isSingleSelection()) {
+          const action = singleActions().actions[index]
+          if (!action) return false
+          executeSingleAction(action)
+          return true
+        }
+        const action = multiActions[index]
+        if (!action) return false
+        executeMultiAction(action)
         return true
       },
     })

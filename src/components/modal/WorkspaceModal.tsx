@@ -80,6 +80,38 @@ export function WorkspaceModal(props: WorkspaceModalProps) {
     }
   }
 
+  const handleEditSubmit = async (
+    current: { mode: 'create' } | { mode: 'edit'; workspace: WorkspaceMeta },
+    input: {
+      name: string
+      id: string
+      icon?: WorkspaceIconKey
+      showNoteDate?: boolean
+      noteDateFormat?: string
+      readOnlySortBy?: NoteSortBy
+    },
+  ) => {
+    if (current.mode === 'create') {
+      await props.onCreateWorkspace({
+        name: input.name,
+        id: input.id || undefined,
+        icon: input.icon,
+        showNoteDate: input.showNoteDate,
+        noteDateFormat: input.noteDateFormat,
+        readOnlySortBy: input.readOnlySortBy,
+      })
+    } else {
+      await props.onUpdateWorkspace(current.workspace.id, {
+        name: input.name,
+        id: input.id,
+        icon: input.icon,
+        showNoteDate: input.showNoteDate,
+        noteDateFormat: input.noteDateFormat,
+        readOnlySortBy: input.readOnlySortBy,
+      })
+    }
+  }
+
   const handleAcceptRemote = async () => {
     if (!props.onAcceptRemoteConflict) return
     setIsSubmitting(true)
@@ -157,7 +189,7 @@ export function WorkspaceModal(props: WorkspaceModalProps) {
                 disabled={isSubmitting()}
                 onAcceptRemote={() => void handleAcceptRemote()}
                 onForceOverwrite={() => void handleForceOverwrite()}
-                className="rounded-xl p-3.5"
+                class="rounded-xl p-3.5"
               />
             )}
           </Show>
@@ -188,10 +220,7 @@ export function WorkspaceModal(props: WorkspaceModalProps) {
                       >
                         <div class="flex items-center gap-2">
                           <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-th-accent text-th-on-accent">
-                            <WorkspaceIcon
-                              icon={ws.icon}
-                              className="h-3.5 w-3.5"
-                            />
+                            <WorkspaceIcon icon={ws.icon} class="h-3.5 w-3.5" />
                           </span>
                           <span class="truncate text-sm font-semibold text-th-text">
                             {ws.name}
@@ -296,35 +325,7 @@ export function WorkspaceModal(props: WorkspaceModalProps) {
                 : undefined
             }
             existingIds={existingIds()}
-            onSubmit={async ({
-              name,
-              id,
-              icon,
-              showNoteDate,
-              noteDateFormat,
-              readOnlySortBy,
-            }) => {
-              const current = state()
-              if (current.mode === 'create') {
-                await props.onCreateWorkspace({
-                  name,
-                  id: id || undefined,
-                  icon,
-                  showNoteDate,
-                  noteDateFormat,
-                  readOnlySortBy,
-                })
-              } else {
-                await props.onUpdateWorkspace(current.workspace.id, {
-                  name,
-                  id,
-                  icon,
-                  showNoteDate,
-                  noteDateFormat,
-                  readOnlySortBy,
-                })
-              }
-            }}
+            onSubmit={(input) => handleEditSubmit(state(), input)}
             onClose={() => setEditModalState(null)}
           />
         )}

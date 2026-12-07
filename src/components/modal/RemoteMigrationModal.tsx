@@ -71,7 +71,7 @@ export function RemoteMigrationModal(props: RemoteMigrationModalProps) {
                     variant="secondary"
                     disabled={props.isMigrating}
                     onClick={() => props.onConfirmOverwriteChange(false)}
-                    className="text-th-text-muted"
+                    class="text-th-text-muted"
                   >
                     戻る
                   </ActionButton>
@@ -99,7 +99,7 @@ export function RemoteMigrationModal(props: RemoteMigrationModalProps) {
                 variant="secondary"
                 disabled={props.isMigrating}
                 onClick={() => props.onUseRemote()}
-                className="text-th-text-muted"
+                class="text-th-text-muted"
               >
                 空の状態で開始
               </ActionButton>

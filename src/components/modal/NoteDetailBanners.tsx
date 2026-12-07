@@ -41,7 +41,7 @@ export function NoteDetailBanners(props: NoteDetailBannersProps) {
           disabled={props.isSaving}
           onAcceptRemote={props.onAcceptRemoteConflict}
           onForceOverwrite={props.onForceOverwriteConflict}
-          className="border-0 border-b px-4 py-3 sm:px-6"
+          class="border-0 border-b px-4 py-3 sm:px-6"
         />
       </Show>
 
@@ -49,7 +49,7 @@ export function NoteDetailBanners(props: NoteDetailBannersProps) {
         {(err) => (
           <StatusBanner
             variant="danger"
-            className="rounded-none border-0 border-b px-4 py-2.5 sm:px-6"
+            class="rounded-none border-0 border-b px-4 py-2.5 sm:px-6"
           >
             <div class="flex items-center justify-between gap-2">
               <span>{err()}</span>

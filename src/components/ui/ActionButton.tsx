@@ -23,7 +23,7 @@ const SIZE_CLASSES: Record<ActionButtonSize, string> = {
 interface ActionButtonProps extends JSX.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ActionButtonVariant
   size?: ActionButtonSize
-  className?: string
+  class?: string
   children: JSX.Element
 }
 
@@ -36,7 +36,6 @@ export function ActionButton(props: ActionButtonProps) {
     'size',
     'type',
     'class',
-    'className',
     'children',
   ])
   const variant = () => local.variant ?? 'secondary'
@@ -45,7 +44,7 @@ export function ActionButton(props: ActionButtonProps) {
   return (
     <button
       type={local.type ?? 'button'}
-      class={`inline-flex items-center justify-center gap-1.5 transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${SIZE_CLASSES[size()]} ${VARIANT_CLASSES[variant()]} ${local.className ?? local.class ?? ''}`.trim()}
+      class={`inline-flex items-center justify-center gap-1.5 transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${SIZE_CLASSES[size()]} ${VARIANT_CLASSES[variant()]} ${local.class ?? ''}`.trim()}
       {...rest}
     >
       {local.children}

@@ -327,9 +327,7 @@ export function AppModals(props: AppModalsProps) {
             }
             allDecks={props.decks}
             availableTags={props.tags}
-            onSubmit={async (input) => {
-              await props.onSaveDeck(input)
-            }}
+            onSubmit={(input) => props.onSaveDeck(input).then(() => undefined)}
             onDelete={props.onDeleteDeck}
             onClose={props.onCloseDeckModal}
           />

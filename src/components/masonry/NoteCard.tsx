@@ -42,7 +42,7 @@ export function NoteCard(props: NoteCardProps) {
     onImageError,
   } = useNoteImage(
     () => props.note.image_id,
-    props.loadImageBlob ?? EMPTY_IMAGE_LOADER,
+    (id) => (props.loadImageBlob ?? EMPTY_IMAGE_LOADER)(id),
   )
 
   const isReadOnly = () => props.isReadOnly ?? false

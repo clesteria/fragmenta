@@ -1,4 +1,11 @@
-import { createEffect, createSignal, onCleanup, Show, type JSX } from 'solid-js'
+import {
+  createEffect,
+  createSignal,
+  onCleanup,
+  Show,
+  untrack,
+  type JSX,
+} from 'solid-js'
 
 interface FloatingPresenceProps {
   isOpen: boolean
@@ -10,7 +17,9 @@ interface FloatingPresenceProps {
  * 下部フローティングバーやトーストの退場アニメーション完了までマウントを維持するラッパー。
  */
 export function FloatingPresence(props: FloatingPresenceProps) {
-  const [shouldRender, setShouldRender] = createSignal(props.isOpen)
+  const [shouldRender, setShouldRender] = createSignal(
+    untrack(() => props.isOpen),
+  )
   const [isExiting, setIsExiting] = createSignal(false)
   let timer: number | null = null
 

@@ -10,7 +10,7 @@ const BANNER_VARIANT_CLASSES: Record<StatusBannerVariant, string> = {
 interface StatusBannerProps {
   variant?: StatusBannerVariant
   role?: 'status' | 'alert'
-  className?: string
+  class?: string
   children: JSX.Element
 }
 
@@ -24,7 +24,7 @@ export function StatusBanner(props: StatusBannerProps) {
     <div
       role={props.role}
       aria-live={props.role === 'status' ? 'polite' : undefined}
-      class={`rounded-lg border px-3 py-2 text-xs ${BANNER_VARIANT_CLASSES[variant()]} ${props.className ?? ''}`.trim()}
+      class={`rounded-lg border px-3 py-2 text-xs ${BANNER_VARIANT_CLASSES[variant()]} ${props.class ?? ''}`.trim()}
     >
       {props.children}
     </div>

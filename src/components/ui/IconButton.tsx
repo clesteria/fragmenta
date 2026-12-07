@@ -10,7 +10,7 @@ export interface IconButtonProps {
   disabled?: boolean
   variant?: IconButtonVariant
   active?: boolean
-  className?: string
+  class?: string
 }
 
 /**
@@ -37,7 +37,7 @@ export function IconButton(props: IconButtonProps) {
       onClick={(e) => props.onClick(e)}
       title={props.title ?? props.label}
       aria-label={props.label}
-      class={`rounded-lg p-1.5 transition-[background-color,color,transform] duration-150 enabled:active:scale-95 ${variantClass()} ${props.className ?? ''}`.trim()}
+      class={`rounded-lg p-1.5 transition-[background-color,color,transform] duration-150 enabled:active:scale-95 ${variantClass()} ${props.class ?? ''}`.trim()}
     >
       {props.icon}
     </button>

@@ -16,7 +16,7 @@ interface TriStateChipProps {
   title?: string
   ariaLabel?: string
   onClick: () => void
-  className?: string
+  class?: string
   children: JSX.Element
 }
 
@@ -36,7 +36,7 @@ export function TriStateChip(props: TriStateChipProps) {
       title={props.title}
       aria-label={props.ariaLabel}
       onClick={() => props.onClick()}
-      class={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-medium transition-colors ${stateClass()} ${props.className ?? ''}`.trim()}
+      class={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-medium transition-colors ${stateClass()} ${props.class ?? ''}`.trim()}
     >
       {props.children}
     </button>

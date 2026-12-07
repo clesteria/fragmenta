@@ -4,6 +4,7 @@ import {
   createSignal,
   onCleanup,
   onMount,
+  untrack,
 } from 'solid-js'
 import {
   createAuthClient,
@@ -67,7 +68,7 @@ export function createByosAuthStore(options: CreateByosAuthStoreOptions) {
         setAuthToken(null)
       } else if (
         resolved.updatedSession &&
-        resolved.updatedSession !== authToken()
+        resolved.updatedSession !== untrack(authToken)
       ) {
         setAuthToken(resolved.updatedSession)
       }
@@ -128,8 +129,9 @@ export function createByosAuthStore(options: CreateByosAuthStoreOptions) {
   const getValidToken = async (): Promise<string | null> => {
     const config = byosConfig()
     const client = authClient()
+    const token = authToken()
     return tokenResolver().resolve(() =>
-      client.resolveValidToken(config, authToken()),
+      client.resolveValidToken(config, token),
     )
   }
 

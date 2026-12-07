@@ -1,4 +1,11 @@
-import { createEffect, createSignal, For, onCleanup, Show } from 'solid-js'
+import {
+  createEffect,
+  createSignal,
+  For,
+  onCleanup,
+  Show,
+  untrack,
+} from 'solid-js'
 import { AlertCircle, AlertTriangle, Check, X } from 'lucide-solid'
 import type { ToastItem, ToastVariant } from '../../hooks/notificationUtils'
 
@@ -59,7 +66,7 @@ function ToastIcon(props: { variant: ToastVariant }) {
  */
 export function StatusToast(props: StatusToastProps) {
   const [renderedToasts, setRenderedToasts] = createSignal<RenderedToast[]>(
-    props.toasts.map((toast) => ({ toast, exiting: false })),
+    untrack(() => props.toasts.map((toast) => ({ toast, exiting: false }))),
   )
   const exitTimers = new Map<string, number>()
 

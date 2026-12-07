@@ -65,17 +65,14 @@ export function ImportConfirmModal(props: ImportConfirmModalProps) {
                     <h3 class="text-sm font-bold text-th-text">
                       データのインポートに失敗しました
                     </h3>
-                    <StatusBanner
-                      variant="danger"
-                      className="mt-2 leading-relaxed"
-                    >
+                    <StatusBanner variant="danger" class="mt-2 leading-relaxed">
                       {err()}
                     </StatusBanner>
                     <div class="mt-4 flex justify-end">
                       <ActionButton
                         variant="primary"
                         onClick={() => props.onClearImportError()}
-                        className="px-3.5"
+                        class="px-3.5"
                       >
                         閉じる
                       </ActionButton>
@@ -145,7 +142,7 @@ export function ImportConfirmModal(props: ImportConfirmModalProps) {
                 variant="secondary"
                 disabled={props.isImporting}
                 onClick={() => props.onCancelPendingImport()}
-                className="text-th-text-muted"
+                class="text-th-text-muted"
               >
                 キャンセル
               </ActionButton>

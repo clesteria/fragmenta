@@ -6,6 +6,7 @@ import {
   createSignal,
   lazy,
   on,
+  untrack,
 } from 'solid-js'
 import { Pencil, Share2, SquarePen } from 'lucide-solid'
 import type { BulkActionBarHandle } from './components/layout/BulkActionBar'
@@ -660,7 +661,7 @@ export function App() {
     isMobileSidebarOpen() ||
     deckModalState() !== null
 
-  let wasOverlayOpen = isOverlayOpen()
+  let wasOverlayOpen = untrack(isOverlayOpen)
   let hasInitializedMainFocus = false
 
   createEffect(() => {
@@ -982,6 +983,24 @@ export function App() {
     void handleCopyNoteContent(target)
   }
   const handleOpenLightbox = (imageId: string) => setLightboxImageId(imageId)
+  const handleBulkDeleteSelected = async () => {
+    await bulkDeleteNotes(selectedNoteIds())
+    setSelectedNoteIds([])
+  }
+  const handleBulkPinTags = async (pinned: boolean) => {
+    await pinTags(selectedManageTagNames(), pinned)
+    setSelectedManageTagNames([])
+  }
+  const handleBulkDeleteTags = async (tagNames: string[]) => {
+    await deleteTags(tagNames)
+    setSelectedManageTagNames((prev) =>
+      prev.filter((name) => !tagNames.includes(name)),
+    )
+  }
+  const handleConfirmDiscardPendingChanges = async () => {
+    await discardPendingChanges()
+    setIsConfirmingDiscard(false)
+  }
 
   return (
     <div class="flex h-dvh w-screen overflow-hidden bg-th-bg text-th-text">
@@ -1252,10 +1271,7 @@ export function App() {
                   onUpdatePinned={(isPinned) =>
                     bulkUpdatePinned(selectedNoteIds(), isPinned)
                   }
-                  onDeleteSelected={async () => {
-                    await bulkDeleteNotes(selectedNoteIds())
-                    setSelectedNoteIds([])
-                  }}
+                  onDeleteSelected={handleBulkDeleteSelected}
                 />
               </Suspense>
             )
@@ -1282,16 +1298,8 @@ export function App() {
                     )
                   }
                 }}
-                onBulkPin={async (pinned) => {
-                  await pinTags(selectedManageTagNames(), pinned)
-                  setSelectedManageTagNames([])
-                }}
-                onBulkDelete={async (tagNames) => {
-                  await deleteTags(tagNames)
-                  setSelectedManageTagNames((prev) =>
-                    prev.filter((name) => !tagNames.includes(name)),
-                  )
-                }}
+                onBulkPin={handleBulkPinTags}
+                onBulkDelete={handleBulkDeleteTags}
               />
             </Suspense>
           )}
@@ -1525,10 +1533,7 @@ export function App() {
           description={`現在の未同期変更をすべて取り消し、${providerMeta().label} 上の最新データで上書きします。この操作は取り消せません。`}
           confirmLabel="破棄して最新を読み込む"
           isSubmitting={isSyncing()}
-          onConfirm={async () => {
-            await discardPendingChanges()
-            setIsConfirmingDiscard(false)
-          }}
+          onConfirm={handleConfirmDiscardPendingChanges}
           onCancel={() => setIsConfirmingDiscard(false)}
         />
       </Show>

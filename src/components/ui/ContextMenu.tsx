@@ -1,4 +1,4 @@
-import { createEffect, createSignal, type JSX } from 'solid-js'
+import { createEffect, createSignal, untrack, type JSX } from 'solid-js'
 import { Portal } from 'solid-js/web'
 import { useBackdropScrollLock } from '../../hooks'
 import { clampMenuPosition, type Point } from '../../hooks/menuUtils'
@@ -16,7 +16,7 @@ export interface ContextMenuProps {
   setMenuRef: (el: HTMLDivElement) => void
   onClose: () => void
   children: JSX.Element
-  className?: string
+  class?: string
 }
 
 /**
@@ -28,13 +28,15 @@ export function ContextMenu(props: ContextMenuProps) {
   useBackdropScrollLock(() => backdropEl)
 
   const [position, setPosition] = createSignal<Point>(
-    clampMenuPosition(
-      props.x,
-      props.y,
-      160,
-      160,
-      window.innerWidth,
-      window.innerHeight,
+    untrack(() =>
+      clampMenuPosition(
+        props.x,
+        props.y,
+        160,
+        160,
+        window.innerWidth,
+        window.innerHeight,
+      ),
     ),
   )
 
@@ -91,7 +93,7 @@ export function ContextMenu(props: ContextMenuProps) {
           left: `${position().x}px`,
           top: `${position().y}px`,
         }}
-        class={`fixed z-[71] min-w-[168px] select-none ${MENU_SURFACE_CLASS} ${props.className ?? ''}`.trim()}
+        class={`fixed z-[71] min-w-[168px] select-none ${MENU_SURFACE_CLASS} ${props.class ?? ''}`.trim()}
       >
         {props.children}
       </div>
@@ -105,7 +107,7 @@ export interface MenuItemProps {
   icon?: JSX.Element
   variant?: 'default' | 'danger' | 'warning'
   disabled?: boolean
-  className?: string
+  class?: string
 }
 
 /**
@@ -125,7 +127,7 @@ export function MenuItem(props: MenuItemProps) {
       role="menuitem"
       disabled={props.disabled ?? false}
       onClick={(e) => props.onClick(e)}
-      class={`flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-13 transition-colors disabled:opacity-45 ${variantClass()} ${props.className ?? ''}`.trim()}
+      class={`flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-13 transition-colors disabled:opacity-45 ${variantClass()} ${props.class ?? ''}`.trim()}
     >
       {props.icon}
       {props.children}

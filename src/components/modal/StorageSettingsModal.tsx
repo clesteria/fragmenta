@@ -1,4 +1,4 @@
-import { createMemo, createSignal, For, Show } from 'solid-js'
+import { createMemo, createSignal, For, Show, untrack } from 'solid-js'
 import { AlertTriangle, Check, Download, Info, KeyRound, X } from 'lucide-solid'
 import {
   getRedirectUri,
@@ -57,7 +57,9 @@ function isByosConfigEqual(a: ByosConfig, b: ByosConfig): boolean {
  * 保存先・外部連携設定モーダル（ローカル / GitLab / S3 互換）。
  */
 export function StorageSettingsModal(props: StorageSettingsModalProps) {
-  const [draftConfig, setDraftConfig] = createSignal<ByosConfig>(props.config)
+  const [draftConfig, setDraftConfig] = createSignal<ByosConfig>(
+    untrack(() => props.config),
+  )
   const [isConfirmingDiscard, setIsConfirmingDiscard] = createSignal(false)
   const [pendingSwitchAction, setPendingSwitchAction] = createSignal<{
     nextConfig: ByosConfig
@@ -256,7 +258,7 @@ export function StorageSettingsModal(props: StorageSettingsModalProps) {
 
             <Show when={storageError()}>
               {(err) => (
-                <StatusBanner variant="danger" className="text-2xs">
+                <StatusBanner variant="danger" class="text-2xs">
                   {err()}
                 </StatusBanner>
               )}

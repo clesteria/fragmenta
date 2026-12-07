@@ -1,4 +1,4 @@
-import { createMemo, createSignal, For, Show } from 'solid-js'
+import { createMemo, createSignal, For, Show, untrack } from 'solid-js'
 import { Check, X } from 'lucide-solid'
 import { RemoteConflictError } from '../../byos'
 import {
@@ -46,11 +46,13 @@ const READONLY_SORT_OPTIONS: Array<{ value: NoteSortBy | ''; label: string }> =
  * ワークスペースの新規作成・編集用モーダル。
  */
 export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
-  const initialName =
-    props.mode === 'edit' && props.workspace ? props.workspace.name : ''
-  const initialId =
-    props.mode === 'edit' && props.workspace ? props.workspace.id : ''
-  const initialIcon: WorkspaceIconKey = (() => {
+  const initialName = untrack(() =>
+    props.mode === 'edit' && props.workspace ? props.workspace.name : '',
+  )
+  const initialId = untrack(() =>
+    props.mode === 'edit' && props.workspace ? props.workspace.id : '',
+  )
+  const initialIcon: WorkspaceIconKey = untrack(() => {
     if (
       props.mode === 'edit' &&
       props.workspace?.icon &&
@@ -59,24 +61,27 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
       return props.workspace.icon as WorkspaceIconKey
     }
     return 'sticky-note'
-  })()
+  })
 
-  const initialDateMode: DateDisplayChoice =
+  const initialDateMode: DateDisplayChoice = untrack(() =>
     props.mode === 'edit' && props.workspace
       ? props.workspace.showNoteDate === true
         ? 'show'
         : props.workspace.showNoteDate === false
           ? 'hide'
           : 'default'
-      : 'default'
-  const initialDateFormat =
+      : 'default',
+  )
+  const initialDateFormat = untrack(() =>
     props.mode === 'edit' && props.workspace?.noteDateFormat
       ? props.workspace.noteDateFormat
-      : ''
-  const initialReadOnlySortBy: NoteSortBy | '' =
+      : '',
+  )
+  const initialReadOnlySortBy: NoteSortBy | '' = untrack(() =>
     props.mode === 'edit' && props.workspace?.readOnlySortBy
       ? props.workspace.readOnlySortBy
-      : ''
+      : '',
+  )
 
   const [name, setName] = createSignal(initialName)
   const [id, setId] = createSignal(initialId)
@@ -288,7 +293,7 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
                           : 'border-th-border bg-th-surface text-th-text-muted hover:bg-black/5 hover:text-th-text'
                       }`}
                     >
-                      <WorkspaceIcon icon={item.id} className="h-4 w-4" />
+                      <WorkspaceIcon icon={item.id} class="h-4 w-4" />
                     </button>
                   )
                 }}

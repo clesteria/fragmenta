@@ -8,7 +8,7 @@ export interface ModalOverlayProps {
   onClose?: () => void
   variant?: ModalOverlayVariant
   zIndexClassName?: string
-  className?: string
+  class?: string
   style?: JSX.CSSProperties
   ariaLabel?: string
   onTouchStart?: JSX.EventHandler<HTMLDivElement, TouchEvent>
@@ -43,11 +43,11 @@ export function ModalOverlay(props: ModalOverlayProps) {
       aria-modal={props.ariaLabel ? true : undefined}
       aria-label={props.ariaLabel}
       style={props.style}
-      onTouchStart={props.onTouchStart}
-      onTouchMove={props.onTouchMove}
-      onTouchEnd={props.onTouchEnd}
-      onTouchCancel={props.onTouchCancel}
-      class={`fixed inset-0 ${zIndexClassName()} ${VARIANT_CLASSES[variant()]} ${props.className ?? ''}`.trim()}
+      onTouchStart={(e) => props.onTouchStart?.(e)}
+      onTouchMove={(e) => props.onTouchMove?.(e)}
+      onTouchEnd={(e) => props.onTouchEnd?.(e)}
+      onTouchCancel={(e) => props.onTouchCancel?.(e)}
+      class={`fixed inset-0 ${zIndexClassName()} ${VARIANT_CLASSES[variant()]} ${props.class ?? ''}`.trim()}
       onClick={(e) => {
         if (!props.onClose) return
         e.stopPropagation()

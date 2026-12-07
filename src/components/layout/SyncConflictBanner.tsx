@@ -19,7 +19,7 @@ export function SyncConflictBanner(props: SyncConflictBannerProps) {
       disabled={props.isSyncing}
       onAcceptRemote={props.onAcceptRemote}
       onForceOverwrite={props.onForceOverwrite}
-      className="mx-6 mt-4 rounded-xl px-4 py-3"
+      class="mx-6 mt-4 rounded-xl px-4 py-3"
     />
   )
 }

@@ -51,10 +51,7 @@ export function SidebarWorkspaceSection(props: SidebarWorkspaceSectionProps) {
         class="flex w-full min-w-0 items-center gap-2.5 rounded-lg px-1.5 py-1 text-left transition-colors hover:bg-th-hover-tint"
       >
         <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-th-accent text-th-on-accent shadow-xs">
-          <WorkspaceIcon
-            icon={activeWorkspace()?.icon}
-            className="h-4.5 w-4.5"
-          />
+          <WorkspaceIcon icon={activeWorkspace()?.icon} class="h-4.5 w-4.5" />
         </div>
         <span class="min-w-0 flex-1 truncate text-sm font-bold tracking-tight text-th-text">
           {activeWorkspace()?.name ?? 'ワークスペース'}
@@ -103,7 +100,7 @@ export function SidebarWorkspaceSection(props: SidebarWorkspaceSectionProps) {
                   >
                     <WorkspaceIcon
                       icon={ws.icon}
-                      className="h-3.5 w-3.5 shrink-0 opacity-75"
+                      class="h-3.5 w-3.5 shrink-0 opacity-75"
                     />
                     <span class="min-w-0 flex-1 truncate">{ws.name}</span>
                     <Show when={isPending()}>

@@ -36,7 +36,7 @@ export function NoteBodyEditor(props: NoteBodyEditorProps) {
       <textarea
         value={props.content}
         onInput={(e) => props.onContentChange(e.currentTarget.value)}
-        onPaste={props.onContentPaste}
+        onPaste={(e) => props.onContentPaste?.(e)}
         rows={6}
         autofocus={props.isCreateMode}
         placeholder="Markdown で本文を入力（200文字以内）..."
@@ -46,7 +46,7 @@ export function NoteBodyEditor(props: NoteBodyEditorProps) {
         <StatusBanner
           variant="warning"
           role="status"
-          className="mt-2 flex items-start justify-between gap-2"
+          class="mt-2 flex items-start justify-between gap-2"
         >
           <div class="flex items-start gap-2">
             <AlertTriangle

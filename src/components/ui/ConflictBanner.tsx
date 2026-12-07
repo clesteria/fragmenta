@@ -7,7 +7,7 @@ interface ConflictBannerProps {
   acceptLabel: string
   overwriteLabel: string
   disabled?: boolean
-  className?: string
+  class?: string
   onAcceptRemote: () => void
   onForceOverwrite: () => void
 }
@@ -18,7 +18,7 @@ interface ConflictBannerProps {
 export function ConflictBanner(props: ConflictBannerProps) {
   return (
     <div
-      class={`border-th-warning-border bg-th-warning-soft text-th-warning-text text-xs ${props.className ?? ''}`.trim()}
+      class={`border-th-warning-border bg-th-warning-soft text-th-warning-text text-xs ${props.class ?? ''}`.trim()}
     >
       <div class="flex items-start gap-2.5">
         <AlertTriangle class="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
@@ -31,7 +31,7 @@ export function ConflictBanner(props: ConflictBannerProps) {
               size="xs"
               disabled={props.disabled ?? false}
               onClick={() => props.onAcceptRemote()}
-              className="border-th-warning-border bg-th-surface text-th-warning-text hover:bg-th-warning-soft"
+              class="border-th-warning-border bg-th-surface text-th-warning-text hover:bg-th-warning-soft"
             >
               {props.acceptLabel}
             </ActionButton>

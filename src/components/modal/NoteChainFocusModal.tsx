@@ -586,7 +586,7 @@ export function NoteChainFocusModal(rawProps: NoteChainFocusModalProps) {
     <ModalOverlay
       variant="scrollable"
       ariaLabel="付箋の連結フォーカスビュー"
-      className="animate-focus-overlay !overflow-hidden !bg-black/75 !p-0 !backdrop-blur-sm"
+      class="animate-focus-overlay !overflow-hidden !bg-black/75 !p-0 !backdrop-blur-sm"
       onClose={() => props.onClose()}
     >
       {/* 上位レイヤー：右上閉じるボタン */}
@@ -599,7 +599,7 @@ export function NoteChainFocusModal(rawProps: NoteChainFocusModalProps) {
             e.stopPropagation()
             props.onClose()
           }}
-          className="pointer-events-auto rounded-full bg-th-surface/90 p-2 shadow-md hover:bg-th-surface-hover"
+          class="pointer-events-auto rounded-full bg-th-surface/90 p-2 shadow-md hover:bg-th-surface-hover"
         />
       </div>
 

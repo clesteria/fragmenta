@@ -21,7 +21,7 @@ interface DialogShellProps {
   surface?: DialogSurface
   scrollable?: boolean
   padding?: boolean
-  className?: string
+  class?: string
   children: JSX.Element
 }
 
@@ -42,7 +42,7 @@ export function DialogShell(props: DialogShellProps) {
         props.scrollable
           ? 'flex max-h-[90dvh] flex-col overflow-hidden'
           : 'overflow-hidden'
-      } ${props.padding ? 'p-5' : ''} ${props.className ?? ''}`.trim()}
+      } ${props.padding ? 'p-5' : ''} ${props.class ?? ''}`.trim()}
     >
       {props.children}
     </div>

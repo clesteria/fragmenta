@@ -23,7 +23,7 @@ const FLING_DURATION_MS = 180
 export function ImageLightboxModal(props: ImageLightboxModalProps) {
   const { imageUrl, hasError, retry, onImageError } = useNoteImage(
     () => props.imageId,
-    props.loadImageBlob,
+    (id) => props.loadImageBlob(id),
   )
 
   const [offset, setOffset] = createSignal({ x: 0, y: 0 })
@@ -129,7 +129,7 @@ export function ImageLightboxModal(props: ImageLightboxModalProps) {
     <ModalOverlay
       variant="lightbox"
       onClose={() => props.onClose()}
-      className="touch-none"
+      class="touch-none"
       style={{
         'background-color': `rgba(0, 0, 0, ${backdropOpacity()})`,
         transition: isDragging()

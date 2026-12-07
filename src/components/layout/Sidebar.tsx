@@ -1,4 +1,4 @@
-import { createEffect, createSignal, onCleanup, Show } from 'solid-js'
+import { createEffect, createSignal, onCleanup, Show, untrack } from 'solid-js'
 import { PanelLeftClose, PanelLeftOpen } from 'lucide-solid'
 import type { MediaFilter } from '../../domain'
 import { useBackdropScrollLock } from '../../hooks'
@@ -59,11 +59,13 @@ interface SidebarProps {
 const SIDEBAR_TRANSITION_MS = 200
 
 export function Sidebar(props: SidebarProps) {
-  const [showMiniSidebar, setShowMiniSidebar] = createSignal(props.isCollapsed)
-  const [isPcExpandedWidth, setIsPcExpandedWidth] = createSignal(
-    !props.isCollapsed,
+  const [showMiniSidebar, setShowMiniSidebar] = createSignal(
+    untrack(() => props.isCollapsed),
   )
-  let prevCollapsed = props.isCollapsed
+  const [isPcExpandedWidth, setIsPcExpandedWidth] = createSignal(
+    untrack(() => !props.isCollapsed),
+  )
+  let prevCollapsed = untrack(() => props.isCollapsed)
   let pcTimer: number | null = null
   let pcRaf: number | null = null
 
@@ -99,12 +101,12 @@ export function Sidebar(props: SidebarProps) {
   })
 
   const [isMobileMounted, setIsMobileMounted] = createSignal(
-    props.isMobileOpen ?? false,
+    untrack(() => props.isMobileOpen ?? false),
   )
   const [isMobileActive, setIsMobileActive] = createSignal(
-    props.isMobileOpen ?? false,
+    untrack(() => props.isMobileOpen ?? false),
   )
-  let prevMobileOpen = props.isMobileOpen ?? false
+  let prevMobileOpen = untrack(() => props.isMobileOpen ?? false)
   let mobileTimer: number | null = null
   let mobileRaf: number | null = null
   let mobileBackdropEl: HTMLDivElement | undefined

@@ -1,4 +1,4 @@
-import { createMemo, createSignal, For, Show } from 'solid-js'
+import { createMemo, createSignal, For, Show, untrack } from 'solid-js'
 import { ArrowDown, ArrowUp, Check, GripVertical, X } from 'lucide-solid'
 import { getNoteSummary } from '../../domain'
 import { useModalEscape, useModalSubmitShortcut } from '../../hooks'
@@ -18,7 +18,9 @@ interface NoteSortOrderModalProps {
  * 対象グループ内の付箋を 1 列リストでドラッグ＆ドロップ／上下ボタンで並び替えるモーダル。
  */
 export function NoteSortOrderModal(props: NoteSortOrderModalProps) {
-  const [orderedNotes, setOrderedNotes] = createSignal<Note[]>([...props.notes])
+  const [orderedNotes, setOrderedNotes] = createSignal<Note[]>(
+    untrack(() => [...props.notes]),
+  )
   const [dragIndex, setDragIndex] = createSignal<number | null>(null)
   const [dragOverIndex, setDragOverIndex] = createSignal<number | null>(null)
   const [isSubmitting, setIsSubmitting] = createSignal(false)

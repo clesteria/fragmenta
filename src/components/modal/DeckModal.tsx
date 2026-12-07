@@ -1,4 +1,4 @@
-import { createMemo, createSignal, For, Show } from 'solid-js'
+import { createMemo, createSignal, For, Show, untrack } from 'solid-js'
 import { Dynamic } from 'solid-js/web'
 import {
   Ban,
@@ -84,11 +84,14 @@ function normalizeConditionsSnapshot(c: DeckConditions): DeckConditions {
  * デッキの作成・名称変更・条件編集・他デッキ参照設定用モーダル。
  */
 export function DeckModal(props: DeckModalProps) {
-  const initialName = props.mode === 'edit' && props.deck ? props.deck.name : ''
-  const initialConditions =
+  const initialName = untrack(() =>
+    props.mode === 'edit' && props.deck ? props.deck.name : '',
+  )
+  const initialConditions = untrack(() =>
     props.mode === 'edit' && props.deck
       ? normalizeConditionsSnapshot(props.deck.conditions)
-      : normalizeConditionsSnapshot(EMPTY_CONDITIONS)
+      : normalizeConditionsSnapshot(EMPTY_CONDITIONS),
+  )
 
   const [name, setName] = createSignal(initialName)
   const [conditions, setConditions] =
@@ -381,7 +384,7 @@ export function DeckModal(props: DeckModalProps) {
         size="lg"
         surface="bg"
         scrollable
-        className="max-h-[88dvh]"
+        class="max-h-[88dvh]"
       >
         <div class="flex shrink-0 items-center justify-between border-b border-th-border px-5 py-3.5">
           <div class="flex items-center gap-2">
@@ -437,7 +440,7 @@ export function DeckModal(props: DeckModalProps) {
               placeholder="例: 未整理TODO"
               autofocus
               disabled={isSubmitting()}
-              className="px-3 md:text-sm"
+              class="px-3 md:text-sm"
             />
           </div>
 
@@ -456,7 +459,7 @@ export function DeckModal(props: DeckModalProps) {
               }
               placeholder="本文に含まれる語（先頭 - で除外）"
               disabled={isSubmitting()}
-              className="px-3 md:text-sm"
+              class="px-3 md:text-sm"
             />
           </div>
 
@@ -572,7 +575,7 @@ export function DeckModal(props: DeckModalProps) {
                           mode={resolveTriStateMode(isInc(), isExc())}
                           disabled={isSubmitting()}
                           onClick={() => toggleMediaState(m)}
-                          className="gap-1.5 px-2.5 py-1 whitespace-nowrap"
+                          class="gap-1.5 px-2.5 py-1 whitespace-nowrap"
                         >
                           <Dynamic
                             component={Icon}
@@ -607,7 +610,7 @@ export function DeckModal(props: DeckModalProps) {
                           mode={resolveTriStateMode(isInc(), isExc())}
                           disabled={isSubmitting()}
                           onClick={() => toggleColorState(colorOption.id)}
-                          className="text-2xs"
+                          class="text-2xs"
                         >
                           <span
                             class={`h-2.5 w-2.5 rounded-full border ${colorOption.swatchClass}`}

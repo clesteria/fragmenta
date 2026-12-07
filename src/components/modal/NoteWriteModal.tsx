@@ -6,6 +6,7 @@ import {
   createSignal,
   mergeProps,
   on,
+  untrack,
 } from 'solid-js'
 import {
   countNoteChars,
@@ -115,20 +116,26 @@ export function NoteWriteModal(rawProps: NoteWriteModalProps) {
     return props.defaultTags.map((t) => t.name)
   }
 
-  const [content, setContent] = createSignal(props.note?.content ?? '')
+  const [content, setContent] = createSignal(
+    untrack(() => props.note?.content ?? ''),
+  )
   const [color, setColor] = createSignal<NoteColor>(
-    props.note?.color ?? props.parentNote?.color ?? 'default',
+    untrack(() => props.note?.color ?? props.parentNote?.color ?? 'default'),
   )
-  const [isPinned, setIsPinned] = createSignal(props.note?.is_pinned ?? false)
+  const [isPinned, setIsPinned] = createSignal(
+    untrack(() => props.note?.is_pinned ?? false),
+  )
   const [nextNoteIds, setNextNoteIds] = createSignal<string[]>(
-    props.note?.next_note_ids ?? [],
+    untrack(() => props.note?.next_note_ids ?? []),
   )
-  const [tagNames, setTagNames] = createSignal<string[]>(getInitialTags())
+  const [tagNames, setTagNames] = createSignal<string[]>(
+    untrack(() => getInitialTags()),
+  )
   const [imageId, setImageId] = createSignal<string | null>(
-    props.note?.image_id ?? null,
+    untrack(() => props.note?.image_id ?? null),
   )
   const [baseRevision, setBaseRevision] = createSignal<string | null>(
-    props.currentRevision,
+    untrack(() => props.currentRevision),
   )
 
   const [tagInput, setTagInput] = createSignal('')

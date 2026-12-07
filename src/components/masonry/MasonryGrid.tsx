@@ -6,6 +6,7 @@ import {
   onCleanup,
   onMount,
   Show,
+  untrack,
 } from 'solid-js'
 import {
   ArrowUpDown,
@@ -198,8 +199,8 @@ export function MasonryGrid(props: MasonryGridProps) {
   )
 
   // listResetKey または並び順が変わった時のみ初期件数へリセット
-  let prevResetKey = props.listResetKey
-  let prevNormalSort = props.normalSortBy
+  let prevResetKey = untrack(() => props.listResetKey)
+  let prevNormalSort = untrack(() => props.normalSortBy)
   createEffect(() => {
     const rk = props.listResetKey
     const ns = props.normalSortBy
@@ -426,7 +427,7 @@ export function MasonryGrid(props: MasonryGridProps) {
     })
   })
 
-  let prevColumnCount = columnCount()
+  let prevColumnCount = untrack(() => columnCount())
 
   // 描画後の未計測高さ読み取り
   createEffect(() => {
