@@ -160,7 +160,10 @@ export function MasonryGrid(props: MasonryGridProps) {
   let loadMoreSentinelEl: HTMLDivElement | undefined
   const itemEls = new Map<string, HTMLDivElement>()
   const elToId = new WeakMap<Element, string>()
+  const activeAnimations = new Map<HTMLDivElement, Animation>()
   let itemResizeObserver: ResizeObserver | null = null
+  let resizeRafId: number | null = null
+  const pendingResizeTargets = new Map<Element, number>()
   let prevRects = new Map<string, { left: number; top: number }>()
   let hasRenderedOnce = false
   let skipNextFlip = false
@@ -357,27 +360,41 @@ export function MasonryGrid(props: MasonryGridProps) {
     onCleanup(() => observer.disconnect())
   })
 
-  // カード高さ変化を監視し列配置を再計算
+  // カード高さ変化を監視し列配置を再計算（1フレーム単位でバッチ化）
   onMount(() => {
-    const observer = new ResizeObserver((entries) => {
+    const flushPendingHeights = () => {
+      resizeRafId = null
+      if (pendingResizeTargets.size === 0) return
+
       let changed = false
       const next = new Map(itemHeights())
 
-      for (const entry of entries) {
-        const id = elToId.get(entry.target)
-        if (!id) continue
-        const nextHeight =
-          entry.borderBoxSize?.[0]?.blockSize ?? entry.contentRect.height
-        if (nextHeight <= 0) continue
+      for (const [target, nextHeight] of pendingResizeTargets.entries()) {
+        const id = elToId.get(target)
+        if (!id || nextHeight <= 0) continue
         const prevHeight = next.get(id)
         if (prevHeight === undefined || Math.abs(prevHeight - nextHeight) >= 1) {
           next.set(id, nextHeight)
           changed = true
         }
       }
+      pendingResizeTargets.clear()
 
       if (changed) {
         setItemHeights(next)
+      }
+    }
+
+    const observer = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        const nextHeight =
+          entry.borderBoxSize?.[0]?.blockSize ?? entry.contentRect.height
+        if (nextHeight > 0) {
+          pendingResizeTargets.set(entry.target, nextHeight)
+        }
+      }
+      if (pendingResizeTargets.size > 0 && resizeRafId === null) {
+        resizeRafId = requestAnimationFrame(flushPendingHeights)
       }
     })
 
@@ -387,6 +404,11 @@ export function MasonryGrid(props: MasonryGridProps) {
     }
 
     onCleanup(() => {
+      if (resizeRafId !== null) {
+        cancelAnimationFrame(resizeRafId)
+        resizeRafId = null
+      }
+      pendingResizeTargets.clear()
       observer.disconnect()
       itemResizeObserver = null
     })
@@ -457,6 +479,22 @@ export function MasonryGrid(props: MasonryGridProps) {
       return rects
     }
 
+    // 進行中アニメーションの視覚的現在位置を控えてからキャンセルし、純粋なレイアウト座標を測る
+    const visualOriginRects = new Map<string, { left: number; top: number }>()
+    for (const [id, el] of itemEls.entries()) {
+      if (activeAnimations.has(el)) {
+        const rect = el.getBoundingClientRect()
+        visualOriginRects.set(id, {
+          left: rect.left - originLeft,
+          top: rect.top - originTop,
+        })
+      }
+    }
+    for (const anim of activeAnimations.values()) {
+      anim.cancel()
+    }
+    activeAnimations.clear()
+
     if (mode !== 'single' && !isColumnConfirmed) {
       isColumnConfirmed = true
       prevRects = captureRects()
@@ -479,37 +517,54 @@ export function MasonryGrid(props: MasonryGridProps) {
       return
     }
 
+    const trackAnimation = (el: HTMLDivElement, anim: Animation) => {
+      activeAnimations.set(el, anim)
+      const clearAnim = () => {
+        if (activeAnimations.get(el) === anim) {
+          activeAnimations.delete(el)
+        }
+      }
+      anim.onfinish = clearAnim
+      anim.oncancel = clearAnim
+    }
+
     const prevMap = prevRects
     for (const [id, el] of itemEls.entries()) {
       const rect = nextRects.get(id)
       if (!rect) continue
 
-      const prev = prevMap.get(id)
+      const prev = visualOriginRects.get(id) ?? prevMap.get(id)
       if (prev) {
         const dx = prev.left - rect.left
         const dy = prev.top - rect.top
         if (Math.abs(dx) > 1 || Math.abs(dy) > 1) {
-          el.animate(
-            [
-              { transform: `translate(${dx}px, ${dy}px)` },
-              { transform: 'translate(0, 0)' },
-            ],
-            {
-              duration: 220,
-              easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
-            },
+          trackAnimation(
+            el,
+            el.animate(
+              [
+                { transform: `translate(${dx}px, ${dy}px)` },
+                { transform: 'translate(0, 0)' },
+              ],
+              {
+                duration: 220,
+                easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+              },
+            ),
           )
         }
       } else {
-        el.animate(
-          [
-            { opacity: 0, transform: 'translateY(6px) scale(0.985)' },
-            { opacity: 1, transform: 'translateY(0) scale(1)' },
-          ],
-          {
-            duration: 200,
-            easing: 'ease-out',
-          },
+        trackAnimation(
+          el,
+          el.animate(
+            [
+              { opacity: 0, transform: 'translateY(6px) scale(0.985)' },
+              { opacity: 1, transform: 'translateY(0) scale(1)' },
+            ],
+            {
+              duration: 200,
+              easing: 'ease-out',
+            },
+          ),
         )
       }
     }
@@ -523,6 +578,12 @@ export function MasonryGrid(props: MasonryGridProps) {
     elToId.set(el, id)
     itemResizeObserver?.observe(el)
     onCleanup(() => {
+      const anim = activeAnimations.get(el)
+      if (anim) {
+        anim.cancel()
+        activeAnimations.delete(el)
+      }
+      pendingResizeTargets.delete(el)
       itemResizeObserver?.unobserve(el)
       elToId.delete(el)
       if (itemEls.get(id) === el) {
