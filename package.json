@@ -11,7 +11,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:e2e": "vite build && playwright test"
+    "test:e2e": "vite build && playwright test",
+    "bench:e2e": "vite build && playwright test --config=playwright.bench.config.ts"
   },
   "dependencies": {
     "jszip": "^3.10.2",
