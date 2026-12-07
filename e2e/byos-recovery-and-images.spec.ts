@@ -25,7 +25,10 @@ const S3_CONFIG = {
   s3PublicUrl: '',
 }
 
-function createInitialWorkspacesManifest(wsId = 'ws-byos', syncPath = 'data/ws-byos.json') {
+function createInitialWorkspacesManifest(
+  wsId = 'ws-byos',
+  syncPath = 'data/ws-byos.json',
+) {
   return {
     workspaces: [
       {
@@ -370,7 +373,10 @@ test.describe('BYOS 同期競合・認証復旧・画像同期', () => {
         return
       }
 
-      if (url.includes('/projects/user%2Fnotes') && !url.includes('/repository/')) {
+      if (
+        url.includes('/projects/user%2Fnotes') &&
+        !url.includes('/repository/')
+      ) {
         await route.fulfill({
           status: 200,
           contentType: 'application/json',
@@ -483,9 +489,8 @@ test.describe('BYOS 同期競合・認証復旧・画像同期', () => {
 
     // 3. PKCE コールバック URL へ復帰（state 検証＋トークン交換）
     await page.evaluate(() => {
-      const origin = (
-        globalThis as unknown as { location: { origin: string } }
-      ).location.origin
+      const origin = (globalThis as unknown as { location: { origin: string } })
+        .location.origin
       sessionStorage.setItem(
         'fragmenta_byos_pkce_pending_v1',
         JSON.stringify({

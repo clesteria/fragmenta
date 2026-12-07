@@ -24,10 +24,7 @@ export function normalizeNoteColor(color: unknown): {
   if (color === null || color === undefined) {
     return { color: null, repaired: false }
   }
-  if (
-    typeof color === 'string' &&
-    VALID_NOTE_COLORS.has(color as NoteColor)
-  ) {
+  if (typeof color === 'string' && VALID_NOTE_COLORS.has(color as NoteColor)) {
     return { color: color as NoteColor, repaired: false }
   }
   return { color: 'default', repaired: true }

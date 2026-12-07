@@ -1,0 +1,60 @@
+import { createMemo, type Accessor } from 'solid-js'
+import {
+  createRemoteStorageProvider,
+  getByosSnapshotKey,
+  type ByosConfig,
+} from '../byos'
+import {
+  ByosNoteRepository,
+  LocalNoteRepository,
+  getProtectedImageIds,
+  type NoteRepository,
+} from '../repositories'
+import type { ImageStore } from '../storage/imageStore'
+import type { SnapshotStore } from '../storage/snapshotStore'
+import type { WorkspaceMeta } from '../types'
+
+export interface CreateNoteRepositoryStoreOptions {
+  byosConfig: Accessor<ByosConfig>
+  workspaces: Accessor<readonly WorkspaceMeta[]>
+  activeWorkspace: Accessor<WorkspaceMeta>
+  snapshotStore: SnapshotStore
+  imageStore: ImageStore
+  getValidToken: () => Promise<string | null>
+}
+
+/**
+ * 現在の接続モード・アクティブワークスペースに応じた NoteRepository インスタンスをメモ化して返す。
+ */
+export function createNoteRepositoryMemo(
+  options: CreateNoteRepositoryStoreOptions,
+): Accessor<NoteRepository> {
+  const resolveProtectedImageIds = async (): Promise<ReadonlySet<string>> => {
+    return getProtectedImageIds({
+      workspaces: options.workspaces(),
+      activeWorkspaceId: options.activeWorkspace().id,
+      byosConfig: options.byosConfig(),
+      snapshotStore: options.snapshotStore,
+    })
+  }
+
+  return createMemo(() => {
+    const config = options.byosConfig()
+    const workspace = options.activeWorkspace()
+    if (config.mode === 'remote') {
+      return new ByosNoteRepository({
+        snapshotKey: getByosSnapshotKey(config, workspace.syncFilePath),
+        snapshotStore: options.snapshotStore,
+        remoteProvider: createRemoteStorageProvider(config),
+        getToken: options.getValidToken,
+        filePath: workspace.syncFilePath,
+        workspaceId: workspace.id,
+        imageStore: options.imageStore,
+        getProtectedImageIds: resolveProtectedImageIds,
+      })
+    }
+    return new LocalNoteRepository(workspace.id, options.imageStore, {
+      getProtectedImageIds: resolveProtectedImageIds,
+    })
+  })
+}

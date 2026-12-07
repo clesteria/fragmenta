@@ -8,9 +8,7 @@ import {
 
 describe('permalink', () => {
   it('parseNotePermalinkSearch は ws と note が揃っている場合のみ解析結果を返す', () => {
-    expect(
-      parseNotePermalinkSearch('?ws=ws-1&note=note-uuid-1'),
-    ).toEqual({
+    expect(parseNotePermalinkSearch('?ws=ws-1&note=note-uuid-1')).toEqual({
       workspaceId: 'ws-1',
       noteId: 'note-uuid-1',
     })
@@ -49,8 +47,12 @@ describe('permalink', () => {
       ),
     ).toBe('/app/?keep=1#top')
     expect(
-      stripNotePermalinkSearch('https://example.com/app/?ws=default&note=uuid-123'),
+      stripNotePermalinkSearch(
+        'https://example.com/app/?ws=default&note=uuid-123',
+      ),
     ).toBe('/app/')
-    expect(stripNotePermalinkSearch('https://example.com/app/?keep=1')).toBeNull()
+    expect(
+      stripNotePermalinkSearch('https://example.com/app/?keep=1'),
+    ).toBeNull()
   })
 })

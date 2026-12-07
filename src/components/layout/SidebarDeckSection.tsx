@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { createMemo, createSignal, For, Show } from 'solid-js'
 import {
   ArrowDown,
   ArrowUp,
@@ -10,7 +10,7 @@ import {
   Plus,
   Trash2,
   X,
-} from 'lucide-react'
+} from 'lucide-solid'
 import { getReferencingDecks } from '../../domain'
 import { useContextMenu } from '../../hooks'
 import type { Deck } from '../../types'
@@ -36,44 +36,31 @@ interface SidebarDeckSectionProps {
 /**
  * サイドバー上部の「デッキ」一覧および現在条件からのデッキ保存・操作セクション。
  */
-export function SidebarDeckSection({
-  decks,
-  includedDeckIds,
-  excludedDeckIds,
-  hasActiveFilters,
-  isReadOnly,
-  onToggleDeck,
-  onSelectDeck,
-  onExcludeDeck,
-  onSaveCurrentAsDeck,
-  onCreateDeck,
-  onEditDeck,
-  onMoveDeckOrder,
-  onDeleteDeck,
-}: SidebarDeckSectionProps) {
-  const [isCreating, setIsCreating] = useState(false)
-  const [newName, setNewName] = useState('')
-  const [saveError, setSaveError] = useState<string | null>(null)
-  const [isSaving, setIsSaving] = useState(false)
-  const [pendingDeleteDeck, setPendingDeleteDeck] = useState<Deck | null>(null)
-  const [isDeleting, setIsDeleting] = useState(false)
+export function SidebarDeckSection(props: SidebarDeckSectionProps) {
+  const [isCreating, setIsCreating] = createSignal(false)
+  const [newName, setNewName] = createSignal('')
+  const [saveError, setSaveError] = createSignal<string | null>(null)
+  const [isSaving, setIsSaving] = createSignal(false)
+  const [pendingDeleteDeck, setPendingDeleteDeck] = createSignal<Deck | null>(
+    null,
+  )
+  const [isDeleting, setIsDeleting] = createSignal(false)
   const {
     menuState: contextMenu,
-    menuRef,
+    setMenuRef,
     closeMenu,
     consumeLongPressClick,
     getTriggerProps,
   } = useContextMenu<Deck>()
 
-  const shouldRenderSection = decks.length > 0 || !isReadOnly
-  if (!shouldRenderSection) {
-    return null
-  }
+  const shouldRenderSection = () => props.decks.length > 0 || !props.isReadOnly
+  const includedSet = createMemo(() => new Set(props.includedDeckIds))
+  const excludedSet = createMemo(() => new Set(props.excludedDeckIds))
 
-  const handleSaveSubmit = async (e: React.FormEvent) => {
+  const handleSaveSubmit = async (e: SubmitEvent) => {
     e.preventDefault()
-    if (isSaving) return
-    const trimmed = newName.trim()
+    if (isSaving()) return
+    const trimmed = newName().trim()
     if (!trimmed) {
       setSaveError('デッキ名を入力してください')
       return
@@ -81,7 +68,7 @@ export function SidebarDeckSection({
     setIsSaving(true)
     setSaveError(null)
     try {
-      await onSaveCurrentAsDeck(trimmed)
+      await props.onSaveCurrentAsDeck(trimmed)
       setNewName('')
       setIsCreating(false)
     } catch (err) {
@@ -94,30 +81,47 @@ export function SidebarDeckSection({
   }
 
   const handleConfirmDelete = async () => {
-    if (!pendingDeleteDeck || isDeleting) return
+    const target = pendingDeleteDeck()
+    if (!target || isDeleting()) return
     setIsDeleting(true)
     try {
-      await onDeleteDeck(pendingDeleteDeck.id)
+      await props.onDeleteDeck(target.id)
       setPendingDeleteDeck(null)
     } finally {
       setIsDeleting(false)
     }
   }
 
-  const referencingDecks = pendingDeleteDeck
-    ? getReferencingDecks(decks, pendingDeleteDeck.id)
-    : []
+  const referencingDecks = createMemo(() => {
+    const target = pendingDeleteDeck()
+    return target ? getReferencingDecks(props.decks, target.id) : []
+  })
 
   return (
-    <>
-      <div className="flex max-h-[34%] shrink-0 flex-col border-b border-th-border/70 px-2 pb-2 pt-1.5">
-        <div className="flex items-center justify-between px-2 py-1">
-          <div className="flex items-center text-xs font-semibold tracking-wider text-th-text-muted">
+    <Show when={shouldRenderSection()}>
+      <div class="flex max-h-[34%] shrink-0 flex-col border-b border-th-border/70 px-2 pb-2 pt-1.5">
+        <div class="flex items-center justify-between px-2 py-1">
+          <div class="flex items-center text-xs font-semibold tracking-wider text-th-text-muted">
             <span>デッキ</span>
           </div>
-          {!isReadOnly && !isCreating && (
-            <div className="flex items-center gap-1">
-              {hasActiveFilters ? (
+          <Show when={!props.isReadOnly && !isCreating()}>
+            <div class="flex items-center gap-1">
+              <Show
+                when={props.hasActiveFilters}
+                fallback={
+                  <Show when={props.onCreateDeck}>
+                    <button
+                      type="button"
+                      onClick={() => props.onCreateDeck?.()}
+                      title="新しいデッキを作成"
+                      aria-label="新しいデッキを作成"
+                      class="rounded p-1 text-th-text-muted transition-colors hover:bg-black/6 hover:text-th-text dark:hover:bg-th-surface/10"
+                    >
+                      <Plus class="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  </Show>
+                }
+              >
                 <button
                   type="button"
                   onClick={() => {
@@ -126,49 +130,37 @@ export function SidebarDeckSection({
                   }}
                   title="現在の絞り込み条件をデッキに保存"
                   aria-label="現在の絞り込み条件をデッキに保存"
-                  className="rounded p-1 text-th-accent-text transition-colors hover:bg-th-accent-soft"
+                  class="rounded p-1 text-th-accent-text transition-colors hover:bg-th-accent-soft"
                 >
-                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                  <Plus class="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
-              ) : (
-                onCreateDeck && (
-                  <button
-                    type="button"
-                    onClick={onCreateDeck}
-                    title="新しいデッキを作成"
-                    aria-label="新しいデッキを作成"
-                    className="rounded p-1 text-th-text-muted transition-colors hover:bg-black/6 hover:text-th-text dark:hover:bg-th-surface/10"
-                  >
-                    <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                  </button>
-                )
-              )}
+              </Show>
             </div>
-          )}
+          </Show>
         </div>
 
-        {isCreating && (
+        <Show when={isCreating()}>
           <form
             onSubmit={(e) => void handleSaveSubmit(e)}
-            className="mx-1 mb-1.5 space-y-1 rounded-lg border border-th-border bg-th-surface p-1.5"
+            class="mx-1 mb-1.5 space-y-1 rounded-lg border border-th-border bg-th-surface p-1.5"
           >
-            <div className="flex items-center gap-1">
+            <div class="flex items-center gap-1">
               <input
                 type="text"
-                value={newName}
-                onChange={(e) => setNewName(e.target.value)}
+                value={newName()}
+                onInput={(e) => setNewName(e.currentTarget.value)}
                 placeholder="デッキ名を入力"
-                autoFocus
-                className="min-w-0 flex-1 rounded border border-th-border bg-th-bg px-2 py-1 text-xs text-th-text outline-none focus:border-th-accent"
+                autofocus
+                class="min-w-0 flex-1 rounded border border-th-border bg-th-bg px-2 py-1 text-xs text-th-text outline-none focus:border-th-accent"
               />
               <button
                 type="submit"
-                disabled={isSaving}
+                disabled={isSaving()}
                 title="保存"
                 aria-label="デッキを保存"
-                className="rounded bg-th-accent p-1 text-th-on-accent hover:bg-th-accent-hover disabled:opacity-50"
+                class="rounded bg-th-accent p-1 text-th-on-accent hover:bg-th-accent-hover disabled:opacity-50"
               >
-                <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                <Check class="h-3.5 w-3.5" aria-hidden="true" />
               </button>
               <button
                 type="button"
@@ -179,153 +171,152 @@ export function SidebarDeckSection({
                 }}
                 title="キャンセル"
                 aria-label="デッキ保存をキャンセル"
-                className="rounded p-1 text-th-text-muted hover:bg-th-hover-tint"
+                class="rounded p-1 text-th-text-muted hover:bg-th-hover-tint"
               >
-                <X className="h-3.5 w-3.5" aria-hidden="true" />
+                <X class="h-3.5 w-3.5" aria-hidden="true" />
               </button>
             </div>
-            {saveError && (
-              <p className="px-1 text-2xs text-th-danger-text">
-                {saveError}
-              </p>
-            )}
+            <Show when={saveError()}>
+              <p class="px-1 text-2xs text-th-danger-text">{saveError()}</p>
+            </Show>
           </form>
-        )}
+        </Show>
 
-        {decks.length > 0 && (
-          <div className="min-h-0 flex-1 space-y-0.5 overflow-y-auto overscroll-contain">
-            {decks.map((deck) => {
-              const isIncluded = includedDeckIds.includes(deck.id)
-              const isExcluded = excludedDeckIds.includes(deck.id)
-              return (
-                <button
-                  key={deck.id}
-                  type="button"
-                  onClick={() => {
-                    if (consumeLongPressClick()) return
-                    onToggleDeck(deck.id)
-                  }}
-                  {...getTriggerProps(deck)}
-                  title="クリックで適用／解除、右クリック・長押しでメニュー"
-                  className={`flex w-full select-none items-center gap-2 rounded-lg px-3 py-1 text-left text-sm transition-colors ${
-                    isIncluded
-                      ? 'bg-th-accent-soft font-medium text-th-accent-text'
-                      : isExcluded
-                        ? 'bg-th-danger-soft font-medium text-th-danger-text line-through'
-                        : 'text-th-text-muted hover:bg-black/6 hover:text-th-text dark:hover:bg-white/8'
-                  }`}
-                >
-                  {isExcluded ? (
-                    <Ban className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  ) : (
-                    <Layers
-                      className="h-3.5 w-3.5 shrink-0"
-                      aria-hidden="true"
-                    />
-                  )}
-                  <span className="truncate">{deck.name}</span>
-                </button>
-              )
-            })}
+        <Show when={props.decks.length > 0}>
+          <div class="min-h-0 flex-1 space-y-0.5 overflow-y-auto overscroll-contain">
+            <For each={props.decks}>
+              {(deck) => {
+                const isIncluded = () => includedSet().has(deck.id)
+                const isExcluded = () => excludedSet().has(deck.id)
+                return (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (consumeLongPressClick()) return
+                      props.onToggleDeck(deck.id)
+                    }}
+                    {...getTriggerProps(deck)}
+                    title="クリックで適用／解除、右クリック・長押しでメニュー"
+                    class={`flex w-full select-none items-center gap-2 rounded-lg px-3 py-1 text-left text-sm transition-colors ${
+                      isIncluded()
+                        ? 'bg-th-accent-soft font-medium text-th-accent-text'
+                        : isExcluded()
+                          ? 'bg-th-danger-soft font-medium text-th-danger-text line-through'
+                          : 'text-th-text-muted hover:bg-black/6 hover:text-th-text dark:hover:bg-white/8'
+                    }`}
+                  >
+                    {isExcluded() ? (
+                      <Ban class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    ) : (
+                      <Layers class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    )}
+                    <span class="truncate">{deck.name}</span>
+                  </button>
+                )
+              }}
+            </For>
           </div>
-        )}
+        </Show>
       </div>
 
-      {contextMenu && (
-        <ContextMenu
-          x={contextMenu.x}
-          y={contextMenu.y}
-          menuRef={menuRef}
-          onClose={closeMenu}
-          ariaLabel={`${contextMenu.target.name}のデッキ操作`}
-        >
-          <MenuItem
-            onClick={() => {
-              onSelectDeck(contextMenu.target.id)
-              closeMenu()
-            }}
-            icon={
-              <Filter
-                className="h-3.5 w-3.5 text-th-accent"
-                aria-hidden="true"
-              />
-            }
+      <Show when={contextMenu()}>
+        {(menu) => (
+          <ContextMenu
+            x={menu().x}
+            y={menu().y}
+            setMenuRef={setMenuRef}
+            onClose={closeMenu}
+            ariaLabel={`${menu().target.name}のデッキ操作`}
           >
-            <span>絞り込む</span>
-          </MenuItem>
-          <MenuItem
-            variant="danger"
-            onClick={() => {
-              onExcludeDeck(contextMenu.target.id)
-              closeMenu()
-            }}
-            icon={<Ban className="h-3.5 w-3.5" aria-hidden="true" />}
-          >
-            <span>除外する</span>
-          </MenuItem>
-          {!isReadOnly && onMoveDeckOrder && (
-            <>
+            <MenuItem
+              onClick={() => {
+                props.onSelectDeck(menu().target.id)
+                closeMenu()
+              }}
+              icon={
+                <Filter class="h-3.5 w-3.5 text-th-accent" aria-hidden="true" />
+              }
+            >
+              <span>絞り込む</span>
+            </MenuItem>
+            <MenuItem
+              variant="danger"
+              onClick={() => {
+                props.onExcludeDeck(menu().target.id)
+                closeMenu()
+              }}
+              icon={<Ban class="h-3.5 w-3.5" aria-hidden="true" />}
+            >
+              <span>除外する</span>
+            </MenuItem>
+            <Show when={!props.isReadOnly && props.onMoveDeckOrder}>
               <MenuItem
-                disabled={decks[0]?.id === contextMenu.target.id}
+                disabled={props.decks[0]?.id === menu().target.id}
                 onClick={() => {
-                  void onMoveDeckOrder(contextMenu.target.id, 'up')
+                  void props.onMoveDeckOrder?.(menu().target.id, 'up')
                   closeMenu()
                 }}
-                icon={<ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />}
+                icon={<ArrowUp class="h-3.5 w-3.5" aria-hidden="true" />}
               >
                 <span>上へ移動</span>
               </MenuItem>
               <MenuItem
-                disabled={decks[decks.length - 1]?.id === contextMenu.target.id}
+                disabled={
+                  props.decks[props.decks.length - 1]?.id === menu().target.id
+                }
                 onClick={() => {
-                  void onMoveDeckOrder(contextMenu.target.id, 'down')
+                  void props.onMoveDeckOrder?.(menu().target.id, 'down')
                   closeMenu()
                 }}
-                icon={<ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />}
+                icon={<ArrowDown class="h-3.5 w-3.5" aria-hidden="true" />}
               >
                 <span>下へ移動</span>
               </MenuItem>
-            </>
-          )}
-          {!isReadOnly && onEditDeck && (
-            <MenuItem
-              onClick={() => {
-                onEditDeck(contextMenu.target)
-                closeMenu()
-              }}
-              icon={<Pencil className="h-3.5 w-3.5" aria-hidden="true" />}
-            >
-              <span>編集</span>
-            </MenuItem>
-          )}
-          {!isReadOnly && (
-            <MenuItem
-              variant="danger"
-              onClick={() => {
-                setPendingDeleteDeck(contextMenu.target)
-                closeMenu()
-              }}
-              icon={<Trash2 className="h-3.5 w-3.5" aria-hidden="true" />}
-            >
-              <span>削除</span>
-            </MenuItem>
-          )}
-        </ContextMenu>
-      )}
+            </Show>
+            <Show when={!props.isReadOnly && props.onEditDeck}>
+              <MenuItem
+                onClick={() => {
+                  props.onEditDeck?.(menu().target)
+                  closeMenu()
+                }}
+                icon={<Pencil class="h-3.5 w-3.5" aria-hidden="true" />}
+              >
+                <span>編集</span>
+              </MenuItem>
+            </Show>
+            <Show when={!props.isReadOnly}>
+              <MenuItem
+                variant="danger"
+                onClick={() => {
+                  setPendingDeleteDeck(menu().target)
+                  closeMenu()
+                }}
+                icon={<Trash2 class="h-3.5 w-3.5" aria-hidden="true" />}
+              >
+                <span>削除</span>
+              </MenuItem>
+            </Show>
+          </ContextMenu>
+        )}
+      </Show>
 
-      {pendingDeleteDeck && (
-        <ConfirmDialog
-          title={`デッキ「${pendingDeleteDeck.name}」を削除しますか？`}
-          description={
-            referencingDecks.length > 0
-              ? `このデッキは以下の他デッキから参照されているため、条件からも自動的に除去されます（${referencingDecks.map((d) => d.name).join(' / ')}）。`
-              : '保存済みの検索条件のみ削除されます（付箋本体は削除されません）。'
-          }
-          isSubmitting={isDeleting}
-          onConfirm={() => void handleConfirmDelete()}
-          onCancel={() => setPendingDeleteDeck(null)}
-        />
-      )}
-    </>
+      <Show when={pendingDeleteDeck()}>
+        {(target) => (
+          <ConfirmDialog
+            title={`デッキ「${target().name}」を削除しますか？`}
+            description={
+              referencingDecks().length > 0
+                ? `このデッキは以下の他デッキから参照されているため、条件からも自動的に除去されます（${referencingDecks()
+                    .map((d) => d.name)
+                    .join(' / ')}）。`
+                : '保存済みの検索条件のみ削除されます（付箋本体は削除されません）。'
+            }
+            isSubmitting={isDeleting()}
+            onConfirm={() => void handleConfirmDelete()}
+            onCancel={() => setPendingDeleteDeck(null)}
+          />
+        )}
+      </Show>
+    </Show>
   )
 }

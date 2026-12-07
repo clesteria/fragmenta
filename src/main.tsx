@@ -1,13 +1,16 @@
-import { StrictMode } from 'react'
-import { createRoot } from 'react-dom/client'
+import { render } from 'solid-js/web'
 import App from './App.tsx'
 import { ErrorBoundary } from './components/ErrorBoundary.tsx'
-import './index.css'
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
+const rootEl = document.getElementById('root')!
+// index.html の初期 App Shell スケルトンをクリアしてからマウントする
+rootEl.replaceChildren()
+
+render(
+  () => (
     <ErrorBoundary>
       <App />
     </ErrorBoundary>
-  </StrictMode>,
+  ),
+  rootEl,
 )

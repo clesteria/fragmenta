@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import type { JSX } from 'solid-js'
 
 type DialogSize = 'sm' | 'md' | 'lg' | 'wide'
 type DialogSurface = 'surface' | 'bg'
@@ -19,38 +19,32 @@ interface DialogShellProps {
   ariaLabel: string
   size?: DialogSize
   surface?: DialogSurface
-  /** 長尺コンテンツ向けに max-h-[90dvh] flex-col を適用するか */
   scrollable?: boolean
   padding?: boolean
-  className?: string
-  children: ReactNode
+  class?: string
+  children: JSX.Element
 }
 
 /**
  * モーダルダイアログ共通の外枠コンテナ（role="dialog" / 背景 / 角丸 / 影を統一）。
  */
-export function DialogShell({
-  ariaLabel,
-  size = 'md',
-  surface = 'surface',
-  scrollable = false,
-  padding = false,
-  className = '',
-  children,
-}: DialogShellProps) {
+export function DialogShell(props: DialogShellProps) {
+  const size = () => props.size ?? 'md'
+  const surface = () => props.surface ?? 'surface'
+
   return (
     <div
       role="dialog"
       aria-modal="true"
-      aria-label={ariaLabel}
+      aria-label={props.ariaLabel}
       onClick={(e) => e.stopPropagation()}
-      className={`w-full ${SIZE_CLASSES[size]} ${SURFACE_CLASSES[surface]} rounded-2xl border border-th-border shadow-2xl ${
-        scrollable
+      class={`w-full ${SIZE_CLASSES[size()]} ${SURFACE_CLASSES[surface()]} rounded-2xl border border-th-border shadow-2xl ${
+        props.scrollable
           ? 'flex max-h-[90dvh] flex-col overflow-hidden'
           : 'overflow-hidden'
-      } ${padding ? 'p-5' : ''} ${className}`.trim()}
+      } ${props.padding ? 'p-5' : ''} ${props.class ?? ''}`.trim()}
     >
-      {children}
+      {props.children}
     </div>
   )
 }

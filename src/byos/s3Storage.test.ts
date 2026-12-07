@@ -210,7 +210,10 @@ describe('S3StorageProvider', () => {
     const fetchMock = vi
       .fn<typeof fetch>()
       .mockResolvedValueOnce(
-        new Response(null, { status: 200, headers: { ETag: '"etag-json-new"' } }),
+        new Response(null, {
+          status: 200,
+          headers: { ETag: '"etag-json-new"' },
+        }),
       )
       .mockResolvedValueOnce(new Response('server error', { status: 500 }))
 

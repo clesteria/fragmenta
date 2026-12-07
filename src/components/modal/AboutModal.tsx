@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { ExternalLink, X } from 'lucide-react'
+import { Show } from 'solid-js'
+import { ExternalLink, X } from 'lucide-solid'
 import { buildCommitUrl } from '../../domain'
 import { useModalEscape } from '../../hooks'
 import { IconButton } from '../ui/IconButton'
@@ -13,105 +13,100 @@ interface AboutModalProps {
 }
 
 /**
- * 「このアプリについて」モーダル（アプリ情報・ビルド情報・免責／サードパーティライセンス導線）。
+ * 「このアプリについて」モーダル。
  */
-export function AboutModal({ onOpenDisclaimer, onClose }: AboutModalProps) {
+export function AboutModal(props: AboutModalProps) {
 
-  useModalEscape({ onEscape: onClose })
+  useModalEscape({ onEscape: () => props.onClose() })
 
   const repoUrl = __APP_REPO_URL__ || DEFAULT_REPO_URL
   const commitUrl = buildCommitUrl(__APP_REPO_URL__, __APP_COMMIT_HASH__)
 
 
   return (
-    <ModalOverlay onClose={onClose}>
+    <ModalOverlay onClose={() => props.onClose()}>
       <div
         role="dialog"
         aria-modal="true"
         aria-label="このアプリについて"
-        className="flex max-h-[90dvh] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-th-border bg-th-surface shadow-2xl"
+        class="flex max-h-[90dvh] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-th-border bg-th-surface shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* ヘッダー */}
-        <div className="flex items-center justify-between border-b border-th-border px-5 py-3.5">
-          <h2 className="text-sm font-bold text-th-text">
-            このアプリについて
-          </h2>
+        <div class="flex items-center justify-between border-b border-th-border px-5 py-3.5">
+          <h2 class="text-sm font-bold text-th-text">このアプリについて</h2>
           <IconButton
-            onClick={onClose}
+            onClick={() => props.onClose()}
             label="閉じる"
-            icon={<X className="h-4.5 w-4.5" aria-hidden="true" />}
+            icon={<X class="h-4.5 w-4.5" aria-hidden="true" />}
           />
         </div>
 
-        <div className="flex flex-col items-center overflow-y-auto px-6 pt-8 pb-7 text-center text-xs">
-          {/* ロゴ・アプリ名・権利者 */}
-          <div className="flex flex-col items-center">
+        <div class="flex flex-col items-center overflow-y-auto px-6 pt-8 pb-7 text-center text-xs">
+          <div class="flex flex-col items-center">
             <img
               src="./favicon.svg"
               alt="fragmenta ロゴ"
-              className="h-18 w-18 shrink-0 rounded-2xl"
+              class="h-18 w-18 shrink-0 rounded-2xl"
             />
-            <div className="mt-3 mb-2 text-2xl font-bold tracking-tight text-th-text">
+            <div class="mt-3 mb-2 text-2xl font-bold tracking-tight text-th-text">
               fragmenta
             </div>
-            <div className="text-2xs text-th-text-muted">
+            <div class="text-2xs text-th-text-muted">
               Copyright (c) 2026 clesteria
             </div>
           </div>
 
-          {/* 配布リポジトリ・ビルド情報グループ */}
-          <div className="mt-6 w-full space-y-1.5 text-2xs">
+          <div class="mt-6 w-full space-y-1.5 text-2xs">
             <div>
               <a
                 href={repoUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center justify-center gap-1 break-all text-th-text transition-colors hover:text-th-accent-text hover:underline"
+                class="inline-flex items-center justify-center gap-1 break-all text-th-text transition-colors hover:text-th-accent-text hover:underline"
               >
                 <span>{repoUrl}</span>
-                <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
+                <ExternalLink class="h-3 w-3 shrink-0" aria-hidden="true" />
               </a>
             </div>
 
             <div>
-              {commitUrl ? (
-                <a
-                  href={commitUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  title={__APP_COMMIT_HASH__}
-                  className="inline-flex max-w-full items-center justify-center gap-1 font-mono text-th-text transition-colors hover:text-th-accent-text hover:underline"
-                >
-                  <span className="truncate">Build: {__APP_COMMIT_HASH__}</span>
-                  <ExternalLink
-                    className="h-3 w-3 shrink-0"
-                    aria-hidden="true"
-                  />
-                </a>
-              ) : (
-                <div
-                  title={__APP_COMMIT_HASH__}
-                  className="truncate font-mono text-th-text"
-                >
-                  Build: {__APP_COMMIT_HASH__}
-                </div>
-              )}
+              <Show
+                when={commitUrl}
+                fallback={
+                  <div
+                    title={__APP_COMMIT_HASH__}
+                    class="truncate font-mono text-th-text"
+                  >
+                    Build: {__APP_COMMIT_HASH__}
+                  </div>
+                }
+              >
+                {(url) => (
+                  <a
+                    href={url()}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title={__APP_COMMIT_HASH__}
+                    class="inline-flex max-w-full items-center justify-center gap-1 font-mono text-th-text transition-colors hover:text-th-accent-text hover:underline"
+                  >
+                    <span class="truncate">Build: {__APP_COMMIT_HASH__}</span>
+                    <ExternalLink class="h-3 w-3 shrink-0" aria-hidden="true" />
+                  </a>
+                )}
+              </Show>
             </div>
           </div>
 
-          {/* ライセンス */}
-          <div className="mt-6 pb-1 text-2xs text-th-text-muted">
+          <div class="mt-6 pb-1 text-2xs text-th-text-muted">
             GNU Affero General Public License v3.0 (AGPL-3.0)
           </div>
         </div>
 
-        {/* 右下フッターリンク */}
-        <div className="flex items-center justify-end gap-4 whitespace-nowrap border-t border-th-border px-5 py-3 text-2xs">
+        <div class="flex items-center justify-end gap-4 whitespace-nowrap border-t border-th-border px-5 py-3 text-2xs">
           <button
             type="button"
-            onClick={onOpenDisclaimer}
-            className="text-th-text-muted transition-colors hover:text-th-text hover:underline"
+            onClick={() => props.onOpenDisclaimer()}
+            class="text-th-text-muted transition-colors hover:text-th-text hover:underline"
           >
             免責
           </button>
@@ -119,10 +114,10 @@ export function AboutModal({ onOpenDisclaimer, onClose }: AboutModalProps) {
             href="./THIRD-PARTY-LICENSES.txt"
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 text-th-text-muted transition-colors hover:text-th-text hover:underline"
+            class="inline-flex items-center gap-1 text-th-text-muted transition-colors hover:text-th-text hover:underline"
           >
             <span>サードパーティライセンス</span>
-            <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
+            <ExternalLink class="h-3 w-3 shrink-0" aria-hidden="true" />
           </a>
         </div>
       </div>

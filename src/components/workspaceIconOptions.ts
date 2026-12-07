@@ -11,14 +11,17 @@ import {
   Music,
   Sparkles,
   StickyNote,
-  type LucideIcon,
-} from 'lucide-react'
+  type LucideProps,
+} from 'lucide-solid'
+import type { Component } from 'solid-js'
 import type { WorkspaceIconKey } from '../types'
+
+export type LucideIconComponent = Component<LucideProps>
 
 export interface WorkspaceIconOption {
   id: WorkspaceIconKey
   label: string
-  Icon: LucideIcon
+  Icon: LucideIconComponent
 }
 
 export const WORKSPACE_ICONS: WorkspaceIconOption[] = [
@@ -36,11 +39,11 @@ export const WORKSPACE_ICONS: WorkspaceIconOption[] = [
   { id: 'home', label: '生活・個人', Icon: Home },
 ]
 
-const ICON_MAP = new Map<string, LucideIcon>(
+const ICON_MAP = new Map<string, LucideIconComponent>(
   WORKSPACE_ICONS.map((item) => [item.id, item.Icon]),
 )
 
-export function getWorkspaceIconComponent(icon?: string): LucideIcon {
+export function getWorkspaceIconComponent(icon?: string): LucideIconComponent {
   if (!icon) return StickyNote
   return ICON_MAP.get(icon) ?? StickyNote
 }

@@ -1,4 +1,3 @@
-import { memo } from 'react'
 import type { Note, NoteChain } from '../../types'
 import { NoteCard } from './NoteCard'
 
@@ -16,37 +15,26 @@ interface NoteChainUnitProps {
   noteDateFormat?: string
 }
 
-export const NoteChainUnit = memo(function NoteChainUnit({
-  chain,
-  onNoteClick,
-  onTagClick,
-  loadImageBlob,
-  onImageClick,
-  isReadOnly = false,
-  isSelected = false,
-  isFocused = false,
-  linkedNoteIds,
-  showNoteDate,
-  noteDateFormat,
-}: NoteChainUnitProps) {
-  const head = chain[0]
-  const linkedCount = Math.max(0, chain.length - 1)
-  const isLinked = linkedCount === 0 && (linkedNoteIds?.has(head.id) ?? false)
+export function NoteChainUnit(props: NoteChainUnitProps) {
+  const head = () => props.chain[0]
+  const linkedCount = () => Math.max(0, props.chain.length - 1)
+  const isLinked = () =>
+    linkedCount() === 0 && (props.linkedNoteIds?.has(head().id) ?? false)
 
   return (
     <NoteCard
-      note={head}
-      onClick={onNoteClick}
-      onTagClick={onTagClick}
-      loadImageBlob={loadImageBlob}
-      onImageClick={onImageClick}
-      isReadOnly={isReadOnly}
-      isSelected={isSelected}
-      isFocused={isFocused}
-      linkedCount={linkedCount}
-      isLinked={isLinked}
-      showNoteDate={showNoteDate}
-      noteDateFormat={noteDateFormat}
+      note={head()}
+      onClick={props.onNoteClick}
+      onTagClick={props.onTagClick}
+      loadImageBlob={props.loadImageBlob}
+      onImageClick={props.onImageClick}
+      isReadOnly={props.isReadOnly}
+      isSelected={props.isSelected}
+      isFocused={props.isFocused}
+      linkedCount={linkedCount()}
+      isLinked={isLinked()}
+      showNoteDate={props.showNoteDate}
+      noteDateFormat={props.noteDateFormat}
     />
   )
-})
+}

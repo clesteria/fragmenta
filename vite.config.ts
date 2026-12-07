@@ -1,7 +1,7 @@
 import { execSync } from 'node:child_process'
 import { loadEnv, type Plugin } from 'vite'
 import { defineConfig } from 'vitest/config'
-import react from '@vitejs/plugin-react'
+import solid from 'vite-plugin-solid'
 import tailwindcss from '@tailwindcss/vite'
 import { normalizeRepositoryUrl } from './src/domain/buildInfo'
 import {
@@ -156,7 +156,7 @@ export default defineConfig(({ mode }) => {
       __APP_REPO_URL__: JSON.stringify(getRepositoryUrl()),
     },
     plugins: [
-      react(),
+      solid(),
       tailwindcss(),
       cspMetaPlugin(),
       headMetaPlugin(appTitle, faviconHref),
@@ -168,10 +168,10 @@ export default defineConfig(({ mode }) => {
         output: {
           manualChunks(id) {
             if (!id.includes('node_modules')) return
-            if (id.includes('/react/') || id.includes('/react-dom/')) {
-              return 'vendor-react'
+            if (id.includes('/solid-js/')) {
+              return 'vendor-solid'
             }
-            if (id.includes('/lucide-react/')) {
+            if (id.includes('/lucide-solid/')) {
               return 'vendor-icons'
             }
           },

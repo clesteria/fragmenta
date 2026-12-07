@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { createSignal, onCleanup, type Accessor } from 'solid-js'
 import {
   hasExceededMoveThreshold,
   LONG_PRESS_DURATION_MS,
@@ -14,117 +14,116 @@ export interface ContextMenuState<T> {
 
 export interface UseContextMenuOptions {
   /** true を返した場合、独自メニューを開かずブラウザ標準コンテキストメニューを優先する。 */
-  shouldIgnoreContextMenu?: (e: React.MouseEvent) => boolean
+  shouldIgnoreContextMenu?: (e: MouseEvent) => boolean
 }
 
 export interface ContextMenuTriggerProps {
-  onPointerDown: (e: React.PointerEvent) => void
-  onPointerMove: (e: React.PointerEvent) => void
+  onPointerDown: (e: PointerEvent) => void
+  onPointerMove: (e: PointerEvent) => void
   onPointerUp: () => void
   onPointerCancel: () => void
-  onContextMenu: (e: React.MouseEvent) => void
+  onContextMenu: (e: MouseEvent) => void
 }
 
 /**
- * 右クリック・長押しによるコンテキストメニューの開閉状態とポインタイベントハンドラを共通化するフック。
+ * 右クリック・長押しによるコンテキストメニューの開閉状態とポインタイベントハンドラを共通化する。
  */
 export function useContextMenu<T>(options?: UseContextMenuOptions) {
-  const [menuState, setMenuState] = useState<ContextMenuState<T> | null>(null)
-  const menuRef = useRef<HTMLDivElement>(null)
-  const longPressTimerRef = useRef<number | null>(null)
-  const longPressOriginRef = useRef<Point | null>(null)
-  const didLongPressRef = useRef(false)
-
-  const shouldIgnoreRef = useRef(options?.shouldIgnoreContextMenu)
-  shouldIgnoreRef.current = options?.shouldIgnoreContextMenu
-
-  const clearLongPress = useCallback(() => {
-    if (longPressTimerRef.current !== null) {
-      window.clearTimeout(longPressTimerRef.current)
-      longPressTimerRef.current = null
-    }
-    longPressOriginRef.current = null
-  }, [])
-
-  useEffect(() => clearLongPress, [clearLongPress])
-
-  const closeMenu = useCallback(() => {
-    setMenuState(null)
-  }, [])
-
-  const openMenuAt = useCallback(
-    (target: T, x: number, y: number) => {
-      clearLongPress()
-      setMenuState({ target, x, y })
-    },
-    [clearLongPress],
+  const [menuState, setMenuState] = createSignal<ContextMenuState<T> | null>(
+    null,
   )
+  let menuEl: HTMLDivElement | undefined
+  let longPressTimer: number | null = null
+  let longPressOrigin: Point | null = null
+  let didLongPress = false
+
+  const setMenuRef = (el: HTMLDivElement | undefined) => {
+    menuEl = el
+  }
+
+  const clearLongPress = () => {
+    if (longPressTimer !== null) {
+      window.clearTimeout(longPressTimer)
+      longPressTimer = null
+    }
+    longPressOrigin = null
+  }
+
+  onCleanup(clearLongPress)
+
+  const closeMenu = () => {
+    setMenuState(null)
+  }
+
+  const openMenuAt = (target: T, x: number, y: number) => {
+    clearLongPress()
+    setMenuState({ target, x, y })
+  }
 
   useDismissableLayer({
-    isOpen: menuState !== null,
+    isOpen: () => menuState() !== null,
     onDismiss: closeMenu,
-    containerRef: menuRef,
+    containerRef: () => menuEl,
     closeOnOutsideClick: false,
   })
 
-  const consumeLongPressClick = useCallback(() => {
-    if (!didLongPressRef.current) return false
-    didLongPressRef.current = false
+  const consumeLongPressClick = () => {
+    if (!didLongPress) return false
+    didLongPress = false
     return true
-  }, [])
+  }
 
-  const getTriggerProps = useCallback(
-    (
-      target: T,
-      triggerOptions?: { disabled?: boolean; disableLongPress?: boolean },
-    ): ContextMenuTriggerProps => {
-      const disabled = triggerOptions?.disabled ?? false
-      const disableLongPress = triggerOptions?.disableLongPress ?? false
-      return {
-        onPointerDown: (e: React.PointerEvent) => {
-          if (disabled || disableLongPress || e.button !== 0) return
+  const getTriggerProps = (
+    target: T,
+    triggerOptions?: { disabled?: boolean; disableLongPress?: boolean },
+  ): ContextMenuTriggerProps => {
+    const disabled = triggerOptions?.disabled ?? false
+    const disableLongPress = triggerOptions?.disableLongPress ?? false
+    return {
+      onPointerDown: (e: PointerEvent) => {
+        if (disabled || disableLongPress || e.button !== 0) return
+        clearLongPress()
+        didLongPress = false
+        const x = e.clientX
+        const y = e.clientY
+        longPressOrigin = { x, y }
+        longPressTimer = window.setTimeout(() => {
+          didLongPress = true
+          longPressTimer = null
+          longPressOrigin = null
+          window.getSelection()?.removeAllRanges()
+          setMenuState({ target, x, y })
+        }, LONG_PRESS_DURATION_MS)
+      },
+      onPointerMove: (e: PointerEvent) => {
+        if (!longPressOrigin) return
+        if (
+          hasExceededMoveThreshold(longPressOrigin, {
+            x: e.clientX,
+            y: e.clientY,
+          })
+        ) {
           clearLongPress()
-          didLongPressRef.current = false
-          const x = e.clientX
-          const y = e.clientY
-          longPressOriginRef.current = { x, y }
-          longPressTimerRef.current = window.setTimeout(() => {
-            didLongPressRef.current = true
-            longPressTimerRef.current = null
-            longPressOriginRef.current = null
-            window.getSelection()?.removeAllRanges()
-            setMenuState({ target, x, y })
-          }, LONG_PRESS_DURATION_MS)
-        },
-        onPointerMove: (e: React.PointerEvent) => {
-          const origin = longPressOriginRef.current
-          if (!origin) return
-          if (
-            hasExceededMoveThreshold(origin, { x: e.clientX, y: e.clientY })
-          ) {
-            clearLongPress()
-          }
-        },
-        onPointerUp: clearLongPress,
-        onPointerCancel: clearLongPress,
-        onContextMenu: (e: React.MouseEvent) => {
-          if (shouldIgnoreRef.current?.(e)) {
-            clearLongPress()
-            return
-          }
-          e.preventDefault()
+        }
+      },
+      onPointerUp: clearLongPress,
+      onPointerCancel: clearLongPress,
+      onContextMenu: (e: MouseEvent) => {
+        if (options?.shouldIgnoreContextMenu?.(e)) {
           clearLongPress()
-          if (disabled) return
-          setMenuState({ target, x: e.clientX, y: e.clientY })
-        },
-      }
-    },
-    [clearLongPress],
-  )
+          return
+        }
+        e.preventDefault()
+        clearLongPress()
+        if (disabled) return
+        setMenuState({ target, x: e.clientX, y: e.clientY })
+      },
+    }
+  }
 
   return {
-    menuState,
-    menuRef,
+    menuState: menuState as Accessor<ContextMenuState<T> | null>,
+    setMenuRef,
     openMenuAt,
     closeMenu,
     consumeLongPressClick,

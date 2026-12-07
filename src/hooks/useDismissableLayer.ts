@@ -1,4 +1,4 @@
-import { useEffect, useRef, type RefObject } from 'react'
+import { createEffect, onCleanup, type Accessor } from 'solid-js'
 
 let activeDismissableLayerCount = 0
 
@@ -28,40 +28,33 @@ export function handleDismissableEscapeKeyDown(
 }
 
 export interface UseDismissableLayerOptions {
-  isOpen: boolean
+  isOpen: Accessor<boolean> | boolean
   onDismiss: () => void
-  containerRef: RefObject<HTMLElement | null>
+  containerRef: () => HTMLElement | null | undefined
   /** false の場合、外側クリック（mousedown）による自動閉じを無効化し Escape キーのみ処理する。 */
   closeOnOutsideClick?: boolean
 }
 
 /**
- * ドロップダウンメニューやコンテキストメニューの外クリックおよび Escape キーでの閉じ制御を統一するフック。
- * Escape キーは window の capture フェーズで捕捉し、閉じた際に他レイヤーへ伝播しないよう消費する。
+ * ドロップダウンメニューやコンテキストメニューの外クリックおよび Escape キーでの閉じ制御を統一する。
  */
-export function useDismissableLayer({
-  isOpen,
-  onDismiss,
-  containerRef,
-  closeOnOutsideClick = true,
-}: UseDismissableLayerOptions): void {
-  const onDismissRef = useRef(onDismiss)
-  onDismissRef.current = onDismiss
+export function useDismissableLayer(options: UseDismissableLayerOptions): void {
+  const closeOnOutsideClick = options.closeOnOutsideClick ?? true
 
-  useEffect(() => {
-    if (!isOpen) return
+  createEffect(() => {
+    const open =
+      typeof options.isOpen === 'function' ? options.isOpen() : options.isOpen
+    if (!open) return
 
     const handleMouseDown = (e: MouseEvent) => {
-      if (
-        containerRef.current &&
-        !containerRef.current.contains(e.target as Node)
-      ) {
-        onDismissRef.current()
+      const el = options.containerRef()
+      if (el && !el.contains(e.target as Node)) {
+        options.onDismiss()
       }
     }
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      handleDismissableEscapeKeyDown(e, onDismissRef.current)
+      handleDismissableEscapeKeyDown(e, options.onDismiss)
     }
 
     if (closeOnOutsideClick) {
@@ -69,12 +62,13 @@ export function useDismissableLayer({
     }
     window.addEventListener('keydown', handleKeyDown, true)
     activeDismissableLayerCount += 1
-    return () => {
+
+    onCleanup(() => {
       activeDismissableLayerCount = Math.max(0, activeDismissableLayerCount - 1)
       if (closeOnOutsideClick) {
         document.removeEventListener('mousedown', handleMouseDown)
       }
       window.removeEventListener('keydown', handleKeyDown, true)
-    }
-  }, [isOpen, containerRef, closeOnOutsideClick])
+    })
+  })
 }

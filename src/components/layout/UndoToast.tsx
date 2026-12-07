@@ -1,4 +1,4 @@
-import { RotateCcw, X } from 'lucide-react'
+import { RotateCcw, X } from 'lucide-solid'
 
 interface UndoToastProps {
   label: string
@@ -10,39 +10,34 @@ interface UndoToastProps {
 /**
  * 削除操作直後に画面下部へ表示する「元に戻す」トースト通知。
  */
-export function UndoToast({
-  label,
-  isExiting = false,
-  onUndo,
-  onDismiss,
-}: UndoToastProps) {
+export function UndoToast(props: UndoToastProps) {
   return (
     <div
       role="status"
       aria-live="polite"
-      className={`fixed bottom-5 left-1/2 z-40 flex w-max max-w-[calc(100vw-1.5rem)] -translate-x-1/2 items-center gap-3 rounded-xl border border-th-border bg-th-dock-bg px-3.5 py-2 text-xs text-th-dock-text shadow-2xl backdrop-blur-md md:gap-3.5 md:px-4.5 md:py-2.5 md:text-sm ${
-        isExiting
+      class={`fixed bottom-5 left-1/2 z-40 flex w-max max-w-[calc(100vw-1.5rem)] -translate-x-1/2 items-center gap-3 rounded-xl border border-th-border bg-th-dock-bg px-3.5 py-2 text-xs text-th-dock-text shadow-2xl backdrop-blur-md md:gap-3.5 md:px-4.5 md:py-2.5 md:text-sm ${
+        props.isExiting
           ? 'animate-floating-exit pointer-events-none'
           : 'animate-floating-enter'
       }`}
     >
-      <span className="truncate font-medium">{label}</span>
+      <span class="truncate font-medium">{props.label}</span>
       <button
         type="button"
-        onClick={onUndo}
-        className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-th-accent px-2.5 py-1 font-semibold text-th-on-accent transition-[background-color,transform] duration-150 hover:bg-th-accent-hover active:scale-95 md:gap-1.5 md:px-3 md:py-1.5 md:text-13"
+        onClick={() => props.onUndo()}
+        class="inline-flex shrink-0 items-center gap-1 rounded-lg bg-th-accent px-2.5 py-1 font-semibold text-th-on-accent transition-[background-color,transform] duration-150 hover:bg-th-accent-hover active:scale-95 md:gap-1.5 md:px-3 md:py-1.5 md:text-13"
       >
-        <RotateCcw className="h-3 w-3 md:h-3.5 md:w-3.5" aria-hidden="true" />
+        <RotateCcw class="h-3 w-3 md:h-3.5 md:w-3.5" aria-hidden="true" />
         <span>元に戻す</span>
       </button>
       <button
         type="button"
-        onClick={onDismiss}
+        onClick={() => props.onDismiss()}
         title="閉じる"
         aria-label="通知を閉じる"
-        className="shrink-0 rounded p-0.5 text-th-dock-muted transition-[background-color,color,transform] duration-150 hover:bg-th-surface/10 hover:text-th-dock-text active:scale-95 md:p-1"
+        class="shrink-0 rounded p-0.5 text-th-dock-muted transition-[background-color,color,transform] duration-150 hover:bg-th-surface/10 hover:text-th-dock-text active:scale-95 md:p-1"
       >
-        <X className="h-3.5 w-3.5 md:h-4 md:w-4" aria-hidden="true" />
+        <X class="h-3.5 w-3.5 md:h-4 md:w-4" aria-hidden="true" />
       </button>
     </div>
   )

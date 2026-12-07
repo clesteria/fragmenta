@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { createEffect, createSignal, For, onCleanup, Show } from 'solid-js'
 import {
   Ban,
   BrushCleaning,
@@ -6,7 +6,7 @@ import {
   Image as ImageIcon,
   ImageOff,
   Layers,
-} from 'lucide-react'
+} from 'lucide-solid'
 import type { MediaFilter } from '../../domain'
 import type { Deck, NoteColor, Tag } from '../../types'
 import { NOTE_COLORS } from '../noteColors'
@@ -44,64 +44,46 @@ const CHIP_SLIDE_TRANSITION =
 
 /**
  * 適用中の絞り込み条件（含む・除外の双方）を横スクロール可能な荷札／ピル型チップ列で表示するバー。
- * 絞り込み条件が存在しない場合は非表示になる。
  */
-export function FilterBreadcrumbBar({
-  selectedDecks,
-  excludedDecks,
-  selectedTags,
-  excludedTags,
-  untaggedOnly,
-  excludeUntagged,
-  mediaFilter,
-  excludedMediaFilter,
-  selectedColors,
-  excludedColors,
-  onRemoveDeck,
-  onRemoveExcludedDeck,
-  onRemoveTag,
-  onRemoveExcludedTag,
-  onClearUntagged,
-  onClearExcludeUntagged,
-  onClearMediaFilter,
-  onClearExcludedMediaFilter,
-  onRemoveColorFilter,
-  onRemoveExcludedColorFilter,
-  onClearAll,
-}: FilterBreadcrumbBarProps) {
-  const hasFilters =
-    selectedDecks.length > 0 ||
-    excludedDecks.length > 0 ||
-    untaggedOnly ||
-    excludeUntagged ||
-    mediaFilter !== null ||
-    excludedMediaFilter !== null ||
-    selectedColors.length > 0 ||
-    excludedColors.length > 0 ||
-    selectedTags.length > 0 ||
-    excludedTags.length > 0
+export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
+  const hasFilters = () =>
+    props.selectedDecks.length > 0 ||
+    props.excludedDecks.length > 0 ||
+    props.untaggedOnly ||
+    props.excludeUntagged ||
+    props.mediaFilter !== null ||
+    props.excludedMediaFilter !== null ||
+    props.selectedColors.length > 0 ||
+    props.excludedColors.length > 0 ||
+    props.selectedTags.length > 0 ||
+    props.excludedTags.length > 0
 
-  const scrollContainerRef = useRef<HTMLDivElement>(null)
-  const chipRefs = useRef<Map<string, HTMLButtonElement>>(new Map())
-  const prevChipRectsRef = useRef<Map<string, DOMRect>>(new Map())
-  const wasHasFiltersRef = useRef(false)
-  const cleanupTimerRef = useRef<number | null>(null)
-  const [canScrollLeft, setCanScrollLeft] = useState(false)
-  const [canScrollRight, setCanScrollRight] = useState(false)
+  let scrollContainerEl: HTMLDivElement | undefined
+  const chipEls = new Map<string, HTMLButtonElement>()
+  let prevChipRects = new Map<string, DOMRect>()
+  let wasHasFilters = false
+  let cleanupTimer: number | null = null
+  const [canScrollLeft, setCanScrollLeft] = createSignal(false)
+  const [canScrollRight, setCanScrollRight] = createSignal(false)
 
-  const setChipRef = useCallback(
-    (key: string) => (el: HTMLButtonElement | null) => {
-      if (el) {
-        chipRefs.current.set(key, el)
-      } else {
-        chipRefs.current.delete(key)
+  onCleanup(() => {
+    if (cleanupTimer !== null) {
+      window.clearTimeout(cleanupTimer)
+      cleanupTimer = null
+    }
+  })
+
+  const registerChipEl = (key: string, el: HTMLButtonElement) => {
+    chipEls.set(key, el)
+    onCleanup(() => {
+      if (chipEls.get(key) === el) {
+        chipEls.delete(key)
       }
-    },
-    [],
-  )
+    })
+  }
 
-  const updateScrollMasks = useCallback(() => {
-    const el = scrollContainerRef.current
+  const updateScrollMasks = () => {
+    const el = scrollContainerEl
     if (!el) {
       setCanScrollLeft(false)
       setCanScrollRight(false)
@@ -109,16 +91,27 @@ export function FilterBreadcrumbBar({
     }
     setCanScrollLeft(el.scrollLeft > 2)
     setCanScrollRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 2)
-  }, [])
+  }
 
-  // スクロール端のフェードマスク表示状態をリサイズや条件変更に追従させる
-  useEffect(() => {
-    if (!hasFilters) {
+  createEffect(() => {
+    const active = hasFilters()
+    void props.selectedDecks
+    void props.excludedDecks
+    void props.untaggedOnly
+    void props.excludeUntagged
+    void props.mediaFilter
+    void props.excludedMediaFilter
+    void props.selectedColors
+    void props.excludedColors
+    void props.selectedTags
+    void props.excludedTags
+
+    if (!active) {
       setCanScrollLeft(false)
       setCanScrollRight(false)
       return
     }
-    const el = scrollContainerRef.current
+    const el = scrollContainerEl
     if (!el) return
 
     updateScrollMasks()
@@ -128,42 +121,40 @@ export function FilterBreadcrumbBar({
       updateScrollMasks()
     })
     observer.observe(el)
-    return () => observer.disconnect()
-  }, [
-    hasFilters,
-    updateScrollMasks,
-    selectedDecks,
-    excludedDecks,
-    untaggedOnly,
-    excludeUntagged,
-    mediaFilter,
-    excludedMediaFilter,
-    selectedColors,
-    excludedColors,
-    selectedTags,
-    excludedTags,
-  ])
+    onCleanup(() => observer.disconnect())
+  })
 
-  // チップ増減時の横スライドアニメーション（0<->1件のバー出現・消滅時は行わない）
-  useLayoutEffect(() => {
-    if (!hasFilters) {
-      prevChipRectsRef.current.clear()
-      wasHasFiltersRef.current = false
+  createEffect(() => {
+    const active = hasFilters()
+    void props.selectedDecks
+    void props.excludedDecks
+    void props.untaggedOnly
+    void props.excludeUntagged
+    void props.mediaFilter
+    void props.excludedMediaFilter
+    void props.selectedColors
+    void props.excludedColors
+    void props.selectedTags
+    void props.excludedTags
+
+    if (!active) {
+      prevChipRects.clear()
+      wasHasFilters = false
       return
     }
 
     const nextRects = new Map<string, DOMRect>()
-    for (const [key, el] of chipRefs.current.entries()) {
+    for (const [key, el] of chipEls.entries()) {
       nextRects.set(key, el.getBoundingClientRect())
     }
 
-    if (wasHasFiltersRef.current) {
+    if (wasHasFilters) {
       const animatingElements: HTMLButtonElement[] = []
 
-      for (const [key, el] of chipRefs.current.entries()) {
+      for (const [key, el] of chipEls.entries()) {
         const nextRect = nextRects.get(key)
         if (!nextRect) continue
-        const prevRect = prevChipRectsRef.current.get(key)
+        const prevRect = prevChipRects.get(key)
 
         if (prevRect) {
           const dx = prevRect.left - nextRect.left
@@ -173,7 +164,6 @@ export function FilterBreadcrumbBar({
             animatingElements.push(el)
           }
         } else {
-          // 新規追加チップは軽いフェード＋スライドイン
           el.style.transition = 'none'
           el.style.opacity = '0'
           el.style.transform = 'translateX(8px)'
@@ -182,10 +172,9 @@ export function FilterBreadcrumbBar({
       }
 
       if (animatingElements.length > 0) {
-        if (cleanupTimerRef.current !== null) {
-          window.clearTimeout(cleanupTimerRef.current)
+        if (cleanupTimer !== null) {
+          window.clearTimeout(cleanupTimer)
         }
-        // レイアウトを確定させてから目標位置へ遷移させる
         void document.body.offsetHeight
         window.requestAnimationFrame(() => {
           for (const el of animatingElements) {
@@ -193,265 +182,242 @@ export function FilterBreadcrumbBar({
             el.style.transform = ''
             el.style.opacity = ''
           }
-          cleanupTimerRef.current = window.setTimeout(() => {
+          cleanupTimer = window.setTimeout(() => {
             for (const el of animatingElements) {
               el.style.transition = ''
             }
-            cleanupTimerRef.current = null
+            cleanupTimer = null
           }, 200)
         })
       }
     }
 
-    prevChipRectsRef.current = nextRects
-    wasHasFiltersRef.current = true
-  }, [
-    hasFilters,
-    selectedDecks,
-    excludedDecks,
-    untaggedOnly,
-    excludeUntagged,
-    mediaFilter,
-    excludedMediaFilter,
-    selectedColors,
-    excludedColors,
-    selectedTags,
-    excludedTags,
-  ])
-
-  if (!hasFilters) {
-    return null
-  }
+    prevChipRects = nextRects
+    wasHasFilters = true
+  })
 
   return (
-    <nav
-      aria-label="適用中の絞り込み条件"
-      className="flex items-center gap-2 bg-th-header-bg px-3 py-1.5 md:px-6"
-    >
-      <button
-        type="button"
-        onClick={onClearAll}
-        title="絞り込みをすべて解除"
-        aria-label="絞り込みをすべて解除"
-        className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-th-border bg-th-surface text-th-text-muted transition-[background-color,color,transform] duration-150 hover:bg-th-sidebar hover:text-th-text active:scale-95"
+    <Show when={hasFilters()}>
+      <nav
+        aria-label="適用中の絞り込み条件"
+        class="flex items-center gap-2 bg-th-header-bg px-3 py-1.5 md:px-6"
       >
-        <BrushCleaning className="h-3.5 w-3.5" aria-hidden="true" />
-      </button>
-
-      <div className="relative min-w-0 flex-1 overflow-hidden">
-        <div
-          ref={scrollContainerRef}
-          onScroll={updateScrollMasks}
-          className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pr-2"
+        <button
+          type="button"
+          onClick={() => props.onClearAll()}
+          title="絞り込みをすべて解除"
+          aria-label="絞り込みをすべて解除"
+          class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-th-border bg-th-surface text-th-text-muted transition-[background-color,color,transform] duration-150 hover:bg-th-sidebar hover:text-th-text active:scale-95"
         >
-          {selectedDecks.map((deck) => {
-            const key = `deck-${deck.id}`
-            return (
-              <button
-                key={key}
-                ref={setChipRef(key)}
-                type="button"
-                onClick={() => onRemoveDeck(deck.id)}
-                title={`クリックでデッキ「${deck.name}」を解除`}
-                aria-label={`デッキ「${deck.name}」を解除`}
-                className={`${CHIP_BASE_CLASS} gap-1 border-th-accent/25 bg-th-accent-soft text-th-accent-text`}
-              >
-                <Layers className="h-3 w-3 shrink-0" aria-hidden="true" />
-                <span>{deck.name}</span>
-              </button>
-            )
-          })}
+          <BrushCleaning class="h-3.5 w-3.5" aria-hidden="true" />
+        </button>
 
-          {excludedDecks.map((deck) => {
-            const key = `ex-deck-${deck.id}`
-            return (
-              <button
-                key={key}
-                ref={setChipRef(key)}
-                type="button"
-                onClick={() => onRemoveExcludedDeck(deck.id)}
-                title={`クリックで除外デッキ「${deck.name}」を解除`}
-                aria-label={`除外デッキ「${deck.name}」を解除`}
-                className={`${CHIP_BASE_CLASS} gap-1 border-th-danger-border bg-th-danger-soft text-th-danger-text`}
-              >
-                <Ban className="h-3 w-3 shrink-0" aria-hidden="true" />
-                <span>除外: {deck.name}</span>
-              </button>
-            )
-          })}
-
-          {untaggedOnly && (
-            <button
-              key="untagged"
-              ref={setChipRef('untagged')}
-              type="button"
-              onClick={onClearUntagged}
-              title="クリックで未分類フィルタを解除"
-              aria-label="未分類フィルタを解除"
-              className={`${CHIP_BASE_CLASS} gap-1 border-th-warning-border bg-th-warning-soft text-th-warning-text`}
-            >
-              <FolderX className="h-3 w-3 shrink-0" aria-hidden="true" />
-              <span>未分類</span>
-            </button>
-          )}
-
-          {excludeUntagged && (
-            <button
-              key="ex-untagged"
-              ref={setChipRef('ex-untagged')}
-              type="button"
-              onClick={onClearExcludeUntagged}
-              title="クリックで未分類除外フィルタを解除"
-              aria-label="未分類除外フィルタを解除"
-              className={`${CHIP_BASE_CLASS} gap-1 border-th-danger-border bg-th-danger-soft text-th-danger-text`}
-            >
-              <Ban className="h-3 w-3 shrink-0" aria-hidden="true" />
-              <span>除外: 未分類</span>
-            </button>
-          )}
-
-          {mediaFilter && (
-            <button
-              key="media"
-              ref={setChipRef('media')}
-              type="button"
-              onClick={onClearMediaFilter}
-              title="クリックで画像フィルタを解除"
-              aria-label="画像フィルタを解除"
-              className={`${CHIP_BASE_CLASS} gap-1 border-th-accent/25 bg-th-accent-soft text-th-accent-text`}
-            >
-              {mediaFilter === 'with_image' ? (
-                <>
-                  <ImageIcon className="h-3 w-3 shrink-0" aria-hidden="true" />
-                  <span>画像あり</span>
-                </>
-              ) : (
-                <>
-                  <ImageOff className="h-3 w-3 shrink-0" aria-hidden="true" />
-                  <span>画像なし</span>
-                </>
+        <div class="relative min-w-0 flex-1 overflow-hidden">
+          <div
+            ref={scrollContainerEl}
+            onScroll={updateScrollMasks}
+            class="no-scrollbar flex items-center gap-1.5 overflow-x-auto pr-2"
+          >
+            <For each={props.selectedDecks}>
+              {(deck) => (
+                <button
+                  ref={(el) => registerChipEl(`deck-${deck.id}`, el)}
+                  type="button"
+                  onClick={() => props.onRemoveDeck(deck.id)}
+                  title={`クリックでデッキ「${deck.name}」を解除`}
+                  aria-label={`デッキ「${deck.name}」を解除`}
+                  class={`${CHIP_BASE_CLASS} gap-1 border-th-accent/25 bg-th-accent-soft text-th-accent-text`}
+                >
+                  <Layers class="h-3 w-3 shrink-0" aria-hidden="true" />
+                  <span>{deck.name}</span>
+                </button>
               )}
-            </button>
-          )}
+            </For>
 
-          {excludedMediaFilter && (
-            <button
-              key="ex-media"
-              ref={setChipRef('ex-media')}
-              type="button"
-              onClick={onClearExcludedMediaFilter}
-              title="クリックで除外画像フィルタを解除"
-              aria-label="除外画像フィルタを解除"
-              className={`${CHIP_BASE_CLASS} gap-1 border-th-danger-border bg-th-danger-soft text-th-danger-text`}
-            >
-              <Ban className="h-3 w-3 shrink-0" aria-hidden="true" />
-              <span>
-                除外:{' '}
-                {excludedMediaFilter === 'with_image' ? '画像あり' : '画像なし'}
-              </span>
-            </button>
-          )}
+            <For each={props.excludedDecks}>
+              {(deck) => (
+                <button
+                  ref={(el) => registerChipEl(`ex-deck-${deck.id}`, el)}
+                  type="button"
+                  onClick={() => props.onRemoveExcludedDeck(deck.id)}
+                  title={`クリックで除外デッキ「${deck.name}」を解除`}
+                  aria-label={`除外デッキ「${deck.name}」を解除`}
+                  class={`${CHIP_BASE_CLASS} gap-1 border-th-danger-border bg-th-danger-soft text-th-danger-text`}
+                >
+                  <Ban class="h-3 w-3 shrink-0" aria-hidden="true" />
+                  <span>除外: {deck.name}</span>
+                </button>
+              )}
+            </For>
 
-          {selectedColors.map((colorId) => {
-            const key = `color-${colorId}`
-            const colorOption =
-              NOTE_COLORS.find((c) => c.id === colorId) ?? NOTE_COLORS[0]
-            return (
+            <Show when={props.untaggedOnly}>
               <button
-                key={key}
-                ref={setChipRef(key)}
+                ref={(el) => registerChipEl('untagged', el)}
                 type="button"
-                onClick={() => onRemoveColorFilter(colorId)}
-                title={`クリックで${colorOption.label}フィルタを解除`}
-                aria-label={`${colorOption.label}フィルタを解除`}
-                className={`${CHIP_BASE_CLASS} gap-1.5 border-th-border bg-th-surface text-th-text`}
+                onClick={() => props.onClearUntagged()}
+                title="クリックで未分類フィルタを解除"
+                aria-label="未分類フィルタを解除"
+                class={`${CHIP_BASE_CLASS} gap-1 border-th-warning-border bg-th-warning-soft text-th-warning-text`}
               >
-                <span
-                  aria-hidden="true"
-                  className={`h-2.5 w-2.5 rounded-full border ${colorOption.swatchClass}`}
-                />
-                <span>{colorOption.label}</span>
+                <FolderX class="h-3 w-3 shrink-0" aria-hidden="true" />
+                <span>未分類</span>
               </button>
-            )
-          })}
+            </Show>
 
-          {excludedColors.map((colorId) => {
-            const key = `ex-color-${colorId}`
-            const colorOption =
-              NOTE_COLORS.find((c) => c.id === colorId) ?? NOTE_COLORS[0]
-            return (
+            <Show when={props.excludeUntagged}>
               <button
-                key={key}
-                ref={setChipRef(key)}
+                ref={(el) => registerChipEl('ex-untagged', el)}
                 type="button"
-                onClick={() => onRemoveExcludedColorFilter(colorId)}
-                title={`クリックで除外: ${colorOption.label}フィルタを解除`}
-                aria-label={`除外: ${colorOption.label}フィルタを解除`}
-                className={`${CHIP_BASE_CLASS} gap-1.5 border-th-danger-border bg-th-danger-soft text-th-danger-text`}
+                onClick={() => props.onClearExcludeUntagged()}
+                title="クリックで未分類除外フィルタを解除"
+                aria-label="未分類除外フィルタを解除"
+                class={`${CHIP_BASE_CLASS} gap-1 border-th-danger-border bg-th-danger-soft text-th-danger-text`}
               >
-                <Ban className="h-3 w-3 shrink-0" aria-hidden="true" />
-                <span
-                  aria-hidden="true"
-                  className={`h-2.5 w-2.5 rounded-full border ${colorOption.swatchClass}`}
-                />
-                <span>除外: {colorOption.label}</span>
+                <Ban class="h-3 w-3 shrink-0" aria-hidden="true" />
+                <span>除外: 未分類</span>
               </button>
-            )
-          })}
+            </Show>
 
-          {selectedTags.map((tag) => {
-            const key = `tag-${tag.id}`
-            return (
-              <button
-                key={key}
-                ref={setChipRef(key)}
-                type="button"
-                onClick={() => onRemoveTag(tag.id)}
-                title={`クリックで「${tag.name}」を解除`}
-                aria-label={`${tag.name}を解除`}
-                className={`${CHIP_BASE_CLASS} gap-1 border-th-accent/25 bg-th-accent-soft text-th-accent-text`}
-              >
-                <TagIcon className="h-3 w-3 shrink-0" aria-hidden="true" />
-                <span>{tag.name}</span>
-              </button>
-            )
-          })}
+            <Show when={props.mediaFilter}>
+              {(mf) => (
+                <button
+                  ref={(el) => registerChipEl('media', el)}
+                  type="button"
+                  onClick={() => props.onClearMediaFilter()}
+                  title="クリックで画像フィルタを解除"
+                  aria-label="画像フィルタを解除"
+                  class={`${CHIP_BASE_CLASS} gap-1 border-th-accent/25 bg-th-accent-soft text-th-accent-text`}
+                >
+                  {mf() === 'with_image' ? (
+                    <>
+                      <ImageIcon class="h-3 w-3 shrink-0" aria-hidden="true" />
+                      <span>画像あり</span>
+                    </>
+                  ) : (
+                    <>
+                      <ImageOff class="h-3 w-3 shrink-0" aria-hidden="true" />
+                      <span>画像なし</span>
+                    </>
+                  )}
+                </button>
+              )}
+            </Show>
 
-          {excludedTags.map((tag) => {
-            const key = `ex-tag-${tag.id}`
-            return (
-              <button
-                key={key}
-                ref={setChipRef(key)}
-                type="button"
-                onClick={() => onRemoveExcludedTag(tag.id)}
-                title={`クリックで除外: 「${tag.name}」を解除`}
-                aria-label={`除外: ${tag.name}を解除`}
-                className={`${CHIP_BASE_CLASS} gap-1 border-th-danger-border bg-th-danger-soft text-th-danger-text`}
-              >
-                <Ban className="h-3 w-3 shrink-0" aria-hidden="true" />
-                <span>除外: {tag.name}</span>
-              </button>
-            )
-          })}
+            <Show when={props.excludedMediaFilter}>
+              {(emf) => (
+                <button
+                  ref={(el) => registerChipEl('ex-media', el)}
+                  type="button"
+                  onClick={() => props.onClearExcludedMediaFilter()}
+                  title="クリックで除外画像フィルタを解除"
+                  aria-label="除外画像フィルタを解除"
+                  class={`${CHIP_BASE_CLASS} gap-1 border-th-danger-border bg-th-danger-soft text-th-danger-text`}
+                >
+                  <Ban class="h-3 w-3 shrink-0" aria-hidden="true" />
+                  <span>
+                    除外: {emf() === 'with_image' ? '画像あり' : '画像なし'}
+                  </span>
+                </button>
+              )}
+            </Show>
+
+            <For each={props.selectedColors}>
+              {(colorId) => {
+                const colorOption = () =>
+                  NOTE_COLORS.find((c) => c.id === colorId) ?? NOTE_COLORS[0]
+                return (
+                  <button
+                    ref={(el) => registerChipEl(`color-${colorId}`, el)}
+                    type="button"
+                    onClick={() => props.onRemoveColorFilter(colorId)}
+                    title={`クリックで${colorOption().label}フィルタを解除`}
+                    aria-label={`${colorOption().label}フィルタを解除`}
+                    class={`${CHIP_BASE_CLASS} gap-1.5 border-th-border bg-th-surface text-th-text`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      class={`h-2.5 w-2.5 rounded-full border ${colorOption().swatchClass}`}
+                    />
+                    <span>{colorOption().label}</span>
+                  </button>
+                )
+              }}
+            </For>
+
+            <For each={props.excludedColors}>
+              {(colorId) => {
+                const colorOption = () =>
+                  NOTE_COLORS.find((c) => c.id === colorId) ?? NOTE_COLORS[0]
+                return (
+                  <button
+                    ref={(el) => registerChipEl(`ex-color-${colorId}`, el)}
+                    type="button"
+                    onClick={() => props.onRemoveExcludedColorFilter(colorId)}
+                    title={`クリックで除外: ${colorOption().label}フィルタを解除`}
+                    aria-label={`除外: ${colorOption().label}フィルタを解除`}
+                    class={`${CHIP_BASE_CLASS} gap-1.5 border-th-danger-border bg-th-danger-soft text-th-danger-text`}
+                  >
+                    <Ban class="h-3 w-3 shrink-0" aria-hidden="true" />
+                    <span
+                      aria-hidden="true"
+                      class={`h-2.5 w-2.5 rounded-full border ${colorOption().swatchClass}`}
+                    />
+                    <span>除外: {colorOption().label}</span>
+                  </button>
+                )
+              }}
+            </For>
+
+            <For each={props.selectedTags}>
+              {(tag) => (
+                <button
+                  ref={(el) => registerChipEl(`tag-${tag.id}`, el)}
+                  type="button"
+                  onClick={() => props.onRemoveTag(tag.id)}
+                  title={`クリックで「${tag.name}」を解除`}
+                  aria-label={`${tag.name}を解除`}
+                  class={`${CHIP_BASE_CLASS} gap-1 border-th-accent/25 bg-th-accent-soft text-th-accent-text`}
+                >
+                  <TagIcon class="h-3 w-3 shrink-0" aria-hidden="true" />
+                  <span>{tag.name}</span>
+                </button>
+              )}
+            </For>
+
+            <For each={props.excludedTags}>
+              {(tag) => (
+                <button
+                  ref={(el) => registerChipEl(`ex-tag-${tag.id}`, el)}
+                  type="button"
+                  onClick={() => props.onRemoveExcludedTag(tag.id)}
+                  title={`クリックで除外: 「${tag.name}」を解除`}
+                  aria-label={`除外: ${tag.name}を解除`}
+                  class={`${CHIP_BASE_CLASS} gap-1 border-th-danger-border bg-th-danger-soft text-th-danger-text`}
+                >
+                  <Ban class="h-3 w-3 shrink-0" aria-hidden="true" />
+                  <span>除外: {tag.name}</span>
+                </button>
+              )}
+            </For>
+          </div>
+
+          {/* 左端フェードマスク */}
+          <div
+            aria-hidden="true"
+            class={`pointer-events-none absolute top-0 bottom-0 left-0 w-6 bg-gradient-to-r from-th-header-bg to-transparent transition-opacity duration-150 ${
+              canScrollLeft() ? 'opacity-100' : 'opacity-0'
+            }`}
+          />
+
+          {/* 右端フェードマスク */}
+          <div
+            aria-hidden="true"
+            class={`pointer-events-none absolute top-0 right-0 bottom-0 w-6 bg-gradient-to-l from-th-header-bg to-transparent transition-opacity duration-150 ${
+              canScrollRight() ? 'opacity-100' : 'opacity-0'
+            }`}
+          />
         </div>
-
-        {/* 左端フェードマスク（左スクロール可能な場合のみ表示） */}
-        <div
-          aria-hidden="true"
-          className={`pointer-events-none absolute top-0 bottom-0 left-0 w-6 bg-gradient-to-r from-th-header-bg to-transparent transition-opacity duration-150 ${
-            canScrollLeft ? 'opacity-100' : 'opacity-0'
-          }`}
-        />
-
-        {/* 右端フェードマスク（右スクロール可能な場合のみ表示） */}
-        <div
-          aria-hidden="true"
-          className={`pointer-events-none absolute top-0 right-0 bottom-0 w-6 bg-gradient-to-l from-th-header-bg to-transparent transition-opacity duration-150 ${
-            canScrollRight ? 'opacity-100' : 'opacity-0'
-          }`}
-        />
-      </div>
-    </nav>
+      </nav>
+    </Show>
   )
 }

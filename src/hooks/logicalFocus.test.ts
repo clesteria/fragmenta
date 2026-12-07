@@ -115,7 +115,11 @@ describe('findSectionEdgeSpatialItem', () => {
       },
     ]
     expect(
-      findSectionEdgeSpatialItem(slightlyShorterRightColumn, 'left-bottom', 'end'),
+      findSectionEdgeSpatialItem(
+        slightlyShorterRightColumn,
+        'left-bottom',
+        'end',
+      ),
     ).toBe('right-bottom')
   })
 

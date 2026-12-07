@@ -2,14 +2,28 @@
 
 ## アーキテクチャ・レイヤ分離
 
-- `src/domain/`, `src/repositories/`, `src/byos/`, `src/storage/` は UI ランタイム（React）に依存しない純粋な TypeScript 層として維持する。React コンポーネントや Hooks をこれらのディレクトリから import しない。
+- `src/domain/`, `src/repositories/`, `src/byos/`, `src/storage/` は UI ランタイム（SolidJS）に依存しない純粋な TypeScript 層として維持する。`solid-js` の API や UI コンポーネント・ストアをこれらのディレクトリから import しない。
 - ドメインロジックや外部ストレージ実装を追加・変更した場合は、対応する単体テスト（`src/**/*.test.ts`）を整備する。
+
+## UI ランタイム・SolidJS 実装規約
+
+- **Props・JSX 規約**:
+  - コンポーネントの `props` を関数先頭で分割代入しない（`props.*` で参照するか、`mergeProps` / `splitProps` を使用する）。
+  - JSX 属性は SolidJS 仕様に従う（`class` / `for` / `stroke-width`、文字入力は `onInput`、ファイル・セレクト・チェックボックスは `onChange`、`style={{ ... }}` 内の CSS プロパティはハイフン区切りを基本とする）。
+- **状態管理・リソース寿命（`src/stores/`, `src/hooks/`）**:
+  - アプリケーション状態・副作用はコンポーネント外ストア（`src/stores/`）へ分離し、`createSignal` / `createMemo` / `createStore` で管理する。ストアの単体テストでは `createRoot` でリアクティブスコープを生成し、テスト終了時に `dispose` する。
+  - タイマー・イベントリスナー・`ResizeObserver`・`IntersectionObserver`・`URL.createObjectURL` 等のリソースは必ず `onCleanup` で解放する。
+  - 親から子コンポーネントの命令的ハンドルを扱う場合は `onHandleReady` コールバックで受け渡す。
+- **細粒度更新と描画性能の維持**:
+  - `<For>` は配列要素の参照一致で DOM を再利用するため、ソート・配分・集計のたびに新しいオブジェクト参照が作られるデータ列（`MasonryGrid` のカラム・カード、サイドバーのタグ一覧等）では、プリミティブなキー（`string` ID）配列で `<For>` を回し、実体は `Map` / `createMemo` から解決して不要な DOM 再生成を防ぐ。
+  - `createStore` + `reconcile(..., { key: 'id' })` による UI 側の局所更新を維持しつつ、全件走査の検索・フィルタ・ファセット集計（`src/domain/` の純粋関数呼び出し）には Proxy の読み取りオーバーヘッドを避けるため生配列（`rawNotes` 等）または `unwrap` を渡す。
+  - `eslint-plugin-solid` の `solid/reactivity` 指摘に留意し、リアクティブ追跡切れや非同期コールバック内での意図しないトラッキングを残さない。
 
 ## 完全静的 SPA・セキュリティ前提
 
 - 本アプリはバックエンドサーバーを持たない完全静的 SPA（`base: './'`）として動作する前提を崩さない。
 - `VITE_*` 環境変数はビルド時にフロントエンドバンドルへ埋め込まれるため、API シークレット・アクセスキー・パスワード等の機密値をデフォルト値や環境変数仕様に含めない。
-- Markdown 描画は `MarkdownRenderer.tsx`（生 HTML 無効・URL スキーム制限）を通し、`dangerouslySetInnerHTML` や `eval` を使用しない。
+- Markdown 描画は `MarkdownRenderer.tsx`（生 HTML 無効・URL スキーム制限）を通し、`innerHTML` や `eval` を使用しない。
 
 ## 言語・ドキュメント
 

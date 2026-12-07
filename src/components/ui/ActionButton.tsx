@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, ReactNode } from 'react'
+import { splitProps, type JSX } from 'solid-js'
 
 export type ActionButtonVariant =
   'primary' | 'secondary' | 'danger' | 'danger-soft' | 'warning'
@@ -20,30 +20,34 @@ const SIZE_CLASSES: Record<ActionButtonSize, string> = {
   sm: 'rounded-lg px-3 py-1.5 text-xs',
 }
 
-interface ActionButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+interface ActionButtonProps extends JSX.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ActionButtonVariant
   size?: ActionButtonSize
-  children: ReactNode
+  class?: string
+  children: JSX.Element
 }
 
 /**
  * モーダルやバナー内で共通利用するセマンティックカラーの操作ボタン。
  */
-export function ActionButton({
-  variant = 'secondary',
-  size = 'sm',
-  type = 'button',
-  className = '',
-  children,
-  ...rest
-}: ActionButtonProps) {
+export function ActionButton(props: ActionButtonProps) {
+  const [local, rest] = splitProps(props, [
+    'variant',
+    'size',
+    'type',
+    'class',
+    'children',
+  ])
+  const variant = () => local.variant ?? 'secondary'
+  const size = () => local.size ?? 'sm'
+
   return (
     <button
-      type={type}
-      className={`inline-flex items-center justify-center gap-1.5 transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${SIZE_CLASSES[size]} ${VARIANT_CLASSES[variant]} ${className}`.trim()}
+      type={local.type ?? 'button'}
+      class={`inline-flex items-center justify-center gap-1.5 transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${SIZE_CLASSES[size()]} ${VARIANT_CLASSES[variant()]} ${local.class ?? ''}`.trim()}
       {...rest}
     >
-      {children}
+      {local.children}
     </button>
   )
 }

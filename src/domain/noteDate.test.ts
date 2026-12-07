@@ -46,12 +46,10 @@ describe('formatNoteDate', () => {
 
   it('date コマンド仕様の各種指定子とエスケープ（%%）を解釈する', () => {
     const sample = new Date(2026, 0, 5, 14, 7, 9).toISOString() // 2026-01-05 (月)
-    expect(
-      formatNoteDate(sample, '%Y-%m-%d (%A) %H:%M:%S %y/%-d %%Y'),
-    ).toBe('2026-01-05 (月曜日) 14:07:09 26/5 %Y')
-    expect(formatNoteDate(sample, '%F %R %T')).toBe(
-      '2026-01-05 14:07 14:07:09',
+    expect(formatNoteDate(sample, '%Y-%m-%d (%A) %H:%M:%S %y/%-d %%Y')).toBe(
+      '2026-01-05 (月曜日) 14:07:09 26/5 %Y',
     )
+    expect(formatNoteDate(sample, '%F %R %T')).toBe('2026-01-05 14:07 14:07:09')
   })
 
   it('不正な日時文字列に対しては空文字を返す', () => {

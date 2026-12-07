@@ -16,44 +16,38 @@ interface ConfirmDialogProps {
 /**
  * 削除などの破壊的操作前に確認を求める汎用モーダルダイアログ。
  */
-export function ConfirmDialog({
-  title,
-  description,
-  confirmLabel = '削除する',
-  cancelLabel = 'キャンセル',
-  isSubmitting = false,
-  onConfirm,
-  onCancel,
-}: ConfirmDialogProps) {
+export function ConfirmDialog(props: ConfirmDialogProps) {
   useModalEscape({
     onEscape: () => {
-      if (!isSubmitting) {
-        onCancel()
+      if (!props.isSubmitting) {
+        props.onCancel()
       }
     },
   })
 
   return (
-    <ModalOverlay onClose={() => (!isSubmitting ? onCancel() : undefined)}>
-      <DialogShell ariaLabel={title} size="sm" surface="surface" padding>
-        <h3 className="text-sm font-bold text-th-text">{title}</h3>
-        <p className="mt-2 text-xs leading-relaxed text-th-text-muted">
-          {description}
+    <ModalOverlay
+      onClose={() => (!props.isSubmitting ? props.onCancel() : undefined)}
+    >
+      <DialogShell ariaLabel={props.title} size="sm" surface="surface" padding>
+        <h3 class="text-sm font-bold text-th-text">{props.title}</h3>
+        <p class="mt-2 text-xs leading-relaxed text-th-text-muted">
+          {props.description}
         </p>
-        <div className="mt-4 flex justify-end gap-2">
+        <div class="mt-4 flex justify-end gap-2">
           <ActionButton
             variant="secondary"
-            disabled={isSubmitting}
-            onClick={onCancel}
+            disabled={props.isSubmitting ?? false}
+            onClick={() => props.onCancel()}
           >
-            {cancelLabel}
+            {props.cancelLabel ?? 'キャンセル'}
           </ActionButton>
           <ActionButton
             variant="danger"
-            disabled={isSubmitting}
-            onClick={onConfirm}
+            disabled={props.isSubmitting ?? false}
+            onClick={() => props.onConfirm()}
           >
-            {confirmLabel}
+            {props.confirmLabel ?? '削除する'}
           </ActionButton>
         </div>
       </DialogShell>

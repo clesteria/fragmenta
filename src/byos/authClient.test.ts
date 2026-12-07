@@ -140,7 +140,11 @@ describe('gitlabPkceAuthClient.resolveValidToken', () => {
     mockGetStoredAuthToken.mockReturnValue(current)
     mockIsTokenExpired.mockReturnValue(true)
     mockRefreshAccessToken.mockRejectedValue(
-      new RemoteApiError('OAuth トークン取得に失敗しました', 400, 'invalid_grant'),
+      new RemoteApiError(
+        'OAuth トークン取得に失敗しました',
+        400,
+        'invalid_grant',
+      ),
     )
 
     const result = await client.resolveValidToken(config, current)
@@ -172,7 +176,11 @@ describe('gitlabPkceAuthClient.resolveValidToken', () => {
       (token: OAuthToken) => token.access_token === 'expired-token',
     )
     mockRefreshAccessToken.mockRejectedValue(
-      new RemoteApiError('OAuth トークン取得に失敗しました', 401, 'unauthorized'),
+      new RemoteApiError(
+        'OAuth トークン取得に失敗しました',
+        401,
+        'unauthorized',
+      ),
     )
 
     const result = await client.resolveValidToken(config, current)
@@ -204,7 +212,11 @@ describe('gitlabPkceAuthClient.resolveValidToken', () => {
     })
 
     mockRefreshAccessToken.mockRejectedValue(
-      new RemoteApiError('OAuth トークン取得に失敗しました', 503, 'Service Unavailable'),
+      new RemoteApiError(
+        'OAuth トークン取得に失敗しました',
+        503,
+        'Service Unavailable',
+      ),
     )
 
     const serverErrorResult = await client.resolveValidToken(config, current)

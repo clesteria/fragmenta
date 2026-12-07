@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { createMemo, createSignal, For, Show } from 'solid-js'
 import {
   ArrowDown,
   ArrowUp,
@@ -9,7 +9,7 @@ import {
   Pin,
   PinOff,
   Trash2,
-} from 'lucide-react'
+} from 'lucide-solid'
 import { useContextMenu } from '../../hooks'
 import type { TagFacet } from '../../types'
 import { ContextMenu, MenuItem } from '../ui/ContextMenu'
@@ -50,358 +50,380 @@ interface SidebarTagListProps {
 /**
  * サイドバーの動的タグ一覧・ピン留め・順序変更・整理（一括操作）セクション。
  */
-export function SidebarTagList({
-  tagFacets,
-  untaggedCount,
-  untaggedOnly,
-  excludeUntagged,
-  isReadOnly,
-  isManagingTags,
-  selectedManageTagNames,
-  onSelectUntagged,
-  onExcludeUntagged,
-  onToggleManageTags,
-  onToggleManageTagName,
-  onSelectTag,
-  onExcludeTag,
-  onPinTags,
-  onMovePinnedTag,
-  onDeleteTags,
-}: SidebarTagListProps) {
-  const [pendingDeleteTagNames, setPendingDeleteTagNames] = useState<
+export function SidebarTagList(props: SidebarTagListProps) {
+  const [pendingDeleteTagNames, setPendingDeleteTagNames] = createSignal<
     string[] | null
   >(null)
-  const [isMutatingTags, setIsMutatingTags] = useState(false)
+  const [isMutatingTags, setIsMutatingTags] = createSignal(false)
   const {
     menuState: filterMenu,
-    menuRef: filterMenuRef,
+    setMenuRef: setFilterMenuRef,
     closeMenu: closeFilterMenu,
     consumeLongPressClick,
     getTriggerProps,
   } = useContextMenu<TagMenuTarget>()
 
   const handleMenuInclude = () => {
-    if (!filterMenu) return
-    const { target } = filterMenu
+    const current = filterMenu()
+    if (!current) return
+    const { target } = current
     closeFilterMenu()
     if (target.type === 'untagged') {
-      onSelectUntagged()
+      props.onSelectUntagged()
       return
     }
-    onSelectTag(target.tagId)
+    props.onSelectTag(target.tagId)
   }
 
   const handleMenuExclude = () => {
-    if (!filterMenu) return
-    const { target } = filterMenu
+    const current = filterMenu()
+    if (!current) return
+    const { target } = current
     closeFilterMenu()
     if (target.type === 'untagged') {
-      onExcludeUntagged()
+      props.onExcludeUntagged()
       return
     }
-    onExcludeTag(target.tagId)
+    props.onExcludeTag(target.tagId)
   }
 
   const handleConfirmDeleteTags = async () => {
-    if (
-      !pendingDeleteTagNames ||
-      pendingDeleteTagNames.length === 0 ||
-      isMutatingTags
-    ) {
+    const targetNames = pendingDeleteTagNames()
+    if (!targetNames || targetNames.length === 0 || isMutatingTags()) {
       return
     }
     setIsMutatingTags(true)
     try {
-      await onDeleteTags(pendingDeleteTagNames)
+      await props.onDeleteTags(targetNames)
       setPendingDeleteTagNames(null)
     } finally {
       setIsMutatingTags(false)
     }
   }
 
-  const pinnedFacets = tagFacets.filter((f) => f.isPinned)
-  const unpinnedFacets = tagFacets.filter((f) => !f.isPinned)
+  const pinnedFacets = createMemo(() =>
+    props.tagFacets.filter((f) => f.isPinned),
+  )
+  const unpinnedFacets = createMemo(() =>
+    props.tagFacets.filter((f) => !f.isPinned),
+  )
+  const orderedFacets = createMemo(() => [
+    ...pinnedFacets(),
+    ...unpinnedFacets(),
+  ])
+  const orderedTagIds = createMemo(() => orderedFacets().map((f) => f.tag.id))
+  const facetById = createMemo(() => {
+    const map = new Map<string, TagFacet>()
+    for (const f of orderedFacets()) {
+      map.set(f.tag.id, f)
+    }
+    return map
+  })
+  const selectedManageSet = createMemo(
+    () => new Set(props.selectedManageTagNames),
+  )
 
   return (
     <>
-      <div className="mt-2 flex min-h-0 flex-1 flex-col">
-        <div className="flex min-h-7 items-center justify-between px-4 pb-1.5">
-          <span className="text-xs font-semibold tracking-wider text-th-text-muted uppercase">
+      <div class="mt-2 flex min-h-0 flex-1 flex-col">
+        <div class="flex min-h-7 items-center justify-between px-4 pb-1.5">
+          <span class="text-xs font-semibold tracking-wider text-th-text-muted uppercase">
             タグ
           </span>
-          {!isReadOnly && tagFacets.length > 0 && (
+          <Show when={!props.isReadOnly && props.tagFacets.length > 0}>
             <button
               type="button"
-              onClick={onToggleManageTags}
-              title={isManagingTags ? 'タグ整理を完了' : 'タグを整理'}
-              aria-label={isManagingTags ? 'タグ整理を完了' : 'タグを整理'}
-              className={`inline-flex items-center gap-1 rounded-md p-1 transition-colors ${
-                isManagingTags
+              onClick={() => props.onToggleManageTags()}
+              title={props.isManagingTags ? 'タグ整理を完了' : 'タグを整理'}
+              aria-label={
+                props.isManagingTags ? 'タグ整理を完了' : 'タグを整理'
+              }
+              class={`inline-flex items-center gap-1 rounded-md p-1 transition-colors ${
+                props.isManagingTags
                   ? 'bg-th-accent text-th-on-accent'
                   : 'text-th-text-muted hover:bg-black/6 hover:text-th-text'
               }`}
             >
-              <ListChecks className="h-3.5 w-3.5" aria-hidden="true" />
+              <ListChecks class="h-3.5 w-3.5" aria-hidden="true" />
             </button>
-          )}
+          </Show>
         </div>
 
-        <div className="flex-1 space-y-0.5 overflow-y-auto overscroll-contain px-2 pb-4">
-          {/* 未分類（管理モード中は対象外のため非表示） */}
-          {!(isManagingTags && !isReadOnly) && (
+        <div class="flex-1 space-y-0.5 overflow-y-auto overscroll-contain px-2 pb-4">
+          <Show when={!(props.isManagingTags && !props.isReadOnly)}>
             <button
               type="button"
               onClick={() => {
                 if (consumeLongPressClick()) return
-                onSelectUntagged()
+                props.onSelectUntagged()
               }}
               {...getTriggerProps({
                 type: 'untagged',
                 label: '未分類',
               })}
-              aria-pressed={untaggedOnly || excludeUntagged}
+              aria-pressed={props.untaggedOnly || props.excludeUntagged}
               title="クリックで絞り込み / 右クリック・長押しで除外"
-              className={`flex w-full select-none items-center justify-between gap-1 rounded-lg px-2 py-1 text-sm transition-colors ${
-                untaggedOnly
+              class={`flex w-full select-none items-center justify-between gap-1 rounded-lg px-2 py-1 text-sm transition-colors ${
+                props.untaggedOnly
                   ? 'bg-th-accent-soft font-medium text-th-accent-text'
-                  : excludeUntagged
+                  : props.excludeUntagged
                     ? 'bg-th-danger-soft font-medium text-th-danger-text'
                     : 'text-th-text hover:bg-black/6 dark:hover:bg-white/8'
               }`}
             >
-              <span className="flex min-w-0 flex-1 items-center gap-2 py-0.5 pl-1 text-left">
+              <span class="flex min-w-0 flex-1 items-center gap-2 py-0.5 pl-1 text-left">
                 <FolderX
-                  className={`h-4 w-4 shrink-0 ${
-                    untaggedOnly || excludeUntagged
+                  class={`h-4 w-4 shrink-0 ${
+                    props.untaggedOnly || props.excludeUntagged
                       ? ''
                       : 'text-th-text-muted'
                   }`}
                   aria-hidden="true"
                 />
-                <span className="truncate">未分類</span>
+                <span class="truncate">未分類</span>
               </span>
-              <span className="ml-1 shrink-0 rounded-full bg-th-surface px-2 py-0.5 text-xs font-medium text-th-text-muted shadow-2xs">
-                {untaggedCount}
+              <span class="ml-1 shrink-0 rounded-full bg-th-surface px-2 py-0.5 text-xs font-medium text-th-text-muted shadow-2xs">
+                {props.untaggedCount}
               </span>
             </button>
-          )}
+          </Show>
 
-          {tagFacets.length === 0 ? (
-            <p className="px-3 py-2 text-xs text-th-text-subtle">
-              {untaggedOnly
-                ? '未分類表示中です'
-                : 'さらに絞り込めるタグはありません'}
-            </p>
-          ) : (
-            [...pinnedFacets, ...unpinnedFacets].map(
-              ({ tag, count, isPinned }, index) => {
-                const showDivider =
-                  pinnedFacets.length > 0 &&
-                  unpinnedFacets.length > 0 &&
-                  index === pinnedFacets.length
-                const pinnedIndex = isPinned
-                  ? pinnedFacets.findIndex((f) => f.tag.id === tag.id)
-                  : -1
-                const isSelectedForManage = selectedManageTagNames.includes(
-                  tag.name,
-                )
+          <Show
+            when={props.tagFacets.length > 0}
+            fallback={
+              <p class="px-3 py-2 text-xs text-th-text-subtle">
+                {props.untaggedOnly
+                  ? '未分類表示中です'
+                  : 'さらに絞り込めるタグはありません'}
+              </p>
+            }
+          >
+            <For each={orderedTagIds()}>
+              {(tagId, index) => {
+                const facet = createMemo(() => facetById().get(tagId)!)
+                const showDivider = () =>
+                  pinnedFacets().length > 0 &&
+                  unpinnedFacets().length > 0 &&
+                  index() === pinnedFacets().length
+                const pinnedIndex = () =>
+                  facet().isPinned
+                    ? pinnedFacets().findIndex((f) => f.tag.id === tagId)
+                    : -1
+                const isSelectedForManage = () =>
+                  selectedManageSet().has(facet().tag.name)
 
                 return (
-                  <div key={tag.id}>
-                    {showDivider && (
-                      <div className="my-1.5 border-t border-th-border/70" />
-                    )}
-                    {isManagingTags && !isReadOnly ? (
-                      <button
-                        type="button"
-                        onClick={() => onToggleManageTagName(tag.name)}
-                        aria-pressed={isSelectedForManage}
-                        className={`flex w-full items-center justify-between rounded-lg px-3 py-1.5 text-sm transition-colors ${
-                          isSelectedForManage
-                            ? 'bg-black/10 font-medium text-th-text-strong dark:bg-white/12'
-                            : 'text-th-text hover:bg-black/6 dark:hover:bg-white/8'
-                        }`}
+                  <Show when={facetById().has(tagId)}>
+                    <div>
+                      <Show when={showDivider()}>
+                        <div class="my-1.5 border-t border-th-border/70" />
+                      </Show>
+                      <Show
+                        when={props.isManagingTags && !props.isReadOnly}
+                        fallback={
+                          <div class="group flex items-center justify-between gap-1 rounded-lg px-2 py-1 text-sm text-th-text transition-colors hover:bg-black/6 dark:hover:bg-white/8">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (consumeLongPressClick()) return
+                                props.onSelectTag(tagId)
+                              }}
+                              {...getTriggerProps({
+                                type: 'tag',
+                                tagId,
+                                label: facet().tag.name,
+                                isPinned: facet().isPinned,
+                              })}
+                              class="flex min-w-0 flex-1 select-none items-center gap-2 py-0.5 pl-1 text-left"
+                            >
+                              {facet().isPinned ? (
+                                <Pin
+                                  class="h-3.5 w-3.5 shrink-0 fill-th-warning text-th-warning"
+                                  aria-hidden="true"
+                                />
+                              ) : (
+                                <TagIcon
+                                  class="h-4 w-4 shrink-0 text-th-text-muted"
+                                  aria-hidden="true"
+                                />
+                              )}
+                              <span class="truncate">{facet().tag.name}</span>
+                            </button>
+
+                            <Show when={!props.isReadOnly && facet().isPinned}>
+                              <div class="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
+                                <button
+                                  type="button"
+                                  disabled={
+                                    pinnedIndex() <= 0 || isMutatingTags()
+                                  }
+                                  onClick={() =>
+                                    void props.onMovePinnedTag(
+                                      facet().tag.name,
+                                      'up',
+                                    )
+                                  }
+                                  title="上へ移動"
+                                  aria-label={`${facet().tag.name} を上へ移動`}
+                                  class="rounded p-1 text-th-text-muted hover:bg-black/8 hover:text-th-text disabled:opacity-30 dark:hover:bg-th-surface/10"
+                                >
+                                  <ArrowUp class="h-3 w-3" aria-hidden="true" />
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={
+                                    pinnedIndex() >=
+                                      pinnedFacets().length - 1 ||
+                                    isMutatingTags()
+                                  }
+                                  onClick={() =>
+                                    void props.onMovePinnedTag(
+                                      facet().tag.name,
+                                      'down',
+                                    )
+                                  }
+                                  title="下へ移動"
+                                  aria-label={`${facet().tag.name} を下へ移動`}
+                                  class="rounded p-1 text-th-text-muted hover:bg-black/8 hover:text-th-text disabled:opacity-30 dark:hover:bg-th-surface/10"
+                                >
+                                  <ArrowDown
+                                    class="h-3 w-3"
+                                    aria-hidden="true"
+                                  />
+                                </button>
+                              </div>
+                            </Show>
+
+                            <span class="ml-1 shrink-0 rounded-full bg-th-surface px-2 py-0.5 text-xs font-medium text-th-text-muted shadow-2xs">
+                              {facet().count}
+                            </span>
+                          </div>
+                        }
                       >
-                        <span className="flex min-w-0 items-center gap-2">
-                          {isPinned ? (
-                            <Pin
-                              className="h-3.5 w-3.5 shrink-0 fill-th-warning text-th-warning"
-                              aria-hidden="true"
-                            />
-                          ) : (
-                            <TagIcon
-                              className="h-4 w-4 shrink-0 text-th-text-muted"
-                              aria-hidden="true"
-                            />
-                          )}
-                          <span className="truncate">{tag.name}</span>
-                        </span>
-                        <span className="ml-2 shrink-0 rounded-full bg-th-surface px-2 py-0.5 text-xs font-medium text-th-text-muted shadow-2xs">
-                          {count}
-                        </span>
-                      </button>
-                    ) : (
-                      <div className="group flex items-center justify-between gap-1 rounded-lg px-2 py-1 text-sm text-th-text transition-colors hover:bg-black/6 dark:hover:bg-white/8">
                         <button
                           type="button"
-                          onClick={() => {
-                            if (consumeLongPressClick()) return
-                            onSelectTag(tag.id)
-                          }}
-                          {...getTriggerProps({
-                            type: 'tag',
-                            tagId: tag.id,
-                            label: tag.name,
-                            isPinned,
-                          })}
-                          className="flex min-w-0 flex-1 select-none items-center gap-2 py-0.5 pl-1 text-left"
+                          onClick={() =>
+                            props.onToggleManageTagName(facet().tag.name)
+                          }
+                          aria-pressed={isSelectedForManage()}
+                          class={`flex w-full items-center justify-between rounded-lg px-3 py-1.5 text-sm transition-colors ${
+                            isSelectedForManage()
+                              ? 'bg-black/10 font-medium text-th-text-strong dark:bg-white/12'
+                              : 'text-th-text hover:bg-black/6 dark:hover:bg-white/8'
+                          }`}
                         >
-                          {isPinned ? (
-                            <Pin
-                              className="h-3.5 w-3.5 shrink-0 fill-th-warning text-th-warning"
-                              aria-hidden="true"
-                            />
-                          ) : (
-                            <TagIcon
-                              className="h-4 w-4 shrink-0 text-th-text-muted"
-                              aria-hidden="true"
-                            />
-                          )}
-                          <span className="truncate">{tag.name}</span>
+                          <span class="flex min-w-0 items-center gap-2">
+                            {facet().isPinned ? (
+                              <Pin
+                                class="h-3.5 w-3.5 shrink-0 fill-th-warning text-th-warning"
+                                aria-hidden="true"
+                              />
+                            ) : (
+                              <TagIcon
+                                class="h-4 w-4 shrink-0 text-th-text-muted"
+                                aria-hidden="true"
+                              />
+                            )}
+                            <span class="truncate">{facet().tag.name}</span>
+                          </span>
+                          <span class="ml-2 shrink-0 rounded-full bg-th-surface px-2 py-0.5 text-xs font-medium text-th-text-muted shadow-2xs">
+                            {facet().count}
+                          </span>
                         </button>
-
-                        {!isReadOnly && isPinned && (
-                          <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
-                            <button
-                              type="button"
-                              disabled={pinnedIndex <= 0 || isMutatingTags}
-                              onClick={() =>
-                                void onMovePinnedTag(tag.name, 'up')
-                              }
-                              title="上へ移動"
-                              aria-label={`${tag.name} を上へ移動`}
-                              className="rounded p-1 text-th-text-muted hover:bg-black/8 hover:text-th-text disabled:opacity-30 dark:hover:bg-th-surface/10"
-                            >
-                              <ArrowUp
-                                className="h-3 w-3"
-                                aria-hidden="true"
-                              />
-                            </button>
-                            <button
-                              type="button"
-                              disabled={
-                                pinnedIndex >= pinnedFacets.length - 1 ||
-                                isMutatingTags
-                              }
-                              onClick={() =>
-                                void onMovePinnedTag(tag.name, 'down')
-                              }
-                              title="下へ移動"
-                              aria-label={`${tag.name} を下へ移動`}
-                              className="rounded p-1 text-th-text-muted hover:bg-black/8 hover:text-th-text disabled:opacity-30 dark:hover:bg-th-surface/10"
-                            >
-                              <ArrowDown
-                                className="h-3 w-3"
-                                aria-hidden="true"
-                              />
-                            </button>
-                          </div>
-                        )}
-
-                        <span className="ml-1 shrink-0 rounded-full bg-th-surface px-2 py-0.5 text-xs font-medium text-th-text-muted shadow-2xs">
-                          {count}
-                        </span>
-                      </div>
-                    )}
-                  </div>
+                      </Show>
+                    </div>
+                  </Show>
                 )
-              },
-            )
-          )}
+              }}
+            </For>
+          </Show>
         </div>
       </div>
 
-      {filterMenu && (
-        <ContextMenu
-          x={filterMenu.x}
-          y={filterMenu.y}
-          menuRef={filterMenuRef}
-          onClose={closeFilterMenu}
-          ariaLabel={`${filterMenu.target.label}の絞り込み操作`}
-        >
-          <MenuItem
-            onClick={handleMenuInclude}
-            icon={
-              <Filter
-                className="h-3.5 w-3.5 text-th-accent"
-                aria-hidden="true"
-              />
-            }
+      <Show when={filterMenu()}>
+        {(menu) => (
+          <ContextMenu
+            x={menu().x}
+            y={menu().y}
+            setMenuRef={setFilterMenuRef}
+            onClose={closeFilterMenu}
+            ariaLabel={`${menu().target.label}の絞り込み操作`}
           >
-            <span>絞り込む</span>
-          </MenuItem>
-          <MenuItem
-            variant="danger"
-            onClick={handleMenuExclude}
-            icon={<Ban className="h-3.5 w-3.5" aria-hidden="true" />}
-          >
-            <span>除外する</span>
-          </MenuItem>
-          {filterMenu.target.type === 'tag' && !isReadOnly && (
-            <>
-              <div className="my-1 border-t border-th-border" />
-              <MenuItem
-                variant="warning"
-                disabled={isMutatingTags}
-                onClick={() => {
-                  const target = filterMenu.target
-                  if (target.type !== 'tag') return
-                  closeFilterMenu()
-                  void onPinTags([target.label], !target.isPinned)
-                }}
-                icon={
-                  filterMenu.target.isPinned ? (
-                    <PinOff className="h-3.5 w-3.5" aria-hidden="true" />
-                  ) : (
-                    <Pin className="h-3.5 w-3.5" aria-hidden="true" />
-                  )
-                }
-              >
-                <span>
-                  {filterMenu.target.isPinned ? 'ピン解除' : 'ピン留め'}
-                </span>
-              </MenuItem>
-              <MenuItem
-                variant="danger"
-                disabled={isMutatingTags}
-                onClick={() => {
-                  const target = filterMenu.target
-                  if (target.type !== 'tag') return
-                  closeFilterMenu()
-                  setPendingDeleteTagNames([target.label])
-                }}
-                icon={<Trash2 className="h-3.5 w-3.5" aria-hidden="true" />}
-              >
-                <span>削除</span>
-              </MenuItem>
-            </>
-          )}
-        </ContextMenu>
-      )}
+            <MenuItem
+              onClick={handleMenuInclude}
+              icon={
+                <Filter class="h-3.5 w-3.5 text-th-accent" aria-hidden="true" />
+              }
+            >
+              <span>絞り込む</span>
+            </MenuItem>
+            <MenuItem
+              variant="danger"
+              onClick={handleMenuExclude}
+              icon={<Ban class="h-3.5 w-3.5" aria-hidden="true" />}
+            >
+              <span>除外する</span>
+            </MenuItem>
+            <Show when={menu().target.type === 'tag' && !props.isReadOnly}>
+              {(() => {
+                const target = menu().target as Extract<
+                  TagMenuTarget,
+                  { type: 'tag' }
+                >
+                return (
+                  <>
+                    <div class="my-1 border-t border-th-border" />
+                    <MenuItem
+                      variant="warning"
+                      disabled={isMutatingTags()}
+                      onClick={() => {
+                        closeFilterMenu()
+                        void props.onPinTags([target.label], !target.isPinned)
+                      }}
+                      icon={
+                        target.isPinned ? (
+                          <PinOff class="h-3.5 w-3.5" aria-hidden="true" />
+                        ) : (
+                          <Pin class="h-3.5 w-3.5" aria-hidden="true" />
+                        )
+                      }
+                    >
+                      <span>{target.isPinned ? 'ピン解除' : 'ピン留め'}</span>
+                    </MenuItem>
+                    <MenuItem
+                      variant="danger"
+                      disabled={isMutatingTags()}
+                      onClick={() => {
+                        closeFilterMenu()
+                        setPendingDeleteTagNames([target.label])
+                      }}
+                      icon={<Trash2 class="h-3.5 w-3.5" aria-hidden="true" />}
+                    >
+                      <span>削除</span>
+                    </MenuItem>
+                  </>
+                )
+              })()}
+            </Show>
+          </ContextMenu>
+        )}
+      </Show>
 
-      {pendingDeleteTagNames && (
-        <ConfirmDialog
-          title={
-            pendingDeleteTagNames.length === 1
-              ? `タグ「${pendingDeleteTagNames[0]}」を削除しますか？`
-              : `選択した ${pendingDeleteTagNames.length} 件のタグを削除しますか？`
-          }
-          description="すべての付箋から対象タグが除去されます（付箋本体は削除されません）。"
-          isSubmitting={isMutatingTags}
-          onConfirm={() => void handleConfirmDeleteTags()}
-          onCancel={() => setPendingDeleteTagNames(null)}
-        />
-      )}
+      <Show when={pendingDeleteTagNames()}>
+        {(names) => (
+          <ConfirmDialog
+            title={
+              names().length === 1
+                ? `タグ「${names()[0]}」を削除しますか？`
+                : `選択した ${names().length} 件のタグを削除しますか？`
+            }
+            description="すべての付箋から対象タグが除去されます（付箋本体は削除されません）。"
+            isSubmitting={isMutatingTags()}
+            onConfirm={() => void handleConfirmDeleteTags()}
+            onCancel={() => setPendingDeleteTagNames(null)}
+          />
+        )}
+      </Show>
     </>
   )
 }

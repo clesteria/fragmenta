@@ -1,5 +1,5 @@
-import { useRef, useState } from 'react'
-import { Check, ChevronDown, Settings } from 'lucide-react'
+import { createMemo, createSignal, For, Show } from 'solid-js'
+import { Check, ChevronDown, Settings } from 'lucide-solid'
 import { useDismissableLayer } from '../../hooks'
 import type { WorkspaceMeta } from '../../types'
 import { MENU_SURFACE_CLASS } from '../ui/ContextMenu'
@@ -18,132 +18,125 @@ interface SidebarWorkspaceSectionProps {
 /**
  * サイドバーヘッダーに統合されたワークスペース切り替え・管理ドロップダウン。
  */
-export function SidebarWorkspaceSection({
-  workspaces,
-  activeWorkspaceId,
-  pendingWorkspaceIds = [],
-  isReadOnly,
-  onSelectWorkspace,
-  onOpenWorkspaceModal,
-  onCloseMobile,
-}: SidebarWorkspaceSectionProps) {
-  const [isOpen, setIsOpen] = useState(false)
-  const containerRef = useRef<HTMLDivElement>(null)
+export function SidebarWorkspaceSection(props: SidebarWorkspaceSectionProps) {
+  const [isOpen, setIsOpen] = createSignal(false)
+  let containerEl: HTMLDivElement | undefined
 
-  const activeWorkspace =
-    workspaces.find((ws) => ws.id === activeWorkspaceId) ?? workspaces[0]
-  const pendingSet = new Set(pendingWorkspaceIds)
-  const hasOtherPending = pendingWorkspaceIds.some(
-    (id) => id !== activeWorkspaceId,
+  const activeWorkspace = createMemo(
+    () =>
+      props.workspaces.find((ws) => ws.id === props.activeWorkspaceId) ??
+      props.workspaces[0],
+  )
+  const pendingSet = createMemo(() => new Set(props.pendingWorkspaceIds ?? []))
+  const hasOtherPending = createMemo(() =>
+    (props.pendingWorkspaceIds ?? []).some(
+      (id) => id !== props.activeWorkspaceId,
+    ),
   )
 
   useDismissableLayer({
     isOpen,
     onDismiss: () => setIsOpen(false),
-    containerRef,
+    containerRef: () => containerEl,
   })
 
   return (
-    <div ref={containerRef} className="relative min-w-0 flex-1">
+    <div ref={containerEl} class="relative min-w-0 flex-1">
       <button
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
         aria-haspopup="menu"
-        aria-expanded={isOpen}
+        aria-expanded={isOpen()}
         aria-label="ワークスペースを切り替え"
-        className="flex w-full min-w-0 items-center gap-2.5 rounded-lg px-1.5 py-1 text-left transition-colors hover:bg-th-hover-tint"
+        class="flex w-full min-w-0 items-center gap-2.5 rounded-lg px-1.5 py-1 text-left transition-colors hover:bg-th-hover-tint"
       >
-        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-th-accent text-th-on-accent shadow-xs">
-          <WorkspaceIcon icon={activeWorkspace?.icon} className="h-4.5 w-4.5" />
+        <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-th-accent text-th-on-accent shadow-xs">
+          <WorkspaceIcon icon={activeWorkspace()?.icon} class="h-4.5 w-4.5" />
         </div>
-        <span className="min-w-0 flex-1 truncate text-sm font-bold tracking-tight text-th-text">
-          {activeWorkspace?.name ?? 'ワークスペース'}
+        <span class="min-w-0 flex-1 truncate text-sm font-bold tracking-tight text-th-text">
+          {activeWorkspace()?.name ?? 'ワークスペース'}
         </span>
-        {hasOtherPending && (
+        <Show when={hasOtherPending()}>
           <span
             title="他のワークスペースに未同期の変更があります"
             aria-label="他のワークスペースに未同期の変更があります"
-            className="h-2 w-2 shrink-0 rounded-full bg-th-warning"
+            class="h-2 w-2 shrink-0 rounded-full bg-th-warning"
           />
-        )}
+        </Show>
         <ChevronDown
-          className={`h-4 w-4 shrink-0 text-th-text-muted transition-transform duration-150 ${
-            isOpen ? 'rotate-180' : ''
+          class={`h-4 w-4 shrink-0 text-th-text-muted transition-transform duration-150 ${
+            isOpen() ? 'rotate-180' : ''
           }`}
           aria-hidden="true"
         />
       </button>
 
-      {isOpen && (
+      <Show when={isOpen()}>
         <div
           role="menu"
           aria-label="ワークスペース一覧"
-          className={`absolute top-full left-0 z-30 mt-1.5 w-60 max-w-[calc(100vw-2rem)] ${MENU_SURFACE_CLASS} p-1.5`}
+          class={`absolute top-full left-0 z-30 mt-1.5 w-60 max-w-[calc(100vw-2rem)] ${MENU_SURFACE_CLASS} p-1.5`}
         >
-          <div className="max-h-60 space-y-0.5 overflow-y-auto">
-            {workspaces.map((ws) => {
-              const isSelected = ws.id === activeWorkspaceId
-              const isPending = pendingSet.has(ws.id)
-              return (
-                <button
-                  key={ws.id}
-                  type="button"
-                  role="menuitemradio"
-                  aria-checked={isSelected}
-                  onClick={() => {
-                    onSelectWorkspace(ws.id)
-                    setIsOpen(false)
-                    onCloseMobile?.()
-                  }}
-                  className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition-colors ${
-                    isSelected
-                      ? 'bg-th-accent-soft font-semibold text-th-accent-text '
-                      : 'text-th-text hover:bg-th-hover-tint'
-                  }`}
-                >
-                  <WorkspaceIcon
-                    icon={ws.icon}
-                    className="h-3.5 w-3.5 shrink-0 opacity-75"
-                  />
-                  <span className="min-w-0 flex-1 truncate">{ws.name}</span>
-                  {isPending && (
-                    <span
-                      title="未同期の変更あり"
-                      aria-label="未同期の変更あり"
-                      className="h-2 w-2 shrink-0 rounded-full bg-th-warning"
+          <div class="max-h-60 space-y-0.5 overflow-y-auto">
+            <For each={props.workspaces}>
+              {(ws) => {
+                const isSelected = () => ws.id === props.activeWorkspaceId
+                const isPending = () => pendingSet().has(ws.id)
+                return (
+                  <button
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={isSelected()}
+                    onClick={() => {
+                      props.onSelectWorkspace(ws.id)
+                      setIsOpen(false)
+                      props.onCloseMobile?.()
+                    }}
+                    class={`flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition-colors ${
+                      isSelected()
+                        ? 'bg-th-accent-soft font-semibold text-th-accent-text '
+                        : 'text-th-text hover:bg-th-hover-tint'
+                    }`}
+                  >
+                    <WorkspaceIcon
+                      icon={ws.icon}
+                      class="h-3.5 w-3.5 shrink-0 opacity-75"
                     />
-                  )}
-                  {isSelected && (
-                    <Check
-                      className="h-3.5 w-3.5 shrink-0"
-                      aria-hidden="true"
-                    />
-                  )}
-                </button>
-              )
-            })}
+                    <span class="min-w-0 flex-1 truncate">{ws.name}</span>
+                    <Show when={isPending()}>
+                      <span
+                        title="未同期の変更あり"
+                        aria-label="未同期の変更あり"
+                        class="h-2 w-2 shrink-0 rounded-full bg-th-warning"
+                      />
+                    </Show>
+                    <Show when={isSelected()}>
+                      <Check class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    </Show>
+                  </button>
+                )
+              }}
+            </For>
           </div>
 
-          {!isReadOnly && (
-            <>
-              <div className="my-1 border-t border-th-border" />
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  setIsOpen(false)
-                  onOpenWorkspaceModal()
-                  onCloseMobile?.()
-                }}
-                className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-th-text-muted transition-colors hover:bg-black/5 hover:text-th-text dark:hover:bg-th-surface/6"
-              >
-                <Settings className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <span>ワークスペース管理</span>
-              </button>
-            </>
-          )}
+          <Show when={!props.isReadOnly}>
+            <div class="my-1 border-t border-th-border" />
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setIsOpen(false)
+                props.onOpenWorkspaceModal()
+                props.onCloseMobile?.()
+              }}
+              class="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-th-text-muted transition-colors hover:bg-black/5 hover:text-th-text dark:hover:bg-th-surface/6"
+            >
+              <Settings class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>ワークスペース管理</span>
+            </button>
+          </Show>
         </div>
-      )}
+      </Show>
     </div>
   )
 }

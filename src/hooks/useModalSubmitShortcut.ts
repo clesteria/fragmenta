@@ -1,8 +1,8 @@
-import { useEffect, useRef } from 'react'
+import { createEffect, onCleanup, type Accessor } from 'solid-js'
 
 export interface UseModalSubmitShortcutOptions {
   onSubmit: () => void
-  enabled?: boolean
+  enabled?: Accessor<boolean> | boolean
 }
 
 /**
@@ -10,7 +10,10 @@ export interface UseModalSubmitShortcutOptions {
  * IME 変換中（isComposing）や Alt/Shift 併用時は対象外とする。
  */
 export function shouldHandleModalSubmitShortcut(
-  e: Pick<KeyboardEvent, 'key' | 'isComposing' | 'metaKey' | 'ctrlKey' | 'altKey' | 'shiftKey'>,
+  e: Pick<
+    KeyboardEvent,
+    'key' | 'isComposing' | 'metaKey' | 'ctrlKey' | 'altKey' | 'shiftKey'
+  >,
 ): boolean {
   if (e.isComposing) return false
   if (e.key !== 'Enter') return false
@@ -18,17 +21,16 @@ export function shouldHandleModalSubmitShortcut(
 }
 
 /**
- * フォーム系モーダル内で Cmd/Ctrl + Enter による確定操作を捕捉するフック。
- * IME 変換中（isComposing）や Alt/Shift 併用時は発火しない。
+ * フォーム系モーダル内で Cmd/Ctrl + Enter による確定操作を捕捉する。
  */
-export function useModalSubmitShortcut({
-  onSubmit,
-  enabled = true,
-}: UseModalSubmitShortcutOptions): void {
-  const onSubmitRef = useRef(onSubmit)
-  onSubmitRef.current = onSubmit
-
-  useEffect(() => {
+export function useModalSubmitShortcut(
+  options: UseModalSubmitShortcutOptions,
+): void {
+  createEffect(() => {
+    const enabled =
+      typeof options.enabled === 'function'
+        ? options.enabled()
+        : (options.enabled ?? true)
     if (!enabled) return
 
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -36,12 +38,12 @@ export function useModalSubmitShortcut({
 
       e.preventDefault()
       e.stopPropagation()
-      onSubmitRef.current()
+      options.onSubmit()
     }
 
     window.addEventListener('keydown', handleKeyDown)
-    return () => {
+    onCleanup(() => {
       window.removeEventListener('keydown', handleKeyDown)
-    }
-  }, [enabled])
+    })
+  })
 }

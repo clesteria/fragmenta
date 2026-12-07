@@ -103,10 +103,10 @@ describe('thirdPartyLicenses', () => {
     expect(text).not.toContain('dev-only-pkg')
   })
 
-  it('実リポジトリのランタイム依存（react 等）を抽出し、devDependencies（vitest 等）を含まない', () => {
+  it('実リポジトリのランタイム依存（solid-js 等）を抽出し、devDependencies（vitest 等）を含まない', () => {
     const text = generateThirdPartyLicensesText(process.cwd())
-    expect(text).toContain('Package: react@')
-    expect(text).toContain('Package: lucide-react@')
+    expect(text).toContain('Package: solid-js@')
+    expect(text).toContain('Package: lucide-solid@')
     expect(text).toContain('Package: jszip@')
     expect(text).not.toContain('Package: react-markdown@')
     expect(text).not.toContain('Package: vitest@')

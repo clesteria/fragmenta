@@ -123,9 +123,7 @@ describe('masonryLayout', () => {
   })
 
   it('描画済み通常グループ末尾付近へのカーソル到達で次バッチ先読みを判定する', () => {
-    const visible = Array.from({ length: 24 }, (_, i) =>
-      createChain(`n-${i}`),
-    )
+    const visible = Array.from({ length: 24 }, (_, i) => createChain(`n-${i}`))
 
     // 先頭や中盤では先読み不要
     expect(shouldPrefetchNextBatch(visible, 50, 3, 'n-0')).toBe(false)
@@ -153,14 +151,10 @@ describe('masonryLayout', () => {
 
     // 先頭・末尾クランプ
     expect(computeScrollTopWithMargin(-30, 100, 0, 1000, 20, 3000)).toBe(0)
-    expect(computeScrollTopWithMargin(880, 100, 0, 1000, 1950, 3000)).toBe(
-      2000,
-    )
+    expect(computeScrollTopWithMargin(880, 100, 0, 1000, 1950, 3000)).toBe(2000)
 
     // 巨大カード（safeHeight=800 を超える 900px）は上端基準にフォールバック
     expect(computeScrollTopWithMargin(120, 900, 0, 1000, 500, 3000)).toBeNull()
-    expect(computeScrollTopWithMargin(950, 900, 0, 1000, 500, 3000)).toBe(
-      1350,
-    )
+    expect(computeScrollTopWithMargin(950, 900, 0, 1000, 500, 3000)).toBe(1350)
   })
 })

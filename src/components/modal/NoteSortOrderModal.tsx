@@ -1,5 +1,5 @@
-import { useCallback, useMemo, useState } from 'react'
-import { ArrowDown, ArrowUp, Check, GripVertical, X } from 'lucide-react'
+import { createMemo, createSignal, For, Show, untrack } from 'solid-js'
+import { ArrowDown, ArrowUp, Check, GripVertical, X } from 'lucide-solid'
 import { getNoteSummary } from '../../domain'
 import { useModalEscape, useModalSubmitShortcut } from '../../hooks'
 import type { Note } from '../../types'
@@ -17,33 +17,28 @@ interface NoteSortOrderModalProps {
 /**
  * 対象グループ内の付箋を 1 列リストでドラッグ＆ドロップ／上下ボタンで並び替えるモーダル。
  */
-export function NoteSortOrderModal({
-  title,
-  notes,
-  onSave,
-  onClose,
-}: NoteSortOrderModalProps) {
-  const [orderedNotes, setOrderedNotes] = useState<Note[]>(() => [...notes])
-  const [dragIndex, setDragIndex] = useState<number | null>(null)
-  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null)
-  const [isSubmitting, setIsSubmitting] = useState(false)
-  const [isConfirmingDiscard, setIsConfirmingDiscard] = useState(false)
-
-  const isDirty = useMemo(
-    () => orderedNotes.some((n, index) => n.id !== notes[index]?.id),
-    [orderedNotes, notes],
+export function NoteSortOrderModal(props: NoteSortOrderModalProps) {
+  const [orderedNotes, setOrderedNotes] = createSignal<Note[]>(
+    untrack(() => [...props.notes]),
   )
-  // 並び順を変えずに「任意」ソートへ確定したいケースもあるため、送信中以外は確定可能とする
-  const canSubmit = !isSubmitting
+  const [dragIndex, setDragIndex] = createSignal<number | null>(null)
+  const [dragOverIndex, setDragOverIndex] = createSignal<number | null>(null)
+  const [isSubmitting, setIsSubmitting] = createSignal(false)
+  const [isConfirmingDiscard, setIsConfirmingDiscard] = createSignal(false)
 
-  const attemptClose = useCallback(() => {
-    if (isSubmitting) return
-    if (!isDirty) {
-      onClose()
+  const isDirty = createMemo(() =>
+    orderedNotes().some((n, index) => n.id !== props.notes[index]?.id),
+  )
+  const canSubmit = () => !isSubmitting()
+
+  const attemptClose = () => {
+    if (isSubmitting()) return
+    if (!isDirty()) {
+      props.onClose()
       return
     }
     setIsConfirmingDiscard(true)
-  }, [isSubmitting, isDirty, onClose])
+  }
 
   useModalEscape({ onEscape: attemptClose })
 
@@ -51,7 +46,7 @@ export function NoteSortOrderModal({
     if (
       fromIndex === toIndex ||
       toIndex < 0 ||
-      toIndex >= orderedNotes.length
+      toIndex >= orderedNotes().length
     ) {
       return
     }
@@ -64,21 +59,21 @@ export function NoteSortOrderModal({
   }
 
   const handleSave = async () => {
-    if (!canSubmit) return
+    if (!canSubmit()) return
     setIsSubmitting(true)
     try {
-      await onSave(
-        orderedNotes.map((n) => n.id),
-        isDirty,
+      await props.onSave(
+        orderedNotes().map((n) => n.id),
+        isDirty(),
       )
-      onClose()
+      props.onClose()
     } finally {
       setIsSubmitting(false)
     }
   }
 
   useModalSubmitShortcut({
-    enabled: canSubmit && !isConfirmingDiscard,
+    enabled: () => canSubmit() && !isConfirmingDiscard(),
     onSubmit: () => void handleSave(),
   })
 
@@ -87,122 +82,134 @@ export function NoteSortOrderModal({
       <div
         role="dialog"
         aria-modal="true"
-        aria-label={title}
-        className="flex max-h-[85dvh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-th-border bg-th-bg shadow-2xl"
+        aria-label={props.title}
+        class="flex max-h-[85dvh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-th-border bg-th-bg shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between gap-2 border-b border-th-border px-5 py-3.5">
-          <div className="min-w-0">
-            <h2 className="text-sm font-bold text-th-text">{title}</h2>
-            <p className="mt-0.5 text-2xs text-th-text-muted">
+        <div class="flex items-center justify-between gap-2 border-b border-th-border px-5 py-3.5">
+          <div class="min-w-0">
+            <h2 class="text-sm font-bold text-th-text">{props.title}</h2>
+            <p class="mt-0.5 text-2xs text-th-text-muted">
               ドラッグまたは上下ボタンで表示順を変更できます
             </p>
           </div>
-          <div className="flex shrink-0 items-center gap-1.5">
+          <div class="flex shrink-0 items-center gap-1.5">
             <IconButton
               variant="primary"
-              disabled={!canSubmit}
-              active={canSubmit}
+              disabled={!canSubmit()}
+              active={canSubmit()}
               onClick={() => void handleSave()}
               label="並び順を保存"
-              icon={<Check className="h-4.5 w-4.5" aria-hidden="true" />}
+              icon={<Check class="h-4.5 w-4.5" aria-hidden="true" />}
             />
             <IconButton
-              disabled={isSubmitting}
+              disabled={isSubmitting()}
               onClick={attemptClose}
               title="破棄して閉じる"
               label="閉じる"
-              icon={<X className="h-4.5 w-4.5" aria-hidden="true" />}
+              icon={<X class="h-4.5 w-4.5" aria-hidden="true" />}
             />
           </div>
         </div>
 
-        <div className="flex-1 space-y-1.5 overflow-y-auto p-4">
-          {orderedNotes.map((note, index) => {
-            const firstLine =
-              note.content.split(/\r?\n/).find((l) => l.trim().length > 0) ?? ''
-            const preview =
-              getNoteSummary(firstLine, 60) ||
-              getNoteSummary(note.content, 60) ||
-              note.id
-            const isDragging = dragIndex === index
-            const isDragOver = dragOverIndex === index && dragIndex !== index
+        <div class="flex-1 space-y-1.5 overflow-y-auto p-4">
+          <For each={orderedNotes()}>
+            {(note, index) => {
+              const preview = () => {
+                const firstLine =
+                  note.content
+                    .split(/\r?\n/)
+                    .find((l) => l.trim().length > 0) ?? ''
+                return (
+                  getNoteSummary(firstLine, 60) ||
+                  getNoteSummary(note.content, 60) ||
+                  note.id
+                )
+              }
+              const isDragging = () => dragIndex() === index()
+              const isDragOver = () =>
+                dragOverIndex() === index() && dragIndex() !== index()
 
-            return (
-              <div
-                key={note.id}
-                draggable={!isSubmitting}
-                onDragStart={(e) => {
-                  setDragIndex(index)
-                  e.dataTransfer.effectAllowed = 'move'
-                }}
-                onDragOver={(e) => {
-                  e.preventDefault()
-                  if (dragOverIndex !== index) {
-                    setDragOverIndex(index)
-                  }
-                }}
-                onDrop={(e) => {
-                  e.preventDefault()
-                  if (dragIndex !== null) {
-                    moveItem(dragIndex, index)
-                  }
-                  setDragIndex(null)
-                  setDragOverIndex(null)
-                }}
-                onDragEnd={() => {
-                  setDragIndex(null)
-                  setDragOverIndex(null)
-                }}
-                className={`flex items-center gap-2 rounded-xl border bg-th-surface px-3 py-2 text-xs transition-all ${
-                  isDragging
-                    ? 'opacity-50'
-                    : isDragOver
-                      ? 'border-th-accent ring-2 ring-th-accent/30'
-                      : 'border-th-border'
-                }`}
-              >
-                <span
-                  className="cursor-grab text-th-text-subtle active:cursor-grabbing"
-                  aria-hidden="true"
+              return (
+                <div
+                  draggable={!isSubmitting()}
+                  onDragStart={(e) => {
+                    setDragIndex(index())
+                    if (e.dataTransfer) {
+                      e.dataTransfer.effectAllowed = 'move'
+                    }
+                  }}
+                  onDragOver={(e) => {
+                    e.preventDefault()
+                    if (dragOverIndex() !== index()) {
+                      setDragOverIndex(index())
+                    }
+                  }}
+                  onDrop={(e) => {
+                    e.preventDefault()
+                    const from = dragIndex()
+                    if (from !== null) {
+                      moveItem(from, index())
+                    }
+                    setDragIndex(null)
+                    setDragOverIndex(null)
+                  }}
+                  onDragEnd={() => {
+                    setDragIndex(null)
+                    setDragOverIndex(null)
+                  }}
+                  class={`flex items-center gap-2 rounded-xl border bg-th-surface px-3 py-2 text-xs transition-all ${
+                    isDragging()
+                      ? 'opacity-50'
+                      : isDragOver()
+                        ? 'border-th-accent ring-2 ring-th-accent/30'
+                        : 'border-th-border'
+                  }`}
                 >
-                  <GripVertical className="h-4 w-4" />
-                </span>
-                <span className="w-5 shrink-0 text-right font-mono text-2xs text-th-text-subtle">
-                  {index + 1}
-                </span>
-                <span className="min-w-0 flex-1 truncate font-medium text-th-text">
-                  {preview}
-                </span>
-                <div className="flex shrink-0 items-center gap-0.5">
-                  <button
-                    type="button"
-                    disabled={index === 0 || isSubmitting}
-                    onClick={() => moveItem(index, index - 1)}
-                    title="上へ移動"
-                    aria-label={`${preview} を上へ移動`}
-                    className="rounded p-1 text-th-text-muted hover:bg-black/6 hover:text-th-text disabled:opacity-30"
+                  <span
+                    class="cursor-grab text-th-text-subtle active:cursor-grabbing"
+                    aria-hidden="true"
                   >
-                    <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    disabled={index === orderedNotes.length - 1 || isSubmitting}
-                    onClick={() => moveItem(index, index + 1)}
-                    title="下へ移動"
-                    aria-label={`${preview} を下へ移動`}
-                    className="rounded p-1 text-th-text-muted hover:bg-black/6 hover:text-th-text disabled:opacity-30"
-                  >
-                    <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
-                  </button>
+                    <GripVertical class="h-4 w-4" />
+                  </span>
+                  <span class="w-5 shrink-0 text-right font-mono text-2xs text-th-text-subtle">
+                    {index() + 1}
+                  </span>
+                  <span class="min-w-0 flex-1 truncate font-medium text-th-text">
+                    {preview()}
+                  </span>
+                  <div class="flex shrink-0 items-center gap-0.5">
+                    <button
+                      type="button"
+                      disabled={index() === 0 || isSubmitting()}
+                      onClick={() => moveItem(index(), index() - 1)}
+                      title="上へ移動"
+                      aria-label={`${preview()} を上へ移動`}
+                      class="rounded p-1 text-th-text-muted hover:bg-black/6 hover:text-th-text disabled:opacity-30"
+                    >
+                      <ArrowUp class="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={
+                        index() === orderedNotes().length - 1 || isSubmitting()
+                      }
+                      onClick={() => moveItem(index(), index() + 1)}
+                      title="下へ移動"
+                      aria-label={`${preview()} を下へ移動`}
+                      class="rounded p-1 text-th-text-muted hover:bg-black/6 hover:text-th-text disabled:opacity-30"
+                    >
+                      <ArrowDown class="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  </div>
                 </div>
-              </div>
-            )
-          })}
+              )
+            }}
+          </For>
         </div>
       </div>
 
-      {isConfirmingDiscard && (
+      <Show when={isConfirmingDiscard()}>
         <ConfirmDialog
           title="変更を破棄しますか？"
           description="保存されていない並び順の変更があります。このまま閉じると変更内容は失われます。"
@@ -210,11 +217,11 @@ export function NoteSortOrderModal({
           cancelLabel="編集に戻る"
           onConfirm={() => {
             setIsConfirmingDiscard(false)
-            onClose()
+            props.onClose()
           }}
           onCancel={() => setIsConfirmingDiscard(false)}
         />
-      )}
+      </Show>
     </ModalOverlay>
   )
 }

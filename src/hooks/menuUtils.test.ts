@@ -8,9 +8,9 @@ import {
 
 describe('hasExceededMoveThreshold', () => {
   it('移動距離が閾値以下の場合は false を返す', () => {
-    expect(hasExceededMoveThreshold({ x: 100, y: 100 }, { x: 100, y: 100 })).toBe(
-      false,
-    )
+    expect(
+      hasExceededMoveThreshold({ x: 100, y: 100 }, { x: 100, y: 100 }),
+    ).toBe(false)
     expect(
       hasExceededMoveThreshold(
         { x: 100, y: 100 },
@@ -20,9 +20,9 @@ describe('hasExceededMoveThreshold', () => {
   })
 
   it('移動距離が閾値を超えた場合は true を返す', () => {
-    expect(hasExceededMoveThreshold({ x: 100, y: 100 }, { x: 106, y: 106 })).toBe(
-      true,
-    )
+    expect(
+      hasExceededMoveThreshold({ x: 100, y: 100 }, { x: 106, y: 106 }),
+    ).toBe(true)
     expect(hasExceededMoveThreshold({ x: 0, y: 0 }, { x: 0, y: 9 })).toBe(true)
   })
 })

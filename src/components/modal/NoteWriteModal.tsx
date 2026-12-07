@@ -1,4 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  For,
+  Show,
+  createEffect,
+  createMemo,
+  createSignal,
+  mergeProps,
+  on,
+  untrack,
+} from 'solid-js'
 import {
   countNoteChars,
   formatNoteDate,
@@ -90,387 +99,370 @@ interface NoteWriteModalProps {
   ) => Promise<void>
 }
 
-export function NoteWriteModal({
-  note,
-  parentNote = null,
-  defaultTags = [],
-  allNotes,
-  allTags,
-  currentRevision,
-  imageStore,
-  loadImageBlob,
-  onClose,
-  onSelectNote,
-  onStartCreateLinkedNote,
-  onCommitCreate,
-  onCommitCreateLinked,
-  onCommitUpdate,
-  onCommitDelete,
-  onAcceptRemoteConflict,
-}: NoteWriteModalProps) {
-  const isCreateMode = note === null
-
-  const initialTags = useMemo(() => {
-    if (note) return note.tags.map((t) => t.name)
-    if (parentNote) return parentNote.tags.map((t) => t.name)
-    return defaultTags.map((t) => t.name)
-  }, [note, parentNote, defaultTags])
-
-  const [content, setContent] = useState(note?.content ?? '')
-  const [color, setColor] = useState<NoteColor>(note?.color ?? 'default')
-  const [isPinned, setIsPinned] = useState(note?.is_pinned ?? false)
-  const [nextNoteIds, setNextNoteIds] = useState<string[]>(
-    note?.next_note_ids ?? [],
-  )
-  const [tagNames, setTagNames] = useState<string[]>(initialTags)
-  const [imageId, setImageId] = useState<string | null>(note?.image_id ?? null)
-  const [baseRevision, setBaseRevision] = useState<string | null>(
-    currentRevision,
+export function NoteWriteModal(rawProps: NoteWriteModalProps) {
+  const props = mergeProps(
+    {
+      parentNote: null as Note | null,
+      defaultTags: [] as Tag[],
+    },
+    rawProps,
   )
 
-  const [tagInput, setTagInput] = useState('')
-  const [nextSearch, setNextSearch] = useState('')
-  const [isSaving, setIsSaving] = useState(false)
-  const [isProcessingImage, setIsProcessingImage] = useState(false)
-  const [imageError, setImageError] = useState<string | null>(null)
-  const [txError, setTxError] = useState<string | null>(null)
-  const [pasteTruncatedNotice, setPasteTruncatedNotice] = useState(false)
-  const isPastingRef = useRef(false)
-  const [conflictState, setConflictState] = useState<ConflictState | null>(null)
+  const isCreateMode = () => props.note === null
+
+  const getInitialTags = () => {
+    if (props.note) return props.note.tags.map((t) => t.name)
+    if (props.parentNote) return props.parentNote.tags.map((t) => t.name)
+    return props.defaultTags.map((t) => t.name)
+  }
+
+  const [content, setContent] = createSignal(
+    untrack(() => props.note?.content ?? ''),
+  )
+  const [color, setColor] = createSignal<NoteColor>(
+    untrack(() => props.note?.color ?? props.parentNote?.color ?? 'default'),
+  )
+  const [isPinned, setIsPinned] = createSignal(
+    untrack(() => props.note?.is_pinned ?? false),
+  )
+  const [nextNoteIds, setNextNoteIds] = createSignal<string[]>(
+    untrack(() => props.note?.next_note_ids ?? []),
+  )
+  const [tagNames, setTagNames] = createSignal<string[]>(
+    untrack(() => getInitialTags()),
+  )
+  const [imageId, setImageId] = createSignal<string | null>(
+    untrack(() => props.note?.image_id ?? null),
+  )
+  const [baseRevision, setBaseRevision] = createSignal<string | null>(
+    untrack(() => props.currentRevision),
+  )
+
+  const [tagInput, setTagInput] = createSignal('')
+  const [nextSearch, setNextSearch] = createSignal('')
+  const [isSaving, setIsSaving] = createSignal(false)
+  const [isProcessingImage, setIsProcessingImage] = createSignal(false)
+  const [imageError, setImageError] = createSignal<string | null>(null)
+  const [txError, setTxError] = createSignal<string | null>(null)
+  const [pasteTruncatedNotice, setPasteTruncatedNotice] = createSignal(false)
+  let isPasting = false
+  const [conflictState, setConflictState] = createSignal<ConflictState | null>(
+    null,
+  )
   const [pendingDiscardAction, setPendingDiscardAction] =
-    useState<DiscardAction | null>(null)
+    createSignal<DiscardAction | null>(null)
+
   const {
     imageUrl: previewUrl,
     hasError: previewError,
     retry: retryPreview,
     onImageError: onPreviewImageError,
-  } = useNoteImage(imageId, loadImageBlob)
+  } = useNoteImage(imageId, (id) => props.loadImageBlob(id))
 
   // 表示対象付箋（または新規作成モード・親ノート）が切り替わった際にフォーム状態と baseRevision を同期
-  useEffect(() => {
-    if (note) {
-      setContent(note.content)
-      setColor(note.color ?? 'default')
-      setIsPinned(note.is_pinned)
-      setNextNoteIds(note.next_note_ids)
-      setTagNames(note.tags.map((t) => t.name))
-      setImageId(note.image_id ?? null)
-    } else {
-      setContent('')
-      setColor(parentNote?.color ?? 'default')
-      setIsPinned(false)
-      setNextNoteIds([])
-      setTagNames(
-        parentNote
-          ? parentNote.tags.map((t) => t.name)
-          : defaultTags.map((t) => t.name),
-      )
-      setImageId(null)
-    }
-    setBaseRevision(currentRevision)
-    setTagInput('')
-    setNextSearch('')
-    setImageError(null)
-    setTxError(null)
-    setPasteTruncatedNotice(false)
-    isPastingRef.current = false
-    setConflictState(null)
-    setPendingDiscardAction(null)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [note?.id, isCreateMode, parentNote?.id])
+  createEffect(
+    on(
+      () => [props.note?.id, isCreateMode(), props.parentNote?.id] as const,
+      () => {
+        if (props.note) {
+          setContent(props.note.content)
+          setColor(props.note.color ?? 'default')
+          setIsPinned(props.note.is_pinned)
+          setNextNoteIds(props.note.next_note_ids)
+          setTagNames(props.note.tags.map((t) => t.name))
+          setImageId(props.note.image_id ?? null)
+        } else {
+          setContent('')
+          setColor(props.parentNote?.color ?? 'default')
+          setIsPinned(false)
+          setNextNoteIds([])
+          setTagNames(
+            props.parentNote
+              ? props.parentNote.tags.map((t) => t.name)
+              : props.defaultTags.map((t) => t.name),
+          )
+          setImageId(null)
+        }
+        setBaseRevision(props.currentRevision)
+        setTagInput('')
+        setNextSearch('')
+        setImageError(null)
+        setTxError(null)
+        setPasteTruncatedNotice(false)
+        isPasting = false
+        setConflictState(null)
+        setPendingDiscardAction(null)
+      },
+      { defer: true },
+    ),
+  )
 
-  const charCount = useMemo(() => countNoteChars(content), [content])
-  const isOverLimit = charCount > MAX_NOTE_CONTENT_LENGTH
+  const charCount = createMemo(() => countNoteChars(content()))
+  const isOverLimit = () => charCount() > MAX_NOTE_CONTENT_LENGTH
 
-  const isDirty = useMemo(() => {
-    if (!note) {
-      const origColor = parentNote?.color ?? 'default'
-      const origTags = parentNote
-        ? parentNote.tags.map((t) => t.name)
-        : defaultTags.map((t) => t.name)
+  const isDirty = createMemo(() => {
+    const currentTags = tagNames()
+    const currentNextIds = nextNoteIds()
+    if (!props.note) {
+      const origColor = props.parentNote?.color ?? 'default'
+      const origTags = props.parentNote
+        ? props.parentNote.tags.map((t) => t.name)
+        : props.defaultTags.map((t) => t.name)
       const tagsChanged =
-        origTags.length !== tagNames.length ||
-        origTags.some((t, idx) => t !== tagNames[idx])
+        origTags.length !== currentTags.length ||
+        origTags.some((t, idx) => t !== currentTags[idx])
 
       return (
-        content.length > 0 ||
-        color !== origColor ||
-        isPinned ||
-        imageId !== null ||
-        nextNoteIds.length > 0 ||
+        content().length > 0 ||
+        color() !== origColor ||
+        isPinned() ||
+        imageId() !== null ||
+        currentNextIds.length > 0 ||
         tagsChanged
       )
     }
-    const origColor = note.color ?? 'default'
-    const origTags = note.tags.map((t) => t.name)
+    const origColor = props.note.color ?? 'default'
+    const origTags = props.note.tags.map((t) => t.name)
     const tagsChanged =
-      origTags.length !== tagNames.length ||
-      origTags.some((t, idx) => t !== tagNames[idx])
+      origTags.length !== currentTags.length ||
+      origTags.some((t, idx) => t !== currentTags[idx])
     const nextChanged =
-      note.next_note_ids.length !== nextNoteIds.length ||
-      note.next_note_ids.some((id, idx) => id !== nextNoteIds[idx])
+      props.note.next_note_ids.length !== currentNextIds.length ||
+      props.note.next_note_ids.some((id, idx) => id !== currentNextIds[idx])
 
     return (
-      content !== note.content ||
-      color !== origColor ||
-      isPinned !== note.is_pinned ||
-      (imageId ?? null) !== (note.image_id ?? null) ||
+      content() !== props.note.content ||
+      color() !== origColor ||
+      isPinned() !== props.note.is_pinned ||
+      (imageId() ?? null) !== (props.note.image_id ?? null) ||
       nextChanged ||
       tagsChanged
     )
-  }, [
-    note,
-    parentNote,
-    defaultTags,
-    content,
-    color,
-    isPinned,
-    imageId,
-    nextNoteIds,
-    tagNames,
-  ])
+  })
 
-  const canSubmit = isCreateMode
-    ? !isSaving &&
-      !isOverLimit &&
-      isDirty &&
-      (content.trim().length > 0 || imageId !== null)
-    : !isSaving && !isOverLimit && isDirty
+  const canSubmit = () =>
+    isCreateMode()
+      ? !isSaving() &&
+        !isOverLimit() &&
+        isDirty() &&
+        (content().trim().length > 0 || imageId() !== null)
+      : !isSaving() && !isOverLimit() && isDirty()
 
-  const runPendingAction = useCallback(
-    async (action: PendingAction, forceOverwrite = false) => {
-      setTxError(null)
-      setConflictState(null)
+  const runPendingAction = async (
+    action: PendingAction,
+    forceOverwrite = false,
+  ) => {
+    setTxError(null)
+    setConflictState(null)
 
-      if (action.type === 'create') {
-        const trimmed = content.trim()
-        if (!trimmed && !imageId) {
-          onClose()
-          return
-        }
-        if (countNoteChars(trimmed) > MAX_NOTE_CONTENT_LENGTH) {
-          setTxError(
-            `本文は ${MAX_NOTE_CONTENT_LENGTH} 文字以内で入力してください`,
-          )
-          return
-        }
-        setIsSaving(true)
-        try {
-          const input: CreateNoteInput = {
-            content: trimmed,
-            color,
-            is_pinned: isPinned,
-            next_note_ids: nextNoteIds,
-            tagNames,
-            ...(imageId ? { image_id: imageId } : {}),
-          }
-          const result = parentNote
-            ? await onCommitCreateLinked(parentNote.id, input, baseRevision, {
-                forceOverwrite,
-              })
-            : await onCommitCreate(input, baseRevision, { forceOverwrite })
-
-          if (result.status === 'conflict') {
-            setConflictState({
-              remoteNotes: result.remoteNotes,
-              remoteTags: result.remoteTags,
-              remoteRevision: result.remoteRevision,
-              pendingAction: action,
-            })
-            return
-          }
-          onClose()
-        } catch (e) {
-          setTxError(
-            e instanceof Error ? e.message : '付箋の作成に失敗しました',
-          )
-        } finally {
-          setIsSaving(false)
-        }
+    if (action.type === 'create') {
+      const trimmed = content().trim()
+      const currentImageId = imageId()
+      if (!trimmed && !currentImageId) {
+        props.onClose()
         return
       }
+      if (countNoteChars(trimmed) > MAX_NOTE_CONTENT_LENGTH) {
+        setTxError(
+          `本文は ${MAX_NOTE_CONTENT_LENGTH} 文字以内で入力してください`,
+        )
+        return
+      }
+      setIsSaving(true)
+      try {
+        const input: CreateNoteInput = {
+          content: trimmed,
+          color: color(),
+          is_pinned: isPinned(),
+          next_note_ids: nextNoteIds(),
+          tagNames: tagNames(),
+          ...(currentImageId ? { image_id: currentImageId } : {}),
+        }
+        const result = props.parentNote
+          ? await props.onCommitCreateLinked(
+              props.parentNote.id,
+              input,
+              baseRevision(),
+              { forceOverwrite },
+            )
+          : await props.onCommitCreate(input, baseRevision(), {
+              forceOverwrite,
+            })
 
-      if (action.type === 'delete') {
-        if (!note) return
-        setIsSaving(true)
-        try {
-          const result = await onCommitDelete(note.id, baseRevision, {
-            forceOverwrite,
+        if (result.status === 'conflict') {
+          setConflictState({
+            remoteNotes: result.remoteNotes,
+            remoteTags: result.remoteTags,
+            remoteRevision: result.remoteRevision,
+            pendingAction: action,
           })
-          if (result.status === 'conflict') {
-            setConflictState({
-              remoteNotes: result.remoteNotes,
-              remoteTags: result.remoteTags,
-              remoteRevision: result.remoteRevision,
-              pendingAction: action,
-            })
-            return
-          }
-          onClose()
-        } catch (e) {
-          setTxError(
-            e instanceof Error ? e.message : '付箋の削除に失敗しました',
-          )
-        } finally {
-          setIsSaving(false)
-        }
-        return
-      }
-
-      // save（編集モードの確定保存）
-      if (note && isDirty) {
-        if (countNoteChars(content) > MAX_NOTE_CONTENT_LENGTH) {
-          setTxError(
-            `本文は ${MAX_NOTE_CONTENT_LENGTH} 文字以内で入力してください`,
-          )
           return
         }
-        setIsSaving(true)
-        try {
-          const result = await onCommitUpdate(
-            note.id,
-            {
-              content,
-              color,
-              is_pinned: isPinned,
-              next_note_ids: nextNoteIds,
-              tagNames,
-              image_id: imageId,
-            },
-            baseRevision,
-            { forceOverwrite },
-          )
-          if (result.status === 'conflict') {
-            setConflictState({
-              remoteNotes: result.remoteNotes,
-              remoteTags: result.remoteTags,
-              remoteRevision: result.remoteRevision,
-              pendingAction: action,
-            })
-            return
-          }
-        } catch (e) {
-          setTxError(
-            e instanceof Error ? e.message : '変更の保存に失敗しました',
-          )
+        props.onClose()
+      } catch (e) {
+        setTxError(e instanceof Error ? e.message : '付箋の作成に失敗しました')
+      } finally {
+        setIsSaving(false)
+      }
+      return
+    }
+
+    if (action.type === 'delete') {
+      if (!props.note) return
+      setIsSaving(true)
+      try {
+        const result = await props.onCommitDelete(
+          props.note.id,
+          baseRevision(),
+          { forceOverwrite },
+        )
+        if (result.status === 'conflict') {
+          setConflictState({
+            remoteNotes: result.remoteNotes,
+            remoteTags: result.remoteTags,
+            remoteRevision: result.remoteRevision,
+            pendingAction: action,
+          })
           return
-        } finally {
-          setIsSaving(false)
         }
+        props.onClose()
+      } catch (e) {
+        setTxError(e instanceof Error ? e.message : '付箋の削除に失敗しました')
+      } finally {
+        setIsSaving(false)
       }
+      return
+    }
 
-      onClose()
-    },
-    [
-      note,
-      parentNote,
-      isDirty,
-      content,
-      color,
-      isPinned,
-      imageId,
-      nextNoteIds,
-      tagNames,
-      baseRevision,
-      onClose,
-      onCommitCreate,
-      onCommitCreateLinked,
-      onCommitUpdate,
-      onCommitDelete,
-    ],
-  )
-
-  const executeDiscardAction = useCallback(
-    (action: DiscardAction) => {
-      if (action.type === 'close') {
-        onClose()
-      } else if (action.type === 'select') {
-        onSelectNote(action.note)
-      } else if (action.type === 'createNext') {
-        onStartCreateLinkedNote(action.parentNote)
-      }
-    },
-    [onClose, onSelectNote, onStartCreateLinkedNote],
-  )
-
-  const attemptDiscardAction = useCallback(
-    (action: DiscardAction) => {
-      if (isSaving) return
-      if (!isDirty) {
-        executeDiscardAction(action)
+    // save（編集モードの確定保存）
+    if (props.note && isDirty()) {
+      const currentContent = content()
+      if (countNoteChars(currentContent) > MAX_NOTE_CONTENT_LENGTH) {
+        setTxError(
+          `本文は ${MAX_NOTE_CONTENT_LENGTH} 文字以内で入力してください`,
+        )
         return
       }
-      setPendingDiscardAction(action)
-    },
-    [isSaving, isDirty, executeDiscardAction],
-  )
+      setIsSaving(true)
+      try {
+        const result = await props.onCommitUpdate(
+          props.note.id,
+          {
+            content: currentContent,
+            color: color(),
+            is_pinned: isPinned(),
+            next_note_ids: nextNoteIds(),
+            tagNames: tagNames(),
+            image_id: imageId(),
+          },
+          baseRevision(),
+          { forceOverwrite },
+        )
+        if (result.status === 'conflict') {
+          setConflictState({
+            remoteNotes: result.remoteNotes,
+            remoteTags: result.remoteTags,
+            remoteRevision: result.remoteRevision,
+            pendingAction: action,
+          })
+          return
+        }
+      } catch (e) {
+        setTxError(e instanceof Error ? e.message : '変更の保存に失敗しました')
+        return
+      } finally {
+        setIsSaving(false)
+      }
+    }
 
-  const attemptClose = useCallback(() => {
+    props.onClose()
+  }
+
+  const executeDiscardAction = (action: DiscardAction) => {
+    if (action.type === 'close') {
+      props.onClose()
+    } else if (action.type === 'select') {
+      props.onSelectNote(action.note)
+    } else if (action.type === 'createNext') {
+      props.onStartCreateLinkedNote(action.parentNote)
+    }
+  }
+
+  const attemptDiscardAction = (action: DiscardAction) => {
+    if (isSaving()) return
+    if (!isDirty()) {
+      executeDiscardAction(action)
+      return
+    }
+    setPendingDiscardAction(action)
+  }
+
+  const attemptClose = () => {
     attemptDiscardAction({ type: 'close' })
-  }, [attemptDiscardAction])
+  }
 
-  const attemptSelectNote = useCallback(
-    (target: Note) => {
-      attemptDiscardAction({ type: 'select', note: target })
-    },
-    [attemptDiscardAction],
-  )
+  const attemptSelectNote = (target: Note) => {
+    attemptDiscardAction({ type: 'select', note: target })
+  }
 
-  const attemptCreateNextNote = useCallback(() => {
-    if (!note) return
-    attemptDiscardAction({ type: 'createNext', parentNote: note })
-  }, [note, attemptDiscardAction])
+  const attemptCreateNextNote = () => {
+    if (!props.note) return
+    attemptDiscardAction({ type: 'createNext', parentNote: props.note })
+  }
 
   // Escapeキーで閉じる（確認ダイアログ表示中はダイアログがスタック最前面で処理）
   useModalEscape({ onEscape: attemptClose })
 
   // 前後の連結付箋（編集モード時）
-  const prevNotes = useMemo(
-    () =>
-      note ? allNotes.filter((n) => n.next_note_ids.includes(note.id)) : [],
-    [allNotes, note],
-  )
-  const nextNotes = useMemo(() => {
-    const map = new Map(allNotes.map((n) => [n.id, n]))
-    return nextNoteIds
+  const prevNotes = createMemo(() => {
+    const currentNote = props.note
+    return currentNote
+      ? props.allNotes.filter((n) => n.next_note_ids.includes(currentNote.id))
+      : []
+  })
+  const nextNotes = createMemo(() => {
+    const map = new Map(props.allNotes.map((n) => [n.id, n]))
+    return nextNoteIds()
       .map((id) => map.get(id))
       .filter((n): n is Note => n !== undefined)
-  }, [allNotes, nextNoteIds])
+  })
 
   // リンク追加候補（循環参照・既にリンク済みを除外）
-  const excludedNextIds = useMemo(
-    () =>
-      note ? getExcludedNextNoteIds(note.id, allNotes) : new Set<string>(),
-    [note, allNotes],
+  const excludedNextIds = createMemo(() =>
+    props.note
+      ? getExcludedNextNoteIds(props.note.id, props.allNotes)
+      : new Set<string>(),
   )
 
-  const nextCandidates = useMemo(() => {
-    const selectedSet = new Set(nextNoteIds)
-    const q = nextSearch.trim().toLowerCase()
-    return allNotes.filter((n) => {
-      if (excludedNextIds.has(n.id) || selectedSet.has(n.id)) return false
+  const nextCandidates = createMemo(() => {
+    const selectedSet = new Set(nextNoteIds())
+    const excluded = excludedNextIds()
+    const q = nextSearch().trim().toLowerCase()
+    return props.allNotes.filter((n) => {
+      if (excluded.has(n.id) || selectedSet.has(n.id)) return false
       if (!q) return true
       return n.content.toLowerCase().includes(q)
     })
-  }, [allNotes, excludedNextIds, nextNoteIds, nextSearch])
+  })
 
   // タグオートコンプリート候補
-  const tagSuggestions = useMemo(() => {
-    const q = tagInput.trim().toLowerCase()
+  const tagSuggestions = createMemo(() => {
+    const q = tagInput().trim().toLowerCase()
     if (!q) return []
-    return allTags.filter(
+    const currentTags = tagNames()
+    return props.allTags.filter(
       (t) =>
         t.name.toLowerCase().includes(q) &&
-        !tagNames.some((n) => n.toLowerCase() === t.name.toLowerCase()),
+        !currentTags.some((n) => n.toLowerCase() === t.name.toLowerCase()),
     )
-  }, [allTags, tagInput, tagNames])
+  })
 
   const handleContentChange = (value: string) => {
     const sliced = sliceNoteChars(value, MAX_NOTE_CONTENT_LENGTH)
     setContent(sliced)
 
-    if (isPastingRef.current) {
-      isPastingRef.current = false
+    if (isPasting) {
+      isPasting = false
       if (countNoteChars(value) > MAX_NOTE_CONTENT_LENGTH) {
         setPasteTruncatedNotice(true)
         return
@@ -482,14 +474,20 @@ export function NoteWriteModal({
     }
   }
 
-  const handleContentPaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
-    isPastingRef.current = true
+  const handleContentPaste = (
+    e: ClipboardEvent & { currentTarget: HTMLTextAreaElement },
+  ) => {
+    isPasting = true
     const pastedText = e.clipboardData?.getData('text/plain')
     if (pastedText === undefined) return
 
     const { selectionStart, selectionEnd } = e.currentTarget
-    const before = content.slice(0, selectionStart ?? content.length)
-    const after = content.slice(selectionEnd ?? content.length)
+    const currentContent = content()
+    const before = currentContent.slice(
+      0,
+      selectionStart ?? currentContent.length,
+    )
+    const after = currentContent.slice(selectionEnd ?? currentContent.length)
     const nextRaw = `${before}${pastedText}${after}`
 
     if (countNoteChars(nextRaw) > MAX_NOTE_CONTENT_LENGTH) {
@@ -510,7 +508,7 @@ export function NoteWriteModal({
   const handleAddTag = (rawName: string) => {
     const trimmed = rawName.trim()
     if (!trimmed) return
-    if (tagNames.some((t) => t.toLowerCase() === trimmed.toLowerCase())) {
+    if (tagNames().some((t) => t.toLowerCase() === trimmed.toLowerCase())) {
       setTagInput('')
       return
     }
@@ -522,28 +520,23 @@ export function NoteWriteModal({
     setTagNames((prev) => prev.filter((t) => t !== name))
   }
 
-  const handleAttachImageFile = useCallback(
-    async (file: File) => {
-      if (isProcessingImage) return
-      setImageError(null)
-      setIsProcessingImage(true)
-      try {
-        const webpBlob = await processImageToWebp(file)
-        const newId = crypto.randomUUID()
-        await imageStore.save(newId, webpBlob)
-        setImageId(newId)
-      } catch (e) {
-        setImageError(
-          e instanceof Error ? e.message : '画像の添付に失敗しました',
-        )
-      } finally {
-        setIsProcessingImage(false)
-      }
-    },
-    [imageStore, isProcessingImage],
-  )
+  const handleAttachImageFile = async (file: File) => {
+    if (isProcessingImage()) return
+    setImageError(null)
+    setIsProcessingImage(true)
+    try {
+      const webpBlob = await processImageToWebp(file)
+      const newId = crypto.randomUUID()
+      await props.imageStore.save(newId, webpBlob)
+      setImageId(newId)
+    } catch (e) {
+      setImageError(e instanceof Error ? e.message : '画像の添付に失敗しました')
+    } finally {
+      setIsProcessingImage(false)
+    }
+  }
 
-  const handlePasteInModal = (e: React.ClipboardEvent) => {
+  const handlePasteInModal = (e: ClipboardEvent) => {
     const files = e.clipboardData?.files
     if (files && files.length > 0) {
       const file = files[0]
@@ -558,7 +551,7 @@ export function NoteWriteModal({
   }
 
   const handleAddNextNote = (nextId: string) => {
-    if (!nextId || nextNoteIds.includes(nextId)) return
+    if (!nextId || nextNoteIds().includes(nextId)) return
     setNextNoteIds((prev) => [...prev, nextId])
   }
 
@@ -567,39 +560,48 @@ export function NoteWriteModal({
   }
 
   const handleCreateSubmit = () => {
-    if (isSaving) return
+    if (isSaving()) return
     void runPendingAction({ type: 'create' })
   }
 
   const handleSaveSubmit = () => {
-    if (isSaving) return
+    if (isSaving()) return
     void runPendingAction({ type: 'save' })
   }
 
   useModalSubmitShortcut({
-    enabled: canSubmit && pendingDiscardAction === null && conflictState === null,
-    onSubmit: isCreateMode ? handleCreateSubmit : handleSaveSubmit,
+    enabled: () =>
+      canSubmit() &&
+      pendingDiscardAction() === null &&
+      conflictState() === null,
+    onSubmit: () =>
+      isCreateMode() ? handleCreateSubmit() : handleSaveSubmit(),
   })
 
   const handleDelete = () => {
-    if (!note || isSaving) return
+    if (!props.note || isSaving()) return
     void runPendingAction({ type: 'delete' })
   }
 
   const handleResolveAcceptRemote = async () => {
-    if (!conflictState) return
+    const currentConflict = conflictState()
+    if (!currentConflict) return
     setIsSaving(true)
     setTxError(null)
     try {
-      const { remoteNotes, remoteTags, remoteRevision } = conflictState
-      await onAcceptRemoteConflict(remoteNotes, remoteTags, remoteRevision)
+      const { remoteNotes, remoteTags, remoteRevision } = currentConflict
+      await props.onAcceptRemoteConflict(
+        remoteNotes,
+        remoteTags,
+        remoteRevision,
+      )
       setConflictState(null)
       setBaseRevision(remoteRevision)
 
-      if (note) {
-        const refreshed = remoteNotes.find((n) => n.id === note.id)
+      if (props.note) {
+        const refreshed = remoteNotes.find((n) => n.id === props.note!.id)
         if (!refreshed) {
-          onClose()
+          props.onClose()
           return
         }
         setContent(refreshed.content)
@@ -618,98 +620,102 @@ export function NoteWriteModal({
   }
 
   const handleResolveForceOverwrite = () => {
-    if (!conflictState || isSaving) return
-    void runPendingAction(conflictState.pendingAction, true)
+    const currentConflict = conflictState()
+    if (!currentConflict || isSaving()) return
+    void runPendingAction(currentConflict.pendingAction, true)
   }
 
-  const createdAtLabel =
-    !isCreateMode && note
-      ? formatNoteDate(note.created_at, NOTE_DETAIL_TIMESTAMP_FORMAT)
-      : ''
-  const updatedAtLabel =
-    !isCreateMode && note
-      ? formatNoteDate(note.updated_at, NOTE_DETAIL_TIMESTAMP_FORMAT)
-      : ''
+  const createdAtLabel = createMemo(() =>
+    !isCreateMode() && props.note
+      ? formatNoteDate(props.note.created_at, NOTE_DETAIL_TIMESTAMP_FORMAT)
+      : '',
+  )
+  const updatedAtLabel = createMemo(() =>
+    !isCreateMode() && props.note
+      ? formatNoteDate(props.note.updated_at, NOTE_DETAIL_TIMESTAMP_FORMAT)
+      : '',
+  )
 
   return (
     <ModalOverlay variant="scrollable" onClose={attemptClose}>
-      <div className="mx-auto flex min-h-full w-full max-w-3xl flex-col items-center justify-center gap-4 py-2">
+      <div class="mx-auto flex min-h-full w-full max-w-3xl flex-col items-center justify-center gap-4 py-2">
         {/* モーダル本体 */}
         <div
           role="dialog"
           aria-modal="true"
-          aria-label={isCreateMode ? '新しい付箋を作成' : '付箋を編集'}
-          className={`flex w-full flex-col overflow-hidden rounded-md border shadow-2xl ${getNoteColorClass(
-            color,
+          aria-label={isCreateMode() ? '新しい付箋を作成' : '付箋を編集'}
+          class={`flex w-full flex-col overflow-hidden rounded-md border shadow-2xl ${getNoteColorClass(
+            color(),
           )}`}
           onClick={(e) => e.stopPropagation()}
           onPaste={handlePasteInModal}
         >
           <NoteDetailHeader
-            isCreateMode={isCreateMode}
-            isPinned={isPinned}
-            isSaving={isSaving}
-            canSubmit={canSubmit}
+            isCreateMode={isCreateMode()}
+            isPinned={isPinned()}
+            isSaving={isSaving()}
+            canSubmit={canSubmit()}
             onTogglePin={handleTogglePin}
             onDelete={handleDelete}
-            onSubmit={isCreateMode ? handleCreateSubmit : handleSaveSubmit}
+            onSubmit={() =>
+              isCreateMode() ? handleCreateSubmit() : handleSaveSubmit()
+            }
             onClose={attemptClose}
           />
 
           <NoteDetailBanners
-            isCreateMode={isCreateMode}
-            parentNote={parentNote}
-            hasConflict={Boolean(conflictState)}
-            isSaving={isSaving}
-            txError={txError}
+            isCreateMode={isCreateMode()}
+            parentNote={props.parentNote}
+            hasConflict={Boolean(conflictState())}
+            isSaving={isSaving()}
+            txError={txError()}
             onAcceptRemoteConflict={() => void handleResolveAcceptRemote()}
             onForceOverwriteConflict={handleResolveForceOverwrite}
             onDismissTxError={() => setTxError(null)}
           />
 
           {/* ボディ＋メタデータ */}
-          <div className="px-4 py-4 sm:px-6 sm:py-5">
+          <div class="px-4 py-4 sm:px-6 sm:py-5">
             <NoteBodyEditor
-              content={content}
-              charCount={charCount}
-              isOverLimit={isOverLimit}
-              isCreateMode={isCreateMode}
-              pasteTruncatedNotice={pasteTruncatedNotice}
+              content={content()}
+              charCount={charCount()}
+              isOverLimit={isOverLimit()}
+              isCreateMode={isCreateMode()}
+              pasteTruncatedNotice={pasteTruncatedNotice()}
               onContentChange={handleContentChange}
               onContentPaste={handleContentPaste}
               onDismissPasteNotice={() => setPasteTruncatedNotice(false)}
             />
 
             {/* メタデータ設定領域 */}
-            <div className="mt-5 space-y-4 border-t border-black/10 pt-4 dark:border-white/10">
+            <div class="mt-5 space-y-4 border-t border-black/10 pt-4 dark:border-white/10">
               {/* 付箋カラー選択 */}
-              <div className="flex items-center gap-2.5">
-                <span className="text-xs font-semibold text-th-text-muted">
-                  色
-                </span>
-                <div className="flex items-center gap-2">
-                  {NOTE_COLORS.map((c) => (
-                    <button
-                      key={c.id}
-                      type="button"
-                      onClick={() => handleColorChange(c.id)}
-                      title={c.label}
-                      aria-label={`付箋の色: ${c.label}`}
-                      aria-pressed={color === c.id}
-                      className={`h-5 w-5 rounded-full border transition-transform ${c.swatchClass} ${
-                        color === c.id
-                          ? 'scale-110 ring-2 ring-th-accent'
-                          : ''
-                      }`}
-                    />
-                  ))}
+              <div class="flex items-center gap-2.5">
+                <span class="text-xs font-semibold text-th-text-muted">色</span>
+                <div class="flex items-center gap-2">
+                  <For each={NOTE_COLORS}>
+                    {(c) => (
+                      <button
+                        type="button"
+                        onClick={() => handleColorChange(c.id)}
+                        title={c.label}
+                        aria-label={`付箋の色: ${c.label}`}
+                        aria-pressed={color() === c.id}
+                        class={`h-5 w-5 rounded-full border transition-transform ${c.swatchClass} ${
+                          color() === c.id
+                            ? 'scale-110 ring-2 ring-th-accent'
+                            : ''
+                        }`}
+                      />
+                    )}
+                  </For>
                 </div>
               </div>
 
               <NoteTagEditor
-                tagInput={tagInput}
-                tagSuggestions={tagSuggestions}
-                tagNames={tagNames}
+                tagInput={tagInput()}
+                tagSuggestions={tagSuggestions()}
+                tagNames={tagNames()}
                 onTagInputChange={setTagInput}
                 onAddTag={handleAddTag}
                 onRemoveTag={handleRemoveTag}
@@ -717,27 +723,27 @@ export function NoteWriteModal({
 
               {/* 画像添付（最大1枚） */}
               <NoteImageSection
-                imageId={imageId}
-                previewUrl={previewUrl}
-                previewError={previewError}
+                imageId={imageId()}
+                previewUrl={previewUrl()}
+                previewError={previewError()}
                 onRetryPreview={retryPreview}
                 onPreviewImageError={onPreviewImageError}
-                isProcessingImage={isProcessingImage}
-                isSaving={isSaving}
-                imageError={imageError}
+                isProcessingImage={isProcessingImage()}
+                isSaving={isSaving()}
+                imageError={imageError()}
                 onAttachFile={handleAttachImageFile}
                 onRemoveImage={() => setImageId(null)}
               />
 
               {/* モーダル枠内: つながる付箋セクション（編集時のみ） */}
-              {!isCreateMode && (
-                <div className="border-t border-black/10 pt-4 dark:border-white/10">
+              <Show when={!isCreateMode()}>
+                <div class="border-t border-black/10 pt-4 dark:border-white/10">
                   <NoteLinksSection
-                    prevNotes={prevNotes}
-                    nextNotes={nextNotes}
-                    nextCandidates={nextCandidates}
-                    nextSearch={nextSearch}
-                    isSaving={isSaving}
+                    prevNotes={prevNotes()}
+                    nextNotes={nextNotes()}
+                    nextCandidates={nextCandidates()}
+                    nextSearch={nextSearch()}
+                    isSaving={isSaving()}
                     onNextSearchChange={setNextSearch}
                     onSelectNote={attemptSelectNote}
                     onCreateNextNote={attemptCreateNextNote}
@@ -745,44 +751,60 @@ export function NoteWriteModal({
                     onRemoveNextNote={handleRemoveNextNote}
                   />
                 </div>
-              )}
+              </Show>
 
               {/* 作成日時・更新日時（編集時のみ、環境変数にかかわらず常時表示） */}
-              {!isCreateMode && note && (createdAtLabel || updatedAtLabel) && (
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-black/10 pt-3 text-xs text-th-text-muted tabular-nums dark:border-white/10">
-                  {createdAtLabel && (
-                    <span>
-                      作成:{' '}
-                      <time dateTime={note.created_at}>{createdAtLabel}</time>
-                    </span>
-                  )}
-                  {updatedAtLabel && (
-                    <span>
-                      更新:{' '}
-                      <time dateTime={note.updated_at}>{updatedAtLabel}</time>
-                    </span>
-                  )}
-                </div>
-              )}
+              <Show
+                when={
+                  !isCreateMode() &&
+                  props.note &&
+                  (createdAtLabel() || updatedAtLabel())
+                    ? props.note
+                    : null
+                }
+              >
+                {(currentNote) => (
+                  <div class="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-black/10 pt-3 text-xs text-th-text-muted tabular-nums dark:border-white/10">
+                    <Show when={createdAtLabel()}>
+                      <span>
+                        作成:{' '}
+                        <time dateTime={currentNote().created_at}>
+                          {createdAtLabel()}
+                        </time>
+                      </span>
+                    </Show>
+                    <Show when={updatedAtLabel()}>
+                      <span>
+                        更新:{' '}
+                        <time dateTime={currentNote().updated_at}>
+                          {updatedAtLabel()}
+                        </time>
+                      </span>
+                    </Show>
+                  </div>
+                )}
+              </Show>
             </div>
           </div>
         </div>
       </div>
 
-      {pendingDiscardAction && (
-        <ConfirmDialog
-          title="変更を破棄しますか？"
-          description="保存されていない変更があります。このまま閉じると変更内容は失われます。"
-          confirmLabel="破棄して閉じる"
-          cancelLabel="編集に戻る"
-          onConfirm={() => {
-            const action = pendingDiscardAction
-            setPendingDiscardAction(null)
-            executeDiscardAction(action)
-          }}
-          onCancel={() => setPendingDiscardAction(null)}
-        />
-      )}
+      <Show when={pendingDiscardAction()}>
+        {(action) => (
+          <ConfirmDialog
+            title="変更を破棄しますか？"
+            description="保存されていない変更があります。このまま閉じると変更内容は失われます。"
+            confirmLabel="破棄して閉じる"
+            cancelLabel="編集に戻る"
+            onConfirm={() => {
+              const current = action()
+              setPendingDiscardAction(null)
+              executeDiscardAction(current)
+            }}
+            onCancel={() => setPendingDiscardAction(null)}
+          />
+        )}
+      </Show>
     </ModalOverlay>
   )
 }
