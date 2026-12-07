@@ -15,7 +15,7 @@ const SKELETON_CARDS = [
 export function NotesLoadingSkeleton() {
   return (
     <div
-      class="space-y-6 pt-6 pb-2"
+      class="space-y-6 px-3 pt-3 pb-24 md:px-4 md:pt-5 md:pb-24"
       role="status"
       aria-label="付箋を読み込み中"
     >
@@ -26,28 +26,29 @@ export function NotesLoadingSkeleton() {
         />
         <span>付箋を読み込み中...</span>
       </div>
-      <div
-        class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
-        aria-hidden="true"
-      >
-        <For each={SKELETON_CARDS}>
-          {(card) => (
-            <div class="animate-pulse rounded-xl border border-th-border bg-th-surface p-4 shadow-xs">
-              <div class="mb-3 h-3 w-1/3 rounded bg-th-surface-hover" />
-              <div class="space-y-2">
-                <For each={card.lines}>
-                  {(widthClass) => (
-                    <div class={`h-3 rounded bg-th-surface-hover ${widthClass}`} />
-                  )}
-                </For>
+      <div class="@container" aria-hidden="true">
+        <div class="grid grid-cols-1 gap-3 @[580px]:grid-cols-2 @[920px]:grid-cols-3 @[1280px]:grid-cols-4 md:gap-4">
+          <For each={SKELETON_CARDS}>
+            {(card) => (
+              <div class="animate-pulse rounded-xl border border-th-border bg-th-surface p-4 shadow-xs">
+                <div class="mb-3 h-3 w-1/3 rounded bg-th-surface-hover" />
+                <div class="space-y-2">
+                  <For each={card.lines}>
+                    {(widthClass) => (
+                      <div
+                        class={`h-3 rounded bg-th-surface-hover ${widthClass}`}
+                      />
+                    )}
+                  </For>
+                </div>
+                <div class="mt-4 flex gap-1.5">
+                  <div class="h-5 w-12 rounded-full bg-th-surface-hover" />
+                  <div class="h-5 w-14 rounded-full bg-th-surface-hover" />
+                </div>
               </div>
-              <div class="mt-4 flex gap-1.5">
-                <div class="h-5 w-12 rounded-full bg-th-surface-hover" />
-                <div class="h-5 w-14 rounded-full bg-th-surface-hover" />
-              </div>
-            </div>
-          )}
-        </For>
+            )}
+          </For>
+        </div>
       </div>
     </div>
   )
