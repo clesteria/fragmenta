@@ -74,6 +74,9 @@ npm test
 # E2E テストの実行（Blink / WebKit / Gecko）
 npm run test:e2e
 
+# 大量データ性能ベンチマークの実行（Blink / WebKit / Gecko）
+npm run bench:e2e
+
 # 型チェックと本番用ビルド
 npm run build
 ----
