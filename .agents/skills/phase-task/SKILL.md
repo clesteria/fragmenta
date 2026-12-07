@@ -11,8 +11,9 @@ description: >-
 
 ## ファイル配置と命名
 
-- **ディレクトリ**: `docs/tasks/phase<N>/`（例: `docs/tasks/phase10/`）
+- **ディレクトリ**: 進行中のバージョンは `docs/tasks/phase<N>/`（例: `docs/tasks/phase10/`）に配置し、メジャーバージョンの節目で `docs/tasks/v<M>/`（例: `docs/tasks/v0/`）へアーカイブする。
 - **ファイル名**: `<NN>_<snake_case>.md`（`NN` は 2 桁ゼロ埋め連番。例: `01_default_favicon_and_head_meta.md`）
+- **小規模保守タスクの扱い**: 軽微なバグ修正・依存更新・単発リファクタリング等では連番 Phase を増やさず、コミット単位で完結させる。
 
 ## タスク仕様書テンプレート
 
