@@ -163,18 +163,15 @@ export function NoteCard(props: NoteCardProps) {
               )}
             </For>
           </div>
-          <Show when={linkedCount() > 0}>
-            <span class="shrink-0 pt-0.5 text-2xs font-medium text-th-text-muted tabular-nums">
-              +{linkedCount()}
-            </span>
-          </Show>
         </div>
       </Show>
 
-      {/* 本文（Markdown 描画） */}
-      <div class="note-markdown min-w-0 px-1 text-13 leading-relaxed break-words text-th-text-strong">
-        <MarkdownRenderer content={props.note.content} />
-      </div>
+      {/* 本文（カード本体と一体化した高コントラスト表示 + Markdownレンダリング） */}
+      <Show when={props.note.content}>
+        <div class="markdown-body line-clamp-12 px-1 py-0.5 text-th-text">
+          <MarkdownRenderer content={props.note.content} />
+        </div>
+      </Show>
 
       {/* 添付画像サムネイル */}
       <Show when={props.note.image_id}>
