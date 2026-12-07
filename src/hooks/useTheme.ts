@@ -1,5 +1,3 @@
-import { useCallback, useEffect, useState } from 'react'
-
 export type ThemePreference = 'system' | 'light' | 'dark'
 export type ResolvedTheme = 'light' | 'dark'
 export type AccentColor =
@@ -25,14 +23,12 @@ export const ACCENT_COLOR_OPTIONS: AccentColorOption[] = [
   {
     id: 'amber',
     label: 'アンバー',
-    swatchClass:
-      'bg-th-note-amber border-th-note-amber-border',
+    swatchClass: 'bg-th-note-amber border-th-note-amber-border',
   },
   {
     id: 'green',
     label: 'グリーン',
-    swatchClass:
-      'bg-th-note-green border-th-note-green-border',
+    swatchClass: 'bg-th-note-green border-th-note-green-border',
   },
   {
     id: 'blue',
@@ -42,8 +38,7 @@ export const ACCENT_COLOR_OPTIONS: AccentColorOption[] = [
   {
     id: 'purple',
     label: 'パープル',
-    swatchClass:
-      'bg-th-note-purple border-th-note-purple-border',
+    swatchClass: 'bg-th-note-purple border-th-note-purple-border',
   },
   {
     id: 'gray',
@@ -52,8 +47,8 @@ export const ACCENT_COLOR_OPTIONS: AccentColorOption[] = [
   },
 ]
 
-const THEME_STORAGE_KEY = 'fragmenta_theme_v1'
-const ACCENT_STORAGE_KEY = 'fragmenta_accent_v1'
+export const THEME_STORAGE_KEY = 'fragmenta_theme_v1'
+export const ACCENT_STORAGE_KEY = 'fragmenta_accent_v1'
 export const DEFAULT_ACCENT_COLOR: AccentColor = 'red'
 
 const VALID_ACCENT_COLORS = new Set<string>(
@@ -89,82 +84,4 @@ export function applyThemeToDocument(
   root.classList.toggle('dark', resolvedTheme === 'dark')
   root.dataset.theme = resolvedTheme
   root.dataset.accent = accentColor
-}
-
-function readStoredPreference(): ThemePreference {
-  try {
-    const raw = localStorage.getItem(THEME_STORAGE_KEY)
-    if (raw === 'light' || raw === 'dark' || raw === 'system') {
-      return raw
-    }
-  } catch {
-    // localStorage が利用できない環境では system を返す
-  }
-  return 'system'
-}
-
-function getSystemTheme(): ResolvedTheme {
-  if (typeof window === 'undefined' || !window.matchMedia) {
-    return 'light'
-  }
-  return window.matchMedia('(prefers-color-scheme: dark)').matches
-    ? 'dark'
-    : 'light'
-}
-
-/**
- * One Light / One Dark Pro 既定テーマの切替を管理するフック。
- */
-export function useTheme() {
-  const [preference, setPreferenceState] = useState<ThemePreference>(() =>
-    readStoredPreference(),
-  )
-  const [accentColor, setAccentColorState] = useState<AccentColor>(() =>
-    readStoredAccentColor(),
-  )
-  const [systemTheme, setSystemTheme] = useState<ResolvedTheme>(() =>
-    getSystemTheme(),
-  )
-
-  const resolvedTheme: ResolvedTheme =
-    preference === 'system' ? systemTheme : preference
-
-  useEffect(() => {
-    const media = window.matchMedia('(prefers-color-scheme: dark)')
-    const handleChange = (e: MediaQueryListEvent) => {
-      setSystemTheme(e.matches ? 'dark' : 'light')
-    }
-    media.addEventListener('change', handleChange)
-    return () => media.removeEventListener('change', handleChange)
-  }, [])
-
-  useEffect(() => {
-    applyThemeToDocument(document.documentElement, resolvedTheme, accentColor)
-  }, [resolvedTheme, accentColor])
-
-  const setPreference = useCallback((next: ThemePreference) => {
-    setPreferenceState(next)
-    try {
-      localStorage.setItem(THEME_STORAGE_KEY, next)
-    } catch {
-      // ignore
-    }
-  }, [])
-
-  const setAccentColor = useCallback((next: AccentColor) => {
-    setAccentColorState(next)
-    try {
-      localStorage.setItem(ACCENT_STORAGE_KEY, next)
-    } catch {
-      // ignore
-    }
-  }, [])
-
-  return {
-    preference,
-    resolvedTheme,
-    accentColor,
-    setPreference,
-    setAccentColor,
-  }
 }

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { Show, type JSX } from 'solid-js'
 import {
   Copy,
   Link2,
@@ -8,7 +8,7 @@ import {
   Plus,
   Share2,
   Trash2,
-} from 'lucide-react'
+} from 'lucide-solid'
 import type { Note } from '../../types'
 import { KeyHintBadge } from './KeyHintBadge'
 
@@ -21,16 +21,16 @@ export const EDIT_FAB_CLASS =
 export function LinkCreateIcon() {
   return (
     <span
-      className="relative inline-flex h-5 w-5 items-center justify-center"
+      class="relative inline-flex h-5 w-5 items-center justify-center"
       aria-hidden="true"
     >
-      <Link2 className="h-4.5 w-4.5" />
-      <span className="pointer-events-none absolute -right-1 -bottom-1 inline-flex h-3 w-3 items-center justify-center">
+      <Link2 class="h-4.5 w-4.5" />
+      <span class="pointer-events-none absolute -right-1 -bottom-1 inline-flex h-3 w-3 items-center justify-center">
         <Plus
-          className="absolute inset-0 h-3 w-3 stroke-[7] text-th-surface transition-colors duration-150 group-hover:text-th-surface-hover"
+          class="absolute inset-0 h-3 w-3 stroke-[7] text-th-surface transition-colors duration-150 group-hover:text-th-surface-hover"
           aria-hidden="true"
         />
-        <Plus className="relative h-3 w-3 stroke-[2.75]" aria-hidden="true" />
+        <Plus class="relative h-3 w-3 stroke-[2.75]" aria-hidden="true" />
       </span>
     </span>
   )
@@ -50,7 +50,7 @@ interface SingleNoteActionFabsProps {
   isSubmitting?: boolean
   isShareDisabled?: boolean
   shareDisabledReason?: string
-  topSlot?: ReactNode
+  topSlot?: JSX.Element
   hints?: SingleNoteActionHints
   onBeforeAction?: () => void
   onShareNote?: (note: Note) => void
@@ -64,150 +64,155 @@ interface SingleNoteActionFabsProps {
 /**
  * 単体付箋向けの右下 FAB 群（先頭スロット＋連結先作成・本文コピー・ピン留め／解除・削除・編集）を描画する。
  */
-export function SingleNoteActionFabs({
-  note,
-  isSubmitting = false,
-  isShareDisabled = false,
-  shareDisabledReason = '未同期の変更があるため共有できません',
-  topSlot,
-  hints,
-  onBeforeAction,
-  onShareNote,
-  onCreateLinkedNote,
-  onCopyNote,
-  onTogglePin,
-  onRequestDelete,
-  onEditNote,
-}: SingleNoteActionFabsProps) {
-  const shareTitle = isShareDisabled
-    ? shareDisabledReason
-    : hints?.share
-      ? `共有リンクをコピー (${hints.share})`
-      : '共有リンクをコピー'
-  const linkTitle = hints?.link ? `連結先作成 (${hints.link})` : '連結先作成'
-  const copyTitle = hints?.copy
-    ? `本文をコピー (${hints.copy})`
-    : '本文をコピー'
-  const pinLabel = note.is_pinned ? 'ピン解除' : 'ピン留め'
-  const pinTitle = hints?.pin ? `${pinLabel} (${hints.pin})` : pinLabel
-  const deleteTitle = hints?.delete ? `削除 (${hints.delete})` : '削除'
-  const editTitle = hints?.edit
-    ? `選択中の付箋を編集 (${hints.edit})`
-    : 'この付箋を編集'
+export function SingleNoteActionFabs(props: SingleNoteActionFabsProps) {
+  const isSubmitting = () => props.isSubmitting ?? false
+  const isShareDisabled = () => props.isShareDisabled ?? false
+  const shareDisabledReason = () =>
+    props.shareDisabledReason ?? '未同期の変更があるため共有できません'
+
+  const shareTitle = () =>
+    isShareDisabled()
+      ? shareDisabledReason()
+      : props.hints?.share
+        ? `共有リンクをコピー (${props.hints.share})`
+        : '共有リンクをコピー'
+  const linkTitle = () =>
+    props.hints?.link ? `連結先作成 (${props.hints.link})` : '連結先作成'
+  const copyTitle = () =>
+    props.hints?.copy ? `本文をコピー (${props.hints.copy})` : '本文をコピー'
+  const pinLabel = () => (props.note.is_pinned ? 'ピン解除' : 'ピン留め')
+  const pinTitle = () =>
+    props.hints?.pin ? `${pinLabel()} (${props.hints.pin})` : pinLabel()
+  const deleteTitle = () =>
+    props.hints?.delete ? `削除 (${props.hints.delete})` : '削除'
+  const editTitle = () =>
+    props.hints?.edit
+      ? `選択中の付箋を編集 (${props.hints.edit})`
+      : 'この付箋を編集'
 
   return (
     <>
-      {topSlot}
+      {props.topSlot}
 
-      {onShareNote && (
+      <Show when={props.onShareNote}>
         <button
           type="button"
-          disabled={isSubmitting || isShareDisabled}
+          disabled={isSubmitting() || isShareDisabled()}
           onClick={() => {
-            if (isShareDisabled) return
-            onBeforeAction?.()
-            onShareNote(note)
+            if (isShareDisabled()) return
+            props.onBeforeAction?.()
+            props.onShareNote?.(props.note)
           }}
-          title={shareTitle}
+          title={shareTitle()}
           aria-label="共有リンクをコピー"
-          className={SUB_FAB_CLASS}
+          class={SUB_FAB_CLASS}
         >
-          <Share2 className="h-4 w-4" aria-hidden="true" />
-          {!isShareDisabled && hints?.share && (
-            <KeyHintBadge label={hints.share} />
-          )}
+          <Share2 class="h-4 w-4" aria-hidden="true" />
+          <Show when={!isShareDisabled() && props.hints?.share}>
+            <KeyHintBadge label={props.hints!.share} />
+          </Show>
         </button>
-      )}
+      </Show>
 
-      {onCreateLinkedNote && (
+      <Show when={props.onCreateLinkedNote}>
         <button
           type="button"
-          disabled={isSubmitting}
+          disabled={isSubmitting()}
           onClick={() => {
-            onBeforeAction?.()
-            onCreateLinkedNote(note)
+            props.onBeforeAction?.()
+            props.onCreateLinkedNote?.(props.note)
           }}
-          title={linkTitle}
+          title={linkTitle()}
           aria-label="連結先作成"
-          className={SUB_FAB_CLASS}
+          class={SUB_FAB_CLASS}
         >
           <LinkCreateIcon />
-          {hints?.link && <KeyHintBadge label={hints.link} />}
+          <Show when={props.hints?.link}>
+            <KeyHintBadge label={props.hints!.link} />
+          </Show>
         </button>
-      )}
+      </Show>
 
-      {onCopyNote && (
+      <Show when={props.onCopyNote}>
         <button
           type="button"
-          disabled={isSubmitting || !note.content}
+          disabled={isSubmitting() || !props.note.content}
           onClick={() => {
-            if (!note.content) return
-            onBeforeAction?.()
-            onCopyNote(note)
+            if (!props.note.content) return
+            props.onBeforeAction?.()
+            props.onCopyNote?.(props.note)
           }}
-          title={copyTitle}
+          title={copyTitle()}
           aria-label="本文をコピー"
-          className={SUB_FAB_CLASS}
+          class={SUB_FAB_CLASS}
         >
-          <Copy className="h-4 w-4" aria-hidden="true" />
-          {hints?.copy && <KeyHintBadge label={hints.copy} />}
+          <Copy class="h-4 w-4" aria-hidden="true" />
+          <Show when={props.hints?.copy}>
+            <KeyHintBadge label={props.hints!.copy} />
+          </Show>
         </button>
-      )}
+      </Show>
 
-      {onTogglePin && (
+      <Show when={props.onTogglePin}>
         <button
           type="button"
-          disabled={isSubmitting}
+          disabled={isSubmitting()}
           onClick={() => {
-            onBeforeAction?.()
-            onTogglePin()
+            props.onBeforeAction?.()
+            props.onTogglePin?.()
           }}
-          title={pinTitle}
-          aria-label={pinLabel}
-          className={`${SUB_FAB_CLASS} text-th-warning!`}
+          title={pinTitle()}
+          aria-label={pinLabel()}
+          class={`${SUB_FAB_CLASS} text-th-warning!`}
         >
-          {note.is_pinned ? (
-            <PinOff className="h-4 w-4" aria-hidden="true" />
+          {props.note.is_pinned ? (
+            <PinOff class="h-4 w-4" aria-hidden="true" />
           ) : (
-            <Pin className="h-4 w-4" aria-hidden="true" />
+            <Pin class="h-4 w-4" aria-hidden="true" />
           )}
-          {hints?.pin && <KeyHintBadge label={hints.pin} />}
+          <Show when={props.hints?.pin}>
+            <KeyHintBadge label={props.hints!.pin} />
+          </Show>
         </button>
-      )}
+      </Show>
 
-      {onRequestDelete && (
+      <Show when={props.onRequestDelete}>
         <button
           type="button"
-          disabled={isSubmitting}
+          disabled={isSubmitting()}
           onClick={() => {
-            onBeforeAction?.()
-            onRequestDelete()
+            props.onBeforeAction?.()
+            props.onRequestDelete?.()
           }}
-          title={deleteTitle}
+          title={deleteTitle()}
           aria-label="削除"
-          className={`${SUB_FAB_CLASS} text-th-danger! hover:border-th-danger hover:bg-th-danger-soft!`}
+          class={`${SUB_FAB_CLASS} text-th-danger! hover:border-th-danger hover:bg-th-danger-soft!`}
         >
-          <Trash2 className="h-4 w-4" aria-hidden="true" />
-          {hints?.delete && <KeyHintBadge label={hints.delete} />}
+          <Trash2 class="h-4 w-4" aria-hidden="true" />
+          <Show when={props.hints?.delete}>
+            <KeyHintBadge label={props.hints!.delete} />
+          </Show>
         </button>
-      )}
+      </Show>
 
-      {onEditNote && (
+      <Show when={props.onEditNote}>
         <button
           type="button"
-          disabled={isSubmitting}
+          disabled={isSubmitting()}
           onClick={() => {
-            onBeforeAction?.()
-            onEditNote(note)
+            props.onBeforeAction?.()
+            props.onEditNote?.(props.note)
           }}
-          title={editTitle}
+          title={editTitle()}
           aria-label="この付箋を編集"
-          className={EDIT_FAB_CLASS}
+          class={EDIT_FAB_CLASS}
         >
-          <Pencil className="h-5 w-5" strokeWidth={2.25} aria-hidden="true" />
-          {hints?.edit && <KeyHintBadge label={hints.edit} />}
+          <Pencil class="h-5 w-5" stroke-width={2.25} aria-hidden="true" />
+          <Show when={props.hints?.edit}>
+            <KeyHintBadge label={props.hints!.edit} />
+          </Show>
         </button>
-      )}
+      </Show>
     </>
   )
 }

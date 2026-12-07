@@ -1,4 +1,4 @@
-import { useEffect, type RefObject } from 'react'
+import { createEffect, onCleanup, type Accessor } from 'solid-js'
 import {
   shouldPreventBackdropTouchMove,
   shouldPreventBackdropWheel,
@@ -7,7 +7,7 @@ import {
 
 export interface UseBackdropScrollLockOptions {
   /** ロックを有効にするか（既定: true） */
-  enabled?: boolean
+  enabled?: Accessor<boolean> | boolean
   /** 内部の overflow-y-auto 等でのスクロールを許可するか（既定: false） */
   allowInnerScroll?: boolean
 }
@@ -28,14 +28,20 @@ function getElementOverflow(el: Element): ComputedOverflowLike {
 
 /**
  * オーバーレイ／バックドロップ要素上で発生する wheel / touchmove が
- * 背後のメインカラム等へ伝播してスクロールするのを防ぐ共通フック。
+ * 背後のメインカラム等へ伝播してスクロールするのを防ぐ。
  */
 export function useBackdropScrollLock(
-  ref: RefObject<HTMLElement | null>,
-  { enabled = true, allowInnerScroll = false }: UseBackdropScrollLockOptions = {},
+  getContainer: () => HTMLElement | null | undefined,
+  options: UseBackdropScrollLockOptions = {},
 ): void {
-  useEffect(() => {
-    const container = ref.current
+  const allowInnerScroll = options.allowInnerScroll ?? false
+
+  createEffect(() => {
+    const enabled =
+      typeof options.enabled === 'function'
+        ? options.enabled()
+        : (options.enabled ?? true)
+    const container = getContainer()
     if (!enabled || !container) return
 
     const handleWheel = (e: WheelEvent) => {
@@ -71,9 +77,9 @@ export function useBackdropScrollLock(
     container.addEventListener('wheel', handleWheel, { passive: false })
     container.addEventListener('touchmove', handleTouchMove, { passive: false })
 
-    return () => {
+    onCleanup(() => {
       container.removeEventListener('wheel', handleWheel)
       container.removeEventListener('touchmove', handleTouchMove)
-    }
-  }, [ref, enabled, allowInnerScroll])
+    })
+  })
 }

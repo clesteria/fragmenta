@@ -1,14 +1,9 @@
-import { Suspense, lazy, type ComponentProps } from 'react'
+import { lazy, Show, Suspense, type ComponentProps } from 'solid-js'
 import type { ByosConfig } from '../../byos'
 import type { ImportedData } from '../../domain'
 import type { WorkspaceConflictState } from '../../hooks'
 import type { ImageStore } from '../../storage/imageStore'
-import type {
-  Deck,
-  Note,
-  Tag,
-  WorkspaceMeta,
-} from '../../types'
+import type { Deck, Note, Tag, WorkspaceMeta } from '../../types'
 import { ModalLoadingFallback } from '../layout/LoadingStates'
 import type { DeckModal as DeckModalType } from './DeckModal'
 import type { NoteWriteModal as NoteWriteModalType } from './NoteWriteModal'
@@ -146,8 +141,12 @@ export interface AppModalsProps {
   activeWorkspaceId: string
   workspaceConflict: WorkspaceConflictState | null
   onSelectWorkspace: (workspaceId: string) => void
-  onCreateWorkspace: ComponentProps<typeof WorkspaceModalType>['onCreateWorkspace']
-  onUpdateWorkspace: ComponentProps<typeof WorkspaceModalType>['onUpdateWorkspace']
+  onCreateWorkspace: ComponentProps<
+    typeof WorkspaceModalType
+  >['onCreateWorkspace']
+  onUpdateWorkspace: ComponentProps<
+    typeof WorkspaceModalType
+  >['onUpdateWorkspace']
   onDeleteWorkspace: (workspaceId: string) => Promise<void>
   onAcceptRemoteWorkspaceConflict: () => Promise<void>
   onOverwriteWorkspaceConflict: () => Promise<void>
@@ -179,236 +178,165 @@ export interface AppModalsProps {
 
 /**
  * アプリケーション全体の遅延ロードモーダル群を単一 Suspense 境界内で管理するコンテナ。
- * 11 個の lazy 定義は再レンダー時の Suspense 再発火を防ぐためモジュールトップレベルに固定している。
  */
-export function AppModals({
-  isReadOnly,
-  modalState,
-  isFocusModalOpen,
-  activeFocusNote,
-  isModalOpen,
-  activeNote,
-  modalAllNotes,
-  selectedTags,
-  tags,
-  revision,
-  imageStore,
-  getImageBlob,
-  onCloseModalState,
-  onSelectFocusNote,
-  onSelectEditNote,
-  onShareNote,
-  isShareDisabled = false,
-  onStartCreateLinkedNote,
-  onCopyNoteContent,
-  onSelectTag,
-  onOpenLightbox,
-  showNoteDate,
-  noteDateFormat,
-  onCommitCreateNote,
-  onCommitCreateLinkedNote,
-  onCommitUpdateNote,
-  onCommitDeleteNote,
-  onAcceptRemoteConflict,
-  isStorageSettingsOpen,
-  byosConfig,
-  isAuthenticated,
-  hasPendingChanges,
-  onExportBackupZip,
-  onSaveByosConfig,
-  onLogin,
-  onLogout,
-  onCloseStorageSettings,
-  isAboutModalOpen,
-  onOpenDisclaimer,
-  onCloseAboutModal,
-  isDisclaimerModalOpen,
-  onCloseDisclaimerModal,
-  pendingImport,
-  importError,
-  isImporting,
-  onConfirmImport,
-  onCancelPendingImport,
-  onClearImportError,
-  isWorkspaceModalOpen,
-  workspaces,
-  activeWorkspaceId,
-  workspaceConflict,
-  onSelectWorkspace,
-  onCreateWorkspace,
-  onUpdateWorkspace,
-  onDeleteWorkspace,
-  onAcceptRemoteWorkspaceConflict,
-  onOverwriteWorkspaceConflict,
-  onCloseWorkspaceModal,
-  sortModalGroup,
-  sortModalNotes,
-  onSaveSortOrder,
-  onCloseSortModal,
-  lightboxImageId,
-  onCloseLightbox,
-  deckModalState,
-  decks,
-  onSaveDeck,
-  onDeleteDeck,
-  onCloseDeckModal,
-  isShortcutHelpOpen,
-  onCloseShortcutHelp,
-}: AppModalsProps) {
+export function AppModals(props: AppModalsProps) {
   return (
     <Suspense fallback={<ModalLoadingFallback />}>
-      {/* 付箋クリック時: 連結フォーカスビュー */}
-      {isFocusModalOpen && activeFocusNote && (
-        <NoteChainFocusModal
-          note={activeFocusNote}
-          allNotes={modalAllNotes}
-          loadImageBlob={getImageBlob}
-          isReadOnly={isReadOnly}
-          isShareDisabled={isShareDisabled}
-          onClose={onCloseModalState}
-          onSelectNote={onSelectFocusNote}
-          onShareNote={onShareNote}
-          onEditNote={onSelectEditNote}
-          onCreateLinkedNote={onStartCreateLinkedNote}
-          onCopyNote={onCopyNoteContent}
-          onTagClick={onSelectTag}
-          onImageClick={onOpenLightbox}
-          showNoteDate={showNoteDate}
-          noteDateFormat={noteDateFormat}
-        />
-      )}
+      <Show when={props.isFocusModalOpen && props.activeFocusNote}>
+        {(focusNote) => (
+          <NoteChainFocusModal
+            note={focusNote()}
+            allNotes={props.modalAllNotes}
+            loadImageBlob={props.getImageBlob}
+            isReadOnly={props.isReadOnly}
+            isShareDisabled={props.isShareDisabled ?? false}
+            onClose={props.onCloseModalState}
+            onSelectNote={props.onSelectFocusNote}
+            onShareNote={props.onShareNote}
+            onEditNote={props.onSelectEditNote}
+            onCreateLinkedNote={props.onStartCreateLinkedNote}
+            onCopyNote={props.onCopyNoteContent}
+            onTagClick={props.onSelectTag}
+            onImageClick={props.onOpenLightbox}
+            showNoteDate={props.showNoteDate}
+            noteDateFormat={props.noteDateFormat}
+          />
+        )}
+      </Show>
 
-      {/* 付箋作成・詳細編集モーダル */}
-      {isModalOpen && (
+      <Show when={props.isModalOpen}>
         <NoteWriteModal
-          note={modalState?.mode === 'edit' ? activeNote : null}
+          note={props.modalState?.mode === 'edit' ? props.activeNote : null}
           parentNote={
-            modalState?.mode === 'create'
-              ? (modalState.parentNote ?? null)
+            props.modalState?.mode === 'create'
+              ? (props.modalState.parentNote ?? null)
               : null
           }
-          defaultTags={selectedTags}
-          allNotes={modalAllNotes}
-          allTags={tags}
-          currentRevision={revision}
-          imageStore={imageStore}
-          loadImageBlob={getImageBlob}
-          onClose={onCloseModalState}
-          onSelectNote={onSelectEditNote}
-          onStartCreateLinkedNote={onStartCreateLinkedNote}
-          onCommitCreate={onCommitCreateNote}
-          onCommitCreateLinked={onCommitCreateLinkedNote}
-          onCommitUpdate={onCommitUpdateNote}
-          onCommitDelete={onCommitDeleteNote}
-          onAcceptRemoteConflict={onAcceptRemoteConflict}
+          defaultTags={props.selectedTags}
+          allNotes={props.modalAllNotes}
+          allTags={props.tags}
+          currentRevision={props.revision}
+          imageStore={props.imageStore}
+          loadImageBlob={props.getImageBlob}
+          onClose={props.onCloseModalState}
+          onSelectNote={props.onSelectEditNote}
+          onStartCreateLinkedNote={props.onStartCreateLinkedNote}
+          onCommitCreate={props.onCommitCreateNote}
+          onCommitCreateLinked={props.onCommitCreateLinkedNote}
+          onCommitUpdate={props.onCommitUpdateNote}
+          onCommitDelete={props.onCommitDeleteNote}
+          onAcceptRemoteConflict={props.onAcceptRemoteConflict}
         />
-      )}
+      </Show>
 
-      {/* 保存先・外部連携設定モーダル */}
-      {isStorageSettingsOpen && (
+      <Show when={props.isStorageSettingsOpen}>
         <StorageSettingsModal
-          config={byosConfig}
-          isAuthenticated={isAuthenticated}
-          hasPendingChanges={hasPendingChanges}
-          onExportBackupZip={onExportBackupZip}
-          onSaveByosConfig={onSaveByosConfig}
-          onLogin={onLogin}
-          onLogout={onLogout}
-          onClose={onCloseStorageSettings}
+          config={props.byosConfig}
+          isAuthenticated={props.isAuthenticated}
+          hasPendingChanges={props.hasPendingChanges}
+          onExportBackupZip={props.onExportBackupZip}
+          onSaveByosConfig={props.onSaveByosConfig}
+          onLogin={props.onLogin}
+          onLogout={props.onLogout}
+          onClose={props.onCloseStorageSettings}
         />
-      )}
+      </Show>
 
-      {/* アプリ情報モーダル */}
-      {isAboutModalOpen && (
+      <Show when={props.isAboutModalOpen}>
         <AboutModal
-          onOpenDisclaimer={onOpenDisclaimer}
-          onClose={onCloseAboutModal}
+          onOpenDisclaimer={props.onOpenDisclaimer}
+          onClose={props.onCloseAboutModal}
         />
-      )}
+      </Show>
 
-      {/* 免責事項モーダル */}
-      {isDisclaimerModalOpen && (
-        <DisclaimerModal onClose={onCloseDisclaimerModal} />
-      )}
+      <Show when={props.isDisclaimerModalOpen}>
+        <DisclaimerModal onClose={props.onCloseDisclaimerModal} />
+      </Show>
 
-      {/* データインポート確認・エラーモーダル */}
-      {(pendingImport !== null || importError !== null) && (
+      <Show
+        when={props.pendingImport !== null || props.importError !== null}
+      >
         <ImportConfirmModal
-          pendingImport={pendingImport}
-          importError={importError}
-          config={byosConfig}
-          isAuthenticated={isAuthenticated}
-          isImporting={isImporting}
-          onConfirmImport={onConfirmImport}
-          onCancelPendingImport={onCancelPendingImport}
-          onClearImportError={onClearImportError}
+          pendingImport={props.pendingImport}
+          importError={props.importError}
+          config={props.byosConfig}
+          isAuthenticated={props.isAuthenticated}
+          isImporting={props.isImporting}
+          onConfirmImport={props.onConfirmImport}
+          onCancelPendingImport={props.onCancelPendingImport}
+          onClearImportError={props.onClearImportError}
         />
-      )}
+      </Show>
 
-      {/* ワークスペース管理モーダル */}
-      {!isReadOnly && isWorkspaceModalOpen && (
+      <Show when={!props.isReadOnly && props.isWorkspaceModalOpen}>
         <WorkspaceModal
-          workspaces={workspaces}
-          activeWorkspaceId={activeWorkspaceId}
-          workspaceConflict={workspaceConflict}
-          onSelectWorkspace={onSelectWorkspace}
-          onCreateWorkspace={onCreateWorkspace}
-          onUpdateWorkspace={onUpdateWorkspace}
-          onDeleteWorkspace={onDeleteWorkspace}
-          onAcceptRemoteConflict={onAcceptRemoteWorkspaceConflict}
-          onOverwriteConflict={onOverwriteWorkspaceConflict}
-          onClose={onCloseWorkspaceModal}
+          workspaces={props.workspaces}
+          activeWorkspaceId={props.activeWorkspaceId}
+          workspaceConflict={props.workspaceConflict}
+          onSelectWorkspace={props.onSelectWorkspace}
+          onCreateWorkspace={props.onCreateWorkspace}
+          onUpdateWorkspace={props.onUpdateWorkspace}
+          onDeleteWorkspace={props.onDeleteWorkspace}
+          onAcceptRemoteConflict={props.onAcceptRemoteWorkspaceConflict}
+          onOverwriteConflict={props.onOverwriteWorkspaceConflict}
+          onClose={props.onCloseWorkspaceModal}
         />
-      )}
+      </Show>
 
-      {/* カスタム並び替えモーダル */}
-      {!isReadOnly && sortModalGroup !== null && (
-        <NoteSortOrderModal
-          title={
-            sortModalGroup === 'pinned'
-              ? 'ピン留め付箋の並び順を編集'
-              : '通常付箋の並び順を編集'
-          }
-          notes={sortModalNotes}
-          onSave={(orderedIds, isDirty) =>
-            onSaveSortOrder(sortModalGroup, orderedIds, isDirty)
-          }
-          onClose={onCloseSortModal}
-        />
-      )}
+      <Show when={!props.isReadOnly && props.sortModalGroup}>
+        {(group) => (
+          <NoteSortOrderModal
+            title={
+              group() === 'pinned'
+                ? 'ピン留め付箋の並び順を編集'
+                : '通常付箋の並び順を編集'
+            }
+            notes={props.sortModalNotes}
+            onSave={(orderedIds, isDirty) =>
+              props.onSaveSortOrder(group(), orderedIds, isDirty)
+            }
+            onClose={props.onCloseSortModal}
+          />
+        )}
+      </Show>
 
-      {/* 添付画像ライトボックス */}
-      {lightboxImageId && (
-        <ImageLightboxModal
-          imageId={lightboxImageId}
-          loadImageBlob={getImageBlob}
-          onClose={onCloseLightbox}
-        />
-      )}
+      <Show when={props.lightboxImageId}>
+        {(imgId) => (
+          <ImageLightboxModal
+            imageId={imgId()}
+            loadImageBlob={props.getImageBlob}
+            onClose={props.onCloseLightbox}
+          />
+        )}
+      </Show>
 
-      {/* デッキ作成・編集モーダル */}
-      {!isReadOnly && deckModalState && (
-        <DeckModal
-          mode={deckModalState.mode}
-          deck={
-            deckModalState.mode === 'edit'
-              ? decks.find((d) => d.id === deckModalState.deckId)
-              : undefined
-          }
-          allDecks={decks}
-          availableTags={tags}
-          onSubmit={async (input) => {
-            await onSaveDeck(input)
-          }}
-          onDelete={onDeleteDeck}
-          onClose={onCloseDeckModal}
-        />
-      )}
+      <Show when={!props.isReadOnly && props.deckModalState}>
+        {(dmState) => (
+          <DeckModal
+            mode={dmState().mode}
+            deck={
+              dmState().mode === 'edit'
+                ? props.decks.find(
+                    (d) =>
+                      d.id ===
+                      (dmState() as { mode: 'edit'; deckId: string }).deckId,
+                  )
+                : undefined
+            }
+            allDecks={props.decks}
+            availableTags={props.tags}
+            onSubmit={async (input) => {
+              await props.onSaveDeck(input)
+            }}
+            onDelete={props.onDeleteDeck}
+            onClose={props.onCloseDeckModal}
+          />
+        )}
+      </Show>
 
-      {/* キーボードショートカット一覧モーダル */}
-      {isShortcutHelpOpen && (
-        <ShortcutHelpModal onClose={onCloseShortcutHelp} />
-      )}
+      <Show when={props.isShortcutHelpOpen}>
+        <ShortcutHelpModal onClose={props.onCloseShortcutHelp} />
+      </Show>
     </Suspense>
   )
 }

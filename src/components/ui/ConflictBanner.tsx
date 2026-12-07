@@ -1,4 +1,4 @@
-import { AlertTriangle } from 'lucide-react'
+import { AlertTriangle } from 'lucide-solid'
 import { ActionButton } from './ActionButton'
 
 interface ConflictBannerProps {
@@ -15,42 +15,33 @@ interface ConflictBannerProps {
 /**
  * 外部ストレージ同期・編集・ワークスペース操作の競合を通知する共通警告バナー。
  */
-export function ConflictBanner({
-  title,
-  description,
-  acceptLabel,
-  overwriteLabel,
-  disabled = false,
-  className = '',
-  onAcceptRemote,
-  onForceOverwrite,
-}: ConflictBannerProps) {
+export function ConflictBanner(props: ConflictBannerProps) {
   return (
     <div
-      className={`border-th-warning-border bg-th-warning-soft text-th-warning-text text-xs ${className}`.trim()}
+      class={`border-th-warning-border bg-th-warning-soft text-th-warning-text text-xs ${props.className ?? ''}`.trim()}
     >
-      <div className="flex items-start gap-2.5">
-        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-        <div className="min-w-0 flex-1">
-          <p className="font-semibold">{title}</p>
-          <p className="mt-0.5 opacity-90">{description}</p>
-          <div className="mt-2.5 flex flex-wrap gap-2">
+      <div class="flex items-start gap-2.5">
+        <AlertTriangle class="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+        <div class="min-w-0 flex-1">
+          <p class="font-semibold">{props.title}</p>
+          <p class="mt-0.5 opacity-90">{props.description}</p>
+          <div class="mt-2.5 flex flex-wrap gap-2">
             <ActionButton
               variant="secondary"
               size="xs"
-              disabled={disabled}
-              onClick={onAcceptRemote}
+              disabled={props.disabled ?? false}
+              onClick={() => props.onAcceptRemote()}
               className="border-th-warning-border bg-th-surface text-th-warning-text hover:bg-th-warning-soft"
             >
-              {acceptLabel}
+              {props.acceptLabel}
             </ActionButton>
             <ActionButton
               variant="warning"
               size="xs"
-              disabled={disabled}
-              onClick={onForceOverwrite}
+              disabled={props.disabled ?? false}
+              onClick={() => props.onForceOverwrite()}
             >
-              {overwriteLabel}
+              {props.overwriteLabel}
             </ActionButton>
           </div>
         </div>

@@ -1,25 +1,20 @@
-import {
-  useRef,
-  type CSSProperties,
-  type ReactNode,
-  type TouchEventHandler,
-} from 'react'
+import type { JSX } from 'solid-js'
 import { useBackdropScrollLock } from '../../hooks'
 
 export type ModalOverlayVariant = 'default' | 'scrollable' | 'lightbox'
 
 export interface ModalOverlayProps {
-  children: ReactNode
+  children: JSX.Element
   onClose?: () => void
   variant?: ModalOverlayVariant
   zIndexClassName?: string
   className?: string
-  style?: CSSProperties
+  style?: JSX.CSSProperties
   ariaLabel?: string
-  onTouchStart?: TouchEventHandler<HTMLDivElement>
-  onTouchMove?: TouchEventHandler<HTMLDivElement>
-  onTouchEnd?: TouchEventHandler<HTMLDivElement>
-  onTouchCancel?: TouchEventHandler<HTMLDivElement>
+  onTouchStart?: JSX.EventHandler<HTMLDivElement, TouchEvent>
+  onTouchMove?: JSX.EventHandler<HTMLDivElement, TouchEvent>
+  onTouchEnd?: JSX.EventHandler<HTMLDivElement, TouchEvent>
+  onTouchCancel?: JSX.EventHandler<HTMLDivElement, TouchEvent>
 }
 
 const VARIANT_CLASSES: Record<ModalOverlayVariant, string> = {
@@ -34,44 +29,32 @@ const VARIANT_CLASSES: Record<ModalOverlayVariant, string> = {
 /**
  * モーダル・ダイアログ共通の背景オーバーレイラッパー。
  */
-export function ModalOverlay({
-  children,
-  onClose,
-  variant = 'default',
-  zIndexClassName = 'z-50',
-  className = '',
-  style,
-  ariaLabel,
-  onTouchStart,
-  onTouchMove,
-  onTouchEnd,
-  onTouchCancel,
-}: ModalOverlayProps) {
-  const overlayRef = useRef<HTMLDivElement>(null)
-  useBackdropScrollLock(overlayRef, { allowInnerScroll: true })
+export function ModalOverlay(props: ModalOverlayProps) {
+  let overlayEl: HTMLDivElement | undefined
+  useBackdropScrollLock(() => overlayEl, { allowInnerScroll: true })
+
+  const variant = () => props.variant ?? 'default'
+  const zIndexClassName = () => props.zIndexClassName ?? 'z-50'
 
   return (
     <div
-      ref={overlayRef}
-      role={ariaLabel ? 'dialog' : undefined}
-      aria-modal={ariaLabel ? true : undefined}
-      aria-label={ariaLabel}
-      style={style}
-      onTouchStart={onTouchStart}
-      onTouchMove={onTouchMove}
-      onTouchEnd={onTouchEnd}
-      onTouchCancel={onTouchCancel}
-      className={`fixed inset-0 ${zIndexClassName} ${VARIANT_CLASSES[variant]} ${className}`.trim()}
-      onClick={
-        onClose
-          ? (e) => {
-              e.stopPropagation()
-              onClose()
-            }
-          : undefined
-      }
+      ref={overlayEl}
+      role={props.ariaLabel ? 'dialog' : undefined}
+      aria-modal={props.ariaLabel ? true : undefined}
+      aria-label={props.ariaLabel}
+      style={props.style}
+      onTouchStart={props.onTouchStart}
+      onTouchMove={props.onTouchMove}
+      onTouchEnd={props.onTouchEnd}
+      onTouchCancel={props.onTouchCancel}
+      class={`fixed inset-0 ${zIndexClassName()} ${VARIANT_CLASSES[variant()]} ${props.className ?? ''}`.trim()}
+      onClick={(e) => {
+        if (!props.onClose) return
+        e.stopPropagation()
+        props.onClose()
+      }}
     >
-      {children}
+      {props.children}
     </div>
   )
 }

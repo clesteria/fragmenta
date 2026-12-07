@@ -1,5 +1,5 @@
-import { useEffect } from 'react'
-import { Keyboard } from 'lucide-react'
+import { For, onCleanup, onMount, Show } from 'solid-js'
+import { Keyboard } from 'lucide-solid'
 import { ModalOverlay } from '../ui/ModalOverlay'
 
 interface ShortcutHelpModalProps {
@@ -105,10 +105,9 @@ const MODIFIER_ONLY_KEYS = new Set(['Shift', 'Control', 'Meta', 'Alt'])
 
 /**
  * キーボードショートカット一覧を表示する軽量ヘルプモーダル。
- * 閉じるボタンは設けず、任意のキー入力またはマウスクリックで閉じる。
  */
-export function ShortcutHelpModal({ onClose }: ShortcutHelpModalProps) {
-  useEffect(() => {
+export function ShortcutHelpModal(props: ShortcutHelpModalProps) {
+  onMount(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.isComposing) return
       if (e.ctrlKey || e.metaKey || e.altKey) return
@@ -117,19 +116,19 @@ export function ShortcutHelpModal({ onClose }: ShortcutHelpModalProps) {
       e.preventDefault()
       e.stopPropagation()
       e.stopImmediatePropagation()
-      onClose()
+      props.onClose()
     }
 
     window.addEventListener('keydown', handleKeyDown, true)
-    return () => {
+    onCleanup(() => {
       window.removeEventListener('keydown', handleKeyDown, true)
-    }
-  }, [onClose])
+    })
+  })
 
   return (
     <ModalOverlay
       ariaLabel="キーボードショートカット一覧"
-      onClose={onClose}
+      onClose={() => props.onClose()}
     >
       <div
         role="dialog"
@@ -137,53 +136,51 @@ export function ShortcutHelpModal({ onClose }: ShortcutHelpModalProps) {
         aria-label="キーボードショートカット一覧"
         onClick={(e) => {
           e.stopPropagation()
-          onClose()
+          props.onClose()
         }}
-        className="w-full max-w-md cursor-pointer overflow-hidden rounded-2xl border border-th-border bg-th-bg shadow-2xl md:max-w-3xl"
+        class="w-full max-w-md cursor-pointer overflow-hidden rounded-2xl border border-th-border bg-th-bg shadow-2xl md:max-w-3xl"
       >
-        <div className="flex items-center gap-2 border-b border-th-border px-5 py-3.5">
-          <Keyboard
-            className="h-4 w-4 text-th-accent"
-            aria-hidden="true"
-          />
-          <h2 className="text-sm font-bold text-th-text">
+        <div class="flex items-center gap-2 border-b border-th-border px-5 py-3.5">
+          <Keyboard class="h-4 w-4 text-th-accent" aria-hidden="true" />
+          <h2 class="text-sm font-bold text-th-text">
             キーボードショートカット
           </h2>
         </div>
 
-        <div className="grid max-h-[75vh] grid-cols-1 gap-x-8 gap-y-5 overflow-y-auto px-5 py-4 md:grid-cols-2">
-          {SHORTCUT_GROUPS.map((group) => (
-            <section key={group.title}>
-              <h3 className="mb-1.5 text-2xs font-semibold tracking-wide text-th-text-subtle">
-                {group.title}
-              </h3>
-              <div className="divide-y divide-th-border/70">
-                {group.items.map((item, index) => (
-                  <div
-                    key={`${item.keys}-${index}`}
-                    className="grid grid-cols-[auto_1fr] items-center gap-3 py-2 text-xs"
-                  >
-                    <div className="min-w-28">
-                      <kbd className="inline-block rounded-md border border-th-border bg-th-surface px-2 py-0.5 font-mono text-2xs font-medium text-th-text-muted">
-                        {item.keys}
-                      </kbd>
-                    </div>
-                    <div className="text-right leading-snug text-th-text">
-                      <span>{item.description}</span>
-                      {item.note && (
-                        <span className="block text-2xs text-th-text-subtle">
-                          {item.note}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </section>
-          ))}
+        <div class="grid max-h-[75vh] grid-cols-1 gap-x-8 gap-y-5 overflow-y-auto px-5 py-4 md:grid-cols-2">
+          <For each={SHORTCUT_GROUPS}>
+            {(group) => (
+              <section>
+                <h3 class="mb-1.5 text-2xs font-semibold tracking-wide text-th-text-subtle">
+                  {group.title}
+                </h3>
+                <div class="divide-y divide-th-border/70">
+                  <For each={group.items}>
+                    {(item) => (
+                      <div class="grid grid-cols-[auto_1fr] items-center gap-3 py-2 text-xs">
+                        <div class="min-w-28">
+                          <kbd class="inline-block rounded-md border border-th-border bg-th-surface px-2 py-0.5 font-mono text-2xs font-medium text-th-text-muted">
+                            {item.keys}
+                          </kbd>
+                        </div>
+                        <div class="text-right leading-snug text-th-text">
+                          <span>{item.description}</span>
+                          <Show when={item.note}>
+                            <span class="block text-2xs text-th-text-subtle">
+                              {item.note}
+                            </span>
+                          </Show>
+                        </div>
+                      </div>
+                    )}
+                  </For>
+                </div>
+              </section>
+            )}
+          </For>
         </div>
 
-        <div className="border-t border-th-border bg-th-surface/50 px-5 py-2.5 text-center text-2xs text-th-text-subtle">
+        <div class="border-t border-th-border bg-th-surface/50 px-5 py-2.5 text-center text-2xs text-th-text-subtle">
           任意のキー入力またはクリックで閉じます
         </div>
       </div>

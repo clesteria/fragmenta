@@ -1,4 +1,3 @@
-export { prefersReducedMotion } from './motionUtils'
 export {
   INITIAL_LOGICAL_FOCUS_STATE,
   findNextSpatialItem,
@@ -13,26 +12,18 @@ export {
   type SpatialRect,
   type SpatialSection,
 } from './logicalFocus'
+export { prefersReducedMotion } from './motionUtils'
 export {
   useBackdropScrollLock,
   type UseBackdropScrollLockOptions,
 } from './useBackdropScrollLock'
-export { useByosAuth, type PendingRemoteMigration } from './useByosAuth'
-export {
-  useByosSync,
-  type SyncConflictState,
-  type UseByosSyncOptions,
-} from './useByosSync'
+export { type PendingRemoteMigration } from './useByosAuth'
 export {
   useContextMenu,
   type ContextMenuState,
   type ContextMenuTriggerProps,
   type UseContextMenuOptions,
 } from './useContextMenu'
-export {
-  useDataTransfer,
-  type UseDataTransferOptions,
-} from './useDataTransfer'
 export {
   hasOpenDismissableLayer,
   useDismissableLayer,
@@ -53,42 +44,17 @@ export {
   useModalSubmitShortcut,
   type UseModalSubmitShortcutOptions,
 } from './useModalSubmitShortcut'
-export { useNoteFilters } from './useNoteFilters'
 export { useNoteImage } from './useNoteImage'
-export {
-  useNoteRepository,
-  type UseNoteRepositoryOptions,
-} from './useNoteRepository'
-export {
-  useNotifications,
-  type PushPersistentNotificationOptions,
-} from './useNotifications'
-export {
-  useSourceErrorNotifications,
-  type ErrorNotificationSource,
-  type UseSourceErrorNotificationsOptions,
-} from './useSourceErrorNotifications'
-export { useNotes, type DeleteUndoState } from './useNotes'
-export {
-  usePublicReady,
-  type UsePublicReadyOptions,
-} from './usePublicReady'
+export { type ErrorNotificationSource } from './useSourceErrorNotifications'
 export {
   ACCENT_COLOR_OPTIONS,
-  useTheme,
   type AccentColor,
   type AccentColorOption,
   type ResolvedTheme,
   type ThemePreference,
 } from './useTheme'
-export {
-  resolveSortScopeKey,
-  useViewPreferences,
-  type SortPrefs,
-} from './useViewPreferences'
+export { resolveSortScopeKey, type SortPrefs } from './useViewPreferences'
 export {
   collectPendingWorkspaceIds,
-  useWorkspaces,
-  type UseWorkspacesOptions,
   type WorkspaceConflictState,
 } from './useWorkspaces'

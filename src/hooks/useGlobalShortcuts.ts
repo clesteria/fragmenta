@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { createEffect, onCleanup, type Accessor } from 'solid-js'
 import {
   type FocusDirection,
   type LogicalFocusAction,
@@ -39,16 +39,16 @@ export interface GlobalShortcutContext {
 
 export interface UseGlobalShortcutsOptions {
   handlers: GlobalShortcutHandlers
-  isReadOnly: boolean
-  canSyncPending?: boolean
-  canUndo?: boolean
-  canClearFilters?: boolean
-  canSelectAll?: boolean
-  canEditSelected?: boolean
-  canShareSelected?: boolean
-  canTriggerBulkAction?: boolean
+  isReadOnly: Accessor<boolean> | boolean
+  canSyncPending?: Accessor<boolean> | boolean
+  canUndo?: Accessor<boolean> | boolean
+  canClearFilters?: Accessor<boolean> | boolean
+  canSelectAll?: Accessor<boolean> | boolean
+  canEditSelected?: Accessor<boolean> | boolean
+  canShareSelected?: Accessor<boolean> | boolean
+  canTriggerBulkAction?: Accessor<boolean> | boolean
   /** ヘルプモーダルなど modalStack 外のオーバーレイ表示中などに無効化するフラグ */
-  enabled?: boolean
+  enabled?: Accessor<boolean> | boolean
 }
 
 /**
@@ -228,26 +228,17 @@ export function dispatchGlobalShortcut(
   }
 }
 
-/**
- * 閲覧・一覧画面向けのグローバルワンキーショートカット（n / e / c / l / t / p / u / / / b / x / ?）を管理するフック。
- */
-export function useGlobalShortcuts({
-  handlers,
-  isReadOnly,
-  canSyncPending = false,
-  canUndo = false,
-  canClearFilters = false,
-  canSelectAll = true,
-  canEditSelected = false,
-  canShareSelected = false,
-  canTriggerBulkAction = false,
-  enabled = true,
-}: UseGlobalShortcutsOptions): void {
-  const handlersRef = useRef(handlers)
-  handlersRef.current = handlers
+function readBool(val: Accessor<boolean> | boolean | undefined, fallback: boolean): boolean {
+  if (val === undefined) return fallback
+  return typeof val === 'function' ? val() : val
+}
 
-  useEffect(() => {
-    if (!enabled) return
+/**
+ * 閲覧・一覧画面向けのグローバルワンキーショートカット（n / e / c / l / t / p / u / / / b / x / ?）を管理する。
+ */
+export function useGlobalShortcuts(options: UseGlobalShortcutsOptions): void {
+  createEffect(() => {
+    if (!readBool(options.enabled, true)) return
 
     const handleKeyDown = (e: KeyboardEvent) => {
       const hasOverlayOpen =
@@ -255,36 +246,31 @@ export function useGlobalShortcuts({
       if (!shouldHandleGlobalShortcut(e, hasOverlayOpen)) return
 
       if (
-        dispatchGlobalShortcut(e.key, handlersRef.current, isReadOnly, {
-          canSyncPending,
-          canUndo,
-          canClearFilters,
-          canSelectAll,
-          canEditSelected,
-          canShareSelected,
-          canTriggerBulkAction,
-          isInteractiveTarget: isInteractiveElementTarget(e.target),
-          shiftKey: e.shiftKey,
-          modKey: e.ctrlKey || e.metaKey,
-        })
+        dispatchGlobalShortcut(
+          e.key,
+          options.handlers,
+          readBool(options.isReadOnly, false),
+          {
+            canSyncPending: readBool(options.canSyncPending, false),
+            canUndo: readBool(options.canUndo, false),
+            canClearFilters: readBool(options.canClearFilters, false),
+            canSelectAll: readBool(options.canSelectAll, true),
+            canEditSelected: readBool(options.canEditSelected, false),
+            canShareSelected: readBool(options.canShareSelected, false),
+            canTriggerBulkAction: readBool(options.canTriggerBulkAction, false),
+            isInteractiveTarget: isInteractiveElementTarget(e.target),
+            shiftKey: e.shiftKey,
+            modKey: e.ctrlKey || e.metaKey,
+          },
+        )
       ) {
         e.preventDefault()
       }
     }
 
     window.addEventListener('keydown', handleKeyDown)
-    return () => {
+    onCleanup(() => {
       window.removeEventListener('keydown', handleKeyDown)
-    }
-  }, [
-    enabled,
-    isReadOnly,
-    canSyncPending,
-    canUndo,
-    canClearFilters,
-    canSelectAll,
-    canEditSelected,
-    canShareSelected,
-    canTriggerBulkAction,
-  ])
+    })
+  })
 }

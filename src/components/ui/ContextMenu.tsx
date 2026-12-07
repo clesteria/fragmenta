@@ -1,11 +1,5 @@
-import {
-  useLayoutEffect,
-  useRef,
-  useState,
-  type ReactNode,
-  type RefObject,
-} from 'react'
-import { createPortal } from 'react-dom'
+import { createEffect, createSignal, type JSX } from 'solid-js'
+import { Portal } from 'solid-js/web'
 import { useBackdropScrollLock } from '../../hooks'
 import { clampMenuPosition, type Point } from '../../hooks/menuUtils'
 
@@ -19,37 +13,37 @@ export interface ContextMenuProps {
   x: number
   y: number
   ariaLabel: string
-  menuRef: RefObject<HTMLDivElement | null>
+  setMenuRef: (el: HTMLDivElement) => void
   onClose: () => void
-  children: ReactNode
+  children: JSX.Element
   className?: string
 }
 
 /**
  * ポインタ座標起点で document.body 直下に Portal 描画される共通コンテキストメニュー。
- * 実寸を計測してビューポート内に収まるよう上下左右へ自動クランプする。
- * メニュー表示中は透明なフルスクリーンバックドロップで背後の操作を遮断する。
  */
-export function ContextMenu({
-  x,
-  y,
-  ariaLabel,
-  menuRef,
-  onClose,
-  children,
-  className = '',
-}: ContextMenuProps) {
-  const backdropRef = useRef<HTMLDivElement>(null)
-  useBackdropScrollLock(backdropRef)
+export function ContextMenu(props: ContextMenuProps) {
+  let backdropEl: HTMLDivElement | undefined
+  let localMenuEl: HTMLDivElement | undefined
+  useBackdropScrollLock(() => backdropEl)
 
-  const [position, setPosition] = useState<Point>(() =>
-    clampMenuPosition(x, y, 160, 160, window.innerWidth, window.innerHeight),
+  const [position, setPosition] = createSignal<Point>(
+    clampMenuPosition(
+      props.x,
+      props.y,
+      160,
+      160,
+      window.innerWidth,
+      window.innerHeight,
+    ),
   )
 
-  useLayoutEffect(() => {
-    const el = menuRef.current
-    if (!el) return
-    const rect = el.getBoundingClientRect()
+  createEffect(() => {
+    const x = props.x
+    const y = props.y
+    void props.children
+    if (!localMenuEl) return
+    const rect = localMenuEl.getBoundingClientRect()
     setPosition(
       clampMenuPosition(
         x,
@@ -60,14 +54,16 @@ export function ContextMenu({
         window.innerHeight,
       ),
     )
-  }, [x, y, menuRef, children])
+  })
 
-  return createPortal(
-    <>
+  return (
+    <Portal mount={document.body}>
       <div
-        ref={backdropRef}
+        ref={(el) => {
+          backdropEl = el
+        }}
         aria-hidden="true"
-        className="fixed inset-0 z-[70] touch-none select-none"
+        class="fixed inset-0 z-[70] touch-none select-none"
         onPointerDown={(e) => {
           e.stopPropagation()
         }}
@@ -76,35 +72,37 @@ export function ContextMenu({
         }}
         onClick={(e) => {
           e.stopPropagation()
-          onClose()
+          props.onClose()
         }}
         onContextMenu={(e) => {
           e.preventDefault()
           e.stopPropagation()
-          onClose()
+          props.onClose()
         }}
       />
       <div
-        ref={menuRef}
-        role="menu"
-        aria-label={ariaLabel}
-        style={{
-          left: position.x,
-          top: position.y,
+        ref={(el) => {
+          localMenuEl = el
+          props.setMenuRef(el)
         }}
-        className={`fixed z-[71] min-w-[168px] select-none ${MENU_SURFACE_CLASS} ${className}`.trim()}
+        role="menu"
+        aria-label={props.ariaLabel}
+        style={{
+          left: `${position().x}px`,
+          top: `${position().y}px`,
+        }}
+        class={`fixed z-[71] min-w-[168px] select-none ${MENU_SURFACE_CLASS} ${props.className ?? ''}`.trim()}
       >
-        {children}
+        {props.children}
       </div>
-    </>,
-    document.body,
+    </Portal>
   )
 }
 
 export interface MenuItemProps {
-  onClick: (e: React.MouseEvent<HTMLButtonElement>) => void
-  children: ReactNode
-  icon?: ReactNode
+  onClick: (e: MouseEvent) => void
+  children: JSX.Element
+  icon?: JSX.Element
   variant?: 'default' | 'danger' | 'warning'
   disabled?: boolean
   className?: string
@@ -113,18 +111,11 @@ export interface MenuItemProps {
 /**
  * コンテキストメニューおよびアクションメニュー共通の項目ボタン。
  */
-export function MenuItem({
-  onClick,
-  children,
-  icon,
-  variant = 'default',
-  disabled = false,
-  className = '',
-}: MenuItemProps) {
-  const variantClass =
-    variant === 'danger'
+export function MenuItem(props: MenuItemProps) {
+  const variantClass = () =>
+    props.variant === 'danger'
       ? 'text-th-danger-text hover:bg-th-danger-soft'
-      : variant === 'warning'
+      : props.variant === 'warning'
         ? 'text-th-warning hover:bg-th-warning/12'
         : 'text-th-text hover:bg-th-surface-hover'
 
@@ -132,12 +123,12 @@ export function MenuItem({
     <button
       type="button"
       role="menuitem"
-      disabled={disabled}
-      onClick={onClick}
-      className={`flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-13 transition-colors disabled:opacity-45 ${variantClass} ${className}`.trim()}
+      disabled={props.disabled ?? false}
+      onClick={(e) => props.onClick(e)}
+      class={`flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-13 transition-colors disabled:opacity-45 ${variantClass()} ${props.className ?? ''}`.trim()}
     >
-      {icon}
-      {children}
+      {props.icon}
+      {props.children}
     </button>
   )
 }

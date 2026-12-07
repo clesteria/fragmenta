@@ -1,5 +1,5 @@
-import { useCallback, useMemo, useState } from 'react'
-import { Check, X } from 'lucide-react'
+import { createMemo, createSignal, For, Show } from 'solid-js'
+import { Check, X } from 'lucide-solid'
 import { RemoteConflictError } from '../../byos'
 import {
   DEFAULT_NOTE_DATE_FORMAT,
@@ -44,96 +44,100 @@ const READONLY_SORT_OPTIONS: Array<{ value: NoteSortBy | ''; label: string }> = 
 /**
  * ワークスペースの新規作成・編集用モーダル。
  */
-export function WorkspaceEditModal({
-  mode,
-  workspace,
-  existingIds,
-  onSubmit,
-  onClose,
-}: WorkspaceEditModalProps) {
-  const initialName = mode === 'edit' && workspace ? workspace.name : ''
-  const initialId = mode === 'edit' && workspace ? workspace.id : ''
-  const initialIcon: WorkspaceIconKey = useMemo(() => {
+export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
+  const initialName =
+    props.mode === 'edit' && props.workspace ? props.workspace.name : ''
+  const initialId =
+    props.mode === 'edit' && props.workspace ? props.workspace.id : ''
+  const initialIcon: WorkspaceIconKey = (() => {
     if (
-      mode === 'edit' &&
-      workspace?.icon &&
-      WORKSPACE_ICONS.some((item) => item.id === workspace.icon)
+      props.mode === 'edit' &&
+      props.workspace?.icon &&
+      WORKSPACE_ICONS.some((item) => item.id === props.workspace!.icon)
     ) {
-      return workspace.icon as WorkspaceIconKey
+      return props.workspace.icon as WorkspaceIconKey
     }
     return 'sticky-note'
-  }, [mode, workspace])
+  })()
 
   const initialDateMode: DateDisplayChoice =
-    mode === 'edit' && workspace
-      ? workspace.showNoteDate === true
+    props.mode === 'edit' && props.workspace
+      ? props.workspace.showNoteDate === true
         ? 'show'
-        : workspace.showNoteDate === false
+        : props.workspace.showNoteDate === false
           ? 'hide'
           : 'default'
       : 'default'
   const initialDateFormat =
-    mode === 'edit' && workspace?.noteDateFormat ? workspace.noteDateFormat : ''
+    props.mode === 'edit' && props.workspace?.noteDateFormat
+      ? props.workspace.noteDateFormat
+      : ''
   const initialReadOnlySortBy: NoteSortBy | '' =
-    mode === 'edit' && workspace?.readOnlySortBy ? workspace.readOnlySortBy : ''
+    props.mode === 'edit' && props.workspace?.readOnlySortBy
+      ? props.workspace.readOnlySortBy
+      : ''
 
-  const [name, setName] = useState(initialName)
-  const [id, setId] = useState(initialId)
-  const [icon, setIcon] = useState<WorkspaceIconKey>(initialIcon)
-  const [dateMode, setDateMode] = useState<DateDisplayChoice>(initialDateMode)
-  const [dateFormat, setDateFormat] = useState(initialDateFormat)
-  const [readOnlySortBy, setReadOnlySortBy] = useState<NoteSortBy | ''>(
+  const [name, setName] = createSignal(initialName)
+  const [id, setId] = createSignal(initialId)
+  const [icon, setIcon] = createSignal<WorkspaceIconKey>(initialIcon)
+  const [dateMode, setDateMode] =
+    createSignal<DateDisplayChoice>(initialDateMode)
+  const [dateFormat, setDateFormat] = createSignal(initialDateFormat)
+  const [readOnlySortBy, setReadOnlySortBy] = createSignal<NoteSortBy | ''>(
     initialReadOnlySortBy,
   )
-  const [formError, setFormError] = useState<string | null>(null)
-  const [isSubmitting, setIsSubmitting] = useState(false)
-  const [isConfirmingDiscard, setIsConfirmingDiscard] = useState(false)
+  const [formError, setFormError] = createSignal<string | null>(null)
+  const [isSubmitting, setIsSubmitting] = createSignal(false)
+  const [isConfirmingDiscard, setIsConfirmingDiscard] = createSignal(false)
 
-  const isDirty =
-    name !== initialName ||
-    id !== initialId ||
-    icon !== initialIcon ||
-    dateMode !== initialDateMode ||
-    dateFormat !== initialDateFormat ||
-    readOnlySortBy !== initialReadOnlySortBy
-  const canSubmit = isDirty && !isSubmitting && name.trim().length > 0
+  const isDirty = createMemo(
+    () =>
+      name() !== initialName ||
+      id() !== initialId ||
+      icon() !== initialIcon ||
+      dateMode() !== initialDateMode ||
+      dateFormat() !== initialDateFormat ||
+      readOnlySortBy() !== initialReadOnlySortBy,
+  )
+  const canSubmit = () =>
+    isDirty() && !isSubmitting() && name().trim().length > 0
 
-  const attemptClose = useCallback(() => {
-    if (isSubmitting) return
-    if (!isDirty) {
-      onClose()
+  const attemptClose = () => {
+    if (isSubmitting()) return
+    if (!isDirty()) {
+      props.onClose()
       return
     }
     setIsConfirmingDiscard(true)
-  }, [isSubmitting, isDirty, onClose])
+  }
 
   useModalEscape({ onEscape: attemptClose })
 
-  const handleSubmit = async (e?: React.FormEvent) => {
+  const handleSubmit = async (e?: SubmitEvent) => {
     e?.preventDefault()
-    if (!canSubmit) return
+    if (!canSubmit()) return
     setFormError(null)
-    const trimmedName = name.trim()
+    const trimmedName = name().trim()
     if (!trimmedName) {
       setFormError('ワークスペース名を入力してください')
       return
     }
-    const trimmedId = id.trim()
-    if (mode === 'edit') {
-      const idErr = validateWorkspaceId(trimmedId, existingIds, initialId)
+    const trimmedId = id().trim()
+    if (props.mode === 'edit') {
+      const idErr = validateWorkspaceId(trimmedId, props.existingIds, initialId)
       if (idErr) {
         setFormError(idErr)
         return
       }
     } else if (trimmedId) {
-      const idErr = validateWorkspaceId(trimmedId, existingIds)
+      const idErr = validateWorkspaceId(trimmedId, props.existingIds)
       if (idErr) {
         setFormError(idErr)
         return
       }
     }
 
-    const trimmedDateFormat = dateFormat.trim()
+    const trimmedDateFormat = dateFormat().trim()
     if (trimmedDateFormat) {
       const formatErr = validateNoteDateFormat(trimmedDateFormat)
       if (formatErr) {
@@ -144,25 +148,29 @@ export function WorkspaceEditModal({
 
     setIsSubmitting(true)
     try {
-      await onSubmit({
+      await props.onSubmit({
         name: trimmedName,
         id: trimmedId,
-        icon,
+        icon: icon(),
         showNoteDate:
-          dateMode === 'show' ? true : dateMode === 'hide' ? false : undefined,
+          dateMode() === 'show'
+            ? true
+            : dateMode() === 'hide'
+              ? false
+              : undefined,
         noteDateFormat: trimmedDateFormat || undefined,
-        readOnlySortBy: readOnlySortBy || undefined,
+        readOnlySortBy: readOnlySortBy() || undefined,
       })
-      onClose()
+      props.onClose()
     } catch (err) {
       if (err instanceof RemoteConflictError) {
-        onClose()
+        props.onClose()
         return
       }
       setFormError(
         err instanceof Error
           ? err.message
-          : mode === 'create'
+          : props.mode === 'create'
             ? 'ワークスペースの作成に失敗しました'
             : 'ワークスペースの更新に失敗しました',
       )
@@ -172,7 +180,7 @@ export function WorkspaceEditModal({
   }
 
   useModalSubmitShortcut({
-    enabled: canSubmit && !isConfirmingDiscard,
+    enabled: () => canSubmit() && !isConfirmingDiscard(),
     onSubmit: () => void handleSubmit(),
   })
 
@@ -182,125 +190,129 @@ export function WorkspaceEditModal({
         role="dialog"
         aria-modal="true"
         aria-label={
-          mode === 'create'
+          props.mode === 'create'
             ? '新しいワークスペースを作成'
             : 'ワークスペースを編集'
         }
-        className="w-full max-w-md overflow-hidden rounded-2xl border border-th-border bg-th-bg shadow-2xl"
+        class="w-full max-w-md overflow-hidden rounded-2xl border border-th-border bg-th-bg shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-th-border px-5 py-3.5">
-          <h3 className="text-sm font-bold text-th-text">
-            {mode === 'create'
+        <div class="flex items-center justify-between border-b border-th-border px-5 py-3.5">
+          <h3 class="text-sm font-bold text-th-text">
+            {props.mode === 'create'
               ? '新しいワークスペースを作成'
               : 'ワークスペースを編集'}
           </h3>
-          <div className="flex items-center gap-1.5">
+          <div class="flex items-center gap-1.5">
             <IconButton
               variant="primary"
-              disabled={!canSubmit}
-              active={canSubmit}
+              disabled={!canSubmit()}
+              active={canSubmit()}
               onClick={() => void handleSubmit()}
-              label={mode === 'create' ? 'ワークスペースを作成' : '変更を保存'}
-              icon={<Check className="h-4.5 w-4.5" aria-hidden="true" />}
+              label={
+                props.mode === 'create'
+                  ? 'ワークスペースを作成'
+                  : '変更を保存'
+              }
+              icon={<Check class="h-4.5 w-4.5" aria-hidden="true" />}
             />
             <IconButton
-              disabled={isSubmitting}
+              disabled={isSubmitting()}
               onClick={attemptClose}
               title="破棄して閉じる"
               label="閉じる"
-              icon={<X className="h-4.5 w-4.5" aria-hidden="true" />}
+              icon={<X class="h-4.5 w-4.5" aria-hidden="true" />}
             />
           </div>
         </div>
 
         <form
           onSubmit={(e) => void handleSubmit(e)}
-          className="max-h-[75vh] space-y-4 overflow-y-auto p-5"
+          class="max-h-[75vh] space-y-4 overflow-y-auto p-5"
         >
-          {formError && (
-            <div className="rounded-lg border border-th-danger-border bg-th-danger-soft px-3 py-2 text-xs text-th-danger-text">
-              {formError}
+          <Show when={formError()}>
+            <div class="rounded-lg border border-th-danger-border bg-th-danger-soft px-3 py-2 text-xs text-th-danger-text">
+              {formError()}
             </div>
-          )}
+          </Show>
 
           <div>
-            <label className="mb-1 block text-xs font-medium text-th-text">
-              ワークスペース名{' '}
-              <span className="text-th-danger">*</span>
+            <label class="mb-1 block text-xs font-medium text-th-text">
+              ワークスペース名 <span class="text-th-danger">*</span>
             </label>
             <input
               type="text"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
+              value={name()}
+              onInput={(e) => setName(e.currentTarget.value)}
               placeholder="例: 設計メモ"
-              autoFocus
-              disabled={isSubmitting}
-              className="w-full rounded-lg border border-th-border bg-th-surface px-3 py-1.5 text-base text-th-text placeholder:text-th-text-subtle focus:border-th-accent focus:outline-none md:text-sm"
+              autofocus
+              disabled={isSubmitting()}
+              class="w-full rounded-lg border border-th-border bg-th-surface px-3 py-1.5 text-base text-th-text placeholder:text-th-text-subtle focus:border-th-accent focus:outline-none md:text-sm"
             />
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-medium text-th-text">
-              {mode === 'create'
+            <label class="mb-1 block text-xs font-medium text-th-text">
+              {props.mode === 'create'
                 ? 'ID（任意・空欄で自動生成）'
                 : 'ID（英数字・ハイフン・アンダースコア）'}
             </label>
             <input
               type="text"
-              value={id}
-              onChange={(e) => setId(e.target.value)}
+              value={id()}
+              onInput={(e) => setId(e.currentTarget.value)}
               placeholder="例: design-notes"
-              disabled={isSubmitting}
-              className="w-full rounded-lg border border-th-border bg-th-surface px-3 py-1.5 font-mono text-base text-th-text placeholder:text-th-text-subtle focus:border-th-accent focus:outline-none md:text-xs"
+              disabled={isSubmitting()}
+              class="w-full rounded-lg border border-th-border bg-th-surface px-3 py-1.5 font-mono text-base text-th-text placeholder:text-th-text-subtle focus:border-th-accent focus:outline-none md:text-xs"
             />
           </div>
 
           <div>
-            <span className="mb-1.5 block text-2xs font-medium text-th-text-muted">
+            <span class="mb-1.5 block text-2xs font-medium text-th-text-muted">
               アイコン
             </span>
-            <div className="flex flex-wrap gap-1.5">
-              {WORKSPACE_ICONS.map((item) => {
-                const selected = icon === item.id
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    disabled={isSubmitting}
-                    onClick={() => setIcon(item.id)}
-                    title={item.label}
-                    aria-label={item.label}
-                    aria-pressed={selected}
-                    className={`flex h-8 w-8 items-center justify-center rounded-lg border transition-colors ${
-                      selected
-                        ? 'border-th-accent bg-th-accent/12 text-th-accent'
-                        : 'border-th-border bg-th-surface text-th-text-muted hover:bg-black/5 hover:text-th-text'
-                    }`}
-                  >
-                    <WorkspaceIcon icon={item.id} className="h-4 w-4" />
-                  </button>
-                )
-              })}
+            <div class="flex flex-wrap gap-1.5">
+              <For each={WORKSPACE_ICONS}>
+                {(item) => {
+                  const selected = () => icon() === item.id
+                  return (
+                    <button
+                      type="button"
+                      disabled={isSubmitting()}
+                      onClick={() => setIcon(item.id)}
+                      title={item.label}
+                      aria-label={item.label}
+                      aria-pressed={selected()}
+                      class={`flex h-8 w-8 items-center justify-center rounded-lg border transition-colors ${
+                        selected()
+                          ? 'border-th-accent bg-th-accent/12 text-th-accent'
+                          : 'border-th-border bg-th-surface text-th-text-muted hover:bg-black/5 hover:text-th-text'
+                      }`}
+                    >
+                      <WorkspaceIcon icon={item.id} className="h-4 w-4" />
+                    </button>
+                  )
+                }}
+              </For>
             </div>
           </div>
 
-          <div className="space-y-3 border-t border-th-border pt-3">
-            <span className="block text-2xs font-semibold text-th-text-muted">
+          <div class="space-y-3 border-t border-th-border pt-3">
+            <span class="block text-2xs font-semibold text-th-text-muted">
               表示・閲覧専用設定
             </span>
 
             <div>
-              <label className="mb-1 block text-xs font-medium text-th-text">
+              <label class="mb-1 block text-xs font-medium text-th-text">
                 付箋の作成日時表示
               </label>
               <select
-                value={dateMode}
+                value={dateMode()}
                 onChange={(e) =>
-                  setDateMode(e.target.value as DateDisplayChoice)
+                  setDateMode(e.currentTarget.value as DateDisplayChoice)
                 }
-                disabled={isSubmitting}
-                className="w-full rounded-lg border border-th-border bg-th-surface px-3 py-1.5 text-xs text-th-text focus:border-th-accent focus:outline-none"
+                disabled={isSubmitting()}
+                class="w-full rounded-lg border border-th-border bg-th-surface px-3 py-1.5 text-xs text-th-text focus:border-th-accent focus:outline-none"
               >
                 <option value="default">環境設定に従う（既定）</option>
                 <option value="show">表示する</option>
@@ -309,50 +321,52 @@ export function WorkspaceEditModal({
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-medium text-th-text">
+              <label class="mb-1 block text-xs font-medium text-th-text">
                 日付フォーマット（空欄で環境設定に従う）
               </label>
               <input
                 type="text"
-                value={dateFormat}
-                onChange={(e) => setDateFormat(e.target.value)}
+                value={dateFormat()}
+                onInput={(e) => setDateFormat(e.currentTarget.value)}
                 placeholder={`例: ${DEFAULT_NOTE_DATE_FORMAT}`}
-                disabled={isSubmitting || dateMode === 'hide'}
-                className="w-full rounded-lg border border-th-border bg-th-surface px-3 py-1.5 font-mono text-base text-th-text placeholder:text-th-text-subtle focus:border-th-accent focus:outline-none disabled:opacity-50 md:text-xs"
+                disabled={isSubmitting() || dateMode() === 'hide'}
+                class="w-full rounded-lg border border-th-border bg-th-surface px-3 py-1.5 font-mono text-base text-th-text placeholder:text-th-text-subtle focus:border-th-accent focus:outline-none disabled:opacity-50 md:text-xs"
               />
-              {dateMode !== 'hide' && dateFormat.trim().length > 0 && (
-                <p className="mt-1 text-2xs text-th-text-subtle">
-                  {validateNoteDateFormat(dateFormat) === null
-                    ? `プレビュー: ${formatNoteDate('2026-01-15T09:30:00.000Z', dateFormat)}`
-                    : validateNoteDateFormat(dateFormat)}
+              <Show
+                when={
+                  dateMode() !== 'hide' && dateFormat().trim().length > 0
+                }
+              >
+                <p class="mt-1 text-2xs text-th-text-subtle">
+                  {validateNoteDateFormat(dateFormat()) === null
+                    ? `プレビュー: ${formatNoteDate('2026-01-15T09:30:00.000Z', dateFormat())}`
+                    : validateNoteDateFormat(dateFormat())}
                 </p>
-              )}
+              </Show>
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-medium text-th-text">
+              <label class="mb-1 block text-xs font-medium text-th-text">
                 閲覧専用時の標準ソート順
               </label>
               <select
-                value={readOnlySortBy}
+                value={readOnlySortBy()}
                 onChange={(e) =>
-                  setReadOnlySortBy(e.target.value as NoteSortBy | '')
+                  setReadOnlySortBy(e.currentTarget.value as NoteSortBy | '')
                 }
-                disabled={isSubmitting}
-                className="w-full rounded-lg border border-th-border bg-th-surface px-3 py-1.5 text-xs text-th-text focus:border-th-accent focus:outline-none"
+                disabled={isSubmitting()}
+                class="w-full rounded-lg border border-th-border bg-th-surface px-3 py-1.5 text-xs text-th-text focus:border-th-accent focus:outline-none"
               >
-                {READONLY_SORT_OPTIONS.map((opt) => (
-                  <option key={opt.value || 'default'} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
+                <For each={READONLY_SORT_OPTIONS}>
+                  {(opt) => <option value={opt.value}>{opt.label}</option>}
+                </For>
               </select>
             </div>
           </div>
         </form>
       </div>
 
-      {isConfirmingDiscard && (
+      <Show when={isConfirmingDiscard()}>
         <ConfirmDialog
           title="変更を破棄しますか？"
           description="保存されていないワークスペースの変更があります。このまま閉じると変更内容は失われます。"
@@ -360,11 +374,11 @@ export function WorkspaceEditModal({
           cancelLabel="編集に戻る"
           onConfirm={() => {
             setIsConfirmingDiscard(false)
-            onClose()
+            props.onClose()
           }}
           onCancel={() => setIsConfirmingDiscard(false)}
         />
-      )}
+      </Show>
     </ModalOverlay>
   )
 }

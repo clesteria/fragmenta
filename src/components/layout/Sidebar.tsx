@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
-import { PanelLeftClose, PanelLeftOpen } from 'lucide-react'
+import { createEffect, createSignal, onCleanup, Show } from 'solid-js'
+import { PanelLeftClose, PanelLeftOpen } from 'lucide-solid'
 import type { MediaFilter } from '../../domain'
 import { useBackdropScrollLock } from '../../hooks'
 import type { Deck, NoteColor, TagFacet, WorkspaceMeta } from '../../types'
@@ -58,272 +58,218 @@ interface SidebarProps {
 
 const SIDEBAR_TRANSITION_MS = 200
 
-export function Sidebar({
-  decks,
-  includedDeckIds,
-  excludedDeckIds,
-  hasActiveFilters,
-  untaggedCount,
-  untaggedOnly,
-  excludeUntagged,
-  mediaFilter,
-  excludedMediaFilter,
-  selectedColors,
-  excludedColors,
-  tagFacets,
-  isCollapsed,
-  isMobileOpen = false,
-  isReadOnly,
-  isManagingTags,
-  selectedManageTagNames,
-  onToggleManageTags,
-  onToggleManageTagName,
-  workspaces,
-  activeWorkspaceId,
-  pendingWorkspaceIds = [],
-  onSelectWorkspace,
-  onOpenWorkspaceModal,
-  onCloseMobile,
-  onToggleCollapse,
-  onSelectUntagged,
-  onExcludeUntagged,
-  onToggleMediaFilter,
-  onExcludeMediaFilter,
-  onToggleColorFilter,
-  onExcludeColorFilter,
-  onToggleDeck,
-  onSelectDeck,
-  onExcludeDeck,
-  onSaveCurrentAsDeck,
-  onCreateDeck,
-  onEditDeck,
-  onMoveDeckOrder,
-  onDeleteDeck,
-  onSelectTag,
-  onExcludeTag,
-  onPinTags,
-  onMovePinnedTag,
-  onDeleteTags,
-}: SidebarProps) {
-  // PC 折りたたみ遷移（アニメーション完了後にミニサイドバーへ DOM 切り替え）
-  const [showMiniSidebar, setShowMiniSidebar] = useState(isCollapsed)
-  const [isPcExpandedWidth, setIsPcExpandedWidth] = useState(!isCollapsed)
-  const prevCollapsedRef = useRef(isCollapsed)
-  const pcTimerRef = useRef<number | null>(null)
-  const pcRafRef = useRef<number | null>(null)
+export function Sidebar(props: SidebarProps) {
+  const [showMiniSidebar, setShowMiniSidebar] = createSignal(props.isCollapsed)
+  const [isPcExpandedWidth, setIsPcExpandedWidth] = createSignal(
+    !props.isCollapsed,
+  )
+  let prevCollapsed = props.isCollapsed
+  let pcTimer: number | null = null
+  let pcRaf: number | null = null
 
-  useEffect(() => {
-    if (prevCollapsedRef.current === isCollapsed) return
-    prevCollapsedRef.current = isCollapsed
+  createEffect(() => {
+    const collapsed = props.isCollapsed
+    if (prevCollapsed === collapsed) return
+    prevCollapsed = collapsed
 
-    if (pcTimerRef.current !== null) {
-      window.clearTimeout(pcTimerRef.current)
-      pcTimerRef.current = null
+    if (pcTimer !== null) {
+      window.clearTimeout(pcTimer)
+      pcTimer = null
     }
-    if (pcRafRef.current !== null) {
-      window.cancelAnimationFrame(pcRafRef.current)
-      pcRafRef.current = null
+    if (pcRaf !== null) {
+      window.cancelAnimationFrame(pcRaf)
+      pcRaf = null
     }
 
-    if (isCollapsed) {
-      // まず幅を w-14 へ縮め、遷移完了後にミニサイドバー DOM へ切り替える
+    if (collapsed) {
       setShowMiniSidebar(false)
       setIsPcExpandedWidth(false)
-      pcTimerRef.current = window.setTimeout(() => {
-        pcTimerRef.current = null
+      pcTimer = window.setTimeout(() => {
+        pcTimer = null
         setShowMiniSidebar(true)
       }, SIDEBAR_TRANSITION_MS)
     } else {
-      // 通常サイドバーを w-14 状態でマウントし、次フレームで w-68 へ広げる
       setShowMiniSidebar(false)
       setIsPcExpandedWidth(false)
-      pcRafRef.current = window.requestAnimationFrame(() => {
-        pcRafRef.current = null
+      pcRaf = window.requestAnimationFrame(() => {
+        pcRaf = null
         setIsPcExpandedWidth(true)
       })
     }
-  }, [isCollapsed])
+  })
 
-  // モバイルドロワーのスライドイン／アウト・バックドロップフェード
-  const [isMobileMounted, setIsMobileMounted] = useState(isMobileOpen)
-  const [isMobileActive, setIsMobileActive] = useState(isMobileOpen)
-  const prevMobileOpenRef = useRef(isMobileOpen)
-  const mobileTimerRef = useRef<number | null>(null)
-  const mobileRafRef = useRef<number | null>(null)
-  const mobileBackdropRef = useRef<HTMLDivElement>(null)
+  const [isMobileMounted, setIsMobileMounted] = createSignal(
+    props.isMobileOpen ?? false,
+  )
+  const [isMobileActive, setIsMobileActive] = createSignal(
+    props.isMobileOpen ?? false,
+  )
+  let prevMobileOpen = props.isMobileOpen ?? false
+  let mobileTimer: number | null = null
+  let mobileRaf: number | null = null
+  let mobileBackdropEl: HTMLDivElement | undefined
 
-  useBackdropScrollLock(mobileBackdropRef, { enabled: isMobileActive })
+  useBackdropScrollLock(() => mobileBackdropEl, { enabled: isMobileActive })
 
-  useEffect(() => {
-    if (prevMobileOpenRef.current === isMobileOpen) return
-    prevMobileOpenRef.current = isMobileOpen
+  createEffect(() => {
+    const open = props.isMobileOpen ?? false
+    if (prevMobileOpen === open) return
+    prevMobileOpen = open
 
-    if (mobileTimerRef.current !== null) {
-      window.clearTimeout(mobileTimerRef.current)
-      mobileTimerRef.current = null
+    if (mobileTimer !== null) {
+      window.clearTimeout(mobileTimer)
+      mobileTimer = null
     }
-    if (mobileRafRef.current !== null) {
-      window.cancelAnimationFrame(mobileRafRef.current)
-      mobileRafRef.current = null
+    if (mobileRaf !== null) {
+      window.cancelAnimationFrame(mobileRaf)
+      mobileRaf = null
     }
 
-    if (isMobileOpen) {
+    if (open) {
       setIsMobileMounted(true)
       setIsMobileActive(false)
-      mobileRafRef.current = window.requestAnimationFrame(() => {
-        mobileRafRef.current = null
+      mobileRaf = window.requestAnimationFrame(() => {
+        mobileRaf = null
         setIsMobileActive(true)
       })
     } else {
       setIsMobileActive(false)
-      mobileTimerRef.current = window.setTimeout(() => {
-        mobileTimerRef.current = null
+      mobileTimer = window.setTimeout(() => {
+        mobileTimer = null
         setIsMobileMounted(false)
       }, SIDEBAR_TRANSITION_MS)
     }
-  }, [isMobileOpen])
+  })
 
-  useEffect(() => {
-    return () => {
-      if (pcTimerRef.current !== null) window.clearTimeout(pcTimerRef.current)
-      if (pcRafRef.current !== null) window.cancelAnimationFrame(pcRafRef.current)
-      if (mobileTimerRef.current !== null) {
-        window.clearTimeout(mobileTimerRef.current)
-      }
-      if (mobileRafRef.current !== null) {
-        window.cancelAnimationFrame(mobileRafRef.current)
-      }
-    }
-  }, [])
+  onCleanup(() => {
+    if (pcTimer !== null) window.clearTimeout(pcTimer)
+    if (pcRaf !== null) window.cancelAnimationFrame(pcRaf)
+    if (mobileTimer !== null) window.clearTimeout(mobileTimer)
+    if (mobileRaf !== null) window.cancelAnimationFrame(mobileRaf)
+  })
 
   return (
     <>
-      {/* PC折りたたみ完了後のミニサイドバー */}
-      {showMiniSidebar && (
-        <aside className="hidden h-full w-14 shrink-0 flex-col items-center border-r border-th-border bg-th-sidebar py-3 md:flex">
+      <Show when={showMiniSidebar()}>
+        <aside class="hidden h-full w-14 shrink-0 flex-col items-center border-r border-th-border bg-th-sidebar py-3 md:flex">
           <button
             type="button"
-            onClick={onToggleCollapse}
+            onClick={() => props.onToggleCollapse()}
             title="サイドバーを開く"
             aria-label="サイドバーを開く"
-            className="flex h-9 w-9 items-center justify-center rounded-lg text-th-text-muted transition-colors hover:bg-black/6 hover:text-th-text"
+            class="flex h-9 w-9 items-center justify-center rounded-lg text-th-text-muted transition-colors hover:bg-black/6 hover:text-th-text"
           >
-            <PanelLeftOpen className="h-4.5 w-4.5" aria-hidden="true" />
+            <PanelLeftOpen class="h-4.5 w-4.5" aria-hidden="true" />
           </button>
         </aside>
-      )}
+      </Show>
 
-      {/* モバイルドロワー用バックドロップ */}
-      {isMobileMounted && (
+      <Show when={isMobileMounted()}>
         <div
-          ref={mobileBackdropRef}
-          className={`fixed inset-0 z-40 touch-none bg-black/45 backdrop-blur-[1px] transition-opacity duration-200 md:hidden ${
-            isMobileActive ? 'opacity-100' : 'pointer-events-none opacity-0'
+          ref={mobileBackdropEl}
+          class={`fixed inset-0 z-40 touch-none bg-black/45 backdrop-blur-[1px] transition-opacity duration-200 md:hidden ${
+            isMobileActive() ? 'opacity-100' : 'pointer-events-none opacity-0'
           }`}
-          onClick={onCloseMobile}
+          onClick={() => props.onCloseMobile?.()}
           aria-hidden="true"
         />
-      )}
+      </Show>
 
-      {/* 通常サイドバー（PC: スライド幅遷移 / モバイル: 左端スライドドロワー） */}
       <aside
-        className={`${
-          isMobileMounted
+        class={`${
+          isMobileMounted()
             ? `fixed inset-y-0 left-0 z-50 flex w-[calc(100vw-3.5rem)] min-w-72 max-w-[min(24rem,85vw)] shadow-2xl transition-transform duration-200 ease-out ${
-                isMobileActive ? 'translate-x-0' : '-translate-x-full'
+                isMobileActive() ? 'translate-x-0' : '-translate-x-full'
               }`
             : 'hidden'
         } ${
-          showMiniSidebar
+          showMiniSidebar()
             ? 'md:hidden'
             : `md:static md:flex md:min-w-0 md:max-w-none md:translate-x-0 md:overflow-hidden md:shadow-none md:transition-[width] md:duration-200 md:ease-out ${
-                isPcExpandedWidth ? 'md:w-68' : 'md:w-14'
+                isPcExpandedWidth() ? 'md:w-68' : 'md:w-14'
               }`
         } h-full shrink-0 flex-col border-r border-th-border bg-th-sidebar`}
       >
-        <div className="flex h-full w-full min-w-0 flex-col md:w-68 md:shrink-0">
-        {/* ヘッダー（ワークスペース選択） */}
-        <div className="flex items-center justify-between gap-1.5 border-b border-th-border px-3 py-2.5">
-          <SidebarWorkspaceSection
-            workspaces={workspaces}
-            activeWorkspaceId={activeWorkspaceId}
-            pendingWorkspaceIds={pendingWorkspaceIds}
-            isReadOnly={isReadOnly}
-            onSelectWorkspace={onSelectWorkspace}
-            onOpenWorkspaceModal={onOpenWorkspaceModal}
-            onCloseMobile={onCloseMobile}
-          />
-          <button
-            type="button"
-            onClick={onToggleCollapse}
-            title="サイドバーを閉じる"
-            aria-label="サイドバーを閉じる"
-            className="hidden shrink-0 rounded-lg p-1.5 text-th-text-muted transition-colors hover:bg-black/6 hover:text-th-text md:inline-flex"
-          >
-            <PanelLeftClose className="h-4 w-4" aria-hidden="true" />
-          </button>
-          {onCloseMobile && (
+        <div class="flex h-full w-full min-w-0 flex-col md:w-68 md:shrink-0">
+          <div class="flex items-center justify-between gap-1.5 border-b border-th-border px-3 py-2.5">
+            <SidebarWorkspaceSection
+              workspaces={props.workspaces}
+              activeWorkspaceId={props.activeWorkspaceId}
+              pendingWorkspaceIds={props.pendingWorkspaceIds}
+              isReadOnly={props.isReadOnly}
+              onSelectWorkspace={props.onSelectWorkspace}
+              onOpenWorkspaceModal={props.onOpenWorkspaceModal}
+              onCloseMobile={props.onCloseMobile}
+            />
             <button
               type="button"
-              onClick={onCloseMobile}
-              title="メニューを閉じる"
-              aria-label="メニューを閉じる"
-              className="shrink-0 rounded-lg p-1.5 text-th-text-muted transition-colors hover:bg-black/6 hover:text-th-text md:hidden"
+              onClick={() => props.onToggleCollapse()}
+              title="サイドバーを閉じる"
+              aria-label="サイドバーを閉じる"
+              class="hidden shrink-0 rounded-lg p-1.5 text-th-text-muted transition-colors hover:bg-black/6 hover:text-th-text md:inline-flex"
             >
-              <PanelLeftClose className="h-4.5 w-4.5" aria-hidden="true" />
+              <PanelLeftClose class="h-4 w-4" aria-hidden="true" />
             </button>
-          )}
-        </div>
+            <Show when={props.onCloseMobile}>
+              <button
+                type="button"
+                onClick={() => props.onCloseMobile?.()}
+                title="メニューを閉じる"
+                aria-label="メニューを閉じる"
+                class="shrink-0 rounded-lg p-1.5 text-th-text-muted transition-colors hover:bg-black/6 hover:text-th-text md:hidden"
+              >
+                <PanelLeftClose class="h-4.5 w-4.5" aria-hidden="true" />
+              </button>
+            </Show>
+          </div>
 
-        {/* デッキ・タグ一覧（可変領域） */}
-        <div className="flex min-h-0 flex-1 flex-col">
-          <SidebarDeckSection
-            decks={decks}
-            includedDeckIds={includedDeckIds}
-            excludedDeckIds={excludedDeckIds}
-            hasActiveFilters={hasActiveFilters}
-            isReadOnly={isReadOnly}
-            onToggleDeck={onToggleDeck}
-            onSelectDeck={onSelectDeck}
-            onExcludeDeck={onExcludeDeck}
-            onSaveCurrentAsDeck={onSaveCurrentAsDeck}
-            onCreateDeck={onCreateDeck}
-            onEditDeck={onEditDeck}
-            onMoveDeckOrder={onMoveDeckOrder}
-            onDeleteDeck={onDeleteDeck}
+          <div class="flex min-h-0 flex-1 flex-col">
+            <SidebarDeckSection
+              decks={props.decks}
+              includedDeckIds={props.includedDeckIds}
+              excludedDeckIds={props.excludedDeckIds}
+              hasActiveFilters={props.hasActiveFilters}
+              isReadOnly={props.isReadOnly}
+              onToggleDeck={props.onToggleDeck}
+              onSelectDeck={props.onSelectDeck}
+              onExcludeDeck={props.onExcludeDeck}
+              onSaveCurrentAsDeck={props.onSaveCurrentAsDeck}
+              onCreateDeck={props.onCreateDeck}
+              onEditDeck={props.onEditDeck}
+              onMoveDeckOrder={props.onMoveDeckOrder}
+              onDeleteDeck={props.onDeleteDeck}
+            />
+
+            <SidebarTagList
+              tagFacets={props.tagFacets}
+              untaggedCount={props.untaggedCount}
+              untaggedOnly={props.untaggedOnly}
+              excludeUntagged={props.excludeUntagged}
+              isReadOnly={props.isReadOnly}
+              isManagingTags={props.isManagingTags}
+              selectedManageTagNames={props.selectedManageTagNames}
+              onSelectUntagged={props.onSelectUntagged}
+              onExcludeUntagged={props.onExcludeUntagged}
+              onToggleManageTags={props.onToggleManageTags}
+              onToggleManageTagName={props.onToggleManageTagName}
+              onSelectTag={props.onSelectTag}
+              onExcludeTag={props.onExcludeTag}
+              onPinTags={props.onPinTags}
+              onMovePinnedTag={props.onMovePinnedTag}
+              onDeleteTags={props.onDeleteTags}
+            />
+          </div>
+
+          <SidebarQuickFilters
+            mediaFilter={props.mediaFilter}
+            excludedMediaFilter={props.excludedMediaFilter}
+            selectedColors={props.selectedColors}
+            excludedColors={props.excludedColors}
+            onToggleMediaFilter={props.onToggleMediaFilter}
+            onExcludeMediaFilter={props.onExcludeMediaFilter}
+            onToggleColorFilter={props.onToggleColorFilter}
+            onExcludeColorFilter={props.onExcludeColorFilter}
           />
-
-          <SidebarTagList
-            tagFacets={tagFacets}
-            untaggedCount={untaggedCount}
-            untaggedOnly={untaggedOnly}
-            excludeUntagged={excludeUntagged}
-            isReadOnly={isReadOnly}
-            isManagingTags={isManagingTags}
-            selectedManageTagNames={selectedManageTagNames}
-            onSelectUntagged={onSelectUntagged}
-            onExcludeUntagged={onExcludeUntagged}
-            onToggleManageTags={onToggleManageTags}
-            onToggleManageTagName={onToggleManageTagName}
-            onSelectTag={onSelectTag}
-            onExcludeTag={onExcludeTag}
-            onPinTags={onPinTags}
-            onMovePinnedTag={onMovePinnedTag}
-            onDeleteTags={onDeleteTags}
-          />
-        </div>
-
-        {/* 下部固定属性フィルタ（画像有無・カラー） */}
-        <SidebarQuickFilters
-          mediaFilter={mediaFilter}
-          excludedMediaFilter={excludedMediaFilter}
-          selectedColors={selectedColors}
-          excludedColors={excludedColors}
-          onToggleMediaFilter={onToggleMediaFilter}
-          onExcludeMediaFilter={onExcludeMediaFilter}
-          onToggleColorFilter={onToggleColorFilter}
-          onExcludeColorFilter={onExcludeColorFilter}
-        />
         </div>
       </aside>
     </>

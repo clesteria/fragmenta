@@ -19,9 +19,9 @@
 
 ## 技術スタックとアーキテクチャ
 
-- **フロントエンド**: React 19 + TypeScript + Vite（`base: './'` によりサブパス配置対応、`React.lazy`＋`manualChunks` によるチャンク分割、本番ビルド時 CSP メタタグ自動注入）
-- **スタイリング**: Tailwind CSS v4 + Lucide React（アイコン）
-- **状態管理・キャッシュ**: React Hooks（`src/hooks/useNotes.ts`, `useWorkspaces.ts`）
+- **フロントエンド**: SolidJS + TypeScript + Vite（`base: './'` によりサブパス配置対応、SolidJS `lazy`＋`manualChunks` によるチャンク分割、本番ビルド時 CSP メタタグ自動注入）
+- **スタイリング**: Tailwind CSS v4 + Lucide Solid（アイコン）
+- **状態管理・キャッシュ**: SolidJS Stores（`src/stores/notesStore.ts`, `workspacesStore.ts` 等）
   - _設計方針_: 個人利用の規模（数百〜数千件）を前提とし、起動時にアクティブワークスペースの付箋・タグをクライアントメモリにキャッシュする。検索・タグドリルダウン・関連抽出はクライアント側の配列演算で行う。
 - **Markdown 描画**: 自前ライト実装（`src/domain/markdown.ts` + `MarkdownRenderer.tsx`。段落・コードブロック・引用・1 段リスト・太字・斜体・取り消し線・インラインコード・リンク／自動リンクに対応し、生 HTML 解釈無効・URL スキームを `http:` / `https:` / `mailto:` / 相対パスのみに制限）
 - **アーカイブ処理**: `jszip`（エクスポート・インポート実行時のみ `import('jszip')` で動的ロード）
@@ -165,7 +165,7 @@ UI コンポーネントから独立した純粋関数群として実装し、�
   - `sanitizeRemoteErrorDetail` / `buildRemoteApiError` により、非 2xx 応答の HTML エラーページや生レスポンス全文をそのまま露出させず、ステータスコードと構造化フィールド（JSON `error` / `code` / `error_description` / `message`、S3 XML `<Code>`）のみを制御文字除去・最大 120 文字制限付きで抽出する。
 - **ビルド時 `<meta>` CSP・Referrer 制御とホスティング層セキュリティヘッダ（`index.html`, `vite.config.ts`）**:
   - `index.html` に `<meta name="referrer" content="no-referrer">` を定義し、さらに `cspMetaPlugin`（`apply: 'build'`）により本番ビルドの `index.html` 先頭へ `<meta http-equiv="Content-Security-Policy">` を注入する。
-  - 適用ディレクティブは `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data: https:; connect-src 'self' https:; object-src 'none'; base-uri 'self'; form-action 'self'` とし、`'unsafe-inline'` を許可しない（動的スタイルは React `style={{ ... }}` による CSSOM 操作のみで完結）。
+  - 適用ディレクティブは `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data: https:; connect-src 'self' https:; object-src 'none'; base-uri 'self'; form-action 'self'` とし、`'unsafe-inline'` を許可しない（動的スタイルは SolidJS `style={{ ... }}` による CSSOM 操作のみで完結）。
   - HTML `<meta>` タグでは `frame-ancestors`、`X-Frame-Options`、`X-Content-Type-Options` が無効となるため、特定ホスティング固有ファイル（`public/_headers` 等）をビルド成果物へ同梱せず、配信環境側で `Content-Security-Policy`（`frame-ancestors 'none'` を含む）、`X-Frame-Options: DENY`、`X-Content-Type-Options: nosniff`、`Referrer-Policy: no-referrer` を設定することを推奨する（設定例は `README.adoc` を参照）。GitLab Pages 単体（`*.gitlab.io`）のようにカスタム HTTP レスポンスヘッダを付与できない環境ではクリックジャッキング対策等が効かない制約があるため、厳格な運用では CDN / リバースプロキシ併用を推奨し、制約を許容できるテスト・デモ用途等では `<meta>` による防御のみで運用可能とする。
 
 ### OWASP Top 10 観点での確認方針

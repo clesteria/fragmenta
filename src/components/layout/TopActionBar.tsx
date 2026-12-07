@@ -1,4 +1,5 @@
-import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react'
+import { createEffect, createSignal, For, onMount, Show } from 'solid-js'
+import { Dynamic } from 'solid-js/web'
 import {
   AlertCircle,
   AlertTriangle,
@@ -16,7 +17,7 @@ import {
   Sun,
   Upload,
   X,
-} from 'lucide-react'
+} from 'lucide-solid'
 import type { StorageMode } from '../../byos'
 import { useDismissableLayer } from '../../hooks/useDismissableLayer'
 import type { PersistentNotification } from '../../hooks/notificationUtils'
@@ -52,7 +53,7 @@ export interface TopActionBarHandle {
 }
 
 interface TopActionBarProps {
-  ref?: Ref<TopActionBarHandle>
+  onHandleReady?: (handle: TopActionBarHandle) => void
   searchQuery: string
   onSearchChange: (query: string) => void
   bundleChains?: boolean
@@ -85,78 +86,69 @@ interface TopActionBarProps {
 /**
  * メインエリア上部のグローバル操作バー（モバイルメニュー・検索・表示/システムメニュー）。
  */
-export function TopActionBar({
-  ref,
-  searchQuery,
-  onSearchChange,
-  bundleChains = true,
-  onToggleBundleChains,
-  layoutMode = 'masonry',
-  onChangeLayoutMode,
-  themePreference = 'system',
-  onThemeChange,
-  accentColor = 'red',
-  onAccentColorChange,
-  storageMode = 'local',
-  storageProviderLabel = '外部ストレージ',
-  isAuthenticated = false,
-  isSyncing = false,
-  hasPendingChanges = false,
-  onSyncNow,
-  onOpenAbout,
-  onOpenStorageSettings,
-  totalNotesCount = 0,
-  onExportRepositoryZip,
-  onExportWorkspaceJson,
-  onSelectImportFile,
-  isImporting = false,
-  notifications = [],
-  onDismissNotification,
-  onClearAllNotifications,
-  onOpenMobileSidebar,
-}: TopActionBarProps) {
-  const [isSearchOpen, setIsSearchOpen] = useState(false)
-  const [isNotificationsOpen, setIsNotificationsOpen] = useState(false)
-  const [isActionMenuOpen, setIsActionMenuOpen] = useState(false)
-  const [isAccentPopoverOpen, setIsAccentPopoverOpen] = useState(false)
-  const [isExporting, setIsExporting] = useState(false)
-  const searchInputRef = useRef<HTMLInputElement>(null)
-  const notificationMenuRef = useRef<HTMLDivElement>(null)
-  const actionMenuRef = useRef<HTMLDivElement>(null)
-  const importInputRef = useRef<HTMLInputElement>(null)
-  const isSearchExpanded = isSearchOpen || searchQuery.length > 0
-  const hasDisplayGroup =
-    Boolean(onToggleBundleChains) ||
-    Boolean(onChangeLayoutMode) ||
-    Boolean(onThemeChange) ||
-    Boolean(onAccentColorChange)
-  const currentAccentOption =
-    ACCENT_COLOR_OPTIONS.find((opt) => opt.id === accentColor) ??
-    ACCENT_COLOR_OPTIONS[0]
-  const hasDataGroup =
-    Boolean(onExportRepositoryZip) ||
-    Boolean(onExportWorkspaceJson) ||
-    Boolean(onSelectImportFile)
-  const hasSystemGroup =
-    Boolean(onOpenAbout) || Boolean(onOpenStorageSettings) || Boolean(storageMode)
-  const canOpenActionMenu = hasDisplayGroup || hasDataGroup || hasSystemGroup
-  const storageStatusLabel =
-    storageMode === 'local'
-      ? 'このブラウザに保存'
-      : isAuthenticated
-        ? `${storageProviderLabel}連携（編集可能）`
-        : `${storageProviderLabel}連携（閲覧専用）`
+export function TopActionBar(props: TopActionBarProps) {
+  const [isSearchOpen, setIsSearchOpen] = createSignal(false)
+  const [isNotificationsOpen, setIsNotificationsOpen] = createSignal(false)
+  const [isActionMenuOpen, setIsActionMenuOpen] = createSignal(false)
+  const [isAccentPopoverOpen, setIsAccentPopoverOpen] = createSignal(false)
+  const [isExporting, setIsExporting] = createSignal(false)
 
-  useEffect(() => {
-    if (notifications.length === 0) {
+  let searchInputEl: HTMLInputElement | undefined
+  let notificationMenuEl: HTMLDivElement | undefined
+  let actionMenuEl: HTMLDivElement | undefined
+  let importInputEl: HTMLInputElement | undefined
+
+  const bundleChains = () => props.bundleChains ?? true
+  const layoutMode = () => props.layoutMode ?? 'masonry'
+  const themePreference = () => props.themePreference ?? 'system'
+  const accentColor = () => props.accentColor ?? 'red'
+  const storageMode = () => props.storageMode ?? 'local'
+  const storageProviderLabel = () =>
+    props.storageProviderLabel ?? '外部ストレージ'
+  const isAuthenticated = () => props.isAuthenticated ?? false
+  const isSyncing = () => props.isSyncing ?? false
+  const hasPendingChanges = () => props.hasPendingChanges ?? false
+  const totalNotesCount = () => props.totalNotesCount ?? 0
+  const isImporting = () => props.isImporting ?? false
+  const notifications = () => props.notifications ?? []
+
+  const isSearchExpanded = () =>
+    isSearchOpen() || props.searchQuery.length > 0
+  const hasDisplayGroup = () =>
+    Boolean(props.onToggleBundleChains) ||
+    Boolean(props.onChangeLayoutMode) ||
+    Boolean(props.onThemeChange) ||
+    Boolean(props.onAccentColorChange)
+  const currentAccentOption = () =>
+    ACCENT_COLOR_OPTIONS.find((opt) => opt.id === accentColor()) ??
+    ACCENT_COLOR_OPTIONS[0]
+  const hasDataGroup = () =>
+    Boolean(props.onExportRepositoryZip) ||
+    Boolean(props.onExportWorkspaceJson) ||
+    Boolean(props.onSelectImportFile)
+  const hasSystemGroup = () =>
+    Boolean(props.onOpenAbout) ||
+    Boolean(props.onOpenStorageSettings) ||
+    Boolean(storageMode())
+  const canOpenActionMenu = () =>
+    hasDisplayGroup() || hasDataGroup() || hasSystemGroup()
+  const storageStatusLabel = () =>
+    storageMode() === 'local'
+      ? 'このブラウザに保存'
+      : isAuthenticated()
+        ? `${storageProviderLabel()}連携（編集可能）`
+        : `${storageProviderLabel()}連携（閲覧専用）`
+
+  createEffect(() => {
+    if (notifications().length === 0) {
       setIsNotificationsOpen(false)
     }
-  }, [notifications.length])
+  })
 
   useDismissableLayer({
-    isOpen: isNotificationsOpen && notifications.length > 0,
+    isOpen: () => isNotificationsOpen() && notifications().length > 0,
     onDismiss: () => setIsNotificationsOpen(false),
-    containerRef: notificationMenuRef,
+    containerRef: () => notificationMenuEl,
   })
 
   useDismissableLayer({
@@ -165,44 +157,46 @@ export function TopActionBar({
       setIsActionMenuOpen(false)
       setIsAccentPopoverOpen(false)
     },
-    containerRef: actionMenuRef,
+    containerRef: () => actionMenuEl,
   })
 
   const handleOpenSearch = () => {
     setIsSearchOpen(true)
     window.requestAnimationFrame(() => {
-      searchInputRef.current?.focus()
+      searchInputEl?.focus()
     })
   }
 
-  useImperativeHandle(ref, () => ({
-    focusSearch: handleOpenSearch,
-  }))
+  onMount(() => {
+    props.onHandleReady?.({
+      focusSearch: handleOpenSearch,
+    })
+  })
 
   const handleCloseOrClearSearch = () => {
-    onSearchChange('')
+    props.onSearchChange('')
     setIsSearchOpen(false)
   }
 
   return (
-    <div className="flex items-center justify-between gap-2 bg-th-header-bg px-3 py-2.5 md:px-6 md:py-3">
-      <div className="flex min-w-0 items-center gap-2">
-        {onOpenMobileSidebar && (
+    <div class="flex items-center justify-between gap-2 bg-th-header-bg px-3 py-2.5 md:px-6 md:py-3">
+      <div class="flex min-w-0 items-center gap-2">
+        <Show when={props.onOpenMobileSidebar}>
           <button
             type="button"
-            onClick={onOpenMobileSidebar}
+            onClick={() => props.onOpenMobileSidebar?.()}
             title="メニューを開く"
             aria-label="メニューを開く"
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-th-text-muted transition-colors hover:bg-th-sidebar hover:text-th-text md:hidden"
+            class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-th-text-muted transition-colors hover:bg-th-sidebar hover:text-th-text md:hidden"
           >
-            <PanelLeftOpen className="h-5 w-5" aria-hidden="true" />
+            <PanelLeftOpen class="h-5 w-5" aria-hidden="true" />
           </button>
-        )}
+        </Show>
 
         {/* 展開式キーワード検索 */}
         <div
-          className={`relative flex h-8 shrink-0 items-center overflow-hidden rounded-full border-2 border-th-border-strong bg-th-bg transition-[width] duration-200 ease-out ${
-            isSearchExpanded
+          class={`relative flex h-8 shrink-0 items-center overflow-hidden rounded-full border-2 border-th-border-strong bg-th-bg transition-[width] duration-200 ease-out ${
+            isSearchExpanded()
               ? 'w-44 focus-within:border-th-accent focus-within:ring-2 focus-within:ring-th-accent/20 sm:w-64'
               : 'w-8 hover:bg-th-sidebar'
           }`}
@@ -210,161 +204,162 @@ export function TopActionBar({
           <button
             type="button"
             onClick={handleOpenSearch}
-            title={isSearchExpanded ? undefined : 'キーワード検索'}
+            title={isSearchExpanded() ? undefined : 'キーワード検索'}
             aria-label={
-              isSearchExpanded
+              isSearchExpanded()
                 ? 'キーワード検索にフォーカス'
                 : 'キーワード検索を開く'
             }
-            className={`flex h-full w-7 shrink-0 items-center justify-center transition-colors ${
-              isSearchExpanded
+            class={`flex h-full w-7 shrink-0 items-center justify-center transition-colors ${
+              isSearchExpanded()
                 ? 'text-th-text-subtle'
                 : 'text-th-text-muted hover:text-th-text'
             }`}
           >
-            <Search className="h-4 w-4" aria-hidden="true" />
+            <Search class="h-4 w-4" aria-hidden="true" />
           </button>
 
-          {isSearchExpanded && (
-            <>
-              <input
-                ref={searchInputRef}
-                type="text"
-                value={searchQuery}
-                onChange={(e) => onSearchChange(e.target.value)}
-                onBlur={() => {
-                  if (!searchQuery) {
-                    setIsSearchOpen(false)
-                  }
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === 'Escape') {
-                    e.stopPropagation()
-                    handleCloseOrClearSearch()
-                  }
-                }}
-                placeholder="キーワード検索..."
-                aria-label="キーワード検索"
-                className="min-w-0 flex-1 bg-transparent py-1 pr-7 text-base text-th-text placeholder:text-th-text-subtle focus:outline-none md:text-sm"
-              />
-              <button
-                type="button"
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={handleCloseOrClearSearch}
-                title="検索をクリアして閉じる"
-                aria-label="検索をクリアして閉じる"
-                className="absolute top-1/2 right-1.5 -translate-y-1/2 rounded-full p-0.5 text-th-text-muted transition-[background-color,color,transform] duration-150 hover:bg-black/6 hover:text-th-text active:scale-95 dark:hover:bg-th-surface/10"
-              >
-                <X className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
-            </>
-          )}
+          <Show when={isSearchExpanded()}>
+            <input
+              ref={searchInputEl}
+              type="text"
+              value={props.searchQuery}
+              onInput={(e) => props.onSearchChange(e.currentTarget.value)}
+              onBlur={() => {
+                if (!props.searchQuery) {
+                  setIsSearchOpen(false)
+                }
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') {
+                  e.stopPropagation()
+                  handleCloseOrClearSearch()
+                }
+              }}
+              placeholder="キーワード検索..."
+              aria-label="キーワード検索"
+              class="min-w-0 flex-1 bg-transparent py-1 pr-7 text-base text-th-text placeholder:text-th-text-subtle focus:outline-none md:text-sm"
+            />
+            <button
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={handleCloseOrClearSearch}
+              title="検索をクリアして閉じる"
+              aria-label="検索をクリアして閉じる"
+              class="absolute top-1/2 right-1.5 -translate-y-1/2 rounded-full p-0.5 text-th-text-muted transition-[background-color,color,transform] duration-150 hover:bg-black/6 hover:text-th-text active:scale-95 dark:hover:bg-th-surface/10"
+            >
+              <X class="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </Show>
         </div>
       </div>
 
-      <div className="flex shrink-0 items-center gap-1.5">
-        {notifications.length > 0 && (
-          <div ref={notificationMenuRef} className="relative">
+      <div class="flex shrink-0 items-center gap-1.5">
+        <Show when={notifications().length > 0}>
+          <div ref={notificationMenuEl} class="relative">
             <button
               type="button"
               onClick={() => setIsNotificationsOpen((prev) => !prev)}
-              title={`通知 (${notifications.length}件)`}
-              aria-label={`通知 (${notifications.length}件)`}
-              aria-expanded={isNotificationsOpen}
-              className="relative flex h-8 w-8 items-center justify-center rounded-lg border border-th-danger-border bg-th-danger-soft text-th-danger transition-[filter,transform] duration-150 hover:brightness-95 active:scale-95"
+              title={`通知 (${notifications().length}件)`}
+              aria-label={`通知 (${notifications().length}件)`}
+              aria-expanded={isNotificationsOpen()}
+              class="relative flex h-8 w-8 items-center justify-center rounded-lg border border-th-danger-border bg-th-danger-soft text-th-danger transition-[filter,transform] duration-150 hover:brightness-95 active:scale-95"
             >
-              <Bell className="h-4 w-4" aria-hidden="true" />
-              <span className="absolute -top-1 -right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-th-danger px-1 text-3xs leading-none font-bold text-white">
-                {notifications.length > 99 ? '99+' : notifications.length}
+              <Bell class="h-4 w-4" aria-hidden="true" />
+              <span class="absolute -top-1 -right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-th-danger px-1 text-3xs leading-none font-bold text-white">
+                {notifications().length > 99 ? '99+' : notifications().length}
               </span>
             </button>
 
-            {isNotificationsOpen && (
+            <Show when={isNotificationsOpen()}>
               <div
                 role="dialog"
                 aria-label="通知一覧"
-                className="absolute top-full right-0 z-50 mt-2 w-80 max-w-[calc(100vw-1.5rem)] rounded-xl border border-th-border bg-th-surface p-2 shadow-xl"
+                class="absolute top-full right-0 z-50 mt-2 w-80 max-w-[calc(100vw-1.5rem)] rounded-xl border border-th-border bg-th-surface p-2 shadow-xl"
               >
-                <div className="mb-1.5 flex items-center justify-between px-2 py-1">
-                  <span className="text-xs font-semibold text-th-text-strong">
-                    通知 ({notifications.length})
+                <div class="mb-1.5 flex items-center justify-between px-2 py-1">
+                  <span class="text-xs font-semibold text-th-text-strong">
+                    通知 ({notifications().length})
                   </span>
-                  {onClearAllNotifications && (
+                  <Show when={props.onClearAllNotifications}>
                     <button
                       type="button"
                       onClick={() => {
-                        onClearAllNotifications()
+                        props.onClearAllNotifications?.()
                         setIsNotificationsOpen(false)
                       }}
-                      className="rounded px-1.5 py-0.5 text-2xs font-medium text-th-text-muted transition-colors hover:bg-th-surface-hover hover:text-th-text"
+                      class="rounded px-1.5 py-0.5 text-2xs font-medium text-th-text-muted transition-colors hover:bg-th-surface-hover hover:text-th-text"
                     >
                       すべてクリア
                     </button>
-                  )}
+                  </Show>
                 </div>
 
-                <ul className="max-h-72 space-y-1.5 overflow-y-auto">
-                  {notifications.map((item) => {
-                    const isWarning = item.variant === 'warning'
-                    return (
-                      <li
-                        key={item.id}
-                        className={`flex items-start gap-2 rounded-lg border px-2.5 py-2 text-xs ${
-                          isWarning
-                            ? 'border-th-warning-border bg-th-warning-soft text-th-warning-text'
-                            : 'border-th-danger-border bg-th-danger-soft text-th-danger-text'
-                        }`}
-                      >
-                        {isWarning ? (
-                          <AlertTriangle
-                            className="mt-0.5 h-3.5 w-3.5 shrink-0 text-th-warning"
-                            aria-hidden="true"
-                          />
-                        ) : (
-                          <AlertCircle
-                            className="mt-0.5 h-3.5 w-3.5 shrink-0 text-th-danger"
-                            aria-hidden="true"
-                          />
-                        )}
-                        <span className="min-w-0 flex-1 break-words leading-relaxed">
-                          {item.message}
-                        </span>
-                        {onDismissNotification && (
-                          <button
-                            type="button"
-                            onClick={() => onDismissNotification(item.id)}
-                            aria-label="通知を削除"
-                            className="shrink-0 rounded p-0.5 transition-colors hover:bg-black/10 dark:hover:bg-white/10"
-                          >
-                            <X className="h-3.5 w-3.5" aria-hidden="true" />
-                          </button>
-                        )}
-                      </li>
-                    )
-                  })}
+                <ul class="max-h-72 space-y-1.5 overflow-y-auto">
+                  <For each={notifications()}>
+                    {(item) => {
+                      const isWarning = () => item.variant === 'warning'
+                      return (
+                        <li
+                          class={`flex items-start gap-2 rounded-lg border px-2.5 py-2 text-xs ${
+                            isWarning()
+                              ? 'border-th-warning-border bg-th-warning-soft text-th-warning-text'
+                              : 'border-th-danger-border bg-th-danger-soft text-th-danger-text'
+                          }`}
+                        >
+                          {isWarning() ? (
+                            <AlertTriangle
+                              class="mt-0.5 h-3.5 w-3.5 shrink-0 text-th-warning"
+                              aria-hidden="true"
+                            />
+                          ) : (
+                            <AlertCircle
+                              class="mt-0.5 h-3.5 w-3.5 shrink-0 text-th-danger"
+                              aria-hidden="true"
+                            />
+                          )}
+                          <span class="min-w-0 flex-1 break-words leading-relaxed">
+                            {item.message}
+                          </span>
+                          <Show when={props.onDismissNotification}>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                props.onDismissNotification?.(item.id)
+                              }
+                              aria-label="通知を削除"
+                              class="shrink-0 rounded p-0.5 transition-colors hover:bg-black/10 dark:hover:bg-white/10"
+                            >
+                              <X class="h-3.5 w-3.5" aria-hidden="true" />
+                            </button>
+                          </Show>
+                        </li>
+                      )
+                    }}
+                  </For>
                 </ul>
               </div>
-            )}
+            </Show>
           </div>
-        )}
+        </Show>
 
-        {canOpenActionMenu && (
-          <div ref={actionMenuRef} className="relative">
-            {onSelectImportFile && (
+        <Show when={canOpenActionMenu()}>
+          <div ref={actionMenuEl} class="relative">
+            <Show when={props.onSelectImportFile}>
               <input
-                ref={importInputRef}
+                ref={importInputEl}
                 type="file"
                 accept=".json,.zip,application/json,application/zip"
-                className="hidden"
+                class="hidden"
                 onChange={(e) => {
-                  const file = e.target.files?.[0]
+                  const file = e.currentTarget.files?.[0]
                   if (file) {
-                    void onSelectImportFile(file)
+                    void props.onSelectImportFile?.(file)
                   }
-                  e.target.value = ''
+                  e.currentTarget.value = ''
                 }}
               />
-            )}
+            </Show>
             <button
               type="button"
               onClick={() => {
@@ -376,329 +371,345 @@ export function TopActionBar({
               }}
               title="表示・操作メニュー"
               aria-label="表示・操作メニュー"
-              aria-expanded={isActionMenuOpen}
-              className="flex h-8 w-8 items-center justify-center rounded-lg text-th-text-muted transition-colors hover:bg-th-sidebar hover:text-th-text active:scale-95"
+              aria-expanded={isActionMenuOpen()}
+              class="flex h-8 w-8 items-center justify-center rounded-lg text-th-text-muted transition-colors hover:bg-th-sidebar hover:text-th-text active:scale-95"
             >
-              <Menu className="h-4.5 w-4.5" aria-hidden="true" />
+              <Menu class="h-4.5 w-4.5" aria-hidden="true" />
             </button>
 
-            {isActionMenuOpen && (
+            <Show when={isActionMenuOpen()}>
               <div
                 role="menu"
                 aria-label="表示・操作メニュー"
-                className={`${MENU_SURFACE_CLASS} absolute top-full right-0 z-50 mt-2 w-64`}
+                class={`${MENU_SURFACE_CLASS} absolute top-full right-0 z-50 mt-2 w-64`}
               >
-                {onOpenAbout && (
-                  <>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        setIsActionMenuOpen(false)
-                        onOpenAbout()
-                      }}
-                      className="flex w-full items-center px-3 py-2 text-left text-xs font-medium text-th-text transition-colors hover:bg-th-surface-hover"
-                    >
-                      このアプリについて
-                    </button>
-                    {(hasDisplayGroup || hasDataGroup || Boolean(storageMode)) && (
-                      <div className="my-1 border-t border-th-border" />
-                    )}
-                  </>
-                )}
+                <Show when={props.onOpenAbout}>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setIsActionMenuOpen(false)
+                      props.onOpenAbout?.()
+                    }}
+                    class="flex w-full items-center px-3 py-2 text-left text-xs font-medium text-th-text transition-colors hover:bg-th-surface-hover"
+                  >
+                    このアプリについて
+                  </button>
+                  <Show
+                    when={
+                      hasDisplayGroup() ||
+                      hasDataGroup() ||
+                      Boolean(storageMode())
+                    }
+                  >
+                    <div class="my-1 border-t border-th-border" />
+                  </Show>
+                </Show>
 
-                {onToggleBundleChains && (
+                <Show when={props.onToggleBundleChains}>
                   <button
                     type="button"
                     role="switch"
-                    aria-checked={bundleChains}
-                    onClick={onToggleBundleChains}
-                    className="flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left text-xs font-medium text-th-text-muted transition-colors hover:bg-th-surface-hover hover:text-th-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-th-accent"
+                    aria-checked={bundleChains()}
+                    onClick={() => props.onToggleBundleChains?.()}
+                    class="flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left text-xs font-medium text-th-text-muted transition-colors hover:bg-th-surface-hover hover:text-th-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-th-accent"
                   >
                     <span>連結付箋を束ねる</span>
                     <span
                       aria-hidden="true"
-                      className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors ${
-                        bundleChains
+                      class={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors ${
+                        bundleChains()
                           ? 'border-th-accent bg-th-accent'
                           : 'border-th-border-strong bg-th-sidebar'
                       }`}
                     >
                       <span
-                        className={`inline-block h-3.5 w-3.5 rounded-full bg-white shadow-xs transition-transform ${
-                          bundleChains ? 'translate-x-[18px]' : 'translate-x-0.5'
+                        class={`inline-block h-3.5 w-3.5 rounded-full bg-white shadow-xs transition-transform ${
+                          bundleChains()
+                            ? 'translate-x-[18px]'
+                            : 'translate-x-0.5'
                         }`}
                       />
                     </span>
                   </button>
-                )}
+                </Show>
 
-                {onChangeLayoutMode && (
-                  <div className="hidden items-center justify-between gap-2 px-3 py-1.5 md:flex">
-                    <span className="text-xs font-medium text-th-text-muted">
+                <Show when={props.onChangeLayoutMode}>
+                  <div class="hidden items-center justify-between gap-2 px-3 py-1.5 md:flex">
+                    <span class="text-xs font-medium text-th-text-muted">
                       表示
                     </span>
                     <div
                       role="group"
                       aria-label="表示レイアウト"
-                      className="inline-flex items-center rounded-lg border border-th-border bg-th-sidebar p-0.5"
+                      class="inline-flex items-center rounded-lg border border-th-border bg-th-sidebar p-0.5"
                     >
-                      {LAYOUT_OPTIONS.map(({ value, label, Icon }) => {
-                        const active = layoutMode === value
-                        return (
-                          <button
-                            key={value}
-                            type="button"
-                            onClick={() => onChangeLayoutMode(value)}
-                            aria-pressed={active}
-                            title={`${label}表示`}
-                            aria-label={`${label}表示`}
-                            className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-2xs font-medium transition-colors ${
-                              active
-                                ? 'bg-th-accent-soft text-th-accent-text shadow-2xs'
-                                : 'text-th-text-muted hover:text-th-text'
-                            }`}
-                          >
-                            <Icon
-                              className="h-3.5 w-3.5 shrink-0"
-                              aria-hidden="true"
-                            />
-                            {active && <span>{label}</span>}
-                          </button>
-                        )
-                      })}
+                      <For each={LAYOUT_OPTIONS}>
+                        {(opt) => {
+                          const active = () => layoutMode() === opt.value
+                          return (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                props.onChangeLayoutMode?.(opt.value)
+                              }
+                              aria-pressed={active()}
+                              title={`${opt.label}表示`}
+                              aria-label={`${opt.label}表示`}
+                              class={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-2xs font-medium transition-colors ${
+                                active()
+                                  ? 'bg-th-accent-soft text-th-accent-text shadow-2xs'
+                                  : 'text-th-text-muted hover:text-th-text'
+                              }`}
+                            >
+                              <Dynamic
+                                component={opt.Icon}
+                                class="h-3.5 w-3.5 shrink-0"
+                                aria-hidden="true"
+                              />
+                              <Show when={active()}>
+                                <span>{opt.label}</span>
+                              </Show>
+                            </button>
+                          )
+                        }}
+                      </For>
                     </div>
                   </div>
-                )}
+                </Show>
 
-                {onThemeChange && (
-                  <div className="flex items-center justify-between gap-2 px-3 py-1.5">
-                    <span className="text-xs font-medium text-th-text-muted">
+                <Show when={props.onThemeChange}>
+                  <div class="flex items-center justify-between gap-2 px-3 py-1.5">
+                    <span class="text-xs font-medium text-th-text-muted">
                       テーマ
                     </span>
                     <div
                       role="group"
                       aria-label="カラーテーマ"
-                      className="inline-flex items-center rounded-lg border border-th-border bg-th-sidebar p-0.5"
+                      class="inline-flex items-center rounded-lg border border-th-border bg-th-sidebar p-0.5"
                     >
-                      {THEME_OPTIONS.map(({ value, label, Icon }) => {
-                        const active = themePreference === value
-                        return (
-                          <button
-                            key={value}
-                            type="button"
-                            onClick={() => onThemeChange(value)}
-                            aria-pressed={active}
-                            title={label}
-                            aria-label={label}
-                            className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-2xs font-medium transition-colors ${
-                              active
-                                ? 'bg-th-accent-soft text-th-accent-text shadow-2xs'
-                                : 'text-th-text-muted hover:text-th-text'
-                            }`}
-                          >
-                            <Icon
-                              className="h-3.5 w-3.5 shrink-0"
-                              aria-hidden="true"
-                            />
-                            {active && <span>{label}</span>}
-                          </button>
-                        )
-                      })}
+                      <For each={THEME_OPTIONS}>
+                        {(opt) => {
+                          const active = () => themePreference() === opt.value
+                          return (
+                            <button
+                              type="button"
+                              onClick={() => props.onThemeChange?.(opt.value)}
+                              aria-pressed={active()}
+                              title={opt.label}
+                              aria-label={opt.label}
+                              class={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-2xs font-medium transition-colors ${
+                                active()
+                                  ? 'bg-th-accent-soft text-th-accent-text shadow-2xs'
+                                  : 'text-th-text-muted hover:text-th-text'
+                              }`}
+                            >
+                              <Dynamic
+                                component={opt.Icon}
+                                class="h-3.5 w-3.5 shrink-0"
+                                aria-hidden="true"
+                              />
+                              <Show when={active()}>
+                                <span>{opt.label}</span>
+                              </Show>
+                            </button>
+                          )
+                        }}
+                      </For>
                     </div>
                   </div>
-                )}
+                </Show>
 
-                {onAccentColorChange && (
-                  <div className="relative flex items-center justify-between gap-2 px-3 py-1.5">
-                    <span className="text-xs font-medium text-th-text-muted">
+                <Show when={props.onAccentColorChange}>
+                  <div class="relative flex items-center justify-between gap-2 px-3 py-1.5">
+                    <span class="text-xs font-medium text-th-text-muted">
                       アクセントカラー
                     </span>
                     <button
                       type="button"
                       onClick={() => setIsAccentPopoverOpen((prev) => !prev)}
                       aria-haspopup="listbox"
-                      aria-expanded={isAccentPopoverOpen}
-                      aria-label={`アクセントカラーを変更（現在: ${currentAccentOption.label}）`}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-th-border bg-th-sidebar px-2.5 py-1 text-2xs font-medium text-th-text transition-colors hover:bg-th-surface-hover"
+                      aria-expanded={isAccentPopoverOpen()}
+                      aria-label={`アクセントカラーを変更（現在: ${currentAccentOption().label}）`}
+                      class="inline-flex items-center gap-1.5 rounded-lg border border-th-border bg-th-sidebar px-2.5 py-1 text-2xs font-medium text-th-text transition-colors hover:bg-th-surface-hover"
                     >
                       <span
                         aria-hidden="true"
-                        className={`h-3 w-3 shrink-0 rounded-full border ${currentAccentOption.swatchClass}`}
+                        class={`h-3 w-3 shrink-0 rounded-full border ${currentAccentOption().swatchClass}`}
                       />
-                      <span>{currentAccentOption.label}</span>
+                      <span>{currentAccentOption().label}</span>
                     </button>
 
-                    {isAccentPopoverOpen && (
+                    <Show when={isAccentPopoverOpen()}>
                       <div
                         role="listbox"
                         aria-label="アクセントカラーを選択"
-                        className="absolute top-full right-3 z-10 mt-1 flex items-center gap-2 rounded-xl border border-th-border bg-th-surface p-2.5 shadow-xl"
+                        class="absolute top-full right-3 z-10 mt-1 flex items-center gap-2 rounded-xl border border-th-border bg-th-surface p-2.5 shadow-xl"
                       >
-                        {ACCENT_COLOR_OPTIONS.map((option) => {
-                          const isSelected = option.id === accentColor
-                          return (
-                            <button
-                              key={option.id}
-                              type="button"
-                              role="option"
-                              aria-selected={isSelected}
-                              onClick={() => {
-                                onAccentColorChange(option.id)
-                                setIsAccentPopoverOpen(false)
-                              }}
-                              title={option.label}
-                              aria-label={option.label}
-                              className={`h-6 w-6 rounded-full border transition-transform hover:scale-110 ${option.swatchClass} ${
-                                isSelected
-                                  ? 'ring-2 ring-th-accent ring-offset-2 ring-offset-th-surface'
-                                  : ''
-                              }`}
-                            />
-                          )
-                        })}
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {hasDataGroup && (
-                  <>
-                    {hasDisplayGroup && (
-                      <div className="my-1 border-t border-th-border" />
-                    )}
-
-                    {(onExportRepositoryZip || onExportWorkspaceJson) && (
-                      <div className="flex items-center justify-between gap-2 px-3 py-1.5">
-                        <span className="text-xs font-medium text-th-text-muted">
-                          エクスポート
-                        </span>
-                        <div
-                          role="group"
-                          aria-label="データエクスポート"
-                          className="inline-flex items-center gap-1.5"
-                        >
-                          {onExportRepositoryZip && (
-                            <button
-                              type="button"
-                              disabled={isExporting}
-                              onClick={() => {
-                                setIsExporting(true)
-                                void onExportRepositoryZip().finally(() =>
-                                  setIsExporting(false),
-                                )
-                              }}
-                              title="完全バックアップ ZIP をエクスポート"
-                              className="inline-flex items-center gap-1 rounded-md border border-th-border bg-th-surface px-2 py-1 text-2xs font-medium text-th-text shadow-2xs transition-colors hover:border-th-border-strong hover:bg-th-surface-hover active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45"
-                            >
-                              <Download
-                                className="h-3 w-3 shrink-0"
-                                aria-hidden="true"
+                        <For each={ACCENT_COLOR_OPTIONS}>
+                          {(option) => {
+                            const isSelected = () => option.id === accentColor()
+                            return (
+                              <button
+                                type="button"
+                                role="option"
+                                aria-selected={isSelected()}
+                                onClick={() => {
+                                  props.onAccentColorChange?.(option.id)
+                                  setIsAccentPopoverOpen(false)
+                                }}
+                                title={option.label}
+                                aria-label={option.label}
+                                class={`h-6 w-6 rounded-full border transition-transform hover:scale-110 ${option.swatchClass} ${
+                                  isSelected()
+                                    ? 'ring-2 ring-th-accent ring-offset-2 ring-offset-th-surface'
+                                    : ''
+                                }`}
                               />
-                              <span>ZIP</span>
-                            </button>
-                          )}
-                          {onExportWorkspaceJson && (
-                            <button
-                              type="button"
-                              disabled={totalNotesCount === 0 || isExporting}
-                              onClick={() => {
-                                setIsExporting(true)
-                                void onExportWorkspaceJson().finally(() =>
-                                  setIsExporting(false),
-                                )
-                              }}
-                              title="ワークスペース JSON をエクスポート"
-                              className="inline-flex items-center gap-1 rounded-md border border-th-border bg-th-surface px-2 py-1 text-2xs font-medium text-th-text shadow-2xs transition-colors hover:border-th-border-strong hover:bg-th-surface-hover active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45"
-                            >
-                              <Download
-                                className="h-3 w-3 shrink-0"
-                                aria-hidden="true"
-                              />
-                              <span>JSON</span>
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    )}
-
-                    {onSelectImportFile && (
-                      <div className="flex items-center justify-between gap-2 px-3 py-1.5">
-                        <span className="text-xs font-medium text-th-text-muted">
-                          インポート
-                        </span>
-                        <button
-                          type="button"
-                          disabled={isImporting}
-                          onClick={() => {
-                            setIsActionMenuOpen(false)
-                            importInputRef.current?.click()
+                            )
                           }}
-                          title="ZIP または JSON ファイルをインポート"
-                          aria-label="ZIP または JSON ファイルをインポート"
-                          className="inline-flex items-center gap-1 rounded-md border border-th-border bg-th-surface px-2 py-1 text-2xs font-medium text-th-text shadow-2xs transition-colors hover:border-th-border-strong hover:bg-th-surface-hover active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45"
-                        >
-                          <Upload
-                            className="h-3 w-3 shrink-0"
-                            aria-hidden="true"
-                          />
-                          <span>ZIP / JSON</span>
-                        </button>
+                        </For>
                       </div>
-                    )}
-                  </>
-                )}
+                    </Show>
+                  </div>
+                </Show>
 
-                {(hasDisplayGroup || hasDataGroup) && (
-                  <div className="my-1 border-t border-th-border" />
-                )}
+                <Show when={hasDataGroup()}>
+                  <Show when={hasDisplayGroup()}>
+                    <div class="my-1 border-t border-th-border" />
+                  </Show>
 
-                <div className="flex items-center justify-between gap-2 px-3 py-1.5 text-2xs text-th-text-muted">
-                  <span className="truncate">{storageStatusLabel}</span>
-                  <div className="flex shrink-0 items-center gap-0.5">
-                    {storageMode === 'remote' && onSyncNow && (
+                  <Show
+                    when={
+                      props.onExportRepositoryZip || props.onExportWorkspaceJson
+                    }
+                  >
+                    <div class="flex items-center justify-between gap-2 px-3 py-1.5">
+                      <span class="text-xs font-medium text-th-text-muted">
+                        エクスポート
+                      </span>
+                      <div
+                        role="group"
+                        aria-label="データエクスポート"
+                        class="inline-flex items-center gap-1.5"
+                      >
+                        <Show when={props.onExportRepositoryZip}>
+                          <button
+                            type="button"
+                            disabled={isExporting()}
+                            onClick={() => {
+                              setIsExporting(true)
+                              void props.onExportRepositoryZip?.().finally(() =>
+                                setIsExporting(false),
+                              )
+                            }}
+                            title="完全バックアップ ZIP をエクスポート"
+                            class="inline-flex items-center gap-1 rounded-md border border-th-border bg-th-surface px-2 py-1 text-2xs font-medium text-th-text shadow-2xs transition-colors hover:border-th-border-strong hover:bg-th-surface-hover active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45"
+                          >
+                            <Download
+                              class="h-3 w-3 shrink-0"
+                              aria-hidden="true"
+                            />
+                            <span>ZIP</span>
+                          </button>
+                        </Show>
+                        <Show when={props.onExportWorkspaceJson}>
+                          <button
+                            type="button"
+                            disabled={totalNotesCount() === 0 || isExporting()}
+                            onClick={() => {
+                              setIsExporting(true)
+                              void props.onExportWorkspaceJson?.().finally(() =>
+                                setIsExporting(false),
+                              )
+                            }}
+                            title="ワークスペース JSON をエクスポート"
+                            class="inline-flex items-center gap-1 rounded-md border border-th-border bg-th-surface px-2 py-1 text-2xs font-medium text-th-text shadow-2xs transition-colors hover:border-th-border-strong hover:bg-th-surface-hover active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45"
+                          >
+                            <Download
+                              class="h-3 w-3 shrink-0"
+                              aria-hidden="true"
+                            />
+                            <span>JSON</span>
+                          </button>
+                        </Show>
+                      </div>
+                    </div>
+                  </Show>
+
+                  <Show when={props.onSelectImportFile}>
+                    <div class="flex items-center justify-between gap-2 px-3 py-1.5">
+                      <span class="text-xs font-medium text-th-text-muted">
+                        インポート
+                      </span>
                       <button
                         type="button"
-                        disabled={isSyncing || hasPendingChanges}
-                        onClick={onSyncNow}
+                        disabled={isImporting()}
+                        onClick={() => {
+                          setIsActionMenuOpen(false)
+                          importInputEl?.click()
+                        }}
+                        title="ZIP または JSON ファイルをインポート"
+                        aria-label="ZIP または JSON ファイルをインポート"
+                        class="inline-flex items-center gap-1 rounded-md border border-th-border bg-th-surface px-2 py-1 text-2xs font-medium text-th-text shadow-2xs transition-colors hover:border-th-border-strong hover:bg-th-surface-hover active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45"
+                      >
+                        <Upload class="h-3 w-3 shrink-0" aria-hidden="true" />
+                        <span>ZIP / JSON</span>
+                      </button>
+                    </div>
+                  </Show>
+                </Show>
+
+                <Show when={hasDisplayGroup() || hasDataGroup()}>
+                  <div class="my-1 border-t border-th-border" />
+                </Show>
+
+                <div class="flex items-center justify-between gap-2 px-3 py-1.5 text-2xs text-th-text-muted">
+                  <span class="truncate">{storageStatusLabel()}</span>
+                  <div class="flex shrink-0 items-center gap-0.5">
+                    <Show when={storageMode() === 'remote' && props.onSyncNow}>
+                      <button
+                        type="button"
+                        disabled={isSyncing() || hasPendingChanges()}
+                        onClick={() => props.onSyncNow?.()}
                         title={
-                          hasPendingChanges
+                          hasPendingChanges()
                             ? '未同期の変更を保存または破棄してから更新してください'
                             : '最新の状態に更新'
                         }
                         aria-label={
-                          hasPendingChanges
+                          hasPendingChanges()
                             ? '未同期の変更を保存または破棄してから更新してください'
                             : '最新の状態に更新'
                         }
-                        className="rounded p-1 transition-colors hover:bg-black/6 hover:text-th-text disabled:cursor-not-allowed disabled:opacity-45 dark:hover:bg-th-surface/10"
+                        class="rounded p-1 transition-colors hover:bg-black/6 hover:text-th-text disabled:cursor-not-allowed disabled:opacity-45 dark:hover:bg-th-surface/10"
                       >
                         <RefreshCw
-                          className={`h-3.5 w-3.5 ${isSyncing ? 'animate-spin' : ''}`}
+                          class={`h-3.5 w-3.5 ${isSyncing() ? 'animate-spin' : ''}`}
                           aria-hidden="true"
                         />
                       </button>
-                    )}
-                    {onOpenStorageSettings && (
+                    </Show>
+                    <Show when={props.onOpenStorageSettings}>
                       <button
                         type="button"
                         onClick={() => {
                           setIsActionMenuOpen(false)
-                          onOpenStorageSettings()
+                          props.onOpenStorageSettings?.()
                         }}
                         title="保存先・外部連携を設定"
                         aria-label="保存先・外部連携を設定"
-                        className="rounded p-1 transition-colors hover:bg-black/6 hover:text-th-text dark:hover:bg-th-surface/10"
+                        class="rounded p-1 transition-colors hover:bg-black/6 hover:text-th-text dark:hover:bg-th-surface/10"
                       >
-                        <Settings className="h-3.5 w-3.5" aria-hidden="true" />
+                        <Settings class="h-3.5 w-3.5" aria-hidden="true" />
                       </button>
-                    )}
+                    </Show>
                   </div>
                 </div>
               </div>
-            )}
+            </Show>
           </div>
-        )}
+        </Show>
       </div>
     </div>
   )

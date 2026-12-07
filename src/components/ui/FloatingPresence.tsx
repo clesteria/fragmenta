@@ -1,53 +1,58 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import {
+  createEffect,
+  createSignal,
+  onCleanup,
+  Show,
+  type JSX,
+} from 'solid-js'
 
 interface FloatingPresenceProps {
   isOpen: boolean
   exitDurationMs?: number
-  children: (state: { isExiting: boolean }) => ReactNode
+  children: (state: { isExiting: boolean }) => JSX.Element
 }
 
 /**
  * 下部フローティングバーやトーストの退場アニメーション完了までマウントを維持するラッパー。
  */
-export function FloatingPresence({
-  isOpen,
-  exitDurationMs = 160,
-  children,
-}: FloatingPresenceProps) {
-  const [shouldRender, setShouldRender] = useState(isOpen)
-  const [isExiting, setIsExiting] = useState(false)
-  const timerRef = useRef<number | null>(null)
+export function FloatingPresence(props: FloatingPresenceProps) {
+  const [shouldRender, setShouldRender] = createSignal(props.isOpen)
+  const [isExiting, setIsExiting] = createSignal(false)
+  let timer: number | null = null
 
-  useEffect(() => {
-    if (timerRef.current !== null) {
-      window.clearTimeout(timerRef.current)
-      timerRef.current = null
+  const clearTimer = () => {
+    if (timer !== null) {
+      window.clearTimeout(timer)
+      timer = null
     }
+  }
 
-    if (isOpen) {
+  onCleanup(clearTimer)
+
+  createEffect(() => {
+    const open = props.isOpen
+    const duration = props.exitDurationMs ?? 160
+    clearTimer()
+
+    if (open) {
       setShouldRender(true)
       setIsExiting(false)
       return
     }
 
-    if (!shouldRender) return
+    if (!shouldRender()) return
 
     setIsExiting(true)
-    timerRef.current = window.setTimeout(() => {
-      timerRef.current = null
+    timer = window.setTimeout(() => {
+      timer = null
       setIsExiting(false)
       setShouldRender(false)
-    }, exitDurationMs)
+    }, duration)
+  })
 
-    return () => {
-      if (timerRef.current !== null) {
-        window.clearTimeout(timerRef.current)
-        timerRef.current = null
-      }
-    }
-  }, [isOpen, exitDurationMs, shouldRender])
-
-  if (!shouldRender) return null
-
-  return <>{children({ isExiting })}</>
+  return (
+    <Show when={shouldRender()}>
+      {props.children({ isExiting: isExiting() })}
+    </Show>
+  )
 }

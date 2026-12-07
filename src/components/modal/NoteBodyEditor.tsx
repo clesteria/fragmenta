@@ -1,5 +1,5 @@
-import type { ClipboardEvent } from 'react'
-import { AlertTriangle, X } from 'lucide-react'
+import { Show, type JSX } from 'solid-js'
+import { AlertTriangle, X } from 'lucide-solid'
 import { MAX_NOTE_CONTENT_LENGTH } from '../../types'
 import { StatusBanner } from '../ui/StatusBanner'
 
@@ -10,56 +10,47 @@ interface NoteBodyEditorProps {
   isCreateMode: boolean
   pasteTruncatedNotice: boolean
   onContentChange: (value: string) => void
-  onContentPaste: (e: ClipboardEvent<HTMLTextAreaElement>) => void
+  onContentPaste: JSX.EventHandler<HTMLTextAreaElement, ClipboardEvent>
   onDismissPasteNotice: () => void
 }
 
 /**
  * 付箋詳細モーダルの本文エディタ（文字数カウント・ペースト切り捨て通知付き）。
  */
-export function NoteBodyEditor({
-  content,
-  charCount,
-  isOverLimit,
-  isCreateMode,
-  pasteTruncatedNotice,
-  onContentChange,
-  onContentPaste,
-  onDismissPasteNotice,
-}: NoteBodyEditorProps) {
+export function NoteBodyEditor(props: NoteBodyEditorProps) {
   return (
     <div>
-      <div className="mb-1.5 flex items-center gap-2">
-        <span className="text-xs font-medium text-th-text-muted">
+      <div class="mb-1.5 flex items-center gap-2">
+        <span class="text-xs font-medium text-th-text-muted">
           本文（Markdown）
         </span>
         <span
-          className={`text-xs font-medium ${
-            isOverLimit ? 'text-th-danger' : 'text-th-text-subtle'
+          class={`text-xs font-medium ${
+            props.isOverLimit ? 'text-th-danger' : 'text-th-text-subtle'
           }`}
         >
-          {charCount} / {MAX_NOTE_CONTENT_LENGTH}
+          {props.charCount} / {MAX_NOTE_CONTENT_LENGTH}
         </span>
       </div>
 
       <textarea
-        value={content}
-        onChange={(e) => onContentChange(e.target.value)}
-        onPaste={onContentPaste}
+        value={props.content}
+        onInput={(e) => props.onContentChange(e.currentTarget.value)}
+        onPaste={props.onContentPaste}
         rows={6}
-        autoFocus={isCreateMode}
+        autofocus={props.isCreateMode}
         placeholder="Markdown で本文を入力（200文字以内）..."
-        className="w-full resize-y rounded-xl border border-th-border bg-th-surface/90 p-3 text-base leading-relaxed text-th-text placeholder:text-th-text-subtle focus:border-th-accent focus:ring-2 focus:ring-th-accent/20 focus:outline-none md:text-sm"
+        class="w-full resize-y rounded-xl border border-th-border bg-th-surface/90 p-3 text-base leading-relaxed text-th-text placeholder:text-th-text-subtle focus:border-th-accent focus:ring-2 focus:ring-th-accent/20 focus:outline-none md:text-sm"
       />
-      {pasteTruncatedNotice && (
+      <Show when={props.pasteTruncatedNotice}>
         <StatusBanner
           variant="warning"
           role="status"
           className="mt-2 flex items-start justify-between gap-2"
         >
-          <div className="flex items-start gap-2">
+          <div class="flex items-start gap-2">
             <AlertTriangle
-              className="mt-0.5 h-3.5 w-3.5 shrink-0"
+              class="mt-0.5 h-3.5 w-3.5 shrink-0"
               aria-hidden="true"
             />
             <span>
@@ -68,14 +59,14 @@ export function NoteBodyEditor({
           </div>
           <button
             type="button"
-            onClick={onDismissPasteNotice}
+            onClick={() => props.onDismissPasteNotice()}
             aria-label="通知を閉じる"
-            className="shrink-0 rounded p-0.5 hover:bg-th-hover-tint"
+            class="shrink-0 rounded p-0.5 hover:bg-th-hover-tint"
           >
-            <X className="h-3.5 w-3.5" aria-hidden="true" />
+            <X class="h-3.5 w-3.5" aria-hidden="true" />
           </button>
         </StatusBanner>
-      )}
+      </Show>
     </div>
   )
 }

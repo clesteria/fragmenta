@@ -1,0 +1,343 @@
+import {
+  createComputed,
+  createMemo,
+  createSignal,
+  type Accessor,
+} from 'solid-js'
+import {
+  extractTagFacets,
+  filterNotes,
+  splitAndSortNoteChains,
+  type MediaFilter,
+} from '../domain'
+import { sortDecksByOrder } from '../hooks/noteStateUtils'
+import type {
+  Deck,
+  Note,
+  NoteColor,
+  NoteSortBy,
+  Tag,
+  TagConfig,
+} from '../types'
+
+export interface CreateFiltersStoreParams {
+  notes: Accessor<readonly Note[]>
+  tags: Accessor<readonly Tag[]>
+  tagConfigs: Accessor<readonly TagConfig[]>
+  decks: Accessor<readonly Deck[]>
+  resetKey: Accessor<unknown>
+  sortOptions?: {
+    pinnedSortBy?: Accessor<NoteSortBy | undefined>
+    normalSortBy?: Accessor<NoteSortBy | undefined>
+    bundleChains?: Accessor<boolean | undefined>
+  }
+}
+
+/**
+ * 付箋一覧のフィルタリング・ファセット集計・連鎖グループソート状態を管理するストア。
+ */
+export function createFiltersStore(params: CreateFiltersStoreParams) {
+  const [selectedTagIds, setSelectedTagIds] = createSignal<string[]>([])
+  const [excludedTagIds, setExcludedTagIds] = createSignal<string[]>([])
+  const [includedDeckIds, setIncludedDeckIds] = createSignal<string[]>([])
+  const [excludedDeckIds, setExcludedDeckIds] = createSignal<string[]>([])
+  const [untaggedOnly, setUntaggedOnly] = createSignal(false)
+  const [excludeUntagged, setExcludeUntagged] = createSignal(false)
+  const [mediaFilter, setMediaFilter] = createSignal<MediaFilter | null>(null)
+  const [excludedMediaFilter, setExcludedMediaFilter] =
+    createSignal<MediaFilter | null>(null)
+  const [selectedColors, setSelectedColors] = createSignal<NoteColor[]>([])
+  const [excludedColors, setExcludedColors] = createSignal<NoteColor[]>([])
+  const [searchQuery, setSearchQuery] = createSignal('')
+
+  let prevResetKey = params.resetKey()
+  createComputed(() => {
+    const nextResetKey = params.resetKey()
+    if (nextResetKey !== prevResetKey) {
+      prevResetKey = nextResetKey
+      setSelectedTagIds([])
+      setExcludedTagIds([])
+      setIncludedDeckIds([])
+      setExcludedDeckIds([])
+      setUntaggedOnly(false)
+      setExcludeUntagged(false)
+      setMediaFilter(null)
+      setExcludedMediaFilter(null)
+      setSelectedColors([])
+      setExcludedColors([])
+      setSearchQuery('')
+    }
+  })
+
+  const sortedDecks = createMemo(() => sortDecksByOrder([...params.decks()]))
+
+  const filteredNotes = createMemo(() =>
+    filterNotes([...params.notes()], {
+      selectedTagIds: selectedTagIds(),
+      excludedTagIds: excludedTagIds(),
+      untaggedOnly: untaggedOnly(),
+      excludeUntagged: excludeUntagged(),
+      searchQuery: searchQuery(),
+      mediaFilter: mediaFilter(),
+      excludedMediaFilter: excludedMediaFilter(),
+      selectedColors: selectedColors(),
+      excludedColors: excludedColors(),
+      includedDeckIds: includedDeckIds(),
+      excludedDeckIds: excludedDeckIds(),
+      decks: [...params.decks()],
+    }),
+  )
+
+  const tagFacets = createMemo(() =>
+    untaggedOnly()
+      ? []
+      : extractTagFacets(
+          filteredNotes(),
+          selectedTagIds(),
+          [...params.tagConfigs()],
+          excludedTagIds(),
+        ),
+  )
+
+  const chainGroups = createMemo(() =>
+    splitAndSortNoteChains(filteredNotes(), {
+      pinnedSortBy: params.sortOptions?.pinnedSortBy?.(),
+      normalSortBy: params.sortOptions?.normalSortBy?.(),
+      bundleChains: params.sortOptions?.bundleChains?.(),
+    }),
+  )
+
+  const pinnedChains = createMemo(() => chainGroups().pinnedChains)
+  const normalChains = createMemo(() => chainGroups().normalChains)
+  const chains = createMemo(() => [...pinnedChains(), ...normalChains()])
+
+  const selectedTags = createMemo(() => {
+    const tagMap = new Map(params.tags().map((t) => [t.id, t]))
+    return selectedTagIds()
+      .map((id) => tagMap.get(id))
+      .filter((t): t is Tag => t !== undefined)
+  })
+
+  const excludedTags = createMemo(() => {
+    const tagMap = new Map(params.tags().map((t) => [t.id, t]))
+    return excludedTagIds()
+      .map((id) => tagMap.get(id))
+      .filter((t): t is Tag => t !== undefined)
+  })
+
+  const selectedDecks = createMemo(() => {
+    const deckMap = new Map(params.decks().map((d) => [d.id, d]))
+    return includedDeckIds()
+      .map((id) => deckMap.get(id))
+      .filter((d): d is Deck => d !== undefined)
+  })
+
+  const excludedDecks = createMemo(() => {
+    const deckMap = new Map(params.decks().map((d) => [d.id, d]))
+    return excludedDeckIds()
+      .map((id) => deckMap.get(id))
+      .filter((d): d is Deck => d !== undefined)
+  })
+
+  const untaggedCount = createMemo(
+    () => params.notes().filter((n) => n.tags.length === 0).length,
+  )
+
+  const selectTag = (tagId: string) => {
+    setUntaggedOnly(false)
+    setExcludedTagIds((prev) => prev.filter((id) => id !== tagId))
+    setSelectedTagIds((prev) =>
+      prev.includes(tagId) ? prev : [...prev, tagId],
+    )
+  }
+
+  const removeTag = (tagId: string) => {
+    setSelectedTagIds((prev) => prev.filter((id) => id !== tagId))
+  }
+
+  const excludeTag = (tagId: string) => {
+    setSelectedTagIds((prev) => prev.filter((id) => id !== tagId))
+    setExcludedTagIds((prev) =>
+      prev.includes(tagId) ? prev : [...prev, tagId],
+    )
+  }
+
+  const removeExcludedTag = (tagId: string) => {
+    setExcludedTagIds((prev) => prev.filter((id) => id !== tagId))
+  }
+
+  const navigateBreadcrumb = (index: number) => {
+    setUntaggedOnly(false)
+    if (index < 0) {
+      setSelectedTagIds([])
+    } else {
+      setSelectedTagIds((prev) => prev.slice(0, index + 1))
+    }
+  }
+
+  const selectUntagged = () => {
+    setSelectedTagIds([])
+    setExcludeUntagged(false)
+    setUntaggedOnly(true)
+  }
+
+  const clearUntagged = () => {
+    setUntaggedOnly(false)
+  }
+
+  const selectExcludeUntagged = () => {
+    setUntaggedOnly(false)
+    setExcludeUntagged(true)
+  }
+
+  const clearExcludeUntagged = () => {
+    setExcludeUntagged(false)
+  }
+
+  const toggleMediaFilter = (mode: MediaFilter) => {
+    if (mediaFilter() === mode || excludedMediaFilter() === mode) return
+    setMediaFilter(mode)
+  }
+
+  const excludeMediaFilter = (mode: MediaFilter) => {
+    if (mediaFilter() === mode || excludedMediaFilter() === mode) return
+    setExcludedMediaFilter(mode)
+  }
+
+  const clearMediaFilter = () => {
+    setMediaFilter(null)
+  }
+
+  const clearExcludedMediaFilter = () => {
+    setExcludedMediaFilter(null)
+  }
+
+  const toggleColorFilter = (color: NoteColor) => {
+    if (selectedColors().includes(color) || excludedColors().includes(color)) {
+      return
+    }
+    setSelectedColors((prev) => [...prev, color])
+  }
+
+  const excludeColorFilter = (color: NoteColor) => {
+    if (selectedColors().includes(color) || excludedColors().includes(color)) {
+      return
+    }
+    setExcludedColors((prev) => [...prev, color])
+  }
+
+  const removeColorFilter = (color: NoteColor) => {
+    setSelectedColors((prev) => prev.filter((c) => c !== color))
+  }
+
+  const removeExcludedColorFilter = (color: NoteColor) => {
+    setExcludedColors((prev) => prev.filter((c) => c !== color))
+  }
+
+  const clearFilters = () => {
+    setSelectedTagIds([])
+    setExcludedTagIds([])
+    setIncludedDeckIds([])
+    setExcludedDeckIds([])
+    setUntaggedOnly(false)
+    setExcludeUntagged(false)
+    setMediaFilter(null)
+    setExcludedMediaFilter(null)
+    setSelectedColors([])
+    setExcludedColors([])
+  }
+
+  const toggleDeck = (deckId: string) => {
+    setExcludedDeckIds((prev) => prev.filter((id) => id !== deckId))
+    setIncludedDeckIds((prev) =>
+      prev.includes(deckId)
+        ? prev.filter((id) => id !== deckId)
+        : [...prev, deckId],
+    )
+  }
+
+  const selectDeck = (deckId: string) => {
+    setExcludedDeckIds((prev) => prev.filter((id) => id !== deckId))
+    setIncludedDeckIds((prev) =>
+      prev.includes(deckId) ? prev : [...prev, deckId],
+    )
+  }
+
+  const removeDeck = (deckId: string) => {
+    setIncludedDeckIds((prev) => prev.filter((id) => id !== deckId))
+  }
+
+  const excludeDeck = (deckId: string) => {
+    setIncludedDeckIds((prev) => prev.filter((id) => id !== deckId))
+    setExcludedDeckIds((prev) =>
+      prev.includes(deckId) ? prev : [...prev, deckId],
+    )
+  }
+
+  const removeExcludedDeck = (deckId: string) => {
+    setExcludedDeckIds((prev) => prev.filter((id) => id !== deckId))
+  }
+
+  const removeDeletedTagIdsFromSelection = (deletedIds: Set<string>) => {
+    if (deletedIds.size === 0) return
+    setSelectedTagIds((prev) => prev.filter((id) => !deletedIds.has(id)))
+  }
+
+  const removeDeckIdFromSelection = (deckId: string) => {
+    setIncludedDeckIds((prev) => prev.filter((id) => id !== deckId))
+    setExcludedDeckIds((prev) => prev.filter((id) => id !== deckId))
+  }
+
+  return {
+    sortedDecks,
+    filteredNotes,
+    chains,
+    pinnedChains,
+    normalChains,
+    tagFacets,
+    selectedTags,
+    selectedTagIds,
+    excludedTags,
+    excludedTagIds,
+    selectedDecks,
+    excludedDecks,
+    includedDeckIds,
+    excludedDeckIds,
+    untaggedOnly,
+    excludeUntagged,
+    untaggedCount,
+    mediaFilter,
+    excludedMediaFilter,
+    selectedColors,
+    excludedColors,
+    searchQuery,
+    setSearchQuery,
+    selectTag,
+    removeTag,
+    excludeTag,
+    removeExcludedTag,
+    navigateBreadcrumb,
+    selectUntagged,
+    clearUntagged,
+    selectExcludeUntagged,
+    clearExcludeUntagged,
+    toggleMediaFilter,
+    excludeMediaFilter,
+    clearMediaFilter,
+    clearExcludedMediaFilter,
+    toggleColorFilter,
+    excludeColorFilter,
+    removeColorFilter,
+    removeExcludedColorFilter,
+    clearFilters,
+    toggleDeck,
+    selectDeck,
+    removeDeck,
+    excludeDeck,
+    removeExcludedDeck,
+    removeDeletedTagIdsFromSelection,
+    removeDeckIdFromSelection,
+  }
+}
+
+export type FiltersStore = ReturnType<typeof createFiltersStore>

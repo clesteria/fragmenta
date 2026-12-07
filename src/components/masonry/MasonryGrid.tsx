@@ -1,14 +1,13 @@
 import {
-  forwardRef,
-  useCallback,
-  useEffect,
-  useImperativeHandle,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react'
-import { ArrowUpDown, Check, ChevronDown, ChevronRight, Pin } from 'lucide-react'
+  createEffect,
+  createMemo,
+  createSignal,
+  For,
+  onCleanup,
+  onMount,
+  Show,
+} from 'solid-js'
+import { ArrowUpDown, Check, ChevronDown, ChevronRight, Pin } from 'lucide-solid'
 import {
   prefersReducedMotion,
   useDismissableLayer,
@@ -24,6 +23,12 @@ import {
   shouldPrefetchNextBatch,
 } from './masonryLayout'
 import { NoteChainUnit } from './NoteChainUnit'
+
+export interface MasonryGridHandle {
+  getSpatialItems: () => SpatialItem[]
+  scrollItemIntoView: (noteId: string) => void
+  prefetchMoreNormal: () => boolean
+}
 
 interface MasonryGridProps {
   pinnedChains: NoteChain[]
@@ -46,6 +51,7 @@ interface MasonryGridProps {
   listResetKey?: string
   showNoteDate?: boolean
   noteDateFormat?: string
+  onHandleReady?: (handle: MasonryGridHandle) => void
 }
 
 const SORT_OPTIONS: Array<{ value: NoteSortBy; label: string }> = [
@@ -62,78 +68,84 @@ interface SortSelectMenuProps {
   onChange: (sort: NoteSortBy) => void
 }
 
-function SortSelectMenu({ label, value, onChange }: SortSelectMenuProps) {
-  const [isOpen, setIsOpen] = useState(false)
-  const containerRef = useRef<HTMLDivElement>(null)
+function SortSelectMenu(props: SortSelectMenuProps) {
+  const [isOpen, setIsOpen] = createSignal(false)
+  let containerEl: HTMLDivElement | undefined
 
   useDismissableLayer({
     isOpen,
     onDismiss: () => setIsOpen(false),
-    containerRef,
+    containerRef: () => containerEl,
   })
 
-  const currentOption =
-    SORT_OPTIONS.find((opt) => opt.value === value) ?? SORT_OPTIONS[1]
+  const currentOption = () =>
+    SORT_OPTIONS.find((opt) => opt.value === props.value) ?? SORT_OPTIONS[1]
 
   return (
-    <div ref={containerRef} className="relative">
+    <div ref={containerEl} class="relative">
       <button
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
         aria-haspopup="menu"
-        aria-expanded={isOpen}
-        aria-label={label}
-        className="inline-flex items-center gap-1.5 rounded-lg border border-th-border bg-th-surface px-2.5 py-1 text-xs font-medium text-th-text transition-colors hover:bg-th-surface-hover"
+        aria-expanded={isOpen()}
+        aria-label={props.label}
+        class="inline-flex items-center gap-1.5 rounded-lg border border-th-border bg-th-surface px-2.5 py-1 text-xs font-medium text-th-text transition-colors hover:bg-th-surface-hover"
       >
-        <span>{currentOption.label}</span>
+        <span>{currentOption().label}</span>
         <ChevronDown
-          className={`h-3.5 w-3.5 shrink-0 text-th-text-muted transition-transform duration-150 ${
-            isOpen ? 'rotate-180' : ''
+          class={`h-3.5 w-3.5 shrink-0 text-th-text-muted transition-transform duration-150 ${
+            isOpen() ? 'rotate-180' : ''
           }`}
           aria-hidden="true"
         />
       </button>
 
-      {isOpen && (
+      <Show when={isOpen()}>
         <div
           role="menu"
-          aria-label={label}
-          className={`absolute top-full right-0 z-30 mt-1.5 w-48 ${MENU_SURFACE_CLASS} p-1.5`}
+          aria-label={props.label}
+          class={`absolute top-full right-0 z-30 mt-1.5 w-48 ${MENU_SURFACE_CLASS} p-1.5`}
         >
-          <div className="space-y-0.5">
-            {SORT_OPTIONS.map((opt) => {
-              const isSelected = opt.value === value
-              return (
-                <button
-                  key={opt.value}
-                  type="button"
-                  role="menuitemradio"
-                  aria-checked={isSelected}
-                  onClick={() => {
-                    onChange(opt.value)
-                    setIsOpen(false)
-                  }}
-                  className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition-colors ${
-                    isSelected
-                      ? 'bg-th-accent-soft font-semibold text-th-accent-text'
-                      : 'text-th-text hover:bg-th-surface-hover'
-                  }`}
-                >
-                  <span>{opt.label}</span>
-                  {isSelected && (
-                    <Check
-                      className="h-3.5 w-3.5 shrink-0"
-                      aria-hidden="true"
-                    />
-                  )}
-                </button>
-              )
-            })}
+          <div class="space-y-0.5">
+            <For each={SORT_OPTIONS}>
+              {(opt) => {
+                const isSelected = () => opt.value === props.value
+                return (
+                  <button
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={isSelected()}
+                    onClick={() => {
+                      props.onChange(opt.value)
+                      setIsOpen(false)
+                    }}
+                    class={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition-colors ${
+                      isSelected()
+                        ? 'bg-th-accent-soft font-semibold text-th-accent-text'
+                        : 'text-th-text hover:bg-th-surface-hover'
+                    }`}
+                  >
+                    <span>{opt.label}</span>
+                    <Show when={isSelected()}>
+                      <Check class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    </Show>
+                  </button>
+                )
+              }}
+            </For>
           </div>
         </div>
-      )}
+      </Show>
     </div>
   )
+}
+
+function sameStringArray(a: string[] | undefined, b: string[]): boolean {
+  if (!a || a.length !== b.length) return false
+  for (let i = 0; i < a.length; i += 1) {
+    if (a[i] !== b[i]) return false
+  }
+  return true
 }
 
 function getColumnCount(width: number): number {
@@ -143,115 +155,82 @@ function getColumnCount(width: number): number {
   return 1
 }
 
-export interface MasonryGridHandle {
-  getSpatialItems: () => SpatialItem[]
-  scrollItemIntoView: (noteId: string) => void
-  prefetchMoreNormal: () => boolean
-}
+export function MasonryGrid(props: MasonryGridProps) {
+  let containerEl: HTMLDivElement | undefined
+  let loadMoreSentinelEl: HTMLDivElement | undefined
+  const itemEls = new Map<string, HTMLDivElement>()
+  const elToId = new WeakMap<Element, string>()
+  let itemResizeObserver: ResizeObserver | null = null
+  let prevRects = new Map<string, { left: number; top: number }>()
+  let hasRenderedOnce = false
+  let skipNextFlip = false
+  let isAppending = false
 
-export const MasonryGrid = forwardRef<MasonryGridHandle, MasonryGridProps>(
-  function MasonryGrid(
-    {
-      pinnedChains,
-      normalChains,
-      layoutMode,
-      pinnedSortBy,
-      normalSortBy,
-      onPinnedSortByChange,
-      onNormalSortByChange,
-      onOpenSortModal,
-      onNoteClick,
-      onTagClick,
-      loadImageBlob,
-      onImageClick,
-      isReadOnly = false,
-      selectedNoteIds,
-      focusedNoteId = null,
-      linkedNoteIds,
-      listResetKey,
-      showNoteDate,
-      noteDateFormat,
-    },
-    ref,
-  ) {
-  const containerRef = useRef<HTMLDivElement>(null)
-  const loadMoreSentinelRef = useRef<HTMLDivElement>(null)
-  const itemRefs = useRef<Map<string, HTMLDivElement>>(new Map())
-  const itemRefCallbacksRef = useRef<
-    Map<string, (el: HTMLDivElement | null) => void>
-  >(new Map())
-  const elToIdRef = useRef<WeakMap<Element, string>>(new WeakMap())
-  const itemResizeObserverRef = useRef<ResizeObserver | null>(null)
-  const prevRectsRef = useRef<Map<string, { left: number; top: number }>>(
-    new Map(),
-  )
-  const hasRenderedOnceRef = useRef(false)
-  const skipNextFlipRef = useRef(false)
-  const isAppendingRef = useRef(false)
   const initialColumns =
     typeof window !== 'undefined' ? getColumnCount(window.innerWidth) : 3
-  const initialColumnsRef = useRef(initialColumns)
-  const isColumnConfirmedRef = useRef(false)
-  const [responsiveColumns, setResponsiveColumns] = useState(initialColumns)
-  const [itemHeights, setItemHeights] = useState<Map<string, number>>(
-    () => new Map(),
+  let isColumnConfirmed = false
+  const [responsiveColumns, setResponsiveColumns] = createSignal(initialColumns)
+  const [itemHeights, setItemHeights] = createSignal<Map<string, number>>(
+    new Map(),
   )
-  const itemHeightsRef = useRef(itemHeights)
-  itemHeightsRef.current = itemHeights
-  const pinnedChainIdsRef = useRef<Set<string>>(new Set())
-  pinnedChainIdsRef.current = useMemo(
-    () => new Set(pinnedChains.map((chain) => chain[0].id)),
-    [pinnedChains],
-  )
-  const [isPinnedCollapsed, setIsPinnedCollapsed] = useState(false)
-  const [isNormalCollapsed, setIsNormalCollapsed] = useState(false)
+  const [isPinnedCollapsed, setIsPinnedCollapsed] = createSignal(false)
+  const [isNormalCollapsed, setIsNormalCollapsed] = createSignal(false)
 
-  const columnCount = layoutMode === 'single' ? 1 : responsiveColumns
-  const [visibleNormalCount, setVisibleNormalCount] = useState(() =>
-    getInitialVisibleCount(columnCount),
+  const columnCount = createMemo(() =>
+    props.layoutMode === 'single' ? 1 : responsiveColumns(),
   )
 
-  useEffect(() => {
-    isAppendingRef.current = false
-    setVisibleNormalCount(getInitialVisibleCount(columnCount))
-    // listResetKey または並び順が変わった時のみ初期件数へリセットする
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [listResetKey, normalSortBy])
+  const [visibleNormalCount, setVisibleNormalCount] = createSignal(
+    getInitialVisibleCount(columnCount()),
+  )
 
-  useEffect(() => {
-    const minVisible = getInitialVisibleCount(columnCount)
+  const pinnedChainIds = createMemo(
+    () => new Set(props.pinnedChains.map((chain) => chain[0].id)),
+  )
+
+  // listResetKey または並び順が変わった時のみ初期件数へリセット
+  let prevResetKey = props.listResetKey
+  let prevNormalSort = props.normalSortBy
+  createEffect(() => {
+    const rk = props.listResetKey
+    const ns = props.normalSortBy
+    if (rk !== prevResetKey || ns !== prevNormalSort) {
+      prevResetKey = rk
+      prevNormalSort = ns
+      isAppending = false
+      setVisibleNormalCount(getInitialVisibleCount(columnCount()))
+    }
+  })
+
+  createEffect(() => {
+    const minVisible = getInitialVisibleCount(columnCount())
     setVisibleNormalCount((prev) => (prev < minVisible ? minVisible : prev))
-  }, [columnCount])
+  })
 
-  const visibleNormalChains = useMemo(
-    () => normalChains.slice(0, visibleNormalCount),
-    [normalChains, visibleNormalCount],
+  const visibleNormalChains = createMemo(() =>
+    props.normalChains.slice(0, visibleNormalCount()),
   )
-  const hasMoreNormal = visibleNormalCount < normalChains.length
+  const hasMoreNormal = createMemo(
+    () => visibleNormalCount() < props.normalChains.length,
+  )
 
-  const appendNextNormalBatch = useCallback(() => {
-    if (!hasMoreNormal || (pinnedChains.length > 0 && isNormalCollapsed)) {
+  const appendNextNormalBatch = (): boolean => {
+    if (!hasMoreNormal() || (props.pinnedChains.length > 0 && isNormalCollapsed())) {
       return false
     }
-    isAppendingRef.current = true
+    isAppending = true
     setVisibleNormalCount((prev) =>
-      getNextVisibleCount(prev, normalChains.length, columnCount),
+      getNextVisibleCount(prev, props.normalChains.length, columnCount()),
     )
     return true
-  }, [
-    hasMoreNormal,
-    pinnedChains.length,
-    isNormalCollapsed,
-    normalChains.length,
-    columnCount,
-  ])
+  }
 
-  useImperativeHandle(
-    ref,
-    () => ({
+  onMount(() => {
+    props.onHandleReady?.({
       getSpatialItems() {
         const items: SpatialItem[] = []
-        for (const [id, el] of itemRefs.current.entries()) {
+        const pinnedIds = pinnedChainIds()
+        for (const [id, el] of itemEls.entries()) {
           const rect = el.getBoundingClientRect()
           if (rect.width <= 0 || rect.height <= 0) continue
           items.push({
@@ -262,16 +241,16 @@ export const MasonryGrid = forwardRef<MasonryGridHandle, MasonryGridProps>(
               width: rect.width,
               height: rect.height,
             },
-            section: pinnedChainIdsRef.current.has(id) ? 'pinned' : 'normal',
+            section: pinnedIds.has(id) ? 'pinned' : 'normal',
           })
         }
         return items
       },
       scrollItemIntoView(noteId: string) {
-        const el = itemRefs.current.get(noteId)
+        const el = itemEls.get(noteId)
         if (!el) return
         const scrollContainer =
-          containerRef.current?.closest('.notes-scroll-container') ?? null
+          containerEl?.closest('.notes-scroll-container') ?? null
         if (scrollContainer) {
           const itemRect = el.getBoundingClientRect()
           const containerRect = scrollContainer.getBoundingClientRect()
@@ -291,37 +270,41 @@ export const MasonryGrid = forwardRef<MasonryGridHandle, MasonryGridProps>(
         el.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
       },
       prefetchMoreNormal: appendNextNormalBatch,
-    }),
-    [appendNextNormalBatch],
-  )
-  const remainingNormalCount = Math.max(
-    0,
-    normalChains.length - visibleNormalChains.length,
+    })
+  })
+
+  const remainingNormalCount = createMemo(() =>
+    Math.max(0, props.normalChains.length - visibleNormalChains().length),
   )
 
-  const allChains = useMemo(
-    () => [...pinnedChains, ...visibleNormalChains],
-    [pinnedChains, visibleNormalChains],
+  const allChains = createMemo(() => [
+    ...props.pinnedChains,
+    ...visibleNormalChains(),
+  ])
+  const pinnedColumns = createMemo(() =>
+    distributeChainsToColumns(props.pinnedChains, columnCount(), itemHeights()),
   )
-  const pinnedColumns = useMemo(
-    () => distributeChainsToColumns(pinnedChains, columnCount, itemHeights),
-    [pinnedChains, columnCount, itemHeights],
-  )
-  const normalColumns = useMemo(
-    () =>
-      distributeChainsToColumns(visibleNormalChains, columnCount, itemHeights),
-    [visibleNormalChains, columnCount, itemHeights],
+  const normalColumns = createMemo(() =>
+    distributeChainsToColumns(
+      visibleNormalChains(),
+      columnCount(),
+      itemHeights(),
+    ),
   )
 
-  useEffect(() => {
-    if (!hasMoreNormal || (pinnedChains.length > 0 && isNormalCollapsed)) {
-      return
-    }
-    const sentinel = loadMoreSentinelRef.current
+  // 無限スクロール監視
+  createEffect(() => {
+    const more = hasMoreNormal()
+    const collapsed = props.pinnedChains.length > 0 && isNormalCollapsed()
+    visibleNormalCount()
+    columnCount()
+    if (!more || collapsed) return
+
+    const sentinel = loadMoreSentinelEl
     if (!sentinel) return
 
     if (typeof IntersectionObserver === 'undefined') {
-      setVisibleNormalCount(normalChains.length)
+      setVisibleNormalCount(props.normalChains.length)
       return
     }
 
@@ -334,70 +317,54 @@ export const MasonryGrid = forwardRef<MasonryGridHandle, MasonryGridProps>(
       { rootMargin: '800px 0px' },
     )
     observer.observe(sentinel)
-    return () => observer.disconnect()
-  }, [
-    hasMoreNormal,
-    visibleNormalCount,
-    normalChains.length,
-    columnCount,
-    pinnedChains.length,
-    isNormalCollapsed,
-    appendNextNormalBatch,
-  ])
+    onCleanup(() => observer.disconnect())
+  })
 
-  useEffect(() => {
+  // フォーカスカーソル移動に伴う先読み
+  createEffect(() => {
+    const focused = props.focusedNoteId ?? null
     if (
-      !focusedNoteId ||
+      !focused ||
       !shouldPrefetchNextBatch(
-        visibleNormalChains,
-        normalChains.length,
-        columnCount,
-        focusedNoteId,
+        visibleNormalChains(),
+        props.normalChains.length,
+        columnCount(),
+        focused,
       )
     ) {
       return
     }
     appendNextNormalBatch()
-  }, [
-    focusedNoteId,
-    visibleNormalChains,
-    normalChains.length,
-    columnCount,
-    appendNextNormalBatch,
-  ])
+  })
 
-  useLayoutEffect(() => {
-    const el = containerRef.current
-    if (!el) return
+  // コンテナ幅の監視による列数更新
+  onMount(() => {
+    if (!containerEl) return
 
-    const updateColumns = (width: number) => {
-      setResponsiveColumns(getColumnCount(width))
-    }
-
-    const initialMeasured = getColumnCount(el.clientWidth)
-    if (initialMeasured === initialColumnsRef.current) {
-      isColumnConfirmedRef.current = true
+    const initialMeasured = getColumnCount(containerEl.clientWidth)
+    if (initialMeasured === initialColumns) {
+      isColumnConfirmed = true
     } else {
       setResponsiveColumns(initialMeasured)
     }
 
     const observer = new ResizeObserver((entries) => {
       for (const entry of entries) {
-        updateColumns(entry.contentRect.width)
+        setResponsiveColumns(getColumnCount(entry.contentRect.width))
       }
     })
-    observer.observe(el)
-    return () => observer.disconnect()
-  }, [])
+    observer.observe(containerEl)
+    onCleanup(() => observer.disconnect())
+  })
 
-  // 画像読み込みや列幅変化に伴うカード高さの変更を監視し、列配置を再計算する
-  useLayoutEffect(() => {
+  // カード高さ変化を監視し列配置を再計算
+  onMount(() => {
     const observer = new ResizeObserver((entries) => {
       let changed = false
-      const next = new Map(itemHeightsRef.current)
+      const next = new Map(itemHeights())
 
       for (const entry of entries) {
-        const id = elToIdRef.current.get(entry.target)
+        const id = elToId.get(entry.target)
         if (!id) continue
         const nextHeight =
           entry.borderBoxSize?.[0]?.blockSize ?? entry.contentRect.height
@@ -414,34 +381,39 @@ export const MasonryGrid = forwardRef<MasonryGridHandle, MasonryGridProps>(
       }
     })
 
-    itemResizeObserverRef.current = observer
-    for (const el of itemRefs.current.values()) {
+    itemResizeObserver = observer
+    for (const el of itemEls.values()) {
       observer.observe(el)
     }
 
-    return () => {
+    onCleanup(() => {
       observer.disconnect()
-      itemResizeObserverRef.current = null
-    }
-  }, [])
+      itemResizeObserver = null
+    })
+  })
 
-  const prevColumnCountRef = useRef(columnCount)
+  let prevColumnCount = columnCount()
 
-  // 描画後に未計測アイテムの実測高さを読み取り、初回や新規表示時の概算配置を補正する
-  // 列数変更時はカード幅が変わるため全件を再計測する
-  useLayoutEffect(() => {
-    if (columnCount <= 1) {
-      prevColumnCountRef.current = columnCount
+  // 描画後の未計測高さ読み取り
+  createEffect(() => {
+    allChains()
+    const cols = columnCount()
+    void props.layoutMode
+    isPinnedCollapsed()
+    isNormalCollapsed()
+
+    if (cols <= 1) {
+      prevColumnCount = cols
       return
     }
 
-    const columnsChanged = prevColumnCountRef.current !== columnCount
-    prevColumnCountRef.current = columnCount
+    const columnsChanged = prevColumnCount !== cols
+    prevColumnCount = cols
 
     let changed = false
-    const next = new Map(itemHeightsRef.current)
+    const next = new Map(itemHeights())
 
-    for (const [id, el] of itemRefs.current.entries()) {
+    for (const [id, el] of itemEls.entries()) {
       if (!columnsChanged && next.has(id)) continue
       const nextHeight = el.getBoundingClientRect().height
       if (nextHeight <= 0) continue
@@ -453,23 +425,29 @@ export const MasonryGrid = forwardRef<MasonryGridHandle, MasonryGridProps>(
     }
 
     if (changed) {
-      skipNextFlipRef.current = true
+      skipNextFlip = true
       setItemHeights(next)
     }
-  }, [allChains, columnCount, layoutMode, isPinnedCollapsed, isNormalCollapsed])
+  })
 
-  // 絞り込みや列数変更時の位置移動・出現をささやかにアニメーションする（FLIP）
-  useLayoutEffect(() => {
-    const shouldSkipFlip = skipNextFlipRef.current
-    skipNextFlipRef.current = false
+  // FLIP アニメーション
+  createEffect(() => {
+    pinnedColumns()
+    normalColumns()
+    const mode = props.layoutMode
+    isPinnedCollapsed()
+    isNormalCollapsed()
 
-    const containerRect = containerRef.current?.getBoundingClientRect()
+    const shouldSkip = skipNextFlip
+    skipNextFlip = false
+
+    const containerRect = containerEl?.getBoundingClientRect()
     const originLeft = containerRect?.left ?? 0
     const originTop = containerRect?.top ?? 0
 
     const captureRects = () => {
       const rects = new Map<string, { left: number; top: number }>()
-      for (const [id, el] of itemRefs.current.entries()) {
+      for (const [id, el] of itemEls.entries()) {
         const rect = el.getBoundingClientRect()
         rects.set(id, {
           left: rect.left - originLeft,
@@ -479,38 +457,34 @@ export const MasonryGrid = forwardRef<MasonryGridHandle, MasonryGridProps>(
       return rects
     }
 
-    if (layoutMode !== 'single' && !isColumnConfirmedRef.current) {
-      isColumnConfirmedRef.current = true
-      prevRectsRef.current = captureRects()
+    if (mode !== 'single' && !isColumnConfirmed) {
+      isColumnConfirmed = true
+      prevRects = captureRects()
       return
     }
 
-    if (shouldSkipFlip) {
-      prevRectsRef.current = captureRects()
+    if (shouldSkip) {
+      prevRects = captureRects()
       return
     }
 
-    const isAppending = isAppendingRef.current
-    isAppendingRef.current = false
+    const appending = isAppending
+    isAppending = false
 
     const nextRects = captureRects()
 
-    if (
-      isAppending ||
-      prefersReducedMotion() ||
-      !hasRenderedOnceRef.current
-    ) {
-      prevRectsRef.current = nextRects
-      hasRenderedOnceRef.current = true
+    if (appending || prefersReducedMotion() || !hasRenderedOnce) {
+      prevRects = nextRects
+      hasRenderedOnce = true
       return
     }
 
-    const prevRects = prevRectsRef.current
-    for (const [id, el] of itemRefs.current.entries()) {
+    const prevMap = prevRects
+    for (const [id, el] of itemEls.entries()) {
       const rect = nextRects.get(id)
       if (!rect) continue
 
-      const prev = prevRects.get(id)
+      const prev = prevMap.get(id)
       if (prev) {
         const dx = prev.left - rect.left
         const dy = prev.top - rect.top
@@ -540,228 +514,249 @@ export const MasonryGrid = forwardRef<MasonryGridHandle, MasonryGridProps>(
       }
     }
 
-    prevRectsRef.current = nextRects
-    hasRenderedOnceRef.current = true
-  }, [pinnedColumns, normalColumns, layoutMode, isPinnedCollapsed, isNormalCollapsed])
+    prevRects = nextRects
+    hasRenderedOnce = true
+  })
 
-  const setItemRef = useCallback((id: string) => {
-    let cb = itemRefCallbacksRef.current.get(id)
-    if (!cb) {
-      cb = (el: HTMLDivElement | null) => {
-        const prevEl = itemRefs.current.get(id)
-        if (prevEl && prevEl !== el) {
-          itemResizeObserverRef.current?.unobserve(prevEl)
-          elToIdRef.current.delete(prevEl)
-        }
-        if (el) {
-          itemRefs.current.set(id, el)
-          elToIdRef.current.set(el, id)
-          itemResizeObserverRef.current?.observe(el)
-        } else {
-          itemRefs.current.delete(id)
-        }
+  const registerItemEl = (id: string, el: HTMLDivElement) => {
+    itemEls.set(id, el)
+    elToId.set(el, id)
+    itemResizeObserver?.observe(el)
+    onCleanup(() => {
+      itemResizeObserver?.unobserve(el)
+      elToId.delete(el)
+      if (itemEls.get(id) === el) {
+        itemEls.delete(id)
       }
-      itemRefCallbacksRef.current.set(id, cb)
-    }
-    return cb
-  }, [])
-
-  if (pinnedChains.length === 0 && normalChains.length === 0) {
-    return (
-      <div ref={containerRef} className="px-6 py-16 text-center">
-        <p className="text-sm text-th-text-muted">
-          条件に一致する付箋がありません。
-        </p>
-      </div>
-    )
+    })
   }
 
-  const renderChainGrid = (columns: NoteChain[][]) => {
+  const columnIndices = createMemo(() =>
+    Array.from({ length: columnCount() }, (_, i) => i),
+  )
+
+  const renderChainGrid = (
+    columns: () => NoteChain[][],
+    chainsSource: () => NoteChain[],
+  ) => {
+    const chainById = createMemo(() => {
+      const map = new Map<string, NoteChain>()
+      for (const chain of chainsSource()) {
+        map.set(chain[0].id, chain)
+      }
+      return map
+    })
+
     return (
       <div
-        className={`grid gap-3 md:gap-4 ${
-          layoutMode === 'single' ? 'mx-auto max-w-3xl' : ''
+        class={`grid gap-3 md:gap-4 ${
+          props.layoutMode === 'single' ? 'mx-auto max-w-3xl' : ''
         }`}
         style={{
-          gridTemplateColumns: `repeat(${columnCount}, minmax(0, 1fr))`,
+          'grid-template-columns': `repeat(${columnCount()}, minmax(0, 1fr))`,
         }}
       >
-        {columns.map((colChains, colIndex) => (
-          <div key={colIndex} className="flex flex-col gap-3 md:gap-4">
-            {colChains.map((chain) => {
-              const id = chain[0].id
-              return (
-                <div key={id} ref={setItemRef(id)}>
-                  <NoteChainUnit
-                    chain={chain}
-                    onNoteClick={onNoteClick}
-                    onTagClick={onTagClick}
-                    loadImageBlob={loadImageBlob}
-                    onImageClick={onImageClick}
-                    isReadOnly={isReadOnly}
-                    isSelected={selectedNoteIds?.has(id) ?? false}
-                    isFocused={focusedNoteId === id}
-                    linkedNoteIds={linkedNoteIds}
-                    showNoteDate={showNoteDate}
-                    noteDateFormat={noteDateFormat}
-                  />
-                </div>
-              )
-            })}
-          </div>
-        ))}
+        <For each={columnIndices()}>
+          {(colIdx) => {
+            const colIds = createMemo(
+              () => (columns()[colIdx] ?? []).map((c) => c[0].id),
+              undefined,
+              { equals: sameStringArray },
+            )
+            return (
+              <div class="flex flex-col gap-3 md:gap-4">
+                <For each={colIds()}>
+                  {(id) => {
+                    const chain = createMemo(() => chainById().get(id))
+                    return (
+                      <Show when={chain()}>
+                        {(resolvedChain) => (
+                          <div ref={(el) => registerItemEl(id, el)}>
+                            <NoteChainUnit
+                              chain={resolvedChain()}
+                              onNoteClick={props.onNoteClick}
+                              onTagClick={props.onTagClick}
+                              loadImageBlob={props.loadImageBlob}
+                              onImageClick={props.onImageClick}
+                              isReadOnly={props.isReadOnly}
+                              isSelected={props.selectedNoteIds?.has(id) ?? false}
+                              isFocused={props.focusedNoteId === id}
+                              linkedNoteIds={props.linkedNoteIds}
+                              showNoteDate={props.showNoteDate}
+                              noteDateFormat={props.noteDateFormat}
+                            />
+                          </div>
+                        )}
+                      </Show>
+                    )
+                  }}
+                </For>
+              </div>
+            )
+          }}
+        </For>
       </div>
     )
   }
 
   const renderGroupControls = (
     group: 'pinned' | 'normal',
-    sortBy: NoteSortBy,
+    sortBy: () => NoteSortBy,
     onSortChange: (sort: NoteSortBy) => void,
-    count: number,
-  ) => {
-    if (isReadOnly) return null
-
-    return (
-      <div className="flex items-center gap-1.5">
+    count: () => number,
+  ) => (
+    <Show when={!props.isReadOnly}>
+      <div class="flex items-center gap-1.5">
         <SortSelectMenu
           label={
             group === 'pinned' ? 'ピン留め付箋の並び順' : '通常付箋の並び順'
           }
-          value={sortBy}
+          value={sortBy()}
           onChange={onSortChange}
         />
 
         <button
           type="button"
-          disabled={count <= 1}
-          onClick={() => onOpenSortModal(group)}
+          disabled={count() <= 1}
+          onClick={() => props.onOpenSortModal(group)}
           title="並び順を編集"
           aria-label="並び順を編集"
-          className="inline-flex items-center justify-center rounded-lg border border-th-border bg-th-surface p-1.5 text-th-text-muted transition-colors hover:bg-th-surface-hover hover:text-th-text disabled:cursor-not-allowed disabled:opacity-45"
+          class="inline-flex items-center justify-center rounded-lg border border-th-border bg-th-surface p-1.5 text-th-text-muted transition-colors hover:bg-th-surface-hover hover:text-th-text disabled:cursor-not-allowed disabled:opacity-45"
         >
-          <ArrowUpDown className="h-3.5 w-3.5" aria-hidden="true" />
+          <ArrowUpDown class="h-3.5 w-3.5" aria-hidden="true" />
         </button>
       </div>
-    )
-  }
+    </Show>
+  )
 
-  const hasPinned = pinnedChains.length > 0
+  const hasPinned = () => props.pinnedChains.length > 0
+  const isEmpty = () =>
+    props.pinnedChains.length === 0 && props.normalChains.length === 0
 
   return (
-    <div
-      ref={containerRef}
-      className="space-y-6 px-3 pt-3 pb-24 md:px-4 md:pt-5 md:pb-24"
+    <Show
+      when={!isEmpty()}
+      fallback={
+        <div ref={containerEl} class="px-6 py-16 text-center">
+          <p class="text-sm text-th-text-muted">
+            条件に一致する付箋がありません。
+          </p>
+        </div>
+      }
     >
-      {/* ピン留めグループ（1件以上ある場合のみ上側に表示） */}
-      {hasPinned && (
-        <section aria-label="ピン留めされた付箋">
-          <div
-            className={`mb-3 flex flex-wrap items-center justify-between gap-2 ${
-              layoutMode === 'single' ? 'mx-auto max-w-3xl' : ''
-            }`}
-          >
-            <button
-              type="button"
-              onClick={() => setIsPinnedCollapsed((v) => !v)}
-              aria-expanded={!isPinnedCollapsed}
-              className="inline-flex items-center gap-1.5 rounded-lg px-1.5 py-1 text-xs font-semibold tracking-wider text-th-warning-text uppercase transition-colors hover:bg-black/5 dark:hover:bg-th-surface/5"
+      <div
+        ref={containerEl}
+        class="space-y-6 px-3 pt-3 pb-24 md:px-4 md:pt-5 md:pb-24"
+      >
+        <Show when={hasPinned()}>
+          <section aria-label="ピン留めされた付箋">
+            <div
+              class={`mb-3 flex flex-wrap items-center justify-between gap-2 ${
+                props.layoutMode === 'single' ? 'mx-auto max-w-3xl' : ''
+              }`}
             >
-              {isPinnedCollapsed ? (
-                <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
-              ) : (
-                <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
-              )}
-              <Pin
-                className="h-3.5 w-3.5 fill-th-warning text-th-warning"
-                aria-hidden="true"
-              />
-              <span>ピン留め（{pinnedChains.length}）</span>
-            </button>
-
-            {renderGroupControls(
-              'pinned',
-              pinnedSortBy,
-              onPinnedSortByChange,
-              pinnedChains.length,
-            )}
-          </div>
-
-          {!isPinnedCollapsed && renderChainGrid(pinnedColumns)}
-        </section>
-      )}
-
-      {/* 通常グループ */}
-      {normalChains.length > 0 && (
-        <section
-          aria-label="通常の付箋"
-          className={
-            hasPinned ? 'border-t border-th-border/80 pt-5' : ''
-          }
-        >
-          <div
-            className={`mb-3 flex flex-wrap items-center justify-between gap-2 ${
-              layoutMode === 'single' ? 'mx-auto max-w-3xl' : ''
-            }`}
-          >
-            {hasPinned ? (
               <button
                 type="button"
-                onClick={() => setIsNormalCollapsed((v) => !v)}
-                aria-expanded={!isNormalCollapsed}
-                className="inline-flex items-center gap-1.5 rounded-lg px-1.5 py-1 text-xs font-semibold tracking-wider text-th-text-muted uppercase transition-colors hover:bg-black/5 dark:hover:bg-th-surface/5"
+                onClick={() => setIsPinnedCollapsed((v) => !v)}
+                aria-expanded={!isPinnedCollapsed()}
+                class="inline-flex items-center gap-1.5 rounded-lg px-1.5 py-1 text-xs font-semibold tracking-wider text-th-warning-text uppercase transition-colors hover:bg-black/5 dark:hover:bg-th-surface/5"
               >
-                {isNormalCollapsed ? (
-                  <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                {isPinnedCollapsed() ? (
+                  <ChevronRight class="h-3.5 w-3.5" aria-hidden="true" />
                 ) : (
-                  <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+                  <ChevronDown class="h-3.5 w-3.5" aria-hidden="true" />
                 )}
-                <span>その他（{normalChains.length}）</span>
+                <Pin
+                  class="h-3.5 w-3.5 fill-th-warning text-th-warning"
+                  aria-hidden="true"
+                />
+                <span>ピン留め（{props.pinnedChains.length}）</span>
               </button>
-            ) : (
-              <span className="px-1 text-xs font-medium text-th-text-muted">
-                {normalChains.length}件の付箋
-              </span>
-            )}
 
-            {renderGroupControls(
-              'normal',
-              normalSortBy,
-              onNormalSortByChange,
-              normalChains.length,
-            )}
-          </div>
+              {renderGroupControls(
+                'pinned',
+                () => props.pinnedSortBy,
+                props.onPinnedSortByChange,
+                () => props.pinnedChains.length,
+              )}
+            </div>
 
-          {(!hasPinned || !isNormalCollapsed) && (
-            <>
-              {renderChainGrid(normalColumns)}
-              {hasMoreNormal && (
+            <Show when={!isPinnedCollapsed()}>
+              {renderChainGrid(pinnedColumns, () => props.pinnedChains)}
+            </Show>
+          </section>
+        </Show>
+
+        <Show when={props.normalChains.length > 0}>
+          <section
+            aria-label="通常の付箋"
+            class={hasPinned() ? 'border-t border-th-border/80 pt-5' : ''}
+          >
+            <div
+              class={`mb-3 flex flex-wrap items-center justify-between gap-2 ${
+                props.layoutMode === 'single' ? 'mx-auto max-w-3xl' : ''
+              }`}
+            >
+              <Show
+                when={hasPinned()}
+                fallback={
+                  <span class="px-1 text-xs font-medium text-th-text-muted">
+                    {props.normalChains.length}件の付箋
+                  </span>
+                }
+              >
+                <button
+                  type="button"
+                  onClick={() => setIsNormalCollapsed((v) => !v)}
+                  aria-expanded={!isNormalCollapsed()}
+                  class="inline-flex items-center gap-1.5 rounded-lg px-1.5 py-1 text-xs font-semibold tracking-wider text-th-text-muted uppercase transition-colors hover:bg-black/5 dark:hover:bg-th-surface/5"
+                >
+                  {isNormalCollapsed() ? (
+                    <ChevronRight class="h-3.5 w-3.5" aria-hidden="true" />
+                  ) : (
+                    <ChevronDown class="h-3.5 w-3.5" aria-hidden="true" />
+                  )}
+                  <span>その他（{props.normalChains.length}）</span>
+                </button>
+              </Show>
+
+              {renderGroupControls(
+                'normal',
+                () => props.normalSortBy,
+                props.onNormalSortByChange,
+                () => props.normalChains.length,
+              )}
+            </div>
+
+            <Show when={!hasPinned() || !isNormalCollapsed()}>
+              {renderChainGrid(normalColumns, visibleNormalChains)}
+              <Show when={hasMoreNormal()}>
                 <div
-                  ref={loadMoreSentinelRef}
-                  className="mt-4 flex justify-center py-2"
+                  ref={loadMoreSentinelEl}
+                  class="mt-4 flex justify-center py-2"
                 >
                   <button
                     type="button"
                     onClick={() => {
-                      isAppendingRef.current = true
+                      isAppending = true
                       setVisibleNormalCount((prev) =>
                         getNextVisibleCount(
                           prev,
-                          normalChains.length,
-                          columnCount,
+                          props.normalChains.length,
+                          columnCount(),
                         ),
                       )
                     }}
-                    className="rounded-lg border border-th-border bg-th-surface px-3 py-1.5 text-xs font-medium text-th-text-muted transition-colors hover:bg-th-surface-hover hover:text-th-text"
+                    class="rounded-lg border border-th-border bg-th-surface px-3 py-1.5 text-xs font-medium text-th-text-muted transition-colors hover:bg-th-surface-hover hover:text-th-text"
                   >
-                    さらに表示（残り {remainingNormalCount} 件）
+                    さらに表示（残り {remainingNormalCount()} 件）
                   </button>
                 </div>
-              )}
-            </>
-          )}
-        </section>
-      )}
-    </div>
+              </Show>
+            </Show>
+          </section>
+        </Show>
+      </div>
+    </Show>
   )
-})
+}
