@@ -90,7 +90,11 @@ const SHORTCUT_GROUPS: ShortcutGroup[] = [
     title: '同期・確定・ヘルプ',
     items: [
       { keys: 'p', description: '未同期の変更を保存' },
-      { keys: 'Cmd / Ctrl + Enter', description: '確定', note: '（作成・保存）' },
+      {
+        keys: 'Cmd / Ctrl + Enter',
+        description: '確定',
+        note: '（作成・保存）',
+      },
       {
         keys: 'Escape',
         description: 'キャンセル',

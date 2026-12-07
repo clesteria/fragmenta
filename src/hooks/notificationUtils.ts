@@ -68,10 +68,7 @@ export function upsertNotification(
   }
 
   const existing = current[existingIndex]
-  if (
-    existing.message === next.message &&
-    existing.variant === next.variant
-  ) {
+  if (existing.message === next.message && existing.variant === next.variant) {
     return {
       notifications: current,
       changed: false,

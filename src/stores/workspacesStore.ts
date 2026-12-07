@@ -1,9 +1,4 @@
-import {
-  createEffect,
-  createMemo,
-  createSignal,
-  type Accessor,
-} from 'solid-js'
+import { createEffect, createMemo, createSignal, type Accessor } from 'solid-js'
 import {
   RemoteConflictError,
   createRemoteStorageProvider,
@@ -21,7 +16,10 @@ import {
   serializeWorkspaceData,
   validateWorkspaceId,
 } from '../domain'
-import { removeSortPrefs, resolveSortScopeKey } from '../hooks/useViewPreferences'
+import {
+  removeSortPrefs,
+  resolveSortScopeKey,
+} from '../hooks/useViewPreferences'
 import {
   SAMPLE_WORKSPACES,
   getLocalWorkspaceStorageKeys,

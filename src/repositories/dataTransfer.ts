@@ -213,11 +213,9 @@ export async function pushImportedDataToRemote({
     throw new Error('外部データストアへの反映には認証が必要です')
   }
   const provider = createRemoteStorageProvider(byosConfig)
-  const { pushWorkspaceBundlesToRemote } = await import(
-    '../byos/remoteMigration'
-  )
-  const bundles =
-    data.kind === 'workspace' ? [data.workspace] : data.workspaces
+  const { pushWorkspaceBundlesToRemote } =
+    await import('../byos/remoteMigration')
+  const bundles = data.kind === 'workspace' ? [data.workspace] : data.workspaces
   const { activeWorkspaceId: nextActiveId } =
     await pushWorkspaceBundlesToRemote({
       provider,

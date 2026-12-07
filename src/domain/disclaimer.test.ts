@@ -24,7 +24,10 @@ describe('disclaimer constants', () => {
   it('保存先別の注意書きが空でなく定義されている', () => {
     expect(STORAGE_LOCAL_NOTICES.length).toBeGreaterThan(0)
     expect(STORAGE_REMOTE_NOTICES.length).toBeGreaterThan(0)
-    for (const notice of [...STORAGE_LOCAL_NOTICES, ...STORAGE_REMOTE_NOTICES]) {
+    for (const notice of [
+      ...STORAGE_LOCAL_NOTICES,
+      ...STORAGE_REMOTE_NOTICES,
+    ]) {
       expect(notice.trim().length).toBeGreaterThan(0)
     }
   })

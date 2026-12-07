@@ -36,10 +36,7 @@ export {
   type GlobalShortcutHandlers,
   type UseGlobalShortcutsOptions,
 } from './useGlobalShortcuts'
-export {
-  useModalEscape,
-  type UseModalEscapeOptions,
-} from './useModalEscape'
+export { useModalEscape, type UseModalEscapeOptions } from './useModalEscape'
 export {
   useModalSubmitShortcut,
   type UseModalSubmitShortcutOptions,

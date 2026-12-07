@@ -125,13 +125,10 @@ export function estimateChainHeight(chain: NoteChain): number {
   )
   const textHeight = estimatedLines * ESTIMATED_LINE_HEIGHT_PX
   const imageHeight = head.image_id ? ESTIMATED_IMAGE_HEIGHT_PX : 0
-  const hasMetadata =
-    chain.length > 1 || head.is_pinned || head.tags.length > 0
+  const hasMetadata = chain.length > 1 || head.is_pinned || head.tags.length > 0
   const metadataHeight = hasMetadata ? ESTIMATED_METADATA_HEIGHT_PX : 0
 
-  return (
-    BASE_ESTIMATED_HEIGHT_PX + textHeight + imageHeight + metadataHeight
-  )
+  return BASE_ESTIMATED_HEIGHT_PX + textHeight + imageHeight + metadataHeight
 }
 
 /**

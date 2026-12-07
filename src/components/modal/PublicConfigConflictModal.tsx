@@ -53,7 +53,8 @@ export function PublicConfigConflictModal(
         </h3>
         <p class="mt-2 text-xs leading-relaxed text-th-text-muted">
           このブラウザには以前利用していた別の接続先またはローカル設定が残っています。既存のローカルデータを手元に退避する場合は
-          ZIP をエクスポートしてから、公開サイトの設定へ切り替えて表示してください。
+          ZIP
+          をエクスポートしてから、公開サイトの設定へ切り替えて表示してください。
         </p>
 
         <Show when={exportDone()}>

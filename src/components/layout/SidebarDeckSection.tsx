@@ -234,10 +234,7 @@ export function SidebarDeckSection(props: SidebarDeckSectionProps) {
                 closeMenu()
               }}
               icon={
-                <Filter
-                  class="h-3.5 w-3.5 text-th-accent"
-                  aria-hidden="true"
-                />
+                <Filter class="h-3.5 w-3.5 text-th-accent" aria-hidden="true" />
               }
             >
               <span>絞り込む</span>

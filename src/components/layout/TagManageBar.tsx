@@ -59,10 +59,7 @@ export function TagManageBar(props: TagManageBarProps) {
           onClick={() => props.onToggleSelectAll()}
           class="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-th-dock-text transition-[background-color,color,transform] duration-150 hover:bg-th-surface/10 hover:text-white enabled:active:scale-95 disabled:opacity-45 sm:px-2.5 sm:py-1.5 md:gap-1.5 md:px-3 md:text-13"
         >
-          <CheckSquare
-            class="h-3.5 w-3.5 md:h-4 md:w-4"
-            aria-hidden="true"
-          />
+          <CheckSquare class="h-3.5 w-3.5 md:h-4 md:w-4" aria-hidden="true" />
           <span>{allSelected() ? '全解除' : '全選択'}</span>
         </button>
 
@@ -74,10 +71,7 @@ export function TagManageBar(props: TagManageBarProps) {
         >
           {props.allSelectedPinned ? (
             <>
-              <PinOff
-                class="h-3.5 w-3.5 md:h-4 md:w-4"
-                aria-hidden="true"
-              />
+              <PinOff class="h-3.5 w-3.5 md:h-4 md:w-4" aria-hidden="true" />
               <span>ピン解除</span>
             </>
           ) : (

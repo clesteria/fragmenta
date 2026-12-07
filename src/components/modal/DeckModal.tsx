@@ -84,8 +84,7 @@ function normalizeConditionsSnapshot(c: DeckConditions): DeckConditions {
  * デッキの作成・名称変更・条件編集・他デッキ参照設定用モーダル。
  */
 export function DeckModal(props: DeckModalProps) {
-  const initialName =
-    props.mode === 'edit' && props.deck ? props.deck.name : ''
+  const initialName = props.mode === 'edit' && props.deck ? props.deck.name : ''
   const initialConditions =
     props.mode === 'edit' && props.deck
       ? normalizeConditionsSnapshot(props.deck.conditions)
@@ -567,8 +566,7 @@ export function DeckModal(props: DeckModalProps) {
                   >
                     {({ mode: m, label, Icon }) => {
                       const isInc = () => conditions().mediaFilter === m
-                      const isExc = () =>
-                        conditions().excludedMediaFilter === m
+                      const isExc = () => conditions().excludedMediaFilter === m
                       return (
                         <TriStateChip
                           mode={resolveTriStateMode(isInc(), isExc())}

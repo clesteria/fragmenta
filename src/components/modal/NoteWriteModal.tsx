@@ -564,8 +564,11 @@ export function NoteWriteModal(rawProps: NoteWriteModalProps) {
 
   useModalSubmitShortcut({
     enabled: () =>
-      canSubmit() && pendingDiscardAction() === null && conflictState() === null,
-    onSubmit: () => (isCreateMode() ? handleCreateSubmit() : handleSaveSubmit()),
+      canSubmit() &&
+      pendingDiscardAction() === null &&
+      conflictState() === null,
+    onSubmit: () =>
+      isCreateMode() ? handleCreateSubmit() : handleSaveSubmit(),
   })
 
   const handleDelete = () => {

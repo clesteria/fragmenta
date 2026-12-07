@@ -1,11 +1,7 @@
 import { splitProps, type JSX } from 'solid-js'
 
 export type ActionButtonVariant =
-  | 'primary'
-  | 'secondary'
-  | 'danger'
-  | 'danger-soft'
-  | 'warning'
+  'primary' | 'secondary' | 'danger' | 'danger-soft' | 'warning'
 export type ActionButtonSize = 'xs' | 'sm'
 
 const VARIANT_CLASSES: Record<ActionButtonVariant, string> = {
@@ -24,8 +20,7 @@ const SIZE_CLASSES: Record<ActionButtonSize, string> = {
   sm: 'rounded-lg px-3 py-1.5 text-xs',
 }
 
-interface ActionButtonProps
-  extends JSX.ButtonHTMLAttributes<HTMLButtonElement> {
+interface ActionButtonProps extends JSX.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ActionButtonVariant
   size?: ActionButtonSize
   className?: string

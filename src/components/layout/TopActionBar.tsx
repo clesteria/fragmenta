@@ -112,8 +112,7 @@ export function TopActionBar(props: TopActionBarProps) {
   const isImporting = () => props.isImporting ?? false
   const notifications = () => props.notifications ?? []
 
-  const isSearchExpanded = () =>
-    isSearchOpen() || props.searchQuery.length > 0
+  const isSearchExpanded = () => isSearchOpen() || props.searchQuery.length > 0
   const hasDisplayGroup = () =>
     Boolean(props.onToggleBundleChains) ||
     Boolean(props.onChangeLayoutMode) ||
@@ -599,9 +598,9 @@ export function TopActionBar(props: TopActionBarProps) {
                             disabled={isExporting()}
                             onClick={() => {
                               setIsExporting(true)
-                              void props.onExportRepositoryZip?.().finally(() =>
-                                setIsExporting(false),
-                              )
+                              void props
+                                .onExportRepositoryZip?.()
+                                .finally(() => setIsExporting(false))
                             }}
                             title="完全バックアップ ZIP をエクスポート"
                             class="inline-flex items-center gap-1 rounded-md border border-th-border bg-th-surface px-2 py-1 text-2xs font-medium text-th-text shadow-2xs transition-colors hover:border-th-border-strong hover:bg-th-surface-hover active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45"
@@ -619,9 +618,9 @@ export function TopActionBar(props: TopActionBarProps) {
                             disabled={totalNotesCount() === 0 || isExporting()}
                             onClick={() => {
                               setIsExporting(true)
-                              void props.onExportWorkspaceJson?.().finally(() =>
-                                setIsExporting(false),
-                              )
+                              void props
+                                .onExportWorkspaceJson?.()
+                                .finally(() => setIsExporting(false))
                             }}
                             title="ワークスペース JSON をエクスポート"
                             class="inline-flex items-center gap-1 rounded-md border border-th-border bg-th-surface px-2 py-1 text-2xs font-medium text-th-text shadow-2xs transition-colors hover:border-th-border-strong hover:bg-th-surface-hover active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45"

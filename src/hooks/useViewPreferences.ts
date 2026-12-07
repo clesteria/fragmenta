@@ -56,7 +56,10 @@ export function loadSortPrefs(scopeKey: string): SortPrefs {
 
 export function saveSortPrefs(scopeKey: string, prefs: SortPrefs): void {
   try {
-    localStorage.setItem(getSortPrefsStorageKey(scopeKey), JSON.stringify(prefs))
+    localStorage.setItem(
+      getSortPrefsStorageKey(scopeKey),
+      JSON.stringify(prefs),
+    )
   } catch {
     // ストレージ書き込み不可時は状態のみ保持する
   }

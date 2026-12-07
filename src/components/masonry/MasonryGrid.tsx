@@ -7,7 +7,13 @@ import {
   onMount,
   Show,
 } from 'solid-js'
-import { ArrowUpDown, Check, ChevronDown, ChevronRight, Pin } from 'lucide-solid'
+import {
+  ArrowUpDown,
+  Check,
+  ChevronDown,
+  ChevronRight,
+  Pin,
+} from 'lucide-solid'
 import {
   prefersReducedMotion,
   useDismissableLayer,
@@ -218,7 +224,10 @@ export function MasonryGrid(props: MasonryGridProps) {
   )
 
   const appendNextNormalBatch = (): boolean => {
-    if (!hasMoreNormal() || (props.pinnedChains.length > 0 && isNormalCollapsed())) {
+    if (
+      !hasMoreNormal() ||
+      (props.pinnedChains.length > 0 && isNormalCollapsed())
+    ) {
       return false
     }
     isAppending = true
@@ -373,7 +382,10 @@ export function MasonryGrid(props: MasonryGridProps) {
         const id = elToId.get(target)
         if (!id || nextHeight <= 0) continue
         const prevHeight = next.get(id)
-        if (prevHeight === undefined || Math.abs(prevHeight - nextHeight) >= 1) {
+        if (
+          prevHeight === undefined ||
+          Math.abs(prevHeight - nextHeight) >= 1
+        ) {
           next.set(id, nextHeight)
           changed = true
         }
@@ -640,7 +652,9 @@ export function MasonryGrid(props: MasonryGridProps) {
                               loadImageBlob={props.loadImageBlob}
                               onImageClick={props.onImageClick}
                               isReadOnly={props.isReadOnly}
-                              isSelected={props.selectedNoteIds?.has(id) ?? false}
+                              isSelected={
+                                props.selectedNoteIds?.has(id) ?? false
+                              }
                               isFocused={props.focusedNoteId === id}
                               linkedNoteIds={props.linkedNoteIds}
                               showNoteDate={props.showNoteDate}

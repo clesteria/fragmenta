@@ -72,9 +72,7 @@ export type ModalState =
   | null
 
 export type DeckModalState =
-  | { mode: 'create' }
-  | { mode: 'edit'; deckId: string }
-  | null
+  { mode: 'create' } | { mode: 'edit'; deckId: string } | null
 
 export interface AppModalsProps {
   isReadOnly: boolean
@@ -100,12 +98,18 @@ export interface AppModalsProps {
   onOpenLightbox: (imageId: string) => void
   showNoteDate?: boolean
   noteDateFormat?: string
-  onCommitCreateNote: ComponentProps<typeof NoteWriteModalType>['onCommitCreate']
+  onCommitCreateNote: ComponentProps<
+    typeof NoteWriteModalType
+  >['onCommitCreate']
   onCommitCreateLinkedNote: ComponentProps<
     typeof NoteWriteModalType
   >['onCommitCreateLinked']
-  onCommitUpdateNote: ComponentProps<typeof NoteWriteModalType>['onCommitUpdate']
-  onCommitDeleteNote: ComponentProps<typeof NoteWriteModalType>['onCommitDelete']
+  onCommitUpdateNote: ComponentProps<
+    typeof NoteWriteModalType
+  >['onCommitUpdate']
+  onCommitDeleteNote: ComponentProps<
+    typeof NoteWriteModalType
+  >['onCommitDelete']
   onAcceptRemoteConflict: (
     remoteNotes: Note[],
     remoteTags: Tag[],
@@ -253,9 +257,7 @@ export function AppModals(props: AppModalsProps) {
         <DisclaimerModal onClose={props.onCloseDisclaimerModal} />
       </Show>
 
-      <Show
-        when={props.pendingImport !== null || props.importError !== null}
-      >
+      <Show when={props.pendingImport !== null || props.importError !== null}>
         <ImportConfirmModal
           pendingImport={props.pendingImport}
           importError={props.importError}

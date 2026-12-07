@@ -32,14 +32,15 @@ interface WorkspaceEditModalProps {
 
 type DateDisplayChoice = 'default' | 'show' | 'hide'
 
-const READONLY_SORT_OPTIONS: Array<{ value: NoteSortBy | ''; label: string }> = [
-  { value: '', label: '環境設定に従う（既定）' },
-  { value: 'custom', label: '任意' },
-  { value: 'updated_at_desc', label: '更新日時（新しい順）' },
-  { value: 'updated_at_asc', label: '更新日時（古い順）' },
-  { value: 'created_at_desc', label: '作成日時（新しい順）' },
-  { value: 'created_at_asc', label: '作成日時（古い順）' },
-]
+const READONLY_SORT_OPTIONS: Array<{ value: NoteSortBy | ''; label: string }> =
+  [
+    { value: '', label: '環境設定に従う（既定）' },
+    { value: 'custom', label: '任意' },
+    { value: 'updated_at_desc', label: '更新日時（新しい順）' },
+    { value: 'updated_at_asc', label: '更新日時（古い順）' },
+    { value: 'created_at_desc', label: '作成日時（新しい順）' },
+    { value: 'created_at_asc', label: '作成日時（古い順）' },
+  ]
 
 /**
  * ワークスペースの新規作成・編集用モーダル。
@@ -210,9 +211,7 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
               active={canSubmit()}
               onClick={() => void handleSubmit()}
               label={
-                props.mode === 'create'
-                  ? 'ワークスペースを作成'
-                  : '変更を保存'
+                props.mode === 'create' ? 'ワークスペースを作成' : '変更を保存'
               }
               icon={<Check class="h-4.5 w-4.5" aria-hidden="true" />}
             />
@@ -333,9 +332,7 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
                 class="w-full rounded-lg border border-th-border bg-th-surface px-3 py-1.5 font-mono text-base text-th-text placeholder:text-th-text-subtle focus:border-th-accent focus:outline-none disabled:opacity-50 md:text-xs"
               />
               <Show
-                when={
-                  dateMode() !== 'hide' && dateFormat().trim().length > 0
-                }
+                when={dateMode() !== 'hide' && dateFormat().trim().length > 0}
               >
                 <p class="mt-1 text-2xs text-th-text-subtle">
                   {validateNoteDateFormat(dateFormat()) === null

@@ -259,9 +259,7 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
         options.onAuthExpired?.()
       }
       if (!syncOptions?.silent || e instanceof RemoteAuthError) {
-        setError(
-          e instanceof Error ? e.message : 'リモート同期に失敗しました',
-        )
+        setError(e instanceof Error ? e.message : 'リモート同期に失敗しました')
       }
     } finally {
       setIsSyncing(false)

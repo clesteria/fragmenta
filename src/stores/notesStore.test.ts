@@ -14,9 +14,7 @@ import { createNotesStore } from './notesStore'
 function createMockRepository(initialNotes: Note[]): NoteRepository {
   let notes = structuredClone(initialNotes)
   let tags: Tag[] = Array.from(
-    new Map(
-      initialNotes.flatMap((n) => n.tags.map((t) => [t.id, t])),
-    ).values(),
+    new Map(initialNotes.flatMap((n) => n.tags.map((t) => [t.id, t]))).values(),
   )
   let tagConfigs: TagConfig[] = []
   let decks: Deck[] = []
@@ -55,7 +53,9 @@ function createMockRepository(initialNotes: Note[]): NoteRepository {
         n.id === id
           ? {
               ...n,
-              ...(input.content !== undefined ? { content: input.content } : {}),
+              ...(input.content !== undefined
+                ? { content: input.content }
+                : {}),
               ...(input.is_pinned !== undefined
                 ? { is_pinned: input.is_pinned }
                 : {}),

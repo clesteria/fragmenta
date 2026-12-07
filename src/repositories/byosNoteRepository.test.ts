@@ -1059,7 +1059,9 @@ describe('ByosNoteRepository (ローカル蓄積＋まとめ同期)', () => {
       )
     }
     expect(await imageStore.get('img-unsynced')).toBeNull()
-    expect(remote.binaryFiles.has('images/ws-img/img-unsynced.webp')).toBe(false)
+    expect(remote.binaryFiles.has('images/ws-img/img-unsynced.webp')).toBe(
+      false,
+    )
   })
 
   it('同期時に 401 認証エラー（RemoteAuthError）が発生しても未同期スナップショットと hasPendingChanges を保持する', async () => {
@@ -1084,8 +1086,8 @@ describe('ByosNoteRepository (ローカル蓄積＋まとめ同期)', () => {
     expect(repo.hasPendingChanges()).toBe(true)
     const snap = await store.load('auth-error-preserve-test')
     expect(snap?.hasPendingChanges).toBe(true)
-    expect(snap?.notes.some((n) => n.content === '消えてはいけない未同期メモ')).toBe(
-      true,
-    )
+    expect(
+      snap?.notes.some((n) => n.content === '消えてはいけない未同期メモ'),
+    ).toBe(true)
   })
 })

@@ -38,10 +38,7 @@ import { FloatingPresence } from '../ui/FloatingPresence'
 import { IconButton } from '../ui/IconButton'
 import { KeyHintBadge } from '../ui/KeyHintBadge'
 import { ModalOverlay } from '../ui/ModalOverlay'
-import {
-  SUB_FAB_CLASS,
-  SingleNoteActionFabs,
-} from '../ui/SingleNoteActionFabs'
+import { SUB_FAB_CLASS, SingleNoteActionFabs } from '../ui/SingleNoteActionFabs'
 import { NoteRelatedSection } from './NoteRelatedSection'
 import {
   buildFocusCursorEntries,
@@ -531,7 +528,9 @@ export function NoteChainFocusModal(rawProps: NoteChainFocusModalProps) {
                 </time>
               </Show>
               {summary() ||
-                (rowProps.target.image_id ? '（画像のみの付箋）' : '（本文なし）')}
+                (rowProps.target.image_id
+                  ? '（画像のみの付箋）'
+                  : '（本文なし）')}
             </p>
             <Show when={rowProps.target.image_id}>
               <ImageIcon

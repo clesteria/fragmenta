@@ -85,7 +85,9 @@ export function ImageLightboxModal(props: ImageLightboxModalProps) {
 
     const currentOffset = offset()
     const elapsedMs = Date.now() - start.time
-    if (!shouldDismissLightboxSwipe(currentOffset.x, currentOffset.y, elapsedMs)) {
+    if (
+      !shouldDismissLightboxSwipe(currentOffset.x, currentOffset.y, elapsedMs)
+    ) {
       setOffset({ x: 0, y: 0 })
       return
     }

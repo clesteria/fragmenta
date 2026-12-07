@@ -31,7 +31,9 @@ function collectLocalStorageImageIds(
       const wsId = (ws as { id?: unknown }).id
       if (typeof wsId !== 'string') continue
 
-      const rawNotes = storage.getItem(getLocalWorkspaceStorageKeys(wsId).notesKey)
+      const rawNotes = storage.getItem(
+        getLocalWorkspaceStorageKeys(wsId).notesKey,
+      )
       if (!rawNotes) continue
       const localNotes: unknown = JSON.parse(rawNotes)
       if (!Array.isArray(localNotes)) continue

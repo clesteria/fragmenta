@@ -235,8 +235,7 @@ export function WorkspaceModal(props: WorkspaceModalProps) {
                               <button
                                 type="button"
                                 disabled={
-                                  isSubmitting() ||
-                                  props.workspaces.length <= 1
+                                  isSubmitting() || props.workspaces.length <= 1
                                 }
                                 onClick={() => setConfirmDeleteId(ws.id)}
                                 title={

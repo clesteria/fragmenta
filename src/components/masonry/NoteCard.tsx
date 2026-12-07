@@ -223,7 +223,9 @@ export function NoteCard(props: NoteCardProps) {
                 return (
                   <Show
                     when={props.onImageClick}
-                    fallback={<div class={thumbnailClass()}>{thumbnailImg}</div>}
+                    fallback={
+                      <div class={thumbnailClass()}>{thumbnailImg}</div>
+                    }
                   >
                     <button
                       type="button"

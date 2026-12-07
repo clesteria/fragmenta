@@ -67,9 +67,8 @@ export function createDataTransferStore(
   }
 
   const handleExportRepositoryZip = async () => {
-    const { exportRepositoryZipBlob } = await import(
-      '../repositories/dataTransfer'
-    )
+    const { exportRepositoryZipBlob } =
+      await import('../repositories/dataTransfer')
     const blob = await exportRepositoryZipBlob({
       workspaces: options.workspaces(),
       activeWorkspaceId: options.activeWorkspaceId(),
@@ -182,9 +181,7 @@ export function createDataTransferStore(
       setPendingImport(null)
     } catch (err) {
       setImportError(
-        err instanceof Error
-          ? err.message
-          : 'データのインポートに失敗しました',
+        err instanceof Error ? err.message : 'データのインポートに失敗しました',
       )
       setPendingImport(null)
     } finally {

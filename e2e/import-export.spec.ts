@@ -201,7 +201,9 @@ test.describe('データエクスポート・インポート', () => {
     const zipImportDialog = page.getByRole('dialog', {
       name: 'データをインポートしますか？',
     })
-    await zipImportDialog.getByRole('button', { name: 'インポートを実行' }).click()
+    await zipImportDialog
+      .getByRole('button', { name: 'インポートを実行' })
+      .click()
     await expect(zipImportDialog).toBeHidden()
 
     await page.reload()

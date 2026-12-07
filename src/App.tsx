@@ -321,8 +321,7 @@ export function App() {
     onAuthExpired: invalidateAuthSession,
   })
 
-  const [deckModalState, setDeckModalState] =
-    createSignal<DeckModalState>(null)
+  const [deckModalState, setDeckModalState] = createSignal<DeckModalState>(null)
   let hasRunStartupImageGc = false
 
   createEffect(() => {
@@ -347,7 +346,9 @@ export function App() {
   const [sortModalGroup, setSortModalGroup] = createSignal<
     'pinned' | 'normal' | null
   >(null)
-  const [lightboxImageId, setLightboxImageId] = createSignal<string | null>(null)
+  const [lightboxImageId, setLightboxImageId] = createSignal<string | null>(
+    null,
+  )
   const [isWorkspaceModalOpen, setIsWorkspaceModalOpen] = createSignal(false)
   const [isConfirmingDiscard, setIsConfirmingDiscard] = createSignal(false)
   const [selectedNoteIds, setSelectedNoteIds] = createSignal<string[]>([])
@@ -554,7 +555,10 @@ export function App() {
       workspaces().every((ws) => ws.id !== permalink.workspaceId)
     ) {
       clearUrlQuery()
-      showToast('指定された共有リンクのワークスペースが見つかりません', 'warning')
+      showToast(
+        '指定された共有リンクのワークスペースが見つかりません',
+        'warning',
+      )
       setPendingPermalink(null)
       return
     }
@@ -713,7 +717,11 @@ export function App() {
     switch (action.type) {
       case 'move': {
         const items = masonryGridHandle?.getSpatialItems() ?? []
-        const nextId = findNextSpatialItem(items, focus.itemId, action.direction)
+        const nextId = findNextSpatialItem(
+          items,
+          focus.itemId,
+          action.direction,
+        )
         if (!nextId) {
           if (
             !focus.isVisible &&
@@ -869,9 +877,7 @@ export function App() {
     const selectedFacets = tagFacets().filter((f) =>
       selectedSet.has(f.tag.name),
     )
-    return (
-      selectedFacets.length > 0 && selectedFacets.every((f) => f.isPinned)
-    )
+    return selectedFacets.length > 0 && selectedFacets.every((f) => f.isPinned)
   })
 
   const selectedNotesTags = createMemo(() => {
@@ -1168,7 +1174,9 @@ export function App() {
               onOpenSortModal={(group) => setSortModalGroup(group)}
               isReadOnly={isReadOnly()}
               selectedNoteIds={selectedNoteIdSet()}
-              focusedNoteId={isGridCursorVisible() ? logicalFocus().itemId : null}
+              focusedNoteId={
+                isGridCursorVisible() ? logicalFocus().itemId : null
+              }
               linkedNoteIds={linkedNoteIds()}
               listResetKey={masonryListKey()}
               showNoteDate={displayPrefs().showNoteDate}
@@ -1411,7 +1419,9 @@ export function App() {
         activeFocusNote={activeFocusNote()}
         isModalOpen={isModalOpen()}
         activeNote={activeNote()}
-        modalAllNotes={isFocusModalOpen() || isModalOpen() ? notes() : EMPTY_NOTES}
+        modalAllNotes={
+          isFocusModalOpen() || isModalOpen() ? notes() : EMPTY_NOTES
+        }
         selectedTags={selectedTags()}
         tags={tags()}
         revision={revision()}

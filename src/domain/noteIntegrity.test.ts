@@ -75,11 +75,7 @@ describe('noteIntegrity domain', () => {
 
     // 両方不正 → fallbackNow を設定
     expect(
-      resolveRescuedNoteDates(
-        'bad-1',
-        'bad-2',
-        '2026-12-06T00:00:00.000Z',
-      ),
+      resolveRescuedNoteDates('bad-1', 'bad-2', '2026-12-06T00:00:00.000Z'),
     ).toEqual({
       created_at: '2026-12-06T00:00:00.000Z',
       updated_at: '2026-12-06T00:00:00.000Z',

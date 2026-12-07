@@ -7,9 +7,9 @@ import {
 
 describe('useGlobalShortcuts helpers', () => {
   it('isEditableTarget は入力要素と contentEditable を判定する', () => {
-    expect(isEditableTarget({ tagName: 'INPUT' } as unknown as EventTarget)).toBe(
-      true,
-    )
+    expect(
+      isEditableTarget({ tagName: 'INPUT' } as unknown as EventTarget),
+    ).toBe(true)
     expect(
       isEditableTarget({ tagName: 'TEXTAREA' } as unknown as EventTarget),
     ).toBe(true)
@@ -39,16 +39,37 @@ describe('useGlobalShortcuts helpers', () => {
     }
 
     expect(shouldHandleGlobalShortcut(baseEvent, false)).toBe(true)
-    expect(shouldHandleGlobalShortcut({ ...baseEvent, isComposing: true }, false)).toBe(false)
-    expect(shouldHandleGlobalShortcut({ ...baseEvent, ctrlKey: true }, false)).toBe(false)
-    expect(shouldHandleGlobalShortcut({ ...baseEvent, metaKey: true }, false)).toBe(false)
-    expect(shouldHandleGlobalShortcut({ ...baseEvent, key: 'a', ctrlKey: true }, false)).toBe(true)
-    expect(shouldHandleGlobalShortcut({ ...baseEvent, key: 'A', metaKey: true }, false)).toBe(true)
-    expect(shouldHandleGlobalShortcut({ ...baseEvent, altKey: true }, false)).toBe(false)
+    expect(
+      shouldHandleGlobalShortcut({ ...baseEvent, isComposing: true }, false),
+    ).toBe(false)
+    expect(
+      shouldHandleGlobalShortcut({ ...baseEvent, ctrlKey: true }, false),
+    ).toBe(false)
+    expect(
+      shouldHandleGlobalShortcut({ ...baseEvent, metaKey: true }, false),
+    ).toBe(false)
+    expect(
+      shouldHandleGlobalShortcut(
+        { ...baseEvent, key: 'a', ctrlKey: true },
+        false,
+      ),
+    ).toBe(true)
+    expect(
+      shouldHandleGlobalShortcut(
+        { ...baseEvent, key: 'A', metaKey: true },
+        false,
+      ),
+    ).toBe(true)
+    expect(
+      shouldHandleGlobalShortcut({ ...baseEvent, altKey: true }, false),
+    ).toBe(false)
     expect(shouldHandleGlobalShortcut(baseEvent, true)).toBe(false)
     expect(
       shouldHandleGlobalShortcut(
-        { ...baseEvent, target: { tagName: 'INPUT' } as unknown as EventTarget },
+        {
+          ...baseEvent,
+          target: { tagName: 'INPUT' } as unknown as EventTarget,
+        },
         false,
       ),
     ).toBe(false)
@@ -164,9 +185,9 @@ describe('useGlobalShortcuts helpers', () => {
     expect(
       dispatchGlobalShortcut('p', readOnly, true, { canSyncPending: true }),
     ).toBe(false)
-    expect(
-      dispatchGlobalShortcut('u', readOnly, true, { canUndo: true }),
-    ).toBe(false)
+    expect(dispatchGlobalShortcut('u', readOnly, true, { canUndo: true })).toBe(
+      false,
+    )
     expect(dispatchGlobalShortcut('c', readOnly, true)).toBe(true)
     expect(dispatchGlobalShortcut('l', readOnly, true)).toBe(true)
     expect(dispatchGlobalShortcut('t', readOnly, true)).toBe(true)
@@ -179,14 +200,24 @@ describe('useGlobalShortcuts helpers', () => {
 
     const shareHandler = vi.fn()
     expect(
-      dispatchGlobalShortcut('s', { ...readOnly, onShareSelectedNote: shareHandler }, true, {
-        canShareSelected: true,
-      }),
+      dispatchGlobalShortcut(
+        's',
+        { ...readOnly, onShareSelectedNote: shareHandler },
+        true,
+        {
+          canShareSelected: true,
+        },
+      ),
     ).toBe(true)
     expect(
-      dispatchGlobalShortcut('s', { ...readOnly, onShareSelectedNote: shareHandler }, true, {
-        canShareSelected: false,
-      }),
+      dispatchGlobalShortcut(
+        's',
+        { ...readOnly, onShareSelectedNote: shareHandler },
+        true,
+        {
+          canShareSelected: false,
+        },
+      ),
     ).toBe(false)
     expect(shareHandler).toHaveBeenCalledTimes(1)
 

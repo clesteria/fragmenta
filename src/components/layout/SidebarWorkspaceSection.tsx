@@ -114,10 +114,7 @@ export function SidebarWorkspaceSection(props: SidebarWorkspaceSectionProps) {
                       />
                     </Show>
                     <Show when={isSelected()}>
-                      <Check
-                        class="h-3.5 w-3.5 shrink-0"
-                        aria-hidden="true"
-                      />
+                      <Check class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                     </Show>
                   </button>
                 )

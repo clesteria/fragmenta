@@ -81,15 +81,13 @@ export function createByosSyncStore(options: CreateByosSyncStoreOptions) {
       return
     }
     let cancelled = false
-    void collectPendingWorkspaceIds(
-      wsList,
-      config,
-      options.snapshotStore,
-    ).then((ids) => {
-      if (!cancelled) {
-        setStoredPendingWorkspaceIds(ids)
-      }
-    })
+    void collectPendingWorkspaceIds(wsList, config, options.snapshotStore).then(
+      (ids) => {
+        if (!cancelled) {
+          setStoredPendingWorkspaceIds(ids)
+        }
+      },
+    )
     onCleanup(() => {
       cancelled = true
     })
@@ -160,7 +158,9 @@ export function createByosSyncStore(options: CreateByosSyncStoreOptions) {
       e.returnValue = ''
     }
     window.addEventListener('beforeunload', handleBeforeUnload)
-    onCleanup(() => window.removeEventListener('beforeunload', handleBeforeUnload))
+    onCleanup(() =>
+      window.removeEventListener('beforeunload', handleBeforeUnload),
+    )
   })
 
   const runPushWithConflictHandling = async (pushOptions?: {

@@ -14,9 +14,7 @@ interface MockElement extends ScrollableElementLike {
   overflowX: string
 }
 
-function makeMockElement(
-  overrides: Partial<MockElement> = {},
-): MockElement {
+function makeMockElement(overrides: Partial<MockElement> = {}): MockElement {
   return {
     scrollTop: 0,
     scrollLeft: 0,
@@ -95,9 +93,9 @@ describe('canElementScrollInDirection', () => {
     expect(canElementScrollInDirection(atBottom, 0, 10, getMockOverflow)).toBe(
       false,
     )
-    expect(
-      canElementScrollInDirection(atBottom, 0, -10, getMockOverflow),
-    ).toBe(true)
+    expect(canElementScrollInDirection(atBottom, 0, -10, getMockOverflow)).toBe(
+      true,
+    )
   })
 })
 

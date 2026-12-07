@@ -1,12 +1,6 @@
 export type ThemePreference = 'system' | 'light' | 'dark'
 export type ResolvedTheme = 'light' | 'dark'
-export type AccentColor =
-  | 'red'
-  | 'amber'
-  | 'green'
-  | 'blue'
-  | 'purple'
-  | 'gray'
+export type AccentColor = 'red' | 'amber' | 'green' | 'blue' | 'purple' | 'gray'
 
 export interface AccentColorOption {
   id: AccentColor

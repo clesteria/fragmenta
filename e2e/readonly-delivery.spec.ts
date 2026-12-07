@@ -120,9 +120,7 @@ test.describe('公開配信・リードオンリー状態の操作境界', () =>
 
     await page.goto('/')
 
-    await expect(
-      noteCardByText(page, '公開リードオンリー付箋 A'),
-    ).toBeVisible()
+    await expect(noteCardByText(page, '公開リードオンリー付箋 A')).toBeVisible()
     await expect(noteCardByText(page, '検索フィルタ確認用付箋 B')).toBeVisible()
 
     // 編集用の新規追加ボタンは非表示
@@ -171,9 +169,7 @@ test.describe('公開配信・リードオンリー状態の操作境界', () =>
     await noteCardByText(page, '公開リードオンリー付箋 A').click()
     const focusDialog = page.getByRole('dialog')
     await expect(focusDialog).toBeVisible()
-    await expect(
-      focusDialog.getByRole('button', { name: '編集' }),
-    ).toBeHidden()
+    await expect(focusDialog.getByRole('button', { name: '編集' })).toBeHidden()
     await page.keyboard.press('Escape')
     await expect(focusDialog).toBeHidden()
 

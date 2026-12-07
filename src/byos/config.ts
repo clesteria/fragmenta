@@ -306,10 +306,7 @@ export function hasPublicDeliveryConfig(config: ByosConfig): boolean {
 /**
  * 2 つの BYOS 設定が同一の保存先ターゲット（認証情報を除く）を指しているかを判定する。
  */
-export function isSameByosRemoteTarget(
-  a: ByosConfig,
-  b: ByosConfig,
-): boolean {
+export function isSameByosRemoteTarget(a: ByosConfig, b: ByosConfig): boolean {
   if (a.mode !== b.mode || a.provider !== b.provider) return false
   if (a.mode === 'local') return true
   if (a.provider === 'gitlab') {

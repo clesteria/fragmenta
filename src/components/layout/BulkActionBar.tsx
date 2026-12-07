@@ -16,10 +16,7 @@ import type { Note, NoteColor, Tag } from '../../types'
 import { ConfirmDialog } from '../modal/ConfirmDialog'
 import { NOTE_COLORS } from '../noteColors'
 import { KeyHintBadge } from '../ui/KeyHintBadge'
-import {
-  SUB_FAB_CLASS,
-  SingleNoteActionFabs,
-} from '../ui/SingleNoteActionFabs'
+import { SUB_FAB_CLASS, SingleNoteActionFabs } from '../ui/SingleNoteActionFabs'
 import { TagIcon } from '../ui/TagIcon'
 
 type ActivePopover = 'addTag' | 'removeTag' | 'color' | null
@@ -131,7 +128,14 @@ export function BulkActionBar(props: BulkActionBarProps) {
   const singleActions = createMemo(() => {
     const handlers: Array<() => void> = []
     const single = props.singleSelectedNote
-    if (!single) return { handlers, linkHint: undefined, copyHint: undefined, pinHint: '1', deleteHint: '2' }
+    if (!single)
+      return {
+        handlers,
+        linkHint: undefined,
+        copyHint: undefined,
+        pinHint: '1',
+        deleteHint: '2',
+      }
     let linkHint: string | undefined
     if (props.onCreateLinkedNote) {
       handlers.push(() => {

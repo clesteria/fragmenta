@@ -68,7 +68,10 @@ describe('oauthPkce URL scheme validation', () => {
 
   it('PKCE コールバックで state 不一致・トークン交換失敗時はエラーとなり既存のローカル設定・トークンを上書きしない', async () => {
     const localMap = new Map<string, string>([
-      ['fragmenta_byos_oauth_token_v1', JSON.stringify({ access_token: 'keep-old' })],
+      [
+        'fragmenta_byos_oauth_token_v1',
+        JSON.stringify({ access_token: 'keep-old' }),
+      ],
       ['fragmenta_workspaces_v1', JSON.stringify([{ id: 'ws-keep' }])],
     ])
     vi.stubGlobal('localStorage', {
@@ -109,7 +112,9 @@ describe('oauthPkce URL scheme validation', () => {
       clientId: 'client-123',
     }
 
-    await expect(handlePkceCallback(config)).rejects.toThrow(/state が一致しません/)
+    await expect(handlePkceCallback(config)).rejects.toThrow(
+      /state が一致しません/,
+    )
     expect(localMap.get('fragmenta_byos_oauth_token_v1')).toBe(
       JSON.stringify({ access_token: 'keep-old' }),
     )

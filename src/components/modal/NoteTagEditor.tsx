@@ -31,11 +31,7 @@ export function NoteTagEditor(props: NoteTagEditorProps) {
               value={props.tagInput}
               onInput={(e) => props.onTagInputChange(e.currentTarget.value)}
               onKeyDown={(e) => {
-                if (
-                  e.key === 'Enter' &&
-                  !e.isComposing &&
-                  e.keyCode !== 229
-                ) {
+                if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) {
                   e.preventDefault()
                   props.onAddTag(props.tagInput)
                 }

@@ -27,8 +27,8 @@ export function ImportConfirmModal(props: ImportConfirmModalProps) {
   const isThreeChoiceOpen = () =>
     Boolean(
       props.pendingImport &&
-        props.config.mode === 'remote' &&
-        props.isAuthenticated,
+      props.config.mode === 'remote' &&
+      props.isAuthenticated,
     )
 
   useModalEscape({

@@ -30,9 +30,8 @@ export function createViewPreferencesStore(sortScopeKey: Accessor<string>) {
   const [bundleChains, setBundleChains] = createSignal<boolean>(
     loadBundleChainsPref(),
   )
-  const [layoutMode, setLayoutMode] = createSignal<LayoutMode>(
-    loadLayoutModePref(),
-  )
+  const [layoutMode, setLayoutMode] =
+    createSignal<LayoutMode>(loadLayoutModePref())
 
   const updateSortPrefs = (patch: Partial<SortPrefs>) => {
     setSortPrefs((prev) => {

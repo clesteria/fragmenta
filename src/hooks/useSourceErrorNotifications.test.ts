@@ -59,7 +59,11 @@ describe('useSourceErrorNotifications helpers', () => {
     expect(pushPersistentNotification).toHaveBeenCalledTimes(2)
 
     // エラー解消時は通知クリアと抑止リセットが行われる
-    syncSourceNotification({ key: 'sync', message: null }, dismissedMessages, actions)
+    syncSourceNotification(
+      { key: 'sync', message: null },
+      dismissedMessages,
+      actions,
+    )
     expect(clearNotificationByKey).toHaveBeenCalledWith('sync')
     expect(dismissedMessages.sync).toBeNull()
 

@@ -134,7 +134,9 @@ export function shouldPreventBackdropWheel<T extends ScrollableElementLike>({
   return true
 }
 
-export interface ShouldPreventTouchMoveOptions<T extends ScrollableElementLike> {
+export interface ShouldPreventTouchMoveOptions<
+  T extends ScrollableElementLike,
+> {
   target: T | null
   container: T
   allowInnerScroll: boolean
@@ -144,7 +146,9 @@ export interface ShouldPreventTouchMoveOptions<T extends ScrollableElementLike> 
 /**
  * バックドロップ／オーバーレイ上の touchmove イベントを抑止（preventDefault）すべきか判定する。
  */
-export function shouldPreventBackdropTouchMove<T extends ScrollableElementLike>({
+export function shouldPreventBackdropTouchMove<
+  T extends ScrollableElementLike,
+>({
   target,
   container,
   allowInnerScroll,

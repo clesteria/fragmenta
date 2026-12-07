@@ -75,7 +75,9 @@ export function StorageSettingsModal(props: StorageSettingsModalProps) {
     setDraftConfig((prev) => ({ ...prev, ...patch }))
   }
 
-  const isDirty = createMemo(() => !isByosConfigEqual(draftConfig(), props.config))
+  const isDirty = createMemo(
+    () => !isByosConfigEqual(draftConfig(), props.config),
+  )
 
   const attemptClose = () => {
     if (!isDirty()) {
@@ -403,10 +405,7 @@ function S3NoticeModal(props: { onClose: () => void }) {
       >
         <div class="flex items-center justify-between border-b border-th-border px-5 py-3.5">
           <div class="flex items-center gap-2">
-            <AlertTriangle
-              class="h-4 w-4 text-th-warning"
-              aria-hidden="true"
-            />
+            <AlertTriangle class="h-4 w-4 text-th-warning" aria-hidden="true" />
             <h3 class="text-sm font-bold text-th-text">
               CORS・権限設定の注意点
             </h3>

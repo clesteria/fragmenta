@@ -135,7 +135,9 @@ export function SidebarTagList(props: SidebarTagListProps) {
               type="button"
               onClick={() => props.onToggleManageTags()}
               title={props.isManagingTags ? 'タグ整理を完了' : 'タグを整理'}
-              aria-label={props.isManagingTags ? 'タグ整理を完了' : 'タグを整理'}
+              aria-label={
+                props.isManagingTags ? 'タグ整理を完了' : 'タグを整理'
+              }
               class={`inline-flex items-center gap-1 rounded-md p-1 transition-colors ${
                 props.isManagingTags
                   ? 'bg-th-accent text-th-on-accent'
@@ -252,7 +254,9 @@ export function SidebarTagList(props: SidebarTagListProps) {
                               <div class="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
                                 <button
                                   type="button"
-                                  disabled={pinnedIndex() <= 0 || isMutatingTags()}
+                                  disabled={
+                                    pinnedIndex() <= 0 || isMutatingTags()
+                                  }
                                   onClick={() =>
                                     void props.onMovePinnedTag(
                                       facet().tag.name,
@@ -263,15 +267,13 @@ export function SidebarTagList(props: SidebarTagListProps) {
                                   aria-label={`${facet().tag.name} を上へ移動`}
                                   class="rounded p-1 text-th-text-muted hover:bg-black/8 hover:text-th-text disabled:opacity-30 dark:hover:bg-th-surface/10"
                                 >
-                                  <ArrowUp
-                                    class="h-3 w-3"
-                                    aria-hidden="true"
-                                  />
+                                  <ArrowUp class="h-3 w-3" aria-hidden="true" />
                                 </button>
                                 <button
                                   type="button"
                                   disabled={
-                                    pinnedIndex() >= pinnedFacets().length - 1 ||
+                                    pinnedIndex() >=
+                                      pinnedFacets().length - 1 ||
                                     isMutatingTags()
                                   }
                                   onClick={() =>
@@ -350,10 +352,7 @@ export function SidebarTagList(props: SidebarTagListProps) {
             <MenuItem
               onClick={handleMenuInclude}
               icon={
-                <Filter
-                  class="h-3.5 w-3.5 text-th-accent"
-                  aria-hidden="true"
-                />
+                <Filter class="h-3.5 w-3.5 text-th-accent" aria-hidden="true" />
               }
             >
               <span>絞り込む</span>
@@ -365,9 +364,7 @@ export function SidebarTagList(props: SidebarTagListProps) {
             >
               <span>除外する</span>
             </MenuItem>
-            <Show
-              when={menu().target.type === 'tag' && !props.isReadOnly}
-            >
+            <Show when={menu().target.type === 'tag' && !props.isReadOnly}>
               {(() => {
                 const target = menu().target as Extract<
                   TagMenuTarget,

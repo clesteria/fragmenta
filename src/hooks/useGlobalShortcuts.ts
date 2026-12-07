@@ -1,8 +1,5 @@
 import { createEffect, onCleanup, type Accessor } from 'solid-js'
-import {
-  type FocusDirection,
-  type LogicalFocusAction,
-} from './logicalFocus'
+import { type FocusDirection, type LogicalFocusAction } from './logicalFocus'
 import { defaultModalStack } from './modalStack'
 import { hasOpenDismissableLayer } from './useDismissableLayer'
 
@@ -65,7 +62,9 @@ export function isEditableTarget(target: EventTarget | null): boolean {
 /**
  * フォーカス先が Enter キーで自身のクリックを発火するインタラクティブ要素かを判定する。
  */
-export function isInteractiveElementTarget(target: EventTarget | null): boolean {
+export function isInteractiveElementTarget(
+  target: EventTarget | null,
+): boolean {
   if (!target || typeof target !== 'object') return false
   const el = target as { closest?: (selector: string) => unknown }
   if (typeof el.closest !== 'function') return false
@@ -228,7 +227,10 @@ export function dispatchGlobalShortcut(
   }
 }
 
-function readBool(val: Accessor<boolean> | boolean | undefined, fallback: boolean): boolean {
+function readBool(
+  val: Accessor<boolean> | boolean | undefined,
+  fallback: boolean,
+): boolean {
   if (val === undefined) return fallback
   return typeof val === 'function' ? val() : val
 }

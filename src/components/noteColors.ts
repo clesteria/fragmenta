@@ -9,8 +9,7 @@ export interface NoteColorOption {
   swatchClass: string
 }
 
-const BASE_CARD_CLASS =
-  'bg-th-surface border-th-border-strong border-l-[6px]'
+const BASE_CARD_CLASS = 'bg-th-surface border-th-border-strong border-l-[6px]'
 
 export const NOTE_COLORS: NoteColorOption[] = [
   {
@@ -30,15 +29,13 @@ export const NOTE_COLORS: NoteColorOption[] = [
     id: 'amber',
     label: 'アンバー',
     cardClass: `${BASE_CARD_CLASS} border-l-th-note-amber`,
-    swatchClass:
-      'bg-th-note-amber border-th-note-amber-border',
+    swatchClass: 'bg-th-note-amber border-th-note-amber-border',
   },
   {
     id: 'green',
     label: 'グリーン',
     cardClass: `${BASE_CARD_CLASS} border-l-th-note-green`,
-    swatchClass:
-      'bg-th-note-green border-th-note-green-border',
+    swatchClass: 'bg-th-note-green border-th-note-green-border',
   },
   {
     id: 'blue',
@@ -50,8 +47,7 @@ export const NOTE_COLORS: NoteColorOption[] = [
     id: 'purple',
     label: 'パープル',
     cardClass: `${BASE_CARD_CLASS} border-l-th-note-purple`,
-    swatchClass:
-      'bg-th-note-purple border-th-note-purple-border',
+    swatchClass: 'bg-th-note-purple border-th-note-purple-border',
   },
   {
     id: 'gray',

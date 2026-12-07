@@ -1,10 +1,5 @@
 import { createMemo, For, Show } from 'solid-js'
-import {
-  Ban,
-  Filter,
-  Image as ImageIcon,
-  ImageOff,
-} from 'lucide-solid'
+import { Ban, Filter, Image as ImageIcon, ImageOff } from 'lucide-solid'
 import type { MediaFilter } from '../../domain'
 import { useContextMenu } from '../../hooks'
 import type { NoteColor } from '../../types'
@@ -178,10 +173,7 @@ export function SidebarQuickFilters(props: SidebarQuickFiltersProps) {
             <MenuItem
               onClick={handleMenuInclude}
               icon={
-                <Filter
-                  class="h-3.5 w-3.5 text-th-accent"
-                  aria-hidden="true"
-                />
+                <Filter class="h-3.5 w-3.5 text-th-accent" aria-hidden="true" />
               }
             >
               <span>絞り込む</span>

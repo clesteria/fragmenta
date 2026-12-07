@@ -39,9 +39,7 @@ export function createSharedTokenResolver(options?: {
       }
       const execute = overrideResolveValidToken ?? options?.resolveValidToken
       if (!execute) {
-        return Promise.reject(
-          new Error('トークン解決処理が設定されていません'),
-        )
+        return Promise.reject(new Error('トークン解決処理が設定されていません'))
       }
       const currentEpoch = epoch
       const promise = execute()
