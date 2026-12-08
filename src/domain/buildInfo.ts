@@ -32,7 +32,8 @@ export function normalizeRepositoryUrl(rawUrl: string): string {
 }
 
 /**
- * リポジトリ URL とフルコミットハッシュから、GitLab のコミット詳細ページ URL を生成する。
+ * リポジトリ URL とフルコミットハッシュから、コミット詳細ページ URL を生成する。
+ * GitHub の場合は `/commit/<hash>`、GitLab 等それ以外は `/-/commit/<hash>` を返す。
  * いずれかが無効な場合は null を返す。
  */
 export function buildCommitUrl(
@@ -44,5 +45,14 @@ export function buildCommitUrl(
   if (!normalizedRepo || !hash || hash === 'unknown') {
     return null
   }
-  return `${normalizedRepo}/-/commit/${encodeURIComponent(hash)}`
+  const encodedHash = encodeURIComponent(hash)
+  try {
+    const { hostname } = new URL(normalizedRepo)
+    if (hostname === 'github.com' || hostname.endsWith('.github.com')) {
+      return `${normalizedRepo}/commit/${encodedHash}`
+    }
+  } catch {
+    // URL パース不可時は既定のパス形式へフォールバック
+  }
+  return `${normalizedRepo}/-/commit/${encodedHash}`
 }

@@ -23,11 +23,15 @@ describe('buildInfo', () => {
     expect(normalizeRepositoryUrl('javascript:alert(1)')).toBe('')
   })
 
-  it('有効なリポジトリ URL とハッシュから GitLab コミット URL を生成する', () => {
+  it('有効なリポジトリ URL とハッシュからコミット URL を生成する', () => {
     const hash = '0123456789abcdef0123456789abcdef01234567'
+    expect(buildCommitUrl('https://github.com/clesteria/fragmenta', hash)).toBe(
+      `https://github.com/clesteria/fragmenta/commit/${hash}`,
+    )
+
     expect(
-      buildCommitUrl('https://github.com/clesteria/fragmenta', hash),
-    ).toBe(`https://github.com/clesteria/fragmenta/-/commit/${hash}`)
+      buildCommitUrl('https://gitlab.com/example-user/fragmenta', hash),
+    ).toBe(`https://gitlab.com/example-user/fragmenta/-/commit/${hash}`)
 
     expect(
       buildCommitUrl('https://github.com/clesteria/fragmenta', 'unknown'),

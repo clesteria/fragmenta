@@ -16,12 +16,10 @@ interface AboutModalProps {
  * 「このアプリについて」モーダル。
  */
 export function AboutModal(props: AboutModalProps) {
-
   useModalEscape({ onEscape: () => props.onClose() })
 
   const repoUrl = __APP_REPO_URL__ || DEFAULT_REPO_URL
   const commitUrl = buildCommitUrl(__APP_REPO_URL__, __APP_COMMIT_HASH__)
-
 
   return (
     <ModalOverlay onClose={() => props.onClose()}>
