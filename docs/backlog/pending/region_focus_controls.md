@@ -9,11 +9,11 @@
 
 ## 現状と課題
 
-- [logicalFocus.ts](../../src/hooks/logicalFocus.ts) の `FocusRegion` 型には `'main' | 'sidebar' | 'topBar' | 'bulkBar'` が定義されているものの、実際の論理フォーカスと操作系が実装されているのは `'main'` のみである。
+- [logicalFocus.ts](../../../src/hooks/logicalFocus.ts) の `FocusRegion` 型には `'main' | 'sidebar' | 'topBar' | 'bulkBar'` が定義されているものの、実際の論理フォーカスと操作系が実装されているのは `'main'` のみである。
 - 各パーツは `main`（2D 空間座標＋`confirm` / `toggleSelect`）と操作モデルが大きく異なる：
-  - [Sidebar.tsx](../../src/components/layout/Sidebar.tsx): ワークスペースの単一選択、セクション折りたたみ、デッキ・クイックフィルタ・タグの 3 状態（含む／除外／解除）やタグ管理モードなど、1 項目に対して複数のアクションが存在する。
-  - [NoteChainFocusModal.tsx](../../src/components/modal/NoteChainFocusModal.tsx): 連結された付箋ノード間の移動やスクロール、メニュー操作など、モーダル内でのカーソル／フォーカス移動ルールが未整備である。
-  - [TopActionBar.tsx](../../src/components/layout/TopActionBar.tsx) / [BulkActionBar.tsx](../../src/components/layout/BulkActionBar.tsx): 動的に増減するボタン群をカーソル移動対象とするか、既存ショートカット・トリガー＋ボタン等の直接呼び出しに寄せるかの方針が未確定である。
+  - [Sidebar.tsx](../../../src/components/layout/Sidebar.tsx): ワークスペースの単一選択、セクション折りたたみ、デッキ・クイックフィルタ・タグの 3 状態（含む／除外／解除）やタグ管理モードなど、1 項目に対して複数のアクションが存在する。
+  - [NoteChainFocusModal.tsx](../../../src/components/modal/NoteChainFocusModal.tsx): 連結された付箋ノード間の移動やスクロール、メニュー操作など、モーダル内でのカーソル／フォーカス移動ルールが未整備である。
+  - [TopActionBar.tsx](../../../src/components/layout/TopActionBar.tsx) / [BulkActionBar.tsx](../../../src/components/layout/BulkActionBar.tsx): 動的に増減するボタン群をカーソル移動対象とするか、既存ショートカット・トリガー＋ボタン等の直接呼び出しに寄せるかの方針が未確定である。
 - 各領域の論理フォーカス枠を UI 上でどう表現し、ブラウザ標準の `:focus-visible` とどう共存させるかも整理する必要がある。
 
 ## 対応方針
