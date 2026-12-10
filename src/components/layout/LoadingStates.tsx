@@ -60,7 +60,7 @@ export function NotesLoadingSkeleton() {
 export function ModalLoadingFallback() {
   return (
     <div
-      class="fixed inset-0 z-50 flex touch-none items-center justify-center overscroll-contain bg-black/25 backdrop-blur-[1px]"
+      class="fixed inset-0 z-50 flex touch-none items-center justify-center overscroll-contain bg-black/50 backdrop-blur-[1px]"
       role="status"
       aria-label="読み込み中"
     >

@@ -115,7 +115,7 @@ export function SidebarDeckSection(props: SidebarDeckSectionProps) {
                       onClick={() => props.onCreateDeck?.()}
                       title="新しいデッキを作成"
                       aria-label="新しいデッキを作成"
-                      class="rounded p-1 text-th-text-muted transition-colors hover:bg-black/6 hover:text-th-text dark:hover:bg-th-surface/10"
+                      class="rounded p-1 text-th-text-muted transition-colors hover:bg-th-hover-tint hover:text-th-text"
                     >
                       <Plus class="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
@@ -202,7 +202,7 @@ export function SidebarDeckSection(props: SidebarDeckSectionProps) {
                         ? 'bg-th-accent-soft font-medium text-th-accent-text'
                         : isExcluded()
                           ? 'bg-th-danger-soft font-medium text-th-danger-text line-through'
-                          : 'text-th-text-muted hover:bg-black/6 hover:text-th-text dark:hover:bg-white/8'
+                          : 'text-th-text-muted hover:bg-th-hover-tint hover:text-th-text'
                     }`}
                   >
                     {isExcluded() ? (

@@ -290,7 +290,7 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
                       class={`flex h-8 w-8 items-center justify-center rounded-lg border transition-colors ${
                         selected()
                           ? 'border-th-accent bg-th-accent/12 text-th-accent'
-                          : 'border-th-border bg-th-surface text-th-text-muted hover:bg-black/5 hover:text-th-text'
+                          : 'border-th-border bg-th-surface text-th-text-muted hover:bg-th-surface-hover hover:text-th-text'
                       }`}
                     >
                       <WorkspaceIcon icon={item.id} class="h-4 w-4" />

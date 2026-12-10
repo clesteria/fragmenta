@@ -254,7 +254,7 @@ export function WorkspaceModal(props: WorkspaceModalProps) {
                                 }}
                                 title="名前・IDを編集"
                                 aria-label={`${ws.name} を編集`}
-                                class="rounded-lg p-1.5 text-th-text-muted hover:bg-black/5 hover:text-th-text disabled:opacity-50"
+                                class="rounded-lg p-1.5 text-th-text-muted hover:bg-th-hover-tint hover:text-th-text disabled:opacity-50"
                               >
                                 <Pencil
                                   class="h-3.5 w-3.5"

@@ -144,7 +144,7 @@ export function StatusToast(props: StatusToastProps) {
                     type="button"
                     onClick={() => props.onDismiss(entry.toast.id)}
                     aria-label="通知を閉じる"
-                    class="ml-1 shrink-0 rounded p-0.5 transition-colors hover:bg-black/10 dark:hover:bg-white/10"
+                    class="ml-1 shrink-0 rounded p-0.5 transition-colors hover:bg-th-hover-tint"
                   >
                     <X class="h-3.5 w-3.5" aria-hidden="true" />
                   </button>

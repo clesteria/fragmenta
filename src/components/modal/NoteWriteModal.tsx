@@ -688,7 +688,7 @@ export function NoteWriteModal(rawProps: NoteWriteModalProps) {
             />
 
             {/* メタデータ設定領域 */}
-            <div class="mt-5 space-y-4 border-t border-black/10 pt-4 dark:border-white/10">
+            <div class="mt-5 space-y-4 border-t border-th-tint-border pt-4">
               {/* 付箋カラー選択 */}
               <div class="flex items-center gap-2.5">
                 <span class="text-xs font-semibold text-th-text-muted">色</span>
@@ -737,7 +737,7 @@ export function NoteWriteModal(rawProps: NoteWriteModalProps) {
 
               {/* モーダル枠内: つながる付箋セクション（編集時のみ） */}
               <Show when={!isCreateMode()}>
-                <div class="border-t border-black/10 pt-4 dark:border-white/10">
+                <div class="border-t border-th-tint-border pt-4">
                   <NoteLinksSection
                     prevNotes={prevNotes()}
                     nextNotes={nextNotes()}
@@ -764,7 +764,7 @@ export function NoteWriteModal(rawProps: NoteWriteModalProps) {
                 }
               >
                 {(currentNote) => (
-                  <div class="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-black/10 pt-3 text-xs text-th-text-muted tabular-nums dark:border-white/10">
+                  <div class="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-th-tint-border pt-3 text-xs text-th-text-muted tabular-nums">
                     <Show when={createdAtLabel()}>
                       <span>
                         作成:{' '}

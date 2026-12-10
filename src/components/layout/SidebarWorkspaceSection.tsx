@@ -129,7 +129,7 @@ export function SidebarWorkspaceSection(props: SidebarWorkspaceSectionProps) {
                 props.onOpenWorkspaceModal()
                 props.onCloseMobile?.()
               }}
-              class="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-th-text-muted transition-colors hover:bg-black/5 hover:text-th-text dark:hover:bg-th-surface/6"
+              class="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-th-text-muted transition-colors hover:bg-th-hover-tint hover:text-th-text"
             >
               <Settings class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>ワークスペース管理</span>

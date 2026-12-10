@@ -200,12 +200,12 @@ export function NoteCard(props: NoteCardProps) {
             <Show
               when={imageUrl()}
               fallback={
-                <div class="h-32 w-full animate-pulse rounded-lg bg-black/6 dark:bg-th-surface/6" />
+                <div class="h-32 w-full animate-pulse rounded-lg bg-th-hover-tint" />
               }
             >
               {(url) => {
                 const thumbnailClass = () =>
-                  `block h-32 w-full overflow-hidden rounded-lg border border-black/8 bg-black/5 transition-transform duration-150 dark:border-white/8 dark:bg-black/20 ${
+                  `block h-32 w-full overflow-hidden rounded-lg border border-th-tint-border bg-th-hover-tint transition-transform duration-150 ${
                     disableHoverLift() ? '' : 'group-active:scale-[0.99]'
                   }`
                 const thumbnailImg = (

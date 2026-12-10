@@ -141,7 +141,7 @@ export function SidebarTagList(props: SidebarTagListProps) {
               class={`inline-flex items-center gap-1 rounded-md p-1 transition-colors ${
                 props.isManagingTags
                   ? 'bg-th-accent text-th-on-accent'
-                  : 'text-th-text-muted hover:bg-black/6 hover:text-th-text'
+                  : 'text-th-text-muted hover:bg-th-hover-tint hover:text-th-text'
               }`}
             >
               <ListChecks class="h-3.5 w-3.5" aria-hidden="true" />
@@ -168,7 +168,7 @@ export function SidebarTagList(props: SidebarTagListProps) {
                   ? 'bg-th-accent-soft font-medium text-th-accent-text'
                   : props.excludeUntagged
                     ? 'bg-th-danger-soft font-medium text-th-danger-text'
-                    : 'text-th-text hover:bg-black/6 dark:hover:bg-white/8'
+                    : 'text-th-text hover:bg-th-hover-tint'
               }`}
             >
               <span class="flex min-w-0 flex-1 items-center gap-2 py-0.5 pl-1 text-left">
@@ -221,7 +221,7 @@ export function SidebarTagList(props: SidebarTagListProps) {
                       <Show
                         when={props.isManagingTags && !props.isReadOnly}
                         fallback={
-                          <div class="group flex items-center justify-between gap-1 rounded-lg px-2 py-1 text-sm text-th-text transition-colors hover:bg-black/6 dark:hover:bg-white/8">
+                          <div class="group flex items-center justify-between gap-1 rounded-lg px-2 py-1 text-sm text-th-text transition-colors hover:bg-th-hover-tint">
                             <button
                               type="button"
                               onClick={() => {
@@ -265,7 +265,7 @@ export function SidebarTagList(props: SidebarTagListProps) {
                                   }
                                   title="上へ移動"
                                   aria-label={`${facet().tag.name} を上へ移動`}
-                                  class="rounded p-1 text-th-text-muted hover:bg-black/8 hover:text-th-text disabled:opacity-30 dark:hover:bg-th-surface/10"
+                                  class="rounded p-1 text-th-text-muted hover:bg-th-hover-tint hover:text-th-text disabled:opacity-30"
                                 >
                                   <ArrowUp class="h-3 w-3" aria-hidden="true" />
                                 </button>
@@ -284,7 +284,7 @@ export function SidebarTagList(props: SidebarTagListProps) {
                                   }
                                   title="下へ移動"
                                   aria-label={`${facet().tag.name} を下へ移動`}
-                                  class="rounded p-1 text-th-text-muted hover:bg-black/8 hover:text-th-text disabled:opacity-30 dark:hover:bg-th-surface/10"
+                                  class="rounded p-1 text-th-text-muted hover:bg-th-hover-tint hover:text-th-text disabled:opacity-30"
                                 >
                                   <ArrowDown
                                     class="h-3 w-3"
@@ -308,8 +308,8 @@ export function SidebarTagList(props: SidebarTagListProps) {
                           aria-pressed={isSelectedForManage()}
                           class={`flex w-full items-center justify-between rounded-lg px-3 py-1.5 text-sm transition-colors ${
                             isSelectedForManage()
-                              ? 'bg-black/10 font-medium text-th-text-strong dark:bg-white/12'
-                              : 'text-th-text hover:bg-black/6 dark:hover:bg-white/8'
+                              ? 'bg-th-active-tint font-medium text-th-text-strong'
+                              : 'text-th-text hover:bg-th-hover-tint'
                           }`}
                         >
                           <span class="flex min-w-0 items-center gap-2">

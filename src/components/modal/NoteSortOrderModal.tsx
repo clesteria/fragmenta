@@ -185,7 +185,7 @@ export function NoteSortOrderModal(props: NoteSortOrderModalProps) {
                       onClick={() => moveItem(index(), index() - 1)}
                       title="上へ移動"
                       aria-label={`${preview()} を上へ移動`}
-                      class="rounded p-1 text-th-text-muted hover:bg-black/6 hover:text-th-text disabled:opacity-30"
+                      class="rounded p-1 text-th-text-muted hover:bg-th-hover-tint hover:text-th-text disabled:opacity-30"
                     >
                       <ArrowUp class="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
@@ -197,7 +197,7 @@ export function NoteSortOrderModal(props: NoteSortOrderModalProps) {
                       onClick={() => moveItem(index(), index() + 1)}
                       title="下へ移動"
                       aria-label={`${preview()} を下へ移動`}
-                      class="rounded p-1 text-th-text-muted hover:bg-black/6 hover:text-th-text disabled:opacity-30"
+                      class="rounded p-1 text-th-text-muted hover:bg-th-hover-tint hover:text-th-text disabled:opacity-30"
                     >
                       <ArrowDown class="h-3.5 w-3.5" aria-hidden="true" />
                     </button>

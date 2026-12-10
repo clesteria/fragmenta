@@ -67,7 +67,7 @@ export function NoteTagEditor(props: NoteTagEditorProps) {
                     type="button"
                     onClick={() => props.onRemoveTag(name)}
                     aria-label={`${name}を削除`}
-                    class="rounded-full p-0.5 hover:bg-black/10 dark:hover:bg-th-surface/10"
+                    class="rounded-full p-0.5 hover:bg-th-hover-tint"
                   >
                     <X class="h-3 w-3" aria-hidden="true" />
                   </button>

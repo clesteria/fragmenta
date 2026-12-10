@@ -18,7 +18,7 @@ interface NoteDetailHeaderProps {
  */
 export function NoteDetailHeader(props: NoteDetailHeaderProps) {
   return (
-    <div class="flex items-center justify-between gap-2 border-b border-black/10 px-4 py-3 sm:px-5 dark:border-white/10">
+    <div class="flex items-center justify-between gap-2 border-b border-th-tint-border px-4 py-3 sm:px-5">
       <div class="flex items-center gap-2">
         <button
           type="button"

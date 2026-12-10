@@ -573,7 +573,7 @@ export function NoteChainFocusModal(rawProps: NoteChainFocusModalProps) {
       >
         <Waypoints class="h-4 w-4" aria-hidden="true" />
         <Show when={hasRelated}>
-          <span class="absolute -top-1 -right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-th-accent px-1 text-3xs leading-none font-bold text-th-on-accent">
+          <span class="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-th-accent px-1 text-3xs leading-none font-bold text-th-on-accent">
             {relatedCount > 99 ? '99+' : relatedCount}
           </span>
         </Show>
@@ -586,7 +586,7 @@ export function NoteChainFocusModal(rawProps: NoteChainFocusModalProps) {
     <ModalOverlay
       variant="scrollable"
       ariaLabel="付箋の連結フォーカスビュー"
-      class="animate-focus-overlay !overflow-hidden !bg-black/75 !p-0 !backdrop-blur-sm"
+      class="animate-focus-overlay !overflow-hidden !bg-black/80 !p-0 !backdrop-blur-sm"
       onClose={() => props.onClose()}
     >
       {/* 上位レイヤー：右上閉じるボタン */}
@@ -809,7 +809,7 @@ export function NoteChainFocusModal(rawProps: NoteChainFocusModalProps) {
                       }
                     : undefined
               }
-              class={`fixed inset-0 z-40 flex items-end justify-center overscroll-contain bg-black/45 px-1.5 backdrop-blur-[1px] sm:px-6 ${
+              class={`fixed inset-0 z-40 flex items-end justify-center overscroll-contain bg-black/50 px-1.5 backdrop-blur-[1px] sm:px-6 ${
                 isFlingingSheet()
                   ? isExiting
                     ? 'pointer-events-none'
@@ -865,11 +865,11 @@ export function NoteChainFocusModal(rawProps: NoteChainFocusModalProps) {
                   onPointerUp={(e) => finishSheetHeaderDrag(e, true)}
                   onPointerCancel={(e) => finishSheetHeaderDrag(e, false)}
                   aria-label={`関連（${relatedNotes().length}件）を閉じる`}
-                  class="mb-2 flex w-full cursor-pointer touch-none select-none flex-col items-center gap-1.5 rounded-xl px-2 py-1.5 transition-colors hover:bg-black/5 dark:hover:bg-white/6"
+                  class="mb-2 flex w-full cursor-pointer touch-none select-none flex-col items-center gap-1.5 rounded-xl px-2 py-1.5 transition-colors hover:bg-th-hover-tint"
                 >
                   <span
                     aria-hidden="true"
-                    class="h-1 w-9 rounded-full bg-black/15 dark:bg-white/20"
+                    class="h-1 w-9 rounded-full bg-th-border-strong"
                   />
                   <span class="flex w-full items-center text-xs font-semibold text-th-text">
                     <span class="inline-flex items-center gap-1.5">

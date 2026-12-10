@@ -245,7 +245,7 @@ export function TopActionBar(props: TopActionBarProps) {
               onClick={handleCloseOrClearSearch}
               title="検索をクリアして閉じる"
               aria-label="検索をクリアして閉じる"
-              class="absolute top-1/2 right-1.5 -translate-y-1/2 rounded-full p-0.5 text-th-text-muted transition-[background-color,color,transform] duration-150 hover:bg-black/6 hover:text-th-text active:scale-95 dark:hover:bg-th-surface/10"
+              class="absolute top-1/2 right-1.5 -translate-y-1/2 rounded-full p-0.5 text-th-text-muted transition-[background-color,color,transform] duration-150 hover:bg-th-hover-tint hover:text-th-text active:scale-95"
             >
               <X class="h-3.5 w-3.5" aria-hidden="true" />
             </button>
@@ -265,7 +265,7 @@ export function TopActionBar(props: TopActionBarProps) {
               class="relative flex h-8 w-8 items-center justify-center rounded-lg border border-th-danger-border bg-th-danger-soft text-th-danger transition-[filter,transform] duration-150 hover:brightness-95 active:scale-95"
             >
               <Bell class="h-4 w-4" aria-hidden="true" />
-              <span class="absolute -top-1 -right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-th-danger px-1 text-3xs leading-none font-bold text-white">
+              <span class="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-th-danger px-1 text-3xs leading-none font-bold text-th-on-danger">
                 {notifications().length > 99 ? '99+' : notifications().length}
               </span>
             </button>
@@ -327,7 +327,7 @@ export function TopActionBar(props: TopActionBarProps) {
                                 props.onDismissNotification?.(item.id)
                               }
                               aria-label="通知を削除"
-                              class="shrink-0 rounded p-0.5 transition-colors hover:bg-black/10 dark:hover:bg-white/10"
+                              class="shrink-0 rounded p-0.5 transition-colors hover:bg-th-hover-tint"
                             >
                               <X class="h-3.5 w-3.5" aria-hidden="true" />
                             </button>
@@ -681,7 +681,7 @@ export function TopActionBar(props: TopActionBarProps) {
                             ? '未同期の変更を保存または破棄してから更新してください'
                             : '最新の状態に更新'
                         }
-                        class="rounded p-1 transition-colors hover:bg-black/6 hover:text-th-text disabled:cursor-not-allowed disabled:opacity-45 dark:hover:bg-th-surface/10"
+                        class="rounded p-1 transition-colors hover:bg-th-hover-tint hover:text-th-text disabled:cursor-not-allowed disabled:opacity-45"
                       >
                         <RefreshCw
                           class={`h-3.5 w-3.5 ${isSyncing() ? 'animate-spin' : ''}`}
@@ -698,7 +698,7 @@ export function TopActionBar(props: TopActionBarProps) {
                         }}
                         title="保存先・外部連携を設定"
                         aria-label="保存先・外部連携を設定"
-                        class="rounded p-1 transition-colors hover:bg-black/6 hover:text-th-text dark:hover:bg-th-surface/10"
+                        class="rounded p-1 transition-colors hover:bg-th-hover-tint hover:text-th-text"
                       >
                         <Settings class="h-3.5 w-3.5" aria-hidden="true" />
                       </button>

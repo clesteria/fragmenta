@@ -40,7 +40,7 @@ export function NoteLinksSection(props: NoteLinksSectionProps) {
                   prev.color,
                 )}`}
               >
-                <span class="mt-0.5 inline-flex shrink-0 items-center rounded-md bg-black/8 px-1.5 py-0.5 text-3xs font-semibold text-th-text-muted dark:bg-th-surface/10">
+                <span class="mt-0.5 inline-flex shrink-0 items-center rounded-md bg-th-hover-tint px-1.5 py-0.5 text-3xs font-semibold text-th-text-muted">
                   <ArrowLeft class="h-3 w-3" aria-hidden="true" />
                 </span>
                 <p class="line-clamp-2 min-w-0 flex-1 text-th-text">
@@ -75,7 +75,7 @@ export function NoteLinksSection(props: NoteLinksSectionProps) {
                   onClick={() => props.onRemoveNextNote(next.id)}
                   title="連結を解除"
                   aria-label="連結を解除"
-                  class="shrink-0 rounded p-0.5 text-th-text-muted hover:bg-black/10 hover:text-th-text dark:hover:bg-th-surface/10"
+                  class="shrink-0 rounded p-0.5 text-th-text-muted hover:bg-th-hover-tint hover:text-th-text"
                 >
                   <X class="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
@@ -98,7 +98,7 @@ export function NoteLinksSection(props: NoteLinksSectionProps) {
 
         <span
           aria-hidden="true"
-          class="hidden h-5 w-px shrink-0 bg-black/10 sm:block dark:bg-th-surface/10"
+          class="hidden h-5 w-px shrink-0 bg-th-tint-border sm:block"
         />
 
         <div class="relative min-w-0 flex-1">

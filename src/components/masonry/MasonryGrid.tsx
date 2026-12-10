@@ -735,7 +735,7 @@ export function MasonryGrid(props: MasonryGridProps) {
                 type="button"
                 onClick={() => setIsPinnedCollapsed((v) => !v)}
                 aria-expanded={!isPinnedCollapsed()}
-                class="inline-flex items-center gap-1.5 rounded-lg px-1.5 py-1 text-xs font-semibold tracking-wider text-th-warning-text uppercase transition-colors hover:bg-black/5 dark:hover:bg-th-surface/5"
+                class="inline-flex items-center gap-1.5 rounded-lg px-1.5 py-1 text-xs font-semibold tracking-wider text-th-warning-text uppercase transition-colors hover:bg-th-hover-tint"
               >
                 {isPinnedCollapsed() ? (
                   <ChevronRight class="h-3.5 w-3.5" aria-hidden="true" />
@@ -785,7 +785,7 @@ export function MasonryGrid(props: MasonryGridProps) {
                   type="button"
                   onClick={() => setIsNormalCollapsed((v) => !v)}
                   aria-expanded={!isNormalCollapsed()}
-                  class="inline-flex items-center gap-1.5 rounded-lg px-1.5 py-1 text-xs font-semibold tracking-wider text-th-text-muted uppercase transition-colors hover:bg-black/5 dark:hover:bg-th-surface/5"
+                  class="inline-flex items-center gap-1.5 rounded-lg px-1.5 py-1 text-xs font-semibold tracking-wider text-th-text-muted uppercase transition-colors hover:bg-th-hover-tint"
                 >
                   {isNormalCollapsed() ? (
                     <ChevronRight class="h-3.5 w-3.5" aria-hidden="true" />

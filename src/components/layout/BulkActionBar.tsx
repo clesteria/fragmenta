@@ -394,7 +394,7 @@ export function BulkActionBar(props: BulkActionBarProps) {
                     onClick={() => setActivePopover(null)}
                     title="閉じる"
                     aria-label="閉じる"
-                    class="rounded p-0.5 text-th-text-muted hover:bg-black/6 hover:text-th-text dark:hover:bg-th-surface/10"
+                    class="rounded p-0.5 text-th-text-muted hover:bg-th-hover-tint hover:text-th-text"
                   >
                     <X class="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
@@ -431,7 +431,7 @@ export function BulkActionBar(props: BulkActionBarProps) {
                           type="button"
                           disabled={isSubmitting()}
                           onClick={() => void handleAddTagSubmit(t.name)}
-                          class="rounded-full bg-black/6 px-2 py-0.5 text-2xs font-medium text-th-text hover:bg-th-accent-soft hover:text-th-accent-text dark:bg-th-surface/8"
+                          class="rounded-full bg-th-hover-tint px-2 py-0.5 text-2xs font-medium text-th-text hover:bg-th-accent-soft hover:text-th-accent-text"
                         >
                           {t.name}
                         </button>
@@ -476,7 +476,7 @@ export function BulkActionBar(props: BulkActionBarProps) {
                     onClick={() => setActivePopover(null)}
                     title="閉じる"
                     aria-label="閉じる"
-                    class="rounded p-0.5 text-th-text-muted hover:bg-black/6 hover:text-th-text dark:hover:bg-th-surface/10"
+                    class="rounded p-0.5 text-th-text-muted hover:bg-th-hover-tint hover:text-th-text"
                   >
                     <X class="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
@@ -496,7 +496,7 @@ export function BulkActionBar(props: BulkActionBarProps) {
                           type="button"
                           disabled={isSubmitting()}
                           onClick={() => void handleRemoveTag(t.name)}
-                          class="inline-flex items-center gap-1 rounded-full bg-black/6 px-2.5 py-0.5 text-xs font-medium text-th-text hover:bg-th-danger-soft hover:text-th-danger-text dark:bg-th-surface/8"
+                          class="inline-flex items-center gap-1 rounded-full bg-th-hover-tint px-2.5 py-0.5 text-xs font-medium text-th-text hover:bg-th-danger-soft hover:text-th-danger-text"
                         >
                           <span>{t.name}</span>
                           <X class="h-3 w-3" aria-hidden="true" />
@@ -539,7 +539,7 @@ export function BulkActionBar(props: BulkActionBarProps) {
                     onClick={() => setActivePopover(null)}
                     title="閉じる"
                     aria-label="閉じる"
-                    class="rounded p-0.5 text-th-text-muted hover:bg-black/6 hover:text-th-text dark:hover:bg-th-surface/10"
+                    class="rounded p-0.5 text-th-text-muted hover:bg-th-hover-tint hover:text-th-text"
                   >
                     <X class="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
