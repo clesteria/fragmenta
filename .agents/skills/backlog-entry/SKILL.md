@@ -20,6 +20,7 @@ description: >-
 ## 運用ルール
 
 - 1 つの関心事・課題につき 1 ファイルを作成する（複数項目を 1 ファイルに混ぜない）。
+- 通常項目（`docs/backlog/<name>.md`）には、バージョン振り分け時の目安として本文内に想定区分（`PATCH` / `MINOR` / `OTHER`）を記載する（ファイル名には含めない）。`OTHER` は開発基盤やドキュメント整備などリリースバージョンに依存しない項目を指す。
 - 関連する既存バックログが `docs/backlog/pending/` や `docs/backlog/rejected/` 等にある場合は、`> [!NOTE]` で相互参照を記載する。
 - `docs/tasks/vX.Y.Z/` へ昇格してタスク化された項目は、`docs/backlog/` から削除する。
 
@@ -29,6 +30,8 @@ description: >-
 
 ```markdown
 # <日本語タイトル>
+
+- **想定区分（目安）**: <PATCH | MINOR | OTHER>
 
 ## 概要
 
