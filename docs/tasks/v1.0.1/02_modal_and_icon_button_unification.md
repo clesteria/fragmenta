@@ -13,8 +13,9 @@
   - [DialogShell.tsx](../../../src/components/ui/DialogShell.tsx) に合わせて共通のヘッダコンポーネントを用意し、余白（`px-5 py-3.5`）・境界線・見出しスタイル（`text-sm font-bold text-th-text`）・タイトル横アイコン・閉じるボタンを共通化した上で、副題や補助アクションなどモーダルごとの差分を Props で受け取れるようにする。
   - [WorkspaceModal.tsx](../../../src/components/modal/WorkspaceModal.tsx) のヘッダ余白・見出しサイズを他モーダルに揃え、「新規作成」ボタンを `variant="primary"` の `IconButton`（`Plus` アイコンのみ、`title` / `aria-label` 付き）へ変更する。
   - [ShortcutHelpModal.tsx](../../../src/components/modal/ShortcutHelpModal.tsx) を `DialogShell` + 共通ヘッダ構成へ揃え、ヘッダ右上に閉じる `IconButton`（`X`）を配置する。
+  - その他、同構成の既存モーダル（`DisclaimerModal` / `AboutModal` / `StorageSettingsModal` / `NoteSortOrderModal` 等）についても、実用上支障のない範囲で共通ヘッダへ統一する。
 - **`IconButton` の拡張と置き換え**
-  - [IconButton.tsx](../../../src/components/ui/IconButton.tsx) にサイズバリアントやトグル時の選択状態（`active`）等を追加する。
+  - [IconButton.tsx](../../../src/components/ui/IconButton.tsx) にコンパクトサイズバリアント（`size="sm"` 等、`p-1` 相当）および `variant="default"` を含むトグル時の選択状態（`active` 時のアクセント色適用等）を追加する。
   - [WorkspaceModal.tsx](../../../src/components/modal/WorkspaceModal.tsx)（行内の編集 `Pencil`・削除 `Trash2`）、[SidebarDeckSection.tsx](../../../src/components/layout/SidebarDeckSection.tsx)（新規作成 `Plus`）、[SidebarTagList.tsx](../../../src/components/layout/SidebarTagList.tsx)（タグ整理 `ListChecks`）の生 `<button>` を `IconButton` へ置き換える。
 
 ## 完了条件

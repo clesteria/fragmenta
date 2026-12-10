@@ -14,7 +14,7 @@
   - [NoteLinksSection.tsx](../../../src/components/modal/NoteLinksSection.tsx) の「連結先作成」ボタンおよび関連コールバック（`attemptCreateNextNote` / `onCreateNextNote` 等）を削除し、連結セクションは既存付箋の検索・追加・解除に絞る。
 - **メタデータ欄の配置・表現統一**
   - 「連結」見出し横の `<Link2>` アイコンを削除し、「色」「タグ」見出しと揃える。
-  - 「タグ」（[NoteTagEditor.tsx](../../../src/components/modal/NoteTagEditor.tsx)）と「連結」（[NoteLinksSection.tsx](../../../src/components/modal/NoteLinksSection.tsx)）について、1 行目に「見出しラベル＋入力欄（`input`）」を「色」と同じ横並びで改行なし配置し、2 行目に確定済みタグチップ・連結済み付箋一覧を配置する（狭い画面でも入力欄が窮屈にならないよう `min-w-0 flex-1` ベースで伸縮させる）。
+  - 「タグ」（[NoteTagEditor.tsx](../../../src/components/modal/NoteTagEditor.tsx)）と「連結」（[NoteLinksSection.tsx](../../../src/components/modal/NoteLinksSection.tsx)）について、1 行目に「見出しラベル＋入力欄（`input`）」を「色」と同じ横並びで改行なし配置し、2 行目に確定済みタグチップ・連結済み付箋一覧を配置する（`NoteLinksSection` の現行「連結済み付箋一覧 → 入力欄」の順序を入れ替え、狭い画面でも入力欄が窮屈にならないよう `min-w-0 flex-1` ベースで伸縮させる）。
 - **旧名ファイル・シンボルのリネーム**
   - [NoteDetailHeader.tsx](../../../src/components/modal/NoteDetailHeader.tsx) → `NoteWriteHeader.tsx`（コンポーネント・Props 名も同期）
   - [NoteDetailBanners.tsx](../../../src/components/modal/NoteDetailBanners.tsx) → `NoteWriteBanners.tsx`（同上）

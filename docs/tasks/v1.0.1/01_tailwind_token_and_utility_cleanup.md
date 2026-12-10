@@ -7,10 +7,12 @@
 ## 要件・仕様
 
 - **直書き色のセマンティックトークン統一**
-  - [src/index.css](../../../src/index.css) に定義済みの `th-hover-tint` / `th-tint-border` 等を活用し、`src/components/` 配下に残っている `hover:bg-black/6`・`hover:bg-black/5` を `hover:bg-th-hover-tint`（または `hover:bg-th-surface-hover`）へ、`border-black/10 dark:border-white/10` を `border-th-tint-border` へ置き換える。
-  - モーダル背景の暗幕（`bg-black/50` / `bg-black/80` 等）などテーマ非依存で意図的なものを除き、チップ背景・スケルトン背景等に必要なトークンが不足している場合は [src/index.css](../../../src/index.css) の `@theme` へ追加して統一する。
-- **任意値・重複ユーティリティの整理**
-  - 頻出する任意値（`backdrop-blur-[1px]` / `[2px]` 等）や長大な重複クラス列について、Tailwind 標準スケールやテーマトークン・共通 UI プリミティブへ寄せられる箇所を整理する。
+  - [src/index.css](../../../src/index.css) に定義済みの `th-hover-tint` / `th-tint-border` / `th-surface-hover` 等を活用し、`src/components/` 配下に残っている `hover:bg-black/6`・`hover:bg-black/5` を `hover:bg-th-hover-tint`（不透明サーフェス上のホバーやスケルトン等は `th-surface-hover`）へ、`border-black/10 dark:border-white/10` を `border-th-tint-border` へ置き換える。
+  - 下地を透かすチップ背景等に必要なトークンが不足している場合は [src/index.css](../../../src/index.css) の `@theme` へ追加して統一する。
+  - 暗幕以外の固定色（ライトボックス上のボタンの白系・黒系指定や、危険色上の白文字等）は、`th-dock-*` や `th-on-danger` 等への `@theme` 化を検討・整理する。
+- **暗幕・任意値・重複ユーティリティの整理**
+  - モーダル・ドロワー・ライトボックス等の背景暗幕（純黒の半透明オーバーレイ）はテーマ非依存の固定色として `@theme` 化せず除外し、濃度を `bg-black/50`（通常モーダル・モバイルサイドバー・関連付箋シート・`ModalLoadingFallback`）と `bg-black/80`（ライトボックス・フォーカスビュー）の 2 段階へ統合する。
+  - `backdrop-blur-[1px]` / `[2px]` は `backdrop-blur-xs`（4px）へ寄せるとぼかしが強くなり見た目が変化するため、元の弱いぼかしを維持する箇所は任意値を残しつつ、その他の長大な重複クラス列や共通 UI プリミティブへ寄せられる箇所を整理する。
 
 ## 完了条件
 

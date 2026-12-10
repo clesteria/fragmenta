@@ -8,7 +8,8 @@
 
 - **全画面ローディング表示への一本化**
   - `index.html` 側の初期 App Shell スケルトン（[phase31 Task 03](../v0/phase31/03_app_shell_loading_skeleton.md)）および SolidJS マウント後の `NotesLoadingSkeleton`（[LoadingStates.tsx](../../../src/components/layout/LoadingStates.tsx) / [loadingStateUtils.ts](../../../src/components/layout/loadingStateUtils.ts)）を廃止する。
-  - 初期〜付箋ロード完了までの表示を、テーマ背景（`bg-th-bg` 等）に追従した全画面ローディング表示（右下の `Now Loading...` 的なインジケータ等）へ統一し、ロード中に未確定状態の `Sidebar` 等が露出しないようにする。
+  - 初期〜付箋ロード完了までの表示および `PermalinkLoadingOverlay` を、テーマ背景（`bg-th-bg` 等）に追従した全画面ローディング表示（右下の `Now Loading...` 的なインジケータ等）へ統一し、ロード中に未確定状態の `Sidebar` 等が露出しないようにする。
+  - 発動条件はブラウザリロード直後やワークスペース切り替え時など表示すべき付箋データが未ロードの状態（`notes().length === 0` かつロード／同期中）とし、すでに付箋が表示されている状態でのバックグラウンド同期時には全画面で覆わない。
 - **起動タイムアウト時の設定呼び出し導線**
   - 起動直後から付箋ロード完了までを一元的に監視するタイムアウトを設け、規定時間内に正常起動へ至らない場合はストレージ設定モーダルやリトライ・ローカル続行を呼び出せるダイアログを提示する。
 
