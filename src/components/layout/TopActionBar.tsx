@@ -37,9 +37,9 @@ import type { LayoutMode } from '../../types'
 import { MENU_SURFACE_CLASS } from '../ui/ContextMenu'
 import {
   FilterBreadcrumbBar,
-  countActiveFilterConditions,
   type FilterBreadcrumbBarProps,
 } from './FilterBreadcrumbBar'
+import { countActiveFilterConditions } from './filterBreadcrumbUtils'
 
 const LAYOUT_OPTIONS: Array<{
   value: LayoutMode
