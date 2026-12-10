@@ -80,4 +80,48 @@ describe('createFiltersStore', () => {
       dispose()
     })
   })
+
+  it('clearFilters(recordUndo=true) 後に undoClearFilters で条件・検索語を復元でき、dismissFilterUndo で破棄できる', () => {
+    createRoot((dispose) => {
+      const [notes] = createSignal<Note[]>([
+        makeNote('n1', [TAG_A], 'alpha'),
+        makeNote('n2', [TAG_A, TAG_B], 'beta'),
+      ])
+      const [tags] = createSignal<Tag[]>([TAG_A, TAG_B])
+      const [tagConfigs] = createSignal<TagConfig[]>([])
+      const [decks] = createSignal<Deck[]>([])
+      const [resetKey] = createSignal('ws-1')
+
+      const store = createFiltersStore({
+        notes,
+        tags,
+        tagConfigs,
+        decks,
+        resetKey,
+      })
+
+      store.selectTag('t1')
+      store.setSearchQuery('alpha')
+      expect(store.filteredNotes().map((n) => n.id)).toEqual(['n1'])
+
+      store.clearFilters({ includeSearch: true, recordUndo: true })
+      expect(store.selectedTagIds()).toEqual([])
+      expect(store.searchQuery()).toBe('')
+      expect(store.filterUndo()).not.toBeNull()
+      expect(store.filteredNotes().map((n) => n.id)).toEqual(['n1', 'n2'])
+
+      store.undoClearFilters()
+      expect(store.selectedTagIds()).toEqual(['t1'])
+      expect(store.searchQuery()).toBe('alpha')
+      expect(store.filterUndo()).toBeNull()
+      expect(store.filteredNotes().map((n) => n.id)).toEqual(['n1'])
+
+      store.clearFilters({ includeSearch: true, recordUndo: true })
+      expect(store.filterUndo()).not.toBeNull()
+      store.dismissFilterUndo()
+      expect(store.filterUndo()).toBeNull()
+
+      dispose()
+    })
+  })
 })

@@ -1,7 +1,9 @@
 import {
   createComputed,
+  createEffect,
   createMemo,
   createSignal,
+  onCleanup,
   type Accessor,
 } from 'solid-js'
 import {
@@ -19,6 +21,22 @@ import type {
   Tag,
   TagConfig,
 } from '../types'
+
+const FILTER_UNDO_TIMEOUT_MS = 6000
+
+export interface FilterUndoSnapshot {
+  selectedTagIds: string[]
+  excludedTagIds: string[]
+  includedDeckIds: string[]
+  excludedDeckIds: string[]
+  untaggedOnly: boolean
+  excludeUntagged: boolean
+  mediaFilter: MediaFilter | null
+  excludedMediaFilter: MediaFilter | null
+  selectedColors: NoteColor[]
+  excludedColors: NoteColor[]
+  searchQuery: string
+}
 
 export interface CreateFiltersStoreParams {
   notes: Accessor<readonly Note[]>
@@ -49,12 +67,25 @@ export function createFiltersStore(params: CreateFiltersStoreParams) {
   const [selectedColors, setSelectedColors] = createSignal<NoteColor[]>([])
   const [excludedColors, setExcludedColors] = createSignal<NoteColor[]>([])
   const [searchQuery, setSearchQuery] = createSignal('')
+  const [filterUndo, setFilterUndo] = createSignal<FilterUndoSnapshot | null>(
+    null,
+  )
+
+  createEffect(() => {
+    const undo = filterUndo()
+    if (!undo) return
+    const timer = globalThis.setTimeout(() => {
+      setFilterUndo(null)
+    }, FILTER_UNDO_TIMEOUT_MS)
+    onCleanup(() => globalThis.clearTimeout(timer))
+  })
 
   let prevResetKey = params.resetKey()
   createComputed(() => {
     const nextResetKey = params.resetKey()
     if (nextResetKey !== prevResetKey) {
       prevResetKey = nextResetKey
+      setFilterUndo(null)
       setSelectedTagIds([])
       setExcludedTagIds([])
       setIncludedDeckIds([])
@@ -234,7 +265,41 @@ export function createFiltersStore(params: CreateFiltersStoreParams) {
     setExcludedColors((prev) => prev.filter((c) => c !== color))
   }
 
-  const clearFilters = () => {
+  const clearFilters = (options?: {
+    includeSearch?: boolean
+    recordUndo?: boolean
+  }) => {
+    const includeSearch = options?.includeSearch ?? false
+    const recordUndo = options?.recordUndo ?? false
+    const hasAnyBreadcrumbFilter =
+      selectedTagIds().length > 0 ||
+      excludedTagIds().length > 0 ||
+      includedDeckIds().length > 0 ||
+      excludedDeckIds().length > 0 ||
+      untaggedOnly() ||
+      excludeUntagged() ||
+      mediaFilter() !== null ||
+      excludedMediaFilter() !== null ||
+      selectedColors().length > 0 ||
+      excludedColors().length > 0
+    const hasSearch = includeSearch && searchQuery().trim().length > 0
+
+    if (recordUndo && (hasAnyBreadcrumbFilter || hasSearch)) {
+      setFilterUndo({
+        selectedTagIds: [...selectedTagIds()],
+        excludedTagIds: [...excludedTagIds()],
+        includedDeckIds: [...includedDeckIds()],
+        excludedDeckIds: [...excludedDeckIds()],
+        untaggedOnly: untaggedOnly(),
+        excludeUntagged: excludeUntagged(),
+        mediaFilter: mediaFilter(),
+        excludedMediaFilter: excludedMediaFilter(),
+        selectedColors: [...selectedColors()],
+        excludedColors: [...excludedColors()],
+        searchQuery: searchQuery(),
+      })
+    }
+
     setSelectedTagIds([])
     setExcludedTagIds([])
     setIncludedDeckIds([])
@@ -245,6 +310,30 @@ export function createFiltersStore(params: CreateFiltersStoreParams) {
     setExcludedMediaFilter(null)
     setSelectedColors([])
     setExcludedColors([])
+    if (includeSearch) {
+      setSearchQuery('')
+    }
+  }
+
+  const undoClearFilters = () => {
+    const undo = filterUndo()
+    if (!undo) return
+    setFilterUndo(null)
+    setSelectedTagIds(undo.selectedTagIds)
+    setExcludedTagIds(undo.excludedTagIds)
+    setIncludedDeckIds(undo.includedDeckIds)
+    setExcludedDeckIds(undo.excludedDeckIds)
+    setUntaggedOnly(undo.untaggedOnly)
+    setExcludeUntagged(undo.excludeUntagged)
+    setMediaFilter(undo.mediaFilter)
+    setExcludedMediaFilter(undo.excludedMediaFilter)
+    setSelectedColors(undo.selectedColors)
+    setExcludedColors(undo.excludedColors)
+    setSearchQuery(undo.searchQuery)
+  }
+
+  const dismissFilterUndo = () => {
+    setFilterUndo(null)
   }
 
   const toggleDeck = (deckId: string) => {
@@ -330,6 +419,9 @@ export function createFiltersStore(params: CreateFiltersStoreParams) {
     removeColorFilter,
     removeExcludedColorFilter,
     clearFilters,
+    filterUndo,
+    undoClearFilters,
+    dismissFilterUndo,
     toggleDeck,
     selectDeck,
     removeDeck,

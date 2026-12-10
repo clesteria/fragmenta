@@ -84,7 +84,6 @@ const SHORTCUT_GROUPS: ShortcutGroup[] = [
     title: '検索・絞り込み',
     items: [
       { keys: '/', description: 'キーワード検索を開く・フォーカス' },
-      { keys: 'x', description: '絞り込みをすべて解除' },
       { keys: 'Escape', description: 'クリア', note: '（検索）' },
     ],
   },
@@ -99,8 +98,8 @@ const SHORTCUT_GROUPS: ShortcutGroup[] = [
       },
       {
         keys: 'Escape',
-        description: 'キャンセル',
-        note: '（モーダル・メニュー・選択解除）',
+        description: 'キャンセル・絞り込み解除',
+        note: '（モーダル・メニュー・選択・検索条件）',
       },
       { keys: '?', description: 'このショートカット一覧を表示' },
     ],
