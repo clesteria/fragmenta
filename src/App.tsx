@@ -12,9 +12,8 @@ import { Pencil, Share2, SquarePen } from 'lucide-solid'
 import type { BulkActionBarHandle } from './components/layout/BulkActionBar'
 import { FilterBreadcrumbBar } from './components/layout/FilterBreadcrumbBar'
 import {
+  FullscreenLoadingOverlay,
   ModalLoadingFallback,
-  NotesLoadingSkeleton,
-  PermalinkLoadingOverlay,
 } from './components/layout/LoadingStates'
 import { shouldShowNotesLoading } from './components/layout/loadingStateUtils'
 import { PendingSyncToast } from './components/layout/PendingSyncToast'
@@ -35,6 +34,7 @@ import {
   type ModalState,
 } from './components/modal/AppModals'
 import { ConfirmDialog } from './components/modal/ConfirmDialog'
+import { StartupTimeoutModal } from './components/modal/StartupTimeoutModal'
 import { FloatingPresence } from './components/ui/FloatingPresence'
 import { KeyHintBadge } from './components/ui/KeyHintBadge'
 import {
@@ -53,6 +53,7 @@ import {
   findSectionEdgeSpatialItem,
   reduceLogicalFocusState,
   useGlobalShortcuts,
+  useStartupTimeout,
   type LogicalFocusAction,
   type LogicalFocusState,
 } from './hooks'
@@ -323,6 +324,19 @@ export function App() {
   })
 
   const [deckModalState, setDeckModalState] = createSignal<DeckModalState>(null)
+  const isStartupLoading = () =>
+    !publicConfigConflict() &&
+    (pendingPermalink() !== null ||
+      shouldShowNotesLoading(
+        isLoading(),
+        isSyncing(),
+        isLoadingWorkspaces(),
+        notes().length,
+      ))
+  const { isTimedOut: isStartupTimedOut, retryTimeout: retryStartupTimeout } =
+    useStartupTimeout({
+      isLoading: isStartupLoading,
+    })
   let hasRunStartupImageGc = false
 
   createEffect(() => {
@@ -1177,7 +1191,6 @@ export function App() {
                 notes().length,
               )
             }
-            fallback={<NotesLoadingSkeleton />}
           >
             <MasonryGrid
               onHandleReady={(handle) => {
@@ -1566,8 +1579,34 @@ export function App() {
         </Suspense>
       </Show>
 
-      <Show when={!publicConfigConflict() && pendingPermalink() !== null}>
-        <PermalinkLoadingOverlay />
+      <FullscreenLoadingOverlay
+        isOpen={isStartupLoading()}
+        ariaLabel={
+          pendingPermalink() !== null ? '共有付箋を読み込み中' : '読み込み中'
+        }
+      />
+
+      <Show
+        when={
+          isStartupTimedOut() &&
+          !isStorageSettingsOpen() &&
+          !publicConfigConflict() &&
+          !pendingRemoteMigration()
+        }
+      >
+        <StartupTimeoutModal
+          isRemoteMode={byosConfig().mode === 'remote'}
+          onOpenSettings={() => setIsStorageSettingsOpen(true)}
+          onContinueLocal={() => {
+            switchToLocalMode()
+            retryStartupTimeout()
+          }}
+          onRetry={() => {
+            retryStartupTimeout()
+            void reloadWorkspaces()
+            void reload()
+          }}
+        />
       </Show>
     </div>
   )

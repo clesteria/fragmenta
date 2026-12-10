@@ -42,6 +42,7 @@
   --color-th-dock-muted: var(--th-dock-muted);
   --color-th-dock-hover: var(--th-dock-hover);
   --color-th-dock-border: var(--th-dock-border);
+  --color-th-loading-bg: #181a1f;
 
   --color-th-note-default: var(--th-note-default);
   --color-th-note-default-swatch-bg: var(--th-note-default-swatch-bg);
@@ -461,6 +462,10 @@
 
 .animate-focus-overlay-out {
   animation: focus-overlay-fade-out 180ms ease-in both;
+}
+
+.animate-loading-fade-out {
+  animation: focus-overlay-fade-out 360ms ease-out both;
 }
 
 .animate-toast-enter {
