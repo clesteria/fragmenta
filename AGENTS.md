@@ -12,6 +12,7 @@
   - JSX 属性は SolidJS 仕様に従う（`class` / `for` / `stroke-width`、文字入力は `onInput`、ファイル・セレクト・チェックボックスは `onChange`、`style={{ ... }}` 内の CSS プロパティはハイフン区切りを基本とする）。
 - **状態管理・リソース寿命（`src/stores/`, `src/hooks/`）**:
   - アプリケーション状態・副作用はコンポーネント外ストア（`src/stores/`）へ分離し、`createSignal` / `createMemo` / `createStore` で管理する。ストアの単体テストでは `createRoot` でリアクティブスコープを生成し、テスト終了時に `dispose` する。
+  - `src/App.tsx` はストアとレイアウト・モーダル間の配線に留め、機能追加時に独立した状態・副作用・まとまったロジックを直接足して肥大化させず、最初から `src/stores/`・`src/hooks/`・`src/domain/` へ分離する。
   - タイマー・イベントリスナー・`ResizeObserver`・`IntersectionObserver`・`URL.createObjectURL` 等のリソースは必ず `onCleanup` で解放する。
   - 親から子コンポーネントの命令的ハンドルを扱う場合は `onHandleReady` コールバックで受け渡す。
 - **細粒度更新と描画性能の維持**:
