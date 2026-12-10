@@ -1,4 +1,4 @@
-import { Show, type JSX } from 'solid-js'
+import { createEffect, on, onCleanup, Show, type JSX } from 'solid-js'
 import { AlertTriangle, X } from 'lucide-solid'
 import { MAX_NOTE_CONTENT_LENGTH } from '../../types'
 import { StatusBanner } from '../ui/StatusBanner'
@@ -7,7 +7,7 @@ interface NoteBodyEditorProps {
   content: string
   charCount: number
   isOverLimit: boolean
-  isCreateMode: boolean
+  focusKey: string
   pasteTruncatedNotice: boolean
   onContentChange: (value: string) => void
   onContentPaste: JSX.EventHandler<HTMLTextAreaElement, ClipboardEvent>
@@ -18,6 +18,20 @@ interface NoteBodyEditorProps {
  * 付箋詳細モーダルの本文エディタ（文字数カウント・ペースト切り捨て通知付き）。
  */
 export function NoteBodyEditor(props: NoteBodyEditorProps) {
+  let textareaEl: HTMLTextAreaElement | undefined
+
+  createEffect(
+    on(
+      () => props.focusKey,
+      () => {
+        const rafId = window.requestAnimationFrame(() => {
+          textareaEl?.focus()
+        })
+        onCleanup(() => window.cancelAnimationFrame(rafId))
+      },
+    ),
+  )
+
   return (
     <div>
       <div class="mb-1.5 flex items-center gap-2">
@@ -34,11 +48,12 @@ export function NoteBodyEditor(props: NoteBodyEditorProps) {
       </div>
 
       <textarea
+        ref={textareaEl}
         value={props.content}
         onInput={(e) => props.onContentChange(e.currentTarget.value)}
         onPaste={(e) => props.onContentPaste?.(e)}
         rows={6}
-        autofocus={props.isCreateMode}
+        autofocus
         placeholder="Markdown で本文を入力（200文字以内）..."
         class="w-full resize-y rounded-xl border border-th-border bg-th-surface/90 p-3 text-base leading-relaxed text-th-text placeholder:text-th-text-subtle focus:border-th-accent focus:ring-2 focus:ring-th-accent/20 focus:outline-none md:text-sm"
       />
@@ -54,7 +69,7 @@ export function NoteBodyEditor(props: NoteBodyEditorProps) {
               aria-hidden="true"
             />
             <span>
-              200文字の上限を超えたため末尾が切り捨てられました（続きは次の付箋として連結作成できます）
+              200文字の上限を超えたため末尾が切り捨てられました
             </span>
           </div>
           <button

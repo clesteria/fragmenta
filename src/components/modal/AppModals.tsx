@@ -224,7 +224,6 @@ export function AppModals(props: AppModalsProps) {
           loadImageBlob={props.getImageBlob}
           onClose={props.onCloseModalState}
           onSelectNote={props.onSelectEditNote}
-          onStartCreateLinkedNote={props.onStartCreateLinkedNote}
           onCommitCreate={props.onCommitCreateNote}
           onCommitCreateLinked={props.onCommitCreateLinkedNote}
           onCommitUpdate={props.onCommitUpdateNote}

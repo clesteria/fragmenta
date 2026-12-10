@@ -30,12 +30,13 @@ import {
   type Tag,
   type UpdateNoteInput,
 } from '../../types'
-import { NOTE_COLORS, getNoteColorClass } from '../noteColors'
+import { NOTE_COLORS } from '../noteColors'
+import { DialogShell } from '../ui/DialogShell'
 import { ModalOverlay } from '../ui/ModalOverlay'
 import { ConfirmDialog } from './ConfirmDialog'
 import { NoteBodyEditor } from './NoteBodyEditor'
-import { NoteDetailBanners } from './NoteDetailBanners'
-import { NoteDetailHeader } from './NoteDetailHeader'
+import { NoteWriteBanners } from './NoteWriteBanners'
+import { NoteWriteHeader } from './NoteWriteHeader'
 import { NoteImageSection } from './NoteImageSection'
 import { NoteLinksSection } from './NoteLinksSection'
 import { NoteTagEditor } from './NoteTagEditor'
@@ -44,10 +45,7 @@ const NOTE_DETAIL_TIMESTAMP_FORMAT = '%Y/%m/%d(%a) %H:%M'
 
 type PendingAction = { type: 'create' } | { type: 'save' } | { type: 'delete' }
 
-type DiscardAction =
-  | { type: 'close' }
-  | { type: 'select'; note: Note }
-  | { type: 'createNext'; parentNote: Note }
+type DiscardAction = { type: 'close' } | { type: 'select'; note: Note }
 
 interface ConflictState {
   remoteNotes: Note[]
@@ -69,7 +67,6 @@ interface NoteWriteModalProps {
   loadImageBlob: (imageId: string) => Promise<Blob | null>
   onClose: () => void
   onSelectNote: (note: Note) => void
-  onStartCreateLinkedNote: (parentNote: Note) => void
   onCommitCreate: (
     input: CreateNoteInput,
     baseRevision: string | null,
@@ -122,9 +119,6 @@ export function NoteWriteModal(rawProps: NoteWriteModalProps) {
   const [color, setColor] = createSignal<NoteColor>(
     untrack(() => props.note?.color ?? props.parentNote?.color ?? 'default'),
   )
-  const [isPinned, setIsPinned] = createSignal(
-    untrack(() => props.note?.is_pinned ?? false),
-  )
   const [nextNoteIds, setNextNoteIds] = createSignal<string[]>(
     untrack(() => props.note?.next_note_ids ?? []),
   )
@@ -167,14 +161,12 @@ export function NoteWriteModal(rawProps: NoteWriteModalProps) {
         if (props.note) {
           setContent(props.note.content)
           setColor(props.note.color ?? 'default')
-          setIsPinned(props.note.is_pinned)
           setNextNoteIds(props.note.next_note_ids)
           setTagNames(props.note.tags.map((t) => t.name))
           setImageId(props.note.image_id ?? null)
         } else {
           setContent('')
           setColor(props.parentNote?.color ?? 'default')
-          setIsPinned(false)
           setNextNoteIds([])
           setTagNames(
             props.parentNote
@@ -215,7 +207,6 @@ export function NoteWriteModal(rawProps: NoteWriteModalProps) {
       return (
         content().length > 0 ||
         color() !== origColor ||
-        isPinned() ||
         imageId() !== null ||
         currentNextIds.length > 0 ||
         tagsChanged
@@ -233,7 +224,6 @@ export function NoteWriteModal(rawProps: NoteWriteModalProps) {
     return (
       content() !== props.note.content ||
       color() !== origColor ||
-      isPinned() !== props.note.is_pinned ||
       (imageId() ?? null) !== (props.note.image_id ?? null) ||
       nextChanged ||
       tagsChanged
@@ -273,7 +263,7 @@ export function NoteWriteModal(rawProps: NoteWriteModalProps) {
         const input: CreateNoteInput = {
           content: trimmed,
           color: color(),
-          is_pinned: isPinned(),
+          is_pinned: false,
           next_note_ids: nextNoteIds(),
           tagNames: tagNames(),
           ...(currentImageId ? { image_id: currentImageId } : {}),
@@ -350,7 +340,7 @@ export function NoteWriteModal(rawProps: NoteWriteModalProps) {
           {
             content: currentContent,
             color: color(),
-            is_pinned: isPinned(),
+            is_pinned: props.note.is_pinned,
             next_note_ids: nextNoteIds(),
             tagNames: tagNames(),
             image_id: imageId(),
@@ -383,8 +373,6 @@ export function NoteWriteModal(rawProps: NoteWriteModalProps) {
       props.onClose()
     } else if (action.type === 'select') {
       props.onSelectNote(action.note)
-    } else if (action.type === 'createNext') {
-      props.onStartCreateLinkedNote(action.parentNote)
     }
   }
 
@@ -403,11 +391,6 @@ export function NoteWriteModal(rawProps: NoteWriteModalProps) {
 
   const attemptSelectNote = (target: Note) => {
     attemptDiscardAction({ type: 'select', note: target })
-  }
-
-  const attemptCreateNextNote = () => {
-    if (!props.note) return
-    attemptDiscardAction({ type: 'createNext', parentNote: props.note })
   }
 
   // Escapeキーで閉じる（確認ダイアログ表示中はダイアログがスタック最前面で処理）
@@ -497,12 +480,22 @@ export function NoteWriteModal(rawProps: NoteWriteModalProps) {
     }
   }
 
-  const handleTogglePin = () => {
-    setIsPinned((prev) => !prev)
-  }
-
   const handleColorChange = (newColor: NoteColor) => {
     setColor(newColor)
+  }
+
+  const colorButtonRefs: (HTMLButtonElement | undefined)[] = []
+
+  const handleColorKeyDown = (e: KeyboardEvent, currentIndex: number) => {
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return
+    e.preventDefault()
+    const delta = e.key === 'ArrowRight' ? 1 : -1
+    const nextIndex =
+      (currentIndex + delta + NOTE_COLORS.length) % NOTE_COLORS.length
+    const nextColor = NOTE_COLORS[nextIndex]
+    if (!nextColor) return
+    handleColorChange(nextColor.id)
+    colorButtonRefs[nextIndex]?.focus()
   }
 
   const handleAddTag = (rawName: string) => {
@@ -606,7 +599,6 @@ export function NoteWriteModal(rawProps: NoteWriteModalProps) {
         }
         setContent(refreshed.content)
         setColor(refreshed.color ?? 'default')
-        setIsPinned(refreshed.is_pinned)
         setNextNoteIds(refreshed.next_note_ids)
         setTagNames(refreshed.tags.map((t) => t.name))
       }
@@ -638,79 +630,90 @@ export function NoteWriteModal(rawProps: NoteWriteModalProps) {
 
   return (
     <ModalOverlay variant="scrollable" onClose={attemptClose}>
-      <div class="mx-auto flex min-h-full w-full max-w-3xl flex-col items-center justify-center gap-4 py-2">
-        {/* モーダル本体 */}
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={isCreateMode() ? '新しい付箋を作成' : '付箋を編集'}
-          class={`flex w-full flex-col overflow-hidden rounded-md border shadow-2xl ${getNoteColorClass(
-            color(),
-          )}`}
-          onClick={(e) => e.stopPropagation()}
-          onPaste={handlePasteInModal}
+      <div class="mx-auto flex min-h-full w-full max-w-2xl flex-col items-center justify-center gap-4 py-2">
+        <DialogShell
+          ariaLabel={isCreateMode() ? '新しい付箋を作成' : '付箋を編集'}
+          size="2xl"
         >
-          <NoteDetailHeader
-            isCreateMode={isCreateMode()}
-            isPinned={isPinned()}
-            isSaving={isSaving()}
-            canSubmit={canSubmit()}
-            onTogglePin={handleTogglePin}
-            onDelete={handleDelete}
-            onSubmit={() =>
-              isCreateMode() ? handleCreateSubmit() : handleSaveSubmit()
-            }
-            onClose={attemptClose}
-          />
-
-          <NoteDetailBanners
-            isCreateMode={isCreateMode()}
-            parentNote={props.parentNote}
-            hasConflict={Boolean(conflictState())}
-            isSaving={isSaving()}
-            txError={txError()}
-            onAcceptRemoteConflict={() => void handleResolveAcceptRemote()}
-            onForceOverwriteConflict={handleResolveForceOverwrite}
-            onDismissTxError={() => setTxError(null)}
-          />
-
-          {/* ボディ＋メタデータ */}
-          <div class="px-4 py-4 sm:px-6 sm:py-5">
-            <NoteBodyEditor
-              content={content()}
-              charCount={charCount()}
-              isOverLimit={isOverLimit()}
+          <div onPaste={handlePasteInModal}>
+            <NoteWriteHeader
               isCreateMode={isCreateMode()}
-              pasteTruncatedNotice={pasteTruncatedNotice()}
-              onContentChange={handleContentChange}
-              onContentPaste={handleContentPaste}
-              onDismissPasteNotice={() => setPasteTruncatedNotice(false)}
+              isSaving={isSaving()}
+              canSubmit={canSubmit()}
+              onDelete={handleDelete}
+              onSubmit={() =>
+                isCreateMode() ? handleCreateSubmit() : handleSaveSubmit()
+              }
+              onClose={attemptClose}
             />
 
-            {/* メタデータ設定領域 */}
-            <div class="mt-5 space-y-4 border-t border-th-tint-border pt-4">
-              {/* 付箋カラー選択 */}
-              <div class="flex items-center gap-2.5">
-                <span class="text-xs font-semibold text-th-text-muted">色</span>
-                <div class="flex items-center gap-2">
-                  <For each={NOTE_COLORS}>
-                    {(c) => (
-                      <button
-                        type="button"
-                        onClick={() => handleColorChange(c.id)}
-                        title={c.label}
-                        aria-label={`付箋の色: ${c.label}`}
-                        aria-pressed={color() === c.id}
-                        class={`h-5 w-5 rounded-full border transition-transform ${c.swatchClass} ${
-                          color() === c.id
-                            ? 'scale-110 ring-2 ring-th-accent'
-                            : ''
-                        }`}
-                      />
-                    )}
-                  </For>
+            <NoteWriteBanners
+              isCreateMode={isCreateMode()}
+              parentNote={props.parentNote}
+              hasConflict={Boolean(conflictState())}
+              isSaving={isSaving()}
+              txError={txError()}
+              onAcceptRemoteConflict={() => void handleResolveAcceptRemote()}
+              onForceOverwriteConflict={handleResolveForceOverwrite}
+              onDismissTxError={() => setTxError(null)}
+            />
+
+            {/* ボディ＋メタデータ */}
+            <div class="px-5 py-4 sm:py-5">
+              <NoteBodyEditor
+                content={content()}
+                charCount={charCount()}
+                isOverLimit={isOverLimit()}
+                focusKey={
+                  isCreateMode()
+                    ? `create:${props.parentNote?.id ?? ''}`
+                    : `edit:${props.note?.id ?? ''}`
+                }
+                pasteTruncatedNotice={pasteTruncatedNotice()}
+                onContentChange={handleContentChange}
+                onContentPaste={handleContentPaste}
+                onDismissPasteNotice={() => setPasteTruncatedNotice(false)}
+              />
+
+              {/* メタデータ設定領域 */}
+              <div class="mt-5 space-y-4 border-t border-th-border pt-4">
+                {/* 付箋カラー選択 */}
+                <div class="flex items-center gap-2.5">
+                  <span class="w-7 shrink-0 text-xs font-semibold text-th-text-muted">
+                    色
+                  </span>
+                  <div
+                    role="radiogroup"
+                    aria-label="付箋の色"
+                    class="flex items-center gap-2"
+                  >
+                    <For each={NOTE_COLORS}>
+                      {(c, index) => {
+                        const isSelected = () => color() === c.id
+                        return (
+                          <button
+                            ref={(el) => {
+                              colorButtonRefs[index()] = el
+                            }}
+                            type="button"
+                            role="radio"
+                            aria-checked={isSelected()}
+                            tabIndex={isSelected() ? 0 : -1}
+                            onClick={() => handleColorChange(c.id)}
+                            onKeyDown={(e) => handleColorKeyDown(e, index())}
+                            title={c.label}
+                            aria-label={`付箋の色: ${c.label}`}
+                            class={`h-5 w-5 rounded-full border transition-transform ${c.swatchClass} ${
+                              isSelected()
+                                ? 'scale-110 ring-2 ring-th-accent'
+                                : ''
+                            }`}
+                          />
+                        )
+                      }}
+                    </For>
+                  </div>
                 </div>
-              </div>
 
               <NoteTagEditor
                 tagInput={tagInput()}
@@ -737,16 +740,14 @@ export function NoteWriteModal(rawProps: NoteWriteModalProps) {
 
               {/* モーダル枠内: つながる付箋セクション（編集時のみ） */}
               <Show when={!isCreateMode()}>
-                <div class="border-t border-th-tint-border pt-4">
+                <div class="border-t border-th-border pt-4">
                   <NoteLinksSection
                     prevNotes={prevNotes()}
                     nextNotes={nextNotes()}
                     nextCandidates={nextCandidates()}
                     nextSearch={nextSearch()}
-                    isSaving={isSaving()}
                     onNextSearchChange={setNextSearch}
                     onSelectNote={attemptSelectNote}
-                    onCreateNextNote={attemptCreateNextNote}
                     onAddNextNote={handleAddNextNote}
                     onRemoveNextNote={handleRemoveNextNote}
                   />
@@ -764,7 +765,7 @@ export function NoteWriteModal(rawProps: NoteWriteModalProps) {
                 }
               >
                 {(currentNote) => (
-                  <div class="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-th-tint-border pt-3 text-xs text-th-text-muted tabular-nums">
+                  <div class="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-th-border pt-3 text-xs text-th-text-muted tabular-nums">
                     <Show when={createdAtLabel()}>
                       <span>
                         作成:{' '}
@@ -786,7 +787,8 @@ export function NoteWriteModal(rawProps: NoteWriteModalProps) {
               </Show>
             </div>
           </div>
-        </div>
+          </div>
+        </DialogShell>
       </div>
 
       <Show when={pendingDiscardAction()}>
