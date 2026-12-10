@@ -21,7 +21,7 @@ description: >-
 
 - 1 つの関心事・課題につき 1 ファイルを作成する（複数項目を 1 ファイルに混ぜない）。
 - 関連する既存バックログが `docs/backlog/pending/` や `docs/backlog/rejected/` 等にある場合は、`> [!NOTE]` で相互参照を記載する。
-- `docs/tasks/phaseN/` へ昇格してタスク化された項目は、`docs/backlog/` から削除する。
+- `docs/tasks/vX.Y.Z/` へ昇格してタスク化された項目は、`docs/backlog/` から削除する。
 
 ## テンプレート
 

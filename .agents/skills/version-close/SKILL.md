@@ -1,19 +1,19 @@
 ---
-name: phase-close
+name: version-close
 description: >-
-  Use this skill when the user asks to wrap up or close a phase (code cleanup
-  and refactoring check, build/test/lint verification, README/design_spec/sampleData
-  sync, and commits).
+  Use this skill when the user asks to wrap up or close a version release (code
+  cleanup and refactoring check, build/test/lint verification,
+  README/design_spec/sampleData sync, and commits).
 ---
 
-# Phase 締めくくり手順
+# Version 締めくくり手順
 
-フェーズの実装タスク完了後、`main` へのマージ前（またはフェーズ完了時）に行う締めくくり作業は、以下の順序で実施する。各コミットの作成は [git-commit](../git-commit/SKILL.md) の規約に従う。
+対象バージョン（`docs/tasks/vX.Y.Z/`）の実装タスク完了後、`main` へのマージ前（またはリリース完了時）に行う締めくくり作業は、以下の順序で実施する。各コミットの作成は [git-commit](../git-commit/SKILL.md) の規約に従う。
 
 ## 手順
 
 1. **不要コード・テストの整備、リファクタリング確認**
-   - 当該フェーズの変更差分・追加ファイルを確認し、未使用の state・関数・import などの不要コードや重複ロジックがないか点検する。
+   - 当該バージョンの変更差分・追加ファイルを確認し、未使用の state・関数・import などの不要コードや重複ロジックがないか点検する。
    - 変更差分のスタイル記述（TSX の `className` および CSS）を点検し、色・反復サイズの直書きや `[var(--th-*)]` の生参照、重複した長大なクラス列が残っていないか（`@theme` トークンや UI プリミティブへ適切に抽象化されているか）を確認する。
    - 必要に応じてリファクタリングおよび単体テスト（`src/**/*.test.ts`）の整備を行う。
 2. **ビルド・テスト・lint・脆弱性チェックの実行（1 回目）**
@@ -25,7 +25,7 @@ description: >-
 3. **コード確認・整備のコミット作成**
    - 手順 1 で変更が発生した場合のみ、関連変更をステージしてコミットを作成する（変更がなければスキップする）。
 4. **ドキュメント・サンプルデータの反映**
-   - 当該フェーズでの追加・更新内容から反映すべき事項を確認し、必要に応じて以下を更新する。
+   - 当該バージョンでの追加・更新内容から反映すべき事項を確認し、必要に応じて以下を更新する（リリース時は `package.json` のバージョン整合も確認する）。
      - `README.adoc`
      - `docs/design_spec.md`
      - `src/repositories/sampleData.ts`
