@@ -8,7 +8,6 @@ import {
   ImageOff,
   Layers,
   Trash2,
-  X,
 } from 'lucide-solid'
 import {
   getCircularRiskDeckIds,
@@ -21,6 +20,7 @@ import type { Deck, DeckConditions, NoteColor, Tag } from '../../types'
 import { DialogShell } from '../ui/DialogShell'
 import { FieldInput } from '../ui/FieldInput'
 import { IconButton } from '../ui/IconButton'
+import { ModalHeader } from '../ui/ModalHeader'
 import { ModalOverlay } from '../ui/ModalOverlay'
 import { StatusBanner } from '../ui/StatusBanner'
 import { TriStateChip, type TriStateChipMode } from '../ui/TriStateChip'
@@ -386,40 +386,36 @@ export function DeckModal(props: DeckModalProps) {
         scrollable
         class="max-h-[88dvh]"
       >
-        <div class="flex shrink-0 items-center justify-between border-b border-th-border px-5 py-3.5">
-          <div class="flex items-center gap-2">
-            <Layers class="h-4 w-4 text-th-accent" aria-hidden="true" />
-            <h3 class="text-sm font-bold text-th-text">
-              {props.mode === 'create' ? '新しいデッキを作成' : 'デッキを編集'}
-            </h3>
-          </div>
-          <div class="flex items-center gap-1.5">
-            <Show when={props.mode === 'edit' && props.onDelete}>
+        <ModalHeader
+          title={
+            props.mode === 'create' ? '新しいデッキを作成' : 'デッキを編集'
+          }
+          icon={<Layers class="h-4 w-4 text-th-accent" aria-hidden="true" />}
+          actions={
+            <>
+              <Show when={props.mode === 'edit' && props.onDelete}>
+                <IconButton
+                  variant="danger"
+                  disabled={isSubmitting()}
+                  onClick={() => setIsConfirmingDelete(true)}
+                  label="このデッキを削除"
+                  icon={<Trash2 class="h-4.5 w-4.5" aria-hidden="true" />}
+                />
+              </Show>
               <IconButton
-                variant="danger"
-                disabled={isSubmitting()}
-                onClick={() => setIsConfirmingDelete(true)}
-                label="このデッキを削除"
-                icon={<Trash2 class="h-4.5 w-4.5" aria-hidden="true" />}
+                variant="primary"
+                disabled={!canSubmit()}
+                active={canSubmit()}
+                onClick={() => void handleSubmit()}
+                label={props.mode === 'create' ? 'デッキを作成' : '変更を保存'}
+                icon={<Check class="h-4.5 w-4.5" aria-hidden="true" />}
               />
-            </Show>
-            <IconButton
-              variant="primary"
-              disabled={!canSubmit()}
-              active={canSubmit()}
-              onClick={() => void handleSubmit()}
-              label={props.mode === 'create' ? 'デッキを作成' : '変更を保存'}
-              icon={<Check class="h-4.5 w-4.5" aria-hidden="true" />}
-            />
-            <IconButton
-              disabled={isSubmitting()}
-              onClick={attemptClose}
-              title="破棄して閉じる"
-              label="閉じる"
-              icon={<X class="h-4.5 w-4.5" aria-hidden="true" />}
-            />
-          </div>
-        </div>
+            </>
+          }
+          onClose={attemptClose}
+          closeDisabled={isSubmitting()}
+          closeTitle="破棄して閉じる"
+        />
 
         <form
           onSubmit={(e) => void handleSubmit(e)}

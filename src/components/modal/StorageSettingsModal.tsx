@@ -16,6 +16,7 @@ import { ActionButton } from '../ui/ActionButton'
 import { DialogShell } from '../ui/DialogShell'
 import { FIELD_INPUT_CLASS } from '../ui/FieldInput'
 import { IconButton } from '../ui/IconButton'
+import { ModalHeader } from '../ui/ModalHeader'
 import { ModalOverlay } from '../ui/ModalOverlay'
 import { StatusBanner } from '../ui/StatusBanner'
 import { ConfirmDialog } from './ConfirmDialog'
@@ -209,9 +210,9 @@ export function StorageSettingsModal(props: StorageSettingsModalProps) {
   return (
     <ModalOverlay onClose={attemptClose}>
       <DialogShell ariaLabel="保存先・外部連携" size="lg" scrollable>
-        <div class="flex items-center justify-between border-b border-th-border px-5 py-3.5">
-          <h2 class="text-sm font-bold text-th-text">保存先・外部連携</h2>
-          <div class="flex items-center gap-1.5">
+        <ModalHeader
+          title="保存先・外部連携"
+          actions={
             <IconButton
               variant="primary"
               disabled={!isDirty()}
@@ -220,13 +221,9 @@ export function StorageSettingsModal(props: StorageSettingsModalProps) {
               label="保存先設定を保存"
               icon={<Check class="h-4.5 w-4.5" aria-hidden="true" />}
             />
-            <IconButton
-              onClick={attemptClose}
-              label="閉じる"
-              icon={<X class="h-4.5 w-4.5" aria-hidden="true" />}
-            />
-          </div>
-        </div>
+          }
+          onClose={attemptClose}
+        />
 
         <div class="overflow-y-auto p-5 text-xs">
           <form onSubmit={handleSubmit} class="space-y-4">

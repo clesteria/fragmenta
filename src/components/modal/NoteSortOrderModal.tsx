@@ -1,9 +1,11 @@
 import { createMemo, createSignal, For, Show, untrack } from 'solid-js'
-import { ArrowDown, ArrowUp, Check, GripVertical, X } from 'lucide-solid'
+import { ArrowDown, ArrowUp, Check, GripVertical } from 'lucide-solid'
 import { getNoteSummary } from '../../domain'
 import { useModalEscape, useModalSubmitShortcut } from '../../hooks'
 import type { Note } from '../../types'
+import { DialogShell } from '../ui/DialogShell'
 import { IconButton } from '../ui/IconButton'
+import { ModalHeader } from '../ui/ModalHeader'
 import { ModalOverlay } from '../ui/ModalOverlay'
 import { ConfirmDialog } from './ConfirmDialog'
 
@@ -79,21 +81,17 @@ export function NoteSortOrderModal(props: NoteSortOrderModalProps) {
 
   return (
     <ModalOverlay onClose={attemptClose}>
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label={props.title}
-        class="flex max-h-[85dvh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-th-border bg-th-bg shadow-2xl"
-        onClick={(e) => e.stopPropagation()}
+      <DialogShell
+        ariaLabel={props.title}
+        size="lg"
+        surface="bg"
+        scrollable
+        class="max-h-[85dvh]"
       >
-        <div class="flex items-center justify-between gap-2 border-b border-th-border px-5 py-3.5">
-          <div class="min-w-0">
-            <h2 class="text-sm font-bold text-th-text">{props.title}</h2>
-            <p class="mt-0.5 text-2xs text-th-text-muted">
-              ドラッグまたは上下ボタンで表示順を変更できます
-            </p>
-          </div>
-          <div class="flex shrink-0 items-center gap-1.5">
+        <ModalHeader
+          title={props.title}
+          subtitle="ドラッグまたは上下ボタンで表示順を変更できます"
+          actions={
             <IconButton
               variant="primary"
               disabled={!canSubmit()}
@@ -102,15 +100,11 @@ export function NoteSortOrderModal(props: NoteSortOrderModalProps) {
               label="並び順を保存"
               icon={<Check class="h-4.5 w-4.5" aria-hidden="true" />}
             />
-            <IconButton
-              disabled={isSubmitting()}
-              onClick={attemptClose}
-              title="破棄して閉じる"
-              label="閉じる"
-              icon={<X class="h-4.5 w-4.5" aria-hidden="true" />}
-            />
-          </div>
-        </div>
+          }
+          onClose={attemptClose}
+          closeDisabled={isSubmitting()}
+          closeTitle="破棄して閉じる"
+        />
 
         <div class="flex-1 space-y-1.5 overflow-y-auto p-4">
           <For each={orderedNotes()}>
@@ -207,7 +201,7 @@ export function NoteSortOrderModal(props: NoteSortOrderModalProps) {
             }}
           </For>
         </div>
-      </div>
+      </DialogShell>
 
       <Show when={isConfirmingDiscard()}>
         <ConfirmDialog

@@ -13,6 +13,7 @@ import {
 import { useContextMenu } from '../../hooks'
 import type { TagFacet } from '../../types'
 import { ContextMenu, MenuItem } from '../ui/ContextMenu'
+import { IconButton } from '../ui/IconButton'
 import { TagIcon } from '../ui/TagIcon'
 import { ConfirmDialog } from '../modal/ConfirmDialog'
 
@@ -131,21 +132,15 @@ export function SidebarTagList(props: SidebarTagListProps) {
             タグ
           </span>
           <Show when={!props.isReadOnly && props.tagFacets.length > 0}>
-            <button
-              type="button"
+            <IconButton
+              size="sm"
+              active={props.isManagingTags}
+              pressed={props.isManagingTags}
               onClick={() => props.onToggleManageTags()}
               title={props.isManagingTags ? 'タグ整理を完了' : 'タグを整理'}
-              aria-label={
-                props.isManagingTags ? 'タグ整理を完了' : 'タグを整理'
-              }
-              class={`inline-flex items-center gap-1 rounded-md p-1 transition-colors ${
-                props.isManagingTags
-                  ? 'bg-th-accent text-th-on-accent'
-                  : 'text-th-text-muted hover:bg-th-hover-tint hover:text-th-text'
-              }`}
-            >
-              <ListChecks class="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
+              label={props.isManagingTags ? 'タグ整理を完了' : 'タグを整理'}
+              icon={<ListChecks class="h-3.5 w-3.5" aria-hidden="true" />}
+            />
           </Show>
         </div>
 
