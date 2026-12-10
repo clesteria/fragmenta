@@ -24,10 +24,12 @@ test.describe('モバイルビューポート操作', () => {
     if (await closeDrawerBtn.isVisible()) {
       await closeDrawerBtn.click()
     }
+    await page.getByRole('button', { name: 'キーワード検索を開く' }).click()
     await expect(page.getByLabel('適用中の絞り込み条件')).toContainText(
       '基本概念',
     )
     await page.getByRole('button', { name: '絞り込みをすべて解除' }).click()
+    await page.getByRole('button', { name: 'キーワード検索を閉じる' }).click()
 
     // 2. モバイル幅で新規付箋を作成して表示されること
     const mobileNote = 'E2E モバイルビューポート付箋'

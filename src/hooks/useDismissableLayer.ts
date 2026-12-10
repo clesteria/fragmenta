@@ -30,7 +30,10 @@ export function handleDismissableEscapeKeyDown(
 export interface UseDismissableLayerOptions {
   isOpen: Accessor<boolean> | boolean
   onDismiss: () => void
+  onEscape?: () => void
   containerRef: () => HTMLElement | null | undefined
+  /** 外側クリック判定から除外する追加要素（トリガーボタン等）。 */
+  ignoreRefs?: () => Array<HTMLElement | null | undefined>
   /** false の場合、外側クリック（mousedown）による自動閉じを無効化し Escape キーのみ処理する。 */
   closeOnOutsideClick?: boolean
 }
@@ -47,14 +50,18 @@ export function useDismissableLayer(options: UseDismissableLayerOptions): void {
     if (!open) return
 
     const handleMouseDown = (e: MouseEvent) => {
+      const target = e.target as Node
       const el = options.containerRef()
-      if (el && !el.contains(e.target as Node)) {
+      if (el && el.contains(target)) return
+      const ignored = options.ignoreRefs?.() ?? []
+      if (ignored.some((refEl) => refEl && refEl.contains(target))) return
+      if (el) {
         options.onDismiss()
       }
     }
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      handleDismissableEscapeKeyDown(e, options.onDismiss)
+      handleDismissableEscapeKeyDown(e, options.onEscape ?? options.onDismiss)
     }
 
     if (closeOnOutsideClick) {

@@ -10,7 +10,6 @@ import {
 } from 'solid-js'
 import { Pencil, Share2, SquarePen } from 'lucide-solid'
 import type { BulkActionBarHandle } from './components/layout/BulkActionBar'
-import { FilterBreadcrumbBar } from './components/layout/FilterBreadcrumbBar'
 import {
   FullscreenLoadingOverlay,
   ModalLoadingFallback,
@@ -1135,29 +1134,29 @@ export function App() {
             onDismissNotification={handleDismissNotification}
             onClearAllNotifications={handleClearAllNotifications}
             onOpenMobileSidebar={() => setIsMobileSidebarOpen(true)}
-          />
-          <FilterBreadcrumbBar
-            selectedDecks={selectedDecks()}
-            excludedDecks={excludedDecks()}
-            selectedTags={selectedTags()}
-            excludedTags={excludedTags()}
-            untaggedOnly={untaggedOnly()}
-            excludeUntagged={excludeUntagged()}
-            mediaFilter={mediaFilter()}
-            excludedMediaFilter={excludedMediaFilter()}
-            selectedColors={selectedColors()}
-            excludedColors={excludedColors()}
-            onRemoveDeck={removeDeck}
-            onRemoveExcludedDeck={removeExcludedDeck}
-            onRemoveTag={removeTag}
-            onRemoveExcludedTag={removeExcludedTag}
-            onClearUntagged={clearUntagged}
-            onClearExcludeUntagged={clearExcludeUntagged}
-            onClearMediaFilter={clearMediaFilter}
-            onClearExcludedMediaFilter={clearExcludedMediaFilter}
-            onRemoveColorFilter={removeColorFilter}
-            onRemoveExcludedColorFilter={removeExcludedColorFilter}
-            onClearAll={clearFilters}
+            filterProps={{
+              selectedDecks: selectedDecks(),
+              excludedDecks: excludedDecks(),
+              selectedTags: selectedTags(),
+              excludedTags: excludedTags(),
+              untaggedOnly: untaggedOnly(),
+              excludeUntagged: excludeUntagged(),
+              mediaFilter: mediaFilter(),
+              excludedMediaFilter: excludedMediaFilter(),
+              selectedColors: selectedColors(),
+              excludedColors: excludedColors(),
+              onRemoveDeck: removeDeck,
+              onRemoveExcludedDeck: removeExcludedDeck,
+              onRemoveTag: removeTag,
+              onRemoveExcludedTag: removeExcludedTag,
+              onClearUntagged: clearUntagged,
+              onClearExcludeUntagged: clearExcludeUntagged,
+              onClearMediaFilter: clearMediaFilter,
+              onClearExcludedMediaFilter: clearExcludedMediaFilter,
+              onRemoveColorFilter: removeColorFilter,
+              onRemoveExcludedColorFilter: removeExcludedColorFilter,
+              onClearAll: clearFilters,
+            }}
           />
           <div
             aria-hidden="true"

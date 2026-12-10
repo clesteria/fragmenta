@@ -6,13 +6,15 @@ import {
   Image as ImageIcon,
   ImageOff,
   Layers,
+  Search,
+  X,
 } from 'lucide-solid'
 import type { MediaFilter } from '../../domain'
 import type { Deck, NoteColor, Tag } from '../../types'
 import { NOTE_COLORS } from '../noteColors'
 import { TagIcon } from '../ui/TagIcon'
 
-interface FilterBreadcrumbBarProps {
+export interface FilterBreadcrumbBarProps {
   selectedDecks: Deck[]
   excludedDecks: Deck[]
   selectedTags: Tag[]
@@ -23,6 +25,9 @@ interface FilterBreadcrumbBarProps {
   excludedMediaFilter: MediaFilter | null
   selectedColors: NoteColor[]
   excludedColors: NoteColor[]
+  searchQuery?: string
+  onClearSearchQuery?: () => void
+  variant?: 'inline' | 'vertical'
   onRemoveDeck: (deckId: string) => void
   onRemoveExcludedDeck: (deckId: string) => void
   onRemoveTag: (tagId: string) => void
@@ -36,6 +41,40 @@ interface FilterBreadcrumbBarProps {
   onClearAll: () => void
 }
 
+/**
+ * 適用中の検索・絞り込み条件数を集計する（バッジ表示用）。
+ */
+export function countActiveFilterConditions(
+  conditions: Pick<
+    FilterBreadcrumbBarProps,
+    | 'selectedDecks'
+    | 'excludedDecks'
+    | 'selectedTags'
+    | 'excludedTags'
+    | 'untaggedOnly'
+    | 'excludeUntagged'
+    | 'mediaFilter'
+    | 'excludedMediaFilter'
+    | 'selectedColors'
+    | 'excludedColors'
+    | 'searchQuery'
+  >,
+): number {
+  return (
+    conditions.selectedDecks.length +
+    conditions.excludedDecks.length +
+    conditions.selectedTags.length +
+    conditions.excludedTags.length +
+    (conditions.untaggedOnly ? 1 : 0) +
+    (conditions.excludeUntagged ? 1 : 0) +
+    (conditions.mediaFilter !== null ? 1 : 0) +
+    (conditions.excludedMediaFilter !== null ? 1 : 0) +
+    conditions.selectedColors.length +
+    conditions.excludedColors.length +
+    (conditions.searchQuery && conditions.searchQuery.trim().length > 0 ? 1 : 0)
+  )
+}
+
 const CHIP_BASE_CLASS =
   'inline-flex shrink-0 cursor-pointer items-center rounded-md border px-2 py-0.5 text-xs font-medium transition-[opacity,transform] duration-150 hover:line-through hover:opacity-80 active:scale-95'
 
@@ -46,7 +85,11 @@ const CHIP_SLIDE_TRANSITION =
  * 適用中の絞り込み条件（含む・除外の双方）を横スクロール可能な荷札／ピル型チップ列で表示するバー。
  */
 export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
+  const variant = () => props.variant ?? 'inline'
+  const hasSearchQuery = () =>
+    variant() === 'vertical' && (props.searchQuery?.trim().length ?? 0) > 0
   const hasFilters = () =>
+    hasSearchQuery() ||
     props.selectedDecks.length > 0 ||
     props.excludedDecks.length > 0 ||
     props.untaggedOnly ||
@@ -94,7 +137,7 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
   }
 
   createEffect(() => {
-    const active = hasFilters()
+    const active = variant() === 'inline' && hasFilters()
     void props.selectedDecks
     void props.excludedDecks
     void props.untaggedOnly
@@ -125,7 +168,7 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
   })
 
   createEffect(() => {
-    const active = hasFilters()
+    const active = variant() === 'inline' && hasFilters()
     void props.selectedDecks
     void props.excludedDecks
     void props.untaggedOnly
@@ -198,10 +241,214 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
 
   return (
     <Show when={hasFilters()}>
-      <nav
-        aria-label="適用中の絞り込み条件"
-        class="flex items-center gap-2 bg-th-header-bg px-3 py-1.5 md:px-6"
+      <Show
+        when={variant() === 'inline'}
+        fallback={
+          <nav
+            aria-label="適用中の絞り込み条件"
+            class="space-y-2 border-t border-th-border pt-2.5"
+          >
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-2xs font-semibold text-th-text-muted">
+                適用中の条件
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  props.onClearAll()
+                  props.onClearSearchQuery?.()
+                }}
+                title="絞り込みをすべて解除"
+                aria-label="絞り込みをすべて解除"
+                class="inline-flex items-center gap-1 rounded-md border border-th-border bg-th-surface px-2 py-1 text-2xs font-medium text-th-text-muted transition-colors hover:bg-th-hover-tint hover:text-th-text"
+              >
+                <BrushCleaning class="h-3 w-3" aria-hidden="true" />
+                <span>すべて解除</span>
+              </button>
+            </div>
+            <div class="flex max-h-48 flex-wrap items-center gap-1.5 overflow-y-auto">
+              <Show when={hasSearchQuery()}>
+                <button
+                  type="button"
+                  onClick={() => props.onClearSearchQuery?.()}
+                  aria-label="キーワード検索条件を解除"
+                  class="inline-flex max-w-full shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-th-accent/25 bg-th-accent-soft px-2 py-1 text-xs font-medium text-th-accent-text"
+                >
+                  <Search class="h-3 w-3 shrink-0" aria-hidden="true" />
+                  <span class="truncate">検索: {props.searchQuery}</span>
+                  <X class="h-3 w-3 shrink-0" aria-hidden="true" />
+                </button>
+              </Show>
+              <For each={props.selectedDecks}>
+                {(deck) => (
+                  <button
+                    type="button"
+                    onClick={() => props.onRemoveDeck(deck.id)}
+                    aria-label={`デッキ「${deck.name}」を解除`}
+                    class="inline-flex max-w-full shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-th-accent/25 bg-th-accent-soft px-2 py-1 text-xs font-medium text-th-accent-text"
+                  >
+                    <Layers class="h-3 w-3 shrink-0" aria-hidden="true" />
+                    <span class="truncate">{deck.name}</span>
+                    <X class="h-3 w-3 shrink-0" aria-hidden="true" />
+                  </button>
+                )}
+              </For>
+              <For each={props.excludedDecks}>
+                {(deck) => (
+                  <button
+                    type="button"
+                    onClick={() => props.onRemoveExcludedDeck(deck.id)}
+                    aria-label={`除外デッキ「${deck.name}」を解除`}
+                    class="inline-flex max-w-full shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-th-danger-border bg-th-danger-soft px-2 py-1 text-xs font-medium text-th-danger-text"
+                  >
+                    <Ban class="h-3 w-3 shrink-0" aria-hidden="true" />
+                    <span class="truncate">除外: {deck.name}</span>
+                    <X class="h-3 w-3 shrink-0" aria-hidden="true" />
+                  </button>
+                )}
+              </For>
+              <Show when={props.untaggedOnly}>
+                <button
+                  type="button"
+                  onClick={() => props.onClearUntagged()}
+                  aria-label="未分類フィルタを解除"
+                  class="inline-flex max-w-full shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-th-warning-border bg-th-warning-soft px-2 py-1 text-xs font-medium text-th-warning-text"
+                >
+                  <FolderX class="h-3 w-3 shrink-0" aria-hidden="true" />
+                  <span>未分類</span>
+                  <X class="h-3 w-3 shrink-0" aria-hidden="true" />
+                </button>
+              </Show>
+              <Show when={props.excludeUntagged}>
+                <button
+                  type="button"
+                  onClick={() => props.onClearExcludeUntagged()}
+                  aria-label="未分類除外フィルタを解除"
+                  class="inline-flex max-w-full shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-th-danger-border bg-th-danger-soft px-2 py-1 text-xs font-medium text-th-danger-text"
+                >
+                  <Ban class="h-3 w-3 shrink-0" aria-hidden="true" />
+                  <span>除外: 未分類</span>
+                  <X class="h-3 w-3 shrink-0" aria-hidden="true" />
+                </button>
+              </Show>
+              <Show when={props.mediaFilter}>
+                {(mf) => (
+                  <button
+                    type="button"
+                    onClick={() => props.onClearMediaFilter()}
+                    aria-label="画像フィルタを解除"
+                    class="inline-flex max-w-full shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-th-accent/25 bg-th-accent-soft px-2 py-1 text-xs font-medium text-th-accent-text"
+                  >
+                    {mf() === 'with_image' ? (
+                      <>
+                        <ImageIcon class="h-3 w-3 shrink-0" aria-hidden="true" />
+                        <span>画像あり</span>
+                      </>
+                    ) : (
+                      <>
+                        <ImageOff class="h-3 w-3 shrink-0" aria-hidden="true" />
+                        <span>画像なし</span>
+                      </>
+                    )}
+                    <X class="h-3 w-3 shrink-0" aria-hidden="true" />
+                  </button>
+                )}
+              </Show>
+              <Show when={props.excludedMediaFilter}>
+                {(emf) => (
+                  <button
+                    type="button"
+                    onClick={() => props.onClearExcludedMediaFilter()}
+                    aria-label="除外画像フィルタを解除"
+                    class="inline-flex max-w-full shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-th-danger-border bg-th-danger-soft px-2 py-1 text-xs font-medium text-th-danger-text"
+                  >
+                    <Ban class="h-3 w-3 shrink-0" aria-hidden="true" />
+                    <span>
+                      除外: {emf() === 'with_image' ? '画像あり' : '画像なし'}
+                    </span>
+                    <X class="h-3 w-3 shrink-0" aria-hidden="true" />
+                  </button>
+                )}
+              </Show>
+              <For each={props.selectedColors}>
+                {(colorId) => {
+                  const colorOption = () =>
+                    NOTE_COLORS.find((c) => c.id === colorId) ?? NOTE_COLORS[0]
+                  return (
+                    <button
+                      type="button"
+                      onClick={() => props.onRemoveColorFilter(colorId)}
+                      aria-label={`${colorOption().label}フィルタを解除`}
+                      class="inline-flex max-w-full shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-th-border bg-th-surface px-2 py-1 text-xs font-medium text-th-text"
+                    >
+                      <span
+                        aria-hidden="true"
+                        class={`h-2.5 w-2.5 shrink-0 rounded-full border ${colorOption().swatchClass}`}
+                      />
+                      <span>{colorOption().label}</span>
+                      <X class="h-3 w-3 shrink-0" aria-hidden="true" />
+                    </button>
+                  )
+                }}
+              </For>
+              <For each={props.excludedColors}>
+                {(colorId) => {
+                  const colorOption = () =>
+                    NOTE_COLORS.find((c) => c.id === colorId) ?? NOTE_COLORS[0]
+                  return (
+                    <button
+                      type="button"
+                      onClick={() => props.onRemoveExcludedColorFilter(colorId)}
+                      aria-label={`除外: ${colorOption().label}フィルタを解除`}
+                      class="inline-flex max-w-full shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-th-danger-border bg-th-danger-soft px-2 py-1 text-xs font-medium text-th-danger-text"
+                    >
+                      <Ban class="h-3 w-3 shrink-0" aria-hidden="true" />
+                      <span
+                        aria-hidden="true"
+                        class={`h-2.5 w-2.5 shrink-0 rounded-full border ${colorOption().swatchClass}`}
+                      />
+                      <span>除外: {colorOption().label}</span>
+                      <X class="h-3 w-3 shrink-0" aria-hidden="true" />
+                    </button>
+                  )
+                }}
+              </For>
+              <For each={props.selectedTags}>
+                {(tag) => (
+                  <button
+                    type="button"
+                    onClick={() => props.onRemoveTag(tag.id)}
+                    aria-label={`${tag.name}を解除`}
+                    class="inline-flex max-w-full shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-th-accent/25 bg-th-accent-soft px-2 py-1 text-xs font-medium text-th-accent-text"
+                  >
+                    <TagIcon class="h-3 w-3 shrink-0" aria-hidden="true" />
+                    <span class="truncate">{tag.name}</span>
+                    <X class="h-3 w-3 shrink-0" aria-hidden="true" />
+                  </button>
+                )}
+              </For>
+              <For each={props.excludedTags}>
+                {(tag) => (
+                  <button
+                    type="button"
+                    onClick={() => props.onRemoveExcludedTag(tag.id)}
+                    aria-label={`除外: ${tag.name}を解除`}
+                    class="inline-flex max-w-full shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-th-danger-border bg-th-danger-soft px-2 py-1 text-xs font-medium text-th-danger-text"
+                  >
+                    <Ban class="h-3 w-3 shrink-0" aria-hidden="true" />
+                    <span class="truncate">除外: {tag.name}</span>
+                    <X class="h-3 w-3 shrink-0" aria-hidden="true" />
+                  </button>
+                )}
+              </For>
+            </div>
+          </nav>
+        }
       >
+        <nav
+          aria-label="適用中の絞り込み条件"
+          class="flex min-w-0 flex-1 items-center gap-2"
+        >
         <button
           type="button"
           onClick={() => props.onClearAll()}
@@ -418,6 +665,7 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
           />
         </div>
       </nav>
+      </Show>
     </Show>
   )
 }
