@@ -1,6 +1,6 @@
 @import 'tailwindcss';
 
-@custom-variant dark (&:where(.dark, .dark *));
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
 
 /* Tailwind v4 セマンティックトークン（動的テーマ変数へインライン展開） */
 @theme inline {
@@ -126,7 +126,7 @@
 }
 
 /* 既定ダークテーマ（One Dark Pro）のセマンティックカラー変数 */
-.dark {
+[data-theme='dark'] {
   color-scheme: dark;
   --th-bg: #282c34;
   --th-surface: #2c313c;
@@ -188,7 +188,7 @@
   --th-on-accent: #1f2127;
 }
 
-.dark[data-accent='amber'] {
+[data-theme='dark'][data-accent='amber'] {
   --th-on-accent: #21252b;
 }
 
@@ -259,7 +259,7 @@
   font-size: 0.85em;
 }
 
-.dark .markdown-body code,
+[data-theme='dark'] .markdown-body code,
 [data-theme-custom='true'] .markdown-body code {
   color: var(--th-warning);
 }

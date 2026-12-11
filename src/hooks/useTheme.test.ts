@@ -44,29 +44,16 @@ describe('useTheme accent color helpers', () => {
     ).toBe(DEFAULT_ACCENT_COLOR)
   })
 
-  it('applyThemeToDocument は dark クラス・data-theme・data-accent を DOM へ反映する', () => {
-    const classListSet = new Set<string>()
+  it('applyThemeToDocument は data-theme・data-accent を DOM へ反映する', () => {
     const mockRoot = {
-      classList: {
-        toggle(token: string, force?: boolean) {
-          if (force) {
-            classListSet.add(token)
-          } else {
-            classListSet.delete(token)
-          }
-          return classListSet.has(token)
-        },
-      },
       dataset: {} as DOMStringMap,
     } as unknown as HTMLElement
 
     applyThemeToDocument(mockRoot, 'dark', 'amber')
-    expect(classListSet.has('dark')).toBe(true)
     expect(mockRoot.dataset.theme).toBe('dark')
     expect(mockRoot.dataset.accent).toBe('amber')
 
     applyThemeToDocument(mockRoot, 'light', 'purple')
-    expect(classListSet.has('dark')).toBe(false)
     expect(mockRoot.dataset.theme).toBe('light')
     expect(mockRoot.dataset.accent).toBe('purple')
   })

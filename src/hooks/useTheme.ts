@@ -75,7 +75,6 @@ export function applyThemeToDocument(
   resolvedTheme: ResolvedTheme,
   accentColor: AccentColor,
 ): void {
-  root.classList.toggle('dark', resolvedTheme === 'dark')
   root.dataset.theme = resolvedTheme
   root.dataset.accent = accentColor
 }
