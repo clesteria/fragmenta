@@ -1,4 +1,11 @@
-import { createMemo, createSignal, For, Show, untrack } from 'solid-js'
+import {
+  createMemo,
+  createSignal,
+  createUniqueId,
+  For,
+  Show,
+  untrack,
+} from 'solid-js'
 import { AlertTriangle, Check, Download, Info, KeyRound, X } from 'lucide-solid'
 import {
   getRedirectUri,
@@ -451,15 +458,24 @@ function GitLabStorageFields(props: {
   onLogout: () => void
 }) {
   const redirectUri = getRedirectUri()
+  const gitlabUrlInputId = createUniqueId()
+  const projectIdInputId = createUniqueId()
+  const branchInputId = createUniqueId()
+  const filePathInputId = createUniqueId()
+  const clientIdInputId = createUniqueId()
 
   return (
     <>
       <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div>
-          <label class="mb-1 block font-medium text-th-text-muted">
+          <label
+            for={gitlabUrlInputId}
+            class="mb-1 block font-medium text-th-text-muted"
+          >
             {props.providerLabel} の URL
           </label>
           <input
+            id={gitlabUrlInputId}
             type="url"
             value={props.draftConfig.gitlabUrl}
             onInput={(e) =>
@@ -470,10 +486,14 @@ function GitLabStorageFields(props: {
           />
         </div>
         <div>
-          <label class="mb-1 block font-medium text-th-text-muted">
+          <label
+            for={projectIdInputId}
+            class="mb-1 block font-medium text-th-text-muted"
+          >
             プロジェクト（ID または パス）
           </label>
           <input
+            id={projectIdInputId}
             type="text"
             value={props.draftConfig.projectId}
             onInput={(e) =>
@@ -487,10 +507,14 @@ function GitLabStorageFields(props: {
 
       <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div>
-          <label class="mb-1 block font-medium text-th-text-muted">
+          <label
+            for={branchInputId}
+            class="mb-1 block font-medium text-th-text-muted"
+          >
             ブランチ
           </label>
           <input
+            id={branchInputId}
             type="text"
             value={props.draftConfig.branch}
             onInput={(e) =>
@@ -501,10 +525,14 @@ function GitLabStorageFields(props: {
           />
         </div>
         <div>
-          <label class="mb-1 block font-medium text-th-text-muted">
+          <label
+            for={filePathInputId}
+            class="mb-1 block font-medium text-th-text-muted"
+          >
             保存ファイル名
           </label>
           <input
+            id={filePathInputId}
             type="text"
             value={props.draftConfig.filePath}
             onInput={(e) =>
@@ -517,10 +545,14 @@ function GitLabStorageFields(props: {
       </div>
 
       <div>
-        <label class="mb-1 block font-medium text-th-text-muted">
+        <label
+          for={clientIdInputId}
+          class="mb-1 block font-medium text-th-text-muted"
+        >
           アプリ連携用 Client ID（編集する場合のみ）
         </label>
         <input
+          id={clientIdInputId}
           type="text"
           value={props.draftConfig.clientId}
           onInput={(e) =>
@@ -579,14 +611,26 @@ function S3StorageFields(props: {
     props.draftConfig.s3AccessKeyId.trim().length > 0 &&
     props.draftConfig.s3SecretAccessKey.trim().length > 0
 
+  const endpointInputId = createUniqueId()
+  const regionInputId = createUniqueId()
+  const bucketInputId = createUniqueId()
+  const prefixInputId = createUniqueId()
+  const publicUrlInputId = createUniqueId()
+  const accessKeyInputId = createUniqueId()
+  const secretKeyInputId = createUniqueId()
+
   return (
     <>
       <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div>
-          <label class="mb-1 block font-medium text-th-text-muted">
+          <label
+            for={endpointInputId}
+            class="mb-1 block font-medium text-th-text-muted"
+          >
             Endpoint URL
           </label>
           <input
+            id={endpointInputId}
             type="url"
             value={props.draftConfig.s3Endpoint}
             onInput={(e) =>
@@ -597,10 +641,14 @@ function S3StorageFields(props: {
           />
         </div>
         <div>
-          <label class="mb-1 block font-medium text-th-text-muted">
+          <label
+            for={regionInputId}
+            class="mb-1 block font-medium text-th-text-muted"
+          >
             Region
           </label>
           <input
+            id={regionInputId}
             type="text"
             value={props.draftConfig.s3Region}
             onInput={(e) =>
@@ -614,10 +662,14 @@ function S3StorageFields(props: {
 
       <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div>
-          <label class="mb-1 block font-medium text-th-text-muted">
+          <label
+            for={bucketInputId}
+            class="mb-1 block font-medium text-th-text-muted"
+          >
             Bucket 名
           </label>
           <input
+            id={bucketInputId}
             type="text"
             value={props.draftConfig.s3Bucket}
             onInput={(e) =>
@@ -628,10 +680,14 @@ function S3StorageFields(props: {
           />
         </div>
         <div>
-          <label class="mb-1 block font-medium text-th-text-muted">
+          <label
+            for={prefixInputId}
+            class="mb-1 block font-medium text-th-text-muted"
+          >
             キープレフィックス（任意）
           </label>
           <input
+            id={prefixInputId}
             type="text"
             value={props.draftConfig.s3Prefix}
             onInput={(e) =>
@@ -656,10 +712,14 @@ function S3StorageFields(props: {
       </label>
 
       <div>
-        <label class="mb-1 block font-medium text-th-text-muted">
+        <label
+          for={publicUrlInputId}
+          class="mb-1 block font-medium text-th-text-muted"
+        >
           公開閲覧用 URL（任意・R2.dev / CDN 用）
         </label>
         <input
+          id={publicUrlInputId}
           type="url"
           value={props.draftConfig.s3PublicUrl}
           onInput={(e) =>
@@ -676,10 +736,14 @@ function S3StorageFields(props: {
 
       <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div>
-          <label class="mb-1 block font-medium text-th-text-muted">
+          <label
+            for={accessKeyInputId}
+            class="mb-1 block font-medium text-th-text-muted"
+          >
             Access Key ID（編集時のみ）
           </label>
           <input
+            id={accessKeyInputId}
             type="text"
             value={props.draftConfig.s3AccessKeyId}
             onInput={(e) =>
@@ -690,10 +754,14 @@ function S3StorageFields(props: {
           />
         </div>
         <div>
-          <label class="mb-1 block font-medium text-th-text-muted">
+          <label
+            for={secretKeyInputId}
+            class="mb-1 block font-medium text-th-text-muted"
+          >
             Secret Access Key（編集時のみ）
           </label>
           <input
+            id={secretKeyInputId}
             type="password"
             value={props.draftConfig.s3SecretAccessKey}
             onInput={(e) =>

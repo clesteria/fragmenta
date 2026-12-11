@@ -1,4 +1,11 @@
-import { createMemo, createSignal, For, Show, untrack } from 'solid-js'
+import {
+  createMemo,
+  createSignal,
+  createUniqueId,
+  For,
+  Show,
+  untrack,
+} from 'solid-js'
 import { Dynamic } from 'solid-js/web'
 import {
   Ban,
@@ -84,6 +91,8 @@ function normalizeConditionsSnapshot(c: DeckConditions): DeckConditions {
  * デッキの作成・名称変更・条件編集・他デッキ参照設定用モーダル。
  */
 export function DeckModal(props: DeckModalProps) {
+  const nameInputId = createUniqueId()
+  const queryInputId = createUniqueId()
   const initialName = untrack(() =>
     props.mode === 'edit' && props.deck ? props.deck.name : '',
   )
@@ -426,10 +435,14 @@ export function DeckModal(props: DeckModalProps) {
           </Show>
 
           <div>
-            <label class="mb-1 block text-xs font-medium text-th-text">
+            <label
+              for={nameInputId}
+              class="mb-1 block text-xs font-medium text-th-text"
+            >
               デッキ名 <span class="text-th-danger">*</span>
             </label>
             <FieldInput
+              id={nameInputId}
               type="text"
               value={name()}
               onInput={(e) => setName(e.currentTarget.value)}
@@ -441,10 +454,14 @@ export function DeckModal(props: DeckModalProps) {
           </div>
 
           <div>
-            <label class="mb-1 block text-xs font-medium text-th-text">
+            <label
+              for={queryInputId}
+              class="mb-1 block text-xs font-medium text-th-text"
+            >
               検索キーワード
             </label>
             <FieldInput
+              id={queryInputId}
               type="text"
               value={conditions().searchQuery}
               onInput={(e) =>

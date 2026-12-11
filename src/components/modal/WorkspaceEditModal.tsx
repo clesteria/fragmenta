@@ -1,4 +1,11 @@
-import { createMemo, createSignal, For, Show, untrack } from 'solid-js'
+import {
+  createMemo,
+  createSignal,
+  createUniqueId,
+  For,
+  Show,
+  untrack,
+} from 'solid-js'
 import { Check } from 'lucide-solid'
 import { RemoteConflictError } from '../../byos'
 import {
@@ -48,6 +55,11 @@ const READONLY_SORT_OPTIONS: Array<{ value: NoteSortBy | ''; label: string }> =
  * ワークスペースの新規作成・編集用モーダル。
  */
 export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
+  const nameInputId = createUniqueId()
+  const idInputId = createUniqueId()
+  const dateModeSelectId = createUniqueId()
+  const dateFormatInputId = createUniqueId()
+  const readOnlySortSelectId = createUniqueId()
   const initialName = untrack(() =>
     props.mode === 'edit' && props.workspace ? props.workspace.name : '',
   )
@@ -237,10 +249,14 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
           </Show>
 
           <div>
-            <label class="mb-1 block text-xs font-medium text-th-text">
+            <label
+              for={nameInputId}
+              class="mb-1 block text-xs font-medium text-th-text"
+            >
               ワークスペース名 <span class="text-th-danger">*</span>
             </label>
             <input
+              id={nameInputId}
               type="text"
               value={name()}
               onInput={(e) => setName(e.currentTarget.value)}
@@ -252,12 +268,16 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
           </div>
 
           <div>
-            <label class="mb-1 block text-xs font-medium text-th-text">
+            <label
+              for={idInputId}
+              class="mb-1 block text-xs font-medium text-th-text"
+            >
               {props.mode === 'create'
                 ? 'ID（任意・空欄で自動生成）'
                 : 'ID（英数字・ハイフン・アンダースコア）'}
             </label>
             <input
+              id={idInputId}
               type="text"
               value={id()}
               onInput={(e) => setId(e.currentTarget.value)}
@@ -303,10 +323,14 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
             </span>
 
             <div>
-              <label class="mb-1 block text-xs font-medium text-th-text">
+              <label
+                for={dateModeSelectId}
+                class="mb-1 block text-xs font-medium text-th-text"
+              >
                 付箋の作成日時表示
               </label>
               <select
+                id={dateModeSelectId}
                 value={dateMode()}
                 onChange={(e) =>
                   setDateMode(e.currentTarget.value as DateDisplayChoice)
@@ -321,10 +345,14 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
             </div>
 
             <div>
-              <label class="mb-1 block text-xs font-medium text-th-text">
+              <label
+                for={dateFormatInputId}
+                class="mb-1 block text-xs font-medium text-th-text"
+              >
                 日付フォーマット（空欄で環境設定に従う）
               </label>
               <input
+                id={dateFormatInputId}
                 type="text"
                 value={dateFormat()}
                 onInput={(e) => setDateFormat(e.currentTarget.value)}
@@ -344,10 +372,14 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
             </div>
 
             <div>
-              <label class="mb-1 block text-xs font-medium text-th-text">
+              <label
+                for={readOnlySortSelectId}
+                class="mb-1 block text-xs font-medium text-th-text"
+              >
                 閲覧専用時の標準ソート順
               </label>
               <select
+                id={readOnlySortSelectId}
                 value={readOnlySortBy()}
                 onChange={(e) =>
                   setReadOnlySortBy(e.currentTarget.value as NoteSortBy | '')
