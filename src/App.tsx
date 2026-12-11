@@ -8,7 +8,7 @@ import {
   on,
   untrack,
 } from 'solid-js'
-import { Pencil, Share2, SquarePen } from 'lucide-solid'
+import { BookOpen, CornerDownLeft, SquarePen } from 'lucide-solid'
 import type { BulkActionBarHandle } from './components/layout/BulkActionBar'
 import {
   FullscreenLoadingOverlay,
@@ -36,6 +36,10 @@ import { ConfirmDialog } from './components/modal/ConfirmDialog'
 import { StartupTimeoutModal } from './components/modal/StartupTimeoutModal'
 import { FloatingPresence } from './components/ui/FloatingPresence'
 import { KeyHintBadge } from './components/ui/KeyHintBadge'
+import {
+  SingleNoteActionFabs,
+  SUB_FAB_CLASS,
+} from './components/ui/SingleNoteActionFabs'
 import {
   buildNotePermalinkUrl,
   collectLinkedNoteIds,
@@ -1341,28 +1345,28 @@ export function App() {
           )}
         </FloatingPresence>
 
-        <Show
-          when={
+        <FloatingPresence
+          isOpen={
             !isReadOnly() &&
             !isMobileSidebarOpen() &&
             !isManagingTags() &&
-            selectedNoteIds().length === 0
+            selectedNoteIds().length === 0 &&
+            activeCursorNote() === null
           }
+          exitDurationMs={160}
         >
-          <>
+          {({ isExiting }) => (
             <button
               type="button"
               onClick={() => setModalState({ mode: 'create' })}
               title="新規追加 (n)"
               aria-label="新規追加"
-              class={`absolute right-6 z-30 flex h-12 w-12 items-center justify-center rounded-full bg-th-accent text-th-on-accent shadow-lg transition-[bottom,background-color,box-shadow,transform] duration-200 hover:scale-105 hover:bg-th-accent-hover hover:shadow-xl active:scale-95 ${
-                activeCursorNote() !== null
-                  ? hasBottomToast()
-                    ? 'bottom-34'
-                    : 'bottom-20'
-                  : hasBottomToast()
-                    ? 'bottom-20'
-                    : 'bottom-6'
+              class={`absolute right-6 z-30 flex h-12 w-12 items-center justify-center rounded-full bg-th-accent text-th-on-accent shadow-lg transition-[background-color,box-shadow,transform] duration-200 hover:scale-105 hover:bg-th-accent-hover hover:shadow-xl active:scale-95 ${
+                hasBottomToast() ? 'bottom-20 md:bottom-6' : 'bottom-6'
+              } ${
+                isExiting
+                  ? 'animate-floating-exit pointer-events-none'
+                  : 'animate-floating-enter'
               }`}
             >
               <SquarePen
@@ -1372,88 +1376,82 @@ export function App() {
               />
               <KeyHintBadge label="n" />
             </button>
-            <FloatingPresence
-              isOpen={activeCursorNote() !== null}
-              exitDurationMs={160}
-            >
-              {({ isExiting }) => (
-                <Show when={cursorEditFabNote()}>
-                  {(fabNote) => (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setModalState({
-                          mode: 'edit',
-                          noteId: fabNote().id,
-                        })
-                      }
-                      title="カーソル中の付箋を編集 (e)"
-                      aria-label="カーソル中の付箋を編集"
-                      class={`absolute right-6 z-30 flex h-12 w-12 items-center justify-center rounded-full border-2 border-th-accent bg-th-surface text-th-accent-text shadow-lg transition-[bottom,background-color,box-shadow,transform] duration-200 hover:scale-105 hover:bg-th-accent-soft hover:shadow-xl active:scale-95 ${
-                        hasBottomToast() ? 'bottom-20' : 'bottom-6'
-                      } ${
-                        isExiting
-                          ? 'animate-floating-exit pointer-events-none'
-                          : 'animate-floating-enter'
-                      }`}
-                    >
-                      <Pencil
-                        class="h-5 w-5"
-                        stroke-width={2.25}
-                        aria-hidden="true"
-                      />
-                      <KeyHintBadge label="e" />
-                    </button>
-                  )}
-                </Show>
-              )}
-            </FloatingPresence>
-          </>
-        </Show>
+          )}
+        </FloatingPresence>
 
-        <Show
-          when={
-            isPublicReady() &&
+        <FloatingPresence
+          isOpen={
             !isMobileSidebarOpen() &&
             !isManagingTags() &&
-            selectedNoteIds().length === 0
+            selectedNoteIds().length === 0 &&
+            activeCursorNote() !== null
           }
+          exitDurationMs={160}
         >
-          <FloatingPresence
-            isOpen={activeCursorNote() !== null}
-            exitDurationMs={160}
-          >
-            {({ isExiting }) => (
-              <Show when={cursorEditFabNote()}>
-                {(fabNote) => (
-                  <button
-                    type="button"
-                    disabled={hasPendingChanges()}
-                    onClick={() => void handleShareNote(fabNote())}
-                    title={
-                      hasPendingChanges()
-                        ? '未同期の変更があるため共有できません'
-                        : '共有リンクをコピー (s)'
+          {({ isExiting }) => (
+            <Show when={cursorEditFabNote()}>
+              {(fabNote) => (
+                <div
+                  class={`absolute right-6 z-30 flex flex-col items-end gap-2 ${
+                    hasBottomToast() ? 'bottom-20 md:bottom-6' : 'bottom-6'
+                  } ${
+                    isExiting
+                      ? 'animate-floating-exit pointer-events-none'
+                      : 'animate-floating-enter'
+                  }`}
+                >
+                  <SingleNoteActionFabs
+                    note={fabNote()}
+                    isShareDisabled={hasPendingChanges()}
+                    topSlot={
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setModalState({
+                            mode: 'focus',
+                            noteId: fabNote().id,
+                          })
+                        }
+                        title="フォーカスビューを開く (Enter)"
+                        aria-label="フォーカスビューを開く"
+                        class={SUB_FAB_CLASS}
+                      >
+                        <BookOpen class="h-4 w-4" aria-hidden="true" />
+                        <KeyHintBadge
+                          label={
+                            <CornerDownLeft
+                              class="h-2.5 w-2.5"
+                              stroke-width={2.5}
+                              aria-hidden="true"
+                            />
+                          }
+                        />
+                      </button>
                     }
-                    aria-label="共有リンクをコピー"
-                    class={`absolute z-30 flex h-10 w-10 items-center justify-center rounded-full border border-th-border-strong bg-th-surface text-th-text shadow-lg transition-[bottom,right,background-color,color,border-color,transform] duration-200 hover:bg-th-surface-hover hover:text-th-text-strong active:scale-95 disabled:cursor-not-allowed disabled:opacity-45 ${
-                      isReadOnly() ? 'right-6' : 'right-22'
-                    } ${hasBottomToast() ? 'bottom-20' : 'bottom-6'} ${
-                      isExiting
-                        ? 'animate-floating-exit pointer-events-none'
-                        : 'animate-floating-enter'
-                    }`}
-                  >
-                    <Share2 class="h-4 w-4" aria-hidden="true" />
-                    <Show when={!hasPendingChanges()}>
-                      <KeyHintBadge label="s" />
-                    </Show>
-                  </button>
-                )}
-              </Show>
-            )}
-          </FloatingPresence>
-        </Show>
+                    hints={{
+                      share: isPublicReady() ? 's' : undefined,
+                      edit: !isReadOnly() ? 'e' : undefined,
+                    }}
+                    onShareNote={
+                      isPublicReady()
+                        ? (note) => void handleShareNote(note)
+                        : undefined
+                    }
+                    onEditNote={
+                      !isReadOnly()
+                        ? (note) =>
+                            setModalState({
+                              mode: 'edit',
+                              noteId: note.id,
+                            })
+                        : undefined
+                    }
+                  />
+                </div>
+              )}
+            </Show>
+          )}
+        </FloatingPresence>
       </main>
 
       <AppModals

@@ -354,15 +354,19 @@ export function MasonryGrid(props: MasonryGridProps) {
   onMount(() => {
     if (!containerEl) return
 
-    const initialMeasured = getColumnCount(containerEl.clientWidth)
-    if (initialMeasured === initialColumns) {
-      isColumnConfirmed = true
-    } else {
-      setResponsiveColumns(initialMeasured)
+    const initialWidth = containerEl.clientWidth
+    if (initialWidth > 0) {
+      const initialMeasured = getColumnCount(initialWidth)
+      if (initialMeasured === initialColumns) {
+        isColumnConfirmed = true
+      } else {
+        setResponsiveColumns(initialMeasured)
+      }
     }
 
     const observer = new ResizeObserver((entries) => {
       for (const entry of entries) {
+        if (entry.contentRect.width <= 0) continue
         setResponsiveColumns(getColumnCount(entry.contentRect.width))
       }
     })
@@ -710,129 +714,128 @@ export function MasonryGrid(props: MasonryGridProps) {
     props.pinnedChains.length === 0 && props.normalChains.length === 0
 
   return (
-    <Show
-      when={!isEmpty()}
-      fallback={
-        <div ref={containerEl} class="px-6 py-16 text-center">
-          <p class="text-sm text-th-text-muted">
-            条件に一致する付箋がありません。
-          </p>
-        </div>
-      }
-    >
-      <div
-        ref={containerEl}
-        class="space-y-6 px-3 pt-3 pb-24 md:px-4 md:pt-5 md:pb-24"
+    <div ref={containerEl}>
+      <Show
+        when={!isEmpty()}
+        fallback={
+          <div class="px-6 py-16 text-center">
+            <p class="text-sm text-th-text-muted">
+              条件に一致する付箋がありません。
+            </p>
+          </div>
+        }
       >
-        <Show when={hasPinned()}>
-          <section aria-label="ピン留めされた付箋">
-            <div
-              class={`mb-3 flex flex-wrap items-center justify-between gap-2 ${
-                props.layoutMode === 'single' ? 'mx-auto max-w-3xl' : ''
-              }`}
-            >
-              <button
-                type="button"
-                onClick={() => setIsPinnedCollapsed((v) => !v)}
-                aria-expanded={!isPinnedCollapsed()}
-                class="inline-flex items-center gap-1.5 rounded-lg px-1.5 py-1 text-xs font-semibold tracking-wider text-th-warning-text uppercase transition-colors hover:bg-th-hover-tint"
-              >
-                {isPinnedCollapsed() ? (
-                  <ChevronRight class="h-3.5 w-3.5" aria-hidden="true" />
-                ) : (
-                  <ChevronDown class="h-3.5 w-3.5" aria-hidden="true" />
-                )}
-                <Pin
-                  class="h-3.5 w-3.5 fill-th-warning text-th-warning"
-                  aria-hidden="true"
-                />
-                <span>ピン留め（{props.pinnedChains.length}）</span>
-              </button>
-
-              {renderGroupControls(
-                'pinned',
-                () => props.pinnedSortBy,
-                props.onPinnedSortByChange,
-                () => props.pinnedChains.length,
-              )}
-            </div>
-
-            <Show when={!isPinnedCollapsed()}>
-              {renderChainGrid(pinnedColumns, () => props.pinnedChains)}
-            </Show>
-          </section>
-        </Show>
-
-        <Show when={props.normalChains.length > 0}>
-          <section
-            aria-label="通常の付箋"
-            class={hasPinned() ? 'border-t border-th-border/80 pt-5' : ''}
-          >
-            <div
-              class={`mb-3 flex flex-wrap items-center justify-between gap-2 ${
-                props.layoutMode === 'single' ? 'mx-auto max-w-3xl' : ''
-              }`}
-            >
-              <Show
-                when={hasPinned()}
-                fallback={
-                  <span class="px-1 text-xs font-medium text-th-text-muted">
-                    {props.normalChains.length}件の付箋
-                  </span>
-                }
+        <div class="space-y-6 px-3 pt-3 pb-24 md:px-4 md:pt-5 md:pb-24">
+          <Show when={hasPinned()}>
+            <section aria-label="ピン留めされた付箋">
+              <div
+                class={`mb-3 flex flex-wrap items-center justify-between gap-2 ${
+                  props.layoutMode === 'single' ? 'mx-auto max-w-3xl' : ''
+                }`}
               >
                 <button
                   type="button"
-                  onClick={() => setIsNormalCollapsed((v) => !v)}
-                  aria-expanded={!isNormalCollapsed()}
-                  class="inline-flex items-center gap-1.5 rounded-lg px-1.5 py-1 text-xs font-semibold tracking-wider text-th-text-muted uppercase transition-colors hover:bg-th-hover-tint"
+                  onClick={() => setIsPinnedCollapsed((v) => !v)}
+                  aria-expanded={!isPinnedCollapsed()}
+                  class="inline-flex items-center gap-1.5 rounded-lg px-1.5 py-1 text-xs font-semibold tracking-wider text-th-warning-text uppercase transition-colors hover:bg-th-hover-tint"
                 >
-                  {isNormalCollapsed() ? (
+                  {isPinnedCollapsed() ? (
                     <ChevronRight class="h-3.5 w-3.5" aria-hidden="true" />
                   ) : (
                     <ChevronDown class="h-3.5 w-3.5" aria-hidden="true" />
                   )}
-                  <span>その他（{props.normalChains.length}）</span>
+                  <Pin
+                    class="h-3.5 w-3.5 fill-th-warning text-th-warning"
+                    aria-hidden="true"
+                  />
+                  <span>ピン留め（{props.pinnedChains.length}）</span>
                 </button>
+
+                {renderGroupControls(
+                  'pinned',
+                  () => props.pinnedSortBy,
+                  props.onPinnedSortByChange,
+                  () => props.pinnedChains.length,
+                )}
+              </div>
+
+              <Show when={!isPinnedCollapsed()}>
+                {renderChainGrid(pinnedColumns, () => props.pinnedChains)}
               </Show>
+            </section>
+          </Show>
 
-              {renderGroupControls(
-                'normal',
-                () => props.normalSortBy,
-                props.onNormalSortByChange,
-                () => props.normalChains.length,
-              )}
-            </div>
-
-            <Show when={!hasPinned() || !isNormalCollapsed()}>
-              {renderChainGrid(normalColumns, visibleNormalChains)}
-              <Show when={hasMoreNormal()}>
-                <div
-                  ref={loadMoreSentinelEl}
-                  class="mt-4 flex justify-center py-2"
+          <Show when={props.normalChains.length > 0}>
+            <section
+              aria-label="通常の付箋"
+              class={hasPinned() ? 'border-t border-th-border/80 pt-5' : ''}
+            >
+              <div
+                class={`mb-3 flex flex-wrap items-center justify-between gap-2 ${
+                  props.layoutMode === 'single' ? 'mx-auto max-w-3xl' : ''
+                }`}
+              >
+                <Show
+                  when={hasPinned()}
+                  fallback={
+                    <span class="px-1 text-xs font-medium text-th-text-muted">
+                      {props.normalChains.length}件の付箋
+                    </span>
+                  }
                 >
                   <button
                     type="button"
-                    onClick={() => {
-                      isAppending = true
-                      setVisibleNormalCount((prev) =>
-                        getNextVisibleCount(
-                          prev,
-                          props.normalChains.length,
-                          columnCount(),
-                        ),
-                      )
-                    }}
-                    class="rounded-lg border border-th-border bg-th-surface px-3 py-1.5 text-xs font-medium text-th-text-muted transition-colors hover:bg-th-surface-hover hover:text-th-text"
+                    onClick={() => setIsNormalCollapsed((v) => !v)}
+                    aria-expanded={!isNormalCollapsed()}
+                    class="inline-flex items-center gap-1.5 rounded-lg px-1.5 py-1 text-xs font-semibold tracking-wider text-th-text-muted uppercase transition-colors hover:bg-th-hover-tint"
                   >
-                    さらに表示（残り {remainingNormalCount()} 件）
+                    {isNormalCollapsed() ? (
+                      <ChevronRight class="h-3.5 w-3.5" aria-hidden="true" />
+                    ) : (
+                      <ChevronDown class="h-3.5 w-3.5" aria-hidden="true" />
+                    )}
+                    <span>その他（{props.normalChains.length}）</span>
                   </button>
-                </div>
+                </Show>
+
+                {renderGroupControls(
+                  'normal',
+                  () => props.normalSortBy,
+                  props.onNormalSortByChange,
+                  () => props.normalChains.length,
+                )}
+              </div>
+
+              <Show when={!hasPinned() || !isNormalCollapsed()}>
+                {renderChainGrid(normalColumns, visibleNormalChains)}
+                <Show when={hasMoreNormal()}>
+                  <div
+                    ref={loadMoreSentinelEl}
+                    class="mt-4 flex justify-center py-2"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => {
+                        isAppending = true
+                        setVisibleNormalCount((prev) =>
+                          getNextVisibleCount(
+                            prev,
+                            props.normalChains.length,
+                            columnCount(),
+                          ),
+                        )
+                      }}
+                      class="rounded-lg border border-th-border bg-th-surface px-3 py-1.5 text-xs font-medium text-th-text-muted transition-colors hover:bg-th-surface-hover hover:text-th-text"
+                    >
+                      さらに表示（残り {remainingNormalCount()} 件）
+                    </button>
+                  </div>
+                </Show>
               </Show>
-            </Show>
-          </section>
-        </Show>
-      </div>
-    </Show>
+            </section>
+          </Show>
+        </div>
+      </Show>
+    </div>
   )
 }
