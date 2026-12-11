@@ -10,11 +10,9 @@ import {
 } from 'solid-js'
 import { Pencil, Share2, SquarePen } from 'lucide-solid'
 import type { BulkActionBarHandle } from './components/layout/BulkActionBar'
-import { FilterBreadcrumbBar } from './components/layout/FilterBreadcrumbBar'
 import {
+  FullscreenLoadingOverlay,
   ModalLoadingFallback,
-  NotesLoadingSkeleton,
-  PermalinkLoadingOverlay,
 } from './components/layout/LoadingStates'
 import { shouldShowNotesLoading } from './components/layout/loadingStateUtils'
 import { PendingSyncToast } from './components/layout/PendingSyncToast'
@@ -35,6 +33,7 @@ import {
   type ModalState,
 } from './components/modal/AppModals'
 import { ConfirmDialog } from './components/modal/ConfirmDialog'
+import { StartupTimeoutModal } from './components/modal/StartupTimeoutModal'
 import { FloatingPresence } from './components/ui/FloatingPresence'
 import { KeyHintBadge } from './components/ui/KeyHintBadge'
 import {
@@ -53,6 +52,7 @@ import {
   findSectionEdgeSpatialItem,
   reduceLogicalFocusState,
   useGlobalShortcuts,
+  useStartupTimeout,
   type LogicalFocusAction,
   type LogicalFocusState,
 } from './hooks'
@@ -262,6 +262,9 @@ export function App() {
     deleteUndo,
     undoDelete,
     dismissDeleteUndo,
+    filterUndo,
+    undoClearFilters,
+    dismissFilterUndo,
     setSearchQuery,
     reload,
     selectTag,
@@ -323,6 +326,19 @@ export function App() {
   })
 
   const [deckModalState, setDeckModalState] = createSignal<DeckModalState>(null)
+  const isStartupLoading = () =>
+    !publicConfigConflict() &&
+    (pendingPermalink() !== null ||
+      shouldShowNotesLoading(
+        isLoading(),
+        isSyncing(),
+        isLoadingWorkspaces(),
+        notes().length,
+      ))
+  const { isTimedOut: isStartupTimedOut, retryTimeout: retryStartupTimeout } =
+    useStartupTimeout({
+      isLoading: isStartupLoading,
+    })
   let hasRunStartupImageGc = false
 
   createEffect(() => {
@@ -810,9 +826,10 @@ export function App() {
     isReadOnly,
     canSyncPending: () =>
       isByos() && hasPendingChanges() && !isSyncing() && !isReadOnly(),
-    canUndo: () => !isReadOnly() && Boolean(deleteUndo()),
+    canUndo: () => Boolean(activeUndo()),
     canClearFilters: () =>
-      selectedNoteIds().length === 0 && hasBreadcrumbFilters(),
+      selectedNoteIds().length === 0 &&
+      (hasBreadcrumbFilters() || searchQuery().trim().length > 0),
     canSelectAll: () => !isManagingTags() && visibleNoteIds().length > 0,
     canEditSelected: () => !isManagingTags() && editableTargetNote() !== null,
     canShareSelected: () =>
@@ -846,8 +863,9 @@ export function App() {
       onToggleTheme: () =>
         setPreference(resolvedTheme() === 'dark' ? 'light' : 'dark'),
       onSyncPending: () => void handleSyncNow(),
-      onUndo: () => void undoDelete(),
-      onClearFilters: clearFilters,
+      onUndo: () => activeUndo()?.onUndo(),
+      onClearFilters: () =>
+        clearFilters({ includeSearch: true, recordUndo: true }),
       onFocusSearch: () => topActionBarHandle?.focusSearch(),
       onToggleSidebar: () => {
         if (window.matchMedia('(min-width: 768px)').matches) {
@@ -907,7 +925,26 @@ export function App() {
     }
   }
 
-  const showUndoToast = () => !isReadOnly() && Boolean(deleteUndo())
+  const activeUndo = () => {
+    const del = !isReadOnly() ? deleteUndo() : null
+    if (del) {
+      return {
+        label: del.label,
+        onUndo: () => void undoDelete(),
+        onDismiss: dismissDeleteUndo,
+      }
+    }
+    const flt = filterUndo()
+    if (flt) {
+      return {
+        label: '絞り込み条件を解除しました',
+        onUndo: undoClearFilters,
+        onDismiss: dismissFilterUndo,
+      }
+    }
+    return null
+  }
+  const showUndoToast = () => Boolean(activeUndo())
   const showPendingSyncToast = () =>
     isAuthenticated() &&
     hasPendingChanges() &&
@@ -918,7 +955,7 @@ export function App() {
 
   let lastUndoLabel = ''
   const currentUndoLabel = () => {
-    const undo = deleteUndo()
+    const undo = activeUndo()
     if (undo) {
       lastUndoLabel = undo.label
     }
@@ -1121,29 +1158,29 @@ export function App() {
             onDismissNotification={handleDismissNotification}
             onClearAllNotifications={handleClearAllNotifications}
             onOpenMobileSidebar={() => setIsMobileSidebarOpen(true)}
-          />
-          <FilterBreadcrumbBar
-            selectedDecks={selectedDecks()}
-            excludedDecks={excludedDecks()}
-            selectedTags={selectedTags()}
-            excludedTags={excludedTags()}
-            untaggedOnly={untaggedOnly()}
-            excludeUntagged={excludeUntagged()}
-            mediaFilter={mediaFilter()}
-            excludedMediaFilter={excludedMediaFilter()}
-            selectedColors={selectedColors()}
-            excludedColors={excludedColors()}
-            onRemoveDeck={removeDeck}
-            onRemoveExcludedDeck={removeExcludedDeck}
-            onRemoveTag={removeTag}
-            onRemoveExcludedTag={removeExcludedTag}
-            onClearUntagged={clearUntagged}
-            onClearExcludeUntagged={clearExcludeUntagged}
-            onClearMediaFilter={clearMediaFilter}
-            onClearExcludedMediaFilter={clearExcludedMediaFilter}
-            onRemoveColorFilter={removeColorFilter}
-            onRemoveExcludedColorFilter={removeExcludedColorFilter}
-            onClearAll={clearFilters}
+            filterProps={{
+              selectedDecks: selectedDecks(),
+              excludedDecks: excludedDecks(),
+              selectedTags: selectedTags(),
+              excludedTags: excludedTags(),
+              untaggedOnly: untaggedOnly(),
+              excludeUntagged: excludeUntagged(),
+              mediaFilter: mediaFilter(),
+              excludedMediaFilter: excludedMediaFilter(),
+              selectedColors: selectedColors(),
+              excludedColors: excludedColors(),
+              onRemoveDeck: removeDeck,
+              onRemoveExcludedDeck: removeExcludedDeck,
+              onRemoveTag: removeTag,
+              onRemoveExcludedTag: removeExcludedTag,
+              onClearUntagged: clearUntagged,
+              onClearExcludeUntagged: clearExcludeUntagged,
+              onClearMediaFilter: clearMediaFilter,
+              onClearExcludedMediaFilter: clearExcludedMediaFilter,
+              onRemoveColorFilter: removeColorFilter,
+              onRemoveExcludedColorFilter: removeExcludedColorFilter,
+              onClearAll: () => clearFilters({ recordUndo: true }),
+            }}
           />
           <div
             aria-hidden="true"
@@ -1177,7 +1214,6 @@ export function App() {
                 notes().length,
               )
             }
-            fallback={<NotesLoadingSkeleton />}
           >
             <MasonryGrid
               onHandleReady={(handle) => {
@@ -1500,13 +1536,13 @@ export function App() {
       />
 
       {/* 下部アクション UI（優先度: UndoToast > BulkActionBar > PendingSyncToast） */}
-      <FloatingPresence isOpen={showUndoToast() && deleteUndo() !== null}>
+      <FloatingPresence isOpen={showUndoToast()}>
         {({ isExiting }) => (
           <UndoToast
             label={currentUndoLabel()}
             isExiting={isExiting}
-            onUndo={() => void undoDelete()}
-            onDismiss={dismissDeleteUndo}
+            onUndo={() => activeUndo()?.onUndo()}
+            onDismiss={() => activeUndo()?.onDismiss()}
           />
         )}
       </FloatingPresence>
@@ -1566,8 +1602,34 @@ export function App() {
         </Suspense>
       </Show>
 
-      <Show when={!publicConfigConflict() && pendingPermalink() !== null}>
-        <PermalinkLoadingOverlay />
+      <FullscreenLoadingOverlay
+        isOpen={isStartupLoading()}
+        ariaLabel={
+          pendingPermalink() !== null ? '共有付箋を読み込み中' : '読み込み中'
+        }
+      />
+
+      <Show
+        when={
+          isStartupTimedOut() &&
+          !isStorageSettingsOpen() &&
+          !publicConfigConflict() &&
+          !pendingRemoteMigration()
+        }
+      >
+        <StartupTimeoutModal
+          isRemoteMode={byosConfig().mode === 'remote'}
+          onOpenSettings={() => setIsStorageSettingsOpen(true)}
+          onContinueLocal={() => {
+            switchToLocalMode()
+            retryStartupTimeout()
+          }}
+          onRetry={() => {
+            retryStartupTimeout()
+            void reloadWorkspaces()
+            void reload()
+          }}
+        />
       </Show>
     </div>
   )

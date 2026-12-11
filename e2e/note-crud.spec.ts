@@ -41,14 +41,13 @@ test.describe('ノート CRUD と永続化', () => {
     await editDialog
       .getByPlaceholder('Markdown で本文を入力（200文字以内）...')
       .fill(updatedContent)
-    await editDialog
-      .getByRole('button', { name: 'ピン留め', exact: true })
-      .click()
     await editDialog.getByRole('button', { name: '変更を保存' }).click()
     await expect(editDialog).toBeHidden()
 
     const editedCard = noteCardByText(page, updatedContent)
     await expect(editedCard).toBeVisible()
+    await ensureNoteSelected(editedCard)
+    await page.getByRole('button', { name: 'ピン留め', exact: true }).click()
     await expect(editedCard.getByLabel('ピン留め')).toBeVisible()
 
     // ピン留めセクション内に配置されていること

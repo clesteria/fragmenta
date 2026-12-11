@@ -76,7 +76,7 @@ export function NoteImageSection(props: NoteImageSectionProps) {
                 : 'border-th-border-strong bg-th-surface/50 hover:border-th-accent/60 hover:bg-th-surface/80'
             }`}
           >
-            <span class="inline-flex items-center gap-1.5 rounded-lg border border-th-border bg-th-surface px-3 py-1.5 text-xs font-medium text-th-text shadow-2xs transition-colors group-hover:bg-black/5">
+            <span class="inline-flex items-center gap-1.5 rounded-lg border border-th-border bg-th-surface px-3 py-1.5 text-xs font-medium text-th-text shadow-2xs transition-colors group-hover:bg-th-surface-hover">
               <ImagePlus class="h-3.5 w-3.5" aria-hidden="true" />
               <span>
                 {props.isProcessingImage ? '画像を最適化中...' : '画像を選択'}
@@ -89,7 +89,7 @@ export function NoteImageSection(props: NoteImageSectionProps) {
         }
       >
         <div class="flex flex-col gap-2 sm:flex-row sm:items-start">
-          <div class="relative h-36 w-full overflow-hidden rounded-xl border border-th-border bg-black/5 sm:w-56 dark:bg-black/20">
+          <div class="relative h-36 w-full overflow-hidden rounded-xl border border-th-border bg-th-subbar sm:w-56">
             <Show
               when={!props.previewError}
               fallback={
@@ -133,7 +133,7 @@ export function NoteImageSection(props: NoteImageSectionProps) {
               type="button"
               disabled={props.isProcessingImage || props.isSaving}
               onClick={() => fileInputEl?.click()}
-              class="inline-flex items-center gap-1 rounded-lg border border-th-border bg-th-surface/80 px-2.5 py-1.5 text-xs font-medium text-th-text hover:bg-black/5 disabled:opacity-50"
+              class="inline-flex items-center gap-1 rounded-lg border border-th-border bg-th-surface/80 px-2.5 py-1.5 text-xs font-medium text-th-text hover:bg-th-surface-hover disabled:opacity-50"
             >
               <ImagePlus class="h-3.5 w-3.5" aria-hidden="true" />
               <span>差し替え</span>

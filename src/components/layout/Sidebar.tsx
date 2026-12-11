@@ -159,7 +159,7 @@ export function Sidebar(props: SidebarProps) {
             onClick={() => props.onToggleCollapse()}
             title="サイドバーを開く"
             aria-label="サイドバーを開く"
-            class="flex h-9 w-9 items-center justify-center rounded-lg text-th-text-muted transition-colors hover:bg-black/6 hover:text-th-text"
+            class="flex h-9 w-9 items-center justify-center rounded-lg text-th-text-muted transition-colors hover:bg-th-hover-tint hover:text-th-text"
           >
             <PanelLeftOpen class="h-4.5 w-4.5" aria-hidden="true" />
           </button>
@@ -169,7 +169,7 @@ export function Sidebar(props: SidebarProps) {
       <Show when={isMobileMounted()}>
         <div
           ref={mobileBackdropEl}
-          class={`fixed inset-0 z-40 touch-none bg-black/45 backdrop-blur-[1px] transition-opacity duration-200 md:hidden ${
+          class={`fixed inset-0 z-40 touch-none bg-black/50 backdrop-blur-[1px] transition-opacity duration-200 md:hidden ${
             isMobileActive() ? 'opacity-100' : 'pointer-events-none opacity-0'
           }`}
           onClick={() => props.onCloseMobile?.()}
@@ -208,7 +208,7 @@ export function Sidebar(props: SidebarProps) {
               onClick={() => props.onToggleCollapse()}
               title="サイドバーを閉じる"
               aria-label="サイドバーを閉じる"
-              class="hidden shrink-0 rounded-lg p-1.5 text-th-text-muted transition-colors hover:bg-black/6 hover:text-th-text md:inline-flex"
+              class="hidden shrink-0 rounded-lg p-1.5 text-th-text-muted transition-colors hover:bg-th-hover-tint hover:text-th-text md:inline-flex"
             >
               <PanelLeftClose class="h-4 w-4" aria-hidden="true" />
             </button>
@@ -218,7 +218,7 @@ export function Sidebar(props: SidebarProps) {
                 onClick={() => props.onCloseMobile?.()}
                 title="メニューを閉じる"
                 aria-label="メニューを閉じる"
-                class="shrink-0 rounded-lg p-1.5 text-th-text-muted transition-colors hover:bg-black/6 hover:text-th-text md:hidden"
+                class="shrink-0 rounded-lg p-1.5 text-th-text-muted transition-colors hover:bg-th-hover-tint hover:text-th-text md:hidden"
               >
                 <PanelLeftClose class="h-4.5 w-4.5" aria-hidden="true" />
               </button>

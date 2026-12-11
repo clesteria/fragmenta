@@ -4,7 +4,7 @@ import type { Note } from '../../types'
 import { ConflictBanner } from '../ui/ConflictBanner'
 import { StatusBanner } from '../ui/StatusBanner'
 
-interface NoteDetailBannersProps {
+interface NoteWriteBannersProps {
   isCreateMode: boolean
   parentNote?: Note | null
   hasConflict: boolean
@@ -16,9 +16,9 @@ interface NoteDetailBannersProps {
 }
 
 /**
- * 付箋詳細モーダルの案内・競合通知・トランザクションエラーバナー群。
+ * 付箋作成・編集モーダルの案内・競合通知・トランザクションエラーバナー群。
  */
-export function NoteDetailBanners(props: NoteDetailBannersProps) {
+export function NoteWriteBanners(props: NoteWriteBannersProps) {
   return (
     <>
       <Show when={props.isCreateMode && props.parentNote}>

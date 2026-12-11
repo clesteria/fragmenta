@@ -1,4 +1,11 @@
-import { createEffect, createSignal, For, onMount, Show } from 'solid-js'
+import {
+  createEffect,
+  createSignal,
+  For,
+  onCleanup,
+  onMount,
+  Show,
+} from 'solid-js'
 import { Dynamic } from 'solid-js/web'
 import {
   AlertCircle,
@@ -28,6 +35,11 @@ import {
 } from '../../hooks/useTheme'
 import type { LayoutMode } from '../../types'
 import { MENU_SURFACE_CLASS } from '../ui/ContextMenu'
+import {
+  FilterBreadcrumbBar,
+  type FilterBreadcrumbBarProps,
+} from './FilterBreadcrumbBar'
+import { countActiveFilterConditions } from './filterBreadcrumbUtils'
 
 const LAYOUT_OPTIONS: Array<{
   value: LayoutMode
@@ -81,6 +93,10 @@ interface TopActionBarProps {
   onDismissNotification?: (id: string) => void
   onClearAllNotifications?: () => void
   onOpenMobileSidebar?: () => void
+  filterProps?: Omit<
+    FilterBreadcrumbBarProps,
+    'variant' | 'searchQuery' | 'onClearSearchQuery'
+  >
 }
 
 /**
@@ -88,11 +104,18 @@ interface TopActionBarProps {
  */
 export function TopActionBar(props: TopActionBarProps) {
   const [isSearchOpen, setIsSearchOpen] = createSignal(false)
+  const [isDesktop, setIsDesktop] = createSignal(
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(min-width: 768px)').matches
+      : true,
+  )
   const [isNotificationsOpen, setIsNotificationsOpen] = createSignal(false)
   const [isActionMenuOpen, setIsActionMenuOpen] = createSignal(false)
   const [isAccentPopoverOpen, setIsAccentPopoverOpen] = createSignal(false)
   const [isExporting, setIsExporting] = createSignal(false)
 
+  let searchTriggerEl: HTMLButtonElement | undefined
+  let searchPanelEl: HTMLDivElement | undefined
   let searchInputEl: HTMLInputElement | undefined
   let notificationMenuEl: HTMLDivElement | undefined
   let actionMenuEl: HTMLDivElement | undefined
@@ -112,7 +135,18 @@ export function TopActionBar(props: TopActionBarProps) {
   const isImporting = () => props.isImporting ?? false
   const notifications = () => props.notifications ?? []
 
-  const isSearchExpanded = () => isSearchOpen() || props.searchQuery.length > 0
+  const hasActiveSearchQuery = () => props.searchQuery.trim().length > 0
+  const mobileConditionCount = () =>
+    props.filterProps
+      ? countActiveFilterConditions({
+          ...props.filterProps,
+          searchQuery: props.searchQuery,
+        })
+      : hasActiveSearchQuery()
+        ? 1
+        : 0
+  const isSearchTriggerActive = () =>
+    isDesktop() ? hasActiveSearchQuery() : mobileConditionCount() > 0
   const hasDisplayGroup = () =>
     Boolean(props.onToggleBundleChains) ||
     Boolean(props.onChangeLayoutMode) ||
@@ -166,20 +200,56 @@ export function TopActionBar(props: TopActionBarProps) {
     })
   }
 
-  onMount(() => {
-    props.onHandleReady?.({
-      focusSearch: handleOpenSearch,
-    })
-  })
+  const handleToggleSearch = () => {
+    if (isSearchOpen()) {
+      setIsSearchOpen(false)
+      return
+    }
+    handleOpenSearch()
+  }
 
   const handleCloseOrClearSearch = () => {
     props.onSearchChange('')
     setIsSearchOpen(false)
   }
 
+  useDismissableLayer({
+    isOpen: isSearchOpen,
+    onDismiss: () => setIsSearchOpen(false),
+    onEscape: () => {
+      if (document.activeElement === searchInputEl) {
+        handleCloseOrClearSearch()
+      } else {
+        setIsSearchOpen(false)
+      }
+    },
+    containerRef: () => searchPanelEl,
+    ignoreRefs: () => [searchTriggerEl],
+  })
+
+  onMount(() => {
+    props.onHandleReady?.({
+      focusSearch: handleOpenSearch,
+    })
+
+    if (
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function'
+    ) {
+      const mediaQuery = window.matchMedia('(min-width: 768px)')
+      const handleMediaChange = (e: MediaQueryListEvent) => {
+        setIsDesktop(e.matches)
+      }
+      mediaQuery.addEventListener('change', handleMediaChange)
+      onCleanup(() => {
+        mediaQuery.removeEventListener('change', handleMediaChange)
+      })
+    }
+  })
+
   return (
-    <div class="flex items-center justify-between gap-2 bg-th-header-bg px-3 py-2.5 md:px-6 md:py-3">
-      <div class="flex min-w-0 items-center gap-2">
+    <div class="relative flex items-center justify-between gap-2 bg-th-header-bg px-3 py-2.5 md:px-6 md:py-3">
+      <div class="flex min-w-0 flex-1 items-center gap-2">
         <Show when={props.onOpenMobileSidebar}>
           <button
             type="button"
@@ -192,66 +262,104 @@ export function TopActionBar(props: TopActionBarProps) {
           </button>
         </Show>
 
-        {/* 展開式キーワード検索 */}
-        <div
-          class={`relative flex h-8 shrink-0 items-center overflow-hidden rounded-full border-2 border-th-border-strong bg-th-bg transition-[width] duration-200 ease-out ${
-            isSearchExpanded()
-              ? 'w-44 focus-within:border-th-accent focus-within:ring-2 focus-within:ring-th-accent/20 sm:w-64'
-              : 'w-8 hover:bg-th-sidebar'
+        {/* 検索／条件メニュー トリガーボタン（PC・モバイル共通） */}
+        <button
+          ref={searchTriggerEl}
+          type="button"
+          onClick={handleToggleSearch}
+          title={isSearchOpen() ? '検索を閉じる' : 'キーワード検索'}
+          aria-label={
+            isSearchOpen() ? 'キーワード検索を閉じる' : 'キーワード検索を開く'
+          }
+          aria-expanded={isSearchOpen()}
+          class={`relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2 transition-colors ${
+            isSearchTriggerActive()
+              ? 'border-th-accent bg-th-accent-soft text-th-accent-text'
+              : 'border-th-border-strong bg-th-bg text-th-text-muted hover:bg-th-sidebar hover:text-th-text'
           }`}
         >
-          <button
-            type="button"
-            onClick={handleOpenSearch}
-            title={isSearchExpanded() ? undefined : 'キーワード検索'}
-            aria-label={
-              isSearchExpanded()
-                ? 'キーワード検索にフォーカス'
-                : 'キーワード検索を開く'
-            }
-            class={`flex h-full w-7 shrink-0 items-center justify-center transition-colors ${
-              isSearchExpanded()
-                ? 'text-th-text-subtle'
-                : 'text-th-text-muted hover:text-th-text'
-            }`}
-          >
-            <Search class="h-4 w-4" aria-hidden="true" />
-          </button>
+          <Search class="h-4 w-4" aria-hidden="true" />
+          <Show when={isDesktop() && hasActiveSearchQuery() && !isSearchOpen()}>
+            <span
+              class="absolute -top-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-th-accent ring-2 ring-th-header-bg"
+              aria-hidden="true"
+            />
+          </Show>
+          <Show when={!isDesktop() && mobileConditionCount() > 0}>
+            <span
+              class="absolute -top-1.5 -right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-th-accent px-1 text-3xs leading-none font-bold text-th-on-accent"
+              aria-hidden="true"
+            >
+              {mobileConditionCount() > 99 ? '99+' : mobileConditionCount()}
+            </span>
+          </Show>
+        </button>
 
-          <Show when={isSearchExpanded()}>
+        {/* PC: パンくずをトップバー中央へ統合 */}
+        <Show when={isDesktop() && props.filterProps}>
+          {(fp) => (
+            <div class="flex min-w-0 flex-1 items-center md:pl-1.5">
+              <FilterBreadcrumbBar {...fp()} variant="inline" />
+            </div>
+          )}
+        </Show>
+      </div>
+
+      {/* フローティング検索バー（PC） / 検索＋適用中条件メニュー（モバイル） */}
+      <Show when={isSearchOpen()}>
+        <div
+          ref={searchPanelEl}
+          class="absolute top-full right-3 left-3 z-30 mt-1.5 space-y-2.5 rounded-xl border border-th-border bg-th-surface p-2.5 shadow-xl md:right-auto md:left-6 md:w-full md:max-w-md"
+        >
+          <div class="relative flex items-center gap-1.5 rounded-lg border border-th-border-strong bg-th-bg px-2.5 py-1.5 focus-within:border-th-accent focus-within:ring-2 focus-within:ring-th-accent/20">
+            <Search
+              class="h-4 w-4 shrink-0 text-th-text-subtle"
+              aria-hidden="true"
+            />
             <input
               ref={searchInputEl}
               type="text"
               value={props.searchQuery}
               onInput={(e) => props.onSearchChange(e.currentTarget.value)}
-              onBlur={() => {
-                if (!props.searchQuery) {
-                  setIsSearchOpen(false)
-                }
-              }}
               onKeyDown={(e) => {
-                if (e.key === 'Escape') {
+                if (e.key === 'Enter') {
+                  e.preventDefault()
+                  setIsSearchOpen(false)
+                } else if (e.key === 'Escape') {
                   e.stopPropagation()
                   handleCloseOrClearSearch()
                 }
               }}
               placeholder="キーワード検索..."
               aria-label="キーワード検索"
-              class="min-w-0 flex-1 bg-transparent py-1 pr-7 text-base text-th-text placeholder:text-th-text-subtle focus:outline-none md:text-sm"
+              class="min-w-0 flex-1 bg-transparent pr-6 text-base text-th-text placeholder:text-th-text-subtle focus:outline-none md:text-sm"
             />
-            <button
-              type="button"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={handleCloseOrClearSearch}
-              title="検索をクリアして閉じる"
-              aria-label="検索をクリアして閉じる"
-              class="absolute top-1/2 right-1.5 -translate-y-1/2 rounded-full p-0.5 text-th-text-muted transition-[background-color,color,transform] duration-150 hover:bg-black/6 hover:text-th-text active:scale-95 dark:hover:bg-th-surface/10"
-            >
-              <X class="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
+            <Show when={props.searchQuery.length > 0 || isDesktop()}>
+              <button
+                type="button"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={handleCloseOrClearSearch}
+                title="検索をクリアして閉じる"
+                aria-label="検索をクリアして閉じる"
+                class="absolute top-1/2 right-1.5 -translate-y-1/2 rounded-full p-0.5 text-th-text-muted transition-[background-color,color,transform] duration-150 hover:bg-th-hover-tint hover:text-th-text active:scale-95"
+              >
+                <X class="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </Show>
+          </div>
+
+          <Show when={!isDesktop() && props.filterProps}>
+            {(fp) => (
+              <FilterBreadcrumbBar
+                {...fp()}
+                variant="vertical"
+                searchQuery={props.searchQuery}
+                onClearSearchQuery={() => props.onSearchChange('')}
+              />
+            )}
           </Show>
         </div>
-      </div>
+      </Show>
 
       <div class="flex shrink-0 items-center gap-1.5">
         <Show when={notifications().length > 0}>
@@ -265,7 +373,7 @@ export function TopActionBar(props: TopActionBarProps) {
               class="relative flex h-8 w-8 items-center justify-center rounded-lg border border-th-danger-border bg-th-danger-soft text-th-danger transition-[filter,transform] duration-150 hover:brightness-95 active:scale-95"
             >
               <Bell class="h-4 w-4" aria-hidden="true" />
-              <span class="absolute -top-1 -right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-th-danger px-1 text-3xs leading-none font-bold text-white">
+              <span class="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-th-danger px-1 text-3xs leading-none font-bold text-th-on-danger">
                 {notifications().length > 99 ? '99+' : notifications().length}
               </span>
             </button>
@@ -327,7 +435,7 @@ export function TopActionBar(props: TopActionBarProps) {
                                 props.onDismissNotification?.(item.id)
                               }
                               aria-label="通知を削除"
-                              class="shrink-0 rounded p-0.5 transition-colors hover:bg-black/10 dark:hover:bg-white/10"
+                              class="shrink-0 rounded p-0.5 transition-colors hover:bg-th-hover-tint"
                             >
                               <X class="h-3.5 w-3.5" aria-hidden="true" />
                             </button>
@@ -681,7 +789,7 @@ export function TopActionBar(props: TopActionBarProps) {
                             ? '未同期の変更を保存または破棄してから更新してください'
                             : '最新の状態に更新'
                         }
-                        class="rounded p-1 transition-colors hover:bg-black/6 hover:text-th-text disabled:cursor-not-allowed disabled:opacity-45 dark:hover:bg-th-surface/10"
+                        class="rounded p-1 transition-colors hover:bg-th-hover-tint hover:text-th-text disabled:cursor-not-allowed disabled:opacity-45"
                       >
                         <RefreshCw
                           class={`h-3.5 w-3.5 ${isSyncing() ? 'animate-spin' : ''}`}
@@ -698,7 +806,7 @@ export function TopActionBar(props: TopActionBarProps) {
                         }}
                         title="保存先・外部連携を設定"
                         aria-label="保存先・外部連携を設定"
-                        class="rounded p-1 transition-colors hover:bg-black/6 hover:text-th-text dark:hover:bg-th-surface/10"
+                        class="rounded p-1 transition-colors hover:bg-th-hover-tint hover:text-th-text"
                       >
                         <Settings class="h-3.5 w-3.5" aria-hidden="true" />
                       </button>

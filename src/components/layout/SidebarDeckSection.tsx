@@ -15,6 +15,7 @@ import { getReferencingDecks } from '../../domain'
 import { useContextMenu } from '../../hooks'
 import type { Deck } from '../../types'
 import { ContextMenu, MenuItem } from '../ui/ContextMenu'
+import { IconButton } from '../ui/IconButton'
 import { ConfirmDialog } from '../modal/ConfirmDialog'
 
 interface SidebarDeckSectionProps {
@@ -110,30 +111,27 @@ export function SidebarDeckSection(props: SidebarDeckSectionProps) {
                 when={props.hasActiveFilters}
                 fallback={
                   <Show when={props.onCreateDeck}>
-                    <button
-                      type="button"
+                    <IconButton
+                      size="sm"
                       onClick={() => props.onCreateDeck?.()}
                       title="新しいデッキを作成"
-                      aria-label="新しいデッキを作成"
-                      class="rounded p-1 text-th-text-muted transition-colors hover:bg-black/6 hover:text-th-text dark:hover:bg-th-surface/10"
-                    >
-                      <Plus class="h-3.5 w-3.5" aria-hidden="true" />
-                    </button>
+                      label="新しいデッキを作成"
+                      icon={<Plus class="h-3.5 w-3.5" aria-hidden="true" />}
+                    />
                   </Show>
                 }
               >
-                <button
-                  type="button"
+                <IconButton
+                  size="sm"
                   onClick={() => {
                     setIsCreating(true)
                     setSaveError(null)
                   }}
                   title="現在の絞り込み条件をデッキに保存"
-                  aria-label="現在の絞り込み条件をデッキに保存"
-                  class="rounded p-1 text-th-accent-text transition-colors hover:bg-th-accent-soft"
-                >
-                  <Plus class="h-3.5 w-3.5" aria-hidden="true" />
-                </button>
+                  label="現在の絞り込み条件をデッキに保存"
+                  class="text-th-accent-text hover:bg-th-accent-soft hover:text-th-accent-text"
+                  icon={<Plus class="h-3.5 w-3.5" aria-hidden="true" />}
+                />
               </Show>
             </div>
           </Show>
@@ -153,28 +151,27 @@ export function SidebarDeckSection(props: SidebarDeckSectionProps) {
                 autofocus
                 class="min-w-0 flex-1 rounded border border-th-border bg-th-bg px-2 py-1 text-xs text-th-text outline-none focus:border-th-accent"
               />
-              <button
+              <IconButton
                 type="submit"
+                variant="primary"
+                size="sm"
                 disabled={isSaving()}
+                active={!isSaving()}
                 title="保存"
-                aria-label="デッキを保存"
-                class="rounded bg-th-accent p-1 text-th-on-accent hover:bg-th-accent-hover disabled:opacity-50"
-              >
-                <Check class="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
-              <button
-                type="button"
+                label="デッキを保存"
+                icon={<Check class="h-3.5 w-3.5" aria-hidden="true" />}
+              />
+              <IconButton
+                size="sm"
                 onClick={() => {
                   setIsCreating(false)
                   setNewName('')
                   setSaveError(null)
                 }}
                 title="キャンセル"
-                aria-label="デッキ保存をキャンセル"
-                class="rounded p-1 text-th-text-muted hover:bg-th-hover-tint"
-              >
-                <X class="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
+                label="デッキ保存をキャンセル"
+                icon={<X class="h-3.5 w-3.5" aria-hidden="true" />}
+              />
             </div>
             <Show when={saveError()}>
               <p class="px-1 text-2xs text-th-danger-text">{saveError()}</p>
@@ -202,7 +199,7 @@ export function SidebarDeckSection(props: SidebarDeckSectionProps) {
                         ? 'bg-th-accent-soft font-medium text-th-accent-text'
                         : isExcluded()
                           ? 'bg-th-danger-soft font-medium text-th-danger-text line-through'
-                          : 'text-th-text-muted hover:bg-black/6 hover:text-th-text dark:hover:bg-white/8'
+                          : 'text-th-text-muted hover:bg-th-hover-tint hover:text-th-text'
                     }`}
                   >
                     {isExcluded() ? (

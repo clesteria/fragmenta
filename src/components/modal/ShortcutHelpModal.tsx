@@ -1,5 +1,7 @@
 import { For, onCleanup, onMount, Show } from 'solid-js'
 import { Keyboard } from 'lucide-solid'
+import { DialogShell } from '../ui/DialogShell'
+import { ModalHeader } from '../ui/ModalHeader'
 import { ModalOverlay } from '../ui/ModalOverlay'
 
 interface ShortcutHelpModalProps {
@@ -82,7 +84,6 @@ const SHORTCUT_GROUPS: ShortcutGroup[] = [
     title: '検索・絞り込み',
     items: [
       { keys: '/', description: 'キーワード検索を開く・フォーカス' },
-      { keys: 'x', description: '絞り込みをすべて解除' },
       { keys: 'Escape', description: 'クリア', note: '（検索）' },
     ],
   },
@@ -97,8 +98,8 @@ const SHORTCUT_GROUPS: ShortcutGroup[] = [
       },
       {
         keys: 'Escape',
-        description: 'キャンセル',
-        note: '（モーダル・メニュー・選択解除）',
+        description: 'キャンセル・絞り込み解除',
+        note: '（モーダル・メニュー・選択・検索条件）',
       },
       { keys: '?', description: 'このショートカット一覧を表示' },
     ],
@@ -134,24 +135,19 @@ export function ShortcutHelpModal(props: ShortcutHelpModalProps) {
       ariaLabel="キーボードショートカット一覧"
       onClose={() => props.onClose()}
     >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="キーボードショートカット一覧"
-        onClick={(e) => {
-          e.stopPropagation()
-          props.onClose()
-        }}
-        class="w-full max-w-md cursor-pointer overflow-hidden rounded-2xl border border-th-border bg-th-bg shadow-2xl md:max-w-3xl"
+      <DialogShell
+        ariaLabel="キーボードショートカット一覧"
+        size="wide"
+        surface="bg"
+        scrollable
       >
-        <div class="flex items-center gap-2 border-b border-th-border px-5 py-3.5">
-          <Keyboard class="h-4 w-4 text-th-accent" aria-hidden="true" />
-          <h2 class="text-sm font-bold text-th-text">
-            キーボードショートカット
-          </h2>
-        </div>
+        <ModalHeader
+          title="キーボードショートカット"
+          icon={<Keyboard class="h-4 w-4 text-th-accent" aria-hidden="true" />}
+          onClose={() => props.onClose()}
+        />
 
-        <div class="grid max-h-[75vh] grid-cols-1 gap-x-8 gap-y-5 overflow-y-auto px-5 py-4 md:grid-cols-2">
+        <div class="grid flex-1 grid-cols-1 gap-x-8 gap-y-5 overflow-y-auto px-5 py-4 md:grid-cols-2">
           <For each={SHORTCUT_GROUPS}>
             {(group) => (
               <section>
@@ -184,10 +180,10 @@ export function ShortcutHelpModal(props: ShortcutHelpModalProps) {
           </For>
         </div>
 
-        <div class="border-t border-th-border bg-th-surface/50 px-5 py-2.5 text-center text-2xs text-th-text-subtle">
-          任意のキー入力またはクリックで閉じます
+        <div class="shrink-0 border-t border-th-border bg-th-surface/50 px-5 py-2.5 text-center text-2xs text-th-text-subtle">
+          任意のキー入力でも閉じます
         </div>
-      </div>
+      </DialogShell>
     </ModalOverlay>
   )
 }

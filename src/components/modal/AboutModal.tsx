@@ -1,8 +1,9 @@
 import { Show } from 'solid-js'
-import { ExternalLink, X } from 'lucide-solid'
+import { ExternalLink } from 'lucide-solid'
 import { buildCommitUrl } from '../../domain'
 import { useModalEscape } from '../../hooks'
-import { IconButton } from '../ui/IconButton'
+import { DialogShell } from '../ui/DialogShell'
+import { ModalHeader } from '../ui/ModalHeader'
 import { ModalOverlay } from '../ui/ModalOverlay'
 
 const DEFAULT_REPO_URL = 'https://github.com/clesteria/fragmenta'
@@ -23,21 +24,11 @@ export function AboutModal(props: AboutModalProps) {
 
   return (
     <ModalOverlay onClose={() => props.onClose()}>
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="このアプリについて"
-        class="flex max-h-[90dvh] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-th-border bg-th-surface shadow-2xl"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div class="flex items-center justify-between border-b border-th-border px-5 py-3.5">
-          <h2 class="text-sm font-bold text-th-text">このアプリについて</h2>
-          <IconButton
-            onClick={() => props.onClose()}
-            label="閉じる"
-            icon={<X class="h-4.5 w-4.5" aria-hidden="true" />}
-          />
-        </div>
+      <DialogShell ariaLabel="このアプリについて" size="md" scrollable>
+        <ModalHeader
+          title="このアプリについて"
+          onClose={() => props.onClose()}
+        />
 
         <div class="flex flex-col items-center overflow-y-auto px-6 pt-8 pb-7 text-center text-xs">
           <div class="flex flex-col items-center">
@@ -118,7 +109,7 @@ export function AboutModal(props: AboutModalProps) {
             <ExternalLink class="h-3 w-3 shrink-0" aria-hidden="true" />
           </a>
         </div>
-      </div>
+      </DialogShell>
     </ModalOverlay>
   )
 }

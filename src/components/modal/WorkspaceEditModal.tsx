@@ -1,5 +1,5 @@
 import { createMemo, createSignal, For, Show, untrack } from 'solid-js'
-import { Check, X } from 'lucide-solid'
+import { Check } from 'lucide-solid'
 import { RemoteConflictError } from '../../byos'
 import {
   DEFAULT_NOTE_DATE_FORMAT,
@@ -9,7 +9,9 @@ import {
 } from '../../domain'
 import { useModalEscape, useModalSubmitShortcut } from '../../hooks'
 import type { NoteSortBy, WorkspaceIconKey, WorkspaceMeta } from '../../types'
+import { DialogShell } from '../ui/DialogShell'
 import { IconButton } from '../ui/IconButton'
+import { ModalHeader } from '../ui/ModalHeader'
 import { ModalOverlay } from '../ui/ModalOverlay'
 import { WORKSPACE_ICONS } from '../workspaceIconOptions'
 import { WorkspaceIcon } from '../workspaceIcons'
@@ -192,24 +194,22 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
 
   return (
     <ModalOverlay onClose={attemptClose}>
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label={
+      <DialogShell
+        ariaLabel={
           props.mode === 'create'
             ? '新しいワークスペースを作成'
             : 'ワークスペースを編集'
         }
-        class="w-full max-w-md overflow-hidden rounded-2xl border border-th-border bg-th-bg shadow-2xl"
-        onClick={(e) => e.stopPropagation()}
+        size="md"
+        surface="bg"
       >
-        <div class="flex items-center justify-between border-b border-th-border px-5 py-3.5">
-          <h3 class="text-sm font-bold text-th-text">
-            {props.mode === 'create'
+        <ModalHeader
+          title={
+            props.mode === 'create'
               ? '新しいワークスペースを作成'
-              : 'ワークスペースを編集'}
-          </h3>
-          <div class="flex items-center gap-1.5">
+              : 'ワークスペースを編集'
+          }
+          actions={
             <IconButton
               variant="primary"
               disabled={!canSubmit()}
@@ -220,15 +220,11 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
               }
               icon={<Check class="h-4.5 w-4.5" aria-hidden="true" />}
             />
-            <IconButton
-              disabled={isSubmitting()}
-              onClick={attemptClose}
-              title="破棄して閉じる"
-              label="閉じる"
-              icon={<X class="h-4.5 w-4.5" aria-hidden="true" />}
-            />
-          </div>
-        </div>
+          }
+          onClose={attemptClose}
+          closeDisabled={isSubmitting()}
+          closeTitle="破棄して閉じる"
+        />
 
         <form
           onSubmit={(e) => void handleSubmit(e)}
@@ -290,7 +286,7 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
                       class={`flex h-8 w-8 items-center justify-center rounded-lg border transition-colors ${
                         selected()
                           ? 'border-th-accent bg-th-accent/12 text-th-accent'
-                          : 'border-th-border bg-th-surface text-th-text-muted hover:bg-black/5 hover:text-th-text'
+                          : 'border-th-border bg-th-surface text-th-text-muted hover:bg-th-surface-hover hover:text-th-text'
                       }`}
                     >
                       <WorkspaceIcon icon={item.id} class="h-4 w-4" />
@@ -366,7 +362,7 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
             </div>
           </div>
         </form>
-      </div>
+      </DialogShell>
 
       <Show when={isConfirmingDiscard()}>
         <ConfirmDialog

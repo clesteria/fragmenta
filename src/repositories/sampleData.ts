@@ -217,7 +217,7 @@ export const SAMPLE_NOTES: Note[] = [
     user_id: LOCAL_USER_ID,
     next_note_ids: [],
     content:
-      '**ショートカット（確定・キャンセル）**\n\nモーダルや検索入力では次のキーが使える。\n- `Cmd/Ctrl + A`: 一覧表示中の付箋をすべて選択\n- `Cmd/Ctrl + Enter`: フォームモーダルの作成・保存を確定\n- `Escape`: モーダル・メニュー・選択をキャンセル、または検索入力をクリア\n- `x`: 絞り込みをすべて解除',
+      '**ショートカット（確定・キャンセル）**\n\nモーダルや検索入力では次のキーが使える。\n- `Cmd/Ctrl + A`: 一覧表示中の付箋をすべて選択\n- `Cmd/Ctrl + Enter`: フォームモーダルの作成・保存を確定\n- `Escape`: モーダル・メニュー・選択をキャンセル、または検索・絞り込み条件をすべて解除',
     color: 'green',
     is_pinned: false,
     created_at: '2026-11-16T22:10:00.000Z',

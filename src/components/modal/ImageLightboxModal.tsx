@@ -146,7 +146,7 @@ export function ImageLightboxModal(props: ImageLightboxModalProps) {
         onClick={() => props.onClose()}
         title="閉じる"
         aria-label="拡大表示を閉じる"
-        class="absolute top-4 right-4 z-10 rounded-full bg-black/50 p-2 text-white/90 transition-colors hover:bg-black/75 hover:text-white"
+        class="absolute top-4 right-4 z-10 rounded-full bg-black/50 p-2 text-th-dock-text transition-colors hover:bg-black/80"
       >
         <X class="h-5 w-5" aria-hidden="true" />
       </button>
@@ -169,7 +169,7 @@ export function ImageLightboxModal(props: ImageLightboxModalProps) {
               <button
                 type="button"
                 onClick={retry}
-                class="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-medium text-th-dock-text transition-colors hover:bg-white/20"
+                class="inline-flex items-center gap-1.5 rounded-lg border border-th-dock-border bg-th-dock-hover px-3 py-1.5 text-xs font-medium text-th-dock-text transition-colors hover:border-th-dock-muted"
               >
                 <RotateCcw class="h-3.5 w-3.5" aria-hidden="true" />
                 再試行

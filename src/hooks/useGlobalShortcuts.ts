@@ -155,7 +155,14 @@ export function dispatchGlobalShortcut(
   }
 
   if (key === 'Escape') {
-    return handlers.onLogicalFocusAction?.({ type: 'cancel' }) ?? false
+    if (handlers.onLogicalFocusAction?.({ type: 'cancel' })) {
+      return true
+    }
+    if (!context?.canClearFilters || !handlers.onClearFilters) {
+      return false
+    }
+    handlers.onClearFilters()
+    return true
   }
 
   if (/^[1-9]$/.test(key)) {
@@ -202,7 +209,7 @@ export function dispatchGlobalShortcut(
       handlers.onSyncPending()
       return true
     case 'u':
-      if (isReadOnly || !context?.canUndo || !handlers.onUndo) {
+      if (!context?.canUndo || !handlers.onUndo) {
         return false
       }
       handlers.onUndo()
@@ -215,12 +222,6 @@ export function dispatchGlobalShortcut(
       return true
     case '?':
       handlers.onOpenHelp()
-      return true
-    case 'x':
-      if (!context?.canClearFilters || !handlers.onClearFilters) {
-        return false
-      }
-      handlers.onClearFilters()
       return true
     default:
       return false

@@ -1,58 +1,4 @@
-import { For } from 'solid-js'
-
-const SKELETON_CARDS = [
-  { id: 1, lines: ['w-3/4', 'w-full', 'w-5/6'] },
-  { id: 2, lines: ['w-2/3', 'w-full', 'w-4/5', 'w-1/2'] },
-  { id: 3, lines: ['w-1/2', 'w-5/6'] },
-  { id: 4, lines: ['w-4/5', 'w-full', 'w-2/3'] },
-  { id: 5, lines: ['w-3/5', 'w-full', 'w-4/5'] },
-  { id: 6, lines: ['w-2/3', 'w-11/12', 'w-1/3'] },
-]
-
-/**
- * 付箋一覧読み込み中に表示するスピナー＋スケルトンカード UI
- */
-export function NotesLoadingSkeleton() {
-  return (
-    <div
-      class="space-y-6 px-3 pt-3 pb-24 md:px-4 md:pt-5 md:pb-24"
-      role="status"
-      aria-label="付箋を読み込み中"
-    >
-      <div class="flex items-center justify-center gap-2.5 text-sm text-th-text-muted">
-        <span
-          class="inline-block h-4 w-4 animate-spin rounded-full border-2 border-th-border border-t-th-accent"
-          aria-hidden="true"
-        />
-        <span>付箋を読み込み中...</span>
-      </div>
-      <div class="@container" aria-hidden="true">
-        <div class="grid grid-cols-1 gap-3 @[580px]:grid-cols-2 @[920px]:grid-cols-3 @[1280px]:grid-cols-4 md:gap-4">
-          <For each={SKELETON_CARDS}>
-            {(card) => (
-              <div class="animate-pulse rounded-xl border border-th-border bg-th-surface p-4 shadow-xs">
-                <div class="mb-3 h-3 w-1/3 rounded bg-th-surface-hover" />
-                <div class="space-y-2">
-                  <For each={card.lines}>
-                    {(widthClass) => (
-                      <div
-                        class={`h-3 rounded bg-th-surface-hover ${widthClass}`}
-                      />
-                    )}
-                  </For>
-                </div>
-                <div class="mt-4 flex gap-1.5">
-                  <div class="h-5 w-12 rounded-full bg-th-surface-hover" />
-                  <div class="h-5 w-14 rounded-full bg-th-surface-hover" />
-                </div>
-              </div>
-            )}
-          </For>
-        </div>
-      </div>
-    </div>
-  )
-}
+import { FloatingPresence } from '../ui/FloatingPresence'
 
 /**
  * 遅延ロード中のモーダル待ちに表示する軽量フォールバック
@@ -60,7 +6,7 @@ export function NotesLoadingSkeleton() {
 export function ModalLoadingFallback() {
   return (
     <div
-      class="fixed inset-0 z-50 flex touch-none items-center justify-center overscroll-contain bg-black/25 backdrop-blur-[1px]"
+      class="fixed inset-0 z-50 flex touch-none items-center justify-center overscroll-contain bg-black/50 backdrop-blur-[1px]"
       role="status"
       aria-label="読み込み中"
     >
@@ -75,23 +21,36 @@ export function ModalLoadingFallback() {
   )
 }
 
+interface FullscreenLoadingOverlayProps {
+  isOpen: boolean
+  ariaLabel?: string
+}
+
 /**
- * パーマリンク解決中の初回データロード完了まで背景非透過で待機する全画面ロード表示
+ * 初期起動・ワークスペース切替・パーマリンク解決などのデータロード完了まで表示する全画面ロード表示（終了時はフェードアウト）
  */
-export function PermalinkLoadingOverlay() {
+export function FullscreenLoadingOverlay(props: FullscreenLoadingOverlayProps) {
   return (
-    <div
-      class="fixed inset-0 z-50 flex touch-none items-center justify-center bg-th-bg"
-      role="status"
-      aria-label="共有付箋を読み込み中"
-    >
-      <div class="flex items-center gap-2.5 text-sm text-th-text-muted">
-        <span
-          class="inline-block h-4 w-4 animate-spin rounded-full border-2 border-th-border border-t-th-accent"
-          aria-hidden="true"
-        />
-        <span>読み込み中...</span>
-      </div>
-    </div>
+    <FloatingPresence isOpen={props.isOpen} exitDurationMs={380}>
+      {(state) => (
+        <div
+          class={`fixed inset-0 z-40 flex touch-none items-end justify-end bg-th-loading-bg p-6 sm:p-8 md:p-10 ${
+            state.isExiting
+              ? 'animate-loading-fade-out pointer-events-none'
+              : ''
+          }`}
+          role="status"
+          aria-label={props.ariaLabel ?? '読み込み中'}
+        >
+          <div class="flex items-center gap-3 text-lg font-medium tracking-wide text-th-dock-text sm:text-2xl md:gap-4 md:text-3xl lg:text-4xl xl:text-5xl 2xl:text-6xl">
+            <span
+              class="inline-block h-5 w-5 shrink-0 animate-spin rounded-full border-2 border-th-dock-border border-t-th-dock-text sm:h-6 sm:w-6 md:h-7 md:w-7 md:border-4 lg:h-9 lg:w-9 xl:h-11 xl:w-11 2xl:h-13 2xl:w-13"
+              aria-hidden="true"
+            />
+            <span>Now Loading...</span>
+          </div>
+        </div>
+      )}
+    </FloatingPresence>
   )
 }

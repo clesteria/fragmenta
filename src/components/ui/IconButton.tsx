@@ -1,15 +1,19 @@
 import type { JSX } from 'solid-js'
 
 export type IconButtonVariant = 'default' | 'danger' | 'primary'
+export type IconButtonSize = 'sm' | 'md'
 
 export interface IconButtonProps {
   icon: JSX.Element
   label: string
   title?: string
-  onClick: (e: MouseEvent) => void
+  onClick?: (e: MouseEvent) => void
+  type?: 'button' | 'submit'
   disabled?: boolean
   variant?: IconButtonVariant
+  size?: IconButtonSize
   active?: boolean
+  pressed?: boolean
   class?: string
 }
 
@@ -19,25 +23,35 @@ export interface IconButtonProps {
 export function IconButton(props: IconButtonProps) {
   const disabled = () => props.disabled ?? false
   const variant = () => props.variant ?? 'default'
+  const size = () => props.size ?? 'md'
   const isPrimaryActive = () => props.active ?? !disabled()
 
-  const variantClass = () =>
-    variant() === 'danger'
-      ? 'text-th-text-muted hover:bg-th-danger-soft hover:text-th-danger disabled:opacity-45'
-      : variant() === 'primary'
-        ? isPrimaryActive()
-          ? 'bg-th-accent text-th-on-accent shadow-xs hover:bg-th-accent-hover'
-          : 'cursor-not-allowed text-th-text-subtle ring-1 ring-inset ring-th-accent/35'
-        : 'text-th-text-muted hover:bg-th-surface-hover hover:text-th-text disabled:opacity-45'
+  const sizeClass = () => (size() === 'sm' ? 'rounded p-1' : 'rounded-lg p-1.5')
+
+  const variantClass = () => {
+    if (variant() === 'danger') {
+      return 'text-th-text-muted hover:bg-th-danger-soft hover:text-th-danger disabled:opacity-45'
+    }
+    if (variant() === 'primary') {
+      return isPrimaryActive()
+        ? 'bg-th-accent text-th-on-accent shadow-xs hover:bg-th-accent-hover disabled:opacity-45'
+        : 'cursor-not-allowed text-th-text-subtle ring-1 ring-inset ring-th-accent/35'
+    }
+    if (props.active) {
+      return 'bg-th-accent text-th-on-accent hover:bg-th-accent-hover disabled:opacity-45'
+    }
+    return 'text-th-text-muted hover:bg-th-hover-tint hover:text-th-text disabled:opacity-45'
+  }
 
   return (
     <button
-      type="button"
+      type={props.type ?? 'button'}
       disabled={disabled()}
-      onClick={(e) => props.onClick(e)}
+      onClick={(e) => props.onClick?.(e)}
       title={props.title ?? props.label}
       aria-label={props.label}
-      class={`rounded-lg p-1.5 transition-[background-color,color,transform] duration-150 enabled:active:scale-95 ${variantClass()} ${props.class ?? ''}`.trim()}
+      aria-pressed={props.pressed}
+      class={`${sizeClass()} transition-[background-color,color,transform] duration-150 enabled:active:scale-95 ${variantClass()} ${props.class ?? ''}`.trim()}
     >
       {props.icon}
     </button>

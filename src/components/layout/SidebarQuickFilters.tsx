@@ -149,7 +149,7 @@ export function SidebarQuickFilters(props: SidebarQuickFiltersProps) {
                       ? 'cursor-default bg-th-accent-soft text-th-accent-text'
                       : isExcluded()
                         ? 'cursor-default bg-th-danger-soft text-th-danger-text'
-                        : 'bg-th-surface/70 text-th-text hover:bg-black/6 dark:hover:bg-white/8'
+                        : 'bg-th-surface/70 text-th-text hover:bg-th-hover-tint'
                   }`}
                 >
                   <Icon class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />

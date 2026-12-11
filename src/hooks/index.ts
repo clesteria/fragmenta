@@ -42,6 +42,10 @@ export {
   type UseModalSubmitShortcutOptions,
 } from './useModalSubmitShortcut'
 export { useNoteImage } from './useNoteImage'
+export {
+  DEFAULT_STARTUP_TIMEOUT_MS,
+  useStartupTimeout,
+} from './useStartupTimeout'
 export { type ErrorNotificationSource } from './useSourceErrorNotifications'
 export {
   ACCENT_COLOR_OPTIONS,

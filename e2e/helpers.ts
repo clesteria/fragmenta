@@ -58,14 +58,22 @@ export async function createNote(
 
   if (options.colorLabel) {
     await dialog
-      .getByRole('button', { name: `付箋の色: ${options.colorLabel}` })
+      .getByRole('radio', { name: `付箋の色: ${options.colorLabel}` })
       .click()
-  }
-
-  if (options.pinned) {
-    await dialog.getByRole('button', { name: 'ピン留め', exact: true }).click()
   }
 
   await dialog.getByRole('button', { name: '付箋を作成' }).click()
   await expect(dialog).toBeHidden()
+
+  if (options.pinned) {
+    const createdCard = noteCardByText(page, options.content)
+    await expect(createdCard).toBeVisible()
+    await ensureNoteSelected(createdCard)
+    await page.getByRole('button', { name: 'ピン留め', exact: true }).click()
+    await expect(createdCard.getByLabel('ピン留め')).toBeVisible()
+    if ((await createdCard.getAttribute('aria-selected')) === 'true') {
+      await createdCard.click()
+      await expect(createdCard).toHaveAttribute('aria-selected', 'false')
+    }
+  }
 }

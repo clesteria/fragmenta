@@ -1,12 +1,13 @@
 import type { JSX } from 'solid-js'
 
-type DialogSize = 'sm' | 'md' | 'lg' | 'wide'
+type DialogSize = 'sm' | 'md' | 'lg' | '2xl' | 'wide'
 type DialogSurface = 'surface' | 'bg'
 
 const SIZE_CLASSES: Record<DialogSize, string> = {
   sm: 'max-w-sm',
   md: 'max-w-md',
   lg: 'max-w-lg',
+  '2xl': 'max-w-2xl',
   wide: 'max-w-md md:max-w-3xl',
 }
 

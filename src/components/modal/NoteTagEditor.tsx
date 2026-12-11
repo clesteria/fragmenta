@@ -17,10 +17,12 @@ interface NoteTagEditorProps {
  */
 export function NoteTagEditor(props: NoteTagEditorProps) {
   return (
-    <div>
-      <div class="mb-1.5 text-xs font-semibold text-th-text-muted">タグ</div>
-      <div class="space-y-2">
-        <div class="relative w-full sm:w-56">
+    <div class="space-y-2">
+      <div class="flex items-center gap-2.5">
+        <span class="w-7 shrink-0 text-xs font-semibold text-th-text-muted">
+          タグ
+        </span>
+        <div class="relative min-w-0 flex-1 sm:max-w-xs">
           <div class="flex items-center gap-1.5 rounded-lg border border-th-border bg-th-surface/80 px-2.5 py-1.5">
             <TagIcon
               class="h-3.5 w-3.5 shrink-0 text-th-text-subtle"
@@ -37,7 +39,7 @@ export function NoteTagEditor(props: NoteTagEditorProps) {
                 }
               }}
               placeholder="タグを追加..."
-              class="w-full bg-transparent text-base text-th-text placeholder:text-th-text-subtle focus:outline-none md:text-xs"
+              class="min-w-0 flex-1 bg-transparent text-base text-th-text placeholder:text-th-text-subtle focus:outline-none md:text-xs"
             />
           </div>
           <Show when={props.tagSuggestions.length > 0}>
@@ -56,27 +58,27 @@ export function NoteTagEditor(props: NoteTagEditorProps) {
             </div>
           </Show>
         </div>
-
-        <Show when={props.tagNames.length > 0}>
-          <div class="flex flex-wrap items-center gap-1.5">
-            <For each={props.tagNames}>
-              {(name) => (
-                <span class="inline-flex items-center gap-1 rounded-full border border-th-border bg-th-subbar px-2.5 py-0.5 text-xs font-medium text-th-text">
-                  {name}
-                  <button
-                    type="button"
-                    onClick={() => props.onRemoveTag(name)}
-                    aria-label={`${name}を削除`}
-                    class="rounded-full p-0.5 hover:bg-black/10 dark:hover:bg-th-surface/10"
-                  >
-                    <X class="h-3 w-3" aria-hidden="true" />
-                  </button>
-                </span>
-              )}
-            </For>
-          </div>
-        </Show>
       </div>
+
+      <Show when={props.tagNames.length > 0}>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <For each={props.tagNames}>
+            {(name) => (
+              <span class="inline-flex items-center gap-1 rounded-full border border-th-border bg-th-subbar px-2.5 py-0.5 text-xs font-medium text-th-text">
+                {name}
+                <button
+                  type="button"
+                  onClick={() => props.onRemoveTag(name)}
+                  aria-label={`${name}を削除`}
+                  class="rounded-full p-0.5 hover:bg-th-hover-tint"
+                >
+                  <X class="h-3 w-3" aria-hidden="true" />
+                </button>
+              </span>
+            )}
+          </For>
+        </div>
+      </Show>
     </div>
   )
 }

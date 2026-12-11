@@ -15,6 +15,7 @@
   --color-th-border-strong: var(--th-border-strong);
   --color-th-tint-border: var(--th-tint-border);
   --color-th-hover-tint: var(--th-hover-tint);
+  --color-th-active-tint: var(--th-active-tint);
   --color-th-text: var(--th-text);
   --color-th-text-strong: var(--th-text-strong);
   --color-th-text-muted: var(--th-text-muted);
@@ -31,6 +32,7 @@
   --color-th-warning-text: var(--th-warning-text);
   --color-th-warning-border: var(--th-warning-border);
   --color-th-danger: var(--th-danger);
+  --color-th-on-danger: var(--th-on-danger);
   --color-th-danger-soft: var(--th-danger-soft);
   --color-th-danger-text: var(--th-danger-text);
   --color-th-danger-border: var(--th-danger-border);
@@ -38,6 +40,9 @@
   --color-th-dock-bg: var(--th-dock-bg);
   --color-th-dock-text: var(--th-dock-text);
   --color-th-dock-muted: var(--th-dock-muted);
+  --color-th-dock-hover: var(--th-dock-hover);
+  --color-th-dock-border: var(--th-dock-border);
+  --color-th-loading-bg: #181a1f;
 
   --color-th-note-default: var(--th-note-default);
   --color-th-note-default-swatch-bg: var(--th-note-default-swatch-bg);
@@ -88,6 +93,7 @@
   --th-warning-text: #986801;
   --th-warning-border: #e5c07b;
   --th-danger: #dc2626;
+  --th-on-danger: #ffffff;
   --th-danger-soft: #fef2f2;
   --th-danger-text: #be123c;
   --th-danger-border: #fda4af;
@@ -95,7 +101,10 @@
   --th-dock-bg: rgba(40, 44, 52, 0.95);
   --th-dock-text: #d7dae0;
   --th-dock-muted: #9da5b4;
+  --th-dock-hover: rgba(255, 255, 255, 0.12);
+  --th-dock-border: rgba(255, 255, 255, 0.15);
   --th-hover-tint: rgba(0, 0, 0, 0.06);
+  --th-active-tint: rgba(0, 0, 0, 0.1);
   --th-tint-border: rgba(0, 0, 0, 0.1);
 
   /* 付箋カラー（デフォルト / スウォッチ） */
@@ -142,6 +151,7 @@
   --th-warning-text: #e5c07b;
   --th-warning-border: #6e5a33;
   --th-danger: #e06c75;
+  --th-on-danger: #21252b;
   --th-danger-soft: #3f292e;
   --th-danger-text: #e06c75;
   --th-danger-border: #6e424a;
@@ -149,7 +159,10 @@
   --th-dock-bg: rgba(24, 26, 31, 0.95);
   --th-dock-text: #d7dae0;
   --th-dock-muted: #9da5b4;
+  --th-dock-hover: rgba(255, 255, 255, 0.12);
+  --th-dock-border: rgba(255, 255, 255, 0.15);
   --th-hover-tint: rgba(255, 255, 255, 0.08);
+  --th-active-tint: rgba(255, 255, 255, 0.12);
   --th-tint-border: rgba(255, 255, 255, 0.1);
 
   --th-note-default: #4b5263;
@@ -449,6 +462,10 @@
 
 .animate-focus-overlay-out {
   animation: focus-overlay-fade-out 180ms ease-in both;
+}
+
+.animate-loading-fade-out {
+  animation: focus-overlay-fade-out 360ms ease-out both;
 }
 
 .animate-toast-enter {
