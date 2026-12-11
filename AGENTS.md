@@ -19,6 +19,8 @@
   - `<For>` は配列要素の参照一致で DOM を再利用するため、ソート・配分・集計のたびに新しいオブジェクト参照が作られるデータ列（`MasonryGrid` のカラム・カード、サイドバーのタグ一覧等）では、プリミティブなキー（`string` ID）配列で `<For>` を回し、実体は `Map` / `createMemo` から解決して不要な DOM 再生成を防ぐ。
   - `createStore` + `reconcile(..., { key: 'id' })` による UI 側の局所更新を維持しつつ、全件走査の検索・フィルタ・ファセット集計（`src/domain/` の純粋関数呼び出し）には Proxy の読み取りオーバーヘッドを避けるため生配列（`rawNotes` 等）または `unwrap` を渡す。
   - `eslint-plugin-solid` の `solid/reactivity` 指摘に留意し、リアクティブ追跡切れや非同期コールバック内での意図しないトラッキングを残さない。
+- **UI セマンティクス・実装規約（HTML / ARIA / `data-*` / `class` / E2E テスト）**:
+  - 意味（HTML/ARIA）・識別（`data-*`）・見た目（`class`）の責務分離およびテストでの意味ベース検証の規範については `docs/ui_semantics_conventions.md` に従う。
 
 ## 完全静的 SPA・セキュリティ前提
 
