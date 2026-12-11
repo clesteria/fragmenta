@@ -68,9 +68,7 @@ export function NoteBodyEditor(props: NoteBodyEditorProps) {
               class="mt-0.5 h-3.5 w-3.5 shrink-0"
               aria-hidden="true"
             />
-            <span>
-              200文字の上限を超えたため末尾が切り捨てられました
-            </span>
+            <span>200文字の上限を超えたため末尾が切り捨てられました</span>
           </div>
           <button
             type="button"

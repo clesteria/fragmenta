@@ -35,7 +35,9 @@ export function FullscreenLoadingOverlay(props: FullscreenLoadingOverlayProps) {
       {(state) => (
         <div
           class={`fixed inset-0 z-40 flex touch-none items-end justify-end bg-th-loading-bg p-6 sm:p-8 md:p-10 ${
-            state.isExiting ? 'animate-loading-fade-out pointer-events-none' : ''
+            state.isExiting
+              ? 'animate-loading-fade-out pointer-events-none'
+              : ''
           }`}
           role="status"
           aria-label={props.ariaLabel ?? '読み込み中'}

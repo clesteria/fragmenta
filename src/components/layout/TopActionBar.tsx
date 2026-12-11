@@ -232,7 +232,10 @@ export function TopActionBar(props: TopActionBarProps) {
       focusSearch: handleOpenSearch,
     })
 
-    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+    if (
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function'
+    ) {
       const mediaQuery = window.matchMedia('(min-width: 768px)')
       const handleMediaChange = (e: MediaQueryListEvent) => {
         setIsDesktop(e.matches)

@@ -715,78 +715,78 @@ export function NoteWriteModal(rawProps: NoteWriteModalProps) {
                   </div>
                 </div>
 
-              <NoteTagEditor
-                tagInput={tagInput()}
-                tagSuggestions={tagSuggestions()}
-                tagNames={tagNames()}
-                onTagInputChange={setTagInput}
-                onAddTag={handleAddTag}
-                onRemoveTag={handleRemoveTag}
-              />
+                <NoteTagEditor
+                  tagInput={tagInput()}
+                  tagSuggestions={tagSuggestions()}
+                  tagNames={tagNames()}
+                  onTagInputChange={setTagInput}
+                  onAddTag={handleAddTag}
+                  onRemoveTag={handleRemoveTag}
+                />
 
-              {/* 画像添付（最大1枚） */}
-              <NoteImageSection
-                imageId={imageId()}
-                previewUrl={previewUrl()}
-                previewError={previewError()}
-                onRetryPreview={retryPreview}
-                onPreviewImageError={onPreviewImageError}
-                isProcessingImage={isProcessingImage()}
-                isSaving={isSaving()}
-                imageError={imageError()}
-                onAttachFile={handleAttachImageFile}
-                onRemoveImage={() => setImageId(null)}
-              />
+                {/* 画像添付（最大1枚） */}
+                <NoteImageSection
+                  imageId={imageId()}
+                  previewUrl={previewUrl()}
+                  previewError={previewError()}
+                  onRetryPreview={retryPreview}
+                  onPreviewImageError={onPreviewImageError}
+                  isProcessingImage={isProcessingImage()}
+                  isSaving={isSaving()}
+                  imageError={imageError()}
+                  onAttachFile={handleAttachImageFile}
+                  onRemoveImage={() => setImageId(null)}
+                />
 
-              {/* モーダル枠内: つながる付箋セクション（編集時のみ） */}
-              <Show when={!isCreateMode()}>
-                <div class="border-t border-th-border pt-4">
-                  <NoteLinksSection
-                    prevNotes={prevNotes()}
-                    nextNotes={nextNotes()}
-                    nextCandidates={nextCandidates()}
-                    nextSearch={nextSearch()}
-                    onNextSearchChange={setNextSearch}
-                    onSelectNote={attemptSelectNote}
-                    onAddNextNote={handleAddNextNote}
-                    onRemoveNextNote={handleRemoveNextNote}
-                  />
-                </div>
-              </Show>
-
-              {/* 作成日時・更新日時（編集時のみ、環境変数にかかわらず常時表示） */}
-              <Show
-                when={
-                  !isCreateMode() &&
-                  props.note &&
-                  (createdAtLabel() || updatedAtLabel())
-                    ? props.note
-                    : null
-                }
-              >
-                {(currentNote) => (
-                  <div class="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-th-border pt-3 text-xs text-th-text-muted tabular-nums">
-                    <Show when={createdAtLabel()}>
-                      <span>
-                        作成:{' '}
-                        <time dateTime={currentNote().created_at}>
-                          {createdAtLabel()}
-                        </time>
-                      </span>
-                    </Show>
-                    <Show when={updatedAtLabel()}>
-                      <span>
-                        更新:{' '}
-                        <time dateTime={currentNote().updated_at}>
-                          {updatedAtLabel()}
-                        </time>
-                      </span>
-                    </Show>
+                {/* モーダル枠内: つながる付箋セクション（編集時のみ） */}
+                <Show when={!isCreateMode()}>
+                  <div class="border-t border-th-border pt-4">
+                    <NoteLinksSection
+                      prevNotes={prevNotes()}
+                      nextNotes={nextNotes()}
+                      nextCandidates={nextCandidates()}
+                      nextSearch={nextSearch()}
+                      onNextSearchChange={setNextSearch}
+                      onSelectNote={attemptSelectNote}
+                      onAddNextNote={handleAddNextNote}
+                      onRemoveNextNote={handleRemoveNextNote}
+                    />
                   </div>
-                )}
-              </Show>
+                </Show>
+
+                {/* 作成日時・更新日時（編集時のみ、環境変数にかかわらず常時表示） */}
+                <Show
+                  when={
+                    !isCreateMode() &&
+                    props.note &&
+                    (createdAtLabel() || updatedAtLabel())
+                      ? props.note
+                      : null
+                  }
+                >
+                  {(currentNote) => (
+                    <div class="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-th-border pt-3 text-xs text-th-text-muted tabular-nums">
+                      <Show when={createdAtLabel()}>
+                        <span>
+                          作成:{' '}
+                          <time dateTime={currentNote().created_at}>
+                            {createdAtLabel()}
+                          </time>
+                        </span>
+                      </Show>
+                      <Show when={updatedAtLabel()}>
+                        <span>
+                          更新:{' '}
+                          <time dateTime={currentNote().updated_at}>
+                            {updatedAtLabel()}
+                          </time>
+                        </span>
+                      </Show>
+                    </div>
+                  )}
+                </Show>
+              </div>
             </div>
-          </div>
           </div>
         </DialogShell>
       </div>

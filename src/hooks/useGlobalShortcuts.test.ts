@@ -151,9 +151,9 @@ describe('useGlobalShortcuts helpers', () => {
         canClearFilters: false,
       }),
     ).toBe(false)
-    expect(dispatchGlobalShortcut('x', writable, false, { canClearFilters: true })).toBe(
-      false,
-    )
+    expect(
+      dispatchGlobalShortcut('x', writable, false, { canClearFilters: true }),
+    ).toBe(false)
 
     expect(writable.onCreateNote).toHaveBeenCalledTimes(1)
     expect(writable.onEditSelectedNote).toHaveBeenCalledTimes(1)
@@ -185,16 +185,18 @@ describe('useGlobalShortcuts helpers', () => {
     expect(dispatchGlobalShortcut('u', readOnly, true, { canUndo: true })).toBe(
       true,
     )
-    expect(dispatchGlobalShortcut('u', readOnly, true, { canUndo: false })).toBe(
-      false,
-    )
+    expect(
+      dispatchGlobalShortcut('u', readOnly, true, { canUndo: false }),
+    ).toBe(false)
     expect(dispatchGlobalShortcut('c', readOnly, true)).toBe(true)
     expect(dispatchGlobalShortcut('l', readOnly, true)).toBe(true)
     expect(dispatchGlobalShortcut('t', readOnly, true)).toBe(true)
     expect(dispatchGlobalShortcut('/', readOnly, true)).toBe(true)
     expect(dispatchGlobalShortcut('b', readOnly, true)).toBe(true)
     expect(
-      dispatchGlobalShortcut('Escape', readOnly, true, { canClearFilters: true }),
+      dispatchGlobalShortcut('Escape', readOnly, true, {
+        canClearFilters: true,
+      }),
     ).toBe(true)
     expect(dispatchGlobalShortcut('?', readOnly, true)).toBe(true)
 
