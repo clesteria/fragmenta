@@ -1358,10 +1358,10 @@ export function App() {
               class={`absolute right-6 z-30 flex h-12 w-12 items-center justify-center rounded-full bg-th-accent text-th-on-accent shadow-lg transition-[bottom,background-color,box-shadow,transform] duration-200 hover:scale-105 hover:bg-th-accent-hover hover:shadow-xl active:scale-95 ${
                 activeCursorNote() !== null
                   ? hasBottomToast()
-                    ? 'bottom-34'
+                    ? 'bottom-34 md:bottom-20'
                     : 'bottom-20'
                   : hasBottomToast()
-                    ? 'bottom-20'
+                    ? 'bottom-20 md:bottom-6'
                     : 'bottom-6'
               }`}
             >
@@ -1390,7 +1390,7 @@ export function App() {
                       title="カーソル中の付箋を編集 (e)"
                       aria-label="カーソル中の付箋を編集"
                       class={`absolute right-6 z-30 flex h-12 w-12 items-center justify-center rounded-full border-2 border-th-accent bg-th-surface text-th-accent-text shadow-lg transition-[bottom,background-color,box-shadow,transform] duration-200 hover:scale-105 hover:bg-th-accent-soft hover:shadow-xl active:scale-95 ${
-                        hasBottomToast() ? 'bottom-20' : 'bottom-6'
+                        hasBottomToast() ? 'bottom-20 md:bottom-6' : 'bottom-6'
                       } ${
                         isExiting
                           ? 'animate-floating-exit pointer-events-none'
@@ -1438,7 +1438,7 @@ export function App() {
                     aria-label="共有リンクをコピー"
                     class={`absolute z-30 flex h-10 w-10 items-center justify-center rounded-full border border-th-border-strong bg-th-surface text-th-text shadow-lg transition-[bottom,right,background-color,color,border-color,transform] duration-200 hover:bg-th-surface-hover hover:text-th-text-strong active:scale-95 disabled:cursor-not-allowed disabled:opacity-45 ${
                       isReadOnly() ? 'right-6' : 'right-22'
-                    } ${hasBottomToast() ? 'bottom-20' : 'bottom-6'} ${
+                    } ${hasBottomToast() ? 'bottom-20 md:bottom-6' : 'bottom-6'} ${
                       isExiting
                         ? 'animate-floating-exit pointer-events-none'
                         : 'animate-floating-enter'

@@ -285,7 +285,7 @@ export function BulkActionBar(props: BulkActionBarProps) {
       <div
         ref={popoverContainerEl}
         class={`absolute right-6 z-30 flex flex-col items-end gap-2 transition-[bottom] duration-200 ${
-          props.hasBottomToast ? 'bottom-20' : 'bottom-6'
+          props.hasBottomToast ? 'bottom-20 md:bottom-6' : 'bottom-6'
         } ${
           props.isExiting
             ? 'animate-floating-exit pointer-events-none'
