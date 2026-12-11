@@ -61,7 +61,7 @@ test.describe('画像添付・プレビュー・ライトボックス', () => {
     // 3. 編集モーダルから画像を削除し、カードから画像が消えること
     // 画像プレビュー上ではなく本文テキストをクリックしてカードを選択する
     await card.getByText(noteContent).click()
-    await expect(card).toHaveAttribute('aria-selected', 'true')
+    await expect(card).toHaveAccessibleName('選択中の付箋')
     await page.getByRole('button', { name: 'この付箋を編集' }).click()
     const editDialog = page.getByRole('dialog', { name: '付箋を編集' })
     await expect(editDialog).toBeVisible()

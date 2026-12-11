@@ -20,8 +20,8 @@ test.describe('一括操作・ワークスペース', () => {
     await cardA.click()
     await cardB.click()
 
-    await expect(cardA).toHaveAttribute('aria-selected', 'true')
-    await expect(cardB).toHaveAttribute('aria-selected', 'true')
+    await expect(cardA).toHaveAccessibleName('選択中の付箋')
+    await expect(cardB).toHaveAccessibleName('選択中の付箋')
 
     // 2. 一括タグ追加
     await page.getByRole('button', { name: 'タグを追加' }).click()
