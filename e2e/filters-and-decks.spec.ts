@@ -96,7 +96,9 @@ test.describe('フィルタ・検索・デッキ連動', () => {
     await page.getByRole('button', { name: 'キーワード検索を開く' }).click()
     const searchInput = page.getByRole('textbox', { name: 'キーワード検索' })
     await searchInput.fill('__no_matching_note_keyword__')
-    await expect(page.getByText('条件に一致する付箋がありません。')).toBeVisible()
+    await expect(
+      page.getByText('条件に一致する付箋がありません。'),
+    ).toBeVisible()
 
     // 条件をクリアして元の一覧へ戻すと、1列固着せず元の複数カラム数へ復帰する
     await page.getByRole('button', { name: '検索をクリアして閉じる' }).click()
@@ -105,8 +107,6 @@ test.describe('フィルタ・検索・デッキ連動', () => {
 
     // 0件通過後も ResizeObserver が生きており、画面幅変更に追従すること
     await page.setViewportSize({ width: 700, height: 800 })
-    await expect
-      .poll(() => normalGridColumns.count())
-      .toBeLessThan(initialCols)
+    await expect.poll(() => normalGridColumns.count()).toBeLessThan(initialCols)
   })
 })
