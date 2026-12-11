@@ -504,7 +504,6 @@ export function NoteChainFocusModal(rawProps: NoteChainFocusModalProps) {
           </Show>
           <button
             type="button"
-            data-focused={isEntryFocused() ? 'true' : undefined}
             onClick={(e) => {
               e.stopPropagation()
               handleNavigateToNote(rowProps.target, rowProps.direction)
