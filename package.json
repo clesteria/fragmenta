@@ -1,7 +1,7 @@
 {
   "name": "fragmenta",
   "private": true,
-  "version": "1.0.2",
+  "version": "1.0.3",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -26,6 +26,7 @@
     "@types/node": "^26.6.6",
     "eslint": "^10.16.0",
     "eslint-config-prettier": "^10.1.9",
+    "eslint-plugin-jsx-a11y": "^6.10.2",
     "eslint-plugin-solid": "^0.20.1",
     "fake-indexeddb": "^6.2.8",
     "globals": "^17.14.0",
@@ -36,5 +37,10 @@
     "vite": "^6.4.6",
     "vite-plugin-solid": "^2.11.17",
     "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "eslint-plugin-jsx-a11y": {
+      "eslint": "$eslint"
+    }
   }
 }

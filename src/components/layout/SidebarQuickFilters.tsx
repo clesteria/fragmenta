@@ -71,34 +71,31 @@ export function SidebarQuickFilters(props: SidebarQuickFiltersProps) {
         >
           <For each={NOTE_COLORS}>
             {(c) => {
-              const isIncluded = () => selectedColorSet().has(c.id)
-              const isExcluded = () => excludedColorSet().has(c.id)
-              const isDisabled = () => isIncluded() || isExcluded()
+              const isActive = () =>
+                selectedColorSet().has(c.id) || excludedColorSet().has(c.id)
               return (
                 <button
                   type="button"
-                  disabled={isDisabled()}
+                  disabled={isActive()}
                   onClick={() => {
                     if (consumeLongPressClick()) return
                     props.onToggleColorFilter(c.id)
                   }}
                   {...getTriggerProps(
                     { type: 'color', color: c.id, label: c.label },
-                    { disabled: isDisabled() },
+                    { disabled: isActive() },
                   )}
                   title={
-                    isDisabled()
+                    isActive()
                       ? `${c.label}（パンくずから解除できます）`
                       : `${c.label}（クリックで絞り込み / 右クリック・長押しで除外）`
                   }
                   aria-label={`${c.label}で絞り込みまたは除外`}
-                  aria-pressed={isIncluded() || isExcluded()}
+                  aria-pressed={isActive()}
                   class={`h-5 w-5 rounded-full border transition-transform ${c.swatchClass} ${
-                    isIncluded()
+                    isActive()
                       ? 'scale-110 cursor-default ring-2 ring-th-accent'
-                      : isExcluded()
-                        ? 'scale-110 cursor-default opacity-75 ring-2 ring-th-danger'
-                        : 'hover:scale-105'
+                      : 'hover:scale-105'
                   }`}
                 />
               )
@@ -123,33 +120,30 @@ export function SidebarQuickFilters(props: SidebarQuickFiltersProps) {
             ]}
           >
             {({ mode, label, Icon }) => {
-              const isIncluded = () => props.mediaFilter === mode
-              const isExcluded = () => props.excludedMediaFilter === mode
-              const isDisabled = () => isIncluded() || isExcluded()
+              const isActive = () =>
+                props.mediaFilter === mode || props.excludedMediaFilter === mode
               return (
                 <button
                   type="button"
-                  disabled={isDisabled()}
+                  disabled={isActive()}
                   onClick={() => {
                     if (consumeLongPressClick()) return
                     props.onToggleMediaFilter(mode)
                   }}
                   {...getTriggerProps(
                     { type: 'media', mode, label },
-                    { disabled: isDisabled() },
+                    { disabled: isActive() },
                   )}
-                  aria-pressed={isIncluded() || isExcluded()}
+                  aria-pressed={isActive()}
                   title={
-                    isDisabled()
+                    isActive()
                       ? 'パンくずから解除できます'
                       : 'クリックで絞り込み / 右クリック・長押しで除外'
                   }
                   class={`flex min-w-0 flex-1 select-none items-center justify-center gap-1 whitespace-nowrap rounded-lg px-2 py-1.5 text-xs font-medium transition-[background-color,color,transform] duration-150 enabled:active:scale-95 ${
-                    isIncluded()
+                    isActive()
                       ? 'cursor-default bg-th-accent-soft text-th-accent-text'
-                      : isExcluded()
-                        ? 'cursor-default bg-th-danger-soft text-th-danger-text'
-                        : 'bg-th-surface/70 text-th-text hover:bg-th-hover-tint'
+                      : 'bg-th-surface/70 text-th-text hover:bg-th-hover-tint'
                   }`}
                 >
                   <Icon class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />

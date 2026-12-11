@@ -71,8 +71,7 @@ export function NoteCard(props: NoteCardProps) {
         }
         props.onClick(props.note)
       }}
-      aria-selected={!isReadOnly() ? isSelected() : undefined}
-      data-focused={isFocused() ? 'true' : undefined}
+      aria-label={!isReadOnly() && isSelected() ? '選択中の付箋' : undefined}
       class={`group relative z-10 select-text rounded-sm py-[11px] pr-[11px] pl-4 transition-transform duration-150 ${
         disableHoverLift() ? '' : 'cursor-pointer hover:-translate-y-0.5'
       }`}

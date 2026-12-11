@@ -181,7 +181,7 @@ test.describe('データエクスポート・インポート', () => {
 
     // 2. 付箋を削除して画像参照とローカル画像 Blob を消す
     await card.getByText(noteContent).click()
-    await expect(card).toHaveAttribute('aria-selected', 'true')
+    await expect(card).toHaveAccessibleName('選択中の付箋')
     await page.getByRole('button', { name: '削除', exact: true }).click()
     await page
       .getByRole('dialog')

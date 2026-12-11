@@ -109,4 +109,39 @@ test.describe('フィルタ・検索・デッキ連動', () => {
     await page.setViewportSize({ width: 700, height: 800 })
     await expect.poll(() => normalGridColumns.count()).toBeLessThan(initialCols)
   })
+
+  test('デッキ作成モーダルの 3 状態フィルタチップがクリックごとに aria-label を切り替える', async ({
+    page,
+  }) => {
+    await gotoApp(page)
+
+    await page.getByRole('button', { name: '新しいデッキを作成' }).click()
+    const dialog = page.getByRole('dialog', { name: '新しいデッキを作成' })
+    await expect(dialog).toBeVisible()
+
+    const untaggedChip = dialog.getByRole('button', {
+      name: '未分類',
+      exact: true,
+    })
+    await expect(untaggedChip).toBeVisible()
+
+    await untaggedChip.click()
+    const includeChip = dialog.getByRole('button', {
+      name: '含む: 未分類',
+      exact: true,
+    })
+    await expect(includeChip).toBeVisible()
+
+    await includeChip.click()
+    const excludeChip = dialog.getByRole('button', {
+      name: '除外: 未分類',
+      exact: true,
+    })
+    await expect(excludeChip).toBeVisible()
+
+    await excludeChip.click()
+    await expect(
+      dialog.getByRole('button', { name: '未分類', exact: true }),
+    ).toBeVisible()
+  })
 })

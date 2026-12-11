@@ -124,6 +124,8 @@ export function SidebarTagList(props: SidebarTagListProps) {
     () => new Set(props.selectedManageTagNames),
   )
 
+  const isUntaggedActive = () => props.untaggedOnly || props.excludeUntagged
+
   return (
     <>
       <div class="mt-2 flex min-h-0 flex-1 flex-col">
@@ -156,22 +158,18 @@ export function SidebarTagList(props: SidebarTagListProps) {
                 type: 'untagged',
                 label: '未分類',
               })}
-              aria-pressed={props.untaggedOnly || props.excludeUntagged}
+              aria-pressed={isUntaggedActive()}
               title="クリックで絞り込み / 右クリック・長押しで除外"
               class={`flex w-full select-none items-center justify-between gap-1 rounded-lg px-2 py-1 text-sm transition-colors ${
-                props.untaggedOnly
+                isUntaggedActive()
                   ? 'bg-th-accent-soft font-medium text-th-accent-text'
-                  : props.excludeUntagged
-                    ? 'bg-th-danger-soft font-medium text-th-danger-text'
-                    : 'text-th-text hover:bg-th-hover-tint'
+                  : 'text-th-text hover:bg-th-hover-tint'
               }`}
             >
               <span class="flex min-w-0 flex-1 items-center gap-2 py-0.5 pl-1 text-left">
                 <FolderX
                   class={`h-4 w-4 shrink-0 ${
-                    props.untaggedOnly || props.excludeUntagged
-                      ? ''
-                      : 'text-th-text-muted'
+                    isUntaggedActive() ? '' : 'text-th-text-muted'
                   }`}
                   aria-hidden="true"
                 />
@@ -365,6 +363,7 @@ export function SidebarTagList(props: SidebarTagListProps) {
                   TagMenuTarget,
                   { type: 'tag' }
                 >
+
                 return (
                   <>
                     <div class="my-1 border-t border-th-border" />
