@@ -354,15 +354,19 @@ export function MasonryGrid(props: MasonryGridProps) {
   onMount(() => {
     if (!containerEl) return
 
-    const initialMeasured = getColumnCount(containerEl.clientWidth)
-    if (initialMeasured === initialColumns) {
-      isColumnConfirmed = true
-    } else {
-      setResponsiveColumns(initialMeasured)
+    const initialWidth = containerEl.clientWidth
+    if (initialWidth > 0) {
+      const initialMeasured = getColumnCount(initialWidth)
+      if (initialMeasured === initialColumns) {
+        isColumnConfirmed = true
+      } else {
+        setResponsiveColumns(initialMeasured)
+      }
     }
 
     const observer = new ResizeObserver((entries) => {
       for (const entry of entries) {
+        if (entry.contentRect.width <= 0) continue
         setResponsiveColumns(getColumnCount(entry.contentRect.width))
       }
     })
@@ -710,20 +714,18 @@ export function MasonryGrid(props: MasonryGridProps) {
     props.pinnedChains.length === 0 && props.normalChains.length === 0
 
   return (
-    <Show
-      when={!isEmpty()}
-      fallback={
-        <div ref={containerEl} class="px-6 py-16 text-center">
-          <p class="text-sm text-th-text-muted">
-            条件に一致する付箋がありません。
-          </p>
-        </div>
-      }
-    >
-      <div
-        ref={containerEl}
-        class="space-y-6 px-3 pt-3 pb-24 md:px-4 md:pt-5 md:pb-24"
+    <div ref={containerEl}>
+      <Show
+        when={!isEmpty()}
+        fallback={
+          <div class="px-6 py-16 text-center">
+            <p class="text-sm text-th-text-muted">
+              条件に一致する付箋がありません。
+            </p>
+          </div>
+        }
       >
+        <div class="space-y-6 px-3 pt-3 pb-24 md:px-4 md:pt-5 md:pb-24">
         <Show when={hasPinned()}>
           <section aria-label="ピン留めされた付箋">
             <div
@@ -833,6 +835,7 @@ export function MasonryGrid(props: MasonryGridProps) {
           </section>
         </Show>
       </div>
-    </Show>
+      </Show>
+    </div>
   )
 }
