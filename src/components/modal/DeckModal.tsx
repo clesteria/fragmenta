@@ -475,6 +475,7 @@ export function DeckModal(props: DeckModalProps) {
                     Boolean(conditions().untaggedOnly),
                     Boolean(conditions().excludeUntagged),
                   )}
+                  label="未分類"
                   disabled={isSubmitting()}
                   onClick={toggleUntaggedState}
                 >
@@ -502,6 +503,7 @@ export function DeckModal(props: DeckModalProps) {
                     return (
                       <TriStateChip
                         mode={resolveTriStateMode(isInc(), isExc())}
+                        label={`デッキ「${candidate.name}」`}
                         disabled={isSubmitting() || isRisk()}
                         mutedDisabled={isRisk()}
                         title={disabledTitle()}
@@ -529,6 +531,7 @@ export function DeckModal(props: DeckModalProps) {
                     return (
                       <TriStateChip
                         mode={resolveTriStateMode(isInc(), isExc())}
+                        label={tagName}
                         disabled={isSubmitting()}
                         onClick={() => toggleTagState(tagName)}
                       >
@@ -569,6 +572,7 @@ export function DeckModal(props: DeckModalProps) {
                       return (
                         <TriStateChip
                           mode={resolveTriStateMode(isInc(), isExc())}
+                          label={label}
                           disabled={isSubmitting()}
                           onClick={() => toggleMediaState(m)}
                           class="gap-1.5 px-2.5 py-1 whitespace-nowrap"
@@ -604,6 +608,7 @@ export function DeckModal(props: DeckModalProps) {
                       return (
                         <TriStateChip
                           mode={resolveTriStateMode(isInc(), isExc())}
+                          label={colorOption.label}
                           disabled={isSubmitting()}
                           onClick={() => toggleColorState(colorOption.id)}
                           class="text-2xs"

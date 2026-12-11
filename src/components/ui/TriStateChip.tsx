@@ -1,6 +1,10 @@
 import type { JSX } from 'solid-js'
+import {
+  resolveTriStateChipAriaLabel,
+  type TriStateChipMode,
+} from './triStateChipUtils'
 
-export type TriStateChipMode = 'include' | 'exclude' | 'none'
+export type { TriStateChipMode }
 
 const CHIP_STATE_CLASSES: Record<TriStateChipMode, string> = {
   include: 'border-th-accent/30 bg-th-accent-soft text-th-accent-text',
@@ -11,10 +15,10 @@ const CHIP_STATE_CLASSES: Record<TriStateChipMode, string> = {
 
 interface TriStateChipProps {
   mode: TriStateChipMode
+  label: string
   disabled?: boolean
   mutedDisabled?: boolean
   title?: string
-  ariaLabel?: string
   onClick: () => void
   class?: string
   children: JSX.Element
@@ -34,7 +38,7 @@ export function TriStateChip(props: TriStateChipProps) {
       type="button"
       disabled={props.disabled ?? false}
       title={props.title}
-      aria-label={props.ariaLabel}
+      aria-label={resolveTriStateChipAriaLabel(props.mode, props.label)}
       onClick={() => props.onClick()}
       class={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-medium transition-colors ${stateClass()} ${props.class ?? ''}`.trim()}
     >
