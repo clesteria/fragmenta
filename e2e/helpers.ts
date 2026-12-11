@@ -71,5 +71,9 @@ export async function createNote(
     await ensureNoteSelected(createdCard)
     await page.getByRole('button', { name: 'ピン留め', exact: true }).click()
     await expect(createdCard.getByLabel('ピン留め')).toBeVisible()
+    if ((await createdCard.getAttribute('aria-selected')) === 'true') {
+      await createdCard.click()
+      await expect(createdCard).toHaveAttribute('aria-selected', 'false')
+    }
   }
 }
