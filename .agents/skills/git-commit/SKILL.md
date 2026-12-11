@@ -39,3 +39,15 @@ Conventional Commits に準拠し、英語・命令形で記述する。
   - `feat(ui): add loading skeleton during initial load and sync`
   - `docs(backlog): add OWASP Top 10 security review items`
   - `docs(phase10): add Task 05 disclaimer documentation and modal tab spec`
+
+## マージコミット規約
+
+ブランチを `main` 等へ統合する際は、`--no-ff` でマージコミットを作成し、メッセージは Conventional Commits ではなく Git 標準形式（`--no-edit` 相当）で記述する。
+
+```text
+Merge branch '<branch>'
+```
+
+- **例**:
+  - `Merge branch 'v.1.0.1'`
+  - `Merge branch 'phase31'`
