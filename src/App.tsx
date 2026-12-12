@@ -68,6 +68,7 @@ import {
   createByosAuthStore,
   createByosSyncStore,
   createDataTransferStore,
+  createLocaleStore,
   createNoteRepositoryMemo,
   createNotesStore,
   createNotificationsStore,
@@ -224,6 +225,8 @@ export function App() {
     setPreference,
     setAccentColor,
   } = createThemeStore()
+
+  const { locale, setLocale } = createLocaleStore()
 
   const displayPrefs = createMemo(() =>
     resolveWorkspaceDisplayPreferences(activeWorkspace(), {
@@ -1141,6 +1144,8 @@ export function App() {
             onThemeChange={setPreference}
             accentColor={accentColor()}
             onAccentColorChange={setAccentColor}
+            locale={locale()}
+            onLocaleChange={setLocale}
             storageMode={byosConfig().mode}
             storageProviderLabel={providerMeta().label}
             isAuthenticated={isAuthenticated()}

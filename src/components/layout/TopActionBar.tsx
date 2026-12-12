@@ -26,6 +26,7 @@ import {
   X,
 } from 'lucide-solid'
 import type { StorageMode } from '../../byos'
+import { DEFAULT_LOCALE, type Locale } from '../../domain/i18n'
 import { useDismissableLayer } from '../../hooks/useDismissableLayer'
 import type { PersistentNotification } from '../../hooks/notificationUtils'
 import {
@@ -62,6 +63,15 @@ const THEME_OPTIONS: Array<{
   { value: 'dark', label: 'Dark', ariaLabel: 'Dark theme', Icon: Moon },
 ]
 
+const LOCALE_OPTIONS: Array<{
+  value: Locale
+  label: string
+  ariaLabel: string
+}> = [
+  { value: 'en', label: 'EN', ariaLabel: 'English' },
+  { value: 'ja', label: 'JA', ariaLabel: 'Japanese' },
+]
+
 export interface TopActionBarHandle {
   focusSearch: () => void
 }
@@ -78,6 +88,8 @@ interface TopActionBarProps {
   onThemeChange?: (preference: ThemePreference) => void
   accentColor?: AccentColor
   onAccentColorChange?: (color: AccentColor) => void
+  locale?: Locale
+  onLocaleChange?: (locale: Locale) => void
   storageMode?: StorageMode
   storageProviderLabel?: string
   isAuthenticated?: boolean
@@ -127,6 +139,7 @@ export function TopActionBar(props: TopActionBarProps) {
   const layoutMode = () => props.layoutMode ?? 'masonry'
   const themePreference = () => props.themePreference ?? 'system'
   const accentColor = () => props.accentColor ?? 'red'
+  const locale = () => props.locale ?? DEFAULT_LOCALE
   const storageMode = () => props.storageMode ?? 'local'
   const storageProviderLabel = () =>
     props.storageProviderLabel ?? 'remote storage'
@@ -153,7 +166,8 @@ export function TopActionBar(props: TopActionBarProps) {
     Boolean(props.onToggleBundleChains) ||
     Boolean(props.onChangeLayoutMode) ||
     Boolean(props.onThemeChange) ||
-    Boolean(props.onAccentColorChange)
+    Boolean(props.onAccentColorChange) ||
+    Boolean(props.onLocaleChange)
   const currentAccentOption = () =>
     ACCENT_COLOR_OPTIONS.find((opt) => opt.id === accentColor()) ??
     ACCENT_COLOR_OPTIONS[0]
@@ -680,6 +694,40 @@ export function TopActionBar(props: TopActionBarProps) {
                         </For>
                       </div>
                     </Show>
+                  </div>
+                </Show>
+
+                <Show when={props.onLocaleChange}>
+                  <div class="flex items-center justify-between gap-2 px-3 py-1.5">
+                    <span class="text-xs font-medium text-th-text-muted">
+                      Language
+                    </span>
+                    <div
+                      role="group"
+                      aria-label="Language"
+                      class="inline-flex items-center rounded-lg border border-th-border bg-th-sidebar p-0.5"
+                    >
+                      <For each={LOCALE_OPTIONS}>
+                        {(opt) => {
+                          const active = () => locale() === opt.value
+                          return (
+                            <button
+                              type="button"
+                              onClick={() => props.onLocaleChange?.(opt.value)}
+                              aria-pressed={active()}
+                              aria-label={opt.ariaLabel}
+                              class={`inline-flex items-center rounded-md px-2 py-1 text-2xs font-medium transition-colors ${
+                                active()
+                                  ? 'bg-th-accent-soft text-th-accent-text shadow-2xs'
+                                  : 'text-th-text-muted hover:text-th-text'
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          )
+                        }}
+                      </For>
+                    </div>
                   </div>
                 </Show>
 

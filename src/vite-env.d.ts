@@ -22,6 +22,7 @@ interface ImportMetaEnv {
   readonly VITE_SHOW_NOTE_DATE?: string
   readonly VITE_NOTE_DATE_FORMAT?: string
   readonly VITE_READONLY_SORT_BY?: string
+  readonly VITE_DEFAULT_LOCALE?: string
 }
 
 interface ImportMeta {
