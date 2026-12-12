@@ -11,32 +11,32 @@ export interface AccentColorOption {
 export const ACCENT_COLOR_OPTIONS: AccentColorOption[] = [
   {
     id: 'red',
-    label: 'レッド',
+    label: 'Red',
     swatchClass: 'bg-th-note-red border-th-note-red-border',
   },
   {
     id: 'amber',
-    label: 'アンバー',
+    label: 'Amber',
     swatchClass: 'bg-th-note-amber border-th-note-amber-border',
   },
   {
     id: 'green',
-    label: 'グリーン',
+    label: 'Green',
     swatchClass: 'bg-th-note-green border-th-note-green-border',
   },
   {
     id: 'blue',
-    label: 'ブルー',
+    label: 'Blue',
     swatchClass: 'bg-th-note-blue border-th-note-blue-border',
   },
   {
     id: 'purple',
-    label: 'パープル',
+    label: 'Purple',
     swatchClass: 'bg-th-note-purple border-th-note-purple-border',
   },
   {
     id: 'gray',
-    label: 'グレー',
+    label: 'Gray',
     swatchClass: 'bg-th-note-gray border-th-note-gray-border',
   },
 ]

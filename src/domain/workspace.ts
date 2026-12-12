@@ -11,16 +11,16 @@ export function validateWorkspaceId(
 ): string | null {
   const trimmed = id.trim()
   if (!trimmed) {
-    return 'ワークスペース ID を入力してください'
+    return 'Please enter a workspace ID'
   }
   if (RESERVED_IDS.has(trimmed.toLowerCase())) {
-    return 'この ID は予約語のため使用できません'
+    return 'This ID is reserved and cannot be used'
   }
   if (!VALID_WORKSPACE_ID_PATTERN.test(trimmed)) {
-    return 'ID は半角英数字・ハイフン（-）・アンダースコア（_）のみで 64 文字以内にしてください'
+    return 'ID must be within 64 characters using only alphanumeric characters, hyphens (-), and underscores (_)'
   }
   if (trimmed !== currentId && existingIds.includes(trimmed)) {
-    return '同じ ID のワークスペースがすでに存在します'
+    return 'A workspace with this ID already exists'
   }
   return null
 }

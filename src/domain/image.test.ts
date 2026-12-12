@@ -28,7 +28,7 @@ describe('image ドメインロジック', () => {
     ).toThrow(/SVG/)
     expect(() =>
       validateImageFile({ type: 'application/pdf', name: 'doc.pdf' }),
-    ).toThrow(/対応していない/)
+    ).toThrow(/Unsupported image format/)
   })
 
   it('長辺最大1200pxでアスペクト比を維持し、小さい画像は拡大しない', () => {

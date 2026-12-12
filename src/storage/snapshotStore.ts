@@ -46,7 +46,7 @@ function openDatabase(): Promise<IDBDatabase> {
     }
     request.onsuccess = () => resolve(request.result)
     request.onerror = () =>
-      reject(request.error ?? new Error('IndexedDB のオープンに失敗しました'))
+      reject(request.error ?? new Error('Failed to open IndexedDB'))
   })
 }
 
@@ -74,7 +74,7 @@ export class IndexedDbSnapshotStore implements SnapshotStore {
           resolve(raw as SnapshotRecord)
         }
         req.onerror = () =>
-          reject(req.error ?? new Error('IndexedDB の読み込みに失敗しました'))
+          reject(req.error ?? new Error('Failed to read from IndexedDB'))
       })
     } finally {
       db.close()
@@ -90,7 +90,7 @@ export class IndexedDbSnapshotStore implements SnapshotStore {
         const req = store.put(record, key)
         req.onsuccess = () => resolve()
         req.onerror = () =>
-          reject(req.error ?? new Error('IndexedDB への保存に失敗しました'))
+          reject(req.error ?? new Error('Failed to save to IndexedDB'))
       })
     } finally {
       db.close()
@@ -106,7 +106,7 @@ export class IndexedDbSnapshotStore implements SnapshotStore {
         const req = store.delete(key)
         req.onsuccess = () => resolve()
         req.onerror = () =>
-          reject(req.error ?? new Error('IndexedDB の削除に失敗しました'))
+          reject(req.error ?? new Error('Failed to delete from IndexedDB'))
       })
     } finally {
       db.close()

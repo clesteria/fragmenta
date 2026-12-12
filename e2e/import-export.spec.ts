@@ -89,7 +89,7 @@ test.describe('データエクスポート・インポート', () => {
 
     const errorDialog = page.getByRole('dialog', { name: 'Import error' })
     await expect(errorDialog).toBeVisible()
-    await expect(errorDialog).toContainText('データのインポートに失敗しました')
+    await expect(errorDialog).toContainText('Failed to parse JSON file')
     await errorDialog.getByRole('button', { name: '閉じる' }).click()
     await expect(errorDialog).toBeHidden()
     await expect(noteCardByText(page, uniqueNote)).toBeVisible()

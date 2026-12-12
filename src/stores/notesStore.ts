@@ -204,7 +204,7 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
     } catch (e) {
       if (options.repository() !== targetRepo) return
       setError(
-        e instanceof Error ? e.message : 'データの読み込みに失敗しました',
+        e instanceof Error ? e.message : 'Failed to load data',
       )
     } finally {
       if (options.repository() === targetRepo) {
@@ -259,7 +259,7 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
         options.onAuthExpired?.()
       }
       if (!syncOptions?.silent || e instanceof RemoteAuthError) {
-        setError(e instanceof Error ? e.message : 'リモート同期に失敗しました')
+        setError(e instanceof Error ? e.message : 'Failed to sync with remote')
       }
     } finally {
       setIsSyncing(false)
@@ -303,7 +303,7 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
       setError(
         e instanceof Error
           ? e.message
-          : '未同期変更の破棄・再取得に失敗しました',
+          : 'Failed to discard unsynced changes and reload',
       )
     } finally {
       setIsSyncing(false)
@@ -460,7 +460,7 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
     baseRevision: string | null,
     txOptions?: { forceOverwrite?: boolean },
   ): Promise<TransactionResult> => {
-    const undo = await captureDeleteUndo('付箋を削除しました', [id])
+    const undo = await captureDeleteUndo('Card deleted', [id])
     const res = await runNoteTransaction(
       (repo) => repo.commitDeleteNote(id, baseRevision, txOptions),
       (repo) => repo.deleteNote(id),
@@ -499,7 +499,7 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
         setHasPendingChanges(true)
       }
       const message =
-        e instanceof Error ? e.message : 'リモートへの同期に失敗しました'
+        e instanceof Error ? e.message : 'Failed to sync to remote'
       setError(message)
       throw e
     } finally {
@@ -550,8 +550,8 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
     const repo = options.repository()
     const label =
       tagNames.length === 1
-        ? `タグ「${tagNames[0]}」を削除しました`
-        : `${tagNames.length}件のタグを削除しました`
+        ? `Deleted tag "${tagNames[0]}"`
+        : `Deleted ${tagNames.length} tags`
     const undo = await captureDeleteUndo(label)
     const deletedIds = resolveDeletedTagIds(unwrap(data.tags), tagNames)
 
@@ -619,7 +619,7 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
     if (noteIds.length === 0) return
     const repo = options.repository()
     const undo = await captureDeleteUndo(
-      `${noteIds.length}件の付箋を削除しました`,
+      `${noteIds.length} cards deleted`,
       noteIds,
     )
     await repo.bulkDeleteNotes(noteIds)
@@ -647,7 +647,7 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
   }) => {
     const trimmedName = input.name.trim()
     if (!trimmedName) {
-      throw new Error('デッキ名を入力してください')
+      throw new Error('Please enter a deck name')
     }
     const repo = options.repository()
     const rawDecks = unwrap(data.decks)

@@ -268,7 +268,7 @@ test.describe('BYOS 同期競合・認証復旧・画像同期', () => {
 
     // 同期実行 → SyncConflictBanner 表示
     const syncButton = page.getByRole('button', {
-      name: /Save unsynced changes to S3 互換/,
+      name: /Save unsynced changes to S3-compatible/,
     })
     await syncButton.click()
 
@@ -642,7 +642,7 @@ test.describe('BYOS 同期競合・認証復旧・画像同期', () => {
     await expect(createDialog).toBeHidden()
 
     const syncButton = page.getByRole('button', {
-      name: /Save unsynced changes to S3 互換/,
+      name: /Save unsynced changes to S3-compatible/,
     })
     await syncButton.click()
     await expect(syncButton).toBeHidden()

@@ -177,15 +177,15 @@ describe('deck domain', () => {
 
     // 自己参照
     expect(() => validateDeckLinks('c', ['c'], [], decks)).toThrow(
-      '自分自身をデッキ条件に指定することはできません',
+      'Cannot reference the deck itself in its conditions',
     )
     // 直接循環 (B -> A -> B)
     expect(() => validateDeckLinks('b', ['a'], [], decks)).toThrow(
-      '循環参照となるデッキの組み合わせは指定できません',
+      'Cannot save deck conditions with a circular reference',
     )
     // 間接循環 (C -> A -> B -> C)
     expect(() => validateDeckLinks('c', [], ['a'], decks)).toThrow(
-      '循環参照となるデッキの組み合わせは指定できません',
+      'Cannot save deck conditions with a circular reference',
     )
 
     // C を参照元にしたときに循環リスクがあるのは C 自身と A, B

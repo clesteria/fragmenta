@@ -125,7 +125,7 @@ export function createByosSyncStore(options: CreateByosSyncStoreOptions) {
           options.pushPersistentNotification({
             key: 'remote-update',
             message:
-              'リモートに新しい更新があります。現在のローカル変更を保存または破棄してから最新状態を確認してください。',
+              'Remote has newer updates. Save or discard your local changes before checking the latest state.',
             variant: 'warning',
           })
         })

@@ -83,7 +83,7 @@ function openImageDatabase(): Promise<IDBDatabase> {
     }
     request.onsuccess = () => resolve(request.result)
     request.onerror = () =>
-      reject(request.error ?? new Error('画像データベースを開けません'))
+      reject(request.error ?? new Error('Failed to open image database'))
   })
 }
 

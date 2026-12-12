@@ -130,7 +130,7 @@ test.describe('公開配信・リードオンリー状態の操作境界', () =>
     await page.getByRole('button', { name: 'Display and actions menu' }).click()
     const menu = page.getByRole('menu', { name: 'Display and actions menu' })
     await expect(menu).toBeVisible()
-    await expect(menu.getByText('S3 互換連携（閲覧専用）')).toBeVisible()
+    await expect(menu.getByText('S3-compatible連携（閲覧専用）')).toBeVisible()
     await expect(
       menu.getByRole('button', { name: 'JSON', exact: true }),
     ).toBeVisible()

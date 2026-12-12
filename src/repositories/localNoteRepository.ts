@@ -178,7 +178,7 @@ export class LocalNoteRepository implements NoteRepository {
       const parsed: unknown = JSON.parse(raw)
       if (!Array.isArray(parsed)) {
         this.pushRepairWarnings([
-          '保存されていた付箋データの形式が不正だったため初期化しました',
+          'Stored card data format was invalid and has been reset',
         ])
         this.writeStoredNotes([])
         return []
@@ -196,7 +196,7 @@ export class LocalNoteRepository implements NoteRepository {
       return rescued.notes
     } catch {
       this.pushRepairWarnings([
-        '保存されていた付箋データの形式が不正だったため初期化しました',
+        'Stored card data format was invalid and has been reset',
       ])
       this.writeStoredNotes([])
       return []
@@ -426,7 +426,7 @@ export class LocalNoteRepository implements NoteRepository {
     const storedNotes = await this.readStoredNotes()
     const parentIndex = storedNotes.findIndex((n) => n.id === parentId)
     if (parentIndex === -1) {
-      throw new Error(`親付箋が見つかりません: ${parentId}`)
+      throw new Error(`Parent card not found: ${parentId}`)
     }
 
     const now = new Date().toISOString()
@@ -489,7 +489,7 @@ export class LocalNoteRepository implements NoteRepository {
       input.next_note_ids !== undefined &&
       wouldCreateCycle(id, nextIds, storedNotes)
     ) {
-      throw new Error('循環参照となるため、この付箋を続きに設定できません')
+      throw new Error('Cannot link this card as next because it would create a circular reference')
     }
 
     const nextTagIds =

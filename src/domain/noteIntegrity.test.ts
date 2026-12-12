@@ -142,7 +142,7 @@ describe('noteIntegrity domain', () => {
           updated_at: '2026-12-01T01:00:00Z',
         },
       ]),
-    ).toThrow(/自己参照または循環参照/)
+    ).toThrow(/self-reference or circular reference/)
 
     expect(() =>
       validateAndNormalizeImportedNotes([
@@ -159,7 +159,7 @@ describe('noteIntegrity domain', () => {
           updated_at: '2026-12-01T01:00:00Z',
         },
       ]),
-    ).toThrow(/自己参照または循環参照/)
+    ).toThrow(/self-reference or circular reference/)
 
     expect(() =>
       validateAndNormalizeImportedNotes([

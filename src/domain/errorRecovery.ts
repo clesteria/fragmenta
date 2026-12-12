@@ -40,18 +40,18 @@ export function formatBoundaryError(error: unknown): BoundaryErrorSummary {
   if (isChunkError) {
     return {
       isChunkError: true,
-      title: '画面の読み込みに失敗しました',
+      title: 'Failed to load view',
       description:
-        'アプリが更新されたか、一時的な通信エラーにより必要なファイルを読み込めませんでした。ページを再読み込みしてください。',
+        'The application may have been updated or a temporary network error prevented loading required files. Please reload the page.',
       detail,
     }
   }
 
   return {
     isChunkError: false,
-    title: '予期しないエラーが発生しました',
+    title: 'An unexpected error occurred',
     description:
-      '表示中にエラーが発生したため画面を停止しました。ページを再読み込みして復旧を試してください。',
+      'Rendering stopped due to an error. Please reload the page to try recovering.',
     detail,
   }
 }

@@ -148,7 +148,7 @@ export async function pushWorkspaceBundlesToRemote(options: {
     options
 
   if (bundles.length === 0) {
-    throw new Error('反映対象のワークスペースがありません')
+    throw new Error('No workspaces available to migrate')
   }
 
   const manifestRaw = await provider.pullRawFile({

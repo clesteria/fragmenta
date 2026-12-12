@@ -117,7 +117,7 @@ test.describe('BYOS（S3 / GitLab）モック検証', () => {
     await expect(noteCardByText(page, remoteNote)).toBeVisible()
 
     const syncButton = page.getByRole('button', {
-      name: /Save unsynced changes to S3 互換/,
+      name: /Save unsynced changes to S3-compatible/,
     })
     await expect(syncButton).toBeVisible()
     await syncButton.click()

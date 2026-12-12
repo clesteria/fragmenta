@@ -107,7 +107,7 @@ describe('GitLabStorageProvider', () => {
       .pullRawFile({ filePath: 'workspaces.json', token: null })
       .catch((e: unknown) => e)
     expect(privateErr).toBeInstanceOf(RemoteAuthError)
-    expect((privateErr as Error).message).toMatch(/非公開（Private）/)
+    expect((privateErr as Error).message).toMatch(/private or inaccessible/i)
 
     const emptyPublicFetch = vi
       .fn<typeof fetch>()
@@ -166,15 +166,15 @@ describe('GitLabStorageProvider', () => {
     const htmlBody = `<!DOCTYPE html><html><head><title>502 Bad Gateway</title></head><body>${'SecretInternalInfo '.repeat(50)}</body></html>`
     expect(sanitizeRemoteErrorDetail(htmlBody)).toBeNull()
     expect(
-      formatRemoteApiErrorMessage('リモート取得に失敗しました', 502, htmlBody),
-    ).toBe('リモート取得に失敗しました (502)')
+      formatRemoteApiErrorMessage('Failed to fetch from remote', 502, htmlBody),
+    ).toBe('Failed to fetch from remote (502)')
 
     // S3 XML からは <Code> のみを抽出し、機密やタグを含めない
     const s3Xml =
       '<?xml version="1.0" encoding="UTF-8"?><Error><Code>AccessDenied</Code><Message>Secret bucket detail</Message></Error>'
     expect(
-      formatRemoteApiErrorMessage('リモート保存に失敗しました', 403, s3Xml),
-    ).toBe('リモート保存に失敗しました (403: AccessDenied)')
+      formatRemoteApiErrorMessage('Failed to save to remote', 403, s3Xml),
+    ).toBe('Failed to save to remote (403: AccessDenied)')
 
     // JSON からは制御文字除去・最大長制限付きで error / message を抽出する
     const longMsg = 'Invalid\x00\n\t<b>token</b> ' + 'x'.repeat(200)
@@ -184,12 +184,12 @@ describe('GitLabStorageProvider', () => {
       secret_debug_trace: 'SHOULD_NOT_APPEAR',
     })
     const formattedJson = formatRemoteApiErrorMessage(
-      'OAuth トークン取得に失敗しました',
+      'Failed to obtain OAuth token',
       400,
       jsonBody,
     )
     expect(formattedJson).toContain(
-      'OAuth トークン取得に失敗しました (400: invalid_grant:',
+      'Failed to obtain OAuth token (400: invalid_grant:',
     )
     expect(formattedJson).not.toContain('SHOULD_NOT_APPEAR')
     expect(formattedJson).not.toContain('\x00')
@@ -199,11 +199,11 @@ describe('GitLabStorageProvider', () => {
     // 非構造化プレーンテキスト（プロキシ応答等）も生文を露出しない
     expect(
       formatRemoteApiErrorMessage(
-        'リモート取得に失敗しました',
+        'Failed to fetch from remote',
         500,
         'Authorization: Bearer secret-token-value stack trace...',
       ),
-    ).toBe('リモート取得に失敗しました (500)')
+    ).toBe('Failed to fetch from remote (500)')
 
     // GitLabStorageProvider 実行時にも HTML エラー本文を露出しない
     const htmlFetch = vi.fn(
@@ -214,6 +214,6 @@ describe('GitLabStorageProvider', () => {
       .pullRawFile({ filePath: 'notes.json', token: 'tok' })
       .catch((e: unknown) => e)
     expect(err).toBeInstanceOf(Error)
-    expect((err as Error).message).toBe('リモート取得に失敗しました (502)')
+    expect((err as Error).message).toBe('Failed to fetch from remote (502)')
   })
 })

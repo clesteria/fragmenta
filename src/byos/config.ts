@@ -19,7 +19,7 @@ const STORAGE_PROVIDER_METAS: Record<RemoteProviderType, StorageProviderMeta> =
     },
     s3: {
       id: 's3',
-      label: 'S3 互換',
+      label: 'S3-compatible',
       authMethod: 'sigv4',
       requiresClientId: false,
     },
@@ -102,14 +102,14 @@ export function validateByosUrl(
   const trimmed = rawUrl.trim().replace(/\/+$/, '')
   if (!trimmed) {
     if (options?.allowEmpty) return ''
-    throw new Error(`${label} を入力してください`)
+    throw new Error(`Please enter ${label}`)
   }
 
   let parsed: URL
   try {
     parsed = new URL(trimmed)
   } catch {
-    throw new Error(`${label} の URL 形式が不正です`)
+    throw new Error(`Invalid URL format for ${label}`)
   }
 
   if (parsed.protocol === 'https:') {
@@ -120,11 +120,11 @@ export function validateByosUrl(
   }
   if (parsed.protocol === 'http:') {
     throw new Error(
-      `${label} は https:// で始まる URL を指定してください（localhost / 127.0.0.1 / [::1] のみ http:// 可）`,
+      `${label} must start with https:// (http:// is allowed only for localhost / 127.0.0.1 / [::1])`,
     )
   }
   throw new Error(
-    `${label} に許可されていないスキーム（${parsed.protocol}）が指定されています`,
+    `Disallowed URL scheme (${parsed.protocol}) specified for ${label}`,
   )
 }
 
@@ -233,7 +233,7 @@ export function saveByosConfig(config: ByosConfig): ByosConfig {
   })
   const s3PublicUrl = validateByosUrl(config.s3PublicUrl, {
     allowEmpty: true,
-    label: '公開閲覧用 URL',
+    label: 'Public read URL',
   })
 
   const normalized: ByosConfig = {

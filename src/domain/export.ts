@@ -181,7 +181,7 @@ export function hydrateExportedNotes(exported: ExportedNote[]): {
 export function parseExportedNotesJson(rawJson: string): ExportedNote[] {
   const parsed: unknown = JSON.parse(rawJson)
   if (!Array.isArray(parsed)) {
-    throw new Error('JSONデータの形式が不正です（配列ではありません）')
+    throw new Error('Invalid JSON data format (expected an array)')
   }
   return parsed.map((item) => {
     if (
@@ -189,7 +189,7 @@ export function parseExportedNotesJson(rawJson: string): ExportedNote[] {
       item === null ||
       typeof (item as ExportedNote).id !== 'string'
     ) {
-      throw new Error('付箋オブジェクトの形式が不正です')
+      throw new Error('Invalid card object format')
     }
     return item as ExportedNote
   })
@@ -201,7 +201,7 @@ export function parseExportedNotesJson(rawJson: string): ExportedNote[] {
 export function parseWorkspaceDataJson(rawJson: string): WorkspaceDataFile {
   const parsed: unknown = JSON.parse(rawJson)
   if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
-    throw new Error('ワークスペースデータの形式が不正です')
+    throw new Error('Invalid workspace data format')
   }
   const obj = parsed as Partial<WorkspaceDataFile>
   const notes = Array.isArray(obj.notes)
@@ -211,7 +211,7 @@ export function parseWorkspaceDataJson(rawJson: string): WorkspaceDataFile {
           item === null ||
           typeof (item as ExportedNote).id !== 'string'
         ) {
-          throw new Error('付箋オブジェクトの形式が不正です')
+          throw new Error('Invalid card object format')
         }
         return item as ExportedNote
       })

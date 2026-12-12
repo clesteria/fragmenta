@@ -77,7 +77,7 @@ export function isTokenExpired(token: OAuthToken, bufferSeconds = 60): boolean {
  */
 export async function startPkceLogin(config: ByosConfig): Promise<void> {
   if (!config.clientId) {
-    throw new Error('OAuth Client ID が設定されていません')
+    throw new Error('OAuth Client ID is not configured')
   }
   const baseUrl = validateByosUrl(config.gitlabUrl, { label: 'GitLab URL' })
 
@@ -100,7 +100,7 @@ export async function startPkceLogin(config: ByosConfig): Promise<void> {
   })
 
   const authorizeUrl = `${baseUrl}/oauth/authorize?${params.toString()}`
-  validateByosUrl(authorizeUrl, { label: 'OAuth 認可 URL' })
+  validateByosUrl(authorizeUrl, { label: 'OAuth authorization URL' })
   window.location.assign(authorizeUrl)
 }
 
@@ -121,7 +121,7 @@ async function requestToken(
 
   if (!response.ok) {
     throw await buildRemoteApiError(
-      'OAuth トークン取得に失敗しました',
+      'Failed to obtain OAuth token',
       response,
     )
   }
@@ -182,7 +182,7 @@ export async function handlePkceCallback(
       ? sanitizeErrorTextFragment(errorDescription)
       : null
     const safeError = sanitizeErrorTextFragment(error) ?? 'unknown_error'
-    throw new Error(safeDesc || `OAuth 認証エラー: ${safeError}`)
+    throw new Error(safeDesc || `OAuth authentication error: ${safeError}`)
   }
 
   const pendingRaw = sessionStorage.getItem(PKCE_PENDING_KEY)
@@ -191,16 +191,16 @@ export async function handlePkceCallback(
 
   if (!pendingRaw) {
     throw new Error(
-      'PKCE 認証セッションが見つかりません。再度ログインしてください',
+      'PKCE authentication session not found. Please sign in again',
     )
   }
 
   const pending = JSON.parse(pendingRaw) as PendingPkceState
   if (!state || state !== pending.state) {
-    throw new Error('OAuth state が一致しません（CSRF 検証エラー）')
+    throw new Error('OAuth state mismatch (CSRF verification error)')
   }
   if (!code) {
-    throw new Error('認可コードが見つかりません')
+    throw new Error('Authorization code not found')
   }
 
   const body = new URLSearchParams({
@@ -223,7 +223,7 @@ export async function refreshAccessToken(
   fetchFn: typeof fetch = fetch,
 ): Promise<OAuthToken> {
   if (!token.refresh_token) {
-    throw new Error('リフレッシュトークンがありません。再ログインしてください')
+    throw new Error('Refresh token not found. Please sign in again')
   }
 
   const body = new URLSearchParams({

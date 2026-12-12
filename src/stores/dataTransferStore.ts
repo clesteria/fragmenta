@@ -105,7 +105,7 @@ export function createDataTransferStore(
       setImportError(
         err instanceof Error
           ? err.message
-          : 'インポートファイルの読み込みに失敗しました',
+          : 'Failed to read import file',
       )
     }
   }
@@ -181,7 +181,7 @@ export function createDataTransferStore(
       setPendingImport(null)
     } catch (err) {
       setImportError(
-        err instanceof Error ? err.message : 'データのインポートに失敗しました',
+        err instanceof Error ? err.message : 'Failed to import data',
       )
       setPendingImport(null)
     } finally {
