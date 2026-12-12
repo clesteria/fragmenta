@@ -1,17 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { validateNoteContent } from '../domain'
+import { LOCALE_STORAGE_KEY, validateNoteContent } from '../domain'
 import { InMemoryImageStore } from '../storage/imageStore'
 import {
   LocalNoteRepository,
   getLocalWorkspaceStorageKeys,
 } from './localNoteRepository'
-import {
-  SAMPLE_DEV_NOTES,
-  SAMPLE_LOG_NOTES,
-  SAMPLE_NOTES,
-  SAMPLE_SETTINGS_NOTES,
-  SAMPLE_WORKSPACES,
-} from './sampleData'
+import { getAllSampleSeedBundles, getSampleWorkspaces } from './sampleData'
 
 function createMemoryStorage(): Storage {
   const store = new Map<string, string>()
@@ -120,20 +114,20 @@ describe('LocalNoteRepository', () => {
   it('ワークスペースIDごとに localStorage のデータが分離される', async () => {
     const guideRepo = new LocalNoteRepository('ws-guide')
     const settingsRepo = new LocalNoteRepository('ws-settings')
-    const devRepo = new LocalNoteRepository('ws-dev')
+    const logRepo = new LocalNoteRepository('ws-log')
     const customRepo = new LocalNoteRepository('ws-custom')
 
     const guideNotes = await guideRepo.getAllNotes()
     const settingsNotes = await settingsRepo.getAllNotes()
-    const devNotes = await devRepo.getAllNotes()
+    const logNotes = await logRepo.getAllNotes()
     const customNotes = await customRepo.getAllNotes()
 
     expect(guideNotes.length).toBeGreaterThan(0)
     expect(settingsNotes.length).toBeGreaterThan(0)
-    expect(devNotes.length).toBeGreaterThan(0)
+    expect(logNotes.length).toBeGreaterThan(0)
     expect(guideNotes[0]?.id).not.toBe(settingsNotes[0]?.id)
-    expect(guideNotes[0]?.id).not.toBe(devNotes[0]?.id)
-    expect(settingsNotes[0]?.id).not.toBe(devNotes[0]?.id)
+    expect(guideNotes[0]?.id).not.toBe(logNotes[0]?.id)
+    expect(settingsNotes[0]?.id).not.toBe(logNotes[0]?.id)
     expect(customNotes).toEqual([])
 
     await customRepo.createNote({ content: 'カスタム専用ノート' })
@@ -147,29 +141,49 @@ describe('LocalNoteRepository', () => {
     ).toBe(false)
   })
 
-  it('4つの初期ワークスペースと全サンプル付箋が200文字制限・参照整合性を満たす', () => {
-    expect(SAMPLE_WORKSPACES.map((w) => w.id)).toEqual([
-      'ws-guide',
-      'ws-settings',
-      'ws-dev',
-      'ws-log',
-    ])
-    const logWorkspace = SAMPLE_WORKSPACES.find((w) => w.id === 'ws-log')
-    expect(logWorkspace?.showNoteDate).toBe(true)
-    expect(logWorkspace?.readOnlySortBy).toBe('created_at_desc')
+  it('解決された初期ロケールに応じたサンプル付箋が投入される', async () => {
+    localStorage.setItem(LOCALE_STORAGE_KEY, 'en')
+    const enGuideRepo = new LocalNoteRepository('ws-guide')
+    const enNotes = await enGuideRepo.getAllNotes()
+    expect(
+      enNotes.some((n) => n.content.includes('fragmenta Core Concepts')),
+    ).toBe(true)
 
-    for (const notes of [
-      SAMPLE_NOTES,
-      SAMPLE_SETTINGS_NOTES,
-      SAMPLE_DEV_NOTES,
-      SAMPLE_LOG_NOTES,
-    ]) {
-      const idSet = new Set(notes.map((n) => n.id))
-      expect(idSet.size).toBe(notes.length)
-      for (const note of notes) {
-        expect(() => validateNoteContent(note.content)).not.toThrow()
-        for (const nextId of note.next_note_ids) {
-          expect(idSet.has(nextId)).toBe(true)
+    localStorage.clear()
+    localStorage.setItem(LOCALE_STORAGE_KEY, 'ja')
+    const jaGuideRepo = new LocalNoteRepository('ws-guide')
+    const jaNotes = await jaGuideRepo.getAllNotes()
+    expect(
+      jaNotes.some((n) => n.content.includes('fragmenta の基本概念')),
+    ).toBe(true)
+  })
+
+  it('日英双方の3つの初期ワークスペースと全サンプル付箋が200文字制限・参照整合性を満たす', () => {
+    for (const locale of ['en', 'ja'] as const) {
+      const workspaces = getSampleWorkspaces(locale)
+      expect(workspaces.map((w) => w.id)).toEqual([
+        'ws-guide',
+        'ws-settings',
+        'ws-log',
+      ])
+      const logWorkspace = workspaces.find((w) => w.id === 'ws-log')
+      expect(logWorkspace?.showNoteDate).toBe(true)
+      expect(logWorkspace?.readOnlySortBy).toBe('created_at_desc')
+      expect(logWorkspace?.noteDateFormat).toBe(
+        locale === 'en' ? '%Y-%m-%d (%a) %H:%M' : '%Y/%m/%d(%a) %H:%M',
+      )
+
+      const bundles = getAllSampleSeedBundles(locale)
+      for (const ws of workspaces) {
+        const bundle = bundles[ws.id]
+        expect(bundle).toBeDefined()
+        const idSet = new Set(bundle.notes.map((n) => n.id))
+        expect(idSet.size).toBe(bundle.notes.length)
+        for (const note of bundle.notes) {
+          expect(() => validateNoteContent(note.content)).not.toThrow()
+          for (const nextId of note.next_note_ids) {
+            expect(idSet.has(nextId)).toBe(true)
+          }
         }
       }
     }

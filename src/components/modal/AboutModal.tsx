@@ -24,17 +24,14 @@ export function AboutModal(props: AboutModalProps) {
 
   return (
     <ModalOverlay onClose={() => props.onClose()}>
-      <DialogShell ariaLabel="このアプリについて" size="md" scrollable>
-        <ModalHeader
-          title="このアプリについて"
-          onClose={() => props.onClose()}
-        />
+      <DialogShell ariaLabel="About" size="md" scrollable>
+        <ModalHeader title="About" onClose={() => props.onClose()} />
 
         <div class="flex flex-col items-center overflow-y-auto px-6 pt-8 pb-7 text-center text-xs">
           <div class="flex flex-col items-center">
             <img
               src="./favicon.svg"
-              alt="fragmenta ロゴ"
+              alt="fragmenta logo"
               class="h-18 w-18 shrink-0 rounded-2xl"
             />
             <div class="mt-3 mb-2 text-2xl font-bold tracking-tight text-th-text">
@@ -97,7 +94,7 @@ export function AboutModal(props: AboutModalProps) {
             onClick={() => props.onOpenDisclaimer()}
             class="text-th-text-muted transition-colors hover:text-th-text hover:underline"
           >
-            免責
+            Disclaimer
           </button>
           <a
             href="./THIRD-PARTY-LICENSES.txt"
@@ -105,7 +102,7 @@ export function AboutModal(props: AboutModalProps) {
             rel="noopener noreferrer"
             class="inline-flex items-center gap-1 text-th-text-muted transition-colors hover:text-th-text hover:underline"
           >
-            <span>サードパーティライセンス</span>
+            <span>Third-party licenses</span>
             <ExternalLink class="h-3 w-3 shrink-0" aria-hidden="true" />
           </a>
         </div>

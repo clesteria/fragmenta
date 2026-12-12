@@ -21,22 +21,68 @@ export type LucideIconComponent = Component<LucideProps>
 export interface WorkspaceIconOption {
   id: WorkspaceIconKey
   label: string
+  ariaLabel: string
   Icon: LucideIconComponent
 }
 
 export const WORKSPACE_ICONS: WorkspaceIconOption[] = [
-  { id: 'sticky-note', label: '付箋（標準）', Icon: StickyNote },
-  { id: 'book-open', label: 'ノート・資料', Icon: BookOpen },
-  { id: 'code', label: '開発・コード', Icon: Code2 },
-  { id: 'lightbulb', label: 'アイデア', Icon: Lightbulb },
-  { id: 'folder', label: 'プロジェクト', Icon: Folder },
-  { id: 'briefcase', label: '仕事', Icon: Briefcase },
-  { id: 'sparkles', label: '創作・企画', Icon: Sparkles },
-  { id: 'globe', label: 'Web・公開', Icon: Globe },
-  { id: 'bookmark', label: 'ブックマーク', Icon: Bookmark },
-  { id: 'flask', label: '実験・研究', Icon: FlaskConical },
-  { id: 'music', label: '音楽・趣味', Icon: Music },
-  { id: 'home', label: '生活・個人', Icon: Home },
+  {
+    id: 'sticky-note',
+    label: 'Card (default)',
+    ariaLabel: 'Card (default)',
+    Icon: StickyNote,
+  },
+  {
+    id: 'book-open',
+    label: 'Notes and documents',
+    ariaLabel: 'Notes and documents',
+    Icon: BookOpen,
+  },
+  {
+    id: 'code',
+    label: 'Development and code',
+    ariaLabel: 'Development and code',
+    Icon: Code2,
+  },
+  { id: 'lightbulb', label: 'Ideas', ariaLabel: 'Ideas', Icon: Lightbulb },
+  { id: 'folder', label: 'Projects', ariaLabel: 'Projects', Icon: Folder },
+  { id: 'briefcase', label: 'Work', ariaLabel: 'Work', Icon: Briefcase },
+  {
+    id: 'sparkles',
+    label: 'Creative and planning',
+    ariaLabel: 'Creative and planning',
+    Icon: Sparkles,
+  },
+  {
+    id: 'globe',
+    label: 'Web and publishing',
+    ariaLabel: 'Web and publishing',
+    Icon: Globe,
+  },
+  {
+    id: 'bookmark',
+    label: 'Bookmarks',
+    ariaLabel: 'Bookmarks',
+    Icon: Bookmark,
+  },
+  {
+    id: 'flask',
+    label: 'Experiments and research',
+    ariaLabel: 'Experiments and research',
+    Icon: FlaskConical,
+  },
+  {
+    id: 'music',
+    label: 'Music and hobbies',
+    ariaLabel: 'Music and hobbies',
+    Icon: Music,
+  },
+  {
+    id: 'home',
+    label: 'Life and personal',
+    ariaLabel: 'Life and personal',
+    Icon: Home,
+  },
 ]
 
 const ICON_MAP = new Map<string, LucideIconComponent>(

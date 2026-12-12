@@ -3,7 +3,7 @@ import { AlertTriangle, X } from 'lucide-solid'
 import { MAX_NOTE_CONTENT_LENGTH } from '../../types'
 import { StatusBanner } from '../ui/StatusBanner'
 
-interface NoteBodyEditorProps {
+interface CardBodyEditorProps {
   content: string
   charCount: number
   isOverLimit: boolean
@@ -17,7 +17,7 @@ interface NoteBodyEditorProps {
 /**
  * 付箋詳細モーダルの本文エディタ（文字数カウント・ペースト切り捨て通知付き）。
  */
-export function NoteBodyEditor(props: NoteBodyEditorProps) {
+export function CardBodyEditor(props: CardBodyEditorProps) {
   let textareaEl: HTMLTextAreaElement | undefined
 
   createEffect(
@@ -36,7 +36,7 @@ export function NoteBodyEditor(props: NoteBodyEditorProps) {
     <div>
       <div class="mb-1.5 flex items-center gap-2">
         <span class="text-xs font-medium text-th-text-muted">
-          本文（Markdown）
+          Body (Markdown)
         </span>
         <span
           class={`text-xs font-medium ${
@@ -54,7 +54,7 @@ export function NoteBodyEditor(props: NoteBodyEditorProps) {
         onPaste={(e) => props.onContentPaste?.(e)}
         rows={6}
         autofocus
-        placeholder="Markdown で本文を入力（200文字以内）..."
+        placeholder="Enter body in Markdown (max 200 characters)..."
         class="w-full resize-y rounded-xl border border-th-border bg-th-surface/90 p-3 text-base leading-relaxed text-th-text placeholder:text-th-text-subtle focus:border-th-accent focus:ring-2 focus:ring-th-accent/20 focus:outline-none md:text-sm"
       />
       <Show when={props.pasteTruncatedNotice}>
@@ -68,12 +68,12 @@ export function NoteBodyEditor(props: NoteBodyEditorProps) {
               class="mt-0.5 h-3.5 w-3.5 shrink-0"
               aria-hidden="true"
             />
-            <span>200文字の上限を超えたため末尾が切り捨てられました</span>
+            <span>Truncated after exceeding the 200-character limit</span>
           </div>
           <button
             type="button"
             onClick={() => props.onDismissPasteNotice()}
-            aria-label="通知を閉じる"
+            aria-label="Close notification"
             class="shrink-0 rounded p-0.5 hover:bg-th-hover-tint"
           >
             <X class="h-3.5 w-3.5" aria-hidden="true" />

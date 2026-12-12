@@ -23,6 +23,11 @@ import {
 import type { TransactionResult } from '../../repositories'
 import type { ImageStore } from '../../storage/imageStore'
 import {
+  DEFAULT_LOCALE,
+  getLocalizedText,
+  type Locale,
+} from '../../domain/i18n'
+import {
   MAX_NOTE_CONTENT_LENGTH,
   type CreateNoteInput,
   type Note,
@@ -30,16 +35,16 @@ import {
   type Tag,
   type UpdateNoteInput,
 } from '../../types'
-import { NOTE_COLORS } from '../noteColors'
+import { CARD_COLORS } from '../cardColors'
 import { DialogShell } from '../ui/DialogShell'
 import { ModalOverlay } from '../ui/ModalOverlay'
 import { ConfirmDialog } from './ConfirmDialog'
-import { NoteBodyEditor } from './NoteBodyEditor'
-import { NoteWriteBanners } from './NoteWriteBanners'
-import { NoteWriteHeader } from './NoteWriteHeader'
-import { NoteImageSection } from './NoteImageSection'
-import { NoteLinksSection } from './NoteLinksSection'
-import { NoteTagEditor } from './NoteTagEditor'
+import { CardBodyEditor } from './CardBodyEditor'
+import { CardWriteBanners } from './CardWriteBanners'
+import { CardWriteHeader } from './CardWriteHeader'
+import { CardImageSection } from './CardImageSection'
+import { CardLinksSection } from './CardLinksSection'
+import { CardTagEditor } from './CardTagEditor'
 
 const NOTE_DETAIL_TIMESTAMP_FORMAT = '%Y/%m/%d(%a) %H:%M'
 
@@ -54,7 +59,8 @@ interface ConflictState {
   pendingAction: PendingAction
 }
 
-interface NoteWriteModalProps {
+interface CardWriteModalProps {
+  locale?: Locale
   /** null の場合は新規作成モード、Note が渡された場合は編集モード */
   note: Note | null
   /** 「次のノートを作成する」から遷移した場合の親ノート */
@@ -96,7 +102,7 @@ interface NoteWriteModalProps {
   ) => Promise<void>
 }
 
-export function NoteWriteModal(rawProps: NoteWriteModalProps) {
+export function CardWriteModal(rawProps: CardWriteModalProps) {
   const props = mergeProps(
     {
       parentNote: null as Note | null,
@@ -106,6 +112,7 @@ export function NoteWriteModal(rawProps: NoteWriteModalProps) {
   )
 
   const isCreateMode = () => props.note === null
+  const locale = () => props.locale ?? DEFAULT_LOCALE
 
   const getInitialTags = () => {
     if (props.note) return props.note.tags.map((t) => t.name)
@@ -253,9 +260,7 @@ export function NoteWriteModal(rawProps: NoteWriteModalProps) {
         return
       }
       if (countNoteChars(trimmed) > MAX_NOTE_CONTENT_LENGTH) {
-        setTxError(
-          `本文は ${MAX_NOTE_CONTENT_LENGTH} 文字以内で入力してください`,
-        )
+        setTxError(`Body must be ${MAX_NOTE_CONTENT_LENGTH} characters or less`)
         return
       }
       setIsSaving(true)
@@ -290,7 +295,7 @@ export function NoteWriteModal(rawProps: NoteWriteModalProps) {
         }
         props.onClose()
       } catch (e) {
-        setTxError(e instanceof Error ? e.message : '付箋の作成に失敗しました')
+        setTxError(e instanceof Error ? e.message : 'Failed to create card')
       } finally {
         setIsSaving(false)
       }
@@ -317,7 +322,7 @@ export function NoteWriteModal(rawProps: NoteWriteModalProps) {
         }
         props.onClose()
       } catch (e) {
-        setTxError(e instanceof Error ? e.message : '付箋の削除に失敗しました')
+        setTxError(e instanceof Error ? e.message : 'Failed to delete card')
       } finally {
         setIsSaving(false)
       }
@@ -328,9 +333,7 @@ export function NoteWriteModal(rawProps: NoteWriteModalProps) {
     if (props.note && isDirty()) {
       const currentContent = content()
       if (countNoteChars(currentContent) > MAX_NOTE_CONTENT_LENGTH) {
-        setTxError(
-          `本文は ${MAX_NOTE_CONTENT_LENGTH} 文字以内で入力してください`,
-        )
+        setTxError(`Body must be ${MAX_NOTE_CONTENT_LENGTH} characters or less`)
         return
       }
       setIsSaving(true)
@@ -358,7 +361,7 @@ export function NoteWriteModal(rawProps: NoteWriteModalProps) {
           return
         }
       } catch (e) {
-        setTxError(e instanceof Error ? e.message : '変更の保存に失敗しました')
+        setTxError(e instanceof Error ? e.message : 'Failed to save changes')
         return
       } finally {
         setIsSaving(false)
@@ -491,8 +494,8 @@ export function NoteWriteModal(rawProps: NoteWriteModalProps) {
     e.preventDefault()
     const delta = e.key === 'ArrowRight' ? 1 : -1
     const nextIndex =
-      (currentIndex + delta + NOTE_COLORS.length) % NOTE_COLORS.length
-    const nextColor = NOTE_COLORS[nextIndex]
+      (currentIndex + delta + CARD_COLORS.length) % CARD_COLORS.length
+    const nextColor = CARD_COLORS[nextIndex]
     if (!nextColor) return
     handleColorChange(nextColor.id)
     colorButtonRefs[nextIndex]?.focus()
@@ -523,7 +526,7 @@ export function NoteWriteModal(rawProps: NoteWriteModalProps) {
       await props.imageStore.save(newId, webpBlob)
       setImageId(newId)
     } catch (e) {
-      setImageError(e instanceof Error ? e.message : '画像の添付に失敗しました')
+      setImageError(e instanceof Error ? e.message : 'Failed to attach image')
     } finally {
       setIsProcessingImage(false)
     }
@@ -603,9 +606,7 @@ export function NoteWriteModal(rawProps: NoteWriteModalProps) {
         setTagNames(refreshed.tags.map((t) => t.name))
       }
     } catch (e) {
-      setTxError(
-        e instanceof Error ? e.message : '最新データの反映に失敗しました',
-      )
+      setTxError(e instanceof Error ? e.message : 'Failed to apply latest data')
     } finally {
       setIsSaving(false)
     }
@@ -632,11 +633,11 @@ export function NoteWriteModal(rawProps: NoteWriteModalProps) {
     <ModalOverlay variant="scrollable" onClose={attemptClose}>
       <div class="mx-auto flex min-h-full w-full max-w-2xl flex-col items-center justify-center gap-4 py-2">
         <DialogShell
-          ariaLabel={isCreateMode() ? '新しい付箋を作成' : '付箋を編集'}
+          ariaLabel={isCreateMode() ? 'New card' : 'Edit card'}
           size="2xl"
         >
           <div onPaste={handlePasteInModal}>
-            <NoteWriteHeader
+            <CardWriteHeader
               isCreateMode={isCreateMode()}
               isSaving={isSaving()}
               canSubmit={canSubmit()}
@@ -647,7 +648,8 @@ export function NoteWriteModal(rawProps: NoteWriteModalProps) {
               onClose={attemptClose}
             />
 
-            <NoteWriteBanners
+            <CardWriteBanners
+              locale={locale()}
               isCreateMode={isCreateMode()}
               parentNote={props.parentNote}
               hasConflict={Boolean(conflictState())}
@@ -660,7 +662,7 @@ export function NoteWriteModal(rawProps: NoteWriteModalProps) {
 
             {/* ボディ＋メタデータ */}
             <div class="px-5 py-4 sm:py-5">
-              <NoteBodyEditor
+              <CardBodyEditor
                 content={content()}
                 charCount={charCount()}
                 isOverLimit={isOverLimit()}
@@ -680,14 +682,14 @@ export function NoteWriteModal(rawProps: NoteWriteModalProps) {
                 {/* 付箋カラー選択 */}
                 <div class="flex items-center gap-2.5">
                   <span class="w-7 shrink-0 text-xs font-semibold text-th-text-muted">
-                    色
+                    Color
                   </span>
                   <div
                     role="radiogroup"
-                    aria-label="付箋の色"
+                    aria-label="Card color"
                     class="flex items-center gap-2"
                   >
-                    <For each={NOTE_COLORS}>
+                    <For each={CARD_COLORS}>
                       {(c, index) => {
                         const isSelected = () => color() === c.id
                         return (
@@ -702,7 +704,7 @@ export function NoteWriteModal(rawProps: NoteWriteModalProps) {
                             onClick={() => handleColorChange(c.id)}
                             onKeyDown={(e) => handleColorKeyDown(e, index())}
                             title={c.label}
-                            aria-label={`付箋の色: ${c.label}`}
+                            aria-label={`Card color: ${c.ariaLabel}`}
                             class={`h-5 w-5 rounded-full border transition-transform ${c.swatchClass} ${
                               isSelected()
                                 ? 'scale-110 ring-2 ring-th-accent'
@@ -715,7 +717,7 @@ export function NoteWriteModal(rawProps: NoteWriteModalProps) {
                   </div>
                 </div>
 
-                <NoteTagEditor
+                <CardTagEditor
                   tagInput={tagInput()}
                   tagSuggestions={tagSuggestions()}
                   tagNames={tagNames()}
@@ -725,7 +727,7 @@ export function NoteWriteModal(rawProps: NoteWriteModalProps) {
                 />
 
                 {/* 画像添付（最大1枚） */}
-                <NoteImageSection
+                <CardImageSection
                   imageId={imageId()}
                   previewUrl={previewUrl()}
                   previewError={previewError()}
@@ -741,7 +743,7 @@ export function NoteWriteModal(rawProps: NoteWriteModalProps) {
                 {/* モーダル枠内: つながる付箋セクション（編集時のみ） */}
                 <Show when={!isCreateMode()}>
                   <div class="border-t border-th-border pt-4">
-                    <NoteLinksSection
+                    <CardLinksSection
                       prevNotes={prevNotes()}
                       nextNotes={nextNotes()}
                       nextCandidates={nextCandidates()}
@@ -768,7 +770,7 @@ export function NoteWriteModal(rawProps: NoteWriteModalProps) {
                     <div class="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-th-border pt-3 text-xs text-th-text-muted tabular-nums">
                       <Show when={createdAtLabel()}>
                         <span>
-                          作成:{' '}
+                          Created:{' '}
                           <time dateTime={currentNote().created_at}>
                             {createdAtLabel()}
                           </time>
@@ -776,7 +778,7 @@ export function NoteWriteModal(rawProps: NoteWriteModalProps) {
                       </Show>
                       <Show when={updatedAtLabel()}>
                         <span>
-                          更新:{' '}
+                          Updated:{' '}
                           <time dateTime={currentNote().updated_at}>
                             {updatedAtLabel()}
                           </time>
@@ -794,10 +796,16 @@ export function NoteWriteModal(rawProps: NoteWriteModalProps) {
       <Show when={pendingDiscardAction()}>
         {(action) => (
           <ConfirmDialog
-            title="変更を破棄しますか？"
-            description="保存されていない変更があります。このまま閉じると変更内容は失われます。"
-            confirmLabel="破棄して閉じる"
-            cancelLabel="編集に戻る"
+            title={getLocalizedText(locale(), {
+              en: 'Discard changes?',
+              ja: '変更を破棄しますか？',
+            })}
+            description={getLocalizedText(locale(), {
+              en: 'You have unsaved changes. Closing now will discard them.',
+              ja: '保存されていない変更があります。このまま閉じると変更内容は失われます。',
+            })}
+            confirmLabel="Discard and close"
+            cancelLabel="Back to editing"
             onConfirm={() => {
               const current = action()
               setPendingDiscardAction(null)

@@ -45,7 +45,7 @@ export interface SingleNoteActionHints {
   edit?: string
 }
 
-interface SingleNoteActionFabsProps {
+interface SingleCardActionFabsProps {
   note: Note
   isSubmitting?: boolean
   isShareDisabled?: boolean
@@ -64,31 +64,33 @@ interface SingleNoteActionFabsProps {
 /**
  * 単体付箋向けの右下 FAB 群（先頭スロット＋連結先作成・本文コピー・ピン留め／解除・削除・編集）を描画する。
  */
-export function SingleNoteActionFabs(props: SingleNoteActionFabsProps) {
+export function SingleCardActionFabs(props: SingleCardActionFabsProps) {
   const isSubmitting = () => props.isSubmitting ?? false
   const isShareDisabled = () => props.isShareDisabled ?? false
   const shareDisabledReason = () =>
-    props.shareDisabledReason ?? '未同期の変更があるため共有できません'
+    props.shareDisabledReason ?? 'Cannot share with unsynced changes'
 
   const shareTitle = () =>
     isShareDisabled()
       ? shareDisabledReason()
       : props.hints?.share
-        ? `共有リンクをコピー (${props.hints.share})`
-        : '共有リンクをコピー'
+        ? `Copy share link (${props.hints.share})`
+        : 'Copy share link'
   const linkTitle = () =>
-    props.hints?.link ? `連結先作成 (${props.hints.link})` : '連結先作成'
+    props.hints?.link
+      ? `Create linked card (${props.hints.link})`
+      : 'Create linked card'
   const copyTitle = () =>
-    props.hints?.copy ? `本文をコピー (${props.hints.copy})` : '本文をコピー'
-  const pinLabel = () => (props.note.is_pinned ? 'ピン解除' : 'ピン留め')
+    props.hints?.copy ? `Copy body (${props.hints.copy})` : 'Copy body'
+  const pinLabel = () => (props.note.is_pinned ? 'Unpin card' : 'Pin card')
   const pinTitle = () =>
     props.hints?.pin ? `${pinLabel()} (${props.hints.pin})` : pinLabel()
   const deleteTitle = () =>
-    props.hints?.delete ? `削除 (${props.hints.delete})` : '削除'
+    props.hints?.delete ? `Delete (${props.hints.delete})` : 'Delete'
   const editTitle = () =>
     props.hints?.edit
-      ? `選択中の付箋を編集 (${props.hints.edit})`
-      : 'この付箋を編集'
+      ? `Edit selected card (${props.hints.edit})`
+      : 'Edit this card'
 
   return (
     <>
@@ -104,7 +106,7 @@ export function SingleNoteActionFabs(props: SingleNoteActionFabsProps) {
             props.onShareNote?.(props.note)
           }}
           title={shareTitle()}
-          aria-label="共有リンクをコピー"
+          aria-label="Copy share link"
           class={SUB_FAB_CLASS}
         >
           <Share2 class="h-4 w-4" aria-hidden="true" />
@@ -123,7 +125,7 @@ export function SingleNoteActionFabs(props: SingleNoteActionFabsProps) {
             props.onCreateLinkedNote?.(props.note)
           }}
           title={linkTitle()}
-          aria-label="連結先作成"
+          aria-label="Create chained card"
           class={SUB_FAB_CLASS}
         >
           <LinkCreateIcon />
@@ -143,7 +145,7 @@ export function SingleNoteActionFabs(props: SingleNoteActionFabsProps) {
             props.onCopyNote?.(props.note)
           }}
           title={copyTitle()}
-          aria-label="本文をコピー"
+          aria-label="Copy card content"
           class={SUB_FAB_CLASS}
         >
           <Copy class="h-4 w-4" aria-hidden="true" />
@@ -185,7 +187,7 @@ export function SingleNoteActionFabs(props: SingleNoteActionFabsProps) {
             props.onRequestDelete?.()
           }}
           title={deleteTitle()}
-          aria-label="削除"
+          aria-label="Delete card"
           class={`${SUB_FAB_CLASS} text-th-danger! hover:border-th-danger hover:bg-th-danger-soft!`}
         >
           <Trash2 class="h-4 w-4" aria-hidden="true" />
@@ -204,7 +206,7 @@ export function SingleNoteActionFabs(props: SingleNoteActionFabsProps) {
             props.onEditNote?.(props.note)
           }}
           title={editTitle()}
-          aria-label="この付箋を編集"
+          aria-label="Edit card"
           class={EDIT_FAB_CLASS}
         >
           <Pencil class="h-5 w-5" stroke-width={2.25} aria-hidden="true" />

@@ -27,14 +27,14 @@ describe('errorRecovery', () => {
       ),
     )
     expect(chunkSummary.isChunkError).toBe(true)
-    expect(chunkSummary.title).toBe('画面の読み込みに失敗しました')
+    expect(chunkSummary.title).toBe('Failed to load view')
     expect(chunkSummary.detail).toContain(
       'TypeError: Failed to fetch dynamically imported module',
     )
 
     const runtimeSummary = formatBoundaryError(new Error('Unexpected state'))
     expect(runtimeSummary.isChunkError).toBe(false)
-    expect(runtimeSummary.title).toBe('予期しないエラーが発生しました')
+    expect(runtimeSummary.title).toBe('An unexpected error occurred')
     expect(runtimeSummary.detail).toBe('Error: Unexpected state')
 
     const unknownSummary = formatBoundaryError(undefined)

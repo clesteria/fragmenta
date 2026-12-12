@@ -196,15 +196,15 @@ describe('importData domain', () => {
 
     await expect(
       parseImportedRepositoryZip(buf, { maxCompressedBytes: 10 }),
-    ).rejects.toThrow(/ZIP ファイルサイズ/)
+    ).rejects.toThrow(/ZIP file size/)
 
     await expect(
       parseImportedRepositoryZip(buf, { maxEntries: 1 }),
-    ).rejects.toThrow(/エントリ数/)
+    ).rejects.toThrow(/ZIP entry count/)
 
     await expect(
       parseImportedRepositoryZip(buf, { maxUncompressedBytes: 50 }),
-    ).rejects.toThrow(/総サイズ上限/)
+    ).rejects.toThrow(/total uncompressed size limit/)
   })
 
   it('不正な meta.id・syncFilePath・imageId を Fail-Close で拒否し対象箇所を通知する', async () => {
@@ -415,7 +415,7 @@ describe('importData domain', () => {
       images: {},
     })
     expect(() => parseImportedWorkspaceJson(cyclicJson)).toThrow(
-      /自己参照または循環参照/,
+      /self-reference or circular reference/,
     )
 
     const badDateJson = JSON.stringify({

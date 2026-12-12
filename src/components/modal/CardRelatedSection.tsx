@@ -2,9 +2,9 @@ import { For, Show } from 'solid-js'
 import { Pin } from 'lucide-solid'
 import type { Note, RelatedNote } from '../../types'
 import { MarkdownRenderer } from '../MarkdownRenderer'
-import { getNoteColorClass } from '../noteColors'
+import { getCardColorClass } from '../cardColors'
 
-interface NoteRelatedSectionProps {
+interface CardRelatedSectionProps {
   relatedNotes: RelatedNote[]
   onSelectNote: (note: Note) => void
 }
@@ -12,7 +12,7 @@ interface NoteRelatedSectionProps {
 /**
  * フォーカスビューの引き出しモーダル内に表示する「関連する付箋（2ホップ関連）」一覧。
  */
-export function NoteRelatedSection(props: NoteRelatedSectionProps) {
+export function CardRelatedSection(props: CardRelatedSectionProps) {
   return (
     <Show when={props.relatedNotes.length > 0}>
       <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain pt-1 pr-1 pb-1 sm:max-h-[60vh]">
@@ -28,7 +28,7 @@ export function NoteRelatedSection(props: NoteRelatedSectionProps) {
                     e.stopPropagation()
                     props.onSelectNote(item.note)
                   }}
-                  class={`flex flex-col items-stretch justify-start rounded-sm border p-2.5 text-left shadow-lg transition-all hover:shadow-xl hover:ring-1 hover:ring-th-accent/70 hover:brightness-[0.98] dark:hover:brightness-110 ${getNoteColorClass(
+                  class={`flex flex-col items-stretch justify-start rounded-sm border p-2.5 text-left shadow-lg transition-all hover:shadow-xl hover:ring-1 hover:ring-th-accent/70 hover:brightness-[0.98] dark:hover:brightness-110 ${getCardColorClass(
                     item.note.color,
                   )}`}
                 >

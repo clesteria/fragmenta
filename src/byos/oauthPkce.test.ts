@@ -113,7 +113,7 @@ describe('oauthPkce URL scheme validation', () => {
     }
 
     await expect(handlePkceCallback(config)).rejects.toThrow(
-      /state が一致しません/,
+      /OAuth state mismatch/,
     )
     expect(localMap.get('fragmenta_byos_oauth_token_v1')).toBe(
       JSON.stringify({ access_token: 'keep-old' }),
@@ -148,7 +148,7 @@ describe('oauthPkce URL scheme validation', () => {
       .mockResolvedValueOnce(new Response('invalid_grant', { status: 400 }))
 
     await expect(handlePkceCallback(config, failingFetch)).rejects.toThrow(
-      /OAuth トークン取得に失敗しました/,
+      /Failed to obtain OAuth token/,
     )
     expect(localMap.get('fragmenta_byos_oauth_token_v1')).toBe(
       JSON.stringify({ access_token: 'keep-old' }),

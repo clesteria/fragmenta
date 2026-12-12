@@ -37,9 +37,9 @@ import { StartupTimeoutModal } from './components/modal/StartupTimeoutModal'
 import { FloatingPresence } from './components/ui/FloatingPresence'
 import { KeyHintBadge } from './components/ui/KeyHintBadge'
 import {
-  SingleNoteActionFabs,
+  SingleCardActionFabs,
   SUB_FAB_CLASS,
-} from './components/ui/SingleNoteActionFabs'
+} from './components/ui/SingleCardActionFabs'
 import {
   buildNotePermalinkUrl,
   collectLinkedNoteIds,
@@ -50,6 +50,7 @@ import {
   stripNotePermalinkSearch,
   type NotePermalinkParams,
 } from './domain'
+import { getLocalizedText } from './domain/i18n'
 import {
   INITIAL_LOGICAL_FOCUS_STATE,
   findNextSpatialItem,
@@ -68,6 +69,7 @@ import {
   createByosAuthStore,
   createByosSyncStore,
   createDataTransferStore,
+  createLocaleStore,
   createNoteRepositoryMemo,
   createNotesStore,
   createNotificationsStore,
@@ -224,6 +226,8 @@ export function App() {
     setPreference,
     setAccentColor,
   } = createThemeStore()
+
+  const { locale, setLocale } = createLocaleStore()
 
   const displayPrefs = createMemo(() =>
     resolveWorkspaceDisplayPreferences(activeWorkspace(), {
@@ -552,9 +556,9 @@ export function App() {
     })
     try {
       await navigator.clipboard.writeText(url)
-      showToast('共有リンクをコピーしました')
+      showToast('Share link copied')
     } catch {
-      showToast('共有リンクのコピーに失敗しました', 'error')
+      showToast('Failed to copy share link', 'error')
     }
   }
 
@@ -577,7 +581,7 @@ export function App() {
     ) {
       clearUrlQuery()
       showToast(
-        '指定された共有リンクのワークスペースが見つかりません',
+        'Workspace for the specified share link was not found',
         'warning',
       )
       setPendingPermalink(null)
@@ -595,7 +599,7 @@ export function App() {
     if (targetNote) {
       setModalState({ mode: 'focus', noteId: targetNote.id })
     } else {
-      showToast('指定された共有リンクの付箋が見つかりません', 'warning')
+      showToast('Card for the specified share link was not found', 'warning')
     }
     clearUrlQuery()
     setPendingPermalink(null)
@@ -923,9 +927,9 @@ export function App() {
     if (!target.content) return
     try {
       await navigator.clipboard.writeText(target.content)
-      showToast('本文をコピーしました', 'success')
+      showToast('Copied body', 'success')
     } catch {
-      showToast('コピーに失敗しました', 'error')
+      showToast('Failed to copy', 'error')
     }
   }
 
@@ -941,7 +945,7 @@ export function App() {
     const flt = filterUndo()
     if (flt) {
       return {
-        label: '絞り込み条件を解除しました',
+        label: 'Cleared filters',
         onUndo: undoClearFilters,
         onDismiss: dismissFilterUndo,
       }
@@ -1047,6 +1051,7 @@ export function App() {
     <div class="flex h-dvh w-screen overflow-hidden bg-th-bg text-th-text">
       {/* 左サイドバー（PC: 常設ペイン / モバイル: ドロワー） */}
       <Sidebar
+        locale={locale()}
         decks={decks()}
         includedDeckIds={includedDeckIds()}
         excludedDeckIds={excludedDeckIds()}
@@ -1141,6 +1146,8 @@ export function App() {
             onThemeChange={setPreference}
             accentColor={accentColor()}
             onAccentColorChange={setAccentColor}
+            locale={locale()}
+            onLocaleChange={setLocale}
             storageMode={byosConfig().mode}
             storageProviderLabel={providerMeta().label}
             isAuthenticated={isAuthenticated()}
@@ -1202,6 +1209,7 @@ export function App() {
           <Show when={syncConflict()}>
             <Suspense>
               <SyncConflictBanner
+                locale={locale()}
                 isSyncing={isSyncing()}
                 onAcceptRemote={() => void handleResolveSyncAcceptRemote()}
                 onForceOverwrite={() => void handleResolveSyncForceOverwrite()}
@@ -1278,6 +1286,7 @@ export function App() {
             return (
               <Suspense>
                 <BulkActionBar
+                  locale={locale()}
                   onHandleReady={(handle) => {
                     bulkActionBarHandle = handle
                   }}
@@ -1324,6 +1333,7 @@ export function App() {
           {({ isExiting }) => (
             <Suspense>
               <TagManageBar
+                locale={locale()}
                 selectedCount={selectedManageTagNames().length}
                 totalCount={tagFacets().length}
                 selectedTagNames={selectedManageTagNames()}
@@ -1359,8 +1369,8 @@ export function App() {
             <button
               type="button"
               onClick={() => setModalState({ mode: 'create' })}
-              title="新規追加 (n)"
-              aria-label="新規追加"
+              title="New card (n)"
+              aria-label="New card"
               class={`absolute right-6 z-30 flex h-12 w-12 items-center justify-center rounded-full bg-th-accent text-th-on-accent shadow-lg transition-[background-color,box-shadow,transform] duration-200 hover:scale-105 hover:bg-th-accent-hover hover:shadow-xl active:scale-95 ${
                 hasBottomToast() ? 'bottom-20 md:bottom-6' : 'bottom-6'
               } ${
@@ -1400,7 +1410,7 @@ export function App() {
                       : 'animate-floating-enter'
                   }`}
                 >
-                  <SingleNoteActionFabs
+                  <SingleCardActionFabs
                     note={fabNote()}
                     isShareDisabled={hasPendingChanges()}
                     topSlot={
@@ -1412,8 +1422,8 @@ export function App() {
                             noteId: fabNote().id,
                           })
                         }
-                        title="フォーカスビューを開く (Enter)"
-                        aria-label="フォーカスビューを開く"
+                        title="Open focus (Enter)"
+                        aria-label="Open focus"
                         class={SUB_FAB_CLASS}
                       >
                         <BookOpen class="h-4 w-4" aria-hidden="true" />
@@ -1455,6 +1465,7 @@ export function App() {
       </main>
 
       <AppModals
+        locale={locale()}
         isReadOnly={isReadOnly()}
         modalState={modalState()}
         isFocusModalOpen={isFocusModalOpen()}
@@ -1563,9 +1574,15 @@ export function App() {
       {/* 未同期変更の破棄確認ダイアログ */}
       <Show when={!isReadOnly() && isConfirmingDiscard()}>
         <ConfirmDialog
-          title="未同期のローカル変更を破棄しますか？"
-          description={`現在の未同期変更をすべて取り消し、${providerMeta().label} 上の最新データで上書きします。この操作は取り消せません。`}
-          confirmLabel="破棄して最新を読み込む"
+          title={getLocalizedText(locale(), {
+            en: 'Discard unsynced local changes?',
+            ja: '未同期のローカル変更を破棄しますか？',
+          })}
+          description={getLocalizedText(locale(), {
+            en: `This will undo all current unsynced changes and overwrite them with the latest data from ${providerMeta().label}. This action cannot be undone.`,
+            ja: `現在の未同期変更をすべて取り消し、${providerMeta().label} 上の最新データで上書きします。この操作は取り消せません。`,
+          })}
+          confirmLabel="Discard and load latest"
           isSubmitting={isSyncing()}
           onConfirm={handleConfirmDiscardPendingChanges}
           onCancel={() => setIsConfirmingDiscard(false)}
@@ -1576,6 +1593,7 @@ export function App() {
         {(migration) => (
           <Suspense fallback={<ModalLoadingFallback />}>
             <RemoteMigrationModal
+              locale={locale()}
               migration={migration()}
               isMigrating={isMigratingRemote()}
               onConfirmOverwriteChange={(confirmingOverwrite) =>
@@ -1594,6 +1612,7 @@ export function App() {
       <Show when={publicConfigConflict()}>
         <Suspense fallback={<ModalLoadingFallback />}>
           <PublicConfigConflictModal
+            locale={locale()}
             onExportBackupZip={handleExportRepositoryZip}
             onSwitchToPublicConfig={resolvePublicConfigConflict}
           />
@@ -1603,7 +1622,7 @@ export function App() {
       <FullscreenLoadingOverlay
         isOpen={isStartupLoading()}
         ariaLabel={
-          pendingPermalink() !== null ? '共有付箋を読み込み中' : '読み込み中'
+          pendingPermalink() !== null ? 'Loading shared card' : 'Loading'
         }
       />
 
@@ -1616,6 +1635,7 @@ export function App() {
         }
       >
         <StartupTimeoutModal
+          locale={locale()}
           isRemoteMode={byosConfig().mode === 'remote'}
           onOpenSettings={() => setIsStorageSettingsOpen(true)}
           onContinueLocal={() => {

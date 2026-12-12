@@ -162,7 +162,7 @@ const s3SigV4AuthClient: ByosAuthClient = {
   },
   async startLogin() {
     throw new Error(
-      'S3 互換プロバイダは設定画面からアクセスキーを入力して利用します',
+      'S3-compatible providers require an access key configured in Storage settings',
     )
   },
   async resolveValidToken(config, current) {

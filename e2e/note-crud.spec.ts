@@ -19,7 +19,7 @@ test.describe('ノート CRUD と永続化', () => {
     await createNote(page, {
       content: initialContent,
       tags: ['E2E検証タグ'],
-      colorLabel: 'グリーン',
+      colorLabel: 'Green',
     })
 
     const createdCard = noteCardByText(page, initialContent)
@@ -34,25 +34,25 @@ test.describe('ノート CRUD と永続化', () => {
 
     // 3. 選択して編集＋ピン留め
     await reloadedCard.click()
-    await page.getByRole('button', { name: 'この付箋を編集' }).click()
+    await page.getByRole('button', { name: 'Edit card' }).click()
 
     const editDialog = page.getByRole('dialog')
     await expect(editDialog).toBeVisible()
     await editDialog
-      .getByPlaceholder('Markdown で本文を入力（200文字以内）...')
+      .getByPlaceholder('Enter body in Markdown (max 200 characters)...')
       .fill(updatedContent)
-    await editDialog.getByRole('button', { name: '変更を保存' }).click()
+    await editDialog.getByRole('button', { name: 'Save changes' }).click()
     await expect(editDialog).toBeHidden()
 
     const editedCard = noteCardByText(page, updatedContent)
     await expect(editedCard).toBeVisible()
     await ensureNoteSelected(editedCard)
-    await page.getByRole('button', { name: 'ピン留め', exact: true }).click()
-    await expect(editedCard.getByLabel('ピン留め')).toBeVisible()
+    await page.getByRole('button', { name: 'Pin card', exact: true }).click()
+    await expect(editedCard.getByLabel('Pinned')).toBeVisible()
 
     // ピン留めセクション内に配置されていること
     const pinnedSection = page.getByRole('region', {
-      name: 'ピン留めされた付箋',
+      name: 'Pinned cards',
     })
     await expect(
       pinnedSection.getByRole('article').filter({ hasText: updatedContent }),
@@ -60,19 +60,19 @@ test.describe('ノート CRUD と永続化', () => {
 
     // 4. 削除して確認ダイアログで確定
     await ensureNoteSelected(editedCard)
-    await page.getByRole('button', { name: '削除', exact: true }).click()
+    await page.getByRole('button', { name: 'Delete card', exact: true }).click()
 
     const confirmDialog = page.getByRole('dialog')
     await expect(confirmDialog).toBeVisible()
-    await confirmDialog.getByRole('button', { name: '削除する' }).click()
+    await confirmDialog.getByRole('button', { name: 'Delete' }).click()
     await expect(confirmDialog).toBeHidden()
 
     await expect(noteCardByText(page, updatedContent)).toHaveCount(0)
 
     // 5. Undo トーストから復元できること
-    const undoStatus = page.getByRole('status').filter({ hasText: '元に戻す' })
+    const undoStatus = page.getByRole('status').filter({ hasText: 'Undo' })
     await expect(undoStatus).toBeVisible()
-    await undoStatus.getByRole('button', { name: '元に戻す' }).click()
+    await undoStatus.getByRole('button', { name: 'Undo' }).click()
 
     await expect(noteCardByText(page, updatedContent)).toBeVisible()
 

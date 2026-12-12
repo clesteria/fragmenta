@@ -26,7 +26,7 @@ export function validateNoteContent(
   const length = countNoteChars(content)
   if (length > maxChars) {
     throw new Error(
-      `付箋の本文は ${maxChars} 文字以内で入力してください（現在 ${length} 文字）`,
+      `Card content must be within ${maxChars} characters (currently ${length})`,
     )
   }
 }

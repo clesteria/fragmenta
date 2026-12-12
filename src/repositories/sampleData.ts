@@ -1,11 +1,20 @@
+import { resolveRuntimeLocale, type Locale } from '../domain/i18n'
 import type { Note, Tag } from '../types'
-export { SAMPLE_WORKSPACES } from './sampleWorkspaces'
+
+export { getSampleWorkspaces } from './sampleWorkspaces'
 
 const LOCAL_USER_ID = 'local-user'
 
-const tagById = (id: string, source: Tag[]): Tag => {
-  const found = source.find((t) => t.id === id)
-  if (!found) throw new Error(`Unknown sample tag: ${id}`)
+export interface SampleSeedBundle {
+  tags: Tag[]
+  notes: Note[]
+}
+
+function tagById(id: string, pool: Tag[]): Tag {
+  const found = pool.find((t) => t.id === id)
+  if (!found) {
+    throw new Error(`Sample tag not found: ${id}`)
+  }
   return found
 }
 
@@ -13,89 +22,119 @@ const tagById = (id: string, source: Tag[]): Tag => {
 // 1. 使い方・基本操作ワークスペース (ws-guide)
 // ============================================================================
 
-export const SAMPLE_TAGS: Tag[] = [
+const SAMPLE_GUIDE_TAGS_JA: Tag[] = [
   { id: 'tag-concept', user_id: LOCAL_USER_ID, name: '基本概念' },
-  { id: 'tag-filter', user_id: LOCAL_USER_ID, name: '絞り込み' },
-  { id: 'tag-link', user_id: LOCAL_USER_ID, name: '連結' },
+  { id: 'tag-filter', user_id: LOCAL_USER_ID, name: '検索・絞り込み' },
+  { id: 'tag-link', user_id: LOCAL_USER_ID, name: '連結・関連' },
   { id: 'tag-edit', user_id: LOCAL_USER_ID, name: '編集・整理' },
   { id: 'tag-media', user_id: LOCAL_USER_ID, name: '画像' },
-  { id: 'tag-settings', user_id: LOCAL_USER_ID, name: '設定案内' },
+  { id: 'tag-settings', user_id: LOCAL_USER_ID, name: '設定' },
 ]
 
-export const SAMPLE_NOTES: Note[] = [
+const SAMPLE_GUIDE_NOTES_JA: Note[] = [
   {
-    id: 'guide-overview',
+    id: 'guide-welcome',
     user_id: LOCAL_USER_ID,
     next_note_ids: [],
     content:
-      '**fragmenta の基本概念**\n\nフォルダ階層を持たず、多対多のタグとカード連結で知識の断片を整理する。\n- 1枚の付箋は 200 文字以内で独立させる\n- タグや連結を辿って必要な文脈だけを引き出す',
+      '**fragmenta の基本概念**\n\n1 枚あたり **200 文字まで**の短い Card で思考を書き留め、Tag・Color・Chain（連結）で知識を束ねる個人用カードアプリです。',
     color: 'blue',
     is_pinned: true,
     created_at: '2026-11-10T09:00:00.000Z',
-    updated_at: '2026-11-22T09:00:00.000Z',
-    tags: [tagById('tag-concept', SAMPLE_TAGS)],
+    updated_at: '2026-11-26T10:00:00.000Z',
+    tags: [tagById('tag-concept', SAMPLE_GUIDE_TAGS_JA)],
   },
   {
-    id: 'guide-settings-pointer',
+    id: 'guide-start-workspace',
     user_id: LOCAL_USER_ID,
     next_note_ids: [],
     content:
-      '**設定・連携マニュアルの案内**\n\nGitLab 外部保存（BYOS）、公開閲覧モード、バックアップ（ZIP / JSON）、カラーテーマ設定などの詳細は、左上のワークスペース切替から「設定詳細・連携」を参照。',
+      '**使い始め方（Workspace の追加と整理）**\n\n実際に使い始める際は、左上の Workspace メニューから新しい Workspace を追加して Card を書き留めてください。初期状態の 3 つの Workspace は不要になったら削除して問題ありません。',
+    color: 'purple',
+    is_pinned: true,
+    created_at: '2026-11-10T09:15:00.000Z',
+    updated_at: '2026-11-26T09:30:00.000Z',
+    tags: [
+      tagById('tag-concept', SAMPLE_GUIDE_TAGS_JA),
+      tagById('tag-settings', SAMPLE_GUIDE_TAGS_JA),
+    ],
+  },
+  {
+    id: 'guide-workspace',
+    user_id: LOCAL_USER_ID,
+    next_note_ids: ['guide-microblog-example'],
+    content:
+      '**Workspace と初期データ**\n\n左上の Workspace 切替から複数の空間を切り替えられます。詳細な連携や環境変数の解説は「設定詳細・連携」、作例は「日常ログ（マイクロブログ例）」に用意しています。',
     color: 'purple',
     is_pinned: true,
     created_at: '2026-11-10T09:30:00.000Z',
-    updated_at: '2026-11-22T09:10:00.000Z',
-    tags: [tagById('tag-settings', SAMPLE_TAGS)],
+    updated_at: '2026-11-26T09:00:00.000Z',
+    tags: [tagById('tag-settings', SAMPLE_GUIDE_TAGS_JA)],
+  },
+  {
+    id: 'guide-microblog-example',
+    user_id: LOCAL_USER_ID,
+    next_note_ids: [],
+    content:
+      '**マイクロブログ風 Workspace の例**\n\nWorkspace 設定で日付表示や閲覧専用時の作成日時降順ソートを有効にすると、日記・ログ用途にも使えます。初期状態の「日常ログ（マイクロブログ例）」がその設定例です。',
+    color: 'purple',
+    is_pinned: false,
+    created_at: '2026-11-10T09:45:00.000Z',
+    updated_at: '2026-11-20T09:45:00.000Z',
+    tags: [
+      tagById('tag-concept', SAMPLE_GUIDE_TAGS_JA),
+      tagById('tag-settings', SAMPLE_GUIDE_TAGS_JA),
+    ],
   },
   {
     id: 'guide-facet-include',
     user_id: LOCAL_USER_ID,
-    next_note_ids: ['guide-facet-exclude', 'guide-breadcrumb'],
+    next_note_ids: [],
     content:
-      '**タグ・色・画像での絞り込み**\n\n左サイドバーのタグ、カラー、または「画像あり」をクリックすると、表示中の付箋に共起するタグだけが動的に残るファセット絞り込みが働く。',
+      '**Tag・Color での絞り込み**\n\n左サイドバーの Tag・Color・With image をクリックすると一覧を絞り込めます。Sidebar 下部の絞り込みや、画面上部の Search 入力と組み合わせることも可能です。',
     color: 'amber',
     is_pinned: false,
     created_at: '2026-11-11T10:00:00.000Z',
     updated_at: '2026-11-20T10:00:00.000Z',
-    tags: [tagById('tag-filter', SAMPLE_TAGS)],
+    tags: [tagById('tag-filter', SAMPLE_GUIDE_TAGS_JA)],
   },
   {
     id: 'guide-facet-exclude',
     user_id: LOCAL_USER_ID,
     next_note_ids: [],
     content:
-      '**除外絞り込みと未分類**\n\nタグ・カラー・画像あり・未分類を右クリックまたは長押しして「除外する」を選ぶと、該当条件を除いて表示できる。タグなしのメモは「未分類」から確認する。',
+      '**除外絞り込みと Untagged**\n\nTag・Color・With image・Untagged を右クリックまたは長押しして Exclude を選ぶと、該当条件を除外して表示できます。Tag なしの Card は Untagged から確認します。',
     color: 'amber',
     is_pinned: false,
     created_at: '2026-11-11T10:30:00.000Z',
     updated_at: '2026-11-20T10:30:00.000Z',
-    tags: [tagById('tag-filter', SAMPLE_TAGS)],
+    tags: [tagById('tag-filter', SAMPLE_GUIDE_TAGS_JA)],
   },
   {
     id: 'guide-breadcrumb',
     user_id: LOCAL_USER_ID,
     next_note_ids: [],
     content:
-      '**パンくずバーでの条件解除**\n\n適用中の含む・除外条件は上部のパンくずバーにチップとして並び、各チップをクリックして個別に解除できる（`x` で全解除）。上部の検索欄と併用して本文の絞り込みも可能。',
+      '**パンくずバーでの条件解除**\n\n適用中の含む・除外条件は上部のパンくずバーにチップとして並び、各チップをクリックして個別に解除できます（x で全解除）。Search 欄との併用も可能です。',
     color: 'amber',
     is_pinned: false,
     created_at: '2026-11-11T11:00:00.000Z',
     updated_at: '2026-11-20T11:00:00.000Z',
-    tags: [tagById('tag-filter', SAMPLE_TAGS)],
+    tags: [tagById('tag-filter', SAMPLE_GUIDE_TAGS_JA)],
   },
   {
     id: 'guide-tag-manage',
     user_id: LOCAL_USER_ID,
     next_note_ids: [],
     content:
-      '**タグの整理とピン留め**\n\nサイドバーの「タグを整理」を押すと画面下部に操作バーが現れ、複数タグの一括ピン留め・解除・削除ができる。ピン留めしたタグは上下ボタンで並び替え可能。',
+      '**Tag の整理と Pin**\n\nSidebar の Tags 横にある Organize を押すと操作バーが現れ、複数 Tag の一括 Pin・解除・削除ができます。Pin した Tag は上下ボタンで並び替え可能です。',
     color: 'green',
     is_pinned: false,
     created_at: '2026-11-12T09:00:00.000Z',
     updated_at: '2026-11-20T12:00:00.000Z',
     tags: [
-      tagById('tag-edit', SAMPLE_TAGS),
-      tagById('tag-filter', SAMPLE_TAGS),
+      tagById('tag-edit', SAMPLE_GUIDE_TAGS_JA),
+      tagById('tag-filter', SAMPLE_GUIDE_TAGS_JA),
     ],
   },
   {
@@ -103,14 +142,14 @@ export const SAMPLE_NOTES: Note[] = [
     user_id: LOCAL_USER_ID,
     next_note_ids: ['guide-chain-edit', 'guide-related'],
     content:
-      '**連結（DAG）とフォーカスビュー**\n\n付箋を長押しすると（閲覧専用時はクリックで）上下の連結をワイヤー表示するフォーカスビューが開く。上下のカードをクリックすると、その付箋へフォーカスを移動して流れを辿れる。',
+      '**Chain と Focus**\n\nCard を長押し（閲覧専用時はクリック）すると上下の Chain を表示する Focus モーダルが開きます。上下の Card をクリックすると、その Card へ Focus を移動できます。',
     color: 'blue',
     is_pinned: false,
     created_at: '2026-11-13T09:00:00.000Z',
     updated_at: '2026-11-21T09:00:00.000Z',
     tags: [
-      tagById('tag-link', SAMPLE_TAGS),
-      tagById('tag-concept', SAMPLE_TAGS),
+      tagById('tag-link', SAMPLE_GUIDE_TAGS_JA),
+      tagById('tag-concept', SAMPLE_GUIDE_TAGS_JA),
     ],
   },
   {
@@ -118,26 +157,29 @@ export const SAMPLE_NOTES: Note[] = [
     user_id: LOCAL_USER_ID,
     next_note_ids: [],
     content:
-      '**連結の作成と 200 文字制限**\n\n編集画面や単体選択時の右下ボタン「連結先作成」、既存リンク追加で連結を広げられる。200 文字超過分は末尾が切り捨てられるため、長い内容は次の付箋へ分割して繋ぐ。',
+      '**Chain の作成と 200 文字制限**\n\nEdit 画面や単体選択時の右下ボタン（New linked card / 既存リンク追加）で Chain を広げられます。200 文字を超える内容は次の Card へ分割して繋ぎます。',
     color: 'blue',
     is_pinned: false,
     created_at: '2026-11-13T10:00:00.000Z',
     updated_at: '2026-11-21T10:00:00.000Z',
-    tags: [tagById('tag-link', SAMPLE_TAGS), tagById('tag-edit', SAMPLE_TAGS)],
+    tags: [
+      tagById('tag-link', SAMPLE_GUIDE_TAGS_JA),
+      tagById('tag-edit', SAMPLE_GUIDE_TAGS_JA),
+    ],
   },
   {
     id: 'guide-related',
     user_id: LOCAL_USER_ID,
     next_note_ids: [],
     content:
-      '**関連の探索**\n\nフォーカスビュー下部の「関連」バーをクリックすると、共通タグを持つ別付箋が一覧表示され、直接リンクしていない関連知識も見つけられる。',
+      '**関連 Card の探索**\n\nFocus モーダル下部の Related バーをクリックすると、共通 Tag を持つ別 Card が一覧表示され、直接 Chain で繋いでいない関連メモも見つけられます。',
     color: 'default',
     is_pinned: false,
     created_at: '2026-11-13T11:00:00.000Z',
     updated_at: '2026-11-21T11:00:00.000Z',
     tags: [
-      tagById('tag-link', SAMPLE_TAGS),
-      tagById('tag-filter', SAMPLE_TAGS),
+      tagById('tag-link', SAMPLE_GUIDE_TAGS_JA),
+      tagById('tag-filter', SAMPLE_GUIDE_TAGS_JA),
     ],
   },
   {
@@ -145,31 +187,34 @@ export const SAMPLE_NOTES: Note[] = [
     user_id: LOCAL_USER_ID,
     next_note_ids: [],
     content:
-      '**画像の添付とプレビュー**\n\n編集画面で画像のファイル選択・貼り付け・ドラッグ＆ドロップが可能。長辺最大 1200px の WebP に自動変換・軽量化され、カード上の画像クリックで拡大表示できる。',
+      '**画像の添付とプレビュー**\n\nEdit 画面で画像の選択・貼り付け・D&D が可能です。長辺最大 1200px の WebP に自動変換・軽量化され、Card 上の画像クリックで拡大プレビューできます。',
     color: 'green',
     is_pinned: false,
     created_at: '2026-11-14T10:00:00.000Z',
     updated_at: '2026-11-21T12:00:00.000Z',
-    tags: [tagById('tag-media', SAMPLE_TAGS), tagById('tag-edit', SAMPLE_TAGS)],
+    tags: [
+      tagById('tag-media', SAMPLE_GUIDE_TAGS_JA),
+      tagById('tag-edit', SAMPLE_GUIDE_TAGS_JA),
+    ],
   },
   {
     id: 'guide-bulk-sort',
     user_id: LOCAL_USER_ID,
     next_note_ids: [],
     content:
-      '**並び替えと一括編集**\n\nピン留め済み・通常の各セクション右上から「手動並び替え」が可能。付箋をクリックして選択すると、右下ボタン群から編集・単体操作や、複数選択時の一括タグ編集・色変更・ピン留め・削除を行える。',
+      '**並び替えと一括編集**\n\n各セクション右上の Sort manually で手動並び替えができます。Card をクリックして選択すると、右下ボタンから編集や複数選択時の一括 Tag 編集・Color 変更・Pin・削除を行えます。',
     color: 'default',
     is_pinned: false,
     created_at: '2026-11-15T10:00:00.000Z',
     updated_at: '2026-11-21T13:00:00.000Z',
-    tags: [tagById('tag-edit', SAMPLE_TAGS)],
+    tags: [tagById('tag-edit', SAMPLE_GUIDE_TAGS_JA)],
   },
   {
     id: 'guide-untagged',
     user_id: LOCAL_USER_ID,
     next_note_ids: [],
     content:
-      '**未分類メモの例（タグなし）**\n\n思いつきや一時リンクはタグを付けずに置いておき、あとから左サイドバーの「未分類」や一括編集を使ってまとめてタグ付け・整理できる。',
+      '**Untagged の例（Tag なし）**\n\n思いつきや一時メモは Tag を付けずに置いておき、あとから左サイドバーの Untagged や一括選択を使ってまとめて Tag 付け・整理できます。',
     color: 'red',
     is_pinned: false,
     created_at: '2026-11-16T20:00:00.000Z',
@@ -181,48 +226,297 @@ export const SAMPLE_NOTES: Note[] = [
     user_id: LOCAL_USER_ID,
     next_note_ids: ['guide-deck-compose'],
     content:
-      '**デッキ（検索条件の保存）**\n\nサイドバーの絞り込みや検索条件を「デッキ」として保存し、ワンクリックで呼び出せる。メニューから除外指定や並び替え・編集も可能。',
+      '**Deck（検索条件の保存）**\n\n左サイドバーの絞り込みや検索条件を Deck として保存し、ワンクリックで呼び出せます。メニューから除外指定や並び替え・Edit も可能です。',
     color: 'amber',
     is_pinned: false,
     created_at: '2026-11-16T21:00:00.000Z',
     updated_at: '2026-11-25T10:00:00.000Z',
-    tags: [tagById('tag-filter', SAMPLE_TAGS)],
+    tags: [tagById('tag-filter', SAMPLE_GUIDE_TAGS_JA)],
   },
   {
     id: 'guide-deck-compose',
     user_id: LOCAL_USER_ID,
     next_note_ids: [],
     content:
-      '**デッキの組み合わせ**\n\nデッキ編集画面では、タグや色に加えて「他のデッキ」を含める／除外する条件も設定できる。循環参照になる組み合わせは自動で防止される。',
+      '**Deck の組み合わせ**\n\nDeck の編集画面では、Tag や Color に加えて「他の Deck」を含める・除外する条件も設定できます。循環参照になる組み合わせは自動で防止されます。',
     color: 'amber',
     is_pinned: false,
     created_at: '2026-11-16T21:30:00.000Z',
     updated_at: '2026-11-25T10:10:00.000Z',
-    tags: [tagById('tag-filter', SAMPLE_TAGS)],
+    tags: [tagById('tag-filter', SAMPLE_GUIDE_TAGS_JA)],
   },
   {
     id: 'guide-shortcuts',
     user_id: LOCAL_USER_ID,
     next_note_ids: ['guide-shortcuts-modal'],
     content:
-      '**キーボードショートカット（一覧画面）**\n\n入力欄外では以下のキーで操作できる。\n- `↑↓←→`: 移動 / `Enter`: 集中 / `z`: 選択\n- `1〜5`: 選択中アクション（FAB）\n- `n`: 新規 / `e`: 編集 / `c`: 束ね / `l`: 配置 / `t`: テーマ\n- `/`: 検索 / `b`: サイドバー / `?`: 一覧',
+      '**キーボードショートカット（一覧）**\n\n入力欄外で以下のキーが使えます。\n- `↑↓←→`: 移動 / `Enter`: Focus / `z`: 選択\n- `1〜5`: 選択アクション\n- `n`: New / `e`: Edit / `c`: Deck / `l`: Layout / `t`: Theme\n- `/`: Search / `b`: Sidebar / `?`: 一覧',
     color: 'green',
     is_pinned: false,
     created_at: '2026-11-16T22:00:00.000Z',
     updated_at: '2026-11-25T11:00:00.000Z',
-    tags: [tagById('tag-edit', SAMPLE_TAGS)],
+    tags: [tagById('tag-edit', SAMPLE_GUIDE_TAGS_JA)],
   },
   {
     id: 'guide-shortcuts-modal',
     user_id: LOCAL_USER_ID,
     next_note_ids: [],
     content:
-      '**ショートカット（確定・キャンセル）**\n\nモーダルや検索入力では次のキーが使える。\n- `Cmd/Ctrl + A`: 一覧表示中の付箋をすべて選択\n- `Cmd/Ctrl + Enter`: フォームモーダルの作成・保存を確定\n- `Escape`: モーダル・メニュー・選択をキャンセル、または検索・絞り込み条件をすべて解除',
+      '**ショートカット（確定・キャンセル）**\n\nモーダルや検索入力では次のキーが使えます。\n- `Cmd/Ctrl + A`: 表示中の Card をすべて選択\n- `Cmd/Ctrl + Enter`: フォームの作成・保存を確定\n- `Escape`: モーダル・メニュー・選択解除、または条件全解除',
     color: 'green',
     is_pinned: false,
     created_at: '2026-11-16T22:10:00.000Z',
     updated_at: '2026-11-25T11:10:00.000Z',
-    tags: [tagById('tag-edit', SAMPLE_TAGS)],
+    tags: [tagById('tag-edit', SAMPLE_GUIDE_TAGS_JA)],
+  },
+]
+
+const SAMPLE_GUIDE_TAGS_EN: Tag[] = [
+  { id: 'tag-concept', user_id: LOCAL_USER_ID, name: 'Concepts' },
+  { id: 'tag-filter', user_id: LOCAL_USER_ID, name: 'Filter & Search' },
+  { id: 'tag-link', user_id: LOCAL_USER_ID, name: 'Chain & Related' },
+  { id: 'tag-edit', user_id: LOCAL_USER_ID, name: 'Edit & Organize' },
+  { id: 'tag-media', user_id: LOCAL_USER_ID, name: 'Media' },
+  { id: 'tag-settings', user_id: LOCAL_USER_ID, name: 'Settings' },
+]
+
+const SAMPLE_GUIDE_NOTES_EN: Note[] = [
+  {
+    id: 'guide-welcome',
+    user_id: LOCAL_USER_ID,
+    next_note_ids: [],
+    content:
+      '**fragmenta Core Concepts**\n\nA personal card app for capturing thoughts in short Cards (**up to 200 chars**) and organizing knowledge with Tags, Colors, and Chains.',
+    color: 'blue',
+    is_pinned: true,
+    created_at: '2026-11-10T09:00:00.000Z',
+    updated_at: '2026-11-26T10:00:00.000Z',
+    tags: [tagById('tag-concept', SAMPLE_GUIDE_TAGS_EN)],
+  },
+  {
+    id: 'guide-start-workspace',
+    user_id: LOCAL_USER_ID,
+    next_note_ids: [],
+    content:
+      '**Getting Started (Your Workspace)**\n\nAdd a new Workspace from the top-left menu and write your Cards there. Feel free to delete the 3 initial sample Workspaces whenever you no longer need them.',
+    color: 'purple',
+    is_pinned: true,
+    created_at: '2026-11-10T09:15:00.000Z',
+    updated_at: '2026-11-26T09:30:00.000Z',
+    tags: [
+      tagById('tag-concept', SAMPLE_GUIDE_TAGS_EN),
+      tagById('tag-settings', SAMPLE_GUIDE_TAGS_EN),
+    ],
+  },
+  {
+    id: 'guide-workspace',
+    user_id: LOCAL_USER_ID,
+    next_note_ids: ['guide-microblog-example'],
+    content:
+      '**Workspaces & Initial Data**\n\nSwitch spaces from the top-left Workspace menu. Detailed sync & env docs live in "Settings & Sync", and a microblog example is in "Daily Log (Microblog)".',
+    color: 'purple',
+    is_pinned: true,
+    created_at: '2026-11-10T09:30:00.000Z',
+    updated_at: '2026-11-26T09:00:00.000Z',
+    tags: [tagById('tag-settings', SAMPLE_GUIDE_TAGS_EN)],
+  },
+  {
+    id: 'guide-microblog-example',
+    user_id: LOCAL_USER_ID,
+    next_note_ids: [],
+    content:
+      '**Microblog Workspace Example**\n\nEnable note date display and created-date descending sort for read-only mode in Workspace settings to use it like a blog. Check "Daily Log (Microblog)" for an example.',
+    color: 'purple',
+    is_pinned: false,
+    created_at: '2026-11-10T09:45:00.000Z',
+    updated_at: '2026-11-20T09:45:00.000Z',
+    tags: [
+      tagById('tag-concept', SAMPLE_GUIDE_TAGS_EN),
+      tagById('tag-settings', SAMPLE_GUIDE_TAGS_EN),
+    ],
+  },
+  {
+    id: 'guide-facet-include',
+    user_id: LOCAL_USER_ID,
+    next_note_ids: [],
+    content:
+      '**Filtering by Tag & Color**\n\nClick any Tag, Color, or With image in the left sidebar to filter Cards. You can combine multiple filters with the Search bar at the top.',
+    color: 'amber',
+    is_pinned: false,
+    created_at: '2026-11-11T10:00:00.000Z',
+    updated_at: '2026-11-20T10:00:00.000Z',
+    tags: [tagById('tag-filter', SAMPLE_GUIDE_TAGS_EN)],
+  },
+  {
+    id: 'guide-facet-exclude',
+    user_id: LOCAL_USER_ID,
+    next_note_ids: [],
+    content:
+      '**Exclude Filters & Untagged**\n\nRight-click or long-press a Tag, Color, With image, or Untagged and choose Exclude to hide matching items. Cards without Tags appear under Untagged.',
+    color: 'amber',
+    is_pinned: false,
+    created_at: '2026-11-11T10:30:00.000Z',
+    updated_at: '2026-11-20T10:30:00.000Z',
+    tags: [tagById('tag-filter', SAMPLE_GUIDE_TAGS_EN)],
+  },
+  {
+    id: 'guide-breadcrumb',
+    user_id: LOCAL_USER_ID,
+    next_note_ids: [],
+    content:
+      '**Clearing Filters in Breadcrumbs**\n\nActive include/exclude filters appear as chips in the breadcrumb bar. Click a chip to remove it (or Clear all), alongside the Search box.',
+    color: 'amber',
+    is_pinned: false,
+    created_at: '2026-11-11T11:00:00.000Z',
+    updated_at: '2026-11-20T11:00:00.000Z',
+    tags: [tagById('tag-filter', SAMPLE_GUIDE_TAGS_EN)],
+  },
+  {
+    id: 'guide-tag-manage',
+    user_id: LOCAL_USER_ID,
+    next_note_ids: [],
+    content:
+      '**Organizing & Pinning Tags**\n\nClick Organize next to Tags in the sidebar to open the action bar for batch Pin, unpin, or delete. Pinned Tags can be reordered with the up/down buttons.',
+    color: 'green',
+    is_pinned: false,
+    created_at: '2026-11-12T09:00:00.000Z',
+    updated_at: '2026-11-20T12:00:00.000Z',
+    tags: [
+      tagById('tag-edit', SAMPLE_GUIDE_TAGS_EN),
+      tagById('tag-filter', SAMPLE_GUIDE_TAGS_EN),
+    ],
+  },
+  {
+    id: 'guide-chain-focus',
+    user_id: LOCAL_USER_ID,
+    next_note_ids: ['guide-chain-edit', 'guide-related'],
+    content:
+      '**Chains & Focus**\n\nLong-press a Card (or click in read-only mode) to open Focus view showing upstream and downstream Chains. Click any connected Card to move Focus.',
+    color: 'blue',
+    is_pinned: false,
+    created_at: '2026-11-13T09:00:00.000Z',
+    updated_at: '2026-11-21T09:00:00.000Z',
+    tags: [
+      tagById('tag-link', SAMPLE_GUIDE_TAGS_EN),
+      tagById('tag-concept', SAMPLE_GUIDE_TAGS_EN),
+    ],
+  },
+  {
+    id: 'guide-chain-edit',
+    user_id: LOCAL_USER_ID,
+    next_note_ids: [],
+    content:
+      '**Creating Chains & 200-Char Limit**\n\nUse New linked card or add existing links from Edit or single selection to grow a Chain. Split longer thoughts across linked Cards within 200 chars each.',
+    color: 'blue',
+    is_pinned: false,
+    created_at: '2026-11-13T10:00:00.000Z',
+    updated_at: '2026-11-21T10:00:00.000Z',
+    tags: [
+      tagById('tag-link', SAMPLE_GUIDE_TAGS_EN),
+      tagById('tag-edit', SAMPLE_GUIDE_TAGS_EN),
+    ],
+  },
+  {
+    id: 'guide-related',
+    user_id: LOCAL_USER_ID,
+    next_note_ids: [],
+    content:
+      '**Exploring Related Cards**\n\nClick the Related bar at the bottom of Focus view to list other Cards sharing the same Tags, helping you discover unlinked connections.',
+    color: 'default',
+    is_pinned: false,
+    created_at: '2026-11-13T11:00:00.000Z',
+    updated_at: '2026-11-21T11:00:00.000Z',
+    tags: [
+      tagById('tag-link', SAMPLE_GUIDE_TAGS_EN),
+      tagById('tag-filter', SAMPLE_GUIDE_TAGS_EN),
+    ],
+  },
+  {
+    id: 'guide-image',
+    user_id: LOCAL_USER_ID,
+    next_note_ids: [],
+    content:
+      '**Image Attachments & Preview**\n\nAttach images in Edit via file picker, paste, or drag-and-drop. Images convert to WebP (max 1200px) and open in a lightbox when clicked.',
+    color: 'green',
+    is_pinned: false,
+    created_at: '2026-11-14T10:00:00.000Z',
+    updated_at: '2026-11-21T12:00:00.000Z',
+    tags: [
+      tagById('tag-media', SAMPLE_GUIDE_TAGS_EN),
+      tagById('tag-edit', SAMPLE_GUIDE_TAGS_EN),
+    ],
+  },
+  {
+    id: 'guide-bulk-sort',
+    user_id: LOCAL_USER_ID,
+    next_note_ids: [],
+    content:
+      '**Manual Sort & Bulk Actions**\n\nUse Sort manually at the top-right of each section to reorder Cards. Click Cards to select them and use the bottom-right actions for bulk Tag, Color, Pin, or Delete.',
+    color: 'default',
+    is_pinned: false,
+    created_at: '2026-11-15T10:00:00.000Z',
+    updated_at: '2026-11-21T13:00:00.000Z',
+    tags: [tagById('tag-edit', SAMPLE_GUIDE_TAGS_EN)],
+  },
+  {
+    id: 'guide-untagged',
+    user_id: LOCAL_USER_ID,
+    next_note_ids: [],
+    content:
+      '**Untagged Card Example**\n\nLeave quick thoughts without Tags and organize them later from Untagged in the left sidebar or with bulk Tag editing.',
+    color: 'red',
+    is_pinned: false,
+    created_at: '2026-11-16T20:00:00.000Z',
+    updated_at: '2026-11-21T14:00:00.000Z',
+    tags: [],
+  },
+  {
+    id: 'guide-deck',
+    user_id: LOCAL_USER_ID,
+    next_note_ids: ['guide-deck-compose'],
+    content:
+      '**Decks (Saved Filters)**\n\nSave sidebar filters and search queries as a Deck for one-click recall. You can also exclude, reorder, or Edit Decks from their menu.',
+    color: 'amber',
+    is_pinned: false,
+    created_at: '2026-11-16T21:00:00.000Z',
+    updated_at: '2026-11-25T10:00:00.000Z',
+    tags: [tagById('tag-filter', SAMPLE_GUIDE_TAGS_EN)],
+  },
+  {
+    id: 'guide-deck-compose',
+    user_id: LOCAL_USER_ID,
+    next_note_ids: [],
+    content:
+      '**Composing Decks**\n\nIn the Deck editor, you can include or exclude other Decks alongside Tags and Colors. Circular references are prevented automatically.',
+    color: 'amber',
+    is_pinned: false,
+    created_at: '2026-11-16T21:30:00.000Z',
+    updated_at: '2026-11-25T10:10:00.000Z',
+    tags: [tagById('tag-filter', SAMPLE_GUIDE_TAGS_EN)],
+  },
+  {
+    id: 'guide-shortcuts',
+    user_id: LOCAL_USER_ID,
+    next_note_ids: ['guide-shortcuts-modal'],
+    content:
+      '**Shortcuts (List)**\n\n- `↑↓←→`: Move / `Enter`: Focus / `z`: Select\n- `1-5`: Actions / `/`: Search / `b`: Sidebar / `?`: Help\n- `n`: New / `e`: Edit / `c`: Deck / `l`: Layout / `t`: Theme',
+    color: 'green',
+    is_pinned: false,
+    created_at: '2026-11-16T22:00:00.000Z',
+    updated_at: '2026-11-25T11:00:00.000Z',
+    tags: [tagById('tag-edit', SAMPLE_GUIDE_TAGS_EN)],
+  },
+  {
+    id: 'guide-shortcuts-modal',
+    user_id: LOCAL_USER_ID,
+    next_note_ids: [],
+    content:
+      '**Shortcuts (Confirm & Cancel)**\n\nIn modals & Search:\n- `Cmd/Ctrl + A`: Select visible Cards\n- `Cmd/Ctrl + Enter`: Submit form\n- `Escape`: Close modal/menu, clear selection, or reset filters',
+    color: 'green',
+    is_pinned: false,
+    created_at: '2026-11-16T22:10:00.000Z',
+    updated_at: '2026-11-25T11:10:00.000Z',
+    tags: [tagById('tag-edit', SAMPLE_GUIDE_TAGS_EN)],
   },
 ]
 
@@ -230,30 +524,30 @@ export const SAMPLE_NOTES: Note[] = [
 // 2. 設定詳細・連携ワークスペース (ws-settings)
 // ============================================================================
 
-export const SAMPLE_SETTINGS_TAGS: Tag[] = [
-  { id: 'settings-tag-storage', user_id: LOCAL_USER_ID, name: '保存先・分離' },
-  { id: 'settings-tag-gitlab', user_id: LOCAL_USER_ID, name: 'GitLab連携' },
+const SAMPLE_SETTINGS_TAGS_JA: Tag[] = [
+  { id: 'settings-tag-storage', user_id: LOCAL_USER_ID, name: 'Storage' },
+  { id: 'settings-tag-gitlab', user_id: LOCAL_USER_ID, name: 'GitLab' },
   { id: 'settings-tag-s3', user_id: LOCAL_USER_ID, name: 'S3互換' },
-  { id: 'settings-tag-public', user_id: LOCAL_USER_ID, name: '公開閲覧' },
-  { id: 'settings-tag-backup', user_id: LOCAL_USER_ID, name: 'データ移行' },
-  { id: 'settings-tag-theme', user_id: LOCAL_USER_ID, name: 'テーマ' },
-  { id: 'settings-tag-ws', user_id: LOCAL_USER_ID, name: 'ワークスペース' },
+  { id: 'settings-tag-public', user_id: LOCAL_USER_ID, name: '公開配信' },
+  { id: 'settings-tag-backup', user_id: LOCAL_USER_ID, name: 'バックアップ' },
+  { id: 'settings-tag-theme', user_id: LOCAL_USER_ID, name: 'Theme' },
+  { id: 'settings-tag-ws', user_id: LOCAL_USER_ID, name: 'Workspace' },
 ]
 
-export const SAMPLE_SETTINGS_NOTES: Note[] = [
+const SAMPLE_SETTINGS_NOTES_JA: Note[] = [
   {
-    id: 'settings-overview',
+    id: 'settings-local-default',
     user_id: LOCAL_USER_ID,
     next_note_ids: [],
     content:
-      '**設定・運用の詳細マニュアル**\n\n右上メニューからテーマ・エクスポート／インポート・保存先設定を管理できる。保存先・外部連携の変更は、編集時のみ右上チェックで確定する。',
+      '**標準保存先（Local）**\n\n初期状態ではブラウザ内の Local Storage と IndexedDB に保存されます。右上の設定メニューから Storage・Theme・Language・Export・Import を操作できます。',
     color: 'blue',
     is_pinned: true,
     created_at: '2026-11-18T09:00:00.000Z',
     updated_at: '2026-11-25T09:00:00.000Z',
     tags: [
-      tagById('settings-tag-storage', SAMPLE_SETTINGS_TAGS),
-      tagById('settings-tag-theme', SAMPLE_SETTINGS_TAGS),
+      tagById('settings-tag-storage', SAMPLE_SETTINGS_TAGS_JA),
+      tagById('settings-tag-theme', SAMPLE_SETTINGS_TAGS_JA),
     ],
   },
   {
@@ -261,14 +555,14 @@ export const SAMPLE_SETTINGS_NOTES: Note[] = [
     user_id: LOCAL_USER_ID,
     next_note_ids: [],
     content:
-      '**重要：保存スペース分離仕様**\n\n「ローカル」と外部ストレージ（GitLab / S3 互換）は保存領域が別々。外部連携を解除してローカルへ戻すと、元のブラウザ内データ（未編集時はサンプル）が表示される。',
+      '**重要：保存スペース分離仕様**\n\nLocal と外部 Storage（GitLab / S3）は保存領域が別々です。外部連携を解除して Local へ戻すと、元のブラウザ内データ（未編集時はサンプル）が表示されます。',
     color: 'red',
     is_pinned: true,
     created_at: '2026-11-18T09:30:00.000Z',
     updated_at: '2026-11-25T09:30:00.000Z',
     tags: [
-      tagById('settings-tag-storage', SAMPLE_SETTINGS_TAGS),
-      tagById('settings-tag-backup', SAMPLE_SETTINGS_TAGS),
+      tagById('settings-tag-storage', SAMPLE_SETTINGS_TAGS_JA),
+      tagById('settings-tag-backup', SAMPLE_SETTINGS_TAGS_JA),
     ],
   },
   {
@@ -276,50 +570,50 @@ export const SAMPLE_SETTINGS_NOTES: Note[] = [
     user_id: LOCAL_USER_ID,
     next_note_ids: ['settings-gitlab-2'],
     content:
-      '**GitLab連携 1/4：リポジトリ準備（推奨）**\n\nGitLab にプロジェクトを用意する（公開閲覧するなら Public、自分専用なら Private）。対象ブランチ（例: main）がある状態にしておく。',
+      '**GitLab 連携 1/4：リポジトリ準備**\n\nGitLab にプロジェクトを用意します（公開閲覧するなら Public、自分専用なら Private）。対象ブランチ（例: `main`）を作成しておきます。',
     color: 'amber',
     is_pinned: false,
     created_at: '2026-11-18T10:00:00.000Z',
     updated_at: '2026-11-25T10:00:00.000Z',
-    tags: [tagById('settings-tag-gitlab', SAMPLE_SETTINGS_TAGS)],
+    tags: [tagById('settings-tag-gitlab', SAMPLE_SETTINGS_TAGS_JA)],
   },
   {
     id: 'settings-gitlab-2',
     user_id: LOCAL_USER_ID,
     next_note_ids: ['settings-gitlab-3'],
     content:
-      '**GitLab連携 2/4：OAuth App 登録**\n\nPreferences > Applications でアプリ追加。Redirect URI に本アプリ URL（末尾 / 含む）を入れ、Confidential は必ずオフ、Scopes は api を許可。',
+      '**GitLab 連携 2/4：OAuth App 登録**\n\nGitLab の Preferences > Applications で新規登録します。Redirect URI に本アプリ URL（末尾 `/` 含む）を入れ、Confidential はオフ、Scopes は `api` を選択します。',
     color: 'amber',
     is_pinned: false,
     created_at: '2026-11-18T10:30:00.000Z',
     updated_at: '2026-11-25T10:10:00.000Z',
-    tags: [tagById('settings-tag-gitlab', SAMPLE_SETTINGS_TAGS)],
+    tags: [tagById('settings-tag-gitlab', SAMPLE_SETTINGS_TAGS_JA)],
   },
   {
     id: 'settings-gitlab-3',
     user_id: LOCAL_USER_ID,
     next_note_ids: ['settings-gitlab-4'],
     content:
-      '**GitLab連携 3/4：fragmenta 側設定**\n\n右上メニューの歯車アイコンから「保存先・外部連携」を開き、保存先で「GitLab」を選択。URL・Project ID・ブランチ・Client ID を入力して保存後、「GitLab でログイン」を実行。',
+      '**GitLab 連携 3/4：Storage 項目の入力**\n\n右上メニューから Storage を開き、Provider で GitLab を選択。Base URL・Project ID・Branch・OAuth Client ID を入力し Save 後、Sign in with GitLab を実行します。',
     color: 'amber',
     is_pinned: false,
     created_at: '2026-11-18T11:00:00.000Z',
     updated_at: '2026-11-25T10:20:00.000Z',
-    tags: [tagById('settings-tag-gitlab', SAMPLE_SETTINGS_TAGS)],
+    tags: [tagById('settings-tag-gitlab', SAMPLE_SETTINGS_TAGS_JA)],
   },
   {
     id: 'settings-gitlab-4',
     user_id: LOCAL_USER_ID,
     next_note_ids: [],
     content:
-      '**GitLab連携 4/4：同期と公開閲覧**\n\n変更はローカルに蓄積し、更新ボタン（同期）で 1 コミット同期。未ログインで Public リポジトリを開くと閲覧専用になる（Private 時はログイン案内を表示）。',
+      '**GitLab 連携 4/4：同期と公開閲覧**\n\n編集内容はブラウザに蓄積され、Sync ボタンで 1 コミット同期します。未ログインで Public リポジトリを開くと閲覧専用になり、Private 時はログイン案内が出ます。',
     color: 'amber',
     is_pinned: false,
     created_at: '2026-11-18T11:30:00.000Z',
     updated_at: '2026-11-25T10:30:00.000Z',
     tags: [
-      tagById('settings-tag-gitlab', SAMPLE_SETTINGS_TAGS),
-      tagById('settings-tag-public', SAMPLE_SETTINGS_TAGS),
+      tagById('settings-tag-gitlab', SAMPLE_SETTINGS_TAGS_JA),
+      tagById('settings-tag-public', SAMPLE_SETTINGS_TAGS_JA),
     ],
   },
   {
@@ -327,38 +621,38 @@ export const SAMPLE_SETTINGS_NOTES: Note[] = [
     user_id: LOCAL_USER_ID,
     next_note_ids: ['settings-s3-2'],
     content:
-      '**S3互換 1/3：基本設定**\n\n保存先で「S3 互換」を選び、Endpoint URL・Region・Bucket 名・任意プレフィックスを入力。R2 / MinIO 等では Path-Style URL をオンにする。',
+      '**S3 互換 1/3：基本項目の入力**\n\nStorage で S3 互換を選択し、Endpoint URL・Region・Bucket・任意 Prefix を入力します。R2 / MinIO 等では Path-Style URL をオンにします。Save 時に注意点確認が出ます。',
     color: 'green',
     is_pinned: false,
     created_at: '2026-11-19T09:00:00.000Z',
     updated_at: '2026-11-25T11:00:00.000Z',
-    tags: [tagById('settings-tag-s3', SAMPLE_SETTINGS_TAGS)],
+    tags: [tagById('settings-tag-s3', SAMPLE_SETTINGS_TAGS_JA)],
   },
   {
     id: 'settings-s3-2',
     user_id: LOCAL_USER_ID,
     next_note_ids: ['settings-s3-3'],
     content:
-      '**S3互換 2/3：CORS とキー設定**\n\nバケット側で CORS（GET/PUT/DELETE/HEAD、x-amz-* 等、Expose-Headers: ETag）を許可。編集時は対象バケット限定の最小権限キーを入力する。',
+      '**S3 互換 2/3：CORS とキー入力**\n\nバケット側で CORS（GET/PUT/DELETE/HEAD、x-amz-* 等、Expose-Headers: ETag）を許可します。編集時は最小権限の Access Key ID / Secret Access Key を入力します。',
     color: 'green',
     is_pinned: false,
     created_at: '2026-11-19T09:30:00.000Z',
     updated_at: '2026-11-25T11:10:00.000Z',
-    tags: [tagById('settings-tag-s3', SAMPLE_SETTINGS_TAGS)],
+    tags: [tagById('settings-tag-s3', SAMPLE_SETTINGS_TAGS_JA)],
   },
   {
     id: 'settings-s3-3',
     user_id: LOCAL_USER_ID,
     next_note_ids: [],
     content:
-      '**S3互換 3/3：公開閲覧用 URL（任意）**\n\nR2.dev や CDN 経由で匿名閲覧させる場合は「公開閲覧用 URL」を設定。キー未入力時はバケット名なしの公開 URL を読み、キー入力時は編集が優先される。',
+      '**S3 互換 3/3：Public Read URL**\n\nR2.dev や CDN 経由で匿名閲覧させる場合は Public Read URL を設定します。キー未入力時はこの公開 URL を読み込み、キー入力時は編集用認証が優先されます。',
     color: 'green',
     is_pinned: false,
     created_at: '2026-11-19T10:00:00.000Z',
     updated_at: '2026-11-25T11:20:00.000Z',
     tags: [
-      tagById('settings-tag-s3', SAMPLE_SETTINGS_TAGS),
-      tagById('settings-tag-public', SAMPLE_SETTINGS_TAGS),
+      tagById('settings-tag-s3', SAMPLE_SETTINGS_TAGS_JA),
+      tagById('settings-tag-public', SAMPLE_SETTINGS_TAGS_JA),
     ],
   },
   {
@@ -366,14 +660,14 @@ export const SAMPLE_SETTINGS_NOTES: Note[] = [
     user_id: LOCAL_USER_ID,
     next_note_ids: ['settings-export'],
     content:
-      '**連携開始時のローカルデータ移行**\n\nローカルから外部連携へ切り替えると、空のストアへはローカルデータをそのまま保存するか確認が出る。既存データがある場合は読み込み推奨（上書き選択も可）。',
+      '**連携開始時のデータ移行**\n\nLocal から外部 Storage へ切り替えると、空のストアへは Local データをそのまま保存するか確認が出ます。既存データがある場合はリモート読み込み推奨（上書きも可）です。',
     color: 'blue',
     is_pinned: false,
     created_at: '2026-11-20T09:00:00.000Z',
     updated_at: '2026-11-25T12:00:00.000Z',
     tags: [
-      tagById('settings-tag-backup', SAMPLE_SETTINGS_TAGS),
-      tagById('settings-tag-storage', SAMPLE_SETTINGS_TAGS),
+      tagById('settings-tag-backup', SAMPLE_SETTINGS_TAGS_JA),
+      tagById('settings-tag-storage', SAMPLE_SETTINGS_TAGS_JA),
     ],
   },
   {
@@ -381,215 +675,312 @@ export const SAMPLE_SETTINGS_NOTES: Note[] = [
     user_id: LOCAL_USER_ID,
     next_note_ids: ['settings-import'],
     content:
-      '**エクスポート（手元への切り離し）**\n\n右上メニューのエクスポートから「ZIP（完全バックアップ）」または「JSON（ワークスペース）」を書き出せる。外部データを手元へ切り離す際もまずこれを使う。',
+      '**Export（手元への切り離し）**\n\n右上メニューの Export から Backup ZIP（画像含む全データ）または Workspace JSON を書き出せます。外部データを手元へ切り離す際もまず Export を使います。',
     color: 'blue',
     is_pinned: false,
     created_at: '2026-11-20T09:30:00.000Z',
     updated_at: '2026-11-25T12:10:00.000Z',
-    tags: [tagById('settings-tag-backup', SAMPLE_SETTINGS_TAGS)],
+    tags: [tagById('settings-tag-backup', SAMPLE_SETTINGS_TAGS_JA)],
   },
   {
     id: 'settings-import',
     user_id: LOCAL_USER_ID,
     next_note_ids: [],
     content:
-      '**インポート時の反映先選択**\n\nJSON / ZIP インポート時、外部連携中かつ認証済みなら「連携解除してローカルへ復元」か「連携中の外部データストアへ直接反映」のどちらかを指定できる。',
+      '**Import 時の反映先選択**\n\nImport 実行時、外部連携中かつ認証済みなら「連携解除して Local へ復元」か「連携中の外部 Storage へ直接反映」のどちらかをダイアログで選べます。',
     color: 'blue',
     is_pinned: false,
     created_at: '2026-11-20T10:00:00.000Z',
     updated_at: '2026-11-25T12:20:00.000Z',
-    tags: [tagById('settings-tag-backup', SAMPLE_SETTINGS_TAGS)],
+    tags: [tagById('settings-tag-backup', SAMPLE_SETTINGS_TAGS_JA)],
   },
   {
     id: 'settings-theme',
     user_id: LOCAL_USER_ID,
     next_note_ids: [],
     content:
-      '**カラーテーマ設定**\n\n画面右上のメニューから システム（OS 連動） / ライト（One Light） / ダーク（One Dark Pro）を切り替え可能（`t` キーでも切替可）。',
+      '**Theme と Language 設定**\n\n右上メニューから Theme（System / Light / Dark、`t` キーでも切替）と Language（EN / JA）を切り替えられます。',
     color: 'purple',
     is_pinned: false,
     created_at: '2026-11-21T09:00:00.000Z',
     updated_at: '2026-11-25T13:00:00.000Z',
-    tags: [tagById('settings-tag-theme', SAMPLE_SETTINGS_TAGS)],
+    tags: [tagById('settings-tag-theme', SAMPLE_SETTINGS_TAGS_JA)],
   },
   {
     id: 'settings-env-vars',
     user_id: LOCAL_USER_ID,
     next_note_ids: ['settings-env-vars-microblog'],
     content:
-      '**公開配信用の環境変数設定**\n\n`VITE_STORAGE_MODE=remote`、`VITE_STORAGE_PROVIDER`（`gitlab` / `s3`）および `VITE_GITLAB_*` / `VITE_S3_*` を指定すると初期接続先を固定できる。',
+      '**公開配信用の環境変数設定**\n\n`VITE_STORAGE_MODE=remote`、`VITE_STORAGE_PROVIDER`（`gitlab` / `s3`）、`VITE_GITLAB_*` / `VITE_S3_*`、`VITE_DEFAULT_LOCALE` 等でビルド時既定を固定できます。',
     color: 'default',
     is_pinned: false,
     created_at: '2026-11-21T11:00:00.000Z',
     updated_at: '2026-11-25T13:30:00.000Z',
-    tags: [tagById('settings-tag-public', SAMPLE_SETTINGS_TAGS)],
+    tags: [tagById('settings-tag-public', SAMPLE_SETTINGS_TAGS_JA)],
   },
   {
     id: 'settings-env-vars-microblog',
     user_id: LOCAL_USER_ID,
     next_note_ids: [],
     content:
-      '**マイクロブログ風公開の環境変数と上書き**\n\n`VITE_SHOW_NOTE_DATE=true`、`VITE_NOTE_DATE_FORMAT`、`VITE_READONLY_SORT_BY=created_at_desc` で全体既定を指定でき、ワークスペース編集画面から個別上書きも可能。',
+      '**マイクロブログ風公開の環境変数と上書き**\n\n`VITE_SHOW_NOTE_DATE=true`、`VITE_NOTE_DATE_FORMAT`、`VITE_READONLY_SORT_BY=created_at_desc` で全体既定を指定でき、Workspace 編集から個別上書きも可能です。',
     color: 'default',
     is_pinned: false,
     created_at: '2026-11-21T11:30:00.000Z',
     updated_at: '2026-11-25T13:35:00.000Z',
-    tags: [tagById('settings-tag-public', SAMPLE_SETTINGS_TAGS)],
+    tags: [tagById('settings-tag-public', SAMPLE_SETTINGS_TAGS_JA)],
   },
   {
     id: 'settings-workspaces',
     user_id: LOCAL_USER_ID,
     next_note_ids: [],
     content:
-      '**マルチワークスペース管理**\n\n左上のワークスペース名から管理モーダルを開き、追加・名称変更・アイコン設定・日時表示や閲覧専用時ソート順の設定・削除が行える。ローカル・外部連携の双方に対応。',
+      '**マルチ Workspace 管理**\n\n左上の Workspace 名から管理モーダルを開き、追加・名称変更・アイコン設定・日時表示や閲覧専用時ソート順の設定・削除を行えます。Local・外部連携の双方に対応しています。',
     color: 'default',
     is_pinned: false,
     created_at: '2026-11-21T12:00:00.000Z',
     updated_at: '2026-11-25T13:40:00.000Z',
-    tags: [tagById('settings-tag-ws', SAMPLE_SETTINGS_TAGS)],
+    tags: [tagById('settings-tag-ws', SAMPLE_SETTINGS_TAGS_JA)],
   },
 ]
 
-// ============================================================================
-// 3. 具体的なナレッジサンプルワークスペース (ws-dev)
-// ============================================================================
-
-export const SAMPLE_DEV_TAGS: Tag[] = [
-  { id: 'dev-tag-api', user_id: LOCAL_USER_ID, name: 'API設計' },
-  { id: 'dev-tag-db', user_id: LOCAL_USER_ID, name: 'DB' },
-  { id: 'dev-tag-cli', user_id: LOCAL_USER_ID, name: 'CLI' },
-  { id: 'dev-tag-ops', user_id: LOCAL_USER_ID, name: '運用' },
-  { id: 'dev-tag-todo', user_id: LOCAL_USER_ID, name: 'TODO' },
+const SAMPLE_SETTINGS_TAGS_EN: Tag[] = [
+  { id: 'settings-tag-storage', user_id: LOCAL_USER_ID, name: 'Storage' },
+  { id: 'settings-tag-gitlab', user_id: LOCAL_USER_ID, name: 'GitLab' },
+  { id: 'settings-tag-s3', user_id: LOCAL_USER_ID, name: 'S3-compatible' },
+  { id: 'settings-tag-public', user_id: LOCAL_USER_ID, name: 'Public' },
+  { id: 'settings-tag-backup', user_id: LOCAL_USER_ID, name: 'Backup' },
+  { id: 'settings-tag-theme', user_id: LOCAL_USER_ID, name: 'Theme' },
+  { id: 'settings-tag-ws', user_id: LOCAL_USER_ID, name: 'Workspace' },
 ]
 
-export const SAMPLE_DEV_NOTES: Note[] = [
+const SAMPLE_SETTINGS_NOTES_EN: Note[] = [
   {
-    id: 'dev-note-1',
+    id: 'settings-local-default',
     user_id: LOCAL_USER_ID,
-    next_note_ids: ['dev-note-2', 'dev-note-3'],
+    next_note_ids: [],
     content:
-      '**レート制限の方針**\n\n公開エンドポイントはトークンバケット方式で `100 req/min` に制限する。超過時は `429` と `Retry-After` ヘッダを返す。',
+      '**Default Storage (Local)**\n\nBy default, data is stored in browser Local Storage and IndexedDB. Open the top-right settings menu for Storage, Theme, Language, Export, and Import.',
     color: 'blue',
     is_pinned: true,
     created_at: '2026-11-18T09:00:00.000Z',
-    updated_at: '2026-11-22T10:00:00.000Z',
-    tags: [tagById('dev-tag-api', SAMPLE_DEV_TAGS)],
-  },
-  {
-    id: 'dev-note-2',
-    user_id: LOCAL_USER_ID,
-    next_note_ids: [],
-    content:
-      '**エラーレスポンス統一**\n\n全エンドポイントで `{ code, message, requestId }` 形式に揃える。内部スタックトレースは本番環境で返却しない。',
-    color: 'default',
-    is_pinned: false,
-    created_at: '2026-11-18T11:30:00.000Z',
-    updated_at: '2026-11-21T14:00:00.000Z',
+    updated_at: '2026-11-25T09:00:00.000Z',
     tags: [
-      tagById('dev-tag-api', SAMPLE_DEV_TAGS),
-      tagById('dev-tag-ops', SAMPLE_DEV_TAGS),
+      tagById('settings-tag-storage', SAMPLE_SETTINGS_TAGS_EN),
+      tagById('settings-tag-theme', SAMPLE_SETTINGS_TAGS_EN),
     ],
   },
   {
-    id: 'dev-note-3',
-    user_id: LOCAL_USER_ID,
-    next_note_ids: ['dev-note-4'],
-    content:
-      '**冪等性キーの導入**\n\n注文確定 `POST /orders` には `Idempotency-Key` ヘッダを必須化し、24時間以内の再送時は同一結果を返す。',
-    color: 'green',
-    is_pinned: false,
-    created_at: '2026-11-19T08:15:00.000Z',
-    updated_at: '2026-11-22T09:20:00.000Z',
-    tags: [
-      tagById('dev-tag-api', SAMPLE_DEV_TAGS),
-      tagById('dev-tag-todo', SAMPLE_DEV_TAGS),
-    ],
-  },
-  {
-    id: 'dev-note-4',
+    id: 'settings-storage-isolation',
     user_id: LOCAL_USER_ID,
     next_note_ids: [],
     content:
-      '**冪等性テーブルのクリーンアップ**\n\n有効期限切れのキーを毎日 03:00 のバッチで削除する。レコード増加に備えてパーティション分割も検討。',
+      '**Important: Isolated Storage Spaces**\n\nLocal and remote Storage (GitLab / S3) are completely separate. Switching back to Local restores your previous browser data (or initial samples if unedited).',
+    color: 'red',
+    is_pinned: true,
+    created_at: '2026-11-18T09:30:00.000Z',
+    updated_at: '2026-11-25T09:30:00.000Z',
+    tags: [
+      tagById('settings-tag-storage', SAMPLE_SETTINGS_TAGS_EN),
+      tagById('settings-tag-backup', SAMPLE_SETTINGS_TAGS_EN),
+    ],
+  },
+  {
+    id: 'settings-gitlab-1',
+    user_id: LOCAL_USER_ID,
+    next_note_ids: ['settings-gitlab-2'],
+    content:
+      '**GitLab Sync 1/4: Prepare Repository**\n\nCreate a GitLab project (Public for anonymous viewing, Private for personal use) and ensure your target branch (e.g., `main`) exists.',
     color: 'amber',
     is_pinned: false,
-    created_at: '2026-11-19T10:00:00.000Z',
-    updated_at: '2026-11-22T09:30:00.000Z',
+    created_at: '2026-11-18T10:00:00.000Z',
+    updated_at: '2026-11-25T10:00:00.000Z',
+    tags: [tagById('settings-tag-gitlab', SAMPLE_SETTINGS_TAGS_EN)],
+  },
+  {
+    id: 'settings-gitlab-2',
+    user_id: LOCAL_USER_ID,
+    next_note_ids: ['settings-gitlab-3'],
+    content:
+      '**GitLab Sync 2/4: Register OAuth App**\n\nIn GitLab Preferences > Applications, add an app. Set Redirect URI to this app URL (with trailing `/`), uncheck Confidential, and select the `api` scope.',
+    color: 'amber',
+    is_pinned: false,
+    created_at: '2026-11-18T10:30:00.000Z',
+    updated_at: '2026-11-25T10:10:00.000Z',
+    tags: [tagById('settings-tag-gitlab', SAMPLE_SETTINGS_TAGS_EN)],
+  },
+  {
+    id: 'settings-gitlab-3',
+    user_id: LOCAL_USER_ID,
+    next_note_ids: ['settings-gitlab-4'],
+    content:
+      '**GitLab Sync 3/4: Configure Storage**\n\nOpen Storage from the top-right menu and pick GitLab. Enter Base URL, Project ID, Branch, and OAuth Client ID, click Save, then run Sign in with GitLab.',
+    color: 'amber',
+    is_pinned: false,
+    created_at: '2026-11-18T11:00:00.000Z',
+    updated_at: '2026-11-25T10:20:00.000Z',
+    tags: [tagById('settings-tag-gitlab', SAMPLE_SETTINGS_TAGS_EN)],
+  },
+  {
+    id: 'settings-gitlab-4',
+    user_id: LOCAL_USER_ID,
+    next_note_ids: [],
+    content:
+      '**GitLab Sync 4/4: Sync & Read-Only**\n\nEdits queue locally until you click Sync to commit them together. Opening a Public repo unauthenticated enters read-only mode; Private repos prompt login.',
+    color: 'amber',
+    is_pinned: false,
+    created_at: '2026-11-18T11:30:00.000Z',
+    updated_at: '2026-11-25T10:30:00.000Z',
     tags: [
-      tagById('dev-tag-db', SAMPLE_DEV_TAGS),
-      tagById('dev-tag-todo', SAMPLE_DEV_TAGS),
+      tagById('settings-tag-gitlab', SAMPLE_SETTINGS_TAGS_EN),
+      tagById('settings-tag-public', SAMPLE_SETTINGS_TAGS_EN),
     ],
   },
   {
-    id: 'dev-note-5',
+    id: 'settings-s3-1',
     user_id: LOCAL_USER_ID,
-    next_note_ids: [],
+    next_note_ids: ['settings-s3-2'],
     content:
-      '**複合インデックスの順序**\n\n検索条件は `tenant_id` の後に `created_at DESC` を並べる。カーソルページネーションで `OFFSET` を排除する。',
-    color: 'purple',
-    is_pinned: false,
-    created_at: '2026-11-20T07:45:00.000Z',
-    updated_at: '2026-11-20T16:10:00.000Z',
-    tags: [tagById('dev-tag-db', SAMPLE_DEV_TAGS)],
-  },
-  {
-    id: 'dev-note-6',
-    user_id: LOCAL_USER_ID,
-    next_note_ids: ['dev-note-7'],
-    content:
-      '**設定ファイルの探索順**\n\nCLI はカレントディレクトリの `.toolrc.toml` を最優先し、未配置時は `~/.config/tool/config.toml` を読み込む。',
-    color: 'default',
-    is_pinned: false,
-    created_at: '2026-11-21T06:30:00.000Z',
-    updated_at: '2026-11-21T12:00:00.000Z',
-    tags: [tagById('dev-tag-cli', SAMPLE_DEV_TAGS)],
-  },
-  {
-    id: 'dev-note-7',
-    user_id: LOCAL_USER_ID,
-    next_note_ids: [],
-    content:
-      '**終了コードの規約**\n\n正常 `0`、引数不正 `2`、通信エラー `10` に固定し、CI パイプライン側でリトライ可否を自動判定できるようにする。',
+      '**S3-Compatible 1/3: Basic Fields**\n\nSelect S3-compatible in Storage and enter Endpoint URL, Region, Bucket, and optional Prefix. Enable Path-Style URL for R2/MinIO. Saving prompts a notice dialog.',
     color: 'green',
     is_pinned: false,
-    created_at: '2026-11-21T13:00:00.000Z',
-    updated_at: '2026-11-22T08:40:00.000Z',
-    tags: [
-      tagById('dev-tag-cli', SAMPLE_DEV_TAGS),
-      tagById('dev-tag-ops', SAMPLE_DEV_TAGS),
-    ],
+    created_at: '2026-11-19T09:00:00.000Z',
+    updated_at: '2026-11-25T11:00:00.000Z',
+    tags: [tagById('settings-tag-s3', SAMPLE_SETTINGS_TAGS_EN)],
   },
   {
-    id: 'dev-note-8',
+    id: 'settings-s3-2',
+    user_id: LOCAL_USER_ID,
+    next_note_ids: ['settings-s3-3'],
+    content:
+      '**S3-Compatible 2/3: CORS & Keys**\n\nAllow CORS on the bucket (GET/PUT/DELETE/HEAD, x-amz-* headers, Expose-Headers: ETag). Enter least-privilege Access Key ID and Secret Access Key for editing.',
+    color: 'green',
+    is_pinned: false,
+    created_at: '2026-11-19T09:30:00.000Z',
+    updated_at: '2026-11-25T11:10:00.000Z',
+    tags: [tagById('settings-tag-s3', SAMPLE_SETTINGS_TAGS_EN)],
+  },
+  {
+    id: 'settings-s3-3',
     user_id: LOCAL_USER_ID,
     next_note_ids: [],
     content:
-      '**来週のスプリント確認事項**\n\nステージング環境の証明書更新手順をドキュメント化して、オンコール担当へ共有しておく。',
-    color: 'red',
+      '**S3-Compatible 3/3: Public Read URL**\n\nSet Public Read URL for anonymous read-only access via R2.dev or CDN. Without keys, the app reads from this URL; with keys, editing takes priority.',
+    color: 'green',
     is_pinned: false,
-    created_at: '2026-11-22T08:00:00.000Z',
-    updated_at: '2026-11-22T11:15:00.000Z',
-    tags: [],
+    created_at: '2026-11-19T10:00:00.000Z',
+    updated_at: '2026-11-25T11:20:00.000Z',
+    tags: [
+      tagById('settings-tag-s3', SAMPLE_SETTINGS_TAGS_EN),
+      tagById('settings-tag-public', SAMPLE_SETTINGS_TAGS_EN),
+    ],
+  },
+  {
+    id: 'settings-migration',
+    user_id: LOCAL_USER_ID,
+    next_note_ids: ['settings-export'],
+    content:
+      '**Initial Sync & Migration**\n\nSwitching from Local to an empty remote store lets you upload local data. If remote data exists, loading it is recommended (overwrite is optional).',
+    color: 'blue',
+    is_pinned: false,
+    created_at: '2026-11-20T09:00:00.000Z',
+    updated_at: '2026-11-25T12:00:00.000Z',
+    tags: [
+      tagById('settings-tag-backup', SAMPLE_SETTINGS_TAGS_EN),
+      tagById('settings-tag-storage', SAMPLE_SETTINGS_TAGS_EN),
+    ],
+  },
+  {
+    id: 'settings-export',
+    user_id: LOCAL_USER_ID,
+    next_note_ids: ['settings-import'],
+    content:
+      '**Export (Detaching Data)**\n\nUse Export in the top-right menu to download a Backup ZIP (all workspaces and images) or Workspace JSON. Export first whenever detaching data from remote storage.',
+    color: 'blue',
+    is_pinned: false,
+    created_at: '2026-11-20T09:30:00.000Z',
+    updated_at: '2026-11-25T12:10:00.000Z',
+    tags: [tagById('settings-tag-backup', SAMPLE_SETTINGS_TAGS_EN)],
+  },
+  {
+    id: 'settings-import',
+    user_id: LOCAL_USER_ID,
+    next_note_ids: [],
+    content:
+      '**Import Destination Choice**\n\nWhen importing JSON or ZIP while connected to remote storage, choose whether to disconnect and restore to Local or apply directly to the remote store.',
+    color: 'blue',
+    is_pinned: false,
+    created_at: '2026-11-20T10:00:00.000Z',
+    updated_at: '2026-11-25T12:20:00.000Z',
+    tags: [tagById('settings-tag-backup', SAMPLE_SETTINGS_TAGS_EN)],
+  },
+  {
+    id: 'settings-theme',
+    user_id: LOCAL_USER_ID,
+    next_note_ids: [],
+    content:
+      '**Theme & Language**\n\nSwitch Theme (System / Light / Dark, or press `t`) and Language (EN / JA) from the top-right settings menu.',
+    color: 'purple',
+    is_pinned: false,
+    created_at: '2026-11-21T09:00:00.000Z',
+    updated_at: '2026-11-25T13:00:00.000Z',
+    tags: [tagById('settings-tag-theme', SAMPLE_SETTINGS_TAGS_EN)],
+  },
+  {
+    id: 'settings-env-vars',
+    user_id: LOCAL_USER_ID,
+    next_note_ids: ['settings-env-vars-microblog'],
+    content:
+      '**Build-Time Env Vars**\n\nConfigure `VITE_STORAGE_MODE=remote`, `VITE_STORAGE_PROVIDER` (`gitlab` / `s3`), `VITE_GITLAB_*`, `VITE_S3_*`, and `VITE_DEFAULT_LOCALE` to set static deployment defaults.',
+    color: 'default',
+    is_pinned: false,
+    created_at: '2026-11-21T11:00:00.000Z',
+    updated_at: '2026-11-25T13:30:00.000Z',
+    tags: [tagById('settings-tag-public', SAMPLE_SETTINGS_TAGS_EN)],
+  },
+  {
+    id: 'settings-env-vars-microblog',
+    user_id: LOCAL_USER_ID,
+    next_note_ids: [],
+    content:
+      '**Microblog Env Vars & Overrides**\n\nSet `VITE_SHOW_NOTE_DATE=true`, `VITE_NOTE_DATE_FORMAT`, and `VITE_READONLY_SORT_BY=created_at_desc` globally, or override them per Workspace.',
+    color: 'default',
+    is_pinned: false,
+    created_at: '2026-11-21T11:30:00.000Z',
+    updated_at: '2026-11-25T13:35:00.000Z',
+    tags: [tagById('settings-tag-public', SAMPLE_SETTINGS_TAGS_EN)],
+  },
+  {
+    id: 'settings-workspaces',
+    user_id: LOCAL_USER_ID,
+    next_note_ids: [],
+    content:
+      '**Multi-Workspace Management**\n\nOpen Workspace from the top-left switcher to add, rename, set icons, configure date display or read-only sort, and delete Workspaces in Local or remote mode.',
+    color: 'default',
+    is_pinned: false,
+    created_at: '2026-11-21T12:00:00.000Z',
+    updated_at: '2026-11-25T13:40:00.000Z',
+    tags: [tagById('settings-tag-ws', SAMPLE_SETTINGS_TAGS_EN)],
   },
 ]
 
 // ============================================================================
-// 4. マイクロブログ風ワークスペース (ws-log)
+// 3. マイクロブログ風ワークスペース (ws-log)
 // ============================================================================
 
-export const SAMPLE_LOG_TAGS: Tag[] = [
+const SAMPLE_LOG_TAGS_JA: Tag[] = [
   { id: 'log-tag-daily', user_id: LOCAL_USER_ID, name: '日常' },
   { id: 'log-tag-reading', user_id: LOCAL_USER_ID, name: '読書' },
   { id: 'log-tag-walk', user_id: LOCAL_USER_ID, name: '散歩' },
 ]
 
-export const SAMPLE_LOG_NOTES: Note[] = [
+const SAMPLE_LOG_NOTES_JA: Note[] = [
   {
     id: 'log-note-1',
     user_id: LOCAL_USER_ID,
     next_note_ids: [],
     content:
-      '**このワークスペースについて**\n\nワークスペース設定で作成日時表示を有効にし、閲覧専用時の標準ソートを作成日時（新しい順）に指定したマイクロブログ風のサンプル。',
+      '**この Workspace について**\n\nWorkspace 設定で作成日時表示を有効にし、閲覧専用時の標準ソートを作成日時（新しい順）に指定したマイクロブログ風のサンプル。',
     color: 'blue',
     is_pinned: true,
     created_at: '2026-11-18T09:00:00.000Z',
@@ -607,8 +998,8 @@ export const SAMPLE_LOG_NOTES: Note[] = [
     created_at: '2026-11-19T08:15:00.000Z',
     updated_at: '2026-11-19T08:15:00.000Z',
     tags: [
-      tagById('log-tag-daily', SAMPLE_LOG_TAGS),
-      tagById('log-tag-walk', SAMPLE_LOG_TAGS),
+      tagById('log-tag-daily', SAMPLE_LOG_TAGS_JA),
+      tagById('log-tag-walk', SAMPLE_LOG_TAGS_JA),
     ],
   },
   {
@@ -621,7 +1012,7 @@ export const SAMPLE_LOG_NOTES: Note[] = [
     is_pinned: false,
     created_at: '2026-11-20T18:30:00.000Z',
     updated_at: '2026-11-20T18:30:00.000Z',
-    tags: [tagById('log-tag-reading', SAMPLE_LOG_TAGS)],
+    tags: [tagById('log-tag-reading', SAMPLE_LOG_TAGS_JA)],
   },
   {
     id: 'log-note-4',
@@ -633,7 +1024,7 @@ export const SAMPLE_LOG_NOTES: Note[] = [
     is_pinned: false,
     created_at: '2026-11-20T18:45:00.000Z',
     updated_at: '2026-11-20T18:45:00.000Z',
-    tags: [tagById('log-tag-reading', SAMPLE_LOG_TAGS)],
+    tags: [tagById('log-tag-reading', SAMPLE_LOG_TAGS_JA)],
   },
   {
     id: 'log-note-5',
@@ -645,6 +1036,130 @@ export const SAMPLE_LOG_NOTES: Note[] = [
     is_pinned: false,
     created_at: '2026-11-22T21:10:00.000Z',
     updated_at: '2026-11-22T21:10:00.000Z',
-    tags: [tagById('log-tag-daily', SAMPLE_LOG_TAGS)],
+    tags: [tagById('log-tag-daily', SAMPLE_LOG_TAGS_JA)],
   },
 ]
+
+const SAMPLE_LOG_TAGS_EN: Tag[] = [
+  { id: 'log-tag-daily', user_id: LOCAL_USER_ID, name: 'Daily' },
+  { id: 'log-tag-reading', user_id: LOCAL_USER_ID, name: 'Reading' },
+  { id: 'log-tag-walk', user_id: LOCAL_USER_ID, name: 'Walk' },
+]
+
+const SAMPLE_LOG_NOTES_EN: Note[] = [
+  {
+    id: 'log-note-1',
+    user_id: LOCAL_USER_ID,
+    next_note_ids: [],
+    content:
+      '**About This Workspace**\n\nA microblog-style example with Card date display enabled and read-only default sort set to created date (newest) in Workspace settings.',
+    color: 'blue',
+    is_pinned: true,
+    created_at: '2026-11-18T09:00:00.000Z',
+    updated_at: '2026-11-18T09:00:00.000Z',
+    tags: [],
+  },
+  {
+    id: 'log-note-2',
+    user_id: LOCAL_USER_ID,
+    next_note_ids: [],
+    content:
+      'Took a morning walk around the neighborhood park. Crisp air made it easy to keep a good pace, and I picked up a baguette from the bakery on the way home.',
+    color: 'default',
+    is_pinned: false,
+    created_at: '2026-11-19T08:15:00.000Z',
+    updated_at: '2026-11-19T08:15:00.000Z',
+    tags: [
+      tagById('log-tag-daily', SAMPLE_LOG_TAGS_EN),
+      tagById('log-tag-walk', SAMPLE_LOG_TAGS_EN),
+    ],
+  },
+  {
+    id: 'log-note-3',
+    user_id: LOCAL_USER_ID,
+    next_note_ids: ['log-note-4'],
+    content:
+      'Finally started reading the technical book on my shelf. The early design pattern chapters are concise and clear—jotting down the key takeaways here.',
+    color: 'green',
+    is_pinned: false,
+    created_at: '2026-11-20T18:30:00.000Z',
+    updated_at: '2026-11-20T18:30:00.000Z',
+    tags: [tagById('log-tag-reading', SAMPLE_LOG_TAGS_EN)],
+  },
+  {
+    id: 'log-note-4',
+    user_id: LOCAL_USER_ID,
+    next_note_ids: [],
+    content:
+      '(Continued) Planning to finish the testing strategy chapters this weekend. Concrete examples make the concepts much easier to retain.',
+    color: 'green',
+    is_pinned: false,
+    created_at: '2026-11-20T18:45:00.000Z',
+    updated_at: '2026-11-20T18:45:00.000Z',
+    tags: [tagById('log-tag-reading', SAMPLE_LOG_TAGS_EN)],
+  },
+  {
+    id: 'log-note-5',
+    user_id: LOCAL_USER_ID,
+    next_note_ids: [],
+    content:
+      'Brewed a dark roast coffee to unwind tonight. Going to wake up a little earlier tomorrow and tidy up my desk.',
+    color: 'amber',
+    is_pinned: false,
+    created_at: '2026-11-22T21:10:00.000Z',
+    updated_at: '2026-11-22T21:10:00.000Z',
+    tags: [tagById('log-tag-daily', SAMPLE_LOG_TAGS_EN)],
+  },
+]
+
+const SAMPLE_SEED_BY_LOCALE: Record<
+  Locale,
+  Record<string, SampleSeedBundle>
+> = {
+  ja: {
+    'ws-guide': { tags: SAMPLE_GUIDE_TAGS_JA, notes: SAMPLE_GUIDE_NOTES_JA },
+    'ws-settings': {
+      tags: SAMPLE_SETTINGS_TAGS_JA,
+      notes: SAMPLE_SETTINGS_NOTES_JA,
+    },
+    'ws-log': { tags: SAMPLE_LOG_TAGS_JA, notes: SAMPLE_LOG_NOTES_JA },
+  },
+  en: {
+    'ws-guide': { tags: SAMPLE_GUIDE_TAGS_EN, notes: SAMPLE_GUIDE_NOTES_EN },
+    'ws-settings': {
+      tags: SAMPLE_SETTINGS_TAGS_EN,
+      notes: SAMPLE_SETTINGS_NOTES_EN,
+    },
+    'ws-log': { tags: SAMPLE_LOG_TAGS_EN, notes: SAMPLE_LOG_NOTES_EN },
+  },
+}
+
+/**
+ * 指定されたワークスペース ID とロケールに対応する初期シードデータを返す。
+ */
+export function getSampleSeedData(
+  workspaceId: string,
+  locale: Locale = resolveRuntimeLocale(),
+): SampleSeedBundle {
+  const seed = SAMPLE_SEED_BY_LOCALE[locale][workspaceId]
+  if (!seed) {
+    return { tags: [], notes: [] }
+  }
+  return {
+    tags: seed.tags.map((t) => ({ ...t })),
+    notes: seed.notes.map((n) => ({
+      ...n,
+      next_note_ids: [...n.next_note_ids],
+      tags: [...n.tags],
+    })),
+  }
+}
+
+/**
+ * 指定されたロケールの全サンプルワークスペースシードデータを返す。
+ */
+export function getAllSampleSeedBundles(
+  locale: Locale = resolveRuntimeLocale(),
+): Record<string, SampleSeedBundle> {
+  return SAMPLE_SEED_BY_LOCALE[locale]
+}

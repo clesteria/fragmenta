@@ -210,7 +210,9 @@ export async function pushImportedDataToRemote({
 }: PushImportedDataToRemoteOptions): Promise<string> {
   const token = await getValidToken()
   if (!token) {
-    throw new Error('外部データストアへの反映には認証が必要です')
+    throw new Error(
+      'Authentication is required to apply data to remote storage',
+    )
   }
   const provider = createRemoteStorageProvider(byosConfig)
   const { pushWorkspaceBundlesToRemote } =

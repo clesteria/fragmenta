@@ -18,12 +18,12 @@ export function validateImageFile(file: { type: string; name?: string }): void {
   const lowerName = (file.name ?? '').trim().toLowerCase()
 
   if (mime === 'image/svg+xml' || lowerName.endsWith('.svg')) {
-    throw new Error('SVG 形式の画像はセキュリティ上の理由により添付できません')
+    throw new Error('SVG images cannot be attached for security reasons')
   }
 
   if (!ALLOWED_IMAGE_MIME_TYPES.has(mime)) {
     throw new Error(
-      '対応していない画像形式です（JPEG / PNG / WebP / GIF のみ添付できます）',
+      'Unsupported image format (only JPEG / PNG / WebP / GIF can be attached)',
     )
   }
 }
@@ -48,7 +48,7 @@ export function calculateResizedDimensions(
   maxDimension = MAX_IMAGE_DIMENSION,
 ): { width: number; height: number } {
   if (width <= 0 || height <= 0) {
-    throw new Error('画像サイズが不正です')
+    throw new Error('Invalid image dimensions')
   }
   const longest = Math.max(width, height)
   if (longest <= maxDimension) {
@@ -93,7 +93,7 @@ export async function processImageToWebp(
       const img = await new Promise<HTMLImageElement>((resolve, reject) => {
         const el = new Image()
         el.onload = () => resolve(el)
-        el.onerror = () => reject(new Error('画像のデコードに失敗しました'))
+        el.onerror = () => reject(new Error('Failed to decode image'))
         el.src = objectUrl
       })
       source = img
@@ -102,7 +102,7 @@ export async function processImageToWebp(
     }
   } catch {
     throw new Error(
-      '画像ファイルの読み込みに失敗しました（破損または非対応形式です）',
+      'Failed to read image file (corrupted or unsupported format)',
     )
   }
 
@@ -114,7 +114,7 @@ export async function processImageToWebp(
 
     const ctx = canvas.getContext('2d')
     if (!ctx) {
-      throw new Error('画像の描画コンテキストを取得できませんでした')
+      throw new Error('Failed to obtain image rendering context')
     }
     ctx.drawImage(source, 0, 0, target.width, target.height)
 
@@ -123,7 +123,7 @@ export async function processImageToWebp(
     })
 
     if (!webpBlob) {
-      throw new Error('WebP への変換に失敗しました')
+      throw new Error('Failed to convert image to WebP')
     }
 
     return webpBlob

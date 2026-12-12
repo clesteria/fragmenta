@@ -115,7 +115,7 @@ export function createByosAuthStore(options: CreateByosAuthStoreOptions) {
       } catch (e) {
         if (active) {
           setAuthError(
-            e instanceof Error ? e.message : 'OAuth 認証に失敗しました',
+            e instanceof Error ? e.message : 'OAuth authentication failed',
           )
         }
       }
@@ -151,7 +151,7 @@ export function createByosAuthStore(options: CreateByosAuthStoreOptions) {
       setAuthError(
         e instanceof Error
           ? e.message
-          : '外部データストアの状態確認に失敗しました',
+          : 'Failed to check remote storage status',
       )
     }
   }
@@ -185,7 +185,7 @@ export function createByosAuthStore(options: CreateByosAuthStoreOptions) {
       setAuthError(
         e instanceof Error
           ? e.message
-          : 'ローカルデータの外部保存に失敗しました',
+          : 'Failed to save local data to remote storage',
       )
       setPendingRemoteMigration(null)
     } finally {
@@ -233,9 +233,7 @@ export function createByosAuthStore(options: CreateByosAuthStoreOptions) {
     void createAuthClient(latestConfig.provider)
       .startLogin(latestConfig)
       .catch((e) => {
-        setAuthError(
-          e instanceof Error ? e.message : 'ログインの開始に失敗しました',
-        )
+        setAuthError(e instanceof Error ? e.message : 'Failed to start sign-in')
       })
   }
 

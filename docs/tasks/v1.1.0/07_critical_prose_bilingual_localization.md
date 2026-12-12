@@ -12,7 +12,9 @@
   - [PublicConfigConflictModal.tsx](../../../src/components/modal/PublicConfigConflictModal.tsx)、[RemoteMigrationModal.tsx](../../../src/components/modal/RemoteMigrationModal.tsx)、[StartupTimeoutModal.tsx](../../../src/components/modal/StartupTimeoutModal.tsx)、[StorageSettingsModal.tsx](../../../src/components/modal/StorageSettingsModal.tsx)（バックアップ確認・S3 注意点）、および [ConfirmDialog.tsx](../../../src/components/modal/ConfirmDialog.tsx) 呼び出し元の説明文（リード用 `h3` と本文 `p`）を日英両対応へ移行する。
   - 1 つのモーダル内で枠組み（ヘッダ・ボタン・`aria-label`）が英語、文章ブロック（`h3` + `p`）が日本語となる混在は設計仕様として維持する。
 - **日本語文章内の概念名表記ルール整備**
-  - 日本語テキスト内で `Card`, `Workspace`, `Tag`, `Deck`, `Chain`, `BYOS` 等の概念名を英語のまま扱う表記ルールを [AGENTS.md](../../../AGENTS.md) または [design_spec.md](../../design_spec.md) へ明記し、文言を揃える。
+  - 日本語テキスト内で `Card`, `Workspace`, `Tag`, `Deck`, `Chain`, `BYOS` 等の概念名を英語のまま扱う表記ルールを [AGENTS.md](../../../AGENTS.md) または [design_spec.md](../../design_spec.md) へ明記し、既存文章内の「付箋」「ノート」「ワークスペース」「タグ」「デッキ」「連結」等も UI に合わせて英語表記へ統一する。
+- **Task 08 との切り分け**
+  - 本タスクでは既存の [StorageSettingsModal.tsx](../../../src/components/modal/StorageSettingsModal.tsx) 内 `S3NoticeModal` の文言を 2 言語化するに留め、保存時確認ダイアログ化および UI 変更は次タスク（Task 08）で行う。
 - **テスト整備**
   - 辞書ヘルパーの単体テストおよび `e2e/` での JP/EN 切り替え表示テストを追加する。
 

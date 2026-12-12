@@ -21,21 +21,21 @@ test.describe('連結（Chain）とフォーカスビュー', () => {
 
     // 2. 親ノートを編集して子ノートを検索・連結
     await ensureNoteSelected(noteCardByText(page, parentText))
-    await page.getByRole('button', { name: 'この付箋を編集' }).click()
+    await page.getByRole('button', { name: 'Edit card' }).click()
 
     const editDialog = page.getByRole('dialog')
     await expect(editDialog).toBeVisible()
     await editDialog
-      .getByPlaceholder('既存の付箋を検索して連結...')
+      .getByPlaceholder('Search existing cards to link...')
       .fill(childText)
     await editDialog.getByRole('button', { name: childText }).click()
-    await expect(editDialog.getByLabel('連結を解除')).toHaveCount(1)
-    await editDialog.getByRole('button', { name: '変更を保存' }).click()
+    await expect(editDialog.getByLabel('Unlink chain')).toHaveCount(1)
+    await editDialog.getByRole('button', { name: 'Save changes' }).click()
     await expect(editDialog).toBeHidden()
 
     // 3. 親ノートを選択しフォーカスビューを開く
     await ensureNoteSelected(noteCardByText(page, parentText))
-    await page.getByRole('button', { name: 'フォーカスビューを開く' }).click()
+    await page.getByRole('button', { name: 'Open focus' }).click()
 
     const focusDialog = page.getByRole('dialog')
     await expect(focusDialog).toBeVisible()
@@ -58,18 +58,18 @@ test.describe('連結（Chain）とフォーカスビュー', () => {
     await expect(focusDialog).toBeHidden()
 
     await ensureNoteSelected(noteCardByText(page, parentText))
-    await page.getByRole('button', { name: 'この付箋を編集' }).click()
+    await page.getByRole('button', { name: 'Edit card' }).click()
     const unlinkDialog = page.getByRole('dialog')
     await expect(unlinkDialog).toBeVisible()
-    await unlinkDialog.getByRole('button', { name: '連結を解除' }).click()
-    await expect(unlinkDialog.getByLabel('連結を解除')).toHaveCount(0)
-    await unlinkDialog.getByRole('button', { name: '変更を保存' }).click()
+    await unlinkDialog.getByRole('button', { name: 'Unlink chain' }).click()
+    await expect(unlinkDialog.getByLabel('Unlink chain')).toHaveCount(0)
+    await unlinkDialog.getByRole('button', { name: 'Save changes' }).click()
     await expect(unlinkDialog).toBeHidden()
 
     // リロード後も連結解除が保持されていること（フォーカスビューを開いても子ノートが出ない）
     await page.reload()
     await ensureNoteSelected(noteCardByText(page, parentText))
-    await page.getByRole('button', { name: 'フォーカスビューを開く' }).click()
+    await page.getByRole('button', { name: 'Open focus' }).click()
     const verifyDialog = page.getByRole('dialog')
     await expect(verifyDialog).toBeVisible()
     await expect(verifyDialog).not.toContainText(childText)

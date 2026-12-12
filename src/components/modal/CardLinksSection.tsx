@@ -2,9 +2,9 @@ import { For, Show } from 'solid-js'
 import { ArrowLeft, ArrowRight, Plus, Search, X } from 'lucide-solid'
 import { getNoteSummary } from '../../domain'
 import type { Note } from '../../types'
-import { getNoteColorClass } from '../noteColors'
+import { getCardColorClass } from '../cardColors'
 
-interface NoteLinksSectionProps {
+interface CardLinksSectionProps {
   prevNotes: Note[]
   nextNotes: Note[]
   nextCandidates: Note[]
@@ -18,12 +18,12 @@ interface NoteLinksSectionProps {
 /**
  * 付箋作成・編集モーダル枠内の「つながる付箋」操作・一覧エリア。
  */
-export function NoteLinksSection(props: NoteLinksSectionProps) {
+export function CardLinksSection(props: CardLinksSectionProps) {
   return (
     <div class="space-y-2.5">
       <div class="flex items-center gap-2.5">
         <span class="w-7 shrink-0 text-xs font-semibold text-th-text-muted">
-          連結
+          Chain
         </span>
         <div class="relative min-w-0 flex-1">
           <div class="flex items-center gap-1.5 rounded-lg border border-th-border bg-th-surface/80 px-2.5 py-1.5">
@@ -35,14 +35,14 @@ export function NoteLinksSection(props: NoteLinksSectionProps) {
               type="text"
               value={props.nextSearch}
               onInput={(e) => props.onNextSearchChange(e.currentTarget.value)}
-              placeholder="既存の付箋を検索して連結..."
+              placeholder="Search existing cards to link..."
               class="min-w-0 flex-1 bg-transparent text-base text-th-text placeholder:text-th-text-subtle focus:outline-none md:text-xs"
             />
             <Show when={props.nextSearch}>
               <button
                 type="button"
                 onClick={() => props.onNextSearchChange('')}
-                aria-label="検索をクリア"
+                aria-label="Clear search"
                 class="rounded p-0.5 text-th-text-subtle hover:text-th-text"
               >
                 <X class="h-3 w-3" aria-hidden="true" />
@@ -56,7 +56,7 @@ export function NoteLinksSection(props: NoteLinksSectionProps) {
                 when={props.nextCandidates.length > 0}
                 fallback={
                   <div class="px-3 py-2 text-xs text-th-text-subtle">
-                    該当する付箋はありません
+                    No matching cards
                   </div>
                 }
               >
@@ -92,9 +92,9 @@ export function NoteLinksSection(props: NoteLinksSectionProps) {
             {(prev) => (
               <button
                 type="button"
-                title="前の付箋へ移動"
+                title="Go to previous card"
                 onClick={() => props.onSelectNote(prev)}
-                class={`flex items-start gap-2 rounded-sm border p-2.5 text-left text-xs shadow-xs transition-all hover:-translate-y-0.5 hover:shadow-sm ${getNoteColorClass(
+                class={`flex items-start gap-2 rounded-sm border p-2.5 text-left text-xs shadow-xs transition-all hover:-translate-y-0.5 hover:shadow-sm ${getCardColorClass(
                   prev.color,
                 )}`}
               >
@@ -111,7 +111,7 @@ export function NoteLinksSection(props: NoteLinksSectionProps) {
           <For each={props.nextNotes}>
             {(next) => (
               <div
-                class={`flex items-start gap-2 rounded-sm border p-2.5 text-xs shadow-xs ${getNoteColorClass(
+                class={`flex items-start gap-2 rounded-sm border p-2.5 text-xs shadow-xs ${getCardColorClass(
                   next.color,
                 )}`}
               >
@@ -120,7 +120,7 @@ export function NoteLinksSection(props: NoteLinksSectionProps) {
                 </span>
                 <button
                   type="button"
-                  title="次の付箋へ移動"
+                  title="Go to next card"
                   onClick={() => props.onSelectNote(next)}
                   class="min-w-0 flex-1 text-left hover:underline"
                 >
@@ -131,8 +131,8 @@ export function NoteLinksSection(props: NoteLinksSectionProps) {
                 <button
                   type="button"
                   onClick={() => props.onRemoveNextNote(next.id)}
-                  title="連結を解除"
-                  aria-label="連結を解除"
+                  title="Unlink chain"
+                  aria-label="Unlink chain"
                   class="shrink-0 rounded p-0.5 text-th-text-muted hover:bg-th-hover-tint hover:text-th-text"
                 >
                   <X class="h-3.5 w-3.5" aria-hidden="true" />

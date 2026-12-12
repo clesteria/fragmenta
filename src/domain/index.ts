@@ -102,3 +102,15 @@ export {
   type RawNoteRecordLike,
   type RescueNotesResult,
 } from './noteIntegrity'
+export {
+  DEFAULT_LOCALE,
+  LOCALE_STORAGE_KEY,
+  parseLocale,
+  readStoredLocale,
+  resolveInitialLocale,
+  resolveNavigatorLocale,
+  resolveRuntimeLocale,
+  type Locale,
+  type LocalizedText,
+  type ResolveInitialLocaleOptions,
+} from './i18n'

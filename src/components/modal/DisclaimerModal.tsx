@@ -1,11 +1,17 @@
 import { For } from 'solid-js'
 import { DISCLAIMER_SECTIONS } from '../../domain/disclaimer'
+import {
+  DEFAULT_LOCALE,
+  getLocalizedText,
+  type Locale,
+} from '../../domain/i18n'
 import { useModalEscape } from '../../hooks'
 import { DialogShell } from '../ui/DialogShell'
 import { ModalHeader } from '../ui/ModalHeader'
 import { ModalOverlay } from '../ui/ModalOverlay'
 
 interface DisclaimerModalProps {
+  locale?: Locale
   onClose: () => void
 }
 
@@ -14,22 +20,25 @@ interface DisclaimerModalProps {
  */
 export function DisclaimerModal(props: DisclaimerModalProps) {
   useModalEscape({ onEscape: () => props.onClose() })
+  const locale = () => props.locale ?? DEFAULT_LOCALE
 
   return (
     <ModalOverlay zIndexClassName="z-[60]" onClose={() => props.onClose()}>
-      <DialogShell ariaLabel="免責事項" size="lg" scrollable>
-        <ModalHeader title="免責事項" onClose={() => props.onClose()} />
+      <DialogShell ariaLabel="Disclaimer" size="lg" scrollable>
+        <ModalHeader title="Disclaimer" onClose={() => props.onClose()} />
 
         <div class="space-y-3 overflow-y-auto p-5 text-xs">
           <For each={DISCLAIMER_SECTIONS}>
             {(section) => (
               <section class="rounded-xl border border-th-border bg-th-bg p-3.5">
                 <h3 class="mb-1.5 font-semibold text-th-text">
-                  {section.title}
+                  {getLocalizedText(locale(), section.title)}
                 </h3>
                 <div class="space-y-1.5 leading-relaxed text-th-text-muted">
                   <For each={section.paragraphs}>
-                    {(paragraph) => <p>{paragraph}</p>}
+                    {(paragraph) => (
+                      <p>{getLocalizedText(locale(), paragraph)}</p>
+                    )}
                   </For>
                 </div>
               </section>

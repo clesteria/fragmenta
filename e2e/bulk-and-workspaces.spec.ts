@@ -20,21 +20,23 @@ test.describe('一括操作・ワークスペース', () => {
     await cardA.click()
     await cardB.click()
 
-    await expect(cardA).toHaveAccessibleName('選択中の付箋')
-    await expect(cardB).toHaveAccessibleName('選択中の付箋')
+    await expect(cardA).toHaveAccessibleName('Selected card')
+    await expect(cardB).toHaveAccessibleName('Selected card')
 
     // 2. 一括タグ追加
-    await page.getByRole('button', { name: 'タグを追加' }).click()
-    await page.getByPlaceholder('タグ名を入力...').fill('一括タグ')
-    await page.getByRole('button', { name: '追加', exact: true }).click()
+    await page.getByRole('button', { name: 'Add tag' }).click()
+    await page.getByPlaceholder('Enter tag name...').fill('一括タグ')
+    await page.getByRole('button', { name: 'Add', exact: true }).click()
 
     await expect(cardA).toContainText('一括タグ')
     await expect(cardB).toContainText('一括タグ')
 
     // 3. 一括ピン留め
-    await page.getByRole('button', { name: 'ピン留め', exact: true }).click()
+    await page
+      .getByRole('button', { name: 'Pin selected cards', exact: true })
+      .click()
     const pinnedSection = page.getByRole('region', {
-      name: 'ピン留めされた付箋',
+      name: 'Pinned cards',
     })
     await expect(
       pinnedSection.getByRole('article').filter({ hasText: noteA }),
@@ -44,10 +46,10 @@ test.describe('一括操作・ワークスペース', () => {
     ).toBeVisible()
 
     // 4. 一括削除と確定
-    await page.getByRole('button', { name: '一括削除' }).click()
+    await page.getByRole('button', { name: 'Delete selected cards' }).click()
     const confirmDialog = page.getByRole('dialog')
     await expect(confirmDialog).toBeVisible()
-    await confirmDialog.getByRole('button', { name: '削除する' }).click()
+    await confirmDialog.getByRole('button', { name: 'Delete' }).click()
     await expect(confirmDialog).toBeHidden()
 
     await expect(noteCardByText(page, noteA)).toHaveCount(0)
@@ -60,17 +62,17 @@ test.describe('一括操作・ワークスペース', () => {
     // 初期ワークスペース（使い方・基本操作）の付箋が表示されていること
     await expect(noteCardByText(page, 'fragmenta の基本概念')).toBeVisible()
 
-    // ワークスペースを切り替え（「開発ナレッジ（サンプル）」へ）
-    await page.getByRole('button', { name: 'ワークスペースを切り替え' }).click()
+    // ワークスペースを切り替え（「日常ログ（マイクロブログ例）」へ）
+    await page.getByRole('button', { name: 'Switch workspace' }).click()
     await page
-      .getByRole('menuitemradio', { name: /開発ナレッジ（サンプル）/ })
+      .getByRole('menuitemradio', { name: /日常ログ（マイクロブログ例）/ })
       .click()
 
     // 切り替わり後のワークスペース固有の付箋が表示され、元の付箋が消えること
     await expect(noteCardByText(page, 'fragmenta の基本概念')).toHaveCount(0)
     await expect(
-      page.getByRole('button', { name: 'ワークスペースを切り替え' }),
-    ).toContainText('開発ナレッジ（サンプル）')
+      page.getByRole('button', { name: 'Switch workspace' }),
+    ).toContainText('日常ログ（マイクロブログ例）')
     await expect(page.getByRole('article').first()).toBeVisible()
   })
 })

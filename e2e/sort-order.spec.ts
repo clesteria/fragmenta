@@ -24,38 +24,42 @@ test.describe('手動並び替え（sort_order / pinned_sort_order）', () => {
 
     // 1. ピン留めグループの並び順編集モーダルを開き、ピンA を上へ移動して保存
     const pinnedSection = page.getByRole('region', {
-      name: 'ピン留めされた付箋',
+      name: 'Pinned cards',
     })
-    await pinnedSection.getByRole('button', { name: '並び順を編集' }).click()
+    await pinnedSection.getByRole('button', { name: 'Edit sort order' }).click()
 
     const pinnedSortDialog = page.getByRole('dialog', {
-      name: 'ピン留め付箋の並び順を編集',
+      name: 'Edit pinned card order',
     })
     await expect(pinnedSortDialog).toBeVisible()
     await pinnedSortDialog
-      .getByRole('button', { name: `${pinnedA} を上へ移動` })
+      .getByRole('button', { name: `Move ${pinnedA} up` })
       .click()
-    await pinnedSortDialog.getByRole('button', { name: '並び順を保存' }).click()
+    await pinnedSortDialog
+      .getByRole('button', { name: 'Save sort order' })
+      .click()
     await expect(pinnedSortDialog).toBeHidden()
 
     // 2. 通常グループの並び順編集モーダルを開き、通常A を上へ移動して保存
-    const sortButtons = page.getByRole('button', { name: '並び順を編集' })
+    const sortButtons = page.getByRole('button', { name: 'Edit sort order' })
     await expect(sortButtons).toHaveCount(2)
     await sortButtons.nth(1).click()
 
     const normalSortDialog = page.getByRole('dialog', {
-      name: '通常付箋の並び順を編集',
+      name: 'Edit normal card order',
     })
     await expect(normalSortDialog).toBeVisible()
     await normalSortDialog
-      .getByRole('button', { name: `${normalA} を上へ移動` })
+      .getByRole('button', { name: `Move ${normalA} up` })
       .click()
-    await normalSortDialog.getByRole('button', { name: '並び順を保存' }).click()
+    await normalSortDialog
+      .getByRole('button', { name: 'Save sort order' })
+      .click()
     await expect(normalSortDialog).toBeHidden()
 
     // 3. リスト（1列）レイアウトにしてメイン画面の表示順を検証（ピン留めが先、かつ A が B より前）
-    await page.getByRole('button', { name: '表示・操作メニュー' }).click()
-    await page.getByRole('button', { name: 'リスト表示', exact: true }).click()
+    await page.getByRole('button', { name: 'Display and actions menu' }).click()
+    await page.getByRole('button', { name: 'List layout', exact: true }).click()
     await page.keyboard.press('Escape')
 
     const readTexts = async () =>

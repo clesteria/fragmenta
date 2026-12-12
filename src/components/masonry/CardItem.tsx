@@ -9,14 +9,14 @@ import { useNoteImage } from '../../hooks'
 import { hasTextSelectionWithin } from '../../hooks/menuUtils'
 import type { Note } from '../../types'
 import { MarkdownRenderer } from '../MarkdownRenderer'
-import { getNoteColorClass } from '../noteColors'
+import { getCardColorClass } from '../cardColors'
 
 const SHOW_NOTE_DATE = resolveShowNoteDate(import.meta.env.VITE_SHOW_NOTE_DATE)
 const NOTE_DATE_FORMAT = resolveNoteDateFormat(
   import.meta.env.VITE_NOTE_DATE_FORMAT,
 )
 
-interface NoteCardProps {
+interface CardItemProps {
   note: Note
   onClick: (note: Note) => void
   onTagClick?: (tagId: string) => void
@@ -34,7 +34,7 @@ interface NoteCardProps {
 
 const EMPTY_IMAGE_LOADER = async () => null
 
-export function NoteCard(props: NoteCardProps) {
+export function CardItem(props: CardItemProps) {
   const {
     imageUrl,
     hasError: hasImageError,
@@ -71,7 +71,7 @@ export function NoteCard(props: NoteCardProps) {
         }
         props.onClick(props.note)
       }}
-      aria-label={!isReadOnly() && isSelected() ? '選択中の付箋' : undefined}
+      aria-label={!isReadOnly() && isSelected() ? 'Selected card' : undefined}
       class={`group relative z-10 select-text rounded-sm py-[11px] pr-[11px] pl-4 transition-transform duration-150 ${
         disableHoverLift() ? '' : 'cursor-pointer hover:-translate-y-0.5'
       }`}
@@ -88,7 +88,7 @@ export function NoteCard(props: NoteCardProps) {
             disableHoverLift()
               ? ''
               : 'group-hover:shadow-[0_10px_18px_-8px_rgba(0,0,0,0.22)] dark:group-hover:shadow-[0_10px_18px_-8px_rgba(0,0,0,0.55)]'
-          } ${getNoteColorClass(props.note.color)} ${
+          } ${getCardColorClass(props.note.color)} ${
             !isReadOnly() && isSelected()
               ? 'bg-th-selected-bg! shadow-md ring-2 ring-th-accent'
               : ''
@@ -122,13 +122,13 @@ export function NoteCard(props: NoteCardProps) {
               <span
                 title={
                   linkedCount() > 0
-                    ? `連結付箋（+${linkedCount()}件）`
-                    : '連結あり'
+                    ? `Chained cards (+${linkedCount()})`
+                    : 'Chained'
                 }
                 aria-label={
                   linkedCount() > 0
-                    ? `連結付箋（後続${linkedCount()}件）`
-                    : '連結あり'
+                    ? `Chained cards (${linkedCount()} following)`
+                    : 'Chained'
                 }
                 class="mr-0.5 inline-flex shrink-0 items-center text-th-accent"
               >
@@ -137,8 +137,8 @@ export function NoteCard(props: NoteCardProps) {
             </Show>
             <Show when={props.note.is_pinned}>
               <span
-                title="ピン留め"
-                aria-label="ピン留め"
+                title="Pinned"
+                aria-label="Pinned"
                 class="mr-0.5 inline-flex shrink-0 items-center"
               >
                 <Pin
@@ -184,14 +184,14 @@ export function NoteCard(props: NoteCardProps) {
                   e.stopPropagation()
                   retryImageLoad()
                 }}
-                aria-label="画像の読み込みに失敗しました。クリックして再試行"
+                aria-label="Failed to load image. Click to retry"
                 class="flex h-32 w-full flex-col items-center justify-center gap-1.5 rounded-lg border border-th-border bg-th-subbar px-3 text-center text-xs text-th-text-muted transition-colors hover:border-th-accent/50 hover:text-th-text"
               >
                 <ImageOff class="h-5 w-5 opacity-70" aria-hidden="true" />
-                <span class="font-medium">画像を読み込めません</span>
+                <span class="font-medium">Failed to load image</span>
                 <span class="inline-flex items-center gap-1 text-2xs text-th-accent-text">
                   <RotateCcw class="h-3 w-3" aria-hidden="true" />
-                  再試行
+                  Retry
                 </span>
               </button>
             }
@@ -210,7 +210,7 @@ export function NoteCard(props: NoteCardProps) {
                 const thumbnailImg = (
                   <img
                     src={url()}
-                    alt="添付画像"
+                    alt="Attachment"
                     onError={onImageError}
                     class={`h-full w-full object-cover ${
                       props.onImageClick
@@ -235,8 +235,8 @@ export function NoteCard(props: NoteCardProps) {
                           props.onImageClick?.(props.note.image_id)
                         }
                       }}
-                      title="クリックして画像を拡大表示"
-                      aria-label="添付画像を拡大表示"
+                      title="Click to expand image"
+                      aria-label="Expand attached image"
                       class={thumbnailClass()}
                     >
                       {thumbnailImg}

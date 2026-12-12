@@ -243,24 +243,18 @@ export function validateAndNormalizeImportedNotes<T extends RawNoteRecordLike>(
   const normalizedFields = rawNotes.map((raw, idx) => {
     const id = typeof raw.id === 'string' ? raw.id.trim() : ''
     if (!id) {
-      throw new Error(
-        `${prefix}付箋オブジェクト（インデックス ${idx}）の id が不正です`,
-      )
+      throw new Error(`${prefix}Invalid card object id (index ${idx})`)
     }
     if (seenIds.has(id)) {
-      throw new Error(`${prefix}付箋 ID「${id}」が重複しています`)
+      throw new Error(`${prefix}Duplicate card ID "${id}"`)
     }
     seenIds.add(id)
 
     if (!isValidIsoDateString(raw.created_at)) {
-      throw new Error(
-        `${prefix}付箋「${id}」の created_at（作成日時）が不正です`,
-      )
+      throw new Error(`${prefix}Invalid created_at timestamp on card "${id}"`)
     }
     if (!isValidIsoDateString(raw.updated_at)) {
-      throw new Error(
-        `${prefix}付箋「${id}」の updated_at（更新日時）が不正です`,
-      )
+      throw new Error(`${prefix}Invalid updated_at timestamp on card "${id}"`)
     }
 
     const { color } = normalizeNoteColor(raw.color)
@@ -296,7 +290,7 @@ export function validateAndNormalizeImportedNotes<T extends RawNoteRecordLike>(
   const linkResult = sanitizeNoteGraphLinks(normalizedFields)
   if (linkResult.removedSelfRefCount > 0 || linkResult.removedCycleCount > 0) {
     throw new Error(
-      `${prefix}付箋の連結設定（next_note_ids）に自己参照または循環参照が含まれています`,
+      `${prefix}Card chain links (next_note_ids) contain a self-reference or circular reference`,
     )
   }
 
@@ -431,12 +425,12 @@ export function rescueStoredNotes<
 
   if (cycleOrSelfCount > 0) {
     warnings.push(
-      `付箋の連結設定に自己参照または循環参照が見つかったため ${cycleOrSelfCount} 件の不正リンクを自動解除しました`,
+      `Removed ${cycleOrSelfCount} invalid chain link(s) due to self-reference or circular reference`,
     )
   }
   if (repairedDatesCount > 0) {
     warnings.push(
-      `不正な日時データを含む付箋（${repairedDatesCount} 件）を安全な日時へ自動補正しました`,
+      `Repaired invalid timestamps on ${repairedDatesCount} card(s)`,
     )
   }
 

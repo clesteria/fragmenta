@@ -1,35 +1,70 @@
+import { resolveRuntimeLocale, type Locale } from '../domain/i18n'
 import type { WorkspaceMeta } from '../types'
 
-export const SAMPLE_WORKSPACES: WorkspaceMeta[] = [
+const SAMPLE_WORKSPACES_JA: WorkspaceMeta[] = [
   {
     id: 'ws-guide',
     name: '使い方・基本操作',
-    icon: 'book-open',
+    icon: 'guide',
     syncFilePath: 'data/ws-guide.json',
-    updatedAt: '2026-11-22T00:00:00.000Z',
+    updatedAt: '2026-11-25T11:10:00.000Z',
   },
   {
     id: 'ws-settings',
     name: '設定詳細・連携',
-    icon: 'globe',
+    icon: 'settings',
     syncFilePath: 'data/ws-settings.json',
-    updatedAt: '2026-11-22T00:00:00.000Z',
-  },
-  {
-    id: 'ws-dev',
-    name: '開発ナレッジ（サンプル）',
-    icon: 'code',
-    syncFilePath: 'data/ws-dev.json',
-    updatedAt: '2026-11-22T00:00:00.000Z',
+    updatedAt: '2026-11-25T13:40:00.000Z',
   },
   {
     id: 'ws-log',
     name: '日常ログ（マイクロブログ例）',
-    icon: 'sparkles',
+    icon: 'default',
     syncFilePath: 'data/ws-log.json',
-    updatedAt: '2026-11-22T00:00:00.000Z',
+    updatedAt: '2026-11-22T21:10:00.000Z',
     showNoteDate: true,
     noteDateFormat: '%Y/%m/%d(%a) %H:%M',
     readOnlySortBy: 'created_at_desc',
   },
 ]
+
+const SAMPLE_WORKSPACES_EN: WorkspaceMeta[] = [
+  {
+    id: 'ws-guide',
+    name: 'Getting Started',
+    icon: 'guide',
+    syncFilePath: 'data/ws-guide.json',
+    updatedAt: '2026-11-25T11:10:00.000Z',
+  },
+  {
+    id: 'ws-settings',
+    name: 'Settings & Sync',
+    icon: 'settings',
+    syncFilePath: 'data/ws-settings.json',
+    updatedAt: '2026-11-25T13:40:00.000Z',
+  },
+  {
+    id: 'ws-log',
+    name: 'Daily Log (Microblog)',
+    icon: 'default',
+    syncFilePath: 'data/ws-log.json',
+    updatedAt: '2026-11-22T21:10:00.000Z',
+    showNoteDate: true,
+    noteDateFormat: '%Y-%m-%d (%a) %H:%M',
+    readOnlySortBy: 'created_at_desc',
+  },
+]
+
+const SAMPLE_WORKSPACES_BY_LOCALE: Record<Locale, WorkspaceMeta[]> = {
+  en: SAMPLE_WORKSPACES_EN,
+  ja: SAMPLE_WORKSPACES_JA,
+}
+
+/**
+ * 指定ロケールに対応する初期サンプルワークスペース定義一覧を返す。
+ */
+export function getSampleWorkspaces(
+  locale: Locale = resolveRuntimeLocale(),
+): WorkspaceMeta[] {
+  return SAMPLE_WORKSPACES_BY_LOCALE[locale].map((w) => ({ ...w }))
+}

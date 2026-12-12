@@ -29,7 +29,7 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
     <ModalOverlay
       onClose={() => (!props.isSubmitting ? props.onCancel() : undefined)}
     >
-      <DialogShell ariaLabel={props.title} size="sm" surface="surface" padding>
+      <DialogShell ariaLabel="Confirm" size="sm" surface="surface" padding>
         <h3 class="text-sm font-bold text-th-text">{props.title}</h3>
         <p class="mt-2 text-xs leading-relaxed text-th-text-muted">
           {props.description}
@@ -40,14 +40,14 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
             disabled={props.isSubmitting ?? false}
             onClick={() => props.onCancel()}
           >
-            {props.cancelLabel ?? 'キャンセル'}
+            {props.cancelLabel ?? 'Cancel'}
           </ActionButton>
           <ActionButton
             variant="danger"
             disabled={props.isSubmitting ?? false}
             onClick={() => props.onConfirm()}
           >
-            {props.confirmLabel ?? '削除する'}
+            {props.confirmLabel ?? 'Delete'}
           </ActionButton>
         </div>
       </DialogShell>

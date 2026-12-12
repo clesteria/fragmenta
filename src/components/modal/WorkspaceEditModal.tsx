@@ -14,6 +14,11 @@ import {
   validateNoteDateFormat,
   validateWorkspaceId,
 } from '../../domain'
+import {
+  DEFAULT_LOCALE,
+  getLocalizedText,
+  type Locale,
+} from '../../domain/i18n'
 import { useModalEscape, useModalSubmitShortcut } from '../../hooks'
 import type { NoteSortBy, WorkspaceIconKey, WorkspaceMeta } from '../../types'
 import { DialogShell } from '../ui/DialogShell'
@@ -25,6 +30,7 @@ import { WorkspaceIcon } from '../workspaceIcons'
 import { ConfirmDialog } from './ConfirmDialog'
 
 interface WorkspaceEditModalProps {
+  locale?: Locale
   mode: 'create' | 'edit'
   workspace?: WorkspaceMeta
   existingIds: string[]
@@ -43,18 +49,19 @@ type DateDisplayChoice = 'default' | 'show' | 'hide'
 
 const READONLY_SORT_OPTIONS: Array<{ value: NoteSortBy | ''; label: string }> =
   [
-    { value: '', label: '環境設定に従う（既定）' },
-    { value: 'custom', label: '任意' },
-    { value: 'updated_at_desc', label: '更新日時（新しい順）' },
-    { value: 'updated_at_asc', label: '更新日時（古い順）' },
-    { value: 'created_at_desc', label: '作成日時（新しい順）' },
-    { value: 'created_at_asc', label: '作成日時（古い順）' },
+    { value: '', label: 'Follow preferences (default)' },
+    { value: 'custom', label: 'Custom' },
+    { value: 'updated_at_desc', label: 'Updated (newest)' },
+    { value: 'updated_at_asc', label: 'Updated (oldest)' },
+    { value: 'created_at_desc', label: 'Created (newest)' },
+    { value: 'created_at_asc', label: 'Created (oldest)' },
   ]
 
 /**
  * ワークスペースの新規作成・編集用モーダル。
  */
 export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
+  const locale = () => props.locale ?? DEFAULT_LOCALE
   const nameInputId = createUniqueId()
   const idInputId = createUniqueId()
   const dateModeSelectId = createUniqueId()
@@ -139,7 +146,7 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
     setFormError(null)
     const trimmedName = name().trim()
     if (!trimmedName) {
-      setFormError('ワークスペース名を入力してください')
+      setFormError('Please enter a workspace name')
       return
     }
     const trimmedId = id().trim()
@@ -191,8 +198,8 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
         err instanceof Error
           ? err.message
           : props.mode === 'create'
-            ? 'ワークスペースの作成に失敗しました'
-            : 'ワークスペースの更新に失敗しました',
+            ? 'Failed to create workspace'
+            : 'Failed to update workspace',
       )
     } finally {
       setIsSubmitting(false)
@@ -208,18 +215,14 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
     <ModalOverlay onClose={attemptClose}>
       <DialogShell
         ariaLabel={
-          props.mode === 'create'
-            ? '新しいワークスペースを作成'
-            : 'ワークスペースを編集'
+          props.mode === 'create' ? 'Create workspace' : 'Edit workspace'
         }
         size="md"
         surface="bg"
       >
         <ModalHeader
           title={
-            props.mode === 'create'
-              ? '新しいワークスペースを作成'
-              : 'ワークスペースを編集'
+            props.mode === 'create' ? 'Create workspace' : 'Edit workspace'
           }
           actions={
             <IconButton
@@ -228,14 +231,14 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
               active={canSubmit()}
               onClick={() => void handleSubmit()}
               label={
-                props.mode === 'create' ? 'ワークスペースを作成' : '変更を保存'
+                props.mode === 'create' ? 'Create workspace' : 'Save changes'
               }
               icon={<Check class="h-4.5 w-4.5" aria-hidden="true" />}
             />
           }
           onClose={attemptClose}
           closeDisabled={isSubmitting()}
-          closeTitle="破棄して閉じる"
+          closeTitle="Discard and close"
         />
 
         <form
@@ -253,14 +256,14 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
               for={nameInputId}
               class="mb-1 block text-xs font-medium text-th-text"
             >
-              ワークスペース名 <span class="text-th-danger">*</span>
+              Workspace name <span class="text-th-danger">*</span>
             </label>
             <input
               id={nameInputId}
               type="text"
               value={name()}
               onInput={(e) => setName(e.currentTarget.value)}
-              placeholder="例: 設計メモ"
+              placeholder="e.g. Design notes"
               autofocus
               disabled={isSubmitting()}
               class="w-full rounded-lg border border-th-border bg-th-surface px-3 py-1.5 text-base text-th-text placeholder:text-th-text-subtle focus:border-th-accent focus:outline-none md:text-sm"
@@ -273,15 +276,15 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
               class="mb-1 block text-xs font-medium text-th-text"
             >
               {props.mode === 'create'
-                ? 'ID（任意・空欄で自動生成）'
-                : 'ID（英数字・ハイフン・アンダースコア）'}
+                ? 'ID (optional, auto-generated if empty)'
+                : 'ID (alphanumeric, hyphen, underscore)'}
             </label>
             <input
               id={idInputId}
               type="text"
               value={id()}
               onInput={(e) => setId(e.currentTarget.value)}
-              placeholder="例: design-notes"
+              placeholder="e.g. design-notes"
               disabled={isSubmitting()}
               class="w-full rounded-lg border border-th-border bg-th-surface px-3 py-1.5 font-mono text-base text-th-text placeholder:text-th-text-subtle focus:border-th-accent focus:outline-none md:text-xs"
             />
@@ -289,7 +292,7 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
 
           <div>
             <span class="mb-1.5 block text-2xs font-medium text-th-text-muted">
-              アイコン
+              Icon
             </span>
             <div class="flex flex-wrap gap-1.5">
               <For each={WORKSPACE_ICONS}>
@@ -301,7 +304,7 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
                       disabled={isSubmitting()}
                       onClick={() => setIcon(item.id)}
                       title={item.label}
-                      aria-label={item.label}
+                      aria-label={item.ariaLabel}
                       aria-pressed={selected()}
                       class={`flex h-8 w-8 items-center justify-center rounded-lg border transition-colors ${
                         selected()
@@ -319,7 +322,7 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
 
           <div class="space-y-3 border-t border-th-border pt-3">
             <span class="block text-2xs font-semibold text-th-text-muted">
-              表示・閲覧専用設定
+              Display & read-only settings
             </span>
 
             <div>
@@ -327,7 +330,7 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
                 for={dateModeSelectId}
                 class="mb-1 block text-xs font-medium text-th-text"
               >
-                付箋の作成日時表示
+                Show card creation date
               </label>
               <select
                 id={dateModeSelectId}
@@ -338,9 +341,9 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
                 disabled={isSubmitting()}
                 class="w-full rounded-lg border border-th-border bg-th-surface px-3 py-1.5 text-xs text-th-text focus:border-th-accent focus:outline-none"
               >
-                <option value="default">環境設定に従う（既定）</option>
-                <option value="show">表示する</option>
-                <option value="hide">表示しない</option>
+                <option value="default">Follow preferences (default)</option>
+                <option value="show">Show</option>
+                <option value="hide">Hide</option>
               </select>
             </div>
 
@@ -349,14 +352,14 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
                 for={dateFormatInputId}
                 class="mb-1 block text-xs font-medium text-th-text"
               >
-                日付フォーマット（空欄で環境設定に従う）
+                Date format (leave empty to follow preferences)
               </label>
               <input
                 id={dateFormatInputId}
                 type="text"
                 value={dateFormat()}
                 onInput={(e) => setDateFormat(e.currentTarget.value)}
-                placeholder={`例: ${DEFAULT_NOTE_DATE_FORMAT}`}
+                placeholder={`e.g. ${DEFAULT_NOTE_DATE_FORMAT}`}
                 disabled={isSubmitting() || dateMode() === 'hide'}
                 class="w-full rounded-lg border border-th-border bg-th-surface px-3 py-1.5 font-mono text-base text-th-text placeholder:text-th-text-subtle focus:border-th-accent focus:outline-none disabled:opacity-50 md:text-xs"
               />
@@ -365,7 +368,7 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
               >
                 <p class="mt-1 text-2xs text-th-text-subtle">
                   {validateNoteDateFormat(dateFormat()) === null
-                    ? `プレビュー: ${formatNoteDate('2026-01-15T09:30:00.000Z', dateFormat())}`
+                    ? `Preview: ${formatNoteDate('2026-01-15T09:30:00.000Z', dateFormat())}`
                     : validateNoteDateFormat(dateFormat())}
                 </p>
               </Show>
@@ -376,7 +379,7 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
                 for={readOnlySortSelectId}
                 class="mb-1 block text-xs font-medium text-th-text"
               >
-                閲覧専用時の標準ソート順
+                Default sort order (read-only)
               </label>
               <select
                 id={readOnlySortSelectId}
@@ -398,10 +401,16 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
 
       <Show when={isConfirmingDiscard()}>
         <ConfirmDialog
-          title="変更を破棄しますか？"
-          description="保存されていないワークスペースの変更があります。このまま閉じると変更内容は失われます。"
-          confirmLabel="破棄して閉じる"
-          cancelLabel="編集に戻る"
+          title={getLocalizedText(locale(), {
+            en: 'Discard changes?',
+            ja: '変更を破棄しますか？',
+          })}
+          description={getLocalizedText(locale(), {
+            en: 'You have unsaved Workspace changes. Closing now will discard them.',
+            ja: '保存されていない Workspace の変更があります。このまま閉じると変更内容は失われます。',
+          })}
+          confirmLabel="Discard and close"
+          cancelLabel="Back to editing"
           onConfirm={() => {
             setIsConfirmingDiscard(false)
             props.onClose()

@@ -37,7 +37,7 @@ export function ModalHeader(props: ModalHeaderProps) {
           disabled={props.closeDisabled}
           onClick={() => props.onClose()}
           title={props.closeTitle}
-          label={props.closeLabel ?? '閉じる'}
+          label={props.closeLabel ?? 'Close'}
           icon={<X class="h-4.5 w-4.5" aria-hidden="true" />}
         />
       </div>

@@ -8,6 +8,7 @@ import {
   relinkNotesOnDelete,
   removeTagConfigs,
   rescueStoredNotes,
+  resolveRuntimeLocale,
   validateNoteContent,
   wouldCreateCycle,
 } from '../domain'
@@ -100,32 +101,15 @@ export class LocalNoteRepository implements NoteRepository {
       if (
         this.workspaceId === 'ws-guide' ||
         this.workspaceId === 'ws-settings' ||
-        this.workspaceId === 'ws-dev' ||
         this.workspaceId === 'ws-log'
       ) {
         const sample = await import('./sampleData')
-        const seedByWorkspace: Record<string, { tags: Tag[]; notes: Note[] }> =
-          {
-            'ws-guide': {
-              tags: sample.SAMPLE_TAGS,
-              notes: sample.SAMPLE_NOTES,
-            },
-            'ws-settings': {
-              tags: sample.SAMPLE_SETTINGS_TAGS,
-              notes: sample.SAMPLE_SETTINGS_NOTES,
-            },
-            'ws-dev': {
-              tags: sample.SAMPLE_DEV_TAGS,
-              notes: sample.SAMPLE_DEV_NOTES,
-            },
-            'ws-log': {
-              tags: sample.SAMPLE_LOG_TAGS,
-              notes: sample.SAMPLE_LOG_NOTES,
-            },
-          }
-        const seed = seedByWorkspace[this.workspaceId]
-        seedTags = seed?.tags ?? []
-        seedNotes = seed?.notes ?? []
+        const seed = sample.getSampleSeedData(
+          this.workspaceId,
+          resolveRuntimeLocale(),
+        )
+        seedTags = seed.tags
+        seedNotes = seed.notes
       }
 
       const initialTags: Tag[] = seedTags.map((t) => ({ ...t }))
@@ -178,7 +162,7 @@ export class LocalNoteRepository implements NoteRepository {
       const parsed: unknown = JSON.parse(raw)
       if (!Array.isArray(parsed)) {
         this.pushRepairWarnings([
-          '保存されていた付箋データの形式が不正だったため初期化しました',
+          'Stored card data format was invalid and has been reset',
         ])
         this.writeStoredNotes([])
         return []
@@ -196,7 +180,7 @@ export class LocalNoteRepository implements NoteRepository {
       return rescued.notes
     } catch {
       this.pushRepairWarnings([
-        '保存されていた付箋データの形式が不正だったため初期化しました',
+        'Stored card data format was invalid and has been reset',
       ])
       this.writeStoredNotes([])
       return []
@@ -426,7 +410,7 @@ export class LocalNoteRepository implements NoteRepository {
     const storedNotes = await this.readStoredNotes()
     const parentIndex = storedNotes.findIndex((n) => n.id === parentId)
     if (parentIndex === -1) {
-      throw new Error(`親付箋が見つかりません: ${parentId}`)
+      throw new Error(`Parent card not found: ${parentId}`)
     }
 
     const now = new Date().toISOString()
@@ -489,7 +473,9 @@ export class LocalNoteRepository implements NoteRepository {
       input.next_note_ids !== undefined &&
       wouldCreateCycle(id, nextIds, storedNotes)
     ) {
-      throw new Error('循環参照となるため、この付箋を続きに設定できません')
+      throw new Error(
+        'Cannot link this card as next because it would create a circular reference',
+      )
     }
 
     const nextTagIds =

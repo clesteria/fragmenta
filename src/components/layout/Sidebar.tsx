@@ -1,6 +1,7 @@
 import { createEffect, createSignal, onCleanup, Show, untrack } from 'solid-js'
 import { PanelLeftClose, PanelLeftOpen } from 'lucide-solid'
 import type { MediaFilter } from '../../domain'
+import type { Locale } from '../../domain/i18n'
 import { useBackdropScrollLock } from '../../hooks'
 import type { Deck, NoteColor, TagFacet, WorkspaceMeta } from '../../types'
 import { SidebarDeckSection } from './SidebarDeckSection'
@@ -9,6 +10,7 @@ import { SidebarTagList } from './SidebarTagList'
 import { SidebarWorkspaceSection } from './SidebarWorkspaceSection'
 
 interface SidebarProps {
+  locale?: Locale
   decks: Deck[]
   includedDeckIds: string[]
   excludedDeckIds: string[]
@@ -157,8 +159,8 @@ export function Sidebar(props: SidebarProps) {
           <button
             type="button"
             onClick={() => props.onToggleCollapse()}
-            title="サイドバーを開く"
-            aria-label="サイドバーを開く"
+            title="Open sidebar"
+            aria-label="Open sidebar"
             class="flex h-9 w-9 items-center justify-center rounded-lg text-th-text-muted transition-colors hover:bg-th-hover-tint hover:text-th-text"
           >
             <PanelLeftOpen class="h-4.5 w-4.5" aria-hidden="true" />
@@ -206,8 +208,8 @@ export function Sidebar(props: SidebarProps) {
             <button
               type="button"
               onClick={() => props.onToggleCollapse()}
-              title="サイドバーを閉じる"
-              aria-label="サイドバーを閉じる"
+              title="Close sidebar"
+              aria-label="Close sidebar"
               class="hidden shrink-0 rounded-lg p-1.5 text-th-text-muted transition-colors hover:bg-th-hover-tint hover:text-th-text md:inline-flex"
             >
               <PanelLeftClose class="h-4 w-4" aria-hidden="true" />
@@ -216,8 +218,8 @@ export function Sidebar(props: SidebarProps) {
               <button
                 type="button"
                 onClick={() => props.onCloseMobile?.()}
-                title="メニューを閉じる"
-                aria-label="メニューを閉じる"
+                title="Close menu"
+                aria-label="Close menu"
                 class="shrink-0 rounded-lg p-1.5 text-th-text-muted transition-colors hover:bg-th-hover-tint hover:text-th-text md:hidden"
               >
                 <PanelLeftClose class="h-4.5 w-4.5" aria-hidden="true" />
@@ -227,6 +229,7 @@ export function Sidebar(props: SidebarProps) {
 
           <div class="flex min-h-0 flex-1 flex-col">
             <SidebarDeckSection
+              locale={props.locale}
               decks={props.decks}
               includedDeckIds={props.includedDeckIds}
               excludedDeckIds={props.excludedDeckIds}
@@ -243,6 +246,7 @@ export function Sidebar(props: SidebarProps) {
             />
 
             <SidebarTagList
+              locale={props.locale}
               tagFacets={props.tagFacets}
               untaggedCount={props.untaggedCount}
               untaggedOnly={props.untaggedOnly}

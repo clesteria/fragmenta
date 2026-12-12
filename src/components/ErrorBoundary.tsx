@@ -38,7 +38,7 @@ export function ErrorBoundary(props: ErrorBoundaryProps) {
 
               <details class="mb-5 rounded-lg border border-th-border bg-th-bg px-3 py-2 text-xs text-th-text-muted">
                 <summary class="cursor-pointer select-none font-medium text-th-text">
-                  エラー詳細を表示
+                  Show error details
                 </summary>
                 <p class="mt-2 break-all font-mono text-2xs leading-relaxed text-th-danger-text">
                   {summary.detail}
@@ -52,7 +52,7 @@ export function ErrorBoundary(props: ErrorBoundaryProps) {
                     onClick={reset}
                     class="rounded-lg border border-th-border bg-th-surface px-3.5 py-2 text-sm font-medium text-th-text transition-colors hover:bg-th-surface-hover"
                   >
-                    再試行
+                    Retry
                   </button>
                 )}
                 <button
@@ -61,7 +61,7 @@ export function ErrorBoundary(props: ErrorBoundaryProps) {
                   class="inline-flex items-center gap-1.5 rounded-lg bg-th-accent px-4 py-2 text-sm font-medium text-th-on-accent transition-colors hover:bg-th-accent-hover"
                 >
                   <RefreshCw class="h-4 w-4" aria-hidden="true" />
-                  ページを再読み込み
+                  Reload page
                 </button>
               </div>
             </div>

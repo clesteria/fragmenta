@@ -1,6 +1,11 @@
 import { createMemo, createSignal, For, Show, untrack } from 'solid-js'
 import { ArrowDown, ArrowUp, Check, GripVertical } from 'lucide-solid'
 import { getNoteSummary } from '../../domain'
+import {
+  DEFAULT_LOCALE,
+  getLocalizedText,
+  type Locale,
+} from '../../domain/i18n'
 import { useModalEscape, useModalSubmitShortcut } from '../../hooks'
 import type { Note } from '../../types'
 import { DialogShell } from '../ui/DialogShell'
@@ -9,8 +14,10 @@ import { ModalHeader } from '../ui/ModalHeader'
 import { ModalOverlay } from '../ui/ModalOverlay'
 import { ConfirmDialog } from './ConfirmDialog'
 
-interface NoteSortOrderModalProps {
+interface CardSortOrderModalProps {
+  locale?: Locale
   title: string
+  ariaLabel?: string
   notes: Note[]
   onSave: (orderedIds: string[], isDirty: boolean) => Promise<void>
   onClose: () => void
@@ -19,7 +26,8 @@ interface NoteSortOrderModalProps {
 /**
  * 対象グループ内の付箋を 1 列リストでドラッグ＆ドロップ／上下ボタンで並び替えるモーダル。
  */
-export function NoteSortOrderModal(props: NoteSortOrderModalProps) {
+export function CardSortOrderModal(props: CardSortOrderModalProps) {
+  const locale = () => props.locale ?? DEFAULT_LOCALE
   const [orderedNotes, setOrderedNotes] = createSignal<Note[]>(
     untrack(() => [...props.notes]),
   )
@@ -82,7 +90,7 @@ export function NoteSortOrderModal(props: NoteSortOrderModalProps) {
   return (
     <ModalOverlay onClose={attemptClose}>
       <DialogShell
-        ariaLabel={props.title}
+        ariaLabel={props.ariaLabel ?? props.title}
         size="lg"
         surface="bg"
         scrollable
@@ -90,20 +98,20 @@ export function NoteSortOrderModal(props: NoteSortOrderModalProps) {
       >
         <ModalHeader
           title={props.title}
-          subtitle="ドラッグまたは上下ボタンで表示順を変更できます"
+          subtitle="Drag or use arrow buttons to reorder"
           actions={
             <IconButton
               variant="primary"
               disabled={!canSubmit()}
               active={canSubmit()}
               onClick={() => void handleSave()}
-              label="並び順を保存"
+              label="Save sort order"
               icon={<Check class="h-4.5 w-4.5" aria-hidden="true" />}
             />
           }
           onClose={attemptClose}
           closeDisabled={isSubmitting()}
-          closeTitle="破棄して閉じる"
+          closeTitle="Discard and close"
         />
 
         <div class="flex-1 space-y-1.5 overflow-y-auto p-4">
@@ -177,8 +185,8 @@ export function NoteSortOrderModal(props: NoteSortOrderModalProps) {
                       type="button"
                       disabled={index() === 0 || isSubmitting()}
                       onClick={() => moveItem(index(), index() - 1)}
-                      title="上へ移動"
-                      aria-label={`${preview()} を上へ移動`}
+                      title="Move up"
+                      aria-label={`Move ${preview()} up`}
                       class="rounded p-1 text-th-text-muted hover:bg-th-hover-tint hover:text-th-text disabled:opacity-30"
                     >
                       <ArrowUp class="h-3.5 w-3.5" aria-hidden="true" />
@@ -189,8 +197,8 @@ export function NoteSortOrderModal(props: NoteSortOrderModalProps) {
                         index() === orderedNotes().length - 1 || isSubmitting()
                       }
                       onClick={() => moveItem(index(), index() + 1)}
-                      title="下へ移動"
-                      aria-label={`${preview()} を下へ移動`}
+                      title="Move down"
+                      aria-label={`Move ${preview()} down`}
                       class="rounded p-1 text-th-text-muted hover:bg-th-hover-tint hover:text-th-text disabled:opacity-30"
                     >
                       <ArrowDown class="h-3.5 w-3.5" aria-hidden="true" />
@@ -205,10 +213,16 @@ export function NoteSortOrderModal(props: NoteSortOrderModalProps) {
 
       <Show when={isConfirmingDiscard()}>
         <ConfirmDialog
-          title="変更を破棄しますか？"
-          description="保存されていない並び順の変更があります。このまま閉じると変更内容は失われます。"
-          confirmLabel="破棄して閉じる"
-          cancelLabel="編集に戻る"
+          title={getLocalizedText(locale(), {
+            en: 'Discard changes?',
+            ja: '変更を破棄しますか？',
+          })}
+          description={getLocalizedText(locale(), {
+            en: 'You have unsaved sort order changes. Closing now will discard them.',
+            ja: '保存されていない並び順の変更があります。このまま閉じると変更内容は失われます。',
+          })}
+          confirmLabel="Discard and close"
+          cancelLabel="Back to editing"
           onConfirm={() => {
             setIsConfirmingDiscard(false)
             props.onClose()

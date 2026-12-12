@@ -1,12 +1,13 @@
 import { lazy, Show, Suspense, type ComponentProps } from 'solid-js'
 import type { ByosConfig } from '../../byos'
 import type { ImportedData } from '../../domain'
+import type { Locale } from '../../domain/i18n'
 import type { WorkspaceConflictState } from '../../hooks'
 import type { ImageStore } from '../../storage/imageStore'
 import type { Deck, Note, Tag, WorkspaceMeta } from '../../types'
 import { ModalLoadingFallback } from '../layout/LoadingStates'
 import type { DeckModal as DeckModalType } from './DeckModal'
-import type { NoteWriteModal as NoteWriteModalType } from './NoteWriteModal'
+import type { CardWriteModal as CardWriteModalType } from './CardWriteModal'
 import type { WorkspaceModal as WorkspaceModalType } from './WorkspaceModal'
 
 const ImageLightboxModal = lazy(() =>
@@ -14,19 +15,19 @@ const ImageLightboxModal = lazy(() =>
     default: m.ImageLightboxModal,
   })),
 )
-const NoteWriteModal = lazy(() =>
-  import('./NoteWriteModal').then((m) => ({
-    default: m.NoteWriteModal,
+const CardWriteModal = lazy(() =>
+  import('./CardWriteModal').then((m) => ({
+    default: m.CardWriteModal,
   })),
 )
-const NoteChainFocusModal = lazy(() =>
-  import('./NoteChainFocusModal').then((m) => ({
-    default: m.NoteChainFocusModal,
+const CardChainFocusModal = lazy(() =>
+  import('./CardChainFocusModal').then((m) => ({
+    default: m.CardChainFocusModal,
   })),
 )
-const NoteSortOrderModal = lazy(() =>
-  import('./NoteSortOrderModal').then((m) => ({
-    default: m.NoteSortOrderModal,
+const CardSortOrderModal = lazy(() =>
+  import('./CardSortOrderModal').then((m) => ({
+    default: m.CardSortOrderModal,
   })),
 )
 const StorageSettingsModal = lazy(() =>
@@ -75,6 +76,7 @@ export type DeckModalState =
   { mode: 'create' } | { mode: 'edit'; deckId: string } | null
 
 export interface AppModalsProps {
+  locale?: Locale
   isReadOnly: boolean
   modalState: ModalState
   isFocusModalOpen: boolean
@@ -99,16 +101,16 @@ export interface AppModalsProps {
   showNoteDate?: boolean
   noteDateFormat?: string
   onCommitCreateNote: ComponentProps<
-    typeof NoteWriteModalType
+    typeof CardWriteModalType
   >['onCommitCreate']
   onCommitCreateLinkedNote: ComponentProps<
-    typeof NoteWriteModalType
+    typeof CardWriteModalType
   >['onCommitCreateLinked']
   onCommitUpdateNote: ComponentProps<
-    typeof NoteWriteModalType
+    typeof CardWriteModalType
   >['onCommitUpdate']
   onCommitDeleteNote: ComponentProps<
-    typeof NoteWriteModalType
+    typeof CardWriteModalType
   >['onCommitDelete']
   onAcceptRemoteConflict: (
     remoteNotes: Note[],
@@ -188,7 +190,7 @@ export function AppModals(props: AppModalsProps) {
     <Suspense fallback={<ModalLoadingFallback />}>
       <Show when={props.isFocusModalOpen && props.activeFocusNote}>
         {(focusNote) => (
-          <NoteChainFocusModal
+          <CardChainFocusModal
             note={focusNote()}
             allNotes={props.modalAllNotes}
             loadImageBlob={props.getImageBlob}
@@ -209,7 +211,8 @@ export function AppModals(props: AppModalsProps) {
       </Show>
 
       <Show when={props.isModalOpen}>
-        <NoteWriteModal
+        <CardWriteModal
+          locale={props.locale}
           note={props.modalState?.mode === 'edit' ? props.activeNote : null}
           parentNote={
             props.modalState?.mode === 'create'
@@ -234,6 +237,7 @@ export function AppModals(props: AppModalsProps) {
 
       <Show when={props.isStorageSettingsOpen}>
         <StorageSettingsModal
+          locale={props.locale}
           config={props.byosConfig}
           isAuthenticated={props.isAuthenticated}
           hasPendingChanges={props.hasPendingChanges}
@@ -253,11 +257,15 @@ export function AppModals(props: AppModalsProps) {
       </Show>
 
       <Show when={props.isDisclaimerModalOpen}>
-        <DisclaimerModal onClose={props.onCloseDisclaimerModal} />
+        <DisclaimerModal
+          locale={props.locale}
+          onClose={props.onCloseDisclaimerModal}
+        />
       </Show>
 
       <Show when={props.pendingImport !== null || props.importError !== null}>
         <ImportConfirmModal
+          locale={props.locale}
           pendingImport={props.pendingImport}
           importError={props.importError}
           config={props.byosConfig}
@@ -271,6 +279,7 @@ export function AppModals(props: AppModalsProps) {
 
       <Show when={!props.isReadOnly && props.isWorkspaceModalOpen}>
         <WorkspaceModal
+          locale={props.locale}
           workspaces={props.workspaces}
           activeWorkspaceId={props.activeWorkspaceId}
           workspaceConflict={props.workspaceConflict}
@@ -286,11 +295,17 @@ export function AppModals(props: AppModalsProps) {
 
       <Show when={!props.isReadOnly && props.sortModalGroup}>
         {(group) => (
-          <NoteSortOrderModal
+          <CardSortOrderModal
+            locale={props.locale}
             title={
               group() === 'pinned'
-                ? 'ピン留め付箋の並び順を編集'
-                : '通常付箋の並び順を編集'
+                ? 'Edit pinned card order'
+                : 'Edit normal card order'
+            }
+            ariaLabel={
+              group() === 'pinned'
+                ? 'Edit pinned card order'
+                : 'Edit normal card order'
             }
             notes={props.sortModalNotes}
             onSave={(orderedIds, isDirty) =>
@@ -314,6 +329,7 @@ export function AppModals(props: AppModalsProps) {
       <Show when={!props.isReadOnly && props.deckModalState}>
         {(dmState) => (
           <DeckModal
+            locale={props.locale}
             mode={dmState().mode}
             deck={
               dmState().mode === 'edit'

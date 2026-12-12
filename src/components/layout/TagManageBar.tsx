@@ -1,8 +1,14 @@
 import { createSignal, Show } from 'solid-js'
 import { CheckSquare, Pin, PinOff, Trash2 } from 'lucide-solid'
+import {
+  DEFAULT_LOCALE,
+  getLocalizedText,
+  type Locale,
+} from '../../domain/i18n'
 import { ConfirmDialog } from '../modal/ConfirmDialog'
 
 interface TagManageBarProps {
+  locale?: Locale
   selectedCount: number
   totalCount: number
   selectedTagNames: string[]
@@ -17,6 +23,7 @@ interface TagManageBarProps {
  * タグ整理モード中に画面下部へ表示するフローティング操作バー。
  */
 export function TagManageBar(props: TagManageBarProps) {
+  const locale = () => props.locale ?? DEFAULT_LOCALE
   const [isConfirmingDelete, setIsConfirmingDelete] = createSignal(false)
   const [isSubmitting, setIsSubmitting] = createSignal(false)
 
@@ -60,7 +67,7 @@ export function TagManageBar(props: TagManageBarProps) {
           class="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-th-dock-text transition-[background-color,color,transform] duration-150 hover:bg-th-dock-hover hover:text-th-dock-text enabled:active:scale-95 disabled:opacity-45 sm:px-2.5 sm:py-1.5 md:gap-1.5 md:px-3 md:text-13"
         >
           <CheckSquare class="h-3.5 w-3.5 md:h-4 md:w-4" aria-hidden="true" />
-          <span>{allSelected() ? '全解除' : '全選択'}</span>
+          <span>{allSelected() ? 'Deselect all' : 'Select all'}</span>
         </button>
 
         <button
@@ -72,12 +79,12 @@ export function TagManageBar(props: TagManageBarProps) {
           {props.allSelectedPinned ? (
             <>
               <PinOff class="h-3.5 w-3.5 md:h-4 md:w-4" aria-hidden="true" />
-              <span>ピン解除</span>
+              <span>Unpin</span>
             </>
           ) : (
             <>
               <Pin class="h-3.5 w-3.5 md:h-4 md:w-4" aria-hidden="true" />
-              <span>ピン留め</span>
+              <span>Pin</span>
             </>
           )}
         </button>
@@ -89,7 +96,7 @@ export function TagManageBar(props: TagManageBarProps) {
           class="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-th-danger transition-[background-color,transform] duration-150 hover:bg-th-danger/20 enabled:active:scale-95 disabled:opacity-45 sm:px-2.5 sm:py-1.5 md:gap-1.5 md:px-3 md:text-13"
         >
           <Trash2 class="h-3.5 w-3.5 md:h-4 md:w-4" aria-hidden="true" />
-          <span>削除</span>
+          <span>Delete</span>
         </button>
       </div>
 
@@ -97,10 +104,19 @@ export function TagManageBar(props: TagManageBarProps) {
         <ConfirmDialog
           title={
             props.selectedCount === 1
-              ? `タグ「${props.selectedTagNames[0]}」を削除しますか？`
-              : `選択した ${props.selectedCount} 件のタグを削除しますか？`
+              ? getLocalizedText(locale(), {
+                  en: `Delete Tag "${props.selectedTagNames[0]}"?`,
+                  ja: `Tag「${props.selectedTagNames[0]}」を削除しますか？`,
+                })
+              : getLocalizedText(locale(), {
+                  en: `Delete ${props.selectedCount} selected Tags?`,
+                  ja: `選択した ${props.selectedCount} 件の Tag を削除しますか？`,
+                })
           }
-          description="すべての付箋から対象タグが除去されます（付箋本体は削除されません）。"
+          description={getLocalizedText(locale(), {
+            en: 'The target Tags will be removed from all Cards (Cards themselves will not be deleted).',
+            ja: 'すべての Card から対象 Tag が除去されます（Card 本体は削除されません）。',
+          })}
           isSubmitting={isSubmitting()}
           onConfirm={() => void handleConfirmDelete()}
           onCancel={() => {

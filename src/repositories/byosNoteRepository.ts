@@ -499,7 +499,7 @@ export class ByosNoteRepository implements NoteRepository {
   }): Promise<TransactionResult> {
     const token = await this.getToken()
     if (!token) {
-      throw new Error('同期を行うにはログインが必要です')
+      throw new Error('Sign in is required to sync')
     }
 
     const record = await this.snapshotStore.load(this.snapshotKey)
@@ -750,7 +750,7 @@ export class ByosNoteRepository implements NoteRepository {
         const nextIds = deduplicateIds(input.next_note_ids ?? [])
         for (const nextId of nextIds) {
           if (!currentNotes.some((n) => n.id === nextId)) {
-            throw new Error('指定されたリンク先の付箋が存在しません')
+            throw new Error('Specified target card does not exist')
           }
         }
 
@@ -797,7 +797,7 @@ export class ByosNoteRepository implements NoteRepository {
       (currentNotes, currentTags) => {
         const parentExists = currentNotes.some((n) => n.id === parentId)
         if (!parentExists) {
-          throw new Error(`親付箋が見つかりません: ${parentId}`)
+          throw new Error(`Parent card not found: ${parentId}`)
         }
 
         const nextIds = deduplicateIds(input.next_note_ids ?? [])
@@ -854,7 +854,7 @@ export class ByosNoteRepository implements NoteRepository {
     return this.applyLocalMutation((currentNotes, currentTags) => {
       const target = currentNotes.find((n) => n.id === id)
       if (!target) {
-        throw new Error(`付箋が見つかりません: ${id}`)
+        throw new Error(`Card not found: ${id}`)
       }
 
       const nextIds =
@@ -865,11 +865,13 @@ export class ByosNoteRepository implements NoteRepository {
       if (input.next_note_ids !== undefined) {
         for (const nextId of nextIds) {
           if (!currentNotes.some((n) => n.id === nextId)) {
-            throw new Error('指定されたリンク先の付箋が存在しません')
+            throw new Error('Specified target card does not exist')
           }
         }
         if (wouldCreateCycle(id, nextIds, currentNotes)) {
-          throw new Error('循環参照となる連結設定はできません')
+          throw new Error(
+            'Cannot create chain link that forms a circular reference',
+          )
         }
       }
 
@@ -915,7 +917,7 @@ export class ByosNoteRepository implements NoteRepository {
     const created = result.notes.find((n) => n.id === createdId)
     if (!created) {
       throw new Error(
-        `作成した付箋が見つかりません: ${getNoteSummary(input.content, 20)}`,
+        `Created card not found: ${getNoteSummary(input.content, 20)}`,
       )
     }
     return created
@@ -928,7 +930,7 @@ export class ByosNoteRepository implements NoteRepository {
     }
     const updated = result.notes.find((n) => n.id === id)
     if (!updated) {
-      throw new Error(`付箋が見つかりません: ${id}`)
+      throw new Error(`Card not found: ${id}`)
     }
     return updated
   }

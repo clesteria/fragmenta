@@ -1,7 +1,7 @@
 import { createSignal, Show } from 'solid-js'
 import { ImageOff, ImagePlus, RotateCcw, Trash2 } from 'lucide-solid'
 
-interface NoteImageSectionProps {
+interface CardImageSectionProps {
   imageId: string | null
   previewUrl: string | null
   previewError?: boolean
@@ -17,7 +17,7 @@ interface NoteImageSectionProps {
 /**
  * 付箋詳細・作成モーダル内の画像添付・プレビュー・差し替え・削除エリア。
  */
-export function NoteImageSection(props: NoteImageSectionProps) {
+export function CardImageSection(props: CardImageSectionProps) {
   const [isDraggingImage, setIsDraggingImage] = createSignal(false)
   let fileInputEl: HTMLInputElement | undefined
 
@@ -25,7 +25,7 @@ export function NoteImageSection(props: NoteImageSectionProps) {
     <div>
       <div class="mb-1.5 flex items-center justify-between">
         <span class="text-xs font-semibold text-th-text-muted">
-          添付画像（1枚まで）
+          Attachment (up to 1)
         </span>
         <input
           ref={fileInputEl}
@@ -79,11 +79,13 @@ export function NoteImageSection(props: NoteImageSectionProps) {
             <span class="inline-flex items-center gap-1.5 rounded-lg border border-th-border bg-th-surface px-3 py-1.5 text-xs font-medium text-th-text shadow-2xs transition-colors group-hover:bg-th-surface-hover">
               <ImagePlus class="h-3.5 w-3.5" aria-hidden="true" />
               <span>
-                {props.isProcessingImage ? '画像を最適化中...' : '画像を選択'}
+                {props.isProcessingImage
+                  ? 'Optimizing image...'
+                  : 'Select image'}
               </span>
             </span>
             <span class="block text-2xs text-th-text-muted">
-              ドラッグ＆ドロップ、またはペースト（JPEG / PNG / WebP / GIF）
+              Drag and drop or paste (JPEG / PNG / WebP / GIF)
             </span>
           </button>
         }
@@ -95,7 +97,7 @@ export function NoteImageSection(props: NoteImageSectionProps) {
               fallback={
                 <div class="flex h-full flex-col items-center justify-center gap-1.5 px-3 text-center text-xs text-th-text-muted">
                   <ImageOff class="h-5 w-5 opacity-70" aria-hidden="true" />
-                  <span>画像を読み込めません</span>
+                  <span>Failed to load image</span>
                   <Show when={props.onRetryPreview}>
                     <button
                       type="button"
@@ -103,7 +105,7 @@ export function NoteImageSection(props: NoteImageSectionProps) {
                       class="inline-flex items-center gap-1 rounded-md border border-th-border bg-th-surface px-2 py-1 text-2xs font-medium text-th-accent-text transition-colors hover:border-th-accent/50"
                     >
                       <RotateCcw class="h-3 w-3" aria-hidden="true" />
-                      再試行
+                      Retry
                     </button>
                   </Show>
                 </div>
@@ -113,14 +115,14 @@ export function NoteImageSection(props: NoteImageSectionProps) {
                 when={props.previewUrl}
                 fallback={
                   <div class="flex h-full items-center justify-center text-xs text-th-text-muted">
-                    読み込み中...
+                    Loading...
                   </div>
                 }
               >
                 {(url) => (
                   <img
                     src={url()}
-                    alt="添付画像プレビュー"
+                    alt="Attachment preview"
                     onError={() => props.onPreviewImageError?.()}
                     class="h-full w-full object-contain"
                   />
@@ -136,7 +138,7 @@ export function NoteImageSection(props: NoteImageSectionProps) {
               class="inline-flex items-center gap-1 rounded-lg border border-th-border bg-th-surface/80 px-2.5 py-1.5 text-xs font-medium text-th-text hover:bg-th-surface-hover disabled:opacity-50"
             >
               <ImagePlus class="h-3.5 w-3.5" aria-hidden="true" />
-              <span>差し替え</span>
+              <span>Replace</span>
             </button>
             <button
               type="button"
@@ -145,7 +147,7 @@ export function NoteImageSection(props: NoteImageSectionProps) {
               class="inline-flex items-center gap-1 rounded-lg border border-th-danger-border bg-th-danger-soft px-2.5 py-1.5 text-xs font-medium text-th-danger-text hover:opacity-85 disabled:opacity-50"
             >
               <Trash2 class="h-3.5 w-3.5" aria-hidden="true" />
-              <span>画像を削除</span>
+              <span>Remove image</span>
             </button>
           </div>
         </div>

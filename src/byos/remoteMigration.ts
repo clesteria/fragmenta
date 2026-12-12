@@ -1,10 +1,11 @@
 import {
   buildWorkspaceFilePath,
+  resolveRuntimeLocale,
   serializeWorkspaceData,
   type ExportedNote,
   type ImportedWorkspaceBundle,
 } from '../domain'
-import { LocalNoteRepository, SAMPLE_WORKSPACES } from '../repositories'
+import { LocalNoteRepository, getSampleWorkspaces } from '../repositories'
 import type { ImageStore } from '../storage/imageStore'
 import type { SnapshotStore } from '../storage/snapshotStore'
 import type { Note, WorkspacesManifest, WorkspaceMeta } from '../types'
@@ -60,7 +61,7 @@ function readLocalWorkspaceMetaList(): WorkspaceMeta[] {
   } catch {
     // ignore
   }
-  return SAMPLE_WORKSPACES
+  return getSampleWorkspaces(resolveRuntimeLocale())
 }
 
 /**
@@ -148,7 +149,7 @@ export async function pushWorkspaceBundlesToRemote(options: {
     options
 
   if (bundles.length === 0) {
-    throw new Error('反映対象のワークスペースがありません')
+    throw new Error('No workspaces available to migrate')
   }
 
   const manifestRaw = await provider.pullRawFile({

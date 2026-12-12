@@ -60,24 +60,31 @@ test.describe('BYOS（S3 / GitLab）モック検証', () => {
     await gotoApp(page)
 
     // 1. 保存先・外部連携モーダルを開き S3 互換を選択
-    await page.getByRole('button', { name: '表示・操作メニュー' }).click()
-    await page.getByRole('button', { name: '保存先・外部連携を設定' }).click()
+    await page.getByRole('button', { name: 'Display and actions menu' }).click()
+    await page
+      .getByRole('button', { name: 'Storage and sync settings' })
+      .click()
 
     const settingsDialog = page.getByRole('dialog', {
-      name: '保存先・外部連携',
+      name: 'Storage',
     })
     await expect(settingsDialog).toBeVisible()
 
     await settingsDialog
-      .getByLabel('保存先', { exact: true })
+      .getByLabel('Storage', { exact: true })
       .selectOption('s3')
+    await expect(
+      settingsDialog.getByRole('button', {
+        name: 'View CORS & permission notes',
+      }),
+    ).toHaveCount(0)
 
     // 2. 不正 URL（https 以外）のバリデーションエラーを確認
     await settingsDialog
       .getByPlaceholder('https://<account>.r2.cloudflarestorage.com')
       .fill('http://insecure.example.com')
     await settingsDialog
-      .getByRole('button', { name: '保存先設定を保存' })
+      .getByRole('button', { name: 'Save storage settings' })
       .click()
     await expect(settingsDialog).toContainText('https://')
 
@@ -92,21 +99,36 @@ test.describe('BYOS（S3 / GitLab）モック検証', () => {
       .getByPlaceholder('my-fragmenta-bucket')
       .fill('test-bucket')
     await settingsDialog
-      .getByPlaceholder('未入力時は公開閲覧モード')
+      .getByPlaceholder('Leave empty for public read-only')
       .fill('AKIA_MOCK_KEY')
     await settingsDialog.getByPlaceholder('••••••••').fill('SECRET_MOCK_KEY')
     await settingsDialog
-      .getByRole('button', { name: '保存先設定を保存' })
+      .getByRole('button', { name: 'Save storage settings' })
       .click()
+
+    const s3NoticeDialog = page.getByRole('dialog', {
+      name: 'Confirm S3-compatible storage notes',
+    })
+    await expect(s3NoticeDialog).toBeVisible()
+    await s3NoticeDialog.getByRole('button', { name: 'Cancel' }).click()
+    await expect(s3NoticeDialog).toBeHidden()
+    await expect(settingsDialog).toBeVisible()
+
+    await settingsDialog
+      .getByRole('button', { name: 'Save storage settings' })
+      .click()
+    await expect(s3NoticeDialog).toBeVisible()
+    await s3NoticeDialog.getByRole('button', { name: 'Confirm' }).click()
+    await expect(s3NoticeDialog).toBeHidden()
     await expect(settingsDialog).toBeHidden()
 
     // 4. 初回移行モーダルが表示され、「ローカルデータを保存して開始」で S3 へ PUT されること
     const migrationDialog = page.getByRole('dialog', {
-      name: '外部データストアへの移行確認',
+      name: 'Confirm remote storage migration',
     })
     await expect(migrationDialog).toBeVisible()
     await migrationDialog
-      .getByRole('button', { name: 'ローカルデータを保存して開始' })
+      .getByRole('button', { name: 'Save local data and start' })
       .click()
     await expect(migrationDialog).toBeHidden()
     expect(s3Objects.size).toBeGreaterThan(0)
@@ -117,7 +139,7 @@ test.describe('BYOS（S3 / GitLab）モック検証', () => {
     await expect(noteCardByText(page, remoteNote)).toBeVisible()
 
     const syncButton = page.getByRole('button', {
-      name: /未同期の変更を S3 互換 へ保存/,
+      name: /Save unsynced changes to S3-compatible/,
     })
     await expect(syncButton).toBeVisible()
     await syncButton.click()
@@ -230,16 +252,18 @@ test.describe('BYOS（S3 / GitLab）モック検証', () => {
     await gotoApp(page)
 
     // 1. 保存先・外部連携モーダルを開き GitLab を選択
-    await page.getByRole('button', { name: '表示・操作メニュー' }).click()
-    await page.getByRole('button', { name: '保存先・外部連携を設定' }).click()
+    await page.getByRole('button', { name: 'Display and actions menu' }).click()
+    await page
+      .getByRole('button', { name: 'Storage and sync settings' })
+      .click()
 
     const settingsDialog = page.getByRole('dialog', {
-      name: '保存先・外部連携',
+      name: 'Storage',
     })
     await expect(settingsDialog).toBeVisible()
 
     await settingsDialog
-      .getByLabel('保存先', { exact: true })
+      .getByLabel('Storage', { exact: true })
       .selectOption('gitlab')
 
     // 2. 不正 URL のバリデーションエラーを確認
@@ -247,7 +271,7 @@ test.describe('BYOS（S3 / GitLab）モック検証', () => {
       .getByPlaceholder('https://gitlab.com')
       .fill('http://invalid-gitlab.example')
     await settingsDialog
-      .getByRole('button', { name: '保存先設定を保存' })
+      .getByRole('button', { name: 'Save storage settings' })
       .click()
     await expect(settingsDialog).toContainText('https://')
 
@@ -259,13 +283,13 @@ test.describe('BYOS（S3 / GitLab）モック検証', () => {
       .getByPlaceholder('username/my-notes')
       .fill('user/notes')
     await settingsDialog
-      .getByRole('button', { name: '保存先設定を保存' })
+      .getByRole('button', { name: 'Save storage settings' })
       .click()
     await expect(settingsDialog).toBeHidden()
 
     // 4. GitLab モックから読み込まれた公開ワークスペースへ切り替わり、公開付箋が表示されること
     await expect(
-      page.getByRole('button', { name: 'ワークスペースを切り替え' }),
+      page.getByRole('button', { name: 'Switch workspace' }),
     ).toContainText('GitLab 公開ノート', { timeout: 10000 })
     await page.reload()
     await expect(noteCardByText(page, remoteSampleNote)).toBeVisible({
@@ -276,5 +300,82 @@ test.describe('BYOS（S3 / GitLab）モック検証', () => {
     forceGitLabError = true
     await page.reload()
     await expect(page.getByRole('alert').first()).toBeVisible()
+  })
+
+  test('S3 設定の再保存時も毎回注意点確認ダイアログが先に表示され、Confirm 後に切り替え確認へ遷移する', async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      if (!localStorage.getItem('__e2e_s3_notice_init_done')) {
+        localStorage.setItem(
+          'fragmenta_byos_config_v1',
+          JSON.stringify({
+            mode: 'remote',
+            provider: 's3',
+            gitlabUrl: 'https://gitlab.com',
+            projectId: '',
+            branch: 'main',
+            filePath: 'fragmenta/data.json',
+            clientId: '',
+            s3Endpoint: 'https://s3.mock.local',
+            s3Region: 'ap-northeast-1',
+            s3Bucket: 'test-bucket',
+            s3Prefix: 'initial',
+            s3AccessKeyId: '',
+            s3SecretAccessKey: '',
+            s3ForcePathStyle: true,
+            s3PublicUrl: '',
+          }),
+        )
+        localStorage.setItem('__e2e_s3_notice_init_done', '1')
+      }
+    })
+
+    await page.route('https://s3.mock.local/**', async (route) => {
+      await route.fulfill({ status: 404, body: 'Not Found' })
+    })
+
+    await page.goto('/')
+
+    const menuButton = page.getByRole('button', {
+      name: 'Display and actions menu',
+    })
+    await expect(menuButton).toBeVisible()
+    await menuButton.click()
+    await page
+      .getByRole('button', { name: 'Storage and sync settings' })
+      .click()
+
+    const settingsDialog = page.getByRole('dialog', {
+      name: 'Storage',
+    })
+    await expect(settingsDialog).toBeVisible()
+
+    // 保存先ターゲットが変わる設定（Key prefix）を変更して保存
+    await settingsDialog
+      .getByRole('textbox', { name: 'Key prefix (optional)' })
+      .fill('next-prefix')
+    await settingsDialog
+      .getByRole('button', { name: 'Save storage settings' })
+      .click()
+
+    // S3 注意点確認ダイアログが切り替え確認より先に表示される
+    const s3NoticeDialog = page.getByRole('dialog', {
+      name: 'Confirm S3-compatible storage notes',
+    })
+    const switchConfirmDialog = page.getByRole('dialog', {
+      name: 'Confirm backup before switching storage',
+    })
+    await expect(s3NoticeDialog).toBeVisible()
+    await expect(switchConfirmDialog).toBeHidden()
+
+    // Confirm 後に切り替え確認ダイアログへ遷移する
+    await s3NoticeDialog.getByRole('button', { name: 'Confirm' }).click()
+    await expect(s3NoticeDialog).toBeHidden()
+    await expect(switchConfirmDialog).toBeVisible()
+
+    await switchConfirmDialog.getByRole('button', { name: 'Cancel' }).click()
+    await expect(switchConfirmDialog).toBeHidden()
+    await expect(settingsDialog).toBeVisible()
   })
 })

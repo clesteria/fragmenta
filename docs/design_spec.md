@@ -21,13 +21,18 @@
 
 - **フロントエンド**: SolidJS + TypeScript + Vite（`base: './'` によりサブパス配置対応、SolidJS `lazy`＋`manualChunks` によるチャンク分割、本番ビルド時 CSP メタタグ自動注入）
 - **スタイリング**: Tailwind CSS v4 + Lucide Solid（アイコン）
-- **状態管理・キャッシュ**: SolidJS Stores（`src/stores/notesStore.ts`, `workspacesStore.ts` 等）
+- **状態管理・キャッシュ**: SolidJS Stores（`src/stores/notesStore.ts`, `workspacesStore.ts`, `localeStore.ts` 等）
   - _設計方針_: 個人利用の規模（数百〜数千件）を前提とし、起動時にアクティブワークスペースの付箋・タグをクライアントメモリにキャッシュする。検索・タグドリルダウン・関連抽出はクライアント側の配列演算で行う。
+- **ハイブリッド言語方針と命名境界（`src/domain/i18n.ts`, `src/stores/localeStore.ts`）**:
+  - **UI 英語統一＋重要文章バイリンガル**: 操作ラベル・メニュー・ボタン・`aria-label`・トースト・見出し等の通常 UI は英語（Sentence case）で統一し、確認ダイアログ・免責事項（`DisclaimerModal`）・注意文・初期サンプルマニュアルのみ日英 2 言語切り替え（`Language` メニュー）に対応する。
+  - **初期ロケール解決**: `resolveInitialLocale` / `resolveRuntimeLocale` により `localStorage` → `VITE_DEFAULT_LOCALE` → `navigator.language` → `'en'` の優先順位でロケール（`'en' | 'ja'`）を決定する。
+  - **概念命名の境界**: データモデル・ドメイン・リポジトリ・ストレージ・ストア・フック層（`src/types/`, `src/domain/`, `src/repositories/`, `src/storage/`, `src/stores/`, `src/hooks/`）では `Note` / `notes` を用い、UI コンポーネント層（`src/components/`）および画面上の表記では `Card` / `card` を用いる。
 - **Markdown 描画**: 自前ライト実装（`src/domain/markdown.ts` + `MarkdownRenderer.tsx`。段落・コードブロック・引用・1 段リスト・太字・斜体・取り消し線・インラインコード・リンク／自動リンクに対応し、生 HTML 解釈無効・URL スキームを `http:` / `https:` / `mailto:` / 相対パスのみに制限）
 - **アーカイブ処理**: `jszip`（エクスポート・インポート実行時のみ `import('jszip')` で動的ロード）
 - **テスト**: Vitest（単体テスト） / Playwright（Blink・WebKit・Gecko の 3 エンジン E2E テスト、および `e2e-bench/` による 500/1,000 件性能ベンチマーク `npm run bench:e2e`）
 - **データアクセス抽象化（`src/repositories/`）**:
   - `NoteRepository` インターフェース配下に、ブラウザ完結用の `LocalNoteRepository`（`localStorage`）と、外部ストレージ連携用の `ByosNoteRepository`（`IndexedDB` キャッシュ + リモート同期）を実装し切り替え可能とする。
+  - ローカル保存モードの初回起動時（`localStorage` 空時）は、`sampleWorkspaces.ts`（`getSampleWorkspaces(locale)`）および `sampleData.ts`（`getSampleSeedData(workspaceId, locale)` / `getAllSampleSeedBundles(locale)`）により、`resolveRuntimeLocale()` で解決された言語（`'en'` / `'ja'`）に応じた 3 つの初期サンプルワークスペース（操作ガイド `ws-guide`、設定ガイド `ws-settings`、マイクロブログ例 `ws-log`）を投入する。
 - **外部ストレージ連携・認証（`src/byos/`, `src/storage/`）**:
   - **ローカルキャッシュ**: ブラウザ標準の `IndexedDB`（`IndexedDbSnapshotStore`, `IndexedDbImageStore`）にスナップショット・リビジョン識別子・WebP 画像 Blob を保持する。
   - **プロバイダ抽象化**: `ByosConfig`（`mode: 'local' | 'remote'`, `provider: 'gitlab' | 's3'`）と `createRemoteStorageProvider` ファクトリ経由で `RemoteStorageProvider` 実装（`GitLabStorageProvider`, `S3StorageProvider` + `s3SigV4`）を生成する。保存先ルートの `workspaces.json`、各ワークスペース実体 `data/<id>.json`（`WorkspaceDataFile`）、および添付画像 `images/<ws_id>/<image_id>.webp` を扱う。
@@ -68,7 +73,7 @@
   - ビルド時環境変数（`VITE_STORAGE_MODE=remote`）の公開配信設定と異なる設定が `localStorage` に残っている場合（同一ターゲットの認証情報のみ追加されているケースを除く）は、起動時に競合検知ダイアログを表示し、ZIP バックアップをエクスポートした上で公開設定へ切り替えられるようにする。
 - **公開 Ready 判定とパーマリンク共有（`?ws=<id>&note=<uuid>`）**:
   - 接続先が `remote` かつ（ビルド時公開設定が指定されている場合はそれと一致し）、S3 の `s3PublicUrl` 指定済みまたは GitLab プロジェクトの `visibility === 'public'`（起動時に確認しセッションメモリへキャッシュ）である場合に公開 Ready と判定する。
-  - 公開 Ready 時のみ共有ボタン／`s` キーを有効化し（未同期変更 `hasPendingChanges` がある付箋は無効化、非公開時は非表示）、`?ws=<id>&note=<uuid>` 付きアクセス時は全画面ロード待機（`PermalinkLoadingOverlay`）後に該当ワークスペース選択・`NoteChainFocusModal` 直開きと `history.replaceState` によるクエリ除去を行う（存在しない ID 指定時はトースト通知して一覧へフォールバック）。
+  - 公開 Ready 時のみ共有ボタン／`s` キーを有効化し（未同期変更 `hasPendingChanges` がある付箋は無効化、非公開時は非表示）、`?ws=<id>&note=<uuid>` 付きアクセス時は全画面ロード待機（`PermalinkLoadingOverlay`）後に該当ワークスペース選択・`CardChainFocusModal` 直開きと `history.replaceState` によるクエリ除去を行う（存在しない ID 指定時はトースト通知して一覧へフォールバック）。
 - **認証済み時（編集可能モード）**:
   - 各プロバイダの資格情報（GitLab PKCE トークン / S3 アクセスキー）を保持している場合のみ、作成・編集・削除・同期操作を有効化する。
 
@@ -195,14 +200,14 @@ UI コンポーネントから独立した純粋関数群として実装し、�
 
 1. **左サイドバー（`Sidebar.tsx`, `SidebarWorkspaceSection.tsx`, `SidebarDeckSection.tsx`, `SidebarTagList.tsx`, `SidebarQuickFilters.tsx`）**
    - モバイル版ドロワーの開閉時は左端スライド＋バックドロップフェード、PC 版折りたたみ時は幅スライド遷移後にミニサイドバーへ切り替える。タグ・デッキ・未分類の絞り込み／除外操作ではモバイルドロワーを自動で閉じず連続選択を可能とする（ワークスペース切替・モーダル起動時およびバックドロップ／閉じるボタン操作時は閉じる）。
-   - **ヘッダー**: ボーダーなしのワークスペース切り替えドロップダウン（アクセントカラー連動アイコン・未同期インジケータドット・末尾の「ワークスペース管理」項目付き）、PC 折りたたみ／モバイル閉じるボタン（`PanelLeftClose`）
+   - **ヘッダー**: ボーダーなしのワークスペース切り替えドロップダウン（アクセントカラー連動アイコン・未同期インジケータドット・末尾の `Workspace` 管理項目付き）、PC 折りたたみ／モバイル閉じるボタン（`PanelLeftClose`）
    - **デッキ一覧（`SidebarDeckSection.tsx`）**: 保存済みデッキのクリック適用／解除、右クリック／長押しメニューでの絞り込み・除外・上下移動・編集・削除、および現在条件からのインライン保存／新規作成（閲覧専用時は絞り込みのみ許可）。可変領域全体の約 1/3 を上限にスクロール表示する。
-   - **動的タグ一覧（`SidebarTagList.tsx`）**: 最上部に「未分類」を固定配置（タグ整理モード中は非表示、右クリック／長押しメニューで絞り込み・除外切替可）し、その下に共起タグ一覧（右クリック／長押しメニューによる除外指定、「タグを整理」モードでのチェックボックスなしの選択強調による一括ピン留め／解除／削除・ピン留めタグ上下移動）を表示
+   - **動的タグ一覧（`SidebarTagList.tsx`）**: 最上部に `Untagged` を固定配置（タグ整理モード中は非表示、右クリック／長押しメニューで絞り込み・除外切替可）し、その下に共起タグ一覧（右クリック／長押しメニューによる除外指定、`Manage tags` モードでのチェックボックスなしの選択強調による一括ピン留め／解除／削除・ピン留めタグ上下移動）を表示
    - **下部固定属性フィルタ（`SidebarQuickFilters.tsx`）**: 上段に「カラー（7 色スウォッチの常時展開によるクリック絞り込み／右クリック・長押し除外）」、下段に「画像あり／なし」を下部へ固定配置
 2. **右メインエリア**
-   - **上部アクションバー（`TopActionBar.tsx`）**: メイン領域と同色の背景（`--th-header-bg`）で下端ボーダーを排し、モバイルサイドバー起動ボタン（`PanelLeftOpen`）、虫眼鏡トリガーボタン（クリック／タップで開閉トグルし、PC 時は検索バー、モバイル時は検索入力＋適用中条件チップの折り返し一覧メニューをトップバー下へフローティング展開。検索クエリ入力中・モバイル条件適用中はアクセント色＋インジケータ／件数バッジを表示）、通知ベル（継続的なエラー／警告が 1 件以上ある場合のみ赤いアイコン＋件数バッジと一覧ポップオーバーを表示）、表示・操作メニュー（`Menu` アイコン内に最上部の「このアプリについて」、連結付箋の束ね表示トグルスイッチ・PC 時レイアウト切替・カラーテーマ切替 `システム / ライト / ダーク`・アクセントカラー選択（現在色ボタンから 6 色丸スウォッチサブポップオーバー展開、既定 `red`）、エクスポート `ZIP / JSON`・インポート、保存先状態表示／手動同期ボタン／歯車アイコンの保存先設定起動）を配置
+   - **上部アクションバー（`TopActionBar.tsx`）**: メイン領域と同色の背景（`--th-header-bg`）で下端ボーダーを排し、モバイルサイドバー起動ボタン（`PanelLeftOpen`）、虫眼鏡トリガーボタン（クリック／タップで開閉トグルし、PC 時は検索バー、モバイル時は検索入力＋適用中条件チップの折り返し一覧メニューをトップバー下へフローティング展開。検索クエリ入力中・モバイル条件適用中はアクセント色＋インジケータ／件数バッジを表示）、通知ベル（継続的なエラー／警告が 1 件以上ある場合のみ赤いアイコン＋件数バッジと一覧ポップオーバーを表示）、表示・操作メニュー（`Menu` アイコン内に最上部の `About`、連結カードの束ね表示トグルスイッチ・PC 時レイアウト切替・`Language` 切替 `EN / JA`・カラーテーマ切替 `System / Light / Dark`・アクセントカラー選択（現在色ボタンから 6 色丸スウォッチサブポップオーバー展開、既定 `red`）、エクスポート `ZIP / JSON`・インポート、保存先状態表示／手動同期ボタン／歯車アイコンの `Storage` 設定起動）を配置
    - **パンくずバー（`FilterBreadcrumbBar.tsx`）**: PC（`md:` 以上）では `TopActionBar` 中央（`min-w-0 flex-1`）へ統合してヘッダー高さを 1 行固定とし、モバイル（`< md`）では虫眼鏡フローティングメニュー内の折り返し横並びチップ一覧として表示する。全解除ボタン（`BrushCleaning`）と個別解除チップを備え、適用中の含む・除外条件（デッキ・タグ・カラー・画像有無・未分類）を表示する（PC 横スクロール時は増減スライドアニメーションおよび左右フェードマスクを表示）。チップのシングルクリックで個別解除できる（ホバー時は取り消し線表示）。ヘッダーラッパー下端にはスクロール境界用のフェードグラデーション（`.top-header-fade`）を設ける。
-   - **メイソンリー／リストグリッド（`MasonryGrid.tsx`, `NoteCard.tsx`）**:
+   - **メイソンリー／リストグリッド（`MasonryGrid.tsx`, `CardItem.tsx`, `CardChainUnit.tsx`）**:
      - スクロールコンテナに `scrollbar-gutter: stable both-edges`（`.notes-scroll-container`）を適用し、絞り込みによるスクロールバー表示・非表示切り替え時の横幅ガタつきを防止する。
      - 連結付箋を束ねる表示（標準）と束ねず個別展開するフラット表示の切り替え、ピン留め／通常のグループ分割・折りたたみ・独立ソート（カスタムプルダウンによる `更新日時（新しい順／古い順）` / `作成日時（新しい順／古い順）` / `任意`、閲覧専用時はワークスペース設定 `readOnlySortBy` または未指定時 `VITE_READONLY_SORT_BY` で指定されたソート順〔既定 `custom`〕固定でプルダウン非表示。編集可能時は端末ローカル設定 `localStorage` を優先）・任意並び替えモーダル起動（編集ボタンは常時表示）に対応。メイソンリー表示時は実測高さ（未計測時は概算値フォールバック）に基づく低い列優先配置と、通常付箋側の段階的描画（無限スクロール）を行う。
      - カードはテーマ標準背景＋左端 `6px` カラーボーダーで表現し、連結ヘッドには左上メタデータ行の先頭へ連結アイコンを表示する（非束ね表示時も連結関係を持つ付箋に連結アイコンを表示）。ワークスペース設定 `showNoteDate`（未指定時は `VITE_SHOW_NOTE_DATE=true`）で日付表示が有効な場合はメタデータ行の上（連結付箋の前後一覧では本文直前の同行）に `noteDateFormat`（未指定時は `VITE_NOTE_DATE_FORMAT`、既定 `%Y/%m/%d(%a)`、`date` コマンド仕様準拠）で `created_at` を表示する。一覧表示時もテキスト選択・標準コンテキストメニューを許可し、編集可能時はシングルクリックで選択／解除トグル（押下時は背面枠・画像サムネイルのみ縮小し文字は固定）、閲覧専用時はシングルクリックで連結フォーカスビューを起動する。また、クリック時は論理カーソル起点のみその付箋へ移動し（表示は出さず次の方向キー操作の起点とする）、ホバー（浮き上がり＋下方向ドロップシャドウ）・選択（背景色＋`ring-2`）・カーソル（外周を周回する発光フェード枠）を視覚的に分離している。1 件以上付箋が選択されている状態ではカード上の添付画像サムネイルのクリック拡大・ホバー拡大を抑止し、選択／解除操作へ伝播させる。
@@ -215,11 +220,11 @@ UI コンポーネントから独立した純粋関数群として実装し、�
 ### モーダル群（`src/components/modal/`）
 
 - **共通操作ルール**: 入力・変更を伴うモーダルは、ヘッダー右上の確定（チェック印アイコン、未保存変更時のみアクティブ、`Cmd/Ctrl + Enter` でも確定可）とキャンセル（`×` / `Esc` / 外側クリック、未保存変更時は `ConfirmDialog` で破棄確認）に統一。即時反映型モーダル・パネルでは確定ボタンを持たず、`Esc` / `×` / 外側クリックで閉じる。モーダル・コンテキストメニュー・モバイル版サイドバードロワー表示中は背後のスクロールを抑止する（内部スクロール領域の操作は維持）。
-- **`NoteWriteModal.tsx`**: `DialogShell`（`max-w-2xl`）＋ `ModalHeader`（左上に「付箋新規作成」／「付箋編集」、右上に削除／保存／閉じる操作）で他モーダルと統一し、開いた時点で自動フォーカスされる本文テキストエリア（200文字超過ペーストインライン通知、モバイル 16px フォント対応）・本文下の 7 色パレット（`radiogroup` による左右方向キー移動および `Tab` スキップ対応）・横並び入力のタグ・画像添付（画像未添付時はドロップゾーン全体のクリック／ドロップ／ペースト対応）・横並び検索の「連結」セクション・既存付箋編集時の作成日時／更新日時表示を備える。
-- **`NoteChainFocusModal.tsx`**: 単一選択時の FAB・`Enter` キー（閲覧専用時はクリック、またはパーマリンク直開き）時に中央へシングルカラム幅のアクティブ付箋、上下に前後連結付箋を CSS ベースの垂直バス配線＋コンパクトな縦リストで表示（全体スクロール＋初期表示時のメイン付箋中央合わせ、上下アイテムクリックおよび `↑` / `↓` カーソル移動＋`Enter` で連続遷移）。右下には「関連」FAB（`Waypoints` アイコン、0 件時は `disabled`・バッジなし、1 件以上時は右上アクセントバッジ付き）を最上段に、編集可能時は単体操作 FAB 群（公開 Ready 時の共有・連結先作成・本文コピー・編集、各 FAB に `s` / `e` / `1`〜 のショートカットとヒント表示）を配置し、閲覧専用時は「関連」FAB（`1`）および公開 Ready 時の共有 FAB（`s`）を表示する（連結付箋がカーソルアクティブな間は「その付箋へ移動 (`Enter`)」FAB のみに切り替わる）。関連ボトムシートは PC ではヘッダクリック、モバイルではヘッダからの下スワイプ（速度に応じたスライドアウト）、および背景クリック・`Escape` で閉じる。
+- **`CardWriteModal.tsx`**: `DialogShell`（`max-w-2xl`）＋ `ModalHeader`（左上に `New`／`Edit`、右上に削除／保存／閉じる操作）で他モーダルと統一し、開いた時点で自動フォーカスされる本文テキストエリア（200文字超過ペーストインライン通知、モバイル 16px フォント対応）・本文下の 7 色パレット（`radiogroup` による左右方向キー移動および `Tab` スキップ対応）・横並び入力のタグ・画像添付（画像未添付時はドロップゾーン全体のクリック／ドロップ／ペースト対応）・横並び検索の `Chain` セクション・既存カード編集時の作成日時／更新日時表示を備える。
+- **`CardChainFocusModal.tsx`**: 単一選択時の FAB・`Enter` キー（閲覧専用時はクリック、またはパーマリンク直開き）時に中央へシングルカラム幅のアクティブカード、上下に前後連結カードを CSS ベースの垂直バス配線＋コンパクトな縦リストで表示（全体スクロール＋初期表示時のメインカード中央合わせ、上下アイテムクリックおよび `↑` / `↓` カーソル移動＋`Enter` で連続遷移）。右下には `Related` FAB（`Waypoints` アイコン、0 件時は `disabled`・バッジなし、1 件以上時は右上アクセントバッジ付き）を最上段に、編集可能時は単体操作 FAB 群（公開 Ready 時の共有・連結先作成・本文コピー・編集、各 FAB に `s` / `e` / `1`〜 のショートカットとヒント表示）を配置し、閲覧専用時は `Related` FAB（`1`）および公開 Ready 時の共有 FAB（`s`）を表示する（連結カードがカーソルアクティブな間は移動用 FAB のみに切り替わる）。関連ボトムシートは PC ではヘッダクリック、モバイルではヘッダからの下スワイプ（速度に応じたスライドアウト）、および背景クリック・`Escape` で閉じる。
 - **`ImageLightboxModal.tsx`**: 添付画像の拡大表示モーダル。タッチ入力（単指）時は上下左右全方向へ指に追従し、一定距離・速度を超えるとスワイプ方向へ送り出して閉じる。
-- **`StorageSettingsModal.tsx`**: 保存先とプロバイダを統合したプルダウン（`ローカル` / `GitLab` / `S3 互換`）で保存先を切り替え、`ローカル` 選択時は `localStorage` / `IndexedDB` 保存説明と保存に関する注意を、外部ストレージ選択時はプロバイダ別設定・認証操作・保存に関する注意を表示する（S3 互換設定の CORS・権限注意書きは別モーダルで参照、ローカル→外部移行確認、変更時のみ右上チェックで確定）。
-- **`AboutModal.tsx` / `DisclaimerModal.tsx` / `ImportConfirmModal.tsx`**: 「このアプリについて」モーダル（`favicon.svg` ロゴ・アプリ名・権利者表記・配布元 URL・ビルド情報・`AGPL-3.0` ライセンス、右下リンクから `DisclaimerModal` 起動および `THIRD-PARTY-LICENSES.txt` 別タブ表示）、アプリ全般の免責モーダル、および JSON / ZIP インポート時の反映先確認・エラーダイアログ。
+- **`StorageSettingsModal.tsx`**: 保存先とプロバイダを統合したプルダウン（`Local` / `GitLab` / `S3 Compatible`）で保存先を切り替え、`Local` 選択時は `localStorage` / `IndexedDB` 保存説明と保存に関する注意を、外部ストレージ選択時はプロバイダ別設定・認証操作・保存に関する注意を表示する（S3 互換設定確定時の CORS・権限確認およびローカル→外部移行・保存先切替時は確認ダイアログを経由し、変更時のみ右上チェックで確定）。
+- **`AboutModal.tsx` / `DisclaimerModal.tsx` / `ImportConfirmModal.tsx`**: `About` モーダル（`favicon.svg` ロゴ・アプリ名・権利者表記・配布元 URL・ビルド情報・`AGPL-3.0` ライセンス、右下リンクから `DisclaimerModal` 起動および `THIRD-PARTY-LICENSES.txt` 別タブ表示）、アプリ全般の免責モーダル（日英対応）、および JSON / ZIP インポート時の反映先確認・エラーダイアログ。
 - **`WorkspaceModal.tsx` / `WorkspaceEditModal.tsx`**: 管理モーダル（一覧・切替・削除確認・`workspaces.json` コンフリクト解決）と作成・編集モーダル（名前/ID/アイコンおよびワークスペース単位の日付表示・フォーマット・閲覧専用時標準ソート順の設定・検証・確定）を分離。
 - **`DeckModal.tsx`**: デッキの作成・名称変更・条件（キーワード・タグ・未分類・画像・カラー・他デッキ参照）編集・削除用モーダル。循環参照になる他デッキは選択不可（disabled）として保護。
 - **`ShortcutHelpModal.tsx`**: `?` キーで開くヘルプモーダル。`DialogShell` ＋ `ModalHeader`（閉じる `IconButton` 付き）で構成し、任意のキー入力でも閉じる。
@@ -244,12 +249,13 @@ src/
 ├── byos/            # BYOS設定管理, プロバイダファクトリ, 認証クライアント, OAuth PKCE, GitLab/S3(SigV4) Provider, ローカル→外部移行
 ├── components/
 │   ├── layout/      # サイドバー, ワークスペース選択, 上部アクションバー, パンくずバー, 一括操作バー, タグ整理バー, Undo/通知トースト
-│   ├── masonry/     # メイソンリーグリッド, 付箋カード
+│   ├── masonry/     # メイソンリーグリッド, カード, 連結ユニット
 │   └── modal/       # 作成・編集, 連結フォーカス, 保存先・外部連携, アプリ情報, 免責, インポート確認, ワークスペース管理/編集, デッキ作成/編集, カスタム並び替え, ショートカット一覧, 起動タイムアウト, ライトボックス, 確認ダイアログ
-├── domain/          # 純粋関数群（ファセット, デッキ, DAGチェーン, 関連抽出, 文字数, 画像, Markdown URL検証, エクスポート/インポート, データ整合・正規化）
-├── hooks/           # 状態管理・ショートカット・同期フック (useNotes, useNoteFilters, useWorkspaces, useByosAuth, useTheme, useNoteImage, useNotifications, useGlobalShortcuts, useModalSubmitShortcut, useStartupTimeout, logicalFocus)
-├── repositories/    # 永続化抽象化 (NoteRepository, LocalNoteRepository, ByosNoteRepository, sampleData)
+├── domain/          # 純粋関数群（ファセット, デッキ, DAGチェーン, 関連抽出, 文字数, 画像, Markdown URL検証, エクスポート/インポート, データ整合・正規化, i18n）
+├── hooks/           # ショートカット・論理フォーカスフック (useGlobalShortcuts, useModalSubmitShortcut, logicalFocus 等)
+├── repositories/    # 永続化抽象化 (NoteRepository, LocalNoteRepository, ByosNoteRepository, sampleWorkspaces, sampleData)
 ├── storage/         # IndexedDB / インメモリ ストア (snapshotStore, imageStore)
+├── stores/          # SolidJS アプリケーションストア (notesStore, workspacesStore, filtersStore, localeStore, themeStore, byosSyncStore 等)
 ├── types/           # TypeScript 型定義
 └── App.tsx
 ```

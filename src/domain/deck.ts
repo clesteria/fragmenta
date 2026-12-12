@@ -151,13 +151,13 @@ export function validateDeckLinks(
 ): void {
   const allRefs = [...includedDeckIds, ...excludedDeckIds]
   if (allRefs.includes(deckId)) {
-    throw new Error('自分自身をデッキ条件に指定することはできません')
+    throw new Error('Cannot reference the deck itself in its conditions')
   }
 
   const riskIds = getCircularRiskDeckIds(deckId, allDecks)
   for (const refId of allRefs) {
     if (riskIds.has(refId)) {
-      throw new Error('循環参照となるデッキの組み合わせは指定できません')
+      throw new Error('Cannot save deck conditions with a circular reference')
     }
   }
 }

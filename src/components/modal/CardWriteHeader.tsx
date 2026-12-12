@@ -3,7 +3,7 @@ import { Check, RefreshCw, Trash2 } from 'lucide-solid'
 import { IconButton } from '../ui/IconButton'
 import { ModalHeader } from '../ui/ModalHeader'
 
-interface NoteWriteHeaderProps {
+interface CardWriteHeaderProps {
   isCreateMode: boolean
   isSaving: boolean
   canSubmit: boolean
@@ -15,16 +15,16 @@ interface NoteWriteHeaderProps {
 /**
  * 付箋作成・編集モーダルの上部ヘッダー（機能名・削除・保存・閉じる操作）。
  */
-export function NoteWriteHeader(props: NoteWriteHeaderProps) {
+export function CardWriteHeader(props: CardWriteHeaderProps) {
   return (
     <ModalHeader
-      title={props.isCreateMode ? '付箋新規作成' : '付箋編集'}
+      title={props.isCreateMode ? 'New' : 'Edit'}
       actions={
         <>
           <Show when={props.isSaving}>
             <span class="inline-flex items-center gap-1 text-xs text-th-text-muted">
               <RefreshCw class="h-3 w-3 animate-spin" aria-hidden="true" />
-              同期中...
+              Syncing...
             </span>
           </Show>
           <Show when={!props.isCreateMode}>
@@ -32,7 +32,7 @@ export function NoteWriteHeader(props: NoteWriteHeaderProps) {
               variant="danger"
               disabled={props.isSaving}
               onClick={() => props.onDelete()}
-              label="付箋を削除"
+              label="Delete card"
               icon={<Trash2 class="h-4.5 w-4.5" aria-hidden="true" />}
             />
           </Show>
@@ -41,14 +41,14 @@ export function NoteWriteHeader(props: NoteWriteHeaderProps) {
             disabled={!props.canSubmit}
             active={props.canSubmit}
             onClick={() => props.onSubmit()}
-            label={props.isCreateMode ? '付箋を作成' : '変更を保存'}
+            label={props.isCreateMode ? 'Create card' : 'Save changes'}
             icon={<Check class="h-4.5 w-4.5" aria-hidden="true" />}
           />
         </>
       }
       onClose={props.onClose}
       closeDisabled={props.isSaving}
-      closeTitle="破棄して閉じる"
+      closeTitle="Discard and close"
     />
   )
 }

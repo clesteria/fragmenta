@@ -3,7 +3,7 @@ import { Ban, Filter, Image as ImageIcon, ImageOff } from 'lucide-solid'
 import type { MediaFilter } from '../../domain'
 import { useContextMenu } from '../../hooks'
 import type { NoteColor } from '../../types'
-import { NOTE_COLORS } from '../noteColors'
+import { CARD_COLORS } from '../cardColors'
 import { ContextMenu, MenuItem } from '../ui/ContextMenu'
 
 type QuickFilterMenuTarget =
@@ -66,10 +66,10 @@ export function SidebarQuickFilters(props: SidebarQuickFiltersProps) {
         {/* カラー（常時展開） */}
         <div
           role="group"
-          aria-label="カラーで絞り込み・除外"
+          aria-label="Filter or exclude by color"
           class="flex items-center justify-between px-2 py-0.5"
         >
-          <For each={NOTE_COLORS}>
+          <For each={CARD_COLORS}>
             {(c) => {
               const isActive = () =>
                 selectedColorSet().has(c.id) || excludedColorSet().has(c.id)
@@ -87,10 +87,10 @@ export function SidebarQuickFilters(props: SidebarQuickFiltersProps) {
                   )}
                   title={
                     isActive()
-                      ? `${c.label}（パンくずから解除できます）`
-                      : `${c.label}（クリックで絞り込み / 右クリック・長押しで除外）`
+                      ? `${c.label} (clear from breadcrumbs)`
+                      : `${c.label} (click to include / right-click or long-press to exclude)`
                   }
-                  aria-label={`${c.label}で絞り込みまたは除外`}
+                  aria-label={`Filter or exclude by ${c.ariaLabel} color`}
                   aria-pressed={isActive()}
                   class={`h-5 w-5 rounded-full border transition-transform ${c.swatchClass} ${
                     isActive()
@@ -109,12 +109,12 @@ export function SidebarQuickFilters(props: SidebarQuickFiltersProps) {
             each={[
               {
                 mode: 'with_image' as const,
-                label: '画像あり',
+                label: 'With image',
                 Icon: ImageIcon,
               },
               {
                 mode: 'without_image' as const,
-                label: '画像なし',
+                label: 'No image',
                 Icon: ImageOff,
               },
             ]}
@@ -137,8 +137,8 @@ export function SidebarQuickFilters(props: SidebarQuickFiltersProps) {
                   aria-pressed={isActive()}
                   title={
                     isActive()
-                      ? 'パンくずから解除できます'
-                      : 'クリックで絞り込み / 右クリック・長押しで除外'
+                      ? 'Clear from breadcrumbs'
+                      : 'Click to include / right-click or long-press to exclude'
                   }
                   class={`flex min-w-0 flex-1 select-none items-center justify-center gap-1 whitespace-nowrap rounded-lg px-2 py-1.5 text-xs font-medium transition-[background-color,color,transform] duration-150 enabled:active:scale-95 ${
                     isActive()
@@ -162,7 +162,7 @@ export function SidebarQuickFilters(props: SidebarQuickFiltersProps) {
             y={menu().y}
             setMenuRef={setFilterMenuRef}
             onClose={closeFilterMenu}
-            ariaLabel={`${menu().target.label}の絞り込み操作`}
+            ariaLabel="Filter actions"
           >
             <MenuItem
               onClick={handleMenuInclude}
@@ -170,14 +170,14 @@ export function SidebarQuickFilters(props: SidebarQuickFiltersProps) {
                 <Filter class="h-3.5 w-3.5 text-th-accent" aria-hidden="true" />
               }
             >
-              <span>絞り込む</span>
+              <span>Include</span>
             </MenuItem>
             <MenuItem
               variant="danger"
               onClick={handleMenuExclude}
               icon={<Ban class="h-3.5 w-3.5" aria-hidden="true" />}
             >
-              <span>除外する</span>
+              <span>Exclude</span>
             </MenuItem>
           </ContextMenu>
         )}

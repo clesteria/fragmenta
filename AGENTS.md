@@ -3,6 +3,7 @@
 ## アーキテクチャ・レイヤ分離
 
 - `src/domain/`, `src/repositories/`, `src/byos/`, `src/storage/` は UI ランタイム（SolidJS）に依存しない純粋な TypeScript 層として維持する。`solid-js` の API や UI コンポーネント・ストアをこれらのディレクトリから import しない。
+- **概念命名の境界**: データモデル・永続化・ストア層（`src/types/`, `src/domain/`, `src/repositories/`, `src/storage/`, `src/stores/`, `src/hooks/`）では `Note` / `notes` を用い、UI コンポーネント層（`src/components/`）および画面上の表記では `Card` / `card` を用いる。
 - ドメインロジックや外部ストレージ実装を追加・変更した場合は、対応する単体テスト（`src/**/*.test.ts`）を整備する。
 
 ## UI ランタイム・SolidJS 実装規約
@@ -30,5 +31,7 @@
 
 ## 言語・ドキュメント
 
-- UI 文言、コード内のコメント・JSDoc、および `docs/` 配下の設計書・タスク・バックログは日本語で統一する。
+- 通常 UI・エラーメッセージ・`aria-label` は英語（Sentence case）で統一し、免責事項・データストア注意事項・確認ダイアログ説明文などの重要文章のみ日英切り替えに対応する。
+- 日英切り替え対象の日本語文章内でも、UI 概念名（`Card`, `Workspace`, `Tag`, `Deck`, `Chain`, `BYOS` 等）は UI 表記に合わせて英語で統一する。
+- コード内のコメント・JSDoc、および `docs/` 配下の設計書・タスク・バックログは日本語で統一する。
 - コミットメッセージは Conventional Commits 形式の英語で記述する（詳細は `.agents/skills/git-commit/SKILL.md` を参照）。

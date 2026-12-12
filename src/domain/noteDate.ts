@@ -68,7 +68,7 @@ const VALID_DATE_FORMAT_TOKEN = /^%(%|-d|[YymdeHMSaAFTR])/
 export function validateNoteDateFormat(format: string): string | null {
   const trimmed = format.trim()
   if (!trimmed) {
-    return '日付フォーマットを入力してください'
+    return 'Please enter a date format'
   }
 
   let hasDateToken = false
@@ -76,7 +76,7 @@ export function validateNoteDateFormat(format: string): string | null {
     if (trimmed[i] !== '%') continue
     const match = VALID_DATE_FORMAT_TOKEN.exec(trimmed.slice(i))
     if (!match) {
-      return 'サポートされていない書式指定子が含まれています（使用可能: %Y, %y, %m, %d, %-d, %e, %H, %M, %S, %a, %A, %F, %T, %R, %%）'
+      return 'Contains unsupported format specifiers (supported: %Y, %y, %m, %d, %-d, %e, %H, %M, %S, %a, %A, %F, %T, %R, %%)'
     }
     if (match[1] !== '%') {
       hasDateToken = true
@@ -85,7 +85,7 @@ export function validateNoteDateFormat(format: string): string | null {
   }
 
   if (!hasDateToken) {
-    return '日付・時刻の書式指定子（%Y, %m, %d など）を 1 つ以上含めてください'
+    return 'Include at least one date or time format specifier (such as %Y, %m, %d)'
   }
 
   return null

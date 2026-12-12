@@ -29,7 +29,7 @@ import {
   getNextVisibleCount,
   shouldPrefetchNextBatch,
 } from './masonryLayout'
-import { NoteChainUnit } from './NoteChainUnit'
+import { CardChainUnit } from './CardChainUnit'
 
 export interface MasonryGridHandle {
   getSpatialItems: () => SpatialItem[]
@@ -62,11 +62,11 @@ interface MasonryGridProps {
 }
 
 const SORT_OPTIONS: Array<{ value: NoteSortBy; label: string }> = [
-  { value: 'custom', label: '任意' },
-  { value: 'updated_at_desc', label: '更新日時（新しい順）' },
-  { value: 'updated_at_asc', label: '更新日時（古い順）' },
-  { value: 'created_at_desc', label: '作成日時（新しい順）' },
-  { value: 'created_at_asc', label: '作成日時（古い順）' },
+  { value: 'custom', label: 'Custom' },
+  { value: 'updated_at_desc', label: 'Updated (newest)' },
+  { value: 'updated_at_asc', label: 'Updated (oldest)' },
+  { value: 'created_at_desc', label: 'Created (newest)' },
+  { value: 'created_at_asc', label: 'Created (oldest)' },
 ]
 
 interface SortSelectMenuProps {
@@ -650,7 +650,7 @@ export function MasonryGrid(props: MasonryGridProps) {
                       <Show when={chain()}>
                         {(resolvedChain) => (
                           <div ref={(el) => registerItemEl(id, el)}>
-                            <NoteChainUnit
+                            <CardChainUnit
                               chain={resolvedChain()}
                               onNoteClick={props.onNoteClick}
                               onTagClick={props.onTagClick}
@@ -689,7 +689,9 @@ export function MasonryGrid(props: MasonryGridProps) {
       <div class="flex items-center gap-1.5">
         <SortSelectMenu
           label={
-            group === 'pinned' ? 'ピン留め付箋の並び順' : '通常付箋の並び順'
+            group === 'pinned'
+              ? 'Pinned cards sort order'
+              : 'Normal cards sort order'
           }
           value={sortBy()}
           onChange={onSortChange}
@@ -699,8 +701,8 @@ export function MasonryGrid(props: MasonryGridProps) {
           type="button"
           disabled={count() <= 1}
           onClick={() => props.onOpenSortModal(group)}
-          title="並び順を編集"
-          aria-label="並び順を編集"
+          title="Edit sort order"
+          aria-label="Edit sort order"
           class="inline-flex items-center justify-center rounded-lg border border-th-border bg-th-surface p-1.5 text-th-text-muted transition-colors hover:bg-th-surface-hover hover:text-th-text disabled:cursor-not-allowed disabled:opacity-45"
         >
           <ArrowUpDown class="h-3.5 w-3.5" aria-hidden="true" />
@@ -720,14 +722,14 @@ export function MasonryGrid(props: MasonryGridProps) {
         fallback={
           <div class="px-6 py-16 text-center">
             <p class="text-sm text-th-text-muted">
-              条件に一致する付箋がありません。
+              No cards match the current filter.
             </p>
           </div>
         }
       >
         <div class="space-y-6 px-3 pt-3 pb-24 md:px-4 md:pt-5 md:pb-24">
           <Show when={hasPinned()}>
-            <section aria-label="ピン留めされた付箋">
+            <section aria-label="Pinned cards">
               <div
                 class={`mb-3 flex flex-wrap items-center justify-between gap-2 ${
                   props.layoutMode === 'single' ? 'mx-auto max-w-3xl' : ''
@@ -748,7 +750,7 @@ export function MasonryGrid(props: MasonryGridProps) {
                     class="h-3.5 w-3.5 fill-th-warning text-th-warning"
                     aria-hidden="true"
                   />
-                  <span>ピン留め（{props.pinnedChains.length}）</span>
+                  <span>Pinned ({props.pinnedChains.length})</span>
                 </button>
 
                 {renderGroupControls(
@@ -767,7 +769,7 @@ export function MasonryGrid(props: MasonryGridProps) {
 
           <Show when={props.normalChains.length > 0}>
             <section
-              aria-label="通常の付箋"
+              aria-label="Normal cards"
               class={hasPinned() ? 'border-t border-th-border/80 pt-5' : ''}
             >
               <div
@@ -779,7 +781,9 @@ export function MasonryGrid(props: MasonryGridProps) {
                   when={hasPinned()}
                   fallback={
                     <span class="px-1 text-xs font-medium text-th-text-muted">
-                      {props.normalChains.length}件の付箋
+                      {props.normalChains.length === 1
+                        ? '1 card'
+                        : `${props.normalChains.length} cards`}
                     </span>
                   }
                 >
@@ -794,7 +798,7 @@ export function MasonryGrid(props: MasonryGridProps) {
                     ) : (
                       <ChevronDown class="h-3.5 w-3.5" aria-hidden="true" />
                     )}
-                    <span>その他（{props.normalChains.length}）</span>
+                    <span>Other ({props.normalChains.length})</span>
                   </button>
                 </Show>
 
@@ -827,7 +831,7 @@ export function MasonryGrid(props: MasonryGridProps) {
                       }}
                       class="rounded-lg border border-th-border bg-th-surface px-3 py-1.5 text-xs font-medium text-th-text-muted transition-colors hover:bg-th-surface-hover hover:text-th-text"
                     >
-                      さらに表示（残り {remainingNormalCount()} 件）
+                      Show more ({remainingNormalCount()} remaining)
                     </button>
                   </div>
                 </Show>

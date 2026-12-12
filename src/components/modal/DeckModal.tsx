@@ -22,6 +22,11 @@ import {
   validateDeckLinks,
   type MediaFilter,
 } from '../../domain'
+import {
+  DEFAULT_LOCALE,
+  getLocalizedText,
+  type Locale,
+} from '../../domain/i18n'
 import { useModalEscape, useModalSubmitShortcut } from '../../hooks'
 import type { Deck, DeckConditions, NoteColor, Tag } from '../../types'
 import { DialogShell } from '../ui/DialogShell'
@@ -31,7 +36,7 @@ import { ModalHeader } from '../ui/ModalHeader'
 import { ModalOverlay } from '../ui/ModalOverlay'
 import { StatusBanner } from '../ui/StatusBanner'
 import { TriStateChip, type TriStateChipMode } from '../ui/TriStateChip'
-import { NOTE_COLORS } from '../noteColors'
+import { CARD_COLORS } from '../cardColors'
 import { ConfirmDialog } from './ConfirmDialog'
 
 function resolveTriStateMode(
@@ -44,6 +49,7 @@ function resolveTriStateMode(
 }
 
 interface DeckModalProps {
+  locale?: Locale
   mode: 'create' | 'edit'
   deck?: Deck
   allDecks: Deck[]
@@ -91,6 +97,7 @@ function normalizeConditionsSnapshot(c: DeckConditions): DeckConditions {
  * デッキの作成・名称変更・条件編集・他デッキ参照設定用モーダル。
  */
 export function DeckModal(props: DeckModalProps) {
+  const locale = () => props.locale ?? DEFAULT_LOCALE
   const nameInputId = createUniqueId()
   const queryInputId = createUniqueId()
   const initialName = untrack(() =>
@@ -298,7 +305,7 @@ export function DeckModal(props: DeckModalProps) {
     setFormError(null)
     const trimmedName = name().trim()
     if (!trimmedName) {
-      setFormError('デッキ名を入力してください')
+      setFormError('Please enter a deck name')
       return
     }
 
@@ -312,7 +319,7 @@ export function DeckModal(props: DeckModalProps) {
       )
     } catch (err) {
       setFormError(
-        err instanceof Error ? err.message : 'デッキの参照設定が不正です',
+        err instanceof Error ? err.message : 'Invalid deck reference',
       )
       return
     }
@@ -352,9 +359,7 @@ export function DeckModal(props: DeckModalProps) {
       })
       props.onClose()
     } catch (err) {
-      setFormError(
-        err instanceof Error ? err.message : 'デッキの保存に失敗しました',
-      )
+      setFormError(err instanceof Error ? err.message : 'Failed to save deck')
     } finally {
       setIsSubmitting(false)
     }
@@ -387,18 +392,14 @@ export function DeckModal(props: DeckModalProps) {
   return (
     <ModalOverlay onClose={attemptClose}>
       <DialogShell
-        ariaLabel={
-          props.mode === 'create' ? '新しいデッキを作成' : 'デッキを編集'
-        }
+        ariaLabel={props.mode === 'create' ? 'Create deck' : 'Edit deck'}
         size="lg"
         surface="bg"
         scrollable
         class="max-h-[88dvh]"
       >
         <ModalHeader
-          title={
-            props.mode === 'create' ? '新しいデッキを作成' : 'デッキを編集'
-          }
+          title={props.mode === 'create' ? 'Create deck' : 'Edit deck'}
           icon={<Layers class="h-4 w-4 text-th-accent" aria-hidden="true" />}
           actions={
             <>
@@ -407,7 +408,7 @@ export function DeckModal(props: DeckModalProps) {
                   variant="danger"
                   disabled={isSubmitting()}
                   onClick={() => setIsConfirmingDelete(true)}
-                  label="このデッキを削除"
+                  label="Delete deck"
                   icon={<Trash2 class="h-4.5 w-4.5" aria-hidden="true" />}
                 />
               </Show>
@@ -416,14 +417,14 @@ export function DeckModal(props: DeckModalProps) {
                 disabled={!canSubmit()}
                 active={canSubmit()}
                 onClick={() => void handleSubmit()}
-                label={props.mode === 'create' ? 'デッキを作成' : '変更を保存'}
+                label={props.mode === 'create' ? 'Create deck' : 'Save changes'}
                 icon={<Check class="h-4.5 w-4.5" aria-hidden="true" />}
               />
             </>
           }
           onClose={attemptClose}
           closeDisabled={isSubmitting()}
-          closeTitle="破棄して閉じる"
+          closeTitle="Discard and close"
         />
 
         <form
@@ -439,14 +440,14 @@ export function DeckModal(props: DeckModalProps) {
               for={nameInputId}
               class="mb-1 block text-xs font-medium text-th-text"
             >
-              デッキ名 <span class="text-th-danger">*</span>
+              Deck name <span class="text-th-danger">*</span>
             </label>
             <FieldInput
               id={nameInputId}
               type="text"
               value={name()}
               onInput={(e) => setName(e.currentTarget.value)}
-              placeholder="例: 未整理TODO"
+              placeholder="e.g. Unsorted TODO"
               autofocus
               disabled={isSubmitting()}
               class="px-3 md:text-sm"
@@ -458,7 +459,7 @@ export function DeckModal(props: DeckModalProps) {
               for={queryInputId}
               class="mb-1 block text-xs font-medium text-th-text"
             >
-              検索キーワード
+              Search keywords
             </label>
             <FieldInput
               id={queryInputId}
@@ -470,7 +471,7 @@ export function DeckModal(props: DeckModalProps) {
                   searchQuery: e.currentTarget.value,
                 }))
               }
-              placeholder="本文に含まれる語（先頭 - で除外）"
+              placeholder="Words in body (prefix - to exclude)"
               disabled={isSubmitting()}
               class="px-3 md:text-sm"
             />
@@ -478,12 +479,12 @@ export function DeckModal(props: DeckModalProps) {
 
           <div class="space-y-4 border-t border-th-border pt-3">
             <p class="text-2xs text-th-text-muted">
-              各条件はクリックで「含む → 除外 → 解除」を切り替えられます
+              Click each condition to cycle: Include → Exclude → Clear
             </p>
 
             <div class="space-y-2">
               <span class="block text-xs font-medium text-th-text">
-                未分類・他デッキ・タグ
+                Untagged, decks, and tags
               </span>
 
               <div class="flex flex-wrap gap-1.5">
@@ -492,12 +493,12 @@ export function DeckModal(props: DeckModalProps) {
                     Boolean(conditions().untaggedOnly),
                     Boolean(conditions().excludeUntagged),
                   )}
-                  label="未分類"
+                  label="Untagged"
                   disabled={isSubmitting()}
                   onClick={toggleUntaggedState}
                 >
                   <FolderX class="h-3 w-3 shrink-0" aria-hidden="true" />
-                  <span>未分類</span>
+                  <span>Untagged</span>
                 </TriStateChip>
 
                 <For each={props.allDecks}>
@@ -514,13 +515,13 @@ export function DeckModal(props: DeckModalProps) {
                     const disabledTitle = () =>
                       isRisk()
                         ? candidate.id === props.deck?.id
-                          ? '編集中のデッキ自身は選択できません'
-                          : '循環参照になるため選択できません'
+                          ? 'Cannot select the deck currently being edited'
+                          : 'Cannot select because it would cause a circular reference'
                         : undefined
                     return (
                       <TriStateChip
                         mode={resolveTriStateMode(isInc(), isExc())}
-                        label={`デッキ「${candidate.name}」`}
+                        label={`Deck "${candidate.name}"`}
                         disabled={isSubmitting() || isRisk()}
                         mutedDisabled={isRisk()}
                         title={disabledTitle()}
@@ -566,19 +567,19 @@ export function DeckModal(props: DeckModalProps) {
             <div class="grid grid-cols-[auto_1fr] gap-4">
               <div>
                 <span class="mb-1.5 block text-xs font-medium text-th-text">
-                  画像
+                  Image
                 </span>
                 <div class="flex flex-col gap-1.5">
                   <For
                     each={[
                       {
                         mode: 'with_image' as const,
-                        label: '画像あり',
+                        label: 'With image',
                         Icon: ImageIcon,
                       },
                       {
                         mode: 'without_image' as const,
-                        label: '画像なし',
+                        label: 'No image',
                         Icon: ImageOff,
                       },
                     ]}
@@ -609,10 +610,10 @@ export function DeckModal(props: DeckModalProps) {
 
               <div class="min-w-0">
                 <span class="mb-1.5 block text-xs font-medium text-th-text">
-                  カラー
+                  Color
                 </span>
                 <div class="flex flex-wrap gap-1.5">
-                  <For each={NOTE_COLORS}>
+                  <For each={CARD_COLORS}>
                     {(colorOption) => {
                       const isInc = () =>
                         (conditions().selectedColors ?? []).includes(
@@ -648,9 +649,15 @@ export function DeckModal(props: DeckModalProps) {
 
       <Show when={isConfirmingDiscard()}>
         <ConfirmDialog
-          title="変更を破棄しますか？"
-          description="保存されていないデッキの変更内容は失われます。"
-          confirmLabel="破棄する"
+          title={getLocalizedText(locale(), {
+            en: 'Discard changes?',
+            ja: '変更を破棄しますか？',
+          })}
+          description={getLocalizedText(locale(), {
+            en: 'Unsaved changes to this Deck will be discarded.',
+            ja: '保存されていない Deck の変更内容は失われます。',
+          })}
+          confirmLabel="Discard"
           onConfirm={() => props.onClose()}
           onCancel={() => setIsConfirmingDiscard(false)}
         />
@@ -659,13 +666,24 @@ export function DeckModal(props: DeckModalProps) {
       <Show when={isConfirmingDelete() && props.deck}>
         {(d) => (
           <ConfirmDialog
-            title={`デッキ「${d().name}」を削除しますか？`}
+            title={getLocalizedText(locale(), {
+              en: `Delete Deck "${d().name}"?`,
+              ja: `Deck「${d().name}」を削除しますか？`,
+            })}
             description={
               referencingDecks().length > 0
-                ? `このデッキは以下の他デッキから参照されているため、条件からも自動的に除去されます（${referencingDecks()
-                    .map((item) => item.name)
-                    .join(' / ')}）。`
-                : '保存済みの検索条件のみ削除されます（付箋本体は削除されません）。'
+                ? getLocalizedText(locale(), {
+                    en: `This Deck is referenced by other Decks, so it will also be automatically removed from their conditions (${referencingDecks()
+                      .map((item) => item.name)
+                      .join(' / ')}).`,
+                    ja: `この Deck は以下の他 Deck から参照されているため、条件からも自動的に除去されます（${referencingDecks()
+                      .map((item) => item.name)
+                      .join(' / ')}）。`,
+                  })
+                : getLocalizedText(locale(), {
+                    en: 'Only the saved search filter will be deleted (Cards themselves will not be deleted).',
+                    ja: '保存済みの検索条件のみ削除されます（Card 本体は削除されません）。',
+                  })
             }
             isSubmitting={isSubmitting()}
             onConfirm={() => void handleConfirmDelete()}

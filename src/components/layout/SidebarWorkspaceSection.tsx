@@ -47,19 +47,19 @@ export function SidebarWorkspaceSection(props: SidebarWorkspaceSectionProps) {
         onClick={() => setIsOpen((prev) => !prev)}
         aria-haspopup="menu"
         aria-expanded={isOpen()}
-        aria-label="ワークスペースを切り替え"
+        aria-label="Switch workspace"
         class="flex w-full min-w-0 items-center gap-2.5 rounded-lg px-1.5 py-1 text-left transition-colors hover:bg-th-hover-tint"
       >
         <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-th-accent text-th-on-accent shadow-xs">
           <WorkspaceIcon icon={activeWorkspace()?.icon} class="h-4.5 w-4.5" />
         </div>
         <span class="min-w-0 flex-1 truncate text-sm font-bold tracking-tight text-th-text">
-          {activeWorkspace()?.name ?? 'ワークスペース'}
+          {activeWorkspace()?.name ?? 'Workspace'}
         </span>
         <Show when={hasOtherPending()}>
           <span
-            title="他のワークスペースに未同期の変更があります"
-            aria-label="他のワークスペースに未同期の変更があります"
+            title="Other workspaces have unsynced changes"
+            aria-label="Other workspaces have unsynced changes"
             class="h-2 w-2 shrink-0 rounded-full bg-th-warning"
           />
         </Show>
@@ -74,7 +74,7 @@ export function SidebarWorkspaceSection(props: SidebarWorkspaceSectionProps) {
       <Show when={isOpen()}>
         <div
           role="menu"
-          aria-label="ワークスペース一覧"
+          aria-label="Workspace list"
           class={`absolute top-full left-0 z-30 mt-1.5 w-60 max-w-[calc(100vw-2rem)] ${MENU_SURFACE_CLASS} p-1.5`}
         >
           <div class="max-h-60 space-y-0.5 overflow-y-auto">
@@ -105,8 +105,8 @@ export function SidebarWorkspaceSection(props: SidebarWorkspaceSectionProps) {
                     <span class="min-w-0 flex-1 truncate">{ws.name}</span>
                     <Show when={isPending()}>
                       <span
-                        title="未同期の変更あり"
-                        aria-label="未同期の変更あり"
+                        title="Has unsynced changes"
+                        aria-label="Has unsynced changes"
                         class="h-2 w-2 shrink-0 rounded-full bg-th-warning"
                       />
                     </Show>
@@ -132,7 +132,7 @@ export function SidebarWorkspaceSection(props: SidebarWorkspaceSectionProps) {
               class="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-th-text-muted transition-colors hover:bg-th-hover-tint hover:text-th-text"
             >
               <Settings class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>ワークスペース管理</span>
+              <span>Workspace</span>
             </button>
           </Show>
         </div>

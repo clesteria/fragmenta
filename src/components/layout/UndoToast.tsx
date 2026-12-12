@@ -28,13 +28,13 @@ export function UndoToast(props: UndoToastProps) {
         class="inline-flex shrink-0 items-center gap-1 rounded-lg bg-th-accent px-2.5 py-1 font-semibold text-th-on-accent transition-[background-color,transform] duration-150 hover:bg-th-accent-hover active:scale-95 md:gap-1.5 md:px-3 md:py-1.5 md:text-13"
       >
         <RotateCcw class="h-3 w-3 md:h-3.5 md:w-3.5" aria-hidden="true" />
-        <span>元に戻す</span>
+        <span>Undo</span>
       </button>
       <button
         type="button"
         onClick={() => props.onDismiss()}
-        title="閉じる"
-        aria-label="通知を閉じる"
+        title="Close"
+        aria-label="Close notification"
         class="shrink-0 rounded p-0.5 text-th-dock-muted transition-[background-color,color,transform] duration-150 hover:bg-th-surface/10 hover:text-th-dock-text active:scale-95 md:p-1"
       >
         <X class="h-3.5 w-3.5 md:h-4 md:w-4" aria-hidden="true" />

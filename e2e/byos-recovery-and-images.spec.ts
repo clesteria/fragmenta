@@ -178,16 +178,16 @@ test.describe('BYOS 同期競合・認証復旧・画像同期', () => {
     })
 
     // 1. ローカルで画像付き付箋を作成（未同期状態）
-    await page.getByRole('button', { name: '新規追加' }).click()
+    await page.getByRole('button', { name: 'New card' }).click()
     const createDialog = page.getByRole('dialog', {
-      name: '新しい付箋を作成',
+      name: 'New card',
     })
     await createDialog
-      .getByPlaceholder('Markdown で本文を入力（200文字以内）...')
+      .getByPlaceholder('Enter body in Markdown (max 200 characters)...')
       .fill('競合で破棄されるローカル画像メモ')
     const [imgChooser] = await Promise.all([
       page.waitForEvent('filechooser'),
-      createDialog.getByRole('button', { name: /画像を選択/ }).click(),
+      createDialog.getByRole('button', { name: /Select image/ }).click(),
     ])
     await imgChooser.setFiles({
       name: 'conflict-local.png',
@@ -195,9 +195,9 @@ test.describe('BYOS 同期競合・認証復旧・画像同期', () => {
       buffer: TINY_PNG_BUFFER,
     })
     await expect(
-      createDialog.getByRole('img', { name: '添付画像プレビュー' }),
+      createDialog.getByRole('img', { name: 'Attachment preview' }),
     ).toBeVisible()
-    await createDialog.getByRole('button', { name: '付箋を作成' }).click()
+    await createDialog.getByRole('button', { name: 'Create card' }).click()
     await expect(createDialog).toBeHidden()
 
     // IndexedDB fragmenta_images_v1 にローカル画像が保存されていることを確認
@@ -268,12 +268,12 @@ test.describe('BYOS 同期競合・認証復旧・画像同期', () => {
 
     // 同期実行 → SyncConflictBanner 表示
     const syncButton = page.getByRole('button', {
-      name: /未同期の変更を S3 互換 へ保存/,
+      name: /Save unsynced changes to S3-compatible/,
     })
     await syncButton.click()
 
     const acceptRemoteBtn = page.getByRole('button', {
-      name: '最新を読み込む（ローカル変更を破棄）',
+      name: 'Load latest (discard local)',
     })
     await expect(acceptRemoteBtn).toBeVisible()
 
@@ -295,7 +295,7 @@ test.describe('BYOS 同期競合・認証復旧・画像同期', () => {
 
     await syncButton.click()
     const overwriteBtn = page.getByRole('button', {
-      name: 'ローカルの変更で上書きする',
+      name: 'Overwrite with local',
     })
     await expect(overwriteBtn).toBeVisible()
     await overwriteBtn.click()
@@ -475,7 +475,7 @@ test.describe('BYOS 同期競合・認証復旧・画像同期', () => {
     const pendingNote = '401 失効中も保持されるメモ'
     await createNote(page, { content: pendingNote })
     const syncButton = page.getByRole('button', {
-      name: /未同期の変更を GitLab へ保存/,
+      name: /Save unsynced changes to GitLab/,
     })
     await expect(syncButton).toBeVisible()
 
@@ -619,16 +619,16 @@ test.describe('BYOS 同期競合・認証復旧・画像同期', () => {
 
     // 1. 画像添付付き付箋を作成して S3 へ同期
     const imgNote = 'E2E BYOS 画像同期付箋'
-    await page.getByRole('button', { name: '新規追加' }).click()
+    await page.getByRole('button', { name: 'New card' }).click()
     const createDialog = page.getByRole('dialog', {
-      name: '新しい付箋を作成',
+      name: 'New card',
     })
     await createDialog
-      .getByPlaceholder('Markdown で本文を入力（200文字以内）...')
+      .getByPlaceholder('Enter body in Markdown (max 200 characters)...')
       .fill(imgNote)
     const [imgChooser] = await Promise.all([
       page.waitForEvent('filechooser'),
-      createDialog.getByRole('button', { name: /画像を選択/ }).click(),
+      createDialog.getByRole('button', { name: /Select image/ }).click(),
     ])
     await imgChooser.setFiles({
       name: 'byos-sync.png',
@@ -636,13 +636,13 @@ test.describe('BYOS 同期競合・認証復旧・画像同期', () => {
       buffer: TINY_PNG_BUFFER,
     })
     await expect(
-      createDialog.getByRole('img', { name: '添付画像プレビュー' }),
+      createDialog.getByRole('img', { name: 'Attachment preview' }),
     ).toBeVisible()
-    await createDialog.getByRole('button', { name: '付箋を作成' }).click()
+    await createDialog.getByRole('button', { name: 'Create card' }).click()
     await expect(createDialog).toBeHidden()
 
     const syncButton = page.getByRole('button', {
-      name: /未同期の変更を S3 互換 へ保存/,
+      name: /Save unsynced changes to S3-compatible/,
     })
     await syncButton.click()
     await expect(syncButton).toBeHidden()
@@ -704,11 +704,13 @@ test.describe('BYOS 同期競合・認証復旧・画像同期', () => {
 
     await page.reload()
     const card = noteCardByText(page, imgNote)
-    const expandBtn = card.getByRole('button', { name: '添付画像を拡大表示' })
+    const expandBtn = card.getByRole('button', {
+      name: 'Expand attached image',
+    })
     await expect(expandBtn).toBeVisible({ timeout: 10000 })
     await expandBtn.click()
 
-    const lightboxImg = page.getByRole('img', { name: '添付画像の拡大表示' })
+    const lightboxImg = page.getByRole('img', { name: 'Expanded attachment' })
     await expect(lightboxImg).toBeVisible()
     await expect
       .poll(() =>

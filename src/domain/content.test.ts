@@ -18,7 +18,7 @@ describe('content domain', () => {
     const ng = '😀'.repeat(201)
 
     expect(() => validateNoteContent(ok)).not.toThrow()
-    expect(() => validateNoteContent(ng)).toThrow(/200 文字以内/)
+    expect(() => validateNoteContent(ng)).toThrow(/within 200 characters/)
   })
 
   it('先頭行からサマリーを生成する', () => {

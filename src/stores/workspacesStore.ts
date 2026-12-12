@@ -13,6 +13,7 @@ import {
   generateWorkspaceId,
   normalizeWorkspaceDisplayPreferences,
   parseWorkspaceDataJson,
+  resolveRuntimeLocale,
   serializeWorkspaceData,
   validateWorkspaceId,
 } from '../domain'
@@ -21,9 +22,9 @@ import {
   resolveSortScopeKey,
 } from '../hooks/useViewPreferences'
 import {
-  SAMPLE_WORKSPACES,
   getLocalWorkspaceStorageKeys,
   getProtectedImageIds,
+  getSampleWorkspaces,
 } from '../repositories'
 import { IndexedDbImageStore, type ImageStore } from '../storage/imageStore'
 import type { SnapshotStore } from '../storage/snapshotStore'
@@ -42,7 +43,7 @@ const MANIFEST_FILE_PATH = 'workspaces.json'
 function createFallbackWorkspace(): WorkspaceMeta {
   return {
     id: 'default',
-    name: 'デフォルト',
+    name: 'Default',
     syncFilePath: buildWorkspaceFilePath('default'),
     updatedAt: new Date().toISOString(),
   }
@@ -51,11 +52,12 @@ function createFallbackWorkspace(): WorkspaceMeta {
 function readLocalWorkspaces(): WorkspaceMeta[] {
   const raw = localStorage.getItem(LOCAL_WORKSPACES_KEY)
   if (!raw) {
+    const initialWorkspaces = getSampleWorkspaces(resolveRuntimeLocale())
     localStorage.setItem(
       LOCAL_WORKSPACES_KEY,
-      JSON.stringify(SAMPLE_WORKSPACES),
+      JSON.stringify(initialWorkspaces),
     )
-    return SAMPLE_WORKSPACES
+    return initialWorkspaces
   }
   try {
     const parsed = JSON.parse(raw) as unknown
@@ -65,8 +67,9 @@ function readLocalWorkspaces(): WorkspaceMeta[] {
   } catch {
     // 破損時はサンプルデータで再初期化する
   }
-  localStorage.setItem(LOCAL_WORKSPACES_KEY, JSON.stringify(SAMPLE_WORKSPACES))
-  return SAMPLE_WORKSPACES
+  const fallbackWorkspaces = getSampleWorkspaces(resolveRuntimeLocale())
+  localStorage.setItem(LOCAL_WORKSPACES_KEY, JSON.stringify(fallbackWorkspaces))
+  return fallbackWorkspaces
 }
 
 function writeLocalWorkspaces(list: WorkspaceMeta[]): void {
@@ -231,9 +234,7 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
       )
     } catch (err) {
       const msg =
-        err instanceof Error
-          ? err.message
-          : 'ワークスペース一覧の読み込みに失敗しました'
+        err instanceof Error ? err.message : 'Failed to load workspace list'
       setWorkspaceError(msg)
     } finally {
       setIsLoadingWorkspaces(false)
@@ -256,13 +257,13 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
   }) => {
     const remoteProvider = provider()
     if (!remoteProvider || !options.isAuthenticated()) {
-      throw new Error('認証が必要です')
+      throw new Error('Authentication is required')
     }
 
     const runCommit = async (useLatestRevision: boolean) => {
       const token = await options.getToken()
       if (!token) {
-        throw new Error('認証が必要です')
+        throw new Error('Authentication is required')
       }
       if (useLatestRevision) {
         const latest = await remoteProvider.pullRawFile({
@@ -334,7 +335,7 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
   }): Promise<WorkspaceMeta> => {
     const name = input.name.trim()
     if (!name) {
-      throw new Error('ワークスペース名を入力してください')
+      throw new Error('Please enter a workspace name')
     }
 
     const current = workspaces()
@@ -367,7 +368,7 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
 
     const remoteProvider = provider()
     if (!remoteProvider || !options.isAuthenticated()) {
-      throw new Error('ワークスペースの作成には認証が必要です')
+      throw new Error('Authentication is required to create a workspace')
     }
 
     const actions: BatchCommitAction[] = [
@@ -387,9 +388,9 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
     ]
 
     await commitManifestBatch({
-      operationLabel: `ワークスペース「${name}」の作成`,
+      operationLabel: `Create workspace "${name}"`,
       actions,
-      commitMessage: `chore: ワークスペース「${name}」を作成`,
+      commitMessage: `chore: create workspace "${name}"`,
       onCommitted: () => {
         setWorkspaces(nextList)
         selectWorkspace(newMeta.id)
@@ -412,12 +413,12 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
     const current = workspaces()
     const target = current.find((w) => w.id === oldId)
     if (!target) {
-      throw new Error('対象のワークスペースが見つかりません')
+      throw new Error('Target workspace not found')
     }
 
     const name = input.name.trim()
     if (!name) {
-      throw new Error('ワークスペース名を入力してください')
+      throw new Error('Please enter a workspace name')
     }
 
     const newId = input.id.trim()
@@ -479,7 +480,7 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
 
     const remoteProvider = provider()
     if (!remoteProvider || !options.isAuthenticated()) {
-      throw new Error('ワークスペースの編集には認証が必要です')
+      throw new Error('Authentication is required to edit a workspace')
     }
 
     const actions: BatchCommitAction[] = [
@@ -496,7 +497,7 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
     if (idChanged) {
       const token = await options.getToken()
       if (!token) {
-        throw new Error('ワークスペースの編集には認証が必要です')
+        throw new Error('Authentication is required to edit a workspace')
       }
       const oldFile = await remoteProvider.pullRawFile({
         filePath: target.syncFilePath,
@@ -519,9 +520,9 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
 
     const config = options.byosConfig()
     await commitManifestBatch({
-      operationLabel: `ワークスペース「${name}」の更新`,
+      operationLabel: `Update workspace "${name}"`,
       actions,
-      commitMessage: `chore: ワークスペース「${name}」を更新`,
+      commitMessage: `chore: update workspace "${name}"`,
       onCommitted: async () => {
         if (idChanged) {
           const oldSnapKey = getByosSnapshotKey(config, target.syncFilePath)
@@ -545,11 +546,11 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
   const deleteWorkspace = async (id: string): Promise<void> => {
     const current = workspaces()
     if (current.length <= 1) {
-      throw new Error('最後のワークスペースは削除できません')
+      throw new Error('Cannot delete the last workspace')
     }
     const target = current.find((w) => w.id === id)
     if (!target) {
-      throw new Error('対象のワークスペースが見つかりません')
+      throw new Error('Target workspace not found')
     }
 
     const nextList = current.filter((w) => w.id !== id)
@@ -605,12 +606,12 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
 
     const remoteProvider = provider()
     if (!remoteProvider || !options.isAuthenticated()) {
-      throw new Error('ワークスペースの削除には認証が必要です')
+      throw new Error('Authentication is required to delete a workspace')
     }
 
     const token = await options.getToken()
     if (!token) {
-      throw new Error('ワークスペースの削除には認証が必要です')
+      throw new Error('Authentication is required to delete a workspace')
     }
 
     const remoteFile = await remoteProvider.pullRawFile({
@@ -654,9 +655,9 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
     }
 
     await commitManifestBatch({
-      operationLabel: `ワークスペース「${target.name}」の削除`,
+      operationLabel: `Delete workspace "${target.name}"`,
       actions,
-      commitMessage: `chore: ワークスペース「${target.name}」を削除`,
+      commitMessage: `chore: delete workspace "${target.name}"`,
       onCommitted: async () => {
         await options.snapshotStore.clear(
           getByosSnapshotKey(config, target.syncFilePath),

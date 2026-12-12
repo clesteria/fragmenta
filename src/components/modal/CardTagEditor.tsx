@@ -3,7 +3,7 @@ import { X } from 'lucide-solid'
 import type { Tag } from '../../types'
 import { TagIcon } from '../ui/TagIcon'
 
-interface NoteTagEditorProps {
+interface CardTagEditorProps {
   tagInput: string
   tagSuggestions: Tag[]
   tagNames: string[]
@@ -15,12 +15,12 @@ interface NoteTagEditorProps {
 /**
  * 付箋詳細モーダルのタグ編集セクション（入力補完・確定済みタグ一覧）。
  */
-export function NoteTagEditor(props: NoteTagEditorProps) {
+export function CardTagEditor(props: CardTagEditorProps) {
   return (
     <div class="space-y-2">
       <div class="flex items-center gap-2.5">
         <span class="w-7 shrink-0 text-xs font-semibold text-th-text-muted">
-          タグ
+          Tags
         </span>
         <div class="relative min-w-0 flex-1 sm:max-w-xs">
           <div class="flex items-center gap-1.5 rounded-lg border border-th-border bg-th-surface/80 px-2.5 py-1.5">
@@ -38,7 +38,7 @@ export function NoteTagEditor(props: NoteTagEditorProps) {
                   props.onAddTag(props.tagInput)
                 }
               }}
-              placeholder="タグを追加..."
+              placeholder="Add tag..."
               class="min-w-0 flex-1 bg-transparent text-base text-th-text placeholder:text-th-text-subtle focus:outline-none md:text-xs"
             />
           </div>
@@ -69,7 +69,7 @@ export function NoteTagEditor(props: NoteTagEditorProps) {
                 <button
                   type="button"
                   onClick={() => props.onRemoveTag(name)}
-                  aria-label={`${name}を削除`}
+                  aria-label={`Remove ${name}`}
                   class="rounded-full p-0.5 hover:bg-th-hover-tint"
                 >
                   <X class="h-3 w-3" aria-hidden="true" />

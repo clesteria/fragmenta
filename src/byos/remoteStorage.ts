@@ -95,7 +95,7 @@ export function decodeUtf8Base64(base64: string): string {
 }
 
 export class RemoteConflictError extends Error {
-  constructor(message = 'リモートデータが他の変更によって更新されています') {
+  constructor(message = 'Remote data was updated by another change') {
     super(message)
     this.name = 'RemoteConflictError'
   }
@@ -144,7 +144,7 @@ export function partitionNonAtomicActions(
 
   for (const action of actions) {
     if (action.action === 'move') {
-      throw new Error(`${providerLabel} は move アクションに未対応です`)
+      throw new Error(`${providerLabel} does not support the move action`)
     }
     if (action.action === 'delete') {
       deletes.push(action)
@@ -206,7 +206,7 @@ export function buildRemotePullResult(
 }
 
 export class RemoteAuthError extends Error {
-  constructor(message = '認証エラーが発生しました。再ログインしてください') {
+  constructor(message = 'Authentication error occurred. Please sign in again') {
     super(message)
     this.name = 'RemoteAuthError'
   }
@@ -415,7 +415,7 @@ export class GitLabStorageProvider implements RemoteStorageProvider {
       projectRes.status === 404
     ) {
       throw new RemoteAuthError(
-        '対象リポジトリは非公開（Private）またはアクセスできないため、閲覧専用モードでは表示できません。閲覧・編集するには設定画面から GitLab にログインしてください。',
+        'This repository is private or inaccessible in read-only mode. Sign in to GitLab from Storage settings to view or edit.',
       )
     }
   }
@@ -465,11 +465,11 @@ export class GitLabStorageProvider implements RemoteStorageProvider {
     }
     if (response.status === 401 || response.status === 403) {
       throw new RemoteAuthError(
-        `リモート画像の取得権限がありません (${response.status})`,
+        `Missing permission to fetch remote image (${response.status})`,
       )
     }
     if (!response.ok) {
-      throw new Error(`リモート画像の取得に失敗しました (${response.status})`)
+      throw new Error(`Failed to fetch remote image (${response.status})`)
     }
     return response.blob()
   }
@@ -483,7 +483,7 @@ export class GitLabStorageProvider implements RemoteStorageProvider {
     const ifNoneMatch = options.ifNoneMatch ?? null
 
     if (!this.config.projectId) {
-      throw new Error('GitLab プロジェクト ID が設定されていません')
+      throw new Error('GitLab project ID is not configured')
     }
 
     const headers: Record<string, string> = {
@@ -514,8 +514,8 @@ export class GitLabStorageProvider implements RemoteStorageProvider {
     if (response.status === 401 || response.status === 403) {
       throw new RemoteAuthError(
         !token
-          ? '対象リポジトリは非公開（Private）またはアクセス権限がないため、閲覧専用モードでは表示できません。閲覧・編集するには設定画面から GitLab にログインしてください。'
-          : `リモートデータの取得権限がありません (${response.status})`,
+          ? 'This repository is private or inaccessible in read-only mode. Sign in to GitLab from Storage settings to view or edit.'
+          : `Missing permission to fetch remote data (${response.status})`,
       )
     }
 
@@ -533,7 +533,7 @@ export class GitLabStorageProvider implements RemoteStorageProvider {
     }
 
     if (!response.ok) {
-      throw await buildRemoteApiError('リモート取得に失敗しました', response)
+      throw await buildRemoteApiError('Failed to fetch from remote', response)
     }
 
     const payload = (await response.json()) as GitLabFileApiResponse
@@ -580,7 +580,7 @@ export class GitLabStorageProvider implements RemoteStorageProvider {
     commitMessage?: string
   }): Promise<{ revision: string | null; etag: string | null }> {
     if (!this.config.projectId) {
-      throw new Error('GitLab プロジェクト ID が設定されていません')
+      throw new Error('GitLab project ID is not configured')
     }
     if (options.actions.length === 0) {
       return { revision: null, etag: null }
@@ -630,7 +630,7 @@ export class GitLabStorageProvider implements RemoteStorageProvider {
 
     if (response.status === 401 || response.status === 403) {
       throw new RemoteAuthError(
-        `リモートへの書き込み権限がありません (${response.status})`,
+        `Missing permission to write to remote (${response.status})`,
       )
     }
 
@@ -650,7 +650,7 @@ export class GitLabStorageProvider implements RemoteStorageProvider {
       }
       throw new Error(
         formatRemoteApiErrorMessage(
-          'リモート保存に失敗しました',
+          'Failed to save to remote',
           response.status,
           text,
         ),
