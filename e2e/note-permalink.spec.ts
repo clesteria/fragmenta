@@ -164,7 +164,7 @@ test.describe('付箋 UUID パーマリンク共有と公開 Ready 判定', () =
 
     // フォーカスモーダルの共有 FAB と s キーでパーマリンクをコピーできること
     await dialog.getByRole('button', { name: 'Copy share link' }).click()
-    await expect(page.getByText('共有リンクをコピーしました')).toBeVisible()
+    await expect(page.getByText('Share link copied')).toBeVisible()
     await page.keyboard.press('s')
 
     const copiedInFocus = await page.evaluate(
@@ -281,7 +281,7 @@ test.describe('付箋 UUID パーマリンク共有と公開 Ready 判定', () =
 
     await page.goto('/?ws=ws-pub&note=missing-note-id')
     await expect(
-      page.getByText('指定された共有リンクの付箋が見つかりません'),
+      page.getByText('Card for the specified share link was not found'),
     ).toBeVisible()
     await expect(noteCardByText(page, 'S3 公開付箋 1')).toBeVisible()
     await expect.poll(() => new URL(page.url()).search).toBe('')

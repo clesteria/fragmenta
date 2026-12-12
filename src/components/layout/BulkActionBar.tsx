@@ -307,7 +307,7 @@ export function BulkActionBar(props: BulkActionBarProps) {
                       setActivePopover(null)
                       props.onOpenFocus?.(single())
                     }}
-                    title="フォーカスビューを開く (Enter)"
+                    title="Open focus (Enter)"
                     aria-label="Open focus"
                     class={SUB_FAB_CLASS}
                   >
@@ -344,7 +344,7 @@ export function BulkActionBar(props: BulkActionBarProps) {
         {/* 複数選択時 */}
         <Show when={!isSingleSelection()}>
           <span class="rounded-full bg-th-accent px-2.5 py-0.5 text-2xs font-semibold text-th-on-accent shadow-md">
-            {props.selectedCount}件
+            {props.selectedCount} selected
           </span>
           <button
             type="button"
@@ -353,7 +353,7 @@ export function BulkActionBar(props: BulkActionBarProps) {
               setActivePopover(null)
               props.onClearSelection()
             }}
-            title="選択解除 (Esc)"
+            title="Clear selection (Esc)"
             aria-label="Clear selection"
             class={SUB_FAB_CLASS}
           >
@@ -367,7 +367,7 @@ export function BulkActionBar(props: BulkActionBarProps) {
               type="button"
               disabled={isSubmitting()}
               onClick={() => togglePopover('addTag')}
-              title="タグを追加 (1)"
+              title="Add tag (1)"
               aria-label="Add tag"
               aria-expanded={activePopover() === 'addTag'}
               class={
@@ -387,12 +387,12 @@ export function BulkActionBar(props: BulkActionBarProps) {
               <div class="absolute right-full bottom-0 mr-2.5 w-64 max-w-[calc(100vw-5.5rem)] rounded-xl border border-th-border bg-th-surface p-3 shadow-2xl">
                 <div class="mb-2 flex items-center justify-between">
                   <span class="text-xs font-semibold text-th-text">
-                    タグを追加
+                    Add tag
                   </span>
                   <button
                     type="button"
                     onClick={() => setActivePopover(null)}
-                    title="閉じる"
+                    title="Close"
                     aria-label="Close"
                     class="rounded p-0.5 text-th-text-muted hover:bg-th-hover-tint hover:text-th-text"
                   >
@@ -410,7 +410,7 @@ export function BulkActionBar(props: BulkActionBarProps) {
                     type="text"
                     value={tagInput()}
                     onInput={(e) => setTagInput(e.currentTarget.value)}
-                    placeholder="タグ名を入力..."
+                    placeholder="Enter tag name..."
                     autofocus
                     disabled={isSubmitting()}
                     class="min-w-0 flex-1 rounded-lg border border-th-border bg-th-bg px-2.5 py-1 text-base text-th-text focus:border-th-accent focus:outline-none md:text-xs"
@@ -420,7 +420,7 @@ export function BulkActionBar(props: BulkActionBarProps) {
                     disabled={!tagInput().trim() || isSubmitting()}
                     class="rounded-lg bg-th-accent px-2.5 py-1 text-xs font-semibold text-th-on-accent hover:bg-th-accent-hover disabled:opacity-45"
                   >
-                    追加
+                    Add
                   </button>
                 </form>
                 <Show when={tagSuggestions().length > 0}>
@@ -449,7 +449,7 @@ export function BulkActionBar(props: BulkActionBarProps) {
               type="button"
               disabled={isSubmitting()}
               onClick={() => togglePopover('removeTag')}
-              title="タグを解除 (2)"
+              title="Remove tag (2)"
               aria-label="Remove tag"
               aria-expanded={activePopover() === 'removeTag'}
               class={
@@ -469,12 +469,12 @@ export function BulkActionBar(props: BulkActionBarProps) {
               <div class="absolute right-full bottom-0 mr-2.5 w-64 max-w-[calc(100vw-5.5rem)] rounded-xl border border-th-border bg-th-surface p-3 shadow-2xl">
                 <div class="mb-2 flex items-center justify-between">
                   <span class="text-xs font-semibold text-th-text">
-                    解除するタグを選択
+                    Select tag to remove
                   </span>
                   <button
                     type="button"
                     onClick={() => setActivePopover(null)}
-                    title="閉じる"
+                    title="Close"
                     aria-label="Close"
                     class="rounded p-0.5 text-th-text-muted hover:bg-th-hover-tint hover:text-th-text"
                   >
@@ -485,7 +485,7 @@ export function BulkActionBar(props: BulkActionBarProps) {
                   when={props.selectedNotesTags.length > 0}
                   fallback={
                     <p class="text-xs text-th-text-muted">
-                      選択中の付箋に付与されているタグはありません。
+                      No tags on selected cards.
                     </p>
                   }
                 >
@@ -515,7 +515,7 @@ export function BulkActionBar(props: BulkActionBarProps) {
               type="button"
               disabled={isSubmitting()}
               onClick={() => togglePopover('color')}
-              title="色を変更 (3)"
+              title="Change color (3)"
               aria-label="Change color"
               aria-expanded={activePopover() === 'color'}
               class={
@@ -532,12 +532,12 @@ export function BulkActionBar(props: BulkActionBarProps) {
               <div class="absolute right-full bottom-0 mr-2.5 max-w-[calc(100vw-5.5rem)] rounded-xl border border-th-border bg-th-surface p-3 shadow-2xl">
                 <div class="mb-2 flex items-center justify-between gap-4">
                   <span class="text-xs font-semibold text-th-text">
-                    色を変更
+                    Change color
                   </span>
                   <button
                     type="button"
                     onClick={() => setActivePopover(null)}
-                    title="閉じる"
+                    title="Close"
                     aria-label="Close"
                     class="rounded p-0.5 text-th-text-muted hover:bg-th-hover-tint hover:text-th-text"
                   >
@@ -567,7 +567,7 @@ export function BulkActionBar(props: BulkActionBarProps) {
             type="button"
             disabled={isSubmitting()}
             onClick={() => void handleTogglePinned()}
-            title={`${props.allSelectedPinned ? 'ピン解除' : 'ピン留め'} (4)`}
+            title={`${props.allSelectedPinned ? 'Unpin' : 'Pin'} (4)`}
             aria-label={props.allSelectedPinned ? 'Unpin selected cards' : 'Pin selected cards'}
             class={`${SUB_FAB_CLASS} text-th-warning!`}
           >
@@ -587,7 +587,7 @@ export function BulkActionBar(props: BulkActionBarProps) {
               setActivePopover(null)
               setIsConfirmingDelete(true)
             }}
-            title="一括削除 (5)"
+            title="Delete selected (5)"
             aria-label="Delete selected cards"
             class={`${SUB_FAB_CLASS} text-th-danger! hover:border-th-danger hover:bg-th-danger-soft!`}
           >

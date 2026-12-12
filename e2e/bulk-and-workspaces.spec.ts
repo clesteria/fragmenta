@@ -25,8 +25,8 @@ test.describe('一括操作・ワークスペース', () => {
 
     // 2. 一括タグ追加
     await page.getByRole('button', { name: 'Add tag' }).click()
-    await page.getByPlaceholder('タグ名を入力...').fill('一括タグ')
-    await page.getByRole('button', { name: '追加', exact: true }).click()
+    await page.getByPlaceholder('Enter tag name...').fill('一括タグ')
+    await page.getByRole('button', { name: 'Add', exact: true }).click()
 
     await expect(cardA).toContainText('一括タグ')
     await expect(cardB).toContainText('一括タグ')

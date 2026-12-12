@@ -68,27 +68,27 @@ export function SingleCardActionFabs(props: SingleCardActionFabsProps) {
   const isSubmitting = () => props.isSubmitting ?? false
   const isShareDisabled = () => props.isShareDisabled ?? false
   const shareDisabledReason = () =>
-    props.shareDisabledReason ?? '未同期の変更があるため共有できません'
+    props.shareDisabledReason ?? 'Cannot share with unsynced changes'
 
   const shareTitle = () =>
     isShareDisabled()
       ? shareDisabledReason()
       : props.hints?.share
-        ? `共有リンクをコピー (${props.hints.share})`
-        : '共有リンクをコピー'
+        ? `Copy share link (${props.hints.share})`
+        : 'Copy share link'
   const linkTitle = () =>
-    props.hints?.link ? `連結先作成 (${props.hints.link})` : '連結先作成'
+    props.hints?.link ? `Create linked card (${props.hints.link})` : 'Create linked card'
   const copyTitle = () =>
-    props.hints?.copy ? `本文をコピー (${props.hints.copy})` : '本文をコピー'
+    props.hints?.copy ? `Copy body (${props.hints.copy})` : 'Copy body'
   const pinLabel = () => (props.note.is_pinned ? 'Unpin card' : 'Pin card')
   const pinTitle = () =>
     props.hints?.pin ? `${pinLabel()} (${props.hints.pin})` : pinLabel()
   const deleteTitle = () =>
-    props.hints?.delete ? `削除 (${props.hints.delete})` : '削除'
+    props.hints?.delete ? `Delete (${props.hints.delete})` : 'Delete'
   const editTitle = () =>
     props.hints?.edit
-      ? `選択中の付箋を編集 (${props.hints.edit})`
-      : 'この付箋を編集'
+      ? `Edit selected card (${props.hints.edit})`
+      : 'Edit this card'
 
   return (
     <>

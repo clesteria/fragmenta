@@ -74,7 +74,7 @@ export function SidebarDeckSection(props: SidebarDeckSectionProps) {
       setIsCreating(false)
     } catch (err) {
       setSaveError(
-        err instanceof Error ? err.message : 'デッキの保存に失敗しました',
+        err instanceof Error ? err.message : 'Failed to save deck',
       )
     } finally {
       setIsSaving(false)
@@ -103,7 +103,7 @@ export function SidebarDeckSection(props: SidebarDeckSectionProps) {
       <div class="flex max-h-[34%] shrink-0 flex-col border-b border-th-border/70 px-2 pb-2 pt-1.5">
         <div class="flex items-center justify-between px-2 py-1">
           <div class="flex items-center text-xs font-semibold tracking-wider text-th-text-muted">
-            <span>デッキ</span>
+            <span>Decks</span>
           </div>
           <Show when={!props.isReadOnly && !isCreating()}>
             <div class="flex items-center gap-1">
@@ -114,7 +114,7 @@ export function SidebarDeckSection(props: SidebarDeckSectionProps) {
                     <IconButton
                       size="sm"
                       onClick={() => props.onCreateDeck?.()}
-                      title="新しいデッキを作成"
+                      title="Create new deck"
                       label="Create new deck"
                       icon={<Plus class="h-3.5 w-3.5" aria-hidden="true" />}
                     />
@@ -127,7 +127,7 @@ export function SidebarDeckSection(props: SidebarDeckSectionProps) {
                     setIsCreating(true)
                     setSaveError(null)
                   }}
-                  title="現在の絞り込み条件をデッキに保存"
+                  title="Save current filters as deck"
                   label="Save current filters as deck"
                   class="text-th-accent-text hover:bg-th-accent-soft hover:text-th-accent-text"
                   icon={<Plus class="h-3.5 w-3.5" aria-hidden="true" />}
@@ -147,7 +147,7 @@ export function SidebarDeckSection(props: SidebarDeckSectionProps) {
                 type="text"
                 value={newName()}
                 onInput={(e) => setNewName(e.currentTarget.value)}
-                placeholder="デッキ名を入力"
+                placeholder="Enter deck name"
                 autofocus
                 class="min-w-0 flex-1 rounded border border-th-border bg-th-bg px-2 py-1 text-xs text-th-text outline-none focus:border-th-accent"
               />
@@ -157,7 +157,7 @@ export function SidebarDeckSection(props: SidebarDeckSectionProps) {
                 size="sm"
                 disabled={isSaving()}
                 active={!isSaving()}
-                title="保存"
+                title="Save"
                 label="Save deck"
                 icon={<Check class="h-3.5 w-3.5" aria-hidden="true" />}
               />
@@ -168,7 +168,7 @@ export function SidebarDeckSection(props: SidebarDeckSectionProps) {
                   setNewName('')
                   setSaveError(null)
                 }}
-                title="キャンセル"
+                title="Cancel"
                 label="Cancel saving deck"
                 icon={<X class="h-3.5 w-3.5" aria-hidden="true" />}
               />
@@ -193,7 +193,7 @@ export function SidebarDeckSection(props: SidebarDeckSectionProps) {
                       props.onToggleDeck(deck.id)
                     }}
                     {...getTriggerProps(deck)}
-                    title="クリックで適用／解除、右クリック・長押しでメニュー"
+                    title="Click to apply/clear, right-click or long-press for menu"
                     class={`flex w-full select-none items-center gap-2 rounded-lg px-3 py-1 text-left text-sm transition-colors ${
                       isIncluded()
                         ? 'bg-th-accent-soft font-medium text-th-accent-text'
@@ -234,7 +234,7 @@ export function SidebarDeckSection(props: SidebarDeckSectionProps) {
                 <Filter class="h-3.5 w-3.5 text-th-accent" aria-hidden="true" />
               }
             >
-              <span>絞り込む</span>
+              <span>Include</span>
             </MenuItem>
             <MenuItem
               variant="danger"
@@ -244,7 +244,7 @@ export function SidebarDeckSection(props: SidebarDeckSectionProps) {
               }}
               icon={<Ban class="h-3.5 w-3.5" aria-hidden="true" />}
             >
-              <span>除外する</span>
+              <span>Exclude</span>
             </MenuItem>
             <Show when={!props.isReadOnly && props.onMoveDeckOrder}>
               <MenuItem
@@ -255,7 +255,7 @@ export function SidebarDeckSection(props: SidebarDeckSectionProps) {
                 }}
                 icon={<ArrowUp class="h-3.5 w-3.5" aria-hidden="true" />}
               >
-                <span>上へ移動</span>
+                <span>Move up</span>
               </MenuItem>
               <MenuItem
                 disabled={
@@ -267,7 +267,7 @@ export function SidebarDeckSection(props: SidebarDeckSectionProps) {
                 }}
                 icon={<ArrowDown class="h-3.5 w-3.5" aria-hidden="true" />}
               >
-                <span>下へ移動</span>
+                <span>Move down</span>
               </MenuItem>
             </Show>
             <Show when={!props.isReadOnly && props.onEditDeck}>
@@ -278,7 +278,7 @@ export function SidebarDeckSection(props: SidebarDeckSectionProps) {
                 }}
                 icon={<Pencil class="h-3.5 w-3.5" aria-hidden="true" />}
               >
-                <span>編集</span>
+                <span>Edit</span>
               </MenuItem>
             </Show>
             <Show when={!props.isReadOnly}>
@@ -290,7 +290,7 @@ export function SidebarDeckSection(props: SidebarDeckSectionProps) {
                 }}
                 icon={<Trash2 class="h-3.5 w-3.5" aria-hidden="true" />}
               >
-                <span>削除</span>
+                <span>Delete</span>
               </MenuItem>
             </Show>
           </ContextMenu>

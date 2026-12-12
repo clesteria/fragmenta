@@ -27,7 +27,7 @@ test.describe('フィルタ・検索・デッキ連動', () => {
     await page
       .getByRole('button', { name: 'Filter or exclude by Amber color' })
       .click()
-    await expect(breadcrumbBar).toContainText('アンバー')
+    await expect(breadcrumbBar).toContainText('Amber')
 
     const colorFilteredCount = await page.getByRole('article').count()
     expect(colorFilteredCount).toBeLessThanOrEqual(tagFilteredCount)
@@ -62,7 +62,7 @@ test.describe('フィルタ・検索・デッキ連動', () => {
     await page
       .getByRole('button', { name: 'Save current filters as deck' })
       .click()
-    await page.getByPlaceholder('デッキ名を入力').fill('基本概念デッキ')
+    await page.getByPlaceholder('Enter deck name').fill('基本概念デッキ')
     await page.getByRole('button', { name: 'Save deck' }).click()
 
     // 絞り込みをすべて解除
@@ -97,7 +97,7 @@ test.describe('フィルタ・検索・デッキ連動', () => {
     const searchInput = page.getByRole('textbox', { name: 'Keyword search' })
     await searchInput.fill('__no_matching_note_keyword__')
     await expect(
-      page.getByText('条件に一致する付箋がありません。'),
+      page.getByText('No cards match the current filter.'),
     ).toBeVisible()
 
     // 条件をクリアして元の一覧へ戻すと、1列固着せず元の複数カラム数へ復帰する

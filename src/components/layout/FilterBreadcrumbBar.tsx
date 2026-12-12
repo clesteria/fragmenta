@@ -208,7 +208,7 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
           >
             <div class="flex items-center justify-between gap-2">
               <span class="text-2xs font-semibold text-th-text-muted">
-                適用中の条件
+                Active filters
               </span>
               <button
                 type="button"
@@ -216,12 +216,12 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
                   props.onClearAll()
                   props.onClearSearchQuery?.()
                 }}
-                title="絞り込みをすべて解除"
+                title="Clear all filters"
                 aria-label="Clear all filters"
                 class="inline-flex items-center gap-1 rounded-md border border-th-border bg-th-surface px-2 py-1 text-2xs font-medium text-th-text-muted transition-colors hover:bg-th-hover-tint hover:text-th-text"
               >
                 <BrushCleaning class="h-3 w-3" aria-hidden="true" />
-                <span>すべて解除</span>
+                <span>Clear all</span>
               </button>
             </div>
             <div class="flex max-h-48 flex-wrap items-center gap-1.5 overflow-y-auto">
@@ -233,7 +233,7 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
                   class={`${VERTICAL_CHIP_BASE_CLASS} border-th-accent/25 bg-th-accent-soft text-th-accent-text`}
                 >
                   <Search class="h-3 w-3 shrink-0" aria-hidden="true" />
-                  <span class="truncate">検索: {props.searchQuery}</span>
+                  <span class="truncate">Search: {props.searchQuery}</span>
                   <X class="h-3 w-3 shrink-0" aria-hidden="true" />
                 </button>
               </Show>
@@ -260,7 +260,7 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
                     class={`${VERTICAL_CHIP_BASE_CLASS} border-th-danger-border bg-th-danger-soft text-th-danger-text`}
                   >
                     <Ban class="h-3 w-3 shrink-0" aria-hidden="true" />
-                    <span class="truncate">除外: {deck.name}</span>
+                    <span class="truncate">Exclude: {deck.name}</span>
                     <X class="h-3 w-3 shrink-0" aria-hidden="true" />
                   </button>
                 )}
@@ -273,7 +273,7 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
                   class={`${VERTICAL_CHIP_BASE_CLASS} border-th-warning-border bg-th-warning-soft text-th-warning-text`}
                 >
                   <FolderX class="h-3 w-3 shrink-0" aria-hidden="true" />
-                  <span>未分類</span>
+                  <span>Untagged</span>
                   <X class="h-3 w-3 shrink-0" aria-hidden="true" />
                 </button>
               </Show>
@@ -285,7 +285,7 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
                   class="inline-flex max-w-full shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-th-danger-border bg-th-danger-soft px-2 py-1 text-xs font-medium text-th-danger-text"
                 >
                   <Ban class="h-3 w-3 shrink-0" aria-hidden="true" />
-                  <span>除外: 未分類</span>
+                  <span>Exclude: Untagged</span>
                   <X class="h-3 w-3 shrink-0" aria-hidden="true" />
                 </button>
               </Show>
@@ -303,12 +303,12 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
                           class="h-3 w-3 shrink-0"
                           aria-hidden="true"
                         />
-                        <span>画像あり</span>
+                        <span>With image</span>
                       </>
                     ) : (
                       <>
                         <ImageOff class="h-3 w-3 shrink-0" aria-hidden="true" />
-                        <span>画像なし</span>
+                        <span>No image</span>
                       </>
                     )}
                     <X class="h-3 w-3 shrink-0" aria-hidden="true" />
@@ -325,7 +325,7 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
                   >
                     <Ban class="h-3 w-3 shrink-0" aria-hidden="true" />
                     <span>
-                      除外: {emf() === 'with_image' ? '画像あり' : '画像なし'}
+                      Exclude: {emf() === 'with_image' ? 'With image' : 'No image'}
                     </span>
                     <X class="h-3 w-3 shrink-0" aria-hidden="true" />
                   </button>
@@ -368,7 +368,7 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
                         aria-hidden="true"
                         class={`h-2.5 w-2.5 shrink-0 rounded-full border ${colorOption().swatchClass}`}
                       />
-                      <span>除外: {colorOption().label}</span>
+                      <span>Exclude: {colorOption().label}</span>
                       <X class="h-3 w-3 shrink-0" aria-hidden="true" />
                     </button>
                   )
@@ -397,7 +397,7 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
                     class={`${VERTICAL_CHIP_BASE_CLASS} border-th-danger-border bg-th-danger-soft text-th-danger-text`}
                   >
                     <Ban class="h-3 w-3 shrink-0" aria-hidden="true" />
-                    <span class="truncate">除外: {tag.name}</span>
+                    <span class="truncate">Exclude: {tag.name}</span>
                     <X class="h-3 w-3 shrink-0" aria-hidden="true" />
                   </button>
                 )}
@@ -432,7 +432,7 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
                     ref={(el) => registerChipEl(`deck-${deck.id}`, el)}
                     type="button"
                     onClick={() => props.onRemoveDeck(deck.id)}
-                    title={`クリックでデッキ「${deck.name}」を解除`}
+                    title={`Click to clear deck "${deck.name}"`}
                     aria-label={`Clear deck filter: ${deck.name}`}
                     class={`${CHIP_BASE_CLASS} gap-1 border-th-accent/25 bg-th-accent-soft text-th-accent-text`}
                   >
@@ -448,12 +448,12 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
                     ref={(el) => registerChipEl(`ex-deck-${deck.id}`, el)}
                     type="button"
                     onClick={() => props.onRemoveExcludedDeck(deck.id)}
-                    title={`クリックで除外デッキ「${deck.name}」を解除`}
+                    title={`Click to clear excluded deck "${deck.name}"`}
                     aria-label={`Clear excluded deck filter: ${deck.name}`}
                     class={`${CHIP_BASE_CLASS} gap-1 border-th-danger-border bg-th-danger-soft text-th-danger-text`}
                   >
                     <Ban class="h-3 w-3 shrink-0" aria-hidden="true" />
-                    <span>除外: {deck.name}</span>
+                    <span>Exclude: {deck.name}</span>
                   </button>
                 )}
               </For>
@@ -463,12 +463,12 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
                   ref={(el) => registerChipEl('untagged', el)}
                   type="button"
                   onClick={() => props.onClearUntagged()}
-                  title="クリックで未分類フィルタを解除"
+                  title="Click to clear untagged filter"
                   aria-label="Clear untagged filter"
                   class={`${CHIP_BASE_CLASS} gap-1 border-th-warning-border bg-th-warning-soft text-th-warning-text`}
                 >
                   <FolderX class="h-3 w-3 shrink-0" aria-hidden="true" />
-                  <span>未分類</span>
+                  <span>Untagged</span>
                 </button>
               </Show>
 
@@ -477,12 +477,12 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
                   ref={(el) => registerChipEl('ex-untagged', el)}
                   type="button"
                   onClick={() => props.onClearExcludeUntagged()}
-                  title="クリックで未分類除外フィルタを解除"
+                  title="Click to clear excluded untagged filter"
                   aria-label="Clear excluded untagged filter"
                   class={`${CHIP_BASE_CLASS} gap-1 border-th-danger-border bg-th-danger-soft text-th-danger-text`}
                 >
                   <Ban class="h-3 w-3 shrink-0" aria-hidden="true" />
-                  <span>除外: 未分類</span>
+                  <span>Exclude: Untagged</span>
                 </button>
               </Show>
 
@@ -492,7 +492,7 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
                     ref={(el) => registerChipEl('media', el)}
                     type="button"
                     onClick={() => props.onClearMediaFilter()}
-                    title="クリックで画像フィルタを解除"
+                    title="Click to clear image filter"
                     aria-label="Clear image filter"
                     class={`${CHIP_BASE_CLASS} gap-1 border-th-accent/25 bg-th-accent-soft text-th-accent-text`}
                   >
@@ -502,12 +502,12 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
                           class="h-3 w-3 shrink-0"
                           aria-hidden="true"
                         />
-                        <span>画像あり</span>
+                        <span>With image</span>
                       </>
                     ) : (
                       <>
                         <ImageOff class="h-3 w-3 shrink-0" aria-hidden="true" />
-                        <span>画像なし</span>
+                        <span>No image</span>
                       </>
                     )}
                   </button>
@@ -520,13 +520,13 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
                     ref={(el) => registerChipEl('ex-media', el)}
                     type="button"
                     onClick={() => props.onClearExcludedMediaFilter()}
-                    title="クリックで除外画像フィルタを解除"
+                    title="Click to clear excluded image filter"
                     aria-label="Clear excluded image filter"
                     class={`${CHIP_BASE_CLASS} gap-1 border-th-danger-border bg-th-danger-soft text-th-danger-text`}
                   >
                     <Ban class="h-3 w-3 shrink-0" aria-hidden="true" />
                     <span>
-                      除外: {emf() === 'with_image' ? '画像あり' : '画像なし'}
+                      Exclude: {emf() === 'with_image' ? 'With image' : 'No image'}
                     </span>
                   </button>
                 )}
@@ -541,7 +541,7 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
                       ref={(el) => registerChipEl(`color-${colorId}`, el)}
                       type="button"
                       onClick={() => props.onRemoveColorFilter(colorId)}
-                      title={`クリックで${colorOption().label}フィルタを解除`}
+                      title={`Click to clear ${colorOption().label} filter`}
                       aria-label={`Clear ${colorOption().ariaLabel} filter`}
                       class={`${CHIP_BASE_CLASS} gap-1.5 border-th-border bg-th-surface text-th-text`}
                     >
@@ -564,7 +564,7 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
                       ref={(el) => registerChipEl(`ex-color-${colorId}`, el)}
                       type="button"
                       onClick={() => props.onRemoveExcludedColorFilter(colorId)}
-                      title={`クリックで除外: ${colorOption().label}フィルタを解除`}
+                      title={`Click to clear excluded ${colorOption().label} filter`}
                       aria-label={`Clear excluded ${colorOption().ariaLabel} filter`}
                       class={`${CHIP_BASE_CLASS} gap-1.5 border-th-danger-border bg-th-danger-soft text-th-danger-text`}
                     >
@@ -573,7 +573,7 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
                         aria-hidden="true"
                         class={`h-2.5 w-2.5 rounded-full border ${colorOption().swatchClass}`}
                       />
-                      <span>除外: {colorOption().label}</span>
+                      <span>Exclude: {colorOption().label}</span>
                     </button>
                   )
                 }}
@@ -585,7 +585,7 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
                     ref={(el) => registerChipEl(`tag-${tag.id}`, el)}
                     type="button"
                     onClick={() => props.onRemoveTag(tag.id)}
-                    title={`クリックで「${tag.name}」を解除`}
+                    title={`Click to clear "${tag.name}"`}
                     aria-label={`Clear tag filter: ${tag.name}`}
                     class={`${CHIP_BASE_CLASS} gap-1 border-th-accent/25 bg-th-accent-soft text-th-accent-text`}
                   >
@@ -601,12 +601,12 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
                     ref={(el) => registerChipEl(`ex-tag-${tag.id}`, el)}
                     type="button"
                     onClick={() => props.onRemoveExcludedTag(tag.id)}
-                    title={`クリックで除外: 「${tag.name}」を解除`}
+                    title={`Click to clear excluded "${tag.name}"`}
                     aria-label={`Clear excluded tag filter: ${tag.name}`}
                     class={`${CHIP_BASE_CLASS} gap-1 border-th-danger-border bg-th-danger-soft text-th-danger-text`}
                   >
                     <Ban class="h-3 w-3 shrink-0" aria-hidden="true" />
-                    <span>除外: {tag.name}</span>
+                    <span>Exclude: {tag.name}</span>
                   </button>
                 )}
               </For>

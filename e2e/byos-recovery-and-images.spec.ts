@@ -273,7 +273,7 @@ test.describe('BYOS 同期競合・認証復旧・画像同期', () => {
     await syncButton.click()
 
     const acceptRemoteBtn = page.getByRole('button', {
-      name: '最新を読み込む（ローカル変更を破棄）',
+      name: 'Load latest (discard local)',
     })
     await expect(acceptRemoteBtn).toBeVisible()
 
@@ -295,7 +295,7 @@ test.describe('BYOS 同期競合・認証復旧・画像同期', () => {
 
     await syncButton.click()
     const overwriteBtn = page.getByRole('button', {
-      name: 'ローカルの変更で上書きする',
+      name: 'Overwrite with local',
     })
     await expect(overwriteBtn).toBeVisible()
     await overwriteBtn.click()

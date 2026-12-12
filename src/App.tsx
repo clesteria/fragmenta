@@ -552,9 +552,9 @@ export function App() {
     })
     try {
       await navigator.clipboard.writeText(url)
-      showToast('共有リンクをコピーしました')
+      showToast('Share link copied')
     } catch {
-      showToast('共有リンクのコピーに失敗しました', 'error')
+      showToast('Failed to copy share link', 'error')
     }
   }
 
@@ -577,7 +577,7 @@ export function App() {
     ) {
       clearUrlQuery()
       showToast(
-        '指定された共有リンクのワークスペースが見つかりません',
+        'Workspace for the specified share link was not found',
         'warning',
       )
       setPendingPermalink(null)
@@ -595,7 +595,7 @@ export function App() {
     if (targetNote) {
       setModalState({ mode: 'focus', noteId: targetNote.id })
     } else {
-      showToast('指定された共有リンクの付箋が見つかりません', 'warning')
+      showToast('Card for the specified share link was not found', 'warning')
     }
     clearUrlQuery()
     setPendingPermalink(null)
@@ -923,9 +923,9 @@ export function App() {
     if (!target.content) return
     try {
       await navigator.clipboard.writeText(target.content)
-      showToast('本文をコピーしました', 'success')
+      showToast('Copied body', 'success')
     } catch {
-      showToast('コピーに失敗しました', 'error')
+      showToast('Failed to copy', 'error')
     }
   }
 
@@ -941,7 +941,7 @@ export function App() {
     const flt = filterUndo()
     if (flt) {
       return {
-        label: '絞り込み条件を解除しました',
+        label: 'Cleared filters',
         onUndo: undoClearFilters,
         onDismiss: dismissFilterUndo,
       }
@@ -1359,7 +1359,7 @@ export function App() {
             <button
               type="button"
               onClick={() => setModalState({ mode: 'create' })}
-              title="新規追加 (n)"
+              title="New card (n)"
               aria-label="New card"
               class={`absolute right-6 z-30 flex h-12 w-12 items-center justify-center rounded-full bg-th-accent text-th-on-accent shadow-lg transition-[background-color,box-shadow,transform] duration-200 hover:scale-105 hover:bg-th-accent-hover hover:shadow-xl active:scale-95 ${
                 hasBottomToast() ? 'bottom-20 md:bottom-6' : 'bottom-6'
@@ -1412,7 +1412,7 @@ export function App() {
                             noteId: fabNote().id,
                           })
                         }
-                        title="フォーカスビューを開く (Enter)"
+                        title="Open focus (Enter)"
                         aria-label="Open focus"
                         class={SUB_FAB_CLASS}
                       >

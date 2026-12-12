@@ -130,8 +130,8 @@ export function SidebarTagList(props: SidebarTagListProps) {
     <>
       <div class="mt-2 flex min-h-0 flex-1 flex-col">
         <div class="flex min-h-7 items-center justify-between px-4 pb-1.5">
-          <span class="text-xs font-semibold tracking-wider text-th-text-muted uppercase">
-            タグ
+          <span class="text-xs font-semibold tracking-wider text-th-text-muted">
+            Tags
           </span>
           <Show when={!props.isReadOnly && props.tagFacets.length > 0}>
             <IconButton
@@ -139,7 +139,7 @@ export function SidebarTagList(props: SidebarTagListProps) {
               active={props.isManagingTags}
               pressed={props.isManagingTags}
               onClick={() => props.onToggleManageTags()}
-              title={props.isManagingTags ? 'タグ整理を完了' : 'タグを整理'}
+              title={props.isManagingTags ? 'Done managing tags' : 'Manage tags'}
               label={props.isManagingTags ? 'Done managing tags' : 'Manage tags'}
               icon={<ListChecks class="h-3.5 w-3.5" aria-hidden="true" />}
             />
@@ -156,10 +156,10 @@ export function SidebarTagList(props: SidebarTagListProps) {
               }}
               {...getTriggerProps({
                 type: 'untagged',
-                label: '未分類',
+                label: 'Untagged',
               })}
               aria-pressed={isUntaggedActive()}
-              title="クリックで絞り込み / 右クリック・長押しで除外"
+              title="Click to include / right-click or long-press to exclude"
               class={`flex w-full select-none items-center justify-between gap-1 rounded-lg px-2 py-1 text-sm transition-colors ${
                 isUntaggedActive()
                   ? 'bg-th-accent-soft font-medium text-th-accent-text'
@@ -173,7 +173,7 @@ export function SidebarTagList(props: SidebarTagListProps) {
                   }`}
                   aria-hidden="true"
                 />
-                <span class="truncate">未分類</span>
+                <span class="truncate">Untagged</span>
               </span>
               <span class="ml-1 shrink-0 rounded-full bg-th-surface px-2 py-0.5 text-xs font-medium text-th-text-muted shadow-2xs">
                 {props.untaggedCount}
@@ -186,8 +186,8 @@ export function SidebarTagList(props: SidebarTagListProps) {
             fallback={
               <p class="px-3 py-2 text-xs text-th-text-subtle">
                 {props.untaggedOnly
-                  ? '未分類表示中です'
-                  : 'さらに絞り込めるタグはありません'}
+                  ? 'Showing untagged cards'
+                  : 'No more tags to filter'}
               </p>
             }
           >
@@ -256,7 +256,7 @@ export function SidebarTagList(props: SidebarTagListProps) {
                                       'up',
                                     )
                                   }
-                                  title="上へ移動"
+                                  title="Move up"
                                   aria-label={`Move ${facet().tag.name} up`}
                                   class="rounded p-1 text-th-text-muted hover:bg-th-hover-tint hover:text-th-text disabled:opacity-30"
                                 >
@@ -275,7 +275,7 @@ export function SidebarTagList(props: SidebarTagListProps) {
                                       'down',
                                     )
                                   }
-                                  title="下へ移動"
+                                  title="Move down"
                                   aria-label={`Move ${facet().tag.name} down`}
                                   class="rounded p-1 text-th-text-muted hover:bg-th-hover-tint hover:text-th-text disabled:opacity-30"
                                 >
@@ -348,14 +348,14 @@ export function SidebarTagList(props: SidebarTagListProps) {
                 <Filter class="h-3.5 w-3.5 text-th-accent" aria-hidden="true" />
               }
             >
-              <span>絞り込む</span>
+              <span>Include</span>
             </MenuItem>
             <MenuItem
               variant="danger"
               onClick={handleMenuExclude}
               icon={<Ban class="h-3.5 w-3.5" aria-hidden="true" />}
             >
-              <span>除外する</span>
+              <span>Exclude</span>
             </MenuItem>
             <Show when={menu().target.type === 'tag' && !props.isReadOnly}>
               {(() => {
@@ -382,7 +382,7 @@ export function SidebarTagList(props: SidebarTagListProps) {
                         )
                       }
                     >
-                      <span>{target.isPinned ? 'ピン解除' : 'ピン留め'}</span>
+                      <span>{target.isPinned ? 'Unpin' : 'Pin'}</span>
                     </MenuItem>
                     <MenuItem
                       variant="danger"
@@ -393,7 +393,7 @@ export function SidebarTagList(props: SidebarTagListProps) {
                       }}
                       icon={<Trash2 class="h-3.5 w-3.5" aria-hidden="true" />}
                     >
-                      <span>削除</span>
+                      <span>Delete</span>
                     </MenuItem>
                   </>
                 )

@@ -130,7 +130,7 @@ test.describe('公開配信・リードオンリー状態の操作境界', () =>
     await page.getByRole('button', { name: 'Display and actions menu' }).click()
     const menu = page.getByRole('menu', { name: 'Display and actions menu' })
     await expect(menu).toBeVisible()
-    await expect(menu.getByText('S3-compatible連携（閲覧専用）')).toBeVisible()
+    await expect(menu.getByText('S3-compatible (read-only)')).toBeVisible()
     await expect(
       menu.getByRole('button', { name: 'JSON', exact: true }),
     ).toBeVisible()
@@ -139,7 +139,7 @@ test.describe('公開配信・リードオンリー状態の操作境界', () =>
     ).toBeHidden()
     await expect(
       menu.getByRole('button', {
-        name: 'ZIP または JSON ファイルをインポート',
+        name: 'Import ZIP or JSON file',
       }),
     ).toBeHidden()
 
@@ -158,7 +158,7 @@ test.describe('公開配信・リードオンリー状態の操作境界', () =>
     await expect(page.getByRole('dialog')).toBeHidden()
 
     await page.keyboard.press('/')
-    const searchInput = page.getByPlaceholder('キーワード検索...')
+    const searchInput = page.getByPlaceholder('Keyword search...')
     await expect(searchInput).toBeFocused()
     await searchInput.fill('検索フィルタ確認用')
     await expect(noteCardByText(page, '公開リードオンリー付箋 A')).toBeHidden()

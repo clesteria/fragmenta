@@ -12,10 +12,10 @@ export interface SyncConflictBannerProps {
 export function SyncConflictBanner(props: SyncConflictBannerProps) {
   return (
     <ConflictBanner
-      title="他の端末やブラウザでデータが更新されています"
-      description="最新のデータを読み込んで未同期の変更を破棄するか、ローカルの変更で上書きするかを選択してください。"
-      acceptLabel="最新を読み込む（ローカル変更を破棄）"
-      overwriteLabel="ローカルの変更で上書きする"
+      title="Data has been updated on another device or browser"
+      description="Load the latest remote data (discarding unsynced changes) or overwrite it with your local changes."
+      acceptLabel="Load latest (discard local)"
+      overwriteLabel="Overwrite with local"
       disabled={props.isSyncing}
       onAcceptRemote={props.onAcceptRemote}
       onForceOverwrite={props.onForceOverwrite}

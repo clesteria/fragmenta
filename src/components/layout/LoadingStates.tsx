@@ -15,7 +15,7 @@ export function ModalLoadingFallback() {
           class="inline-block h-4 w-4 animate-spin rounded-full border-2 border-th-border border-t-th-accent"
           aria-hidden="true"
         />
-        <span>読み込み中...</span>
+        <span>Loading...</span>
       </div>
     </div>
   )

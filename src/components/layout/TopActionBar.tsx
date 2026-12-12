@@ -47,8 +47,8 @@ const LAYOUT_OPTIONS: Array<{
   ariaLabel: string
   Icon: typeof LayoutGrid
 }> = [
-  { value: 'masonry', label: 'タイル', ariaLabel: 'Grid layout', Icon: LayoutGrid },
-  { value: 'single', label: 'リスト', ariaLabel: 'List layout', Icon: Rows3 },
+  { value: 'masonry', label: 'Grid', ariaLabel: 'Grid layout', Icon: LayoutGrid },
+  { value: 'single', label: 'List', ariaLabel: 'List layout', Icon: Rows3 },
 ]
 
 const THEME_OPTIONS: Array<{
@@ -57,9 +57,9 @@ const THEME_OPTIONS: Array<{
   ariaLabel: string
   Icon: typeof Monitor
 }> = [
-  { value: 'system', label: 'システム', ariaLabel: 'System theme', Icon: Monitor },
-  { value: 'light', label: 'ライト', ariaLabel: 'Light theme', Icon: Sun },
-  { value: 'dark', label: 'ダーク', ariaLabel: 'Dark theme', Icon: Moon },
+  { value: 'system', label: 'System', ariaLabel: 'System theme', Icon: Monitor },
+  { value: 'light', label: 'Light', ariaLabel: 'Light theme', Icon: Sun },
+  { value: 'dark', label: 'Dark', ariaLabel: 'Dark theme', Icon: Moon },
 ]
 
 export interface TopActionBarHandle {
@@ -129,7 +129,7 @@ export function TopActionBar(props: TopActionBarProps) {
   const accentColor = () => props.accentColor ?? 'red'
   const storageMode = () => props.storageMode ?? 'local'
   const storageProviderLabel = () =>
-    props.storageProviderLabel ?? '外部ストレージ'
+    props.storageProviderLabel ?? 'remote storage'
   const isAuthenticated = () => props.isAuthenticated ?? false
   const isSyncing = () => props.isSyncing ?? false
   const hasPendingChanges = () => props.hasPendingChanges ?? false
@@ -169,10 +169,10 @@ export function TopActionBar(props: TopActionBarProps) {
     hasDisplayGroup() || hasDataGroup() || hasSystemGroup()
   const storageStatusLabel = () =>
     storageMode() === 'local'
-      ? 'このブラウザに保存'
+      ? 'Saved in this browser'
       : isAuthenticated()
-        ? `${storageProviderLabel()}連携（編集可能）`
-        : `${storageProviderLabel()}連携（閲覧専用）`
+        ? `${storageProviderLabel()} (editable)`
+        : `${storageProviderLabel()} (read-only)`
 
   createEffect(() => {
     if (notifications().length === 0) {
@@ -256,7 +256,7 @@ export function TopActionBar(props: TopActionBarProps) {
           <button
             type="button"
             onClick={() => props.onOpenMobileSidebar?.()}
-            title="メニューを開く"
+            title="Open menu"
             aria-label="Open menu"
             class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-th-text-muted transition-colors hover:bg-th-sidebar hover:text-th-text md:hidden"
           >
@@ -269,7 +269,7 @@ export function TopActionBar(props: TopActionBarProps) {
           ref={searchTriggerEl}
           type="button"
           onClick={handleToggleSearch}
-          title={isSearchOpen() ? '検索を閉じる' : 'キーワード検索'}
+          title={isSearchOpen() ? 'Close keyword search' : 'Keyword search'}
           aria-label={
             isSearchOpen() ? 'Close keyword search' : 'Open keyword search'
           }
@@ -332,7 +332,7 @@ export function TopActionBar(props: TopActionBarProps) {
                   handleCloseOrClearSearch()
                 }
               }}
-              placeholder="キーワード検索..."
+              placeholder="Keyword search..."
               aria-label="Keyword search"
               class="min-w-0 flex-1 bg-transparent pr-6 text-base text-th-text placeholder:text-th-text-subtle focus:outline-none md:text-sm"
             />
@@ -341,7 +341,7 @@ export function TopActionBar(props: TopActionBarProps) {
                 type="button"
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={handleCloseOrClearSearch}
-                title="検索をクリアして閉じる"
+                title="Clear search and close"
                 aria-label="Clear search and close"
                 class="absolute top-1/2 right-1.5 -translate-y-1/2 rounded-full p-0.5 text-th-text-muted transition-[background-color,color,transform] duration-150 hover:bg-th-hover-tint hover:text-th-text active:scale-95"
               >
@@ -369,7 +369,7 @@ export function TopActionBar(props: TopActionBarProps) {
             <button
               type="button"
               onClick={() => setIsNotificationsOpen((prev) => !prev)}
-              title={`通知 (${notifications().length}件)`}
+              title={`Notifications (${notifications().length})`}
               aria-label={`Notifications (${notifications().length})`}
               aria-expanded={isNotificationsOpen()}
               class="relative flex h-8 w-8 items-center justify-center rounded-lg border border-th-danger-border bg-th-danger-soft text-th-danger transition-[filter,transform] duration-150 hover:brightness-95 active:scale-95"
@@ -388,7 +388,7 @@ export function TopActionBar(props: TopActionBarProps) {
               >
                 <div class="mb-1.5 flex items-center justify-between px-2 py-1">
                   <span class="text-xs font-semibold text-th-text-strong">
-                    通知 ({notifications().length})
+                    Notifications ({notifications().length})
                   </span>
                   <Show when={props.onClearAllNotifications}>
                     <button
@@ -399,7 +399,7 @@ export function TopActionBar(props: TopActionBarProps) {
                       }}
                       class="rounded px-1.5 py-0.5 text-2xs font-medium text-th-text-muted transition-colors hover:bg-th-surface-hover hover:text-th-text"
                     >
-                      すべてクリア
+                      Clear all
                     </button>
                   </Show>
                 </div>
@@ -478,7 +478,7 @@ export function TopActionBar(props: TopActionBarProps) {
                   return next
                 })
               }}
-              title="表示・操作メニュー"
+              title="Display and actions menu"
               aria-label="Display and actions menu"
               aria-expanded={isActionMenuOpen()}
               class="flex h-8 w-8 items-center justify-center rounded-lg text-th-text-muted transition-colors hover:bg-th-sidebar hover:text-th-text active:scale-95"
@@ -502,7 +502,7 @@ export function TopActionBar(props: TopActionBarProps) {
                     }}
                     class="flex w-full items-center px-3 py-2 text-left text-xs font-medium text-th-text transition-colors hover:bg-th-surface-hover"
                   >
-                    このアプリについて
+                    About this app
                   </button>
                   <Show
                     when={
@@ -523,7 +523,7 @@ export function TopActionBar(props: TopActionBarProps) {
                     onClick={() => props.onToggleBundleChains?.()}
                     class="flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left text-xs font-medium text-th-text-muted transition-colors hover:bg-th-surface-hover hover:text-th-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-th-accent"
                   >
-                    <span>連結付箋を束ねる</span>
+                    <span>Bundle chained cards</span>
                     <span
                       aria-hidden="true"
                       class={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors ${
@@ -546,7 +546,7 @@ export function TopActionBar(props: TopActionBarProps) {
                 <Show when={props.onChangeLayoutMode}>
                   <div class="hidden items-center justify-between gap-2 px-3 py-1.5 md:flex">
                     <span class="text-xs font-medium text-th-text-muted">
-                      表示
+                      Layout
                     </span>
                     <div
                       role="group"
@@ -563,7 +563,7 @@ export function TopActionBar(props: TopActionBarProps) {
                                 props.onChangeLayoutMode?.(opt.value)
                               }
                               aria-pressed={active()}
-                              title={`${opt.label}表示`}
+                              title={`${opt.label} layout`}
                               aria-label={opt.ariaLabel}
                               class={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-2xs font-medium transition-colors ${
                                 active()
@@ -590,7 +590,7 @@ export function TopActionBar(props: TopActionBarProps) {
                 <Show when={props.onThemeChange}>
                   <div class="flex items-center justify-between gap-2 px-3 py-1.5">
                     <span class="text-xs font-medium text-th-text-muted">
-                      テーマ
+                      Theme
                     </span>
                     <div
                       role="group"
@@ -632,7 +632,7 @@ export function TopActionBar(props: TopActionBarProps) {
                 <Show when={props.onAccentColorChange}>
                   <div class="relative flex items-center justify-between gap-2 px-3 py-1.5">
                     <span class="text-xs font-medium text-th-text-muted">
-                      アクセントカラー
+                      Accent color
                     </span>
                     <button
                       type="button"
@@ -695,7 +695,7 @@ export function TopActionBar(props: TopActionBarProps) {
                   >
                     <div class="flex items-center justify-between gap-2 px-3 py-1.5">
                       <span class="text-xs font-medium text-th-text-muted">
-                        エクスポート
+                        Export
                       </span>
                       <div
                         role="group"
@@ -712,7 +712,7 @@ export function TopActionBar(props: TopActionBarProps) {
                                 .onExportRepositoryZip?.()
                                 .finally(() => setIsExporting(false))
                             }}
-                            title="完全バックアップ ZIP をエクスポート"
+                            title="Export full backup ZIP"
                             class="inline-flex items-center gap-1 rounded-md border border-th-border bg-th-surface px-2 py-1 text-2xs font-medium text-th-text shadow-2xs transition-colors hover:border-th-border-strong hover:bg-th-surface-hover active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45"
                           >
                             <Download
@@ -732,7 +732,7 @@ export function TopActionBar(props: TopActionBarProps) {
                                 .onExportWorkspaceJson?.()
                                 .finally(() => setIsExporting(false))
                             }}
-                            title="ワークスペース JSON をエクスポート"
+                            title="Export workspace JSON"
                             class="inline-flex items-center gap-1 rounded-md border border-th-border bg-th-surface px-2 py-1 text-2xs font-medium text-th-text shadow-2xs transition-colors hover:border-th-border-strong hover:bg-th-surface-hover active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45"
                           >
                             <Download
@@ -749,7 +749,7 @@ export function TopActionBar(props: TopActionBarProps) {
                   <Show when={props.onSelectImportFile}>
                     <div class="flex items-center justify-between gap-2 px-3 py-1.5">
                       <span class="text-xs font-medium text-th-text-muted">
-                        インポート
+                        Import
                       </span>
                       <button
                         type="button"
@@ -758,7 +758,7 @@ export function TopActionBar(props: TopActionBarProps) {
                           setIsActionMenuOpen(false)
                           importInputEl?.click()
                         }}
-                        title="ZIP または JSON ファイルをインポート"
+                        title="Import ZIP or JSON file"
                         aria-label="Import ZIP or JSON file"
                         class="inline-flex items-center gap-1 rounded-md border border-th-border bg-th-surface px-2 py-1 text-2xs font-medium text-th-text shadow-2xs transition-colors hover:border-th-border-strong hover:bg-th-surface-hover active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45"
                       >
@@ -783,8 +783,8 @@ export function TopActionBar(props: TopActionBarProps) {
                         onClick={() => props.onSyncNow?.()}
                         title={
                           hasPendingChanges()
-                            ? '未同期の変更を保存または破棄してから更新してください'
-                            : '最新の状態に更新'
+                            ? 'Save or discard unsynced changes before syncing'
+                            : 'Sync now'
                         }
                         aria-label={
                           hasPendingChanges()
@@ -806,7 +806,7 @@ export function TopActionBar(props: TopActionBarProps) {
                           setIsActionMenuOpen(false)
                           props.onOpenStorageSettings?.()
                         }}
-                        title="保存先・外部連携を設定"
+                        title="Storage settings"
                         aria-label="Storage and sync settings"
                         class="rounded p-1 transition-colors hover:bg-th-hover-tint hover:text-th-text"
                       >

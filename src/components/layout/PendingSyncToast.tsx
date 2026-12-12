@@ -12,7 +12,7 @@ interface PendingSyncToastProps {
  * 外部ストレージ連携時に未同期の変更がある間、画面下部へ表示する保存・破棄トースト。
  */
 export function PendingSyncToast(props: PendingSyncToastProps) {
-  const providerLabel = () => props.storageProviderLabel ?? '外部ストレージ'
+  const providerLabel = () => props.storageProviderLabel ?? 'remote storage'
 
   return (
     <div
@@ -29,7 +29,7 @@ export function PendingSyncToast(props: PendingSyncToastProps) {
           aria-hidden="true"
           class="h-2 w-2 shrink-0 rounded-full bg-th-warning"
         />
-        <span>未同期の変更あり</span>
+        <span>Unsynced changes</span>
       </span>
 
       <div class="flex shrink-0 items-center gap-1 md:gap-1.5">
@@ -37,7 +37,7 @@ export function PendingSyncToast(props: PendingSyncToastProps) {
           type="button"
           disabled={props.isSyncing}
           onClick={() => props.onSave()}
-          title={`未同期の変更を ${providerLabel()} へ保存`}
+          title={`Save unsynced changes to ${providerLabel()}`}
           aria-label={`Save unsynced changes to ${providerLabel()}`}
           class="inline-flex items-center gap-1 rounded-lg bg-th-warning px-2.5 py-1 text-xs font-semibold text-th-on-warning transition-[opacity,transform] duration-150 hover:opacity-90 enabled:active:scale-95 disabled:opacity-45 md:gap-1.5 md:px-3 md:py-1.5 md:text-13"
         >
@@ -45,19 +45,19 @@ export function PendingSyncToast(props: PendingSyncToastProps) {
             class={`h-3 w-3 md:h-3.5 md:w-3.5 ${props.isSyncing ? 'animate-spin' : ''}`}
             aria-hidden="true"
           />
-          <span>{props.isSyncing ? '保存中...' : '保存'}</span>
+          <span>{props.isSyncing ? 'Saving...' : 'Save'}</span>
         </button>
 
         <button
           type="button"
           disabled={props.isSyncing}
           onClick={() => props.onDiscard()}
-          title="未同期の変更を破棄"
+          title="Discard unsynced changes"
           aria-label="Discard unsynced changes"
           class="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-th-dock-text transition-[background-color,color,transform] duration-150 hover:bg-th-danger/20 hover:text-th-danger enabled:active:scale-95 disabled:opacity-45 md:gap-1.5 md:px-2.5 md:py-1.5 md:text-13"
         >
           <RotateCcw class="h-3 w-3 md:h-3.5 md:w-3.5" aria-hidden="true" />
-          <span>破棄</span>
+          <span>Discard</span>
         </button>
       </div>
     </div>

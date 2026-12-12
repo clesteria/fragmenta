@@ -122,8 +122,8 @@ export function CardItem(props: CardItemProps) {
               <span
                 title={
                   linkedCount() > 0
-                    ? `連結付箋（+${linkedCount()}件）`
-                    : '連結あり'
+                    ? `Chained cards (+${linkedCount()})`
+                    : 'Chained'
                 }
                 aria-label={
                   linkedCount() > 0
@@ -137,7 +137,7 @@ export function CardItem(props: CardItemProps) {
             </Show>
             <Show when={props.note.is_pinned}>
               <span
-                title="ピン留め"
+                title="Pinned"
                 aria-label="Pinned"
                 class="mr-0.5 inline-flex shrink-0 items-center"
               >
@@ -188,10 +188,10 @@ export function CardItem(props: CardItemProps) {
                 class="flex h-32 w-full flex-col items-center justify-center gap-1.5 rounded-lg border border-th-border bg-th-subbar px-3 text-center text-xs text-th-text-muted transition-colors hover:border-th-accent/50 hover:text-th-text"
               >
                 <ImageOff class="h-5 w-5 opacity-70" aria-hidden="true" />
-                <span class="font-medium">画像を読み込めません</span>
+                <span class="font-medium">Failed to load image</span>
                 <span class="inline-flex items-center gap-1 text-2xs text-th-accent-text">
                   <RotateCcw class="h-3 w-3" aria-hidden="true" />
-                  再試行
+                  Retry
                 </span>
               </button>
             }
@@ -210,7 +210,7 @@ export function CardItem(props: CardItemProps) {
                 const thumbnailImg = (
                   <img
                     src={url()}
-                    alt="添付画像"
+                    alt="Attachment"
                     onError={onImageError}
                     class={`h-full w-full object-cover ${
                       props.onImageClick
@@ -235,7 +235,7 @@ export function CardItem(props: CardItemProps) {
                           props.onImageClick?.(props.note.image_id)
                         }
                       }}
-                      title="クリックして画像を拡大表示"
+                      title="Click to expand image"
                       aria-label="Expand attached image"
                       class={thumbnailClass()}
                     >

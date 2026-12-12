@@ -70,9 +70,9 @@ test.describe('ノート CRUD と永続化', () => {
     await expect(noteCardByText(page, updatedContent)).toHaveCount(0)
 
     // 5. Undo トーストから復元できること
-    const undoStatus = page.getByRole('status').filter({ hasText: '元に戻す' })
+    const undoStatus = page.getByRole('status').filter({ hasText: 'Undo' })
     await expect(undoStatus).toBeVisible()
-    await undoStatus.getByRole('button', { name: '元に戻す' }).click()
+    await undoStatus.getByRole('button', { name: 'Undo' }).click()
 
     await expect(noteCardByText(page, updatedContent)).toBeVisible()
 
