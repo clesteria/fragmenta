@@ -124,11 +124,11 @@ test.describe('公開配信・リードオンリー状態の操作境界', () =>
     await expect(noteCardByText(page, '検索フィルタ確認用付箋 B')).toBeVisible()
 
     // 編集用の新規追加ボタンは非表示
-    await expect(page.getByRole('button', { name: '新規追加' })).toBeHidden()
+    await expect(page.getByRole('button', { name: 'New card' })).toBeHidden()
 
     // 操作メニューでは JSON エクスポートのみ許可され、ZIP・インポートは非表示
-    await page.getByRole('button', { name: '表示・操作メニュー' }).click()
-    const menu = page.getByRole('menu', { name: '表示・操作メニュー' })
+    await page.getByRole('button', { name: 'Display and actions menu' }).click()
+    const menu = page.getByRole('menu', { name: 'Display and actions menu' })
     await expect(menu).toBeVisible()
     await expect(menu.getByText('S3 互換連携（閲覧専用）')).toBeVisible()
     await expect(
@@ -174,7 +174,7 @@ test.describe('公開配信・リードオンリー状態の操作境界', () =>
     await expect(focusDialog).toBeHidden()
 
     // 複数ワークスペースの切り替えが機能すること
-    await page.getByRole('button', { name: 'ワークスペースを切り替え' }).click()
+    await page.getByRole('button', { name: 'Switch workspace' }).click()
     await page.getByRole('menuitemradio', { name: /公開ノート 2/ }).click()
     await expect(
       noteCardByText(page, '公開ワークスペース 2 の付箋 C'),

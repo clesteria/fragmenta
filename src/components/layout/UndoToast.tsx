@@ -34,7 +34,7 @@ export function UndoToast(props: UndoToastProps) {
         type="button"
         onClick={() => props.onDismiss()}
         title="閉じる"
-        aria-label="通知を閉じる"
+        aria-label="Close notification"
         class="shrink-0 rounded p-0.5 text-th-dock-muted transition-[background-color,color,transform] duration-150 hover:bg-th-surface/10 hover:text-th-dock-text active:scale-95 md:p-1"
       >
         <X class="h-3.5 w-3.5 md:h-4 md:w-4" aria-hidden="true" />

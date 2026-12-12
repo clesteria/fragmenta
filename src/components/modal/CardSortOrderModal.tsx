@@ -11,6 +11,7 @@ import { ConfirmDialog } from './ConfirmDialog'
 
 interface CardSortOrderModalProps {
   title: string
+  ariaLabel?: string
   notes: Note[]
   onSave: (orderedIds: string[], isDirty: boolean) => Promise<void>
   onClose: () => void
@@ -82,7 +83,7 @@ export function CardSortOrderModal(props: CardSortOrderModalProps) {
   return (
     <ModalOverlay onClose={attemptClose}>
       <DialogShell
-        ariaLabel={props.title}
+        ariaLabel={props.ariaLabel ?? props.title}
         size="lg"
         surface="bg"
         scrollable
@@ -97,7 +98,7 @@ export function CardSortOrderModal(props: CardSortOrderModalProps) {
               disabled={!canSubmit()}
               active={canSubmit()}
               onClick={() => void handleSave()}
-              label="並び順を保存"
+              label="Save sort order"
               icon={<Check class="h-4.5 w-4.5" aria-hidden="true" />}
             />
           }
@@ -178,7 +179,7 @@ export function CardSortOrderModal(props: CardSortOrderModalProps) {
                       disabled={index() === 0 || isSubmitting()}
                       onClick={() => moveItem(index(), index() - 1)}
                       title="上へ移動"
-                      aria-label={`${preview()} を上へ移動`}
+                      aria-label={`Move ${preview()} up`}
                       class="rounded p-1 text-th-text-muted hover:bg-th-hover-tint hover:text-th-text disabled:opacity-30"
                     >
                       <ArrowUp class="h-3.5 w-3.5" aria-hidden="true" />
@@ -190,7 +191,7 @@ export function CardSortOrderModal(props: CardSortOrderModalProps) {
                       }
                       onClick={() => moveItem(index(), index() + 1)}
                       title="下へ移動"
-                      aria-label={`${preview()} を下へ移動`}
+                      aria-label={`Move ${preview()} down`}
                       class="rounded p-1 text-th-text-muted hover:bg-th-hover-tint hover:text-th-text disabled:opacity-30"
                     >
                       <ArrowDown class="h-3.5 w-3.5" aria-hidden="true" />

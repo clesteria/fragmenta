@@ -24,7 +24,7 @@ export function AboutModal(props: AboutModalProps) {
 
   return (
     <ModalOverlay onClose={() => props.onClose()}>
-      <DialogShell ariaLabel="このアプリについて" size="md" scrollable>
+      <DialogShell ariaLabel="About" size="md" scrollable>
         <ModalHeader
           title="このアプリについて"
           onClose={() => props.onClose()}

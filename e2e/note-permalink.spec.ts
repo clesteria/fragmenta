@@ -163,7 +163,7 @@ test.describe('付箋 UUID パーマリンク共有と公開 Ready 判定', () =
     await expect.poll(() => new URL(page.url()).search).toBe('')
 
     // フォーカスモーダルの共有 FAB と s キーでパーマリンクをコピーできること
-    await dialog.getByRole('button', { name: '共有リンクをコピー' }).click()
+    await dialog.getByRole('button', { name: 'Copy share link' }).click()
     await expect(page.getByText('共有リンクをコピーしました')).toBeVisible()
     await page.keyboard.press('s')
 
@@ -184,7 +184,7 @@ test.describe('付箋 UUID パーマリンク共有と公開 Ready 判定', () =
 
     await page.keyboard.press('ArrowDown')
     await expect(
-      page.getByRole('button', { name: '共有リンクをコピー' }),
+      page.getByRole('button', { name: 'Copy share link' }),
     ).toBeVisible()
     await page.keyboard.press('s')
 
@@ -205,7 +205,7 @@ test.describe('付箋 UUID パーマリンク共有と公開 Ready 判定', () =
     await expect(noteCardByText(page, 'fragmenta の基本概念')).toBeVisible()
     await page.keyboard.press('ArrowDown')
     await expect(
-      page.getByRole('button', { name: '共有リンクをコピー' }),
+      page.getByRole('button', { name: 'Copy share link' }),
     ).toBeHidden()
 
     // 2. S3 公開設定で存在しない付箋 ID を指定した場合はトースト通知＋一覧フォールバックになること
@@ -289,11 +289,11 @@ test.describe('付箋 UUID パーマリンク共有と公開 Ready 判定', () =
     // 3. 未同期の付箋を作成した状態では共有ボタンが無効化されること
     await createNote(page, { content: '未同期ローカル新規付箋' })
     await ensureNoteSelected(noteCardByText(page, '未同期ローカル新規付箋'))
-    await page.getByRole('button', { name: 'フォーカスビューを開く' }).click()
+    await page.getByRole('button', { name: 'Open focus' }).click()
     const focusDialog = page.getByRole('dialog')
     await expect(focusDialog).toBeVisible()
     await expect(
-      focusDialog.getByRole('button', { name: '共有リンクをコピー' }),
+      focusDialog.getByRole('button', { name: 'Copy share link' }),
     ).toBeDisabled()
   })
 })

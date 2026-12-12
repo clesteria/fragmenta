@@ -32,7 +32,7 @@ export function CardWriteHeader(props: CardWriteHeaderProps) {
               variant="danger"
               disabled={props.isSaving}
               onClick={() => props.onDelete()}
-              label="付箋を削除"
+              label="Delete card"
               icon={<Trash2 class="h-4.5 w-4.5" aria-hidden="true" />}
             />
           </Show>
@@ -41,7 +41,7 @@ export function CardWriteHeader(props: CardWriteHeaderProps) {
             disabled={!props.canSubmit}
             active={props.canSubmit}
             onClick={() => props.onSubmit()}
-            label={props.isCreateMode ? '付箋を作成' : '変更を保存'}
+            label={props.isCreateMode ? 'Create card' : 'Save changes'}
             icon={<Check class="h-4.5 w-4.5" aria-hidden="true" />}
           />
         </>

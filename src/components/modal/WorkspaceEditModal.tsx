@@ -209,8 +209,8 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
       <DialogShell
         ariaLabel={
           props.mode === 'create'
-            ? '新しいワークスペースを作成'
-            : 'ワークスペースを編集'
+            ? 'Create workspace'
+            : 'Edit workspace'
         }
         size="md"
         surface="bg"
@@ -228,7 +228,7 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
               active={canSubmit()}
               onClick={() => void handleSubmit()}
               label={
-                props.mode === 'create' ? 'ワークスペースを作成' : '変更を保存'
+                props.mode === 'create' ? 'Create workspace' : 'Save changes'
               }
               icon={<Check class="h-4.5 w-4.5" aria-hidden="true" />}
             />
@@ -301,7 +301,7 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
                       disabled={isSubmitting()}
                       onClick={() => setIcon(item.id)}
                       title={item.label}
-                      aria-label={item.label}
+                      aria-label={item.ariaLabel}
                       aria-pressed={selected()}
                       class={`flex h-8 w-8 items-center justify-center rounded-lg border transition-colors ${
                         selected()

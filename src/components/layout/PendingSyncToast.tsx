@@ -38,7 +38,7 @@ export function PendingSyncToast(props: PendingSyncToastProps) {
           disabled={props.isSyncing}
           onClick={() => props.onSave()}
           title={`未同期の変更を ${providerLabel()} へ保存`}
-          aria-label={`未同期の変更を ${providerLabel()} へ保存`}
+          aria-label={`Save unsynced changes to ${providerLabel()}`}
           class="inline-flex items-center gap-1 rounded-lg bg-th-warning px-2.5 py-1 text-xs font-semibold text-th-on-warning transition-[opacity,transform] duration-150 hover:opacity-90 enabled:active:scale-95 disabled:opacity-45 md:gap-1.5 md:px-3 md:py-1.5 md:text-13"
         >
           <RefreshCw
@@ -53,7 +53,7 @@ export function PendingSyncToast(props: PendingSyncToastProps) {
           disabled={props.isSyncing}
           onClick={() => props.onDiscard()}
           title="未同期の変更を破棄"
-          aria-label="未同期の変更を破棄"
+          aria-label="Discard unsynced changes"
           class="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-th-dock-text transition-[background-color,color,transform] duration-150 hover:bg-th-danger/20 hover:text-th-danger enabled:active:scale-95 disabled:opacity-45 md:gap-1.5 md:px-2.5 md:py-1.5 md:text-13"
         >
           <RotateCcw class="h-3 w-3 md:h-3.5 md:w-3.5" aria-hidden="true" />

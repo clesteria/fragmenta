@@ -66,7 +66,7 @@ export function SidebarQuickFilters(props: SidebarQuickFiltersProps) {
         {/* カラー（常時展開） */}
         <div
           role="group"
-          aria-label="カラーで絞り込み・除外"
+          aria-label="Filter or exclude by color"
           class="flex items-center justify-between px-2 py-0.5"
         >
           <For each={CARD_COLORS}>
@@ -90,7 +90,7 @@ export function SidebarQuickFilters(props: SidebarQuickFiltersProps) {
                       ? `${c.label}（パンくずから解除できます）`
                       : `${c.label}（クリックで絞り込み / 右クリック・長押しで除外）`
                   }
-                  aria-label={`${c.label}で絞り込みまたは除外`}
+                  aria-label={`Filter or exclude by ${c.ariaLabel} color`}
                   aria-pressed={isActive()}
                   class={`h-5 w-5 rounded-full border transition-transform ${c.swatchClass} ${
                     isActive()
@@ -162,7 +162,7 @@ export function SidebarQuickFilters(props: SidebarQuickFiltersProps) {
             y={menu().y}
             setMenuRef={setFilterMenuRef}
             onClose={closeFilterMenu}
-            ariaLabel={`${menu().target.label}の絞り込み操作`}
+            ariaLabel="Filter actions"
           >
             <MenuItem
               onClick={handleMenuInclude}

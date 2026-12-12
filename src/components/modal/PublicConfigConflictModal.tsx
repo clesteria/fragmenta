@@ -43,7 +43,7 @@ export function PublicConfigConflictModal(
   return (
     <ModalOverlay>
       <DialogShell
-        ariaLabel="公開設定と保存済み設定の競合"
+        ariaLabel="Public config conflict"
         size="md"
         surface="surface"
         padding

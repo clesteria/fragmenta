@@ -216,7 +216,7 @@ export function StorageSettingsModal(props: StorageSettingsModalProps) {
 
   return (
     <ModalOverlay onClose={attemptClose}>
-      <DialogShell ariaLabel="保存先・外部連携" size="lg" scrollable>
+      <DialogShell ariaLabel="Storage" size="lg" scrollable>
         <ModalHeader
           title="保存先・外部連携"
           actions={
@@ -225,7 +225,7 @@ export function StorageSettingsModal(props: StorageSettingsModalProps) {
               disabled={!isDirty()}
               active={isDirty()}
               onClick={commitStorageConfig}
-              label="保存先設定を保存"
+              label="Save storage settings"
               icon={<Check class="h-4.5 w-4.5" aria-hidden="true" />}
             />
           }
@@ -323,7 +323,7 @@ export function StorageSettingsModal(props: StorageSettingsModalProps) {
       <Show when={pendingSwitchAction()}>
         <ModalOverlay onClose={() => setPendingSwitchAction(null)}>
           <DialogShell
-            ariaLabel="保存先切替前のバックアップ確認"
+            ariaLabel="Confirm backup before switching storage"
             size="md"
             surface="surface"
             padding
@@ -405,7 +405,7 @@ function S3NoticeModal(props: { onClose: () => void }) {
   return (
     <ModalOverlay zIndexClassName="z-[60]" onClose={() => props.onClose()}>
       <DialogShell
-        ariaLabel="S3 互換ストレージ設定の注意点"
+        ariaLabel="S3-compatible storage notes"
         size="md"
         scrollable
       >
@@ -418,7 +418,7 @@ function S3NoticeModal(props: { onClose: () => void }) {
           </div>
           <IconButton
             onClick={() => props.onClose()}
-            label="閉じる"
+            label="Close"
             icon={<X class="h-4.5 w-4.5" aria-hidden="true" />}
           />
         </div>

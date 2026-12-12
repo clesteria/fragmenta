@@ -17,7 +17,7 @@ test.describe('データエクスポート・インポート', () => {
     await expect(noteCardByText(page, uniqueNote)).toBeVisible()
 
     // 1. ZIP エクスポートを実行し、拡張子付きの一時ファイルとして保存
-    await page.getByRole('button', { name: '表示・操作メニュー' }).click()
+    await page.getByRole('button', { name: 'Display and actions menu' }).click()
     const [download] = await Promise.all([
       page.waitForEvent('download'),
       page.getByRole('button', { name: 'ZIP', exact: true }).click(),
@@ -28,24 +28,24 @@ test.describe('データエクスポート・インポート', () => {
 
     // 2. 付箋を削除（元データから消す）
     await ensureNoteSelected(noteCardByText(page, uniqueNote))
-    await page.getByRole('button', { name: '削除', exact: true }).click()
+    await page.getByRole('button', { name: 'Delete card', exact: true }).click()
     const confirmDelete = page.getByRole('dialog')
     await expect(confirmDelete).toBeVisible()
     await confirmDelete.getByRole('button', { name: '削除する' }).click()
     await expect(noteCardByText(page, uniqueNote)).toHaveCount(0)
 
     // 3. エクスポートした ZIP をインポートして復元
-    await page.getByRole('button', { name: '表示・操作メニュー' }).click()
+    await page.getByRole('button', { name: 'Display and actions menu' }).click()
     const [fileChooser] = await Promise.all([
       page.waitForEvent('filechooser'),
       page
-        .getByRole('button', { name: 'ZIP または JSON ファイルをインポート' })
+        .getByRole('button', { name: 'Import ZIP or JSON file' })
         .click(),
     ])
     await fileChooser.setFiles(zipPath)
 
     const importDialog = page.getByRole('dialog', {
-      name: 'データをインポートしますか？',
+      name: 'Confirm',
     })
     await expect(importDialog).toBeVisible()
     await importDialog.getByRole('button', { name: 'インポートを実行' }).click()
@@ -64,7 +64,7 @@ test.describe('データエクスポート・インポート', () => {
     await expect(noteCardByText(page, uniqueNote)).toBeVisible()
 
     // 1. ワークスペース JSON をエクスポート
-    await page.getByRole('button', { name: '表示・操作メニュー' }).click()
+    await page.getByRole('button', { name: 'Display and actions menu' }).click()
     const [download] = await Promise.all([
       page.waitForEvent('download'),
       page.getByRole('button', { name: 'JSON', exact: true }).click(),
@@ -74,11 +74,11 @@ test.describe('データエクスポート・インポート', () => {
     await page.keyboard.press('Escape')
 
     // 2. 破損 JSON（インライン Buffer）をインポートするとエラーダイアログが出て既存データは残ること
-    await page.getByRole('button', { name: '表示・操作メニュー' }).click()
+    await page.getByRole('button', { name: 'Display and actions menu' }).click()
     const [brokenChooser] = await Promise.all([
       page.waitForEvent('filechooser'),
       page
-        .getByRole('button', { name: 'ZIP または JSON ファイルをインポート' })
+        .getByRole('button', { name: 'Import ZIP or JSON file' })
         .click(),
     ])
     await brokenChooser.setFiles({
@@ -87,7 +87,7 @@ test.describe('データエクスポート・インポート', () => {
       buffer: Buffer.from('{ invalid json', 'utf-8'),
     })
 
-    const errorDialog = page.getByRole('dialog', { name: 'インポートエラー' })
+    const errorDialog = page.getByRole('dialog', { name: 'Import error' })
     await expect(errorDialog).toBeVisible()
     await expect(errorDialog).toContainText('データのインポートに失敗しました')
     await errorDialog.getByRole('button', { name: '閉じる' }).click()
@@ -96,24 +96,24 @@ test.describe('データエクスポート・インポート', () => {
 
     // 3. 付箋を削除してから正常 JSON をインポートして復元
     await ensureNoteSelected(noteCardByText(page, uniqueNote))
-    await page.getByRole('button', { name: '削除', exact: true }).click()
+    await page.getByRole('button', { name: 'Delete card', exact: true }).click()
     await page
       .getByRole('dialog')
       .getByRole('button', { name: '削除する' })
       .click()
     await expect(noteCardByText(page, uniqueNote)).toHaveCount(0)
 
-    await page.getByRole('button', { name: '表示・操作メニュー' }).click()
+    await page.getByRole('button', { name: 'Display and actions menu' }).click()
     const [restoreChooser] = await Promise.all([
       page.waitForEvent('filechooser'),
       page
-        .getByRole('button', { name: 'ZIP または JSON ファイルをインポート' })
+        .getByRole('button', { name: 'Import ZIP or JSON file' })
         .click(),
     ])
     await restoreChooser.setFiles(jsonPath)
 
     const importDialog = page.getByRole('dialog', {
-      name: 'データをインポートしますか？',
+      name: 'Confirm',
     })
     await expect(importDialog).toBeVisible()
     await importDialog.getByRole('button', { name: 'インポートを実行' }).click()
@@ -133,9 +133,9 @@ test.describe('データエクスポート・インポート', () => {
     await gotoApp(page)
 
     const noteContent = 'E2E 画像付き往復インポートテスト付箋'
-    await page.getByRole('button', { name: '新規追加' }).click()
+    await page.getByRole('button', { name: 'New card' }).click()
     const createDialog = page.getByRole('dialog', {
-      name: '新しい付箋を作成',
+      name: 'New card',
     })
     await expect(createDialog).toBeVisible()
     await createDialog
@@ -154,16 +154,16 @@ test.describe('データエクスポート・インポート', () => {
     await expect(
       createDialog.getByRole('img', { name: '添付画像プレビュー' }),
     ).toBeVisible()
-    await createDialog.getByRole('button', { name: '付箋を作成' }).click()
+    await createDialog.getByRole('button', { name: 'Create card' }).click()
     await expect(createDialog).toBeHidden()
 
     const card = noteCardByText(page, noteContent)
     await expect(
-      card.getByRole('button', { name: '添付画像を拡大表示' }),
+      card.getByRole('button', { name: 'Expand attached image' }),
     ).toBeVisible()
 
     // 1. ZIP と JSON を両方エクスポート
-    await page.getByRole('button', { name: '表示・操作メニュー' }).click()
+    await page.getByRole('button', { name: 'Display and actions menu' }).click()
     const [zipDownload] = await Promise.all([
       page.waitForEvent('download'),
       page.getByRole('button', { name: 'ZIP', exact: true }).click(),
@@ -181,8 +181,8 @@ test.describe('データエクスポート・インポート', () => {
 
     // 2. 付箋を削除して画像参照とローカル画像 Blob を消す
     await card.getByText(noteContent).click()
-    await expect(card).toHaveAccessibleName('選択中の付箋')
-    await page.getByRole('button', { name: '削除', exact: true }).click()
+    await expect(card).toHaveAccessibleName('Selected card')
+    await page.getByRole('button', { name: 'Delete card', exact: true }).click()
     await page
       .getByRole('dialog')
       .getByRole('button', { name: '削除する' })
@@ -190,16 +190,16 @@ test.describe('データエクスポート・インポート', () => {
     await expect(noteCardByText(page, noteContent)).toHaveCount(0)
 
     // 3. ZIP インポートで復元し、リロード後も画像が描画されることを確認
-    await page.getByRole('button', { name: '表示・操作メニュー' }).click()
+    await page.getByRole('button', { name: 'Display and actions menu' }).click()
     const [zipImportChooser] = await Promise.all([
       page.waitForEvent('filechooser'),
       page
-        .getByRole('button', { name: 'ZIP または JSON ファイルをインポート' })
+        .getByRole('button', { name: 'Import ZIP or JSON file' })
         .click(),
     ])
     await zipImportChooser.setFiles(zipPath)
     const zipImportDialog = page.getByRole('dialog', {
-      name: 'データをインポートしますか？',
+      name: 'Confirm',
     })
     await zipImportDialog
       .getByRole('button', { name: 'インポートを実行' })
@@ -209,28 +209,28 @@ test.describe('データエクスポート・インポート', () => {
     await page.reload()
     const restoredByZip = noteCardByText(page, noteContent)
     await expect(
-      restoredByZip.getByRole('button', { name: '添付画像を拡大表示' }),
+      restoredByZip.getByRole('button', { name: 'Expand attached image' }),
     ).toBeVisible()
 
     // 4. 再度削除してから JSON インポートでも画像が復元・ライトボックス描画されることを確認
     await restoredByZip.getByText(noteContent).click()
-    await page.getByRole('button', { name: '削除', exact: true }).click()
+    await page.getByRole('button', { name: 'Delete card', exact: true }).click()
     await page
       .getByRole('dialog')
       .getByRole('button', { name: '削除する' })
       .click()
     await expect(noteCardByText(page, noteContent)).toHaveCount(0)
 
-    await page.getByRole('button', { name: '表示・操作メニュー' }).click()
+    await page.getByRole('button', { name: 'Display and actions menu' }).click()
     const [jsonImportChooser] = await Promise.all([
       page.waitForEvent('filechooser'),
       page
-        .getByRole('button', { name: 'ZIP または JSON ファイルをインポート' })
+        .getByRole('button', { name: 'Import ZIP or JSON file' })
         .click(),
     ])
     await jsonImportChooser.setFiles(jsonPath)
     const jsonImportDialog = page.getByRole('dialog', {
-      name: 'データをインポートしますか？',
+      name: 'Confirm',
     })
     await jsonImportDialog
       .getByRole('button', { name: 'インポートを実行' })
@@ -239,7 +239,7 @@ test.describe('データエクスポート・インポート', () => {
 
     const restoredByJson = noteCardByText(page, noteContent)
     const expandBtn = restoredByJson.getByRole('button', {
-      name: '添付画像を拡大表示',
+      name: 'Expand attached image',
     })
     await expect(expandBtn).toBeVisible()
     await expandBtn.click()
@@ -252,6 +252,6 @@ test.describe('データエクスポート・インポート', () => {
         ),
       )
       .toBeGreaterThan(0)
-    await page.getByRole('button', { name: '拡大表示を閉じる' }).click()
+    await page.getByRole('button', { name: 'Close image lightbox' }).click()
   })
 })

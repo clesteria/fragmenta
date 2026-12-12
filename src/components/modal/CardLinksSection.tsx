@@ -42,7 +42,7 @@ export function CardLinksSection(props: CardLinksSectionProps) {
               <button
                 type="button"
                 onClick={() => props.onNextSearchChange('')}
-                aria-label="検索をクリア"
+                aria-label="Clear search"
                 class="rounded p-0.5 text-th-text-subtle hover:text-th-text"
               >
                 <X class="h-3 w-3" aria-hidden="true" />
@@ -132,7 +132,7 @@ export function CardLinksSection(props: CardLinksSectionProps) {
                   type="button"
                   onClick={() => props.onRemoveNextNote(next.id)}
                   title="連結を解除"
-                  aria-label="連結を解除"
+                  aria-label="Unlink chain"
                   class="shrink-0 rounded p-0.5 text-th-text-muted hover:bg-th-hover-tint hover:text-th-text"
                 >
                   <X class="h-3.5 w-3.5" aria-hidden="true" />

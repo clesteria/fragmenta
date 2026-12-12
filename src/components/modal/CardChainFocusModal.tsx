@@ -565,8 +565,8 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
         }
         aria-label={
           hasRelated
-            ? `関連する付箋 (${relatedCount}件)`
-            : '関連する付箋はありません'
+            ? `Related cards (${relatedCount})`
+            : 'No related cards'
         }
         class={SUB_FAB_CLASS}
       >
@@ -584,7 +584,7 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
   return (
     <ModalOverlay
       variant="scrollable"
-      ariaLabel="付箋の連結フォーカスビュー"
+      ariaLabel="Focus"
       class="animate-focus-overlay !overflow-hidden !bg-black/80 !p-0 !backdrop-blur-sm"
       onClose={() => props.onClose()}
     >
@@ -592,7 +592,7 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
       <div class="pointer-events-none absolute inset-x-0 top-0 z-30 mx-auto flex w-full max-w-3xl justify-end px-3 pt-3 sm:px-6">
         <IconButton
           icon={<X class="h-4.5 w-4.5" aria-hidden="true" />}
-          label="フォーカスビューを閉じる"
+          label="Close focus"
           title="閉じる"
           onClick={(e) => {
             e.stopPropagation()
@@ -753,7 +753,7 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
                 )
               }
               title="この付箋へ移動 (Enter)"
-              aria-label="この付箋へ移動"
+              aria-label="Go to this card"
               class={SUB_FAB_CLASS}
             >
               <BookOpen class="h-4 w-4" aria-hidden="true" />
@@ -791,7 +791,7 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
               }}
               role="dialog"
               aria-modal="true"
-              aria-label={`関連（${relatedNotes().length}件）`}
+              aria-label={`Related (${relatedNotes().length})`}
               onClick={(e) => {
                 e.stopPropagation()
                 handleCloseRelated()
@@ -863,7 +863,7 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
                   onPointerMove={handleSheetHeaderPointerMove}
                   onPointerUp={(e) => finishSheetHeaderDrag(e, true)}
                   onPointerCancel={(e) => finishSheetHeaderDrag(e, false)}
-                  aria-label={`関連（${relatedNotes().length}件）を閉じる`}
+                  aria-label={`Close related (${relatedNotes().length})`}
                   class="mb-2 flex w-full cursor-pointer touch-none select-none flex-col items-center gap-1.5 rounded-xl px-2 py-1.5 transition-colors hover:bg-th-hover-tint"
                 >
                   <span

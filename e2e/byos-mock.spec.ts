@@ -60,11 +60,11 @@ test.describe('BYOS（S3 / GitLab）モック検証', () => {
     await gotoApp(page)
 
     // 1. 保存先・外部連携モーダルを開き S3 互換を選択
-    await page.getByRole('button', { name: '表示・操作メニュー' }).click()
-    await page.getByRole('button', { name: '保存先・外部連携を設定' }).click()
+    await page.getByRole('button', { name: 'Display and actions menu' }).click()
+    await page.getByRole('button', { name: 'Storage and sync settings' }).click()
 
     const settingsDialog = page.getByRole('dialog', {
-      name: '保存先・外部連携',
+      name: 'Storage',
     })
     await expect(settingsDialog).toBeVisible()
 
@@ -77,7 +77,7 @@ test.describe('BYOS（S3 / GitLab）モック検証', () => {
       .getByPlaceholder('https://<account>.r2.cloudflarestorage.com')
       .fill('http://insecure.example.com')
     await settingsDialog
-      .getByRole('button', { name: '保存先設定を保存' })
+      .getByRole('button', { name: 'Save storage settings' })
       .click()
     await expect(settingsDialog).toContainText('https://')
 
@@ -96,13 +96,13 @@ test.describe('BYOS（S3 / GitLab）モック検証', () => {
       .fill('AKIA_MOCK_KEY')
     await settingsDialog.getByPlaceholder('••••••••').fill('SECRET_MOCK_KEY')
     await settingsDialog
-      .getByRole('button', { name: '保存先設定を保存' })
+      .getByRole('button', { name: 'Save storage settings' })
       .click()
     await expect(settingsDialog).toBeHidden()
 
     // 4. 初回移行モーダルが表示され、「ローカルデータを保存して開始」で S3 へ PUT されること
     const migrationDialog = page.getByRole('dialog', {
-      name: '外部データストアへの移行確認',
+      name: 'Confirm remote storage migration',
     })
     await expect(migrationDialog).toBeVisible()
     await migrationDialog
@@ -117,7 +117,7 @@ test.describe('BYOS（S3 / GitLab）モック検証', () => {
     await expect(noteCardByText(page, remoteNote)).toBeVisible()
 
     const syncButton = page.getByRole('button', {
-      name: /未同期の変更を S3 互換 へ保存/,
+      name: /Save unsynced changes to S3 互換/,
     })
     await expect(syncButton).toBeVisible()
     await syncButton.click()
@@ -230,11 +230,11 @@ test.describe('BYOS（S3 / GitLab）モック検証', () => {
     await gotoApp(page)
 
     // 1. 保存先・外部連携モーダルを開き GitLab を選択
-    await page.getByRole('button', { name: '表示・操作メニュー' }).click()
-    await page.getByRole('button', { name: '保存先・外部連携を設定' }).click()
+    await page.getByRole('button', { name: 'Display and actions menu' }).click()
+    await page.getByRole('button', { name: 'Storage and sync settings' }).click()
 
     const settingsDialog = page.getByRole('dialog', {
-      name: '保存先・外部連携',
+      name: 'Storage',
     })
     await expect(settingsDialog).toBeVisible()
 
@@ -247,7 +247,7 @@ test.describe('BYOS（S3 / GitLab）モック検証', () => {
       .getByPlaceholder('https://gitlab.com')
       .fill('http://invalid-gitlab.example')
     await settingsDialog
-      .getByRole('button', { name: '保存先設定を保存' })
+      .getByRole('button', { name: 'Save storage settings' })
       .click()
     await expect(settingsDialog).toContainText('https://')
 
@@ -259,13 +259,13 @@ test.describe('BYOS（S3 / GitLab）モック検証', () => {
       .getByPlaceholder('username/my-notes')
       .fill('user/notes')
     await settingsDialog
-      .getByRole('button', { name: '保存先設定を保存' })
+      .getByRole('button', { name: 'Save storage settings' })
       .click()
     await expect(settingsDialog).toBeHidden()
 
     // 4. GitLab モックから読み込まれた公開ワークスペースへ切り替わり、公開付箋が表示されること
     await expect(
-      page.getByRole('button', { name: 'ワークスペースを切り替え' }),
+      page.getByRole('button', { name: 'Switch workspace' }),
     ).toContainText('GitLab 公開ノート', { timeout: 10000 })
     await page.reload()
     await expect(noteCardByText(page, remoteSampleNote)).toBeVisible({

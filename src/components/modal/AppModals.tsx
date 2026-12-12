@@ -292,6 +292,11 @@ export function AppModals(props: AppModalsProps) {
                 ? 'ピン留め付箋の並び順を編集'
                 : '通常付箋の並び順を編集'
             }
+            ariaLabel={
+              group() === 'pinned'
+                ? 'Edit pinned card order'
+                : 'Edit normal card order'
+            }
             notes={props.sortModalNotes}
             onSave={(orderedIds, isDirty) =>
               props.onSaveSortOrder(group(), orderedIds, isDirty)

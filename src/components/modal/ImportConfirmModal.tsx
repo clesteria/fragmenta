@@ -57,7 +57,7 @@ export function ImportConfirmModal(props: ImportConfirmModalProps) {
                   onClose={() => props.onClearImportError()}
                 >
                   <DialogShell
-                    ariaLabel="インポートエラー"
+                    ariaLabel="Import error"
                     size="md"
                     surface="surface"
                     padding
@@ -121,7 +121,7 @@ export function ImportConfirmModal(props: ImportConfirmModalProps) {
           }}
         >
           <DialogShell
-            ariaLabel="インポートデータの反映先を選択"
+            ariaLabel="Select import destination"
             size="md"
             surface="surface"
             padding

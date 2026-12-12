@@ -150,7 +150,7 @@ export function WorkspaceModal(props: WorkspaceModalProps) {
   return (
     <ModalOverlay onClose={() => props.onClose()}>
       <DialogShell
-        ariaLabel="ワークスペースの管理"
+        ariaLabel="Manage workspaces"
         size="lg"
         surface="bg"
         scrollable
@@ -168,7 +168,7 @@ export function WorkspaceModal(props: WorkspaceModalProps) {
                 setEditModalState({ mode: 'create' })
               }}
               title="新しいワークスペースを作成"
-              label="新しいワークスペースを作成"
+              label="Create workspace"
               icon={<Plus class="h-4.5 w-4.5" aria-hidden="true" />}
             />
           }
@@ -249,7 +249,7 @@ export function WorkspaceModal(props: WorkspaceModalProps) {
                                   })
                                 }}
                                 title="名前・IDを編集"
-                                label={`${ws.name} を編集`}
+                                label={`Edit ${ws.name}`}
                                 icon={
                                   <Pencil
                                     class="h-3.5 w-3.5"
@@ -268,7 +268,7 @@ export function WorkspaceModal(props: WorkspaceModalProps) {
                                     ? '最後のワークスペースは削除できません'
                                     : 'ワークスペースを削除'
                                 }
-                                label={`${ws.name} を削除`}
+                                label={`Delete ${ws.name}`}
                                 class="disabled:cursor-not-allowed"
                                 icon={
                                   <Trash2

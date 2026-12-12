@@ -1360,7 +1360,7 @@ export function App() {
               type="button"
               onClick={() => setModalState({ mode: 'create' })}
               title="新規追加 (n)"
-              aria-label="新規追加"
+              aria-label="New card"
               class={`absolute right-6 z-30 flex h-12 w-12 items-center justify-center rounded-full bg-th-accent text-th-on-accent shadow-lg transition-[background-color,box-shadow,transform] duration-200 hover:scale-105 hover:bg-th-accent-hover hover:shadow-xl active:scale-95 ${
                 hasBottomToast() ? 'bottom-20 md:bottom-6' : 'bottom-6'
               } ${
@@ -1413,7 +1413,7 @@ export function App() {
                           })
                         }
                         title="フォーカスビューを開く (Enter)"
-                        aria-label="フォーカスビューを開く"
+                        aria-label="Open focus"
                         class={SUB_FAB_CLASS}
                       >
                         <BookOpen class="h-4 w-4" aria-hidden="true" />
@@ -1603,7 +1603,7 @@ export function App() {
       <FullscreenLoadingOverlay
         isOpen={isStartupLoading()}
         ariaLabel={
-          pendingPermalink() !== null ? '共有付箋を読み込み中' : '読み込み中'
+          pendingPermalink() !== null ? 'Loading shared card' : 'Loading'
         }
       />
 

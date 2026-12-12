@@ -47,7 +47,7 @@ export function SidebarWorkspaceSection(props: SidebarWorkspaceSectionProps) {
         onClick={() => setIsOpen((prev) => !prev)}
         aria-haspopup="menu"
         aria-expanded={isOpen()}
-        aria-label="ワークスペースを切り替え"
+        aria-label="Switch workspace"
         class="flex w-full min-w-0 items-center gap-2.5 rounded-lg px-1.5 py-1 text-left transition-colors hover:bg-th-hover-tint"
       >
         <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-th-accent text-th-on-accent shadow-xs">
@@ -59,7 +59,7 @@ export function SidebarWorkspaceSection(props: SidebarWorkspaceSectionProps) {
         <Show when={hasOtherPending()}>
           <span
             title="他のワークスペースに未同期の変更があります"
-            aria-label="他のワークスペースに未同期の変更があります"
+            aria-label="Other workspaces have unsynced changes"
             class="h-2 w-2 shrink-0 rounded-full bg-th-warning"
           />
         </Show>
@@ -74,7 +74,7 @@ export function SidebarWorkspaceSection(props: SidebarWorkspaceSectionProps) {
       <Show when={isOpen()}>
         <div
           role="menu"
-          aria-label="ワークスペース一覧"
+          aria-label="Workspace list"
           class={`absolute top-full left-0 z-30 mt-1.5 w-60 max-w-[calc(100vw-2rem)] ${MENU_SURFACE_CLASS} p-1.5`}
         >
           <div class="max-h-60 space-y-0.5 overflow-y-auto">
@@ -106,7 +106,7 @@ export function SidebarWorkspaceSection(props: SidebarWorkspaceSectionProps) {
                     <Show when={isPending()}>
                       <span
                         title="未同期の変更あり"
-                        aria-label="未同期の変更あり"
+                        aria-label="Has unsynced changes"
                         class="h-2 w-2 shrink-0 rounded-full bg-th-warning"
                       />
                     </Show>

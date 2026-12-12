@@ -69,7 +69,7 @@ export function CardTagEditor(props: CardTagEditorProps) {
                 <button
                   type="button"
                   onClick={() => props.onRemoveTag(name)}
-                  aria-label={`${name}を削除`}
+                  aria-label={`Remove ${name}`}
                   class="rounded-full p-0.5 hover:bg-th-hover-tint"
                 >
                   <X class="h-3 w-3" aria-hidden="true" />

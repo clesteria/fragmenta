@@ -73,7 +73,7 @@ export function CardBodyEditor(props: CardBodyEditorProps) {
           <button
             type="button"
             onClick={() => props.onDismissPasteNotice()}
-            aria-label="通知を閉じる"
+            aria-label="Close notification"
             class="shrink-0 rounded p-0.5 hover:bg-th-hover-tint"
           >
             <X class="h-3.5 w-3.5" aria-hidden="true" />

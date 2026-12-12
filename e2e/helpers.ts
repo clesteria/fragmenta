@@ -21,10 +21,10 @@ export function noteCardByText(page: Page, text: string | RegExp): Locator {
  * 付箋カードが未選択ならクリックして選択状態にする。
  */
 export async function ensureNoteSelected(card: Locator): Promise<void> {
-  if ((await card.getAttribute('aria-label')) !== '選択中の付箋') {
+  if ((await card.getAttribute('aria-label')) !== 'Selected card') {
     await card.click()
   }
-  await expect(card).toHaveAccessibleName('選択中の付箋')
+  await expect(card).toHaveAccessibleName('Selected card')
 }
 
 /**
@@ -39,7 +39,7 @@ export async function createNote(
     pinned?: boolean
   },
 ): Promise<void> {
-  await page.getByRole('button', { name: '新規追加' }).click()
+  await page.getByRole('button', { name: 'New card' }).click()
   const dialog = page.getByRole('dialog')
   await expect(dialog).toBeVisible()
 
@@ -57,22 +57,22 @@ export async function createNote(
 
   if (options.colorLabel) {
     await dialog
-      .getByRole('radio', { name: `付箋の色: ${options.colorLabel}` })
+      .getByRole('radio', { name: `Card color: ${options.colorLabel}` })
       .click()
   }
 
-  await dialog.getByRole('button', { name: '付箋を作成' }).click()
+  await dialog.getByRole('button', { name: 'Create card' }).click()
   await expect(dialog).toBeHidden()
 
   if (options.pinned) {
     const createdCard = noteCardByText(page, options.content)
     await expect(createdCard).toBeVisible()
     await ensureNoteSelected(createdCard)
-    await page.getByRole('button', { name: 'ピン留め', exact: true }).click()
-    await expect(createdCard.getByLabel('ピン留め')).toBeVisible()
-    if ((await createdCard.getAttribute('aria-label')) === '選択中の付箋') {
+    await page.getByRole('button', { name: 'Pin card', exact: true }).click()
+    await expect(createdCard.getByLabel('Pinned')).toBeVisible()
+    if ((await createdCard.getAttribute('aria-label')) === 'Selected card') {
       await createdCard.click()
-      await expect(createdCard).not.toHaveAccessibleName('選択中の付箋')
+      await expect(createdCard).not.toHaveAccessibleName('Selected card')
     }
   }
 }

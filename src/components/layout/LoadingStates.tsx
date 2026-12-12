@@ -8,7 +8,7 @@ export function ModalLoadingFallback() {
     <div
       class="fixed inset-0 z-50 flex touch-none items-center justify-center overscroll-contain bg-black/50 backdrop-blur-[1px]"
       role="status"
-      aria-label="読み込み中"
+      aria-label="Loading"
     >
       <div class="flex items-center gap-2.5 rounded-xl border border-th-border bg-th-surface px-4 py-3 text-sm text-th-text-muted shadow-lg">
         <span
@@ -40,7 +40,7 @@ export function FullscreenLoadingOverlay(props: FullscreenLoadingOverlayProps) {
               : ''
           }`}
           role="status"
-          aria-label={props.ariaLabel ?? '読み込み中'}
+          aria-label={props.ariaLabel ?? 'Loading'}
         >
           <div class="flex items-center gap-3 text-lg font-medium tracking-wide text-th-dock-text sm:text-2xl md:gap-4 md:text-3xl lg:text-4xl xl:text-5xl 2xl:text-6xl">
             <span

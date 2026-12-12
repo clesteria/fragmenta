@@ -632,7 +632,7 @@ export function CardWriteModal(rawProps: CardWriteModalProps) {
     <ModalOverlay variant="scrollable" onClose={attemptClose}>
       <div class="mx-auto flex min-h-full w-full max-w-2xl flex-col items-center justify-center gap-4 py-2">
         <DialogShell
-          ariaLabel={isCreateMode() ? '新しい付箋を作成' : '付箋を編集'}
+          ariaLabel={isCreateMode() ? 'New card' : 'Edit card'}
           size="2xl"
         >
           <div onPaste={handlePasteInModal}>
@@ -684,7 +684,7 @@ export function CardWriteModal(rawProps: CardWriteModalProps) {
                   </span>
                   <div
                     role="radiogroup"
-                    aria-label="付箋の色"
+                    aria-label="Card color"
                     class="flex items-center gap-2"
                   >
                     <For each={CARD_COLORS}>
@@ -702,7 +702,7 @@ export function CardWriteModal(rawProps: CardWriteModalProps) {
                             onClick={() => handleColorChange(c.id)}
                             onKeyDown={(e) => handleColorKeyDown(e, index())}
                             title={c.label}
-                            aria-label={`付箋の色: ${c.label}`}
+                            aria-label={`Card color: ${c.ariaLabel}`}
                             class={`h-5 w-5 rounded-full border transition-transform ${c.swatchClass} ${
                               isSelected()
                                 ? 'scale-110 ring-2 ring-th-accent'

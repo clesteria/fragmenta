@@ -12,9 +12,9 @@ test.describe('モーダルスタックとキーボード操作', () => {
 
     // 1. 編集モーダルを開く
     await noteCardByText(page, noteContent).click()
-    await page.getByRole('button', { name: 'この付箋を編集' }).click()
+    await page.getByRole('button', { name: 'Edit card' }).click()
 
-    const editDialog = page.getByRole('dialog', { name: '付箋を編集' })
+    const editDialog = page.getByRole('dialog', { name: 'Edit card' })
     await expect(editDialog).toBeVisible()
 
     // 2. 未保存の変更を加えて「閉じる」を押し、破棄確認ダイアログを重ねる（2段モーダルスタック）
@@ -23,10 +23,10 @@ test.describe('モーダルスタックとキーボード操作', () => {
       'Markdown で本文を入力（200文字以内）...',
     )
     await textarea.fill(updatedContent)
-    await editDialog.getByRole('button', { name: '閉じる' }).click()
+    await editDialog.getByRole('button', { name: 'Close' }).click()
 
     const discardDialog = page.getByRole('dialog', {
-      name: '変更を破棄しますか？',
+      name: 'Confirm',
     })
     await expect(discardDialog).toBeVisible()
     await expect(page.getByRole('dialog')).toHaveCount(2)
@@ -49,8 +49,8 @@ test.describe('モーダルスタックとキーボード操作', () => {
     await gotoApp(page)
 
     // 1. 検索入力欄にフォーカス中に 'n' や '?' をタイプしても新規作成やヘルプが開かないこと
-    await page.getByRole('button', { name: 'キーワード検索を開く' }).click()
-    const searchInput = page.getByRole('textbox', { name: 'キーワード検索' })
+    await page.getByRole('button', { name: 'Open keyword search' }).click()
+    const searchInput = page.getByRole('textbox', { name: 'Keyword search' })
     await searchInput.click()
     await searchInput.type('n?')
 
@@ -58,8 +58,8 @@ test.describe('モーダルスタックとキーボード操作', () => {
     await expect(page.getByRole('dialog')).toHaveCount(0)
 
     // 2. 検索をクリアしてから、モーダル内の本文入力欄でも 'n' や '?' が入力として扱われること
-    await page.getByRole('button', { name: '検索をクリアして閉じる' }).click()
-    await page.getByRole('button', { name: '新規追加' }).click()
+    await page.getByRole('button', { name: 'Clear search and close' }).click()
+    await page.getByRole('button', { name: 'New card' }).click()
 
     const dialog = page.getByRole('dialog')
     await expect(dialog).toBeVisible()
@@ -74,7 +74,7 @@ test.describe('モーダルスタックとキーボード操作', () => {
     // 未保存変更があるため Esc で破棄確認ダイアログが開き、「破棄して閉じる」で全て閉じること
     await page.keyboard.press('Escape')
     const discardDialog = page.getByRole('dialog', {
-      name: '変更を破棄しますか？',
+      name: 'Confirm',
     })
     await expect(discardDialog).toBeVisible()
     await discardDialog.getByRole('button', { name: '破棄して閉じる' }).click()

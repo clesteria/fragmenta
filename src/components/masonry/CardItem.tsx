@@ -71,7 +71,7 @@ export function CardItem(props: CardItemProps) {
         }
         props.onClick(props.note)
       }}
-      aria-label={!isReadOnly() && isSelected() ? '選択中の付箋' : undefined}
+      aria-label={!isReadOnly() && isSelected() ? 'Selected card' : undefined}
       class={`group relative z-10 select-text rounded-sm py-[11px] pr-[11px] pl-4 transition-transform duration-150 ${
         disableHoverLift() ? '' : 'cursor-pointer hover:-translate-y-0.5'
       }`}
@@ -127,8 +127,8 @@ export function CardItem(props: CardItemProps) {
                 }
                 aria-label={
                   linkedCount() > 0
-                    ? `連結付箋（後続${linkedCount()}件）`
-                    : '連結あり'
+                    ? `Chained cards (${linkedCount()} following)`
+                    : 'Chained'
                 }
                 class="mr-0.5 inline-flex shrink-0 items-center text-th-accent"
               >
@@ -138,7 +138,7 @@ export function CardItem(props: CardItemProps) {
             <Show when={props.note.is_pinned}>
               <span
                 title="ピン留め"
-                aria-label="ピン留め"
+                aria-label="Pinned"
                 class="mr-0.5 inline-flex shrink-0 items-center"
               >
                 <Pin
@@ -184,7 +184,7 @@ export function CardItem(props: CardItemProps) {
                   e.stopPropagation()
                   retryImageLoad()
                 }}
-                aria-label="画像の読み込みに失敗しました。クリックして再試行"
+                aria-label="Failed to load image. Click to retry"
                 class="flex h-32 w-full flex-col items-center justify-center gap-1.5 rounded-lg border border-th-border bg-th-subbar px-3 text-center text-xs text-th-text-muted transition-colors hover:border-th-accent/50 hover:text-th-text"
               >
                 <ImageOff class="h-5 w-5 opacity-70" aria-hidden="true" />
@@ -236,7 +236,7 @@ export function CardItem(props: CardItemProps) {
                         }
                       }}
                       title="クリックして画像を拡大表示"
-                      aria-label="添付画像を拡大表示"
+                      aria-label="Expand attached image"
                       class={thumbnailClass()}
                     >
                       {thumbnailImg}

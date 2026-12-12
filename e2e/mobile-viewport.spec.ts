@@ -10,9 +10,9 @@ test.describe('モバイルビューポート操作', () => {
     await gotoApp(page)
 
     // 1. モバイル用メニューボタンでサイドバードロワーを開く
-    await page.getByRole('button', { name: 'メニューを開く' }).click()
+    await page.getByRole('button', { name: 'Open menu' }).click()
     const closeDrawerBtn = page.getByRole('button', {
-      name: 'メニューを閉じる',
+      name: 'Close menu',
     })
     await expect(closeDrawerBtn).toBeVisible()
 
@@ -24,12 +24,12 @@ test.describe('モバイルビューポート操作', () => {
     if (await closeDrawerBtn.isVisible()) {
       await closeDrawerBtn.click()
     }
-    await page.getByRole('button', { name: 'キーワード検索を開く' }).click()
-    await expect(page.getByLabel('適用中の絞り込み条件')).toContainText(
+    await page.getByRole('button', { name: 'Open keyword search' }).click()
+    await expect(page.getByLabel('Active filters')).toContainText(
       '基本概念',
     )
-    await page.getByRole('button', { name: '絞り込みをすべて解除' }).click()
-    await page.getByRole('button', { name: 'キーワード検索を閉じる' }).click()
+    await page.getByRole('button', { name: 'Clear all filters' }).click()
+    await page.getByRole('button', { name: 'Close keyword search' }).click()
 
     // 2. モバイル幅で新規付箋を作成して表示されること
     const mobileNote = 'E2E モバイルビューポート付箋'
@@ -39,15 +39,15 @@ test.describe('モバイルビューポート操作', () => {
     // 3. 連結済みサンプル付箋のフォーカスビューを開き、関連シート・閉じる操作が破綻しないこと
     const chainNote = noteCardByText(page, '連結（DAG）とフォーカスビュー')
     await chainNote.click()
-    await page.getByRole('button', { name: 'フォーカスビューを開く' }).click()
+    await page.getByRole('button', { name: 'Open focus' }).click()
 
     const focusDialog = page.getByRole('dialog', {
-      name: '付箋の連結フォーカスビュー',
+      name: 'Focus',
     })
     await expect(focusDialog).toBeVisible()
 
     await focusDialog
-      .getByRole('button', { name: 'フォーカスビューを閉じる' })
+      .getByRole('button', { name: 'Close focus' })
       .click()
     await expect(focusDialog).toBeHidden()
   })

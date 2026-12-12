@@ -158,7 +158,7 @@ export function Sidebar(props: SidebarProps) {
             type="button"
             onClick={() => props.onToggleCollapse()}
             title="サイドバーを開く"
-            aria-label="サイドバーを開く"
+            aria-label="Open sidebar"
             class="flex h-9 w-9 items-center justify-center rounded-lg text-th-text-muted transition-colors hover:bg-th-hover-tint hover:text-th-text"
           >
             <PanelLeftOpen class="h-4.5 w-4.5" aria-hidden="true" />
@@ -207,7 +207,7 @@ export function Sidebar(props: SidebarProps) {
               type="button"
               onClick={() => props.onToggleCollapse()}
               title="サイドバーを閉じる"
-              aria-label="サイドバーを閉じる"
+              aria-label="Close sidebar"
               class="hidden shrink-0 rounded-lg p-1.5 text-th-text-muted transition-colors hover:bg-th-hover-tint hover:text-th-text md:inline-flex"
             >
               <PanelLeftClose class="h-4 w-4" aria-hidden="true" />
@@ -217,7 +217,7 @@ export function Sidebar(props: SidebarProps) {
                 type="button"
                 onClick={() => props.onCloseMobile?.()}
                 title="メニューを閉じる"
-                aria-label="メニューを閉じる"
+                aria-label="Close menu"
                 class="shrink-0 rounded-lg p-1.5 text-th-text-muted transition-colors hover:bg-th-hover-tint hover:text-th-text md:hidden"
               >
                 <PanelLeftClose class="h-4.5 w-4.5" aria-hidden="true" />

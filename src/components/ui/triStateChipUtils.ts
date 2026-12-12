@@ -9,9 +9,9 @@ export function resolveTriStateChipAriaLabel(
 ): string {
   switch (mode) {
     case 'include':
-      return `含む: ${label}`
+      return `Include: ${label}`
     case 'exclude':
-      return `除外: ${label}`
+      return `Exclude: ${label}`
     case 'none':
       return label
   }

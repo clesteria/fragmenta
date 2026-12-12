@@ -388,7 +388,7 @@ export function DeckModal(props: DeckModalProps) {
     <ModalOverlay onClose={attemptClose}>
       <DialogShell
         ariaLabel={
-          props.mode === 'create' ? '新しいデッキを作成' : 'デッキを編集'
+          props.mode === 'create' ? 'Create deck' : 'Edit deck'
         }
         size="lg"
         surface="bg"
@@ -407,7 +407,7 @@ export function DeckModal(props: DeckModalProps) {
                   variant="danger"
                   disabled={isSubmitting()}
                   onClick={() => setIsConfirmingDelete(true)}
-                  label="このデッキを削除"
+                  label="Delete deck"
                   icon={<Trash2 class="h-4.5 w-4.5" aria-hidden="true" />}
                 />
               </Show>
@@ -416,7 +416,7 @@ export function DeckModal(props: DeckModalProps) {
                 disabled={!canSubmit()}
                 active={canSubmit()}
                 onClick={() => void handleSubmit()}
-                label={props.mode === 'create' ? 'デッキを作成' : '変更を保存'}
+                label={props.mode === 'create' ? 'Create deck' : 'Save changes'}
                 icon={<Check class="h-4.5 w-4.5" aria-hidden="true" />}
               />
             </>

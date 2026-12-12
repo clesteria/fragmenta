@@ -22,7 +22,7 @@ export function RemoteMigrationModal(props: RemoteMigrationModalProps) {
   return (
     <ModalOverlay>
       <DialogShell
-        ariaLabel="外部データストアへの移行確認"
+        ariaLabel="Confirm remote storage migration"
         size="md"
         surface="surface"
         padding

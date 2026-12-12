@@ -140,7 +140,7 @@ export function SidebarTagList(props: SidebarTagListProps) {
               pressed={props.isManagingTags}
               onClick={() => props.onToggleManageTags()}
               title={props.isManagingTags ? 'タグ整理を完了' : 'タグを整理'}
-              label={props.isManagingTags ? 'タグ整理を完了' : 'タグを整理'}
+              label={props.isManagingTags ? 'Done managing tags' : 'Manage tags'}
               icon={<ListChecks class="h-3.5 w-3.5" aria-hidden="true" />}
             />
           </Show>
@@ -257,7 +257,7 @@ export function SidebarTagList(props: SidebarTagListProps) {
                                     )
                                   }
                                   title="上へ移動"
-                                  aria-label={`${facet().tag.name} を上へ移動`}
+                                  aria-label={`Move ${facet().tag.name} up`}
                                   class="rounded p-1 text-th-text-muted hover:bg-th-hover-tint hover:text-th-text disabled:opacity-30"
                                 >
                                   <ArrowUp class="h-3 w-3" aria-hidden="true" />
@@ -276,7 +276,7 @@ export function SidebarTagList(props: SidebarTagListProps) {
                                     )
                                   }
                                   title="下へ移動"
-                                  aria-label={`${facet().tag.name} を下へ移動`}
+                                  aria-label={`Move ${facet().tag.name} down`}
                                   class="rounded p-1 text-th-text-muted hover:bg-th-hover-tint hover:text-th-text disabled:opacity-30"
                                 >
                                   <ArrowDown
@@ -340,7 +340,7 @@ export function SidebarTagList(props: SidebarTagListProps) {
             y={menu().y}
             setMenuRef={setFilterMenuRef}
             onClose={closeFilterMenu}
-            ariaLabel={`${menu().target.label}の絞り込み操作`}
+            ariaLabel={`Filter actions for ${menu().target.label}`}
           >
             <MenuItem
               onClick={handleMenuInclude}

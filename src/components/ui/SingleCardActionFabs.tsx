@@ -80,7 +80,7 @@ export function SingleCardActionFabs(props: SingleCardActionFabsProps) {
     props.hints?.link ? `連結先作成 (${props.hints.link})` : '連結先作成'
   const copyTitle = () =>
     props.hints?.copy ? `本文をコピー (${props.hints.copy})` : '本文をコピー'
-  const pinLabel = () => (props.note.is_pinned ? 'ピン解除' : 'ピン留め')
+  const pinLabel = () => (props.note.is_pinned ? 'Unpin card' : 'Pin card')
   const pinTitle = () =>
     props.hints?.pin ? `${pinLabel()} (${props.hints.pin})` : pinLabel()
   const deleteTitle = () =>
@@ -104,7 +104,7 @@ export function SingleCardActionFabs(props: SingleCardActionFabsProps) {
             props.onShareNote?.(props.note)
           }}
           title={shareTitle()}
-          aria-label="共有リンクをコピー"
+          aria-label="Copy share link"
           class={SUB_FAB_CLASS}
         >
           <Share2 class="h-4 w-4" aria-hidden="true" />
@@ -123,7 +123,7 @@ export function SingleCardActionFabs(props: SingleCardActionFabsProps) {
             props.onCreateLinkedNote?.(props.note)
           }}
           title={linkTitle()}
-          aria-label="連結先作成"
+          aria-label="Create chained card"
           class={SUB_FAB_CLASS}
         >
           <LinkCreateIcon />
@@ -143,7 +143,7 @@ export function SingleCardActionFabs(props: SingleCardActionFabsProps) {
             props.onCopyNote?.(props.note)
           }}
           title={copyTitle()}
-          aria-label="本文をコピー"
+          aria-label="Copy card content"
           class={SUB_FAB_CLASS}
         >
           <Copy class="h-4 w-4" aria-hidden="true" />
@@ -185,7 +185,7 @@ export function SingleCardActionFabs(props: SingleCardActionFabsProps) {
             props.onRequestDelete?.()
           }}
           title={deleteTitle()}
-          aria-label="削除"
+          aria-label="Delete card"
           class={`${SUB_FAB_CLASS} text-th-danger! hover:border-th-danger hover:bg-th-danger-soft!`}
         >
           <Trash2 class="h-4 w-4" aria-hidden="true" />
@@ -204,7 +204,7 @@ export function SingleCardActionFabs(props: SingleCardActionFabsProps) {
             props.onEditNote?.(props.note)
           }}
           title={editTitle()}
-          aria-label="この付箋を編集"
+          aria-label="Edit card"
           class={EDIT_FAB_CLASS}
         >
           <Pencil class="h-5 w-5" stroke-width={2.25} aria-hidden="true" />

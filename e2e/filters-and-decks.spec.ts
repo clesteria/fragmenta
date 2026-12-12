@@ -15,7 +15,7 @@ test.describe('フィルタ・検索・デッキ連動', () => {
       .getByRole('button', { name: /絞り込み/ })
       .first()
       .click()
-    const breadcrumbBar = page.getByLabel('適用中の絞り込み条件')
+    const breadcrumbBar = page.getByLabel('Active filters')
     await expect(breadcrumbBar).toBeVisible()
     await expect(breadcrumbBar).toContainText('絞り込み')
 
@@ -25,7 +25,7 @@ test.describe('フィルタ・検索・デッキ連動', () => {
 
     // 2. カラー絞り込みの併用（アンバー）
     await page
-      .getByRole('button', { name: 'アンバーで絞り込みまたは除外' })
+      .getByRole('button', { name: 'Filter or exclude by Amber color' })
       .click()
     await expect(breadcrumbBar).toContainText('アンバー')
 
@@ -34,16 +34,16 @@ test.describe('フィルタ・検索・デッキ連動', () => {
     expect(colorFilteredCount).toBeGreaterThan(0)
 
     // 3. キーワード検索の併用
-    await page.getByRole('button', { name: 'キーワード検索を開く' }).click()
-    const searchInput = page.getByRole('textbox', { name: 'キーワード検索' })
+    await page.getByRole('button', { name: 'Open keyword search' }).click()
+    const searchInput = page.getByRole('textbox', { name: 'Keyword search' })
     await searchInput.fill('パンくず')
 
     await expect(page.getByRole('article')).toHaveCount(1)
     await expect(noteCardByText(page, 'パンくずバーでの条件解除')).toBeVisible()
 
     // 4. 検索クリアとパンくず全解除で元の件数に戻ること
-    await page.getByRole('button', { name: '検索をクリアして閉じる' }).click()
-    await page.getByRole('button', { name: '絞り込みをすべて解除' }).click()
+    await page.getByRole('button', { name: 'Clear search and close' }).click()
+    await page.getByRole('button', { name: 'Clear all filters' }).click()
     await expect(breadcrumbBar).toBeHidden()
     await expect(page.getByRole('article')).toHaveCount(initialCount)
   })
@@ -60,19 +60,19 @@ test.describe('フィルタ・検索・デッキ連動', () => {
     expect(filteredCount).toBeGreaterThan(0)
 
     await page
-      .getByRole('button', { name: '現在の絞り込み条件をデッキに保存' })
+      .getByRole('button', { name: 'Save current filters as deck' })
       .click()
     await page.getByPlaceholder('デッキ名を入力').fill('基本概念デッキ')
-    await page.getByRole('button', { name: 'デッキを保存' }).click()
+    await page.getByRole('button', { name: 'Save deck' }).click()
 
     // 絞り込みをすべて解除
-    await page.getByRole('button', { name: '絞り込みをすべて解除' }).click()
+    await page.getByRole('button', { name: 'Clear all filters' }).click()
     const allCount = await page.getByRole('article').count()
     expect(allCount).toBeGreaterThan(filteredCount)
 
     // 保存したデッキを選択すると、同じ条件・件数に戻りパンくずにデッキ名が出る
     await page.getByRole('button', { name: /基本概念デッキ/ }).click()
-    const breadcrumbBar = page.getByLabel('適用中の絞り込み条件')
+    const breadcrumbBar = page.getByLabel('Active filters')
     await expect(breadcrumbBar).toContainText('基本概念デッキ')
     await expect(page.getByRole('article')).toHaveCount(filteredCount)
   })
@@ -87,21 +87,21 @@ test.describe('フィルタ・検索・デッキ連動', () => {
     expect(initialCount).toBeGreaterThan(5)
 
     const normalGridColumns = page
-      .getByRole('region', { name: '通常の付箋' })
+      .getByRole('region', { name: 'Normal cards' })
       .locator('> div.grid > div')
     const initialCols = await normalGridColumns.count()
     expect(initialCols).toBeGreaterThan(1)
 
     // 検索キーワードで一致件数 0 件を通過する
-    await page.getByRole('button', { name: 'キーワード検索を開く' }).click()
-    const searchInput = page.getByRole('textbox', { name: 'キーワード検索' })
+    await page.getByRole('button', { name: 'Open keyword search' }).click()
+    const searchInput = page.getByRole('textbox', { name: 'Keyword search' })
     await searchInput.fill('__no_matching_note_keyword__')
     await expect(
       page.getByText('条件に一致する付箋がありません。'),
     ).toBeVisible()
 
     // 条件をクリアして元の一覧へ戻すと、1列固着せず元の複数カラム数へ復帰する
-    await page.getByRole('button', { name: '検索をクリアして閉じる' }).click()
+    await page.getByRole('button', { name: 'Clear search and close' }).click()
     await expect(page.getByRole('article')).toHaveCount(initialCount)
     await expect(normalGridColumns).toHaveCount(initialCols)
 
@@ -115,8 +115,8 @@ test.describe('フィルタ・検索・デッキ連動', () => {
   }) => {
     await gotoApp(page)
 
-    await page.getByRole('button', { name: '新しいデッキを作成' }).click()
-    const dialog = page.getByRole('dialog', { name: '新しいデッキを作成' })
+    await page.getByRole('button', { name: 'Create new deck' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Create deck' })
     await expect(dialog).toBeVisible()
 
     const untaggedChip = dialog.getByRole('button', {
@@ -127,14 +127,14 @@ test.describe('フィルタ・検索・デッキ連動', () => {
 
     await untaggedChip.click()
     const includeChip = dialog.getByRole('button', {
-      name: '含む: 未分類',
+      name: 'Include: 未分類',
       exact: true,
     })
     await expect(includeChip).toBeVisible()
 
     await includeChip.click()
     const excludeChip = dialog.getByRole('button', {
-      name: '除外: 未分類',
+      name: 'Exclude: 未分類',
       exact: true,
     })
     await expect(excludeChip).toBeVisible()

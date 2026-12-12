@@ -145,7 +145,7 @@ export function ImageLightboxModal(props: ImageLightboxModalProps) {
         type="button"
         onClick={() => props.onClose()}
         title="閉じる"
-        aria-label="拡大表示を閉じる"
+        aria-label="Close image lightbox"
         class="absolute top-4 right-4 z-10 rounded-full bg-black/50 p-2 text-th-dock-text transition-colors hover:bg-black/80"
       >
         <X class="h-5 w-5" aria-hidden="true" />

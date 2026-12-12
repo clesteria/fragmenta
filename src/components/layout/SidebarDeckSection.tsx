@@ -115,7 +115,7 @@ export function SidebarDeckSection(props: SidebarDeckSectionProps) {
                       size="sm"
                       onClick={() => props.onCreateDeck?.()}
                       title="新しいデッキを作成"
-                      label="新しいデッキを作成"
+                      label="Create new deck"
                       icon={<Plus class="h-3.5 w-3.5" aria-hidden="true" />}
                     />
                   </Show>
@@ -128,7 +128,7 @@ export function SidebarDeckSection(props: SidebarDeckSectionProps) {
                     setSaveError(null)
                   }}
                   title="現在の絞り込み条件をデッキに保存"
-                  label="現在の絞り込み条件をデッキに保存"
+                  label="Save current filters as deck"
                   class="text-th-accent-text hover:bg-th-accent-soft hover:text-th-accent-text"
                   icon={<Plus class="h-3.5 w-3.5" aria-hidden="true" />}
                 />
@@ -158,7 +158,7 @@ export function SidebarDeckSection(props: SidebarDeckSectionProps) {
                 disabled={isSaving()}
                 active={!isSaving()}
                 title="保存"
-                label="デッキを保存"
+                label="Save deck"
                 icon={<Check class="h-3.5 w-3.5" aria-hidden="true" />}
               />
               <IconButton
@@ -169,7 +169,7 @@ export function SidebarDeckSection(props: SidebarDeckSectionProps) {
                   setSaveError(null)
                 }}
                 title="キャンセル"
-                label="デッキ保存をキャンセル"
+                label="Cancel saving deck"
                 icon={<X class="h-3.5 w-3.5" aria-hidden="true" />}
               />
             </div>
@@ -223,7 +223,7 @@ export function SidebarDeckSection(props: SidebarDeckSectionProps) {
             y={menu().y}
             setMenuRef={setMenuRef}
             onClose={closeMenu}
-            ariaLabel={`${menu().target.name}のデッキ操作`}
+            ariaLabel={`Deck actions for ${menu().target.name}`}
           >
             <MenuItem
               onClick={() => {

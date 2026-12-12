@@ -689,7 +689,9 @@ export function MasonryGrid(props: MasonryGridProps) {
       <div class="flex items-center gap-1.5">
         <SortSelectMenu
           label={
-            group === 'pinned' ? 'ピン留め付箋の並び順' : '通常付箋の並び順'
+            group === 'pinned'
+              ? 'Pinned cards sort order'
+              : 'Normal cards sort order'
           }
           value={sortBy()}
           onChange={onSortChange}
@@ -700,7 +702,7 @@ export function MasonryGrid(props: MasonryGridProps) {
           disabled={count() <= 1}
           onClick={() => props.onOpenSortModal(group)}
           title="並び順を編集"
-          aria-label="並び順を編集"
+          aria-label="Edit sort order"
           class="inline-flex items-center justify-center rounded-lg border border-th-border bg-th-surface p-1.5 text-th-text-muted transition-colors hover:bg-th-surface-hover hover:text-th-text disabled:cursor-not-allowed disabled:opacity-45"
         >
           <ArrowUpDown class="h-3.5 w-3.5" aria-hidden="true" />
@@ -727,7 +729,7 @@ export function MasonryGrid(props: MasonryGridProps) {
       >
         <div class="space-y-6 px-3 pt-3 pb-24 md:px-4 md:pt-5 md:pb-24">
           <Show when={hasPinned()}>
-            <section aria-label="ピン留めされた付箋">
+            <section aria-label="Pinned cards">
               <div
                 class={`mb-3 flex flex-wrap items-center justify-between gap-2 ${
                   props.layoutMode === 'single' ? 'mx-auto max-w-3xl' : ''
@@ -767,7 +769,7 @@ export function MasonryGrid(props: MasonryGridProps) {
 
           <Show when={props.normalChains.length > 0}>
             <section
-              aria-label="通常の付箋"
+              aria-label="Normal cards"
               class={hasPinned() ? 'border-t border-th-border/80 pt-5' : ''}
             >
               <div

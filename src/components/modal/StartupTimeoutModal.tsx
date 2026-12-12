@@ -17,7 +17,7 @@ interface StartupTimeoutModalProps {
 export function StartupTimeoutModal(props: StartupTimeoutModalProps) {
   return (
     <ModalOverlay zIndexClassName="z-50">
-      <DialogShell ariaLabel="読み込みタイムアウト" size="sm" padding>
+      <DialogShell ariaLabel="Loading timeout" size="sm" padding>
         <div class="flex items-start gap-2.5">
           <AlertTriangle
             class="mt-0.5 h-5 w-5 shrink-0 text-th-warning"
