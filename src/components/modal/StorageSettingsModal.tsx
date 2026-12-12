@@ -6,7 +6,7 @@ import {
   Show,
   untrack,
 } from 'solid-js'
-import { AlertTriangle, Check, Download, Info, KeyRound, X } from 'lucide-solid'
+import { Check, Download, Info, KeyRound } from 'lucide-solid'
 import {
   getRedirectUri,
   getStorageProviderMeta,
@@ -85,7 +85,8 @@ export function StorageSettingsModal(props: StorageSettingsModalProps) {
   const [backupExportError, setBackupExportError] = createSignal<string | null>(
     null,
   )
-  const [isS3NoticeOpen, setIsS3NoticeOpen] = createSignal(false)
+  const [pendingS3ConfirmDraft, setPendingS3ConfirmDraft] =
+    createSignal<ByosConfig | null>(null)
   const [storageError, setStorageError] = createSignal<string | null>(null)
   const locale = () => props.locale ?? DEFAULT_LOCALE
 
@@ -107,6 +108,23 @@ export function StorageSettingsModal(props: StorageSettingsModalProps) {
 
   useModalEscape({ onEscape: attemptClose })
 
+  const finalizeSaveStorageConfig = (draft: ByosConfig) => {
+    if (
+      shouldConfirmStorageTargetSwitch(
+        props.config,
+        draft,
+        props.hasPendingChanges ?? false,
+      )
+    ) {
+      setBackupExportDone(false)
+      setBackupExportError(null)
+      setPendingSwitchAction({ nextConfig: draft, triggerLogin: false })
+      return
+    }
+    props.onSaveByosConfig(draft)
+    props.onClose()
+  }
+
   const commitStorageConfig = () => {
     if (!isDirty()) return
     const draft = draftConfig()
@@ -124,20 +142,12 @@ export function StorageSettingsModal(props: StorageSettingsModalProps) {
         allowEmpty: true,
         label: 'Public read URL',
       })
-      if (
-        shouldConfirmStorageTargetSwitch(
-          props.config,
-          draft,
-          props.hasPendingChanges ?? false,
-        )
-      ) {
-        setBackupExportDone(false)
-        setBackupExportError(null)
-        setPendingSwitchAction({ nextConfig: draft, triggerLogin: false })
+      // S3互換ストレージ保存時は毎回CORS・権限注意点の確認ダイアログを先に表示する
+      if (draft.mode === 'remote' && draft.provider === 's3') {
+        setPendingS3ConfirmDraft(draft)
         return
       }
-      props.onSaveByosConfig(draft)
-      props.onClose()
+      finalizeSaveStorageConfig(draft)
     } catch (err) {
       setStorageError(
         err instanceof Error ? err.message : 'Failed to validate storage settings',
@@ -293,7 +303,6 @@ export function StorageSettingsModal(props: StorageSettingsModalProps) {
                       draftConfig={draftConfig()}
                       isSelectedProviderAuthenticated={isSelectedProviderAuthenticated()}
                       onUpdateDraft={updateDraft}
-                      onOpenS3Notice={() => setIsS3NoticeOpen(true)}
                       onLogout={handleLogoutClick}
                     />
                   }
@@ -318,10 +327,17 @@ export function StorageSettingsModal(props: StorageSettingsModalProps) {
         </div>
       </DialogShell>
 
-      <Show when={isS3NoticeOpen()}>
-        <S3NoticeModal
+      <Show when={pendingS3ConfirmDraft()}>
+        <S3NoticeConfirmDialog
           locale={locale()}
-          onClose={() => setIsS3NoticeOpen(false)}
+          onCancel={() => setPendingS3ConfirmDraft(null)}
+          onConfirm={() => {
+            const draft = pendingS3ConfirmDraft()
+            setPendingS3ConfirmDraft(null)
+            if (draft) {
+              finalizeSaveStorageConfig(draft)
+            }
+          }}
         />
       </Show>
 
@@ -443,81 +459,84 @@ function StorageNoticeBox(props: {
   )
 }
 
-function S3NoticeModal(props: { locale: Locale; onClose: () => void }) {
-  useModalEscape({ onEscape: () => props.onClose() })
+function S3NoticeConfirmDialog(props: {
+  locale: Locale
+  onConfirm: () => void
+  onCancel: () => void
+}) {
+  useModalEscape({ onEscape: () => props.onCancel() })
 
   return (
-    <ModalOverlay zIndexClassName="z-[60]" onClose={() => props.onClose()}>
+    <ModalOverlay onClose={() => props.onCancel()}>
       <DialogShell
-        ariaLabel="S3-compatible storage notes"
+        ariaLabel="Confirm S3-compatible storage notes"
         size="md"
-        scrollable
+        surface="surface"
+        padding
       >
-        <div class="flex items-center justify-between border-b border-th-border px-5 py-3.5">
-          <div class="flex items-center gap-2">
-            <AlertTriangle class="h-4 w-4 text-th-warning" aria-hidden="true" />
-            <h3 class="text-sm font-bold text-th-text">
-              {getLocalizedText(props.locale, {
-                en: 'CORS and permission notes',
-                ja: 'CORS・権限設定の注意点',
-              })}
-            </h3>
-          </div>
-          <IconButton
-            onClick={() => props.onClose()}
-            label="Close"
-            icon={<X class="h-4.5 w-4.5" aria-hidden="true" />}
-          />
-        </div>
+        <h3 class="text-sm font-bold text-th-text">
+          {getLocalizedText(props.locale, {
+            en: 'Review S3-compatible storage notes',
+            ja: 'S3 互換ストレージ設定の注意点',
+          })}
+        </h3>
+        <ul class="mt-2 list-disc space-y-1.5 pl-4 text-xs leading-relaxed text-th-text-muted">
+          <Show
+            when={props.locale === 'ja'}
+            fallback={
+              <>
+                <li>
+                  Bucket CORS configuration is required (methods:{' '}
+                  <code>GET, PUT, DELETE, HEAD</code>; allowed headers:{' '}
+                  <code>
+                    Authorization, Content-Type, If-Match, If-None-Match,
+                    x-amz-*
+                  </code>
+                  ; exposed header: <code>ETag</code>).
+                </li>
+                <li>
+                  Because credentials are kept in your browser, we recommend
+                  issuing a least-privilege policy restricted to the target
+                  bucket and prefix.
+                </li>
+                <li>
+                  When using Public Read access, restrict it to a dedicated
+                  bucket/prefix and do not allow <code>s3:ListBucket</code>{' '}
+                  (also keep data transfer charges in mind).
+                </li>
+              </>
+            }
+          >
+            <li>
+              バケット側で CORS（<code>GET, PUT, DELETE, HEAD</code>、ヘッダ{' '}
+              <code>
+                Authorization, Content-Type, If-Match, If-None-Match, x-amz-*
+              </code>
+              、公開ヘッダ <code>ETag</code>）の設定が必要。
+            </li>
+            <li>
+              キーはブラウザ内に保持されるため、対象バケット／プレフィックスのみに絞った最小権限ポリシーの発行を推奨する。
+            </li>
+            <li>
+              公開閲覧（Public Read）を使う場合は専用バケット／プレフィックス限定とし、
+              <code>s3:ListBucket</code> は許可しないこと（転送料課金にも留意）。
+            </li>
+          </Show>
+        </ul>
 
-        <div class="overflow-y-auto p-5 text-xs">
-          <div class="space-y-2.5 rounded-xl border border-th-warning-border bg-th-warning-soft p-3.5 text-2xs leading-relaxed text-th-warning-text">
-            <Show
-              when={props.locale === 'ja'}
-              fallback={
-                <>
-                  <p>
-                    * Bucket CORS configuration is required (methods:{' '}
-                    <code>GET, PUT, DELETE, HEAD</code>; allowed headers:{' '}
-                    <code>
-                      Authorization, Content-Type, If-Match, If-None-Match,
-                      x-amz-*
-                    </code>
-                    ; exposed header: <code>ETag</code>).
-                  </p>
-                  <p>
-                    * Because credentials are kept in your browser, we
-                    recommend issuing a least-privilege policy restricted to
-                    the target bucket and prefix.
-                  </p>
-                  <p>
-                    * When using Public Read access, restrict it to a dedicated
-                    bucket/prefix and do not allow <code>s3:ListBucket</code>{' '}
-                    (also keep data transfer charges in mind).
-                  </p>
-                </>
-              }
-            >
-              <p>
-                ※ バケット側で CORS（<code>GET, PUT, DELETE, HEAD</code>
-                、ヘッダ{' '}
-                <code>
-                  Authorization, Content-Type, If-Match, If-None-Match, x-amz-*
-                </code>
-                、公開ヘッダ <code>ETag</code>）の設定が必要。
-              </p>
-              <p>
-                ※
-                キーはブラウザ内に保持されるため、対象バケット／プレフィックスのみに絞った最小権限ポリシーの発行を推奨する。
-              </p>
-              <p>
-                ※ 公開閲覧（Public
-                Read）を使う場合は専用バケット／プレフィックス限定とし、
-                <code>s3:ListBucket</code>{' '}
-                は許可しないこと（転送料課金にも留意）。
-              </p>
-            </Show>
-          </div>
+        <div class="mt-4 flex flex-col gap-2 sm:flex-row sm:justify-end">
+          <ActionButton
+            variant="secondary"
+            onClick={() => props.onCancel()}
+          >
+            Cancel
+          </ActionButton>
+          <ActionButton
+            variant="primary"
+            onClick={() => props.onConfirm()}
+          >
+            Confirm
+          </ActionButton>
         </div>
       </DialogShell>
     </ModalOverlay>
@@ -679,7 +698,6 @@ function S3StorageFields(props: {
   draftConfig: ByosConfig
   isSelectedProviderAuthenticated: boolean
   onUpdateDraft: (patch: Partial<ByosConfig>) => void
-  onOpenS3Notice: () => void
   onLogout: () => void
 }) {
   const hasPendingS3Keys = () =>
@@ -847,17 +865,6 @@ function S3StorageFields(props: {
             class={FIELD_INPUT_CLASS}
           />
         </div>
-      </div>
-
-      <div class="flex items-center justify-between">
-        <button
-          type="button"
-          onClick={() => props.onOpenS3Notice()}
-          class="inline-flex items-center gap-1.5 text-2xs font-medium text-th-warning-text hover:underline"
-        >
-          <AlertTriangle class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          <span>View CORS & permission notes</span>
-        </button>
       </div>
 
       <div class="flex items-center justify-between border-t border-th-border pt-2.5">
