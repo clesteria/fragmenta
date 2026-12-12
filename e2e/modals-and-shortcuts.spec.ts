@@ -77,7 +77,9 @@ test.describe('モーダルスタックとキーボード操作', () => {
       name: 'Confirm',
     })
     await expect(discardDialog).toBeVisible()
-    await discardDialog.getByRole('button', { name: 'Discard and close' }).click()
+    await discardDialog
+      .getByRole('button', { name: 'Discard and close' })
+      .click()
     await expect(page.getByRole('dialog')).toHaveCount(0)
   })
 })

@@ -704,7 +704,9 @@ test.describe('BYOS 同期競合・認証復旧・画像同期', () => {
 
     await page.reload()
     const card = noteCardByText(page, imgNote)
-    const expandBtn = card.getByRole('button', { name: 'Expand attached image' })
+    const expandBtn = card.getByRole('button', {
+      name: 'Expand attached image',
+    })
     await expect(expandBtn).toBeVisible({ timeout: 10000 })
     await expandBtn.click()
 

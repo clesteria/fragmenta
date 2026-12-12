@@ -32,9 +32,7 @@ export function CardWriteBanners(props: CardWriteBannersProps) {
         {(parent) => (
           <div class="border-b border-th-warning-border bg-th-warning-soft/70 px-4 py-2 text-xs text-th-warning-text sm:px-6">
             <span class="font-medium">Creating linked card from: </span>
-            <span>
-              "{getNoteSummary(parent().content, 30) || parent().id}"
-            </span>
+            <span>"{getNoteSummary(parent().content, 30) || parent().id}"</span>
           </div>
         )}
       </Show>

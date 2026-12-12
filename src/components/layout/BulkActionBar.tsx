@@ -575,7 +575,11 @@ export function BulkActionBar(props: BulkActionBarProps) {
             disabled={isSubmitting()}
             onClick={() => void handleTogglePinned()}
             title={`${props.allSelectedPinned ? 'Unpin' : 'Pin'} (4)`}
-            aria-label={props.allSelectedPinned ? 'Unpin selected cards' : 'Pin selected cards'}
+            aria-label={
+              props.allSelectedPinned
+                ? 'Unpin selected cards'
+                : 'Pin selected cards'
+            }
             class={`${SUB_FAB_CLASS} text-th-warning!`}
           >
             {props.allSelectedPinned ? (

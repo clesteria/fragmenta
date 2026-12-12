@@ -146,8 +146,12 @@ export function SidebarTagList(props: SidebarTagListProps) {
               active={props.isManagingTags}
               pressed={props.isManagingTags}
               onClick={() => props.onToggleManageTags()}
-              title={props.isManagingTags ? 'Done managing tags' : 'Manage tags'}
-              label={props.isManagingTags ? 'Done managing tags' : 'Manage tags'}
+              title={
+                props.isManagingTags ? 'Done managing tags' : 'Manage tags'
+              }
+              label={
+                props.isManagingTags ? 'Done managing tags' : 'Manage tags'
+              }
               icon={<ListChecks class="h-3.5 w-3.5" aria-hidden="true" />}
             />
           </Show>

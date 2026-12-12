@@ -77,7 +77,9 @@ export function SingleCardActionFabs(props: SingleCardActionFabsProps) {
         ? `Copy share link (${props.hints.share})`
         : 'Copy share link'
   const linkTitle = () =>
-    props.hints?.link ? `Create linked card (${props.hints.link})` : 'Create linked card'
+    props.hints?.link
+      ? `Create linked card (${props.hints.link})`
+      : 'Create linked card'
   const copyTitle = () =>
     props.hints?.copy ? `Copy body (${props.hints.copy})` : 'Copy body'
   const pinLabel = () => (props.note.is_pinned ? 'Unpin card' : 'Pin card')

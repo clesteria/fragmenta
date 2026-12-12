@@ -116,19 +116,25 @@ export function ImportConfirmModal(props: ImportConfirmModalProps) {
                       })
                     : getLocalizedText(locale(), {
                         en: `Workspace "${
-                          (imp() as Extract<ImportedData, { kind: 'workspace' }>)
-                            .workspace.meta.name
+                          (
+                            imp() as Extract<
+                              ImportedData,
+                              { kind: 'workspace' }
+                            >
+                          ).workspace.meta.name
                         }" will be imported into local storage (any existing Workspace with the same ID will be overwritten).`,
                         ja: `Workspace「${
-                          (imp() as Extract<ImportedData, { kind: 'workspace' }>)
-                            .workspace.meta.name
+                          (
+                            imp() as Extract<
+                              ImportedData,
+                              { kind: 'workspace' }
+                            >
+                          ).workspace.meta.name
                         }」の内容をローカル保存領域へ取り込みます（同 ID の Workspace がある場合は上書きされます）。`,
                       })
               }
               confirmLabel={
-                props.config.mode === 'remote'
-                  ? 'Unlink and import'
-                  : 'Import'
+                props.config.mode === 'remote' ? 'Unlink and import' : 'Import'
               }
               isSubmitting={props.isImporting}
               onConfirm={() => props.onConfirmImport('local')}

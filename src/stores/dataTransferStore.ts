@@ -103,9 +103,7 @@ export function createDataTransferStore(
       }
     } catch (err) {
       setImportError(
-        err instanceof Error
-          ? err.message
-          : 'Failed to read import file',
+        err instanceof Error ? err.message : 'Failed to read import file',
       )
     }
   }

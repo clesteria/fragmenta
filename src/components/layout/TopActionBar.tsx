@@ -48,7 +48,12 @@ const LAYOUT_OPTIONS: Array<{
   ariaLabel: string
   Icon: typeof LayoutGrid
 }> = [
-  { value: 'masonry', label: 'Grid', ariaLabel: 'Grid layout', Icon: LayoutGrid },
+  {
+    value: 'masonry',
+    label: 'Grid',
+    ariaLabel: 'Grid layout',
+    Icon: LayoutGrid,
+  },
   { value: 'single', label: 'List', ariaLabel: 'List layout', Icon: Rows3 },
 ]
 
@@ -58,7 +63,12 @@ const THEME_OPTIONS: Array<{
   ariaLabel: string
   Icon: typeof Monitor
 }> = [
-  { value: 'system', label: 'System', ariaLabel: 'System theme', Icon: Monitor },
+  {
+    value: 'system',
+    label: 'System',
+    ariaLabel: 'System theme',
+    Icon: Monitor,
+  },
   { value: 'light', label: 'Light', ariaLabel: 'Light theme', Icon: Sun },
   { value: 'dark', label: 'Dark', ariaLabel: 'Dark theme', Icon: Moon },
 ]

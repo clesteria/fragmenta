@@ -869,7 +869,9 @@ export class ByosNoteRepository implements NoteRepository {
           }
         }
         if (wouldCreateCycle(id, nextIds, currentNotes)) {
-          throw new Error('Cannot create chain link that forms a circular reference')
+          throw new Error(
+            'Cannot create chain link that forms a circular reference',
+          )
         }
       }
 

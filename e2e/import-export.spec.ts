@@ -38,9 +38,7 @@ test.describe('データエクスポート・インポート', () => {
     await page.getByRole('button', { name: 'Display and actions menu' }).click()
     const [fileChooser] = await Promise.all([
       page.waitForEvent('filechooser'),
-      page
-        .getByRole('button', { name: 'Import ZIP or JSON file' })
-        .click(),
+      page.getByRole('button', { name: 'Import ZIP or JSON file' }).click(),
     ])
     await fileChooser.setFiles(zipPath)
 
@@ -77,9 +75,7 @@ test.describe('データエクスポート・インポート', () => {
     await page.getByRole('button', { name: 'Display and actions menu' }).click()
     const [brokenChooser] = await Promise.all([
       page.waitForEvent('filechooser'),
-      page
-        .getByRole('button', { name: 'Import ZIP or JSON file' })
-        .click(),
+      page.getByRole('button', { name: 'Import ZIP or JSON file' }).click(),
     ])
     await brokenChooser.setFiles({
       name: 'broken.json',
@@ -106,9 +102,7 @@ test.describe('データエクスポート・インポート', () => {
     await page.getByRole('button', { name: 'Display and actions menu' }).click()
     const [restoreChooser] = await Promise.all([
       page.waitForEvent('filechooser'),
-      page
-        .getByRole('button', { name: 'Import ZIP or JSON file' })
-        .click(),
+      page.getByRole('button', { name: 'Import ZIP or JSON file' }).click(),
     ])
     await restoreChooser.setFiles(jsonPath)
 
@@ -193,17 +187,13 @@ test.describe('データエクスポート・インポート', () => {
     await page.getByRole('button', { name: 'Display and actions menu' }).click()
     const [zipImportChooser] = await Promise.all([
       page.waitForEvent('filechooser'),
-      page
-        .getByRole('button', { name: 'Import ZIP or JSON file' })
-        .click(),
+      page.getByRole('button', { name: 'Import ZIP or JSON file' }).click(),
     ])
     await zipImportChooser.setFiles(zipPath)
     const zipImportDialog = page.getByRole('dialog', {
       name: 'Confirm',
     })
-    await zipImportDialog
-      .getByRole('button', { name: 'Import' })
-      .click()
+    await zipImportDialog.getByRole('button', { name: 'Import' }).click()
     await expect(zipImportDialog).toBeHidden()
 
     await page.reload()
@@ -224,17 +214,13 @@ test.describe('データエクスポート・インポート', () => {
     await page.getByRole('button', { name: 'Display and actions menu' }).click()
     const [jsonImportChooser] = await Promise.all([
       page.waitForEvent('filechooser'),
-      page
-        .getByRole('button', { name: 'Import ZIP or JSON file' })
-        .click(),
+      page.getByRole('button', { name: 'Import ZIP or JSON file' }).click(),
     ])
     await jsonImportChooser.setFiles(jsonPath)
     const jsonImportDialog = page.getByRole('dialog', {
       name: 'Confirm',
     })
-    await jsonImportDialog
-      .getByRole('button', { name: 'Import' })
-      .click()
+    await jsonImportDialog.getByRole('button', { name: 'Import' }).click()
     await expect(jsonImportDialog).toBeHidden()
 
     const restoredByJson = noteCardByText(page, noteContent)

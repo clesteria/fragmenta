@@ -260,9 +260,7 @@ export function CardWriteModal(rawProps: CardWriteModalProps) {
         return
       }
       if (countNoteChars(trimmed) > MAX_NOTE_CONTENT_LENGTH) {
-        setTxError(
-          `Body must be ${MAX_NOTE_CONTENT_LENGTH} characters or less`,
-        )
+        setTxError(`Body must be ${MAX_NOTE_CONTENT_LENGTH} characters or less`)
         return
       }
       setIsSaving(true)
@@ -335,9 +333,7 @@ export function CardWriteModal(rawProps: CardWriteModalProps) {
     if (props.note && isDirty()) {
       const currentContent = content()
       if (countNoteChars(currentContent) > MAX_NOTE_CONTENT_LENGTH) {
-        setTxError(
-          `Body must be ${MAX_NOTE_CONTENT_LENGTH} characters or less`,
-        )
+        setTxError(`Body must be ${MAX_NOTE_CONTENT_LENGTH} characters or less`)
         return
       }
       setIsSaving(true)
@@ -610,9 +606,7 @@ export function CardWriteModal(rawProps: CardWriteModalProps) {
         setTagNames(refreshed.tags.map((t) => t.name))
       }
     } catch (e) {
-      setTxError(
-        e instanceof Error ? e.message : 'Failed to apply latest data',
-      )
+      setTxError(e instanceof Error ? e.message : 'Failed to apply latest data')
     } finally {
       setIsSaving(false)
     }

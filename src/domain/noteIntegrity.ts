@@ -243,9 +243,7 @@ export function validateAndNormalizeImportedNotes<T extends RawNoteRecordLike>(
   const normalizedFields = rawNotes.map((raw, idx) => {
     const id = typeof raw.id === 'string' ? raw.id.trim() : ''
     if (!id) {
-      throw new Error(
-        `${prefix}Invalid card object id (index ${idx})`,
-      )
+      throw new Error(`${prefix}Invalid card object id (index ${idx})`)
     }
     if (seenIds.has(id)) {
       throw new Error(`${prefix}Duplicate card ID "${id}"`)
@@ -253,14 +251,10 @@ export function validateAndNormalizeImportedNotes<T extends RawNoteRecordLike>(
     seenIds.add(id)
 
     if (!isValidIsoDateString(raw.created_at)) {
-      throw new Error(
-        `${prefix}Invalid created_at timestamp on card "${id}"`,
-      )
+      throw new Error(`${prefix}Invalid created_at timestamp on card "${id}"`)
     }
     if (!isValidIsoDateString(raw.updated_at)) {
-      throw new Error(
-        `${prefix}Invalid updated_at timestamp on card "${id}"`,
-      )
+      throw new Error(`${prefix}Invalid updated_at timestamp on card "${id}"`)
     }
 
     const { color } = normalizeNoteColor(raw.color)

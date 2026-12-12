@@ -35,7 +35,9 @@ test.describe('手動並び替え（sort_order / pinned_sort_order）', () => {
     await pinnedSortDialog
       .getByRole('button', { name: `Move ${pinnedA} up` })
       .click()
-    await pinnedSortDialog.getByRole('button', { name: 'Save sort order' }).click()
+    await pinnedSortDialog
+      .getByRole('button', { name: 'Save sort order' })
+      .click()
     await expect(pinnedSortDialog).toBeHidden()
 
     // 2. 通常グループの並び順編集モーダルを開き、通常A を上へ移動して保存
@@ -50,7 +52,9 @@ test.describe('手動並び替え（sort_order / pinned_sort_order）', () => {
     await normalSortDialog
       .getByRole('button', { name: `Move ${normalA} up` })
       .click()
-    await normalSortDialog.getByRole('button', { name: 'Save sort order' }).click()
+    await normalSortDialog
+      .getByRole('button', { name: 'Save sort order' })
+      .click()
     await expect(normalSortDialog).toBeHidden()
 
     // 3. リスト（1列）レイアウトにしてメイン画面の表示順を検証（ピン留めが先、かつ A が B より前）

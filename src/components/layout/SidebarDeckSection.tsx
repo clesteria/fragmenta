@@ -80,9 +80,7 @@ export function SidebarDeckSection(props: SidebarDeckSectionProps) {
       setNewName('')
       setIsCreating(false)
     } catch (err) {
-      setSaveError(
-        err instanceof Error ? err.message : 'Failed to save deck',
-      )
+      setSaveError(err instanceof Error ? err.message : 'Failed to save deck')
     } finally {
       setIsSaving(false)
     }

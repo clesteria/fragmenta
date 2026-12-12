@@ -133,9 +133,7 @@ export function RemoteMigrationModal(props: RemoteMigrationModalProps) {
                 disabled={props.isMigrating}
                 onClick={() => props.onUploadLocal()}
               >
-                {props.isMigrating
-                  ? 'Saving...'
-                  : 'Save local data and start'}
+                {props.isMigrating ? 'Saving...' : 'Save local data and start'}
               </ActionButton>
             </div>
           </>

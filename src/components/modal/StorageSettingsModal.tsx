@@ -150,7 +150,9 @@ export function StorageSettingsModal(props: StorageSettingsModalProps) {
       finalizeSaveStorageConfig(draft)
     } catch (err) {
       setStorageError(
-        err instanceof Error ? err.message : 'Failed to validate storage settings',
+        err instanceof Error
+          ? err.message
+          : 'Failed to validate storage settings',
       )
     }
   }
@@ -205,9 +207,7 @@ export function StorageSettingsModal(props: StorageSettingsModalProps) {
       setBackupExportDone(true)
     } catch (err) {
       setBackupExportError(
-        err instanceof Error
-          ? err.message
-          : 'Failed to export backup ZIP',
+        err instanceof Error ? err.message : 'Failed to export backup ZIP',
       )
     } finally {
       setIsExportingBackup(false)
@@ -407,9 +407,7 @@ export function StorageSettingsModal(props: StorageSettingsModalProps) {
                 >
                   <Download class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   <span>
-                    {isExportingBackup()
-                      ? 'Exporting...'
-                      : 'Export backup ZIP'}
+                    {isExportingBackup() ? 'Exporting...' : 'Export backup ZIP'}
                   </span>
                 </ActionButton>
               </Show>
@@ -518,23 +516,19 @@ function S3NoticeConfirmDialog(props: {
               キーはブラウザ内に保持されるため、対象バケット／プレフィックスのみに絞った最小権限ポリシーの発行を推奨する。
             </li>
             <li>
-              公開閲覧（Public Read）を使う場合は専用バケット／プレフィックス限定とし、
-              <code>s3:ListBucket</code> は許可しないこと（転送料課金にも留意）。
+              公開閲覧（Public
+              Read）を使う場合は専用バケット／プレフィックス限定とし、
+              <code>s3:ListBucket</code>{' '}
+              は許可しないこと（転送料課金にも留意）。
             </li>
           </Show>
         </ul>
 
         <div class="mt-4 flex flex-col gap-2 sm:flex-row sm:justify-end">
-          <ActionButton
-            variant="secondary"
-            onClick={() => props.onCancel()}
-          >
+          <ActionButton variant="secondary" onClick={() => props.onCancel()}>
             Cancel
           </ActionButton>
-          <ActionButton
-            variant="primary"
-            onClick={() => props.onConfirm()}
-          >
+          <ActionButton variant="primary" onClick={() => props.onConfirm()}>
             Confirm
           </ActionButton>
         </div>
@@ -822,7 +816,8 @@ function S3StorageFields(props: {
           class={FIELD_INPUT_CLASS}
         />
         <p class="mt-1 text-2xs text-th-text-muted">
-          When set, read-only access without keys uses this URL (without bucket name).
+          When set, read-only access without keys uses this URL (without bucket
+          name).
         </p>
       </div>
 

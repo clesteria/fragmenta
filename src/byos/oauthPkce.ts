@@ -120,10 +120,7 @@ async function requestToken(
   })
 
   if (!response.ok) {
-    throw await buildRemoteApiError(
-      'Failed to obtain OAuth token',
-      response,
-    )
+    throw await buildRemoteApiError('Failed to obtain OAuth token', response)
   }
 
   const data = (await response.json()) as {

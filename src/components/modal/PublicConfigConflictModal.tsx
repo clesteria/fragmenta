@@ -38,9 +38,7 @@ export function PublicConfigConflictModal(
       setExportDone(true)
     } catch (e) {
       setExportError(
-        e instanceof Error
-          ? e.message
-          : 'Failed to export backup ZIP',
+        e instanceof Error ? e.message : 'Failed to export backup ZIP',
       )
     } finally {
       setIsExporting(false)
@@ -86,11 +84,7 @@ export function PublicConfigConflictModal(
             onClick={() => void handleExport()}
           >
             <Download class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span>
-              {isExporting()
-                ? 'Exporting...'
-                : 'Export backup ZIP'}
-            </span>
+            <span>{isExporting() ? 'Exporting...' : 'Export backup ZIP'}</span>
           </ActionButton>
           <ActionButton
             variant="primary"

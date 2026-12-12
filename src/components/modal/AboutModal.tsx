@@ -25,10 +25,7 @@ export function AboutModal(props: AboutModalProps) {
   return (
     <ModalOverlay onClose={() => props.onClose()}>
       <DialogShell ariaLabel="About" size="md" scrollable>
-        <ModalHeader
-          title="About"
-          onClose={() => props.onClose()}
-        />
+        <ModalHeader title="About" onClose={() => props.onClose()} />
 
         <div class="flex flex-col items-center overflow-y-auto px-6 pt-8 pb-7 text-center text-xs">
           <div class="flex flex-col items-center">

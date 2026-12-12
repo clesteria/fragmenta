@@ -325,7 +325,8 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
                   >
                     <Ban class="h-3 w-3 shrink-0" aria-hidden="true" />
                     <span>
-                      Exclude: {emf() === 'with_image' ? 'With image' : 'No image'}
+                      Exclude:{' '}
+                      {emf() === 'with_image' ? 'With image' : 'No image'}
                     </span>
                     <X class="h-3 w-3 shrink-0" aria-hidden="true" />
                   </button>
@@ -526,7 +527,8 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
                   >
                     <Ban class="h-3 w-3 shrink-0" aria-hidden="true" />
                     <span>
-                      Exclude: {emf() === 'with_image' ? 'With image' : 'No image'}
+                      Exclude:{' '}
+                      {emf() === 'with_image' ? 'With image' : 'No image'}
                     </span>
                   </button>
                 )}

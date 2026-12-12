@@ -527,9 +527,7 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
                 </time>
               </Show>
               {summary() ||
-                (rowProps.target.image_id
-                  ? '(Image-only card)'
-                  : '(No body)')}
+                (rowProps.target.image_id ? '(Image-only card)' : '(No body)')}
             </p>
             <Show when={rowProps.target.image_id}>
               <ImageIcon
@@ -564,9 +562,7 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
             : 'No related cards (1)'
         }
         aria-label={
-          hasRelated
-            ? `Related cards (${relatedCount})`
-            : 'No related cards'
+          hasRelated ? `Related cards (${relatedCount})` : 'No related cards'
         }
         class={SUB_FAB_CLASS}
       >

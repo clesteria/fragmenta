@@ -79,9 +79,7 @@ export function WorkspaceModal(props: WorkspaceModalProps) {
         return
       }
       setFormError(
-        err instanceof Error
-          ? err.message
-          : 'Failed to delete workspace',
+        err instanceof Error ? err.message : 'Failed to delete workspace',
       )
     } finally {
       setIsSubmitting(false)
@@ -128,9 +126,7 @@ export function WorkspaceModal(props: WorkspaceModalProps) {
       await props.onAcceptRemoteConflict()
     } catch (err) {
       setFormError(
-        err instanceof Error
-          ? err.message
-          : 'Failed to load latest workspaces',
+        err instanceof Error ? err.message : 'Failed to load latest workspaces',
       )
     } finally {
       setIsSubmitting(false)
@@ -145,9 +141,7 @@ export function WorkspaceModal(props: WorkspaceModalProps) {
       await props.onOverwriteConflict()
     } catch (err) {
       setFormError(
-        err instanceof Error
-          ? err.message
-          : 'Failed to overwrite workspaces',
+        err instanceof Error ? err.message : 'Failed to overwrite workspaces',
       )
     } finally {
       setIsSubmitting(false)

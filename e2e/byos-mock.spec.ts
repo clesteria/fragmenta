@@ -61,7 +61,9 @@ test.describe('BYOS（S3 / GitLab）モック検証', () => {
 
     // 1. 保存先・外部連携モーダルを開き S3 互換を選択
     await page.getByRole('button', { name: 'Display and actions menu' }).click()
-    await page.getByRole('button', { name: 'Storage and sync settings' }).click()
+    await page
+      .getByRole('button', { name: 'Storage and sync settings' })
+      .click()
 
     const settingsDialog = page.getByRole('dialog', {
       name: 'Storage',
@@ -251,7 +253,9 @@ test.describe('BYOS（S3 / GitLab）モック検証', () => {
 
     // 1. 保存先・外部連携モーダルを開き GitLab を選択
     await page.getByRole('button', { name: 'Display and actions menu' }).click()
-    await page.getByRole('button', { name: 'Storage and sync settings' }).click()
+    await page
+      .getByRole('button', { name: 'Storage and sync settings' })
+      .click()
 
     const settingsDialog = page.getByRole('dialog', {
       name: 'Storage',
@@ -338,7 +342,9 @@ test.describe('BYOS（S3 / GitLab）モック検証', () => {
     })
     await expect(menuButton).toBeVisible()
     await menuButton.click()
-    await page.getByRole('button', { name: 'Storage and sync settings' }).click()
+    await page
+      .getByRole('button', { name: 'Storage and sync settings' })
+      .click()
 
     const settingsDialog = page.getByRole('dialog', {
       name: 'Storage',

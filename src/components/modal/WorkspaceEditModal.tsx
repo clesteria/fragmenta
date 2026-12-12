@@ -215,18 +215,14 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
     <ModalOverlay onClose={attemptClose}>
       <DialogShell
         ariaLabel={
-          props.mode === 'create'
-            ? 'Create workspace'
-            : 'Edit workspace'
+          props.mode === 'create' ? 'Create workspace' : 'Edit workspace'
         }
         size="md"
         surface="bg"
       >
         <ModalHeader
           title={
-            props.mode === 'create'
-              ? 'Create workspace'
-              : 'Edit workspace'
+            props.mode === 'create' ? 'Create workspace' : 'Edit workspace'
           }
           actions={
             <IconButton

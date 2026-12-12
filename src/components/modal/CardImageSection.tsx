@@ -79,7 +79,9 @@ export function CardImageSection(props: CardImageSectionProps) {
             <span class="inline-flex items-center gap-1.5 rounded-lg border border-th-border bg-th-surface px-3 py-1.5 text-xs font-medium text-th-text shadow-2xs transition-colors group-hover:bg-th-surface-hover">
               <ImagePlus class="h-3.5 w-3.5" aria-hidden="true" />
               <span>
-                {props.isProcessingImage ? 'Optimizing image...' : 'Select image'}
+                {props.isProcessingImage
+                  ? 'Optimizing image...'
+                  : 'Select image'}
               </span>
             </span>
             <span class="block text-2xs text-th-text-muted">

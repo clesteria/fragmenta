@@ -118,8 +118,7 @@ function normalizeImportedWorkspaceMeta(
   raw: unknown,
   index?: number,
 ): WorkspaceMeta {
-  const indexLabel =
-    typeof index === 'number' ? ` (index ${index})` : ''
+  const indexLabel = typeof index === 'number' ? ` (index ${index})` : ''
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
     throw new Error(`Invalid workspace metadata format${indexLabel}`)
   }
@@ -130,18 +129,14 @@ function normalizeImportedWorkspaceMeta(
   const id = obj.id.trim()
   const idError = validateWorkspaceId(id, [])
   if (idError) {
-    throw new Error(
-      `Invalid workspace ID "${id}"${indexLabel}: ${idError}`,
-    )
+    throw new Error(`Invalid workspace ID "${id}"${indexLabel}: ${idError}`)
   }
 
   let syncFilePath: string
   if (obj.syncFilePath === undefined) {
     syncFilePath = buildWorkspaceFilePath(id)
   } else if (typeof obj.syncFilePath !== 'string') {
-    throw new Error(
-      `Workspace "${id}" syncFilePath is not a string`,
-    )
+    throw new Error(`Workspace "${id}" syncFilePath is not a string`)
   } else {
     syncFilePath = validateSafeRelativePath(
       obj.syncFilePath,
@@ -192,9 +187,7 @@ export function parseImportedWorkspaceJson(rawJson: string): ImportedData {
   }
 
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-    throw new Error(
-      'Invalid workspace JSON format (expected an object)',
-    )
+    throw new Error('Invalid workspace JSON format (expected an object)')
   }
 
   const obj = parsed as Partial<WorkspaceJsonExport>
@@ -211,10 +204,7 @@ export function parseImportedWorkspaceJson(rawJson: string): ImportedData {
   const images: Array<{ id: string; blob: Blob }> = []
   const availableImageIds = new Set<string>()
   for (const [imageId, dataUri] of Object.entries(rawImages)) {
-    const safeImageId = validateSafeImageId(
-      imageId,
-      `Workspace "${meta.id}"`,
-    )
+    const safeImageId = validateSafeImageId(imageId, `Workspace "${meta.id}"`)
     if (typeof dataUri !== 'string') {
       throw new Error(
         `Invalid data format for image "${safeImageId}" in workspace "${meta.id}"`,
@@ -358,7 +348,10 @@ export async function parseImportedRepositoryZip(
       workspaces?: unknown
     }
   } catch (err) {
-    if (err instanceof Error && err.message.includes('total uncompressed size limit')) {
+    if (
+      err instanceof Error &&
+      err.message.includes('total uncompressed size limit')
+    ) {
       throw err
     }
     throw new Error('Failed to parse workspaces.json', { cause: err })
@@ -404,10 +397,7 @@ export async function parseImportedRepositoryZip(
     const images: Array<{ id: string; blob: Blob }> = []
     const availableImageIds = new Set<string>()
     for (const imageId of imageIds) {
-      const safeImageId = validateSafeImageId(
-        imageId,
-        `Workspace "${meta.id}"`,
-      )
+      const safeImageId = validateSafeImageId(imageId, `Workspace "${meta.id}"`)
       const imgEntry = zip.file(buildImageFilePath(meta.id, safeImageId))
       if (!imgEntry) continue
       const bytes = await readEntryBytes(imgEntry)

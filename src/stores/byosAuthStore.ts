@@ -233,9 +233,7 @@ export function createByosAuthStore(options: CreateByosAuthStoreOptions) {
     void createAuthClient(latestConfig.provider)
       .startLogin(latestConfig)
       .catch((e) => {
-        setAuthError(
-          e instanceof Error ? e.message : 'Failed to start sign-in',
-        )
+        setAuthError(e instanceof Error ? e.message : 'Failed to start sign-in')
       })
   }
 

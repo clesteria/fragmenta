@@ -359,9 +359,7 @@ export function DeckModal(props: DeckModalProps) {
       })
       props.onClose()
     } catch (err) {
-      setFormError(
-        err instanceof Error ? err.message : 'Failed to save deck',
-      )
+      setFormError(err instanceof Error ? err.message : 'Failed to save deck')
     } finally {
       setIsSubmitting(false)
     }
@@ -394,18 +392,14 @@ export function DeckModal(props: DeckModalProps) {
   return (
     <ModalOverlay onClose={attemptClose}>
       <DialogShell
-        ariaLabel={
-          props.mode === 'create' ? 'Create deck' : 'Edit deck'
-        }
+        ariaLabel={props.mode === 'create' ? 'Create deck' : 'Edit deck'}
         size="lg"
         surface="bg"
         scrollable
         class="max-h-[88dvh]"
       >
         <ModalHeader
-          title={
-            props.mode === 'create' ? 'Create deck' : 'Edit deck'
-          }
+          title={props.mode === 'create' ? 'Create deck' : 'Edit deck'}
           icon={<Layers class="h-4 w-4 text-th-accent" aria-hidden="true" />}
           actions={
             <>

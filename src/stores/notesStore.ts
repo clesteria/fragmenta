@@ -203,9 +203,7 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
       flushRepairWarnings(targetRepo)
     } catch (e) {
       if (options.repository() !== targetRepo) return
-      setError(
-        e instanceof Error ? e.message : 'Failed to load data',
-      )
+      setError(e instanceof Error ? e.message : 'Failed to load data')
     } finally {
       if (options.repository() === targetRepo) {
         setIsLoading(false)
