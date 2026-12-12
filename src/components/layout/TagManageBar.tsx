@@ -1,8 +1,14 @@
 import { createSignal, Show } from 'solid-js'
 import { CheckSquare, Pin, PinOff, Trash2 } from 'lucide-solid'
+import {
+  DEFAULT_LOCALE,
+  getLocalizedText,
+  type Locale,
+} from '../../domain/i18n'
 import { ConfirmDialog } from '../modal/ConfirmDialog'
 
 interface TagManageBarProps {
+  locale?: Locale
   selectedCount: number
   totalCount: number
   selectedTagNames: string[]
@@ -17,6 +23,7 @@ interface TagManageBarProps {
  * タグ整理モード中に画面下部へ表示するフローティング操作バー。
  */
 export function TagManageBar(props: TagManageBarProps) {
+  const locale = () => props.locale ?? DEFAULT_LOCALE
   const [isConfirmingDelete, setIsConfirmingDelete] = createSignal(false)
   const [isSubmitting, setIsSubmitting] = createSignal(false)
 
@@ -97,10 +104,19 @@ export function TagManageBar(props: TagManageBarProps) {
         <ConfirmDialog
           title={
             props.selectedCount === 1
-              ? `タグ「${props.selectedTagNames[0]}」を削除しますか？`
-              : `選択した ${props.selectedCount} 件のタグを削除しますか？`
+              ? getLocalizedText(locale(), {
+                  en: `Delete Tag "${props.selectedTagNames[0]}"?`,
+                  ja: `Tag「${props.selectedTagNames[0]}」を削除しますか？`,
+                })
+              : getLocalizedText(locale(), {
+                  en: `Delete ${props.selectedCount} selected Tags?`,
+                  ja: `選択した ${props.selectedCount} 件の Tag を削除しますか？`,
+                })
           }
-          description="すべての付箋から対象タグが除去されます（付箋本体は削除されません）。"
+          description={getLocalizedText(locale(), {
+            en: 'The target Tags will be removed from all Cards (Cards themselves will not be deleted).',
+            ja: 'すべての Card から対象 Tag が除去されます（Card 本体は削除されません）。',
+          })}
           isSubmitting={isSubmitting()}
           onConfirm={() => void handleConfirmDelete()}
           onCancel={() => {

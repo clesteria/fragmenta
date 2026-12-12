@@ -1,6 +1,7 @@
 import { createEffect, createSignal, onCleanup, Show, untrack } from 'solid-js'
 import { PanelLeftClose, PanelLeftOpen } from 'lucide-solid'
 import type { MediaFilter } from '../../domain'
+import type { Locale } from '../../domain/i18n'
 import { useBackdropScrollLock } from '../../hooks'
 import type { Deck, NoteColor, TagFacet, WorkspaceMeta } from '../../types'
 import { SidebarDeckSection } from './SidebarDeckSection'
@@ -9,6 +10,7 @@ import { SidebarTagList } from './SidebarTagList'
 import { SidebarWorkspaceSection } from './SidebarWorkspaceSection'
 
 interface SidebarProps {
+  locale?: Locale
   decks: Deck[]
   includedDeckIds: string[]
   excludedDeckIds: string[]
@@ -227,6 +229,7 @@ export function Sidebar(props: SidebarProps) {
 
           <div class="flex min-h-0 flex-1 flex-col">
             <SidebarDeckSection
+              locale={props.locale}
               decks={props.decks}
               includedDeckIds={props.includedDeckIds}
               excludedDeckIds={props.excludedDeckIds}
@@ -243,6 +246,7 @@ export function Sidebar(props: SidebarProps) {
             />
 
             <SidebarTagList
+              locale={props.locale}
               tagFacets={props.tagFacets}
               untaggedCount={props.untaggedCount}
               untaggedOnly={props.untaggedOnly}

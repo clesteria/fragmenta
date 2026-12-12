@@ -1,6 +1,7 @@
 import { lazy, Show, Suspense, type ComponentProps } from 'solid-js'
 import type { ByosConfig } from '../../byos'
 import type { ImportedData } from '../../domain'
+import type { Locale } from '../../domain/i18n'
 import type { WorkspaceConflictState } from '../../hooks'
 import type { ImageStore } from '../../storage/imageStore'
 import type { Deck, Note, Tag, WorkspaceMeta } from '../../types'
@@ -75,6 +76,7 @@ export type DeckModalState =
   { mode: 'create' } | { mode: 'edit'; deckId: string } | null
 
 export interface AppModalsProps {
+  locale?: Locale
   isReadOnly: boolean
   modalState: ModalState
   isFocusModalOpen: boolean
@@ -210,6 +212,7 @@ export function AppModals(props: AppModalsProps) {
 
       <Show when={props.isModalOpen}>
         <CardWriteModal
+          locale={props.locale}
           note={props.modalState?.mode === 'edit' ? props.activeNote : null}
           parentNote={
             props.modalState?.mode === 'create'
@@ -234,6 +237,7 @@ export function AppModals(props: AppModalsProps) {
 
       <Show when={props.isStorageSettingsOpen}>
         <StorageSettingsModal
+          locale={props.locale}
           config={props.byosConfig}
           isAuthenticated={props.isAuthenticated}
           hasPendingChanges={props.hasPendingChanges}
@@ -253,11 +257,15 @@ export function AppModals(props: AppModalsProps) {
       </Show>
 
       <Show when={props.isDisclaimerModalOpen}>
-        <DisclaimerModal onClose={props.onCloseDisclaimerModal} />
+        <DisclaimerModal
+          locale={props.locale}
+          onClose={props.onCloseDisclaimerModal}
+        />
       </Show>
 
       <Show when={props.pendingImport !== null || props.importError !== null}>
         <ImportConfirmModal
+          locale={props.locale}
           pendingImport={props.pendingImport}
           importError={props.importError}
           config={props.byosConfig}
@@ -271,6 +279,7 @@ export function AppModals(props: AppModalsProps) {
 
       <Show when={!props.isReadOnly && props.isWorkspaceModalOpen}>
         <WorkspaceModal
+          locale={props.locale}
           workspaces={props.workspaces}
           activeWorkspaceId={props.activeWorkspaceId}
           workspaceConflict={props.workspaceConflict}
@@ -287,6 +296,7 @@ export function AppModals(props: AppModalsProps) {
       <Show when={!props.isReadOnly && props.sortModalGroup}>
         {(group) => (
           <CardSortOrderModal
+            locale={props.locale}
             title={
               group() === 'pinned'
                 ? 'Edit pinned card order'
@@ -319,6 +329,7 @@ export function AppModals(props: AppModalsProps) {
       <Show when={!props.isReadOnly && props.deckModalState}>
         {(dmState) => (
           <DeckModal
+            locale={props.locale}
             mode={dmState().mode}
             deck={
               dmState().mode === 'edit'

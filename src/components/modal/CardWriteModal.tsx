@@ -23,6 +23,11 @@ import {
 import type { TransactionResult } from '../../repositories'
 import type { ImageStore } from '../../storage/imageStore'
 import {
+  DEFAULT_LOCALE,
+  getLocalizedText,
+  type Locale,
+} from '../../domain/i18n'
+import {
   MAX_NOTE_CONTENT_LENGTH,
   type CreateNoteInput,
   type Note,
@@ -55,6 +60,7 @@ interface ConflictState {
 }
 
 interface CardWriteModalProps {
+  locale?: Locale
   /** null の場合は新規作成モード、Note が渡された場合は編集モード */
   note: Note | null
   /** 「次のノートを作成する」から遷移した場合の親ノート */
@@ -106,6 +112,7 @@ export function CardWriteModal(rawProps: CardWriteModalProps) {
   )
 
   const isCreateMode = () => props.note === null
+  const locale = () => props.locale ?? DEFAULT_LOCALE
 
   const getInitialTags = () => {
     if (props.note) return props.note.tags.map((t) => t.name)
@@ -648,6 +655,7 @@ export function CardWriteModal(rawProps: CardWriteModalProps) {
             />
 
             <CardWriteBanners
+              locale={locale()}
               isCreateMode={isCreateMode()}
               parentNote={props.parentNote}
               hasConflict={Boolean(conflictState())}
@@ -794,8 +802,14 @@ export function CardWriteModal(rawProps: CardWriteModalProps) {
       <Show when={pendingDiscardAction()}>
         {(action) => (
           <ConfirmDialog
-            title="変更を破棄しますか？"
-            description="保存されていない変更があります。このまま閉じると変更内容は失われます。"
+            title={getLocalizedText(locale(), {
+              en: 'Discard changes?',
+              ja: '変更を破棄しますか？',
+            })}
+            description={getLocalizedText(locale(), {
+              en: 'You have unsaved changes. Closing now will discard them.',
+              ja: '保存されていない変更があります。このまま閉じると変更内容は失われます。',
+            })}
             confirmLabel="Discard and close"
             cancelLabel="Back to editing"
             onConfirm={() => {

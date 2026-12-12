@@ -1,6 +1,11 @@
 import { createMemo, createSignal, For, Show } from 'solid-js'
 import { Pencil, Plus, Trash2 } from 'lucide-solid'
 import { RemoteConflictError } from '../../byos'
+import {
+  DEFAULT_LOCALE,
+  getLocalizedText,
+  type Locale,
+} from '../../domain/i18n'
 import { useModalEscape, type WorkspaceConflictState } from '../../hooks'
 import type { NoteSortBy, WorkspaceIconKey, WorkspaceMeta } from '../../types'
 import { ActionButton } from '../ui/ActionButton'
@@ -14,6 +19,7 @@ import { WorkspaceIcon } from '../workspaceIcons'
 import { WorkspaceEditModal } from './WorkspaceEditModal'
 
 interface WorkspaceModalProps {
+  locale?: Locale
   workspaces: WorkspaceMeta[]
   activeWorkspaceId: string
   workspaceConflict?: WorkspaceConflictState | null
@@ -47,6 +53,7 @@ interface WorkspaceModalProps {
  * ワークスペースの一覧・切り替え・削除・コンフリクト解決を行う管理モーダル。
  */
 export function WorkspaceModal(props: WorkspaceModalProps) {
+  const locale = () => props.locale ?? DEFAULT_LOCALE
   const [editModalState, setEditModalState] = createSignal<
     { mode: 'create' } | { mode: 'edit'; workspace: WorkspaceMeta } | null
   >(null)
@@ -179,8 +186,14 @@ export function WorkspaceModal(props: WorkspaceModalProps) {
           <Show when={props.workspaceConflict}>
             {(conflict) => (
               <ConflictBanner
-                title="他の端末やブラウザでワークスペース一覧が更新されています"
-                description={`${conflict().operationLabel}の反映中に競合が発生しました。最新の一覧を読み込むか、現在の操作で上書きするかを選択してください。`}
+                title={getLocalizedText(locale(), {
+                  en: 'Workspace list has been updated on another device or browser',
+                  ja: '他の端末やブラウザで Workspace 一覧が更新されています',
+                })}
+                description={getLocalizedText(locale(), {
+                  en: `A conflict occurred while applying "${conflict().operationLabel}". Load the latest list or overwrite with your current operation.`,
+                  ja: `${conflict().operationLabel} の反映中に競合が発生しました。最新の一覧を読み込むか、現在の操作で上書きするかを選択してください。`,
+                })}
                 acceptLabel="Load latest (discard changes)"
                 overwriteLabel="Overwrite with these changes"
                 disabled={isSubmitting()}
@@ -310,6 +323,7 @@ export function WorkspaceModal(props: WorkspaceModalProps) {
       <Show when={editModalState()}>
         {(state) => (
           <WorkspaceEditModal
+            locale={locale()}
             mode={state().mode}
             workspace={
               state().mode === 'edit'

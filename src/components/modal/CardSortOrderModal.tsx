@@ -1,6 +1,11 @@
 import { createMemo, createSignal, For, Show, untrack } from 'solid-js'
 import { ArrowDown, ArrowUp, Check, GripVertical } from 'lucide-solid'
 import { getNoteSummary } from '../../domain'
+import {
+  DEFAULT_LOCALE,
+  getLocalizedText,
+  type Locale,
+} from '../../domain/i18n'
 import { useModalEscape, useModalSubmitShortcut } from '../../hooks'
 import type { Note } from '../../types'
 import { DialogShell } from '../ui/DialogShell'
@@ -10,6 +15,7 @@ import { ModalOverlay } from '../ui/ModalOverlay'
 import { ConfirmDialog } from './ConfirmDialog'
 
 interface CardSortOrderModalProps {
+  locale?: Locale
   title: string
   ariaLabel?: string
   notes: Note[]
@@ -21,6 +27,7 @@ interface CardSortOrderModalProps {
  * 対象グループ内の付箋を 1 列リストでドラッグ＆ドロップ／上下ボタンで並び替えるモーダル。
  */
 export function CardSortOrderModal(props: CardSortOrderModalProps) {
+  const locale = () => props.locale ?? DEFAULT_LOCALE
   const [orderedNotes, setOrderedNotes] = createSignal<Note[]>(
     untrack(() => [...props.notes]),
   )
@@ -206,8 +213,14 @@ export function CardSortOrderModal(props: CardSortOrderModalProps) {
 
       <Show when={isConfirmingDiscard()}>
         <ConfirmDialog
-          title="変更を破棄しますか？"
-          description="保存されていない並び順の変更があります。このまま閉じると変更内容は失われます。"
+          title={getLocalizedText(locale(), {
+            en: 'Discard changes?',
+            ja: '変更を破棄しますか？',
+          })}
+          description={getLocalizedText(locale(), {
+            en: 'You have unsaved sort order changes. Closing now will discard them.',
+            ja: '保存されていない並び順の変更があります。このまま閉じると変更内容は失われます。',
+          })}
           confirmLabel="Discard and close"
           cancelLabel="Back to editing"
           onConfirm={() => {

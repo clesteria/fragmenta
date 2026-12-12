@@ -22,6 +22,11 @@ import {
   validateDeckLinks,
   type MediaFilter,
 } from '../../domain'
+import {
+  DEFAULT_LOCALE,
+  getLocalizedText,
+  type Locale,
+} from '../../domain/i18n'
 import { useModalEscape, useModalSubmitShortcut } from '../../hooks'
 import type { Deck, DeckConditions, NoteColor, Tag } from '../../types'
 import { DialogShell } from '../ui/DialogShell'
@@ -44,6 +49,7 @@ function resolveTriStateMode(
 }
 
 interface DeckModalProps {
+  locale?: Locale
   mode: 'create' | 'edit'
   deck?: Deck
   allDecks: Deck[]
@@ -91,6 +97,7 @@ function normalizeConditionsSnapshot(c: DeckConditions): DeckConditions {
  * デッキの作成・名称変更・条件編集・他デッキ参照設定用モーダル。
  */
 export function DeckModal(props: DeckModalProps) {
+  const locale = () => props.locale ?? DEFAULT_LOCALE
   const nameInputId = createUniqueId()
   const queryInputId = createUniqueId()
   const initialName = untrack(() =>
@@ -648,8 +655,14 @@ export function DeckModal(props: DeckModalProps) {
 
       <Show when={isConfirmingDiscard()}>
         <ConfirmDialog
-          title="変更を破棄しますか？"
-          description="保存されていないデッキの変更内容は失われます。"
+          title={getLocalizedText(locale(), {
+            en: 'Discard changes?',
+            ja: '変更を破棄しますか？',
+          })}
+          description={getLocalizedText(locale(), {
+            en: 'Unsaved changes to this Deck will be discarded.',
+            ja: '保存されていない Deck の変更内容は失われます。',
+          })}
           confirmLabel="Discard"
           onConfirm={() => props.onClose()}
           onCancel={() => setIsConfirmingDiscard(false)}
@@ -659,13 +672,24 @@ export function DeckModal(props: DeckModalProps) {
       <Show when={isConfirmingDelete() && props.deck}>
         {(d) => (
           <ConfirmDialog
-            title={`デッキ「${d().name}」を削除しますか？`}
+            title={getLocalizedText(locale(), {
+              en: `Delete Deck "${d().name}"?`,
+              ja: `Deck「${d().name}」を削除しますか？`,
+            })}
             description={
               referencingDecks().length > 0
-                ? `このデッキは以下の他デッキから参照されているため、条件からも自動的に除去されます（${referencingDecks()
-                    .map((item) => item.name)
-                    .join(' / ')}）。`
-                : '保存済みの検索条件のみ削除されます（付箋本体は削除されません）。'
+                ? getLocalizedText(locale(), {
+                    en: `This Deck is referenced by other Decks, so it will also be automatically removed from their conditions (${referencingDecks()
+                      .map((item) => item.name)
+                      .join(' / ')}).`,
+                    ja: `この Deck は以下の他 Deck から参照されているため、条件からも自動的に除去されます（${referencingDecks()
+                      .map((item) => item.name)
+                      .join(' / ')}）。`,
+                  })
+                : getLocalizedText(locale(), {
+                    en: 'Only the saved search filter will be deleted (Cards themselves will not be deleted).',
+                    ja: '保存済みの検索条件のみ削除されます（Card 本体は削除されません）。',
+                  })
             }
             isSubmitting={isSubmitting()}
             onConfirm={() => void handleConfirmDelete()}

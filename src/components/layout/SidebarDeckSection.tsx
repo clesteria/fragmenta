@@ -12,6 +12,11 @@ import {
   X,
 } from 'lucide-solid'
 import { getReferencingDecks } from '../../domain'
+import {
+  DEFAULT_LOCALE,
+  getLocalizedText,
+  type Locale,
+} from '../../domain/i18n'
 import { useContextMenu } from '../../hooks'
 import type { Deck } from '../../types'
 import { ContextMenu, MenuItem } from '../ui/ContextMenu'
@@ -19,6 +24,7 @@ import { IconButton } from '../ui/IconButton'
 import { ConfirmDialog } from '../modal/ConfirmDialog'
 
 interface SidebarDeckSectionProps {
+  locale?: Locale
   decks: Deck[]
   includedDeckIds: string[]
   excludedDeckIds: string[]
@@ -38,6 +44,7 @@ interface SidebarDeckSectionProps {
  * サイドバー上部の「デッキ」一覧および現在条件からのデッキ保存・操作セクション。
  */
 export function SidebarDeckSection(props: SidebarDeckSectionProps) {
+  const locale = () => props.locale ?? DEFAULT_LOCALE
   const [isCreating, setIsCreating] = createSignal(false)
   const [newName, setNewName] = createSignal('')
   const [saveError, setSaveError] = createSignal<string | null>(null)
@@ -300,13 +307,24 @@ export function SidebarDeckSection(props: SidebarDeckSectionProps) {
       <Show when={pendingDeleteDeck()}>
         {(target) => (
           <ConfirmDialog
-            title={`デッキ「${target().name}」を削除しますか？`}
+            title={getLocalizedText(locale(), {
+              en: `Delete Deck "${target().name}"?`,
+              ja: `Deck「${target().name}」を削除しますか？`,
+            })}
             description={
               referencingDecks().length > 0
-                ? `このデッキは以下の他デッキから参照されているため、条件からも自動的に除去されます（${referencingDecks()
-                    .map((d) => d.name)
-                    .join(' / ')}）。`
-                : '保存済みの検索条件のみ削除されます（付箋本体は削除されません）。'
+                ? getLocalizedText(locale(), {
+                    en: `This Deck is referenced by other Decks, so it will also be automatically removed from their conditions (${referencingDecks()
+                      .map((d) => d.name)
+                      .join(' / ')}).`,
+                    ja: `この Deck は以下の他 Deck から参照されているため、条件からも自動的に除去されます（${referencingDecks()
+                      .map((d) => d.name)
+                      .join(' / ')}）。`,
+                  })
+                : getLocalizedText(locale(), {
+                    en: 'Only the saved search filter will be deleted (Cards themselves will not be deleted).',
+                    ja: '保存済みの検索条件のみ削除されます（Card 本体は削除されません）。',
+                  })
             }
             isSubmitting={isDeleting()}
             onConfirm={() => void handleConfirmDelete()}

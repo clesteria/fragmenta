@@ -10,6 +10,11 @@ import {
   PinOff,
   Trash2,
 } from 'lucide-solid'
+import {
+  DEFAULT_LOCALE,
+  getLocalizedText,
+  type Locale,
+} from '../../domain/i18n'
 import { useContextMenu } from '../../hooks'
 import type { TagFacet } from '../../types'
 import { ContextMenu, MenuItem } from '../ui/ContextMenu'
@@ -30,6 +35,7 @@ type TagMenuTarget =
     }
 
 interface SidebarTagListProps {
+  locale?: Locale
   tagFacets: TagFacet[]
   untaggedCount: number
   untaggedOnly: boolean
@@ -52,6 +58,7 @@ interface SidebarTagListProps {
  * サイドバーの動的タグ一覧・ピン留め・順序変更・整理（一括操作）セクション。
  */
 export function SidebarTagList(props: SidebarTagListProps) {
+  const locale = () => props.locale ?? DEFAULT_LOCALE
   const [pendingDeleteTagNames, setPendingDeleteTagNames] = createSignal<
     string[] | null
   >(null)
@@ -408,10 +415,19 @@ export function SidebarTagList(props: SidebarTagListProps) {
           <ConfirmDialog
             title={
               names().length === 1
-                ? `タグ「${names()[0]}」を削除しますか？`
-                : `選択した ${names().length} 件のタグを削除しますか？`
+                ? getLocalizedText(locale(), {
+                    en: `Delete Tag "${names()[0]}"?`,
+                    ja: `Tag「${names()[0]}」を削除しますか？`,
+                  })
+                : getLocalizedText(locale(), {
+                    en: `Delete ${names().length} selected Tags?`,
+                    ja: `選択した ${names().length} 件の Tag を削除しますか？`,
+                  })
             }
-            description="すべての付箋から対象タグが除去されます（付箋本体は削除されません）。"
+            description={getLocalizedText(locale(), {
+              en: 'The target Tags will be removed from all Cards (Cards themselves will not be deleted).',
+              ja: 'すべての Card から対象 Tag が除去されます（Card 本体は削除されません）。',
+            })}
             isSubmitting={isMutatingTags()}
             onConfirm={() => void handleConfirmDeleteTags()}
             onCancel={() => setPendingDeleteTagNames(null)}

@@ -1,10 +1,16 @@
 import { Show } from 'solid-js'
 import { getNoteSummary } from '../../domain'
+import {
+  DEFAULT_LOCALE,
+  getLocalizedText,
+  type Locale,
+} from '../../domain/i18n'
 import type { Note } from '../../types'
 import { ConflictBanner } from '../ui/ConflictBanner'
 import { StatusBanner } from '../ui/StatusBanner'
 
 interface CardWriteBannersProps {
+  locale?: Locale
   isCreateMode: boolean
   parentNote?: Note | null
   hasConflict: boolean
@@ -19,6 +25,7 @@ interface CardWriteBannersProps {
  * 付箋作成・編集モーダルの案内・競合通知・トランザクションエラーバナー群。
  */
 export function CardWriteBanners(props: CardWriteBannersProps) {
+  const locale = () => props.locale ?? DEFAULT_LOCALE
   return (
     <>
       <Show when={props.isCreateMode && props.parentNote}>
@@ -34,8 +41,14 @@ export function CardWriteBanners(props: CardWriteBannersProps) {
 
       <Show when={props.hasConflict}>
         <ConflictBanner
-          title="他の端末やブラウザでデータが更新されています"
-          description="最新のデータを読み込んで編集内容を破棄するか、この編集内容で上書きするかを選択してください。"
+          title={getLocalizedText(locale(), {
+            en: 'Data has been updated on another device or browser',
+            ja: '他の端末やブラウザでデータが更新されています',
+          })}
+          description={getLocalizedText(locale(), {
+            en: 'Load the latest data (discarding your edits) or overwrite it with your edits.',
+            ja: '最新のデータを読み込んで編集内容を破棄するか、この編集内容で上書きするかを選択してください。',
+          })}
           acceptLabel="Load latest (discard edits)"
           overwriteLabel="Overwrite with these edits"
           disabled={props.isSaving}

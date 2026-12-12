@@ -11,6 +11,11 @@ import {
   Trash2,
   X,
 } from 'lucide-solid'
+import {
+  DEFAULT_LOCALE,
+  getLocalizedText,
+  type Locale,
+} from '../../domain/i18n'
 import { useDismissableLayer } from '../../hooks'
 import type { Note, NoteColor, Tag } from '../../types'
 import { ConfirmDialog } from '../modal/ConfirmDialog'
@@ -22,6 +27,7 @@ import { TagIcon } from '../ui/TagIcon'
 type ActivePopover = 'addTag' | 'removeTag' | 'color' | null
 
 interface BulkActionBarProps {
+  locale?: Locale
   selectedCount: number
   singleSelectedNote: Note | null
   allSelectedPinned: boolean
@@ -95,6 +101,7 @@ function TagActionIcon(props: { mode: 'add' | 'remove'; isActive?: boolean }) {
  * 付箋選択時に右下へ表示する丸アイコン FAB 群。
  */
 export function BulkActionBar(props: BulkActionBarProps) {
+  const locale = () => props.locale ?? DEFAULT_LOCALE
   const [activePopover, setActivePopover] = createSignal<ActivePopover>(null)
   const [tagInput, setTagInput] = createSignal('')
   const [isConfirmingDelete, setIsConfirmingDelete] = createSignal(false)
@@ -601,10 +608,19 @@ export function BulkActionBar(props: BulkActionBarProps) {
         <ConfirmDialog
           title={
             isSingleSelection()
-              ? '選択した付箋を削除しますか？'
-              : `選択した ${props.selectedCount} 件の付箋を削除しますか？`
+              ? getLocalizedText(locale(), {
+                  en: 'Delete selected Card?',
+                  ja: '選択した Card を削除しますか？',
+                })
+              : getLocalizedText(locale(), {
+                  en: `Delete ${props.selectedCount} selected Cards?`,
+                  ja: `選択した ${props.selectedCount} 件の Card を削除しますか？`,
+                })
           }
-          description="削除した付箋への連結リンクも残存付箋から自動的に解除されます。この操作は取り消せません。"
+          description={getLocalizedText(locale(), {
+            en: 'Any Chain links pointing to the deleted Cards will also be removed from remaining Cards. This action cannot be undone.',
+            ja: '削除した Card への Chain リンクも残存 Card から自動的に解除されます。この操作は取り消せません。',
+          })}
           isSubmitting={isSubmitting()}
           onConfirm={() => void handleConfirmDelete()}
           onCancel={() => setIsConfirmingDelete(false)}

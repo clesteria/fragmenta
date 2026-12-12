@@ -14,6 +14,11 @@ import {
   validateNoteDateFormat,
   validateWorkspaceId,
 } from '../../domain'
+import {
+  DEFAULT_LOCALE,
+  getLocalizedText,
+  type Locale,
+} from '../../domain/i18n'
 import { useModalEscape, useModalSubmitShortcut } from '../../hooks'
 import type { NoteSortBy, WorkspaceIconKey, WorkspaceMeta } from '../../types'
 import { DialogShell } from '../ui/DialogShell'
@@ -25,6 +30,7 @@ import { WorkspaceIcon } from '../workspaceIcons'
 import { ConfirmDialog } from './ConfirmDialog'
 
 interface WorkspaceEditModalProps {
+  locale?: Locale
   mode: 'create' | 'edit'
   workspace?: WorkspaceMeta
   existingIds: string[]
@@ -55,6 +61,7 @@ const READONLY_SORT_OPTIONS: Array<{ value: NoteSortBy | ''; label: string }> =
  * ワークスペースの新規作成・編集用モーダル。
  */
 export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
+  const locale = () => props.locale ?? DEFAULT_LOCALE
   const nameInputId = createUniqueId()
   const idInputId = createUniqueId()
   const dateModeSelectId = createUniqueId()
@@ -398,8 +405,14 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
 
       <Show when={isConfirmingDiscard()}>
         <ConfirmDialog
-          title="変更を破棄しますか？"
-          description="保存されていないワークスペースの変更があります。このまま閉じると変更内容は失われます。"
+          title={getLocalizedText(locale(), {
+            en: 'Discard changes?',
+            ja: '変更を破棄しますか？',
+          })}
+          description={getLocalizedText(locale(), {
+            en: 'You have unsaved Workspace changes. Closing now will discard them.',
+            ja: '保存されていない Workspace の変更があります。このまま閉じると変更内容は失われます。',
+          })}
           confirmLabel="Discard and close"
           cancelLabel="Back to editing"
           onConfirm={() => {

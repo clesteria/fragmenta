@@ -1,11 +1,17 @@
 import { createSignal, Show } from 'solid-js'
 import { Download } from 'lucide-solid'
+import {
+  DEFAULT_LOCALE,
+  getLocalizedText,
+  type Locale,
+} from '../../domain/i18n'
 import { useModalEscape } from '../../hooks'
 import { ActionButton } from '../ui/ActionButton'
 import { DialogShell } from '../ui/DialogShell'
 import { ModalOverlay } from '../ui/ModalOverlay'
 
 interface PublicConfigConflictModalProps {
+  locale?: Locale
   onExportBackupZip: () => Promise<void>
   onSwitchToPublicConfig: () => void
 }
@@ -19,6 +25,7 @@ export function PublicConfigConflictModal(
   const [isExporting, setIsExporting] = createSignal(false)
   const [exportDone, setExportDone] = createSignal(false)
   const [exportError, setExportError] = createSignal<string | null>(null)
+  const locale = () => props.locale ?? DEFAULT_LOCALE
 
   useModalEscape({ onEscape: () => {} })
 
@@ -49,12 +56,16 @@ export function PublicConfigConflictModal(
         padding
       >
         <h3 class="text-sm font-bold text-th-text">
-          公開サイトの配信設定と保存済み設定が異なります
+          {getLocalizedText(locale(), {
+            en: 'Public site config differs from saved settings',
+            ja: '公開サイトの配信設定と保存済み設定が異なります',
+          })}
         </h3>
         <p class="mt-2 text-xs leading-relaxed text-th-text-muted">
-          このブラウザには以前利用していた別の接続先またはローカル設定が残っています。既存のローカルデータを手元に退避する場合は
-          ZIP
-          をエクスポートしてから、公開サイトの設定へ切り替えて表示してください。
+          {getLocalizedText(locale(), {
+            en: 'This browser still has another remote target or local settings saved from an earlier session. Export a backup ZIP first if you want to keep your existing local data before switching to the public site settings.',
+            ja: 'このブラウザには以前利用していた別の接続先またはローカル設定が残っています。既存のローカルデータを手元に退避する場合は ZIP をエクスポートしてから、公開サイトの設定へ切り替えて表示してください。',
+          })}
         </p>
 
         <Show when={exportDone()}>

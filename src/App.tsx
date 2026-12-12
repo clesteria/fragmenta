@@ -50,6 +50,7 @@ import {
   stripNotePermalinkSearch,
   type NotePermalinkParams,
 } from './domain'
+import { getLocalizedText } from './domain/i18n'
 import {
   INITIAL_LOGICAL_FOCUS_STATE,
   findNextSpatialItem,
@@ -1050,6 +1051,7 @@ export function App() {
     <div class="flex h-dvh w-screen overflow-hidden bg-th-bg text-th-text">
       {/* 左サイドバー（PC: 常設ペイン / モバイル: ドロワー） */}
       <Sidebar
+        locale={locale()}
         decks={decks()}
         includedDeckIds={includedDeckIds()}
         excludedDeckIds={excludedDeckIds()}
@@ -1207,6 +1209,7 @@ export function App() {
           <Show when={syncConflict()}>
             <Suspense>
               <SyncConflictBanner
+                locale={locale()}
                 isSyncing={isSyncing()}
                 onAcceptRemote={() => void handleResolveSyncAcceptRemote()}
                 onForceOverwrite={() => void handleResolveSyncForceOverwrite()}
@@ -1283,6 +1286,7 @@ export function App() {
             return (
               <Suspense>
                 <BulkActionBar
+                  locale={locale()}
                   onHandleReady={(handle) => {
                     bulkActionBarHandle = handle
                   }}
@@ -1329,6 +1333,7 @@ export function App() {
           {({ isExiting }) => (
             <Suspense>
               <TagManageBar
+                locale={locale()}
                 selectedCount={selectedManageTagNames().length}
                 totalCount={tagFacets().length}
                 selectedTagNames={selectedManageTagNames()}
@@ -1460,6 +1465,7 @@ export function App() {
       </main>
 
       <AppModals
+        locale={locale()}
         isReadOnly={isReadOnly()}
         modalState={modalState()}
         isFocusModalOpen={isFocusModalOpen()}
@@ -1568,9 +1574,15 @@ export function App() {
       {/* 未同期変更の破棄確認ダイアログ */}
       <Show when={!isReadOnly() && isConfirmingDiscard()}>
         <ConfirmDialog
-          title="未同期のローカル変更を破棄しますか？"
-          description={`現在の未同期変更をすべて取り消し、${providerMeta().label} 上の最新データで上書きします。この操作は取り消せません。`}
-          confirmLabel="破棄して最新を読み込む"
+          title={getLocalizedText(locale(), {
+            en: 'Discard unsynced local changes?',
+            ja: '未同期のローカル変更を破棄しますか？',
+          })}
+          description={getLocalizedText(locale(), {
+            en: `This will undo all current unsynced changes and overwrite them with the latest data from ${providerMeta().label}. This action cannot be undone.`,
+            ja: `現在の未同期変更をすべて取り消し、${providerMeta().label} 上の最新データで上書きします。この操作は取り消せません。`,
+          })}
+          confirmLabel="Discard and load latest"
           isSubmitting={isSyncing()}
           onConfirm={handleConfirmDiscardPendingChanges}
           onCancel={() => setIsConfirmingDiscard(false)}
@@ -1581,6 +1593,7 @@ export function App() {
         {(migration) => (
           <Suspense fallback={<ModalLoadingFallback />}>
             <RemoteMigrationModal
+              locale={locale()}
               migration={migration()}
               isMigrating={isMigratingRemote()}
               onConfirmOverwriteChange={(confirmingOverwrite) =>
@@ -1599,6 +1612,7 @@ export function App() {
       <Show when={publicConfigConflict()}>
         <Suspense fallback={<ModalLoadingFallback />}>
           <PublicConfigConflictModal
+            locale={locale()}
             onExportBackupZip={handleExportRepositoryZip}
             onSwitchToPublicConfig={resolvePublicConfigConflict}
           />
@@ -1621,6 +1635,7 @@ export function App() {
         }
       >
         <StartupTimeoutModal
+          locale={locale()}
           isRemoteMode={byosConfig().mode === 'remote'}
           onOpenSettings={() => setIsStorageSettingsOpen(true)}
           onContinueLocal={() => {

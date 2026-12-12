@@ -18,6 +18,12 @@ import {
   STORAGE_LOCAL_NOTICES,
   STORAGE_REMOTE_NOTICES,
 } from '../../domain/disclaimer'
+import {
+  DEFAULT_LOCALE,
+  getLocalizedText,
+  type Locale,
+  type LocalizedText,
+} from '../../domain/i18n'
 import { useModalEscape } from '../../hooks'
 import { ActionButton } from '../ui/ActionButton'
 import { DialogShell } from '../ui/DialogShell'
@@ -31,6 +37,7 @@ import { ConfirmDialog } from './ConfirmDialog'
 type StorageTargetValue = 'local' | ByosConfig['provider']
 
 interface StorageSettingsModalProps {
+  locale?: Locale
   config: ByosConfig
   isAuthenticated: boolean
   hasPendingChanges?: boolean
@@ -80,6 +87,7 @@ export function StorageSettingsModal(props: StorageSettingsModalProps) {
   )
   const [isS3NoticeOpen, setIsS3NoticeOpen] = createSignal(false)
   const [storageError, setStorageError] = createSignal<string | null>(null)
+  const locale = () => props.locale ?? DEFAULT_LOCALE
 
   const updateDraft = (patch: Partial<ByosConfig>) => {
     setDraftConfig((prev) => ({ ...prev, ...patch }))
@@ -270,7 +278,12 @@ export function StorageSettingsModal(props: StorageSettingsModalProps) {
 
             <Show
               when={draftConfig().mode === 'remote'}
-              fallback={<StorageNoticeBox notices={STORAGE_LOCAL_NOTICES} />}
+              fallback={
+                <StorageNoticeBox
+                  locale={locale()}
+                  notices={STORAGE_LOCAL_NOTICES}
+                />
+              }
             >
               <div class="space-y-3">
                 <Show
@@ -295,7 +308,10 @@ export function StorageSettingsModal(props: StorageSettingsModalProps) {
                   />
                 </Show>
 
-                <StorageNoticeBox notices={STORAGE_REMOTE_NOTICES} />
+                <StorageNoticeBox
+                  locale={locale()}
+                  notices={STORAGE_REMOTE_NOTICES}
+                />
               </div>
             </Show>
           </form>
@@ -303,13 +319,22 @@ export function StorageSettingsModal(props: StorageSettingsModalProps) {
       </DialogShell>
 
       <Show when={isS3NoticeOpen()}>
-        <S3NoticeModal onClose={() => setIsS3NoticeOpen(false)} />
+        <S3NoticeModal
+          locale={locale()}
+          onClose={() => setIsS3NoticeOpen(false)}
+        />
       </Show>
 
       <Show when={isConfirmingDiscard()}>
         <ConfirmDialog
-          title="変更を破棄しますか？"
-          description="保存されていない設定の変更があります。このまま閉じると変更内容は失われます。"
+          title={getLocalizedText(locale(), {
+            en: 'Discard changes?',
+            ja: '変更を破棄しますか？',
+          })}
+          description={getLocalizedText(locale(), {
+            en: 'You have unsaved settings changes. Closing now will discard them.',
+            ja: '保存されていない設定の変更があります。このまま閉じると変更内容は失われます。',
+          })}
           confirmLabel="Discard and close"
           cancelLabel="Back to editing"
           onConfirm={() => {
@@ -329,12 +354,21 @@ export function StorageSettingsModal(props: StorageSettingsModalProps) {
             padding
           >
             <h3 class="text-sm font-bold text-th-text">
-              保存先を切り替える前にデータを退避できます
+              {getLocalizedText(locale(), {
+                en: 'Back up your data before switching storage',
+                ja: '保存先を切り替える前にデータを退避できます',
+              })}
             </h3>
             <p class="mt-2 text-xs leading-relaxed text-th-text-muted">
               {props.hasPendingChanges
-                ? '現在の保存先に未同期の変更が残っています。切り替える前にバックアップ ZIP をエクスポートして手元へ退避できます。'
-                : '別の保存先またはローカル保存へ切り替えます。必要に応じて現在のデータをバックアップ ZIP として退避してから切り替えてください。'}
+                ? getLocalizedText(locale(), {
+                    en: 'You have unsynced changes in the current storage. You can export a backup ZIP before switching.',
+                    ja: '現在の保存先に未同期の変更が残っています。切り替える前にバックアップ ZIP をエクスポートして手元へ退避できます。',
+                  })
+                : getLocalizedText(locale(), {
+                    en: 'You are about to switch to another remote storage or local storage. Export a backup ZIP first if needed.',
+                    ja: '別の保存先またはローカル保存へ切り替えます。必要に応じて現在のデータをバックアップ ZIP として退避してから切り替えてください。',
+                  })}
             </p>
 
             <Show when={backupExportDone()}>
@@ -385,21 +419,31 @@ export function StorageSettingsModal(props: StorageSettingsModalProps) {
   )
 }
 
-function StorageNoticeBox(props: { notices: readonly string[] }) {
+function StorageNoticeBox(props: {
+  locale: Locale
+  notices: readonly LocalizedText[]
+}) {
   return (
     <div class="rounded-xl border border-th-accent/35 bg-th-accent-soft p-3.5">
       <div class="mb-1.5 flex items-center gap-1.5 text-2xs font-semibold text-th-accent-text">
         <Info class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-        <span>保存に関するご注意</span>
+        <span>
+          {getLocalizedText(props.locale, {
+            en: 'Storage notices',
+            ja: '保存に関するご注意',
+          })}
+        </span>
       </div>
       <ul class="list-disc space-y-1.5 pl-4 text-2xs leading-relaxed text-th-text">
-        <For each={props.notices}>{(notice) => <li>{notice}</li>}</For>
+        <For each={props.notices}>
+          {(notice) => <li>{getLocalizedText(props.locale, notice)}</li>}
+        </For>
       </ul>
     </div>
   )
 }
 
-function S3NoticeModal(props: { onClose: () => void }) {
+function S3NoticeModal(props: { locale: Locale; onClose: () => void }) {
   useModalEscape({ onEscape: () => props.onClose() })
 
   return (
@@ -413,7 +457,10 @@ function S3NoticeModal(props: { onClose: () => void }) {
           <div class="flex items-center gap-2">
             <AlertTriangle class="h-4 w-4 text-th-warning" aria-hidden="true" />
             <h3 class="text-sm font-bold text-th-text">
-              CORS・権限設定の注意点
+              {getLocalizedText(props.locale, {
+                en: 'CORS and permission notes',
+                ja: 'CORS・権限設定の注意点',
+              })}
             </h3>
           </div>
           <IconButton
@@ -425,23 +472,51 @@ function S3NoticeModal(props: { onClose: () => void }) {
 
         <div class="overflow-y-auto p-5 text-xs">
           <div class="space-y-2.5 rounded-xl border border-th-warning-border bg-th-warning-soft p-3.5 text-2xs leading-relaxed text-th-warning-text">
-            <p>
-              ※ バケット側で CORS（<code>GET, PUT, DELETE, HEAD</code>、ヘッダ{' '}
-              <code>
-                Authorization, Content-Type, If-Match, If-None-Match, x-amz-*
-              </code>
-              、公開ヘッダ <code>ETag</code>）の設定が必要。
-            </p>
-            <p>
-              ※
-              キーはブラウザ内に保持されるため、対象バケット／プレフィックスのみに絞った最小権限ポリシーの発行を推奨する。
-            </p>
-            <p>
-              ※ 公開閲覧（Public
-              Read）を使う場合は専用バケット／プレフィックス限定とし、
-              <code>s3:ListBucket</code>{' '}
-              は許可しないこと（転送料課金にも留意）。
-            </p>
+            <Show
+              when={props.locale === 'ja'}
+              fallback={
+                <>
+                  <p>
+                    * Bucket CORS configuration is required (methods:{' '}
+                    <code>GET, PUT, DELETE, HEAD</code>; allowed headers:{' '}
+                    <code>
+                      Authorization, Content-Type, If-Match, If-None-Match,
+                      x-amz-*
+                    </code>
+                    ; exposed header: <code>ETag</code>).
+                  </p>
+                  <p>
+                    * Because credentials are kept in your browser, we
+                    recommend issuing a least-privilege policy restricted to
+                    the target bucket and prefix.
+                  </p>
+                  <p>
+                    * When using Public Read access, restrict it to a dedicated
+                    bucket/prefix and do not allow <code>s3:ListBucket</code>{' '}
+                    (also keep data transfer charges in mind).
+                  </p>
+                </>
+              }
+            >
+              <p>
+                ※ バケット側で CORS（<code>GET, PUT, DELETE, HEAD</code>
+                、ヘッダ{' '}
+                <code>
+                  Authorization, Content-Type, If-Match, If-None-Match, x-amz-*
+                </code>
+                、公開ヘッダ <code>ETag</code>）の設定が必要。
+              </p>
+              <p>
+                ※
+                キーはブラウザ内に保持されるため、対象バケット／プレフィックスのみに絞った最小権限ポリシーの発行を推奨する。
+              </p>
+              <p>
+                ※ 公開閲覧（Public
+                Read）を使う場合は専用バケット／プレフィックス限定とし、
+                <code>s3:ListBucket</code>{' '}
+                は許可しないこと（転送料課金にも留意）。
+              </p>
+            </Show>
           </div>
         </div>
       </DialogShell>
