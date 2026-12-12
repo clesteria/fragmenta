@@ -9,7 +9,7 @@ import { ModalHeader } from '../ui/ModalHeader'
 import { ModalOverlay } from '../ui/ModalOverlay'
 import { ConfirmDialog } from './ConfirmDialog'
 
-interface NoteSortOrderModalProps {
+interface CardSortOrderModalProps {
   title: string
   notes: Note[]
   onSave: (orderedIds: string[], isDirty: boolean) => Promise<void>
@@ -19,7 +19,7 @@ interface NoteSortOrderModalProps {
 /**
  * 対象グループ内の付箋を 1 列リストでドラッグ＆ドロップ／上下ボタンで並び替えるモーダル。
  */
-export function NoteSortOrderModal(props: NoteSortOrderModalProps) {
+export function CardSortOrderModal(props: CardSortOrderModalProps) {
   const [orderedNotes, setOrderedNotes] = createSignal<Note[]>(
     untrack(() => [...props.notes]),
   )

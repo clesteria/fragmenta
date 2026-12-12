@@ -3,7 +3,7 @@ import { Ban, Filter, Image as ImageIcon, ImageOff } from 'lucide-solid'
 import type { MediaFilter } from '../../domain'
 import { useContextMenu } from '../../hooks'
 import type { NoteColor } from '../../types'
-import { NOTE_COLORS } from '../noteColors'
+import { CARD_COLORS } from '../cardColors'
 import { ContextMenu, MenuItem } from '../ui/ContextMenu'
 
 type QuickFilterMenuTarget =
@@ -69,7 +69,7 @@ export function SidebarQuickFilters(props: SidebarQuickFiltersProps) {
           aria-label="カラーで絞り込み・除外"
           class="flex items-center justify-between px-2 py-0.5"
         >
-          <For each={NOTE_COLORS}>
+          <For each={CARD_COLORS}>
             {(c) => {
               const isActive = () =>
                 selectedColorSet().has(c.id) || excludedColorSet().has(c.id)

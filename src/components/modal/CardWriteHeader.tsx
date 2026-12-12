@@ -3,7 +3,7 @@ import { Check, RefreshCw, Trash2 } from 'lucide-solid'
 import { IconButton } from '../ui/IconButton'
 import { ModalHeader } from '../ui/ModalHeader'
 
-interface NoteWriteHeaderProps {
+interface CardWriteHeaderProps {
   isCreateMode: boolean
   isSaving: boolean
   canSubmit: boolean
@@ -15,7 +15,7 @@ interface NoteWriteHeaderProps {
 /**
  * 付箋作成・編集モーダルの上部ヘッダー（機能名・削除・保存・閉じる操作）。
  */
-export function NoteWriteHeader(props: NoteWriteHeaderProps) {
+export function CardWriteHeader(props: CardWriteHeaderProps) {
   return (
     <ModalHeader
       title={props.isCreateMode ? '付箋新規作成' : '付箋編集'}

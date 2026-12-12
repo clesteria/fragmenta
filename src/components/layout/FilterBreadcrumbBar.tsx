@@ -10,7 +10,7 @@ import {
   X,
 } from 'lucide-solid'
 import type { NoteColor } from '../../types'
-import { NOTE_COLORS } from '../noteColors'
+import { CARD_COLORS } from '../cardColors'
 import { TagIcon } from '../ui/TagIcon'
 import type { FilterConditionsInput } from './filterBreadcrumbUtils'
 
@@ -334,7 +334,7 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
               <For each={props.selectedColors}>
                 {(colorId) => {
                   const colorOption = () =>
-                    NOTE_COLORS.find((c) => c.id === colorId) ?? NOTE_COLORS[0]
+                    CARD_COLORS.find((c) => c.id === colorId) ?? CARD_COLORS[0]
                   return (
                     <button
                       type="button"
@@ -355,7 +355,7 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
               <For each={props.excludedColors}>
                 {(colorId) => {
                   const colorOption = () =>
-                    NOTE_COLORS.find((c) => c.id === colorId) ?? NOTE_COLORS[0]
+                    CARD_COLORS.find((c) => c.id === colorId) ?? CARD_COLORS[0]
                   return (
                     <button
                       type="button"
@@ -535,7 +535,7 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
               <For each={props.selectedColors}>
                 {(colorId) => {
                   const colorOption = () =>
-                    NOTE_COLORS.find((c) => c.id === colorId) ?? NOTE_COLORS[0]
+                    CARD_COLORS.find((c) => c.id === colorId) ?? CARD_COLORS[0]
                   return (
                     <button
                       ref={(el) => registerChipEl(`color-${colorId}`, el)}
@@ -558,7 +558,7 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
               <For each={props.excludedColors}>
                 {(colorId) => {
                   const colorOption = () =>
-                    NOTE_COLORS.find((c) => c.id === colorId) ?? NOTE_COLORS[0]
+                    CARD_COLORS.find((c) => c.id === colorId) ?? CARD_COLORS[0]
                   return (
                     <button
                       ref={(el) => registerChipEl(`ex-color-${colorId}`, el)}

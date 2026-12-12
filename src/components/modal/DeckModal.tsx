@@ -31,7 +31,7 @@ import { ModalHeader } from '../ui/ModalHeader'
 import { ModalOverlay } from '../ui/ModalOverlay'
 import { StatusBanner } from '../ui/StatusBanner'
 import { TriStateChip, type TriStateChipMode } from '../ui/TriStateChip'
-import { NOTE_COLORS } from '../noteColors'
+import { CARD_COLORS } from '../cardColors'
 import { ConfirmDialog } from './ConfirmDialog'
 
 function resolveTriStateMode(
@@ -612,7 +612,7 @@ export function DeckModal(props: DeckModalProps) {
                   カラー
                 </span>
                 <div class="flex flex-wrap gap-1.5">
-                  <For each={NOTE_COLORS}>
+                  <For each={CARD_COLORS}>
                     {(colorOption) => {
                       const isInc = () =>
                         (conditions().selectedColors ?? []).includes(

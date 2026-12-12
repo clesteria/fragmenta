@@ -3,7 +3,7 @@ import { AlertTriangle, X } from 'lucide-solid'
 import { MAX_NOTE_CONTENT_LENGTH } from '../../types'
 import { StatusBanner } from '../ui/StatusBanner'
 
-interface NoteBodyEditorProps {
+interface CardBodyEditorProps {
   content: string
   charCount: number
   isOverLimit: boolean
@@ -17,7 +17,7 @@ interface NoteBodyEditorProps {
 /**
  * 付箋詳細モーダルの本文エディタ（文字数カウント・ペースト切り捨て通知付き）。
  */
-export function NoteBodyEditor(props: NoteBodyEditorProps) {
+export function CardBodyEditor(props: CardBodyEditorProps) {
   let textareaEl: HTMLTextAreaElement | undefined
 
   createEffect(

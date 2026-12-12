@@ -2,9 +2,9 @@ import { For, Show } from 'solid-js'
 import { ArrowLeft, ArrowRight, Plus, Search, X } from 'lucide-solid'
 import { getNoteSummary } from '../../domain'
 import type { Note } from '../../types'
-import { getNoteColorClass } from '../noteColors'
+import { getCardColorClass } from '../cardColors'
 
-interface NoteLinksSectionProps {
+interface CardLinksSectionProps {
   prevNotes: Note[]
   nextNotes: Note[]
   nextCandidates: Note[]
@@ -18,7 +18,7 @@ interface NoteLinksSectionProps {
 /**
  * 付箋作成・編集モーダル枠内の「つながる付箋」操作・一覧エリア。
  */
-export function NoteLinksSection(props: NoteLinksSectionProps) {
+export function CardLinksSection(props: CardLinksSectionProps) {
   return (
     <div class="space-y-2.5">
       <div class="flex items-center gap-2.5">
@@ -94,7 +94,7 @@ export function NoteLinksSection(props: NoteLinksSectionProps) {
                 type="button"
                 title="前の付箋へ移動"
                 onClick={() => props.onSelectNote(prev)}
-                class={`flex items-start gap-2 rounded-sm border p-2.5 text-left text-xs shadow-xs transition-all hover:-translate-y-0.5 hover:shadow-sm ${getNoteColorClass(
+                class={`flex items-start gap-2 rounded-sm border p-2.5 text-left text-xs shadow-xs transition-all hover:-translate-y-0.5 hover:shadow-sm ${getCardColorClass(
                   prev.color,
                 )}`}
               >
@@ -111,7 +111,7 @@ export function NoteLinksSection(props: NoteLinksSectionProps) {
           <For each={props.nextNotes}>
             {(next) => (
               <div
-                class={`flex items-start gap-2 rounded-sm border p-2.5 text-xs shadow-xs ${getNoteColorClass(
+                class={`flex items-start gap-2 rounded-sm border p-2.5 text-xs shadow-xs ${getCardColorClass(
                   next.color,
                 )}`}
               >

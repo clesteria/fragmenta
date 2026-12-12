@@ -32,14 +32,14 @@ import {
 } from '../../hooks'
 import { defaultModalStack } from '../../hooks/modalStack'
 import type { Note } from '../../types'
-import { NoteCard } from '../masonry/NoteCard'
-import { getNoteColorClass } from '../noteColors'
+import { CardItem } from '../masonry/CardItem'
+import { getCardColorClass } from '../cardColors'
 import { FloatingPresence } from '../ui/FloatingPresence'
 import { IconButton } from '../ui/IconButton'
 import { KeyHintBadge } from '../ui/KeyHintBadge'
 import { ModalOverlay } from '../ui/ModalOverlay'
-import { SUB_FAB_CLASS, SingleNoteActionFabs } from '../ui/SingleNoteActionFabs'
-import { NoteRelatedSection } from './NoteRelatedSection'
+import { SUB_FAB_CLASS, SingleCardActionFabs } from '../ui/SingleCardActionFabs'
+import { CardRelatedSection } from './CardRelatedSection'
 import {
   buildFocusCursorEntries,
   dispatchFocusModalKey,
@@ -58,7 +58,7 @@ const NOTE_DATE_FORMAT = resolveNoteDateFormat(
   import.meta.env.VITE_NOTE_DATE_FORMAT,
 )
 
-interface NoteChainFocusModalProps {
+interface CardChainFocusModalProps {
   note: Note
   allNotes: Note[]
   loadImageBlob?: (imageId: string) => Promise<Blob | null>
@@ -80,7 +80,7 @@ interface NoteChainFocusModalProps {
  * 付箋クリック時に中央へアクティブ付箋（シングルカラム幅）、
  * 上下に前後の連結付箋を垂直バス配線＋縦リストで表示するフォーカスビュー。
  */
-export function NoteChainFocusModal(rawProps: NoteChainFocusModalProps) {
+export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
   const props = mergeProps(
     {
       isReadOnly: false,
@@ -513,7 +513,7 @@ export function NoteChainFocusModal(rawProps: NoteChainFocusModalProps) {
                 ? 'この付箋へフォーカスを移動（上流）'
                 : 'この付箋へフォーカスを移動（下流）'
             }
-            class={`relative z-10 flex min-w-0 flex-1 items-center justify-between gap-2 rounded-sm border px-3 py-2 text-left shadow-sm transition-all hover:shadow-md hover:ring-1 hover:ring-th-accent/70 hover:brightness-[0.98] dark:hover:brightness-110 ${getNoteColorClass(
+            class={`relative z-10 flex min-w-0 flex-1 items-center justify-between gap-2 rounded-sm border px-3 py-2 text-left shadow-sm transition-all hover:shadow-md hover:ring-1 hover:ring-th-accent/70 hover:brightness-[0.98] dark:hover:brightness-110 ${getCardColorClass(
               rowProps.target.color,
             )}`}
           >
@@ -650,7 +650,7 @@ export function NoteChainFocusModal(rawProps: NoteChainFocusModalProps) {
                   onClick={(e) => e.stopPropagation()}
                   class="relative z-20 w-full max-w-3xl"
                 >
-                  <NoteCard
+                  <CardItem
                     note={props.note}
                     onClick={() => {}}
                     onTagClick={(tagId) => {
@@ -715,7 +715,7 @@ export function NoteChainFocusModal(rawProps: NoteChainFocusModalProps) {
               when={!props.isReadOnly}
               fallback={
                 <Show when={props.onShareNote} fallback={relatedFabEl()}>
-                  <SingleNoteActionFabs
+                  <SingleCardActionFabs
                     note={props.note}
                     isShareDisabled={props.isShareDisabled}
                     topSlot={relatedFabEl()}
@@ -725,7 +725,7 @@ export function NoteChainFocusModal(rawProps: NoteChainFocusModalProps) {
                 </Show>
               }
             >
-              <SingleNoteActionFabs
+              <SingleCardActionFabs
                 note={props.note}
                 isShareDisabled={props.isShareDisabled}
                 topSlot={relatedFabEl()}
@@ -881,7 +881,7 @@ export function NoteChainFocusModal(rawProps: NoteChainFocusModalProps) {
                   </span>
                 </div>
 
-                <NoteRelatedSection
+                <CardRelatedSection
                   relatedNotes={relatedNotes()}
                   onSelectNote={(target) => {
                     handleCloseRelated()

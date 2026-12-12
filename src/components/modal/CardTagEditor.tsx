@@ -3,7 +3,7 @@ import { X } from 'lucide-solid'
 import type { Tag } from '../../types'
 import { TagIcon } from '../ui/TagIcon'
 
-interface NoteTagEditorProps {
+interface CardTagEditorProps {
   tagInput: string
   tagSuggestions: Tag[]
   tagNames: string[]
@@ -15,7 +15,7 @@ interface NoteTagEditorProps {
 /**
  * 付箋詳細モーダルのタグ編集セクション（入力補完・確定済みタグ一覧）。
  */
-export function NoteTagEditor(props: NoteTagEditorProps) {
+export function CardTagEditor(props: CardTagEditorProps) {
   return (
     <div class="space-y-2">
       <div class="flex items-center gap-2.5">

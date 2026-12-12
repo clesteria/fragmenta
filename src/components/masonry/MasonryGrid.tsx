@@ -29,7 +29,7 @@ import {
   getNextVisibleCount,
   shouldPrefetchNextBatch,
 } from './masonryLayout'
-import { NoteChainUnit } from './NoteChainUnit'
+import { CardChainUnit } from './CardChainUnit'
 
 export interface MasonryGridHandle {
   getSpatialItems: () => SpatialItem[]
@@ -650,7 +650,7 @@ export function MasonryGrid(props: MasonryGridProps) {
                       <Show when={chain()}>
                         {(resolvedChain) => (
                           <div ref={(el) => registerItemEl(id, el)}>
-                            <NoteChainUnit
+                            <CardChainUnit
                               chain={resolvedChain()}
                               onNoteClick={props.onNoteClick}
                               onTagClick={props.onTagClick}

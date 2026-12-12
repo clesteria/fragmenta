@@ -37,9 +37,9 @@ import { StartupTimeoutModal } from './components/modal/StartupTimeoutModal'
 import { FloatingPresence } from './components/ui/FloatingPresence'
 import { KeyHintBadge } from './components/ui/KeyHintBadge'
 import {
-  SingleNoteActionFabs,
+  SingleCardActionFabs,
   SUB_FAB_CLASS,
-} from './components/ui/SingleNoteActionFabs'
+} from './components/ui/SingleCardActionFabs'
 import {
   buildNotePermalinkUrl,
   collectLinkedNoteIds,
@@ -1400,7 +1400,7 @@ export function App() {
                       : 'animate-floating-enter'
                   }`}
                 >
-                  <SingleNoteActionFabs
+                  <SingleCardActionFabs
                     note={fabNote()}
                     isShareDisabled={hasPendingChanges()}
                     topSlot={

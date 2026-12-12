@@ -1,6 +1,6 @@
 import type { NoteColor } from '../types'
 
-export interface NoteColorOption {
+export interface CardColorOption {
   id: NoteColor
   label: string
   /** テーマ標準背景 + 左端アクセントボーダーによる付箋カード配色 */
@@ -11,7 +11,7 @@ export interface NoteColorOption {
 
 const BASE_CARD_CLASS = 'bg-th-surface border-th-border-strong border-l-[6px]'
 
-export const NOTE_COLORS: NoteColorOption[] = [
+export const CARD_COLORS: CardColorOption[] = [
   {
     id: 'default',
     label: 'デフォルト',
@@ -57,7 +57,7 @@ export const NOTE_COLORS: NoteColorOption[] = [
   },
 ]
 
-export function getNoteColorClass(color: NoteColor | null): string {
-  const found = NOTE_COLORS.find((c) => c.id === color)
-  return found ? found.cardClass : NOTE_COLORS[0].cardClass
+export function getCardColorClass(color: NoteColor | null): string {
+  const found = CARD_COLORS.find((c) => c.id === color)
+  return found ? found.cardClass : CARD_COLORS[0].cardClass
 }

@@ -1,7 +1,7 @@
 import { createSignal, Show } from 'solid-js'
 import { ImageOff, ImagePlus, RotateCcw, Trash2 } from 'lucide-solid'
 
-interface NoteImageSectionProps {
+interface CardImageSectionProps {
   imageId: string | null
   previewUrl: string | null
   previewError?: boolean
@@ -17,7 +17,7 @@ interface NoteImageSectionProps {
 /**
  * 付箋詳細・作成モーダル内の画像添付・プレビュー・差し替え・削除エリア。
  */
-export function NoteImageSection(props: NoteImageSectionProps) {
+export function CardImageSection(props: CardImageSectionProps) {
   const [isDraggingImage, setIsDraggingImage] = createSignal(false)
   let fileInputEl: HTMLInputElement | undefined
 

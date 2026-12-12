@@ -30,16 +30,16 @@ import {
   type Tag,
   type UpdateNoteInput,
 } from '../../types'
-import { NOTE_COLORS } from '../noteColors'
+import { CARD_COLORS } from '../cardColors'
 import { DialogShell } from '../ui/DialogShell'
 import { ModalOverlay } from '../ui/ModalOverlay'
 import { ConfirmDialog } from './ConfirmDialog'
-import { NoteBodyEditor } from './NoteBodyEditor'
-import { NoteWriteBanners } from './NoteWriteBanners'
-import { NoteWriteHeader } from './NoteWriteHeader'
-import { NoteImageSection } from './NoteImageSection'
-import { NoteLinksSection } from './NoteLinksSection'
-import { NoteTagEditor } from './NoteTagEditor'
+import { CardBodyEditor } from './CardBodyEditor'
+import { CardWriteBanners } from './CardWriteBanners'
+import { CardWriteHeader } from './CardWriteHeader'
+import { CardImageSection } from './CardImageSection'
+import { CardLinksSection } from './CardLinksSection'
+import { CardTagEditor } from './CardTagEditor'
 
 const NOTE_DETAIL_TIMESTAMP_FORMAT = '%Y/%m/%d(%a) %H:%M'
 
@@ -54,7 +54,7 @@ interface ConflictState {
   pendingAction: PendingAction
 }
 
-interface NoteWriteModalProps {
+interface CardWriteModalProps {
   /** null の場合は新規作成モード、Note が渡された場合は編集モード */
   note: Note | null
   /** 「次のノートを作成する」から遷移した場合の親ノート */
@@ -96,7 +96,7 @@ interface NoteWriteModalProps {
   ) => Promise<void>
 }
 
-export function NoteWriteModal(rawProps: NoteWriteModalProps) {
+export function CardWriteModal(rawProps: CardWriteModalProps) {
   const props = mergeProps(
     {
       parentNote: null as Note | null,
@@ -491,8 +491,8 @@ export function NoteWriteModal(rawProps: NoteWriteModalProps) {
     e.preventDefault()
     const delta = e.key === 'ArrowRight' ? 1 : -1
     const nextIndex =
-      (currentIndex + delta + NOTE_COLORS.length) % NOTE_COLORS.length
-    const nextColor = NOTE_COLORS[nextIndex]
+      (currentIndex + delta + CARD_COLORS.length) % CARD_COLORS.length
+    const nextColor = CARD_COLORS[nextIndex]
     if (!nextColor) return
     handleColorChange(nextColor.id)
     colorButtonRefs[nextIndex]?.focus()
@@ -636,7 +636,7 @@ export function NoteWriteModal(rawProps: NoteWriteModalProps) {
           size="2xl"
         >
           <div onPaste={handlePasteInModal}>
-            <NoteWriteHeader
+            <CardWriteHeader
               isCreateMode={isCreateMode()}
               isSaving={isSaving()}
               canSubmit={canSubmit()}
@@ -647,7 +647,7 @@ export function NoteWriteModal(rawProps: NoteWriteModalProps) {
               onClose={attemptClose}
             />
 
-            <NoteWriteBanners
+            <CardWriteBanners
               isCreateMode={isCreateMode()}
               parentNote={props.parentNote}
               hasConflict={Boolean(conflictState())}
@@ -660,7 +660,7 @@ export function NoteWriteModal(rawProps: NoteWriteModalProps) {
 
             {/* ボディ＋メタデータ */}
             <div class="px-5 py-4 sm:py-5">
-              <NoteBodyEditor
+              <CardBodyEditor
                 content={content()}
                 charCount={charCount()}
                 isOverLimit={isOverLimit()}
@@ -687,7 +687,7 @@ export function NoteWriteModal(rawProps: NoteWriteModalProps) {
                     aria-label="付箋の色"
                     class="flex items-center gap-2"
                   >
-                    <For each={NOTE_COLORS}>
+                    <For each={CARD_COLORS}>
                       {(c, index) => {
                         const isSelected = () => color() === c.id
                         return (
@@ -715,7 +715,7 @@ export function NoteWriteModal(rawProps: NoteWriteModalProps) {
                   </div>
                 </div>
 
-                <NoteTagEditor
+                <CardTagEditor
                   tagInput={tagInput()}
                   tagSuggestions={tagSuggestions()}
                   tagNames={tagNames()}
@@ -725,7 +725,7 @@ export function NoteWriteModal(rawProps: NoteWriteModalProps) {
                 />
 
                 {/* 画像添付（最大1枚） */}
-                <NoteImageSection
+                <CardImageSection
                   imageId={imageId()}
                   previewUrl={previewUrl()}
                   previewError={previewError()}
@@ -741,7 +741,7 @@ export function NoteWriteModal(rawProps: NoteWriteModalProps) {
                 {/* モーダル枠内: つながる付箋セクション（編集時のみ） */}
                 <Show when={!isCreateMode()}>
                   <div class="border-t border-th-border pt-4">
-                    <NoteLinksSection
+                    <CardLinksSection
                       prevNotes={prevNotes()}
                       nextNotes={nextNotes()}
                       nextCandidates={nextCandidates()}

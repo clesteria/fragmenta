@@ -6,7 +6,7 @@ import type { ImageStore } from '../../storage/imageStore'
 import type { Deck, Note, Tag, WorkspaceMeta } from '../../types'
 import { ModalLoadingFallback } from '../layout/LoadingStates'
 import type { DeckModal as DeckModalType } from './DeckModal'
-import type { NoteWriteModal as NoteWriteModalType } from './NoteWriteModal'
+import type { CardWriteModal as CardWriteModalType } from './CardWriteModal'
 import type { WorkspaceModal as WorkspaceModalType } from './WorkspaceModal'
 
 const ImageLightboxModal = lazy(() =>
@@ -14,19 +14,19 @@ const ImageLightboxModal = lazy(() =>
     default: m.ImageLightboxModal,
   })),
 )
-const NoteWriteModal = lazy(() =>
-  import('./NoteWriteModal').then((m) => ({
-    default: m.NoteWriteModal,
+const CardWriteModal = lazy(() =>
+  import('./CardWriteModal').then((m) => ({
+    default: m.CardWriteModal,
   })),
 )
-const NoteChainFocusModal = lazy(() =>
-  import('./NoteChainFocusModal').then((m) => ({
-    default: m.NoteChainFocusModal,
+const CardChainFocusModal = lazy(() =>
+  import('./CardChainFocusModal').then((m) => ({
+    default: m.CardChainFocusModal,
   })),
 )
-const NoteSortOrderModal = lazy(() =>
-  import('./NoteSortOrderModal').then((m) => ({
-    default: m.NoteSortOrderModal,
+const CardSortOrderModal = lazy(() =>
+  import('./CardSortOrderModal').then((m) => ({
+    default: m.CardSortOrderModal,
   })),
 )
 const StorageSettingsModal = lazy(() =>
@@ -99,16 +99,16 @@ export interface AppModalsProps {
   showNoteDate?: boolean
   noteDateFormat?: string
   onCommitCreateNote: ComponentProps<
-    typeof NoteWriteModalType
+    typeof CardWriteModalType
   >['onCommitCreate']
   onCommitCreateLinkedNote: ComponentProps<
-    typeof NoteWriteModalType
+    typeof CardWriteModalType
   >['onCommitCreateLinked']
   onCommitUpdateNote: ComponentProps<
-    typeof NoteWriteModalType
+    typeof CardWriteModalType
   >['onCommitUpdate']
   onCommitDeleteNote: ComponentProps<
-    typeof NoteWriteModalType
+    typeof CardWriteModalType
   >['onCommitDelete']
   onAcceptRemoteConflict: (
     remoteNotes: Note[],
@@ -188,7 +188,7 @@ export function AppModals(props: AppModalsProps) {
     <Suspense fallback={<ModalLoadingFallback />}>
       <Show when={props.isFocusModalOpen && props.activeFocusNote}>
         {(focusNote) => (
-          <NoteChainFocusModal
+          <CardChainFocusModal
             note={focusNote()}
             allNotes={props.modalAllNotes}
             loadImageBlob={props.getImageBlob}
@@ -209,7 +209,7 @@ export function AppModals(props: AppModalsProps) {
       </Show>
 
       <Show when={props.isModalOpen}>
-        <NoteWriteModal
+        <CardWriteModal
           note={props.modalState?.mode === 'edit' ? props.activeNote : null}
           parentNote={
             props.modalState?.mode === 'create'
@@ -286,7 +286,7 @@ export function AppModals(props: AppModalsProps) {
 
       <Show when={!props.isReadOnly && props.sortModalGroup}>
         {(group) => (
-          <NoteSortOrderModal
+          <CardSortOrderModal
             title={
               group() === 'pinned'
                 ? 'ピン留め付箋の並び順を編集'

@@ -9,14 +9,14 @@ import { useNoteImage } from '../../hooks'
 import { hasTextSelectionWithin } from '../../hooks/menuUtils'
 import type { Note } from '../../types'
 import { MarkdownRenderer } from '../MarkdownRenderer'
-import { getNoteColorClass } from '../noteColors'
+import { getCardColorClass } from '../cardColors'
 
 const SHOW_NOTE_DATE = resolveShowNoteDate(import.meta.env.VITE_SHOW_NOTE_DATE)
 const NOTE_DATE_FORMAT = resolveNoteDateFormat(
   import.meta.env.VITE_NOTE_DATE_FORMAT,
 )
 
-interface NoteCardProps {
+interface CardItemProps {
   note: Note
   onClick: (note: Note) => void
   onTagClick?: (tagId: string) => void
@@ -34,7 +34,7 @@ interface NoteCardProps {
 
 const EMPTY_IMAGE_LOADER = async () => null
 
-export function NoteCard(props: NoteCardProps) {
+export function CardItem(props: CardItemProps) {
   const {
     imageUrl,
     hasError: hasImageError,
@@ -88,7 +88,7 @@ export function NoteCard(props: NoteCardProps) {
             disableHoverLift()
               ? ''
               : 'group-hover:shadow-[0_10px_18px_-8px_rgba(0,0,0,0.22)] dark:group-hover:shadow-[0_10px_18px_-8px_rgba(0,0,0,0.55)]'
-          } ${getNoteColorClass(props.note.color)} ${
+          } ${getCardColorClass(props.note.color)} ${
             !isReadOnly() && isSelected()
               ? 'bg-th-selected-bg! shadow-md ring-2 ring-th-accent'
               : ''

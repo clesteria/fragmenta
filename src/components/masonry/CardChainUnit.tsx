@@ -1,7 +1,7 @@
 import type { Note, NoteChain } from '../../types'
-import { NoteCard } from './NoteCard'
+import { CardItem } from './CardItem'
 
-interface NoteChainUnitProps {
+interface CardChainUnitProps {
   chain: NoteChain
   onNoteClick: (note: Note) => void
   onTagClick?: (tagId: string) => void
@@ -15,14 +15,14 @@ interface NoteChainUnitProps {
   noteDateFormat?: string
 }
 
-export function NoteChainUnit(props: NoteChainUnitProps) {
+export function CardChainUnit(props: CardChainUnitProps) {
   const head = () => props.chain[0]
   const linkedCount = () => Math.max(0, props.chain.length - 1)
   const isLinked = () =>
     linkedCount() === 0 && (props.linkedNoteIds?.has(head().id) ?? false)
 
   return (
-    <NoteCard
+    <CardItem
       note={head()}
       onClick={props.onNoteClick}
       onTagClick={props.onTagClick}

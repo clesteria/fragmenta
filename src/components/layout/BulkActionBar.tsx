@@ -14,9 +14,9 @@ import {
 import { useDismissableLayer } from '../../hooks'
 import type { Note, NoteColor, Tag } from '../../types'
 import { ConfirmDialog } from '../modal/ConfirmDialog'
-import { NOTE_COLORS } from '../noteColors'
+import { CARD_COLORS } from '../cardColors'
 import { KeyHintBadge } from '../ui/KeyHintBadge'
-import { SUB_FAB_CLASS, SingleNoteActionFabs } from '../ui/SingleNoteActionFabs'
+import { SUB_FAB_CLASS, SingleCardActionFabs } from '../ui/SingleCardActionFabs'
 import { TagIcon } from '../ui/TagIcon'
 
 type ActivePopover = 'addTag' | 'removeTag' | 'color' | null
@@ -295,7 +295,7 @@ export function BulkActionBar(props: BulkActionBarProps) {
         {/* 単体選択時 */}
         <Show when={isSingleSelection() && props.singleSelectedNote}>
           {(single) => (
-            <SingleNoteActionFabs
+            <SingleCardActionFabs
               note={single()}
               isSubmitting={isSubmitting()}
               topSlot={
@@ -545,7 +545,7 @@ export function BulkActionBar(props: BulkActionBarProps) {
                   </button>
                 </div>
                 <div class="flex items-center gap-2">
-                  <For each={NOTE_COLORS}>
+                  <For each={CARD_COLORS}>
                     {(c) => (
                       <button
                         type="button"

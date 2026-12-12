@@ -45,7 +45,7 @@ export interface SingleNoteActionHints {
   edit?: string
 }
 
-interface SingleNoteActionFabsProps {
+interface SingleCardActionFabsProps {
   note: Note
   isSubmitting?: boolean
   isShareDisabled?: boolean
@@ -64,7 +64,7 @@ interface SingleNoteActionFabsProps {
 /**
  * 単体付箋向けの右下 FAB 群（先頭スロット＋連結先作成・本文コピー・ピン留め／解除・削除・編集）を描画する。
  */
-export function SingleNoteActionFabs(props: SingleNoteActionFabsProps) {
+export function SingleCardActionFabs(props: SingleCardActionFabsProps) {
   const isSubmitting = () => props.isSubmitting ?? false
   const isShareDisabled = () => props.isShareDisabled ?? false
   const shareDisabledReason = () =>
