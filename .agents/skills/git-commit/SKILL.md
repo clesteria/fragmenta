@@ -1,8 +1,8 @@
 ---
 name: git-commit
 description: >-
-  Use this skill when the user asks to stage changes and create a git commit
-  in this repository.
+  Use this skill when the user asks to stage changes, create a git commit,
+  or merge a branch in this repository.
 ---
 
 # Git コミット規約
