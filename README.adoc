@@ -1,96 +1,105 @@
 = fragmenta
 :toc: macro
-:toc-title: 目次
+:toc-title: Contents
 
-フォルダなどの単一階層に縛られず、アイデアや設定の断片を蓄積・連結・探索できるパーソナルナレッジベース。
+English | link:README_ja.adoc[日本語]
+
+A personal knowledge base for accumulating, chaining, and exploring fragments of ideas and configurations without being bound to a single hierarchy such as folders.
 
 toc::[]
 
-== 主な機能
+== Features
 
-* **マルチワークスペース管理**: 用途別にワークスペースを分離して管理できる（ローカル保存モードでは操作マニュアル兼用の初期サンプルを同梱）。
-* **フォルダレス＆動的ファセット検索**: タグ・画像有無・カラー・「未分類」・キーワードで絞り込み・除外を行え、現在の条件に共起するタグだけが動的に集計・表示される。
-* **デッキ**: 検索条件とファセット条件を名前付きで保存・合成でき、循環参照は自動で防止される。
-* **短文付箋（200文字制限）と画像添付**: タイトルなしの短文付箋（太字・斜体・打ち消し・コード・引用・1 段リスト・リンクに対応した Markdown ライト描画）と、最大 1 枚の添付画像（JPEG / PNG / WebP / GIF、自動リサイズ・WebP 変換・Exif 除去）を扱える。
-* **分岐連結（DAG）と関連付箋**: `next_note_ids` による分岐連結と連結フォーカスビュー表示（および一覧での束ね／個別表示切替）に対応し、共通タグを持つ関連付箋を最大 10 件まで自動提示する。
-* **グループ分割・並び替え・選択操作**: ピン留め／通常の独立ソート・カスタム並び替え、シングルクリック選択（右下 FAB 群による単体操作・複数選択時の一括編集）、削除・絞り込み全解除直後の Undo トーストに対応する。
-* **テーマ・アクセントカラーと表示切替**: `システム / ライト / ダーク` のカラーテーマ、6 色のアクセントカラー（既定: レッド）、およびタイル／リスト表示を切り替えられる。
-* **データ可搬性（JSON / ZIP）**: ワークスペース単位の JSON および全ワークスペース・画像を含む完全バックアップ ZIP のエクスポート／インポートに対応する。
-* **外部ストレージ連携（BYOS）**: GitLab（OAuth 2.0 PKCE + Commits API）および S3 互換（SigV4）に対応し、IndexedDB キャッシュへのローカル蓄積・手動同期・コンフリクト解決・軽量ポーリング（変更待ち中の読み取り専用更新検知を含む）を備える。
+* **Multi-Workspace Management**: Separate and manage Workspaces by purpose (includes initial sample data serving as a built-in user manual in local storage mode).
+* **Folderless & Dynamic Facet Search**: Filter and exclude by Tag, image presence, color, `Untagged`, and keywords; only Tags co-occurring under the current filter conditions are dynamically aggregated and displayed.
+* **Decks**: Save and compose search and facet conditions as named Decks, with automatic circular reference prevention.
+* **Short-form Cards (200-character limit) & Image Attachments**: Titleless short-form Cards (lightweight Markdown rendering supporting bold, italic, strikethrough, code, blockquotes, 1-level lists, and links) and up to 1 attached image (JPEG / PNG / WebP / GIF, automatically resized, converted to WebP, and stripped of Exif metadata).
+* **Branching Chains (DAG) & Related Cards**: Branching Chains via `next_note_ids`, Focus view display (with toggleable grouped/individual display in the grid), and automatic suggestions of up to 10 related Cards sharing common Tags.
+* **Group Splitting, Sorting & Selection Actions**: Independent sorting and custom ordering for Pinned/Normal groups, single-click selection (single-item actions and bulk editing via bottom-right FABs), and Undo toast immediately after deletion or clearing all filters.
+* **Hybrid Localization, Themes & View Modes**: Unified English UI (Sentence case) with English/Japanese switching (`Language` menu) for disclaimers, confirmation dialogs, notices, and initial sample manuals. Supports `System / Light / Dark` color themes, 6 accent colors (default: red), and grid/list views.
+* **Data Portability (JSON / ZIP)**: Export and import single-Workspace JSON files or full-backup ZIP archives containing all Workspaces and images.
+* **External Storage Sync (BYOS)**: Supports GitLab (OAuth 2.0 PKCE + Commits API) and S3-compatible storage (SigV4), featuring local IndexedDB caching, manual sync, conflict resolution, and lightweight polling (including read-only remote update detection while pending local changes exist).
 
-== セットアップ
+[NOTE]
+====
+User manuals and external storage setup instructions are included inside the initial sample data seeded automatically after deployment (Workspaces: `Usage & Basics` and `Settings & Sync Guide`, or `使い方・基本操作` and `設定詳細・連携` in Japanese).
+If you want to revisit the manuals after you have started using the app (e.g., after deleting or modifying the initial Workspaces), open the same URL in a browser private/incognito window to view the initial seeded samples.
+====
 
-=== 依存関係のインストール
+== Setup
+
+=== Install Dependencies
 
 [source,sh]
 ----
 npm install
 ----
 
-=== 環境変数
+=== Environment Variables
 
-必要に応じて `.env.example` を `.env` にコピーし、アプリタイトルや外部ストレージの初期設定値を調整する（全環境変数の一覧と既定値は link:.env.example[.env.example] を参照）。
+Copy `.env.example` to `.env` if needed to customize the app title or default external storage settings (see link:.env.example[.env.example] for all available variables and defaults).
 
 [source,sh]
 ----
 cp .env.example .env
 ----
 
-代表的な設定項目:
+Key variables:
 
-* `VITE_APP_TITLE` / `VITE_FAVICON_URL`: アプリ表示名と favicon URL
-* `VITE_STORAGE_MODE` / `VITE_STORAGE_PROVIDER`: 既定の保存先モード（`local` / `remote`）とプロバイダ（`gitlab` / `s3`）
-* `VITE_GITLAB_*` / `VITE_S3_*`: 各プロバイダ接続先の初期値（UI の設定画面からも変更可能）
-* `VITE_SHOW_NOTE_DATE` / `VITE_NOTE_DATE_FORMAT`: 付箋カード・フォーカスビューの作成日時（`created_at`）表示フラグ（`'true'` で有効）と `date` コマンド形式の日付フォーマット（未指定時 `%Y/%m/%d(%a)`、`ja-JP` 曜日）。ワークスペース設定側で未指定の場合の既定値として参照される
-* `VITE_READONLY_SORT_BY`: 閲覧専用時の標準ソート順（`created_at_desc` 等 `NoteSortBy` 値、未指定時 `custom`）。ワークスペース設定側で未指定の場合の既定値として参照される
+* `VITE_APP_TITLE` / `VITE_FAVICON_URL`: Application title and favicon URL
+* `VITE_DEFAULT_LOCALE`: Default locale (`'en'` / `'ja'`). When unset, resolved in the order `localStorage` -> `VITE_DEFAULT_LOCALE` -> browser language (`navigator.language`) -> `'en'`, also determining the language of initial seeded samples
+* `VITE_STORAGE_MODE` / `VITE_STORAGE_PROVIDER`: Default storage mode (`local` / `remote`) and provider (`gitlab` / `s3`)
+* `VITE_GITLAB_*` / `VITE_S3_*`: Initial connection defaults for each provider (also configurable from the `Storage` settings modal)
+* `VITE_SHOW_NOTE_DATE` / `VITE_NOTE_DATE_FORMAT`: Creation timestamp (`created_at`) visibility flag (`'true'` to enable) and `date`-style format string (defaults to `%Y/%m/%d(%a)` with `ja-JP` weekday when unset), used as fallback defaults when not specified per Workspace
+* `VITE_READONLY_SORT_BY`: Default sort order in read-only mode (`NoteSortBy` value such as `created_at_desc`, defaults to `custom`), used as fallback when not specified per Workspace
 
-=== 開発サーバーの起動
+=== Start Development Server
 
 [source,sh]
 ----
 npm run dev
 ----
 
-== 外部ストレージ連携（概要）
+== External Storage Sync (Overview)
 
-GitLab Pages や Cloudflare Pages などの完全静的ホスティング上に配置し、外部ストレージをデータ保存先として利用する場合もそのまま動作する（`vite.config.ts` は `base: './'` を設定済みのため、サブパス環境にも対応）。
+Works out of the box on fully static hosting such as GitLab Pages or Cloudflare Pages (`vite.config.ts` sets `base: './'` for subpath deployments).
 
-* **対応プロバイダ**: GitLab（推奨）／ S3 互換ストレージ（AWS S3, Cloudflare R2, MinIO 等）
-* **設定方法**: 画面右上のメニューを開き、最下部の歯車アイコンボタンから「保存先・外部連携」を開いて保存先（`GitLab` / `S3 互換`）を選択・設定する（または `VITE_STORAGE_*` / `VITE_GITLAB_*` / `VITE_S3_*` 環境変数で既定値を指定する）。
-* **公開配信とパーマリンク共有**: 公開リポジトリ（GitLab `visibility === 'public'`）または `VITE_S3_PUBLIC_URL` 設定時は未認証の閲覧専用モードで公開でき、特定の付箋を `?ws=<ワークスペースID>&note=<付箋UUID>` 形式のパーマリンクで直接開ける。
-* **詳細な設定手順**: GitLab の OAuth アプリケーション登録を含むプロバイダ別の具体的な手順は、アプリ内の初期サンプルワークスペース「**設定詳細・連携**」を参照すること。
+* **Supported Providers**: GitLab (recommended) / S3-compatible storage (AWS S3, Cloudflare R2, MinIO, etc.)
+* **Configuration**: Open the top-right menu and select `Storage` to choose and configure `Local`, `GitLab`, or `S3 Compatible` (or specify defaults via `VITE_STORAGE_*` / `VITE_GITLAB_*` / `VITE_S3_*`).
+* **Public Publishing & Permalink Sharing**: When using a public GitLab repository (`visibility === 'public'`) or setting `VITE_S3_PUBLIC_URL`, the app can be served in unauthenticated read-only mode, and specific Cards can be opened directly via `?ws=<Workspace ID>&note=<Card UUID>`.
+* **Detailed Setup Instructions**: Refer to the initial sample Workspace `Settings & Sync Guide` (Japanese: `設定詳細・連携`) inside the app for step-by-step instructions including GitLab OAuth application registration.
 
-== テスト・ビルド
+== Testing & Build
 
 [source,sh]
 ----
-# フォーマット・リントの検証
+# Verify formatting and lint rules
 npm run format:check
 npm run lint
 
-# 単体テストの実行
+# Run unit tests
 npm test
 
-# E2E テストの実行（Blink / WebKit / Gecko）
+# Run E2E tests (Blink / WebKit / Gecko)
 npm run test:e2e
 
-# 大量データ性能ベンチマークの実行（Blink / WebKit / Gecko）
+# Run large-data performance benchmarks (Blink / WebKit / Gecko)
 npm run bench:e2e
 
-# 型チェックと本番用ビルド
+# Type-check and build for production
 npm run build
 ----
 
-== デプロイ時の推奨セキュリティヘッダ
+== Recommended Security Headers for Deployment
 
-本番ビルドの `dist/index.html` には `<meta http-equiv="Content-Security-Policy">`（自動注入）および `<meta name="referrer" content="no-referrer">` が含まれるが、HTML の `<meta>` タグでは `frame-ancestors`、`X-Frame-Options`、`X-Content-Type-Options` 等が無効となる。多層防御およびクリックジャッキング対策を有効にするため、配信サーバーまたはホスティング側で以下の HTTP セキュリティヘッダを付与することを推奨する（特定ホスティング固有のヘッダ設定ファイルはビルド成果物へ同梱していない）。
+Production builds inject `<meta http-equiv="Content-Security-Policy">` and `<meta name="referrer" content="no-referrer">` into `dist/index.html`, but HTML `<meta>` tags cannot enforce `frame-ancestors`, `X-Frame-Options`, or `X-Content-Type-Options`. For defense in depth and clickjacking protection, configure the following HTTP security headers on your web server or CDN (hosting-specific config files are not bundled in the build output):
 
 * `Content-Security-Policy`: `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data: https:; connect-src 'self' https:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'`
 * `X-Frame-Options`: `DENY`
 * `X-Content-Type-Options`: `nosniff`
 * `Referrer-Policy`: `no-referrer`
 
-=== Nginx 設定例
+=== Nginx Example
 
 [source,nginx]
 ----
@@ -100,9 +109,9 @@ add_header X-Content-Type-Options "nosniff" always;
 add_header Referrer-Policy "no-referrer" always;
 ----
 
-=== Cloudflare Workers (Static Assets) / Cloudflare Pages 設定例
+=== Cloudflare Workers (Static Assets) / Cloudflare Pages Example
 
-静的アセットの `_headers` ファイル（Workers Assets / Pages で配置する場合）または Worker スクリプトのレスポンスヘッダに以下を設定する。
+Configure the following headers in `_headers` (for Workers Assets / Pages) or in your Worker script response:
 
 [source,text]
 ----
@@ -113,24 +122,24 @@ add_header Referrer-Policy "no-referrer" always;
   Referrer-Policy: no-referrer
 ----
 
-=== GitLab Pages / リバースプロキシ配下での注意
+=== Notes on GitLab Pages & Reverse Proxies
 
-GitLab Pages 単体（`*.gitlab.io` 直接配信）では、プロジェクト単位のカスタム HTTP レスポンスヘッダ付与（`_headers` ファイル等）に非対応であるため、`frame-ancestors 'none'` / `X-Frame-Options: DENY` によるクリックジャッキング対策や `X-Content-Type-Options: nosniff` は効かない。
+Standalone GitLab Pages (`*.gitlab.io`) does not support per-project custom HTTP response headers (such as `_headers`), so clickjacking protection (`frame-ancestors 'none'` / `X-Frame-Options: DENY`) and `X-Content-Type-Options: nosniff` are not enforced.
 
-* 厳格な防御を求める運用では、カスタムドメインを設定して前段にリバースプロキシ / CDN（Cloudflare / Nginx 等）を配置し、上記ヘッダを付与すること。
-* `<meta>` タグによる XSS 防御（`script-src 'self'` / `style-src 'self'` / `connect-src 'self' https:` 等）および `referrer` 制御（`no-referrer`）はビルド成果物単体でも有効なため、クリックジャッキング対策が効かない制約を許容できるテスト・デモ用途等ではそのまま利用できる。なお、同一ネームスペース（`https://<namespace>.gitlab.io/<project>`）配下に別プロジェクトを公開している場合は同一オリジンとなり `localStorage` / `IndexedDB` が共有される点に留意すること。
+* For strict protection, configure a custom domain behind a reverse proxy or CDN (Cloudflare, Nginx, etc.) to attach the headers above.
+* XSS protection (`script-src 'self'`, `style-src 'self'`, `connect-src 'self' https:`, etc.) and `no-referrer` via `<meta>` tags remain active in standalone builds, which may be acceptable for test or demo deployments. Note that multiple projects hosted under the same namespace (`https://<namespace>.gitlab.io/<project>`) share the same origin and therefore share `localStorage` and `IndexedDB`.
 
-== 免責事項
+== Disclaimers
 
-=== 外部ストレージの稼働・規約に関する免責
-連携先の外部ストレージ（GitLab / S3 互換ストレージ等）の稼働状況、障害、仕様変更、アカウント制限やサービス終了について、本アプリは保証しない。各サービスの利用規約・API 制限・料金体系への適合確認は利用者自身の責任で行うこと。
+=== External Storage Availability & Terms
+This application provides no warranty regarding the availability, outages, specification changes, account restrictions, or discontinuation of external storage providers (GitLab, S3-compatible services, etc.). Users are responsible for complying with each provider's terms of service, API limits, and pricing.
 
-=== 認証情報と公開範囲の管理責任
-OAuth 設定、アクセストークン、S3 認証キーなどの管理・保護は、利用者およびセルフホスト運用者の責任で行うこと。リポジトリやバケットの公開範囲設定、ならびに `VITE_S3_PUBLIC_URL` 等の設定誤りに起因する情報漏えい・不正アクセスについて、開発者は責任を負わない。
+=== Credentials & Visibility Responsibility
+Users and self-host operators are responsible for managing and protecting OAuth configurations, access tokens, and S3 credentials. The developer assumes no responsibility for data leaks or unauthorized access caused by misconfigured repository/bucket visibility or settings such as `VITE_S3_PUBLIC_URL`.
 
-=== データの保全と無保証（AS IS）
-本アプリは link:LICENSE[LICENSE] に基づき現状有姿（AS IS）で提供され、明示・黙示を問わず一切の保証を行わない。ブラウザデータの消去、同期競合、通信障害、または不具合等によるデータ消失・破損について責任を負わないため、重要なデータは右上メニューのエクスポート機能等で定期的にバックアップすること。
+=== Data Preservation & No Warranty (AS IS)
+This application is provided "AS IS" under link:LICENSE[LICENSE], without warranty of any kind, express or implied. The developer is not liable for any data loss or corruption caused by browser data clearing, sync conflicts, network failures, or defects. Back up important data regularly using the `Export` menu.
 
-== ライセンス
+== License
 
 link:LICENSE[GNU Affero General Public License v3.0 (AGPL-3.0)]

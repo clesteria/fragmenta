@@ -26,7 +26,7 @@ description: >-
    - 手順 1 で変更が発生した場合のみ、関連変更をステージしてコミットを作成する（変更がなければスキップする）。
 4. **ドキュメント・サンプルデータの反映**
    - 当該バージョンでの追加・更新内容から反映すべき事項を確認し、必要に応じて以下を更新する（リリース時は `package.json` のバージョン整合も確認する）。
-     - `README.adoc`
+     - `README.adoc` / `README_ja.adoc`
      - `docs/design_spec.md`
      - `src/repositories/sampleData.ts`
 5. **ビルド・テスト・lint の実行（2 回目）**
