@@ -21,87 +21,87 @@ interface ShortcutGroup {
 
 const SHORTCUT_GROUPS: ShortcutGroup[] = [
   {
-    title: '付箋の操作',
+    title: 'Card actions',
     items: [
-      { keys: '↑ / ↓ / ← / →', description: '付箋カーソルを移動' },
+      { keys: '↑ / ↓ / ← / →', description: 'Move card cursor' },
       {
         keys: 'Home / End',
-        description: '現在セクションの先頭 / 末尾へ移動',
-        note: '（カーソル表示中）',
+        description: 'Jump to start / end of current section',
+        note: '(With cursor)',
       },
       {
         keys: 'Enter',
-        description: '対象の付箋をフォーカス表示',
-        note: '（カーソル表示中 / 1件選択時）',
+        description: 'Open focus view',
+        note: '(With cursor / 1 selected)',
       },
       {
         keys: 'z',
-        description: 'カーソル中の付箋を選択 / 解除',
-        note: '（カーソル表示中）',
+        description: 'Select / deselect card at cursor',
+        note: '(With cursor)',
       },
       {
-        keys: '1 〜 5',
-        description: '選択中アクション（FAB）を実行',
-        note: '（選択中）',
+        keys: '1 - 5',
+        description: 'Run selected action (FAB)',
+        note: '(When selected)',
       },
-      { keys: 'n', description: '新規付箋を作成' },
+      { keys: 'n', description: 'Create new card' },
       {
         keys: 'e',
-        description: '対象の付箋を編集',
-        note: '（カーソル表示中 / 1件選択時）',
+        description: 'Edit card',
+        note: '(With cursor / 1 selected)',
       },
       {
         keys: 's',
-        description: '共有リンクをコピー',
-        note: '（公開設定時・カーソル／フォーカス表示中）',
+        description: 'Copy share link',
+        note: '(Public / cursor or focus)',
       },
-      { keys: 'Cmd / Ctrl + A', description: '表示中の付箋をすべて選択' },
+      { keys: 'Cmd / Ctrl + A', description: 'Select all visible cards' },
       {
         keys: 'u',
-        description: '直前の削除を元に戻す',
-        note: '（トースト表示中）',
+        description: 'Undo last delete',
+        note: '(When toast shown)',
       },
     ],
   },
   {
-    title: '表示・レイアウト',
+    title: 'Display & layout',
     items: [
-      { keys: 'c', description: '連結付箋の束ね表示を切り替え' },
+      { keys: 'c', description: 'Toggle bundling chained cards' },
       {
         keys: 'l',
-        description: '表示レイアウトを切り替え',
-        note: '（タイル / リスト）',
+        description: 'Switch layout',
+        note: '(Grid / List)',
       },
       {
         keys: 't',
-        description: 'カラーテーマを切り替え',
-        note: '（ライト / ダーク）',
+        description: 'Switch color theme',
+        note: '(Light / Dark)',
       },
-      { keys: 'b', description: 'サイドバーを開閉' },
+      { keys: 'b', description: 'Toggle sidebar' },
     ],
   },
   {
-    title: '検索・絞り込み',
+    title: 'Search & filter',
     items: [
-      { keys: '/', description: 'キーワード検索を開く・フォーカス' },
-      { keys: 'Escape', description: 'クリア', note: '（検索）' },
+      { keys: '/', description: 'Open / focus keyword search' },
+      { keys: 'Escape', description: 'Clear', note: '(Search)' },
     ],
   },
   {
-    title: '同期・確定・ヘルプ',
+    title: 'Sync, submit & help',
     items: [
-      { keys: 'p', description: '未同期の変更を保存' },
+      { keys: 'p', description: 'Save unsynced changes' },
       {
         keys: 'Cmd / Ctrl + Enter',
-        description: '確定',
-        note: '（作成・保存）',
+        description: 'Submit',
+        note: '(Create / Save)',
       },
       {
         keys: 'Escape',
-        description: 'キャンセル・絞り込み解除',
-        note: '（モーダル・メニュー・選択・検索条件）',
+        description: 'Cancel / clear filters',
+        note: '(Modal / Menu / Selection / Search)',
       },
-      { keys: '?', description: 'このショートカット一覧を表示' },
+      { keys: '?', description: 'Show this shortcut list' },
     ],
   },
 ]
@@ -142,7 +142,7 @@ export function ShortcutHelpModal(props: ShortcutHelpModalProps) {
         scrollable
       >
         <ModalHeader
-          title="キーボードショートカット"
+          title="Keyboard shortcuts"
           icon={<Keyboard class="h-4 w-4 text-th-accent" aria-hidden="true" />}
           onClose={() => props.onClose()}
         />
@@ -181,7 +181,7 @@ export function ShortcutHelpModal(props: ShortcutHelpModalProps) {
         </div>
 
         <div class="shrink-0 border-t border-th-border bg-th-surface/50 px-5 py-2.5 text-center text-2xs text-th-text-subtle">
-          任意のキー入力でも閉じます
+          Press any key to close
         </div>
       </DialogShell>
     </ModalOverlay>

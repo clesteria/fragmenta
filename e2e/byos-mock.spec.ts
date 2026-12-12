@@ -69,7 +69,7 @@ test.describe('BYOS（S3 / GitLab）モック検証', () => {
     await expect(settingsDialog).toBeVisible()
 
     await settingsDialog
-      .getByLabel('保存先', { exact: true })
+      .getByLabel('Storage', { exact: true })
       .selectOption('s3')
 
     // 2. 不正 URL（https 以外）のバリデーションエラーを確認
@@ -92,7 +92,7 @@ test.describe('BYOS（S3 / GitLab）モック検証', () => {
       .getByPlaceholder('my-fragmenta-bucket')
       .fill('test-bucket')
     await settingsDialog
-      .getByPlaceholder('未入力時は公開閲覧モード')
+      .getByPlaceholder('Leave empty for public read-only')
       .fill('AKIA_MOCK_KEY')
     await settingsDialog.getByPlaceholder('••••••••').fill('SECRET_MOCK_KEY')
     await settingsDialog
@@ -106,7 +106,7 @@ test.describe('BYOS（S3 / GitLab）モック検証', () => {
     })
     await expect(migrationDialog).toBeVisible()
     await migrationDialog
-      .getByRole('button', { name: 'ローカルデータを保存して開始' })
+      .getByRole('button', { name: 'Save local data and start' })
       .click()
     await expect(migrationDialog).toBeHidden()
     expect(s3Objects.size).toBeGreaterThan(0)
@@ -239,7 +239,7 @@ test.describe('BYOS（S3 / GitLab）モック検証', () => {
     await expect(settingsDialog).toBeVisible()
 
     await settingsDialog
-      .getByLabel('保存先', { exact: true })
+      .getByLabel('Storage', { exact: true })
       .selectOption('gitlab')
 
     // 2. 不正 URL のバリデーションエラーを確認

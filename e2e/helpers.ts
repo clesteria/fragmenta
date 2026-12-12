@@ -44,11 +44,11 @@ export async function createNote(
   await expect(dialog).toBeVisible()
 
   await dialog
-    .getByPlaceholder('Markdown で本文を入力（200文字以内）...')
+    .getByPlaceholder('Enter body in Markdown (max 200 characters)...')
     .fill(options.content)
 
   if (options.tags && options.tags.length > 0) {
-    const tagInput = dialog.getByPlaceholder('タグを追加...')
+    const tagInput = dialog.getByPlaceholder('Add tag...')
     for (const tag of options.tags) {
       await tagInput.fill(tag)
       await tagInput.press('Enter')

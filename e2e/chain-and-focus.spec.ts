@@ -26,7 +26,7 @@ test.describe('連結（Chain）とフォーカスビュー', () => {
     const editDialog = page.getByRole('dialog')
     await expect(editDialog).toBeVisible()
     await editDialog
-      .getByPlaceholder('既存の付箋を検索して連結...')
+      .getByPlaceholder('Search existing cards to link...')
       .fill(childText)
     await editDialog.getByRole('button', { name: childText }).click()
     await expect(editDialog.getByLabel('Unlink chain')).toHaveCount(1)

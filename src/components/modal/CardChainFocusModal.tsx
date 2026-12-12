@@ -510,8 +510,8 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
             }}
             title={
               isPrev()
-                ? 'この付箋へフォーカスを移動（上流）'
-                : 'この付箋へフォーカスを移動（下流）'
+                ? 'Move focus to this card (upstream)'
+                : 'Move focus to this card (downstream)'
             }
             class={`relative z-10 flex min-w-0 flex-1 items-center justify-between gap-2 rounded-sm border px-3 py-2 text-left shadow-sm transition-all hover:shadow-md hover:ring-1 hover:ring-th-accent/70 hover:brightness-[0.98] dark:hover:brightness-110 ${getCardColorClass(
               rowProps.target.color,
@@ -528,8 +528,8 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
               </Show>
               {summary() ||
                 (rowProps.target.image_id
-                  ? '（画像のみの付箋）'
-                  : '（本文なし）')}
+                  ? '(Image-only card)'
+                  : '(No body)')}
             </p>
             <Show when={rowProps.target.image_id}>
               <ImageIcon
@@ -560,8 +560,8 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
         onClick={handleOpenRelated}
         title={
           hasRelated
-            ? `関連する付箋 (${relatedCount}件) (1)`
-            : '関連する付箋はありません (1)'
+            ? `Related cards (${relatedCount}) (1)`
+            : 'No related cards (1)'
         }
         aria-label={
           hasRelated
@@ -593,7 +593,7 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
         <IconButton
           icon={<X class="h-4.5 w-4.5" aria-hidden="true" />}
           label="Close focus"
-          title="閉じる"
+          title="Close"
           onClick={(e) => {
             e.stopPropagation()
             props.onClose()
@@ -752,7 +752,7 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
                   entry().kind as 'prev' | 'next',
                 )
               }
-              title="この付箋へ移動 (Enter)"
+              title="Go to this card (Enter)"
               aria-label="Go to this card"
               class={SUB_FAB_CLASS}
             >
@@ -876,7 +876,7 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
                         class="h-3.5 w-3.5 text-th-accent"
                         aria-hidden="true"
                       />
-                      <span>関連（{relatedNotes().length}件）</span>
+                      <span>Related ({relatedNotes().length})</span>
                     </span>
                   </span>
                 </div>

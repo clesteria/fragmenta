@@ -23,12 +23,12 @@ test.describe('画像添付・プレビュー・ライトボックス', () => {
     await expect(createDialog).toBeVisible()
 
     await createDialog
-      .getByPlaceholder('Markdown で本文を入力（200文字以内）...')
+      .getByPlaceholder('Enter body in Markdown (max 200 characters)...')
       .fill(noteContent)
 
     const [fileChooser] = await Promise.all([
       page.waitForEvent('filechooser'),
-      createDialog.getByRole('button', { name: /画像を選択/ }).click(),
+      createDialog.getByRole('button', { name: /Select image/ }).click(),
     ])
     await fileChooser.setFiles({
       name: 'tiny.png',
@@ -37,7 +37,7 @@ test.describe('画像添付・プレビュー・ライトボックス', () => {
     })
 
     await expect(
-      createDialog.getByRole('img', { name: '添付画像プレビュー' }),
+      createDialog.getByRole('img', { name: 'Attachment preview' }),
     ).toBeVisible()
     await createDialog.getByRole('button', { name: 'Create card' }).click()
     await expect(createDialog).toBeHidden()
@@ -66,9 +66,9 @@ test.describe('画像添付・プレビュー・ライトボックス', () => {
     const editDialog = page.getByRole('dialog', { name: 'Edit card' })
     await expect(editDialog).toBeVisible()
 
-    await editDialog.getByRole('button', { name: '画像を削除' }).click()
+    await editDialog.getByRole('button', { name: 'Remove image' }).click()
     await expect(
-      editDialog.getByRole('img', { name: '添付画像プレビュー' }),
+      editDialog.getByRole('img', { name: 'Attachment preview' }),
     ).toHaveCount(0)
     await editDialog.getByRole('button', { name: 'Save changes' }).click()
     await expect(editDialog).toBeHidden()

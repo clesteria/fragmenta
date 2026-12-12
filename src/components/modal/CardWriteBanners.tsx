@@ -24,9 +24,9 @@ export function CardWriteBanners(props: CardWriteBannersProps) {
       <Show when={props.isCreateMode && props.parentNote}>
         {(parent) => (
           <div class="border-b border-th-warning-border bg-th-warning-soft/70 px-4 py-2 text-xs text-th-warning-text sm:px-6">
-            <span class="font-medium">連結先として作成: </span>
+            <span class="font-medium">Creating linked card from: </span>
             <span>
-              「{getNoteSummary(parent().content, 30) || parent().id}」
+              "{getNoteSummary(parent().content, 30) || parent().id}"
             </span>
           </div>
         )}
@@ -36,8 +36,8 @@ export function CardWriteBanners(props: CardWriteBannersProps) {
         <ConflictBanner
           title="他の端末やブラウザでデータが更新されています"
           description="最新のデータを読み込んで編集内容を破棄するか、この編集内容で上書きするかを選択してください。"
-          acceptLabel="最新を読み込む（編集を破棄）"
-          overwriteLabel="この内容で上書きする"
+          acceptLabel="Load latest (discard edits)"
+          overwriteLabel="Overwrite with these edits"
           disabled={props.isSaving}
           onAcceptRemote={props.onAcceptRemoteConflict}
           onForceOverwrite={props.onForceOverwriteConflict}
@@ -58,7 +58,7 @@ export function CardWriteBanners(props: CardWriteBannersProps) {
                 onClick={() => props.onDismissTxError()}
                 class="rounded px-1.5 py-0.5 font-medium hover:bg-th-hover-tint"
               >
-                閉じる
+                Close
               </button>
             </div>
           </StatusBanner>

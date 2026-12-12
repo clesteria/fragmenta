@@ -18,13 +18,13 @@ interface CardWriteHeaderProps {
 export function CardWriteHeader(props: CardWriteHeaderProps) {
   return (
     <ModalHeader
-      title={props.isCreateMode ? '付箋新規作成' : '付箋編集'}
+      title={props.isCreateMode ? 'New' : 'Edit'}
       actions={
         <>
           <Show when={props.isSaving}>
             <span class="inline-flex items-center gap-1 text-xs text-th-text-muted">
               <RefreshCw class="h-3 w-3 animate-spin" aria-hidden="true" />
-              同期中...
+              Syncing...
             </span>
           </Show>
           <Show when={!props.isCreateMode}>
@@ -48,7 +48,7 @@ export function CardWriteHeader(props: CardWriteHeaderProps) {
       }
       onClose={props.onClose}
       closeDisabled={props.isSaving}
-      closeTitle="破棄して閉じる"
+      closeTitle="Discard and close"
     />
   )
 }

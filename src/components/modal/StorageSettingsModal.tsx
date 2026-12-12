@@ -114,7 +114,7 @@ export function StorageSettingsModal(props: StorageSettingsModalProps) {
       })
       validateByosUrl(draft.s3PublicUrl, {
         allowEmpty: true,
-        label: '公開閲覧用 URL',
+        label: 'Public read URL',
       })
       if (
         shouldConfirmStorageTargetSwitch(
@@ -132,7 +132,7 @@ export function StorageSettingsModal(props: StorageSettingsModalProps) {
       props.onClose()
     } catch (err) {
       setStorageError(
-        err instanceof Error ? err.message : '保存先設定の検証に失敗しました',
+        err instanceof Error ? err.message : 'Failed to validate storage settings',
       )
     }
   }
@@ -189,7 +189,7 @@ export function StorageSettingsModal(props: StorageSettingsModalProps) {
       setBackupExportError(
         err instanceof Error
           ? err.message
-          : 'バックアップ ZIP のエクスポートに失敗しました',
+          : 'Failed to export backup ZIP',
       )
     } finally {
       setIsExportingBackup(false)
@@ -218,7 +218,7 @@ export function StorageSettingsModal(props: StorageSettingsModalProps) {
     <ModalOverlay onClose={attemptClose}>
       <DialogShell ariaLabel="Storage" size="lg" scrollable>
         <ModalHeader
-          title="保存先・外部連携"
+          title="Storage"
           actions={
             <IconButton
               variant="primary"
@@ -239,7 +239,7 @@ export function StorageSettingsModal(props: StorageSettingsModalProps) {
                 for="storage-target-select"
                 class="mb-1.5 block font-semibold text-th-text"
               >
-                保存先
+                Storage
               </label>
               <select
                 id="storage-target-select"
@@ -254,9 +254,9 @@ export function StorageSettingsModal(props: StorageSettingsModalProps) {
                 }}
                 class={FIELD_INPUT_CLASS}
               >
-                <option value="local">ローカル</option>
+                <option value="local">Local</option>
                 <option value="gitlab">GitLab</option>
-                <option value="s3">S3 互換</option>
+                <option value="s3">S3-compatible</option>
               </select>
             </div>
 
@@ -310,8 +310,8 @@ export function StorageSettingsModal(props: StorageSettingsModalProps) {
         <ConfirmDialog
           title="変更を破棄しますか？"
           description="保存されていない設定の変更があります。このまま閉じると変更内容は失われます。"
-          confirmLabel="破棄して閉じる"
-          cancelLabel="編集に戻る"
+          confirmLabel="Discard and close"
+          cancelLabel="Back to editing"
           onConfirm={() => {
             setIsConfirmingDiscard(false)
             props.onClose()
@@ -339,7 +339,7 @@ export function StorageSettingsModal(props: StorageSettingsModalProps) {
 
             <Show when={backupExportDone()}>
               <p class="mt-2 rounded-lg bg-th-surface-subtle px-3 py-2 text-xs text-th-text">
-                バックアップ ZIP をエクスポートしました。
+                Backup ZIP exported.
               </p>
             </Show>
             <Show when={backupExportError()}>
@@ -358,8 +358,8 @@ export function StorageSettingsModal(props: StorageSettingsModalProps) {
                   <Download class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   <span>
                     {isExportingBackup()
-                      ? 'エクスポート中...'
-                      : 'バックアップ ZIP をエクスポート'}
+                      ? 'Exporting...'
+                      : 'Export backup ZIP'}
                   </span>
                 </ActionButton>
               </Show>
@@ -368,14 +368,14 @@ export function StorageSettingsModal(props: StorageSettingsModalProps) {
                 disabled={isExportingBackup()}
                 onClick={() => setPendingSwitchAction(null)}
               >
-                キャンセル
+                Cancel
               </ActionButton>
               <ActionButton
                 variant="primary"
                 disabled={isExportingBackup()}
                 onClick={handleConfirmSwitch}
               >
-                保存先を切り替える
+                Switch storage
               </ActionButton>
             </div>
           </DialogShell>
@@ -472,7 +472,7 @@ function GitLabStorageFields(props: {
             for={gitlabUrlInputId}
             class="mb-1 block font-medium text-th-text-muted"
           >
-            {props.providerLabel} の URL
+            {props.providerLabel} URL
           </label>
           <input
             id={gitlabUrlInputId}
@@ -490,7 +490,7 @@ function GitLabStorageFields(props: {
             for={projectIdInputId}
             class="mb-1 block font-medium text-th-text-muted"
           >
-            プロジェクト（ID または パス）
+            Project (ID or path)
           </label>
           <input
             id={projectIdInputId}
@@ -511,7 +511,7 @@ function GitLabStorageFields(props: {
             for={branchInputId}
             class="mb-1 block font-medium text-th-text-muted"
           >
-            ブランチ
+            Branch
           </label>
           <input
             id={branchInputId}
@@ -529,7 +529,7 @@ function GitLabStorageFields(props: {
             for={filePathInputId}
             class="mb-1 block font-medium text-th-text-muted"
           >
-            保存ファイル名
+            File path
           </label>
           <input
             id={filePathInputId}
@@ -549,7 +549,7 @@ function GitLabStorageFields(props: {
           for={clientIdInputId}
           class="mb-1 block font-medium text-th-text-muted"
         >
-          アプリ連携用 Client ID（編集する場合のみ）
+          Client ID for app integration (edit only)
         </label>
         <input
           id={clientIdInputId}
@@ -558,20 +558,20 @@ function GitLabStorageFields(props: {
           onInput={(e) =>
             props.onUpdateDraft({ clientId: e.currentTarget.value })
           }
-          placeholder={`${props.providerLabel} で発行した Client ID`}
+          placeholder={`Client ID issued by ${props.providerLabel}`}
           class={FIELD_INPUT_CLASS}
         />
         <p class="mt-1 text-2xs text-th-text-muted">
-          コールバック URL: <code class="select-all">{redirectUri}</code>
+          Callback URL: <code class="select-all">{redirectUri}</code>
         </p>
       </div>
 
       <div class="flex items-center justify-between border-t border-th-border pt-2.5">
         <span class="text-2xs text-th-text-muted">
-          ログイン状態:{' '}
+          Login status:{' '}
           {props.isSelectedProviderAuthenticated
-            ? 'ログイン済み（編集可能）'
-            : '未ログイン（閲覧のみ）'}
+            ? 'Logged in (editable)'
+            : 'Not logged in (read-only)'}
         </span>
         <Show
           when={props.isSelectedProviderAuthenticated}
@@ -583,7 +583,7 @@ function GitLabStorageFields(props: {
               class="inline-flex items-center gap-1 rounded-md bg-th-accent px-2.5 py-1 font-semibold text-th-on-accent hover:bg-th-accent-hover disabled:opacity-45"
             >
               <KeyRound class="h-3 w-3" aria-hidden="true" />
-              <span>{props.providerLabel} でログイン</span>
+              <span>Log in with {props.providerLabel}</span>
             </button>
           }
         >
@@ -592,7 +592,7 @@ function GitLabStorageFields(props: {
             onClick={() => props.onLogout()}
             class="rounded-md border border-th-danger-border px-2.5 py-1 font-medium text-th-danger-text hover:bg-th-danger-soft"
           >
-            ログアウト
+            Log out
           </button>
         </Show>
       </div>
@@ -666,7 +666,7 @@ function S3StorageFields(props: {
             for={bucketInputId}
             class="mb-1 block font-medium text-th-text-muted"
           >
-            Bucket 名
+            Bucket name
           </label>
           <input
             id={bucketInputId}
@@ -684,7 +684,7 @@ function S3StorageFields(props: {
             for={prefixInputId}
             class="mb-1 block font-medium text-th-text-muted"
           >
-            キープレフィックス（任意）
+            Key prefix (optional)
           </label>
           <input
             id={prefixInputId}
@@ -708,7 +708,7 @@ function S3StorageFields(props: {
           }
           class="rounded border-th-border"
         />
-        <span>Path-Style URL を使用（R2 / MinIO 等で推奨）</span>
+        <span>Use path-style URL (recommended for R2 / MinIO)</span>
       </label>
 
       <div>
@@ -716,7 +716,7 @@ function S3StorageFields(props: {
           for={publicUrlInputId}
           class="mb-1 block font-medium text-th-text-muted"
         >
-          公開閲覧用 URL（任意・R2.dev / CDN 用）
+          Public read URL (optional, for R2.dev / CDN)
         </label>
         <input
           id={publicUrlInputId}
@@ -729,8 +729,7 @@ function S3StorageFields(props: {
           class={FIELD_INPUT_CLASS}
         />
         <p class="mt-1 text-2xs text-th-text-muted">
-          設定時はキー未入力（閲覧専用）の読み込みにこの
-          URL（バケット名なし）を使用します。
+          When set, read-only access without keys uses this URL (without bucket name).
         </p>
       </div>
 
@@ -740,7 +739,7 @@ function S3StorageFields(props: {
             for={accessKeyInputId}
             class="mb-1 block font-medium text-th-text-muted"
           >
-            Access Key ID（編集時のみ）
+            Access Key ID (edit only)
           </label>
           <input
             id={accessKeyInputId}
@@ -749,7 +748,7 @@ function S3StorageFields(props: {
             onInput={(e) =>
               props.onUpdateDraft({ s3AccessKeyId: e.currentTarget.value })
             }
-            placeholder="未入力時は公開閲覧モード"
+            placeholder="Leave empty for public read-only"
             class={FIELD_INPUT_CLASS}
           />
         </div>
@@ -758,7 +757,7 @@ function S3StorageFields(props: {
             for={secretKeyInputId}
             class="mb-1 block font-medium text-th-text-muted"
           >
-            Secret Access Key（編集時のみ）
+            Secret Access Key (edit only)
           </label>
           <input
             id={secretKeyInputId}
@@ -782,18 +781,18 @@ function S3StorageFields(props: {
           class="inline-flex items-center gap-1.5 text-2xs font-medium text-th-warning-text hover:underline"
         >
           <AlertTriangle class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          <span>CORS・権限設定の注意点を確認する</span>
+          <span>View CORS & permission notes</span>
         </button>
       </div>
 
       <div class="flex items-center justify-between border-t border-th-border pt-2.5">
         <span class="text-2xs text-th-text-muted">
-          認証状態:{' '}
+          Auth status:{' '}
           {props.isSelectedProviderAuthenticated
-            ? 'キー設定済み（編集可能）'
+            ? 'Keys configured (editable)'
             : hasPendingS3Keys()
-              ? '未保存（確定すると編集可能）'
-              : '未設定（公開閲覧のみ）'}
+              ? 'Unsaved (editable after saving)'
+              : 'Not set (public read-only)'}
         </span>
         <Show when={props.isSelectedProviderAuthenticated}>
           <button
@@ -801,7 +800,7 @@ function S3StorageFields(props: {
             onClick={() => props.onLogout()}
             class="rounded-md border border-th-danger-border px-2.5 py-1 font-medium text-th-danger-text hover:bg-th-danger-soft"
           >
-            キーを削除
+            Remove keys
           </button>
         </Show>
       </div>

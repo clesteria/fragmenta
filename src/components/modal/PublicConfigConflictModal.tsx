@@ -33,7 +33,7 @@ export function PublicConfigConflictModal(
       setExportError(
         e instanceof Error
           ? e.message
-          : 'バックアップ ZIP のエクスポートに失敗しました',
+          : 'Failed to export backup ZIP',
       )
     } finally {
       setIsExporting(false)
@@ -59,7 +59,7 @@ export function PublicConfigConflictModal(
 
         <Show when={exportDone()}>
           <p class="mt-2 rounded-lg bg-th-surface-subtle px-3 py-2 text-xs text-th-text">
-            バックアップ ZIP をエクスポートしました。
+            Backup ZIP exported.
           </p>
         </Show>
         <Show when={exportError()}>
@@ -77,8 +77,8 @@ export function PublicConfigConflictModal(
             <Download class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span>
               {isExporting()
-                ? 'エクスポート中...'
-                : 'バックアップ ZIP をエクスポート'}
+                ? 'Exporting...'
+                : 'Export backup ZIP'}
             </span>
           </ActionButton>
           <ActionButton
@@ -86,7 +86,7 @@ export function PublicConfigConflictModal(
             disabled={isExporting()}
             onClick={() => props.onSwitchToPublicConfig()}
           >
-            公開設定で表示する
+            Use public config
           </ActionButton>
         </div>
       </DialogShell>

@@ -25,25 +25,25 @@ export function StartupTimeoutModal(props: StartupTimeoutModalProps) {
           />
           <div class="min-w-0">
             <h2 class="text-sm font-bold text-th-text">
-              読み込みに時間がかかっています
+              Loading is taking longer than expected
             </h2>
             <p class="mt-1.5 text-xs leading-relaxed text-th-text-muted">
-              データの読み込みが完了していません。再試行するか、保存先の設定を確認してください。
+              Data loading has not completed. Please retry or check your storage settings.
             </p>
           </div>
         </div>
 
         <div class="mt-4 flex flex-wrap justify-end gap-2">
           <ActionButton variant="secondary" onClick={props.onOpenSettings}>
-            保存先設定
+            Storage settings
           </ActionButton>
           <Show when={props.isRemoteMode}>
             <ActionButton variant="secondary" onClick={props.onContinueLocal}>
-              ローカルで続行
+              Continue locally
             </ActionButton>
           </Show>
           <ActionButton variant="primary" onClick={props.onRetry}>
-            再試行
+            Retry
           </ActionButton>
         </div>
       </DialogShell>

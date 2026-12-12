@@ -39,7 +39,7 @@ test.describe('ノート CRUD と永続化', () => {
     const editDialog = page.getByRole('dialog')
     await expect(editDialog).toBeVisible()
     await editDialog
-      .getByPlaceholder('Markdown で本文を入力（200文字以内）...')
+      .getByPlaceholder('Enter body in Markdown (max 200 characters)...')
       .fill(updatedContent)
     await editDialog.getByRole('button', { name: 'Save changes' }).click()
     await expect(editDialog).toBeHidden()
@@ -64,7 +64,7 @@ test.describe('ノート CRUD と永続化', () => {
 
     const confirmDialog = page.getByRole('dialog')
     await expect(confirmDialog).toBeVisible()
-    await confirmDialog.getByRole('button', { name: '削除する' }).click()
+    await confirmDialog.getByRole('button', { name: 'Delete' }).click()
     await expect(confirmDialog).toBeHidden()
 
     await expect(noteCardByText(page, updatedContent)).toHaveCount(0)

@@ -23,7 +23,7 @@ export function CardLinksSection(props: CardLinksSectionProps) {
     <div class="space-y-2.5">
       <div class="flex items-center gap-2.5">
         <span class="w-7 shrink-0 text-xs font-semibold text-th-text-muted">
-          連結
+          Chain
         </span>
         <div class="relative min-w-0 flex-1">
           <div class="flex items-center gap-1.5 rounded-lg border border-th-border bg-th-surface/80 px-2.5 py-1.5">
@@ -35,7 +35,7 @@ export function CardLinksSection(props: CardLinksSectionProps) {
               type="text"
               value={props.nextSearch}
               onInput={(e) => props.onNextSearchChange(e.currentTarget.value)}
-              placeholder="既存の付箋を検索して連結..."
+              placeholder="Search existing cards to link..."
               class="min-w-0 flex-1 bg-transparent text-base text-th-text placeholder:text-th-text-subtle focus:outline-none md:text-xs"
             />
             <Show when={props.nextSearch}>
@@ -56,7 +56,7 @@ export function CardLinksSection(props: CardLinksSectionProps) {
                 when={props.nextCandidates.length > 0}
                 fallback={
                   <div class="px-3 py-2 text-xs text-th-text-subtle">
-                    該当する付箋はありません
+                    No matching cards
                   </div>
                 }
               >
@@ -92,7 +92,7 @@ export function CardLinksSection(props: CardLinksSectionProps) {
             {(prev) => (
               <button
                 type="button"
-                title="前の付箋へ移動"
+                title="Go to previous card"
                 onClick={() => props.onSelectNote(prev)}
                 class={`flex items-start gap-2 rounded-sm border p-2.5 text-left text-xs shadow-xs transition-all hover:-translate-y-0.5 hover:shadow-sm ${getCardColorClass(
                   prev.color,
@@ -120,7 +120,7 @@ export function CardLinksSection(props: CardLinksSectionProps) {
                 </span>
                 <button
                   type="button"
-                  title="次の付箋へ移動"
+                  title="Go to next card"
                   onClick={() => props.onSelectNote(next)}
                   class="min-w-0 flex-1 text-left hover:underline"
                 >
@@ -131,7 +131,7 @@ export function CardLinksSection(props: CardLinksSectionProps) {
                 <button
                   type="button"
                   onClick={() => props.onRemoveNextNote(next.id)}
-                  title="連結を解除"
+                  title="Unlink chain"
                   aria-label="Unlink chain"
                   class="shrink-0 rounded p-0.5 text-th-text-muted hover:bg-th-hover-tint hover:text-th-text"
                 >

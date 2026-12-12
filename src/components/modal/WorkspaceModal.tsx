@@ -74,7 +74,7 @@ export function WorkspaceModal(props: WorkspaceModalProps) {
       setFormError(
         err instanceof Error
           ? err.message
-          : 'ワークスペースの削除に失敗しました',
+          : 'Failed to delete workspace',
       )
     } finally {
       setIsSubmitting(false)
@@ -123,7 +123,7 @@ export function WorkspaceModal(props: WorkspaceModalProps) {
       setFormError(
         err instanceof Error
           ? err.message
-          : '最新ワークスペース一覧の読み込みに失敗しました',
+          : 'Failed to load latest workspaces',
       )
     } finally {
       setIsSubmitting(false)
@@ -140,7 +140,7 @@ export function WorkspaceModal(props: WorkspaceModalProps) {
       setFormError(
         err instanceof Error
           ? err.message
-          : 'ワークスペース一覧の上書きに失敗しました',
+          : 'Failed to overwrite workspaces',
       )
     } finally {
       setIsSubmitting(false)
@@ -156,7 +156,7 @@ export function WorkspaceModal(props: WorkspaceModalProps) {
         scrollable
       >
         <ModalHeader
-          title="ワークスペースの管理"
+          title="Workspace"
           actions={
             <IconButton
               variant="primary"
@@ -167,7 +167,7 @@ export function WorkspaceModal(props: WorkspaceModalProps) {
                 setConfirmDeleteId(null)
                 setEditModalState({ mode: 'create' })
               }}
-              title="新しいワークスペースを作成"
+              title="Create workspace"
               label="Create workspace"
               icon={<Plus class="h-4.5 w-4.5" aria-hidden="true" />}
             />
@@ -181,8 +181,8 @@ export function WorkspaceModal(props: WorkspaceModalProps) {
               <ConflictBanner
                 title="他の端末やブラウザでワークスペース一覧が更新されています"
                 description={`${conflict().operationLabel}の反映中に競合が発生しました。最新の一覧を読み込むか、現在の操作で上書きするかを選択してください。`}
-                acceptLabel="最新を読み込む（変更を破棄）"
-                overwriteLabel="この内容で上書きする"
+                acceptLabel="Load latest (discard changes)"
+                overwriteLabel="Overwrite with these changes"
                 disabled={isSubmitting()}
                 onAcceptRemote={() => void handleAcceptRemote()}
                 onForceOverwrite={() => void handleForceOverwrite()}
@@ -224,7 +224,7 @@ export function WorkspaceModal(props: WorkspaceModalProps) {
                           </span>
                           <Show when={isActive()}>
                             <span class="shrink-0 rounded-full bg-th-accent/15 px-2 py-0.5 text-3xs font-semibold text-th-accent">
-                              使用中
+                              Active
                             </span>
                           </Show>
                         </div>
@@ -248,7 +248,7 @@ export function WorkspaceModal(props: WorkspaceModalProps) {
                                     workspace: ws,
                                   })
                                 }}
-                                title="名前・IDを編集"
+                                title="Edit name & ID"
                                 label={`Edit ${ws.name}`}
                                 icon={
                                   <Pencil
@@ -265,8 +265,8 @@ export function WorkspaceModal(props: WorkspaceModalProps) {
                                 onClick={() => setConfirmDeleteId(ws.id)}
                                 title={
                                   props.workspaces.length <= 1
-                                    ? '最後のワークスペースは削除できません'
-                                    : 'ワークスペースを削除'
+                                    ? 'Cannot delete the last workspace'
+                                    : 'Delete workspace'
                                 }
                                 label={`Delete ${ws.name}`}
                                 class="disabled:cursor-not-allowed"
@@ -286,7 +286,7 @@ export function WorkspaceModal(props: WorkspaceModalProps) {
                             disabled={isSubmitting()}
                             onClick={() => setConfirmDeleteId(null)}
                           >
-                            取消
+                            Cancel
                           </ActionButton>
                           <ActionButton
                             variant="danger"
@@ -294,7 +294,7 @@ export function WorkspaceModal(props: WorkspaceModalProps) {
                             disabled={isSubmitting()}
                             onClick={() => void handleDelete(ws.id)}
                           >
-                            削除確定
+                            Confirm delete
                           </ActionButton>
                         </Show>
                       </div>

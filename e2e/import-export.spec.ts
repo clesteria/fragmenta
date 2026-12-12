@@ -31,7 +31,7 @@ test.describe('データエクスポート・インポート', () => {
     await page.getByRole('button', { name: 'Delete card', exact: true }).click()
     const confirmDelete = page.getByRole('dialog')
     await expect(confirmDelete).toBeVisible()
-    await confirmDelete.getByRole('button', { name: '削除する' }).click()
+    await confirmDelete.getByRole('button', { name: 'Delete' }).click()
     await expect(noteCardByText(page, uniqueNote)).toHaveCount(0)
 
     // 3. エクスポートした ZIP をインポートして復元
@@ -48,7 +48,7 @@ test.describe('データエクスポート・インポート', () => {
       name: 'Confirm',
     })
     await expect(importDialog).toBeVisible()
-    await importDialog.getByRole('button', { name: 'インポートを実行' }).click()
+    await importDialog.getByRole('button', { name: 'Import' }).click()
     await expect(importDialog).toBeHidden()
 
     await expect(noteCardByText(page, uniqueNote)).toBeVisible()
@@ -90,7 +90,7 @@ test.describe('データエクスポート・インポート', () => {
     const errorDialog = page.getByRole('dialog', { name: 'Import error' })
     await expect(errorDialog).toBeVisible()
     await expect(errorDialog).toContainText('Failed to parse JSON file')
-    await errorDialog.getByRole('button', { name: '閉じる' }).click()
+    await errorDialog.getByRole('button', { name: 'Close' }).click()
     await expect(errorDialog).toBeHidden()
     await expect(noteCardByText(page, uniqueNote)).toBeVisible()
 
@@ -99,7 +99,7 @@ test.describe('データエクスポート・インポート', () => {
     await page.getByRole('button', { name: 'Delete card', exact: true }).click()
     await page
       .getByRole('dialog')
-      .getByRole('button', { name: '削除する' })
+      .getByRole('button', { name: 'Delete' })
       .click()
     await expect(noteCardByText(page, uniqueNote)).toHaveCount(0)
 
@@ -116,7 +116,7 @@ test.describe('データエクスポート・インポート', () => {
       name: 'Confirm',
     })
     await expect(importDialog).toBeVisible()
-    await importDialog.getByRole('button', { name: 'インポートを実行' }).click()
+    await importDialog.getByRole('button', { name: 'Import' }).click()
     await expect(importDialog).toBeHidden()
 
     await expect(noteCardByText(page, uniqueNote)).toBeVisible()
@@ -139,12 +139,12 @@ test.describe('データエクスポート・インポート', () => {
     })
     await expect(createDialog).toBeVisible()
     await createDialog
-      .getByPlaceholder('Markdown で本文を入力（200文字以内）...')
+      .getByPlaceholder('Enter body in Markdown (max 200 characters)...')
       .fill(noteContent)
 
     const [imgChooser] = await Promise.all([
       page.waitForEvent('filechooser'),
-      createDialog.getByRole('button', { name: /画像を選択/ }).click(),
+      createDialog.getByRole('button', { name: /Select image/ }).click(),
     ])
     await imgChooser.setFiles({
       name: 'tiny-roundtrip.png',
@@ -152,7 +152,7 @@ test.describe('データエクスポート・インポート', () => {
       buffer: TINY_PNG_BUFFER,
     })
     await expect(
-      createDialog.getByRole('img', { name: '添付画像プレビュー' }),
+      createDialog.getByRole('img', { name: 'Attachment preview' }),
     ).toBeVisible()
     await createDialog.getByRole('button', { name: 'Create card' }).click()
     await expect(createDialog).toBeHidden()
@@ -185,7 +185,7 @@ test.describe('データエクスポート・インポート', () => {
     await page.getByRole('button', { name: 'Delete card', exact: true }).click()
     await page
       .getByRole('dialog')
-      .getByRole('button', { name: '削除する' })
+      .getByRole('button', { name: 'Delete' })
       .click()
     await expect(noteCardByText(page, noteContent)).toHaveCount(0)
 
@@ -202,7 +202,7 @@ test.describe('データエクスポート・インポート', () => {
       name: 'Confirm',
     })
     await zipImportDialog
-      .getByRole('button', { name: 'インポートを実行' })
+      .getByRole('button', { name: 'Import' })
       .click()
     await expect(zipImportDialog).toBeHidden()
 
@@ -217,7 +217,7 @@ test.describe('データエクスポート・インポート', () => {
     await page.getByRole('button', { name: 'Delete card', exact: true }).click()
     await page
       .getByRole('dialog')
-      .getByRole('button', { name: '削除する' })
+      .getByRole('button', { name: 'Delete' })
       .click()
     await expect(noteCardByText(page, noteContent)).toHaveCount(0)
 
@@ -233,7 +233,7 @@ test.describe('データエクスポート・インポート', () => {
       name: 'Confirm',
     })
     await jsonImportDialog
-      .getByRole('button', { name: 'インポートを実行' })
+      .getByRole('button', { name: 'Import' })
       .click()
     await expect(jsonImportDialog).toBeHidden()
 
@@ -243,7 +243,7 @@ test.describe('データエクスポート・インポート', () => {
     })
     await expect(expandBtn).toBeVisible()
     await expandBtn.click()
-    const lightboxImg = page.getByRole('img', { name: '添付画像の拡大表示' })
+    const lightboxImg = page.getByRole('img', { name: 'Expanded attachment' })
     await expect(lightboxImg).toBeVisible()
     await expect
       .poll(() =>

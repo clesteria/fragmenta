@@ -40,14 +40,14 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
             disabled={props.isSubmitting ?? false}
             onClick={() => props.onCancel()}
           >
-            {props.cancelLabel ?? 'キャンセル'}
+            {props.cancelLabel ?? 'Cancel'}
           </ActionButton>
           <ActionButton
             variant="danger"
             disabled={props.isSubmitting ?? false}
             onClick={() => props.onConfirm()}
           >
-            {props.confirmLabel ?? '削除する'}
+            {props.confirmLabel ?? 'Delete'}
           </ActionButton>
         </div>
       </DialogShell>

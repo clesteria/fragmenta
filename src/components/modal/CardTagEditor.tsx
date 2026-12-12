@@ -20,7 +20,7 @@ export function CardTagEditor(props: CardTagEditorProps) {
     <div class="space-y-2">
       <div class="flex items-center gap-2.5">
         <span class="w-7 shrink-0 text-xs font-semibold text-th-text-muted">
-          タグ
+          Tags
         </span>
         <div class="relative min-w-0 flex-1 sm:max-w-xs">
           <div class="flex items-center gap-1.5 rounded-lg border border-th-border bg-th-surface/80 px-2.5 py-1.5">
@@ -38,7 +38,7 @@ export function CardTagEditor(props: CardTagEditorProps) {
                   props.onAddTag(props.tagInput)
                 }
               }}
-              placeholder="タグを追加..."
+              placeholder="Add tag..."
               class="min-w-0 flex-1 bg-transparent text-base text-th-text placeholder:text-th-text-subtle focus:outline-none md:text-xs"
             />
           </div>

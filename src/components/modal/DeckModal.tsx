@@ -298,7 +298,7 @@ export function DeckModal(props: DeckModalProps) {
     setFormError(null)
     const trimmedName = name().trim()
     if (!trimmedName) {
-      setFormError('デッキ名を入力してください')
+      setFormError('Please enter a deck name')
       return
     }
 
@@ -312,7 +312,7 @@ export function DeckModal(props: DeckModalProps) {
       )
     } catch (err) {
       setFormError(
-        err instanceof Error ? err.message : 'デッキの参照設定が不正です',
+        err instanceof Error ? err.message : 'Invalid deck reference',
       )
       return
     }
@@ -353,7 +353,7 @@ export function DeckModal(props: DeckModalProps) {
       props.onClose()
     } catch (err) {
       setFormError(
-        err instanceof Error ? err.message : 'デッキの保存に失敗しました',
+        err instanceof Error ? err.message : 'Failed to save deck',
       )
     } finally {
       setIsSubmitting(false)
@@ -397,7 +397,7 @@ export function DeckModal(props: DeckModalProps) {
       >
         <ModalHeader
           title={
-            props.mode === 'create' ? '新しいデッキを作成' : 'デッキを編集'
+            props.mode === 'create' ? 'Create deck' : 'Edit deck'
           }
           icon={<Layers class="h-4 w-4 text-th-accent" aria-hidden="true" />}
           actions={
@@ -423,7 +423,7 @@ export function DeckModal(props: DeckModalProps) {
           }
           onClose={attemptClose}
           closeDisabled={isSubmitting()}
-          closeTitle="破棄して閉じる"
+          closeTitle="Discard and close"
         />
 
         <form
@@ -439,14 +439,14 @@ export function DeckModal(props: DeckModalProps) {
               for={nameInputId}
               class="mb-1 block text-xs font-medium text-th-text"
             >
-              デッキ名 <span class="text-th-danger">*</span>
+              Deck name <span class="text-th-danger">*</span>
             </label>
             <FieldInput
               id={nameInputId}
               type="text"
               value={name()}
               onInput={(e) => setName(e.currentTarget.value)}
-              placeholder="例: 未整理TODO"
+              placeholder="e.g. Unsorted TODO"
               autofocus
               disabled={isSubmitting()}
               class="px-3 md:text-sm"
@@ -458,7 +458,7 @@ export function DeckModal(props: DeckModalProps) {
               for={queryInputId}
               class="mb-1 block text-xs font-medium text-th-text"
             >
-              検索キーワード
+              Search keywords
             </label>
             <FieldInput
               id={queryInputId}
@@ -470,7 +470,7 @@ export function DeckModal(props: DeckModalProps) {
                   searchQuery: e.currentTarget.value,
                 }))
               }
-              placeholder="本文に含まれる語（先頭 - で除外）"
+              placeholder="Words in body (prefix - to exclude)"
               disabled={isSubmitting()}
               class="px-3 md:text-sm"
             />
@@ -478,12 +478,12 @@ export function DeckModal(props: DeckModalProps) {
 
           <div class="space-y-4 border-t border-th-border pt-3">
             <p class="text-2xs text-th-text-muted">
-              各条件はクリックで「含む → 除外 → 解除」を切り替えられます
+              Click each condition to cycle: Include → Exclude → Clear
             </p>
 
             <div class="space-y-2">
               <span class="block text-xs font-medium text-th-text">
-                未分類・他デッキ・タグ
+                Untagged, decks, and tags
               </span>
 
               <div class="flex flex-wrap gap-1.5">
@@ -492,12 +492,12 @@ export function DeckModal(props: DeckModalProps) {
                     Boolean(conditions().untaggedOnly),
                     Boolean(conditions().excludeUntagged),
                   )}
-                  label="未分類"
+                  label="Untagged"
                   disabled={isSubmitting()}
                   onClick={toggleUntaggedState}
                 >
                   <FolderX class="h-3 w-3 shrink-0" aria-hidden="true" />
-                  <span>未分類</span>
+                  <span>Untagged</span>
                 </TriStateChip>
 
                 <For each={props.allDecks}>
@@ -514,13 +514,13 @@ export function DeckModal(props: DeckModalProps) {
                     const disabledTitle = () =>
                       isRisk()
                         ? candidate.id === props.deck?.id
-                          ? '編集中のデッキ自身は選択できません'
-                          : '循環参照になるため選択できません'
+                          ? 'Cannot select the deck currently being edited'
+                          : 'Cannot select because it would cause a circular reference'
                         : undefined
                     return (
                       <TriStateChip
                         mode={resolveTriStateMode(isInc(), isExc())}
-                        label={`デッキ「${candidate.name}」`}
+                        label={`Deck "${candidate.name}"`}
                         disabled={isSubmitting() || isRisk()}
                         mutedDisabled={isRisk()}
                         title={disabledTitle()}
@@ -566,19 +566,19 @@ export function DeckModal(props: DeckModalProps) {
             <div class="grid grid-cols-[auto_1fr] gap-4">
               <div>
                 <span class="mb-1.5 block text-xs font-medium text-th-text">
-                  画像
+                  Image
                 </span>
                 <div class="flex flex-col gap-1.5">
                   <For
                     each={[
                       {
                         mode: 'with_image' as const,
-                        label: '画像あり',
+                        label: 'With image',
                         Icon: ImageIcon,
                       },
                       {
                         mode: 'without_image' as const,
-                        label: '画像なし',
+                        label: 'No image',
                         Icon: ImageOff,
                       },
                     ]}
@@ -609,7 +609,7 @@ export function DeckModal(props: DeckModalProps) {
 
               <div class="min-w-0">
                 <span class="mb-1.5 block text-xs font-medium text-th-text">
-                  カラー
+                  Color
                 </span>
                 <div class="flex flex-wrap gap-1.5">
                   <For each={CARD_COLORS}>
@@ -650,7 +650,7 @@ export function DeckModal(props: DeckModalProps) {
         <ConfirmDialog
           title="変更を破棄しますか？"
           description="保存されていないデッキの変更内容は失われます。"
-          confirmLabel="破棄する"
+          confirmLabel="Discard"
           onConfirm={() => props.onClose()}
           onCancel={() => setIsConfirmingDiscard(false)}
         />

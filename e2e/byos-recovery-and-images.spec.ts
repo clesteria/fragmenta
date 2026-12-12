@@ -183,11 +183,11 @@ test.describe('BYOS 同期競合・認証復旧・画像同期', () => {
       name: 'New card',
     })
     await createDialog
-      .getByPlaceholder('Markdown で本文を入力（200文字以内）...')
+      .getByPlaceholder('Enter body in Markdown (max 200 characters)...')
       .fill('競合で破棄されるローカル画像メモ')
     const [imgChooser] = await Promise.all([
       page.waitForEvent('filechooser'),
-      createDialog.getByRole('button', { name: /画像を選択/ }).click(),
+      createDialog.getByRole('button', { name: /Select image/ }).click(),
     ])
     await imgChooser.setFiles({
       name: 'conflict-local.png',
@@ -195,7 +195,7 @@ test.describe('BYOS 同期競合・認証復旧・画像同期', () => {
       buffer: TINY_PNG_BUFFER,
     })
     await expect(
-      createDialog.getByRole('img', { name: '添付画像プレビュー' }),
+      createDialog.getByRole('img', { name: 'Attachment preview' }),
     ).toBeVisible()
     await createDialog.getByRole('button', { name: 'Create card' }).click()
     await expect(createDialog).toBeHidden()
@@ -624,11 +624,11 @@ test.describe('BYOS 同期競合・認証復旧・画像同期', () => {
       name: 'New card',
     })
     await createDialog
-      .getByPlaceholder('Markdown で本文を入力（200文字以内）...')
+      .getByPlaceholder('Enter body in Markdown (max 200 characters)...')
       .fill(imgNote)
     const [imgChooser] = await Promise.all([
       page.waitForEvent('filechooser'),
-      createDialog.getByRole('button', { name: /画像を選択/ }).click(),
+      createDialog.getByRole('button', { name: /Select image/ }).click(),
     ])
     await imgChooser.setFiles({
       name: 'byos-sync.png',
@@ -636,7 +636,7 @@ test.describe('BYOS 同期競合・認証復旧・画像同期', () => {
       buffer: TINY_PNG_BUFFER,
     })
     await expect(
-      createDialog.getByRole('img', { name: '添付画像プレビュー' }),
+      createDialog.getByRole('img', { name: 'Attachment preview' }),
     ).toBeVisible()
     await createDialog.getByRole('button', { name: 'Create card' }).click()
     await expect(createDialog).toBeHidden()
@@ -708,7 +708,7 @@ test.describe('BYOS 同期競合・認証復旧・画像同期', () => {
     await expect(expandBtn).toBeVisible({ timeout: 10000 })
     await expandBtn.click()
 
-    const lightboxImg = page.getByRole('img', { name: '添付画像の拡大表示' })
+    const lightboxImg = page.getByRole('img', { name: 'Expanded attachment' })
     await expect(lightboxImg).toBeVisible()
     await expect
       .poll(() =>

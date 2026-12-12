@@ -254,7 +254,7 @@ export function CardWriteModal(rawProps: CardWriteModalProps) {
       }
       if (countNoteChars(trimmed) > MAX_NOTE_CONTENT_LENGTH) {
         setTxError(
-          `本文は ${MAX_NOTE_CONTENT_LENGTH} 文字以内で入力してください`,
+          `Body must be ${MAX_NOTE_CONTENT_LENGTH} characters or less`,
         )
         return
       }
@@ -290,7 +290,7 @@ export function CardWriteModal(rawProps: CardWriteModalProps) {
         }
         props.onClose()
       } catch (e) {
-        setTxError(e instanceof Error ? e.message : '付箋の作成に失敗しました')
+        setTxError(e instanceof Error ? e.message : 'Failed to create card')
       } finally {
         setIsSaving(false)
       }
@@ -317,7 +317,7 @@ export function CardWriteModal(rawProps: CardWriteModalProps) {
         }
         props.onClose()
       } catch (e) {
-        setTxError(e instanceof Error ? e.message : '付箋の削除に失敗しました')
+        setTxError(e instanceof Error ? e.message : 'Failed to delete card')
       } finally {
         setIsSaving(false)
       }
@@ -329,7 +329,7 @@ export function CardWriteModal(rawProps: CardWriteModalProps) {
       const currentContent = content()
       if (countNoteChars(currentContent) > MAX_NOTE_CONTENT_LENGTH) {
         setTxError(
-          `本文は ${MAX_NOTE_CONTENT_LENGTH} 文字以内で入力してください`,
+          `Body must be ${MAX_NOTE_CONTENT_LENGTH} characters or less`,
         )
         return
       }
@@ -358,7 +358,7 @@ export function CardWriteModal(rawProps: CardWriteModalProps) {
           return
         }
       } catch (e) {
-        setTxError(e instanceof Error ? e.message : '変更の保存に失敗しました')
+        setTxError(e instanceof Error ? e.message : 'Failed to save changes')
         return
       } finally {
         setIsSaving(false)
@@ -523,7 +523,7 @@ export function CardWriteModal(rawProps: CardWriteModalProps) {
       await props.imageStore.save(newId, webpBlob)
       setImageId(newId)
     } catch (e) {
-      setImageError(e instanceof Error ? e.message : '画像の添付に失敗しました')
+      setImageError(e instanceof Error ? e.message : 'Failed to attach image')
     } finally {
       setIsProcessingImage(false)
     }
@@ -604,7 +604,7 @@ export function CardWriteModal(rawProps: CardWriteModalProps) {
       }
     } catch (e) {
       setTxError(
-        e instanceof Error ? e.message : '最新データの反映に失敗しました',
+        e instanceof Error ? e.message : 'Failed to apply latest data',
       )
     } finally {
       setIsSaving(false)
@@ -680,7 +680,7 @@ export function CardWriteModal(rawProps: CardWriteModalProps) {
                 {/* 付箋カラー選択 */}
                 <div class="flex items-center gap-2.5">
                   <span class="w-7 shrink-0 text-xs font-semibold text-th-text-muted">
-                    色
+                    Color
                   </span>
                   <div
                     role="radiogroup"
@@ -768,7 +768,7 @@ export function CardWriteModal(rawProps: CardWriteModalProps) {
                     <div class="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-th-border pt-3 text-xs text-th-text-muted tabular-nums">
                       <Show when={createdAtLabel()}>
                         <span>
-                          作成:{' '}
+                          Created:{' '}
                           <time dateTime={currentNote().created_at}>
                             {createdAtLabel()}
                           </time>
@@ -776,7 +776,7 @@ export function CardWriteModal(rawProps: CardWriteModalProps) {
                       </Show>
                       <Show when={updatedAtLabel()}>
                         <span>
-                          更新:{' '}
+                          Updated:{' '}
                           <time dateTime={currentNote().updated_at}>
                             {updatedAtLabel()}
                           </time>
@@ -796,8 +796,8 @@ export function CardWriteModal(rawProps: CardWriteModalProps) {
           <ConfirmDialog
             title="変更を破棄しますか？"
             description="保存されていない変更があります。このまま閉じると変更内容は失われます。"
-            confirmLabel="破棄して閉じる"
-            cancelLabel="編集に戻る"
+            confirmLabel="Discard and close"
+            cancelLabel="Back to editing"
             onConfirm={() => {
               const current = action()
               setPendingDiscardAction(null)

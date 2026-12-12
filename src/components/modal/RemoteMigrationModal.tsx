@@ -46,14 +46,14 @@ export function RemoteMigrationModal(props: RemoteMigrationModalProps) {
                       disabled={props.isMigrating}
                       onClick={() => props.onConfirmOverwriteChange(true)}
                     >
-                      ローカルデータで上書きする
+                      Overwrite with local
                     </ActionButton>
                     <ActionButton
                       variant="primary"
                       disabled={props.isMigrating}
                       onClick={() => props.onUseRemote()}
                     >
-                      リモートのデータを読み込む（推奨）
+                      Load remote data (recommended)
                     </ActionButton>
                   </div>
                 </>
@@ -73,14 +73,14 @@ export function RemoteMigrationModal(props: RemoteMigrationModalProps) {
                     onClick={() => props.onConfirmOverwriteChange(false)}
                     class="text-th-text-muted"
                   >
-                    戻る
+                    Back
                   </ActionButton>
                   <ActionButton
                     variant="danger"
                     disabled={props.isMigrating}
                     onClick={() => props.onUploadLocal()}
                   >
-                    {props.isMigrating ? '上書き中...' : '上書きを実行'}
+                    {props.isMigrating ? 'Overwriting...' : 'Overwrite'}
                   </ActionButton>
                 </div>
               </>
@@ -101,7 +101,7 @@ export function RemoteMigrationModal(props: RemoteMigrationModalProps) {
                 onClick={() => props.onUseRemote()}
                 class="text-th-text-muted"
               >
-                空の状態で開始
+                Start empty
               </ActionButton>
               <ActionButton
                 variant="primary"
@@ -109,8 +109,8 @@ export function RemoteMigrationModal(props: RemoteMigrationModalProps) {
                 onClick={() => props.onUploadLocal()}
               >
                 {props.isMigrating
-                  ? '保存中...'
-                  : 'ローカルデータを保存して開始'}
+                  ? 'Saving...'
+                  : 'Save local data and start'}
               </ActionButton>
             </div>
           </>

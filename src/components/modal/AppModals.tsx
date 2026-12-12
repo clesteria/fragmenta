@@ -289,8 +289,8 @@ export function AppModals(props: AppModalsProps) {
           <CardSortOrderModal
             title={
               group() === 'pinned'
-                ? 'ピン留め付箋の並び順を編集'
-                : '通常付箋の並び順を編集'
+                ? 'Edit pinned card order'
+                : 'Edit normal card order'
             }
             ariaLabel={
               group() === 'pinned'

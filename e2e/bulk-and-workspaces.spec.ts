@@ -47,7 +47,7 @@ test.describe('一括操作・ワークスペース', () => {
     await page.getByRole('button', { name: 'Delete selected cards' }).click()
     const confirmDialog = page.getByRole('dialog')
     await expect(confirmDialog).toBeVisible()
-    await confirmDialog.getByRole('button', { name: '削除する' }).click()
+    await confirmDialog.getByRole('button', { name: 'Delete' }).click()
     await expect(confirmDialog).toBeHidden()
 
     await expect(noteCardByText(page, noteA)).toHaveCount(0)

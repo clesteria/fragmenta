@@ -18,7 +18,7 @@ export function DisclaimerModal(props: DisclaimerModalProps) {
   return (
     <ModalOverlay zIndexClassName="z-[60]" onClose={() => props.onClose()}>
       <DialogShell ariaLabel="Disclaimer" size="lg" scrollable>
-        <ModalHeader title="免責事項" onClose={() => props.onClose()} />
+        <ModalHeader title="Disclaimer" onClose={() => props.onClose()} />
 
         <div class="space-y-3 overflow-y-auto p-5 text-xs">
           <For each={DISCLAIMER_SECTIONS}>

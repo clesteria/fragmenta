@@ -63,7 +63,7 @@ export function ImportConfirmModal(props: ImportConfirmModalProps) {
                     padding
                   >
                     <h3 class="text-sm font-bold text-th-text">
-                      データのインポートに失敗しました
+                      Failed to import data
                     </h3>
                     <StatusBanner variant="danger" class="mt-2 leading-relaxed">
                       {err()}
@@ -74,7 +74,7 @@ export function ImportConfirmModal(props: ImportConfirmModalProps) {
                         onClick={() => props.onClearImportError()}
                         class="px-3.5"
                       >
-                        閉じる
+                        Close
                       </ActionButton>
                     </div>
                   </DialogShell>
@@ -102,8 +102,8 @@ export function ImportConfirmModal(props: ImportConfirmModalProps) {
               }
               confirmLabel={
                 props.config.mode === 'remote'
-                  ? '連携解除してインポート'
-                  : 'インポートを実行'
+                  ? 'Unlink and import'
+                  : 'Import'
               }
               isSubmitting={props.isImporting}
               onConfirm={() => props.onConfirmImport('local')}
@@ -144,14 +144,14 @@ export function ImportConfirmModal(props: ImportConfirmModalProps) {
                 onClick={() => props.onCancelPendingImport()}
                 class="text-th-text-muted"
               >
-                キャンセル
+                Cancel
               </ActionButton>
               <ActionButton
                 variant="danger-soft"
                 disabled={props.isImporting}
                 onClick={() => props.onConfirmImport('local')}
               >
-                連携解除してローカルへ復元
+                Unlink and restore locally
               </ActionButton>
               <ActionButton
                 variant="primary"
@@ -159,8 +159,8 @@ export function ImportConfirmModal(props: ImportConfirmModalProps) {
                 onClick={() => props.onConfirmImport('remote')}
               >
                 {props.isImporting
-                  ? '反映中...'
-                  : `${providerMeta().label} へ反映`}
+                  ? 'Syncing...'
+                  : `Sync to ${providerMeta().label}`}
               </ActionButton>
             </div>
           </DialogShell>

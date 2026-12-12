@@ -120,28 +120,28 @@ test.describe('フィルタ・検索・デッキ連動', () => {
     await expect(dialog).toBeVisible()
 
     const untaggedChip = dialog.getByRole('button', {
-      name: '未分類',
+      name: 'Untagged',
       exact: true,
     })
     await expect(untaggedChip).toBeVisible()
 
     await untaggedChip.click()
     const includeChip = dialog.getByRole('button', {
-      name: 'Include: 未分類',
+      name: 'Include: Untagged',
       exact: true,
     })
     await expect(includeChip).toBeVisible()
 
     await includeChip.click()
     const excludeChip = dialog.getByRole('button', {
-      name: 'Exclude: 未分類',
+      name: 'Exclude: Untagged',
       exact: true,
     })
     await expect(excludeChip).toBeVisible()
 
     await excludeChip.click()
     await expect(
-      dialog.getByRole('button', { name: '未分類', exact: true }),
+      dialog.getByRole('button', { name: 'Untagged', exact: true }),
     ).toBeVisible()
   })
 })
