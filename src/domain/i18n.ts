@@ -26,7 +26,9 @@ export function parseLocale(value: unknown): Locale | null {
 /**
  * navigator.language 等の言語タグからロケールを推定する。
  */
-export function resolveNavigatorLocale(navigatorLanguage: unknown): Locale | null {
+export function resolveNavigatorLocale(
+  navigatorLanguage: unknown,
+): Locale | null {
   if (typeof navigatorLanguage !== 'string') return null
   const normalized = navigatorLanguage.trim().toLowerCase()
   if (!normalized) return null
@@ -65,6 +67,39 @@ export function resolveInitialLocale(
     resolveNavigatorLocale(options.navigatorLanguage) ??
     DEFAULT_LOCALE
   )
+}
+
+/**
+ * 実行環境（localStorage / VITE_DEFAULT_LOCALE / navigator.language）から初期ロケールを解決する。
+ */
+export function resolveRuntimeLocale(
+  options: ResolveInitialLocaleOptions & {
+    storage?: Pick<Storage, 'getItem'>
+  } = {},
+): Locale {
+  const storage =
+    options.storage ??
+    (typeof localStorage !== 'undefined' ? localStorage : undefined)
+  const storedLocale =
+    options.storedLocale !== undefined
+      ? options.storedLocale
+      : readStoredLocale(storage)
+  const envDefaultLocale =
+    options.envDefaultLocale !== undefined
+      ? options.envDefaultLocale
+      : import.meta.env?.VITE_DEFAULT_LOCALE
+  const navigatorLanguage =
+    options.navigatorLanguage !== undefined
+      ? options.navigatorLanguage
+      : typeof navigator !== 'undefined'
+        ? navigator.language
+        : undefined
+
+  return resolveInitialLocale({
+    storedLocale,
+    envDefaultLocale,
+    navigatorLanguage,
+  })
 }
 
 /**

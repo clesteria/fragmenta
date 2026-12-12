@@ -25,9 +25,7 @@ test.describe('モバイルビューポート操作', () => {
       await closeDrawerBtn.click()
     }
     await page.getByRole('button', { name: 'Open keyword search' }).click()
-    await expect(page.getByLabel('Active filters')).toContainText(
-      '基本概念',
-    )
+    await expect(page.getByLabel('Active filters')).toContainText('基本概念')
     await page.getByRole('button', { name: 'Clear all filters' }).click()
     await page.getByRole('button', { name: 'Close keyword search' }).click()
 
@@ -37,7 +35,7 @@ test.describe('モバイルビューポート操作', () => {
     await expect(noteCardByText(page, mobileNote)).toBeVisible()
 
     // 3. 連結済みサンプル付箋のフォーカスビューを開き、関連シート・閉じる操作が破綻しないこと
-    const chainNote = noteCardByText(page, '連結（DAG）とフォーカスビュー')
+    const chainNote = noteCardByText(page, 'Chain と Focus')
     await chainNote.click()
     await page.getByRole('button', { name: 'Open focus' }).click()
 
@@ -46,9 +44,7 @@ test.describe('モバイルビューポート操作', () => {
     })
     await expect(focusDialog).toBeVisible()
 
-    await focusDialog
-      .getByRole('button', { name: 'Close focus' })
-      .click()
+    await focusDialog.getByRole('button', { name: 'Close focus' }).click()
     await expect(focusDialog).toBeHidden()
   })
 })

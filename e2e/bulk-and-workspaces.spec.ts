@@ -32,7 +32,9 @@ test.describe('一括操作・ワークスペース', () => {
     await expect(cardB).toContainText('一括タグ')
 
     // 3. 一括ピン留め
-    await page.getByRole('button', { name: 'Pin selected cards', exact: true }).click()
+    await page
+      .getByRole('button', { name: 'Pin selected cards', exact: true })
+      .click()
     const pinnedSection = page.getByRole('region', {
       name: 'Pinned cards',
     })
@@ -60,17 +62,17 @@ test.describe('一括操作・ワークスペース', () => {
     // 初期ワークスペース（使い方・基本操作）の付箋が表示されていること
     await expect(noteCardByText(page, 'fragmenta の基本概念')).toBeVisible()
 
-    // ワークスペースを切り替え（「開発ナレッジ（サンプル）」へ）
+    // ワークスペースを切り替え（「日常ログ（マイクロブログ例）」へ）
     await page.getByRole('button', { name: 'Switch workspace' }).click()
     await page
-      .getByRole('menuitemradio', { name: /開発ナレッジ（サンプル）/ })
+      .getByRole('menuitemradio', { name: /日常ログ（マイクロブログ例）/ })
       .click()
 
     // 切り替わり後のワークスペース固有の付箋が表示され、元の付箋が消えること
     await expect(noteCardByText(page, 'fragmenta の基本概念')).toHaveCount(0)
     await expect(
       page.getByRole('button', { name: 'Switch workspace' }),
-    ).toContainText('開発ナレッジ（サンプル）')
+    ).toContainText('日常ログ（マイクロブログ例）')
     await expect(page.getByRole('article').first()).toBeVisible()
   })
 })

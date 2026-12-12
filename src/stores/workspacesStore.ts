@@ -13,6 +13,7 @@ import {
   generateWorkspaceId,
   normalizeWorkspaceDisplayPreferences,
   parseWorkspaceDataJson,
+  resolveRuntimeLocale,
   serializeWorkspaceData,
   validateWorkspaceId,
 } from '../domain'
@@ -21,9 +22,9 @@ import {
   resolveSortScopeKey,
 } from '../hooks/useViewPreferences'
 import {
-  SAMPLE_WORKSPACES,
   getLocalWorkspaceStorageKeys,
   getProtectedImageIds,
+  getSampleWorkspaces,
 } from '../repositories'
 import { IndexedDbImageStore, type ImageStore } from '../storage/imageStore'
 import type { SnapshotStore } from '../storage/snapshotStore'
@@ -51,11 +52,12 @@ function createFallbackWorkspace(): WorkspaceMeta {
 function readLocalWorkspaces(): WorkspaceMeta[] {
   const raw = localStorage.getItem(LOCAL_WORKSPACES_KEY)
   if (!raw) {
+    const initialWorkspaces = getSampleWorkspaces(resolveRuntimeLocale())
     localStorage.setItem(
       LOCAL_WORKSPACES_KEY,
-      JSON.stringify(SAMPLE_WORKSPACES),
+      JSON.stringify(initialWorkspaces),
     )
-    return SAMPLE_WORKSPACES
+    return initialWorkspaces
   }
   try {
     const parsed = JSON.parse(raw) as unknown
@@ -65,8 +67,9 @@ function readLocalWorkspaces(): WorkspaceMeta[] {
   } catch {
     // 破損時はサンプルデータで再初期化する
   }
-  localStorage.setItem(LOCAL_WORKSPACES_KEY, JSON.stringify(SAMPLE_WORKSPACES))
-  return SAMPLE_WORKSPACES
+  const fallbackWorkspaces = getSampleWorkspaces(resolveRuntimeLocale())
+  localStorage.setItem(LOCAL_WORKSPACES_KEY, JSON.stringify(fallbackWorkspaces))
+  return fallbackWorkspaces
 }
 
 function writeLocalWorkspaces(list: WorkspaceMeta[]): void {
@@ -231,9 +234,7 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
       )
     } catch (err) {
       const msg =
-        err instanceof Error
-          ? err.message
-          : 'Failed to load workspace list'
+        err instanceof Error ? err.message : 'Failed to load workspace list'
       setWorkspaceError(msg)
     } finally {
       setIsLoadingWorkspaces(false)

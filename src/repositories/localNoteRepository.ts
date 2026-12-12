@@ -8,6 +8,7 @@ import {
   relinkNotesOnDelete,
   removeTagConfigs,
   rescueStoredNotes,
+  resolveRuntimeLocale,
   validateNoteContent,
   wouldCreateCycle,
 } from '../domain'
@@ -100,32 +101,15 @@ export class LocalNoteRepository implements NoteRepository {
       if (
         this.workspaceId === 'ws-guide' ||
         this.workspaceId === 'ws-settings' ||
-        this.workspaceId === 'ws-dev' ||
         this.workspaceId === 'ws-log'
       ) {
         const sample = await import('./sampleData')
-        const seedByWorkspace: Record<string, { tags: Tag[]; notes: Note[] }> =
-          {
-            'ws-guide': {
-              tags: sample.SAMPLE_TAGS,
-              notes: sample.SAMPLE_NOTES,
-            },
-            'ws-settings': {
-              tags: sample.SAMPLE_SETTINGS_TAGS,
-              notes: sample.SAMPLE_SETTINGS_NOTES,
-            },
-            'ws-dev': {
-              tags: sample.SAMPLE_DEV_TAGS,
-              notes: sample.SAMPLE_DEV_NOTES,
-            },
-            'ws-log': {
-              tags: sample.SAMPLE_LOG_TAGS,
-              notes: sample.SAMPLE_LOG_NOTES,
-            },
-          }
-        const seed = seedByWorkspace[this.workspaceId]
-        seedTags = seed?.tags ?? []
-        seedNotes = seed?.notes ?? []
+        const seed = sample.getSampleSeedData(
+          this.workspaceId,
+          resolveRuntimeLocale(),
+        )
+        seedTags = seed.tags
+        seedNotes = seed.notes
       }
 
       const initialTags: Tag[] = seedTags.map((t) => ({ ...t }))
@@ -489,7 +473,9 @@ export class LocalNoteRepository implements NoteRepository {
       input.next_note_ids !== undefined &&
       wouldCreateCycle(id, nextIds, storedNotes)
     ) {
-      throw new Error('Cannot link this card as next because it would create a circular reference')
+      throw new Error(
+        'Cannot link this card as next because it would create a circular reference',
+      )
     }
 
     const nextTagIds =
