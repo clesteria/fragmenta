@@ -19,6 +19,7 @@ import {
 import {
   getCircularRiskDeckIds,
   getReferencingDecks,
+  resolveLocalizedErrorMessage,
   validateDeckLinks,
   type MediaFilter,
 } from '../../domain'
@@ -305,7 +306,12 @@ export function DeckModal(props: DeckModalProps) {
     setFormError(null)
     const trimmedName = name().trim()
     if (!trimmedName) {
-      setFormError('Please enter a deck name')
+      setFormError(
+        getLocalizedText(locale(), {
+          en: 'Please enter a deck name',
+          ja: 'デッキ名を入力してください',
+        }),
+      )
       return
     }
 
@@ -319,7 +325,10 @@ export function DeckModal(props: DeckModalProps) {
       )
     } catch (err) {
       setFormError(
-        err instanceof Error ? err.message : 'Invalid deck reference',
+        resolveLocalizedErrorMessage(err, locale(), {
+          en: 'Invalid deck reference',
+          ja: 'デッキの参照設定が不正です',
+        }),
       )
       return
     }
@@ -359,7 +368,12 @@ export function DeckModal(props: DeckModalProps) {
       })
       props.onClose()
     } catch (err) {
-      setFormError(err instanceof Error ? err.message : 'Failed to save deck')
+      setFormError(
+        resolveLocalizedErrorMessage(err, locale(), {
+          en: 'Failed to save deck',
+          ja: 'デッキの保存に失敗しました',
+        }),
+      )
     } finally {
       setIsSubmitting(false)
     }

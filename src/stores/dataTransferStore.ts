@@ -1,6 +1,11 @@
 import { createSignal, type Accessor } from 'solid-js'
 import type { ByosConfig } from '../byos'
-import type { ImportedData } from '../domain'
+import {
+  DEFAULT_LOCALE,
+  resolveLocalizedErrorMessage,
+  type ImportedData,
+  type Locale,
+} from '../domain'
 import { collectOrphanedImages } from '../repositories/protectedImages'
 import type { ImageStore } from '../storage/imageStore'
 import type { SnapshotStore } from '../storage/snapshotStore'
@@ -32,6 +37,7 @@ export interface CreateDataTransferStoreOptions {
   byosConfig: Accessor<ByosConfig>
   snapshotStore: SnapshotStore
   imageStore: ImageStore
+  locale?: Accessor<Locale>
   getValidToken: () => Promise<string | null>
   selectWorkspace: (workspaceId: string) => void
   switchToLocalMode: () => void
@@ -103,7 +109,14 @@ export function createDataTransferStore(
       }
     } catch (err) {
       setImportError(
-        err instanceof Error ? err.message : 'Failed to read import file',
+        resolveLocalizedErrorMessage(
+          err,
+          options.locale?.() ?? DEFAULT_LOCALE,
+          {
+            en: 'Failed to read import file',
+            ja: 'インポートファイルの読み込みに失敗しました',
+          },
+        ),
       )
     }
   }
@@ -179,7 +192,14 @@ export function createDataTransferStore(
       setPendingImport(null)
     } catch (err) {
       setImportError(
-        err instanceof Error ? err.message : 'Failed to import data',
+        resolveLocalizedErrorMessage(
+          err,
+          options.locale?.() ?? DEFAULT_LOCALE,
+          {
+            en: 'Failed to import data',
+            ja: 'データのインポートに失敗しました',
+          },
+        ),
       )
       setPendingImport(null)
     } finally {

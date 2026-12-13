@@ -1,6 +1,7 @@
 import { createMemo, createSignal, For, Show } from 'solid-js'
 import { Pencil, Plus, Trash2 } from 'lucide-solid'
 import { RemoteConflictError } from '../../byos'
+import { resolveLocalizedErrorMessage } from '../../domain'
 import {
   DEFAULT_LOCALE,
   getLocalizedText,
@@ -79,7 +80,10 @@ export function WorkspaceModal(props: WorkspaceModalProps) {
         return
       }
       setFormError(
-        err instanceof Error ? err.message : 'Failed to delete workspace',
+        resolveLocalizedErrorMessage(err, locale(), {
+          en: 'Failed to delete workspace',
+          ja: 'ワークスペースの削除に失敗しました',
+        }),
       )
     } finally {
       setIsSubmitting(false)
@@ -126,7 +130,10 @@ export function WorkspaceModal(props: WorkspaceModalProps) {
       await props.onAcceptRemoteConflict()
     } catch (err) {
       setFormError(
-        err instanceof Error ? err.message : 'Failed to load latest workspaces',
+        resolveLocalizedErrorMessage(err, locale(), {
+          en: 'Failed to load latest workspaces',
+          ja: '最新のワークスペースの読み込みに失敗しました',
+        }),
       )
     } finally {
       setIsSubmitting(false)
@@ -141,7 +148,10 @@ export function WorkspaceModal(props: WorkspaceModalProps) {
       await props.onOverwriteConflict()
     } catch (err) {
       setFormError(
-        err instanceof Error ? err.message : 'Failed to overwrite workspaces',
+        resolveLocalizedErrorMessage(err, locale(), {
+          en: 'Failed to overwrite workspaces',
+          ja: 'ワークスペースの上書きに失敗しました',
+        }),
       )
     } finally {
       setIsSubmitting(false)

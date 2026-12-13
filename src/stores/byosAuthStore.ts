@@ -23,12 +23,18 @@ import {
   getTokenResolverScopeKey,
   type PendingRemoteMigration,
 } from '../hooks/useByosAuth'
+import {
+  DEFAULT_LOCALE,
+  resolveLocalizedErrorMessage,
+  type Locale,
+} from '../domain'
 import type { ImageStore } from '../storage/imageStore'
 import type { SnapshotStore } from '../storage/snapshotStore'
 
 export interface CreateByosAuthStoreOptions {
   snapshotStore: SnapshotStore
   imageStore: ImageStore
+  locale?: () => Locale
   onRequireSettings: () => void
   onSessionChanged?: () => void
 }
@@ -115,7 +121,14 @@ export function createByosAuthStore(options: CreateByosAuthStoreOptions) {
       } catch (e) {
         if (active) {
           setAuthError(
-            e instanceof Error ? e.message : 'OAuth authentication failed',
+            resolveLocalizedErrorMessage(
+              e,
+              options.locale?.() ?? DEFAULT_LOCALE,
+              {
+                en: 'OAuth authentication failed',
+                ja: 'OAuth 認証に失敗しました',
+              },
+            ),
           )
         }
       }
@@ -149,9 +162,10 @@ export function createByosAuthStore(options: CreateByosAuthStoreOptions) {
       })
     } catch (e) {
       setAuthError(
-        e instanceof Error
-          ? e.message
-          : 'Failed to check remote storage status',
+        resolveLocalizedErrorMessage(e, options.locale?.() ?? DEFAULT_LOCALE, {
+          en: 'Failed to check remote storage status',
+          ja: '外部データストアの状態確認に失敗しました',
+        }),
       )
     }
   }
@@ -183,9 +197,10 @@ export function createByosAuthStore(options: CreateByosAuthStoreOptions) {
       await onCompleted(nextActiveId)
     } catch (e) {
       setAuthError(
-        e instanceof Error
-          ? e.message
-          : 'Failed to save local data to remote storage',
+        resolveLocalizedErrorMessage(e, options.locale?.() ?? DEFAULT_LOCALE, {
+          en: 'Failed to save local data to remote storage',
+          ja: 'ローカルデータの外部保存に失敗しました',
+        }),
       )
       setPendingRemoteMigration(null)
     } finally {
@@ -233,7 +248,16 @@ export function createByosAuthStore(options: CreateByosAuthStoreOptions) {
     void createAuthClient(latestConfig.provider)
       .startLogin(latestConfig)
       .catch((e) => {
-        setAuthError(e instanceof Error ? e.message : 'Failed to start sign-in')
+        setAuthError(
+          resolveLocalizedErrorMessage(
+            e,
+            options.locale?.() ?? DEFAULT_LOCALE,
+            {
+              en: 'Failed to start sign-in',
+              ja: 'ログインの開始に失敗しました',
+            },
+          ),
+        )
       })
   }
 

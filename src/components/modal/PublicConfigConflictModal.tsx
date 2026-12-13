@@ -1,5 +1,6 @@
 import { createSignal, Show } from 'solid-js'
 import { Download } from 'lucide-solid'
+import { resolveLocalizedErrorMessage } from '../../domain'
 import {
   DEFAULT_LOCALE,
   getLocalizedText,
@@ -38,7 +39,10 @@ export function PublicConfigConflictModal(
       setExportDone(true)
     } catch (e) {
       setExportError(
-        e instanceof Error ? e.message : 'Failed to export backup ZIP',
+        resolveLocalizedErrorMessage(e, locale(), {
+          en: 'Failed to export backup ZIP',
+          ja: 'バックアップ ZIP のエクスポートに失敗しました',
+        }),
       )
     } finally {
       setIsExporting(false)

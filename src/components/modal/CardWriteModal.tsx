@@ -13,6 +13,7 @@ import {
   formatNoteDate,
   getExcludedNextNoteIds,
   processImageToWebp,
+  resolveLocalizedErrorMessage,
   sliceNoteChars,
 } from '../../domain'
 import {
@@ -260,7 +261,12 @@ export function CardWriteModal(rawProps: CardWriteModalProps) {
         return
       }
       if (countNoteChars(trimmed) > MAX_NOTE_CONTENT_LENGTH) {
-        setTxError(`Body must be ${MAX_NOTE_CONTENT_LENGTH} characters or less`)
+        setTxError(
+          getLocalizedText(locale(), {
+            en: `Body must be ${MAX_NOTE_CONTENT_LENGTH} characters or less`,
+            ja: `本文は ${MAX_NOTE_CONTENT_LENGTH} 文字以内で入力してください`,
+          }),
+        )
         return
       }
       setIsSaving(true)
@@ -295,7 +301,12 @@ export function CardWriteModal(rawProps: CardWriteModalProps) {
         }
         props.onClose()
       } catch (e) {
-        setTxError(e instanceof Error ? e.message : 'Failed to create card')
+        setTxError(
+          resolveLocalizedErrorMessage(e, locale(), {
+            en: 'Failed to create card',
+            ja: 'Card の作成に失敗しました',
+          }),
+        )
       } finally {
         setIsSaving(false)
       }
@@ -322,7 +333,12 @@ export function CardWriteModal(rawProps: CardWriteModalProps) {
         }
         props.onClose()
       } catch (e) {
-        setTxError(e instanceof Error ? e.message : 'Failed to delete card')
+        setTxError(
+          resolveLocalizedErrorMessage(e, locale(), {
+            en: 'Failed to delete card',
+            ja: 'Card の削除に失敗しました',
+          }),
+        )
       } finally {
         setIsSaving(false)
       }
@@ -333,7 +349,12 @@ export function CardWriteModal(rawProps: CardWriteModalProps) {
     if (props.note && isDirty()) {
       const currentContent = content()
       if (countNoteChars(currentContent) > MAX_NOTE_CONTENT_LENGTH) {
-        setTxError(`Body must be ${MAX_NOTE_CONTENT_LENGTH} characters or less`)
+        setTxError(
+          getLocalizedText(locale(), {
+            en: `Body must be ${MAX_NOTE_CONTENT_LENGTH} characters or less`,
+            ja: `本文は ${MAX_NOTE_CONTENT_LENGTH} 文字以内で入力してください`,
+          }),
+        )
         return
       }
       setIsSaving(true)
@@ -361,7 +382,12 @@ export function CardWriteModal(rawProps: CardWriteModalProps) {
           return
         }
       } catch (e) {
-        setTxError(e instanceof Error ? e.message : 'Failed to save changes')
+        setTxError(
+          resolveLocalizedErrorMessage(e, locale(), {
+            en: 'Failed to save changes',
+            ja: '変更の保存に失敗しました',
+          }),
+        )
         return
       } finally {
         setIsSaving(false)
@@ -526,7 +552,12 @@ export function CardWriteModal(rawProps: CardWriteModalProps) {
       await props.imageStore.save(newId, webpBlob)
       setImageId(newId)
     } catch (e) {
-      setImageError(e instanceof Error ? e.message : 'Failed to attach image')
+      setImageError(
+        resolveLocalizedErrorMessage(e, locale(), {
+          en: 'Failed to attach image',
+          ja: '画像の添付に失敗しました',
+        }),
+      )
     } finally {
       setIsProcessingImage(false)
     }
@@ -606,7 +637,12 @@ export function CardWriteModal(rawProps: CardWriteModalProps) {
         setTagNames(refreshed.tags.map((t) => t.name))
       }
     } catch (e) {
-      setTxError(e instanceof Error ? e.message : 'Failed to apply latest data')
+      setTxError(
+        resolveLocalizedErrorMessage(e, locale(), {
+          en: 'Failed to apply latest data',
+          ja: '最新データの反映に失敗しました',
+        }),
+      )
     } finally {
       setIsSaving(false)
     }

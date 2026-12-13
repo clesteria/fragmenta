@@ -11,6 +11,7 @@ import { RemoteConflictError } from '../../byos'
 import {
   DEFAULT_NOTE_DATE_FORMAT,
   formatNoteDate,
+  resolveLocalizedErrorMessage,
   validateNoteDateFormat,
   validateWorkspaceId,
 } from '../../domain'
@@ -146,18 +147,33 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
     setFormError(null)
     const trimmedName = name().trim()
     if (!trimmedName) {
-      setFormError('Please enter a workspace name')
+      setFormError(
+        getLocalizedText(locale(), {
+          en: 'Please enter a workspace name',
+          ja: 'ワークスペース名を入力してください',
+        }),
+      )
       return
     }
     const trimmedId = id().trim()
     if (props.mode === 'edit') {
-      const idErr = validateWorkspaceId(trimmedId, props.existingIds, initialId)
+      const idErr = validateWorkspaceId(
+        trimmedId,
+        props.existingIds,
+        initialId,
+        locale(),
+      )
       if (idErr) {
         setFormError(idErr)
         return
       }
     } else if (trimmedId) {
-      const idErr = validateWorkspaceId(trimmedId, props.existingIds)
+      const idErr = validateWorkspaceId(
+        trimmedId,
+        props.existingIds,
+        undefined,
+        locale(),
+      )
       if (idErr) {
         setFormError(idErr)
         return
@@ -166,7 +182,7 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
 
     const trimmedDateFormat = dateFormat().trim()
     if (trimmedDateFormat) {
-      const formatErr = validateNoteDateFormat(trimmedDateFormat)
+      const formatErr = validateNoteDateFormat(trimmedDateFormat, locale())
       if (formatErr) {
         setFormError(formatErr)
         return
@@ -195,11 +211,19 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
         return
       }
       setFormError(
-        err instanceof Error
-          ? err.message
-          : props.mode === 'create'
-            ? 'Failed to create workspace'
-            : 'Failed to update workspace',
+        resolveLocalizedErrorMessage(
+          err,
+          locale(),
+          props.mode === 'create'
+            ? {
+                en: 'Failed to create workspace',
+                ja: 'ワークスペースの作成に失敗しました',
+              }
+            : {
+                en: 'Failed to update workspace',
+                ja: 'ワークスペースの更新に失敗しました',
+              },
+        ),
       )
     } finally {
       setIsSubmitting(false)

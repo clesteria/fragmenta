@@ -11,7 +11,7 @@ import {
   Trash2,
   X,
 } from 'lucide-solid'
-import { getReferencingDecks } from '../../domain'
+import { getReferencingDecks, resolveLocalizedErrorMessage } from '../../domain'
 import {
   DEFAULT_LOCALE,
   getLocalizedText,
@@ -80,7 +80,12 @@ export function SidebarDeckSection(props: SidebarDeckSectionProps) {
       setNewName('')
       setIsCreating(false)
     } catch (err) {
-      setSaveError(err instanceof Error ? err.message : 'Failed to save deck')
+      setSaveError(
+        resolveLocalizedErrorMessage(err, locale(), {
+          en: 'Failed to save deck',
+          ja: 'デッキの保存に失敗しました',
+        }),
+      )
     } finally {
       setIsSaving(false)
     }
