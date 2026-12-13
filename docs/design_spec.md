@@ -24,7 +24,7 @@
 - **状態管理・キャッシュ**: SolidJS Stores（`src/stores/notesStore.ts`, `workspacesStore.ts`, `localeStore.ts` 等）
   - _設計方針_: 個人利用の規模（数百〜数千件）を前提とし、起動時にアクティブワークスペースの付箋・タグをクライアントメモリにキャッシュする。検索・タグドリルダウン・関連抽出はクライアント側の配列演算で行う。
 - **ハイブリッド言語方針と命名境界（`src/domain/i18n.ts`, `src/stores/localeStore.ts`）**:
-  - **UI 英語統一＋重要文章バイリンガル**: 操作ラベル・メニュー・ボタン・`aria-label`・トースト・見出し等の通常 UI は英語（Sentence case）で統一し、確認ダイアログ・免責事項（`DisclaimerModal`）・注意文・初期サンプルマニュアルのみ日英 2 言語切り替え（`Language` メニュー）に対応する。
+  - **UI 英語統一＋重要文章バイリンガル**: 操作ラベル・メニュー・ボタン・`aria-label`・見出し等の通常 UI は英語（Sentence case）で統一し、確認ダイアログ・免責事項（`DisclaimerModal`）・注意文・エラーメッセージ（`LocalizedError` / `resolveLocalizedErrorMessage`）・初期サンプルマニュアルは日英 2 言語切り替え（`Language` メニュー）に対応する。
   - **初期ロケール解決**: `resolveInitialLocale` / `resolveRuntimeLocale` により `localStorage` → `VITE_DEFAULT_LOCALE` → `navigator.language` → `'en'` の優先順位でロケール（`'en' | 'ja'`）を決定する。
   - **概念命名の境界**: データモデル・ドメイン・リポジトリ・ストレージ・ストア・フック層（`src/types/`, `src/domain/`, `src/repositories/`, `src/storage/`, `src/stores/`, `src/hooks/`）では `Note` / `notes` を用い、UI コンポーネント層（`src/components/`）および画面上の表記では `Card` / `card` を用いる。
 - **Markdown 描画**: 自前ライト実装（`src/domain/markdown.ts` + `MarkdownRenderer.tsx`。段落・コードブロック・引用・1 段リスト・太字・斜体・取り消し線・インラインコード・リンク／自動リンクに対応し、生 HTML 解釈無効・URL スキームを `http:` / `https:` / `mailto:` / 相対パスのみに制限）
@@ -81,7 +81,7 @@
 
 - 付箋の作成・更新・削除・一括編集・並び替え・タグ設定変更はまずローカル作業領域（IndexedDB）へ即座に蓄積し、`hasPendingChanges = true` とする。
 - 手動同期（`pushPendingChanges`）実行時に以下を行う:
-  1. リモートから最新データとリビジョン識別子（`X-Gitlab-Last-Commit-Id` / `ETag` 等）を **pull** する。
+  1. リモートから最新データとリビジョン識別子（`X-Gitlab-Last-Commit-Id` / `ETag` 等）を **pull** する（S3 互換では `ifNoneMatch` 省略時に `cache: 'no-store'` を指定し、Weak ETag `W/"..."` 時は更新・削除時の `If-Match` 送出をスキップする）。
   2. 編集開始時の `baseRevision` と比較し、不一致の場合は競合通知（「最新を読み込む（ローカル変更を破棄）」または「ローカルの変更で上書きする」）を表示する。
   3. 競合がなければ、テキスト変更・`tag_configs`・画像差分（追加 `create` / 削除 `delete`、強制上書き時はリモート最新参照基準で差分算出）を `commitBatch` で 1 コミットにまとめて **push** する。
 - 未同期変更を破棄してリモート最新へ巻き戻す `discardPendingChanges`、および変更破棄・競合解決時のローカル未同期画像クリーンアップを備える。
@@ -251,7 +251,7 @@ src/
 │   ├── layout/      # サイドバー, ワークスペース選択, 上部アクションバー, パンくずバー, 一括操作バー, タグ整理バー, Undo/通知トースト
 │   ├── masonry/     # メイソンリーグリッド, カード, 連結ユニット
 │   └── modal/       # 作成・編集, 連結フォーカス, 保存先・外部連携, アプリ情報, 免責, インポート確認, ワークスペース管理/編集, デッキ作成/編集, カスタム並び替え, ショートカット一覧, 起動タイムアウト, ライトボックス, 確認ダイアログ
-├── domain/          # 純粋関数群（ファセット, デッキ, DAGチェーン, 関連抽出, 文字数, 画像, Markdown URL検証, エクスポート/インポート, データ整合・正規化, i18n）
+├── domain/          # 純粋関数群（ファセット, デッキ, DAGチェーン, 関連抽出, 文字数, 画像, Markdown URL検証, エクスポート/インポート, データ整合・正規化, i18n, 日英エラー）
 ├── hooks/           # ショートカット・論理フォーカスフック (useGlobalShortcuts, useModalSubmitShortcut, logicalFocus 等)
 ├── repositories/    # 永続化抽象化 (NoteRepository, LocalNoteRepository, ByosNoteRepository, sampleWorkspaces, sampleData)
 ├── storage/         # IndexedDB / インメモリ ストア (snapshotStore, imageStore)
