@@ -1,4 +1,5 @@
 import type { NoteSortBy, WorkspaceMeta } from '../types'
+import { getLocalizedText, type Locale } from './i18n'
 
 /**
  * 日付表示フラグ有効かつフォーマット未指定時の標準フォーマット。
@@ -65,10 +66,16 @@ const VALID_DATE_FORMAT_TOKEN = /^%(%|-d|[YymdeHMSaAFTR])/
 /**
  * 日付フォーマット文字列を検証し、不正な場合はエラーメッセージを返す。問題なければ null。
  */
-export function validateNoteDateFormat(format: string): string | null {
+export function validateNoteDateFormat(
+  format: string,
+  locale: Locale = 'en',
+): string | null {
   const trimmed = format.trim()
   if (!trimmed) {
-    return 'Please enter a date format'
+    return getLocalizedText(locale, {
+      en: 'Please enter a date format',
+      ja: '日付フォーマットを入力してください',
+    })
   }
 
   let hasDateToken = false
@@ -76,7 +83,10 @@ export function validateNoteDateFormat(format: string): string | null {
     if (trimmed[i] !== '%') continue
     const match = VALID_DATE_FORMAT_TOKEN.exec(trimmed.slice(i))
     if (!match) {
-      return 'Contains unsupported format specifiers (supported: %Y, %y, %m, %d, %-d, %e, %H, %M, %S, %a, %A, %F, %T, %R, %%)'
+      return getLocalizedText(locale, {
+        en: 'Contains unsupported format specifiers (supported: %Y, %y, %m, %d, %-d, %e, %H, %M, %S, %a, %A, %F, %T, %R, %%)',
+        ja: 'サポートされていない書式指定子が含まれています（使用可能: %Y, %y, %m, %d, %-d, %e, %H, %M, %S, %a, %A, %F, %T, %R, %%）',
+      })
     }
     if (match[1] !== '%') {
       hasDateToken = true
@@ -85,7 +95,10 @@ export function validateNoteDateFormat(format: string): string | null {
   }
 
   if (!hasDateToken) {
-    return 'Include at least one date or time format specifier (such as %Y, %m, %d)'
+    return getLocalizedText(locale, {
+      en: 'Include at least one date or time format specifier (such as %Y, %m, %d)',
+      ja: '日付・時刻の書式指定子（%Y, %m, %d など）を 1 つ以上含めてください',
+    })
   }
 
   return null

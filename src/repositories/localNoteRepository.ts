@@ -1,7 +1,9 @@
 import {
   cleanupTagFromDecks,
+  createLocalizedError,
   deduplicateIds,
   deleteNotesAndCleanLinks,
+  getLocalizedText,
   getNextMinSortOrder,
   normalizeDecks,
   normalizeTagConfigs,
@@ -162,7 +164,10 @@ export class LocalNoteRepository implements NoteRepository {
       const parsed: unknown = JSON.parse(raw)
       if (!Array.isArray(parsed)) {
         this.pushRepairWarnings([
-          'Stored card data format was invalid and has been reset',
+          getLocalizedText(resolveRuntimeLocale(), {
+            en: 'Stored card data format was invalid and has been reset',
+            ja: '保存されていた付箋データの形式が不正だったため初期化しました',
+          }),
         ])
         this.writeStoredNotes([])
         return []
@@ -170,6 +175,7 @@ export class LocalNoteRepository implements NoteRepository {
       const rescued = rescueStoredNotes<StoredNote>(parsed, {
         defaultUserId: LOCAL_USER_ID,
         mode: 'localStored',
+        locale: resolveRuntimeLocale(),
       })
       if (rescued.repaired) {
         this.writeStoredNotes(rescued.notes)
@@ -180,7 +186,10 @@ export class LocalNoteRepository implements NoteRepository {
       return rescued.notes
     } catch {
       this.pushRepairWarnings([
-        'Stored card data format was invalid and has been reset',
+        getLocalizedText(resolveRuntimeLocale(), {
+          en: 'Stored card data format was invalid and has been reset',
+          ja: '保存されていた付箋データの形式が不正だったため初期化しました',
+        }),
       ])
       this.writeStoredNotes([])
       return []
@@ -410,7 +419,10 @@ export class LocalNoteRepository implements NoteRepository {
     const storedNotes = await this.readStoredNotes()
     const parentIndex = storedNotes.findIndex((n) => n.id === parentId)
     if (parentIndex === -1) {
-      throw new Error(`Parent card not found: ${parentId}`)
+      throw createLocalizedError({
+        en: `Parent card not found: ${parentId}`,
+        ja: `親付箋が見つかりません: ${parentId}`,
+      })
     }
 
     const now = new Date().toISOString()
@@ -460,7 +472,10 @@ export class LocalNoteRepository implements NoteRepository {
     const storedNotes = await this.readStoredNotes()
     const index = storedNotes.findIndex((n) => n.id === id)
     if (index === -1) {
-      throw new Error(`Note not found: ${id}`)
+      throw createLocalizedError({
+        en: `Note not found: ${id}`,
+        ja: `付箋が見つかりません: ${id}`,
+      })
     }
 
     const existing = storedNotes[index]
@@ -473,9 +488,10 @@ export class LocalNoteRepository implements NoteRepository {
       input.next_note_ids !== undefined &&
       wouldCreateCycle(id, nextIds, storedNotes)
     ) {
-      throw new Error(
-        'Cannot link this card as next because it would create a circular reference',
-      )
+      throw createLocalizedError({
+        en: 'Cannot link this card as next because it would create a circular reference',
+        ja: '循環参照となるため、この付箋を続きに設定できません',
+      })
     }
 
     const nextTagIds =

@@ -105,6 +105,7 @@ export {
 export {
   DEFAULT_LOCALE,
   LOCALE_STORAGE_KEY,
+  getLocalizedText,
   parseLocale,
   readStoredLocale,
   resolveInitialLocale,
@@ -114,3 +115,10 @@ export {
   type LocalizedText,
   type ResolveInitialLocaleOptions,
 } from './i18n'
+export {
+  LocalizedError,
+  createLocalizedError,
+  hasLocalizedText,
+  resolveLocalizedErrorMessage,
+  type LocalizedErrorLike,
+} from './localizedError'

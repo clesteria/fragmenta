@@ -282,6 +282,27 @@
   color: var(--th-text-strong);
 }
 
+.markdown-body a {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.markdown-body a:link {
+  color: var(--th-note-blue);
+}
+
+.markdown-body a:visited {
+  color: var(--th-note-purple);
+}
+
+.markdown-body a:hover,
+.markdown-body a:focus-visible {
+  color: var(--th-accent-text);
+  text-decoration-color: var(--th-accent);
+  background-color: var(--th-accent-soft);
+  border-radius: 0.2rem;
+}
+
 /* 連結フォーカスビュー用遷移アニメーション */
 @keyframes focus-overlay-fade-in {
   from {

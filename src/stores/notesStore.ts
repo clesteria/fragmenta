@@ -8,11 +8,14 @@ import {
 import { createStore, reconcile, unwrap } from 'solid-js/store'
 import { RemoteAuthError, RemotePartialSyncError } from '../byos'
 import {
+  DEFAULT_LOCALE,
   filterOptionsToDeckConditions,
   movePinnedTagOrder,
   removeDeckReferences,
+  resolveLocalizedErrorMessage,
   setTagsPinned,
   validateDeckLinks,
+  type Locale,
 } from '../domain'
 import {
   buildNextDecksAfterSave,
@@ -52,6 +55,7 @@ const UNDO_TIMEOUT_MS = 6000
 
 export interface CreateNotesStoreOptions {
   repository: Accessor<NoteRepository>
+  locale?: Accessor<Locale>
   sortOptions?: {
     pinnedSortBy?: Accessor<NoteSortBy | undefined>
     normalSortBy?: Accessor<NoteSortBy | undefined>
@@ -203,7 +207,12 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
       flushRepairWarnings(targetRepo)
     } catch (e) {
       if (options.repository() !== targetRepo) return
-      setError(e instanceof Error ? e.message : 'Failed to load data')
+      setError(
+        resolveLocalizedErrorMessage(e, options.locale?.() ?? DEFAULT_LOCALE, {
+          en: 'Failed to load data',
+          ja: 'データの読み込みに失敗しました',
+        }),
+      )
     } finally {
       if (options.repository() === targetRepo) {
         setIsLoading(false)
@@ -257,7 +266,16 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
         options.onAuthExpired?.()
       }
       if (!syncOptions?.silent || e instanceof RemoteAuthError) {
-        setError(e instanceof Error ? e.message : 'Failed to sync with remote')
+        setError(
+          resolveLocalizedErrorMessage(
+            e,
+            options.locale?.() ?? DEFAULT_LOCALE,
+            {
+              en: 'Failed to sync with remote',
+              ja: 'リモートとの同期に失敗しました',
+            },
+          ),
+        )
       }
     } finally {
       setIsSyncing(false)
@@ -272,7 +290,9 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
     } catch (e) {
       if (e instanceof RemoteAuthError) {
         options.onAuthExpired?.()
-        setError(e.message)
+        setError(
+          resolveLocalizedErrorMessage(e, options.locale?.() ?? DEFAULT_LOCALE),
+        )
       }
       return false
     }
@@ -299,9 +319,10 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
       flushRepairWarnings(repo)
     } catch (e) {
       setError(
-        e instanceof Error
-          ? e.message
-          : 'Failed to discard unsynced changes and reload',
+        resolveLocalizedErrorMessage(e, options.locale?.() ?? DEFAULT_LOCALE, {
+          en: 'Failed to discard unsynced changes and reload',
+          ja: '未同期変更の破棄と再読み込みに失敗しました',
+        }),
       )
     } finally {
       setIsSyncing(false)
@@ -496,8 +517,14 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
         setRevision(e.updatedRevision)
         setHasPendingChanges(true)
       }
-      const message =
-        e instanceof Error ? e.message : 'Failed to sync to remote'
+      const message = resolveLocalizedErrorMessage(
+        e,
+        options.locale?.() ?? DEFAULT_LOCALE,
+        {
+          en: 'Failed to sync to remote',
+          ja: 'リモートへの同期に失敗しました',
+        },
+      )
       setError(message)
       throw e
     } finally {

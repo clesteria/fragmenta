@@ -14,6 +14,7 @@ import {
   validateByosUrl,
   type ByosConfig,
 } from '../../byos'
+import { resolveLocalizedErrorMessage } from '../../domain'
 import {
   STORAGE_LOCAL_NOTICES,
   STORAGE_REMOTE_NOTICES,
@@ -140,7 +141,7 @@ export function StorageSettingsModal(props: StorageSettingsModalProps) {
       })
       validateByosUrl(draft.s3PublicUrl, {
         allowEmpty: true,
-        label: 'Public read URL',
+        label: { en: 'Public read URL', ja: '公開閲覧用 URL' },
       })
       // S3互換ストレージ保存時は毎回CORS・権限注意点の確認ダイアログを先に表示する
       if (draft.mode === 'remote' && draft.provider === 's3') {
@@ -150,9 +151,10 @@ export function StorageSettingsModal(props: StorageSettingsModalProps) {
       finalizeSaveStorageConfig(draft)
     } catch (err) {
       setStorageError(
-        err instanceof Error
-          ? err.message
-          : 'Failed to validate storage settings',
+        resolveLocalizedErrorMessage(err, locale(), {
+          en: 'Failed to validate storage settings',
+          ja: 'ストレージ設定の検証に失敗しました',
+        }),
       )
     }
   }
@@ -207,7 +209,10 @@ export function StorageSettingsModal(props: StorageSettingsModalProps) {
       setBackupExportDone(true)
     } catch (err) {
       setBackupExportError(
-        err instanceof Error ? err.message : 'Failed to export backup ZIP',
+        resolveLocalizedErrorMessage(err, locale(), {
+          en: 'Failed to export backup ZIP',
+          ja: 'バックアップ ZIP のエクスポートに失敗しました',
+        }),
       )
     } finally {
       setIsExportingBackup(false)

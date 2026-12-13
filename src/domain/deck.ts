@@ -1,6 +1,7 @@
 import type { Deck, DeckConditions, Tag } from '../types'
 import { deduplicateIds } from './chain'
 import type { FilterNotesOptions } from './facet'
+import { createLocalizedError } from './localizedError'
 
 function normalizeTagName(name: string): string {
   return name.trim().toLowerCase()
@@ -151,13 +152,19 @@ export function validateDeckLinks(
 ): void {
   const allRefs = [...includedDeckIds, ...excludedDeckIds]
   if (allRefs.includes(deckId)) {
-    throw new Error('Cannot reference the deck itself in its conditions')
+    throw createLocalizedError({
+      en: 'Cannot reference the deck itself in its conditions',
+      ja: '自分自身をデッキ条件に指定することはできません',
+    })
   }
 
   const riskIds = getCircularRiskDeckIds(deckId, allDecks)
   for (const refId of allRefs) {
     if (riskIds.has(refId)) {
-      throw new Error('Cannot save deck conditions with a circular reference')
+      throw createLocalizedError({
+        en: 'Cannot save deck conditions with a circular reference',
+        ja: '循環参照となるデッキの組み合わせは指定できません',
+      })
     }
   }
 }

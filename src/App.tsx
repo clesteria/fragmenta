@@ -140,6 +140,8 @@ export function App() {
     clearAllNotifications,
   } = createNotificationsStore()
 
+  const { locale, setLocale } = createLocaleStore()
+
   const {
     byosConfig,
     providerMeta,
@@ -162,6 +164,7 @@ export function App() {
   } = createByosAuthStore({
     snapshotStore,
     imageStore,
+    locale,
     onRequireSettings: () => setIsStorageSettingsOpen(true),
     onSessionChanged: () => setModalState(null),
   })
@@ -187,6 +190,7 @@ export function App() {
     getToken: getValidToken,
     snapshotStore,
     imageStore,
+    locale,
   })
 
   const repository = createNoteRepositoryMemo({
@@ -226,8 +230,6 @@ export function App() {
     setPreference,
     setAccentColor,
   } = createThemeStore()
-
-  const { locale, setLocale } = createLocaleStore()
 
   const displayPrefs = createMemo(() =>
     resolveWorkspaceDisplayPreferences(activeWorkspace(), {
@@ -322,6 +324,7 @@ export function App() {
     getImageBlob,
   } = createNotesStore({
     repository,
+    locale,
     sortOptions: {
       pinnedSortBy: () =>
         isReadOnly() ? displayPrefs().readOnlySortBy : sortPrefs().pinned,
@@ -414,6 +417,7 @@ export function App() {
     byosConfig,
     snapshotStore,
     imageStore,
+    locale,
     getValidToken,
     selectWorkspace,
     switchToLocalMode,
@@ -538,6 +542,7 @@ export function App() {
     isAnyModalOpen,
     hasPendingChanges,
     revision,
+    locale,
     syncFromRemote,
     checkRemoteUpdate,
     pushPendingChanges,

@@ -6,6 +6,7 @@ import {
   type Accessor,
 } from 'solid-js'
 import type { ByosConfig } from '../byos'
+import { DEFAULT_LOCALE, getLocalizedText, type Locale } from '../domain'
 import type { TransactionResult } from '../repositories'
 import type { SnapshotStore } from '../storage/snapshotStore'
 import type { Note, Tag, WorkspaceMeta } from '../types'
@@ -30,6 +31,7 @@ export interface CreateByosSyncStoreOptions {
   isAnyModalOpen: Accessor<boolean>
   hasPendingChanges: Accessor<boolean>
   revision: Accessor<string | null>
+  locale?: Accessor<Locale>
   syncFromRemote: (
     force?: boolean,
     options?: { silent?: boolean },
@@ -124,8 +126,10 @@ export function createByosSyncStore(options: CreateByosSyncStoreOptions) {
           }
           options.pushPersistentNotification({
             key: 'remote-update',
-            message:
-              'Remote has newer updates. Save or discard your local changes before checking the latest state.',
+            message: getLocalizedText(options.locale?.() ?? DEFAULT_LOCALE, {
+              en: 'Remote has newer updates. Save or discard your local changes before checking the latest state.',
+              ja: 'リモートに新しい更新があります。現在のローカル変更を保存または破棄してから最新状態を確認してください。',
+            }),
             variant: 'warning',
           })
         })

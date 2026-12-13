@@ -2,6 +2,7 @@ import {
   blobToBase64,
   buildImageFilePath,
   cleanupTagFromDecks,
+  createLocalizedError,
   deduplicateIds,
   deleteNotesAndCleanLinks,
   getNextMinSortOrder,
@@ -499,7 +500,10 @@ export class ByosNoteRepository implements NoteRepository {
   }): Promise<TransactionResult> {
     const token = await this.getToken()
     if (!token) {
-      throw new Error('Sign in is required to sync')
+      throw createLocalizedError({
+        en: 'Sign in is required to sync',
+        ja: '同期を行うにはログインが必要です',
+      })
     }
 
     const record = await this.snapshotStore.load(this.snapshotKey)
@@ -750,7 +754,10 @@ export class ByosNoteRepository implements NoteRepository {
         const nextIds = deduplicateIds(input.next_note_ids ?? [])
         for (const nextId of nextIds) {
           if (!currentNotes.some((n) => n.id === nextId)) {
-            throw new Error('Specified target card does not exist')
+            throw createLocalizedError({
+              en: 'Specified target card does not exist',
+              ja: '指定されたリンク先の付箋が存在しません',
+            })
           }
         }
 
@@ -797,7 +804,10 @@ export class ByosNoteRepository implements NoteRepository {
       (currentNotes, currentTags) => {
         const parentExists = currentNotes.some((n) => n.id === parentId)
         if (!parentExists) {
-          throw new Error(`Parent card not found: ${parentId}`)
+          throw createLocalizedError({
+            en: `Parent card not found: ${parentId}`,
+            ja: `親付箋が見つかりません: ${parentId}`,
+          })
         }
 
         const nextIds = deduplicateIds(input.next_note_ids ?? [])
@@ -854,7 +864,10 @@ export class ByosNoteRepository implements NoteRepository {
     return this.applyLocalMutation((currentNotes, currentTags) => {
       const target = currentNotes.find((n) => n.id === id)
       if (!target) {
-        throw new Error(`Card not found: ${id}`)
+        throw createLocalizedError({
+          en: `Card not found: ${id}`,
+          ja: `付箋が見つかりません: ${id}`,
+        })
       }
 
       const nextIds =
@@ -865,13 +878,17 @@ export class ByosNoteRepository implements NoteRepository {
       if (input.next_note_ids !== undefined) {
         for (const nextId of nextIds) {
           if (!currentNotes.some((n) => n.id === nextId)) {
-            throw new Error('Specified target card does not exist')
+            throw createLocalizedError({
+              en: 'Specified target card does not exist',
+              ja: '指定されたリンク先の付箋が存在しません',
+            })
           }
         }
         if (wouldCreateCycle(id, nextIds, currentNotes)) {
-          throw new Error(
-            'Cannot create chain link that forms a circular reference',
-          )
+          throw createLocalizedError({
+            en: 'Cannot create chain link that forms a circular reference',
+            ja: '循環参照となる連結設定はできません',
+          })
         }
       }
 
@@ -916,9 +933,10 @@ export class ByosNoteRepository implements NoteRepository {
     }
     const created = result.notes.find((n) => n.id === createdId)
     if (!created) {
-      throw new Error(
-        `Created card not found: ${getNoteSummary(input.content, 20)}`,
-      )
+      throw createLocalizedError({
+        en: `Created card not found: ${getNoteSummary(input.content, 20)}`,
+        ja: `作成した付箋が見つかりません: ${getNoteSummary(input.content, 20)}`,
+      })
     }
     return created
   }
@@ -930,7 +948,10 @@ export class ByosNoteRepository implements NoteRepository {
     }
     const updated = result.notes.find((n) => n.id === id)
     if (!updated) {
-      throw new Error(`Card not found: ${id}`)
+      throw createLocalizedError({
+        en: `Card not found: ${id}`,
+        ja: `付箋が見つかりません: ${id}`,
+      })
     }
     return updated
   }

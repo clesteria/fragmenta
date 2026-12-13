@@ -1,3 +1,4 @@
+import { createLocalizedError, resolveLocalizedErrorMessage } from '../domain'
 import {
   hasS3Credentials,
   validateByosUrl,
@@ -19,6 +20,16 @@ import {
   type RemoteStorageProvider,
 } from './remoteStorage'
 import { signS3Request } from './s3SigV4'
+
+/**
+ * S3 の If-Match 条件付きリクエストに利用できる Strong ETag かどうかを判定する。
+ */
+function isStrongEtag(etag: string | null | undefined): etag is string {
+  if (!etag) return false
+  const trimmed = etag.trim()
+  if (!trimmed) return false
+  return !/^w\//i.test(trimmed)
+}
 
 /**
  * S3 互換オブジェクトストレージ（AWS S3 / Cloudflare R2 / MinIO 等）向けリモートストレージ実装。
@@ -63,10 +74,16 @@ export class S3StorageProvider implements RemoteStorageProvider {
     const endpointRaw = this.config.s3Endpoint.trim().replace(/\/+$/, '')
     const bucket = this.config.s3Bucket.trim()
     if (!endpointRaw) {
-      throw new Error('S3 endpoint URL is not configured')
+      throw createLocalizedError({
+        en: 'S3 endpoint URL is not configured',
+        ja: 'S3 エンドポイント URL が設定されていません',
+      })
     }
     if (!bucket) {
-      throw new Error('S3 bucket name is not configured')
+      throw createLocalizedError({
+        en: 'S3 bucket name is not configured',
+        ja: 'S3 バケット名が設定されていません',
+      })
     }
 
     const validatedEndpoint = validateByosUrl(endpointRaw, {
@@ -95,9 +112,10 @@ export class S3StorageProvider implements RemoteStorageProvider {
     const baseHeaders = { ...(options.headers ?? {}) }
     if (!hasS3Credentials(this.config)) {
       if (options.requireAuth) {
-        throw new RemoteAuthError(
-          'Writing to S3 requires an Access Key ID and Secret Access Key',
-        )
+        throw new RemoteAuthError({
+          en: 'Writing to S3 requires an Access Key ID and Secret Access Key',
+          ja: 'S3 への書き込みには Access Key ID と Secret Access Key が必要です',
+        })
       }
       return baseHeaders
     }
@@ -138,11 +156,15 @@ export class S3StorageProvider implements RemoteStorageProvider {
       response = await this.fetchFn(url.toString(), {
         method: 'GET',
         headers,
+        ...(options.ifNoneMatch ? {} : { cache: 'no-store' }),
       })
     } catch (err) {
       if (!hasS3Credentials(this.config)) {
-        throw new Error(
-          'Failed to access public data (check bucket Public Read / CORS settings or endpoint anonymous access support)',
+        throw createLocalizedError(
+          {
+            en: 'Failed to access public data (check bucket Public Read / CORS settings or endpoint anonymous access support)',
+            ja: '公開データへのアクセスに失敗しました（バケットの Public Read / CORS 設定、またはエンドポイントが匿名アクセスに対応しているか確認してください）',
+          },
           { cause: err },
         )
       }
@@ -160,9 +182,10 @@ export class S3StorageProvider implements RemoteStorageProvider {
     }
 
     if (response.status === 401 || response.status === 403) {
-      throw new RemoteAuthError(
-        `Missing permission to fetch remote data (${response.status})`,
-      )
+      throw new RemoteAuthError({
+        en: `Missing permission to fetch remote data (${response.status})`,
+        ja: `リモートデータの取得権限がありません (${response.status})`,
+      })
     }
 
     if (response.status === 404) {
@@ -176,7 +199,13 @@ export class S3StorageProvider implements RemoteStorageProvider {
     }
 
     if (!response.ok) {
-      throw await buildRemoteApiError('Failed to fetch from remote', response)
+      throw await buildRemoteApiError(
+        {
+          en: 'Failed to fetch from remote',
+          ja: 'リモート取得に失敗しました',
+        },
+        response,
+      )
     }
 
     const content = await response.text()
@@ -224,8 +253,11 @@ export class S3StorageProvider implements RemoteStorageProvider {
       })
     } catch (err) {
       if (!hasS3Credentials(this.config)) {
-        throw new Error(
-          'Failed to access public data (check bucket Public Read / CORS settings or endpoint anonymous access support)',
+        throw createLocalizedError(
+          {
+            en: 'Failed to access public data (check bucket Public Read / CORS settings or endpoint anonymous access support)',
+            ja: '公開データへのアクセスに失敗しました（バケットの Public Read / CORS 設定、またはエンドポイントが匿名アクセスに対応しているか確認してください）',
+          },
           { cause: err },
         )
       }
@@ -236,12 +268,16 @@ export class S3StorageProvider implements RemoteStorageProvider {
       return null
     }
     if (response.status === 401 || response.status === 403) {
-      throw new RemoteAuthError(
-        `Missing permission to fetch remote image (${response.status})`,
-      )
+      throw new RemoteAuthError({
+        en: `Missing permission to fetch remote image (${response.status})`,
+        ja: `リモート画像の取得権限がありません (${response.status})`,
+      })
     }
     if (!response.ok) {
-      throw new Error(`Failed to fetch remote image (${response.status})`)
+      throw createLocalizedError({
+        en: `Failed to fetch remote image (${response.status})`,
+        ja: `リモート画像の取得に失敗しました (${response.status})`,
+      })
     }
     return response.blob()
   }
@@ -261,8 +297,8 @@ export class S3StorageProvider implements RemoteStorageProvider {
       item.filePath.toLowerCase().endsWith('.json')
     ) {
       reqHeaders['If-None-Match'] = '*'
-    } else if (item.action === 'update' && item.lastCommitId) {
-      reqHeaders['If-Match'] = item.lastCommitId
+    } else if (item.action === 'update' && isStrongEtag(item.lastCommitId)) {
+      reqHeaders['If-Match'] = item.lastCommitId.trim()
     }
 
     const headers = await this.buildHeaders({
@@ -283,15 +319,22 @@ export class S3StorageProvider implements RemoteStorageProvider {
     })
 
     if (response.status === 401 || response.status === 403) {
-      throw new RemoteAuthError(
-        `Missing permission to write to remote (${response.status})`,
-      )
+      throw new RemoteAuthError({
+        en: `Missing permission to write to remote (${response.status})`,
+        ja: `リモートへの書き込み権限がありません (${response.status})`,
+      })
     }
     if (response.status === 409 || response.status === 412) {
       throw new RemoteConflictError()
     }
     if (!response.ok) {
-      throw await buildRemoteApiError('Failed to save to remote', response)
+      throw await buildRemoteApiError(
+        {
+          en: 'Failed to save to remote',
+          ja: 'リモート保存に失敗しました',
+        },
+        response,
+      )
     }
 
     return response.headers.get('ETag') ?? null
@@ -300,8 +343,8 @@ export class S3StorageProvider implements RemoteStorageProvider {
   private async deleteObject(item: BatchCommitAction): Promise<void> {
     const url = this.buildObjectUrl(item.filePath)
     const reqHeaders: Record<string, string> = {}
-    if (item.lastCommitId) {
-      reqHeaders['If-Match'] = item.lastCommitId
+    if (isStrongEtag(item.lastCommitId)) {
+      reqHeaders['If-Match'] = item.lastCommitId.trim()
     }
 
     const headers = await this.buildHeaders({
@@ -317,9 +360,10 @@ export class S3StorageProvider implements RemoteStorageProvider {
     })
 
     if (response.status === 401 || response.status === 403) {
-      throw new RemoteAuthError(
-        `Missing permission to delete remote file (${response.status})`,
-      )
+      throw new RemoteAuthError({
+        en: `Missing permission to delete remote file (${response.status})`,
+        ja: `リモートファイルの削除権限がありません (${response.status})`,
+      })
     }
     if (response.status === 409 || response.status === 412) {
       throw new RemoteConflictError()
@@ -328,7 +372,13 @@ export class S3StorageProvider implements RemoteStorageProvider {
       return
     }
     if (!response.ok) {
-      throw await buildRemoteApiError('Failed to delete from remote', response)
+      throw await buildRemoteApiError(
+        {
+          en: 'Failed to delete from remote',
+          ja: 'リモート削除に失敗しました',
+        },
+        response,
+      )
     }
   }
 
@@ -343,7 +393,7 @@ export class S3StorageProvider implements RemoteStorageProvider {
 
     const { assetWrites, jsonWrites, deletes } = partitionNonAtomicActions(
       options.actions,
-      'S3-compatible provider',
+      { en: 'S3-compatible provider', ja: 'S3 互換プロバイダ' },
     )
 
     // 非原子同期の安全順序: ① 画像等アセット PUT → ② JSON PUT（競合検知） → ③ 不要アセット DELETE
@@ -363,9 +413,13 @@ export class S3StorageProvider implements RemoteStorageProvider {
         if (err instanceof RemoteAuthError) {
           throw err
         }
-        const detail = err instanceof Error ? err.message : String(err)
+        const detailEn = resolveLocalizedErrorMessage(err, 'en')
+        const detailJa = resolveLocalizedErrorMessage(err, 'ja')
         throw new RemotePartialSyncError(
-          `Card data was saved, but some image sync operations failed (${detail}). Please retry.`,
+          {
+            en: `Card data was saved, but some image sync operations failed (${detailEn}). Please retry.`,
+            ja: `付箋データの保存は完了しましたが、一部の画像同期処理に失敗しました（${detailJa}）。再試行してください。`,
+          },
           lastEtag,
           lastEtag,
         )

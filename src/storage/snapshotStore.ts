@@ -1,4 +1,4 @@
-import type { ExportedNote } from '../domain'
+import { createLocalizedError, type ExportedNote } from '../domain'
 import type { Deck, TagConfig } from '../types'
 
 /**
@@ -46,7 +46,13 @@ function openDatabase(): Promise<IDBDatabase> {
     }
     request.onsuccess = () => resolve(request.result)
     request.onerror = () =>
-      reject(request.error ?? new Error('Failed to open IndexedDB'))
+      reject(
+        request.error ??
+          createLocalizedError({
+            en: 'Failed to open IndexedDB',
+            ja: 'IndexedDB のオープンに失敗しました',
+          }),
+      )
   })
 }
 
@@ -74,7 +80,13 @@ export class IndexedDbSnapshotStore implements SnapshotStore {
           resolve(raw as SnapshotRecord)
         }
         req.onerror = () =>
-          reject(req.error ?? new Error('Failed to read from IndexedDB'))
+          reject(
+            req.error ??
+              createLocalizedError({
+                en: 'Failed to read from IndexedDB',
+                ja: 'IndexedDB の読み込みに失敗しました',
+              }),
+          )
       })
     } finally {
       db.close()
@@ -90,7 +102,13 @@ export class IndexedDbSnapshotStore implements SnapshotStore {
         const req = store.put(record, key)
         req.onsuccess = () => resolve()
         req.onerror = () =>
-          reject(req.error ?? new Error('Failed to save to IndexedDB'))
+          reject(
+            req.error ??
+              createLocalizedError({
+                en: 'Failed to save to IndexedDB',
+                ja: 'IndexedDB への保存に失敗しました',
+              }),
+          )
       })
     } finally {
       db.close()
@@ -106,7 +124,13 @@ export class IndexedDbSnapshotStore implements SnapshotStore {
         const req = store.delete(key)
         req.onsuccess = () => resolve()
         req.onerror = () =>
-          reject(req.error ?? new Error('Failed to delete from IndexedDB'))
+          reject(
+            req.error ??
+              createLocalizedError({
+                en: 'Failed to delete from IndexedDB',
+                ja: 'IndexedDB の削除に失敗しました',
+              }),
+          )
       })
     } finally {
       db.close()

@@ -1,8 +1,15 @@
 import {
+  createLocalizedError,
   parseExportedNotesJson,
   parseWorkspaceDataJson,
   type ExportedNote,
+  type LocalizedErrorLike,
+  type LocalizedText,
 } from '../domain'
+
+function toLocalizedText(message: string | LocalizedText): LocalizedText {
+  return typeof message === 'string' ? { en: message, ja: message } : message
+}
 import type { Deck, TagConfig } from '../types'
 import {
   validateByosUrl,
@@ -94,10 +101,19 @@ export function decodeUtf8Base64(base64: string): string {
   return new TextDecoder().decode(bytes)
 }
 
-export class RemoteConflictError extends Error {
-  constructor(message = 'Remote data was updated by another change') {
-    super(message)
+export class RemoteConflictError extends Error implements LocalizedErrorLike {
+  readonly localizedText: LocalizedText
+
+  constructor(
+    message: string | LocalizedText = {
+      en: 'Remote data was updated by another change',
+      ja: '別の変更によりリモートデータが更新されています',
+    },
+  ) {
+    const localizedText = toLocalizedText(message)
+    super(localizedText.en)
     this.name = 'RemoteConflictError'
+    this.localizedText = localizedText
   }
 }
 
@@ -132,7 +148,7 @@ export function getContentTypeForPath(filePath: string): string {
  */
 export function partitionNonAtomicActions(
   actions: BatchCommitAction[],
-  providerLabel: string,
+  providerLabel: string | LocalizedText,
 ): {
   assetWrites: BatchCommitAction[]
   jsonWrites: BatchCommitAction[]
@@ -141,10 +157,14 @@ export function partitionNonAtomicActions(
   const assetWrites: BatchCommitAction[] = []
   const jsonWrites: BatchCommitAction[] = []
   const deletes: BatchCommitAction[] = []
+  const label = toLocalizedText(providerLabel)
 
   for (const action of actions) {
     if (action.action === 'move') {
-      throw new Error(`${providerLabel} does not support the move action`)
+      throw createLocalizedError({
+        en: `${label.en} does not support the move action`,
+        ja: `${label.ja}は move アクションに未対応です`,
+      })
     }
     if (action.action === 'delete') {
       deletes.push(action)
@@ -205,10 +225,19 @@ export function buildRemotePullResult(
   }
 }
 
-export class RemoteAuthError extends Error {
-  constructor(message = 'Authentication error occurred. Please sign in again') {
-    super(message)
+export class RemoteAuthError extends Error implements LocalizedErrorLike {
+  readonly localizedText: LocalizedText
+
+  constructor(
+    message: string | LocalizedText = {
+      en: 'Authentication error occurred. Please sign in again',
+      ja: '認証エラーが発生しました。再ログインしてください',
+    },
+  ) {
+    const localizedText = toLocalizedText(message)
+    super(localizedText.en)
     this.name = 'RemoteAuthError'
+    this.localizedText = localizedText
   }
 }
 
@@ -216,19 +245,25 @@ export class RemoteAuthError extends Error {
  * JSON 保存成功後に不要画像削除等の後続処理が部分失敗したことを表すエラー。
  * 既に更新されたリモートリビジョンを保持し、未同期状態のまま再試行可能にする。
  */
-export class RemotePartialSyncError extends Error {
+export class RemotePartialSyncError
+  extends Error
+  implements LocalizedErrorLike
+{
   readonly updatedRevision: string | null
   readonly updatedEtag: string | null
+  readonly localizedText: LocalizedText
 
   constructor(
-    message: string,
+    message: string | LocalizedText,
     updatedRevision: string | null,
     updatedEtag: string | null,
   ) {
-    super(message)
+    const localizedText = toLocalizedText(message)
+    super(localizedText.en)
     this.name = 'RemotePartialSyncError'
     this.updatedRevision = updatedRevision
     this.updatedEtag = updatedEtag
+    this.localizedText = localizedText
   }
 }
 
@@ -323,16 +358,39 @@ export function formatRemoteApiErrorMessage(
     : `${baseMessage} (${status})`
 }
 
+function formatRemoteApiErrorLocalizedText(
+  baseMessage: string | LocalizedText,
+  status: number,
+  rawBody?: string,
+): LocalizedText {
+  const base = toLocalizedText(baseMessage)
+  return {
+    en: formatRemoteApiErrorMessage(base.en, status, rawBody),
+    ja: formatRemoteApiErrorMessage(base.ja, status, rawBody),
+  }
+}
+
 /**
  * HTTP ステータスコードを保持する外部 API エラー。
  */
-export class RemoteApiError extends Error {
+export class RemoteApiError extends Error implements LocalizedErrorLike {
   readonly status: number
+  readonly localizedText: LocalizedText
 
-  constructor(baseMessage: string, status: number, rawBody?: string) {
-    super(formatRemoteApiErrorMessage(baseMessage, status, rawBody))
+  constructor(
+    baseMessage: string | LocalizedText,
+    status: number,
+    rawBody?: string,
+  ) {
+    const localizedText = formatRemoteApiErrorLocalizedText(
+      baseMessage,
+      status,
+      rawBody,
+    )
+    super(localizedText.en)
     this.name = 'RemoteApiError'
     this.status = status
+    this.localizedText = localizedText
   }
 }
 
@@ -340,7 +398,7 @@ export class RemoteApiError extends Error {
  * 非 2xx の fetch Response から安全な Error インスタンスを生成する。
  */
 export async function buildRemoteApiError(
-  baseMessage: string,
+  baseMessage: string | LocalizedText,
   response: Response,
 ): Promise<RemoteApiError> {
   const text = await response.text().catch(() => '')
@@ -414,9 +472,10 @@ export class GitLabStorageProvider implements RemoteStorageProvider {
       projectRes.status === 403 ||
       projectRes.status === 404
     ) {
-      throw new RemoteAuthError(
-        'This repository is private or inaccessible in read-only mode. Sign in to GitLab from Storage settings to view or edit.',
-      )
+      throw new RemoteAuthError({
+        en: 'This repository is private or inaccessible in read-only mode. Sign in to GitLab from Storage settings to view or edit.',
+        ja: 'このリポジトリは非公開または参照権限がありません。閲覧・編集するには設定画面から GitLab にログインしてください。',
+      })
     }
   }
 
@@ -464,12 +523,16 @@ export class GitLabStorageProvider implements RemoteStorageProvider {
       return null
     }
     if (response.status === 401 || response.status === 403) {
-      throw new RemoteAuthError(
-        `Missing permission to fetch remote image (${response.status})`,
-      )
+      throw new RemoteAuthError({
+        en: `Missing permission to fetch remote image (${response.status})`,
+        ja: `リモート画像の取得権限がありません (${response.status})`,
+      })
     }
     if (!response.ok) {
-      throw new Error(`Failed to fetch remote image (${response.status})`)
+      throw createLocalizedError({
+        en: `Failed to fetch remote image (${response.status})`,
+        ja: `リモート画像の取得に失敗しました (${response.status})`,
+      })
     }
     return response.blob()
   }
@@ -483,7 +546,10 @@ export class GitLabStorageProvider implements RemoteStorageProvider {
     const ifNoneMatch = options.ifNoneMatch ?? null
 
     if (!this.config.projectId) {
-      throw new Error('GitLab project ID is not configured')
+      throw createLocalizedError({
+        en: 'GitLab project ID is not configured',
+        ja: 'GitLab Project ID が設定されていません',
+      })
     }
 
     const headers: Record<string, string> = {
@@ -514,8 +580,14 @@ export class GitLabStorageProvider implements RemoteStorageProvider {
     if (response.status === 401 || response.status === 403) {
       throw new RemoteAuthError(
         !token
-          ? 'This repository is private or inaccessible in read-only mode. Sign in to GitLab from Storage settings to view or edit.'
-          : `Missing permission to fetch remote data (${response.status})`,
+          ? {
+              en: 'This repository is private or inaccessible in read-only mode. Sign in to GitLab from Storage settings to view or edit.',
+              ja: 'このリポジトリは非公開または参照権限がありません。閲覧・編集するには設定画面から GitLab にログインしてください。',
+            }
+          : {
+              en: `Missing permission to fetch remote data (${response.status})`,
+              ja: `リモートデータの取得権限がありません (${response.status})`,
+            },
       )
     }
 
@@ -533,7 +605,13 @@ export class GitLabStorageProvider implements RemoteStorageProvider {
     }
 
     if (!response.ok) {
-      throw await buildRemoteApiError('Failed to fetch from remote', response)
+      throw await buildRemoteApiError(
+        {
+          en: 'Failed to fetch from remote',
+          ja: 'リモート取得に失敗しました',
+        },
+        response,
+      )
     }
 
     const payload = (await response.json()) as GitLabFileApiResponse
@@ -580,7 +658,10 @@ export class GitLabStorageProvider implements RemoteStorageProvider {
     commitMessage?: string
   }): Promise<{ revision: string | null; etag: string | null }> {
     if (!this.config.projectId) {
-      throw new Error('GitLab project ID is not configured')
+      throw createLocalizedError({
+        en: 'GitLab project ID is not configured',
+        ja: 'GitLab Project ID が設定されていません',
+      })
     }
     if (options.actions.length === 0) {
       return { revision: null, etag: null }
@@ -629,9 +710,10 @@ export class GitLabStorageProvider implements RemoteStorageProvider {
     })
 
     if (response.status === 401 || response.status === 403) {
-      throw new RemoteAuthError(
-        `Missing permission to write to remote (${response.status})`,
-      )
+      throw new RemoteAuthError({
+        en: `Missing permission to write to remote (${response.status})`,
+        ja: `リモートへの書き込み権限がありません (${response.status})`,
+      })
     }
 
     if (response.status === 409) {
@@ -648,12 +730,13 @@ export class GitLabStorageProvider implements RemoteStorageProvider {
       ) {
         throw new RemoteConflictError()
       }
-      throw new Error(
-        formatRemoteApiErrorMessage(
-          'Failed to save to remote',
-          response.status,
-          text,
-        ),
+      throw new RemoteApiError(
+        {
+          en: 'Failed to save to remote',
+          ja: 'リモート保存に失敗しました',
+        },
+        response.status,
+        text,
       )
     }
 

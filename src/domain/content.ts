@@ -1,4 +1,5 @@
 import { MAX_NOTE_CONTENT_LENGTH } from '../types'
+import { createLocalizedError } from './localizedError'
 
 /**
  * Unicode コードポイント単位で文字数を数える（サロゲートペアの絵文字も1文字として扱う）。
@@ -25,9 +26,10 @@ export function validateNoteContent(
 ): void {
   const length = countNoteChars(content)
   if (length > maxChars) {
-    throw new Error(
-      `Card content must be within ${maxChars} characters (currently ${length})`,
-    )
+    throw createLocalizedError({
+      en: `Card content must be within ${maxChars} characters (currently ${length})`,
+      ja: `付箋の本文は ${maxChars} 文字以内で入力してください（現在 ${length} 文字）`,
+    })
   }
 }
 

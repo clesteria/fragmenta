@@ -4,6 +4,7 @@ import {
   type ByosConfig,
 } from '../byos'
 import {
+  createLocalizedError,
   createRepositoryZipBlob,
   toExportedNotes,
   type ImportedData,
@@ -210,9 +211,10 @@ export async function pushImportedDataToRemote({
 }: PushImportedDataToRemoteOptions): Promise<string> {
   const token = await getValidToken()
   if (!token) {
-    throw new Error(
-      'Authentication is required to apply data to remote storage',
-    )
+    throw createLocalizedError({
+      en: 'Authentication is required to apply data to remote storage',
+      ja: '外部データストアへの反映には認証が必要です',
+    })
   }
   const provider = createRemoteStorageProvider(byosConfig)
   const { pushWorkspaceBundlesToRemote } =

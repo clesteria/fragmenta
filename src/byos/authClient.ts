@@ -1,3 +1,4 @@
+import { createLocalizedError } from '../domain'
 import {
   hasS3Credentials,
   loadByosConfig,
@@ -161,9 +162,10 @@ const s3SigV4AuthClient: ByosAuthClient = {
     return null
   },
   async startLogin() {
-    throw new Error(
-      'S3-compatible providers require an access key configured in Storage settings',
-    )
+    throw createLocalizedError({
+      en: 'S3-compatible providers require an access key configured in Storage settings',
+      ja: 'S3 互換プロバイダは設定画面からアクセスキーを入力して利用します',
+    })
   },
   async resolveValidToken(config, current) {
     if (!hasS3Credentials(config)) {

@@ -1,3 +1,5 @@
+import { getLocalizedText, type Locale } from './i18n'
+
 export interface BoundaryErrorSummary {
   isChunkError: boolean
   title: string
@@ -27,7 +29,10 @@ export function isChunkLoadError(error: unknown): boolean {
 /**
  * ErrorBoundary で表示するエラー概要と折りたたみ詳細を整形する
  */
-export function formatBoundaryError(error: unknown): BoundaryErrorSummary {
+export function formatBoundaryError(
+  error: unknown,
+  locale: Locale = 'en',
+): BoundaryErrorSummary {
   const isChunkError = isChunkLoadError(error)
 
   const detail =
@@ -35,23 +40,36 @@ export function formatBoundaryError(error: unknown): BoundaryErrorSummary {
       ? `${error.name}: ${error.message}`
       : typeof error === 'string' && error.trim()
         ? error.trim()
-        : 'Unknown runtime error'
+        : getLocalizedText(locale, {
+            en: 'Unknown runtime error',
+            ja: '不明な実行時エラー',
+          })
 
   if (isChunkError) {
     return {
       isChunkError: true,
-      title: 'Failed to load view',
-      description:
-        'The application may have been updated or a temporary network error prevented loading required files. Please reload the page.',
+      title: getLocalizedText(locale, {
+        en: 'Failed to load view',
+        ja: '画面の読み込みに失敗しました',
+      }),
+      description: getLocalizedText(locale, {
+        en: 'The application may have been updated or a temporary network error prevented loading required files. Please reload the page.',
+        ja: 'アプリが更新されたか、一時的な通信エラーにより必要なファイルを読み込めませんでした。ページを再読み込みしてください。',
+      }),
       detail,
     }
   }
 
   return {
     isChunkError: false,
-    title: 'An unexpected error occurred',
-    description:
-      'Rendering stopped due to an error. Please reload the page to try recovering.',
+    title: getLocalizedText(locale, {
+      en: 'An unexpected error occurred',
+      ja: '予期しないエラーが発生しました',
+    }),
+    description: getLocalizedText(locale, {
+      en: 'Rendering stopped due to an error. Please reload the page to try recovering.',
+      ja: '表示中にエラーが発生したため画面を停止しました。ページを再読み込みして復旧を試してください。',
+    }),
     detail,
   }
 }

@@ -39,5 +39,9 @@ describe('errorRecovery', () => {
 
     const unknownSummary = formatBoundaryError(undefined)
     expect(unknownSummary.detail).toBe('Unknown runtime error')
+
+    const jaSummary = formatBoundaryError(undefined, 'ja')
+    expect(jaSummary.title).toBe('予期しないエラーが発生しました')
+    expect(jaSummary.detail).toBe('不明な実行時エラー')
   })
 })

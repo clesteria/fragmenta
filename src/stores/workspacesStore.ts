@@ -8,14 +8,19 @@ import {
   type RemoteStorageProvider,
 } from '../byos'
 import {
+  DEFAULT_LOCALE,
   buildImageFilePath,
   buildWorkspaceFilePath,
+  createLocalizedError,
   generateWorkspaceId,
+  getLocalizedText,
   normalizeWorkspaceDisplayPreferences,
   parseWorkspaceDataJson,
+  resolveLocalizedErrorMessage,
   resolveRuntimeLocale,
   serializeWorkspaceData,
   validateWorkspaceId,
+  type Locale,
 } from '../domain'
 import {
   removeSortPrefs,
@@ -156,6 +161,7 @@ export interface CreateWorkspacesStoreOptions {
   getToken: () => Promise<string | null>
   snapshotStore: SnapshotStore
   imageStore?: ImageStore
+  locale?: Accessor<Locale>
 }
 
 /**
@@ -233,8 +239,14 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
         readActiveWorkspaceId(BYOS_ACTIVE_WORKSPACE_KEY, manifest.workspaces),
       )
     } catch (err) {
-      const msg =
-        err instanceof Error ? err.message : 'Failed to load workspace list'
+      const msg = resolveLocalizedErrorMessage(
+        err,
+        options.locale?.() ?? DEFAULT_LOCALE,
+        {
+          en: 'Failed to load workspace list',
+          ja: 'ワークスペース一覧の読み込みに失敗しました',
+        },
+      )
       setWorkspaceError(msg)
     } finally {
       setIsLoadingWorkspaces(false)
@@ -335,15 +347,20 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
   }): Promise<WorkspaceMeta> => {
     const name = input.name.trim()
     if (!name) {
-      throw new Error('Please enter a workspace name')
+      throw createLocalizedError({
+        en: 'Please enter a workspace name',
+        ja: 'ワークスペース名を入力してください',
+      })
     }
 
     const current = workspaces()
     const id = input.id?.trim() || generateWorkspaceId()
     const existingIds = current.map((w) => w.id)
-    const idError = validateWorkspaceId(id, existingIds)
-    if (idError) {
-      throw new Error(idError)
+    const idErrorEn = validateWorkspaceId(id, existingIds, undefined, 'en')
+    if (idErrorEn) {
+      const idErrorJa =
+        validateWorkspaceId(id, existingIds, undefined, 'ja') ?? idErrorEn
+      throw createLocalizedError({ en: idErrorEn, ja: idErrorJa })
     }
 
     const displayPrefs = normalizeWorkspaceDisplayPreferences(input)
@@ -368,7 +385,10 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
 
     const remoteProvider = provider()
     if (!remoteProvider || !options.isAuthenticated()) {
-      throw new Error('Authentication is required to create a workspace')
+      throw createLocalizedError({
+        en: 'Authentication is required to create a workspace',
+        ja: 'ワークスペースの作成には認証が必要です',
+      })
     }
 
     const actions: BatchCommitAction[] = [
@@ -388,7 +408,10 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
     ]
 
     await commitManifestBatch({
-      operationLabel: `Create workspace "${name}"`,
+      operationLabel: getLocalizedText(options.locale?.() ?? DEFAULT_LOCALE, {
+        en: `Create workspace "${name}"`,
+        ja: `ワークスペース「${name}」の作成`,
+      }),
       actions,
       commitMessage: `chore: create workspace "${name}"`,
       onCommitted: () => {
@@ -413,19 +436,27 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
     const current = workspaces()
     const target = current.find((w) => w.id === oldId)
     if (!target) {
-      throw new Error('Target workspace not found')
+      throw createLocalizedError({
+        en: 'Target workspace not found',
+        ja: '対象のワークスペースが見つかりません',
+      })
     }
 
     const name = input.name.trim()
     if (!name) {
-      throw new Error('Please enter a workspace name')
+      throw createLocalizedError({
+        en: 'Please enter a workspace name',
+        ja: 'ワークスペース名を入力してください',
+      })
     }
 
     const newId = input.id.trim()
     const existingIds = current.map((w) => w.id)
-    const idError = validateWorkspaceId(newId, existingIds, oldId)
-    if (idError) {
-      throw new Error(idError)
+    const idErrorEn = validateWorkspaceId(newId, existingIds, oldId, 'en')
+    if (idErrorEn) {
+      const idErrorJa =
+        validateWorkspaceId(newId, existingIds, oldId, 'ja') ?? idErrorEn
+      throw createLocalizedError({ en: idErrorEn, ja: idErrorJa })
     }
 
     const newPath = buildWorkspaceFilePath(newId)
@@ -480,7 +511,10 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
 
     const remoteProvider = provider()
     if (!remoteProvider || !options.isAuthenticated()) {
-      throw new Error('Authentication is required to edit a workspace')
+      throw createLocalizedError({
+        en: 'Authentication is required to edit a workspace',
+        ja: 'ワークスペースの編集には認証が必要です',
+      })
     }
 
     const actions: BatchCommitAction[] = [
@@ -497,7 +531,10 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
     if (idChanged) {
       const token = await options.getToken()
       if (!token) {
-        throw new Error('Authentication is required to edit a workspace')
+        throw createLocalizedError({
+          en: 'Authentication is required to edit a workspace',
+          ja: 'ワークスペースの編集には認証が必要です',
+        })
       }
       const oldFile = await remoteProvider.pullRawFile({
         filePath: target.syncFilePath,
@@ -520,7 +557,10 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
 
     const config = options.byosConfig()
     await commitManifestBatch({
-      operationLabel: `Update workspace "${name}"`,
+      operationLabel: getLocalizedText(options.locale?.() ?? DEFAULT_LOCALE, {
+        en: `Update workspace "${name}"`,
+        ja: `ワークスペース「${name}」の更新`,
+      }),
       actions,
       commitMessage: `chore: update workspace "${name}"`,
       onCommitted: async () => {
@@ -546,11 +586,17 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
   const deleteWorkspace = async (id: string): Promise<void> => {
     const current = workspaces()
     if (current.length <= 1) {
-      throw new Error('Cannot delete the last workspace')
+      throw createLocalizedError({
+        en: 'Cannot delete the last workspace',
+        ja: '最後のワークスペースは削除できません',
+      })
     }
     const target = current.find((w) => w.id === id)
     if (!target) {
-      throw new Error('Target workspace not found')
+      throw createLocalizedError({
+        en: 'Target workspace not found',
+        ja: '対象のワークスペースが見つかりません',
+      })
     }
 
     const nextList = current.filter((w) => w.id !== id)
@@ -606,12 +652,18 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
 
     const remoteProvider = provider()
     if (!remoteProvider || !options.isAuthenticated()) {
-      throw new Error('Authentication is required to delete a workspace')
+      throw createLocalizedError({
+        en: 'Authentication is required to delete a workspace',
+        ja: 'ワークスペースの削除には認証が必要です',
+      })
     }
 
     const token = await options.getToken()
     if (!token) {
-      throw new Error('Authentication is required to delete a workspace')
+      throw createLocalizedError({
+        en: 'Authentication is required to delete a workspace',
+        ja: 'ワークスペースの削除には認証が必要です',
+      })
     }
 
     const remoteFile = await remoteProvider.pullRawFile({
@@ -655,7 +707,10 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
     }
 
     await commitManifestBatch({
-      operationLabel: `Delete workspace "${target.name}"`,
+      operationLabel: getLocalizedText(options.locale?.() ?? DEFAULT_LOCALE, {
+        en: `Delete workspace "${target.name}"`,
+        ja: `ワークスペース「${target.name}」の削除`,
+      }),
       actions,
       commitMessage: `chore: delete workspace "${target.name}"`,
       onCommitted: async () => {

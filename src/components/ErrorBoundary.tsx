@@ -1,6 +1,7 @@
 import { ErrorBoundary as SolidErrorBoundary, type JSX } from 'solid-js'
 import { AlertTriangle, RefreshCw } from 'lucide-solid'
 import { formatBoundaryError } from '../domain/errorRecovery'
+import { resolveRuntimeLocale } from '../domain/i18n'
 
 interface ErrorBoundaryProps {
   children: JSX.Element
@@ -14,7 +15,7 @@ export function ErrorBoundary(props: ErrorBoundaryProps) {
     <SolidErrorBoundary
       fallback={(error, reset) => {
         console.error('Uncaught application error:', error)
-        const summary = formatBoundaryError(error)
+        const summary = formatBoundaryError(error, resolveRuntimeLocale())
 
         return (
           <div

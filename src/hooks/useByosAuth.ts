@@ -1,4 +1,5 @@
 import { getByosSnapshotKey, type ByosConfig, type OAuthToken } from '../byos'
+import { createLocalizedError } from '../domain'
 
 export interface PendingRemoteMigration {
   config: ByosConfig
@@ -39,7 +40,12 @@ export function createSharedTokenResolver(options?: {
       }
       const execute = overrideResolveValidToken ?? options?.resolveValidToken
       if (!execute) {
-        return Promise.reject(new Error('Token resolver is not configured'))
+        return Promise.reject(
+          createLocalizedError({
+            en: 'Token resolver is not configured',
+            ja: 'トークン解決処理が設定されていません',
+          }),
+        )
       }
       const currentEpoch = epoch
       const promise = execute()

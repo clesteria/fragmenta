@@ -1,3 +1,5 @@
+import { createLocalizedError } from './localizedError'
+
 /** 添付を許可する画像 MIME タイプ（SVG は XSS 防止のため除外） */
 export const ALLOWED_IMAGE_MIME_TYPES = new Set([
   'image/jpeg',
@@ -18,13 +20,17 @@ export function validateImageFile(file: { type: string; name?: string }): void {
   const lowerName = (file.name ?? '').trim().toLowerCase()
 
   if (mime === 'image/svg+xml' || lowerName.endsWith('.svg')) {
-    throw new Error('SVG images cannot be attached for security reasons')
+    throw createLocalizedError({
+      en: 'SVG images cannot be attached for security reasons',
+      ja: 'SVG 形式の画像はセキュリティ上の理由により添付できません',
+    })
   }
 
   if (!ALLOWED_IMAGE_MIME_TYPES.has(mime)) {
-    throw new Error(
-      'Unsupported image format (only JPEG / PNG / WebP / GIF can be attached)',
-    )
+    throw createLocalizedError({
+      en: 'Unsupported image format (only JPEG / PNG / WebP / GIF can be attached)',
+      ja: '対応していない画像形式です（JPEG / PNG / WebP / GIF のみ添付できます）',
+    })
   }
 }
 
@@ -48,7 +54,10 @@ export function calculateResizedDimensions(
   maxDimension = MAX_IMAGE_DIMENSION,
 ): { width: number; height: number } {
   if (width <= 0 || height <= 0) {
-    throw new Error('Invalid image dimensions')
+    throw createLocalizedError({
+      en: 'Invalid image dimensions',
+      ja: '画像サイズが不正です',
+    })
   }
   const longest = Math.max(width, height)
   if (longest <= maxDimension) {
@@ -93,7 +102,13 @@ export async function processImageToWebp(
       const img = await new Promise<HTMLImageElement>((resolve, reject) => {
         const el = new Image()
         el.onload = () => resolve(el)
-        el.onerror = () => reject(new Error('Failed to decode image'))
+        el.onerror = () =>
+          reject(
+            createLocalizedError({
+              en: 'Failed to decode image',
+              ja: '画像のデコードに失敗しました',
+            }),
+          )
         el.src = objectUrl
       })
       source = img
@@ -101,9 +116,10 @@ export async function processImageToWebp(
       srcHeight = img.naturalHeight
     }
   } catch {
-    throw new Error(
-      'Failed to read image file (corrupted or unsupported format)',
-    )
+    throw createLocalizedError({
+      en: 'Failed to read image file (corrupted or unsupported format)',
+      ja: '画像ファイルの読み込みに失敗しました（破損または非対応形式です）',
+    })
   }
 
   try {
@@ -114,7 +130,10 @@ export async function processImageToWebp(
 
     const ctx = canvas.getContext('2d')
     if (!ctx) {
-      throw new Error('Failed to obtain image rendering context')
+      throw createLocalizedError({
+        en: 'Failed to obtain image rendering context',
+        ja: '画像の描画コンテキストを取得できませんでした',
+      })
     }
     ctx.drawImage(source, 0, 0, target.width, target.height)
 
@@ -123,7 +142,10 @@ export async function processImageToWebp(
     })
 
     if (!webpBlob) {
-      throw new Error('Failed to convert image to WebP')
+      throw createLocalizedError({
+        en: 'Failed to convert image to WebP',
+        ja: 'WebP への変換に失敗しました',
+      })
     }
 
     return webpBlob
