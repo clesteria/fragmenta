@@ -241,4 +241,78 @@ describe('S3StorageProvider', () => {
         err.updatedEtag === '"etag-json-new"',
     )
   })
+
+  it('Weak ETag (W/"...") の場合は update / delete で If-Match を付与せず、If-None-Match には維持する', async () => {
+    const calls: Array<{
+      method: string
+      headers: Record<string, string>
+    }> = []
+    const fetchMock = vi.fn<typeof fetch>(async (_input, init) => {
+      const method = init?.method ?? 'GET'
+      const headers = (init?.headers ?? {}) as Record<string, string>
+      calls.push({ method, headers })
+      if (method === 'GET') {
+        if (headers['if-none-match']) {
+          return new Response(null, { status: 304 })
+        }
+        return new Response(
+          JSON.stringify({ version: 2, notes: [], tag_configs: [] }),
+          { status: 200, headers: { ETag: 'W/"weak-etag-1"' } },
+        )
+      }
+      return new Response(null, { status: 200, headers: { ETag: '"etag-new"' } })
+    })
+
+    const provider = new S3StorageProvider(s3Config, fetchMock)
+    const pulled = await provider.pull({ filePath: 'data/ws-guide.json' })
+    expect(pulled.revision).toBe('W/"weak-etag-1"')
+
+    const polled = await provider.pull({
+      filePath: 'data/ws-guide.json',
+      ifNoneMatch: pulled.revision,
+    })
+    expect(polled.notModified).toBe(true)
+    expect(calls[1]?.headers['if-none-match']).toBe('W/"weak-etag-1"')
+
+    await provider.commitBatch({
+      token: 'sigv4',
+      actions: [
+        {
+          action: 'update',
+          filePath: 'data/ws-guide.json',
+          content: '{"version":2,"notes":[],"tag_configs":[]}',
+          lastCommitId: pulled.revision,
+        },
+        {
+          action: 'delete',
+          filePath: 'images/ws-guide/old.webp',
+          lastCommitId: 'w/"weak-etag-2"',
+        },
+      ],
+    })
+
+    expect(calls[2]?.method).toBe('PUT')
+    expect(calls[2]?.headers['if-match']).toBeUndefined()
+    expect(calls[3]?.method).toBe('DELETE')
+    expect(calls[3]?.headers['if-match']).toBeUndefined()
+  })
+
+  it('pullRawFile は ifNoneMatch 未指定時に cache: no-store を渡し、指定時は省略する', async () => {
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        new Response('{}', { status: 200, headers: { ETag: '"v1"' } }),
+      )
+      .mockResolvedValueOnce(new Response(null, { status: 304 }))
+
+    const provider = new S3StorageProvider(s3Config, fetchMock)
+    await provider.pullRawFile({ filePath: 'workspaces.json' })
+    await provider.pullRawFile({
+      filePath: 'workspaces.json',
+      ifNoneMatch: '"v1"',
+    })
+
+    expect(fetchMock.mock.calls[0]?.[1]?.cache).toBe('no-store')
+    expect(fetchMock.mock.calls[1]?.[1]?.cache).toBeUndefined()
+  })
 })

@@ -21,6 +21,16 @@ import {
 import { signS3Request } from './s3SigV4'
 
 /**
+ * S3 の If-Match 条件付きリクエストに利用できる Strong ETag かどうかを判定する。
+ */
+function isStrongEtag(etag: string | null | undefined): etag is string {
+  if (!etag) return false
+  const trimmed = etag.trim()
+  if (!trimmed) return false
+  return !/^w\//i.test(trimmed)
+}
+
+/**
  * S3 互換オブジェクトストレージ（AWS S3 / Cloudflare R2 / MinIO 等）向けリモートストレージ実装。
  */
 export class S3StorageProvider implements RemoteStorageProvider {
@@ -138,6 +148,7 @@ export class S3StorageProvider implements RemoteStorageProvider {
       response = await this.fetchFn(url.toString(), {
         method: 'GET',
         headers,
+        ...(options.ifNoneMatch ? {} : { cache: 'no-store' }),
       })
     } catch (err) {
       if (!hasS3Credentials(this.config)) {
@@ -261,8 +272,8 @@ export class S3StorageProvider implements RemoteStorageProvider {
       item.filePath.toLowerCase().endsWith('.json')
     ) {
       reqHeaders['If-None-Match'] = '*'
-    } else if (item.action === 'update' && item.lastCommitId) {
-      reqHeaders['If-Match'] = item.lastCommitId
+    } else if (item.action === 'update' && isStrongEtag(item.lastCommitId)) {
+      reqHeaders['If-Match'] = item.lastCommitId.trim()
     }
 
     const headers = await this.buildHeaders({
@@ -300,8 +311,8 @@ export class S3StorageProvider implements RemoteStorageProvider {
   private async deleteObject(item: BatchCommitAction): Promise<void> {
     const url = this.buildObjectUrl(item.filePath)
     const reqHeaders: Record<string, string> = {}
-    if (item.lastCommitId) {
-      reqHeaders['If-Match'] = item.lastCommitId
+    if (isStrongEtag(item.lastCommitId)) {
+      reqHeaders['If-Match'] = item.lastCommitId.trim()
     }
 
     const headers = await this.buildHeaders({
