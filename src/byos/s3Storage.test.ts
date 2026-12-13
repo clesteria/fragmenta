@@ -260,7 +260,10 @@ describe('S3StorageProvider', () => {
           { status: 200, headers: { ETag: 'W/"weak-etag-1"' } },
         )
       }
-      return new Response(null, { status: 200, headers: { ETag: '"etag-new"' } })
+      return new Response(null, {
+        status: 200,
+        headers: { ETag: '"etag-new"' },
+      })
     })
 
     const provider = new S3StorageProvider(s3Config, fetchMock)

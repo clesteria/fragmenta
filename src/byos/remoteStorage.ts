@@ -8,9 +8,7 @@ import {
 } from '../domain'
 
 function toLocalizedText(message: string | LocalizedText): LocalizedText {
-  return typeof message === 'string'
-    ? { en: message, ja: message }
-    : message
+  return typeof message === 'string' ? { en: message, ja: message } : message
 }
 import type { Deck, TagConfig } from '../types'
 import {
@@ -247,7 +245,10 @@ export class RemoteAuthError extends Error implements LocalizedErrorLike {
  * JSON 保存成功後に不要画像削除等の後続処理が部分失敗したことを表すエラー。
  * 既に更新されたリモートリビジョンを保持し、未同期状態のまま再試行可能にする。
  */
-export class RemotePartialSyncError extends Error implements LocalizedErrorLike {
+export class RemotePartialSyncError
+  extends Error
+  implements LocalizedErrorLike
+{
   readonly updatedRevision: string | null
   readonly updatedEtag: string | null
   readonly localizedText: LocalizedText

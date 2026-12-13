@@ -1,7 +1,4 @@
-import {
-  createLocalizedError,
-  resolveLocalizedErrorMessage,
-} from '../domain'
+import { createLocalizedError, resolveLocalizedErrorMessage } from '../domain'
 import {
   hasS3Credentials,
   validateByosUrl,

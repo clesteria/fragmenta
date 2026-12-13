@@ -291,10 +291,7 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
       if (e instanceof RemoteAuthError) {
         options.onAuthExpired?.()
         setError(
-          resolveLocalizedErrorMessage(
-            e,
-            options.locale?.() ?? DEFAULT_LOCALE,
-          ),
+          resolveLocalizedErrorMessage(e, options.locale?.() ?? DEFAULT_LOCALE),
         )
       }
       return false

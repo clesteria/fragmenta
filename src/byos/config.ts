@@ -102,9 +102,7 @@ export function validateByosUrl(
 ): string {
   const rawLabel = options?.label ?? 'URL'
   const label =
-    typeof rawLabel === 'string'
-      ? { en: rawLabel, ja: rawLabel }
-      : rawLabel
+    typeof rawLabel === 'string' ? { en: rawLabel, ja: rawLabel } : rawLabel
   const trimmed = rawUrl.trim().replace(/\/+$/, '')
   if (!trimmed) {
     if (options?.allowEmpty) return ''

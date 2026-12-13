@@ -18,9 +18,7 @@ describe('localizedError domain', () => {
     expect(err.message).toBe('Invalid URL format')
     expect(hasLocalizedText(err)).toBe(true)
     expect(resolveLocalizedErrorMessage(err, 'en')).toBe('Invalid URL format')
-    expect(resolveLocalizedErrorMessage(err, 'ja')).toBe(
-      'URL の形式が不正です',
-    )
+    expect(resolveLocalizedErrorMessage(err, 'ja')).toBe('URL の形式が不正です')
   })
 
   it('localizedText を持たない通常の Error は message を返し、非 Error は fallback を返す', () => {
