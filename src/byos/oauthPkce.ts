@@ -1,3 +1,4 @@
+import { createLocalizedError } from '../domain'
 import { validateByosUrl, type ByosConfig } from './config'
 import { buildRemoteApiError, sanitizeErrorTextFragment } from './remoteStorage'
 
@@ -77,7 +78,10 @@ export function isTokenExpired(token: OAuthToken, bufferSeconds = 60): boolean {
  */
 export async function startPkceLogin(config: ByosConfig): Promise<void> {
   if (!config.clientId) {
-    throw new Error('OAuth Client ID is not configured')
+    throw createLocalizedError({
+      en: 'OAuth Client ID is not configured',
+      ja: 'OAuth Client ID が設定されていません',
+    })
   }
   const baseUrl = validateByosUrl(config.gitlabUrl, { label: 'GitLab URL' })
 
@@ -100,7 +104,9 @@ export async function startPkceLogin(config: ByosConfig): Promise<void> {
   })
 
   const authorizeUrl = `${baseUrl}/oauth/authorize?${params.toString()}`
-  validateByosUrl(authorizeUrl, { label: 'OAuth authorization URL' })
+  validateByosUrl(authorizeUrl, {
+    label: { en: 'OAuth authorization URL', ja: 'OAuth 認可 URL' },
+  })
   window.location.assign(authorizeUrl)
 }
 
@@ -120,7 +126,13 @@ async function requestToken(
   })
 
   if (!response.ok) {
-    throw await buildRemoteApiError('Failed to obtain OAuth token', response)
+    throw await buildRemoteApiError(
+      {
+        en: 'Failed to obtain OAuth token',
+        ja: 'OAuth トークン取得に失敗しました',
+      },
+      response,
+    )
   }
 
   const data = (await response.json()) as {
@@ -179,7 +191,10 @@ export async function handlePkceCallback(
       ? sanitizeErrorTextFragment(errorDescription)
       : null
     const safeError = sanitizeErrorTextFragment(error) ?? 'unknown_error'
-    throw new Error(safeDesc || `OAuth authentication error: ${safeError}`)
+    throw createLocalizedError({
+      en: safeDesc || `OAuth authentication error: ${safeError}`,
+      ja: safeDesc || `OAuth 認証エラー: ${safeError}`,
+    })
   }
 
   const pendingRaw = sessionStorage.getItem(PKCE_PENDING_KEY)
@@ -187,17 +202,24 @@ export async function handlePkceCallback(
   cleanUrl()
 
   if (!pendingRaw) {
-    throw new Error(
-      'PKCE authentication session not found. Please sign in again',
-    )
+    throw createLocalizedError({
+      en: 'PKCE authentication session not found. Please sign in again',
+      ja: 'PKCE 認証セッションが見つかりません。再度ログインしてください',
+    })
   }
 
   const pending = JSON.parse(pendingRaw) as PendingPkceState
   if (!state || state !== pending.state) {
-    throw new Error('OAuth state mismatch (CSRF verification error)')
+    throw createLocalizedError({
+      en: 'OAuth state mismatch (CSRF verification error)',
+      ja: 'OAuth state が一致しません（CSRF 検証エラー）',
+    })
   }
   if (!code) {
-    throw new Error('Authorization code not found')
+    throw createLocalizedError({
+      en: 'Authorization code not found',
+      ja: '認可コードが見つかりません',
+    })
   }
 
   const body = new URLSearchParams({
@@ -220,7 +242,10 @@ export async function refreshAccessToken(
   fetchFn: typeof fetch = fetch,
 ): Promise<OAuthToken> {
   if (!token.refresh_token) {
-    throw new Error('Refresh token not found. Please sign in again')
+    throw createLocalizedError({
+      en: 'Refresh token not found. Please sign in again',
+      ja: 'リフレッシュトークンが存在しません。再度ログインしてください',
+    })
   }
 
   const body = new URLSearchParams({

@@ -1,5 +1,7 @@
 import type { NoteColor } from '../types'
 import { deduplicateIds } from './chain'
+import { getLocalizedText, type Locale, type LocalizedText } from './i18n'
+import { createLocalizedError } from './localizedError'
 
 /** 許可される付箋背景色の集合 */
 export const VALID_NOTE_COLORS: ReadonlySet<NoteColor> = new Set<NoteColor>([
@@ -223,7 +225,7 @@ export interface RawNoteRecordLike {
  */
 export function validateAndNormalizeImportedNotes<T extends RawNoteRecordLike>(
   rawNotes: readonly T[],
-  context?: string,
+  context?: string | LocalizedText,
 ): Array<
   T & {
     id: string
@@ -237,24 +239,41 @@ export function validateAndNormalizeImportedNotes<T extends RawNoteRecordLike>(
     updated_at: string
   }
 > {
-  const prefix = context ? `${context}: ` : ''
+  const prefix =
+    typeof context === 'string'
+      ? { en: `${context}: `, ja: `${context}: ` }
+      : context
+        ? { en: `${context.en}: `, ja: `${context.ja}: ` }
+        : { en: '', ja: '' }
   const seenIds = new Set<string>()
 
   const normalizedFields = rawNotes.map((raw, idx) => {
     const id = typeof raw.id === 'string' ? raw.id.trim() : ''
     if (!id) {
-      throw new Error(`${prefix}Invalid card object id (index ${idx})`)
+      throw createLocalizedError({
+        en: `${prefix.en}Invalid card object id (index ${idx})`,
+        ja: `${prefix.ja}付箋オブジェクト（インデックス ${idx}）の id が不正です`,
+      })
     }
     if (seenIds.has(id)) {
-      throw new Error(`${prefix}Duplicate card ID "${id}"`)
+      throw createLocalizedError({
+        en: `${prefix.en}Duplicate card ID "${id}"`,
+        ja: `${prefix.ja}付箋 ID「${id}」が重複しています`,
+      })
     }
     seenIds.add(id)
 
     if (!isValidIsoDateString(raw.created_at)) {
-      throw new Error(`${prefix}Invalid created_at timestamp on card "${id}"`)
+      throw createLocalizedError({
+        en: `${prefix.en}Invalid created_at timestamp on card "${id}"`,
+        ja: `${prefix.ja}付箋「${id}」の created_at（作成日時）が不正です`,
+      })
     }
     if (!isValidIsoDateString(raw.updated_at)) {
-      throw new Error(`${prefix}Invalid updated_at timestamp on card "${id}"`)
+      throw createLocalizedError({
+        en: `${prefix.en}Invalid updated_at timestamp on card "${id}"`,
+        ja: `${prefix.ja}付箋「${id}」の updated_at（更新日時）が不正です`,
+      })
     }
 
     const { color } = normalizeNoteColor(raw.color)
@@ -289,9 +308,10 @@ export function validateAndNormalizeImportedNotes<T extends RawNoteRecordLike>(
 
   const linkResult = sanitizeNoteGraphLinks(normalizedFields)
   if (linkResult.removedSelfRefCount > 0 || linkResult.removedCycleCount > 0) {
-    throw new Error(
-      `${prefix}Card chain links (next_note_ids) contain a self-reference or circular reference`,
-    )
+    throw createLocalizedError({
+      en: `${prefix.en}Card chain links (next_note_ids) contain a self-reference or circular reference`,
+      ja: `${prefix.ja}付箋の連結設定（next_note_ids）に自己参照または循環参照が含まれています`,
+    })
   }
 
   return linkResult.notes as unknown as Array<
@@ -344,8 +364,10 @@ export function rescueStoredNotes<
     now?: string
     defaultUserId?: string
     mode?: 'exported' | 'localStored'
+    locale?: Locale
   } = {},
 ): RescueNotesResult<T> {
+  const locale = options.locale ?? 'en'
   const fallbackNow = options.now ?? new Date().toISOString()
   const defaultUserId = options.defaultUserId ?? 'local-user'
   const mode = options.mode ?? 'exported'
@@ -425,12 +447,18 @@ export function rescueStoredNotes<
 
   if (cycleOrSelfCount > 0) {
     warnings.push(
-      `Removed ${cycleOrSelfCount} invalid chain link(s) due to self-reference or circular reference`,
+      getLocalizedText(locale, {
+        en: `Removed ${cycleOrSelfCount} invalid chain link(s) due to self-reference or circular reference`,
+        ja: `付箋の連結設定に自己参照または循環参照が見つかったため ${cycleOrSelfCount} 件の不正リンクを自動解除しました`,
+      }),
     )
   }
   if (repairedDatesCount > 0) {
     warnings.push(
-      `Repaired invalid timestamps on ${repairedDatesCount} card(s)`,
+      getLocalizedText(locale, {
+        en: `Repaired invalid timestamps on ${repairedDatesCount} card(s)`,
+        ja: `不正な日時データを含む付箋（${repairedDatesCount} 件）を安全な日時へ自動補正しました`,
+      }),
     )
   }
 

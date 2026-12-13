@@ -8,6 +8,7 @@ import type {
   WorkspaceMeta,
 } from '../types'
 import { normalizeDecks } from './deck'
+import { createLocalizedError } from './localizedError'
 import { blobToBase64, buildImageFilePath } from './image'
 import { normalizeNoteColor, normalizeNoteTagNames } from './noteIntegrity'
 import { normalizeTagConfigs } from './tagConfig'
@@ -181,7 +182,10 @@ export function hydrateExportedNotes(exported: ExportedNote[]): {
 export function parseExportedNotesJson(rawJson: string): ExportedNote[] {
   const parsed: unknown = JSON.parse(rawJson)
   if (!Array.isArray(parsed)) {
-    throw new Error('Invalid JSON data format (expected an array)')
+    throw createLocalizedError({
+      en: 'Invalid JSON data format (expected an array)',
+      ja: 'JSONデータの形式が不正です（配列ではありません）',
+    })
   }
   return parsed.map((item) => {
     if (
@@ -189,7 +193,10 @@ export function parseExportedNotesJson(rawJson: string): ExportedNote[] {
       item === null ||
       typeof (item as ExportedNote).id !== 'string'
     ) {
-      throw new Error('Invalid card object format')
+      throw createLocalizedError({
+        en: 'Invalid card object format',
+        ja: '付箋オブジェクトの形式が不正です',
+      })
     }
     return item as ExportedNote
   })
@@ -201,7 +208,10 @@ export function parseExportedNotesJson(rawJson: string): ExportedNote[] {
 export function parseWorkspaceDataJson(rawJson: string): WorkspaceDataFile {
   const parsed: unknown = JSON.parse(rawJson)
   if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
-    throw new Error('Invalid workspace data format')
+    throw createLocalizedError({
+      en: 'Invalid workspace data format',
+      ja: 'ワークスペースデータの形式が不正です',
+    })
   }
   const obj = parsed as Partial<WorkspaceDataFile>
   const notes = Array.isArray(obj.notes)
@@ -211,7 +221,10 @@ export function parseWorkspaceDataJson(rawJson: string): WorkspaceDataFile {
           item === null ||
           typeof (item as ExportedNote).id !== 'string'
         ) {
-          throw new Error('Invalid card object format')
+          throw createLocalizedError({
+            en: 'Invalid card object format',
+            ja: '付箋オブジェクトの形式が不正です',
+          })
         }
         return item as ExportedNote
       })

@@ -1,5 +1,6 @@
 import {
   buildWorkspaceFilePath,
+  createLocalizedError,
   resolveRuntimeLocale,
   serializeWorkspaceData,
   type ExportedNote,
@@ -149,7 +150,10 @@ export async function pushWorkspaceBundlesToRemote(options: {
     options
 
   if (bundles.length === 0) {
-    throw new Error('No workspaces available to migrate')
+    throw createLocalizedError({
+      en: 'No workspaces available to migrate',
+      ja: '移行対象のワークスペースがありません',
+    })
   }
 
   const manifestRaw = await provider.pullRawFile({

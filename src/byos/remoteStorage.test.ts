@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { resolveLocalizedErrorMessage } from '../domain'
 import { getDefaultByosConfig, type ByosConfig } from './config'
 import {
   GitLabStorageProvider,
@@ -215,5 +216,16 @@ describe('GitLabStorageProvider', () => {
       .catch((e: unknown) => e)
     expect(err).toBeInstanceOf(Error)
     expect((err as Error).message).toBe('Failed to fetch from remote (502)')
+    expect(resolveLocalizedErrorMessage(err, 'ja')).toBe(
+      'リモート取得に失敗しました (502)',
+    )
+
+    const conflictErr = new RemoteConflictError()
+    expect(resolveLocalizedErrorMessage(conflictErr, 'en')).toBe(
+      'Remote data was updated by another change',
+    )
+    expect(resolveLocalizedErrorMessage(conflictErr, 'ja')).toBe(
+      '別の変更によりリモートデータが更新されています',
+    )
   })
 })

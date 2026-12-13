@@ -1,3 +1,5 @@
+import { createLocalizedError } from '../domain'
+
 /**
  * デフォルトの IndexedDB 画像キャッシュ上限（50MB）。
  */
@@ -83,7 +85,13 @@ function openImageDatabase(): Promise<IDBDatabase> {
     }
     request.onsuccess = () => resolve(request.result)
     request.onerror = () =>
-      reject(request.error ?? new Error('Failed to open image database'))
+      reject(
+        request.error ??
+          createLocalizedError({
+            en: 'Failed to open image database',
+            ja: '画像データベースを開けません',
+          }),
+      )
   })
 }
 

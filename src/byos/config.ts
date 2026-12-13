@@ -1,3 +1,5 @@
+import { createLocalizedError, type LocalizedText } from '../domain'
+
 export type StorageMode = 'local' | 'remote'
 export type RemoteProviderType = 'gitlab' | 's3'
 export type AuthMethod = 'oauth_pkce' | 'pat' | 'sigv4'
@@ -96,20 +98,30 @@ export function isLocalhostHostname(hostname: string): boolean {
  */
 export function validateByosUrl(
   rawUrl: string,
-  options?: { allowEmpty?: boolean; label?: string },
+  options?: { allowEmpty?: boolean; label?: string | LocalizedText },
 ): string {
-  const label = options?.label ?? 'URL'
+  const rawLabel = options?.label ?? 'URL'
+  const label =
+    typeof rawLabel === 'string'
+      ? { en: rawLabel, ja: rawLabel }
+      : rawLabel
   const trimmed = rawUrl.trim().replace(/\/+$/, '')
   if (!trimmed) {
     if (options?.allowEmpty) return ''
-    throw new Error(`Please enter ${label}`)
+    throw createLocalizedError({
+      en: `Please enter ${label.en}`,
+      ja: `${label.ja} を入力してください`,
+    })
   }
 
   let parsed: URL
   try {
     parsed = new URL(trimmed)
   } catch {
-    throw new Error(`Invalid URL format for ${label}`)
+    throw createLocalizedError({
+      en: `Invalid URL format for ${label.en}`,
+      ja: `${label.ja} の URL 形式が不正です`,
+    })
   }
 
   if (parsed.protocol === 'https:') {
@@ -119,13 +131,15 @@ export function validateByosUrl(
     return trimmed
   }
   if (parsed.protocol === 'http:') {
-    throw new Error(
-      `${label} must start with https:// (http:// is allowed only for localhost / 127.0.0.1 / [::1])`,
-    )
+    throw createLocalizedError({
+      en: `${label.en} must start with https:// (http:// is allowed only for localhost / 127.0.0.1 / [::1])`,
+      ja: `${label.ja} は https:// で始まる URL を指定してください（localhost / 127.0.0.1 / [::1] のみ http:// 可）`,
+    })
   }
-  throw new Error(
-    `Disallowed URL scheme (${parsed.protocol}) specified for ${label}`,
-  )
+  throw createLocalizedError({
+    en: `Disallowed URL scheme (${parsed.protocol}) specified for ${label.en}`,
+    ja: `${label.ja} に許可されていないスキーム（${parsed.protocol}）が指定されています`,
+  })
 }
 
 function sanitizeLoadedByosUrl(
@@ -233,7 +247,7 @@ export function saveByosConfig(config: ByosConfig): ByosConfig {
   })
   const s3PublicUrl = validateByosUrl(config.s3PublicUrl, {
     allowEmpty: true,
-    label: 'Public read URL',
+    label: { en: 'Public read URL', ja: '公開閲覧用 URL' },
   })
 
   const normalized: ByosConfig = {

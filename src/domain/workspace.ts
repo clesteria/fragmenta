@@ -1,3 +1,5 @@
+import { getLocalizedText, type Locale } from './i18n'
+
 const VALID_WORKSPACE_ID_PATTERN = /^[a-zA-Z0-9_-]{1,64}$/
 const RESERVED_IDS = new Set(['.', '..', 'con', 'prn', 'aux', 'nul'])
 
@@ -8,19 +10,32 @@ export function validateWorkspaceId(
   id: string,
   existingIds: string[],
   currentId?: string,
+  locale: Locale = 'en',
 ): string | null {
   const trimmed = id.trim()
   if (!trimmed) {
-    return 'Please enter a workspace ID'
+    return getLocalizedText(locale, {
+      en: 'Please enter a workspace ID',
+      ja: 'ワークスペース ID を入力してください',
+    })
   }
   if (RESERVED_IDS.has(trimmed.toLowerCase())) {
-    return 'This ID is reserved and cannot be used'
+    return getLocalizedText(locale, {
+      en: 'This ID is reserved and cannot be used',
+      ja: 'この ID は予約語のため使用できません',
+    })
   }
   if (!VALID_WORKSPACE_ID_PATTERN.test(trimmed)) {
-    return 'ID must be within 64 characters using only alphanumeric characters, hyphens (-), and underscores (_)'
+    return getLocalizedText(locale, {
+      en: 'ID must be within 64 characters using only alphanumeric characters, hyphens (-), and underscores (_)',
+      ja: 'ID は半角英数字・ハイフン（-）・アンダースコア（_）のみで 64 文字以内にしてください',
+    })
   }
   if (trimmed !== currentId && existingIds.includes(trimmed)) {
-    return 'A workspace with this ID already exists'
+    return getLocalizedText(locale, {
+      en: 'A workspace with this ID already exists',
+      ja: '同じ ID のワークスペースがすでに存在します',
+    })
   }
   return null
 }
