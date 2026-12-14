@@ -1,5 +1,6 @@
 import { For, Show } from 'solid-js'
 import { X } from 'lucide-solid'
+import { useSuggestionNavigation } from '../../hooks'
 import type { Tag } from '../../types'
 import { TagIcon } from '../ui/TagIcon'
 
@@ -16,6 +17,13 @@ interface CardTagEditorProps {
  * 付箋詳細モーダルのタグ編集セクション（入力補完・確定済みタグ一覧）。
  */
 export function CardTagEditor(props: CardTagEditorProps) {
+  const { activeIndex, resetHighlight, setItemRef, handleKeyDown } =
+    useSuggestionNavigation({
+      items: () => props.tagSuggestions,
+      onSelect: (tag) => props.onAddTag(tag.name),
+      onSubmitInput: () => props.onAddTag(props.tagInput),
+    })
+
   return (
     <div class="space-y-2">
       <div class="flex items-center gap-2.5">
@@ -31,13 +39,11 @@ export function CardTagEditor(props: CardTagEditorProps) {
             <input
               type="text"
               value={props.tagInput}
-              onInput={(e) => props.onTagInputChange(e.currentTarget.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) {
-                  e.preventDefault()
-                  props.onAddTag(props.tagInput)
-                }
+              onInput={(e) => {
+                resetHighlight()
+                props.onTagInputChange(e.currentTarget.value)
               }}
+              onKeyDown={handleKeyDown}
               placeholder="Add tag..."
               class="min-w-0 flex-1 bg-transparent text-base text-th-text placeholder:text-th-text-subtle focus:outline-none md:text-xs"
             />
@@ -45,11 +51,16 @@ export function CardTagEditor(props: CardTagEditorProps) {
           <Show when={props.tagSuggestions.length > 0}>
             <div class="absolute top-full left-0 z-10 mt-1 max-h-40 w-full overflow-y-auto rounded-lg border border-th-border bg-th-surface py-1 shadow-lg">
               <For each={props.tagSuggestions}>
-                {(s) => (
+                {(s, index) => (
                   <button
+                    ref={(el) => setItemRef(index(), el)}
                     type="button"
                     onClick={() => props.onAddTag(s.name)}
-                    class="block w-full px-3 py-1 text-left text-xs text-th-text hover:bg-th-accent-soft"
+                    class={`block w-full px-3 py-1 text-left text-xs transition-colors hover:bg-th-accent-soft ${
+                      activeIndex() === index()
+                        ? 'bg-th-accent-soft font-medium text-th-accent-text'
+                        : 'text-th-text'
+                    }`}
                   >
                     {s.name}
                   </button>

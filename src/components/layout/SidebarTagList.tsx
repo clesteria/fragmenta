@@ -158,7 +158,12 @@ export function SidebarTagList(props: SidebarTagListProps) {
         </div>
 
         <div class="flex-1 space-y-0.5 overflow-y-auto overscroll-contain px-2 pb-4">
-          <Show when={!(props.isManagingTags && !props.isReadOnly)}>
+          <Show
+            when={
+              !(props.isManagingTags && !props.isReadOnly) &&
+              props.untaggedCount > 0
+            }
+          >
             <button
               type="button"
               onClick={() => {
