@@ -38,6 +38,10 @@ export {
 } from './useGlobalShortcuts'
 export { useModalEscape, type UseModalEscapeOptions } from './useModalEscape'
 export {
+  useSuggestionNavigation,
+  type UseSuggestionNavigationOptions,
+} from './useSuggestionNavigation'
+export {
   useModalSubmitShortcut,
   type UseModalSubmitShortcutOptions,
 } from './useModalSubmitShortcut'

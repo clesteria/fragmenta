@@ -1,6 +1,7 @@
-import { For, Show } from 'solid-js'
+import { createMemo, For, Show } from 'solid-js'
 import { ArrowLeft, ArrowRight, Plus, Search, X } from 'lucide-solid'
 import { getNoteSummary } from '../../domain'
+import { useSuggestionNavigation } from '../../hooks'
 import type { Note } from '../../types'
 import { getCardColorClass } from '../cardColors'
 
@@ -19,6 +20,21 @@ interface CardLinksSectionProps {
  * 付箋作成・編集モーダル枠内の「つながる付箋」操作・一覧エリア。
  */
 export function CardLinksSection(props: CardLinksSectionProps) {
+  const visibleCandidates = createMemo(() =>
+    props.nextSearch.trim().length > 0 ? props.nextCandidates.slice(0, 8) : [],
+  )
+
+  const handleSelectCandidate = (candidate: Note) => {
+    props.onAddNextNote(candidate.id)
+    props.onNextSearchChange('')
+  }
+
+  const { activeIndex, resetHighlight, setItemRef, handleKeyDown } =
+    useSuggestionNavigation({
+      items: visibleCandidates,
+      onSelect: handleSelectCandidate,
+    })
+
   return (
     <div class="space-y-2.5">
       <div class="flex items-center gap-2.5">
@@ -34,7 +50,11 @@ export function CardLinksSection(props: CardLinksSectionProps) {
             <input
               type="text"
               value={props.nextSearch}
-              onInput={(e) => props.onNextSearchChange(e.currentTarget.value)}
+              onInput={(e) => {
+                resetHighlight()
+                props.onNextSearchChange(e.currentTarget.value)
+              }}
+              onKeyDown={handleKeyDown}
               placeholder="Search existing cards to link..."
               class="min-w-0 flex-1 bg-transparent text-base text-th-text placeholder:text-th-text-subtle focus:outline-none md:text-xs"
             />
@@ -53,22 +73,24 @@ export function CardLinksSection(props: CardLinksSectionProps) {
           <Show when={props.nextSearch.trim().length > 0}>
             <div class="absolute right-0 bottom-full left-0 z-20 mb-1 max-h-48 overflow-y-auto rounded-xl border border-th-border bg-th-surface py-1 shadow-xl">
               <Show
-                when={props.nextCandidates.length > 0}
+                when={visibleCandidates().length > 0}
                 fallback={
                   <div class="px-3 py-2 text-xs text-th-text-subtle">
                     No matching cards
                   </div>
                 }
               >
-                <For each={props.nextCandidates.slice(0, 8)}>
-                  {(c) => (
+                <For each={visibleCandidates()}>
+                  {(c, index) => (
                     <button
+                      ref={(el) => setItemRef(index(), el)}
                       type="button"
-                      onClick={() => {
-                        props.onAddNextNote(c.id)
-                        props.onNextSearchChange('')
-                      }}
-                      class="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs text-th-text hover:bg-th-accent-soft"
+                      onClick={() => handleSelectCandidate(c)}
+                      class={`flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs transition-colors hover:bg-th-accent-soft ${
+                        activeIndex() === index()
+                          ? 'bg-th-accent-soft font-medium text-th-accent-text'
+                          : 'text-th-text'
+                      }`}
                     >
                       <Plus
                         class="h-3 w-3 shrink-0 text-th-accent"
