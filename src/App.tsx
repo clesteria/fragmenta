@@ -449,17 +449,6 @@ export function App() {
     }
   })
 
-  // 削除などで存在しなくなった付箋 ID を選択状態から除外する
-  createEffect(() => {
-    const currentSelected = selectedNoteIds()
-    if (currentSelected.length === 0) return
-    const existingIds = new Set(notes().map((n) => n.id))
-    const next = currentSelected.filter((id) => existingIds.has(id))
-    if (next.length !== currentSelected.length) {
-      setSelectedNoteIds(next)
-    }
-  })
-
   const hasBreadcrumbFilters = () =>
     selectedDecks().length > 0 ||
     excludedDecks().length > 0 ||
@@ -662,6 +651,17 @@ export function App() {
     if (!currentFocus.itemId) return
     if (!visibleNoteIds().includes(currentFocus.itemId)) {
       setLogicalFocus((prev) => reduceLogicalFocusState(prev, null, false))
+    }
+  })
+
+  // 削除や絞り込み・編集により一覧から非表示になった付箋 ID を選択状態から除外する
+  createEffect(() => {
+    const currentSelected = selectedNoteIds()
+    if (currentSelected.length === 0) return
+    const visibleIdSet = new Set(visibleNoteIds())
+    const next = currentSelected.filter((id) => visibleIdSet.has(id))
+    if (next.length !== currentSelected.length) {
+      setSelectedNoteIds(next)
     }
   })
 
