@@ -1,5 +1,5 @@
 import { createEffect, createSignal, type Accessor } from 'solid-js'
-import { resolveSuggestionKeyAction } from '../components/modal/suggestionNavigationUtils'
+import { resolveSuggestionKeyAction } from './suggestionNavigationUtils'
 
 export interface UseSuggestionNavigationOptions<T> {
   items: Accessor<readonly T[]>
