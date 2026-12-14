@@ -4,25 +4,32 @@
 
 English | link:README_ja.adoc[日本語]
 
-A personal knowledge base for accumulating, chaining, and exploring fragments of ideas and configurations without being bound to a single hierarchy such as folders.
+A personal knowledge base for accumulating sticky-note-like fragments of ideas and information without being bound to a hierarchy, and exploring them later via Tag search.
 
 toc::[]
 
 == Features
 
-* **Multi-Workspace Management**: Separate and manage Workspaces by purpose (includes initial sample data serving as a built-in user manual in local storage mode).
-* **Folderless & Dynamic Facet Search**: Filter and exclude by Tag, image presence, color, `Untagged`, and keywords; only Tags co-occurring under the current filter conditions are dynamically aggregated and displayed.
-* **Decks**: Save and compose search and facet conditions as named Decks, with automatic circular reference prevention.
-* **Short-form Cards (200-character limit) & Image Attachments**: Titleless short-form Cards (lightweight Markdown rendering supporting bold, italic, strikethrough, code, blockquotes, 1-level lists, and links) and up to 1 attached image (JPEG / PNG / WebP / GIF, automatically resized, converted to WebP, and stripped of Exif metadata).
-* **Branching Chains (DAG) & Related Cards**: Branching Chains via `next_note_ids`, Focus view display (with toggleable grouped/individual display in the grid), and automatic suggestions of up to 10 related Cards sharing common Tags.
-* **Group Splitting, Sorting & Selection Actions**: Independent sorting and custom ordering for Pinned/Normal groups, single-click selection (single-item actions and bulk editing via bottom-right FABs), and Undo toast immediately after deletion or clearing all filters.
-* **Hybrid Localization, Themes & View Modes**: Unified English UI (Sentence case) with English/Japanese switching (`Language` menu) for disclaimers, confirmation dialogs, notices, error messages, and initial sample manuals. Supports `System / Light / Dark` color themes, 6 accent colors (default: red), and grid/list views.
-* **Data Portability (JSON / ZIP)**: Export and import single-Workspace JSON files or full-backup ZIP archives containing all Workspaces and images.
-* **External Storage Sync (BYOS)**: Supports GitLab (OAuth 2.0 PKCE + Commits API) and S3-compatible storage (SigV4), featuring local IndexedDB caching, manual sync, conflict resolution, and lightweight polling (including read-only remote update detection while pending local changes exist).
+=== Basic Features & Usability
+
+* **Short-form Cards with Images**: Titleless body only, up to 200 characters. Minimal Markdown formatting (bold, italic, strikethrough, code, blockquotes, 1-level lists, and links). Up to 1 attached image (JPEG / PNG / WebP / GIF), automatically converted to lossy WebP (resized and stripped of Exif metadata).
+* **Workspace Management**: Separate and manage Workspaces when the scope differs by purpose. By default, user manuals and sample data are seeded as separate Workspaces.
+* **Facet Search**: Filter dynamically by Tags, label colors, and image presence, reflecting results in the Card list immediately. Also supports narrowing down and excluding via keyword search. Conditions including keyword search can be saved as named Decks, and Decks themselves can be treated like Tags.
+* **Chaining & Related Cards**: Chain Cards together to explicitly link pieces of information. Automatically displays up to 10 related Cards sharing common Tags (2-hop links).
+* **Keyboard Navigation**: Supports essential keyboard shortcuts for the Card list: arrow keys to move the cursor, `z` to select, `Enter` to focus the selected Card, `s` to copy a share link (public mode only), `Escape` to cancel or clear filters, and more. Press `?` in the app for the full shortcut list.
+* **Layout & Theme Switching**: On high-resolution displays (PC), switch between multi-column and single-column layouts (single-column only on low-resolution/mobile screens). Switch the overall color scheme between light and dark themes (defaults to following your system setting), and choose an accent color from the scheme's palette.
+* **Hybrid Localization**: Unified English UI controls, with English/Japanese switching for prose content.
+
+=== Data Management & Operations
+
+* **Fully Static SPA (No Backend Required)**: Ready to use simply by deploying the built output to any static hosting service.
+* **Data Portability (JSON / ZIP)**: Export and import data in two formats: single-Workspace JSON files, or full-backup ZIP archives containing all Workspaces and images.
+* **External Storage Sync**: Sync data stored locally in the browser by default with an external data store. Supports GitLab and S3-compatible storage.
+* **Public Publishing**: By specifying external data store connection settings (including publishing parameters) in `.env` before building and deploying, you can replace the default sample data shown to visitors with your own data. Combined with Card date display, it can also be published as a microblog.
 
 [NOTE]
 ====
-User manuals and external storage setup instructions are included inside the initial sample data seeded automatically after deployment (Workspaces: `Usage & Basics` and `Settings & Sync Guide`, or `使い方・基本操作` and `設定詳細・連携` in Japanese).
+User manuals and external storage setup instructions are included inside the initial sample data seeded automatically after deployment (Workspaces: `Usage & Basics` and `Settings & Sync Guide`).
 If you want to revisit the manuals after you have started using the app (e.g., after deleting or modifying the initial Workspaces), open the same URL in a browser private/incognito window to view the initial seeded samples.
 ====
 
@@ -64,12 +71,21 @@ npm run dev
 
 Works out of the box on fully static hosting such as GitLab Pages or Cloudflare Pages (`vite.config.ts` sets `base: './'` for subpath deployments).
 
-* **Supported Providers**: GitLab (recommended) / S3-compatible storage (AWS S3, Cloudflare R2, MinIO, etc.)
+* **Supported Providers**: GitLab (recommended / OAuth 2.0 PKCE + Commits API) / S3-compatible storage (AWS S3, Cloudflare R2, MinIO, etc. / SigV4)
 * **Configuration**: Open the top-right menu and select `Storage` to choose and configure `Local`, `GitLab`, or `S3 Compatible` (or specify defaults via `VITE_STORAGE_*` / `VITE_GITLAB_*` / `VITE_S3_*`).
 * **Public Publishing & Permalink Sharing**: When using a public GitLab repository (`visibility === 'public'`) or setting `VITE_S3_PUBLIC_URL`, the app can be served in unauthenticated read-only mode, and specific Cards can be opened directly via `?ws=<Workspace ID>&note=<Card UUID>`.
-* **Detailed Setup Instructions**: Refer to the initial sample Workspace `Settings & Sync Guide` (Japanese: `設定詳細・連携`) inside the app for step-by-step instructions including GitLab OAuth application registration.
+* **Detailed Setup Instructions**: Refer to the initial sample Workspace `Settings & Sync Guide` inside the app for step-by-step instructions including GitLab OAuth application registration.
 
-== Testing & Build
+== Build & Testing
+
+=== Type-check and Production Build
+
+[source,sh]
+----
+npm run build
+----
+
+=== Formatter, Linter, Tests & Benchmarks
 
 [source,sh]
 ----
@@ -85,9 +101,6 @@ npm run test:e2e
 
 # Run large-data performance benchmarks (Blink / WebKit / Gecko)
 npm run bench:e2e
-
-# Type-check and build for production
-npm run build
 ----
 
 == Recommended Security Headers for Deployment
@@ -122,7 +135,7 @@ Configure the following headers in `_headers` (for Workers Assets / Pages) or in
   Referrer-Policy: no-referrer
 ----
 
-=== Notes on GitLab Pages & Reverse Proxies
+=== Notes on GitLab Pages
 
 Standalone GitLab Pages (`*.gitlab.io`) does not support per-project custom HTTP response headers (such as `_headers`), so clickjacking protection (`frame-ancestors 'none'` / `X-Frame-Options: DENY`) and `X-Content-Type-Options: nosniff` are not enforced.
 
