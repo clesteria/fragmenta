@@ -15,6 +15,7 @@ export interface GlobalShortcutHandlers {
   onToggleSidebar: () => void
   onOpenHelp: () => void
   onSyncPending?: () => void
+  onDiscardPending?: () => void
   onUndo?: () => void
   onClearFilters?: () => void
   onLogicalFocusAction?: (action: LogicalFocusAction) => boolean
@@ -75,6 +76,8 @@ export function isInteractiveElementTarget(
   )
 }
 
+const MOD_ALLOWED_KEYS = new Set(['a', 's', 'z', 'd'])
+
 /**
  * キーボードイベントがグローバルショートカットを発火可能な状態かを判定する。
  */
@@ -87,7 +90,9 @@ export function shouldHandleGlobalShortcut(
 ): boolean {
   if (e.isComposing) return false
   if (e.altKey) return false
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() !== 'a') return false
+  if ((e.ctrlKey || e.metaKey) && !MOD_ALLOWED_KEYS.has(e.key.toLowerCase())) {
+    return false
+  }
   if (isEditableTarget(e.target)) return false
   if (hasOverlayOpen) return false
   return true
@@ -111,14 +116,36 @@ export function dispatchGlobalShortcut(
   context?: GlobalShortcutContext,
 ): boolean {
   if (context?.modKey) {
+    const lowerKey = key.toLowerCase()
     if (
-      key.toLowerCase() === 'a' &&
+      lowerKey === 'a' &&
       !context.shiftKey &&
       !isReadOnly &&
       context.canSelectAll !== false &&
       handlers.onSelectAllNotes
     ) {
       handlers.onSelectAllNotes()
+      return true
+    }
+    if (lowerKey === 's' && !context.shiftKey) {
+      if (!isReadOnly && context.canSyncPending) {
+        handlers.onSyncPending?.()
+      }
+      return true
+    }
+    if (lowerKey === 'd' && context.shiftKey) {
+      if (!isReadOnly && context.canSyncPending) {
+        handlers.onDiscardPending?.()
+      }
+      return true
+    }
+    if (
+      lowerKey === 'z' &&
+      !context.shiftKey &&
+      context.canUndo &&
+      handlers.onUndo
+    ) {
+      handlers.onUndo()
       return true
     }
     return false
@@ -202,18 +229,6 @@ export function dispatchGlobalShortcut(
     case 't':
       handlers.onToggleTheme()
       return true
-    case 'p':
-      if (isReadOnly || !context?.canSyncPending || !handlers.onSyncPending) {
-        return false
-      }
-      handlers.onSyncPending()
-      return true
-    case 'u':
-      if (!context?.canUndo || !handlers.onUndo) {
-        return false
-      }
-      handlers.onUndo()
-      return true
     case '/':
       handlers.onFocusSearch()
       return true
@@ -237,7 +252,7 @@ function readBool(
 }
 
 /**
- * 閲覧・一覧画面向けのグローバルワンキーショートカット（n / e / c / l / t / p / u / / / b / x / ?）を管理する。
+ * 閲覧・一覧画面向けのグローバルショートカット（n / e / c / l / t / / / b / ? / Cmd+A・S・Z・Shift+D）を管理する。
  */
 export function useGlobalShortcuts(options: UseGlobalShortcutsOptions): void {
   createEffect(() => {

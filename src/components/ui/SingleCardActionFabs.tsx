@@ -165,7 +165,7 @@ export function SingleCardActionFabs(props: SingleCardActionFabsProps) {
           }}
           title={pinTitle()}
           aria-label={pinLabel()}
-          class={`${SUB_FAB_CLASS} text-th-warning!`}
+          class={SUB_FAB_CLASS}
         >
           {props.note.is_pinned ? (
             <PinOff class="h-4 w-4" aria-hidden="true" />

@@ -37,7 +37,7 @@ const SAMPLE_GUIDE_NOTES_JA: Note[] = [
     user_id: LOCAL_USER_ID,
     next_note_ids: [],
     content:
-      '**fragmenta の基本概念**\n\n1 枚あたり **200 文字まで**の短い Card で思考を書き留め、Tag・Color・Chain（連結）で知識を束ねる個人用カードアプリです。',
+      '**fragmenta の基本概念**\n\n1 枚あたり **256 文字まで**の短い Card で思考を書き留め、Tag・Color・Chain（連結）で知識を束ねる個人用カードアプリです。',
     color: 'blue',
     is_pinned: true,
     created_at: '2026-11-10T09:00:00.000Z',
@@ -157,7 +157,7 @@ const SAMPLE_GUIDE_NOTES_JA: Note[] = [
     user_id: LOCAL_USER_ID,
     next_note_ids: [],
     content:
-      '**Chain の作成と 200 文字制限**\n\nEdit 画面や単体選択時の右下ボタン（New linked card / 既存リンク追加）で Chain を広げられます。200 文字を超える内容は次の Card へ分割して繋ぎます。',
+      '**Chain の作成と 256 文字制限**\n\nEdit 画面や単体選択時の右下ボタン（New linked card / 既存リンク追加）で Chain を広げられます。256 文字を超える内容は次の Card へ分割して繋ぎます。',
     color: 'blue',
     is_pinned: false,
     created_at: '2026-11-13T10:00:00.000Z',
@@ -286,7 +286,7 @@ const SAMPLE_GUIDE_NOTES_EN: Note[] = [
     user_id: LOCAL_USER_ID,
     next_note_ids: [],
     content:
-      '**fragmenta Core Concepts**\n\nA personal card app for capturing thoughts in short Cards (**up to 200 chars**) and organizing knowledge with Tags, Colors, and Chains.',
+      '**fragmenta Core Concepts**\n\nA personal card app for capturing thoughts in short Cards (**up to 256 chars**) and organizing knowledge with Tags, Colors, and Chains.',
     color: 'blue',
     is_pinned: true,
     created_at: '2026-11-10T09:00:00.000Z',
@@ -406,7 +406,7 @@ const SAMPLE_GUIDE_NOTES_EN: Note[] = [
     user_id: LOCAL_USER_ID,
     next_note_ids: [],
     content:
-      '**Creating Chains & 200-Char Limit**\n\nUse New linked card or add existing links from Edit or single selection to grow a Chain. Split longer thoughts across linked Cards within 200 chars each.',
+      '**Creating Chains & 256-Char Limit**\n\nUse New linked card or add existing links from Edit or single selection to grow a Chain. Split longer thoughts across linked Cards within 256 chars each.',
     color: 'blue',
     is_pinned: false,
     created_at: '2026-11-13T10:00:00.000Z',

@@ -54,7 +54,7 @@ export function CardBodyEditor(props: CardBodyEditorProps) {
         onPaste={(e) => props.onContentPaste?.(e)}
         rows={6}
         autofocus
-        placeholder="Enter body in Markdown (max 200 characters)..."
+        placeholder={`Enter body in Markdown (max ${MAX_NOTE_CONTENT_LENGTH} characters)...`}
         class="w-full resize-y rounded-xl border border-th-border bg-th-surface/90 p-3 text-base leading-relaxed text-th-text placeholder:text-th-text-subtle focus:border-th-accent focus:ring-2 focus:ring-th-accent/20 focus:outline-none md:text-sm"
       />
       <Show when={props.pasteTruncatedNotice}>
@@ -68,7 +68,10 @@ export function CardBodyEditor(props: CardBodyEditorProps) {
               class="mt-0.5 h-3.5 w-3.5 shrink-0"
               aria-hidden="true"
             />
-            <span>Truncated after exceeding the 200-character limit</span>
+            <span>
+              Truncated after exceeding the {MAX_NOTE_CONTENT_LENGTH}-character
+              limit
+            </span>
           </div>
           <button
             type="button"

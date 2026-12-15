@@ -72,7 +72,17 @@ function createMockRepository(initialNotes: Note[]): NoteRepository {
       tags = tags.filter((t) => !drop.has(t.name))
     }),
     bulkAddTag: vi.fn(async () => undefined),
-    bulkRemoveTag: vi.fn(async () => undefined),
+    bulkRemoveTag: vi.fn(async (noteIds: string[], tagName: string) => {
+      const targetIds = new Set(noteIds)
+      notes = notes.map((n) =>
+        targetIds.has(n.id)
+          ? { ...n, tags: n.tags.filter((t) => t.name !== tagName) }
+          : n,
+      )
+      tags = Array.from(
+        new Map(notes.flatMap((n) => n.tags.map((t) => [t.id, t]))).values(),
+      )
+    }),
     bulkUpdateColor: vi.fn(async () => undefined),
     bulkUpdatePinned: vi.fn(async () => undefined),
     bulkDeleteNotes: vi.fn(async (ids: string[]) => {
@@ -142,6 +152,65 @@ describe('createNotesStore', () => {
 
             await store.undoDelete()
             expect(store.notes().map((n) => n.id)).toEqual(['n1', 'n2'])
+
+            dispose()
+            resolve()
+          } catch (err) {
+            dispose()
+            reject(err)
+          }
+        })()
+      })
+    })
+  })
+
+  it('bulkRemoveTag により全ノートから消滅したタグの選択・除外フィルタを自動除去する', async () => {
+    await new Promise<void>((resolve, reject) => {
+      createRoot((dispose) => {
+        const repo = createMockRepository([
+          {
+            id: 'n1',
+            user_id: 'u1',
+            next_note_ids: [],
+            content: 'note 1',
+            color: 'default',
+            is_pinned: false,
+            created_at: '2026-12-01T00:00:00.000Z',
+            updated_at: '2026-12-01T00:00:00.000Z',
+            tags: [{ id: 't1', name: 'old', user_id: 'u1' }],
+          },
+          {
+            id: 'n2',
+            user_id: 'u1',
+            next_note_ids: [],
+            content: 'note 2',
+            color: 'default',
+            is_pinned: false,
+            created_at: '2026-12-01T00:00:00.000Z',
+            updated_at: '2026-12-01T00:00:00.000Z',
+            tags: [{ id: 't2', name: 'keep', user_id: 'u1' }],
+          },
+        ])
+        const [repoSignal] = createSignal(repo)
+        const store = createNotesStore({ repository: repoSignal })
+
+        void (async () => {
+          try {
+            await store.reload()
+
+            // 選択フィルタ中のタグが全ノートから除去された場合
+            store.selectTag('t1')
+            expect(store.filteredNotes().map((n) => n.id)).toEqual(['n1'])
+            await store.bulkRemoveTag(['n1'], 'old')
+            expect(store.selectedTagIds()).toEqual([])
+            expect(store.filteredNotes().map((n) => n.id)).toEqual(['n1', 'n2'])
+
+            // 除外フィルタ中のタグが全ノートから除去された場合
+            store.excludeTag('t2')
+            expect(store.filteredNotes().map((n) => n.id)).toEqual(['n1'])
+            await store.bulkRemoveTag(['n2'], 'keep')
+            expect(store.excludedTagIds()).toEqual([])
+            expect(store.filteredNotes().map((n) => n.id)).toEqual(['n1', 'n2'])
 
             dispose()
             resolve()

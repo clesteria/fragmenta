@@ -12,7 +12,7 @@ toc::[]
 
 === Basic Features & Usability
 
-* **Short-form Cards with Images**: Titleless body only, up to 200 characters. Minimal Markdown formatting (bold, italic, strikethrough, code, blockquotes, 1-level lists, and links). Up to 1 attached image (JPEG / PNG / WebP / GIF), automatically converted to lossy WebP (resized and stripped of Exif metadata).
+* **Short-form Cards with Images**: Titleless body only, up to 256 characters. Minimal Markdown formatting (bold, italic, strikethrough, code, blockquotes, 1-level lists, and links). Up to 1 attached image (JPEG / PNG / WebP / GIF), automatically converted to lossy WebP (resized and stripped of Exif metadata).
 * **Workspace Management**: Separate and manage Workspaces when the scope differs by purpose. By default, user manuals and sample data are seeded as separate Workspaces.
 * **Facet Search**: Filter dynamically by Tags, label colors, and image presence, reflecting results in the Card list immediately. Also supports narrowing down and excluding via keyword search. Conditions including keyword search can be saved as named Decks, and Decks themselves can be treated like Tags.
 * **Chaining & Related Cards**: Chain Cards together to explicitly link pieces of information. Automatically displays up to 10 related Cards sharing common Tags (2-hop links).

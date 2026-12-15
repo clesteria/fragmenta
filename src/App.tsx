@@ -876,6 +876,7 @@ export function App() {
       onToggleTheme: () =>
         setPreference(resolvedTheme() === 'dark' ? 'light' : 'dark'),
       onSyncPending: () => void handleSyncNow(),
+      onDiscardPending: () => setIsConfirmingDiscard(true),
       onUndo: () => activeUndo()?.onUndo(),
       onClearFilters: () =>
         clearFilters({ includeSearch: true, recordUndo: true }),
@@ -961,10 +962,14 @@ export function App() {
   const showPendingSyncToast = () =>
     isAuthenticated() &&
     hasPendingChanges() &&
-    !showUndoToast() &&
     !(!isReadOnly() && selectedNoteIds().length > 0) &&
     !(!isReadOnly() && isManagingTags() && tagFacets().length > 0)
-  const hasBottomToast = () => showUndoToast() || showPendingSyncToast()
+  const mobileFabPositionClass = () =>
+    showUndoToast()
+      ? 'hidden md:flex bottom-6'
+      : showPendingSyncToast()
+        ? 'flex bottom-20 md:bottom-6'
+        : 'flex bottom-6'
 
   let lastUndoLabel = ''
   const currentUndoLabel = () => {
@@ -1300,7 +1305,7 @@ export function App() {
                   allSelectedPinned={snapshot.allSelectedPinned}
                   allTags={tags()}
                   selectedNotesTags={snapshot.selectedNotesTags}
-                  hasBottomToast={hasBottomToast()}
+                  hasBottomToast={showUndoToast()}
                   isExiting={isExiting}
                   onClearSelection={handleClearSelection}
                   onEditNote={(note) =>
@@ -1376,9 +1381,7 @@ export function App() {
               onClick={() => setModalState({ mode: 'create' })}
               title="New card (n)"
               aria-label="New card"
-              class={`absolute right-6 z-30 flex h-12 w-12 items-center justify-center rounded-full bg-th-accent text-th-on-accent shadow-lg transition-[background-color,box-shadow,transform] duration-200 hover:scale-105 hover:bg-th-accent-hover hover:shadow-xl active:scale-95 ${
-                hasBottomToast() ? 'bottom-20 md:bottom-6' : 'bottom-6'
-              } ${
+              class={`absolute right-6 z-30 h-12 w-12 items-center justify-center rounded-full bg-th-accent text-th-on-accent shadow-lg transition-[background-color,box-shadow,transform] duration-200 hover:scale-105 hover:bg-th-accent-hover hover:shadow-xl active:scale-95 ${mobileFabPositionClass()} ${
                 isExiting
                   ? 'animate-floating-exit pointer-events-none'
                   : 'animate-floating-enter'
@@ -1407,9 +1410,7 @@ export function App() {
             <Show when={cursorEditFabNote()}>
               {(fabNote) => (
                 <div
-                  class={`absolute right-6 z-30 flex flex-col items-end gap-2 ${
-                    hasBottomToast() ? 'bottom-20 md:bottom-6' : 'bottom-6'
-                  } ${
+                  class={`absolute right-6 z-30 flex-col items-end gap-2 ${mobileFabPositionClass()} ${
                     isExiting
                       ? 'animate-floating-exit pointer-events-none'
                       : 'animate-floating-enter'
@@ -1549,29 +1550,31 @@ export function App() {
         onCloseShortcutHelp={() => setIsShortcutHelpOpen(false)}
       />
 
-      {/* 下部アクション UI（優先度: UndoToast > BulkActionBar > PendingSyncToast） */}
-      <FloatingPresence isOpen={showUndoToast()}>
-        {({ isExiting }) => (
-          <UndoToast
-            label={currentUndoLabel()}
-            isExiting={isExiting}
-            onUndo={() => activeUndo()?.onUndo()}
-            onDismiss={() => activeUndo()?.onDismiss()}
-          />
-        )}
-      </FloatingPresence>
+      {/* 下部アクション UI（PendingSyncToast の上に UndoToast をスタック表示） */}
+      <div class="pointer-events-none fixed inset-x-0 bottom-5 z-40 flex flex-col-reverse items-center gap-2 px-3">
+        <FloatingPresence isOpen={showPendingSyncToast()}>
+          {({ isExiting }) => (
+            <PendingSyncToast
+              storageProviderLabel={providerMeta().label}
+              isSyncing={isSyncing()}
+              isExiting={isExiting}
+              onSave={() => void handleSyncNow()}
+              onDiscard={() => setIsConfirmingDiscard(true)}
+            />
+          )}
+        </FloatingPresence>
 
-      <FloatingPresence isOpen={showPendingSyncToast()}>
-        {({ isExiting }) => (
-          <PendingSyncToast
-            storageProviderLabel={providerMeta().label}
-            isSyncing={isSyncing()}
-            isExiting={isExiting}
-            onSave={() => void handleSyncNow()}
-            onDiscard={() => setIsConfirmingDiscard(true)}
-          />
-        )}
-      </FloatingPresence>
+        <FloatingPresence isOpen={showUndoToast()}>
+          {({ isExiting }) => (
+            <UndoToast
+              label={currentUndoLabel()}
+              isExiting={isExiting}
+              onUndo={() => activeUndo()?.onUndo()}
+              onDismiss={() => activeUndo()?.onDismiss()}
+            />
+          )}
+        </FloatingPresence>
+      </div>
 
       {/* 操作完了・警告・エラーのトースト */}
       <StatusToast toasts={toasts()} onDismiss={dismissToastById} />

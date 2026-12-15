@@ -20,7 +20,7 @@ test.describe('モーダルスタックとキーボード操作', () => {
     // 2. 未保存の変更を加えて「閉じる」を押し、破棄確認ダイアログを重ねる（2段モーダルスタック）
     const updatedContent = 'E2Eキーボード保存テスト（更新済み）'
     const textarea = editDialog.getByPlaceholder(
-      'Enter body in Markdown (max 200 characters)...',
+      'Enter body in Markdown (max 256 characters)...',
     )
     await textarea.fill(updatedContent)
     await editDialog.getByRole('button', { name: 'Close' }).click()
@@ -64,7 +64,7 @@ test.describe('モーダルスタックとキーボード操作', () => {
     const dialog = page.getByRole('dialog')
     await expect(dialog).toBeVisible()
     const textarea = dialog.getByPlaceholder(
-      'Enter body in Markdown (max 200 characters)...',
+      'Enter body in Markdown (max 256 characters)...',
     )
     await textarea.click()
     await textarea.type('n/?')

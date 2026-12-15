@@ -1,7 +1,9 @@
+import { onCleanup, onMount } from 'solid-js'
 import { useModalEscape } from '../../hooks'
 import { ActionButton } from '../ui/ActionButton'
 import { DialogShell } from '../ui/DialogShell'
 import { ModalOverlay } from '../ui/ModalOverlay'
+import { resolveConfirmDialogTabTarget } from './confirmDialogFocusUtils'
 
 interface ConfirmDialogProps {
   title: string
@@ -17,12 +19,42 @@ interface ConfirmDialogProps {
  * 削除などの破壊的操作前に確認を求める汎用モーダルダイアログ。
  */
 export function ConfirmDialog(props: ConfirmDialogProps) {
+  let cancelButtonEl: HTMLButtonElement | undefined
+  let confirmButtonEl: HTMLButtonElement | undefined
+
   useModalEscape({
     onEscape: () => {
       if (!props.isSubmitting) {
         props.onCancel()
       }
     },
+  })
+
+  onMount(() => {
+    const previousFocusedEl =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null
+    cancelButtonEl?.focus()
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Tab' || e.altKey || e.ctrlKey || e.metaKey) return
+      const target = resolveConfirmDialogTabTarget(
+        [cancelButtonEl, confirmButtonEl],
+        document.activeElement,
+        e.shiftKey,
+      )
+      e.preventDefault()
+      target?.focus()
+    }
+
+    window.addEventListener('keydown', handleKeyDown, true)
+    onCleanup(() => {
+      window.removeEventListener('keydown', handleKeyDown, true)
+      if (previousFocusedEl?.isConnected) {
+        previousFocusedEl.focus()
+      }
+    })
   })
 
   return (
@@ -36,6 +68,9 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
         </p>
         <div class="mt-4 flex justify-end gap-2">
           <ActionButton
+            ref={(el) => {
+              cancelButtonEl = el
+            }}
             variant="secondary"
             disabled={props.isSubmitting ?? false}
             onClick={() => props.onCancel()}
@@ -43,6 +78,9 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
             {props.cancelLabel ?? 'Cancel'}
           </ActionButton>
           <ActionButton
+            ref={(el) => {
+              confirmButtonEl = el
+            }}
             variant="danger"
             disabled={props.isSubmitting ?? false}
             onClick={() => props.onConfirm()}

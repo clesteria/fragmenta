@@ -291,8 +291,8 @@ export function BulkActionBar(props: BulkActionBarProps) {
     <Show when={props.selectedCount > 0}>
       <div
         ref={popoverContainerEl}
-        class={`absolute right-6 z-30 flex flex-col items-end gap-2 transition-[bottom] duration-200 ${
-          props.hasBottomToast ? 'bottom-20 md:bottom-6' : 'bottom-6'
+        class={`absolute right-6 z-30 flex-col items-end gap-2 transition-[bottom] duration-200 ${
+          props.hasBottomToast ? 'hidden md:flex md:bottom-6' : 'flex bottom-6'
         } ${
           props.isExiting
             ? 'animate-floating-exit pointer-events-none'
@@ -580,7 +580,7 @@ export function BulkActionBar(props: BulkActionBarProps) {
                 ? 'Unpin selected cards'
                 : 'Pin selected cards'
             }
-            class={`${SUB_FAB_CLASS} text-th-warning!`}
+            class={SUB_FAB_CLASS}
           >
             {props.allSelectedPinned ? (
               <PinOff class="h-4 w-4" aria-hidden="true" />

@@ -9,7 +9,8 @@
 ## 要件・仕様
 
 - **コンテキストメニュー項目の通常色化**
-  - `src/components/layout/SidebarQuickFilters.tsx`、`src/components/layout/SidebarDeckSection.tsx`、`src/components/layout/SidebarTagList.tsx` のコンテキストメニュー内にある `Exclude` の `MenuItem` を `variant="danger"` から `variant="default"`（通常色）へ変更する。
+  - `src/components/layout/SidebarQuickFilters.tsx`、`src/components/layout/SidebarDeckSection.tsx`、`src/components/layout/SidebarTagList.tsx` のコンテキストメニュー内にある `Include` の `<Filter>` アイコンから `text-th-accent` を外し、通常色へ変更する。
+  - 同コンテキストメニュー内にある `Exclude` の `MenuItem` を `variant="danger"` から `variant="default"`（通常色）へ変更する。
   - `src/components/layout/SidebarTagList.tsx` のコンテキストメニュー内にある `Pin` / `Unpin` の `MenuItem` を `variant="warning"` から `variant="default"`（通常色）へ変更し、アイコンと文字色を通常色で統一する。
 - **フローティングバー・FAB の `Pin / Unpin` 通常色化**
   - `src/components/layout/TagManageBar.tsx` の `Pin` / `Unpin` ボタンの `text-th-warning` を通常色（`text-th-dock-text`）へ変更する。
@@ -17,5 +18,5 @@
 
 ## 完了条件
 
-- コンテキストメニューの `Exclude`・`Pin / Unpin`、フローティングバーの `Pin / Unpin`、FAB の `Pin / Unpin` が通常色（アイコン・文字色統一）で表示され、削除系・新規/編集系のみが意味色を持つ状態になること。
+- コンテキストメニューの `Include`・`Exclude`・`Pin / Unpin`、フローティングバーの `Pin / Unpin`、FAB の `Pin / Unpin` が通常色（アイコン・文字色統一）で表示され、削除系・新規/編集系のみが意味色を持つ状態になること。
 - `npm test` および `npm run build` がパスすること。

@@ -1,5 +1,5 @@
 /** 付箋本文の最大文字数（Unicode コードポイント数） */
-export const MAX_NOTE_CONTENT_LENGTH = 200
+export const MAX_NOTE_CONTENT_LENGTH = 256
 
 /** メインカラムの表示レイアウト */
 export type LayoutMode = 'masonry' | 'single'
