@@ -91,7 +91,7 @@ const SAMPLE_GUIDE_NOTES_JA: Note[] = [
     user_id: LOCAL_USER_ID,
     next_note_ids: [],
     content:
-      '**Tag・Color での絞り込み**\n\n左サイドバーの Tag・Color・With image をクリックすると一覧を絞り込めます。Sidebar 下部の絞り込みや、画面上部の Search 入力と組み合わせることも可能です。',
+      '**Tag・Color での絞り込み**\n\n左サイドバーの Tag・Image・Chained・下部の Color をクリックすると一覧を絞り込めます。画面上部の Search 入力と組み合わせることも可能です。',
     color: 'amber',
     is_pinned: false,
     created_at: '2026-11-11T10:00:00.000Z',
@@ -103,7 +103,7 @@ const SAMPLE_GUIDE_NOTES_JA: Note[] = [
     user_id: LOCAL_USER_ID,
     next_note_ids: [],
     content:
-      '**除外絞り込みと Untagged**\n\nTag・Color・With image・Untagged を右クリックまたは長押しして Exclude を選ぶと、該当条件を除外して表示できます。Tag なしの Card は Untagged から確認します。',
+      '**除外絞り込みと Untagged**\n\nTag・Image・Chained・Untagged・Color を右クリックまたは長押しして Exclude を選ぶと、該当条件を除外して表示できます。Tag なしの Card は Untagged から確認します。',
     color: 'amber',
     is_pinned: false,
     created_at: '2026-11-11T10:30:00.000Z',
@@ -340,7 +340,7 @@ const SAMPLE_GUIDE_NOTES_EN: Note[] = [
     user_id: LOCAL_USER_ID,
     next_note_ids: [],
     content:
-      '**Filtering by Tag & Color**\n\nClick any Tag, Color, or With image in the left sidebar to filter Cards. You can combine multiple filters with the Search bar at the top.',
+      '**Filtering by Tag & Color**\n\nClick any Tag, Image, Chained, or bottom Color in the left sidebar to filter Cards. You can combine multiple filters with the Search bar at the top.',
     color: 'amber',
     is_pinned: false,
     created_at: '2026-11-11T10:00:00.000Z',
@@ -352,7 +352,7 @@ const SAMPLE_GUIDE_NOTES_EN: Note[] = [
     user_id: LOCAL_USER_ID,
     next_note_ids: [],
     content:
-      '**Exclude Filters & Untagged**\n\nRight-click or long-press a Tag, Color, With image, or Untagged and choose Exclude to hide matching items. Cards without Tags appear under Untagged.',
+      '**Exclude Filters & Untagged**\n\nRight-click or long-press a Tag, Image, Chained, Untagged, or Color and choose Exclude to hide matching items. Cards without Tags appear under Untagged.',
     color: 'amber',
     is_pinned: false,
     created_at: '2026-11-11T10:30:00.000Z',

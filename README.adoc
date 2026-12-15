@@ -14,7 +14,7 @@ toc::[]
 
 * **Short-form Cards with Images**: Titleless body only, up to 256 characters. Minimal Markdown formatting (bold, italic, strikethrough, code, blockquotes, 1-level lists, and links). Up to 1 attached image (JPEG / PNG / WebP / GIF), automatically converted to lossy WebP (resized and stripped of Exif metadata).
 * **Workspace Management**: Separate and manage Workspaces when the scope differs by purpose. By default, user manuals and sample data are seeded as separate Workspaces.
-* **Facet Search**: Filter dynamically by Tags, label colors, and image presence, reflecting results in the Card list immediately. Also supports narrowing down and excluding via keyword search. Conditions including keyword search can be saved as named Decks, and Decks themselves can be treated like Tags.
+* **Facet Search**: Filter dynamically by Tags, label colors, image presence, and chain presence, reflecting results in the Card list immediately. Also supports narrowing down and excluding via keyword search. Conditions including keyword search can be saved as named Decks, and Decks themselves can be treated like Tags.
 * **Chaining & Related Cards**: Chain Cards together to explicitly link pieces of information. Automatically displays up to 10 related Cards sharing common Tags (2-hop links).
 * **Keyboard Navigation**: Supports essential keyboard shortcuts for the Card list: arrow keys to move the cursor, `z` to select, `Enter` to focus the selected Card, `s` to copy a share link (public mode only), `Escape` to cancel or clear filters, and more. Press `?` in the app for the full shortcut list.
 * **Layout & Theme Switching**: On high-resolution displays (PC), switch between multi-column and single-column layouts (single-column only on low-resolution/mobile screens). Switch the overall color scheme between light and dark themes (defaults to following your system setting), and choose an accent color from the scheme's palette.
@@ -24,7 +24,7 @@ toc::[]
 
 * **Fully Static SPA (No Backend Required)**: Ready to use simply by deploying the built output to any static hosting service.
 * **Data Portability (JSON / ZIP)**: Export and import data in two formats: single-Workspace JSON files, or full-backup ZIP archives containing all Workspaces and images.
-* **External Storage Sync**: Sync data stored locally in the browser by default with an external data store. Supports GitLab and S3-compatible storage.
+* **External Storage Sync**: Sync data stored locally in the browser by default with an external data store. Supports GitLab and S3-compatible storage (with optional auto-sync when S3 write credentials are configured).
 * **Public Publishing**: By specifying external data store connection settings (including publishing parameters) in `.env` before building and deploying, you can replace the default sample data shown to visitors with your own data. Combined with Card date display, it can also be published as a microblog.
 
 [NOTE]
