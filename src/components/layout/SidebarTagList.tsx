@@ -360,9 +360,7 @@ export function SidebarTagList(props: SidebarTagListProps) {
           >
             <MenuItem
               onClick={handleMenuInclude}
-              icon={
-                <Filter class="h-3.5 w-3.5 text-th-accent" aria-hidden="true" />
-              }
+              icon={<Filter class="h-3.5 w-3.5" aria-hidden="true" />}
             >
               <span>Include</span>
             </MenuItem>
