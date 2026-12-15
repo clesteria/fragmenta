@@ -876,6 +876,7 @@ export function App() {
       onToggleTheme: () =>
         setPreference(resolvedTheme() === 'dark' ? 'light' : 'dark'),
       onSyncPending: () => void handleSyncNow(),
+      onDiscardPending: () => setIsConfirmingDiscard(true),
       onUndo: () => activeUndo()?.onUndo(),
       onClearFilters: () =>
         clearFilters({ includeSearch: true, recordUndo: true }),

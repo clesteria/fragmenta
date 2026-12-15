@@ -57,7 +57,7 @@ const SHORTCUT_GROUPS: ShortcutGroup[] = [
       },
       { keys: 'Cmd / Ctrl + A', description: 'Select all visible cards' },
       {
-        keys: 'u',
+        keys: 'Cmd / Ctrl + Z',
         description: 'Undo last delete',
         note: '(When toast shown)',
       },
@@ -90,7 +90,11 @@ const SHORTCUT_GROUPS: ShortcutGroup[] = [
   {
     title: 'Sync, submit & help',
     items: [
-      { keys: 'p', description: 'Save unsynced changes' },
+      { keys: 'Cmd / Ctrl + S', description: 'Save unsynced changes' },
+      {
+        keys: 'Cmd / Ctrl + Shift + D',
+        description: 'Discard unsynced changes',
+      },
       {
         keys: 'Cmd / Ctrl + Enter',
         description: 'Submit',
