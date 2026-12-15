@@ -8,6 +8,7 @@ import {
 } from 'solid-js'
 import {
   collectLinkedNoteIds,
+  deduplicateIds,
   extractTagFacets,
   filterNotes,
   splitAndSortNoteChains,
@@ -426,6 +427,20 @@ export function createFiltersStore(params: CreateFiltersStoreParams) {
     setExcludedTagIds((prev) => prev.filter((id) => !deletedIds.has(id)))
   }
 
+  const replaceTagIdInSelection = (oldTagId: string, newTagId: string) => {
+    if (!oldTagId || !newTagId || oldTagId === newTagId) return
+    const nextExcluded = deduplicateIds(
+      excludedTagIds().map((id) => (id === oldTagId ? newTagId : id)),
+    )
+    const excludedSet = new Set(nextExcluded)
+    const nextSelected = deduplicateIds(
+      selectedTagIds().map((id) => (id === oldTagId ? newTagId : id)),
+    ).filter((id) => !excludedSet.has(id))
+
+    setExcludedTagIds(nextExcluded)
+    setSelectedTagIds(nextSelected)
+  }
+
   const pruneMissingTagIds = (validTagIds: ReadonlySet<string>) => {
     setSelectedTagIds((prev) => {
       const next = prev.filter((id) => validTagIds.has(id))
@@ -503,6 +518,7 @@ export function createFiltersStore(params: CreateFiltersStoreParams) {
     excludeDeck,
     removeExcludedDeck,
     removeDeletedTagIdsFromSelection,
+    replaceTagIdInSelection,
     pruneMissingTagIds,
     removeDeckIdFromSelection,
   }

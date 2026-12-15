@@ -283,6 +283,35 @@ export function cleanupTagFromDecks(
 }
 
 /**
+ * タグリネーム・統合時に、全デッキの includedTagNames / excludedTagNames 内の対象タグ名を置換し重複除去する。
+ */
+export function replaceTagInDecks(
+  decks: Deck[],
+  oldTagName: string,
+  newTagName: string,
+): Deck[] {
+  const oldKey = normalizeTagName(oldTagName)
+  const trimmedNew = newTagName.trim()
+  if (!oldKey || !trimmedNew) return decks
+
+  const replaceList = (names: string[]): string[] =>
+    deduplicateNames(
+      names.map((name) =>
+        normalizeTagName(name) === oldKey ? trimmedNew : name,
+      ),
+    )
+
+  return decks.map((deck) => ({
+    ...deck,
+    conditions: {
+      ...deck.conditions,
+      includedTagNames: replaceList(deck.conditions.includedTagNames),
+      excludedTagNames: replaceList(deck.conditions.excludedTagNames),
+    },
+  }))
+}
+
+/**
  * 未知の入力（JSON / localStorage / リモート取得値）から有効な Deck[] を正規化・サニタイズする。
  */
 export function normalizeDecks(raw: unknown): Deck[] {

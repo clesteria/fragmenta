@@ -17,6 +17,7 @@ import {
 import { shouldShowNotesLoading } from './components/layout/loadingStateUtils'
 import { PendingSyncToast } from './components/layout/PendingSyncToast'
 import { Sidebar } from './components/layout/Sidebar'
+import type { SidebarTagListHandle } from './components/layout/SidebarTagList'
 import { StatusToast } from './components/layout/StatusToast'
 import {
   TopActionBar,
@@ -323,6 +324,7 @@ export function App() {
     pinTags,
     movePinnedTag,
     deleteTags,
+    renameTag,
     bulkAddTag,
     bulkRemoveTag,
     bulkUpdateColor,
@@ -402,6 +404,7 @@ export function App() {
   let topActionBarHandle: TopActionBarHandle | undefined
   let masonryGridHandle: MasonryGridHandle | undefined
   let bulkActionBarHandle: BulkActionBarHandle | undefined
+  let sidebarTagListHandle: SidebarTagListHandle | undefined
   let mainScrollContainerEl: HTMLDivElement | undefined
 
   const {
@@ -1060,6 +1063,15 @@ export function App() {
       prev.filter((name) => !tagNames.includes(name)),
     )
   }
+  const handleRenameTag = async (oldName: string, newName: string) => {
+    await renameTag(oldName, newName)
+    const resolved = newName.trim()
+    setSelectedManageTagNames((prev) =>
+      prev.includes(oldName)
+        ? Array.from(new Set(prev.map((n) => (n === oldName ? resolved : n))))
+        : prev,
+    )
+  }
   const handleConfirmDiscardPendingChanges = async () => {
     await discardPendingChanges()
     setIsConfirmingDiscard(false)
@@ -1099,6 +1111,7 @@ export function App() {
         excludeChained={excludeChained()}
         selectedColors={selectedColors()}
         excludedColors={excludedColors()}
+        allTags={tags()}
         tagFacets={tagFacets()}
         isCollapsed={isSidebarCollapsed()}
         isMobileOpen={isMobileSidebarOpen()}
@@ -1152,7 +1165,11 @@ export function App() {
         onExcludeTag={excludeTag}
         onPinTags={pinTags}
         onMovePinnedTag={movePinnedTag}
+        onRenameTag={handleRenameTag}
         onDeleteTags={deleteTags}
+        onTagListHandleReady={(handle) => {
+          sidebarTagListHandle = handle
+        }}
       />
 
       {/* 右メインエリア */}
@@ -1378,6 +1395,9 @@ export function App() {
                     )
                   }
                 }}
+                onRename={(tagName) =>
+                  sidebarTagListHandle?.startRename(tagName)
+                }
                 onBulkPin={handleBulkPinTags}
                 onBulkDelete={handleBulkDeleteTags}
               />

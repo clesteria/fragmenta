@@ -603,6 +603,48 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
     setDeleteUndo(undo)
   }
 
+  const renameTag = async (oldName: string, newName: string) => {
+    const trimmedOld = oldName.trim()
+    const trimmedNew = newName.trim()
+    if (!trimmedOld || !trimmedNew || trimmedOld === trimmedNew) return
+
+    const repo = options.repository()
+    const oldKey = trimmedOld.toLowerCase()
+    const oldTag = unwrap(data.tags).find(
+      (t) => t.name.trim().toLowerCase() === oldKey,
+    )
+
+    await repo.renameTag(trimmedOld, trimmedNew)
+    const [loadedNotes, loadedTags, loadedTagConfigs, loadedDecks] =
+      await Promise.all([
+        repo.getAllNotes(),
+        repo.getAllTags(),
+        repo.getTagConfigs(),
+        repo.getDecks(),
+      ])
+    if (options.repository() !== repo) return
+
+    setNotes(loadedNotes)
+    setTags(loadedTags)
+    setTagConfigs(loadedTagConfigs)
+    setDecks(loadedDecks)
+
+    const newKey = trimmedNew.toLowerCase()
+    const targetTag = loadedTags.find(
+      (t) => t.name.trim().toLowerCase() === newKey,
+    )
+    if (oldTag && targetTag) {
+      filters.replaceTagIdInSelection(oldTag.id, targetTag.id)
+    }
+    filters.pruneMissingTagIds(new Set(loadedTags.map((t) => t.id)))
+    setDeleteUndo(null)
+
+    if (repo instanceof ByosNoteRepository) {
+      setHasPendingChanges(repo.hasPendingChanges())
+    }
+    setError(null)
+  }
+
   const refreshAfterBulkMutation = async (repo: NoteRepository) => {
     setDeleteUndo(null)
     const [loadedNotes, loadedTags] = await Promise.all([
@@ -847,6 +889,7 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
     pinTags,
     movePinnedTag,
     deleteTags,
+    renameTag,
     bulkAddTag,
     bulkRemoveTag,
     bulkUpdateColor,

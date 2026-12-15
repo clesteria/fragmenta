@@ -2,11 +2,11 @@ import { createEffect, createSignal, onCleanup, Show, untrack } from 'solid-js'
 import { PanelLeftClose, PanelLeftOpen } from 'lucide-solid'
 import type { Locale } from '../../domain/i18n'
 import { useBackdropScrollLock } from '../../hooks'
-import type { Deck, NoteColor, TagFacet, WorkspaceMeta } from '../../types'
+import type { Deck, NoteColor, Tag, TagFacet, WorkspaceMeta } from '../../types'
 import { SidebarBuiltinFilters } from './SidebarBuiltinFilters'
 import { SidebarDeckSection } from './SidebarDeckSection'
 import { SidebarQuickFilters } from './SidebarQuickFilters'
-import { SidebarTagList } from './SidebarTagList'
+import { SidebarTagList, type SidebarTagListHandle } from './SidebarTagList'
 import { SidebarWorkspaceSection } from './SidebarWorkspaceSection'
 
 interface SidebarProps {
@@ -26,6 +26,7 @@ interface SidebarProps {
   excludeChained: boolean
   selectedColors: NoteColor[]
   excludedColors: NoteColor[]
+  allTags: Tag[]
   tagFacets: TagFacet[]
   isCollapsed: boolean
   isMobileOpen?: boolean
@@ -61,7 +62,9 @@ interface SidebarProps {
   onExcludeTag: (tagId: string) => void
   onPinTags: (tagNames: string[], pinned: boolean) => Promise<void>
   onMovePinnedTag: (tagName: string, direction: 'up' | 'down') => Promise<void>
+  onRenameTag: (oldName: string, newName: string) => Promise<void>
   onDeleteTags: (tagNames: string[]) => Promise<void>
+  onTagListHandleReady?: (handle: SidebarTagListHandle) => void
 }
 
 const SIDEBAR_TRANSITION_MS = 200
@@ -271,6 +274,7 @@ export function Sidebar(props: SidebarProps) {
 
             <SidebarTagList
               locale={props.locale}
+              allTags={props.allTags}
               tagFacets={props.tagFacets}
               untaggedOnly={props.untaggedOnly}
               isReadOnly={props.isReadOnly}
@@ -282,7 +286,9 @@ export function Sidebar(props: SidebarProps) {
               onExcludeTag={props.onExcludeTag}
               onPinTags={props.onPinTags}
               onMovePinnedTag={props.onMovePinnedTag}
+              onRenameTag={props.onRenameTag}
               onDeleteTags={props.onDeleteTags}
+              onHandleReady={props.onTagListHandleReady}
             />
           </div>
 

@@ -12,6 +12,8 @@ import {
   normalizeTagConfigs,
   relinkNotesOnDelete,
   removeTagConfigs,
+  renameTagConfig,
+  replaceTagInDecks,
   rescueStoredNotes,
   serializeWorkspaceData,
   toExportedNotes,
@@ -437,6 +439,70 @@ export class ByosNoteRepository implements NoteRepository {
     }))
     const nextTagConfigs = removeTagConfigs(record?.tagConfigs ?? [], tagNames)
     const nextDecks = cleanupTagFromDecks(record?.decks ?? [], tagNames)
+    await this.savePendingSnapshot(
+      record,
+      toExportedNotes(nextNotes),
+      nextTagConfigs,
+      nextDecks,
+    )
+  }
+
+  async renameTag(oldName: string, newName: string): Promise<void> {
+    const trimmedOld = oldName.trim()
+    const trimmedNew = newName.trim()
+    if (!trimmedOld || !trimmedNew || trimmedOld === trimmedNew) return
+
+    const oldKey = trimmedOld.toLowerCase()
+    const newKey = trimmedNew.toLowerCase()
+    const record = await this.snapshotStore.load(this.snapshotKey)
+    const currentHydrated = hydrateExportedNotes(record?.notes ?? [])
+    const sourceTag = currentHydrated.tags.find(
+      (t) => t.name.trim().toLowerCase() === oldKey,
+    )
+    if (!sourceTag) return
+
+    const targetTag = currentHydrated.tags.find(
+      (t) => t.name.trim().toLowerCase() === newKey && t.id !== sourceTag.id,
+    )
+    const resolvedNewName = targetTag ? targetTag.name : trimmedNew
+
+    const nextNotes = currentHydrated.notes.map((n) => {
+      const hasOld = n.tags.some((t) => t.name.trim().toLowerCase() === oldKey)
+      if (!hasOld) return n
+
+      const seenKeys = new Set<string>()
+      const dedupedTags: Tag[] = []
+      for (const tag of n.tags) {
+        const isOld = tag.name.trim().toLowerCase() === oldKey
+        const nextTag = isOld
+          ? targetTag
+            ? targetTag
+            : { ...tag, name: resolvedNewName }
+          : tag
+        const key = nextTag.name.trim().toLowerCase()
+        if (!key || seenKeys.has(key)) continue
+        seenKeys.add(key)
+        dedupedTags.push(nextTag)
+      }
+      return {
+        ...n,
+        tags: dedupedTags,
+      }
+    })
+
+    const nextTagConfigs = targetTag
+      ? removeTagConfigs(record?.tagConfigs ?? [], [sourceTag.name])
+      : renameTagConfig(
+          record?.tagConfigs ?? [],
+          sourceTag.name,
+          resolvedNewName,
+        )
+    const nextDecks = replaceTagInDecks(
+      record?.decks ?? [],
+      sourceTag.name,
+      resolvedNewName,
+    )
+
     await this.savePendingSnapshot(
       record,
       toExportedNotes(nextNotes),
