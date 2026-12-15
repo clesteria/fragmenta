@@ -102,18 +102,6 @@ export function CardItem(props: CardItemProps) {
         </Show>
       </div>
 
-      {/* 作成日時行 */}
-      <Show when={hasDateRow()}>
-        <div class={`px-1 ${hasMetadataRow() ? 'pb-1' : 'pb-1.5'}`}>
-          <time
-            dateTime={props.note.created_at}
-            class="block text-2xs font-medium text-th-text-muted tabular-nums"
-          >
-            {formattedCreatedAt()}
-          </time>
-        </div>
-      </Show>
-
       {/* メタデータ領域（連結・ピン・タグ） */}
       <Show when={hasMetadataRow()}>
         <div class="flex items-start justify-between gap-2 px-1 pb-2">
@@ -246,6 +234,18 @@ export function CardItem(props: CardItemProps) {
               }}
             </Show>
           </Show>
+        </div>
+      </Show>
+
+      {/* 作成日時フッタ */}
+      <Show when={hasDateRow()}>
+        <div class="px-1 pt-1.5 text-right">
+          <time
+            dateTime={props.note.created_at}
+            class="text-2xs font-medium text-th-text-muted tabular-nums"
+          >
+            {formattedCreatedAt()}
+          </time>
         </div>
       </Show>
     </article>

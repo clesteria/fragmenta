@@ -518,14 +518,6 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
             )}`}
           >
             <p class="min-w-0 flex-1 truncate text-xs font-medium text-th-text">
-              <Show when={formattedDate()}>
-                <time
-                  dateTime={rowProps.target.created_at}
-                  class="mr-1.5 text-2xs font-normal text-th-text-muted tabular-nums"
-                >
-                  {formattedDate()}
-                </time>
-              </Show>
               {summary() ||
                 (rowProps.target.image_id ? '(Image-only card)' : '(No body)')}
             </p>
@@ -534,6 +526,14 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
                 class="h-3.5 w-3.5 shrink-0 text-th-text-muted"
                 aria-hidden="true"
               />
+            </Show>
+            <Show when={formattedDate()}>
+              <time
+                dateTime={rowProps.target.created_at}
+                class="shrink-0 text-2xs font-normal text-th-text-muted tabular-nums"
+              >
+                {formattedDate()}
+              </time>
             </Show>
           </button>
         </div>
