@@ -468,6 +468,8 @@ export function App() {
     excludedDecks().length > 0 ||
     untaggedOnly() ||
     excludeUntagged() ||
+    chainedOnly() ||
+    excludeChained() ||
     mediaFilter() !== null ||
     excludedMediaFilter() !== null ||
     selectedColors().length > 0 ||
@@ -484,6 +486,8 @@ export function App() {
       excludedDecks(),
       untaggedOnly(),
       excludeUntagged(),
+      chainedOnly(),
+      excludeChained(),
       mediaFilter(),
       excludedMediaFilter(),
       selectedColors(),
