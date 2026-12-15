@@ -5,7 +5,7 @@ import {
   onCleanup,
   type Accessor,
 } from 'solid-js'
-import type { ByosConfig } from '../byos'
+import { isS3AutoSyncEligible, RemoteAuthError, type ByosConfig } from '../byos'
 import { DEFAULT_LOCALE, getLocalizedText, type Locale } from '../domain'
 import type { TransactionResult } from '../repositories'
 import type { SnapshotStore } from '../storage/snapshotStore'
@@ -13,7 +13,9 @@ import type { Note, Tag, WorkspaceMeta } from '../types'
 import type { PushPersistentNotificationOptions } from './notificationsStore'
 import { collectPendingWorkspaceIds } from './workspacesStore'
 
-const POLLING_INTERVAL_MS = 30_000
+export const AUTO_PUSH_DEBOUNCE_MS = 5_000
+export const POLLING_INTERVAL_MS = 30_000
+export const S3_AUTO_SYNC_AUTH_NOTIFICATION_KEY = 's3-auto-sync-auth-error'
 
 export interface SyncConflictState {
   remoteNotes: Note[]
@@ -29,6 +31,9 @@ export interface CreateByosSyncStoreOptions {
   isByos: Accessor<boolean>
   isAuthenticated: Accessor<boolean>
   isAnyModalOpen: Accessor<boolean>
+  isSyncing?: Accessor<boolean>
+  isDeleteUndoActive?: Accessor<boolean>
+  autoSyncEnabled?: Accessor<boolean>
   hasPendingChanges: Accessor<boolean>
   revision: Accessor<string | null>
   locale?: Accessor<Locale>
@@ -60,6 +65,51 @@ export function createByosSyncStore(options: CreateByosSyncStoreOptions) {
     createSignal<SyncConflictState | null>(null)
   const [storedPendingWorkspaceIds, setStoredPendingWorkspaceIds] =
     createSignal<string[]>([])
+  const [isAutoSyncPausedByAuthError, setIsAutoSyncPausedByAuthError] =
+    createSignal(false)
+  const [hasAutoPushTransientFailure, setHasAutoPushTransientFailure] =
+    createSignal(false)
+  const [isOnline, setIsOnline] = createSignal(
+    typeof navigator !== 'undefined' ? navigator.onLine : true,
+  )
+  let isPushInFlight = false
+
+  if (typeof window !== 'undefined') {
+    const handleOnline = () => setIsOnline(true)
+    const handleOffline = () => setIsOnline(false)
+    window.addEventListener('online', handleOnline)
+    window.addEventListener('offline', handleOffline)
+    onCleanup(() => {
+      window.removeEventListener('online', handleOnline)
+      window.removeEventListener('offline', handleOffline)
+    })
+  }
+
+  const resumeAutoSync = () => {
+    setIsAutoSyncPausedByAuthError(false)
+    setHasAutoPushTransientFailure(false)
+    options.clearNotificationByKey(S3_AUTO_SYNC_AUTH_NOTIFICATION_KEY)
+  }
+
+  let prevByosConfig = options.byosConfig()
+  createEffect(() => {
+    const nextConfig = options.byosConfig()
+    if (nextConfig !== prevByosConfig) {
+      prevByosConfig = nextConfig
+      resumeAutoSync()
+    }
+  })
+
+  let prevAutoSyncEnabled = options.autoSyncEnabled?.() ?? true
+  createEffect(() => {
+    const nextEnabled = options.autoSyncEnabled?.() ?? true
+    if (nextEnabled !== prevAutoSyncEnabled) {
+      prevAutoSyncEnabled = nextEnabled
+      if (nextEnabled) {
+        setHasAutoPushTransientFailure(false)
+      }
+    }
+  })
 
   let prevWorkspaceId = options.activeWorkspaceId()
   createEffect(() => {
@@ -106,7 +156,40 @@ export function createByosSyncStore(options: CreateByosSyncStoreOptions) {
     return Array.from(set)
   })
 
-  // BYOS モード有効時の軽量定期ポーリング
+  // S3 書き込み可能設定かつオート Sync 有効時の 5 秒デバウンス自動 Push
+  createEffect(() => {
+    if (typeof window === 'undefined') return
+    if (!options.isByos() || !options.hasPendingChanges()) return
+    if (!isS3AutoSyncEligible(options.byosConfig())) return
+    if (!(options.autoSyncEnabled?.() ?? true)) return
+    if (isAutoSyncPausedByAuthError() || hasAutoPushTransientFailure()) return
+    if (
+      !isOnline() ||
+      options.isDeleteUndoActive?.() ||
+      options.isAnyModalOpen() ||
+      syncConflict() !== null
+    ) {
+      return
+    }
+
+    const timer = window.setTimeout(() => {
+      if (document.visibilityState !== 'visible') return
+      if (!isOnline()) return
+      if (isPushInFlight || options.isSyncing?.()) return
+      if (
+        options.isDeleteUndoActive?.() ||
+        options.isAnyModalOpen() ||
+        syncConflict() !== null
+      ) {
+        return
+      }
+      void runPushWithConflictHandling({ isAutoSync: true })
+    }, AUTO_PUSH_DEBOUNCE_MS)
+
+    onCleanup(() => window.clearTimeout(timer))
+  })
+
+  // BYOS モード有効時の軽量定期ポーリング（30 秒周期）
   createEffect(() => {
     if (
       !options.isByos() ||
@@ -117,8 +200,27 @@ export function createByosSyncStore(options: CreateByosSyncStoreOptions) {
     }
     const timer = window.setInterval(() => {
       if (document.visibilityState !== 'visible') return
-      if (typeof navigator !== 'undefined' && !navigator.onLine) return
+      if (!isOnline()) return
+      if (isPushInFlight || options.isSyncing?.()) return
       if (options.hasPendingChanges()) {
+        const canAutoPush =
+          isS3AutoSyncEligible(options.byosConfig()) &&
+          (options.autoSyncEnabled?.() ?? true) &&
+          !isAutoSyncPausedByAuthError()
+
+        if (canAutoPush) {
+          // 一時エラー後の再試行のみ 30 秒ポーリングで実行（通常時は 5 秒デバウンスに任せる）
+          if (
+            hasAutoPushTransientFailure() &&
+            !options.isDeleteUndoActive?.() &&
+            !options.isAnyModalOpen() &&
+            syncConflict() === null
+          ) {
+            void runPushWithConflictHandling({ isAutoSync: true })
+          }
+          return
+        }
+
         void options.checkRemoteUpdate().then((hasUpdate) => {
           if (!hasUpdate) return
           if (options.isNotificationDismissed('remote-update')) {
@@ -169,18 +271,47 @@ export function createByosSyncStore(options: CreateByosSyncStoreOptions) {
 
   const runPushWithConflictHandling = async (pushOptions?: {
     forceOverwrite?: boolean
+    isAutoSync?: boolean
   }) => {
+    if (isPushInFlight) return
+    isPushInFlight = true
     try {
-      const result = await options.pushPendingChanges(pushOptions)
+      const result = await options.pushPendingChanges(
+        pushOptions?.forceOverwrite !== undefined
+          ? { forceOverwrite: pushOptions.forceOverwrite }
+          : undefined,
+      )
       if (result.status === 'conflict') {
+        setHasAutoPushTransientFailure(false)
         setSyncConflict({
           remoteNotes: result.remoteNotes,
           remoteTags: result.remoteTags,
           remoteRevision: result.remoteRevision,
         })
+        return
       }
-    } catch {
-      // エラーメッセージは notesStore 側の error に設定される
+      if (result.status === 'committed') {
+        resumeAutoSync()
+      }
+    } catch (e) {
+      if (pushOptions?.isAutoSync) {
+        if (e instanceof RemoteAuthError) {
+          setIsAutoSyncPausedByAuthError(true)
+          options.pushPersistentNotification({
+            key: S3_AUTO_SYNC_AUTH_NOTIFICATION_KEY,
+            message: getLocalizedText(options.locale?.() ?? DEFAULT_LOCALE, {
+              en: 'Auto-sync stopped due to an S3 authentication or permission error. Save Storage settings or sync manually to resume.',
+              ja: 'S3 の認証・権限エラーにより自動同期を停止しました。Storage 設定の再保存または手動同期で再開します。',
+            }),
+            variant: 'warning',
+          })
+        } else {
+          setHasAutoPushTransientFailure(true)
+        }
+      }
+      // その他のエラーメッセージは notesStore 側の error に設定される
+    } finally {
+      isPushInFlight = false
     }
   }
 
@@ -192,6 +323,7 @@ export function createByosSyncStore(options: CreateByosSyncStoreOptions) {
       return
     }
     await options.syncFromRemote(false)
+    resumeAutoSync()
   }
 
   const handleResolveSyncAcceptRemote = async () => {
@@ -213,6 +345,8 @@ export function createByosSyncStore(options: CreateByosSyncStoreOptions) {
   return {
     syncConflict,
     pendingWorkspaceIds,
+    isAutoSyncPausedByAuthError,
+    resumeAutoSync,
     handleSyncNow,
     handleResolveSyncAcceptRemote,
     handleResolveSyncForceOverwrite,

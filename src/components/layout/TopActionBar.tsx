@@ -24,6 +24,7 @@ import {
   Sun,
   Upload,
   X,
+  Zap,
 } from 'lucide-solid'
 import type { StorageMode } from '../../byos'
 import { DEFAULT_LOCALE, type Locale } from '../../domain/i18n'
@@ -102,6 +103,9 @@ interface TopActionBarProps {
   onLocaleChange?: (locale: Locale) => void
   storageMode?: StorageMode
   storageProviderLabel?: string
+  canAutoSync?: boolean
+  autoSyncEnabled?: boolean
+  onToggleAutoSync?: () => void
   isAuthenticated?: boolean
   isSyncing?: boolean
   hasPendingChanges?: boolean
@@ -834,6 +838,30 @@ export function TopActionBar(props: TopActionBarProps) {
                 <div class="flex items-center justify-between gap-2 px-3 py-1.5 text-2xs text-th-text-muted">
                   <span class="truncate">{storageStatusLabel()}</span>
                   <div class="flex shrink-0 items-center gap-0.5">
+                    <Show when={props.canAutoSync && props.onToggleAutoSync}>
+                      <button
+                        type="button"
+                        onClick={() => props.onToggleAutoSync?.()}
+                        aria-pressed={props.autoSyncEnabled ?? true}
+                        title={
+                          (props.autoSyncEnabled ?? true)
+                            ? 'Auto sync: On (click to turn off)'
+                            : 'Auto sync: Off (click to turn on)'
+                        }
+                        aria-label={
+                          (props.autoSyncEnabled ?? true)
+                            ? 'Auto sync: On'
+                            : 'Auto sync: Off'
+                        }
+                        class={`rounded p-1 transition-colors hover:bg-th-hover-tint ${
+                          (props.autoSyncEnabled ?? true)
+                            ? 'text-th-accent-text'
+                            : 'text-th-text-subtle opacity-60 hover:text-th-text'
+                        }`}
+                      >
+                        <Zap class="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                    </Show>
                     <Show when={storageMode() === 'remote' && props.onSyncNow}>
                       <button
                         type="button"

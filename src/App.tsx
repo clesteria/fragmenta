@@ -62,6 +62,7 @@ import {
   type LogicalFocusAction,
   type LogicalFocusState,
 } from './hooks'
+import { isS3AutoSyncEligible } from './byos'
 import { resolveSortScopeKey } from './hooks/useViewPreferences'
 import { collectOrphanedImages } from './repositories'
 import { IndexedDbImageStore } from './storage/imageStore'
@@ -214,6 +215,8 @@ export function App() {
     layoutMode,
     changeLayoutMode,
     toggleLayoutMode,
+    autoSync,
+    toggleAutoSync,
   } = createViewPreferencesStore(sortScopeKey)
 
   const isAuthenticated = () => authToken() !== null
@@ -529,6 +532,7 @@ export function App() {
   const {
     syncConflict,
     pendingWorkspaceIds,
+    isAutoSyncPausedByAuthError,
     handleSyncNow,
     handleResolveSyncAcceptRemote,
     handleResolveSyncForceOverwrite,
@@ -540,6 +544,9 @@ export function App() {
     isByos,
     isAuthenticated,
     isAnyModalOpen,
+    isSyncing,
+    isDeleteUndoActive: () => deleteUndo() !== null,
+    autoSyncEnabled: autoSync,
     hasPendingChanges,
     revision,
     locale,
@@ -970,9 +977,14 @@ export function App() {
     return null
   }
   const showUndoToast = () => Boolean(activeUndo())
+  const isS3AutoSyncActive = () =>
+    isS3AutoSyncEligible(byosConfig()) &&
+    autoSync() &&
+    !isAutoSyncPausedByAuthError()
   const showPendingSyncToast = () =>
     isAuthenticated() &&
     hasPendingChanges() &&
+    !isS3AutoSyncActive() &&
     !(!isReadOnly() && selectedNoteIds().length > 0) &&
     !(!isReadOnly() && isManagingTags() && tagFacets().length > 0)
   const mobileFabPositionClass = () =>
@@ -1193,6 +1205,9 @@ export function App() {
             onLocaleChange={setLocale}
             storageMode={byosConfig().mode}
             storageProviderLabel={providerMeta().label}
+            canAutoSync={isS3AutoSyncEligible(byosConfig())}
+            autoSyncEnabled={autoSync()}
+            onToggleAutoSync={toggleAutoSync}
             isAuthenticated={isAuthenticated()}
             isSyncing={isSyncing()}
             hasPendingChanges={hasPendingChanges()}

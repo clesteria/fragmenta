@@ -281,6 +281,18 @@ export function hasS3Credentials(config: ByosConfig): boolean {
   )
 }
 
+/**
+ * S3 定期自動同期の対象（S3 プロバイダかつ書き込み用認証情報を保持）かを判定する。
+ * 公開 URL のみの読み取り専用設定や他プロバイダは対象外とする。
+ */
+export function isS3AutoSyncEligible(config: ByosConfig): boolean {
+  return (
+    config.mode === 'remote' &&
+    config.provider === 's3' &&
+    hasS3Credentials(config)
+  )
+}
+
 export function getByosSnapshotKey(
   config: ByosConfig,
   filePathOverride?: string,

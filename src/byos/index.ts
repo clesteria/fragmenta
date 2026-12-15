@@ -7,6 +7,7 @@ export {
   hasPublicDeliveryConfig,
   hasS3Credentials,
   isLocalhostHostname,
+  isS3AutoSyncEligible,
   isSameByosRemoteTarget,
   loadByosConfig,
   saveByosConfig,
