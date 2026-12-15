@@ -74,7 +74,7 @@ export function TagManageBar(props: TagManageBarProps) {
           type="button"
           disabled={props.selectedCount === 0 || isSubmitting()}
           onClick={() => void handleTogglePin()}
-          class="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-th-warning transition-[background-color,transform] duration-150 hover:bg-th-surface/10 enabled:active:scale-95 disabled:opacity-45 sm:px-2.5 sm:py-1.5 md:gap-1.5 md:px-3 md:text-13"
+          class="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-th-dock-text transition-[background-color,color,transform] duration-150 hover:bg-th-dock-hover hover:text-th-dock-text enabled:active:scale-95 disabled:opacity-45 sm:px-2.5 sm:py-1.5 md:gap-1.5 md:px-3 md:text-13"
         >
           {props.allSelectedPinned ? (
             <>

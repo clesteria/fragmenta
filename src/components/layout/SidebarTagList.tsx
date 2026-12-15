@@ -367,7 +367,6 @@ export function SidebarTagList(props: SidebarTagListProps) {
               <span>Include</span>
             </MenuItem>
             <MenuItem
-              variant="danger"
               onClick={handleMenuExclude}
               icon={<Ban class="h-3.5 w-3.5" aria-hidden="true" />}
             >
@@ -384,7 +383,6 @@ export function SidebarTagList(props: SidebarTagListProps) {
                   <>
                     <div class="my-1 border-t border-th-border" />
                     <MenuItem
-                      variant="warning"
                       disabled={isMutatingTags()}
                       onClick={() => {
                         closeFilterMenu()

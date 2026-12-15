@@ -247,7 +247,6 @@ export function SidebarDeckSection(props: SidebarDeckSectionProps) {
               <span>Include</span>
             </MenuItem>
             <MenuItem
-              variant="danger"
               onClick={() => {
                 props.onExcludeDeck(menu().target.id)
                 closeMenu()

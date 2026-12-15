@@ -580,7 +580,7 @@ export function BulkActionBar(props: BulkActionBarProps) {
                 ? 'Unpin selected cards'
                 : 'Pin selected cards'
             }
-            class={`${SUB_FAB_CLASS} text-th-warning!`}
+            class={SUB_FAB_CLASS}
           >
             {props.allSelectedPinned ? (
               <PinOff class="h-4 w-4" aria-hidden="true" />
