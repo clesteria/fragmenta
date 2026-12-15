@@ -856,8 +856,6 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
     clearChained: filters.clearChained,
     selectExcludeChained: filters.selectExcludeChained,
     clearExcludeChained: filters.clearExcludeChained,
-    toggleMediaFilter: filters.toggleMediaFilter,
-    excludeMediaFilter: filters.excludeMediaFilter,
     clearMediaFilter: filters.clearMediaFilter,
     clearExcludedMediaFilter: filters.clearExcludedMediaFilter,
     toggleColorFilter: filters.toggleColorFilter,

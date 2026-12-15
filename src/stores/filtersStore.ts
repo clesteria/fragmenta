@@ -271,16 +271,6 @@ export function createFiltersStore(params: CreateFiltersStoreParams) {
     setExcludeChained(false)
   }
 
-  const toggleMediaFilter = (mode: MediaFilter) => {
-    if (mediaFilter() === mode || excludedMediaFilter() === mode) return
-    setMediaFilter(mode)
-  }
-
-  const excludeMediaFilter = (mode: MediaFilter) => {
-    if (mediaFilter() === mode || excludedMediaFilter() === mode) return
-    setExcludedMediaFilter(mode)
-  }
-
   const clearMediaFilter = () => {
     setMediaFilter(null)
   }
@@ -500,8 +490,6 @@ export function createFiltersStore(params: CreateFiltersStoreParams) {
     clearChained,
     selectExcludeChained,
     clearExcludeChained,
-    toggleMediaFilter,
-    excludeMediaFilter,
     clearMediaFilter,
     clearExcludedMediaFilter,
     toggleColorFilter,
