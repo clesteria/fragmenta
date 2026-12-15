@@ -17,6 +17,7 @@ import {
 import { shouldShowNotesLoading } from './components/layout/loadingStateUtils'
 import { PendingSyncToast } from './components/layout/PendingSyncToast'
 import { Sidebar } from './components/layout/Sidebar'
+import type { SidebarTagListHandle } from './components/layout/SidebarTagList'
 import { StatusToast } from './components/layout/StatusToast'
 import {
   TopActionBar,
@@ -61,6 +62,7 @@ import {
   type LogicalFocusAction,
   type LogicalFocusState,
 } from './hooks'
+import { isS3AutoSyncEligible } from './byos'
 import { resolveSortScopeKey } from './hooks/useViewPreferences'
 import { collectOrphanedImages } from './repositories'
 import { IndexedDbImageStore } from './storage/imageStore'
@@ -213,6 +215,8 @@ export function App() {
     layoutMode,
     changeLayoutMode,
     toggleLayoutMode,
+    autoSync,
+    toggleAutoSync,
   } = createViewPreferencesStore(sortScopeKey)
 
   const isAuthenticated = () => authToken() !== null
@@ -257,6 +261,10 @@ export function App() {
     untaggedOnly,
     excludeUntagged,
     untaggedCount,
+    chainedOnly,
+    excludeChained,
+    imageCount,
+    chainedCount,
     mediaFilter,
     excludedMediaFilter,
     selectedColors,
@@ -285,8 +293,12 @@ export function App() {
     clearUntagged,
     selectExcludeUntagged,
     clearExcludeUntagged,
-    toggleMediaFilter,
-    excludeMediaFilter,
+    selectImage,
+    excludeImage,
+    selectChained,
+    clearChained,
+    selectExcludeChained,
+    clearExcludeChained,
     clearMediaFilter,
     clearExcludedMediaFilter,
     toggleColorFilter,
@@ -315,6 +327,7 @@ export function App() {
     pinTags,
     movePinnedTag,
     deleteTags,
+    renameTag,
     bulkAddTag,
     bulkRemoveTag,
     bulkUpdateColor,
@@ -394,6 +407,7 @@ export function App() {
   let topActionBarHandle: TopActionBarHandle | undefined
   let masonryGridHandle: MasonryGridHandle | undefined
   let bulkActionBarHandle: BulkActionBarHandle | undefined
+  let sidebarTagListHandle: SidebarTagListHandle | undefined
   let mainScrollContainerEl: HTMLDivElement | undefined
 
   const {
@@ -454,6 +468,8 @@ export function App() {
     excludedDecks().length > 0 ||
     untaggedOnly() ||
     excludeUntagged() ||
+    chainedOnly() ||
+    excludeChained() ||
     mediaFilter() !== null ||
     excludedMediaFilter() !== null ||
     selectedColors().length > 0 ||
@@ -470,6 +486,8 @@ export function App() {
       excludedDecks(),
       untaggedOnly(),
       excludeUntagged(),
+      chainedOnly(),
+      excludeChained(),
       mediaFilter(),
       excludedMediaFilter(),
       selectedColors(),
@@ -518,6 +536,7 @@ export function App() {
   const {
     syncConflict,
     pendingWorkspaceIds,
+    isAutoSyncPausedByAuthError,
     handleSyncNow,
     handleResolveSyncAcceptRemote,
     handleResolveSyncForceOverwrite,
@@ -529,6 +548,9 @@ export function App() {
     isByos,
     isAuthenticated,
     isAnyModalOpen,
+    isSyncing,
+    isDeleteUndoActive: () => deleteUndo() !== null,
+    autoSyncEnabled: autoSync,
     hasPendingChanges,
     revision,
     locale,
@@ -959,9 +981,14 @@ export function App() {
     return null
   }
   const showUndoToast = () => Boolean(activeUndo())
+  const isS3AutoSyncActive = () =>
+    isS3AutoSyncEligible(byosConfig()) &&
+    autoSync() &&
+    !isAutoSyncPausedByAuthError()
   const showPendingSyncToast = () =>
     isAuthenticated() &&
     hasPendingChanges() &&
+    !isS3AutoSyncActive() &&
     !(!isReadOnly() && selectedNoteIds().length > 0) &&
     !(!isReadOnly() && isManagingTags() && tagFacets().length > 0)
   const mobileFabPositionClass = () =>
@@ -1052,6 +1079,15 @@ export function App() {
       prev.filter((name) => !tagNames.includes(name)),
     )
   }
+  const handleRenameTag = async (oldName: string, newName: string) => {
+    await renameTag(oldName, newName)
+    const resolved = newName.trim()
+    setSelectedManageTagNames((prev) =>
+      prev.includes(oldName)
+        ? Array.from(new Set(prev.map((n) => (n === oldName ? resolved : n))))
+        : prev,
+    )
+  }
   const handleConfirmDiscardPendingChanges = async () => {
     await discardPendingChanges()
     setIsConfirmingDiscard(false)
@@ -1072,6 +1108,8 @@ export function App() {
           excludedDeckIds().length > 0 ||
           untaggedOnly() ||
           excludeUntagged() ||
+          chainedOnly() ||
+          excludeChained() ||
           mediaFilter() !== null ||
           excludedMediaFilter() !== null ||
           selectedColors().length > 0 ||
@@ -1081,10 +1119,15 @@ export function App() {
         untaggedCount={untaggedCount()}
         untaggedOnly={untaggedOnly()}
         excludeUntagged={excludeUntagged()}
-        mediaFilter={mediaFilter()}
-        excludedMediaFilter={excludedMediaFilter()}
+        imageCount={imageCount()}
+        hasImageFilter={mediaFilter() === 'with_image'}
+        excludeImageFilter={excludedMediaFilter() === 'with_image'}
+        chainedCount={chainedCount()}
+        chainedOnly={chainedOnly()}
+        excludeChained={excludeChained()}
         selectedColors={selectedColors()}
         excludedColors={excludedColors()}
+        allTags={tags()}
         tagFacets={tagFacets()}
         isCollapsed={isSidebarCollapsed()}
         isMobileOpen={isMobileSidebarOpen()}
@@ -1118,8 +1161,10 @@ export function App() {
         onToggleCollapse={() => setIsSidebarCollapsed((prev) => !prev)}
         onSelectUntagged={selectUntagged}
         onExcludeUntagged={selectExcludeUntagged}
-        onToggleMediaFilter={toggleMediaFilter}
-        onExcludeMediaFilter={excludeMediaFilter}
+        onSelectImage={selectImage}
+        onExcludeImage={excludeImage}
+        onSelectChained={selectChained}
+        onExcludeChained={selectExcludeChained}
         onToggleColorFilter={toggleColorFilter}
         onExcludeColorFilter={excludeColorFilter}
         onToggleDeck={toggleDeck}
@@ -1136,7 +1181,11 @@ export function App() {
         onExcludeTag={excludeTag}
         onPinTags={pinTags}
         onMovePinnedTag={movePinnedTag}
+        onRenameTag={handleRenameTag}
         onDeleteTags={deleteTags}
+        onTagListHandleReady={(handle) => {
+          sidebarTagListHandle = handle
+        }}
       />
 
       {/* 右メインエリア */}
@@ -1160,6 +1209,9 @@ export function App() {
             onLocaleChange={setLocale}
             storageMode={byosConfig().mode}
             storageProviderLabel={providerMeta().label}
+            canAutoSync={isS3AutoSyncEligible(byosConfig())}
+            autoSyncEnabled={autoSync()}
+            onToggleAutoSync={toggleAutoSync}
             isAuthenticated={isAuthenticated()}
             isSyncing={isSyncing()}
             hasPendingChanges={hasPendingChanges()}
@@ -1186,6 +1238,8 @@ export function App() {
               excludedTags: excludedTags(),
               untaggedOnly: untaggedOnly(),
               excludeUntagged: excludeUntagged(),
+              chainedOnly: chainedOnly(),
+              excludeChained: excludeChained(),
               mediaFilter: mediaFilter(),
               excludedMediaFilter: excludedMediaFilter(),
               selectedColors: selectedColors(),
@@ -1196,6 +1250,8 @@ export function App() {
               onRemoveExcludedTag: removeExcludedTag,
               onClearUntagged: clearUntagged,
               onClearExcludeUntagged: clearExcludeUntagged,
+              onClearChained: clearChained,
+              onClearExcludeChained: clearExcludeChained,
               onClearMediaFilter: clearMediaFilter,
               onClearExcludedMediaFilter: clearExcludedMediaFilter,
               onRemoveColorFilter: removeColorFilter,
@@ -1358,6 +1414,9 @@ export function App() {
                     )
                   }
                 }}
+                onRename={(tagName) =>
+                  sidebarTagListHandle?.startRename(tagName)
+                }
                 onBulkPin={handleBulkPinTags}
                 onBulkDelete={handleBulkDeleteTags}
               />

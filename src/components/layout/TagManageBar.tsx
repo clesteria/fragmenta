@@ -1,5 +1,5 @@
 import { createSignal, Show } from 'solid-js'
-import { CheckSquare, Pin, PinOff, Trash2 } from 'lucide-solid'
+import { CheckSquare, Pencil, Pin, PinOff, Trash2 } from 'lucide-solid'
 import {
   DEFAULT_LOCALE,
   getLocalizedText,
@@ -15,6 +15,7 @@ interface TagManageBarProps {
   allSelectedPinned: boolean
   isExiting?: boolean
   onToggleSelectAll: () => void
+  onRename: (tagName: string) => void
   onBulkPin: (pinned: boolean) => Promise<void>
   onBulkDelete: (tagNames: string[]) => Promise<void>
 }
@@ -68,6 +69,19 @@ export function TagManageBar(props: TagManageBarProps) {
         >
           <CheckSquare class="h-3.5 w-3.5 md:h-4 md:w-4" aria-hidden="true" />
           <span>{allSelected() ? 'Deselect all' : 'Select all'}</span>
+        </button>
+
+        <button
+          type="button"
+          disabled={props.selectedCount !== 1 || isSubmitting()}
+          onClick={() => {
+            const target = props.selectedTagNames[0]
+            if (target) props.onRename(target)
+          }}
+          class="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-th-dock-text transition-[background-color,color,transform] duration-150 hover:bg-th-dock-hover hover:text-th-dock-text enabled:active:scale-95 disabled:opacity-45 sm:px-2.5 sm:py-1.5 md:gap-1.5 md:px-3 md:text-13"
+        >
+          <Pencil class="h-3.5 w-3.5 md:h-4 md:w-4" aria-hidden="true" />
+          <span>Rename</span>
         </button>
 
         <button

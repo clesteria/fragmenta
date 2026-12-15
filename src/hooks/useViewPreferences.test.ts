@@ -1,11 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   isNoteSortBy,
+  loadAutoSyncPref,
   loadBundleChainsPref,
   loadLayoutModePref,
   loadSortPrefs,
   removeSortPrefs,
   resolveSortScopeKey,
+  saveAutoSyncPref,
   saveBundleChainsPref,
   saveLayoutModePref,
   saveSortPrefs,
@@ -197,6 +199,18 @@ describe('useViewPreferences helpers', () => {
       expect(
         localStorage.getItem('fragmenta_sort_prefs_local_ws_del_v1'),
       ).toBeNull()
+    })
+  })
+
+  describe('autoSync persistence', () => {
+    it('未保存時はデフォルト ON（true）となり、OFF/ON を永続化できる', () => {
+      expect(loadAutoSyncPref()).toBe(true)
+
+      saveAutoSyncPref(false)
+      expect(loadAutoSyncPref()).toBe(false)
+
+      saveAutoSyncPref(true)
+      expect(loadAutoSyncPref()).toBe(true)
     })
   })
 })

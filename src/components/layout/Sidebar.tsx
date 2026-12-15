@@ -1,12 +1,12 @@
 import { createEffect, createSignal, onCleanup, Show, untrack } from 'solid-js'
 import { PanelLeftClose, PanelLeftOpen } from 'lucide-solid'
-import type { MediaFilter } from '../../domain'
 import type { Locale } from '../../domain/i18n'
 import { useBackdropScrollLock } from '../../hooks'
-import type { Deck, NoteColor, TagFacet, WorkspaceMeta } from '../../types'
+import type { Deck, NoteColor, Tag, TagFacet, WorkspaceMeta } from '../../types'
+import { SidebarBuiltinFilters } from './SidebarBuiltinFilters'
 import { SidebarDeckSection } from './SidebarDeckSection'
 import { SidebarQuickFilters } from './SidebarQuickFilters'
-import { SidebarTagList } from './SidebarTagList'
+import { SidebarTagList, type SidebarTagListHandle } from './SidebarTagList'
 import { SidebarWorkspaceSection } from './SidebarWorkspaceSection'
 
 interface SidebarProps {
@@ -18,10 +18,15 @@ interface SidebarProps {
   untaggedCount: number
   untaggedOnly: boolean
   excludeUntagged: boolean
-  mediaFilter: MediaFilter | null
-  excludedMediaFilter: MediaFilter | null
+  imageCount: number
+  hasImageFilter: boolean
+  excludeImageFilter: boolean
+  chainedCount: number
+  chainedOnly: boolean
+  excludeChained: boolean
   selectedColors: NoteColor[]
   excludedColors: NoteColor[]
+  allTags: Tag[]
   tagFacets: TagFacet[]
   isCollapsed: boolean
   isMobileOpen?: boolean
@@ -39,8 +44,10 @@ interface SidebarProps {
   onToggleCollapse: () => void
   onSelectUntagged: () => void
   onExcludeUntagged: () => void
-  onToggleMediaFilter: (mode: MediaFilter) => void
-  onExcludeMediaFilter: (mode: MediaFilter) => void
+  onSelectImage: () => void
+  onExcludeImage: () => void
+  onSelectChained: () => void
+  onExcludeChained: () => void
   onToggleColorFilter: (color: NoteColor) => void
   onExcludeColorFilter: (color: NoteColor) => void
   onToggleDeck: (deckId: string) => void
@@ -55,7 +62,9 @@ interface SidebarProps {
   onExcludeTag: (tagId: string) => void
   onPinTags: (tagNames: string[], pinned: boolean) => Promise<void>
   onMovePinnedTag: (tagName: string, direction: 'up' | 'down') => Promise<void>
+  onRenameTag: (oldName: string, newName: string) => Promise<void>
   onDeleteTags: (tagNames: string[]) => Promise<void>
+  onTagListHandleReady?: (handle: SidebarTagListHandle) => void
 }
 
 const SIDEBAR_TRANSITION_MS = 200
@@ -228,6 +237,24 @@ export function Sidebar(props: SidebarProps) {
           </div>
 
           <div class="flex min-h-0 flex-1 flex-col">
+            <SidebarBuiltinFilters
+              untaggedCount={props.untaggedCount}
+              untaggedOnly={props.untaggedOnly}
+              excludeUntagged={props.excludeUntagged}
+              imageCount={props.imageCount}
+              hasImageFilter={props.hasImageFilter}
+              excludeImageFilter={props.excludeImageFilter}
+              chainedCount={props.chainedCount}
+              chainedOnly={props.chainedOnly}
+              excludeChained={props.excludeChained}
+              onSelectUntagged={props.onSelectUntagged}
+              onExcludeUntagged={props.onExcludeUntagged}
+              onSelectImage={props.onSelectImage}
+              onExcludeImage={props.onExcludeImage}
+              onSelectChained={props.onSelectChained}
+              onExcludeChained={props.onExcludeChained}
+            />
+
             <SidebarDeckSection
               locale={props.locale}
               decks={props.decks}
@@ -247,32 +274,27 @@ export function Sidebar(props: SidebarProps) {
 
             <SidebarTagList
               locale={props.locale}
+              allTags={props.allTags}
               tagFacets={props.tagFacets}
-              untaggedCount={props.untaggedCount}
               untaggedOnly={props.untaggedOnly}
-              excludeUntagged={props.excludeUntagged}
               isReadOnly={props.isReadOnly}
               isManagingTags={props.isManagingTags}
               selectedManageTagNames={props.selectedManageTagNames}
-              onSelectUntagged={props.onSelectUntagged}
-              onExcludeUntagged={props.onExcludeUntagged}
               onToggleManageTags={props.onToggleManageTags}
               onToggleManageTagName={props.onToggleManageTagName}
               onSelectTag={props.onSelectTag}
               onExcludeTag={props.onExcludeTag}
               onPinTags={props.onPinTags}
               onMovePinnedTag={props.onMovePinnedTag}
+              onRenameTag={props.onRenameTag}
               onDeleteTags={props.onDeleteTags}
+              onHandleReady={props.onTagListHandleReady}
             />
           </div>
 
           <SidebarQuickFilters
-            mediaFilter={props.mediaFilter}
-            excludedMediaFilter={props.excludedMediaFilter}
             selectedColors={props.selectedColors}
             excludedColors={props.excludedColors}
-            onToggleMediaFilter={props.onToggleMediaFilter}
-            onExcludeMediaFilter={props.onExcludeMediaFilter}
             onToggleColorFilter={props.onToggleColorFilter}
             onExcludeColorFilter={props.onExcludeColorFilter}
           />

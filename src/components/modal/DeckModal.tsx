@@ -6,14 +6,13 @@ import {
   Show,
   untrack,
 } from 'solid-js'
-import { Dynamic } from 'solid-js/web'
 import {
   Ban,
   Check,
   FolderX,
   Image as ImageIcon,
-  ImageOff,
   Layers,
+  Link2,
   Trash2,
 } from 'lucide-solid'
 import {
@@ -21,7 +20,6 @@ import {
   getReferencingDecks,
   resolveLocalizedErrorMessage,
   validateDeckLinks,
-  type MediaFilter,
 } from '../../domain'
 import {
   DEFAULT_LOCALE,
@@ -69,6 +67,8 @@ const EMPTY_CONDITIONS: DeckConditions = {
   excludedTagNames: [],
   untaggedOnly: false,
   excludeUntagged: false,
+  chainedOnly: false,
+  excludeChained: false,
   searchQuery: '',
   mediaFilter: null,
   excludedMediaFilter: null,
@@ -79,14 +79,27 @@ const EMPTY_CONDITIONS: DeckConditions = {
 }
 
 function normalizeConditionsSnapshot(c: DeckConditions): DeckConditions {
+  let mediaFilter =
+    c.mediaFilter === 'with_image' ? ('with_image' as const) : null
+  let excludedMediaFilter =
+    c.excludedMediaFilter === 'with_image' ? ('with_image' as const) : null
+  if (c.mediaFilter === 'without_image' && !excludedMediaFilter) {
+    excludedMediaFilter = 'with_image'
+  }
+  if (c.excludedMediaFilter === 'without_image' && !mediaFilter) {
+    mediaFilter = 'with_image'
+  }
+
   return {
     includedTagNames: [...(c.includedTagNames ?? [])],
     excludedTagNames: [...(c.excludedTagNames ?? [])],
     untaggedOnly: Boolean(c.untaggedOnly),
     excludeUntagged: Boolean(c.excludeUntagged) && !c.untaggedOnly,
+    chainedOnly: Boolean(c.chainedOnly),
+    excludeChained: Boolean(c.excludeChained) && !c.chainedOnly,
     searchQuery: c.searchQuery ?? '',
-    mediaFilter: c.mediaFilter ?? null,
-    excludedMediaFilter: c.excludedMediaFilter ?? null,
+    mediaFilter,
+    excludedMediaFilter,
     selectedColors: [...(c.selectedColors ?? [])],
     excludedColors: [...(c.excludedColors ?? [])],
     includedDeckIds: [...(c.includedDeckIds ?? [])],
@@ -232,20 +245,51 @@ export function DeckModal(props: DeckModalProps) {
     }
   }
 
-  const toggleMediaState = (modeVal: MediaFilter) => {
+  const toggleImageState = () => {
     const cond = conditions()
-    const isInc = cond.mediaFilter === modeVal
-    const isExc = cond.excludedMediaFilter === modeVal
+    const isInc = cond.mediaFilter === 'with_image'
+    const isExc = cond.excludedMediaFilter === 'with_image'
     if (!isInc && !isExc) {
-      setConditions((prev) => ({ ...prev, mediaFilter: modeVal }))
+      setConditions((prev) => ({
+        ...prev,
+        mediaFilter: 'with_image',
+        excludedMediaFilter: null,
+      }))
     } else if (isInc) {
       setConditions((prev) => ({
         ...prev,
         mediaFilter: null,
-        excludedMediaFilter: modeVal,
+        excludedMediaFilter: 'with_image',
       }))
     } else {
-      setConditions((prev) => ({ ...prev, excludedMediaFilter: null }))
+      setConditions((prev) => ({
+        ...prev,
+        mediaFilter: null,
+        excludedMediaFilter: null,
+      }))
+    }
+  }
+
+  const toggleChainedState = () => {
+    const cond = conditions()
+    if (!cond.chainedOnly && !cond.excludeChained) {
+      setConditions((prev) => ({
+        ...prev,
+        chainedOnly: true,
+        excludeChained: false,
+      }))
+    } else if (cond.chainedOnly) {
+      setConditions((prev) => ({
+        ...prev,
+        chainedOnly: false,
+        excludeChained: true,
+      }))
+    } else {
+      setConditions((prev) => ({
+        ...prev,
+        chainedOnly: false,
+        excludeChained: false,
+      }))
     }
   }
 
@@ -341,6 +385,10 @@ export function DeckModal(props: DeckModalProps) {
         untaggedOnly: cond.untaggedOnly,
         ...(cond.excludeUntagged && !cond.untaggedOnly
           ? { excludeUntagged: true }
+          : {}),
+        ...(cond.chainedOnly ? { chainedOnly: true } : {}),
+        ...(cond.excludeChained && !cond.chainedOnly
+          ? { excludeChained: true }
           : {}),
         searchQuery: cond.searchQuery,
         ...(cond.mediaFilter ? { mediaFilter: cond.mediaFilter } : {}),
@@ -496,9 +544,9 @@ export function DeckModal(props: DeckModalProps) {
               Click each condition to cycle: Include → Exclude → Clear
             </p>
 
-            <div class="space-y-2">
+            <div class="space-y-2.5">
               <span class="block text-xs font-medium text-th-text">
-                Untagged, decks, and tags
+                Filters, decks, and tags
               </span>
 
               <div class="flex flex-wrap gap-1.5">
@@ -515,146 +563,131 @@ export function DeckModal(props: DeckModalProps) {
                   <span>Untagged</span>
                 </TriStateChip>
 
-                <For each={props.allDecks}>
-                  {(candidate) => {
-                    const isRisk = () => circularRiskIds().has(candidate.id)
-                    const isInc = () =>
-                      (conditions().includedDeckIds ?? []).includes(
-                        candidate.id,
-                      )
-                    const isExc = () =>
-                      (conditions().excludedDeckIds ?? []).includes(
-                        candidate.id,
-                      )
-                    const disabledTitle = () =>
-                      isRisk()
-                        ? candidate.id === props.deck?.id
-                          ? 'Cannot select the deck currently being edited'
-                          : 'Cannot select because it would cause a circular reference'
-                        : undefined
-                    return (
-                      <TriStateChip
-                        mode={resolveTriStateMode(isInc(), isExc())}
-                        label={`Deck "${candidate.name}"`}
-                        disabled={isSubmitting() || isRisk()}
-                        mutedDisabled={isRisk()}
-                        title={disabledTitle()}
-                        onClick={() => toggleDeckRefState(candidate.id)}
-                      >
-                        <Layers class="h-3 w-3 shrink-0" aria-hidden="true" />
-                        <span>{candidate.name}</span>
-                      </TriStateChip>
-                    )
-                  }}
-                </For>
+                <TriStateChip
+                  mode={resolveTriStateMode(
+                    conditions().mediaFilter === 'with_image',
+                    conditions().excludedMediaFilter === 'with_image',
+                  )}
+                  label="Image"
+                  disabled={isSubmitting()}
+                  onClick={toggleImageState}
+                >
+                  <ImageIcon class="h-3 w-3 shrink-0" aria-hidden="true" />
+                  <span>Image</span>
+                </TriStateChip>
 
-                <For each={allTagNames()}>
-                  {(tagName) => {
-                    const key = tagName.trim().toLowerCase()
-                    const isInc = () =>
-                      !conditions().untaggedOnly &&
-                      conditions().includedTagNames.some(
-                        (n) => n.trim().toLowerCase() === key,
+                <TriStateChip
+                  mode={resolveTriStateMode(
+                    Boolean(conditions().chainedOnly),
+                    Boolean(conditions().excludeChained),
+                  )}
+                  label="Chained"
+                  disabled={isSubmitting()}
+                  onClick={toggleChainedState}
+                >
+                  <Link2 class="h-3 w-3 shrink-0" aria-hidden="true" />
+                  <span>Chained</span>
+                </TriStateChip>
+              </div>
+
+              <div class="border-t border-th-border/70 pt-2.5">
+                <div class="flex flex-wrap gap-1.5">
+                  <For each={props.allDecks}>
+                    {(candidate) => {
+                      const isRisk = () => circularRiskIds().has(candidate.id)
+                      const isInc = () =>
+                        (conditions().includedDeckIds ?? []).includes(
+                          candidate.id,
+                        )
+                      const isExc = () =>
+                        (conditions().excludedDeckIds ?? []).includes(
+                          candidate.id,
+                        )
+                      const disabledTitle = () =>
+                        isRisk()
+                          ? candidate.id === props.deck?.id
+                            ? 'Cannot select the deck currently being edited'
+                            : 'Cannot select because it would cause a circular reference'
+                          : undefined
+                      return (
+                        <TriStateChip
+                          mode={resolveTriStateMode(isInc(), isExc())}
+                          label={`Deck "${candidate.name}"`}
+                          disabled={isSubmitting() || isRisk()}
+                          mutedDisabled={isRisk()}
+                          title={disabledTitle()}
+                          onClick={() => toggleDeckRefState(candidate.id)}
+                        >
+                          <Layers class="h-3 w-3 shrink-0" aria-hidden="true" />
+                          <span>{candidate.name}</span>
+                        </TriStateChip>
                       )
-                    const isExc = () =>
-                      conditions().excludedTagNames.some(
-                        (n) => n.trim().toLowerCase() === key,
+                    }}
+                  </For>
+
+                  <For each={allTagNames()}>
+                    {(tagName) => {
+                      const key = tagName.trim().toLowerCase()
+                      const isInc = () =>
+                        !conditions().untaggedOnly &&
+                        conditions().includedTagNames.some(
+                          (n) => n.trim().toLowerCase() === key,
+                        )
+                      const isExc = () =>
+                        conditions().excludedTagNames.some(
+                          (n) => n.trim().toLowerCase() === key,
+                        )
+                      return (
+                        <TriStateChip
+                          mode={resolveTriStateMode(isInc(), isExc())}
+                          label={tagName}
+                          disabled={isSubmitting()}
+                          onClick={() => toggleTagState(tagName)}
+                        >
+                          <Show when={isExc()}>
+                            <Ban class="h-3 w-3" aria-hidden="true" />
+                          </Show>
+                          <span>{tagName}</span>
+                        </TriStateChip>
                       )
-                    return (
-                      <TriStateChip
-                        mode={resolveTriStateMode(isInc(), isExc())}
-                        label={tagName}
-                        disabled={isSubmitting()}
-                        onClick={() => toggleTagState(tagName)}
-                      >
-                        <Show when={isExc()}>
-                          <Ban class="h-3 w-3" aria-hidden="true" />
-                        </Show>
-                        <span>{tagName}</span>
-                      </TriStateChip>
-                    )
-                  }}
-                </For>
+                    }}
+                  </For>
+                </div>
               </div>
             </div>
 
-            <div class="grid grid-cols-[auto_1fr] gap-4">
-              <div>
-                <span class="mb-1.5 block text-xs font-medium text-th-text">
-                  Image
-                </span>
-                <div class="flex flex-col gap-1.5">
-                  <For
-                    each={[
-                      {
-                        mode: 'with_image' as const,
-                        label: 'With image',
-                        Icon: ImageIcon,
-                      },
-                      {
-                        mode: 'without_image' as const,
-                        label: 'No image',
-                        Icon: ImageOff,
-                      },
-                    ]}
-                  >
-                    {({ mode: m, label, Icon }) => {
-                      const isInc = () => conditions().mediaFilter === m
-                      const isExc = () => conditions().excludedMediaFilter === m
-                      return (
-                        <TriStateChip
-                          mode={resolveTriStateMode(isInc(), isExc())}
-                          label={label}
-                          disabled={isSubmitting()}
-                          onClick={() => toggleMediaState(m)}
-                          class="gap-1.5 px-2.5 py-1 whitespace-nowrap"
-                        >
-                          <Dynamic
-                            component={Icon}
-                            class="h-3.5 w-3.5"
-                            aria-hidden="true"
-                          />
-                          <span>{label}</span>
-                        </TriStateChip>
+            <div class="min-w-0">
+              <span class="mb-1.5 block text-xs font-medium text-th-text">
+                Color
+              </span>
+              <div class="flex flex-wrap gap-1.5">
+                <For each={CARD_COLORS}>
+                  {(colorOption) => {
+                    const isInc = () =>
+                      (conditions().selectedColors ?? []).includes(
+                        colorOption.id,
                       )
-                    }}
-                  </For>
-                </div>
-              </div>
-
-              <div class="min-w-0">
-                <span class="mb-1.5 block text-xs font-medium text-th-text">
-                  Color
-                </span>
-                <div class="flex flex-wrap gap-1.5">
-                  <For each={CARD_COLORS}>
-                    {(colorOption) => {
-                      const isInc = () =>
-                        (conditions().selectedColors ?? []).includes(
-                          colorOption.id,
-                        )
-                      const isExc = () =>
-                        (conditions().excludedColors ?? []).includes(
-                          colorOption.id,
-                        )
-                      return (
-                        <TriStateChip
-                          mode={resolveTriStateMode(isInc(), isExc())}
-                          label={colorOption.label}
-                          disabled={isSubmitting()}
-                          onClick={() => toggleColorState(colorOption.id)}
-                          class="text-2xs"
-                        >
-                          <span
-                            class={`h-2.5 w-2.5 rounded-full border ${colorOption.swatchClass}`}
-                            aria-hidden="true"
-                          />
-                          <span>{colorOption.label}</span>
-                        </TriStateChip>
+                    const isExc = () =>
+                      (conditions().excludedColors ?? []).includes(
+                        colorOption.id,
                       )
-                    }}
-                  </For>
-                </div>
+                    return (
+                      <TriStateChip
+                        mode={resolveTriStateMode(isInc(), isExc())}
+                        label={colorOption.label}
+                        disabled={isSubmitting()}
+                        onClick={() => toggleColorState(colorOption.id)}
+                        class="text-2xs"
+                      >
+                        <span
+                          class={`h-2.5 w-2.5 rounded-full border ${colorOption.swatchClass}`}
+                          aria-hidden="true"
+                        />
+                        <span>{colorOption.label}</span>
+                      </TriStateChip>
+                    )
+                  }}
+                </For>
               </div>
             </div>
           </div>

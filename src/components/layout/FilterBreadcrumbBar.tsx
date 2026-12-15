@@ -6,6 +6,7 @@ import {
   Image as ImageIcon,
   ImageOff,
   Layers,
+  Link2,
   Search,
   X,
 } from 'lucide-solid'
@@ -23,6 +24,8 @@ export interface FilterBreadcrumbBarProps extends FilterConditionsInput {
   onRemoveExcludedTag: (tagId: string) => void
   onClearUntagged: () => void
   onClearExcludeUntagged: () => void
+  onClearChained: () => void
+  onClearExcludeChained: () => void
   onClearMediaFilter: () => void
   onClearExcludedMediaFilter: () => void
   onRemoveColorFilter: (color: NoteColor) => void
@@ -52,6 +55,8 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
     props.excludedDecks.length > 0 ||
     props.untaggedOnly ||
     props.excludeUntagged ||
+    props.chainedOnly ||
+    props.excludeChained ||
     props.mediaFilter !== null ||
     props.excludedMediaFilter !== null ||
     props.selectedColors.length > 0 ||
@@ -100,6 +105,8 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
     void props.excludedDecks
     void props.untaggedOnly
     void props.excludeUntagged
+    void props.chainedOnly
+    void props.excludeChained
     void props.mediaFilter
     void props.excludedMediaFilter
     void props.selectedColors
@@ -131,6 +138,8 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
     void props.excludedDecks
     void props.untaggedOnly
     void props.excludeUntagged
+    void props.chainedOnly
+    void props.excludeChained
     void props.mediaFilter
     void props.excludedMediaFilter
     void props.selectedColors
@@ -297,18 +306,18 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
                     aria-label="Clear image filter"
                     class={`${VERTICAL_CHIP_BASE_CLASS} border-th-accent/25 bg-th-accent-soft text-th-accent-text`}
                   >
-                    {mf() === 'with_image' ? (
+                    {mf() === 'without_image' ? (
+                      <>
+                        <ImageOff class="h-3 w-3 shrink-0" aria-hidden="true" />
+                        <span>No image</span>
+                      </>
+                    ) : (
                       <>
                         <ImageIcon
                           class="h-3 w-3 shrink-0"
                           aria-hidden="true"
                         />
-                        <span>With image</span>
-                      </>
-                    ) : (
-                      <>
-                        <ImageOff class="h-3 w-3 shrink-0" aria-hidden="true" />
-                        <span>No image</span>
+                        <span>Image</span>
                       </>
                     )}
                     <X class="h-3 w-3 shrink-0" aria-hidden="true" />
@@ -325,12 +334,37 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
                   >
                     <Ban class="h-3 w-3 shrink-0" aria-hidden="true" />
                     <span>
-                      Exclude:{' '}
-                      {emf() === 'with_image' ? 'With image' : 'No image'}
+                      {emf() === 'without_image'
+                        ? 'Exclude: No image'
+                        : 'Exclude: Image'}
                     </span>
                     <X class="h-3 w-3 shrink-0" aria-hidden="true" />
                   </button>
                 )}
+              </Show>
+              <Show when={props.chainedOnly}>
+                <button
+                  type="button"
+                  onClick={() => props.onClearChained()}
+                  aria-label="Clear chained filter"
+                  class={`${VERTICAL_CHIP_BASE_CLASS} border-th-accent/25 bg-th-accent-soft text-th-accent-text`}
+                >
+                  <Link2 class="h-3 w-3 shrink-0" aria-hidden="true" />
+                  <span>Chained</span>
+                  <X class="h-3 w-3 shrink-0" aria-hidden="true" />
+                </button>
+              </Show>
+              <Show when={props.excludeChained}>
+                <button
+                  type="button"
+                  onClick={() => props.onClearExcludeChained()}
+                  aria-label="Clear excluded chained filter"
+                  class={`${VERTICAL_CHIP_BASE_CLASS} border-th-danger-border bg-th-danger-soft text-th-danger-text`}
+                >
+                  <Ban class="h-3 w-3 shrink-0" aria-hidden="true" />
+                  <span>Exclude: Chained</span>
+                  <X class="h-3 w-3 shrink-0" aria-hidden="true" />
+                </button>
               </Show>
               <For each={props.selectedColors}>
                 {(colorId) => {
@@ -497,18 +531,18 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
                     aria-label="Clear image filter"
                     class={`${CHIP_BASE_CLASS} gap-1 border-th-accent/25 bg-th-accent-soft text-th-accent-text`}
                   >
-                    {mf() === 'with_image' ? (
+                    {mf() === 'without_image' ? (
+                      <>
+                        <ImageOff class="h-3 w-3 shrink-0" aria-hidden="true" />
+                        <span>No image</span>
+                      </>
+                    ) : (
                       <>
                         <ImageIcon
                           class="h-3 w-3 shrink-0"
                           aria-hidden="true"
                         />
-                        <span>With image</span>
-                      </>
-                    ) : (
-                      <>
-                        <ImageOff class="h-3 w-3 shrink-0" aria-hidden="true" />
-                        <span>No image</span>
+                        <span>Image</span>
                       </>
                     )}
                   </button>
@@ -527,11 +561,40 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
                   >
                     <Ban class="h-3 w-3 shrink-0" aria-hidden="true" />
                     <span>
-                      Exclude:{' '}
-                      {emf() === 'with_image' ? 'With image' : 'No image'}
+                      {emf() === 'without_image'
+                        ? 'Exclude: No image'
+                        : 'Exclude: Image'}
                     </span>
                   </button>
                 )}
+              </Show>
+
+              <Show when={props.chainedOnly}>
+                <button
+                  ref={(el) => registerChipEl('chained', el)}
+                  type="button"
+                  onClick={() => props.onClearChained()}
+                  title="Click to clear chained filter"
+                  aria-label="Clear chained filter"
+                  class={`${CHIP_BASE_CLASS} gap-1 border-th-accent/25 bg-th-accent-soft text-th-accent-text`}
+                >
+                  <Link2 class="h-3 w-3 shrink-0" aria-hidden="true" />
+                  <span>Chained</span>
+                </button>
+              </Show>
+
+              <Show when={props.excludeChained}>
+                <button
+                  ref={(el) => registerChipEl('ex-chained', el)}
+                  type="button"
+                  onClick={() => props.onClearExcludeChained()}
+                  title="Click to clear excluded chained filter"
+                  aria-label="Clear excluded chained filter"
+                  class={`${CHIP_BASE_CLASS} gap-1 border-th-danger-border bg-th-danger-soft text-th-danger-text`}
+                >
+                  <Ban class="h-3 w-3 shrink-0" aria-hidden="true" />
+                  <span>Exclude: Chained</span>
+                </button>
               </Show>
 
               <For each={props.selectedColors}>

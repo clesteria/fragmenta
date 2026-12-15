@@ -71,6 +71,41 @@ function createMockRepository(initialNotes: Note[]): NoteRepository {
       const drop = new Set(tagNames)
       tags = tags.filter((t) => !drop.has(t.name))
     }),
+    renameTag: vi.fn(async (oldName: string, newName: string) => {
+      const oldKey = oldName.trim().toLowerCase()
+      const newKey = newName.trim().toLowerCase()
+      const source = tags.find((t) => t.name.trim().toLowerCase() === oldKey)
+      if (!source) return
+      const target = tags.find(
+        (t) => t.name.trim().toLowerCase() === newKey && t.id !== source.id,
+      )
+      if (!target) {
+        tags = tags.map((t) =>
+          t.id === source.id ? { ...t, name: newName.trim() } : t,
+        )
+        notes = notes.map((n) => ({
+          ...n,
+          tags: n.tags.map((t) =>
+            t.id === source.id ? { ...t, name: newName.trim() } : t,
+          ),
+        }))
+        return
+      }
+      tags = tags.filter((t) => t.id !== source.id)
+      notes = notes.map((n) => {
+        if (!n.tags.some((t) => t.id === source.id)) return n
+        const seen = new Set<string>()
+        const nextTags: Tag[] = []
+        for (const t of n.tags) {
+          const next = t.id === source.id ? target : t
+          if (!seen.has(next.id)) {
+            seen.add(next.id)
+            nextTags.push(next)
+          }
+        }
+        return { ...n, tags: nextTags }
+      })
+    }),
     bulkAddTag: vi.fn(async () => undefined),
     bulkRemoveTag: vi.fn(async (noteIds: string[], tagName: string) => {
       const targetIds = new Set(noteIds)
@@ -211,6 +246,70 @@ describe('createNotesStore', () => {
             await store.bulkRemoveTag(['n2'], 'keep')
             expect(store.excludedTagIds()).toEqual([])
             expect(store.filteredNotes().map((n) => n.id)).toEqual(['n1', 'n2'])
+
+            dispose()
+            resolve()
+          } catch (err) {
+            dispose()
+            reject(err)
+          }
+        })()
+      })
+    })
+  })
+
+  it('renameTag でタグ統合したとき適用中フィルタの旧タグ ID を統合先 ID へ付け替えて重複除去する', async () => {
+    await new Promise<void>((resolve, reject) => {
+      createRoot((dispose) => {
+        const repo = createMockRepository([
+          {
+            id: 'n1',
+            user_id: 'u1',
+            next_note_ids: [],
+            content: 'note 1',
+            color: 'default',
+            is_pinned: false,
+            created_at: '2026-12-01T00:00:00.000Z',
+            updated_at: '2026-12-01T00:00:00.000Z',
+            tags: [
+              { id: 't1', name: 'old', user_id: 'u1' },
+              { id: 't2', name: 'target', user_id: 'u1' },
+            ],
+          },
+          {
+            id: 'n2',
+            user_id: 'u1',
+            next_note_ids: [],
+            content: 'note 2',
+            color: 'default',
+            is_pinned: false,
+            created_at: '2026-12-01T00:00:00.000Z',
+            updated_at: '2026-12-01T00:00:00.000Z',
+            tags: [{ id: 't2', name: 'target', user_id: 'u1' }],
+          },
+        ])
+        const [repoSignal] = createSignal(repo)
+        const store = createNotesStore({ repository: repoSignal })
+
+        void (async () => {
+          try {
+            await store.reload()
+
+            // t1 と t2 の両方を Include 中に t1 -> t2 へ統合すると、t2 のみに重複除去される
+            store.selectTag('t1')
+            store.selectTag('t2')
+            expect(store.selectedTagIds()).toEqual(['t1', 't2'])
+
+            await store.renameTag('old', 'target')
+            expect(store.selectedTagIds()).toEqual(['t2'])
+            expect(store.filteredNotes().map((n) => n.id)).toEqual(['n1', 'n2'])
+
+            // 除外フィルタ中のタグをリネームしたときも維持される
+            store.clearFilters()
+            store.excludeTag('t2')
+            await store.renameTag('target', 'TargetRenamed')
+            expect(store.excludedTagIds()).toEqual(['t2'])
+            expect(store.filteredNotes()).toEqual([])
 
             dispose()
             resolve()

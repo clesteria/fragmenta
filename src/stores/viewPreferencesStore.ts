@@ -1,8 +1,10 @@
 import { createEffect, createSignal, type Accessor } from 'solid-js'
 import {
+  loadAutoSyncPref,
   loadBundleChainsPref,
   loadLayoutModePref,
   loadSortPrefs,
+  saveAutoSyncPref,
   saveBundleChainsPref,
   saveLayoutModePref,
   saveSortPrefs,
@@ -32,6 +34,7 @@ export function createViewPreferencesStore(sortScopeKey: Accessor<string>) {
   )
   const [layoutMode, setLayoutMode] =
     createSignal<LayoutMode>(loadLayoutModePref())
+  const [autoSync, setAutoSync] = createSignal<boolean>(loadAutoSyncPref())
 
   const updateSortPrefs = (patch: Partial<SortPrefs>) => {
     setSortPrefs((prev) => {
@@ -62,14 +65,24 @@ export function createViewPreferencesStore(sortScopeKey: Accessor<string>) {
     })
   }
 
+  const toggleAutoSync = () => {
+    setAutoSync((prev) => {
+      const next = !prev
+      saveAutoSyncPref(next)
+      return next
+    })
+  }
+
   return {
     sortPrefs,
     bundleChains,
     layoutMode,
+    autoSync,
     updateSortPrefs,
     toggleBundleChains,
     changeLayoutMode,
     toggleLayoutMode,
+    toggleAutoSync,
   }
 }
 

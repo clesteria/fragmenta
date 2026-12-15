@@ -15,9 +15,12 @@
 - **0 件時の表示制御**
   - `Untagged` は全ノート中のタグなし件数（`untaggedCount`）が 0 のときは従来通り非表示とする。
   - `Image` / `Chained` は 0 件時も非表示にせず Disabled 表示（操作不可の見た目）とし、直下の `Decks` のレイアウトシフトを防ぐ。
-- **操作モデル・パンくず表記（[FilterBreadcrumbBar.tsx](../../../src/components/layout/FilterBreadcrumbBar.tsx)）**
+- **操作モデル・パンくず表記・ショートカット（[FilterBreadcrumbBar.tsx](../../../src/components/layout/FilterBreadcrumbBar.tsx) / [App.tsx](../../../src/App.tsx)）**
   - `Image` / `Chained` ともに左クリック＝Include、右クリック／長押しメニュー＝Include / Exclude に統一する。
-  - 除外パンくず表記は他フィルタと合わせて `Exclude: Image` / `Exclude: Chained` とする。
+  - 除外パンくず表記は他と合わせて `Exclude: Image` / `Exclude: Chained` とする。
+  - `Chained` を含むすべての組み込みフィルタ単独有効時も、`ESC` キーでのフィルタ全解除および表示キー追従が機能するようにする。
+- **Deck モーダル構成（[DeckModal.tsx](../../../src/components/modal/DeckModal.tsx)）**
+  - 条件選択レイアウトをサイドバーの並びに揃え、上段を `Filters`（`Untagged` / `Image` / `Chained`）＋区切り線＋ `Decks` ＋ `Tags` とし、下段は `Color` 単独で横幅いっぱいに配置する。
 - **ドメイン・ストア・Deck 拡張（`facet.ts` / `deck.ts` / `filtersStore.ts` / `notesStore.ts`）**
   - `Chained` フィルタの判定対象は現在のカード上の連結アイコン表示条件（`linkedCount > 0 || isLinked`、連結グループに属するカード全体）と同一とする。
   - `Deck` 条件へ連結フィルタを追加し、既存の保存済み `Deck` の `without_image` 等は互換正規化または非推奨扱いとする。

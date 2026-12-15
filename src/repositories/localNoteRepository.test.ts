@@ -459,4 +459,64 @@ describe('LocalNoteRepository', () => {
     expect(await imageStore.get('img-shared')).not.toBeNull()
     expect(await imageStore.get('img-local-only')).toBeNull()
   })
+
+  it('renameTag で単一リネーム・大文字小文字変更・別タグへの統合ができる', async () => {
+    const repo = new LocalNoteRepository('ws-rename', new InMemoryImageStore())
+    await repo.createNote({ content: 'n1', tagNames: ['Draft', 'Target'] })
+    await repo.createNote({ content: 'n2', tagNames: ['Draft'] })
+    await repo.saveTagConfigs([
+      { name: 'Draft', is_pinned: true, sort_order: 0 },
+      { name: 'Target', is_pinned: true, sort_order: 1 },
+    ])
+    await repo.saveDecks([
+      {
+        id: 'd1',
+        name: 'D1',
+        conditions: {
+          includedTagNames: ['Draft', 'Target'],
+          excludedTagNames: [],
+          untaggedOnly: false,
+          searchQuery: '',
+        },
+      },
+    ])
+
+    // 1. 同一タグの大文字・小文字変更
+    await repo.renameTag('Draft', 'draft')
+    expect((await repo.getAllTags()).map((t) => t.name)).toEqual([
+      'draft',
+      'Target',
+    ])
+    expect(await repo.getTagConfigs()).toEqual([
+      { name: 'draft', is_pinned: true, sort_order: 0 },
+      { name: 'Target', is_pinned: true, sort_order: 1 },
+    ])
+    expect((await repo.getDecks())[0].conditions.includedTagNames).toEqual([
+      'draft',
+      'Target',
+    ])
+
+    // 2. 新規名への単一リネーム
+    await repo.renameTag('draft', 'Pending')
+    expect((await repo.getAllTags()).map((t) => t.name)).toEqual([
+      'Pending',
+      'Target',
+    ])
+    expect((await repo.getTagConfigs())[0].name).toBe('Pending')
+
+    // 3. 別タグ（target -> Target）への重複統合（TagConfig は統合先に従い、ノート内・Deck 内タグも重複除去）
+    await repo.renameTag('Pending', 'target')
+    const allTags = await repo.getAllTags()
+    expect(allTags.map((t) => t.name)).toEqual(['Target'])
+    const notes = await repo.getAllNotes()
+    for (const note of notes) {
+      expect(note.tags.map((t) => t.name)).toEqual(['Target'])
+    }
+    expect(await repo.getTagConfigs()).toEqual([
+      { name: 'Target', is_pinned: true, sort_order: 0 },
+    ])
+    expect((await repo.getDecks())[0].conditions.includedTagNames).toEqual([
+      'Target',
+    ])
+  })
 })

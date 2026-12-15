@@ -8,6 +8,8 @@ export interface FilterConditionsInput {
   excludedTags: Tag[]
   untaggedOnly: boolean
   excludeUntagged: boolean
+  chainedOnly: boolean
+  excludeChained: boolean
   mediaFilter: MediaFilter | null
   excludedMediaFilter: MediaFilter | null
   selectedColors: NoteColor[]
@@ -28,6 +30,8 @@ export function countActiveFilterConditions(
     conditions.excludedTags.length +
     (conditions.untaggedOnly ? 1 : 0) +
     (conditions.excludeUntagged ? 1 : 0) +
+    (conditions.chainedOnly ? 1 : 0) +
+    (conditions.excludeChained ? 1 : 0) +
     (conditions.mediaFilter !== null ? 1 : 0) +
     (conditions.excludedMediaFilter !== null ? 1 : 0) +
     conditions.selectedColors.length +

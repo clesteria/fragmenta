@@ -6,6 +6,7 @@ import {
   filterOptionsToDeckConditions,
   getCircularRiskDeckIds,
   getReferencingDecks,
+  normalizeDecks,
   removeDeckReferences,
   validateDeckLinks,
 } from './deck'
@@ -294,5 +295,59 @@ describe('deck domain', () => {
     const filterOpt = deckConditionsToFilterOptions(deckCond, [])
     expect(filterOpt.excludeUntagged).toBe(true)
     expect(filterOpt.untaggedOnly).toBe(false)
+  })
+
+  it('chainedOnly / excludeChained の往復変換と旧 without_image の互換正規化ができる', () => {
+    const deckCond = filterOptionsToDeckConditions(
+      {
+        selectedTagIds: [],
+        untaggedOnly: false,
+        chainedOnly: true,
+        searchQuery: '',
+        mediaFilter: 'with_image',
+      },
+      [],
+    )
+    expect(deckCond.chainedOnly).toBe(true)
+    expect(deckCond.mediaFilter).toBe('with_image')
+
+    const filterOpt = deckConditionsToFilterOptions(deckCond, [])
+    expect(filterOpt.chainedOnly).toBe(true)
+    expect(filterOpt.excludeChained).toBe(false)
+    expect(filterOpt.mediaFilter).toBe('with_image')
+
+    const normalized = normalizeDecks([
+      {
+        id: 'legacy-1',
+        name: 'Legacy No Image',
+        conditions: {
+          includedTagNames: [],
+          excludedTagNames: [],
+          untaggedOnly: false,
+          searchQuery: '',
+          mediaFilter: 'without_image',
+          excludeChained: true,
+        },
+      },
+      {
+        id: 'legacy-2',
+        name: 'Legacy Exclude No Image',
+        conditions: {
+          includedTagNames: [],
+          excludedTagNames: [],
+          untaggedOnly: false,
+          searchQuery: '',
+          excludedMediaFilter: 'without_image',
+          chainedOnly: true,
+        },
+      },
+    ])
+    expect(normalized[0].conditions.mediaFilter).toBeUndefined()
+    expect(normalized[0].conditions.excludedMediaFilter).toBe('with_image')
+    expect(normalized[0].conditions.excludeChained).toBe(true)
+
+    expect(normalized[1].conditions.mediaFilter).toBe('with_image')
+    expect(normalized[1].conditions.excludedMediaFilter).toBeUndefined()
+    expect(normalized[1].conditions.chainedOnly).toBe(true)
   })
 })

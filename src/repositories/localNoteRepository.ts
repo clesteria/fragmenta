@@ -9,6 +9,8 @@ import {
   normalizeTagConfigs,
   relinkNotesOnDelete,
   removeTagConfigs,
+  renameTagConfig,
+  replaceTagInDecks,
   rescueStoredNotes,
   resolveRuntimeLocale,
   validateNoteContent,
@@ -369,6 +371,69 @@ export class LocalNoteRepository implements NoteRepository {
     const currentDecks = await this.getDecks()
     if (currentDecks.length > 0) {
       await this.saveDecks(cleanupTagFromDecks(currentDecks, tagNames))
+    }
+  }
+
+  async renameTag(oldName: string, newName: string): Promise<void> {
+    const trimmedOld = oldName.trim()
+    const trimmedNew = newName.trim()
+    if (!trimmedOld || !trimmedNew || trimmedOld === trimmedNew) return
+
+    const oldKey = trimmedOld.toLowerCase()
+    const newKey = trimmedNew.toLowerCase()
+    const allTags = await this.readTags()
+    const sourceTag = allTags.find(
+      (t) => t.name.trim().toLowerCase() === oldKey,
+    )
+    if (!sourceTag) return
+
+    const targetTag = allTags.find(
+      (t) => t.name.trim().toLowerCase() === newKey && t.id !== sourceTag.id,
+    )
+
+    if (!targetTag) {
+      const updatedTags = allTags.map((t) =>
+        t.id === sourceTag.id ? { ...t, name: trimmedNew } : t,
+      )
+      this.writeTags(updatedTags)
+
+      const currentConfigs = await this.getTagConfigs()
+      await this.saveTagConfigs(
+        renameTagConfig(currentConfigs, sourceTag.name, trimmedNew),
+      )
+
+      const currentDecks = await this.getDecks()
+      if (currentDecks.length > 0) {
+        await this.saveDecks(
+          replaceTagInDecks(currentDecks, sourceTag.name, trimmedNew),
+        )
+      }
+      return
+    }
+
+    const storedNotes = await this.readStoredNotes()
+    const updatedNotes = storedNotes.map((n) => {
+      if (!n.tagIds.includes(sourceTag.id)) return n
+      return {
+        ...n,
+        tagIds: deduplicateIds(
+          n.tagIds.map((tid) => (tid === sourceTag.id ? targetTag.id : tid)),
+        ),
+      }
+    })
+    this.writeStoredNotes(updatedNotes)
+    this.writeTags(allTags.filter((t) => t.id !== sourceTag.id))
+
+    const currentConfigs = await this.getTagConfigs()
+    await this.saveTagConfigs(
+      removeTagConfigs(currentConfigs, [sourceTag.name]),
+    )
+
+    const currentDecks = await this.getDecks()
+    if (currentDecks.length > 0) {
+      await this.saveDecks(
+        replaceTagInDecks(currentDecks, sourceTag.name, targetTag.name),
+      )
     }
   }
 

@@ -8,6 +8,7 @@ import type {
   TagConfig,
   TagFacet,
 } from '../types'
+import { collectLinkedNoteIds } from './chain'
 
 export type { MediaFilter } from '../types'
 
@@ -21,6 +22,10 @@ export interface FilterNotesOptions {
   untaggedOnly: boolean
   /** タグなし付箋を除外するフィルタ */
   excludeUntagged?: boolean
+  /** 連結カードのみを抽出するフィルタ */
+  chainedOnly?: boolean
+  /** 連結カードを除外するフィルタ */
+  excludeChained?: boolean
   /** 検索キーワード（部分一致、先頭 '-' 時は単一フレーズ除外検索） */
   searchQuery: string
   /** 添付画像の有無フィルタ */
@@ -46,6 +51,8 @@ interface NormalizedConditions {
   excludedTagNames: string[]
   untaggedOnly: boolean
   excludeUntagged: boolean
+  chainedOnly: boolean
+  excludeChained: boolean
   searchQuery: string
   mediaFilter: MediaFilter | null
   excludedMediaFilter: MediaFilter | null
@@ -64,6 +71,7 @@ function matchesConditions(
   cond: NormalizedConditions,
   deckMap: Map<string, Deck>,
   visitedDeckIds: Set<string>,
+  linkedNoteIds: ReadonlySet<string>,
 ): boolean {
   const normalizedQuery = cond.searchQuery.trim().toLowerCase()
   const noteTagIds = new Set(note.tags.map((t) => t.id))
@@ -122,6 +130,14 @@ function matchesConditions(
     return false
   }
 
+  // 連結カードフィルタ（含む／除外）
+  if (cond.chainedOnly && !linkedNoteIds.has(note.id)) {
+    return false
+  }
+  if (cond.excludeChained && linkedNoteIds.has(note.id)) {
+    return false
+  }
+
   // 付箋カラーフィルタ（OR含む / NOT除外）
   const noteColor: NoteColor = note.color ?? 'default'
   if (
@@ -152,12 +168,14 @@ function matchesConditions(
 
   // デッキ条件（含む：AND / 除外：NOT）
   for (const deckId of cond.includedDeckIds) {
-    if (!matchesDeckById(note, deckId, deckMap, visitedDeckIds)) {
+    if (
+      !matchesDeckById(note, deckId, deckMap, visitedDeckIds, linkedNoteIds)
+    ) {
       return false
     }
   }
   for (const deckId of cond.excludedDeckIds) {
-    if (matchesDeckById(note, deckId, deckMap, visitedDeckIds)) {
+    if (matchesDeckById(note, deckId, deckMap, visitedDeckIds, linkedNoteIds)) {
       return false
     }
   }
@@ -173,6 +191,8 @@ function deckConditionsToNormalized(c: DeckConditions): NormalizedConditions {
     excludedTagNames: c.excludedTagNames ?? [],
     untaggedOnly: c.untaggedOnly,
     excludeUntagged: Boolean(c.excludeUntagged),
+    chainedOnly: Boolean(c.chainedOnly),
+    excludeChained: Boolean(c.excludeChained) && !c.chainedOnly,
     searchQuery: c.searchQuery ?? '',
     mediaFilter: c.mediaFilter ?? null,
     excludedMediaFilter: c.excludedMediaFilter ?? null,
@@ -188,6 +208,7 @@ function matchesDeckById(
   deckId: string,
   deckMap: Map<string, Deck>,
   visitedDeckIds: Set<string>,
+  linkedNoteIds: ReadonlySet<string>,
 ): boolean {
   // 循環参照を検出した場合は無限再帰せず不一致扱いで安全に打ち切る
   if (visitedDeckIds.has(deckId)) {
@@ -204,11 +225,12 @@ function matchesDeckById(
     deckConditionsToNormalized(deck.conditions),
     deckMap,
     nextVisited,
+    linkedNoteIds,
   )
 }
 
 /**
- * 選択中のタグ（AND条件）、除外条件（NOT条件）、未分類フィルタ、画像有無、色、検索クエリ、デッキ条件で付箋を絞り込む。
+ * 選択中のタグ（AND条件）、除外条件（NOT条件）、未分類・画像・連結フィルタ、色、検索クエリ、デッキ条件で付箋を絞り込む。
  */
 export function filterNotes(
   allNotes: Note[],
@@ -217,6 +239,7 @@ export function filterNotes(
   const deckMap = new Map<string, Deck>(
     (options.decks ?? []).map((d) => [d.id, d]),
   )
+  const linkedNoteIds = collectLinkedNoteIds(allNotes)
   const normalized: NormalizedConditions = {
     selectedTagIds: options.selectedTagIds,
     excludedTagIds: options.excludedTagIds ?? [],
@@ -224,6 +247,8 @@ export function filterNotes(
     excludedTagNames: [],
     untaggedOnly: options.untaggedOnly,
     excludeUntagged: Boolean(options.excludeUntagged),
+    chainedOnly: Boolean(options.chainedOnly),
+    excludeChained: Boolean(options.excludeChained) && !options.chainedOnly,
     searchQuery: options.searchQuery,
     mediaFilter: options.mediaFilter ?? null,
     excludedMediaFilter: options.excludedMediaFilter ?? null,
@@ -234,7 +259,7 @@ export function filterNotes(
   }
 
   return allNotes.filter((note) =>
-    matchesConditions(note, normalized, deckMap, new Set()),
+    matchesConditions(note, normalized, deckMap, new Set(), linkedNoteIds),
   )
 }
 

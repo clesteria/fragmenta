@@ -7,6 +7,7 @@ export {
   getReferencingDecks,
   normalizeDecks,
   removeDeckReferences,
+  replaceTagInDecks,
   validateDeckLinks,
 } from './deck'
 export {
@@ -59,6 +60,7 @@ export {
   movePinnedTagOrder,
   normalizeTagConfigs,
   removeTagConfigs,
+  renameTagConfig,
   setTagsPinned,
 } from './tagConfig'
 export {

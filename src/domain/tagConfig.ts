@@ -117,3 +117,21 @@ export function removeTagConfigs(
 ): TagConfig[] {
   return setTagsPinned(configs, tagNames, false)
 }
+
+/**
+ * タグ名変更時に tag_configs 内の該当タグ名を更新する（ピン留め・sort_order は維持）。
+ */
+export function renameTagConfig(
+  configs: TagConfig[],
+  oldName: string,
+  newName: string,
+): TagConfig[] {
+  const oldKey = oldName.trim().toLowerCase()
+  const trimmedNew = newName.trim()
+  if (!oldKey || !trimmedNew) return normalizeTagConfigs(configs)
+
+  const updated = configs.map((c) =>
+    c.name.trim().toLowerCase() === oldKey ? { ...c, name: trimmedNew } : c,
+  )
+  return normalizeTagConfigs(updated)
+}

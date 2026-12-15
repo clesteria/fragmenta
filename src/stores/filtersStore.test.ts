@@ -165,4 +165,68 @@ describe('createFiltersStore', () => {
       dispose()
     })
   })
+
+  it('imageCount / chainedCount の算出と Image / Chained フィルタの Include / Exclude / Undo が動作する', () => {
+    createRoot((dispose) => {
+      const [notes] = createSignal<Note[]>([
+        {
+          ...makeNote('n1', [TAG_A]),
+          image_id: 'img-1',
+          next_note_ids: ['n2'],
+        },
+        makeNote('n2', [TAG_B]),
+        makeNote('n3', []),
+      ])
+      const [tags] = createSignal<Tag[]>([TAG_A, TAG_B])
+      const [tagConfigs] = createSignal<TagConfig[]>([])
+      const [decks] = createSignal<Deck[]>([])
+      const [resetKey] = createSignal('ws-1')
+
+      const store = createFiltersStore({
+        notes,
+        tags,
+        tagConfigs,
+        decks,
+        resetKey,
+      })
+
+      expect(store.untaggedCount()).toBe(1)
+      expect(store.imageCount()).toBe(1)
+      expect(store.chainedCount()).toBe(2)
+
+      // Image Include -> Exclude 切り替え
+      store.selectImage()
+      expect(store.mediaFilter()).toBe('with_image')
+      expect(store.excludedMediaFilter()).toBeNull()
+      expect(store.filteredNotes().map((n) => n.id)).toEqual(['n1'])
+
+      store.excludeImage()
+      expect(store.mediaFilter()).toBeNull()
+      expect(store.excludedMediaFilter()).toBe('with_image')
+      expect(store.filteredNotes().map((n) => n.id)).toEqual(['n2', 'n3'])
+
+      store.clearExcludedMediaFilter()
+
+      // Chained Include -> Exclude 切り替え -> Undo
+      store.selectChained()
+      expect(store.chainedOnly()).toBe(true)
+      expect(store.excludeChained()).toBe(false)
+      expect(store.filteredNotes().map((n) => n.id)).toEqual(['n1', 'n2'])
+
+      store.selectExcludeChained()
+      expect(store.chainedOnly()).toBe(false)
+      expect(store.excludeChained()).toBe(true)
+      expect(store.filteredNotes().map((n) => n.id)).toEqual(['n3'])
+
+      store.clearFilters({ recordUndo: true })
+      expect(store.excludeChained()).toBe(false)
+      expect(store.filteredNotes().map((n) => n.id)).toEqual(['n1', 'n2', 'n3'])
+
+      store.undoClearFilters()
+      expect(store.excludeChained()).toBe(true)
+      expect(store.filteredNotes().map((n) => n.id)).toEqual(['n3'])
+
+      dispose()
+    })
+  })
 })

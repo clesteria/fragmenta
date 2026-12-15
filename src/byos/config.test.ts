@@ -6,6 +6,7 @@ import {
   getByosSnapshotKey,
   getDefaultByosConfig,
   getStorageProviderMeta,
+  isS3AutoSyncEligible,
   loadByosConfig,
   saveByosConfig,
   shouldConfirmStorageTargetSwitch,
@@ -367,6 +368,48 @@ describe('byos config & providerFactory', () => {
         { ...gitlabCfg, clientId: 'new-client' },
         true,
       ),
+    ).toBe(false)
+  })
+
+  it('isS3AutoSyncEligible は S3 プロバイダかつ書き込み認証情報ありのときのみ true を返す', () => {
+    const base = getDefaultByosConfig()
+    expect(
+      isS3AutoSyncEligible({
+        ...base,
+        mode: 'remote',
+        provider: 's3',
+        s3AccessKeyId: 'AKIAEXAMPLE',
+        s3SecretAccessKey: 'secret',
+      }),
+    ).toBe(true)
+
+    expect(
+      isS3AutoSyncEligible({
+        ...base,
+        mode: 'remote',
+        provider: 's3',
+        s3AccessKeyId: '',
+        s3SecretAccessKey: '',
+        s3PublicUrl: 'https://pub.example.com',
+      }),
+    ).toBe(false)
+
+    expect(
+      isS3AutoSyncEligible({
+        ...base,
+        mode: 'remote',
+        provider: 'gitlab',
+      }),
+    ).toBe(false)
+
+    expect(
+      isS3AutoSyncEligible({
+        ...base,
+        mode: 'local',
+        provider: 's3',
+        s3AccessKeyId: 'AKIAEXAMPLE',
+        s3SecretAccessKey: 'secret',
+      }),
     ).toBe(false)
   })
 })

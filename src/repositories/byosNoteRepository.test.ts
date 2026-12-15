@@ -353,6 +353,61 @@ describe('ByosNoteRepository (ローカル蓄積＋まとめ同期)', () => {
     expect(repo.hasPendingChanges()).toBe(false)
   })
 
+  it('renameTag で大文字小文字変更・別タグへの重複統合がローカル蓄積され push で同期される', async () => {
+    const store = new InMemorySnapshotStore()
+    const remote = new MockRemoteStorageProvider(sampleExported, 'rev-1')
+    const repo = new ByosNoteRepository({
+      snapshotKey: 'test',
+      snapshotStore: store,
+      remoteProvider: remote,
+      getToken: async () => 'token-1',
+    })
+
+    await repo.syncFromRemote(true)
+    await repo.createNote({ content: '統合元', tagNames: ['Draft', '歴史'] })
+    await repo.saveTagConfigs([
+      { name: 'Draft', is_pinned: true, sort_order: 0 },
+      { name: '歴史', is_pinned: true, sort_order: 1 },
+    ])
+    await repo.saveDecks([
+      {
+        id: 'd1',
+        name: 'Deck',
+        conditions: {
+          includedTagNames: ['Draft', '歴史'],
+          excludedTagNames: [],
+          untaggedOnly: false,
+          searchQuery: '',
+        },
+      },
+    ])
+
+    // 1. 同一タグの大文字・小文字変更
+    await repo.renameTag('Draft', 'draft')
+    let notes = await repo.getAllNotes()
+    expect(notes.some((n) => n.tags.some((t) => t.name === 'draft'))).toBe(true)
+    expect(await repo.getTagConfigs()).toEqual([
+      { name: 'draft', is_pinned: true, sort_order: 0 },
+      { name: '歴史', is_pinned: true, sort_order: 1 },
+    ])
+
+    // 2. 別タグへの統合（draft -> 歴史）: 統合先 TagConfig に従い、ノート内・Deck 内タグも重複除去
+    await repo.renameTag('draft', '歴史')
+    notes = await repo.getAllNotes()
+    const mergedNote = notes.find((n) => n.content === '統合元')!
+    expect(mergedNote.tags.map((t) => t.name)).toEqual(['歴史'])
+    expect(await repo.getTagConfigs()).toEqual([
+      { name: '歴史', is_pinned: true, sort_order: 0 },
+    ])
+    const decks = await repo.getDecks()
+    expect(decks[0].conditions.includedTagNames).toEqual(['歴史'])
+
+    expect(repo.hasPendingChanges()).toBe(true)
+    const res = await repo.pushPendingChanges()
+    expect(res.status).toBe('committed')
+    expect(repo.hasPendingChanges()).toBe(false)
+  })
+
   it('一括編集（タグ追加/解除・色変更・一括削除）がローカル蓄積される', async () => {
     const store = new InMemorySnapshotStore()
     const remote = new MockRemoteStorageProvider(sampleExported, 'rev-1')
