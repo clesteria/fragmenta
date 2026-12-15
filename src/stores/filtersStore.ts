@@ -370,6 +370,18 @@ export function createFiltersStore(params: CreateFiltersStoreParams) {
   const removeDeletedTagIdsFromSelection = (deletedIds: Set<string>) => {
     if (deletedIds.size === 0) return
     setSelectedTagIds((prev) => prev.filter((id) => !deletedIds.has(id)))
+    setExcludedTagIds((prev) => prev.filter((id) => !deletedIds.has(id)))
+  }
+
+  const pruneMissingTagIds = (validTagIds: ReadonlySet<string>) => {
+    setSelectedTagIds((prev) => {
+      const next = prev.filter((id) => validTagIds.has(id))
+      return next.length === prev.length ? prev : next
+    })
+    setExcludedTagIds((prev) => {
+      const next = prev.filter((id) => validTagIds.has(id))
+      return next.length === prev.length ? prev : next
+    })
   }
 
   const removeDeckIdFromSelection = (deckId: string) => {
@@ -428,6 +440,7 @@ export function createFiltersStore(params: CreateFiltersStoreParams) {
     excludeDeck,
     removeExcludedDeck,
     removeDeletedTagIdsFromSelection,
+    pruneMissingTagIds,
     removeDeckIdFromSelection,
   }
 }

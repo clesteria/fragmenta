@@ -124,4 +124,45 @@ describe('createFiltersStore', () => {
       dispose()
     })
   })
+
+  it('pruneMissingTagIds と removeDeletedTagIdsFromSelection で selectedTagIds・excludedTagIds 双方から消滅タグを除去できる', () => {
+    createRoot((dispose) => {
+      const [notes] = createSignal<Note[]>([])
+      const [tags] = createSignal<Tag[]>([
+        { id: 't1', name: 'tag1', user_id: 'u1' },
+        { id: 't2', name: 'tag2', user_id: 'u1' },
+        { id: 't3', name: 'tag3', user_id: 'u1' },
+      ])
+      const [tagConfigs] = createSignal<TagConfig[]>([])
+      const [decks] = createSignal<Deck[]>([])
+      const [resetKey] = createSignal('ws-1')
+
+      const store = createFiltersStore({
+        notes,
+        tags,
+        tagConfigs,
+        decks,
+        resetKey,
+      })
+
+      store.selectTag('t1')
+      store.excludeTag('t2')
+      store.excludeTag('t3')
+      expect(store.selectedTagIds()).toEqual(['t1'])
+      expect(store.excludedTagIds()).toEqual(['t2', 't3'])
+
+      // 存在しないタグID（t1, t2）を pruneMissingTagIds で除去する
+      store.pruneMissingTagIds(new Set(['t3']))
+      expect(store.selectedTagIds()).toEqual([])
+      expect(store.excludedTagIds()).toEqual(['t3'])
+
+      // removeDeletedTagIdsFromSelection でも excludedTagIds から除去される
+      store.selectTag('t1')
+      store.removeDeletedTagIdsFromSelection(new Set(['t1', 't3']))
+      expect(store.selectedTagIds()).toEqual([])
+      expect(store.excludedTagIds()).toEqual([])
+
+      dispose()
+    })
+  })
 })

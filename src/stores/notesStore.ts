@@ -94,6 +94,7 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
   const setTags = (next: Tag[]) => {
     setRawTags(next)
     setData('tags', reconcile(next, { key: 'id' }))
+    filters.pruneMissingTagIds(new Set(next.map((t) => t.id)))
   }
   const setTagConfigs = (next: TagConfig[]) => {
     setRawTagConfigs(next)
