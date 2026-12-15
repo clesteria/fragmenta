@@ -23,7 +23,7 @@ test.describe('画像添付・プレビュー・ライトボックス', () => {
     await expect(createDialog).toBeVisible()
 
     await createDialog
-      .getByPlaceholder('Enter body in Markdown (max 200 characters)...')
+      .getByPlaceholder('Enter body in Markdown (max 256 characters)...')
       .fill(noteContent)
 
     const [fileChooser] = await Promise.all([

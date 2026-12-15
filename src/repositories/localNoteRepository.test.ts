@@ -82,15 +82,15 @@ describe('LocalNoteRepository', () => {
     ).rejects.toThrow()
   })
 
-  it('200文字を超える本文の作成・更新を拒否する', async () => {
+  it('256文字を超える本文の作成・更新を拒否する', async () => {
     const repo = new LocalNoteRepository()
-    const over = 'あ'.repeat(201)
+    const over = 'あ'.repeat(257)
 
-    await expect(repo.createNote({ content: over })).rejects.toThrow(/200/)
+    await expect(repo.createNote({ content: over })).rejects.toThrow(/256/)
 
-    const valid = await repo.createNote({ content: 'あ'.repeat(200) })
+    const valid = await repo.createNote({ content: 'あ'.repeat(256) })
     await expect(repo.updateNote(valid.id, { content: over })).rejects.toThrow(
-      /200/,
+      /256/,
     )
   })
 

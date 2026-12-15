@@ -13,12 +13,12 @@ describe('content domain', () => {
     expect(sliceNoteChars(text, 3)).toBe('あ😀い')
   })
 
-  it('200文字以内は検証を通過し、201文字でエラーを送出する', () => {
-    const ok = '😀'.repeat(200)
-    const ng = '😀'.repeat(201)
+  it('256文字以内は検証を通過し、257文字でエラーを送出する', () => {
+    const ok = '😀'.repeat(256)
+    const ng = '😀'.repeat(257)
 
     expect(() => validateNoteContent(ok)).not.toThrow()
-    expect(() => validateNoteContent(ng)).toThrow(/within 200 characters/)
+    expect(() => validateNoteContent(ng)).toThrow(/within 256 characters/)
   })
 
   it('先頭行からサマリーを生成する', () => {

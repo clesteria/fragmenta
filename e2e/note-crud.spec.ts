@@ -39,7 +39,7 @@ test.describe('ノート CRUD と永続化', () => {
     const editDialog = page.getByRole('dialog')
     await expect(editDialog).toBeVisible()
     await editDialog
-      .getByPlaceholder('Enter body in Markdown (max 200 characters)...')
+      .getByPlaceholder('Enter body in Markdown (max 256 characters)...')
       .fill(updatedContent)
     await editDialog.getByRole('button', { name: 'Save changes' }).click()
     await expect(editDialog).toBeHidden()
