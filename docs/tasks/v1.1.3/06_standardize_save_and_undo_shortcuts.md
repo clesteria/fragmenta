@@ -11,7 +11,7 @@
 - **グローバルショートカット変更（`src/hooks/useGlobalShortcuts.ts`）**
   - `shouldHandleGlobalShortcut` で `modKey`（`Cmd` / `Ctrl`）併用時に `a` に加えて `s` および `z` をハンドリング対象として許可する。
   - `dispatchGlobalShortcut` の `modKey` 分岐にて以下を処理する（`Shift` 併用時は無効とし、`isEditableTarget` や `hasOverlayOpen` 時は従来通りブラウザ／モーダル側の挙動を優先する）：
-    - `s`（`Cmd/Ctrl + S`）: `!isReadOnly && context.canSyncPending && handlers.onSyncPending` の場合に同期保存を実行し、`true` を返す（なお、未同期変更がない場合や読み取り専用時でもブラウザの「ページを保存」ダイアログ誤爆を防ぐため、`Cmd/Ctrl + S` の `preventDefault` 方針を明確化してテストする）。
+    - `s`（`Cmd/Ctrl + S`）: `!isReadOnly && context.canSyncPending && handlers.onSyncPending` の場合に同期保存を実行する。未同期変更がない場合や読み取り専用時であっても、ブラウザ標準の「ページを保存」ダイアログ誤爆を防ぐため常に `true` を返して `preventDefault()` で抑止する。
     - `z`（`Cmd/Ctrl + Z`）: `context.canUndo && handlers.onUndo` の場合に Undo を実行し、`true` を返す（無修飾の単一キー `z`＝論理フォーカス選択トグルとは競合しない）。
   - 旧ワンキー割り当て（`p` / `u`）を削除する。
 - **ショートカットヘルプ更新（`src/components/modal/ShortcutHelpModal.tsx`）**
