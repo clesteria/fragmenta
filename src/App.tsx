@@ -257,6 +257,10 @@ export function App() {
     untaggedOnly,
     excludeUntagged,
     untaggedCount,
+    chainedOnly,
+    excludeChained,
+    imageCount,
+    chainedCount,
     mediaFilter,
     excludedMediaFilter,
     selectedColors,
@@ -285,8 +289,12 @@ export function App() {
     clearUntagged,
     selectExcludeUntagged,
     clearExcludeUntagged,
-    toggleMediaFilter,
-    excludeMediaFilter,
+    selectImage,
+    excludeImage,
+    selectChained,
+    clearChained,
+    selectExcludeChained,
+    clearExcludeChained,
     clearMediaFilter,
     clearExcludedMediaFilter,
     toggleColorFilter,
@@ -1072,6 +1080,8 @@ export function App() {
           excludedDeckIds().length > 0 ||
           untaggedOnly() ||
           excludeUntagged() ||
+          chainedOnly() ||
+          excludeChained() ||
           mediaFilter() !== null ||
           excludedMediaFilter() !== null ||
           selectedColors().length > 0 ||
@@ -1081,8 +1091,12 @@ export function App() {
         untaggedCount={untaggedCount()}
         untaggedOnly={untaggedOnly()}
         excludeUntagged={excludeUntagged()}
-        mediaFilter={mediaFilter()}
-        excludedMediaFilter={excludedMediaFilter()}
+        imageCount={imageCount()}
+        hasImageFilter={mediaFilter() === 'with_image'}
+        excludeImageFilter={excludedMediaFilter() === 'with_image'}
+        chainedCount={chainedCount()}
+        chainedOnly={chainedOnly()}
+        excludeChained={excludeChained()}
         selectedColors={selectedColors()}
         excludedColors={excludedColors()}
         tagFacets={tagFacets()}
@@ -1118,8 +1132,10 @@ export function App() {
         onToggleCollapse={() => setIsSidebarCollapsed((prev) => !prev)}
         onSelectUntagged={selectUntagged}
         onExcludeUntagged={selectExcludeUntagged}
-        onToggleMediaFilter={toggleMediaFilter}
-        onExcludeMediaFilter={excludeMediaFilter}
+        onSelectImage={selectImage}
+        onExcludeImage={excludeImage}
+        onSelectChained={selectChained}
+        onExcludeChained={selectExcludeChained}
         onToggleColorFilter={toggleColorFilter}
         onExcludeColorFilter={excludeColorFilter}
         onToggleDeck={toggleDeck}
@@ -1186,6 +1202,8 @@ export function App() {
               excludedTags: excludedTags(),
               untaggedOnly: untaggedOnly(),
               excludeUntagged: excludeUntagged(),
+              chainedOnly: chainedOnly(),
+              excludeChained: excludeChained(),
               mediaFilter: mediaFilter(),
               excludedMediaFilter: excludedMediaFilter(),
               selectedColors: selectedColors(),
@@ -1196,6 +1214,8 @@ export function App() {
               onRemoveExcludedTag: removeExcludedTag,
               onClearUntagged: clearUntagged,
               onClearExcludeUntagged: clearExcludeUntagged,
+              onClearChained: clearChained,
+              onClearExcludeChained: clearExcludeChained,
               onClearMediaFilter: clearMediaFilter,
               onClearExcludedMediaFilter: clearExcludedMediaFilter,
               onRemoveColorFilter: removeColorFilter,

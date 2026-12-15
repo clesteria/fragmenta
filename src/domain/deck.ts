@@ -1,4 +1,4 @@
-import type { Deck, DeckConditions, Tag } from '../types'
+import type { Deck, DeckConditions, MediaFilter, Tag } from '../types'
 import { deduplicateIds } from './chain'
 import type { FilterNotesOptions } from './facet'
 import { createLocalizedError } from './localizedError'
@@ -22,6 +22,41 @@ function deduplicateNames(names: string[]): string[] {
 }
 
 /**
+ * 旧 `without_image` 形式を含むメディアフィルタを `'with_image'` ベースへ互換正規化する。
+ */
+function normalizeMediaPair(
+  rawInclude: unknown,
+  rawExclude: unknown,
+): {
+  mediaFilter?: MediaFilter
+  excludedMediaFilter?: MediaFilter
+} {
+  let mediaFilter: MediaFilter | undefined
+  let excludedMediaFilter: MediaFilter | undefined
+
+  if (rawInclude === 'with_image') {
+    mediaFilter = 'with_image'
+  } else if (rawInclude === 'without_image') {
+    excludedMediaFilter = 'with_image'
+  }
+
+  if (rawExclude === 'with_image') {
+    if (!mediaFilter) {
+      excludedMediaFilter = 'with_image'
+    }
+  } else if (rawExclude === 'without_image') {
+    if (!excludedMediaFilter) {
+      mediaFilter = 'with_image'
+    }
+  }
+
+  return {
+    ...(mediaFilter ? { mediaFilter } : {}),
+    ...(excludedMediaFilter ? { excludedMediaFilter } : {}),
+  }
+}
+
+/**
  * FilterNotesOptions（UIの現在フィルタ状態）を永続化用の DeckConditions（タグ名ベース）へ変換する。
  */
 export function filterOptionsToDeckConditions(
@@ -40,6 +75,10 @@ export function filterOptionsToDeckConditions(
       .map((id) => tagById.get(id))
       .filter((name): name is string => Boolean(name)),
   )
+  const normalizedMedia = normalizeMediaPair(
+    options.mediaFilter,
+    options.excludedMediaFilter,
+  )
 
   return {
     includedTagNames,
@@ -48,11 +87,12 @@ export function filterOptionsToDeckConditions(
     ...(options.excludeUntagged && !options.untaggedOnly
       ? { excludeUntagged: true }
       : {}),
-    searchQuery: options.searchQuery,
-    ...(options.mediaFilter ? { mediaFilter: options.mediaFilter } : {}),
-    ...(options.excludedMediaFilter
-      ? { excludedMediaFilter: options.excludedMediaFilter }
+    ...(options.chainedOnly ? { chainedOnly: true } : {}),
+    ...(options.excludeChained && !options.chainedOnly
+      ? { excludeChained: true }
       : {}),
+    searchQuery: options.searchQuery,
+    ...normalizedMedia,
     ...(options.selectedColors && options.selectedColors.length > 0
       ? { selectedColors: [...options.selectedColors] }
       : {}),
@@ -87,15 +127,22 @@ export function deckConditionsToFilterOptions(
       .map((name) => tagIdByName.get(normalizeTagName(name)))
       .filter((id): id is string => Boolean(id)),
   )
+  const normalizedMedia = normalizeMediaPair(
+    conditions.mediaFilter,
+    conditions.excludedMediaFilter,
+  )
 
   return {
     selectedTagIds,
     excludedTagIds,
     untaggedOnly: conditions.untaggedOnly,
     excludeUntagged: Boolean(conditions.excludeUntagged),
+    chainedOnly: Boolean(conditions.chainedOnly),
+    excludeChained:
+      Boolean(conditions.excludeChained) && !conditions.chainedOnly,
     searchQuery: conditions.searchQuery,
-    mediaFilter: conditions.mediaFilter ?? null,
-    excludedMediaFilter: conditions.excludedMediaFilter ?? null,
+    mediaFilter: normalizedMedia.mediaFilter ?? null,
+    excludedMediaFilter: normalizedMedia.excludedMediaFilter ?? null,
     selectedColors: [...(conditions.selectedColors ?? [])],
     excludedColors: [...(conditions.excludedColors ?? [])],
     includedDeckIds: [...(conditions.includedDeckIds ?? [])],
@@ -270,16 +317,13 @@ export function normalizeDecks(raw: unknown): Deck[] {
       ...(rawCond.excludeUntagged && !rawCond.untaggedOnly
         ? { excludeUntagged: true }
         : {}),
+      ...(rawCond.chainedOnly ? { chainedOnly: true } : {}),
+      ...(rawCond.excludeChained && !rawCond.chainedOnly
+        ? { excludeChained: true }
+        : {}),
       searchQuery:
         typeof rawCond.searchQuery === 'string' ? rawCond.searchQuery : '',
-      ...(rawCond.mediaFilter === 'with_image' ||
-      rawCond.mediaFilter === 'without_image'
-        ? { mediaFilter: rawCond.mediaFilter }
-        : {}),
-      ...(rawCond.excludedMediaFilter === 'with_image' ||
-      rawCond.excludedMediaFilter === 'without_image'
-        ? { excludedMediaFilter: rawCond.excludedMediaFilter }
-        : {}),
+      ...normalizeMediaPair(rawCond.mediaFilter, rawCond.excludedMediaFilter),
       ...(Array.isArray(rawCond.selectedColors) &&
       rawCond.selectedColors.length > 0
         ? { selectedColors: rawCond.selectedColors }

@@ -4,7 +4,6 @@ import {
   ArrowUp,
   Ban,
   Filter,
-  FolderX,
   ListChecks,
   Pin,
   PinOff,
@@ -22,29 +21,20 @@ import { IconButton } from '../ui/IconButton'
 import { TagIcon } from '../ui/TagIcon'
 import { ConfirmDialog } from '../modal/ConfirmDialog'
 
-type TagMenuTarget =
-  | {
-      type: 'tag'
-      tagId: string
-      label: string
-      isPinned: boolean
-    }
-  | {
-      type: 'untagged'
-      label: string
-    }
+type TagMenuTarget = {
+  type: 'tag'
+  tagId: string
+  label: string
+  isPinned: boolean
+}
 
 interface SidebarTagListProps {
   locale?: Locale
   tagFacets: TagFacet[]
-  untaggedCount: number
   untaggedOnly: boolean
-  excludeUntagged: boolean
   isReadOnly: boolean
   isManagingTags: boolean
   selectedManageTagNames: string[]
-  onSelectUntagged: () => void
-  onExcludeUntagged: () => void
   onToggleManageTags: () => void
   onToggleManageTagName: (tagName: string) => void
   onSelectTag: (tagId: string) => void
@@ -76,10 +66,6 @@ export function SidebarTagList(props: SidebarTagListProps) {
     if (!current) return
     const { target } = current
     closeFilterMenu()
-    if (target.type === 'untagged') {
-      props.onSelectUntagged()
-      return
-    }
     props.onSelectTag(target.tagId)
   }
 
@@ -88,10 +74,6 @@ export function SidebarTagList(props: SidebarTagListProps) {
     if (!current) return
     const { target } = current
     closeFilterMenu()
-    if (target.type === 'untagged') {
-      props.onExcludeUntagged()
-      return
-    }
     props.onExcludeTag(target.tagId)
   }
 
@@ -131,8 +113,6 @@ export function SidebarTagList(props: SidebarTagListProps) {
     () => new Set(props.selectedManageTagNames),
   )
 
-  const isUntaggedActive = () => props.untaggedOnly || props.excludeUntagged
-
   return (
     <>
       <div class="mt-2 flex min-h-0 flex-1 flex-col">
@@ -158,45 +138,6 @@ export function SidebarTagList(props: SidebarTagListProps) {
         </div>
 
         <div class="flex-1 space-y-0.5 overflow-y-auto overscroll-contain px-2 pb-4">
-          <Show
-            when={
-              !(props.isManagingTags && !props.isReadOnly) &&
-              props.untaggedCount > 0
-            }
-          >
-            <button
-              type="button"
-              onClick={() => {
-                if (consumeLongPressClick()) return
-                props.onSelectUntagged()
-              }}
-              {...getTriggerProps({
-                type: 'untagged',
-                label: 'Untagged',
-              })}
-              aria-pressed={isUntaggedActive()}
-              title="Click to include / right-click or long-press to exclude"
-              class={`flex w-full select-none items-center justify-between gap-1 rounded-lg px-2 py-1 text-sm transition-colors ${
-                isUntaggedActive()
-                  ? 'bg-th-accent-soft font-medium text-th-accent-text'
-                  : 'text-th-text hover:bg-th-hover-tint'
-              }`}
-            >
-              <span class="flex min-w-0 flex-1 items-center gap-2 py-0.5 pl-1 text-left">
-                <FolderX
-                  class={`h-4 w-4 shrink-0 ${
-                    isUntaggedActive() ? '' : 'text-th-text-muted'
-                  }`}
-                  aria-hidden="true"
-                />
-                <span class="truncate">Untagged</span>
-              </span>
-              <span class="ml-1 shrink-0 rounded-full bg-th-surface px-2 py-0.5 text-xs font-medium text-th-text-muted shadow-2xs">
-                {props.untaggedCount}
-              </span>
-            </button>
-          </Show>
-
           <Show
             when={props.tagFacets.length > 0}
             fallback={

@@ -13,6 +13,10 @@ export type NoteSortBy =
   | 'custom'
 
 /** 添付画像の有無フィルタ */
+/**
+ * 画像有無フィルタ種別。
+ * `'without_image'` は旧形式互換のために残しており、新規保存時は `excludedMediaFilter: 'with_image'` へ正規化する。
+ */
 export type MediaFilter = 'with_image' | 'without_image'
 
 /** 付箋カードの背景色識別子 */
@@ -96,6 +100,10 @@ export interface DeckConditions {
   untaggedOnly: boolean
   /** タグなし付箋を除外するか */
   excludeUntagged?: boolean
+  /** 連結カードのみを抽出するか */
+  chainedOnly?: boolean
+  /** 連結カードを除外するか */
+  excludeChained?: boolean
   /** 検索キーワード */
   searchQuery: string
   /** 添付画像の有無フィルタ（含む） */

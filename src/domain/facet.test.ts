@@ -190,6 +190,48 @@ describe('filterNotes', () => {
       }).map((n) => n.id),
     ).toEqual(['e1', 'e2', 'e3'])
   })
+
+  it('chainedOnly / excludeChained で連結グループに属する付箋を絞り込み・除外できる', () => {
+    const chainParent = {
+      ...makeNote('ch1', '親', [tDesign]),
+      next_note_ids: ['ch2'],
+    }
+    const chainChild = {
+      ...makeNote('ch2', '子', []),
+      next_note_ids: ['ch3'],
+    }
+    const chainGrandchild = makeNote('ch3', '孫', [])
+    const standalone = makeNote('st1', '単独', [tDesign])
+    const all = [chainParent, chainChild, chainGrandchild, standalone]
+
+    expect(
+      filterNotes(all, {
+        selectedTagIds: [],
+        untaggedOnly: false,
+        searchQuery: '',
+        chainedOnly: true,
+      }).map((n) => n.id),
+    ).toEqual(['ch1', 'ch2', 'ch3'])
+
+    expect(
+      filterNotes(all, {
+        selectedTagIds: [],
+        untaggedOnly: false,
+        searchQuery: '',
+        excludeChained: true,
+      }).map((n) => n.id),
+    ).toEqual(['st1'])
+
+    // chainedOnly と untaggedOnly の併用（連結グループ内の未タグ付箋のみ）
+    expect(
+      filterNotes(all, {
+        selectedTagIds: [],
+        untaggedOnly: true,
+        searchQuery: '',
+        chainedOnly: true,
+      }).map((n) => n.id),
+    ).toEqual(['ch2', 'ch3'])
+  })
 })
 
 describe('extractTagFacets', () => {

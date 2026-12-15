@@ -7,6 +7,7 @@ import {
   type Accessor,
 } from 'solid-js'
 import {
+  collectLinkedNoteIds,
   extractTagFacets,
   filterNotes,
   splitAndSortNoteChains,
@@ -31,6 +32,8 @@ export interface FilterUndoSnapshot {
   excludedDeckIds: string[]
   untaggedOnly: boolean
   excludeUntagged: boolean
+  chainedOnly: boolean
+  excludeChained: boolean
   mediaFilter: MediaFilter | null
   excludedMediaFilter: MediaFilter | null
   selectedColors: NoteColor[]
@@ -61,6 +64,8 @@ export function createFiltersStore(params: CreateFiltersStoreParams) {
   const [excludedDeckIds, setExcludedDeckIds] = createSignal<string[]>([])
   const [untaggedOnly, setUntaggedOnly] = createSignal(false)
   const [excludeUntagged, setExcludeUntagged] = createSignal(false)
+  const [chainedOnly, setChainedOnly] = createSignal(false)
+  const [excludeChained, setExcludeChained] = createSignal(false)
   const [mediaFilter, setMediaFilter] = createSignal<MediaFilter | null>(null)
   const [excludedMediaFilter, setExcludedMediaFilter] =
     createSignal<MediaFilter | null>(null)
@@ -92,6 +97,8 @@ export function createFiltersStore(params: CreateFiltersStoreParams) {
       setExcludedDeckIds([])
       setUntaggedOnly(false)
       setExcludeUntagged(false)
+      setChainedOnly(false)
+      setExcludeChained(false)
       setMediaFilter(null)
       setExcludedMediaFilter(null)
       setSelectedColors([])
@@ -108,6 +115,8 @@ export function createFiltersStore(params: CreateFiltersStoreParams) {
       excludedTagIds: excludedTagIds(),
       untaggedOnly: untaggedOnly(),
       excludeUntagged: excludeUntagged(),
+      chainedOnly: chainedOnly(),
+      excludeChained: excludeChained(),
       searchQuery: searchQuery(),
       mediaFilter: mediaFilter(),
       excludedMediaFilter: excludedMediaFilter(),
@@ -174,6 +183,14 @@ export function createFiltersStore(params: CreateFiltersStoreParams) {
     () => params.notes().filter((n) => n.tags.length === 0).length,
   )
 
+  const imageCount = createMemo(
+    () => params.notes().filter((n) => Boolean(n.image_id)).length,
+  )
+
+  const chainedCount = createMemo(
+    () => collectLinkedNoteIds([...params.notes()]).size,
+  )
+
   const selectTag = (tagId: string) => {
     setUntaggedOnly(false)
     setExcludedTagIds((prev) => prev.filter((id) => id !== tagId))
@@ -223,6 +240,34 @@ export function createFiltersStore(params: CreateFiltersStoreParams) {
 
   const clearExcludeUntagged = () => {
     setExcludeUntagged(false)
+  }
+
+  const selectImage = () => {
+    setExcludedMediaFilter(null)
+    setMediaFilter('with_image')
+  }
+
+  const excludeImage = () => {
+    setMediaFilter(null)
+    setExcludedMediaFilter('with_image')
+  }
+
+  const selectChained = () => {
+    setExcludeChained(false)
+    setChainedOnly(true)
+  }
+
+  const clearChained = () => {
+    setChainedOnly(false)
+  }
+
+  const selectExcludeChained = () => {
+    setChainedOnly(false)
+    setExcludeChained(true)
+  }
+
+  const clearExcludeChained = () => {
+    setExcludeChained(false)
   }
 
   const toggleMediaFilter = (mode: MediaFilter) => {
@@ -278,6 +323,8 @@ export function createFiltersStore(params: CreateFiltersStoreParams) {
       excludedDeckIds().length > 0 ||
       untaggedOnly() ||
       excludeUntagged() ||
+      chainedOnly() ||
+      excludeChained() ||
       mediaFilter() !== null ||
       excludedMediaFilter() !== null ||
       selectedColors().length > 0 ||
@@ -292,6 +339,8 @@ export function createFiltersStore(params: CreateFiltersStoreParams) {
         excludedDeckIds: [...excludedDeckIds()],
         untaggedOnly: untaggedOnly(),
         excludeUntagged: excludeUntagged(),
+        chainedOnly: chainedOnly(),
+        excludeChained: excludeChained(),
         mediaFilter: mediaFilter(),
         excludedMediaFilter: excludedMediaFilter(),
         selectedColors: [...selectedColors()],
@@ -306,6 +355,8 @@ export function createFiltersStore(params: CreateFiltersStoreParams) {
     setExcludedDeckIds([])
     setUntaggedOnly(false)
     setExcludeUntagged(false)
+    setChainedOnly(false)
+    setExcludeChained(false)
     setMediaFilter(null)
     setExcludedMediaFilter(null)
     setSelectedColors([])
@@ -325,6 +376,8 @@ export function createFiltersStore(params: CreateFiltersStoreParams) {
     setExcludedDeckIds(undo.excludedDeckIds)
     setUntaggedOnly(undo.untaggedOnly)
     setExcludeUntagged(undo.excludeUntagged)
+    setChainedOnly(undo.chainedOnly)
+    setExcludeChained(undo.excludeChained)
     setMediaFilter(undo.mediaFilter)
     setExcludedMediaFilter(undo.excludedMediaFilter)
     setSelectedColors(undo.selectedColors)
@@ -407,6 +460,10 @@ export function createFiltersStore(params: CreateFiltersStoreParams) {
     untaggedOnly,
     excludeUntagged,
     untaggedCount,
+    chainedOnly,
+    excludeChained,
+    imageCount,
+    chainedCount,
     mediaFilter,
     excludedMediaFilter,
     selectedColors,
@@ -422,6 +479,12 @@ export function createFiltersStore(params: CreateFiltersStoreParams) {
     clearUntagged,
     selectExcludeUntagged,
     clearExcludeUntagged,
+    selectImage,
+    excludeImage,
+    selectChained,
+    clearChained,
+    selectExcludeChained,
+    clearExcludeChained,
     toggleMediaFilter,
     excludeMediaFilter,
     clearMediaFilter,

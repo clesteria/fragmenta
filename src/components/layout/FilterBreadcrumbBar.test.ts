@@ -11,6 +11,8 @@ describe('countActiveFilterConditions', () => {
         excludedTags: [],
         untaggedOnly: false,
         excludeUntagged: false,
+        chainedOnly: false,
+        excludeChained: false,
         mediaFilter: null,
         excludedMediaFilter: null,
         selectedColors: [],
@@ -29,12 +31,34 @@ describe('countActiveFilterConditions', () => {
         excludedTags: [{ id: 't2', user_id: 'u', name: 'ex' }],
         untaggedOnly: true,
         excludeUntagged: false,
+        chainedOnly: true,
+        excludeChained: false,
         mediaFilter: 'with_image',
         excludedMediaFilter: null,
         selectedColors: ['red', 'blue'],
         excludedColors: ['gray'],
         searchQuery: 'keyword',
       }),
-    ).toBe(9)
+    ).toBe(10)
+  })
+
+  it('excludeChained もアクティブ条件数にカウントされる', () => {
+    expect(
+      countActiveFilterConditions({
+        selectedDecks: [],
+        excludedDecks: [],
+        selectedTags: [],
+        excludedTags: [],
+        untaggedOnly: false,
+        excludeUntagged: false,
+        chainedOnly: false,
+        excludeChained: true,
+        mediaFilter: null,
+        excludedMediaFilter: null,
+        selectedColors: [],
+        excludedColors: [],
+        searchQuery: '',
+      }),
+    ).toBe(1)
   })
 })
