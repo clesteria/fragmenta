@@ -22,6 +22,17 @@ import {
 import { signS3Request } from './s3SigV4'
 
 /**
+ * S3 の ETag から比較用の論理リビジョンを導出する（Weak ETag の W/ プレフィックスを正規化）。
+ */
+function normalizeS3Revision(etag: string | null | undefined): string | null {
+  if (!etag) return null
+  const trimmed = etag.trim()
+  if (!trimmed) return null
+  const normalized = trimmed.replace(/^w\//i, '').trim()
+  return normalized || null
+}
+
+/**
  * S3 の If-Match 条件付きリクエストに利用できる Strong ETag かどうかを判定する。
  */
 function isStrongEtag(etag: string | null | undefined): etag is string {
@@ -212,7 +223,7 @@ export class S3StorageProvider implements RemoteStorageProvider {
     const etag = response.headers.get('ETag') ?? null
     return {
       content,
-      revision: etag,
+      revision: normalizeS3Revision(etag),
       etag,
       notModified: false,
       exists: true,
@@ -340,6 +351,29 @@ export class S3StorageProvider implements RemoteStorageProvider {
     return response.headers.get('ETag') ?? null
   }
 
+  /**
+   * PUT レスポンスで ETag が返却されなかった場合（CORS や一部プロバイダ仕様）に HEAD で ETag を補完する。
+   */
+  private async headObject(filePath: string): Promise<string | null> {
+    try {
+      const url = this.buildObjectUrl(filePath)
+      const headers = await this.buildHeaders({
+        method: 'HEAD',
+        url,
+        requireAuth: false,
+      })
+      const response = await this.fetchFn(url.toString(), {
+        method: 'HEAD',
+        headers,
+        cache: 'no-store',
+      })
+      if (!response.ok) return null
+      return response.headers.get('ETag') ?? null
+    } catch {
+      return null
+    }
+  }
+
   private async deleteObject(item: BatchCommitAction): Promise<void> {
     const url = this.buildObjectUrl(item.filePath)
     const reqHeaders: Record<string, string> = {}
@@ -402,9 +436,16 @@ export class S3StorageProvider implements RemoteStorageProvider {
     }
 
     let lastEtag: string | null = null
+    let lastJsonPath: string | null = null
     for (const item of jsonWrites) {
       lastEtag = await this.putObject(item)
+      lastJsonPath = item.filePath
     }
+    if (lastEtag === null && lastJsonPath !== null) {
+      lastEtag = await this.headObject(lastJsonPath)
+    }
+
+    const normalizedRevision = normalizeS3Revision(lastEtag)
 
     for (const item of deletes) {
       try {
@@ -420,14 +461,14 @@ export class S3StorageProvider implements RemoteStorageProvider {
             en: `Card data was saved, but some image sync operations failed (${detailEn}). Please retry.`,
             ja: `付箋データの保存は完了しましたが、一部の画像同期処理に失敗しました（${detailJa}）。再試行してください。`,
           },
-          lastEtag,
+          normalizedRevision,
           lastEtag,
         )
       }
     }
 
     return {
-      revision: lastEtag,
+      revision: normalizedRevision,
       etag: lastEtag,
     }
   }

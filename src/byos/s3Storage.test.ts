@@ -268,23 +268,24 @@ describe('S3StorageProvider', () => {
 
     const provider = new S3StorageProvider(s3Config, fetchMock)
     const pulled = await provider.pull({ filePath: 'data/ws-guide.json' })
-    expect(pulled.revision).toBe('W/"weak-etag-1"')
+    expect(pulled.etag).toBe('W/"weak-etag-1"')
+    expect(pulled.revision).toBe('"weak-etag-1"')
 
     const polled = await provider.pull({
       filePath: 'data/ws-guide.json',
-      ifNoneMatch: pulled.revision,
+      ifNoneMatch: pulled.etag,
     })
     expect(polled.notModified).toBe(true)
     expect(calls[1]?.headers['if-none-match']).toBe('W/"weak-etag-1"')
 
-    await provider.commitBatch({
+    const pushed = await provider.commitBatch({
       token: 'sigv4',
       actions: [
         {
           action: 'update',
           filePath: 'data/ws-guide.json',
           content: '{"version":2,"notes":[],"tag_configs":[]}',
-          lastCommitId: pulled.revision,
+          lastCommitId: pulled.etag,
         },
         {
           action: 'delete',
@@ -294,10 +295,72 @@ describe('S3StorageProvider', () => {
       ],
     })
 
+    expect(pushed.etag).toBe('"etag-new"')
+    expect(pushed.revision).toBe('"etag-new"')
     expect(calls[2]?.method).toBe('PUT')
     expect(calls[2]?.headers['if-match']).toBeUndefined()
     expect(calls[3]?.method).toBe('DELETE')
     expect(calls[3]?.headers['if-match']).toBeUndefined()
+  })
+
+  it('PUT レスポンスに ETag が含まれない場合は HEAD で確定 ETag を補完し、Weak ETag でも revision を正規化する', async () => {
+    const calls: string[] = []
+    const fetchMock = vi.fn<typeof fetch>(async (_input, init) => {
+      const method = init?.method ?? 'GET'
+      calls.push(method)
+      if (method === 'PUT') {
+        return new Response(null, { status: 200 })
+      }
+      if (method === 'HEAD') {
+        return new Response(null, {
+          status: 200,
+          headers: { ETag: 'W/"etag-from-head"' },
+        })
+      }
+      return new Response(null, { status: 404 })
+    })
+
+    const provider = new S3StorageProvider(s3Config, fetchMock)
+    const pushed = await provider.commitBatch({
+      token: 'sigv4',
+      actions: [
+        {
+          action: 'update',
+          filePath: 'data/ws-guide.json',
+          content: '{"version":2,"notes":[],"tag_configs":[]}',
+          lastCommitId: '"etag-old"',
+        },
+      ],
+    })
+
+    expect(calls).toEqual(['PUT', 'HEAD'])
+    expect(pushed.etag).toBe('W/"etag-from-head"')
+    expect(pushed.revision).toBe('"etag-from-head"')
+  })
+
+  it('PUT レスポンスに ETag がなく HEAD も失敗した場合はエラーにせず null へフォールバックする', async () => {
+    const fetchMock = vi.fn<typeof fetch>(async (_input, init) => {
+      const method = init?.method ?? 'GET'
+      if (method === 'PUT') {
+        return new Response(null, { status: 200 })
+      }
+      throw new Error('HEAD not allowed by CORS')
+    })
+
+    const provider = new S3StorageProvider(s3Config, fetchMock)
+    const pushed = await provider.commitBatch({
+      token: 'sigv4',
+      actions: [
+        {
+          action: 'create',
+          filePath: 'data/ws-guide.json',
+          content: '{"version":2,"notes":[],"tag_configs":[]}',
+        },
+      ],
+    })
+
+    expect(pushed.etag).toBeNull()
+    expect(pushed.revision).toBeNull()
   })
 
   it('pullRawFile は ifNoneMatch 未指定時に cache: no-store を渡し、指定時は省略する', async () => {
