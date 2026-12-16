@@ -547,6 +547,20 @@
   animation: bus-flow-right 1s linear infinite;
 }
 
+@keyframes bus-wire-svg-flow {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: -32;
+  }
+}
+
+.bus-wire-svg {
+  stroke-dasharray: 6 10;
+  animation: bus-wire-svg-flow 1s linear infinite;
+}
+
 @property --note-cursor-angle {
   syntax: '<angle>';
   initial-value: 35deg;
@@ -615,6 +629,11 @@
     animation: none;
     background-image: none;
     background-color: color-mix(in srgb, var(--th-accent) 75%, transparent);
+  }
+
+  .bus-wire-svg {
+    animation: none;
+    stroke-dasharray: none;
   }
 
   .note-cursor-beam {

@@ -74,4 +74,87 @@ test.describe('連結（Chain）とフォーカスビュー', () => {
     await expect(verifyDialog).toBeVisible()
     await expect(verifyDialog).not.toContainText(childText)
   })
+
+  test('PC 3カラム表示・左右キーボード移動・狭幅1列フォールバックが機能する', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await gotoApp(page)
+
+    const parentText = 'E2E3カラム親ノート'
+    const childText = 'E2E3カラム子ノート'
+
+    await createNote(page, { content: parentText })
+    await createNote(page, { content: childText })
+
+    await ensureNoteSelected(noteCardByText(page, parentText))
+    await page.getByRole('button', { name: 'Edit card' }).click()
+
+    const editDialog = page.getByRole('dialog')
+    await expect(editDialog).toBeVisible()
+    await editDialog
+      .getByPlaceholder('Search existing cards to link...')
+      .fill(childText)
+    await editDialog.getByRole('button', { name: childText }).click()
+    await editDialog.getByRole('button', { name: 'Save changes' }).click()
+    await expect(editDialog).toBeHidden()
+
+    await ensureNoteSelected(noteCardByText(page, parentText))
+    await page.getByRole('button', { name: 'Open focus' }).click()
+
+    const focusDialog = page.getByRole('dialog')
+    await expect(focusDialog).toBeVisible()
+    await expect(
+      focusDialog.locator('[data-focus-layout="three-column"]'),
+    ).toBeVisible()
+    // prev が 0 件のため左カラムは詰められ、右カラムのみ表示される
+    await expect(focusDialog.locator('[data-focus-column="prev"]')).toHaveCount(
+      0,
+    )
+    await expect(
+      focusDialog.locator('[data-focus-column="next"]'),
+    ).toBeVisible()
+
+    // ArrowRight で下流カードへカーソル移動し、SVG ワイヤーが表示されること
+    await page.keyboard.press('ArrowRight')
+    await expect(
+      focusDialog.locator('[data-focus-wire="active"]'),
+    ).toBeVisible()
+
+    // ArrowLeft で中央カードへカーソルを戻したとき、カーソル枠線がクリップされずスクロールバーが出ないこと
+    await page.keyboard.press('ArrowLeft')
+    const centerOverflow = await focusDialog
+      .locator('[data-focus-column="center"] > div')
+      .evaluate((el) => ({
+        scrollWidth: el.scrollWidth,
+        clientWidth: el.clientWidth,
+        scrollHeight: el.scrollHeight,
+        clientHeight: el.clientHeight,
+      }))
+    expect(centerOverflow.scrollWidth).toBeLessThanOrEqual(
+      centerOverflow.clientWidth,
+    )
+    expect(centerOverflow.scrollHeight).toBeLessThanOrEqual(
+      centerOverflow.clientHeight,
+    )
+
+    // 再度 ArrowRight で下流カードへカーソルを合わせて Enter で遷移し、左カラム（prev）に親カードが現れること
+    await page.keyboard.press('ArrowRight')
+    await page.keyboard.press('Enter')
+    await expect(
+      focusDialog.locator('[data-focus-column="prev"]'),
+    ).toBeVisible()
+    await expect(focusDialog.locator('[data-focus-column="next"]')).toHaveCount(
+      0,
+    )
+
+    // 狭幅（lg 未満）へリサイズすると縦1列レイアウトへフォールバックすること
+    await page.setViewportSize({ width: 800, height: 800 })
+    await expect(
+      focusDialog.locator('[data-focus-layout="single"]'),
+    ).toBeVisible()
+    await expect(
+      focusDialog.locator('[data-focus-layout="three-column"]'),
+    ).toHaveCount(0)
+  })
 })

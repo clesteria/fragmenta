@@ -4,6 +4,7 @@ import {
   buildFocusCursorEntries,
   dispatchFocusModalKey,
   moveFocusCursorIndex,
+  moveThreeColumnFocusCursorIndex,
 } from './focusCursorUtils'
 
 function makeNote(id: string): Note {
@@ -181,5 +182,115 @@ describe('focusCursorUtils', () => {
         isReadOnly: false,
       }),
     ).toBeNull()
+
+    // PC 3カラム時のみ ArrowLeft / ArrowRight が有効
+    expect(
+      dispatchFocusModalKey({
+        key: 'ArrowLeft',
+        isRelatedOpen: false,
+        isLinkedCursorActive: false,
+        isReadOnly: true,
+        isThreeColumn: false,
+      }),
+    ).toBeNull()
+
+    expect(
+      dispatchFocusModalKey({
+        key: 'ArrowLeft',
+        isRelatedOpen: false,
+        isLinkedCursorActive: false,
+        isReadOnly: true,
+        isThreeColumn: true,
+      }),
+    ).toEqual({ type: 'moveCursor', direction: 'left' })
+
+    expect(
+      dispatchFocusModalKey({
+        key: 'ArrowRight',
+        isRelatedOpen: false,
+        isLinkedCursorActive: false,
+        isReadOnly: true,
+        isThreeColumn: true,
+      }),
+    ).toEqual({ type: 'moveCursor', direction: 'right' })
+  })
+
+  it('moveThreeColumnFocusCursorIndex は3列間で左右移動（先頭へ）し、上下で列内移動する', () => {
+    // [p1(0), p2(1), c1(2), n1(3), n2(4)] -> prevCount=2, nextCount=2
+    // 非表示から右移動 -> next の先頭(3)
+    expect(
+      moveThreeColumnFocusCursorIndex({
+        currentIndex: 2,
+        isVisible: false,
+        prevCount: 2,
+        nextCount: 2,
+        direction: 'right',
+      }),
+    ).toEqual({ nextIndex: 3, isVisible: true })
+
+    // next 先頭(3) から下移動 -> next 2番目(4)、さらに下でも(4)に留まる
+    expect(
+      moveThreeColumnFocusCursorIndex({
+        currentIndex: 3,
+        isVisible: true,
+        prevCount: 2,
+        nextCount: 2,
+        direction: 'down',
+      }),
+    ).toEqual({ nextIndex: 4, isVisible: true })
+
+    expect(
+      moveThreeColumnFocusCursorIndex({
+        currentIndex: 4,
+        isVisible: true,
+        prevCount: 2,
+        nextCount: 2,
+        direction: 'down',
+      }),
+    ).toEqual({ nextIndex: 4, isVisible: true })
+
+    // next 2番目(4) から左移動 -> center(2)
+    expect(
+      moveThreeColumnFocusCursorIndex({
+        currentIndex: 4,
+        isVisible: true,
+        prevCount: 2,
+        nextCount: 2,
+        direction: 'left',
+      }),
+    ).toEqual({ nextIndex: 2, isVisible: true })
+
+    // center(2) から左移動 -> prev 先頭(0)
+    expect(
+      moveThreeColumnFocusCursorIndex({
+        currentIndex: 2,
+        isVisible: true,
+        prevCount: 2,
+        nextCount: 2,
+        direction: 'left',
+      }),
+    ).toEqual({ nextIndex: 0, isVisible: true })
+
+    // 0件側へは移動しない（prevCount=0 で center から左移動）
+    expect(
+      moveThreeColumnFocusCursorIndex({
+        currentIndex: 0,
+        isVisible: false,
+        prevCount: 0,
+        nextCount: 2,
+        direction: 'left',
+      }),
+    ).toEqual({ nextIndex: 0, isVisible: false })
+
+    // nextCount=0 で center から右移動しない
+    expect(
+      moveThreeColumnFocusCursorIndex({
+        currentIndex: 2,
+        isVisible: true,
+        prevCount: 2,
+        nextCount: 0,
+        direction: 'right',
+      }),
+    ).toEqual({ nextIndex: 2, isVisible: true })
   })
 })
