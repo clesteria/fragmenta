@@ -18,7 +18,6 @@ import {
   formatNoteDate,
   resolveLocalizedErrorMessage,
   validateNoteDateFormat,
-  validateWorkspaceId,
 } from '../../domain'
 import {
   DEFAULT_LOCALE,
@@ -45,7 +44,6 @@ interface WorkspaceEditModalProps {
   locale?: Locale
   mode: 'create' | 'edit'
   workspace?: WorkspaceMeta
-  existingIds: string[]
   onSubmit: (input: {
     name: string
     id: string
@@ -86,7 +84,6 @@ const READONLY_SORT_OPTIONS: Array<{ value: NoteSortBy | ''; label: string }> =
 export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
   const locale = () => props.locale ?? DEFAULT_LOCALE
   const nameInputId = createUniqueId()
-  const idInputId = createUniqueId()
   const dateModeSelectId = createUniqueId()
   const dateFormatInputId = createUniqueId()
   const readOnlySortSelectId = createUniqueId()
@@ -133,7 +130,6 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
   )
 
   const [name, setName] = createSignal(initialName)
-  const [id, setId] = createSignal(initialId)
   const [icon, setIcon] = createSignal<WorkspaceIconKey>(initialIcon)
   const [dateMode, setDateMode] =
     createSignal<DateDisplayChoice>(initialDateMode)
@@ -163,7 +159,6 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
   const isDirty = createMemo(
     () =>
       name() !== initialName ||
-      id() !== initialId ||
       icon() !== initialIcon ||
       dateMode() !== initialDateMode ||
       dateFormat() !== initialDateFormat ||
@@ -196,30 +191,7 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
       )
       return null
     }
-    const trimmedId = id().trim()
-    if (props.mode === 'edit') {
-      const idErr = validateWorkspaceId(
-        trimmedId,
-        props.existingIds,
-        initialId,
-        locale(),
-      )
-      if (idErr) {
-        setFormError(idErr)
-        return null
-      }
-    } else if (trimmedId) {
-      const idErr = validateWorkspaceId(
-        trimmedId,
-        props.existingIds,
-        undefined,
-        locale(),
-      )
-      if (idErr) {
-        setFormError(idErr)
-        return null
-      }
-    }
+    const trimmedId = initialId
 
     const trimmedDateFormat = dateFormat().trim()
     if (trimmedDateFormat) {
@@ -393,26 +365,6 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
               autofocus
               disabled={isSubmitting()}
               class="w-full rounded-lg border border-th-border bg-th-surface px-3 py-1.5 text-base text-th-text placeholder:text-th-text-subtle focus:border-th-accent focus:outline-none md:text-sm"
-            />
-          </div>
-
-          <div>
-            <label
-              for={idInputId}
-              class="mb-1 block text-xs font-medium text-th-text"
-            >
-              {props.mode === 'create'
-                ? 'ID (optional, auto-generated if empty)'
-                : 'ID (alphanumeric, hyphen, underscore)'}
-            </label>
-            <input
-              id={idInputId}
-              type="text"
-              value={id()}
-              onInput={(e) => setId(e.currentTarget.value)}
-              placeholder="e.g. design-notes"
-              disabled={isSubmitting()}
-              class="w-full rounded-lg border border-th-border bg-th-surface px-3 py-1.5 font-mono text-base text-th-text placeholder:text-th-text-subtle focus:border-th-accent focus:outline-none md:text-xs"
             />
           </div>
 

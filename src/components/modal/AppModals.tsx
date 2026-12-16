@@ -291,6 +291,7 @@ export function AppModals(props: AppModalsProps) {
           workspaces={props.workspaces}
           activeWorkspaceId={props.activeWorkspaceId}
           initialEditWorkspaceId={props.initialEditWorkspaceId}
+          directEditOnly={Boolean(props.initialEditWorkspaceId)}
           workspaceConflict={props.workspaceConflict}
           onSelectWorkspace={props.onSelectWorkspace}
           onCreateWorkspace={props.onCreateWorkspace}
