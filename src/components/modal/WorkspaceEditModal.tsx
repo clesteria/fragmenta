@@ -14,6 +14,7 @@ import {
   type ByosConfig,
 } from '../../byos'
 import {
+  DEFAULT_FOCUS_NOTE_DATE_FORMAT,
   DEFAULT_NOTE_DATE_FORMAT,
   formatNoteDate,
   resolveLocalizedErrorMessage,
@@ -50,6 +51,7 @@ interface WorkspaceEditModalProps {
     icon: WorkspaceIconKey
     showNoteDate?: boolean
     noteDateFormat?: string
+    focusNoteDateFormat?: string
     readOnlySortBy?: NoteSortBy
     byosConfig: ByosConfig
   }) => Promise<void>
@@ -59,6 +61,7 @@ interface WorkspaceEditModalProps {
     icon: WorkspaceIconKey
     showNoteDate?: boolean
     noteDateFormat?: string
+    focusNoteDateFormat?: string
     readOnlySortBy?: NoteSortBy
     byosConfig: ByosConfig
   }) => Promise<void>
@@ -86,6 +89,7 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
   const nameInputId = createUniqueId()
   const dateModeSelectId = createUniqueId()
   const dateFormatInputId = createUniqueId()
+  const focusDateFormatInputId = createUniqueId()
   const readOnlySortSelectId = createUniqueId()
   const initialName = untrack(() =>
     props.mode === 'edit' && props.workspace ? props.workspace.name : '',
@@ -118,6 +122,11 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
       ? props.workspace.noteDateFormat
       : '',
   )
+  const initialFocusDateFormat = untrack(() =>
+    props.mode === 'edit' && props.workspace?.focusNoteDateFormat
+      ? props.workspace.focusNoteDateFormat
+      : '',
+  )
   const initialReadOnlySortBy: NoteSortBy | '' = untrack(() =>
     props.mode === 'edit' && props.workspace?.readOnlySortBy
       ? props.workspace.readOnlySortBy
@@ -134,6 +143,9 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
   const [dateMode, setDateMode] =
     createSignal<DateDisplayChoice>(initialDateMode)
   const [dateFormat, setDateFormat] = createSignal(initialDateFormat)
+  const [focusDateFormat, setFocusDateFormat] = createSignal(
+    initialFocusDateFormat,
+  )
   const [readOnlySortBy, setReadOnlySortBy] = createSignal<NoteSortBy | ''>(
     initialReadOnlySortBy,
   )
@@ -148,6 +160,7 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
     icon: WorkspaceIconKey
     showNoteDate?: boolean
     noteDateFormat?: string
+    focusNoteDateFormat?: string
     readOnlySortBy?: NoteSortBy
     byosConfig: ByosConfig
   } | null>(null)
@@ -162,6 +175,7 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
       icon() !== initialIcon ||
       dateMode() !== initialDateMode ||
       dateFormat() !== initialDateFormat ||
+      focusDateFormat() !== initialFocusDateFormat ||
       readOnlySortBy() !== initialReadOnlySortBy ||
       !isByosConfigEqual(draftByosConfig(), initialByosConfig),
   )
@@ -202,6 +216,15 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
       }
     }
 
+    const trimmedFocusDateFormat = focusDateFormat().trim()
+    if (trimmedFocusDateFormat) {
+      const formatErr = validateNoteDateFormat(trimmedFocusDateFormat, locale())
+      if (formatErr) {
+        setFormError(formatErr)
+        return null
+      }
+    }
+
     const byosDraft = draftByosConfig()
     try {
       validateByosConfigUrls(byosDraft)
@@ -226,6 +249,7 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
             ? false
             : undefined,
       noteDateFormat: trimmedDateFormat || undefined,
+      focusNoteDateFormat: trimmedFocusDateFormat || undefined,
       readOnlySortBy: readOnlySortBy() || undefined,
       byosConfig: byosDraft,
     }
@@ -237,6 +261,7 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
     icon: WorkspaceIconKey
     showNoteDate?: boolean
     noteDateFormat?: string
+    focusNoteDateFormat?: string
     readOnlySortBy?: NoteSortBy
     byosConfig: ByosConfig
   }) => {
@@ -448,6 +473,35 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
                   {validateNoteDateFormat(dateFormat()) === null
                     ? `Preview: ${formatNoteDate('2026-01-15T09:30:00.000Z', dateFormat())}`
                     : validateNoteDateFormat(dateFormat())}
+                </p>
+              </Show>
+            </div>
+
+            <div>
+              <label
+                for={focusDateFormatInputId}
+                class="mb-1 block text-xs font-medium text-th-text"
+              >
+                Focus view date format (leave empty to follow preferences)
+              </label>
+              <input
+                id={focusDateFormatInputId}
+                type="text"
+                value={focusDateFormat()}
+                onInput={(e) => setFocusDateFormat(e.currentTarget.value)}
+                placeholder={`e.g. ${DEFAULT_FOCUS_NOTE_DATE_FORMAT}`}
+                disabled={isSubmitting() || dateMode() === 'hide'}
+                class="w-full rounded-lg border border-th-border bg-th-surface px-3 py-1.5 font-mono text-base text-th-text placeholder:text-th-text-subtle focus:border-th-accent focus:outline-none disabled:opacity-50 md:text-xs"
+              />
+              <Show
+                when={
+                  dateMode() !== 'hide' && focusDateFormat().trim().length > 0
+                }
+              >
+                <p class="mt-1 text-2xs text-th-text-subtle">
+                  {validateNoteDateFormat(focusDateFormat()) === null
+                    ? `Preview: ${formatNoteDate('2026-01-15T09:30:00.000Z', focusDateFormat())}`
+                    : validateNoteDateFormat(focusDateFormat())}
                 </p>
               </Show>
             </div>

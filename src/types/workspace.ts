@@ -29,6 +29,8 @@ export interface WorkspaceMeta {
   showNoteDate?: boolean
   /** ワークスペース単位の日付フォーマット（未指定時は VITE_NOTE_DATE_FORMAT にフォールバック） */
   noteDateFormat?: string
+  /** ワークスペース単位のフォーカスビュー日付フォーマット（未指定時は VITE_FOCUS_NOTE_DATE_FORMAT にフォールバック） */
+  focusNoteDateFormat?: string
   /** ワークスペース単位の閲覧専用時標準ソート順（未指定時は VITE_READONLY_SORT_BY にフォールバック） */
   readOnlySortBy?: NoteSortBy
   /** ワークスペース単位の BYOS 接続設定（未指定時はローカルモードとして扱う） */
@@ -42,6 +44,7 @@ export interface WorkspaceRemoteMeta {
   icon?: WorkspaceIconKey | string
   showNoteDate?: boolean
   noteDateFormat?: string
+  focusNoteDateFormat?: string
   readOnlySortBy?: NoteSortBy
 }
 

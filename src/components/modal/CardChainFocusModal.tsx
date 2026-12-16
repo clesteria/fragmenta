@@ -20,7 +20,7 @@ import {
   findRelatedNotes,
   formatNoteDate,
   getNoteSummary,
-  resolveNoteDateFormat,
+  resolveFocusNoteDateFormat,
   resolveShowNoteDate,
 } from '../../domain'
 import {
@@ -54,8 +54,8 @@ import {
 } from './relatedSheetSwipeUtils'
 
 const SHOW_NOTE_DATE = resolveShowNoteDate(import.meta.env.VITE_SHOW_NOTE_DATE)
-const NOTE_DATE_FORMAT = resolveNoteDateFormat(
-  import.meta.env.VITE_NOTE_DATE_FORMAT,
+const FOCUS_NOTE_DATE_FORMAT = resolveFocusNoteDateFormat(
+  import.meta.env.VITE_FOCUS_NOTE_DATE_FORMAT,
 )
 
 interface CardChainFocusModalProps {
@@ -73,7 +73,7 @@ interface CardChainFocusModalProps {
   onTagClick?: (tagId: string) => void
   onImageClick?: (imageId: string) => void
   showNoteDate?: boolean
-  noteDateFormat?: string
+  focusNoteDateFormat?: string
 }
 
 /**
@@ -90,7 +90,8 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
   )
 
   const effectiveShowNoteDate = () => props.showNoteDate ?? SHOW_NOTE_DATE
-  const effectiveNoteDateFormat = () => props.noteDateFormat ?? NOTE_DATE_FORMAT
+  const effectiveFocusNoteDateFormat = () =>
+    props.focusNoteDateFormat ?? FOCUS_NOTE_DATE_FORMAT
 
   let scrollContainerEl: HTMLDivElement | undefined
   let centerCardEl: HTMLDivElement | undefined
@@ -434,7 +435,10 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
     const summary = () => getNoteSummary(rowProps.target.content, 80)
     const formattedDate = () =>
       effectiveShowNoteDate()
-        ? formatNoteDate(rowProps.target.created_at, effectiveNoteDateFormat())
+        ? formatNoteDate(
+            rowProps.target.created_at,
+            effectiveFocusNoteDateFormat(),
+          )
         : ''
     const isPrev = () => rowProps.direction === 'prev'
     const isFirst = () => rowProps.index === 0
@@ -663,7 +667,7 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
                     linkedCount={0}
                     disableHoverLift
                     showNoteDate={effectiveShowNoteDate()}
-                    noteDateFormat={effectiveNoteDateFormat()}
+                    noteDateFormat={effectiveFocusNoteDateFormat()}
                   />
                 </div>
 

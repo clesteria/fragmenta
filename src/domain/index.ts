@@ -29,10 +29,12 @@ export {
   wouldCreateCycle,
 } from './chain'
 export {
+  DEFAULT_FOCUS_NOTE_DATE_FORMAT,
   DEFAULT_NOTE_DATE_FORMAT,
   formatNoteDate,
   isValidNoteSortBy,
   normalizeWorkspaceDisplayPreferences,
+  resolveFocusNoteDateFormat,
   resolveNoteDateFormat,
   resolveReadOnlySortBy,
   resolveShowNoteDate,

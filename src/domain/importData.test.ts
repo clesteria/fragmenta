@@ -256,6 +256,7 @@ describe('importData domain', () => {
       ...ws1,
       showNoteDate: true,
       noteDateFormat: '%Y-%m-%d',
+      focusNoteDateFormat: '%Y-%m-%d %H:%M:%S',
       readOnlySortBy: 'created_at_desc' as const,
     }
     const json = await buildWorkspaceJsonExport({
@@ -269,6 +270,9 @@ describe('importData domain', () => {
     if (parsed.kind === 'workspace') {
       expect(parsed.workspace.meta.showNoteDate).toBe(true)
       expect(parsed.workspace.meta.noteDateFormat).toBe('%Y-%m-%d')
+      expect(parsed.workspace.meta.focusNoteDateFormat).toBe(
+        '%Y-%m-%d %H:%M:%S',
+      )
       expect(parsed.workspace.meta.readOnlySortBy).toBe('created_at_desc')
     }
 
@@ -278,6 +282,7 @@ describe('importData domain', () => {
         ...ws1,
         showNoteDate: 'yes',
         noteDateFormat: '%Z',
+        focusNoteDateFormat: '%Z',
         readOnlySortBy: 'invalid',
       },
       notes: [],
@@ -288,6 +293,7 @@ describe('importData domain', () => {
     if (parsedBroken.kind === 'workspace') {
       expect(parsedBroken.workspace.meta.showNoteDate).toBeUndefined()
       expect(parsedBroken.workspace.meta.noteDateFormat).toBeUndefined()
+      expect(parsedBroken.workspace.meta.focusNoteDateFormat).toBeUndefined()
       expect(parsedBroken.workspace.meta.readOnlySortBy).toBeUndefined()
     }
   })

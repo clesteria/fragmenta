@@ -270,6 +270,7 @@ export function App() {
     resolveWorkspaceDisplayPreferences(activeWorkspace(), {
       showNoteDate: import.meta.env.VITE_SHOW_NOTE_DATE,
       noteDateFormat: import.meta.env.VITE_NOTE_DATE_FORMAT,
+      focusNoteDateFormat: import.meta.env.VITE_FOCUS_NOTE_DATE_FORMAT,
       readOnlySortBy: import.meta.env.VITE_READONLY_SORT_BY,
     }),
   )
@@ -1624,7 +1625,7 @@ export function App() {
         onSelectTag={selectTag}
         onOpenLightbox={handleOpenLightbox}
         showNoteDate={displayPrefs().showNoteDate}
-        noteDateFormat={displayPrefs().noteDateFormat}
+        focusNoteDateFormat={displayPrefs().focusNoteDateFormat}
         onCommitCreateNote={commitCreateNote}
         onCommitCreateLinkedNote={commitCreateLinkedNote}
         onCommitUpdateNote={commitUpdateNote}

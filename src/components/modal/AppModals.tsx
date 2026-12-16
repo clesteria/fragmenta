@@ -104,7 +104,7 @@ export interface AppModalsProps {
   onSelectTag: (tagName: string) => void
   onOpenLightbox: (imageId: string) => void
   showNoteDate?: boolean
-  noteDateFormat?: string
+  focusNoteDateFormat?: string
   onCommitCreateNote: ComponentProps<
     typeof CardWriteModalType
   >['onCommitCreate']
@@ -221,7 +221,7 @@ export function AppModals(props: AppModalsProps) {
             onTagClick={props.onSelectTag}
             onImageClick={props.onOpenLightbox}
             showNoteDate={props.showNoteDate}
-            noteDateFormat={props.noteDateFormat}
+            focusNoteDateFormat={props.focusNoteDateFormat}
           />
         )}
       </Show>

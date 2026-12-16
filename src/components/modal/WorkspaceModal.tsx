@@ -37,6 +37,7 @@ interface WorkspaceModalProps {
     icon?: WorkspaceIconKey
     showNoteDate?: boolean
     noteDateFormat?: string
+    focusNoteDateFormat?: string
     readOnlySortBy?: NoteSortBy
     byosConfig?: ByosConfig
   }) => Promise<WorkspaceMeta>
@@ -48,6 +49,7 @@ interface WorkspaceModalProps {
       icon?: WorkspaceIconKey
       showNoteDate?: boolean
       noteDateFormat?: string
+      focusNoteDateFormat?: string
       readOnlySortBy?: NoteSortBy
       byosConfig?: ByosConfig
     },
@@ -163,6 +165,7 @@ export function WorkspaceModal(props: WorkspaceModalProps) {
       icon?: WorkspaceIconKey
       showNoteDate?: boolean
       noteDateFormat?: string
+      focusNoteDateFormat?: string
       readOnlySortBy?: NoteSortBy
       byosConfig?: ByosConfig
     },
@@ -175,6 +178,7 @@ export function WorkspaceModal(props: WorkspaceModalProps) {
         icon: input.icon,
         showNoteDate: input.showNoteDate,
         noteDateFormat: input.noteDateFormat,
+        focusNoteDateFormat: input.focusNoteDateFormat,
         readOnlySortBy: input.readOnlySortBy,
         byosConfig: input.byosConfig,
       })
@@ -194,6 +198,7 @@ export function WorkspaceModal(props: WorkspaceModalProps) {
         icon: input.icon,
         showNoteDate: input.showNoteDate,
         noteDateFormat: input.noteDateFormat,
+        focusNoteDateFormat: input.focusNoteDateFormat,
         readOnlySortBy: input.readOnlySortBy,
         byosConfig: input.byosConfig,
       })

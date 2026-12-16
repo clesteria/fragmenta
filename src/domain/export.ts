@@ -220,6 +220,9 @@ function normalizeWorkspaceRemoteMeta(
     ...(typeof obj.noteDateFormat === 'string' && obj.noteDateFormat
       ? { noteDateFormat: obj.noteDateFormat }
       : {}),
+    ...(typeof obj.focusNoteDateFormat === 'string' && obj.focusNoteDateFormat
+      ? { focusNoteDateFormat: obj.focusNoteDateFormat }
+      : {}),
     ...(typeof obj.readOnlySortBy === 'string' && obj.readOnlySortBy
       ? { readOnlySortBy: obj.readOnlySortBy }
       : {}),
@@ -240,6 +243,9 @@ export function toWorkspaceRemoteMeta(
       ? { showNoteDate: meta.showNoteDate }
       : {}),
     ...(meta.noteDateFormat ? { noteDateFormat: meta.noteDateFormat } : {}),
+    ...(meta.focusNoteDateFormat
+      ? { focusNoteDateFormat: meta.focusNoteDateFormat }
+      : {}),
     ...(meta.readOnlySortBy ? { readOnlySortBy: meta.readOnlySortBy } : {}),
   }
 }

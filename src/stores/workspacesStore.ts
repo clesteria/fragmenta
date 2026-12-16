@@ -300,6 +300,7 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
     icon?: WorkspaceIconKey
     showNoteDate?: boolean
     noteDateFormat?: string
+    focusNoteDateFormat?: string
     readOnlySortBy?: NoteSortBy
     byosConfig?: ByosConfig
   }): Promise<WorkspaceMeta> => {
@@ -363,6 +364,7 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
       icon?: WorkspaceIconKey
       showNoteDate?: boolean
       noteDateFormat?: string
+      focusNoteDateFormat?: string
       readOnlySortBy?: NoteSortBy
       byosConfig?: ByosConfig
     },
@@ -591,6 +593,9 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
     if (displayPrefs.noteDateFormat === undefined) {
       delete updated.noteDateFormat
     }
+    if (displayPrefs.focusNoteDateFormat === undefined) {
+      delete updated.focusNoteDateFormat
+    }
     if (displayPrefs.readOnlySortBy === undefined) {
       delete updated.readOnlySortBy
     }
@@ -600,6 +605,7 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
       target.icon === updated.icon &&
       target.showNoteDate === updated.showNoteDate &&
       target.noteDateFormat === updated.noteDateFormat &&
+      target.focusNoteDateFormat === updated.focusNoteDateFormat &&
       target.readOnlySortBy === updated.readOnlySortBy
     ) {
       return

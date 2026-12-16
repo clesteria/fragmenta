@@ -219,6 +219,7 @@ describe('export domain', () => {
       icon: 'code',
       showNoteDate: true,
       noteDateFormat: '%Y-%m-%d',
+      focusNoteDateFormat: '%Y-%m-%d %H:%M:%S',
       readOnlySortBy: 'updated_at_desc',
     })
     const serialized = serializeWorkspaceData([], [], [], remoteMeta)
