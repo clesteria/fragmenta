@@ -12,6 +12,7 @@ import {
   AlertTriangle,
   Bell,
   Download,
+  KeyRound,
   LayoutGrid,
   Menu,
   Monitor,
@@ -20,7 +21,6 @@ import {
   RefreshCw,
   Rows3,
   Search,
-  Settings,
   Sun,
   Upload,
   X,
@@ -114,8 +114,7 @@ interface TopActionBarProps {
   onOpenAbout?: () => void
   onOpenStorageSettings?: () => void
   totalNotesCount?: number
-  onExportRepositoryZip?: () => Promise<void>
-  onExportWorkspaceJson?: () => Promise<void>
+  onExportWorkspaceJsonGz?: () => Promise<void>
   onSelectImportFile?: (file: File) => Promise<void>
   isImporting?: boolean
   notifications?: PersistentNotification[]
@@ -189,9 +188,7 @@ export function TopActionBar(props: TopActionBarProps) {
     ACCENT_COLOR_OPTIONS.find((opt) => opt.id === accentColor()) ??
     ACCENT_COLOR_OPTIONS[0]
   const hasDataGroup = () =>
-    Boolean(props.onExportRepositoryZip) ||
-    Boolean(props.onExportWorkspaceJson) ||
-    Boolean(props.onSelectImportFile)
+    Boolean(props.onExportWorkspaceJsonGz) || Boolean(props.onSelectImportFile)
   const hasSystemGroup = () =>
     Boolean(props.onOpenAbout) ||
     Boolean(props.onOpenStorageSettings) ||
@@ -545,7 +542,7 @@ export function TopActionBar(props: TopActionBarProps) {
               <input
                 ref={importInputEl}
                 type="file"
-                accept=".json,.zip,application/json,application/zip"
+                accept=".json.gz,.gz,.json,application/gzip,application/json"
                 class="hidden"
                 onChange={(e) => {
                   const file = e.currentTarget.files?.[0]
@@ -809,61 +806,27 @@ export function TopActionBar(props: TopActionBarProps) {
                     <div class="my-1 border-t border-th-border" />
                   </Show>
 
-                  <Show
-                    when={
-                      props.onExportRepositoryZip || props.onExportWorkspaceJson
-                    }
-                  >
+                  <Show when={props.onExportWorkspaceJsonGz}>
                     <div class="flex items-center justify-between gap-2 px-3 py-1.5">
                       <span class="text-xs font-medium text-th-text-muted">
                         Export
                       </span>
-                      <div
-                        role="group"
-                        aria-label="Export data"
-                        class="inline-flex items-center gap-1.5"
+                      <button
+                        type="button"
+                        disabled={totalNotesCount() === 0 || isExporting()}
+                        onClick={() => {
+                          setIsExporting(true)
+                          void props
+                            .onExportWorkspaceJsonGz?.()
+                            .finally(() => setIsExporting(false))
+                        }}
+                        title="Export workspace (.json.gz)"
+                        aria-label="Export workspace (.json.gz)"
+                        class="inline-flex items-center gap-1 rounded-md border border-th-border bg-th-surface px-2 py-1 text-2xs font-medium text-th-text shadow-2xs transition-colors hover:border-th-border-strong hover:bg-th-surface-hover active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45"
                       >
-                        <Show when={props.onExportRepositoryZip}>
-                          <button
-                            type="button"
-                            disabled={isExporting()}
-                            onClick={() => {
-                              setIsExporting(true)
-                              void props
-                                .onExportRepositoryZip?.()
-                                .finally(() => setIsExporting(false))
-                            }}
-                            title="Export full backup ZIP"
-                            class="inline-flex items-center gap-1 rounded-md border border-th-border bg-th-surface px-2 py-1 text-2xs font-medium text-th-text shadow-2xs transition-colors hover:border-th-border-strong hover:bg-th-surface-hover active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45"
-                          >
-                            <Download
-                              class="h-3 w-3 shrink-0"
-                              aria-hidden="true"
-                            />
-                            <span>ZIP</span>
-                          </button>
-                        </Show>
-                        <Show when={props.onExportWorkspaceJson}>
-                          <button
-                            type="button"
-                            disabled={totalNotesCount() === 0 || isExporting()}
-                            onClick={() => {
-                              setIsExporting(true)
-                              void props
-                                .onExportWorkspaceJson?.()
-                                .finally(() => setIsExporting(false))
-                            }}
-                            title="Export workspace JSON"
-                            class="inline-flex items-center gap-1 rounded-md border border-th-border bg-th-surface px-2 py-1 text-2xs font-medium text-th-text shadow-2xs transition-colors hover:border-th-border-strong hover:bg-th-surface-hover active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45"
-                          >
-                            <Download
-                              class="h-3 w-3 shrink-0"
-                              aria-hidden="true"
-                            />
-                            <span>JSON</span>
-                          </button>
-                        </Show>
-                      </div>
+                        <Download class="h-3 w-3 shrink-0" aria-hidden="true" />
+                        <span>.json.gz</span>
+                      </button>
                     </div>
                   </Show>
 
@@ -879,12 +842,12 @@ export function TopActionBar(props: TopActionBarProps) {
                           setIsActionMenuOpen(false)
                           importInputEl?.click()
                         }}
-                        title="Import ZIP or JSON file"
-                        aria-label="Import ZIP or JSON file"
+                        title="Import workspace (.json.gz)"
+                        aria-label="Import workspace (.json.gz)"
                         class="inline-flex items-center gap-1 rounded-md border border-th-border bg-th-surface px-2 py-1 text-2xs font-medium text-th-text shadow-2xs transition-colors hover:border-th-border-strong hover:bg-th-surface-hover active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45"
                       >
                         <Upload class="h-3 w-3 shrink-0" aria-hidden="true" />
-                        <span>ZIP / JSON</span>
+                        <span>.json.gz</span>
                       </button>
                     </div>
                   </Show>
@@ -951,11 +914,11 @@ export function TopActionBar(props: TopActionBarProps) {
                           setIsActionMenuOpen(false)
                           props.onOpenStorageSettings?.()
                         }}
-                        title="Storage settings"
-                        aria-label="Storage and sync settings"
+                        title="Unlock editing"
+                        aria-label="Unlock editing"
                         class="rounded p-1 transition-colors hover:bg-th-hover-tint hover:text-th-text"
                       >
-                        <Settings class="h-3.5 w-3.5" aria-hidden="true" />
+                        <KeyRound class="h-3.5 w-3.5" aria-hidden="true" />
                       </button>
                     </Show>
                   </div>

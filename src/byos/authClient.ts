@@ -17,6 +17,10 @@ import {
   type OAuthToken,
 } from './oauthPkce'
 import { RemoteApiError } from './remoteStorage'
+import {
+  clearReusableS3Credentials,
+  resolveReusableS3Credentials,
+} from './s3Credentials'
 
 function isSameAuthToken(a: OAuthToken, b: OAuthToken): boolean {
   return (
@@ -57,10 +61,13 @@ function isAuthRevocationError(
  */
 export interface ByosAuthClient {
   readonly method: AuthMethod
-  loadSession(): OAuthToken | null
-  clearSession(): void
+  loadSession(config?: ByosConfig): OAuthToken | null
+  clearSession(config?: ByosConfig): void
   completeRedirectCallback(config: ByosConfig): Promise<OAuthToken | null>
-  startLogin(config: ByosConfig): Promise<void>
+  startLogin(
+    config: ByosConfig,
+    options?: { workspaceId?: string },
+  ): Promise<void>
   resolveValidToken(
     config: ByosConfig,
     current: OAuthToken | null,
@@ -73,8 +80,8 @@ export interface ByosAuthClient {
 
 const gitlabPkceAuthClient: ByosAuthClient = {
   method: 'oauth_pkce',
-  loadSession: getStoredAuthToken,
-  clearSession: clearAuthToken,
+  loadSession: (config) => getStoredAuthToken(config),
+  clearSession: (config) => clearAuthToken(config),
   completeRedirectCallback: handlePkceCallback,
   startLogin: startPkceLogin,
   async resolveValidToken(config, current) {
@@ -90,7 +97,7 @@ const gitlabPkceAuthClient: ByosAuthClient = {
     }
 
     // リフレッシュ実行前に localStorage から最新トークンを再読込し、更新済みなら再利用する
-    const latestBeforeRefresh = getStoredAuthToken()
+    const latestBeforeRefresh = getStoredAuthToken(config)
     if (latestBeforeRefresh && !isTokenExpired(latestBeforeRefresh)) {
       return {
         token: latestBeforeRefresh.access_token,
@@ -110,7 +117,7 @@ const gitlabPkceAuthClient: ByosAuthClient = {
       }
     } catch (error) {
       // 失敗後も別タブ等による更新を確認し、未更新かつ明確な認可失効時のみ破棄する
-      const latestAfterFailure = getStoredAuthToken()
+      const latestAfterFailure = getStoredAuthToken(config)
       if (latestAfterFailure && !isTokenExpired(latestAfterFailure)) {
         return {
           token: latestAfterFailure.access_token,
@@ -124,7 +131,7 @@ const gitlabPkceAuthClient: ByosAuthClient = {
         !isSameAuthToken(latestAfterFailure, targetToken)
 
       if (!tokenChangedInStorage && isAuthRevocationError(error, targetToken)) {
-        clearAuthToken()
+        clearAuthToken(config)
         return { token: null, updatedSession: null, cleared: true }
       }
 
@@ -139,9 +146,11 @@ const gitlabPkceAuthClient: ByosAuthClient = {
 
 const s3SigV4AuthClient: ByosAuthClient = {
   method: 'sigv4',
-  loadSession() {
-    const config = loadByosConfig()
-    if (!hasS3Credentials(config)) {
+  loadSession(config) {
+    const resolved = config
+      ? resolveReusableS3Credentials(config)
+      : loadByosConfig()
+    if (!hasS3Credentials(resolved)) {
       return null
     }
     return {
@@ -150,10 +159,15 @@ const s3SigV4AuthClient: ByosAuthClient = {
       expires_at: Number.MAX_SAFE_INTEGER,
     }
   },
-  clearSession() {
-    const config = loadByosConfig()
+  clearSession(config) {
+    if (config) {
+      clearReusableS3Credentials(config)
+      return
+    }
+    const legacyConfig = loadByosConfig()
+    clearReusableS3Credentials(legacyConfig)
     saveByosConfig({
-      ...config,
+      ...legacyConfig,
       s3AccessKeyId: '',
       s3SecretAccessKey: '',
     })

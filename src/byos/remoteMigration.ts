@@ -1,19 +1,23 @@
 import {
-  buildWorkspaceFilePath,
+  buildImageFilePath,
   createLocalizedError,
   resolveRuntimeLocale,
   serializeWorkspaceData,
+  toWorkspaceRemoteMeta,
   type ExportedNote,
   type ImportedWorkspaceBundle,
 } from '../domain'
 import { LocalNoteRepository, getSampleWorkspaces } from '../repositories'
 import type { ImageStore } from '../storage/imageStore'
 import type { SnapshotStore } from '../storage/snapshotStore'
-import type { Note, WorkspacesManifest, WorkspaceMeta } from '../types'
-import { getByosSnapshotKey, type ByosConfig } from './config'
+import type { Note, WorkspaceMeta } from '../types'
+import {
+  getByosSnapshotKey,
+  getWorkspaceSyncFilePath,
+  type ByosConfig,
+} from './config'
 import type { BatchCommitAction, RemoteStorageProvider } from './remoteStorage'
 
-const MANIFEST_FILE_PATH = 'workspaces.json'
 const LOCAL_WORKSPACES_KEY = 'fragmenta_workspaces_v1'
 
 async function blobToBase64(blob: Blob): Promise<string> {
@@ -25,10 +29,6 @@ async function blobToBase64(blob: Blob): Promise<string> {
     binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize))
   }
   return btoa(binary)
-}
-
-function buildImageFilePath(workspaceId: string, imageId: string): string {
-  return `images/${workspaceId}/${imageId}.webp`
 }
 
 function toExportedNotesList(notes: Note[]): ExportedNote[] {
@@ -107,33 +107,6 @@ export async function collectLocalWorkspaceBundles(
 }
 
 /**
- * リモートストレージに workspaces.json が存在するか確認する。
- */
-export async function checkRemoteManifestExists(
-  provider: RemoteStorageProvider,
-  token: string | null,
-): Promise<{ exists: boolean; revision: string | null }> {
-  const res = await provider.pullRawFile({
-    filePath: MANIFEST_FILE_PATH,
-    token,
-  })
-  if (!res.exists) {
-    return { exists: false, revision: null }
-  }
-  try {
-    const parsed = JSON.parse(res.content) as Partial<WorkspacesManifest>
-    const hasWorkspaces =
-      Array.isArray(parsed.workspaces) && parsed.workspaces.length > 0
-    return {
-      exists: hasWorkspaces,
-      revision: res.revision,
-    }
-  } catch {
-    return { exists: true, revision: res.revision }
-  }
-}
-
-/**
  * ワークスペースバンドル群を外部データストアおよびローカルスナップショットキャッシュへ反映する。
  */
 export async function pushWorkspaceBundlesToRemote(options: {
@@ -146,7 +119,7 @@ export async function pushWorkspaceBundlesToRemote(options: {
   mode: 'replace_all' | 'upsert_single'
   commitMessage?: string
 }): Promise<{ activeWorkspaceId: string }> {
-  const { provider, token, config, snapshotStore, imageStore, bundles, mode } =
+  const { provider, token, config, snapshotStore, imageStore, bundles } =
     options
 
   if (bundles.length === 0) {
@@ -156,76 +129,29 @@ export async function pushWorkspaceBundlesToRemote(options: {
     })
   }
 
-  const manifestRaw = await provider.pullRawFile({
-    filePath: MANIFEST_FILE_PATH,
-    token,
-  })
-
-  let existingWorkspaces: WorkspaceMeta[] = []
-  if (manifestRaw.exists && manifestRaw.content.trim()) {
-    try {
-      const parsed = JSON.parse(
-        manifestRaw.content,
-      ) as Partial<WorkspacesManifest>
-      if (Array.isArray(parsed.workspaces)) {
-        existingWorkspaces = parsed.workspaces
-      }
-    } catch {
-      existingWorkspaces = []
-    }
-  }
-
-  let nextWorkspaces: WorkspaceMeta[]
-  if (mode === 'replace_all') {
-    nextWorkspaces = bundles.map((b) => ({
-      ...b.meta,
-      syncFilePath: b.meta.syncFilePath || buildWorkspaceFilePath(b.meta.id),
-    }))
-  } else {
-    const targetMeta = {
-      ...bundles[0].meta,
-      syncFilePath:
-        bundles[0].meta.syncFilePath ||
-        buildWorkspaceFilePath(bundles[0].meta.id),
-    }
-    const existsInManifest = existingWorkspaces.some(
-      (w) => w.id === targetMeta.id,
-    )
-    nextWorkspaces = existsInManifest
-      ? existingWorkspaces.map((w) => (w.id === targetMeta.id ? targetMeta : w))
-      : [...existingWorkspaces, targetMeta]
-  }
-
   const actions: BatchCommitAction[] = []
-  const existingMap = new Map(existingWorkspaces.map((w) => [w.id, w]))
 
   for (const bundle of bundles) {
-    const syncFilePath =
-      bundle.meta.syncFilePath || buildWorkspaceFilePath(bundle.meta.id)
+    const syncFilePath = getWorkspaceSyncFilePath(bundle.meta)
 
-    let remoteDataExists = false
-    let remoteDataRevision: string | null = null
+    const existingRaw = await provider.pullRawFile({
+      filePath: syncFilePath,
+      token,
+    })
+    const remoteDataExists = existingRaw.exists
+    const remoteDataRevision = existingRaw.revision
     const remoteImageIdSet = new Set<string>()
-
-    if (existingMap.has(bundle.meta.id) || mode === 'upsert_single') {
-      const existingRaw = await provider.pullRawFile({
-        filePath: syncFilePath,
-        token,
-      })
-      remoteDataExists = existingRaw.exists
-      remoteDataRevision = existingRaw.revision
-      if (existingRaw.exists && existingRaw.content.trim()) {
-        try {
-          const pulled = await provider.pull({
-            filePath: syncFilePath,
-            token,
-          })
-          for (const n of pulled.notes) {
-            if (n.image_id) remoteImageIdSet.add(n.image_id)
-          }
-        } catch {
-          // 既存データ破損時は新規上書き扱い
+    if (existingRaw.exists && existingRaw.content.trim()) {
+      try {
+        const pulled = await provider.pull({
+          filePath: syncFilePath,
+          token,
+        })
+        for (const n of pulled.notes) {
+          if (n.image_id) remoteImageIdSet.add(n.image_id)
         }
+      } catch {
+        // 既存データ破損時は新規上書き扱い
       }
     }
 
@@ -260,44 +186,11 @@ export async function pushWorkspaceBundlesToRemote(options: {
         exportedNotes,
         bundle.tagConfigs,
         bundle.decks ?? [],
+        toWorkspaceRemoteMeta(bundle.meta),
       ),
       lastCommitId: remoteDataRevision,
     })
   }
-
-  // replace_all 時は不要になった旧ワークスペースデータと画像を削除する
-  if (mode === 'replace_all') {
-    const nextIdSet = new Set(nextWorkspaces.map((w) => w.id))
-    for (const oldWs of existingWorkspaces) {
-      if (nextIdSet.has(oldWs.id)) continue
-      const oldPath = oldWs.syncFilePath || buildWorkspaceFilePath(oldWs.id)
-      try {
-        const oldPulled = await provider.pull({ filePath: oldPath, token })
-        for (const n of oldPulled.notes) {
-          if (n.image_id) {
-            actions.push({
-              action: 'delete',
-              filePath: buildImageFilePath(oldWs.id, n.image_id),
-            })
-          }
-        }
-      } catch {
-        // ignore
-      }
-      actions.push({
-        action: 'delete',
-        filePath: oldPath,
-      })
-      await snapshotStore.clear(getByosSnapshotKey(config, oldPath))
-    }
-  }
-
-  actions.push({
-    action: manifestRaw.exists ? 'update' : 'create',
-    filePath: MANIFEST_FILE_PATH,
-    content: JSON.stringify({ workspaces: nextWorkspaces }, null, 2),
-    lastCommitId: manifestRaw.revision,
-  })
 
   const pushed = await provider.commitBatch({
     token,
@@ -310,8 +203,7 @@ export async function pushWorkspaceBundlesToRemote(options: {
   // ローカルスナップショットキャッシュを更新する
   const nowIso = new Date().toISOString()
   for (const bundle of bundles) {
-    const syncFilePath =
-      bundle.meta.syncFilePath || buildWorkspaceFilePath(bundle.meta.id)
+    const syncFilePath = getWorkspaceSyncFilePath(bundle.meta)
     const exportedNotes = toExportedNotesList(bundle.notes)
     const syncedImageIds = bundle.images.map((img) => img.id)
     await snapshotStore.save(getByosSnapshotKey(config, syncFilePath), {
@@ -327,6 +219,6 @@ export async function pushWorkspaceBundlesToRemote(options: {
   }
 
   return {
-    activeWorkspaceId: nextWorkspaces[0].id,
+    activeWorkspaceId: bundles[0].meta.id,
   }
 }

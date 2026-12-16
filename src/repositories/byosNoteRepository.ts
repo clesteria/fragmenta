@@ -41,6 +41,7 @@ import type {
   Tag,
   TagConfig,
   UpdateNoteInput,
+  WorkspaceRemoteMeta,
 } from '../types'
 import type { NoteRepository } from './noteRepository'
 
@@ -122,6 +123,8 @@ export interface ByosNoteRepositoryOptions {
   userId?: string
   maxCacheBytes?: number
   getProtectedImageIds?: () => Promise<ReadonlySet<string>>
+  getWorkspaceMeta?: () => WorkspaceRemoteMeta | undefined
+  onRemoteWorkspaceMeta?: (meta: WorkspaceRemoteMeta) => void
 }
 
 /**
@@ -139,6 +142,8 @@ export class ByosNoteRepository implements NoteRepository {
   private readonly userId: string
   private readonly maxCacheBytes: number
   private readonly getProtectedImageIds?: () => Promise<ReadonlySet<string>>
+  private readonly getWorkspaceMeta?: () => WorkspaceRemoteMeta | undefined
+  private readonly onRemoteWorkspaceMeta?: (meta: WorkspaceRemoteMeta) => void
 
   private currentRevision: string | null = null
   private currentEtag: string | null = null
@@ -179,6 +184,8 @@ export class ByosNoteRepository implements NoteRepository {
     this.userId = options.userId ?? 'byos-user'
     this.maxCacheBytes = options.maxCacheBytes ?? DEFAULT_IMAGE_CACHE_MAX_BYTES
     this.getProtectedImageIds = options.getProtectedImageIds
+    this.getWorkspaceMeta = options.getWorkspaceMeta
+    this.onRemoteWorkspaceMeta = options.onRemoteWorkspaceMeta
   }
 
   getRevision(): string | null {
@@ -323,6 +330,9 @@ export class ByosNoteRepository implements NoteRepository {
     const hydrated = hydrateExportedNotes(rescued.notes)
     const normalizedTagConfigs = normalizeTagConfigs(pulled.tagConfigs)
     const normalizedDecks = normalizeDecks(pulled.decks ?? [])
+    if (pulled.workspace) {
+      this.onRemoteWorkspaceMeta?.(pulled.workspace)
+    }
     const isRevisionChanged = pulled.revision !== this.currentRevision
     this.currentRevision = pulled.revision
     this.currentEtag = pulled.etag
@@ -638,6 +648,7 @@ export class ByosNoteRepository implements NoteRepository {
             record.notes,
             record.tagConfigs ?? [],
             record.decks ?? [],
+            this.getWorkspaceMeta?.(),
           ),
           lastCommitId:
             this.remoteProvider.providerType === 's3'

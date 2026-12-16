@@ -18,7 +18,6 @@ const baseConfig: ByosConfig = {
   gitlabUrl: 'https://gitlab.com',
   projectId: 'example-user/fragmenta-data',
   branch: 'main',
-  filePath: 'notes.json',
   clientId: 'client-1',
 }
 
@@ -139,27 +138,6 @@ describe('GitLabStorageProvider', () => {
     })
     expect(authedRes.exists).toBe(false)
     expect(authedFetch).toHaveBeenCalledTimes(1)
-  })
-
-  it('isPublicProject は visibility === "public" のときのみ true を返す', async () => {
-    const publicFetch = vi
-      .fn<typeof fetch>()
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ id: 1, visibility: 'public' }), {
-          status: 200,
-        }),
-      )
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ id: 1, visibility: 'private' }), {
-          status: 200,
-        }),
-      )
-      .mockResolvedValueOnce(new Response(null, { status: 404 }))
-
-    const provider = new GitLabStorageProvider(baseConfig, publicFetch)
-    expect(await provider.isPublicProject()).toBe(true)
-    expect(await provider.isPublicProject('token')).toBe(false)
-    expect(await provider.isPublicProject()).toBe(false)
   })
 
   it('外部エラーレスポンスから安全な短い識別子のみ抽出し、HTML・制御文字・長文を露出しない', async () => {

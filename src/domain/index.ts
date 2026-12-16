@@ -29,10 +29,12 @@ export {
   wouldCreateCycle,
 } from './chain'
 export {
+  DEFAULT_FOCUS_NOTE_DATE_FORMAT,
   DEFAULT_NOTE_DATE_FORMAT,
   formatNoteDate,
   isValidNoteSortBy,
   normalizeWorkspaceDisplayPreferences,
+  resolveFocusNoteDateFormat,
   resolveNoteDateFormat,
   resolveReadOnlySortBy,
   resolveShowNoteDate,
@@ -70,12 +72,14 @@ export {
 } from './workspace'
 export {
   buildWorkspaceJsonExport,
-  createRepositoryZipBlob,
+  buildWorkspaceJsonGzExport,
+  compressTextToGzipBlob,
   hydrateExportedNotes,
   parseExportedNotesJson,
   parseWorkspaceDataJson,
   serializeWorkspaceData,
   toExportedNotes,
+  toWorkspaceRemoteMeta,
   type ExportedNote,
   type WorkspaceJsonExport,
 } from './export'
@@ -85,10 +89,14 @@ export {
   parseNotePermalinkSearch,
   stripNotePermalinkSearch,
   type NotePermalinkParams,
+  type PermalinkOptions,
 } from './permalink'
 export {
-  parseImportedRepositoryZip,
+  decompressGzipToText,
+  isGzipBuffer,
   parseImportedWorkspaceJson,
+  parseImportedWorkspaceJsonGz,
+  type ImportGzipLimits,
   type ImportedData,
   type ImportedWorkspaceBundle,
 } from './importData'

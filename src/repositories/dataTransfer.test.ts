@@ -1,17 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getDefaultByosConfig } from '../byos'
-import { parseImportedRepositoryZip, type ImportedData } from '../domain'
+import { parseImportedWorkspaceJsonGz, type ImportedData } from '../domain'
 import { InMemoryImageStore } from '../storage/imageStore'
 import { InMemorySnapshotStore } from '../storage/snapshotStore'
 import type { WorkspaceMeta } from '../types'
 import {
-  exportRepositoryZipBlob,
+  exportAllWorkspacesJsonGz,
   restoreImportedDataToLocal,
 } from './dataTransfer'
-import {
-  LocalNoteRepository,
-  getLocalWorkspaceStorageKeys,
-} from './localNoteRepository'
+import { LocalNoteRepository } from './localNoteRepository'
 
 function createMemoryStorage(initial: Record<string, string> = {}): Storage {
   const store = new Map<string, string>(Object.entries(initial))
@@ -111,59 +108,7 @@ describe('dataTransfer', () => {
     expect(await repoB.getImageBlob('img-b1')).not.toBeNull()
   })
 
-  it('restoreImportedDataToLocal はリポジトリ全体のインポート時に既存ローカルキーを削除して置換する', async () => {
-    const oldKeys = getLocalWorkspaceStorageKeys('old-ws')
-    const storage = createMemoryStorage({
-      fragmenta_workspaces_v1: JSON.stringify([
-        {
-          id: 'old-ws',
-          name: '旧WS',
-          syncFilePath: 'data/old.json',
-          updatedAt: '2025-12-01T00:00:00.000Z',
-        },
-      ]),
-      [oldKeys.notesKey]: JSON.stringify([{ id: 'old-note' }]),
-      [oldKeys.tagsKey]: JSON.stringify(['old-tag']),
-    })
-    vi.stubGlobal('localStorage', storage)
-
-    const imageStore = new InMemoryImageStore()
-
-    const imported: ImportedData = {
-      kind: 'repository',
-      workspaces: [
-        {
-          meta: wsA,
-          notes: [
-            {
-              id: 'note-a1',
-              user_id: 'u1',
-              content: 'Aのメモ',
-              color: null,
-              tags: [],
-              is_pinned: false,
-              next_note_ids: [],
-              created_at: '2026-01-01T00:00:00.000Z',
-              updated_at: '2026-01-01T00:00:00.000Z',
-            },
-          ],
-          tagConfigs: [],
-          decks: [],
-          images: [],
-        },
-      ],
-    }
-
-    await restoreImportedDataToLocal({ data: imported, imageStore, storage })
-
-    expect(storage.getItem(oldKeys.notesKey)).toBeNull()
-    expect(storage.getItem(oldKeys.tagsKey)).toBeNull()
-    expect(storage.getItem('fragmenta_active_workspace_v1')).toBe('ws-a')
-    const repoA = new LocalNoteRepository('ws-a', imageStore)
-    expect((await repoA.getAllNotes()).map((n) => n.id)).toEqual(['note-a1'])
-  })
-
-  it('exportRepositoryZipBlob はアクティブおよび他ワークスペースのノート・画像を ZIP 化する', async () => {
+  it('exportAllWorkspacesJsonGz はアクティブおよび他ワークスペースのノート・画像を個別の .json.gz 化する', async () => {
     const imageStore = new InMemoryImageStore()
     await imageStore.save('img-a', new Blob(['a'], { type: 'image/png' }))
     await imageStore.save('img-b', new Blob(['b'], { type: 'image/png' }))
@@ -188,7 +133,7 @@ describe('dataTransfer', () => {
       decks: [],
     })
 
-    const zipBlob = await exportRepositoryZipBlob({
+    const files = await exportAllWorkspacesJsonGz({
       workspaces: [wsA, wsB],
       activeWorkspaceId: 'ws-a',
       activeData: {
@@ -216,14 +161,19 @@ describe('dataTransfer', () => {
       getValidToken: async () => null,
     })
 
-    const parsed = await parseImportedRepositoryZip(await zipBlob.arrayBuffer())
-    expect(parsed.kind).toBe('repository')
-    if (parsed.kind === 'repository') {
-      expect(parsed.workspaces.map((w) => w.meta.id)).toEqual(['ws-a', 'ws-b'])
-      expect(parsed.workspaces[0].notes.map((n) => n.id)).toEqual(['note-a'])
-      expect(parsed.workspaces[0].images.map((i) => i.id)).toEqual(['img-a'])
-      expect(parsed.workspaces[1].notes.map((n) => n.id)).toEqual(['note-b'])
-      expect(parsed.workspaces[1].images.map((i) => i.id)).toEqual(['img-b'])
-    }
+    expect(files.map((f) => f.workspaceId)).toEqual(['ws-a', 'ws-b'])
+    const parsedA = await parseImportedWorkspaceJsonGz(
+      await files[0].blob.arrayBuffer(),
+    )
+    expect(parsedA.workspace.meta.id).toBe('ws-a')
+    expect(parsedA.workspace.notes.map((n) => n.id)).toEqual(['note-a'])
+    expect(parsedA.workspace.images.map((i) => i.id)).toEqual(['img-a'])
+
+    const parsedB = await parseImportedWorkspaceJsonGz(
+      await files[1].blob.arrayBuffer(),
+    )
+    expect(parsedB.workspace.meta.id).toBe('ws-b')
+    expect(parsedB.workspace.notes.map((n) => n.id)).toEqual(['note-b'])
+    expect(parsedB.workspace.images.map((i) => i.id)).toEqual(['img-b'])
   })
 })

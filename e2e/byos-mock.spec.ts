@@ -59,14 +59,18 @@ test.describe('BYOS（S3 / GitLab）モック検証', () => {
 
     await gotoApp(page)
 
-    // 1. 保存先・外部連携モーダルを開き S3 互換を選択
-    await page.getByRole('button', { name: 'Display and actions menu' }).click()
-    await page
-      .getByRole('button', { name: 'Storage and sync settings' })
+    // 1. ワークスペース管理→編集モーダルを開き S3 互換を選択
+    await page.getByRole('button', { name: 'Switch workspace' }).click()
+    await page.getByRole('menuitem', { name: 'Workspace' }).click()
+    const wsDialog = page.getByRole('dialog', { name: 'Workspaces' })
+    await expect(wsDialog).toBeVisible()
+    await wsDialog
+      .getByRole('button', { name: /^Edit / })
+      .first()
       .click()
 
     const settingsDialog = page.getByRole('dialog', {
-      name: 'Storage',
+      name: 'Edit workspace',
     })
     await expect(settingsDialog).toBeVisible()
 
@@ -83,9 +87,7 @@ test.describe('BYOS（S3 / GitLab）モック検証', () => {
     await settingsDialog
       .getByPlaceholder('https://<account>.r2.cloudflarestorage.com')
       .fill('http://insecure.example.com')
-    await settingsDialog
-      .getByRole('button', { name: 'Save storage settings' })
-      .click()
+    await settingsDialog.getByRole('button', { name: 'Save changes' }).click()
     await expect(settingsDialog).toContainText('https://')
 
     // 3. 正常な S3 互換設定を入力して保存
@@ -102,9 +104,7 @@ test.describe('BYOS（S3 / GitLab）モック検証', () => {
       .getByPlaceholder('Leave empty for public read-only')
       .fill('AKIA_MOCK_KEY')
     await settingsDialog.getByPlaceholder('••••••••').fill('SECRET_MOCK_KEY')
-    await settingsDialog
-      .getByRole('button', { name: 'Save storage settings' })
-      .click()
+    await settingsDialog.getByRole('button', { name: 'Save changes' }).click()
 
     const s3NoticeDialog = page.getByRole('dialog', {
       name: 'Confirm S3-compatible storage notes',
@@ -114,9 +114,7 @@ test.describe('BYOS（S3 / GitLab）モック検証', () => {
     await expect(s3NoticeDialog).toBeHidden()
     await expect(settingsDialog).toBeVisible()
 
-    await settingsDialog
-      .getByRole('button', { name: 'Save storage settings' })
-      .click()
+    await settingsDialog.getByRole('button', { name: 'Save changes' }).click()
     await expect(s3NoticeDialog).toBeVisible()
     await s3NoticeDialog.getByRole('button', { name: 'Confirm' }).click()
     await expect(s3NoticeDialog).toBeHidden()
@@ -131,7 +129,13 @@ test.describe('BYOS（S3 / GitLab）モック検証', () => {
       .getByRole('button', { name: 'Save local data and start' })
       .click()
     await expect(migrationDialog).toBeHidden()
-    expect(s3Objects.size).toBeGreaterThan(0)
+    await expect
+      .poll(() => s3Objects.size, { timeout: 10000 })
+      .toBeGreaterThan(0)
+
+    if (await wsDialog.isVisible()) {
+      await wsDialog.getByRole('button', { name: 'Close' }).click()
+    }
 
     // 5. 自動同期を OFF にしてリモートモードで付箋を作成し、未同期トーストから S3 へ保存できること
     await page.getByRole('button', { name: 'Display and actions menu' }).click()
@@ -171,19 +175,13 @@ test.describe('BYOS（S3 / GitLab）モック検証', () => {
     const remoteSampleNote = 'E2E GitLab モック公開付箋'
     let forceGitLabError = false
 
-    const workspacesPayload = {
-      workspaces: [
-        {
-          id: 'ws-gitlab',
-          name: 'GitLab 公開ノート',
-          icon: 'globe',
-          syncFilePath: 'data/ws-gitlab.json',
-          updatedAt: '2026-12-01T00:00:00.000Z',
-        },
-      ],
-    }
-
     const notesPayload = {
+      version: 3,
+      workspace: {
+        id: 'ws-guide',
+        name: 'GitLab 公開ノート',
+        icon: 'globe',
+      },
       notes: [
         {
           id: 'gl-note-1',
@@ -197,7 +195,7 @@ test.describe('BYOS（S3 / GitLab）モック検証', () => {
           tags: [],
         },
       ],
-      tagConfigs: [],
+      tag_configs: [],
       decks: [],
     }
 
@@ -221,24 +219,7 @@ test.describe('BYOS（S3 / GitLab）モック検証', () => {
         return
       }
 
-      if (url.includes('workspaces.json')) {
-        const base64 = Buffer.from(
-          JSON.stringify(workspacesPayload),
-          'utf-8',
-        ).toString('base64')
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({
-            content: base64,
-            encoding: 'base64',
-            commit_id: 'commit-ws-1',
-          }),
-        })
-        return
-      }
-
-      if (url.includes('ws-gitlab.json')) {
+      if (url.includes('notes.json')) {
         const base64 = Buffer.from(
           JSON.stringify(notesPayload),
           'utf-8',
@@ -260,14 +241,18 @@ test.describe('BYOS（S3 / GitLab）モック検証', () => {
 
     await gotoApp(page)
 
-    // 1. 保存先・外部連携モーダルを開き GitLab を選択
-    await page.getByRole('button', { name: 'Display and actions menu' }).click()
-    await page
-      .getByRole('button', { name: 'Storage and sync settings' })
+    // 1. ワークスペース管理→編集モーダルを開き GitLab を選択
+    await page.getByRole('button', { name: 'Switch workspace' }).click()
+    await page.getByRole('menuitem', { name: 'Workspace' }).click()
+    const wsDialog = page.getByRole('dialog', { name: 'Workspaces' })
+    await expect(wsDialog).toBeVisible()
+    await wsDialog
+      .getByRole('button', { name: /^Edit / })
+      .first()
       .click()
 
     const settingsDialog = page.getByRole('dialog', {
-      name: 'Storage',
+      name: 'Edit workspace',
     })
     await expect(settingsDialog).toBeVisible()
 
@@ -279,9 +264,7 @@ test.describe('BYOS（S3 / GitLab）モック検証', () => {
     await settingsDialog
       .getByPlaceholder('https://gitlab.com')
       .fill('http://invalid-gitlab.example')
-    await settingsDialog
-      .getByRole('button', { name: 'Save storage settings' })
-      .click()
+    await settingsDialog.getByRole('button', { name: 'Save changes' }).click()
     await expect(settingsDialog).toContainText('https://')
 
     // 3. 公開閲覧用（Client ID 未入力）のモック GitLab 設定を保存
@@ -291,10 +274,9 @@ test.describe('BYOS（S3 / GitLab）モック検証', () => {
     await settingsDialog
       .getByPlaceholder('username/my-notes')
       .fill('user/notes')
-    await settingsDialog
-      .getByRole('button', { name: 'Save storage settings' })
-      .click()
+    await settingsDialog.getByRole('button', { name: 'Save changes' }).click()
     await expect(settingsDialog).toBeHidden()
+    await expect(wsDialog).toBeHidden()
 
     // 4. GitLab モックから読み込まれた公開ワークスペースへ切り替わり、公開付箋が表示されること
     await expect(
@@ -305,37 +287,45 @@ test.describe('BYOS（S3 / GitLab）モック検証', () => {
       timeout: 10000,
     })
 
-    // 5. リロード前に API エラーを発生させ、エラー通知が表示されること
+    // 5. API エラーを発生させて手動同期を実行し、エラー通知が表示されること
     forceGitLabError = true
-    await page.reload()
+    await page.getByRole('button', { name: 'Display and actions menu' }).click()
+    await page.getByRole('button', { name: 'Sync now' }).click()
     await expect(page.getByRole('alert').first()).toBeVisible()
   })
 
-  test('S3 設定の再保存時も毎回注意点確認ダイアログが先に表示され、Confirm 後に切り替え確認へ遷移する', async ({
+  test('S3 設定の再保存時も毎回注意点確認ダイアログが表示される', async ({
     page,
   }) => {
     await page.addInitScript(() => {
       if (!localStorage.getItem('__e2e_s3_notice_init_done')) {
         localStorage.setItem(
-          'fragmenta_byos_config_v1',
-          JSON.stringify({
-            mode: 'remote',
-            provider: 's3',
-            gitlabUrl: 'https://gitlab.com',
-            projectId: '',
-            branch: 'main',
-            filePath: 'fragmenta/data.json',
-            clientId: '',
-            s3Endpoint: 'https://s3.mock.local',
-            s3Region: 'ap-northeast-1',
-            s3Bucket: 'test-bucket',
-            s3Prefix: 'initial',
-            s3AccessKeyId: '',
-            s3SecretAccessKey: '',
-            s3ForcePathStyle: true,
-            s3PublicUrl: '',
-          }),
+          'fragmenta_workspaces_v1',
+          JSON.stringify([
+            {
+              id: 'ws-s3-notice',
+              name: 'S3 Notice Test',
+              syncFilePath: 'ws-s3-notice/notes.json',
+              updatedAt: '2026-12-01T00:00:00.000Z',
+              byosConfig: {
+                mode: 'remote',
+                provider: 's3',
+                gitlabUrl: 'https://gitlab.com',
+                projectId: '',
+                branch: 'main',
+                clientId: '',
+                s3Endpoint: 'https://s3.mock.local',
+                s3Region: 'ap-northeast-1',
+                s3Bucket: 'test-bucket',
+                s3AccessKeyId: 'AKIA_MOCK_KEY',
+                s3SecretAccessKey: 'SECRET_MOCK_KEY',
+                s3ForcePathStyle: true,
+                s3PublicUrl: '',
+              },
+            },
+          ]),
         )
+        localStorage.setItem('fragmenta_active_workspace_v1', 'ws-s3-notice')
         localStorage.setItem('__e2e_s3_notice_init_done', '1')
       }
     })
@@ -346,45 +336,34 @@ test.describe('BYOS（S3 / GitLab）モック検証', () => {
 
     await page.goto('/')
 
-    const menuButton = page.getByRole('button', {
-      name: 'Display and actions menu',
-    })
-    await expect(menuButton).toBeVisible()
-    await menuButton.click()
-    await page
-      .getByRole('button', { name: 'Storage and sync settings' })
+    await page.getByRole('button', { name: 'Switch workspace' }).click()
+    await page.getByRole('menuitem', { name: 'Workspace' }).click()
+    const wsDialog = page.getByRole('dialog', { name: 'Workspaces' })
+    await expect(wsDialog).toBeVisible()
+    await wsDialog
+      .getByRole('button', { name: /^Edit / })
+      .first()
       .click()
 
     const settingsDialog = page.getByRole('dialog', {
-      name: 'Storage',
+      name: 'Edit workspace',
     })
     await expect(settingsDialog).toBeVisible()
 
-    // 保存先ターゲットが変わる設定（Key prefix）を変更して保存
+    // S3 バケット名を変更して保存
     await settingsDialog
-      .getByRole('textbox', { name: 'Key prefix (optional)' })
-      .fill('next-prefix')
-    await settingsDialog
-      .getByRole('button', { name: 'Save storage settings' })
-      .click()
+      .getByPlaceholder('my-fragmenta-bucket')
+      .fill('next-bucket')
+    await settingsDialog.getByRole('button', { name: 'Save changes' }).click()
 
-    // S3 注意点確認ダイアログが切り替え確認より先に表示される
+    // S3 注意点確認ダイアログが表示される
     const s3NoticeDialog = page.getByRole('dialog', {
       name: 'Confirm S3-compatible storage notes',
     })
-    const switchConfirmDialog = page.getByRole('dialog', {
-      name: 'Confirm backup before switching storage',
-    })
     await expect(s3NoticeDialog).toBeVisible()
-    await expect(switchConfirmDialog).toBeHidden()
 
-    // Confirm 後に切り替え確認ダイアログへ遷移する
-    await s3NoticeDialog.getByRole('button', { name: 'Confirm' }).click()
+    await s3NoticeDialog.getByRole('button', { name: 'Cancel' }).click()
     await expect(s3NoticeDialog).toBeHidden()
-    await expect(switchConfirmDialog).toBeVisible()
-
-    await switchConfirmDialog.getByRole('button', { name: 'Cancel' }).click()
-    await expect(switchConfirmDialog).toBeHidden()
     await expect(settingsDialog).toBeVisible()
   })
 })

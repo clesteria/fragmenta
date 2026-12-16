@@ -7,90 +7,45 @@ import {
 } from './helpers'
 
 test.describe('データエクスポート・インポート', () => {
-  test('ZIP エクスポート→データ削除→ZIP 再インポートで復元できる', async ({
+  test('.json.gz エクスポート→削除→.json.gz インポートと破損ファイルエラーを検証できる', async ({
     page,
   }, testInfo) => {
     await gotoApp(page)
 
-    const uniqueNote = 'E2E ZIP 往復復元テスト付箋'
+    const uniqueNote = 'E2E .json.gz 往復復元テスト付箋'
     await createNote(page, { content: uniqueNote })
     await expect(noteCardByText(page, uniqueNote)).toBeVisible()
 
-    // 1. ZIP エクスポートを実行し、拡張子付きの一時ファイルとして保存
+    // 1. ワークスペース .json.gz をエクスポート
     await page.getByRole('button', { name: 'Display and actions menu' }).click()
     const [download] = await Promise.all([
       page.waitForEvent('download'),
-      page.getByRole('button', { name: 'ZIP', exact: true }).click(),
+      page.getByRole('button', { name: 'Export workspace (.json.gz)' }).click(),
     ])
-    const zipPath = testInfo.outputPath(download.suggestedFilename())
-    await download.saveAs(zipPath)
+    expect(download.suggestedFilename()).toMatch(/\.json\.gz$/)
+    const gzPath = testInfo.outputPath(download.suggestedFilename())
+    await download.saveAs(gzPath)
     await page.keyboard.press('Escape')
 
-    // 2. 付箋を削除（元データから消す）
-    await ensureNoteSelected(noteCardByText(page, uniqueNote))
-    await page.getByRole('button', { name: 'Delete card', exact: true }).click()
-    const confirmDelete = page.getByRole('dialog')
-    await expect(confirmDelete).toBeVisible()
-    await confirmDelete.getByRole('button', { name: 'Delete' }).click()
-    await expect(noteCardByText(page, uniqueNote)).toHaveCount(0)
-
-    // 3. エクスポートした ZIP をインポートして復元
-    await page.getByRole('button', { name: 'Display and actions menu' }).click()
-    const [fileChooser] = await Promise.all([
-      page.waitForEvent('filechooser'),
-      page.getByRole('button', { name: 'Import ZIP or JSON file' }).click(),
-    ])
-    await fileChooser.setFiles(zipPath)
-
-    const importDialog = page.getByRole('dialog', {
-      name: 'Confirm',
-    })
-    await expect(importDialog).toBeVisible()
-    await importDialog.getByRole('button', { name: 'Import' }).click()
-    await expect(importDialog).toBeHidden()
-
-    await expect(noteCardByText(page, uniqueNote)).toBeVisible()
-  })
-
-  test('JSON エクスポート→削除→JSON インポートと破損 JSON エラーを検証できる', async ({
-    page,
-  }, testInfo) => {
-    await gotoApp(page)
-
-    const uniqueNote = 'E2E JSON 往復復元テスト付箋'
-    await createNote(page, { content: uniqueNote })
-    await expect(noteCardByText(page, uniqueNote)).toBeVisible()
-
-    // 1. ワークスペース JSON をエクスポート
-    await page.getByRole('button', { name: 'Display and actions menu' }).click()
-    const [download] = await Promise.all([
-      page.waitForEvent('download'),
-      page.getByRole('button', { name: 'JSON', exact: true }).click(),
-    ])
-    const jsonPath = testInfo.outputPath(download.suggestedFilename())
-    await download.saveAs(jsonPath)
-    await page.keyboard.press('Escape')
-
-    // 2. 破損 JSON（インライン Buffer）をインポートするとエラーダイアログが出て既存データは残ること
+    // 2. 破損ファイル（インライン Buffer）をインポートするとエラーダイアログが出て既存データは残ること
     await page.getByRole('button', { name: 'Display and actions menu' }).click()
     const [brokenChooser] = await Promise.all([
       page.waitForEvent('filechooser'),
-      page.getByRole('button', { name: 'Import ZIP or JSON file' }).click(),
+      page.getByRole('button', { name: 'Import workspace (.json.gz)' }).click(),
     ])
     await brokenChooser.setFiles({
-      name: 'broken.json',
-      mimeType: 'application/json',
-      buffer: Buffer.from('{ invalid json', 'utf-8'),
+      name: 'broken.json.gz',
+      mimeType: 'application/gzip',
+      buffer: Buffer.from('not-valid-gzip', 'utf-8'),
     })
 
     const errorDialog = page.getByRole('dialog', { name: 'Import error' })
     await expect(errorDialog).toBeVisible()
-    await expect(errorDialog).toContainText('JSON ファイルの解析に失敗しました')
     await errorDialog.getByRole('button', { name: 'Close' }).click()
     await expect(errorDialog).toBeHidden()
     await expect(noteCardByText(page, uniqueNote)).toBeVisible()
 
-    // 3. 付箋を削除してから正常 JSON をインポートして復元
+    // 3. 付箋を削除してから正常 .json.gz をインポートして復元
     await ensureNoteSelected(noteCardByText(page, uniqueNote))
     await page.getByRole('button', { name: 'Delete card', exact: true }).click()
     await page
@@ -102,9 +57,9 @@ test.describe('データエクスポート・インポート', () => {
     await page.getByRole('button', { name: 'Display and actions menu' }).click()
     const [restoreChooser] = await Promise.all([
       page.waitForEvent('filechooser'),
-      page.getByRole('button', { name: 'Import ZIP or JSON file' }).click(),
+      page.getByRole('button', { name: 'Import workspace (.json.gz)' }).click(),
     ])
-    await restoreChooser.setFiles(jsonPath)
+    await restoreChooser.setFiles(gzPath)
 
     const importDialog = page.getByRole('dialog', {
       name: 'Confirm',
@@ -116,7 +71,7 @@ test.describe('データエクスポート・インポート', () => {
     await expect(noteCardByText(page, uniqueNote)).toBeVisible()
   })
 
-  test('画像付き付箋を ZIP / JSON エクスポート→削除→再インポートして画像が復元・描画される', async ({
+  test('画像付き付箋を .json.gz エクスポート→削除→再インポートして画像が復元・ライトボックス描画される', async ({
     page,
   }, testInfo) => {
     const TINY_PNG_BUFFER = Buffer.from(
@@ -126,7 +81,7 @@ test.describe('データエクスポート・インポート', () => {
 
     await gotoApp(page)
 
-    const noteContent = 'E2E 画像付き往復インポートテスト付箋'
+    const noteContent = 'E2E 画像付き .json.gz 往復インポートテスト付箋'
     await page.getByRole('button', { name: 'New card' }).click()
     const createDialog = page.getByRole('dialog', {
       name: 'New card',
@@ -156,21 +111,14 @@ test.describe('データエクスポート・インポート', () => {
       card.getByRole('button', { name: 'Expand attached image' }),
     ).toBeVisible()
 
-    // 1. ZIP と JSON を両方エクスポート
+    // 1. .json.gz エクスポート
     await page.getByRole('button', { name: 'Display and actions menu' }).click()
-    const [zipDownload] = await Promise.all([
+    const [gzDownload] = await Promise.all([
       page.waitForEvent('download'),
-      page.getByRole('button', { name: 'ZIP', exact: true }).click(),
+      page.getByRole('button', { name: 'Export workspace (.json.gz)' }).click(),
     ])
-    const zipPath = testInfo.outputPath(zipDownload.suggestedFilename())
-    await zipDownload.saveAs(zipPath)
-
-    const [jsonDownload] = await Promise.all([
-      page.waitForEvent('download'),
-      page.getByRole('button', { name: 'JSON', exact: true }).click(),
-    ])
-    const jsonPath = testInfo.outputPath(jsonDownload.suggestedFilename())
-    await jsonDownload.saveAs(jsonPath)
+    const gzPath = testInfo.outputPath(gzDownload.suggestedFilename())
+    await gzDownload.saveAs(gzPath)
     await page.keyboard.press('Escape')
 
     // 2. 付箋を削除して画像参照とローカル画像 Blob を消す
@@ -183,48 +131,22 @@ test.describe('データエクスポート・インポート', () => {
       .click()
     await expect(noteCardByText(page, noteContent)).toHaveCount(0)
 
-    // 3. ZIP インポートで復元し、リロード後も画像が描画されることを確認
+    // 3. .json.gz インポートで復元し、リロード後も画像・ライトボックスが描画されることを確認
     await page.getByRole('button', { name: 'Display and actions menu' }).click()
-    const [zipImportChooser] = await Promise.all([
+    const [gzImportChooser] = await Promise.all([
       page.waitForEvent('filechooser'),
-      page.getByRole('button', { name: 'Import ZIP or JSON file' }).click(),
+      page.getByRole('button', { name: 'Import workspace (.json.gz)' }).click(),
     ])
-    await zipImportChooser.setFiles(zipPath)
-    const zipImportDialog = page.getByRole('dialog', {
+    await gzImportChooser.setFiles(gzPath)
+    const gzImportDialog = page.getByRole('dialog', {
       name: 'Confirm',
     })
-    await zipImportDialog.getByRole('button', { name: 'Import' }).click()
-    await expect(zipImportDialog).toBeHidden()
+    await gzImportDialog.getByRole('button', { name: 'Import' }).click()
+    await expect(gzImportDialog).toBeHidden()
 
     await page.reload()
-    const restoredByZip = noteCardByText(page, noteContent)
-    await expect(
-      restoredByZip.getByRole('button', { name: 'Expand attached image' }),
-    ).toBeVisible()
-
-    // 4. 再度削除してから JSON インポートでも画像が復元・ライトボックス描画されることを確認
-    await restoredByZip.getByText(noteContent).click()
-    await page.getByRole('button', { name: 'Delete card', exact: true }).click()
-    await page
-      .getByRole('dialog')
-      .getByRole('button', { name: 'Delete' })
-      .click()
-    await expect(noteCardByText(page, noteContent)).toHaveCount(0)
-
-    await page.getByRole('button', { name: 'Display and actions menu' }).click()
-    const [jsonImportChooser] = await Promise.all([
-      page.waitForEvent('filechooser'),
-      page.getByRole('button', { name: 'Import ZIP or JSON file' }).click(),
-    ])
-    await jsonImportChooser.setFiles(jsonPath)
-    const jsonImportDialog = page.getByRole('dialog', {
-      name: 'Confirm',
-    })
-    await jsonImportDialog.getByRole('button', { name: 'Import' }).click()
-    await expect(jsonImportDialog).toBeHidden()
-
-    const restoredByJson = noteCardByText(page, noteContent)
-    const expandBtn = restoredByJson.getByRole('button', {
+    const restored = noteCardByText(page, noteContent)
+    const expandBtn = restored.getByRole('button', {
       name: 'Expand attached image',
     })
     await expect(expandBtn).toBeVisible()
@@ -239,5 +161,26 @@ test.describe('データエクスポート・インポート', () => {
       )
       .toBeGreaterThan(0)
     await page.getByRole('button', { name: 'Close image lightbox' }).click()
+  })
+
+  test('Workspace 管理モーダルから全ワークスペースの .json.gz を連続エクスポートできる', async ({
+    page,
+  }) => {
+    await gotoApp(page)
+
+    // 1. ワークスペース管理モーダルを開く
+    await page.getByRole('button', { name: /Switch workspace/ }).click()
+    await page.getByRole('menuitem', { name: 'Workspace' }).click()
+    const wsDialog = page.getByRole('dialog', { name: 'Manage workspaces' })
+    await expect(wsDialog).toBeVisible()
+
+    // 2. 全ワークスペースエクスポートを実行し、ダウンロードが発生すること
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      wsDialog
+        .getByRole('button', { name: 'Export all workspaces (.json.gz)' })
+        .click(),
+    ])
+    expect(download.suggestedFilename()).toMatch(/\.json\.gz$/)
   })
 })

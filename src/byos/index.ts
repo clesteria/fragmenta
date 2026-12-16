@@ -1,21 +1,28 @@
 export {
-  canUsePublicSharingTarget,
   detectPublicByosConfigConflict,
   getByosSnapshotKey,
   getDefaultByosConfig,
+  getLocalDefaultByosConfig,
   getStorageProviderMeta,
+  getWorkspaceSyncFilePath,
   hasPublicDeliveryConfig,
   hasS3Credentials,
   isLocalhostHostname,
   isS3AutoSyncEligible,
   isSameByosRemoteTarget,
+  isShareLinkEnabled,
   loadByosConfig,
+  normalizeByosConfig,
+  resolvePublicWorkspaceEnvConfig,
+  resolveWorkspaceByosConfig,
+  sanitizeByosConfigForSave,
   saveByosConfig,
   shouldConfirmStorageTargetSwitch,
   validateByosUrl,
   type AuthMethod,
   type ByosConfig,
   type PublicByosConfigConflict,
+  type PublicEnvConfigResolution,
   type RemoteProviderType,
   type StorageMode,
   type StorageProviderMeta,
@@ -23,7 +30,6 @@ export {
 export { createAuthClient, type ByosAuthClient } from './authClient'
 export { createRemoteStorageProvider } from './providerFactory'
 export {
-  checkRemoteManifestExists,
   collectLocalWorkspaceBundles,
   pushWorkspaceBundlesToRemote,
 } from './remoteMigration'
@@ -33,6 +39,8 @@ export {
   clearAuthToken,
   computeCodeChallenge,
   generateCodeVerifier,
+  getGitLabAuthScopeKey,
+  getPendingPkceWorkspaceId,
   getRedirectUri,
   getStoredAuthToken,
   handlePkceCallback,
@@ -40,8 +48,14 @@ export {
   refreshAccessToken,
   saveAuthToken,
   startPkceLogin,
+  type GitLabAuthScopeConfig,
   type OAuthToken,
 } from './oauthPkce'
+export {
+  clearReusableS3Credentials,
+  resolveReusableS3Credentials,
+  saveReusableS3Credentials,
+} from './s3Credentials'
 export {
   GitLabStorageProvider,
   RemoteAuthError,

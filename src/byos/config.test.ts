@@ -1,13 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createAuthClient } from './authClient'
 import {
-  canUsePublicSharingTarget,
   detectPublicByosConfigConflict,
   getByosSnapshotKey,
   getDefaultByosConfig,
   getStorageProviderMeta,
+  getWorkspaceSyncFilePath,
   isS3AutoSyncEligible,
+  isShareLinkEnabled,
   loadByosConfig,
+  resolvePublicWorkspaceEnvConfig,
+  resolveWorkspaceByosConfig,
   saveByosConfig,
   shouldConfirmStorageTargetSwitch,
   validateByosUrl,
@@ -72,17 +75,15 @@ describe('byos config & providerFactory', () => {
       s3Endpoint: 'https://example.r2.cloudflarestorage.com/',
       s3Region: 'auto',
       s3Bucket: 'my-bucket',
-      s3Prefix: '/fragmenta/',
       s3PublicUrl: 'https://pub-example.r2.dev/',
       s3AccessKeyId: 'AKIAEXAMPLE',
       s3SecretAccessKey: 'secret-example',
     })
 
     expect(saved.s3Endpoint).toBe('https://example.r2.cloudflarestorage.com')
-    expect(saved.s3Prefix).toBe('fragmenta')
     expect(saved.s3PublicUrl).toBe('https://pub-example.r2.dev')
-    expect(getByosSnapshotKey(saved, 'data/ws-1.json')).toBe(
-      's3:https://example.r2.cloudflarestorage.com:my-bucket:fragmenta:data/ws-1.json',
+    expect(getByosSnapshotKey(saved, 'ws-1/notes.json')).toBe(
+      's3:https://example.r2.cloudflarestorage.com:my-bucket:ws-1/notes.json',
     )
 
     const provider = createRemoteStorageProvider(saved)
@@ -117,12 +118,10 @@ describe('byos config & providerFactory', () => {
     vi.stubEnv('VITE_GITLAB_URL', 'https://gitlab.example.net')
     vi.stubEnv('VITE_GITLAB_PROJECT_ID', 'org/repo')
     vi.stubEnv('VITE_GITLAB_BRANCH', 'develop')
-    vi.stubEnv('VITE_GITLAB_FILE_PATH', 'custom.json')
     vi.stubEnv('VITE_GITLAB_CLIENT_ID', 'cid-env')
     vi.stubEnv('VITE_S3_ENDPOINT', 'https://r2.example.net')
     vi.stubEnv('VITE_S3_REGION', 'us-east-1')
     vi.stubEnv('VITE_S3_BUCKET', 'env-bucket')
-    vi.stubEnv('VITE_S3_PREFIX', '/notes/')
     vi.stubEnv('VITE_S3_FORCE_PATH_STYLE', 'false')
     vi.stubEnv('VITE_S3_PUBLIC_URL', 'https://pub.example.net/')
 
@@ -132,12 +131,10 @@ describe('byos config & providerFactory', () => {
     expect(defaults.gitlabUrl).toBe('https://gitlab.example.net')
     expect(defaults.projectId).toBe('org/repo')
     expect(defaults.branch).toBe('develop')
-    expect(defaults.filePath).toBe('custom.json')
     expect(defaults.clientId).toBe('cid-env')
     expect(defaults.s3Endpoint).toBe('https://r2.example.net')
     expect(defaults.s3Region).toBe('us-east-1')
     expect(defaults.s3Bucket).toBe('env-bucket')
-    expect(defaults.s3Prefix).toBe('notes')
     expect(defaults.s3ForcePathStyle).toBe(false)
     expect(defaults.s3PublicUrl).toBe('https://pub.example.net')
 
@@ -289,40 +286,12 @@ describe('byos config & providerFactory', () => {
     )
   })
 
-  it('canUsePublicSharingTarget は公開設定条件とビルド時設定一致を判定する', () => {
-    vi.stubEnv('VITE_STORAGE_MODE', 'local')
-    const base = getDefaultByosConfig()
-    expect(canUsePublicSharingTarget(base)).toBe(false)
-    expect(
-      canUsePublicSharingTarget({
-        ...base,
-        mode: 'remote',
-        provider: 's3',
-        s3PublicUrl: 'https://pub.r2.dev',
-      }),
-    ).toBe(true)
-    expect(
-      canUsePublicSharingTarget({
-        ...base,
-        mode: 'remote',
-        provider: 's3',
-        s3Endpoint: 'https://s3.example.com',
-        s3Bucket: 'private-bucket',
-        s3PublicUrl: '',
-      }),
-    ).toBe(false)
-
-    vi.stubEnv('VITE_STORAGE_MODE', 'remote')
-    vi.stubEnv('VITE_STORAGE_PROVIDER', 'gitlab')
-    vi.stubEnv('VITE_GITLAB_PROJECT_ID', 'org/pub')
-    const buildPublic = getDefaultByosConfig()
-    expect(canUsePublicSharingTarget(buildPublic, buildPublic)).toBe(true)
-    expect(
-      canUsePublicSharingTarget(
-        { ...buildPublic, projectId: 'other/repo' },
-        buildPublic,
-      ),
-    ).toBe(false)
+  it('isShareLinkEnabled は VITE_ENABLE_SHARE_LINK === "true" のときのみ true を返す', () => {
+    expect(isShareLinkEnabled({})).toBe(false)
+    expect(isShareLinkEnabled({ VITE_ENABLE_SHARE_LINK: 'false' })).toBe(false)
+    expect(isShareLinkEnabled({ VITE_ENABLE_SHARE_LINK: '1' })).toBe(false)
+    expect(isShareLinkEnabled({ VITE_ENABLE_SHARE_LINK: 'true' })).toBe(true)
+    expect(isShareLinkEnabled({ VITE_ENABLE_SHARE_LINK: ' TRUE ' })).toBe(true)
   })
 
   it('shouldConfirmStorageTargetSwitch は未同期変更またはリモート切替時にバックアップ確認を要求する', () => {
@@ -411,5 +380,95 @@ describe('byos config & providerFactory', () => {
         s3SecretAccessKey: 'secret',
       }),
     ).toBe(false)
+  })
+
+  it('resolvePublicWorkspaceEnvConfig は公開モード未指定・有効設定・設定不備を正しく判定する', () => {
+    expect(resolvePublicWorkspaceEnvConfig({})).toEqual({
+      isConfigured: false,
+      config: null,
+      workspaceId: 'default',
+      workspacesEnabled: true,
+      warning: null,
+    })
+
+    expect(
+      resolvePublicWorkspaceEnvConfig({
+        VITE_ENABLE_WORKSPACES: 'false',
+      }).workspacesEnabled,
+    ).toBe(true)
+
+    const validGitLab = resolvePublicWorkspaceEnvConfig({
+      VITE_STORAGE_MODE: 'remote',
+      VITE_STORAGE_PROVIDER: 'gitlab',
+      VITE_PUBLIC_WORKSPACE_ID: 'pub-ws',
+      VITE_GITLAB_URL: 'https://gitlab.example.com/',
+      VITE_GITLAB_PROJECT_ID: 'team/notes',
+      VITE_GITLAB_BRANCH: 'main',
+      VITE_GITLAB_CLIENT_ID: 'cid-1',
+    })
+    expect(validGitLab.isConfigured).toBe(true)
+    expect(validGitLab.warning).toBeNull()
+    expect(validGitLab.workspaceId).toBe('pub-ws')
+    expect(validGitLab.workspacesEnabled).toBe(true)
+    expect(validGitLab.config?.mode).toBe('remote')
+    expect(validGitLab.config?.gitlabUrl).toBe('https://gitlab.example.com')
+
+    const disabledWorkspacesPublic = resolvePublicWorkspaceEnvConfig({
+      VITE_STORAGE_MODE: 'remote',
+      VITE_STORAGE_PROVIDER: 'gitlab',
+      VITE_PUBLIC_WORKSPACE_ID: 'pub-ws',
+      VITE_GITLAB_PROJECT_ID: 'team/notes',
+      VITE_ENABLE_WORKSPACES: 'false',
+    })
+    expect(disabledWorkspacesPublic.config).not.toBeNull()
+    expect(disabledWorkspacesPublic.workspacesEnabled).toBe(false)
+
+    const missingProjectId = resolvePublicWorkspaceEnvConfig({
+      VITE_STORAGE_MODE: 'remote',
+      VITE_STORAGE_PROVIDER: 'gitlab',
+      VITE_ENABLE_WORKSPACES: 'false',
+    })
+    expect(missingProjectId.isConfigured).toBe(true)
+    expect(missingProjectId.config).toBeNull()
+    expect(missingProjectId.workspacesEnabled).toBe(true)
+    expect(missingProjectId.warning).not.toBeNull()
+
+    const invalidUrl = resolvePublicWorkspaceEnvConfig({
+      VITE_STORAGE_MODE: 'remote',
+      VITE_STORAGE_PROVIDER: 'gitlab',
+      VITE_GITLAB_URL: 'http://insecure.example.com',
+      VITE_GITLAB_PROJECT_ID: 'team/notes',
+    })
+    expect(invalidUrl.isConfigured).toBe(true)
+    expect(invalidUrl.config).toBeNull()
+    expect(invalidUrl.warning).not.toBeNull()
+
+    const incompleteS3 = resolvePublicWorkspaceEnvConfig({
+      VITE_STORAGE_MODE: 'remote',
+      VITE_STORAGE_PROVIDER: 's3',
+      VITE_S3_ENDPOINT: 'https://s3.example.com',
+    })
+    expect(incompleteS3.isConfigured).toBe(true)
+    expect(incompleteS3.config).toBeNull()
+    expect(incompleteS3.warning).not.toBeNull()
+  })
+
+  it('resolveWorkspaceByosConfig と getWorkspaceSyncFilePath はワークスペース設定を解決する', () => {
+    const localResolved = resolveWorkspaceByosConfig({})
+    expect(localResolved.mode).toBe('local')
+
+    const remoteWs = {
+      id: 'ws-1',
+      syncFilePath: 'ws-1/notes.json',
+      byosConfig: {
+        ...getDefaultByosConfig(),
+        mode: 'remote' as const,
+      },
+    }
+    expect(resolveWorkspaceByosConfig(remoteWs).mode).toBe('remote')
+    expect(getWorkspaceSyncFilePath(remoteWs)).toBe('ws-1/notes.json')
+    expect(getWorkspaceSyncFilePath({ syncFilePath: 'ws-2/notes.json' })).toBe(
+      'ws-2/notes.json',
+    )
   })
 })

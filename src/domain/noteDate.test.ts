@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import {
+  DEFAULT_FOCUS_NOTE_DATE_FORMAT,
   DEFAULT_NOTE_DATE_FORMAT,
   formatNoteDate,
   isValidNoteSortBy,
   normalizeWorkspaceDisplayPreferences,
+  resolveFocusNoteDateFormat,
   resolveNoteDateFormat,
   resolveReadOnlySortBy,
   resolveShowNoteDate,
@@ -26,6 +28,18 @@ describe('resolveNoteDateFormat', () => {
     expect(resolveNoteDateFormat(undefined)).toBe(DEFAULT_NOTE_DATE_FORMAT)
     expect(resolveNoteDateFormat('   ')).toBe(DEFAULT_NOTE_DATE_FORMAT)
     expect(resolveNoteDateFormat(' %Y-%m-%d ')).toBe('%Y-%m-%d')
+  })
+})
+
+describe('resolveFocusNoteDateFormat', () => {
+  it('未指定・空文字時は時分秒付きのデフォルトフォーマットを返し、指定時はトリムして返す', () => {
+    expect(resolveFocusNoteDateFormat(undefined)).toBe(
+      DEFAULT_FOCUS_NOTE_DATE_FORMAT,
+    )
+    expect(resolveFocusNoteDateFormat('   ')).toBe(
+      DEFAULT_FOCUS_NOTE_DATE_FORMAT,
+    )
+    expect(resolveFocusNoteDateFormat(' %F %T ')).toBe('%F %T')
   })
 })
 
@@ -82,11 +96,13 @@ describe('isValidNoteSortBy / normalizeWorkspaceDisplayPreferences / resolveWork
       normalizeWorkspaceDisplayPreferences({
         showNoteDate: true,
         noteDateFormat: ' %F %R ',
+        focusNoteDateFormat: ' %F %T ',
         readOnlySortBy: 'created_at_desc',
       }),
     ).toEqual({
       showNoteDate: true,
       noteDateFormat: '%F %R',
+      focusNoteDateFormat: '%F %T',
       readOnlySortBy: 'created_at_desc',
     })
 
@@ -94,6 +110,7 @@ describe('isValidNoteSortBy / normalizeWorkspaceDisplayPreferences / resolveWork
       normalizeWorkspaceDisplayPreferences({
         showNoteDate: 'true' as unknown as boolean,
         noteDateFormat: '%Z',
+        focusNoteDateFormat: '%Z',
         readOnlySortBy: 'invalid' as never,
       }),
     ).toEqual({})
@@ -103,12 +120,14 @@ describe('isValidNoteSortBy / normalizeWorkspaceDisplayPreferences / resolveWork
     const env = {
       showNoteDate: 'true',
       noteDateFormat: '%Y-%m-%d',
+      focusNoteDateFormat: '%Y-%m-%d %H:%M',
       readOnlySortBy: 'created_at_desc',
     }
 
     expect(resolveWorkspaceDisplayPreferences(undefined, env)).toEqual({
       showNoteDate: true,
       noteDateFormat: '%Y-%m-%d',
+      focusNoteDateFormat: '%Y-%m-%d %H:%M',
       readOnlySortBy: 'created_at_desc',
     })
 
@@ -117,6 +136,7 @@ describe('isValidNoteSortBy / normalizeWorkspaceDisplayPreferences / resolveWork
         {
           showNoteDate: false,
           noteDateFormat: '%m/%d',
+          focusNoteDateFormat: '%m/%d %H:%M:%S',
           readOnlySortBy: 'updated_at_asc',
         },
         env,
@@ -124,7 +144,17 @@ describe('isValidNoteSortBy / normalizeWorkspaceDisplayPreferences / resolveWork
     ).toEqual({
       showNoteDate: false,
       noteDateFormat: '%m/%d',
+      focusNoteDateFormat: '%m/%d %H:%M:%S',
       readOnlySortBy: 'updated_at_asc',
+    })
+
+    expect(
+      resolveWorkspaceDisplayPreferences({ noteDateFormat: '%m/%d' }),
+    ).toEqual({
+      showNoteDate: false,
+      noteDateFormat: '%m/%d',
+      focusNoteDateFormat: DEFAULT_FOCUS_NOTE_DATE_FORMAT,
+      readOnlySortBy: 'custom',
     })
   })
 })

@@ -13,38 +13,29 @@ const S3_CONFIG = {
   gitlabUrl: 'https://gitlab.com',
   projectId: '',
   branch: 'main',
-  filePath: 'notes.json',
   clientId: '',
   s3Endpoint: 'https://s3.mock.local',
   s3Region: 'ap-northeast-1',
   s3Bucket: 'test-bucket',
-  s3Prefix: '',
   s3AccessKeyId: 'AKIA_MOCK_KEY',
   s3SecretAccessKey: 'SECRET_MOCK_KEY',
   s3ForcePathStyle: true,
   s3PublicUrl: '',
 }
 
-function createInitialWorkspacesManifest(
-  wsId = 'ws-byos',
-  syncPath = 'data/ws-byos.json',
+function createInitialWorkspaceData(
+  wsId: string,
+  wsName: string,
+  noteId: string,
+  content: string,
 ) {
   return {
-    workspaces: [
-      {
-        id: wsId,
-        name: 'BYOSテスト',
-        icon: 'lightbulb',
-        syncFilePath: syncPath,
-        updatedAt: '2026-12-01T00:00:00.000Z',
-      },
-    ],
-  }
-}
-
-function createInitialWorkspaceData(noteId: string, content: string) {
-  return {
-    version: 2,
+    version: 3,
+    workspace: {
+      id: wsId,
+      name: wsName,
+      icon: 'lightbulb',
+    },
     notes: [
       {
         id: noteId,
@@ -59,6 +50,7 @@ function createInitialWorkspaceData(noteId: string, content: string) {
       },
     ],
     tag_configs: [],
+    decks: [],
   }
 }
 
@@ -100,12 +92,13 @@ test.describe('BYOS 同期競合・認証復旧・画像同期', () => {
     }
 
     putMockObject(
-      '/test-bucket/workspaces.json',
-      createInitialWorkspacesManifest('ws-byos', 'data/ws-byos.json'),
-    )
-    putMockObject(
-      '/test-bucket/data/ws-byos.json',
-      createInitialWorkspaceData('n-init', 'BYOS 初期付箋'),
+      '/test-bucket/ws-byos/notes.json',
+      createInitialWorkspaceData(
+        'ws-byos',
+        'BYOSテスト',
+        'n-init',
+        'BYOS 初期付箋',
+      ),
     )
 
     let sawForceOverwritePayload = false
@@ -144,7 +137,7 @@ test.describe('BYOS 同期競合・認証復旧・画像同期', () => {
         }
         const bodyBuf = request.postDataBuffer() ?? Buffer.alloc(0)
         if (
-          key.endsWith('ws-byos.json') &&
+          key.endsWith('/ws-byos/notes.json') &&
           bodyBuf.toString('utf-8').includes('ローカル優先で勝つメモ')
         ) {
           sawForceOverwritePayload = true
@@ -177,8 +170,20 @@ test.describe('BYOS 同期競合・認証復旧・画像同期', () => {
 
     await page.addInitScript((cfg) => {
       if (!localStorage.getItem('__e2e_init_done')) {
-        localStorage.setItem('fragmenta_byos_config_v1', JSON.stringify(cfg))
-        localStorage.setItem('fragmenta_byos_active_workspace_v1', 'ws-byos')
+        localStorage.setItem(
+          'fragmenta_workspaces_v1',
+          JSON.stringify([
+            {
+              id: 'ws-byos',
+              name: 'BYOSテスト',
+              icon: 'lightbulb',
+              syncFilePath: 'ws-byos/notes.json',
+              updatedAt: '2026-12-01T00:00:00.000Z',
+              byosConfig: cfg,
+            },
+          ]),
+        )
+        localStorage.setItem('fragmenta_active_workspace_v1', 'ws-byos')
         localStorage.setItem('__e2e_init_done', '1')
       }
     }, S3_CONFIG)
@@ -274,8 +279,13 @@ test.describe('BYOS 同期競合・認証復旧・画像同期', () => {
 
     // 2. リモート側が別端末で更新された状態を作る
     putMockObject(
-      '/test-bucket/data/ws-byos.json',
-      createInitialWorkspaceData('n-remote-win', 'リモート更新メモ'),
+      '/test-bucket/ws-byos/notes.json',
+      createInitialWorkspaceData(
+        'ws-byos',
+        'BYOSテスト',
+        'n-remote-win',
+        'リモート更新メモ',
+      ),
     )
 
     // 同期実行 → 競合通知登録 → ベル通知一覧から解決
@@ -307,8 +317,13 @@ test.describe('BYOS 同期競合・認証復旧・画像同期', () => {
     // 4. 再度ローカルで変更し、リモート更新後にローカル優先で上書き収束
     await createNote(page, { content: 'ローカル優先で勝つメモ' })
     putMockObject(
-      '/test-bucket/data/ws-byos.json',
-      createInitialWorkspaceData('n-remote-lose', '上書きされるリモートメモ'),
+      '/test-bucket/ws-byos/notes.json',
+      createInitialWorkspaceData(
+        'ws-byos',
+        'BYOSテスト',
+        'n-remote-lose',
+        '上書きされるリモートメモ',
+      ),
     )
 
     await syncButton.click()
@@ -334,12 +349,10 @@ test.describe('BYOS 同期競合・認証復旧・画像同期', () => {
       gitlabUrl: 'https://gitlab.mock.local',
       projectId: 'user/notes',
       branch: 'main',
-      filePath: 'notes.json',
       clientId: 'mock-client-id',
       s3Endpoint: '',
       s3Region: 'auto',
       s3Bucket: '',
-      s3Prefix: '',
       s3AccessKeyId: '',
       s3SecretAccessKey: '',
       s3ForcePathStyle: true,
@@ -349,11 +362,9 @@ test.describe('BYOS 同期競合・認証復旧・画像同期', () => {
     let tokenExpired = false
     let commitTokenHeader: string | undefined
     let commitIdCounter = 2
-    const currentManifest = createInitialWorkspacesManifest(
-      'ws-gl',
-      'data/ws-gl.json',
-    )
     let currentWsData: unknown = createInitialWorkspaceData(
+      'ws-gl',
+      'GitLabテスト',
       'n-gl-1',
       'GitLab 初期メモ',
     )
@@ -405,24 +416,11 @@ test.describe('BYOS 同期競合・認証復旧・画像同期', () => {
         return
       }
 
-      if (method === 'GET' && url.includes('workspaces.json')) {
-        const base64 = Buffer.from(
-          JSON.stringify(currentManifest),
-          'utf-8',
-        ).toString('base64')
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({
-            content: base64,
-            encoding: 'base64',
-            commit_id: 'commit-ws-1',
-          }),
-        })
-        return
-      }
-
-      if (method === 'GET' && url.includes('ws-gl.json')) {
+      if (
+        method === 'GET' &&
+        url.includes('ws-gl') &&
+        url.includes('notes.json')
+      ) {
         const base64 = Buffer.from(
           JSON.stringify(currentWsData),
           'utf-8',
@@ -449,7 +447,7 @@ test.describe('BYOS 同期競合・認証復旧・画像同期', () => {
           }>
         }
         const dataAction = payload.actions?.find((a) =>
-          a.file_path.endsWith('ws-gl.json'),
+          a.file_path.endsWith('ws-gl/notes.json'),
         )
         if (dataAction?.content) {
           const decoded =
@@ -472,14 +470,28 @@ test.describe('BYOS 同期競合・認証復旧・画像同期', () => {
 
     await page.addInitScript((cfg) => {
       if (!localStorage.getItem('__e2e_oauth_init_done')) {
-        localStorage.setItem('fragmenta_byos_config_v1', JSON.stringify(cfg))
-        localStorage.setItem('fragmenta_byos_active_workspace_v1', 'ws-gl')
         localStorage.setItem(
-          'fragmenta_byos_oauth_token_v1',
+          'fragmenta_workspaces_v1',
+          JSON.stringify([
+            {
+              id: 'ws-gl',
+              name: 'GitLabテスト',
+              icon: 'lightbulb',
+              syncFilePath: 'ws-gl/notes.json',
+              updatedAt: '2026-12-01T00:00:00.000Z',
+              byosConfig: cfg,
+            },
+          ]),
+        )
+        localStorage.setItem('fragmenta_active_workspace_v1', 'ws-gl')
+        localStorage.setItem(
+          'fragmenta_byos_oauth_tokens_v1',
           JSON.stringify({
-            access_token: 'initial-token-1',
-            token_type: 'Bearer',
-            expires_at: Date.now() + 3600_000,
+            'gitlab:https://gitlab.mock.local:mock-client-id': {
+              access_token: 'initial-token-1',
+              token_type: 'Bearer',
+              expires_at: Date.now() + 3600_000,
+            },
           }),
         )
         localStorage.setItem('__e2e_oauth_init_done', '1')
@@ -517,6 +529,7 @@ test.describe('BYOS 同期競合・認証復旧・画像同期', () => {
           state: 'pkce-state-1',
           codeVerifier: 'verifier-1',
           redirectUri: `${origin}/`,
+          workspaceId: 'ws-gl',
         }),
       )
     })
@@ -563,12 +576,13 @@ test.describe('BYOS 同期競合・認証復旧・画像同期', () => {
     }
 
     putMockObject(
-      '/test-bucket/workspaces.json',
-      createInitialWorkspacesManifest('ws-img-sync', 'data/ws-img-sync.json'),
-    )
-    putMockObject(
-      '/test-bucket/data/ws-img-sync.json',
-      createInitialWorkspaceData('n-img-init', '画像同期初期付箋'),
+      '/test-bucket/ws-img-sync/notes.json',
+      createInitialWorkspaceData(
+        'ws-img-sync',
+        '画像同期テスト',
+        'n-img-init',
+        '画像同期初期付箋',
+      ),
     )
 
     await page.route('https://s3.mock.local/**', async (route) => {
@@ -598,7 +612,7 @@ test.describe('BYOS 同期競合・認証復旧・画像同期', () => {
 
       if (method === 'PUT') {
         const bodyBuf = request.postDataBuffer() ?? Buffer.alloc(0)
-        if (key.includes('/images/ws-img-sync/') && key.endsWith('.webp')) {
+        if (key.includes('/ws-img-sync/images/') && key.endsWith('.webp')) {
           uploadedImageKey = key
         }
         const nextEtag = putMockObject(
@@ -623,11 +637,20 @@ test.describe('BYOS 同期競合・認証復旧・画像同期', () => {
 
     await page.addInitScript((cfg) => {
       if (!localStorage.getItem('__e2e_img_init_done')) {
-        localStorage.setItem('fragmenta_byos_config_v1', JSON.stringify(cfg))
         localStorage.setItem(
-          'fragmenta_byos_active_workspace_v1',
-          'ws-img-sync',
+          'fragmenta_workspaces_v1',
+          JSON.stringify([
+            {
+              id: 'ws-img-sync',
+              name: '画像同期テスト',
+              icon: 'lightbulb',
+              syncFilePath: 'ws-img-sync/notes.json',
+              updatedAt: '2026-12-01T00:00:00.000Z',
+              byosConfig: cfg,
+            },
+          ]),
         )
+        localStorage.setItem('fragmenta_active_workspace_v1', 'ws-img-sync')
         localStorage.setItem('__e2e_img_init_done', '1')
       }
     }, S3_CONFIG)

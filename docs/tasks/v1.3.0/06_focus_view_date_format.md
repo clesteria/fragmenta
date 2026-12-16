@@ -7,10 +7,12 @@
 ## 要件・仕様
 
 - **設定項目の追加**
-  - 既存の `VITE_NOTE_DATE_FORMAT` / `WorkspaceMeta.noteDateFormat` に合わせ、フォーカスビュー用の日付フォーマット設定として環境変数 `VITE_FOCUS_NOTE_DATE_FORMAT` および `WorkspaceMeta.focusNoteDateFormat`、設定 UI を追加する。
-  - 未指定時は一覧の `noteDateFormat`（または `VITE_NOTE_DATE_FORMAT`）へフォールバックするか、時分秒付きの既定フォーマット（例：`%Y/%m/%d(%a) %H:%M:%S`）を適用する。
+  - 既存の `VITE_NOTE_DATE_FORMAT` / `WorkspaceMeta.noteDateFormat` に合わせ、フォーカスビュー用の日付フォーマット設定として環境変数 `VITE_FOCUS_NOTE_DATE_FORMAT` および `WorkspaceMeta.focusNoteDateFormat`、ワークスペース編集モーダル（`WorkspaceEditModal.tsx`）の設定 UI を追加する。
+  - 一覧側の `noteDateFormat` とは独立して解決し、解決優先順位は `WorkspaceMeta.focusNoteDateFormat` → `VITE_FOCUS_NOTE_DATE_FORMAT` → 時分秒付きの既定フォーマット（`%Y/%m/%d(%a) %H:%M:%S`）とする。
+  - `src/domain/export.ts`、`src/domain/importData.ts`、`src/byos/remoteMigration.ts` のメタ情報読み書きにも `focusNoteDateFormat` を含める。
+  - `src/vite-env.d.ts` および `.env.example` に `VITE_FOCUS_NOTE_DATE_FORMAT` を追記する。
 - **フォーカスビューへの反映**
-  - `src/components/modal/CardChainFocusModal.tsx` 内のメインカード（および必要に応じた連結カード）の日付フォーマット解決を専用設定へ切り替える。
+  - `src/components/modal/CardChainFocusModal.tsx` 内のメインカードおよび連結カードの日付フォーマット解決を専用設定へ切り替える。
 
 ## 完了条件
 

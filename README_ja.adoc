@@ -23,8 +23,8 @@ toc::[]
 === データ管理・運用
 
 * **完全静的SPA（バックエンド不要）**: ビルドした内容を静的ホスティングサイトにデプロイするだけで、即使用可能。
-* **データ可搬性（JSON / ZIP）**: データのエクスポート・インポートが可能。ワークスペース単位の JSON、および、全ワークスペース・画像を含む完全バックアップ ZIP の二形式に対応。
-* **外部ストレージ連携**: 初期状態ではブラウザ内にローカルで保存するデータを外部データストアに連携させることが可能。連携先として、GitLab および S3 互換に対応（S3 書き込み設定時は定期自動同期にも対応）。
+* **データ可搬性（.json.gz）**: ワークスペース単位の `.json.gz`（画像含む）のエクスポート・インポートに対応。ワークスペース管理モーダルから全ワークスペースの `.json.gz` を一括順次エクスポートすることも可能。
+* **外部ストレージ連携**: 初期状態ではブラウザ内にローカルで保存するデータを、ワークスペース単位で外部データストアに連携させることが可能。連携先として、GitLab および S3 互換に対応（S3 書き込み設定時は定期自動同期にも対応）。
 * **外部公開**: 公開用の設定を含めた外部データストア連携情報を `.env` に入力してビルド・デプロイすることで、他のユーザに初期表示させる内容を、サンプルデータから自分のデータに置き換えることが可能。更にカードに日付表示をさせる等で、マイクロブログ的な状態での公開も設定可。
 
 [NOTE]
@@ -55,9 +55,11 @@ cp .env.example .env
 
 * `VITE_APP_TITLE` / `VITE_FAVICON_URL`: アプリ表示名と favicon URL
 * `VITE_DEFAULT_LOCALE`: 初期表示言語（`'en'` / `'ja'`）。未指定時は `localStorage` → `VITE_DEFAULT_LOCALE` → ブラウザ言語（`navigator.language`）→ `'en'` の順で決定され、初期投入サンプルの言語にも反映される
-* `VITE_STORAGE_MODE` / `VITE_STORAGE_PROVIDER`: 既定の保存先モード（`local` / `remote`）とプロバイダ（`gitlab` / `s3`）
-* `VITE_GITLAB_*` / `VITE_S3_*`: 各プロバイダ接続先の初期値（UI の `Storage` 設定画面からも変更可能）
-* `VITE_SHOW_NOTE_DATE` / `VITE_NOTE_DATE_FORMAT`: Card・Focus ビューの作成日時（`created_at`）表示フラグ（`'true'` で有効）と `date` コマンド形式の日付フォーマット（未指定時 `%Y/%m/%d(%a)`、`ja-JP` 曜日）。Workspace 設定側で未指定の場合の既定値として参照される
+* `VITE_STORAGE_MODE` / `VITE_STORAGE_PROVIDER` / `VITE_PUBLIC_WORKSPACE_ID`: 既定の保存先モード（`local` / `remote`）、プロバイダ（`gitlab` / `s3`）、公開配信対象 Workspace ID
+* `VITE_GITLAB_*` / `VITE_S3_*`: 各プロバイダ接続先の初期値（Workspace 設定画面からワークスペース単位で変更可能）
+* `VITE_ENABLE_WORKSPACES`: 公開モード時の Workspace 切替・管理機能の有効化フラグ（`'false'` で `VITE_PUBLIC_WORKSPACE_ID` 単一固定、既定 `'true'`）
+* `VITE_ENABLE_SHARE_LINK`: パーマリンク共有リンク取得および URL 展開の有効化フラグ（`'true'` で有効、既定 `'false'`）
+* `VITE_SHOW_NOTE_DATE` / `VITE_NOTE_DATE_FORMAT` / `VITE_FOCUS_NOTE_DATE_FORMAT`: 作成日時（`created_at`）表示フラグ（`'true'` で有効）と一覧用（未指定時 `%Y/%m/%d(%a)`）・Focus ビュー用（未指定時 `%Y/%m/%d(%a) %H:%M:%S`）の日付フォーマット（Workspace 設定側で未指定の場合の既定値として参照）
 * `VITE_READONLY_SORT_BY`: 閲覧専用時の標準ソート順（`created_at_desc` 等 `NoteSortBy` 値、未指定時 `custom`）。Workspace 設定側で未指定の場合の既定値として参照される
 
 === 開発サーバーの起動
@@ -72,8 +74,8 @@ npm run dev
 GitLab Pages や Cloudflare Pages などの完全静的ホスティング上に配置し、外部ストレージをデータ保存先として利用する場合もそのまま動作する（`vite.config.ts` は `base: './'` を設定済みのため、サブパス環境にも対応）。
 
 * **対応プロバイダ**: GitLab（推奨 / OAuth 2.0 PKCE + Commits API）／ S3 互換ストレージ（AWS S3, Cloudflare R2, MinIO 等 / SigV4）
-* **設定方法**: 画面右上のメニューを開き、`Storage` を選択して保存先（`Local` / `GitLab` / `S3 Compatible`）を選択・設定する（または `VITE_STORAGE_*` / `VITE_GITLAB_*` / `VITE_S3_*` 環境変数で既定値を指定する）。
-* **公開配信とパーマリンク共有**: 公開リポジトリ（GitLab `visibility === 'public'`）または `VITE_S3_PUBLIC_URL` 設定時は未認証の閲覧専用モードで公開でき、特定のカードを `?ws=<Workspace ID>&note=<Card UUID>` 形式のパーマリンクで直接開ける。
+* **設定方法**: 左上スイッチャーの `Workspace` 管理画面（またはリモート連携中は右上メニュー内の設定アイコン）から、ワークスペースごとに保存先（`Local` / `GitLab` / `S3 Compatible`）を選択・設定する（公開配信時は `VITE_STORAGE_*` / `VITE_PUBLIC_WORKSPACE_ID` / `VITE_GITLAB_*` / `VITE_S3_*` で指定する）。
+* **公開配信とパーマリンク共有**: 公開リポジトリ（GitLab `visibility === 'public'`）または `VITE_S3_PUBLIC_URL` 設定＋`VITE_PUBLIC_WORKSPACE_ID` 指定時は未認証の閲覧専用モードで公開でき、`VITE_ENABLE_SHARE_LINK=true` を指定すると特定のカードを `?ws=<Workspace ID>&note=<Card UUID>`（`VITE_ENABLE_WORKSPACES=false` 時は `?note=<Card UUID>`）形式のパーマリンクで直接開ける。
 * **詳細な設定手順**: GitLab の OAuth アプリケーション登録を含むプロバイダ別の具体的な手順は、アプリ内の初期サンプルのワークスペース「**設定詳細・連携**」を参照すること。
 
 == ビルド・テスト

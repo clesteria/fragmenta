@@ -109,29 +109,10 @@ export function ImportConfirmModal(props: ImportConfirmModalProps) {
                       en: `Importing will unlink ${providerMeta().label}, switch to local storage mode, and overwrite your local browser data with this file. Data on ${providerMeta().label} will not be modified.`,
                       ja: `インポートを実行すると ${providerMeta().label} 連携を解除してローカル保存モードへ切り替え、ブラウザ内のローカルデータをこのファイルの内容で上書きします。${providerMeta().label} 上のデータは変更されません。`,
                     })
-                  : imp().kind === 'repository'
-                    ? getLocalizedText(locale(), {
-                        en: 'This will overwrite all current local Workspaces and Cards with this backup. This action cannot be undone.',
-                        ja: '現在のローカル Workspace と Card データをすべてこのバックアップの内容で上書きします。この操作は取り消せません。',
-                      })
-                    : getLocalizedText(locale(), {
-                        en: `Workspace "${
-                          (
-                            imp() as Extract<
-                              ImportedData,
-                              { kind: 'workspace' }
-                            >
-                          ).workspace.meta.name
-                        }" will be imported into local storage (any existing Workspace with the same ID will be overwritten).`,
-                        ja: `Workspace「${
-                          (
-                            imp() as Extract<
-                              ImportedData,
-                              { kind: 'workspace' }
-                            >
-                          ).workspace.meta.name
-                        }」の内容をローカル保存領域へ取り込みます（同 ID の Workspace がある場合は上書きされます）。`,
-                      })
+                  : getLocalizedText(locale(), {
+                      en: `Workspace "${imp().workspace.meta.name}" will be imported into local storage (any existing Workspace with the same ID will be overwritten).`,
+                      ja: `Workspace「${imp().workspace.meta.name}」の内容をローカル保存領域へ取り込みます（同 ID の Workspace がある場合は上書きされます）。`,
+                    })
               }
               confirmLabel={
                 props.config.mode === 'remote' ? 'Unlink and import' : 'Import'
@@ -164,21 +145,10 @@ export function ImportConfirmModal(props: ImportConfirmModalProps) {
               })}
             </h3>
             <p class="mt-2 text-xs leading-relaxed text-th-text-muted">
-              {imp().kind === 'repository'
-                ? getLocalizedText(locale(), {
-                    en: `Choose whether to apply this full backup to the connected ${providerMeta().label} (replacing all Workspaces), or unlink and restore to local storage.`,
-                    ja: `完全バックアップの内容を、連携中の ${providerMeta().label} へ反映（全 Workspace 置換）するか、連携を解除してローカル保存へ復元するかを選択してください。`,
-                  })
-                : getLocalizedText(locale(), {
-                    en: `Choose whether to apply Workspace "${
-                      (imp() as Extract<ImportedData, { kind: 'workspace' }>)
-                        .workspace.meta.name
-                    }" to the connected ${providerMeta().label}, or unlink and restore to local storage.`,
-                    ja: `Workspace「${
-                      (imp() as Extract<ImportedData, { kind: 'workspace' }>)
-                        .workspace.meta.name
-                    }」の内容を、連携中の ${providerMeta().label} へ反映するか、連携を解除してローカル保存へ復元するかを選択してください。`,
-                  })}
+              {getLocalizedText(locale(), {
+                en: `Choose whether to apply Workspace "${imp().workspace.meta.name}" to the connected ${providerMeta().label}, or unlink and restore to local storage.`,
+                ja: `Workspace「${imp().workspace.meta.name}」の内容を、連携中の ${providerMeta().label} へ反映するか、連携を解除してローカル保存へ復元するかを選択してください。`,
+              })}
             </p>
             <div class="mt-4 flex flex-col gap-2 sm:flex-row sm:justify-end">
               <ActionButton

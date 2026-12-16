@@ -5,6 +5,7 @@ import { ModalHeader } from '../ui/ModalHeader'
 import { ModalOverlay } from '../ui/ModalOverlay'
 
 interface ShortcutHelpModalProps {
+  shareLinkEnabled?: boolean
   onClose: () => void
 }
 
@@ -159,7 +160,12 @@ export function ShortcutHelpModal(props: ShortcutHelpModalProps) {
                   {group.title}
                 </h3>
                 <div class="divide-y divide-th-border/70">
-                  <For each={group.items}>
+                  <For
+                    each={group.items.filter(
+                      (item) =>
+                        props.shareLinkEnabled !== false || item.keys !== 's',
+                    )}
+                  >
                     {(item) => (
                       <div class="grid grid-cols-[auto_1fr] items-center gap-3 py-2 text-xs">
                         <div class="min-w-28">

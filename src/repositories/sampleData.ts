@@ -142,7 +142,7 @@ const SAMPLE_GUIDE_NOTES_JA: Note[] = [
     user_id: LOCAL_USER_ID,
     next_note_ids: ['guide-chain-edit', 'guide-related'],
     content:
-      '**Chain と Focus**\n\nCard を長押し（閲覧専用時はクリック）すると上下の Chain を表示する Focus モーダルが開きます。上下の Card をクリックすると、その Card へ Focus を移動できます。',
+      '**Chain と Focus**\n\nCard を長押し（閲覧専用時はクリック）すると連結された Card を表示する Focus モーダルが開きます。PC では左右 3 カラム、狭幅では縦並びで表示され、クリックや方向キーで Focus を移動できます。',
     color: 'blue',
     is_pinned: false,
     created_at: '2026-11-13T09:00:00.000Z',
@@ -391,7 +391,7 @@ const SAMPLE_GUIDE_NOTES_EN: Note[] = [
     user_id: LOCAL_USER_ID,
     next_note_ids: ['guide-chain-edit', 'guide-related'],
     content:
-      '**Chains & Focus**\n\nLong-press a Card (or click in read-only mode) to open Focus view showing upstream and downstream Chains. Click any connected Card to move Focus.',
+      '**Chains & Focus**\n\nLong-press a Card (or click in read-only mode) to open Focus view showing connected Chains (3 columns on PC, vertical on narrow screens). Click or use arrow keys to move Focus.',
     color: 'blue',
     is_pinned: false,
     created_at: '2026-11-13T09:00:00.000Z',
@@ -540,7 +540,7 @@ const SAMPLE_SETTINGS_NOTES_JA: Note[] = [
     user_id: LOCAL_USER_ID,
     next_note_ids: [],
     content:
-      '**標準保存先（Local）**\n\n初期状態ではブラウザ内の Local Storage と IndexedDB に保存されます。右上の設定メニューから Storage・Theme・Language・Export・Import を操作できます。',
+      '**標準保存先（Local）**\n\n初期状態ではブラウザ内の Local Storage と IndexedDB に保存されます。右上メニューから Theme・Language・Export・Import を、Workspace 編集から保存先を操作できます。',
     color: 'blue',
     is_pinned: true,
     created_at: '2026-11-18T09:00:00.000Z',
@@ -594,7 +594,7 @@ const SAMPLE_SETTINGS_NOTES_JA: Note[] = [
     user_id: LOCAL_USER_ID,
     next_note_ids: ['settings-gitlab-4'],
     content:
-      '**GitLab 連携 3/4：Storage 項目の入力**\n\n右上メニューから Storage を開き、Provider で GitLab を選択。Base URL・Project ID・Branch・OAuth Client ID を入力し Save 後、Sign in with GitLab を実行します。',
+      '**GitLab 連携 3/4：Workspace 設定の入力**\n\nWorkspace 編集画面で Provider に GitLab を選択し、Base URL・Project ID・Branch・OAuth Client ID を入力します。保存後に Sign in with GitLab を実行します。',
     color: 'amber',
     is_pinned: false,
     created_at: '2026-11-18T11:00:00.000Z',
@@ -621,7 +621,7 @@ const SAMPLE_SETTINGS_NOTES_JA: Note[] = [
     user_id: LOCAL_USER_ID,
     next_note_ids: ['settings-s3-2'],
     content:
-      '**S3 互換 1/3：基本項目の入力**\n\nStorage で S3 互換を選択し、Endpoint URL・Region・Bucket・任意 Prefix を入力します。R2 / MinIO 等では Path-Style URL をオンにします。Save 時に注意点確認が出ます。',
+      '**S3 互換 1/3：基本項目の入力**\n\nWorkspace 編集画面で S3 互換を選択し、Endpoint URL・Region・Bucket を入力します（保存パスは `<workspace_id>/notes.json` 固定）。R2 / MinIO 等では Path-Style URL をオンにします。',
     color: 'green',
     is_pinned: false,
     created_at: '2026-11-19T09:00:00.000Z',
@@ -675,7 +675,7 @@ const SAMPLE_SETTINGS_NOTES_JA: Note[] = [
     user_id: LOCAL_USER_ID,
     next_note_ids: ['settings-import'],
     content:
-      '**Export（手元への切り離し）**\n\n右上メニューの Export から Backup ZIP（画像含む全データ）または Workspace JSON を書き出せます。外部データを手元へ切り離す際もまず Export を使います。',
+      '**Export（手元への切り離し）**\n\n右上メニューの Export から現在の Workspace を `.json.gz` 形式で書き出せます。Workspace 管理画面からは全 Workspace の `.json.gz` を一括順次エクスポートできます。',
     color: 'blue',
     is_pinned: false,
     created_at: '2026-11-20T09:30:00.000Z',
@@ -687,7 +687,7 @@ const SAMPLE_SETTINGS_NOTES_JA: Note[] = [
     user_id: LOCAL_USER_ID,
     next_note_ids: [],
     content:
-      '**Import 時の反映先選択**\n\nImport 実行時、外部連携中かつ認証済みなら「連携解除して Local へ復元」か「連携中の外部 Storage へ直接反映」のどちらかをダイアログで選べます。',
+      '**Import 時の反映先選択**\n\n`.json.gz` / `.json` の Import 実行時、外部連携中かつ認証済みなら「連携解除して Local へ復元」か「連携中の外部 Storage へ直接反映」のどちらかをダイアログで選べます。',
     color: 'blue',
     is_pinned: false,
     created_at: '2026-11-20T10:00:00.000Z',
@@ -711,7 +711,7 @@ const SAMPLE_SETTINGS_NOTES_JA: Note[] = [
     user_id: LOCAL_USER_ID,
     next_note_ids: ['settings-env-vars-microblog'],
     content:
-      '**公開配信用の環境変数設定**\n\n`VITE_STORAGE_MODE=remote`、`VITE_STORAGE_PROVIDER`（`gitlab` / `s3`）、`VITE_GITLAB_*` / `VITE_S3_*`、`VITE_DEFAULT_LOCALE` 等でビルド時既定を固定できます。',
+      '**公開配信用の環境変数設定**\n\n`VITE_STORAGE_MODE=remote`、`VITE_PUBLIC_WORKSPACE_ID`、`VITE_STORAGE_PROVIDER`（`gitlab` / `s3`）、`VITE_GITLAB_*` / `VITE_S3_*`、`VITE_ENABLE_WORKSPACES`、`VITE_ENABLE_SHARE_LINK` 等で公開設定を指定します。',
     color: 'default',
     is_pinned: false,
     created_at: '2026-11-21T11:00:00.000Z',
@@ -723,7 +723,7 @@ const SAMPLE_SETTINGS_NOTES_JA: Note[] = [
     user_id: LOCAL_USER_ID,
     next_note_ids: [],
     content:
-      '**マイクロブログ風公開の環境変数と上書き**\n\n`VITE_SHOW_NOTE_DATE=true`、`VITE_NOTE_DATE_FORMAT`、`VITE_READONLY_SORT_BY=created_at_desc` で全体既定を指定でき、Workspace 編集から個別上書きも可能です。',
+      '**マイクロブログ風公開の環境変数と上書き**\n\n`VITE_SHOW_NOTE_DATE=true`、`VITE_NOTE_DATE_FORMAT`、`VITE_FOCUS_NOTE_DATE_FORMAT`、`VITE_READONLY_SORT_BY` で全体既定を指定でき、Workspace 編集から個別上書きも可能です。',
     color: 'default',
     is_pinned: false,
     created_at: '2026-11-21T11:30:00.000Z',
@@ -760,7 +760,7 @@ const SAMPLE_SETTINGS_NOTES_EN: Note[] = [
     user_id: LOCAL_USER_ID,
     next_note_ids: [],
     content:
-      '**Default Storage (Local)**\n\nBy default, data is stored in browser Local Storage and IndexedDB. Open the top-right settings menu for Storage, Theme, Language, Export, and Import.',
+      '**Default Storage (Local)**\n\nBy default, data is stored in browser Local Storage and IndexedDB. Use the top-right menu for Theme, Language, Export, and Import, and Workspace settings for storage.',
     color: 'blue',
     is_pinned: true,
     created_at: '2026-11-18T09:00:00.000Z',
@@ -814,7 +814,7 @@ const SAMPLE_SETTINGS_NOTES_EN: Note[] = [
     user_id: LOCAL_USER_ID,
     next_note_ids: ['settings-gitlab-4'],
     content:
-      '**GitLab Sync 3/4: Configure Storage**\n\nOpen Storage from the top-right menu and pick GitLab. Enter Base URL, Project ID, Branch, and OAuth Client ID, click Save, then run Sign in with GitLab.',
+      '**GitLab Sync 3/4: Configure Workspace**\n\nIn Workspace edit, pick GitLab as Provider and enter Base URL, Project ID, Branch, and OAuth Client ID. After saving, run Sign in with GitLab.',
     color: 'amber',
     is_pinned: false,
     created_at: '2026-11-18T11:00:00.000Z',
@@ -841,7 +841,7 @@ const SAMPLE_SETTINGS_NOTES_EN: Note[] = [
     user_id: LOCAL_USER_ID,
     next_note_ids: ['settings-s3-2'],
     content:
-      '**S3-Compatible 1/3: Basic Fields**\n\nSelect S3-compatible in Storage and enter Endpoint URL, Region, Bucket, and optional Prefix. Enable Path-Style URL for R2/MinIO. Saving prompts a notice dialog.',
+      '**S3-Compatible 1/3: Basic Fields**\n\nSelect S3-compatible in Workspace edit and enter Endpoint URL, Region, and Bucket (path is fixed to `<workspace_id>/notes.json`). Enable Path-Style URL for R2/MinIO.',
     color: 'green',
     is_pinned: false,
     created_at: '2026-11-19T09:00:00.000Z',
@@ -895,7 +895,7 @@ const SAMPLE_SETTINGS_NOTES_EN: Note[] = [
     user_id: LOCAL_USER_ID,
     next_note_ids: ['settings-import'],
     content:
-      '**Export (Detaching Data)**\n\nUse Export in the top-right menu to download a Backup ZIP (all workspaces and images) or Workspace JSON. Export first whenever detaching data from remote storage.',
+      '**Export (Detaching Data)**\n\nUse Export in the top-right menu to download the current Workspace as `.json.gz`. You can also export all Workspaces sequentially from the Workspace modal.',
     color: 'blue',
     is_pinned: false,
     created_at: '2026-11-20T09:30:00.000Z',
@@ -907,7 +907,7 @@ const SAMPLE_SETTINGS_NOTES_EN: Note[] = [
     user_id: LOCAL_USER_ID,
     next_note_ids: [],
     content:
-      '**Import Destination Choice**\n\nWhen importing JSON or ZIP while connected to remote storage, choose whether to disconnect and restore to Local or apply directly to the remote store.',
+      '**Import Destination Choice**\n\nWhen importing `.json.gz` or `.json` while connected to remote storage, choose whether to disconnect and restore to Local or apply directly to the remote store.',
     color: 'blue',
     is_pinned: false,
     created_at: '2026-11-20T10:00:00.000Z',
@@ -931,7 +931,7 @@ const SAMPLE_SETTINGS_NOTES_EN: Note[] = [
     user_id: LOCAL_USER_ID,
     next_note_ids: ['settings-env-vars-microblog'],
     content:
-      '**Build-Time Env Vars**\n\nConfigure `VITE_STORAGE_MODE=remote`, `VITE_STORAGE_PROVIDER` (`gitlab` / `s3`), `VITE_GITLAB_*`, `VITE_S3_*`, and `VITE_DEFAULT_LOCALE` to set static deployment defaults.',
+      '**Build-Time Env Vars**\n\nConfigure `VITE_STORAGE_MODE=remote`, `VITE_PUBLIC_WORKSPACE_ID`, `VITE_STORAGE_PROVIDER` (`gitlab` / `s3`), `VITE_GITLAB_*` / `VITE_S3_*`, `VITE_ENABLE_WORKSPACES`, and `VITE_ENABLE_SHARE_LINK` for public deployments.',
     color: 'default',
     is_pinned: false,
     created_at: '2026-11-21T11:00:00.000Z',
@@ -943,7 +943,7 @@ const SAMPLE_SETTINGS_NOTES_EN: Note[] = [
     user_id: LOCAL_USER_ID,
     next_note_ids: [],
     content:
-      '**Microblog Env Vars & Overrides**\n\nSet `VITE_SHOW_NOTE_DATE=true`, `VITE_NOTE_DATE_FORMAT`, and `VITE_READONLY_SORT_BY=created_at_desc` globally, or override them per Workspace.',
+      '**Microblog Env Vars & Overrides**\n\nSet `VITE_SHOW_NOTE_DATE=true`, `VITE_NOTE_DATE_FORMAT`, `VITE_FOCUS_NOTE_DATE_FORMAT`, and `VITE_READONLY_SORT_BY` globally, or override them per Workspace.',
     color: 'default',
     is_pinned: false,
     created_at: '2026-11-21T11:30:00.000Z',

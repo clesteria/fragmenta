@@ -30,9 +30,14 @@ const CardSortOrderModal = lazy(() =>
     default: m.CardSortOrderModal,
   })),
 )
-const StorageSettingsModal = lazy(() =>
-  import('./StorageSettingsModal').then((m) => ({
-    default: m.StorageSettingsModal,
+const PublicAuthModal = lazy(() =>
+  import('./PublicAuthModal').then((m) => ({
+    default: m.PublicAuthModal,
+  })),
+)
+const WorkspaceSwitchConfirmModal = lazy(() =>
+  import('./WorkspaceSwitchConfirmModal').then((m) => ({
+    default: m.WorkspaceSwitchConfirmModal,
   })),
 )
 const AboutModal = lazy(() =>
@@ -99,7 +104,7 @@ export interface AppModalsProps {
   onSelectTag: (tagName: string) => void
   onOpenLightbox: (imageId: string) => void
   showNoteDate?: boolean
-  noteDateFormat?: string
+  focusNoteDateFormat?: string
   onCommitCreateNote: ComponentProps<
     typeof CardWriteModalType
   >['onCommitCreate']
@@ -118,15 +123,13 @@ export interface AppModalsProps {
     remoteRevision: string | null,
   ) => Promise<void>
 
-  isStorageSettingsOpen: boolean
+  isPublicAuthOpen: boolean
   byosConfig: ByosConfig
   isAuthenticated: boolean
-  hasPendingChanges?: boolean
-  onExportBackupZip?: () => Promise<void>
   onSaveByosConfig: (config: ByosConfig) => void
   onLogin: () => void
   onLogout: () => void
-  onCloseStorageSettings: () => void
+  onClosePublicAuth: () => void
 
   isAboutModalOpen: boolean
   onOpenDisclaimer: () => void
@@ -142,7 +145,9 @@ export interface AppModalsProps {
   onCancelPendingImport: () => void
   onClearImportError: () => void
 
+  workspacesEnabled?: boolean
   isWorkspaceModalOpen: boolean
+  initialEditWorkspaceId?: string | null
   workspaces: WorkspaceMeta[]
   activeWorkspaceId: string
   workspaceConflict: WorkspaceConflictState | null
@@ -154,9 +159,19 @@ export interface AppModalsProps {
     typeof WorkspaceModalType
   >['onUpdateWorkspace']
   onDeleteWorkspace: (workspaceId: string) => Promise<void>
+  onAfterSaveByosConfig: ComponentProps<
+    typeof WorkspaceModalType
+  >['onAfterSaveByosConfig']
   onAcceptRemoteWorkspaceConflict: () => Promise<void>
   onOverwriteWorkspaceConflict: () => Promise<void>
+  onExportAllWorkspaces?: () => Promise<void>
   onCloseWorkspaceModal: () => void
+
+  isWorkspaceMenuConfirmOpen: boolean
+  canSyncBeforeSwitch: boolean
+  onDiscardAndContinueWorkspaceMenu: () => Promise<void>
+  onSyncAndContinueWorkspaceMenu: () => Promise<void>
+  onCancelWorkspaceMenuConfirm: () => void
 
   sortModalGroup: 'pinned' | 'normal' | null
   sortModalNotes: Note[]
@@ -179,6 +194,7 @@ export interface AppModalsProps {
   onCloseDeckModal: () => void
 
   isShortcutHelpOpen: boolean
+  shareLinkEnabled?: boolean
   onCloseShortcutHelp: () => void
 }
 
@@ -205,7 +221,7 @@ export function AppModals(props: AppModalsProps) {
             onTagClick={props.onSelectTag}
             onImageClick={props.onOpenLightbox}
             showNoteDate={props.showNoteDate}
-            noteDateFormat={props.noteDateFormat}
+            focusNoteDateFormat={props.focusNoteDateFormat}
           />
         )}
       </Show>
@@ -235,17 +251,15 @@ export function AppModals(props: AppModalsProps) {
         />
       </Show>
 
-      <Show when={props.isStorageSettingsOpen}>
-        <StorageSettingsModal
+      <Show when={props.isPublicAuthOpen}>
+        <PublicAuthModal
           locale={props.locale}
           config={props.byosConfig}
           isAuthenticated={props.isAuthenticated}
-          hasPendingChanges={props.hasPendingChanges}
-          onExportBackupZip={props.onExportBackupZip}
           onSaveByosConfig={props.onSaveByosConfig}
           onLogin={props.onLogin}
           onLogout={props.onLogout}
-          onClose={props.onCloseStorageSettings}
+          onClose={props.onClosePublicAuth}
         />
       </Show>
 
@@ -277,19 +291,41 @@ export function AppModals(props: AppModalsProps) {
         />
       </Show>
 
-      <Show when={!props.isReadOnly && props.isWorkspaceModalOpen}>
+      <Show
+        when={
+          !props.isReadOnly &&
+          props.workspacesEnabled !== false &&
+          props.isWorkspaceModalOpen
+        }
+      >
         <WorkspaceModal
           locale={props.locale}
           workspaces={props.workspaces}
           activeWorkspaceId={props.activeWorkspaceId}
+          initialEditWorkspaceId={props.initialEditWorkspaceId}
+          directEditOnly={Boolean(props.initialEditWorkspaceId)}
           workspaceConflict={props.workspaceConflict}
           onSelectWorkspace={props.onSelectWorkspace}
           onCreateWorkspace={props.onCreateWorkspace}
           onUpdateWorkspace={props.onUpdateWorkspace}
           onDeleteWorkspace={props.onDeleteWorkspace}
+          onAfterSaveByosConfig={props.onAfterSaveByosConfig}
+          onLogin={props.onLogin}
+          onLogout={props.onLogout}
           onAcceptRemoteConflict={props.onAcceptRemoteWorkspaceConflict}
           onOverwriteConflict={props.onOverwriteWorkspaceConflict}
+          onExportAllWorkspaces={props.onExportAllWorkspaces}
           onClose={props.onCloseWorkspaceModal}
+        />
+      </Show>
+
+      <Show when={props.isWorkspaceMenuConfirmOpen}>
+        <WorkspaceSwitchConfirmModal
+          locale={props.locale}
+          canSync={props.canSyncBeforeSwitch}
+          onDiscardAndSwitch={props.onDiscardAndContinueWorkspaceMenu}
+          onSyncAndSwitch={props.onSyncAndContinueWorkspaceMenu}
+          onCancel={props.onCancelWorkspaceMenuConfirm}
         />
       </Show>
 
@@ -350,7 +386,10 @@ export function AppModals(props: AppModalsProps) {
       </Show>
 
       <Show when={props.isShortcutHelpOpen}>
-        <ShortcutHelpModal onClose={props.onCloseShortcutHelp} />
+        <ShortcutHelpModal
+          shareLinkEnabled={props.shareLinkEnabled}
+          onClose={props.onCloseShortcutHelp}
+        />
       </Show>
     </Suspense>
   )

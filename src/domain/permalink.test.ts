@@ -55,4 +55,42 @@ describe('permalink', () => {
       stripNotePermalinkSearch('https://example.com/app/?keep=1'),
     ).toBeNull()
   })
+
+  it('workspacesEnabled=false の場合は ws を省略・無視して note のみで動作する', () => {
+    expect(
+      hasNotePermalinkParams('?ws=ws-1', { workspacesEnabled: false }),
+    ).toBe(false)
+    expect(
+      hasNotePermalinkParams('?note=note-uuid-1', { workspacesEnabled: false }),
+    ).toBe(true)
+
+    expect(
+      parseNotePermalinkSearch('?note=note-uuid-1', {
+        workspacesEnabled: false,
+      }),
+    ).toEqual({
+      noteId: 'note-uuid-1',
+    })
+    expect(
+      parseNotePermalinkSearch('?ws=ws-1&note=note-uuid-1', {
+        workspacesEnabled: false,
+      }),
+    ).toEqual({
+      noteId: 'note-uuid-1',
+    })
+    expect(
+      parseNotePermalinkSearch('?ws=ws-1', { workspacesEnabled: false }),
+    ).toBeNull()
+
+    const built = buildNotePermalinkUrl(
+      'https://example.com/app/?ws=old-ws&code=abc&keep=1',
+      { workspaceId: 'pub-ws', noteId: 'uuid-999' },
+      { workspacesEnabled: false },
+    )
+    const parsed = new URL(built)
+    expect(parsed.searchParams.get('ws')).toBeNull()
+    expect(parsed.searchParams.get('code')).toBeNull()
+    expect(parsed.searchParams.get('keep')).toBe('1')
+    expect(parsed.searchParams.get('note')).toBe('uuid-999')
+  })
 })

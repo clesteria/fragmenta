@@ -10,7 +10,7 @@ import {
 function toLocalizedText(message: string | LocalizedText): LocalizedText {
   return typeof message === 'string' ? { en: message, ja: message } : message
 }
-import type { Deck, TagConfig } from '../types'
+import type { Deck, TagConfig, WorkspaceRemoteMeta } from '../types'
 import {
   validateByosUrl,
   type ByosConfig,
@@ -18,6 +18,7 @@ import {
 } from './config'
 
 export interface RemotePullResult {
+  workspace?: WorkspaceRemoteMeta
   notes: ExportedNote[]
   tagConfigs: TagConfig[]
   decks?: Deck[]
@@ -216,6 +217,7 @@ export function buildRemotePullResult(
   }
   const wsData = parseWorkspaceDataJson(raw.content)
   return {
+    ...(wsData.workspace ? { workspace: wsData.workspace } : {}),
     notes: wsData.notes,
     tagConfigs: wsData.tag_configs,
     decks: wsData.decks ?? [],
@@ -432,7 +434,7 @@ export class GitLabStorageProvider implements RemoteStorageProvider {
     return validateByosUrl(this.config.gitlabUrl, { label: 'GitLab URL' })
   }
 
-  private getFileApiUrl(filePath = this.config.filePath): string {
+  private getFileApiUrl(filePath = 'notes.json'): string {
     const encodedProject = encodeURIComponent(this.config.projectId)
     const encodedPath = encodeURIComponent(filePath)
     const encodedBranch = encodeURIComponent(this.config.branch)
@@ -476,28 +478,6 @@ export class GitLabStorageProvider implements RemoteStorageProvider {
         en: 'This repository is private or inaccessible in read-only mode. Sign in to GitLab from Storage settings to view or edit.',
         ja: 'このリポジトリは非公開または参照権限がありません。閲覧・編集するには設定画面から GitLab にログインしてください。',
       })
-    }
-  }
-
-  /**
-   * 対象 GitLab プロジェクトの公開状態（visibility === 'public'）を確認する。
-   */
-  async isPublicProject(token?: string | null): Promise<boolean> {
-    if (!this.config.projectId.trim()) return false
-    const headers: Record<string, string> = { Accept: 'application/json' }
-    if (token) {
-      headers.Authorization = `Bearer ${token}`
-    }
-    try {
-      const response = await this.fetchFn(this.getProjectApiUrl(), {
-        method: 'GET',
-        headers,
-      })
-      if (!response.ok) return false
-      const data = (await response.json()) as { visibility?: unknown }
-      return data.visibility === 'public'
-    } catch {
-      return false
     }
   }
 
@@ -645,7 +625,7 @@ export class GitLabStorageProvider implements RemoteStorageProvider {
     const ifNoneMatch = options?.ifNoneMatch ?? null
 
     const raw = await this.pullRawFile({
-      filePath: options?.filePath ?? this.config.filePath,
+      filePath: options?.filePath ?? 'notes.json',
       token,
       ifNoneMatch,
     })

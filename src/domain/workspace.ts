@@ -44,12 +44,32 @@ export function validateWorkspaceId(
  * ワークスペース ID からリポジトリ内のデータファイルパスを生成する。
  */
 export function buildWorkspaceFilePath(id: string): string {
-  return `data/${id}.json`
+  return `${id}/notes.json`
 }
 
+const WORKSPACE_ID_ALPHABET = '0123456789abcdefghijklmnopqrstuvwxyz'
+const WORKSPACE_ID_LENGTH = 12
+
 /**
- * 任意指定がない場合のワークスペース ID（UUID）を生成する。
+ * ワークスペース ID（12文字のランダムな小文字英数字）を生成する。
  */
 export function generateWorkspaceId(): string {
-  return crypto.randomUUID()
+  const maxByte = 252 // 36 * 7: 剰余バイアスを避けるための上限
+  const result: string[] = []
+  const buf = new Uint8Array(24)
+  while (result.length < WORKSPACE_ID_LENGTH) {
+    crypto.getRandomValues(buf)
+    for (
+      let i = 0;
+      i < buf.length && result.length < WORKSPACE_ID_LENGTH;
+      i += 1
+    ) {
+      if (buf[i] < maxByte) {
+        result.push(
+          WORKSPACE_ID_ALPHABET[buf[i] % WORKSPACE_ID_ALPHABET.length],
+        )
+      }
+    }
+  }
+  return result.join('')
 }

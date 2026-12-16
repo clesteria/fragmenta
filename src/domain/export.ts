@@ -6,10 +6,11 @@ import type {
   TagConfig,
   WorkspaceDataFile,
   WorkspaceMeta,
+  WorkspaceRemoteMeta,
 } from '../types'
 import { normalizeDecks } from './deck'
 import { createLocalizedError } from './localizedError'
-import { blobToBase64, buildImageFilePath } from './image'
+import { blobToBase64 } from './image'
 import { normalizeNoteColor, normalizeNoteTagNames } from './noteIntegrity'
 import { normalizeTagConfigs } from './tagConfig'
 
@@ -31,8 +32,8 @@ export interface ExportedNote {
 
 /** 単一ワークスペース JSON エクスポート形式 */
 export interface WorkspaceJsonExport {
-  version: 2
-  workspace: WorkspaceMeta
+  version: 3
+  workspace: WorkspaceRemoteMeta
   notes: ExportedNote[]
   tag_configs: TagConfig[]
   decks?: Deck[]
@@ -101,8 +102,8 @@ export async function buildWorkspaceJsonExport(options: {
 
   const normalizedDecks = normalizeDecks(options.decks ?? [])
   const payload: WorkspaceJsonExport = {
-    version: 2,
-    workspace: options.workspace,
+    version: 3,
+    workspace: toWorkspaceRemoteMeta(options.workspace),
     notes: exportedNotes,
     tag_configs: normalizeTagConfigs(options.tagConfigs),
     ...(normalizedDecks.length > 0 ? { decks: normalizedDecks } : {}),
@@ -202,8 +203,55 @@ export function parseExportedNotesJson(rawJson: string): ExportedNote[] {
   })
 }
 
+function normalizeWorkspaceRemoteMeta(
+  raw: unknown,
+): WorkspaceRemoteMeta | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined
+  const obj = raw as Partial<WorkspaceRemoteMeta>
+  if (typeof obj.id !== 'string' || !obj.id.trim()) return undefined
+  if (typeof obj.name !== 'string' || !obj.name.trim()) return undefined
+  return {
+    id: obj.id.trim(),
+    name: obj.name.trim(),
+    ...(typeof obj.icon === 'string' && obj.icon ? { icon: obj.icon } : {}),
+    ...(typeof obj.showNoteDate === 'boolean'
+      ? { showNoteDate: obj.showNoteDate }
+      : {}),
+    ...(typeof obj.noteDateFormat === 'string' && obj.noteDateFormat
+      ? { noteDateFormat: obj.noteDateFormat }
+      : {}),
+    ...(typeof obj.focusNoteDateFormat === 'string' && obj.focusNoteDateFormat
+      ? { focusNoteDateFormat: obj.focusNoteDateFormat }
+      : {}),
+    ...(typeof obj.readOnlySortBy === 'string' && obj.readOnlySortBy
+      ? { readOnlySortBy: obj.readOnlySortBy }
+      : {}),
+  }
+}
+
 /**
- * ワークスペース実体ファイル（{ version: 2, notes, tag_configs }）をパースする。
+ * WorkspaceMeta からリモート保存・エクスポート用のメタ情報（接続設定・updatedAt・syncFilePath を除外）を抽出する。
+ */
+export function toWorkspaceRemoteMeta(
+  meta: WorkspaceMeta,
+): WorkspaceRemoteMeta {
+  return {
+    id: meta.id,
+    name: meta.name,
+    ...(meta.icon ? { icon: meta.icon } : {}),
+    ...(meta.showNoteDate !== undefined
+      ? { showNoteDate: meta.showNoteDate }
+      : {}),
+    ...(meta.noteDateFormat ? { noteDateFormat: meta.noteDateFormat } : {}),
+    ...(meta.focusNoteDateFormat
+      ? { focusNoteDateFormat: meta.focusNoteDateFormat }
+      : {}),
+    ...(meta.readOnlySortBy ? { readOnlySortBy: meta.readOnlySortBy } : {}),
+  }
+}
+
+/**
+ * ワークスペース実体ファイル（{ version: 3, workspace?, notes, tag_configs }）をパースする。
  */
 export function parseWorkspaceDataJson(rawJson: string): WorkspaceDataFile {
   const parsed: unknown = JSON.parse(rawJson)
@@ -230,8 +278,11 @@ export function parseWorkspaceDataJson(rawJson: string): WorkspaceDataFile {
       })
     : []
 
+  const workspace = normalizeWorkspaceRemoteMeta(obj.workspace)
+
   return {
-    version: 2,
+    version: 3,
+    ...(workspace ? { workspace } : {}),
     notes,
     tag_configs: Array.isArray(obj.tag_configs)
       ? normalizeTagConfigs(obj.tag_configs)
@@ -247,10 +298,12 @@ export function serializeWorkspaceData(
   notes: ExportedNote[],
   tagConfigs: TagConfig[] = [],
   decks: Deck[] = [],
+  workspace?: WorkspaceRemoteMeta,
 ): string {
   const normalizedDecks = normalizeDecks(decks)
   const payload: WorkspaceDataFile = {
-    version: 2,
+    version: 3,
+    ...(workspace ? { workspace } : {}),
     notes,
     tag_configs: normalizeTagConfigs(tagConfigs),
     ...(normalizedDecks.length > 0 ? { decks: normalizedDecks } : {}),
@@ -259,52 +312,27 @@ export function serializeWorkspaceData(
 }
 
 /**
- * GitLab リポジトリ連携時の構成（workspaces.json / data/<id>.json / images/<ws_id>/<image_id>.webp）を
- * そのまま ZIP アーカイブとして生成する。
+ * 文字列をブラウザ標準の CompressionStream('gzip') で gzip 圧縮した Blob を生成する。
  */
-export async function createRepositoryZipBlob(options: {
-  workspaces: WorkspaceMeta[]
-  loadWorkspaceData: (ws: WorkspaceMeta) => Promise<{
-    notes: ExportedNote[]
-    tagConfigs: TagConfig[]
-    decks?: Deck[]
-  }>
-  loadImageBlob: (workspaceId: string, imageId: string) => Promise<Blob | null>
+export async function compressTextToGzipBlob(text: string): Promise<Blob> {
+  const encoded = new TextEncoder().encode(text)
+  const stream = new Blob([encoded])
+    .stream()
+    .pipeThrough(new CompressionStream('gzip'))
+  const buffer = await new Response(stream).arrayBuffer()
+  return new Blob([buffer], { type: 'application/gzip' })
+}
+
+/**
+ * 現在のワークスペース単体を画像（Base64 Data URI）付き .json.gz Blob へエクスポートする。
+ */
+export async function buildWorkspaceJsonGzExport(options: {
+  workspace: WorkspaceMeta
+  notes: Note[]
+  tagConfigs: TagConfig[]
+  decks?: Deck[]
+  getImageBlob: (imageId: string) => Promise<Blob | null>
 }): Promise<Blob> {
-  const { default: JSZip } = await import('jszip')
-  const zip = new JSZip()
-  zip.file(
-    'workspaces.json',
-    JSON.stringify({ workspaces: options.workspaces }, null, 2),
-  )
-
-  for (const ws of options.workspaces) {
-    const data = await options.loadWorkspaceData(ws)
-    zip.file(
-      ws.syncFilePath,
-      serializeWorkspaceData(data.notes, data.tagConfigs, data.decks ?? []),
-    )
-
-    const imageIds = Array.from(
-      new Set(
-        data.notes
-          .map((n) => n.image_id)
-          .filter(
-            (id): id is string => typeof id === 'string' && id.length > 0,
-          ),
-      ),
-    )
-
-    for (const imageId of imageIds) {
-      try {
-        const blob = await options.loadImageBlob(ws.id, imageId)
-        if (!blob) continue
-        zip.file(buildImageFilePath(ws.id, imageId), await blob.arrayBuffer())
-      } catch {
-        // 画像取得に失敗した付箋はスキップしてエクスポートを継続する
-      }
-    }
-  }
-
-  return zip.generateAsync({ type: 'blob' })
+  const json = await buildWorkspaceJsonExport(options)
+  return compressTextToGzipBlob(json)
 }

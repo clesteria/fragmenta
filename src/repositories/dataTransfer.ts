@@ -1,28 +1,26 @@
 import {
   createRemoteStorageProvider,
   getByosSnapshotKey,
+  getWorkspaceSyncFilePath,
+  resolveWorkspaceByosConfig,
   type ByosConfig,
 } from '../byos'
 import {
+  buildWorkspaceJsonGzExport,
   createLocalizedError,
-  createRepositoryZipBlob,
-  toExportedNotes,
   type ImportedData,
 } from '../domain'
 import type { ImageStore } from '../storage/imageStore'
 import type { SnapshotStore } from '../storage/snapshotStore'
 import type { Deck, Note, TagConfig, WorkspaceMeta } from '../types'
 import { ByosNoteRepository } from './byosNoteRepository'
-import {
-  LocalNoteRepository,
-  getLocalWorkspaceStorageKeys,
-} from './localNoteRepository'
+import { LocalNoteRepository } from './localNoteRepository'
 import type { NoteRepository } from './noteRepository'
 
 const LOCAL_WORKSPACES_KEY = 'fragmenta_workspaces_v1'
 const LOCAL_ACTIVE_WORKSPACE_KEY = 'fragmenta_active_workspace_v1'
 
-export interface ExportRepositoryZipOptions {
+export interface ExportAllWorkspacesOptions {
   workspaces: readonly WorkspaceMeta[]
   activeWorkspaceId: string
   activeData: {
@@ -35,6 +33,11 @@ export interface ExportRepositoryZipOptions {
   snapshotStore: SnapshotStore
   imageStore: ImageStore
   getValidToken: () => Promise<string | null>
+}
+
+export interface ExportedWorkspaceFile {
+  workspaceId: string
+  blob: Blob
 }
 
 export interface RestoreImportedDataToLocalOptions {
@@ -73,9 +76,9 @@ function createWorkspaceRepository(
 }
 
 /**
- * 全ワークスペースのデータと画像を収集し、リポジトリバックアップ用 ZIP Blob を生成する。
+ * 全ワークスペースのデータと画像を収集し、ワークスペースごとの .json.gz Blob を生成する。
  */
-export async function exportRepositoryZipBlob({
+export async function exportAllWorkspacesJsonGz({
   workspaces,
   activeWorkspaceId,
   activeData,
@@ -84,50 +87,49 @@ export async function exportRepositoryZipBlob({
   snapshotStore,
   imageStore,
   getValidToken,
-}: ExportRepositoryZipOptions): Promise<Blob> {
-  return createRepositoryZipBlob({
-    workspaces: [...workspaces],
-    loadWorkspaceData: async (ws) => {
-      if (ws.id === activeWorkspaceId) {
-        return {
-          notes: toExportedNotes(activeData.notes),
-          tagConfigs: activeData.tagConfigs,
-          decks: activeData.decks,
-        }
-      }
-      const repo = createWorkspaceRepository(
-        ws,
-        byosConfig,
-        snapshotStore,
-        imageStore,
-        getValidToken,
-      )
-      const [wsNotes, wsTagConfigs, wsDecks] = await Promise.all([
-        repo.getAllNotes(),
-        repo.getTagConfigs(),
-        repo.getDecks(),
-      ])
-      return {
-        notes: toExportedNotes(wsNotes),
-        tagConfigs: wsTagConfigs,
-        decks: wsDecks,
-      }
-    },
-    loadImageBlob: async (wsId, imageId) => {
-      if (wsId === activeWorkspaceId) {
-        return getActiveImageBlob(imageId)
-      }
-      const ws = workspaces.find((w) => w.id === wsId)
-      if (!ws) return null
-      return createWorkspaceRepository(
-        ws,
-        byosConfig,
-        snapshotStore,
-        imageStore,
-        getValidToken,
-      ).getImageBlob(imageId)
-    },
-  })
+}: ExportAllWorkspacesOptions): Promise<ExportedWorkspaceFile[]> {
+  const results: ExportedWorkspaceFile[] = []
+
+  for (const ws of workspaces) {
+    if (ws.id === activeWorkspaceId) {
+      const blob = await buildWorkspaceJsonGzExport({
+        workspace: ws,
+        notes: activeData.notes,
+        tagConfigs: activeData.tagConfigs,
+        decks: activeData.decks,
+        getImageBlob: getActiveImageBlob,
+      })
+      results.push({ workspaceId: ws.id, blob })
+      continue
+    }
+
+    const wsConfig = ws.byosConfig ? resolveWorkspaceByosConfig(ws) : byosConfig
+    const repo = createWorkspaceRepository(
+      {
+        ...ws,
+        syncFilePath: getWorkspaceSyncFilePath(ws),
+      },
+      wsConfig,
+      snapshotStore,
+      imageStore,
+      getValidToken,
+    )
+    const [wsNotes, wsTagConfigs, wsDecks] = await Promise.all([
+      repo.getAllNotes(),
+      repo.getTagConfigs(),
+      repo.getDecks(),
+    ])
+    const blob = await buildWorkspaceJsonGzExport({
+      workspace: ws,
+      notes: wsNotes,
+      tagConfigs: wsTagConfigs,
+      decks: wsDecks,
+      getImageBlob: (imageId) => repo.getImageBlob(imageId),
+    })
+    results.push({ workspaceId: ws.id, blob })
+  }
+
+  return results
 }
 
 function readStoredLocalWorkspaces(storage: Storage): WorkspaceMeta[] {
@@ -145,58 +147,31 @@ function readStoredLocalWorkspaces(storage: Storage): WorkspaceMeta[] {
 
 /**
  * インポートデータをローカルストレージ（localStorage + IndexedDB 画像ストア）へ復元する。
- * 単一ワークスペースの場合は既存一覧へ upsert し、全リポジトリの場合は既存ローカルデータを置換する。
+ * 既存ワークスペース一覧へ upsert する。
  */
 export async function restoreImportedDataToLocal({
   data,
   imageStore,
   storage = localStorage,
 }: RestoreImportedDataToLocalOptions): Promise<void> {
-  if (data.kind === 'workspace') {
-    const existingList = readStoredLocalWorkspaces(storage)
-    const exists = existingList.some((w) => w.id === data.workspace.meta.id)
-    const nextList = exists
-      ? existingList.map((w) =>
-          w.id === data.workspace.meta.id ? data.workspace.meta : w,
-        )
-      : [...existingList, data.workspace.meta]
+  const existingList = readStoredLocalWorkspaces(storage)
+  const exists = existingList.some((w) => w.id === data.workspace.meta.id)
+  const nextList = exists
+    ? existingList.map((w) =>
+        w.id === data.workspace.meta.id ? data.workspace.meta : w,
+      )
+    : [...existingList, data.workspace.meta]
 
-    storage.setItem(LOCAL_WORKSPACES_KEY, JSON.stringify(nextList))
-    storage.setItem(LOCAL_ACTIVE_WORKSPACE_KEY, data.workspace.meta.id)
-
-    const repo = new LocalNoteRepository(data.workspace.meta.id, imageStore)
-    await repo.restoreSnapshot({
-      notes: data.workspace.notes,
-      tagConfigs: data.workspace.tagConfigs,
-      decks: data.workspace.decks ?? [],
-      images: data.workspace.images,
-    })
-    return
-  }
-
-  const oldList = readStoredLocalWorkspaces(storage)
-  for (const ws of oldList) {
-    if (!ws?.id) continue
-    const keys = getLocalWorkspaceStorageKeys(ws.id)
-    storage.removeItem(keys.notesKey)
-    storage.removeItem(keys.tagsKey)
-    storage.removeItem(keys.tagConfigsKey)
-    storage.removeItem(keys.decksKey)
-  }
-
-  const nextList = data.workspaces.map((w) => w.meta)
   storage.setItem(LOCAL_WORKSPACES_KEY, JSON.stringify(nextList))
-  storage.setItem(LOCAL_ACTIVE_WORKSPACE_KEY, nextList[0].id)
+  storage.setItem(LOCAL_ACTIVE_WORKSPACE_KEY, data.workspace.meta.id)
 
-  for (const bundle of data.workspaces) {
-    const repo = new LocalNoteRepository(bundle.meta.id, imageStore)
-    await repo.restoreSnapshot({
-      notes: bundle.notes,
-      tagConfigs: bundle.tagConfigs,
-      decks: bundle.decks ?? [],
-      images: bundle.images,
-    })
-  }
+  const repo = new LocalNoteRepository(data.workspace.meta.id, imageStore)
+  await repo.restoreSnapshot({
+    notes: data.workspace.notes,
+    tagConfigs: data.workspace.tagConfigs,
+    decks: data.workspace.decks ?? [],
+    images: data.workspace.images,
+  })
 }
 
 /**
@@ -219,17 +194,16 @@ export async function pushImportedDataToRemote({
   const provider = createRemoteStorageProvider(byosConfig)
   const { pushWorkspaceBundlesToRemote } =
     await import('../byos/remoteMigration')
-  const bundles = data.kind === 'workspace' ? [data.workspace] : data.workspaces
-  const { activeWorkspaceId: nextActiveId } =
-    await pushWorkspaceBundlesToRemote({
-      provider,
-      token,
-      config: byosConfig,
-      snapshotStore,
-      imageStore,
-      bundles,
-      mode: data.kind === 'workspace' ? 'upsert_single' : 'replace_all',
-    })
+  const bundles = [data.workspace]
+  await pushWorkspaceBundlesToRemote({
+    provider,
+    token,
+    config: byosConfig,
+    snapshotStore,
+    imageStore,
+    bundles,
+    mode: 'upsert_single',
+  })
 
-  return data.kind === 'workspace' ? data.workspace.meta.id : nextActiveId
+  return data.workspace.meta.id
 }

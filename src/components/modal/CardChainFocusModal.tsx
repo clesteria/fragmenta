@@ -20,7 +20,7 @@ import {
   findRelatedNotes,
   formatNoteDate,
   getNoteSummary,
-  resolveNoteDateFormat,
+  resolveFocusNoteDateFormat,
   resolveShowNoteDate,
 } from '../../domain'
 import {
@@ -44,7 +44,13 @@ import {
   buildFocusCursorEntries,
   dispatchFocusModalKey,
   moveFocusCursorIndex,
+  moveThreeColumnFocusCursorIndex,
 } from './focusCursorUtils'
+import {
+  type WireConnectionGeometry,
+  computeColumnCardPositions,
+  computeWireConnection,
+} from './focusThreeColumnLayout'
 import {
   SHEET_FLING_MAX_DURATION_MS,
   clampSheetDragOffsetY,
@@ -54,9 +60,11 @@ import {
 } from './relatedSheetSwipeUtils'
 
 const SHOW_NOTE_DATE = resolveShowNoteDate(import.meta.env.VITE_SHOW_NOTE_DATE)
-const NOTE_DATE_FORMAT = resolveNoteDateFormat(
-  import.meta.env.VITE_NOTE_DATE_FORMAT,
+const FOCUS_NOTE_DATE_FORMAT = resolveFocusNoteDateFormat(
+  import.meta.env.VITE_FOCUS_NOTE_DATE_FORMAT,
 )
+const LG_BREAKPOINT_QUERY = '(min-width: 1024px)'
+const THREE_COLUMN_CARD_HEIGHT = 78
 
 interface CardChainFocusModalProps {
   note: Note
@@ -73,7 +81,7 @@ interface CardChainFocusModalProps {
   onTagClick?: (tagId: string) => void
   onImageClick?: (imageId: string) => void
   showNoteDate?: boolean
-  noteDateFormat?: string
+  focusNoteDateFormat?: string
 }
 
 /**
@@ -90,13 +98,37 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
   )
 
   const effectiveShowNoteDate = () => props.showNoteDate ?? SHOW_NOTE_DATE
-  const effectiveNoteDateFormat = () => props.noteDateFormat ?? NOTE_DATE_FORMAT
+  const effectiveFocusNoteDateFormat = () =>
+    props.focusNoteDateFormat ?? FOCUS_NOTE_DATE_FORMAT
 
+  let focusRootEl: HTMLDivElement | undefined
   let scrollContainerEl: HTMLDivElement | undefined
+  let threeColumnStageEl: HTMLDivElement | undefined
+  let leftColumnEl: HTMLDivElement | undefined
+  let rightColumnEl: HTMLDivElement | undefined
   let centerCardEl: HTMLDivElement | undefined
   const entryEls = new Map<string, HTMLElement>()
   let relatedOverlayEl: HTMLDivElement | undefined
   let sheetEl: HTMLDivElement | undefined
+
+  const [isDesktopThreeColumn, setIsDesktopThreeColumn] = createSignal(
+    typeof window !== 'undefined' &&
+      Boolean(window.matchMedia?.(LG_BREAKPOINT_QUERY).matches),
+  )
+  const [hoveredLinkedKey, setHoveredLinkedKey] = createSignal<string | null>(
+    null,
+  )
+  const [leftColSize, setLeftColSize] = createSignal({
+    width: 260,
+    height: 520,
+  })
+  const [rightColSize, setRightColSize] = createSignal({
+    width: 260,
+    height: 520,
+  })
+  const [layoutVersion, setLayoutVersion] = createSignal(0)
+  const [wireGeometry, setWireGeometry] =
+    createSignal<WireConnectionGeometry | null>(null)
   let flingTimer: number | null = null
   let lastPointerType = ''
   let sheetDragStart: {
@@ -155,6 +187,7 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
       () => [props.note.id, prevNotes().length] as const,
       ([, prevLen]) => {
         setIsCursorVisible(false)
+        setHoveredLinkedKey(null)
         setCursorIndex(prevLen)
       },
       { defer: true },
@@ -297,8 +330,32 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
   })
 
   onMount(() => {
+    const focusRafId = requestAnimationFrame(() => {
+      if (
+        focusRootEl &&
+        (!document.activeElement ||
+          !focusRootEl.contains(document.activeElement))
+      ) {
+        focusRootEl.focus({ preventScroll: true })
+      }
+    })
+    onCleanup(() => cancelAnimationFrame(focusRafId))
+
+    const media = window.matchMedia?.(LG_BREAKPOINT_QUERY)
+    if (media) {
+      setIsDesktopThreeColumn(media.matches)
+      const handleMediaChange = (e: MediaQueryListEvent) => {
+        setIsDesktopThreeColumn(e.matches)
+      }
+      media.addEventListener('change', handleMediaChange)
+      onCleanup(() => media.removeEventListener('change', handleMediaChange))
+    }
+
     const handleKeyDown = (e: KeyboardEvent) => {
       if (defaultModalStack.size() > 1) return
+
+      const targetInModal =
+        e.target instanceof Node && Boolean(focusRootEl?.contains(e.target))
 
       const cmd = dispatchFocusModalKey({
         key: e.key,
@@ -307,10 +364,12 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
         metaKey: e.metaKey,
         altKey: e.altKey,
         isEditableTarget: isEditableTarget(e.target),
-        isInteractiveTarget: isInteractiveElementTarget(e.target),
+        isInteractiveTarget:
+          targetInModal && isInteractiveElementTarget(e.target),
         isRelatedOpen: isRelatedOpen(),
         isLinkedCursorActive: isLinkedCursorActive(),
         isReadOnly: props.isReadOnly,
+        isThreeColumn: isDesktopThreeColumn(),
       })
       if (!cmd) return
 
@@ -319,18 +378,28 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
 
       if (cmd.type === 'moveCursor') {
         e.preventDefault()
-        const moved = moveFocusCursorIndex({
-          currentIndex: cursorIndex(),
-          isVisible: isCursorVisible(),
-          totalCount: entries.length,
-          centerIndex: centerCursorIndex(),
-          direction: cmd.direction,
-        })
+        const moved = isDesktopThreeColumn()
+          ? moveThreeColumnFocusCursorIndex({
+              currentIndex: cursorIndex(),
+              isVisible: isCursorVisible(),
+              prevCount: prevNotes().length,
+              nextCount: nextNotes().length,
+              direction: cmd.direction,
+            })
+          : moveFocusCursorIndex({
+              currentIndex: cursorIndex(),
+              isVisible: isCursorVisible(),
+              totalCount: entries.length,
+              centerIndex: centerCursorIndex(),
+              direction: cmd.direction === 'up' ? 'up' : 'down',
+            })
         setIsCursorVisible(moved.isVisible)
         setCursorIndex(moved.nextIndex)
-        const targetEntry = entries[moved.nextIndex]
-        if (targetEntry) {
-          requestAnimationFrame(() => scrollEntryIntoView(targetEntry.key))
+        if (!isDesktopThreeColumn()) {
+          const targetEntry = entries[moved.nextIndex]
+          if (targetEntry) {
+            requestAnimationFrame(() => scrollEntryIntoView(targetEntry.key))
+          }
         }
         return
       }
@@ -391,11 +460,18 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
     })
   })
 
-  // 初期表示時およびフォーカス切り替え時にメイン付箋をビューポート中央付近へ配置
+  // 初期表示時およびフォーカス切り替え時にメイン付箋をビューポート中央付近へ配置（縦1列時のみ）
   createEffect(
     on(
-      () => [props.note.id, prevNotes().length, nextNotes().length] as const,
-      () => {
+      () =>
+        [
+          isDesktopThreeColumn(),
+          props.note.id,
+          prevNotes().length,
+          nextNotes().length,
+        ] as const,
+      ([threeCol]) => {
+        if (threeCol) return
         const container = scrollContainerEl
         const center = centerCardEl
         if (!container || !center) return
@@ -425,6 +501,142 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
     ),
   )
 
+  const calcThreeColumnCardWidth = (columnWidth: number) =>
+    Math.max(160, Math.min(260, Math.floor(columnWidth * 0.72), columnWidth))
+
+  const prevColumnCardWidth = createMemo(() =>
+    calcThreeColumnCardWidth(leftColSize().width),
+  )
+  const nextColumnCardWidth = createMemo(() =>
+    calcThreeColumnCardWidth(rightColSize().width),
+  )
+
+  const prevColumnPositions = createMemo(() =>
+    computeColumnCardPositions({
+      seedKey: props.note.id,
+      side: 'prev',
+      count: prevNotes().length,
+      columnWidth: leftColSize().width,
+      columnHeight: leftColSize().height,
+      cardWidth: prevColumnCardWidth(),
+      cardHeight: THREE_COLUMN_CARD_HEIGHT,
+    }),
+  )
+
+  const nextColumnPositions = createMemo(() =>
+    computeColumnCardPositions({
+      seedKey: props.note.id,
+      side: 'next',
+      count: nextNotes().length,
+      columnWidth: rightColSize().width,
+      columnHeight: rightColSize().height,
+      cardWidth: nextColumnCardWidth(),
+      cardHeight: THREE_COLUMN_CARD_HEIGHT,
+    }),
+  )
+
+  const activeWireTarget = createMemo(() => {
+    const hovered = hoveredLinkedKey()
+    if (hovered) {
+      const matched = cursorEntries().find(
+        (entry) => entry.kind !== 'center' && entry.key === hovered,
+      )
+      if (matched) return matched
+    }
+    const active = activeCursorEntry()
+    if (active && active.kind !== 'center') return active
+    return null
+  })
+
+  // PC 3カラム時のリサイズ監視（ResizeObserver は onCleanup で確実に解放）
+  createEffect(
+    on(
+      () =>
+        [
+          isDesktopThreeColumn(),
+          props.note.id,
+          prevNotes().length,
+          nextNotes().length,
+        ] as const,
+      ([threeCol]) => {
+        if (!threeCol || typeof ResizeObserver === 'undefined') return
+        const observer = new ResizeObserver((entries) => {
+          for (const entry of entries) {
+            const { width, height } = entry.contentRect
+            if (entry.target === leftColumnEl && width > 0 && height > 0) {
+              setLeftColSize({
+                width: Math.round(width),
+                height: Math.round(height),
+              })
+            } else if (
+              entry.target === rightColumnEl &&
+              width > 0 &&
+              height > 0
+            ) {
+              setRightColSize({
+                width: Math.round(width),
+                height: Math.round(height),
+              })
+            }
+          }
+          setLayoutVersion((v) => v + 1)
+        })
+
+        if (threeColumnStageEl) observer.observe(threeColumnStageEl)
+        if (leftColumnEl) observer.observe(leftColumnEl)
+        if (rightColumnEl) observer.observe(rightColumnEl)
+        if (centerCardEl) observer.observe(centerCardEl)
+
+        onCleanup(() => observer.disconnect())
+      },
+    ),
+  )
+
+  // 選択中またはホバー中の連結カードと中央カード間のワイヤー座標を算出
+  createEffect(
+    on(
+      () =>
+        [
+          isDesktopThreeColumn(),
+          props.note.id,
+          activeWireTarget()?.key ?? null,
+          layoutVersion(),
+          prevColumnPositions(),
+          nextColumnPositions(),
+        ] as const,
+      ([threeCol, , targetKey]) => {
+        if (!threeCol || !targetKey) {
+          setWireGeometry(null)
+          return
+        }
+        const target = activeWireTarget()
+        if (!target || target.kind === 'center') {
+          setWireGeometry(null)
+          return
+        }
+        const side = target.kind
+        const rafId = requestAnimationFrame(() => {
+          const stage = threeColumnStageEl
+          const center = centerCardEl
+          const linked = entryEls.get(targetKey)
+          if (!stage || !center || !linked) {
+            setWireGeometry(null)
+            return
+          }
+          setWireGeometry(
+            computeWireConnection(
+              side,
+              stage.getBoundingClientRect(),
+              center.getBoundingClientRect(),
+              linked.getBoundingClientRect(),
+            ),
+          )
+        })
+        onCleanup(() => cancelAnimationFrame(rafId))
+      },
+    ),
+  )
+
   const LinkedRow = (rowProps: {
     target: Note
     direction: 'prev' | 'next'
@@ -434,7 +646,10 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
     const summary = () => getNoteSummary(rowProps.target.content, 80)
     const formattedDate = () =>
       effectiveShowNoteDate()
-        ? formatNoteDate(rowProps.target.created_at, effectiveNoteDateFormat())
+        ? formatNoteDate(
+            rowProps.target.created_at,
+            effectiveFocusNoteDateFormat(),
+          )
         : ''
     const isPrev = () => rowProps.direction === 'prev'
     const isFirst = () => rowProps.index === 0
@@ -541,6 +756,128 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
     )
   }
 
+  const ThreeColumnLinkedCard = (cardProps: {
+    target: Note
+    direction: 'prev' | 'next'
+    index: number
+    x: number
+    y: number
+    width: number
+  }) => {
+    const summary = () => getNoteSummary(cardProps.target.content, 200)
+    const formattedDate = () =>
+      effectiveShowNoteDate()
+        ? formatNoteDate(
+            cardProps.target.created_at,
+            effectiveFocusNoteDateFormat(),
+          )
+        : ''
+    const isPrev = () => cardProps.direction === 'prev'
+    const rowKey = () =>
+      `${cardProps.direction}-${cardProps.index}-${cardProps.target.id}`
+    const isEntryFocused = () =>
+      isCursorVisible() && activeCursorEntry()?.key === rowKey()
+    const isHovered = () => hoveredLinkedKey() === rowKey()
+    const isHighlighted = () => isEntryFocused() || isHovered()
+
+    return (
+      <div
+        ref={(el) => {
+          const key = rowKey()
+          entryEls.set(key, el)
+          onCleanup(() => entryEls.delete(key))
+        }}
+        data-focus-linked-card={cardProps.direction}
+        style={{
+          left: `${cardProps.x}px`,
+          top: `${cardProps.y}px`,
+          width: `${cardProps.width}px`,
+        }}
+        onMouseEnter={() => setHoveredLinkedKey(rowKey())}
+        onMouseLeave={() => {
+          if (hoveredLinkedKey() === rowKey()) {
+            setHoveredLinkedKey(null)
+          }
+        }}
+        class={`absolute transition-[box-shadow,transform] duration-150 ${
+          isHighlighted() ? 'z-30' : 'z-10'
+        }`}
+      >
+        <Show when={isEntryFocused()}>
+          <span
+            aria-hidden="true"
+            class="note-cursor-beam pointer-events-none absolute -inset-[2px] rounded-sm"
+          />
+        </Show>
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation()
+            handleNavigateToNote(cardProps.target, cardProps.direction)
+          }}
+          title={
+            isPrev()
+              ? 'Move focus to this card (upstream)'
+              : 'Move focus to this card (downstream)'
+          }
+          class={`relative z-10 flex w-full flex-col gap-1.5 rounded-sm border px-3 py-2 text-left shadow-sm transition-all hover:shadow-md hover:ring-1 hover:ring-th-accent/70 hover:brightness-[0.98] dark:hover:brightness-110 ${getCardColorClass(
+            cardProps.target.color,
+          )}`}
+        >
+          <p class="line-clamp-2 text-xs leading-relaxed font-medium text-th-text">
+            {summary() ||
+              (cardProps.target.image_id ? '(Image-only card)' : '(No body)')}
+          </p>
+          <Show when={cardProps.target.image_id || formattedDate()}>
+            <div class="flex items-center justify-between gap-2">
+              <Show when={cardProps.target.image_id} fallback={<span />}>
+                <ImageIcon
+                  class="h-3.5 w-3.5 shrink-0 text-th-text-muted"
+                  aria-hidden="true"
+                />
+              </Show>
+              <Show when={formattedDate()}>
+                <time
+                  dateTime={cardProps.target.created_at}
+                  class="shrink-0 text-2xs font-normal text-th-text-muted tabular-nums"
+                >
+                  {formattedDate()}
+                </time>
+              </Show>
+            </div>
+          </Show>
+        </button>
+      </div>
+    )
+  }
+
+  const renderCenterCard = (extraClass: string) => (
+    <div
+      ref={(el) => {
+        centerCardEl = el
+      }}
+      onClick={(e) => e.stopPropagation()}
+      class={`relative z-20 ${extraClass}`}
+    >
+      <CardItem
+        note={props.note}
+        onClick={() => {}}
+        onTagClick={(tagId) => {
+          props.onClose()
+          props.onTagClick?.(tagId)
+        }}
+        loadImageBlob={props.loadImageBlob}
+        onImageClick={props.onImageClick}
+        isReadOnly={props.isReadOnly}
+        isFocused={isCursorVisible() && activeCursorEntry()?.kind === 'center'}
+        linkedCount={0}
+        disableHoverLift
+        showNoteDate={effectiveShowNoteDate()}
+        noteDateFormat={effectiveFocusNoteDateFormat()}
+      />
+    </div>
+  )
+
   const canvasAnimationClass = () =>
     transitionDirection() === 'from-prev'
       ? 'animate-focus-from-prev'
@@ -584,312 +921,447 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
       class="animate-focus-overlay !overflow-hidden !bg-black/80 !p-0 !backdrop-blur-sm"
       onClose={() => props.onClose()}
     >
-      {/* 上位レイヤー：右上閉じるボタン */}
-      <div class="pointer-events-none absolute inset-x-0 top-0 z-30 mx-auto flex w-full max-w-3xl justify-end px-3 pt-3 sm:px-6">
-        <IconButton
-          icon={<X class="h-4.5 w-4.5" aria-hidden="true" />}
-          label="Close focus"
-          title="Close"
-          onClick={(e) => {
-            e.stopPropagation()
-            props.onClose()
-          }}
-          class="pointer-events-auto rounded-full bg-th-surface/90 p-2 shadow-md hover:bg-th-surface-hover"
-        />
-      </div>
-
-      {/* 単一スクロールコンテナ（上下端を mask-image でフェード） */}
       <div
         ref={(el) => {
-          scrollContainerEl = el
+          focusRootEl = el
         }}
-        style={{
-          'mask-image':
-            'linear-gradient(to bottom, transparent 0px, black 28px, black calc(100% - 28px), transparent 100%)',
-          '-webkit-mask-image':
-            'linear-gradient(to bottom, transparent 0px, black 28px, black calc(100% - 28px), transparent 100%)',
-        }}
-        class="relative h-full w-full overflow-y-auto overscroll-contain px-3 pt-14 pb-24 sm:px-6"
+        tabIndex={-1}
+        class="relative h-full w-full outline-none"
       >
-        <div class="mx-auto flex min-h-full w-full max-w-3xl flex-col items-center justify-center">
-          <Show when={props.note.id} keyed>
-            {(_) => (
-              <div class={`flex w-full flex-col ${canvasAnimationClass()}`}>
-                {/* 上流：この付箋へ繋がる付箋（垂直バス配線＋縦リスト） */}
-                <Show when={prevNotes().length > 0}>
-                  <div class="relative w-full pb-5">
-                    <div class="flex flex-col">
-                      <For each={prevNotes()}>
-                        {(prev, idx) => (
-                          <LinkedRow
-                            target={prev}
-                            direction="prev"
-                            index={idx()}
-                            total={prevNotes().length}
-                          />
-                        )}
-                      </For>
-                    </div>
-                    {/* 上流主幹からメイン付箋上端（同一 X 座標）への矢印終点 */}
-                    <span
-                      aria-hidden="true"
-                      class="pointer-events-none absolute bottom-0 left-[17px] z-30 h-0 w-0 -translate-x-1/2 border-x-[6px] border-t-[9px] border-x-transparent border-t-th-accent"
-                    />
-                  </div>
-                </Show>
+        {/* 上位レイヤー：右上閉じるボタン */}
+        <div
+          class={`pointer-events-none absolute inset-x-0 top-0 z-30 mx-auto flex w-full justify-end px-3 pt-3 sm:px-6 ${
+            isDesktopThreeColumn() ? 'max-w-screen-2xl' : 'max-w-3xl'
+          }`}
+        >
+          <IconButton
+            icon={<X class="h-4.5 w-4.5" aria-hidden="true" />}
+            label="Close focus"
+            title="Close"
+            onClick={(e) => {
+              e.stopPropagation()
+              props.onClose()
+            }}
+            class="pointer-events-auto rounded-full bg-th-surface/90 p-2 shadow-md hover:bg-th-surface-hover"
+          />
+        </div>
 
-                {/* 中央：アクティブ付箋（シングルカラム幅・一覧カードそのままの見た目） */}
-                <div
-                  ref={(el) => {
-                    centerCardEl = el
-                  }}
-                  onClick={(e) => e.stopPropagation()}
-                  class="relative z-20 w-full max-w-3xl"
-                >
-                  <CardItem
-                    note={props.note}
-                    onClick={() => {}}
-                    onTagClick={(tagId) => {
-                      props.onClose()
-                      props.onTagClick?.(tagId)
-                    }}
-                    loadImageBlob={props.loadImageBlob}
-                    onImageClick={props.onImageClick}
-                    isReadOnly={props.isReadOnly}
-                    isFocused={
-                      isCursorVisible() &&
-                      activeCursorEntry()?.kind === 'center'
-                    }
-                    linkedCount={0}
-                    disableHoverLift
-                    showNoteDate={effectiveShowNoteDate()}
-                    noteDateFormat={effectiveNoteDateFormat()}
-                  />
-                </div>
-
-                {/* 下流：この付箋から繋がる付箋（垂直バス配線＋縦リスト） */}
-                <Show when={nextNotes().length > 0}>
-                  <div class="relative w-full pt-5">
-                    {/* メイン付箋下端から下流主幹（同一 X 座標）への接続起点 */}
-                    <span
-                      aria-hidden="true"
-                      class="pointer-events-none absolute top-0 left-[17px] z-30 h-1.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-th-accent"
-                    />
-                    <div class="flex flex-col">
-                      <For each={nextNotes()}>
-                        {(next, idx) => (
-                          <LinkedRow
-                            target={next}
-                            direction="next"
-                            index={idx()}
-                            total={nextNotes().length}
+        <Show
+          when={isDesktopThreeColumn()}
+          fallback={
+            /* 単一スクロールコンテナ（縦1列：上下端を mask-image でフェード） */
+            <div
+              ref={(el) => {
+                scrollContainerEl = el
+              }}
+              data-focus-layout="single"
+              style={{
+                'mask-image':
+                  'linear-gradient(to bottom, transparent 0px, black 28px, black calc(100% - 28px), transparent 100%)',
+                '-webkit-mask-image':
+                  'linear-gradient(to bottom, transparent 0px, black 28px, black calc(100% - 28px), transparent 100%)',
+              }}
+              class="relative h-full w-full overflow-y-auto overscroll-contain px-3 pt-14 pb-24 sm:px-6"
+            >
+              <div class="mx-auto flex min-h-full w-full max-w-3xl flex-col items-center justify-center">
+                <Show when={props.note.id} keyed>
+                  {(_) => (
+                    <div
+                      class={`flex w-full flex-col ${canvasAnimationClass()}`}
+                    >
+                      {/* 上流：この付箋へ繋がる付箋（垂直バス配線＋縦リスト） */}
+                      <Show when={prevNotes().length > 0}>
+                        <div class="relative w-full pb-5">
+                          <div class="flex flex-col">
+                            <For each={prevNotes()}>
+                              {(prev, idx) => (
+                                <LinkedRow
+                                  target={prev}
+                                  direction="prev"
+                                  index={idx()}
+                                  total={prevNotes().length}
+                                />
+                              )}
+                            </For>
+                          </div>
+                          {/* 上流主幹からメイン付箋上端（同一 X 座標）への矢印終点 */}
+                          <span
+                            aria-hidden="true"
+                            class="pointer-events-none absolute bottom-0 left-[17px] z-30 h-0 w-0 -translate-x-1/2 border-x-[6px] border-t-[9px] border-x-transparent border-t-th-accent"
                           />
-                        )}
-                      </For>
+                        </div>
+                      </Show>
+
+                      {/* 中央：アクティブ付箋（シングルカラム幅・一覧カードそのままの見た目） */}
+                      {renderCenterCard('w-full max-w-3xl')}
+
+                      {/* 下流：この付箋から繋がる付箋（垂直バス配線＋縦リスト） */}
+                      <Show when={nextNotes().length > 0}>
+                        <div class="relative w-full pt-5">
+                          {/* メイン付箋下端から下流主幹（同一 X 座標）への接続起点 */}
+                          <span
+                            aria-hidden="true"
+                            class="pointer-events-none absolute top-0 left-[17px] z-30 h-1.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-th-accent"
+                          />
+                          <div class="flex flex-col">
+                            <For each={nextNotes()}>
+                              {(next, idx) => (
+                                <LinkedRow
+                                  target={next}
+                                  direction="next"
+                                  index={idx()}
+                                  total={nextNotes().length}
+                                />
+                              )}
+                            </For>
+                          </div>
+                        </div>
+                      </Show>
                     </div>
-                  </div>
+                  )}
                 </Show>
               </div>
+            </div>
+          }
+        >
+          {/* PC 3カラム左右展開レイアウト（スクロールなし） */}
+          <div
+            data-focus-layout="three-column"
+            class="relative flex h-full w-full items-center justify-center overflow-hidden px-4 pt-14 pb-16 xl:px-6"
+          >
+            <Show when={props.note.id} keyed>
+              {(_) => {
+                const hasPrev = () => prevNotes().length > 0
+                const hasNext = () => nextNotes().length > 0
+
+                return (
+                  <div
+                    ref={(el) => {
+                      threeColumnStageEl = el
+                    }}
+                    class={`relative mx-auto flex h-full w-full max-w-screen-2xl items-center justify-center gap-4 xl:gap-6 ${canvasAnimationClass()}`}
+                  >
+                    {/* 選択・ホバー中連結カードと中央カードを結ぶ SVG ワイヤー */}
+                    <svg
+                      aria-hidden="true"
+                      class="pointer-events-none absolute inset-0 z-20 h-full w-full overflow-visible"
+                    >
+                      <Show when={wireGeometry()}>
+                        {(wire) => (
+                          <g data-focus-wire="active">
+                            <path
+                              d={wire().path}
+                              fill="none"
+                              stroke="var(--th-accent)"
+                              stroke-width="2"
+                              stroke-linecap="round"
+                              class="bus-wire-svg"
+                            />
+                            <circle
+                              cx={wire().x1}
+                              cy={wire().y1}
+                              r="4"
+                              fill="var(--th-accent)"
+                            />
+                            <circle
+                              cx={wire().x2}
+                              cy={wire().y2}
+                              r="4"
+                              fill="var(--th-accent)"
+                            />
+                          </g>
+                        )}
+                      </Show>
+                    </svg>
+
+                    {/* 左カラム（上流 prev）。片側のみ空の場合は半分比率のスペーサーで中央寄りを維持 */}
+                    <Show
+                      when={hasPrev()}
+                      fallback={
+                        <Show when={hasNext()}>
+                          <div
+                            aria-hidden="true"
+                            class="pointer-events-none h-full min-w-0 flex-[0.5]"
+                          />
+                        </Show>
+                      }
+                    >
+                      <div
+                        ref={(el) => {
+                          leftColumnEl = el
+                        }}
+                        data-focus-column="prev"
+                        class="relative h-full min-w-0 flex-1"
+                      >
+                        <For each={prevNotes()}>
+                          {(prev, idx) => {
+                            const pos = () =>
+                              prevColumnPositions()[idx()] ?? { x: 0, y: 0 }
+                            return (
+                              <ThreeColumnLinkedCard
+                                target={prev}
+                                direction="prev"
+                                index={idx()}
+                                x={pos().x}
+                                y={pos().y}
+                                width={prevColumnCardWidth()}
+                              />
+                            )
+                          }}
+                        </For>
+                      </div>
+                    </Show>
+
+                    {/* 中央カラム（アクティブ付箋・十分な可読幅を確保） */}
+                    <div
+                      data-focus-column="center"
+                      class="flex max-h-full w-[560px] shrink-0 flex-col justify-center xl:w-[660px]"
+                    >
+                      <div class="max-h-[calc(100vh-8rem)] overflow-y-auto p-1.5">
+                        {renderCenterCard('w-full')}
+                      </div>
+                    </div>
+
+                    {/* 右カラム（下流 next）。片側のみ空の場合は半分比率のスペーサーで中央寄りを維持 */}
+                    <Show
+                      when={hasNext()}
+                      fallback={
+                        <Show when={hasPrev()}>
+                          <div
+                            aria-hidden="true"
+                            class="pointer-events-none h-full min-w-0 flex-[0.5]"
+                          />
+                        </Show>
+                      }
+                    >
+                      <div
+                        ref={(el) => {
+                          rightColumnEl = el
+                        }}
+                        data-focus-column="next"
+                        class="relative h-full min-w-0 flex-1"
+                      >
+                        <For each={nextNotes()}>
+                          {(next, idx) => {
+                            const pos = () =>
+                              nextColumnPositions()[idx()] ?? { x: 0, y: 0 }
+                            return (
+                              <ThreeColumnLinkedCard
+                                target={next}
+                                direction="next"
+                                index={idx()}
+                                x={pos().x}
+                                y={pos().y}
+                                width={nextColumnCardWidth()}
+                              />
+                            )
+                          }}
+                        </For>
+                      </div>
+                    </Show>
+                  </div>
+                )
+              }}
+            </Show>
+          </div>
+        </Show>
+
+        {/* 上位レイヤー：右下操作 FAB 群 */}
+        <div
+          onClick={(e) => e.stopPropagation()}
+          class="animate-floating-enter absolute right-6 bottom-6 z-30 flex flex-col items-end gap-2"
+        >
+          <Show
+            when={
+              isLinkedCursorActive() && activeCursorEntry()
+                ? activeCursorEntry()
+                : null
+            }
+            fallback={
+              <Show
+                when={!props.isReadOnly}
+                fallback={
+                  <Show when={props.onShareNote} fallback={relatedFabEl()}>
+                    <SingleCardActionFabs
+                      note={props.note}
+                      isShareDisabled={props.isShareDisabled}
+                      topSlot={relatedFabEl()}
+                      hints={{ share: 's' }}
+                      onShareNote={props.onShareNote}
+                    />
+                  </Show>
+                }
+              >
+                <SingleCardActionFabs
+                  note={props.note}
+                  isShareDisabled={props.isShareDisabled}
+                  topSlot={relatedFabEl()}
+                  hints={{
+                    share: props.onShareNote ? 's' : undefined,
+                    link: props.onCreateLinkedNote ? '2' : undefined,
+                    copy: props.onCopyNote ? '3' : undefined,
+                    edit: props.onEditNote ? 'e' : undefined,
+                  }}
+                  onShareNote={props.onShareNote}
+                  onCreateLinkedNote={props.onCreateLinkedNote}
+                  onCopyNote={props.onCopyNote}
+                  onEditNote={props.onEditNote}
+                />
+              </Show>
+            }
+          >
+            {(entry) => (
+              <button
+                type="button"
+                onClick={() =>
+                  handleNavigateToNote(
+                    entry().note,
+                    entry().kind as 'prev' | 'next',
+                  )
+                }
+                title="Go to this card (Enter)"
+                aria-label="Go to this card"
+                class={SUB_FAB_CLASS}
+              >
+                <BookOpen class="h-4 w-4" aria-hidden="true" />
+                <KeyHintBadge
+                  label={
+                    <CornerDownLeft
+                      class="h-2.5 w-2.5"
+                      stroke-width={2.5}
+                      aria-hidden="true"
+                    />
+                  }
+                />
+              </button>
             )}
           </Show>
         </div>
-      </div>
 
-      {/* 上位レイヤー：右下操作 FAB 群 */}
-      <div
-        onClick={(e) => e.stopPropagation()}
-        class="animate-floating-enter absolute right-6 bottom-6 z-30 flex flex-col items-end gap-2"
-      >
-        <Show
-          when={
-            isLinkedCursorActive() && activeCursorEntry()
-              ? activeCursorEntry()
-              : null
-          }
-          fallback={
-            <Show
-              when={!props.isReadOnly}
-              fallback={
-                <Show when={props.onShareNote} fallback={relatedFabEl()}>
-                  <SingleCardActionFabs
-                    note={props.note}
-                    isShareDisabled={props.isShareDisabled}
-                    topSlot={relatedFabEl()}
-                    hints={{ share: 's' }}
-                    onShareNote={props.onShareNote}
-                  />
-                </Show>
-              }
-            >
-              <SingleCardActionFabs
-                note={props.note}
-                isShareDisabled={props.isShareDisabled}
-                topSlot={relatedFabEl()}
-                hints={{
-                  share: props.onShareNote ? 's' : undefined,
-                  link: props.onCreateLinkedNote ? '2' : undefined,
-                  copy: props.onCopyNote ? '3' : undefined,
-                  edit: props.onEditNote ? 'e' : undefined,
-                }}
-                onShareNote={props.onShareNote}
-                onCreateLinkedNote={props.onCreateLinkedNote}
-                onCopyNote={props.onCopyNote}
-                onEditNote={props.onEditNote}
-              />
-            </Show>
-          }
+        {/* 関連の引き出しモーダル（ボトムシート） */}
+        <FloatingPresence
+          isOpen={isRelatedOpen() && relatedNotes().length > 0}
+          exitDurationMs={isFlingingSheet() ? 0 : 200}
         >
-          {(entry) => (
-            <button
-              type="button"
-              onClick={() =>
-                handleNavigateToNote(
-                  entry().note,
-                  entry().kind as 'prev' | 'next',
-                )
-              }
-              title="Go to this card (Enter)"
-              aria-label="Go to this card"
-              class={SUB_FAB_CLASS}
-            >
-              <BookOpen class="h-4 w-4" aria-hidden="true" />
-              <KeyHintBadge
-                label={
-                  <CornerDownLeft
-                    class="h-2.5 w-2.5"
-                    stroke-width={2.5}
-                    aria-hidden="true"
-                  />
-                }
-              />
-            </button>
-          )}
-        </Show>
-      </div>
+          {({ isExiting }) => {
+            const shouldPlaySheetEnterAnimation =
+              !isFlingingSheet() &&
+              !isExiting &&
+              !hasEnteredSheet() &&
+              !isDraggingSheet() &&
+              sheetDragOffsetY() === 0
 
-      {/* 関連の引き出しモーダル（ボトムシート） */}
-      <FloatingPresence
-        isOpen={isRelatedOpen() && relatedNotes().length > 0}
-        exitDurationMs={isFlingingSheet() ? 0 : 200}
-      >
-        {({ isExiting }) => {
-          const shouldPlaySheetEnterAnimation =
-            !isFlingingSheet() &&
-            !isExiting &&
-            !hasEnteredSheet() &&
-            !isDraggingSheet() &&
-            sheetDragOffsetY() === 0
-
-          return (
-            <div
-              ref={(el) => {
-                relatedOverlayEl = el
-              }}
-              role="dialog"
-              aria-modal="true"
-              aria-label={`Related (${relatedNotes().length})`}
-              onClick={(e) => {
-                e.stopPropagation()
-                handleCloseRelated()
-              }}
-              style={
-                isFlingingSheet()
-                  ? {
-                      'background-color': 'rgba(0, 0, 0, 0)',
-                      transition: `background-color ${flingDurationMs()}ms ease-out`,
-                    }
-                  : sheetDragOffsetY() > 0
-                    ? {
-                        'background-color': `rgba(0, 0, 0, ${computeRelatedSheetBackdropOpacity(sheetDragOffsetY())})`,
-                      }
-                    : undefined
-              }
-              class={`fixed inset-0 z-40 flex items-end justify-center overscroll-contain bg-black/50 px-1.5 backdrop-blur-[1px] sm:px-6 ${
-                isFlingingSheet()
-                  ? isExiting
-                    ? 'pointer-events-none'
-                    : ''
-                  : isExiting
-                    ? 'animate-focus-overlay-out pointer-events-none'
-                    : shouldPlaySheetEnterAnimation
-                      ? 'animate-focus-overlay'
-                      : ''
-              }`}
-            >
+            return (
               <div
                 ref={(el) => {
-                  sheetEl = el
+                  relatedOverlayEl = el
                 }}
-                onClick={(e) => e.stopPropagation()}
-                onAnimationEnd={(e) => {
-                  if (
-                    e.target === e.currentTarget &&
-                    !isExiting &&
-                    !isFlingingSheet()
-                  ) {
-                    setHasEnteredSheet(true)
-                  }
+                role="dialog"
+                aria-modal="true"
+                aria-label={`Related (${relatedNotes().length})`}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  handleCloseRelated()
                 }}
                 style={
-                  !shouldPlaySheetEnterAnimation &&
-                  (!isExiting || isFlingingSheet())
-                    ? {
-                        transform: `translateY(${sheetDragOffsetY()}px)`,
-                        transition: isDraggingSheet()
-                          ? 'none'
-                          : isFlingingSheet()
-                            ? `transform ${flingDurationMs()}ms ease-out`
-                            : 'transform 150ms ease-out',
-                      }
-                    : undefined
-                }
-                class={`flex max-h-[90dvh] w-full max-w-3xl flex-col rounded-t-2xl border-x border-t border-th-border bg-th-bg px-3 pt-2 pb-6 shadow-2xl will-change-transform sm:max-h-[75vh] sm:px-5 ${
                   isFlingingSheet()
-                    ? ''
+                    ? {
+                        'background-color': 'rgba(0, 0, 0, 0)',
+                        transition: `background-color ${flingDurationMs()}ms ease-out`,
+                      }
+                    : sheetDragOffsetY() > 0
+                      ? {
+                          'background-color': `rgba(0, 0, 0, ${computeRelatedSheetBackdropOpacity(sheetDragOffsetY())})`,
+                        }
+                      : undefined
+                }
+                class={`fixed inset-0 z-40 flex items-end justify-center overscroll-contain bg-black/50 px-1.5 backdrop-blur-[1px] sm:px-6 ${
+                  isFlingingSheet()
+                    ? isExiting
+                      ? 'pointer-events-none'
+                      : ''
                     : isExiting
-                      ? 'animate-bottom-sheet-down'
+                      ? 'animate-focus-overlay-out pointer-events-none'
                       : shouldPlaySheetEnterAnimation
-                        ? 'animate-bottom-sheet-up'
+                        ? 'animate-focus-overlay'
                         : ''
                 }`}
               >
                 <div
-                  onClick={handleSheetHeaderClick}
-                  onPointerDown={handleSheetHeaderPointerDown}
-                  onPointerMove={handleSheetHeaderPointerMove}
-                  onPointerUp={(e) => finishSheetHeaderDrag(e, true)}
-                  onPointerCancel={(e) => finishSheetHeaderDrag(e, false)}
-                  aria-label={`Close related (${relatedNotes().length})`}
-                  class="mb-2 flex w-full cursor-pointer touch-none select-none flex-col items-center gap-1.5 rounded-xl px-2 py-1.5 transition-colors hover:bg-th-hover-tint"
-                >
-                  <span
-                    aria-hidden="true"
-                    class="h-1 w-9 rounded-full bg-th-border-strong"
-                  />
-                  <span class="flex w-full items-center text-xs font-semibold text-th-text">
-                    <span class="inline-flex items-center gap-1.5">
-                      <Waypoints
-                        class="h-3.5 w-3.5 text-th-accent"
-                        aria-hidden="true"
-                      />
-                      <span>Related ({relatedNotes().length})</span>
-                    </span>
-                  </span>
-                </div>
-
-                <CardRelatedSection
-                  relatedNotes={relatedNotes()}
-                  onSelectNote={(target) => {
-                    handleCloseRelated()
-                    setTransitionDirection('from-next')
-                    props.onSelectNote(target)
+                  ref={(el) => {
+                    sheetEl = el
                   }}
-                />
+                  onClick={(e) => e.stopPropagation()}
+                  onAnimationEnd={(e) => {
+                    if (
+                      e.target === e.currentTarget &&
+                      !isExiting &&
+                      !isFlingingSheet()
+                    ) {
+                      setHasEnteredSheet(true)
+                    }
+                  }}
+                  style={
+                    !shouldPlaySheetEnterAnimation &&
+                    (!isExiting || isFlingingSheet())
+                      ? {
+                          transform: `translateY(${sheetDragOffsetY()}px)`,
+                          transition: isDraggingSheet()
+                            ? 'none'
+                            : isFlingingSheet()
+                              ? `transform ${flingDurationMs()}ms ease-out`
+                              : 'transform 150ms ease-out',
+                        }
+                      : undefined
+                  }
+                  class={`flex max-h-[90dvh] w-full max-w-3xl flex-col rounded-t-2xl border-x border-t border-th-border bg-th-bg px-3 pt-2 pb-6 shadow-2xl will-change-transform sm:max-h-[75vh] sm:px-5 ${
+                    isFlingingSheet()
+                      ? ''
+                      : isExiting
+                        ? 'animate-bottom-sheet-down'
+                        : shouldPlaySheetEnterAnimation
+                          ? 'animate-bottom-sheet-up'
+                          : ''
+                  }`}
+                >
+                  <div
+                    onClick={handleSheetHeaderClick}
+                    onPointerDown={handleSheetHeaderPointerDown}
+                    onPointerMove={handleSheetHeaderPointerMove}
+                    onPointerUp={(e) => finishSheetHeaderDrag(e, true)}
+                    onPointerCancel={(e) => finishSheetHeaderDrag(e, false)}
+                    aria-label={`Close related (${relatedNotes().length})`}
+                    class="mb-2 flex w-full cursor-pointer touch-none select-none flex-col items-center gap-1.5 rounded-xl px-2 py-1.5 transition-colors hover:bg-th-hover-tint"
+                  >
+                    <span
+                      aria-hidden="true"
+                      class="h-1 w-9 rounded-full bg-th-border-strong"
+                    />
+                    <span class="flex w-full items-center text-xs font-semibold text-th-text">
+                      <span class="inline-flex items-center gap-1.5">
+                        <Waypoints
+                          class="h-3.5 w-3.5 text-th-accent"
+                          aria-hidden="true"
+                        />
+                        <span>Related ({relatedNotes().length})</span>
+                      </span>
+                    </span>
+                  </div>
+
+                  <CardRelatedSection
+                    relatedNotes={relatedNotes()}
+                    onSelectNote={(target) => {
+                      handleCloseRelated()
+                      setTransitionDirection('from-next')
+                      props.onSelectNote(target)
+                    }}
+                  />
+                </div>
               </div>
-            </div>
-          )
-        }}
-      </FloatingPresence>
+            )
+          }}
+        </FloatingPresence>
+      </div>
     </ModalOverlay>
   )
 }

@@ -47,7 +47,7 @@ export interface CreateDataTransferStoreOptions {
 }
 
 /**
- * ワークスペース単体 JSON / 全リポジトリ ZIP のエクスポートとインポート復元を管理するストア。
+ * ワークスペース単体 .json.gz のエクスポート（単体／全件順次）とインポート復元を管理するストア。
  */
 export function createDataTransferStore(
   options: CreateDataTransferStoreOptions,
@@ -58,24 +58,23 @@ export function createDataTransferStore(
   const [isImporting, setIsImporting] = createSignal(false)
   const [importError, setImportError] = createSignal<string | null>(null)
 
-  const handleExportWorkspaceJson = async () => {
+  const handleExportWorkspaceJsonGz = async () => {
     const ws = options.activeWorkspace()
-    const { buildWorkspaceJsonExport } = await import('../domain/export')
-    const json = await buildWorkspaceJsonExport({
+    const { buildWorkspaceJsonGzExport } = await import('../domain/export')
+    const blob = await buildWorkspaceJsonGzExport({
       workspace: ws,
       notes: options.notes(),
       tagConfigs: options.tagConfigs(),
       decks: options.decks(),
       getImageBlob: options.getImageBlob,
     })
-    const blob = new Blob([json], { type: 'application/json;charset=utf-8' })
-    triggerDownload(blob, `fragmenta-${ws.id}-${getDateStamp()}.json`)
+    triggerDownload(blob, `fragmenta-${ws.id}-${getDateStamp()}.json.gz`)
   }
 
-  const handleExportRepositoryZip = async () => {
-    const { exportRepositoryZipBlob } =
+  const handleExportAllWorkspacesJsonGz = async () => {
+    const { exportAllWorkspacesJsonGz } =
       await import('../repositories/dataTransfer')
-    const blob = await exportRepositoryZipBlob({
+    const files = await exportAllWorkspacesJsonGz({
       workspaces: options.workspaces(),
       activeWorkspaceId: options.activeWorkspaceId(),
       activeData: {
@@ -89,21 +88,33 @@ export function createDataTransferStore(
       imageStore: options.imageStore,
       getValidToken: options.getValidToken,
     })
-    triggerDownload(blob, `fragmenta-backup-${getDateStamp()}.zip`)
+    const dateStamp = getDateStamp()
+    for (let i = 0; i < files.length; i++) {
+      const file = files[i]
+      triggerDownload(
+        file.blob,
+        `fragmenta-${file.workspaceId}-${dateStamp}.json.gz`,
+      )
+      if (i < files.length - 1) {
+        await new Promise((resolve) => setTimeout(resolve, 250))
+      }
+    }
   }
 
   const handleSelectImportFile = async (file: File) => {
     setImportError(null)
     try {
-      const lowerName = file.name.toLowerCase()
-      const { parseImportedRepositoryZip, parseImportedWorkspaceJson } =
-        await import('../domain/importData')
-      if (lowerName.endsWith('.zip')) {
-        const buffer = await file.arrayBuffer()
-        const parsed = await parseImportedRepositoryZip(buffer)
+      const buffer = await file.arrayBuffer()
+      const {
+        isGzipBuffer,
+        parseImportedWorkspaceJson,
+        parseImportedWorkspaceJsonGz,
+      } = await import('../domain/importData')
+      if (isGzipBuffer(buffer) || file.name.toLowerCase().endsWith('.gz')) {
+        const parsed = await parseImportedWorkspaceJsonGz(buffer)
         setPendingImport(parsed)
       } else {
-        const text = await file.text()
+        const text = new TextDecoder().decode(buffer)
         const parsed = parseImportedWorkspaceJson(text)
         setPendingImport(parsed)
       }
@@ -142,10 +153,7 @@ export function createDataTransferStore(
       await options.reload()
       await collectOrphanedImages({
         imageStore: options.imageStore,
-        workspaces:
-          data.kind === 'repository'
-            ? data.workspaces.map((w) => w.meta)
-            : options.workspaces(),
+        workspaces: options.workspaces(),
         activeWorkspaceId: nextActiveId,
         byosConfig: config,
         snapshotStore: options.snapshotStore,
@@ -160,14 +168,8 @@ export function createDataTransferStore(
 
     await restoreImportedDataToLocal({ data, imageStore: options.imageStore })
     options.onImportCompleted()
-    const nextWorkspaces =
-      data.kind === 'repository'
-        ? data.workspaces.map((w) => w.meta)
-        : options.workspaces()
-    const nextActiveId =
-      data.kind === 'repository'
-        ? data.workspaces[0].meta.id
-        : data.workspace.meta.id
+    const nextWorkspaces = options.workspaces()
+    const nextActiveId = data.workspace.meta.id
     await collectOrphanedImages({
       imageStore: options.imageStore,
       workspaces: nextWorkspaces,
@@ -176,10 +178,8 @@ export function createDataTransferStore(
       snapshotStore: options.snapshotStore,
     }).catch(() => undefined)
 
-    if (!wasByos) {
-      await options.reloadWorkspaces()
-      await options.reload()
-    }
+    await options.reloadWorkspaces()
+    await options.reload()
   }
 
   const handleConfirmImport = async (target: 'local' | 'remote') => {
@@ -221,8 +221,8 @@ export function createDataTransferStore(
     pendingImport,
     isImporting,
     importError,
-    handleExportWorkspaceJson,
-    handleExportRepositoryZip,
+    handleExportWorkspaceJsonGz,
+    handleExportAllWorkspacesJsonGz,
     handleSelectImportFile,
     handleConfirmImport,
     handleImportData,

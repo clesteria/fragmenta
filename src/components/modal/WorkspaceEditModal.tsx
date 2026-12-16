@@ -7,13 +7,18 @@ import {
   untrack,
 } from 'solid-js'
 import { Check } from 'lucide-solid'
-import { RemoteConflictError } from '../../byos'
 import {
+  getLocalDefaultByosConfig,
+  RemoteConflictError,
+  resolveWorkspaceByosConfig,
+  type ByosConfig,
+} from '../../byos'
+import {
+  DEFAULT_FOCUS_NOTE_DATE_FORMAT,
   DEFAULT_NOTE_DATE_FORMAT,
   formatNoteDate,
   resolveLocalizedErrorMessage,
   validateNoteDateFormat,
-  validateWorkspaceId,
 } from '../../domain'
 import {
   DEFAULT_LOCALE,
@@ -28,21 +33,39 @@ import { ModalHeader } from '../ui/ModalHeader'
 import { ModalOverlay } from '../ui/ModalOverlay'
 import { WORKSPACE_ICONS } from '../workspaceIconOptions'
 import { WorkspaceIcon } from '../workspaceIcons'
+import {
+  ByosConfigSection,
+  isByosConfigEqual,
+  S3NoticeConfirmDialog,
+  validateByosConfigUrls,
+} from './ByosConfigFields'
 import { ConfirmDialog } from './ConfirmDialog'
 
 interface WorkspaceEditModalProps {
   locale?: Locale
   mode: 'create' | 'edit'
   workspace?: WorkspaceMeta
-  existingIds: string[]
   onSubmit: (input: {
     name: string
     id: string
     icon: WorkspaceIconKey
     showNoteDate?: boolean
     noteDateFormat?: string
+    focusNoteDateFormat?: string
     readOnlySortBy?: NoteSortBy
+    byosConfig: ByosConfig
   }) => Promise<void>
+  onLoginAfterSave?: (input: {
+    name: string
+    id: string
+    icon: WorkspaceIconKey
+    showNoteDate?: boolean
+    noteDateFormat?: string
+    focusNoteDateFormat?: string
+    readOnlySortBy?: NoteSortBy
+    byosConfig: ByosConfig
+  }) => Promise<void>
+  onLogout?: () => void
   onClose: () => void
 }
 
@@ -64,9 +87,9 @@ const READONLY_SORT_OPTIONS: Array<{ value: NoteSortBy | ''; label: string }> =
 export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
   const locale = () => props.locale ?? DEFAULT_LOCALE
   const nameInputId = createUniqueId()
-  const idInputId = createUniqueId()
   const dateModeSelectId = createUniqueId()
   const dateFormatInputId = createUniqueId()
+  const focusDateFormatInputId = createUniqueId()
   const readOnlySortSelectId = createUniqueId()
   const initialName = untrack(() =>
     props.mode === 'edit' && props.workspace ? props.workspace.name : '',
@@ -99,33 +122,62 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
       ? props.workspace.noteDateFormat
       : '',
   )
+  const initialFocusDateFormat = untrack(() =>
+    props.mode === 'edit' && props.workspace?.focusNoteDateFormat
+      ? props.workspace.focusNoteDateFormat
+      : '',
+  )
   const initialReadOnlySortBy: NoteSortBy | '' = untrack(() =>
     props.mode === 'edit' && props.workspace?.readOnlySortBy
       ? props.workspace.readOnlySortBy
       : '',
   )
+  const initialByosConfig: ByosConfig = untrack(() =>
+    props.mode === 'edit' && props.workspace
+      ? resolveWorkspaceByosConfig(props.workspace)
+      : getLocalDefaultByosConfig(),
+  )
 
   const [name, setName] = createSignal(initialName)
-  const [id, setId] = createSignal(initialId)
   const [icon, setIcon] = createSignal<WorkspaceIconKey>(initialIcon)
   const [dateMode, setDateMode] =
     createSignal<DateDisplayChoice>(initialDateMode)
   const [dateFormat, setDateFormat] = createSignal(initialDateFormat)
+  const [focusDateFormat, setFocusDateFormat] = createSignal(
+    initialFocusDateFormat,
+  )
   const [readOnlySortBy, setReadOnlySortBy] = createSignal<NoteSortBy | ''>(
     initialReadOnlySortBy,
   )
+  const [draftByosConfig, setDraftByosConfig] =
+    createSignal<ByosConfig>(initialByosConfig)
   const [formError, setFormError] = createSignal<string | null>(null)
   const [isSubmitting, setIsSubmitting] = createSignal(false)
   const [isConfirmingDiscard, setIsConfirmingDiscard] = createSignal(false)
+  const [pendingS3ConfirmInput, setPendingS3ConfirmInput] = createSignal<{
+    name: string
+    id: string
+    icon: WorkspaceIconKey
+    showNoteDate?: boolean
+    noteDateFormat?: string
+    focusNoteDateFormat?: string
+    readOnlySortBy?: NoteSortBy
+    byosConfig: ByosConfig
+  } | null>(null)
+
+  const updateDraftByosConfig = (patch: Partial<ByosConfig>) => {
+    setDraftByosConfig((prev) => ({ ...prev, ...patch }))
+  }
 
   const isDirty = createMemo(
     () =>
       name() !== initialName ||
-      id() !== initialId ||
       icon() !== initialIcon ||
       dateMode() !== initialDateMode ||
       dateFormat() !== initialDateFormat ||
-      readOnlySortBy() !== initialReadOnlySortBy,
+      focusDateFormat() !== initialFocusDateFormat ||
+      readOnlySortBy() !== initialReadOnlySortBy ||
+      !isByosConfigEqual(draftByosConfig(), initialByosConfig),
   )
   const canSubmit = () =>
     isDirty() && !isSubmitting() && name().trim().length > 0
@@ -141,9 +193,7 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
 
   useModalEscape({ onEscape: attemptClose })
 
-  const handleSubmit = async (e?: SubmitEvent) => {
-    e?.preventDefault()
-    if (!canSubmit()) return
+  const buildValidatedInput = () => {
     setFormError(null)
     const trimmedName = name().trim()
     if (!trimmedName) {
@@ -153,57 +203,71 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
           ja: 'ワークスペース名を入力してください',
         }),
       )
-      return
+      return null
     }
-    const trimmedId = id().trim()
-    if (props.mode === 'edit') {
-      const idErr = validateWorkspaceId(
-        trimmedId,
-        props.existingIds,
-        initialId,
-        locale(),
-      )
-      if (idErr) {
-        setFormError(idErr)
-        return
-      }
-    } else if (trimmedId) {
-      const idErr = validateWorkspaceId(
-        trimmedId,
-        props.existingIds,
-        undefined,
-        locale(),
-      )
-      if (idErr) {
-        setFormError(idErr)
-        return
-      }
-    }
+    const trimmedId = initialId
 
     const trimmedDateFormat = dateFormat().trim()
     if (trimmedDateFormat) {
       const formatErr = validateNoteDateFormat(trimmedDateFormat, locale())
       if (formatErr) {
         setFormError(formatErr)
-        return
+        return null
       }
     }
 
+    const trimmedFocusDateFormat = focusDateFormat().trim()
+    if (trimmedFocusDateFormat) {
+      const formatErr = validateNoteDateFormat(trimmedFocusDateFormat, locale())
+      if (formatErr) {
+        setFormError(formatErr)
+        return null
+      }
+    }
+
+    const byosDraft = draftByosConfig()
+    try {
+      validateByosConfigUrls(byosDraft)
+    } catch (err) {
+      setFormError(
+        resolveLocalizedErrorMessage(err, locale(), {
+          en: 'Failed to validate storage settings',
+          ja: 'ストレージ設定の検証に失敗しました',
+        }),
+      )
+      return null
+    }
+
+    return {
+      name: trimmedName,
+      id: trimmedId,
+      icon: icon(),
+      showNoteDate:
+        dateMode() === 'show'
+          ? true
+          : dateMode() === 'hide'
+            ? false
+            : undefined,
+      noteDateFormat: trimmedDateFormat || undefined,
+      focusNoteDateFormat: trimmedFocusDateFormat || undefined,
+      readOnlySortBy: readOnlySortBy() || undefined,
+      byosConfig: byosDraft,
+    }
+  }
+
+  const executeSubmit = async (payload: {
+    name: string
+    id: string
+    icon: WorkspaceIconKey
+    showNoteDate?: boolean
+    noteDateFormat?: string
+    focusNoteDateFormat?: string
+    readOnlySortBy?: NoteSortBy
+    byosConfig: ByosConfig
+  }) => {
     setIsSubmitting(true)
     try {
-      await props.onSubmit({
-        name: trimmedName,
-        id: trimmedId,
-        icon: icon(),
-        showNoteDate:
-          dateMode() === 'show'
-            ? true
-            : dateMode() === 'hide'
-              ? false
-              : undefined,
-        noteDateFormat: trimmedDateFormat || undefined,
-        readOnlySortBy: readOnlySortBy() || undefined,
-      })
+      await props.onSubmit(payload)
       props.onClose()
     } catch (err) {
       if (err instanceof RemoteConflictError) {
@@ -230,6 +294,41 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
     }
   }
 
+  const handleSubmit = async (e?: SubmitEvent) => {
+    e?.preventDefault()
+    if (!canSubmit()) return
+    const payload = buildValidatedInput()
+    if (!payload) return
+    if (
+      payload.byosConfig.mode === 'remote' &&
+      payload.byosConfig.provider === 's3' &&
+      !isByosConfigEqual(payload.byosConfig, initialByosConfig)
+    ) {
+      setPendingS3ConfirmInput(payload)
+      return
+    }
+    await executeSubmit(payload)
+  }
+
+  const handleSaveAndLoginGitLab = async () => {
+    if (!props.onLoginAfterSave || isSubmitting()) return
+    const payload = buildValidatedInput()
+    if (!payload) return
+    setIsSubmitting(true)
+    try {
+      await props.onLoginAfterSave(payload)
+    } catch (err) {
+      setFormError(
+        resolveLocalizedErrorMessage(err, locale(), {
+          en: 'Failed to save workspace before sign-in',
+          ja: 'ログイン前のワークスペース保存に失敗しました',
+        }),
+      )
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
   useModalSubmitShortcut({
     enabled: () => canSubmit() && !isConfirmingDiscard(),
     onSubmit: () => void handleSubmit(),
@@ -241,7 +340,7 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
         ariaLabel={
           props.mode === 'create' ? 'Create workspace' : 'Edit workspace'
         }
-        size="md"
+        size="lg"
         surface="bg"
       >
         <ModalHeader
@@ -291,26 +390,6 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
               autofocus
               disabled={isSubmitting()}
               class="w-full rounded-lg border border-th-border bg-th-surface px-3 py-1.5 text-base text-th-text placeholder:text-th-text-subtle focus:border-th-accent focus:outline-none md:text-sm"
-            />
-          </div>
-
-          <div>
-            <label
-              for={idInputId}
-              class="mb-1 block text-xs font-medium text-th-text"
-            >
-              {props.mode === 'create'
-                ? 'ID (optional, auto-generated if empty)'
-                : 'ID (alphanumeric, hyphen, underscore)'}
-            </label>
-            <input
-              id={idInputId}
-              type="text"
-              value={id()}
-              onInput={(e) => setId(e.currentTarget.value)}
-              placeholder="e.g. design-notes"
-              disabled={isSubmitting()}
-              class="w-full rounded-lg border border-th-border bg-th-surface px-3 py-1.5 font-mono text-base text-th-text placeholder:text-th-text-subtle focus:border-th-accent focus:outline-none md:text-xs"
             />
           </div>
 
@@ -400,6 +479,35 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
 
             <div>
               <label
+                for={focusDateFormatInputId}
+                class="mb-1 block text-xs font-medium text-th-text"
+              >
+                Focus view date format (leave empty to follow preferences)
+              </label>
+              <input
+                id={focusDateFormatInputId}
+                type="text"
+                value={focusDateFormat()}
+                onInput={(e) => setFocusDateFormat(e.currentTarget.value)}
+                placeholder={`e.g. ${DEFAULT_FOCUS_NOTE_DATE_FORMAT}`}
+                disabled={isSubmitting() || dateMode() === 'hide'}
+                class="w-full rounded-lg border border-th-border bg-th-surface px-3 py-1.5 font-mono text-base text-th-text placeholder:text-th-text-subtle focus:border-th-accent focus:outline-none disabled:opacity-50 md:text-xs"
+              />
+              <Show
+                when={
+                  dateMode() !== 'hide' && focusDateFormat().trim().length > 0
+                }
+              >
+                <p class="mt-1 text-2xs text-th-text-subtle">
+                  {validateNoteDateFormat(focusDateFormat()) === null
+                    ? `Preview: ${formatNoteDate('2026-01-15T09:30:00.000Z', focusDateFormat())}`
+                    : validateNoteDateFormat(focusDateFormat())}
+                </p>
+              </Show>
+            </div>
+
+            <div>
+              <label
                 for={readOnlySortSelectId}
                 class="mb-1 block text-xs font-medium text-th-text"
               >
@@ -420,8 +528,44 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
               </select>
             </div>
           </div>
+
+          <ByosConfigSection
+            locale={locale()}
+            draftConfig={draftByosConfig()}
+            onUpdateDraft={updateDraftByosConfig}
+            onSaveAndLoginGitLab={
+              props.onLoginAfterSave
+                ? () => void handleSaveAndLoginGitLab()
+                : undefined
+            }
+            onLogout={
+              props.onLogout
+                ? () => {
+                    updateDraftByosConfig({
+                      s3AccessKeyId: '',
+                      s3SecretAccessKey: '',
+                    })
+                    props.onLogout?.()
+                  }
+                : undefined
+            }
+          />
         </form>
       </DialogShell>
+
+      <Show when={pendingS3ConfirmInput()}>
+        {(pending) => (
+          <S3NoticeConfirmDialog
+            locale={locale()}
+            onConfirm={() => {
+              const payload = pending()
+              setPendingS3ConfirmInput(null)
+              void executeSubmit(payload)
+            }}
+            onCancel={() => setPendingS3ConfirmInput(null)}
+          />
+        )}
+      </Show>
 
       <Show when={isConfirmingDiscard()}>
         <ConfirmDialog

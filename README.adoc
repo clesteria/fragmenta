@@ -23,8 +23,8 @@ toc::[]
 === Data Management & Operations
 
 * **Fully Static SPA (No Backend Required)**: Ready to use simply by deploying the built output to any static hosting service.
-* **Data Portability (JSON / ZIP)**: Export and import data in two formats: single-Workspace JSON files, or full-backup ZIP archives containing all Workspaces and images.
-* **External Storage Sync**: Sync data stored locally in the browser by default with an external data store. Supports GitLab and S3-compatible storage (with optional auto-sync when S3 write credentials are configured).
+* **Data Portability (.json.gz)**: Export and import single-Workspace `.json.gz` files (including attached images), and sequentially export all Workspaces at once from the Workspace management modal.
+* **External Storage Sync**: Sync data stored locally in the browser by default with an external data store per Workspace. Supports GitLab and S3-compatible storage (with optional auto-sync when S3 write credentials are configured).
 * **Public Publishing**: By specifying external data store connection settings (including publishing parameters) in `.env` before building and deploying, you can replace the default sample data shown to visitors with your own data. Combined with Card date display, it can also be published as a microblog.
 
 [NOTE]
@@ -55,9 +55,11 @@ Key variables:
 
 * `VITE_APP_TITLE` / `VITE_FAVICON_URL`: Application title and favicon URL
 * `VITE_DEFAULT_LOCALE`: Default locale (`'en'` / `'ja'`). When unset, resolved in the order `localStorage` -> `VITE_DEFAULT_LOCALE` -> browser language (`navigator.language`) -> `'en'`, also determining the language of initial seeded samples
-* `VITE_STORAGE_MODE` / `VITE_STORAGE_PROVIDER`: Default storage mode (`local` / `remote`) and provider (`gitlab` / `s3`)
-* `VITE_GITLAB_*` / `VITE_S3_*`: Initial connection defaults for each provider (also configurable from the `Storage` settings modal)
-* `VITE_SHOW_NOTE_DATE` / `VITE_NOTE_DATE_FORMAT`: Creation timestamp (`created_at`) visibility flag (`'true'` to enable) and `date`-style format string (defaults to `%Y/%m/%d(%a)` with `ja-JP` weekday when unset), used as fallback defaults when not specified per Workspace
+* `VITE_STORAGE_MODE` / `VITE_STORAGE_PROVIDER` / `VITE_PUBLIC_WORKSPACE_ID`: Default storage mode (`local` / `remote`), provider (`gitlab` / `s3`), and target Workspace ID for public publishing
+* `VITE_GITLAB_*` / `VITE_S3_*`: Initial connection defaults for each provider (configurable per Workspace from Workspace settings)
+* `VITE_ENABLE_WORKSPACES`: Enable/disable Workspace switcher and management in public mode (`'false'` locks to `VITE_PUBLIC_WORKSPACE_ID`, defaults to `'true'`)
+* `VITE_ENABLE_SHARE_LINK`: Enable/disable permalink sharing and `?note=` expansion (`'true'` to enable, defaults to `'false'`)
+* `VITE_SHOW_NOTE_DATE` / `VITE_NOTE_DATE_FORMAT` / `VITE_FOCUS_NOTE_DATE_FORMAT`: Creation timestamp (`created_at`) visibility flag (`'true'` to enable) and `date`-style format strings for list view (defaults to `%Y/%m/%d(%a)`) and Focus view (defaults to `%Y/%m/%d(%a) %H:%M:%S`), used as fallback defaults when not specified per Workspace
 * `VITE_READONLY_SORT_BY`: Default sort order in read-only mode (`NoteSortBy` value such as `created_at_desc`, defaults to `custom`), used as fallback when not specified per Workspace
 
 === Start Development Server
@@ -72,8 +74,8 @@ npm run dev
 Works out of the box on fully static hosting such as GitLab Pages or Cloudflare Pages (`vite.config.ts` sets `base: './'` for subpath deployments).
 
 * **Supported Providers**: GitLab (recommended / OAuth 2.0 PKCE + Commits API) / S3-compatible storage (AWS S3, Cloudflare R2, MinIO, etc. / SigV4)
-* **Configuration**: Open the top-right menu and select `Storage` to choose and configure `Local`, `GitLab`, or `S3 Compatible` (or specify defaults via `VITE_STORAGE_*` / `VITE_GITLAB_*` / `VITE_S3_*`).
-* **Public Publishing & Permalink Sharing**: When using a public GitLab repository (`visibility === 'public'`) or setting `VITE_S3_PUBLIC_URL`, the app can be served in unauthenticated read-only mode, and specific Cards can be opened directly via `?ws=<Workspace ID>&note=<Card UUID>`.
+* **Configuration**: Open `Workspace` from the top-left switcher (or the settings icon in the top-right menu when editing a remote Workspace) to choose and configure `Local`, `GitLab`, or `S3 Compatible` per Workspace (or specify public publishing defaults via `VITE_STORAGE_*` / `VITE_PUBLIC_WORKSPACE_ID` / `VITE_GITLAB_*` / `VITE_S3_*`).
+* **Public Publishing & Permalink Sharing**: When using a public GitLab repository (`visibility === 'public'`) or setting `VITE_S3_PUBLIC_URL` with `VITE_PUBLIC_WORKSPACE_ID`, the app can be served in unauthenticated read-only mode. Enabling `VITE_ENABLE_SHARE_LINK=true` allows opening specific Cards directly via `?ws=<Workspace ID>&note=<Card UUID>` (or `?note=<Card UUID>` when `VITE_ENABLE_WORKSPACES=false`).
 * **Detailed Setup Instructions**: Refer to the initial sample Workspace `Settings & Sync Guide` inside the app for step-by-step instructions including GitLab OAuth application registration.
 
 == Build & Testing

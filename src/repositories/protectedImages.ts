@@ -1,4 +1,9 @@
-import { getByosSnapshotKey, type ByosConfig } from '../byos'
+import {
+  getByosSnapshotKey,
+  getWorkspaceSyncFilePath,
+  resolveWorkspaceByosConfig,
+  type ByosConfig,
+} from '../byos'
 import type { ImageStore } from '../storage/imageStore'
 import type { SnapshotStore } from '../storage/snapshotStore'
 import type { WorkspaceMeta } from '../types'
@@ -7,9 +12,12 @@ import { getLocalWorkspaceStorageKeys } from './localNoteRepository'
 const LOCAL_WORKSPACES_STORAGE_KEY = 'fragmenta_workspaces_v1'
 
 export interface GetProtectedImageIdsOptions {
-  workspaces: readonly Pick<WorkspaceMeta, 'id' | 'syncFilePath'>[]
+  workspaces: readonly Pick<
+    WorkspaceMeta,
+    'id' | 'syncFilePath' | 'byosConfig'
+  >[]
   activeWorkspaceId: string
-  byosConfig: ByosConfig
+  byosConfig?: ByosConfig
   snapshotStore: SnapshotStore
   /** テスト差し替え用の Storage 実装（省略時はグローバルの localStorage を使用） */
   storage?: Pick<Storage, 'getItem'> | null
@@ -66,7 +74,9 @@ export async function getProtectedImageIds({
   collectLocalStorageImageIds(storage, protectedIds)
 
   for (const ws of workspaces) {
-    const key = getByosSnapshotKey(byosConfig, ws.syncFilePath)
+    const wsConfig = ws.byosConfig ? resolveWorkspaceByosConfig(ws) : byosConfig
+    if (!wsConfig || wsConfig.mode !== 'remote') continue
+    const key = getByosSnapshotKey(wsConfig, getWorkspaceSyncFilePath(ws))
     const snap = await snapshotStore.load(key)
     if (!snap) continue
 

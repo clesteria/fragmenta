@@ -2,8 +2,10 @@ import { createMemo, type Accessor } from 'solid-js'
 import {
   createRemoteStorageProvider,
   getByosSnapshotKey,
+  getWorkspaceSyncFilePath,
   type ByosConfig,
 } from '../byos'
+import { toWorkspaceRemoteMeta } from '../domain'
 import {
   ByosNoteRepository,
   LocalNoteRepository,
@@ -12,7 +14,7 @@ import {
 } from '../repositories'
 import type { ImageStore } from '../storage/imageStore'
 import type { SnapshotStore } from '../storage/snapshotStore'
-import type { WorkspaceMeta } from '../types'
+import type { WorkspaceMeta, WorkspaceRemoteMeta } from '../types'
 
 export interface CreateNoteRepositoryStoreOptions {
   byosConfig: Accessor<ByosConfig>
@@ -21,6 +23,10 @@ export interface CreateNoteRepositoryStoreOptions {
   snapshotStore: SnapshotStore
   imageStore: ImageStore
   getValidToken: () => Promise<string | null>
+  onRemoteWorkspaceMeta?: (
+    workspaceId: string,
+    meta: WorkspaceRemoteMeta,
+  ) => void
 }
 
 /**
@@ -42,15 +48,19 @@ export function createNoteRepositoryMemo(
     const config = options.byosConfig()
     const workspace = options.activeWorkspace()
     if (config.mode === 'remote') {
+      const syncFilePath = getWorkspaceSyncFilePath(workspace)
       return new ByosNoteRepository({
-        snapshotKey: getByosSnapshotKey(config, workspace.syncFilePath),
+        snapshotKey: getByosSnapshotKey(config, syncFilePath),
         snapshotStore: options.snapshotStore,
         remoteProvider: createRemoteStorageProvider(config),
         getToken: options.getValidToken,
-        filePath: workspace.syncFilePath,
+        filePath: syncFilePath,
         workspaceId: workspace.id,
         imageStore: options.imageStore,
         getProtectedImageIds: resolveProtectedImageIds,
+        getWorkspaceMeta: () => toWorkspaceRemoteMeta(workspace),
+        onRemoteWorkspaceMeta: (meta) =>
+          options.onRemoteWorkspaceMeta?.(workspace.id, meta),
       })
     }
     return new LocalNoteRepository(workspace.id, options.imageStore, {

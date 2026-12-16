@@ -6,6 +6,11 @@ import { getLocalizedText, type Locale } from './i18n'
  */
 export const DEFAULT_NOTE_DATE_FORMAT = '%Y/%m/%d(%a)'
 
+/**
+ * フォーカスビューの日付フォーマット未指定時の標準フォーマット。
+ */
+export const DEFAULT_FOCUS_NOTE_DATE_FORMAT = '%Y/%m/%d(%a) %H:%M:%S'
+
 const WEEKDAYS_SHORT_JA = ['日', '月', '火', '水', '木', '金', '土'] as const
 const WEEKDAYS_LONG_JA = [
   '日曜日',
@@ -38,6 +43,14 @@ export function resolveShowNoteDate(rawValue?: string): boolean {
 export function resolveNoteDateFormat(rawValue?: string): string {
   const trimmed = rawValue?.trim()
   return trimmed ? trimmed : DEFAULT_NOTE_DATE_FORMAT
+}
+
+/**
+ * ビルド時環境変数（VITE_FOCUS_NOTE_DATE_FORMAT）からフォーカスビュー用の日付フォーマット文字列を解決する。
+ */
+export function resolveFocusNoteDateFormat(rawValue?: string): string {
+  const trimmed = rawValue?.trim()
+  return trimmed ? trimmed : DEFAULT_FOCUS_NOTE_DATE_FORMAT
 }
 
 /**
@@ -106,13 +119,21 @@ export function validateNoteDateFormat(
 
 export type WorkspaceDisplayPreferences = Pick<
   WorkspaceMeta,
-  'showNoteDate' | 'noteDateFormat' | 'readOnlySortBy'
+  'showNoteDate' | 'noteDateFormat' | 'focusNoteDateFormat' | 'readOnlySortBy'
 >
 
 export interface ResolvedWorkspaceDisplayPreferences {
   showNoteDate: boolean
   noteDateFormat: string
+  focusNoteDateFormat: string
   readOnlySortBy: NoteSortBy
+}
+
+function normalizeValidatedDateFormat(raw: unknown): string | undefined {
+  if (typeof raw !== 'string') return undefined
+  const trimmed = raw.trim()
+  if (!trimmed || validateNoteDateFormat(trimmed) !== null) return undefined
+  return trimmed
 }
 
 /**
@@ -128,11 +149,16 @@ export function normalizeWorkspaceDisplayPreferences(
     result.showNoteDate = raw.showNoteDate
   }
 
-  if (typeof raw.noteDateFormat === 'string') {
-    const trimmed = raw.noteDateFormat.trim()
-    if (trimmed && validateNoteDateFormat(trimmed) === null) {
-      result.noteDateFormat = trimmed
-    }
+  const noteDateFormat = normalizeValidatedDateFormat(raw.noteDateFormat)
+  if (noteDateFormat !== undefined) {
+    result.noteDateFormat = noteDateFormat
+  }
+
+  const focusNoteDateFormat = normalizeValidatedDateFormat(
+    raw.focusNoteDateFormat,
+  )
+  if (focusNoteDateFormat !== undefined) {
+    result.focusNoteDateFormat = focusNoteDateFormat
   }
 
   if (isValidNoteSortBy(raw.readOnlySortBy)) {
@@ -150,6 +176,7 @@ export function resolveWorkspaceDisplayPreferences(
   env?: {
     showNoteDate?: string
     noteDateFormat?: string
+    focusNoteDateFormat?: string
     readOnlySortBy?: string
   },
 ): ResolvedWorkspaceDisplayPreferences {
@@ -166,6 +193,10 @@ export function resolveWorkspaceDisplayPreferences(
       normalized.noteDateFormat !== undefined
         ? normalized.noteDateFormat
         : resolveNoteDateFormat(env?.noteDateFormat),
+    focusNoteDateFormat:
+      normalized.focusNoteDateFormat !== undefined
+        ? normalized.focusNoteDateFormat
+        : resolveFocusNoteDateFormat(env?.focusNoteDateFormat),
     readOnlySortBy:
       normalized.readOnlySortBy !== undefined
         ? normalized.readOnlySortBy

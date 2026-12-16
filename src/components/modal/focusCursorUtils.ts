@@ -8,6 +8,8 @@ export interface FocusCursorEntry {
   note: Note
 }
 
+export type FocusCursorDirection = 'up' | 'down' | 'left' | 'right'
+
 export interface MoveFocusCursorInput {
   currentIndex: number
   isVisible: boolean
@@ -16,13 +18,21 @@ export interface MoveFocusCursorInput {
   direction: 'up' | 'down'
 }
 
+export interface MoveThreeColumnFocusCursorInput {
+  currentIndex: number
+  isVisible: boolean
+  prevCount: number
+  nextCount: number
+  direction: FocusCursorDirection
+}
+
 export interface MoveFocusCursorResult {
   nextIndex: number
   isVisible: boolean
 }
 
 export type FocusModalKeyCommand =
-  | { type: 'moveCursor'; direction: 'up' | 'down' }
+  | { type: 'moveCursor'; direction: FocusCursorDirection }
   | { type: 'confirmLinked' }
   | { type: 'edit' }
   | { type: 'share' }
@@ -39,6 +49,7 @@ export interface DispatchFocusModalKeyInput {
   isRelatedOpen: boolean
   isLinkedCursorActive: boolean
   isReadOnly: boolean
+  isThreeColumn?: boolean
 }
 
 /**
@@ -102,6 +113,84 @@ export function moveFocusCursorIndex({
 }
 
 /**
+ * PC 3 カラム（prev ↔ center ↔ next）時のカーソル移動後のインデックスと表示状態を算出する。
+ * 左右移動では対象カラムの先頭へ移動し、0 件側のカラムへは移動しない。
+ * 上下移動では現在カラム内のみを移動する。
+ */
+export function moveThreeColumnFocusCursorIndex({
+  currentIndex,
+  isVisible,
+  prevCount,
+  nextCount,
+  direction,
+}: MoveThreeColumnFocusCursorInput): MoveFocusCursorResult {
+  const safePrev = Math.max(0, prevCount)
+  const safeNext = Math.max(0, nextCount)
+  const centerIndex = safePrev
+  const totalCount = safePrev + 1 + safeNext
+  const clampedCurrent = isVisible
+    ? Math.max(0, Math.min(totalCount - 1, currentIndex))
+    : centerIndex
+
+  const currentColumn: FocusCursorKind =
+    clampedCurrent < centerIndex
+      ? 'prev'
+      : clampedCurrent === centerIndex
+        ? 'center'
+        : 'next'
+
+  if (direction === 'left') {
+    if (currentColumn === 'next') {
+      return { nextIndex: centerIndex, isVisible: true }
+    }
+    if (currentColumn === 'center') {
+      if (safePrev === 0) {
+        return { nextIndex: clampedCurrent, isVisible }
+      }
+      return { nextIndex: 0, isVisible: true }
+    }
+    return { nextIndex: clampedCurrent, isVisible: true }
+  }
+
+  if (direction === 'right') {
+    if (currentColumn === 'prev') {
+      return { nextIndex: centerIndex, isVisible: true }
+    }
+    if (currentColumn === 'center') {
+      if (safeNext === 0) {
+        return { nextIndex: clampedCurrent, isVisible }
+      }
+      return { nextIndex: centerIndex + 1, isVisible: true }
+    }
+    return { nextIndex: clampedCurrent, isVisible: true }
+  }
+
+  if (!isVisible) {
+    return { nextIndex: centerIndex, isVisible: true }
+  }
+
+  if (currentColumn === 'prev') {
+    const nextIndex =
+      direction === 'up'
+        ? Math.max(0, clampedCurrent - 1)
+        : Math.min(safePrev - 1, clampedCurrent + 1)
+    return { nextIndex, isVisible: true }
+  }
+
+  if (currentColumn === 'next') {
+    const minNext = centerIndex + 1
+    const maxNext = totalCount - 1
+    const nextIndex =
+      direction === 'up'
+        ? Math.max(minNext, clampedCurrent - 1)
+        : Math.min(maxNext, clampedCurrent + 1)
+    return { nextIndex, isVisible: true }
+  }
+
+  return { nextIndex: centerIndex, isVisible: true }
+}
+
+/**
  * フォーカスビュー内のキー入力に対応するコマンドを判定する。
  * 対象外または抑止条件に該当する場合は null を返す。
  */
@@ -116,6 +205,7 @@ export function dispatchFocusModalKey({
   isRelatedOpen,
   isLinkedCursorActive,
   isReadOnly,
+  isThreeColumn = false,
 }: DispatchFocusModalKeyInput): FocusModalKeyCommand | null {
   if (isComposing || ctrlKey || metaKey || altKey) return null
   if (isEditableTarget || isRelatedOpen) return null
@@ -125,6 +215,12 @@ export function dispatchFocusModalKey({
   }
   if (key === 'ArrowDown') {
     return { type: 'moveCursor', direction: 'down' }
+  }
+  if (isThreeColumn && key === 'ArrowLeft') {
+    return { type: 'moveCursor', direction: 'left' }
+  }
+  if (isThreeColumn && key === 'ArrowRight') {
+    return { type: 'moveCursor', direction: 'right' }
   }
 
   if (key === 'Enter') {
