@@ -63,6 +63,17 @@ function createInitialWorkspaceData(noteId: string, content: string) {
 }
 
 test.describe('BYOS 同期競合・認証復旧・画像同期', () => {
+  const disableAutoSync = async (page: import('@playwright/test').Page) => {
+    await page.getByRole('button', { name: 'Display and actions menu' }).click()
+    const autoSyncBtn = page.getByRole('button', { name: 'Auto sync: On' })
+    await expect(autoSyncBtn).toBeVisible()
+    await autoSyncBtn.click()
+    await expect(
+      page.getByRole('button', { name: 'Auto sync: Off' }),
+    ).toBeVisible()
+    await page.keyboard.press('Escape')
+  }
+
   test('BYOS 同期競合でリモート優先（未同期画像 Blob 破棄）とローカル優先の収束を検証できる', async ({
     page,
   }) => {
@@ -176,6 +187,7 @@ test.describe('BYOS 同期競合・認証復旧・画像同期', () => {
     await expect(noteCardByText(page, 'BYOS 初期付箋')).toBeVisible({
       timeout: 10000,
     })
+    await disableAutoSync(page)
 
     // 1. ローカルで画像付き付箋を作成（未同期状態）
     await page.getByRole('button', { name: 'New card' }).click()
@@ -266,11 +278,17 @@ test.describe('BYOS 同期競合・認証復旧・画像同期', () => {
       createInitialWorkspaceData('n-remote-win', 'リモート更新メモ'),
     )
 
-    // 同期実行 → SyncConflictBanner 表示
+    // 同期実行 → 競合通知登録 → ベル通知一覧から解決
     const syncButton = page.getByRole('button', {
       name: /Save unsynced changes to S3-compatible/,
     })
     await syncButton.click()
+
+    const notificationsBtn = page.getByRole('button', {
+      name: /Notifications \(/,
+    })
+    await expect(notificationsBtn).toBeVisible()
+    await notificationsBtn.click()
 
     const acceptRemoteBtn = page.getByRole('button', {
       name: 'Load latest (discard local)',
@@ -294,6 +312,8 @@ test.describe('BYOS 同期競合・認証復旧・画像同期', () => {
     )
 
     await syncButton.click()
+    await expect(notificationsBtn).toBeVisible()
+    await notificationsBtn.click()
     const overwriteBtn = page.getByRole('button', {
       name: 'Overwrite with local',
     })
@@ -616,6 +636,7 @@ test.describe('BYOS 同期競合・認証復旧・画像同期', () => {
     await expect(noteCardByText(page, '画像同期初期付箋')).toBeVisible({
       timeout: 10000,
     })
+    await disableAutoSync(page)
 
     // 1. 画像添付付き付箋を作成して S3 へ同期
     const imgNote = 'E2E BYOS 画像同期付箋'

@@ -8,12 +8,25 @@ export interface ToastItem {
 
 export type PersistentNotificationVariant = 'warning' | 'error'
 
+export interface NotificationAction {
+  label: string
+  variant?: 'secondary' | 'warning'
+  disabled?: boolean | (() => boolean)
+  onClick: () => void
+}
+
 export interface PersistentNotification {
   id: string
   key: string
+  /** 見出しまたはサマリ（省略時は message のみを表示） */
+  title?: string
   message: string
   variant: PersistentNotificationVariant
   createdAt: number
+  /** false の場合は個別 Dismiss および Clear all の対象外（既定: true） */
+  dismissible?: boolean
+  /** ベル通知欄内に表示する解決アクションボタン */
+  actions?: NotificationAction[]
 }
 
 export const MAX_VISIBLE_TOASTS = 3
@@ -52,6 +65,20 @@ export interface UpsertNotificationResult {
   changed: boolean
 }
 
+function areActionsEqual(
+  a?: readonly NotificationAction[],
+  b?: readonly NotificationAction[],
+): boolean {
+  const listA = a ?? []
+  const listB = b ?? []
+  if (listA.length !== listB.length) return false
+  return listA.every(
+    (item, idx) =>
+      item.label === listB[idx].label &&
+      (item.variant ?? 'secondary') === (listB[idx].variant ?? 'secondary'),
+  )
+}
+
 /**
  * 同一キーの通知があれば内容変更時のみ更新し、なければ先頭（新しい順）に追加する。
  */
@@ -68,7 +95,13 @@ export function upsertNotification(
   }
 
   const existing = current[existingIndex]
-  if (existing.message === next.message && existing.variant === next.variant) {
+  if (
+    existing.title === next.title &&
+    existing.message === next.message &&
+    existing.variant === next.variant &&
+    (existing.dismissible ?? true) === (next.dismissible ?? true) &&
+    areActionsEqual(existing.actions, next.actions)
+  ) {
     return {
       notifications: current,
       changed: false,
@@ -83,13 +116,22 @@ export function upsertNotification(
 }
 
 /**
- * 指定 ID の通知を取り除く。
+ * 指定 ID の通知を取り除く（dismissible === false の通知は除外しない）。
  */
 export function removeNotificationById(
   current: PersistentNotification[],
   id: string,
 ): PersistentNotification[] {
-  return current.filter((item) => item.id !== id)
+  return current.filter((item) => item.id !== id || item.dismissible === false)
+}
+
+/**
+ * 消去可能な通知のみをすべて取り除く（dismissible === false の通知は保持する）。
+ */
+export function clearDismissibleNotifications(
+  current: PersistentNotification[],
+): PersistentNotification[] {
+  return current.filter((item) => item.dismissible === false)
 }
 
 /**

@@ -42,6 +42,7 @@ export function dismissSingleNotification(
 ): void {
   const target = notifications.find((item) => item.id === id)
   if (target) {
+    if (target.dismissible === false) return
     dismissedMessages[target.key] = target.message
     const source = sources.find((s) => s.key === target.key)
     source?.onDismiss?.()
@@ -56,6 +57,7 @@ export function dismissAllNotifications(
   clearAllNotifications: () => void,
 ): void {
   for (const item of notifications) {
+    if (item.dismissible === false) continue
     dismissedMessages[item.key] = item.message
     const source = sources.find((s) => s.key === item.key)
     source?.onDismiss?.()

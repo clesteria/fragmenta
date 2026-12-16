@@ -9,6 +9,7 @@ import {
   createByosSyncStore,
   POLLING_INTERVAL_MS,
   S3_AUTO_SYNC_AUTH_NOTIFICATION_KEY,
+  SYNC_CONFLICT_NOTIFICATION_KEY,
 } from './byosSyncStore'
 
 function makeS3WriteConfig(overrides: Partial<ByosConfig> = {}): ByosConfig {
@@ -310,6 +311,115 @@ describe('createByosSyncStore (S3 auto sync)', () => {
     expect(syncStore.isAutoSyncPausedByAuthError()).toBe(false)
     expect(clearNotificationByKey).toHaveBeenCalledWith(
       S3_AUTO_SYNC_AUTH_NOTIFICATION_KEY,
+    )
+
+    disposeFn()
+  })
+
+  it('同期競合発生時に消去不可の通知を登録し、解決操作またはワークスペース切替で自動クリアする', async () => {
+    let disposeFn = () => {}
+    let conflictOnPush = true
+    const pushPendingChanges = vi.fn(async (): Promise<TransactionResult> => {
+      if (conflictOnPush) {
+        return {
+          status: 'conflict',
+          remoteNotes: [],
+          remoteTags: [],
+          remoteRevision: 'rev-remote',
+        }
+      }
+      return {
+        status: 'committed',
+        notes: [],
+        tags: [],
+        revision: 'rev-local-win',
+      }
+    })
+    const acceptRemoteConflict = vi.fn(async () => undefined)
+    const pushPersistentNotification = vi.fn()
+    const clearNotificationByKey = vi.fn()
+    const [activeWorkspaceId, setActiveWorkspaceId] = createSignal('ws-1')
+
+    let syncStore!: ReturnType<typeof createByosSyncStore>
+
+    createRoot((dispose) => {
+      disposeFn = dispose
+      syncStore = createByosSyncStore({
+        byosConfig: () => makeS3WriteConfig(),
+        workspaces: () => [],
+        activeWorkspaceId,
+        snapshotStore: dummySnapshotStore,
+        isByos: () => true,
+        isAuthenticated: () => true,
+        isAnyModalOpen: () => false,
+        isDeleteUndoActive: () => false,
+        autoSyncEnabled: () => false,
+        hasPendingChanges: () => true,
+        revision: () => 'rev-1',
+        syncFromRemote: vi.fn(async () => undefined),
+        checkRemoteUpdate: vi.fn(async () => false),
+        pushPendingChanges,
+        acceptRemoteConflict,
+        pushPersistentNotification,
+        clearNotificationByKey,
+        isNotificationDismissed: () => false,
+        resetDismissedNotification: vi.fn(),
+      })
+    })
+
+    // 1. 競合発生 → 消去不可通知＋2つの解決アクションが登録される
+    await syncStore.handleSyncNow()
+    await flushMicrotasks()
+    expect(syncStore.syncConflict()).not.toBeNull()
+    expect(pushPersistentNotification).toHaveBeenCalledWith(
+      expect.objectContaining({
+        key: SYNC_CONFLICT_NOTIFICATION_KEY,
+        variant: 'warning',
+        dismissible: false,
+        alsoToast: true,
+      }),
+    )
+    const pushedOpts = pushPersistentNotification.mock.calls.at(-1)?.[0]
+    expect(pushedOpts.actions).toHaveLength(2)
+
+    // 2. Load latest アクション実行 → acceptRemoteConflict 後に通知クリア
+    pushedOpts.actions[0].onClick()
+    await flushMicrotasks()
+    expect(acceptRemoteConflict).toHaveBeenCalledWith([], [], 'rev-remote')
+    expect(syncStore.syncConflict()).toBeNull()
+    expect(clearNotificationByKey).toHaveBeenCalledWith(
+      SYNC_CONFLICT_NOTIFICATION_KEY,
+    )
+
+    // 3. 再度競合を発生させ、ワークスペース切替で自動クリアされることを確認
+    pushPersistentNotification.mockClear()
+    clearNotificationByKey.mockClear()
+    await syncStore.handleSyncNow()
+    await flushMicrotasks()
+    expect(syncStore.syncConflict()).not.toBeNull()
+    expect(pushPersistentNotification).toHaveBeenCalledTimes(1)
+
+    setActiveWorkspaceId('ws-2')
+    await flushMicrotasks()
+    expect(syncStore.syncConflict()).toBeNull()
+    expect(clearNotificationByKey).toHaveBeenCalledWith(
+      SYNC_CONFLICT_NOTIFICATION_KEY,
+    )
+
+    // 4. 再競合後、Overwrite with local アクションで forceOverwrite 実行・解決
+    clearNotificationByKey.mockClear()
+    await syncStore.handleSyncNow()
+    await flushMicrotasks()
+    const overwriteOpts = pushPersistentNotification.mock.calls.at(-1)?.[0]
+    conflictOnPush = false
+    overwriteOpts.actions[1].onClick()
+    await flushMicrotasks()
+    expect(pushPendingChanges).toHaveBeenLastCalledWith({
+      forceOverwrite: true,
+    })
+    expect(syncStore.syncConflict()).toBeNull()
+    expect(clearNotificationByKey).toHaveBeenCalledWith(
+      SYNC_CONFLICT_NOTIFICATION_KEY,
     )
 
     disposeFn()

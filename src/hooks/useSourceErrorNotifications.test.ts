@@ -130,4 +130,34 @@ describe('useSourceErrorNotifications helpers', () => {
     expect(onAuthDismiss).toHaveBeenCalledTimes(1)
     expect(clearAllNotifications).toHaveBeenCalledTimes(1)
   })
+
+  it('dismissible=false の通知は個別・全削除いずれでも抑止登録されない', () => {
+    const dismissedMessages: Record<string, string | null> = {}
+    const dismissNotificationById = vi.fn()
+    const clearAllNotifications = vi.fn()
+    const locked: PersistentNotification = {
+      ...createNotification('n-lock', 'sync-conflict', '競合中'),
+      dismissible: false,
+    }
+    const normal = createNotification('n-norm', 'sync', '通常エラー')
+
+    dismissSingleNotification(
+      'n-lock',
+      [locked, normal],
+      dismissedMessages,
+      [],
+      dismissNotificationById,
+    )
+    expect(dismissedMessages['sync-conflict']).toBeUndefined()
+    expect(dismissNotificationById).not.toHaveBeenCalled()
+
+    dismissAllNotifications(
+      [locked, normal],
+      dismissedMessages,
+      [],
+      clearAllNotifications,
+    )
+    expect(dismissedMessages).toEqual({ sync: '通常エラー' })
+    expect(clearAllNotifications).toHaveBeenCalledTimes(1)
+  })
 })

@@ -16,6 +16,7 @@ import { collectPendingWorkspaceIds } from './workspacesStore'
 export const AUTO_PUSH_DEBOUNCE_MS = 5_000
 export const POLLING_INTERVAL_MS = 30_000
 export const S3_AUTO_SYNC_AUTH_NOTIFICATION_KEY = 's3-auto-sync-auth-error'
+export const SYNC_CONFLICT_NOTIFICATION_KEY = 'sync-conflict'
 
 export interface SyncConflictState {
   remoteNotes: Note[]
@@ -341,6 +342,53 @@ export function createByosSyncStore(options: CreateByosSyncStoreOptions) {
     setSyncConflict(null)
     await runPushWithConflictHandling({ forceOverwrite: true })
   }
+
+  // 同期競合の発生・解消をベル通知欄とトーストへ同期する
+  let hadSyncConflict = false
+  createEffect(() => {
+    const conflict = syncConflict()
+    if (!conflict) {
+      if (hadSyncConflict) {
+        hadSyncConflict = false
+        options.clearNotificationByKey(SYNC_CONFLICT_NOTIFICATION_KEY)
+      }
+      return
+    }
+    hadSyncConflict = true
+    const locale = options.locale?.() ?? DEFAULT_LOCALE
+    options.pushPersistentNotification({
+      key: SYNC_CONFLICT_NOTIFICATION_KEY,
+      title: getLocalizedText(locale, {
+        en: 'Data has been updated on another device or browser',
+        ja: '他の端末やブラウザでデータが更新されています',
+      }),
+      message: getLocalizedText(locale, {
+        en: 'Load the latest remote data (discarding unsynced changes) or overwrite it with your local changes.',
+        ja: '最新のデータを読み込んで未同期の変更を破棄するか、ローカルの変更で上書きするかを選択してください。',
+      }),
+      variant: 'warning',
+      dismissible: false,
+      alsoToast: true,
+      actions: [
+        {
+          label: 'Load latest (discard local)',
+          variant: 'secondary',
+          disabled: () => Boolean(options.isSyncing?.()),
+          onClick: () => {
+            void handleResolveSyncAcceptRemote()
+          },
+        },
+        {
+          label: 'Overwrite with local',
+          variant: 'warning',
+          disabled: () => Boolean(options.isSyncing?.()),
+          onClick: () => {
+            void handleResolveSyncForceOverwrite()
+          },
+        },
+      ],
+    })
+  })
 
   return {
     syncConflict,
