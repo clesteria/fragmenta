@@ -176,10 +176,8 @@ export function createDataTransferStore(
       snapshotStore: options.snapshotStore,
     }).catch(() => undefined)
 
-    if (!wasByos) {
-      await options.reloadWorkspaces()
-      await options.reload()
-    }
+    await options.reloadWorkspaces()
+    await options.reload()
   }
 
   const handleConfirmImport = async (target: 'local' | 'remote') => {

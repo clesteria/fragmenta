@@ -30,7 +30,6 @@ export {
 export { createAuthClient, type ByosAuthClient } from './authClient'
 export { createRemoteStorageProvider } from './providerFactory'
 export {
-  checkRemoteManifestExists,
   collectLocalWorkspaceBundles,
   pushWorkspaceBundlesToRemote,
 } from './remoteMigration'
