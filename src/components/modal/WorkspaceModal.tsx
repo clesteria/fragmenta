@@ -1,5 +1,5 @@
 import { createSignal, For, onCleanup, Show, untrack } from 'solid-js'
-import { Check, Copy, Pencil, Plus, Trash2 } from 'lucide-solid'
+import { Check, Copy, Download, Pencil, Plus, Trash2 } from 'lucide-solid'
 import {
   getLocalDefaultByosConfig,
   getStorageProviderMeta,
@@ -64,6 +64,7 @@ interface WorkspaceModalProps {
   directEditOnly?: boolean
   onAcceptRemoteConflict?: () => Promise<void>
   onOverwriteConflict?: () => Promise<void>
+  onExportAllWorkspaces?: () => Promise<void>
   onClose: () => void
 }
 
@@ -88,6 +89,25 @@ export function WorkspaceModal(props: WorkspaceModalProps) {
   )
   const [formError, setFormError] = createSignal<string | null>(null)
   const [isSubmitting, setIsSubmitting] = createSignal(false)
+  const [isExportingAll, setIsExportingAll] = createSignal(false)
+
+  const handleExportAll = async () => {
+    if (!props.onExportAllWorkspaces || isExportingAll()) return
+    setFormError(null)
+    setIsExportingAll(true)
+    try {
+      await props.onExportAllWorkspaces()
+    } catch (err) {
+      setFormError(
+        resolveLocalizedErrorMessage(err, locale(), {
+          en: 'Failed to export all workspaces',
+          ja: '全 Workspace のエクスポートに失敗しました',
+        }),
+      )
+    } finally {
+      setIsExportingAll(false)
+    }
+  }
 
   let copiedTimer: ReturnType<typeof setTimeout> | undefined
   onCleanup(() => {
@@ -430,6 +450,23 @@ export function WorkspaceModal(props: WorkspaceModalProps) {
                   }}
                 </For>
               </div>
+
+              <Show when={props.onExportAllWorkspaces}>
+                <div class="flex justify-end border-t border-th-border pt-3">
+                  <ActionButton
+                    variant="secondary"
+                    disabled={isSubmitting() || isExportingAll()}
+                    onClick={() => void handleExportAll()}
+                  >
+                    <Download class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>
+                      {isExportingAll()
+                        ? 'Exporting...'
+                        : 'Export all workspaces (.json.gz)'}
+                    </span>
+                  </ActionButton>
+                </div>
+              </Show>
             </div>
           </DialogShell>
         </ModalOverlay>

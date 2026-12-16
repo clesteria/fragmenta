@@ -70,7 +70,8 @@ export {
 } from './workspace'
 export {
   buildWorkspaceJsonExport,
-  createRepositoryZipBlob,
+  buildWorkspaceJsonGzExport,
+  compressTextToGzipBlob,
   hydrateExportedNotes,
   parseExportedNotesJson,
   parseWorkspaceDataJson,
@@ -88,8 +89,11 @@ export {
   type NotePermalinkParams,
 } from './permalink'
 export {
-  parseImportedRepositoryZip,
+  decompressGzipToText,
+  isGzipBuffer,
   parseImportedWorkspaceJson,
+  parseImportedWorkspaceJsonGz,
+  type ImportGzipLimits,
   type ImportedData,
   type ImportedWorkspaceBundle,
 } from './importData'

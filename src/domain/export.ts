@@ -10,7 +10,7 @@ import type {
 } from '../types'
 import { normalizeDecks } from './deck'
 import { createLocalizedError } from './localizedError'
-import { blobToBase64, buildImageFilePath } from './image'
+import { blobToBase64 } from './image'
 import { normalizeNoteColor, normalizeNoteTagNames } from './noteIntegrity'
 import { normalizeTagConfigs } from './tagConfig'
 
@@ -306,61 +306,27 @@ export function serializeWorkspaceData(
 }
 
 /**
- * GitLab リポジトリ連携時の構成（workspaces.json / data/<id>.json / images/<ws_id>/<image_id>.webp）を
- * そのまま ZIP アーカイブとして生成する。
+ * 文字列をブラウザ標準の CompressionStream('gzip') で gzip 圧縮した Blob を生成する。
  */
-export async function createRepositoryZipBlob(options: {
-  workspaces: WorkspaceMeta[]
-  loadWorkspaceData: (ws: WorkspaceMeta) => Promise<{
-    notes: ExportedNote[]
-    tagConfigs: TagConfig[]
-    decks?: Deck[]
-  }>
-  loadImageBlob: (workspaceId: string, imageId: string) => Promise<Blob | null>
+export async function compressTextToGzipBlob(text: string): Promise<Blob> {
+  const encoded = new TextEncoder().encode(text)
+  const stream = new Blob([encoded])
+    .stream()
+    .pipeThrough(new CompressionStream('gzip'))
+  const buffer = await new Response(stream).arrayBuffer()
+  return new Blob([buffer], { type: 'application/gzip' })
+}
+
+/**
+ * 現在のワークスペース単体を画像（Base64 Data URI）付き .json.gz Blob へエクスポートする。
+ */
+export async function buildWorkspaceJsonGzExport(options: {
+  workspace: WorkspaceMeta
+  notes: Note[]
+  tagConfigs: TagConfig[]
+  decks?: Deck[]
+  getImageBlob: (imageId: string) => Promise<Blob | null>
 }): Promise<Blob> {
-  const { default: JSZip } = await import('jszip')
-  const zip = new JSZip()
-  zip.file(
-    'workspaces.json',
-    JSON.stringify(
-      {
-        workspaces: options.workspaces.map((ws) => ({
-          ...toWorkspaceRemoteMeta(ws),
-          syncFilePath: ws.syncFilePath,
-        })),
-      },
-      null,
-      2,
-    ),
-  )
-
-  for (const ws of options.workspaces) {
-    const data = await options.loadWorkspaceData(ws)
-    zip.file(
-      ws.syncFilePath,
-      serializeWorkspaceData(data.notes, data.tagConfigs, data.decks ?? []),
-    )
-
-    const imageIds = Array.from(
-      new Set(
-        data.notes
-          .map((n) => n.image_id)
-          .filter(
-            (id): id is string => typeof id === 'string' && id.length > 0,
-          ),
-      ),
-    )
-
-    for (const imageId of imageIds) {
-      try {
-        const blob = await options.loadImageBlob(ws.id, imageId)
-        if (!blob) continue
-        zip.file(buildImageFilePath(ws.id, imageId), await blob.arrayBuffer())
-      } catch {
-        // 画像取得に失敗した付箋はスキップしてエクスポートを継続する
-      }
-    }
-  }
-
-  return zip.generateAsync({ type: 'blob' })
+  const json = await buildWorkspaceJsonExport(options)
+  return compressTextToGzipBlob(json)
 }

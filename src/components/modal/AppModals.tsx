@@ -163,6 +163,7 @@ export interface AppModalsProps {
   >['onAfterSaveByosConfig']
   onAcceptRemoteWorkspaceConflict: () => Promise<void>
   onOverwriteWorkspaceConflict: () => Promise<void>
+  onExportAllWorkspaces?: () => Promise<void>
   onCloseWorkspaceModal: () => void
 
   isWorkspaceMenuConfirmOpen: boolean
@@ -305,6 +306,7 @@ export function AppModals(props: AppModalsProps) {
           onLogout={props.onLogout}
           onAcceptRemoteConflict={props.onAcceptRemoteWorkspaceConflict}
           onOverwriteConflict={props.onOverwriteWorkspaceConflict}
+          onExportAllWorkspaces={props.onExportAllWorkspaces}
           onClose={props.onCloseWorkspaceModal}
         />
       </Show>

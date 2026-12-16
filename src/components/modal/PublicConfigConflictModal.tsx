@@ -13,7 +13,7 @@ import { ModalOverlay } from '../ui/ModalOverlay'
 
 interface PublicConfigConflictModalProps {
   locale?: Locale
-  onExportBackupZip: () => Promise<void>
+  onExportAllWorkspaces: () => Promise<void>
   onSwitchToPublicConfig: () => void
 }
 
@@ -35,13 +35,13 @@ export function PublicConfigConflictModal(
     setIsExporting(true)
     setExportError(null)
     try {
-      await props.onExportBackupZip()
+      await props.onExportAllWorkspaces()
       setExportDone(true)
     } catch (e) {
       setExportError(
         resolveLocalizedErrorMessage(e, locale(), {
-          en: 'Failed to export backup ZIP',
-          ja: 'バックアップ ZIP のエクスポートに失敗しました',
+          en: 'Failed to export backup (.json.gz)',
+          ja: 'バックアップ（.json.gz）のエクスポートに失敗しました',
         }),
       )
     } finally {
@@ -65,14 +65,14 @@ export function PublicConfigConflictModal(
         </h3>
         <p class="mt-2 text-xs leading-relaxed text-th-text-muted">
           {getLocalizedText(locale(), {
-            en: 'This browser still has another remote target or local settings saved from an earlier session. Export a backup ZIP first if you want to keep your existing local data before switching to the public site settings.',
-            ja: 'このブラウザには以前利用していた別の接続先またはローカル設定が残っています。既存のローカルデータを手元に退避する場合は ZIP をエクスポートしてから、公開サイトの設定へ切り替えて表示してください。',
+            en: 'This browser still has another remote target or local settings saved from an earlier session. Export all Workspace backups (.json.gz) first if you want to keep your existing local data before switching to the public site settings.',
+            ja: 'このブラウザには以前利用していた別の接続先またはローカル設定が残っています。既存のローカルデータを手元に退避する場合は全 Workspace の .json.gz をエクスポートしてから、公開サイトの設定へ切り替えて表示してください。',
           })}
         </p>
 
         <Show when={exportDone()}>
           <p class="mt-2 rounded-lg bg-th-surface-subtle px-3 py-2 text-xs text-th-text">
-            Backup ZIP exported.
+            Backup files (.json.gz) exported.
           </p>
         </Show>
         <Show when={exportError()}>
@@ -88,7 +88,9 @@ export function PublicConfigConflictModal(
             onClick={() => void handleExport()}
           >
             <Download class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span>{isExporting() ? 'Exporting...' : 'Export backup ZIP'}</span>
+            <span>
+              {isExporting() ? 'Exporting...' : 'Export all (.json.gz)'}
+            </span>
           </ActionButton>
           <ActionButton
             variant="primary"

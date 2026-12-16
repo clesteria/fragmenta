@@ -17,10 +17,11 @@ export {
   type GetProtectedImageIdsOptions,
 } from './protectedImages'
 export {
-  exportRepositoryZipBlob,
+  exportAllWorkspacesJsonGz,
   pushImportedDataToRemote,
   restoreImportedDataToLocal,
-  type ExportRepositoryZipOptions,
+  type ExportAllWorkspacesOptions,
+  type ExportedWorkspaceFile,
   type PushImportedDataToRemoteOptions,
   type RestoreImportedDataToLocalOptions,
 } from './dataTransfer'

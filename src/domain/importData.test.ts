@@ -1,18 +1,17 @@
-import JSZip from 'jszip'
 import { describe, expect, it } from 'vitest'
 import type { Note, WorkspaceMeta } from '../types'
 import {
   buildWorkspaceJsonExport,
-  createRepositoryZipBlob,
-  toExportedNotes,
+  buildWorkspaceJsonGzExport,
+  compressTextToGzipBlob,
 } from './export'
 import {
-  MAX_IMPORT_ZIP_COMPRESSED_BYTES,
-  MAX_IMPORT_ZIP_ENTRIES,
-  MAX_IMPORT_ZIP_UNCOMPRESSED_BYTES,
+  MAX_IMPORT_GZ_COMPRESSED_BYTES,
+  MAX_IMPORT_GZ_UNCOMPRESSED_BYTES,
   dataUriToBlob,
-  parseImportedRepositoryZip,
+  isGzipBuffer,
   parseImportedWorkspaceJson,
+  parseImportedWorkspaceJsonGz,
 } from './importData'
 
 const makeNote = (
@@ -83,44 +82,42 @@ describe('importData domain', () => {
     ])
   })
 
-  it('エクスポートしたリポジトリ構成 ZIP とバイナリ画像を復元できる', async () => {
+  it('エクスポートした .json.gz と Base64 画像を復元できる', async () => {
     const n1 = makeNote('n1', { content: 'WS1', image_id: 'img-a' })
-    const zipBlob = await createRepositoryZipBlob({
-      workspaces: [ws1],
-      loadWorkspaceData: async () => ({
-        notes: toExportedNotes([n1]),
-        tagConfigs: [{ name: '重要', is_pinned: true, sort_order: 0 }],
-      }),
-      loadImageBlob: async () =>
+    const gzBlob = await buildWorkspaceJsonGzExport({
+      workspace: ws1,
+      notes: [n1],
+      tagConfigs: [{ name: '重要', is_pinned: true, sort_order: 0 }],
+      getImageBlob: async () =>
         new Blob(['binary-webp'], { type: 'image/webp' }),
     })
 
-    const imported = await parseImportedRepositoryZip(
-      await zipBlob.arrayBuffer(),
-    )
-    expect(imported.kind).toBe('repository')
-    if (imported.kind !== 'repository') return
+    const buffer = await gzBlob.arrayBuffer()
+    expect(isGzipBuffer(buffer)).toBe(true)
 
-    expect(imported.workspaces).toHaveLength(1)
-    expect(imported.workspaces[0].meta.id).toBe('default')
-    expect(imported.workspaces[0].notes[0].image_id).toBe('img-a')
-    expect(imported.workspaces[0].images).toHaveLength(1)
-    expect(await imported.workspaces[0].images[0].blob.text()).toBe(
-      'binary-webp',
-    )
+    const imported = await parseImportedWorkspaceJsonGz(buffer)
+    expect(imported.kind).toBe('workspace')
+    expect(imported.workspace.meta.id).toBe('default')
+    expect(imported.workspace.notes[0].image_id).toBe('img-a')
+    expect(imported.workspace.images).toHaveLength(1)
+    expect(await imported.workspace.images[0].blob.text()).toBe('binary-webp')
   })
 
-  it('不正な JSON や workspaces.json 欠落 ZIP を拒否する', async () => {
+  it('不正な JSON や不正な gzip データを拒否する', async () => {
     expect(() => parseImportedWorkspaceJson('not-json')).toThrow()
     expect(() => parseImportedWorkspaceJson('{}')).toThrow()
 
-    const emptyZip = new JSZip()
-    emptyZip.file('dummy.txt', 'hello')
-    const buf = await emptyZip.generateAsync({ type: 'arraybuffer' })
-    await expect(parseImportedRepositoryZip(buf)).rejects.toThrow()
+    const invalidGzip = new Uint8Array([0x00, 0x01, 0x02]).buffer
+    expect(isGzipBuffer(invalidGzip)).toBe(false)
+    await expect(parseImportedWorkspaceJsonGz(invalidGzip)).rejects.toThrow()
+
+    const emptyObjGz = await compressTextToGzipBlob('{}')
+    await expect(
+      parseImportedWorkspaceJsonGz(await emptyObjGz.arrayBuffer()),
+    ).rejects.toThrow()
   })
 
-  it('decks を含むワークスペース JSON・ZIP のラウンドトリップと旧形式の互換読み込みができる', async () => {
+  it('decks を含むワークスペース .json.gz のラウンドトリップと旧形式の互換読み込みができる', async () => {
     const sampleDeck = {
       id: 'd-1',
       name: '設計デッキ',
@@ -134,35 +131,18 @@ describe('importData domain', () => {
     }
     const n1 = makeNote('n1', { content: '設計メモ' })
 
-    const rawJson = await buildWorkspaceJsonExport({
+    const gzBlob = await buildWorkspaceJsonGzExport({
       workspace: ws1,
       notes: [n1],
       tagConfigs: [],
       decks: [sampleDeck],
       getImageBlob: async () => null,
     })
-    const parsedJson = parseImportedWorkspaceJson(rawJson)
-    expect(parsedJson.kind).toBe('workspace')
-    if (parsedJson.kind === 'workspace') {
-      expect(parsedJson.workspace.decks).toEqual([sampleDeck])
-    }
-
-    const zipBlob = await createRepositoryZipBlob({
-      workspaces: [ws1],
-      loadWorkspaceData: async () => ({
-        notes: toExportedNotes([n1]),
-        tagConfigs: [],
-        decks: [sampleDeck],
-      }),
-      loadImageBlob: async () => null,
-    })
-    const parsedZip = await parseImportedRepositoryZip(
-      await zipBlob.arrayBuffer(),
+    const parsedGz = await parseImportedWorkspaceJsonGz(
+      await gzBlob.arrayBuffer(),
     )
-    expect(parsedZip.kind).toBe('repository')
-    if (parsedZip.kind === 'repository') {
-      expect(parsedZip.workspaces[0].decks).toEqual([sampleDeck])
-    }
+    expect(parsedGz.kind).toBe('workspace')
+    expect(parsedGz.workspace.decks).toEqual([sampleDeck])
 
     // decks が存在しない旧形式 JSON でも空配列としてフォールバックする
     const legacyJson = JSON.stringify({
@@ -173,45 +153,36 @@ describe('importData domain', () => {
       images: {},
     })
     const parsedLegacy = parseImportedWorkspaceJson(legacyJson)
-    if (parsedLegacy.kind === 'workspace') {
-      expect(parsedLegacy.workspace.decks).toEqual([])
-    }
+    expect(parsedLegacy.workspace.decks).toEqual([])
   })
 
-  it('ZIP サイズ・展開後総バイト数・エントリ数の上限超過を拒否する', async () => {
-    expect(MAX_IMPORT_ZIP_COMPRESSED_BYTES).toBe(100 * 1024 * 1024)
-    expect(MAX_IMPORT_ZIP_UNCOMPRESSED_BYTES).toBe(500 * 1024 * 1024)
-    expect(MAX_IMPORT_ZIP_ENTRIES).toBe(10_000)
+  it('gzip サイズ・展開後総バイト数の上限超過を拒否する', async () => {
+    expect(MAX_IMPORT_GZ_COMPRESSED_BYTES).toBe(100 * 1024 * 1024)
+    expect(MAX_IMPORT_GZ_UNCOMPRESSED_BYTES).toBe(500 * 1024 * 1024)
 
     const n1 = makeNote('n1', { content: 'A'.repeat(200) })
-    const zipBlob = await createRepositoryZipBlob({
-      workspaces: [ws1],
-      loadWorkspaceData: async () => ({
-        notes: toExportedNotes([n1]),
-        tagConfigs: [],
-      }),
-      loadImageBlob: async () => null,
+    const gzBlob = await buildWorkspaceJsonGzExport({
+      workspace: ws1,
+      notes: [n1],
+      tagConfigs: [],
+      getImageBlob: async () => null,
     })
-    const buf = await zipBlob.arrayBuffer()
+    const buf = await gzBlob.arrayBuffer()
 
     await expect(
-      parseImportedRepositoryZip(buf, { maxCompressedBytes: 10 }),
-    ).rejects.toThrow(/ZIP file size/)
+      parseImportedWorkspaceJsonGz(buf, { maxCompressedBytes: 10 }),
+    ).rejects.toThrow(/Gzip file size/)
 
     await expect(
-      parseImportedRepositoryZip(buf, { maxEntries: 1 }),
-    ).rejects.toThrow(/ZIP entry count/)
-
-    await expect(
-      parseImportedRepositoryZip(buf, { maxUncompressedBytes: 50 }),
-    ).rejects.toThrow(/total uncompressed size limit/)
+      parseImportedWorkspaceJsonGz(buf, { maxUncompressedBytes: 50 }),
+    ).rejects.toThrow(/uncompressed size limit/)
   })
 
-  it('不正な meta.id・syncFilePath・imageId を Fail-Close で拒否し対象箇所を通知する', async () => {
+  it('不正な meta.id・imageId を Fail-Close で拒否し対象箇所を通知する', async () => {
     // 不正な meta.id
     for (const badId of ['..', 'con', 'ws/evil']) {
       const json = JSON.stringify({
-        version: 2,
+        version: 3,
         workspace: { ...ws1, id: badId },
         notes: [],
         tag_configs: [],
@@ -220,26 +191,9 @@ describe('importData domain', () => {
       expect(() => parseImportedWorkspaceJson(json)).toThrow(badId)
     }
 
-    // 不正な syncFilePath
-    for (const badPath of [
-      '../secret.json',
-      '/etc/passwd',
-      'data\\evil.json',
-      '',
-    ]) {
-      const json = JSON.stringify({
-        version: 2,
-        workspace: { ...ws1, syncFilePath: badPath },
-        notes: [],
-        tag_configs: [],
-        images: {},
-      })
-      expect(() => parseImportedWorkspaceJson(json)).toThrow(/syncFilePath/)
-    }
-
     // 不正な imageId（JSON images キー）
     const badImageKeyJson = JSON.stringify({
-      version: 2,
+      version: 3,
       workspace: ws1,
       notes: [],
       tag_configs: [],
@@ -251,32 +205,28 @@ describe('importData domain', () => {
       /\.\.\/escape/,
     )
 
-    // 不正な image_id（ZIP ノート参照）
-    const badZip = new JSZip()
-    badZip.file('workspaces.json', JSON.stringify({ workspaces: [ws1] }))
-    badZip.file(
-      ws1.syncFilePath,
-      JSON.stringify({
-        version: 2,
-        notes: [
-          {
-            id: 'note-1',
-            user_id: 'u1',
-            next_note_ids: [],
-            content: 'test',
-            color: 'default',
-            is_pinned: false,
-            image_id: '../evil-img',
-            created_at: '2026-11-17T20:00:00Z',
-            updated_at: '2026-11-17T20:00:00Z',
-            tags: [],
-          },
-        ],
-        tag_configs: [],
-      }),
-    )
-    const badZipBuf = await badZip.generateAsync({ type: 'arraybuffer' })
-    await expect(parseImportedRepositoryZip(badZipBuf)).rejects.toThrow(
+    // 不正な image_id（ノート参照）
+    const badNoteImageJson = JSON.stringify({
+      version: 3,
+      workspace: ws1,
+      notes: [
+        {
+          id: 'note-1',
+          user_id: 'u1',
+          next_note_ids: [],
+          content: 'test',
+          color: 'default',
+          is_pinned: false,
+          image_id: '../evil-img',
+          created_at: '2026-11-17T20:00:00Z',
+          updated_at: '2026-11-17T20:00:00Z',
+          tags: [],
+        },
+      ],
+      tag_configs: [],
+      images: {},
+    })
+    expect(() => parseImportedWorkspaceJson(badNoteImageJson)).toThrow(
       /\.\.\/evil-img/,
     )
   })

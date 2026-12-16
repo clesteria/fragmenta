@@ -2,18 +2,14 @@ import type { Deck, Note, TagConfig, WorkspaceMeta } from '../types'
 import { normalizeDecks } from './deck'
 import {
   hydrateExportedNotes,
-  parseWorkspaceDataJson,
   type ExportedNote,
   type WorkspaceJsonExport,
 } from './export'
-import { ALLOWED_IMAGE_MIME_TYPES, buildImageFilePath } from './image'
+import { ALLOWED_IMAGE_MIME_TYPES } from './image'
 import { validateAndNormalizeImportedNotes } from './noteIntegrity'
 import { normalizeTagConfigs } from './tagConfig'
 import { normalizeWorkspaceDisplayPreferences } from './noteDate'
-import {
-  createLocalizedError,
-  resolveLocalizedErrorMessage,
-} from './localizedError'
+import { createLocalizedError } from './localizedError'
 import type { LocalizedText } from './i18n'
 import { buildWorkspaceFilePath, validateWorkspaceId } from './workspace'
 
@@ -25,15 +21,13 @@ function resolveContextPrefix(context?: string | LocalizedText): LocalizedText {
   return { en: `${context.en}: `, ja: `${context.ja}: ` }
 }
 
-/** ZIP インポート時のデフォルト上限値（静的 SPA のメモリキャッシュ前提） */
-export const MAX_IMPORT_ZIP_COMPRESSED_BYTES = 100 * 1024 * 1024
-export const MAX_IMPORT_ZIP_UNCOMPRESSED_BYTES = 500 * 1024 * 1024
-export const MAX_IMPORT_ZIP_ENTRIES = 10_000
+/** .json.gz インポート時のデフォルト上限値（静的 SPA のメモリキャッシュ前提） */
+export const MAX_IMPORT_GZ_COMPRESSED_BYTES = 100 * 1024 * 1024
+export const MAX_IMPORT_GZ_UNCOMPRESSED_BYTES = 500 * 1024 * 1024
 
-export interface ImportZipLimits {
+export interface ImportGzipLimits {
   maxCompressedBytes?: number
   maxUncompressedBytes?: number
-  maxEntries?: number
 }
 
 export interface ImportedWorkspaceBundle {
@@ -44,15 +38,10 @@ export interface ImportedWorkspaceBundle {
   images: Array<{ id: string; blob: Blob }>
 }
 
-export type ImportedData =
-  | {
-      kind: 'workspace'
-      workspace: ImportedWorkspaceBundle
-    }
-  | {
-      kind: 'repository'
-      workspaces: ImportedWorkspaceBundle[]
-    }
+export type ImportedData = {
+  kind: 'workspace'
+  workspace: ImportedWorkspaceBundle
+}
 
 /**
  * Base64 Data URI（例: "data:image/webp;base64,..."）を Blob へ変換する。
@@ -85,40 +74,6 @@ export function dataUriToBlob(
   } catch {
     return null
   }
-}
-
-function validateSafeRelativePath(
-  rawPath: string,
-  label: string,
-  context?: string | LocalizedText,
-): string {
-  const prefix = resolveContextPrefix(context)
-  const trimmed = rawPath.trim()
-  if (!trimmed) {
-    throw createLocalizedError({
-      en: `${prefix.en}${label} is empty`,
-      ja: `${prefix.ja}${label} が空です`,
-    })
-  }
-  if (
-    /[\0\r\n]/.test(trimmed) ||
-    trimmed.includes('\\') ||
-    trimmed.startsWith('/') ||
-    /^[a-zA-Z]:/.test(trimmed)
-  ) {
-    throw createLocalizedError({
-      en: `${prefix.en}${label} "${trimmed}" contains a disallowed path notation`,
-      ja: `${prefix.ja}${label}「${trimmed}」に許可されていないパス表記が含まれています`,
-    })
-  }
-  const segments = trimmed.split('/')
-  if (segments.some((seg) => seg === '' || seg === '.' || seg === '..')) {
-    throw createLocalizedError({
-      en: `${prefix.en}${label} "${trimmed}" contains an invalid path segment (such as .. or empty segment)`,
-      ja: `${prefix.ja}${label}「${trimmed}」に不正なパスセグメント（.. や空セグメント）が含まれています`,
-    })
-  }
-  return trimmed
 }
 
 function validateSafeImageId(
@@ -171,20 +126,7 @@ function normalizeImportedWorkspaceMeta(
     })
   }
 
-  let syncFilePath: string
-  if (obj.syncFilePath === undefined) {
-    syncFilePath = buildWorkspaceFilePath(id)
-  } else if (typeof obj.syncFilePath !== 'string') {
-    throw createLocalizedError({
-      en: `Workspace "${id}" syncFilePath is not a string`,
-      ja: `ワークスペース「${id}」の syncFilePath が文字列ではありません`,
-    })
-  } else {
-    syncFilePath = validateSafeRelativePath(obj.syncFilePath, 'syncFilePath', {
-      en: `Workspace "${id}"`,
-      ja: `ワークスペース「${id}」`,
-    })
-  }
+  const syncFilePath = buildWorkspaceFilePath(id)
 
   const name =
     typeof obj.name === 'string' && obj.name.trim() ? obj.name.trim() : id
@@ -326,190 +268,97 @@ export function parseImportedWorkspaceJson(rawJson: string): ImportedData {
 }
 
 /**
- * リポジトリ構成 ZIP アーカイブをパース・検証する。
+ * ArrayBuffer の先頭バイトが gzip マジックナンバー（0x1f 0x8b）かを判定する。
  */
-export async function parseImportedRepositoryZip(
+export function isGzipBuffer(buffer: ArrayBuffer): boolean {
+  if (buffer.byteLength < 2) return false
+  const view = new Uint8Array(buffer, 0, 2)
+  return view[0] === 0x1f && view[1] === 0x8b
+}
+
+/**
+ * gzip 圧縮された ArrayBuffer をブラウザ標準の DecompressionStream('gzip') で展開し UTF-8 文字列を返す。
+ */
+export async function decompressGzipToText(
   buffer: ArrayBuffer,
-  limits?: ImportZipLimits,
-): Promise<ImportedData> {
+  limits?: ImportGzipLimits,
+): Promise<string> {
   const maxCompressedBytes =
-    limits?.maxCompressedBytes ?? MAX_IMPORT_ZIP_COMPRESSED_BYTES
+    limits?.maxCompressedBytes ?? MAX_IMPORT_GZ_COMPRESSED_BYTES
   const maxUncompressedBytes =
-    limits?.maxUncompressedBytes ?? MAX_IMPORT_ZIP_UNCOMPRESSED_BYTES
-  const maxEntries = limits?.maxEntries ?? MAX_IMPORT_ZIP_ENTRIES
+    limits?.maxUncompressedBytes ?? MAX_IMPORT_GZ_UNCOMPRESSED_BYTES
 
   if (buffer.byteLength > maxCompressedBytes) {
     throw createLocalizedError({
-      en: `ZIP file size (${buffer.byteLength} bytes) exceeds limit (${maxCompressedBytes} bytes)`,
-      ja: `ZIP ファイルサイズ（${buffer.byteLength} バイト）が上限（${maxCompressedBytes} バイト）を超えています`,
+      en: `Gzip file size (${buffer.byteLength} bytes) exceeds limit (${maxCompressedBytes} bytes)`,
+      ja: `gzip ファイルサイズ（${buffer.byteLength} バイト）が上限（${maxCompressedBytes} バイト）を超えています`,
     })
   }
 
-  const { default: JSZip } = await import('jszip')
-  let zip: InstanceType<typeof JSZip>
+  let reader: ReadableStreamDefaultReader<Uint8Array>
   try {
-    zip = await JSZip.loadAsync(buffer)
-  } catch {
-    throw createLocalizedError({
-      en: 'Failed to read ZIP file',
-      ja: 'ZIP ファイルの読み込みに失敗しました',
-    })
-  }
-
-  const entryList = Object.values(zip.files)
-  if (entryList.length > maxEntries) {
-    throw createLocalizedError({
-      en: `ZIP entry count (${entryList.length}) exceeds limit (${maxEntries})`,
-      ja: `ZIP 内のエントリ数（${entryList.length}）が上限（${maxEntries}）を超えています`,
-    })
-  }
-
-  let totalDeclaredUncompressed = 0
-  for (const entry of entryList) {
-    const declaredSize = (entry as { _data?: { uncompressedSize?: number } })
-      ._data?.uncompressedSize
-    if (typeof declaredSize === 'number' && Number.isFinite(declaredSize)) {
-      totalDeclaredUncompressed += Math.max(0, declaredSize)
-      if (totalDeclaredUncompressed > maxUncompressedBytes) {
-        throw createLocalizedError({
-          en: `ZIP entry "${entry.name}" exceeds total uncompressed size limit (${maxUncompressedBytes} bytes)`,
-          ja: `ZIP エントリ「${entry.name}」の展開後総サイズ上限（${maxUncompressedBytes} バイト）を超えています`,
-        })
-      }
-    }
-  }
-
-  let totalActualUncompressed = 0
-  const textDecoder = new TextDecoder()
-  const readEntryBytes = async (entry: {
-    name: string
-    async: (type: 'uint8array') => Promise<Uint8Array>
-  }): Promise<Uint8Array> => {
-    const bytes = await entry.async('uint8array')
-    totalActualUncompressed += bytes.byteLength
-    if (totalActualUncompressed > maxUncompressedBytes) {
-      throw createLocalizedError({
-        en: `Expanding ZIP entry "${entry.name}" exceeded total uncompressed size limit (${maxUncompressedBytes} bytes)`,
-        ja: `ZIP エントリ「${entry.name}」の展開中に総サイズ上限（${maxUncompressedBytes} バイト）を超えました`,
-      })
-    }
-    return bytes
-  }
-  const readEntryText = async (entry: {
-    name: string
-    async: (type: 'uint8array') => Promise<Uint8Array>
-  }): Promise<string> => textDecoder.decode(await readEntryBytes(entry))
-
-  const manifestEntry = zip.file('workspaces.json')
-  if (!manifestEntry) {
-    throw createLocalizedError({
-      en: 'workspaces.json not found in ZIP archive',
-      ja: 'ZIP 内に workspaces.json が見つかりません',
-    })
-  }
-
-  let manifestObj: { workspaces?: unknown }
-  try {
-    manifestObj = JSON.parse(await readEntryText(manifestEntry)) as {
-      workspaces?: unknown
-    }
+    const stream = new Blob([buffer])
+      .stream()
+      .pipeThrough(new DecompressionStream('gzip'))
+    reader = stream.getReader()
   } catch (err) {
-    if (
-      err instanceof Error &&
-      err.message.includes('total uncompressed size limit')
-    ) {
-      throw err
-    }
     throw createLocalizedError(
       {
-        en: 'Failed to parse workspaces.json',
-        ja: 'workspaces.json の解析に失敗しました',
+        en: 'Failed to decompress gzip file',
+        ja: 'gzip ファイルの展開に失敗しました',
       },
       { cause: err },
     )
   }
 
-  if (
-    !Array.isArray(manifestObj.workspaces) ||
-    manifestObj.workspaces.length === 0
-  ) {
-    throw createLocalizedError({
-      en: 'workspaces.json contains no valid workspaces',
-      ja: 'workspaces.json に有効なワークスペースが含まれていません',
-    })
-  }
-
-  const bundles: ImportedWorkspaceBundle[] = []
-  for (let i = 0; i < manifestObj.workspaces.length; i++) {
-    const rawMeta = manifestObj.workspaces[i]
-    const meta = normalizeImportedWorkspaceMeta(rawMeta, i)
-    const dataEntry = zip.file(meta.syncFilePath)
-    let data
-    if (dataEntry) {
-      try {
-        data = parseWorkspaceDataJson(await readEntryText(dataEntry))
-      } catch (err) {
-        const detailEn = resolveLocalizedErrorMessage(err, 'en')
-        const detailJa = resolveLocalizedErrorMessage(err, 'ja')
-        throw createLocalizedError(
-          {
-            en: `Failed to load workspace "${meta.id}" (${meta.syncFilePath}): ${detailEn}`,
-            ja: `ワークスペース「${meta.id}」（${meta.syncFilePath}）の読み込みに失敗しました: ${detailJa}`,
-          },
-          { cause: err },
-        )
+  const chunks: Uint8Array[] = []
+  let totalBytes = 0
+  try {
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) break
+      totalBytes += value.byteLength
+      if (totalBytes > maxUncompressedBytes) {
+        await reader.cancel()
+        throw createLocalizedError({
+          en: `Expanded gzip data exceeded uncompressed size limit (${maxUncompressedBytes} bytes)`,
+          ja: `gzip ファイルの展開後サイズが上限（${maxUncompressedBytes} バイト）を超えました`,
+        })
       }
-    } else {
-      data = { version: 3 as const, notes: [], tag_configs: [] }
+      chunks.push(value)
     }
-
-    const imageIds = Array.from(
-      new Set(
-        data.notes
-          .map((n) => n.image_id)
-          .filter(
-            (id): id is string => typeof id === 'string' && id.length > 0,
-          ),
-      ),
+  } catch (err) {
+    if (
+      err instanceof Error &&
+      err.message.includes('uncompressed size limit')
+    ) {
+      throw err
+    }
+    throw createLocalizedError(
+      {
+        en: 'Failed to read gzip file',
+        ja: 'gzip ファイルの読み込みに失敗しました',
+      },
+      { cause: err },
     )
-
-    const images: Array<{ id: string; blob: Blob }> = []
-    const availableImageIds = new Set<string>()
-    for (const imageId of imageIds) {
-      const safeImageId = validateSafeImageId(imageId, {
-        en: `Workspace "${meta.id}"`,
-        ja: `ワークスペース「${meta.id}」`,
-      })
-      const imgEntry = zip.file(buildImageFilePath(meta.id, safeImageId))
-      if (!imgEntry) continue
-      const bytes = await readEntryBytes(imgEntry)
-      const copied = new Uint8Array(bytes.byteLength)
-      copied.set(bytes)
-      images.push({
-        id: safeImageId,
-        blob: new Blob([copied], { type: 'image/webp' }),
-      })
-      availableImageIds.add(safeImageId)
-    }
-
-    const cleanedNotes = stripMissingImageIds(data.notes, availableImageIds)
-    const validatedNotes = validateAndNormalizeImportedNotes(cleanedNotes, {
-      en: `Workspace "${meta.id}"`,
-      ja: `ワークスペース「${meta.id}」`,
-    })
-    const hydrated = hydrateExportedNotes(validatedNotes)
-
-    bundles.push({
-      meta,
-      notes: hydrated.notes,
-      tagConfigs: data.tag_configs,
-      decks: data.decks ?? [],
-      images,
-    })
   }
 
-  return {
-    kind: 'repository',
-    workspaces: bundles,
+  const merged = new Uint8Array(totalBytes)
+  let offset = 0
+  for (const chunk of chunks) {
+    merged.set(chunk, offset)
+    offset += chunk.byteLength
   }
+  return new TextDecoder().decode(merged)
+}
+
+/**
+ * 単一ワークスペース .json.gz ファイルを展開・パース・検証する。
+ */
+export async function parseImportedWorkspaceJsonGz(
+  buffer: ArrayBuffer,
+  limits?: ImportGzipLimits,
+): Promise<ImportedData> {
+  const rawJson = await decompressGzipToText(buffer, limits)
+  return parseImportedWorkspaceJson(rawJson)
 }

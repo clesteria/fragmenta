@@ -441,8 +441,8 @@ export function App() {
     pendingImport,
     isImporting,
     importError,
-    handleExportWorkspaceJson,
-    handleExportRepositoryZip,
+    handleExportWorkspaceJsonGz,
+    handleExportAllWorkspacesJsonGz,
     handleSelectImportFile,
     handleConfirmImport,
     cancelPendingImport,
@@ -1275,10 +1275,7 @@ export function App() {
               isReadOnly() ? () => setIsPublicAuthOpen(true) : undefined
             }
             totalNotesCount={notes().length}
-            onExportRepositoryZip={
-              isReadOnly() ? undefined : handleExportRepositoryZip
-            }
-            onExportWorkspaceJson={handleExportWorkspaceJson}
+            onExportWorkspaceJsonGz={handleExportWorkspaceJsonGz}
             onSelectImportFile={
               isReadOnly() ? undefined : handleSelectImportFile
             }
@@ -1638,6 +1635,7 @@ export function App() {
         onAfterSaveByosConfig={handleAfterSaveWorkspaceByosConfig}
         onAcceptRemoteWorkspaceConflict={acceptRemoteWorkspaceConflict}
         onOverwriteWorkspaceConflict={overwriteWorkspaceConflict}
+        onExportAllWorkspaces={handleExportAllWorkspacesJsonGz}
         onCloseWorkspaceModal={() => {
           setIsWorkspaceModalOpen(false)
           setWorkspaceModalInitialEditId(null)
@@ -1735,7 +1733,7 @@ export function App() {
         <Suspense fallback={<ModalLoadingFallback />}>
           <PublicConfigConflictModal
             locale={locale()}
-            onExportBackupZip={handleExportRepositoryZip}
+            onExportAllWorkspaces={handleExportAllWorkspacesJsonGz}
             onSwitchToPublicConfig={resolvePublicConfigConflict}
           />
         </Suspense>

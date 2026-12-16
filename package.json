@@ -19,7 +19,6 @@
     "bench:unit": "vitest bench --run"
   },
   "dependencies": {
-    "jszip": "^3.10.2",
     "lucide-solid": "^1.88.0",
     "solid-js": "^1.9.20"
   },

@@ -1,9 +1,8 @@
-import JSZip from 'jszip'
 import { describe, expect, it } from 'vitest'
 import type { Note, WorkspaceMeta } from '../types'
 import {
   buildWorkspaceJsonExport,
-  createRepositoryZipBlob,
+  buildWorkspaceJsonGzExport,
   hydrateExportedNotes,
   parseExportedNotesJson,
   parseWorkspaceDataJson,
@@ -12,6 +11,7 @@ import {
   toWorkspaceRemoteMeta,
   type WorkspaceJsonExport,
 } from './export'
+import { decompressGzipToText } from './importData'
 
 const makeNote = (
   id: string,
@@ -43,13 +43,6 @@ const ws1: WorkspaceMeta = {
   name: 'デフォルト',
   icon: 'code',
   syncFilePath: 'data/default.json',
-  updatedAt: '2026-11-17T20:00:00Z',
-}
-
-const ws2: WorkspaceMeta = {
-  id: 'design',
-  name: '設計メモ',
-  syncFilePath: 'data/design.json',
   updatedAt: '2026-11-17T20:00:00Z',
 }
 
@@ -111,62 +104,59 @@ describe('export domain', () => {
     expect(parsed.images['img-missing']).toBeUndefined()
   })
 
-  it('GitLab リポジトリ構成をそのまま ZIP アーカイブ化できる', async () => {
+  it('単一ワークスペースを .json.gz へ圧縮エクスポートできる', async () => {
     const n1 = makeNote('note-1', { content: 'WS1', image_id: 'img-a' })
-    const n2 = makeNote('note-2', { content: 'WS2', image_id: 'img-b' })
 
-    const blob = await createRepositoryZipBlob({
-      workspaces: [ws1, ws2],
-      loadWorkspaceData: async (ws) => {
-        if (ws.id === 'default') {
-          return {
-            notes: toExportedNotes([n1]),
-            tagConfigs: [{ name: '優先', is_pinned: true, sort_order: 0 }],
-          }
-        }
-        return {
-          notes: toExportedNotes([n2]),
-          tagConfigs: [],
-        }
+    const gzBlob = await buildWorkspaceJsonGzExport({
+      workspace: {
+        ...ws1,
+        byosConfig: {
+          mode: 'remote',
+          provider: 's3',
+          gitlabUrl: '',
+          projectId: '',
+          branch: 'main',
+          clientId: '',
+          s3Endpoint: 'https://s3.example.com',
+          s3Region: 'us-east-1',
+          s3Bucket: 'my-bucket',
+          s3AccessKeyId: 'secret-key',
+          s3SecretAccessKey: 'secret-value',
+          s3ForcePathStyle: false,
+          s3PublicUrl: '',
+        },
       },
-      loadImageBlob: async (_wsId, imageId) => {
-        if (imageId === 'img-a') {
-          return new Blob(['binary-a'], { type: 'image/webp' })
-        }
-        return null
-      },
+      notes: [n1],
+      tagConfigs: [{ name: '優先', is_pinned: true, sort_order: 0 }],
+      getImageBlob: async (imageId) =>
+        imageId === 'img-a'
+          ? new Blob(['binary-a'], { type: 'image/webp' })
+          : null,
     })
 
-    const zip = await JSZip.loadAsync(await blob.arrayBuffer())
-    const fileNames = Object.entries(zip.files)
-      .filter(([, entry]) => !entry.dir)
-      .map(([name]) => name)
-      .sort()
-    expect(fileNames).toEqual([
-      'data/default.json',
-      'data/design.json',
-      'default/images/img-a.webp',
-      'workspaces.json',
+    const decompressed = await decompressGzipToText(await gzBlob.arrayBuffer())
+    const parsed = JSON.parse(decompressed) as WorkspaceJsonExport
+    expect(parsed.version).toBe(3)
+    expect(parsed.workspace).toEqual({
+      id: 'default',
+      name: 'デフォルト',
+      icon: 'code',
+    })
+    expect(
+      (parsed.workspace as unknown as Record<string, unknown>).byosConfig,
+    ).toBeUndefined()
+    expect(
+      (parsed.workspace as unknown as Record<string, unknown>).updatedAt,
+    ).toBeUndefined()
+    expect(
+      (parsed.workspace as unknown as Record<string, unknown>).syncFilePath,
+    ).toBeUndefined()
+    expect(parsed.notes).toHaveLength(1)
+    expect(parsed.notes[0].id).toBe('note-1')
+    expect(parsed.tag_configs).toEqual([
+      { name: '優先', is_pinned: true, sort_order: 0 },
     ])
-
-    const manifest = JSON.parse(
-      await zip.file('workspaces.json')!.async('string'),
-    ) as { workspaces: WorkspaceMeta[] }
-    expect(manifest.workspaces).toHaveLength(2)
-
-    const ws1Data = JSON.parse(
-      await zip.file('data/default.json')!.async('string'),
-    ) as {
-      version: number
-      notes: Array<{ id: string }>
-      tag_configs: unknown[]
-    }
-    expect(ws1Data.version).toBe(3)
-    expect(ws1Data.notes[0].id).toBe('note-1')
-    expect(ws1Data.tag_configs).toHaveLength(1)
-
-    const imgText = await zip.file('default/images/img-a.webp')!.async('string')
-    expect(imgText).toBe('binary-a')
+    expect(parsed.images['img-a']).toMatch(/^data:image\/webp;base64,/)
   })
 
   it('非正規化 JSON から Note[] と Tag[] を復元できる', () => {
