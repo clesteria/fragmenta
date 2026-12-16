@@ -62,7 +62,11 @@ import {
   type LogicalFocusAction,
   type LogicalFocusState,
 } from './hooks'
-import { isS3AutoSyncEligible, resolvePublicWorkspaceEnvConfig } from './byos'
+import {
+  isS3AutoSyncEligible,
+  isShareLinkEnabled,
+  resolvePublicWorkspaceEnvConfig,
+} from './byos'
 import { resolveSortScopeKey } from './hooks/useViewPreferences'
 import { collectOrphanedImages } from './repositories'
 import { IndexedDbImageStore } from './storage/imageStore'
@@ -75,7 +79,6 @@ import {
   createNoteRepositoryMemo,
   createNotesStore,
   createNotificationsStore,
-  createPublicReadyMemo,
   createSourceErrorNotifications,
   createThemeStore,
   createViewPreferencesStore,
@@ -115,10 +118,12 @@ export function App() {
   const [modalState, setModalState] = createSignal<ModalState>(null)
   const publicEnvResolution = resolvePublicWorkspaceEnvConfig()
   const workspacesEnabled = publicEnvResolution.workspacesEnabled
+  const shareLinkEnabled = isShareLinkEnabled()
   const [pendingPermalink, setPendingPermalink] =
     createSignal<NotePermalinkParams | null>(
       (() => {
         if (
+          !shareLinkEnabled ||
           !hasNotePermalinkParams(window.location.search, { workspacesEnabled })
         ) {
           return null
@@ -252,11 +257,6 @@ export function App() {
 
   const isAuthenticated = () => authToken() !== null
   const isReadOnly = () => byosConfig().mode === 'remote' && !isAuthenticated()
-  const isPublicReady = createPublicReadyMemo({
-    byosConfig,
-    getValidToken,
-    isAuthenticated,
-  })
 
   const {
     preference,
@@ -595,7 +595,7 @@ export function App() {
     })
 
   const handleShareNote = async (target: Note) => {
-    if (!isPublicReady() || hasPendingChanges()) return
+    if (!shareLinkEnabled || hasPendingChanges()) return
     const url = buildNotePermalinkUrl(
       window.location.href,
       {
@@ -909,7 +909,7 @@ export function App() {
     canSelectAll: () => !isManagingTags() && visibleNoteIds().length > 0,
     canEditSelected: () => !isManagingTags() && editableTargetNote() !== null,
     canShareSelected: () =>
-      isPublicReady() &&
+      shareLinkEnabled &&
       !hasPendingChanges() &&
       !isManagingTags() &&
       editableTargetNote() !== null,
@@ -1568,11 +1568,11 @@ export function App() {
                       </button>
                     }
                     hints={{
-                      share: isPublicReady() ? 's' : undefined,
+                      share: shareLinkEnabled ? 's' : undefined,
                       edit: !isReadOnly() ? 'e' : undefined,
                     }}
                     onShareNote={
-                      isPublicReady()
+                      shareLinkEnabled
                         ? (note) => void handleShareNote(note)
                         : undefined
                     }
@@ -1613,8 +1613,11 @@ export function App() {
         onSelectFocusNote={handleSelectFocusNote}
         onSelectEditNote={handleSelectEditNote}
         onShareNote={
-          isPublicReady() ? (target) => void handleShareNote(target) : undefined
+          shareLinkEnabled
+            ? (target) => void handleShareNote(target)
+            : undefined
         }
+        shareLinkEnabled={shareLinkEnabled}
         isShareDisabled={hasPendingChanges()}
         onStartCreateLinkedNote={handleStartCreateLinkedNote}
         onCopyNoteContent={handleCopyFocusNote}

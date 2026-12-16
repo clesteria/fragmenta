@@ -423,28 +423,7 @@ export function detectPublicByosConfigConflict(): PublicByosConfigConflict | nul
 }
 
 /**
- * 現在の BYOS 設定がパーマリンク共有の対象となり得る公開設定条件を満たすか判定する。
- * ビルド時に公開配信設定が指定されている場合は、現在設定がそれと一致していることを必須とする。
- */
-export function canUsePublicSharingTarget(
-  config: ByosConfig,
-  buildDefaultConfig: ByosConfig = getDefaultByosConfig(),
-): boolean {
-  if (config.mode !== 'remote') return false
-  if (
-    hasPublicDeliveryConfig(buildDefaultConfig) &&
-    !isSameByosRemoteTarget(config, buildDefaultConfig)
-  ) {
-    return false
-  }
-  if (config.provider === 's3') {
-    return config.s3PublicUrl.trim().length > 0
-  }
-  return config.projectId.trim().length > 0
-}
-
-/**
- * 設定画面で保存先・プロバイダを切り替える際、ZIP バックアップ退避付きの確認ダイアログが必要か判定する。
+ * 設定画面で保存先・プロバイダを切り替える際、確認ダイアログが必要か判定する。
  * 未同期変更がある場合、またはリモート保存先から別の保存先・ローカルへ切り替える場合に true を返す。
  */
 export function shouldConfirmStorageTargetSwitch(
@@ -476,6 +455,15 @@ export interface PublicEnvConfigResolution {
 function readEnvString(env: Record<string, unknown>, key: string): string {
   const val = env[key]
   return typeof val === 'string' ? val.trim() : ''
+}
+
+/**
+ * ビルド時環境変数 VITE_ENABLE_SHARE_LINK が明示的に 'true' の場合のみ共有リンク機能を有効化する。
+ */
+export function isShareLinkEnabled(
+  env: Record<string, unknown> = import.meta.env as Record<string, unknown>,
+): boolean {
+  return readEnvString(env, 'VITE_ENABLE_SHARE_LINK').toLowerCase() === 'true'
 }
 
 /**

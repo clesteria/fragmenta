@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createAuthClient } from './authClient'
 import {
-  canUsePublicSharingTarget,
   detectPublicByosConfigConflict,
   getByosSnapshotKey,
   getDefaultByosConfig,
   getStorageProviderMeta,
   getWorkspaceSyncFilePath,
   isS3AutoSyncEligible,
+  isShareLinkEnabled,
   loadByosConfig,
   resolvePublicWorkspaceEnvConfig,
   resolveWorkspaceByosConfig,
@@ -286,40 +286,12 @@ describe('byos config & providerFactory', () => {
     )
   })
 
-  it('canUsePublicSharingTarget は公開設定条件とビルド時設定一致を判定する', () => {
-    vi.stubEnv('VITE_STORAGE_MODE', 'local')
-    const base = getDefaultByosConfig()
-    expect(canUsePublicSharingTarget(base)).toBe(false)
-    expect(
-      canUsePublicSharingTarget({
-        ...base,
-        mode: 'remote',
-        provider: 's3',
-        s3PublicUrl: 'https://pub.r2.dev',
-      }),
-    ).toBe(true)
-    expect(
-      canUsePublicSharingTarget({
-        ...base,
-        mode: 'remote',
-        provider: 's3',
-        s3Endpoint: 'https://s3.example.com',
-        s3Bucket: 'private-bucket',
-        s3PublicUrl: '',
-      }),
-    ).toBe(false)
-
-    vi.stubEnv('VITE_STORAGE_MODE', 'remote')
-    vi.stubEnv('VITE_STORAGE_PROVIDER', 'gitlab')
-    vi.stubEnv('VITE_GITLAB_PROJECT_ID', 'org/pub')
-    const buildPublic = getDefaultByosConfig()
-    expect(canUsePublicSharingTarget(buildPublic, buildPublic)).toBe(true)
-    expect(
-      canUsePublicSharingTarget(
-        { ...buildPublic, projectId: 'other/repo' },
-        buildPublic,
-      ),
-    ).toBe(false)
+  it('isShareLinkEnabled は VITE_ENABLE_SHARE_LINK === "true" のときのみ true を返す', () => {
+    expect(isShareLinkEnabled({})).toBe(false)
+    expect(isShareLinkEnabled({ VITE_ENABLE_SHARE_LINK: 'false' })).toBe(false)
+    expect(isShareLinkEnabled({ VITE_ENABLE_SHARE_LINK: '1' })).toBe(false)
+    expect(isShareLinkEnabled({ VITE_ENABLE_SHARE_LINK: 'true' })).toBe(true)
+    expect(isShareLinkEnabled({ VITE_ENABLE_SHARE_LINK: ' TRUE ' })).toBe(true)
   })
 
   it('shouldConfirmStorageTargetSwitch は未同期変更またはリモート切替時にバックアップ確認を要求する', () => {

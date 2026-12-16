@@ -1,7 +1,9 @@
 import { expect, test } from '@playwright/test'
 import { createNote, ensureNoteSelected, noteCardByText } from './helpers'
 
-test.describe('付箋 UUID パーマリンク共有と公開 Ready 判定', () => {
+test.describe('付箋 UUID パーマリンク共有（VITE_ENABLE_SHARE_LINK=true）', () => {
+  test.use({ baseURL: 'http://127.0.0.1:4174' })
+
   test('GitLab 公開リポジトリでパーマリンク直開き・replaceState除去・フォーカス/一覧の共有とsキーが動作する', async ({
     page,
   }) => {
@@ -201,17 +203,9 @@ test.describe('付箋 UUID パーマリンク共有と公開 Ready 判定', () =
     expect(copiedAfterList[2]).toContain('note=note-2-1')
   })
 
-  test('非公開時は共有ボタン非表示・存在しないIDはフォールバック・未同期時は共有ボタン無効化となる', async ({
+  test('存在しないIDはフォールバック・未同期時は共有ボタン無効化となる', async ({
     page,
   }) => {
-    // 1. ローカルモード（非公開）では共有ボタンが表示されないこと
-    await page.goto('/')
-    await expect(noteCardByText(page, 'fragmenta の基本概念')).toBeVisible()
-    await page.keyboard.press('ArrowDown')
-    await expect(
-      page.getByRole('button', { name: 'Copy share link' }),
-    ).toBeHidden()
-
     const s3Notes = {
       version: 3,
       workspace: {
@@ -297,5 +291,58 @@ test.describe('付箋 UUID パーマリンク共有と公開 Ready 判定', () =
     await expect(
       focusDialog.getByRole('button', { name: 'Copy share link' }),
     ).toBeDisabled()
+  })
+})
+
+test.describe('共有リンク無効時（既定 VITE_ENABLE_SHARE_LINK=false）', () => {
+  test('共有ボタン非表示・sキー無効・パーマリンククエリを展開しない', async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      const copied: string[] = []
+      ;(globalThis as unknown as { __copiedLinks: string[] }).__copiedLinks =
+        copied
+      try {
+        Object.defineProperty(navigator, 'clipboard', {
+          configurable: true,
+          value: {
+            writeText: async (text: string) => {
+              copied.push(text)
+            },
+          },
+        })
+      } catch {
+        // ignore
+      }
+    })
+
+    await page.goto('/?ws=default&note=missing-note-id')
+    await expect(noteCardByText(page, 'fragmenta の基本概念')).toBeVisible()
+
+    // パーマリンク自動展開・不在トーストが出ないこと
+    await expect(page.getByRole('dialog')).toBeHidden()
+    await expect(
+      page.getByText('Card for the specified share link was not found'),
+    ).toBeHidden()
+
+    // 一覧でカーソル移動しても共有ボタンが出ず、s キーも反応しないこと
+    await page.keyboard.press('ArrowDown')
+    await expect(
+      page.getByRole('button', { name: 'Copy share link' }),
+    ).toBeHidden()
+    await page.keyboard.press('s')
+    const copied = await page.evaluate(
+      () =>
+        (globalThis as unknown as { __copiedLinks: string[] }).__copiedLinks,
+    )
+    expect(copied).toEqual([])
+
+    // フォーカスモーダルでも共有ボタンが非表示であること
+    await page.getByRole('button', { name: 'Open focus' }).click()
+    const focusDialog = page.getByRole('dialog')
+    await expect(focusDialog).toBeVisible()
+    await expect(
+      focusDialog.getByRole('button', { name: 'Copy share link' }),
+    ).toBeHidden()
   })
 })

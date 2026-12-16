@@ -1,5 +1,4 @@
 export {
-  canUsePublicSharingTarget,
   detectPublicByosConfigConflict,
   getByosSnapshotKey,
   getDefaultByosConfig,
@@ -11,6 +10,7 @@ export {
   isLocalhostHostname,
   isS3AutoSyncEligible,
   isSameByosRemoteTarget,
+  isShareLinkEnabled,
   loadByosConfig,
   normalizeByosConfig,
   resolvePublicWorkspaceEnvConfig,

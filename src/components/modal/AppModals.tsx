@@ -194,6 +194,7 @@ export interface AppModalsProps {
   onCloseDeckModal: () => void
 
   isShortcutHelpOpen: boolean
+  shareLinkEnabled?: boolean
   onCloseShortcutHelp: () => void
 }
 
@@ -385,7 +386,10 @@ export function AppModals(props: AppModalsProps) {
       </Show>
 
       <Show when={props.isShortcutHelpOpen}>
-        <ShortcutHelpModal onClose={props.onCloseShortcutHelp} />
+        <ShortcutHelpModal
+          shareLinkEnabled={props.shareLinkEnabled}
+          onClose={props.onCloseShortcutHelp}
+        />
       </Show>
     </Suspense>
   )
