@@ -62,7 +62,7 @@ import {
   type LogicalFocusAction,
   type LogicalFocusState,
 } from './hooks'
-import { isS3AutoSyncEligible } from './byos'
+import { isS3AutoSyncEligible, resolvePublicWorkspaceEnvConfig } from './byos'
 import { resolveSortScopeKey } from './hooks/useViewPreferences'
 import { collectOrphanedImages } from './repositories'
 import { IndexedDbImageStore } from './storage/imageStore'
@@ -138,6 +138,41 @@ export function App() {
   } = createNotificationsStore()
 
   const { locale, setLocale } = createLocaleStore()
+  const publicEnvResolution = resolvePublicWorkspaceEnvConfig()
+
+  const {
+    workspaces,
+    activeWorkspace,
+    activeWorkspaceId,
+    activeByosConfig,
+    isLoadingWorkspaces,
+    workspaceError,
+    workspaceConflict,
+    selectWorkspace,
+    createWorkspace,
+    updateWorkspace,
+    updateWorkspaceByosConfig,
+    deleteWorkspace,
+    reloadWorkspaces,
+    acceptRemoteWorkspaceConflict,
+    overwriteWorkspaceConflict,
+  } = createWorkspacesStore({
+    snapshotStore,
+    imageStore,
+    locale,
+    publicWorkspaceConfig: publicEnvResolution.config,
+  })
+
+  if (publicEnvResolution.warning) {
+    const warningText = publicEnvResolution.warning
+    createEffect(() => {
+      pushPersistentNotification({
+        key: 'public-env-config-warning',
+        variant: 'warning',
+        message: getLocalizedText(locale(), warningText),
+      })
+    })
+  }
 
   const {
     byosConfig,
@@ -159,35 +194,17 @@ export function App() {
     switchToLocalMode,
     resolvePublicConfigConflict,
   } = createByosAuthStore({
+    byosConfig: activeByosConfig,
+    activeWorkspaceId,
+    workspaces,
+    onSaveWorkspaceByosConfig: updateWorkspaceByosConfig,
+    onSelectWorkspace: selectWorkspace,
+    publicEnvResolution,
     snapshotStore,
     imageStore,
     locale,
     onRequireSettings: () => setIsStorageSettingsOpen(true),
     onSessionChanged: () => setModalState(null),
-  })
-
-  const {
-    workspaces,
-    activeWorkspace,
-    activeWorkspaceId,
-    isLoadingWorkspaces,
-    workspaceError,
-    workspaceConflict,
-    selectWorkspace,
-    createWorkspace,
-    updateWorkspace,
-    deleteWorkspace,
-    reloadWorkspaces,
-    acceptRemoteWorkspaceConflict,
-    overwriteWorkspaceConflict,
-  } = createWorkspacesStore({
-    mode: () => byosConfig().mode,
-    byosConfig,
-    isAuthenticated: () => authToken() !== null,
-    getToken: getValidToken,
-    snapshotStore,
-    imageStore,
-    locale,
   })
 
   const repository = createNoteRepositoryMemo({

@@ -2,6 +2,7 @@ import { createMemo, type Accessor } from 'solid-js'
 import {
   createRemoteStorageProvider,
   getByosSnapshotKey,
+  getWorkspaceSyncFilePath,
   type ByosConfig,
 } from '../byos'
 import {
@@ -42,12 +43,13 @@ export function createNoteRepositoryMemo(
     const config = options.byosConfig()
     const workspace = options.activeWorkspace()
     if (config.mode === 'remote') {
+      const syncFilePath = getWorkspaceSyncFilePath(workspace)
       return new ByosNoteRepository({
-        snapshotKey: getByosSnapshotKey(config, workspace.syncFilePath),
+        snapshotKey: getByosSnapshotKey(config, syncFilePath),
         snapshotStore: options.snapshotStore,
         remoteProvider: createRemoteStorageProvider(config),
         getToken: options.getValidToken,
-        filePath: workspace.syncFilePath,
+        filePath: syncFilePath,
         workspaceId: workspace.id,
         imageStore: options.imageStore,
         getProtectedImageIds: resolveProtectedImageIds,

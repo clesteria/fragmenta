@@ -13,10 +13,58 @@ interface PendingPkceState {
   codeVerifier: string
   state: string
   redirectUri: string
+  workspaceId?: string
+  scopeKey?: string
 }
 
 const TOKEN_STORAGE_KEY = 'fragmenta_byos_oauth_token_v1'
+const TOKEN_MAP_STORAGE_KEY = 'fragmenta_byos_oauth_tokens_v1'
 const PKCE_PENDING_KEY = 'fragmenta_byos_pkce_pending_v1'
+
+export type GitLabAuthScopeConfig = Pick<ByosConfig, 'gitlabUrl' | 'clientId'>
+
+/**
+ * GitLab 接続先 URL と Client ID から OAuth トークン共有スコープキーを生成する。
+ */
+export function getGitLabAuthScopeKey(
+  config?: GitLabAuthScopeConfig,
+): string | null {
+  if (!config) return null
+  const url = config.gitlabUrl.trim().replace(/\/+$/, '')
+  const clientId = config.clientId.trim()
+  if (!url || !clientId) return null
+  return `gitlab:${url}:${clientId}`
+}
+
+function readTokenMap(): Record<string, OAuthToken> {
+  try {
+    const raw = localStorage.getItem(TOKEN_MAP_STORAGE_KEY)
+    if (!raw) return {}
+    const parsed = JSON.parse(raw) as unknown
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return {}
+    }
+    return parsed as Record<string, OAuthToken>
+  } catch {
+    return {}
+  }
+}
+
+function writeTokenMap(map: Record<string, OAuthToken>): void {
+  localStorage.setItem(TOKEN_MAP_STORAGE_KEY, JSON.stringify(map))
+}
+
+function parseTokenRecord(rawValue: unknown): OAuthToken | null {
+  if (!rawValue || typeof rawValue !== 'object') return null
+  const parsed = rawValue as Partial<OAuthToken>
+  if (!parsed.access_token) return null
+  return {
+    access_token: parsed.access_token,
+    refresh_token: parsed.refresh_token,
+    token_type: parsed.token_type || 'Bearer',
+    expires_at: parsed.expires_at ?? null,
+  }
+}
 
 function base64UrlEncode(bytes: Uint8Array): string {
   let binary = ''
@@ -42,30 +90,65 @@ export function getRedirectUri(): string {
   return `${window.location.origin}${window.location.pathname}`
 }
 
-export function getStoredAuthToken(): OAuthToken | null {
+export function getStoredAuthToken(
+  config?: GitLabAuthScopeConfig,
+): OAuthToken | null {
   try {
+    const scopeKey = getGitLabAuthScopeKey(config)
+    if (scopeKey) {
+      const map = readTokenMap()
+      const scoped = parseTokenRecord(map[scopeKey])
+      if (scoped) return scoped
+      return null
+    }
     const raw = localStorage.getItem(TOKEN_STORAGE_KEY)
     if (!raw) return null
-    const parsed = JSON.parse(raw) as Partial<OAuthToken>
-    if (!parsed.access_token) return null
-    return {
-      access_token: parsed.access_token,
-      refresh_token: parsed.refresh_token,
-      token_type: parsed.token_type || 'Bearer',
-      expires_at: parsed.expires_at ?? null,
-    }
+    return parseTokenRecord(JSON.parse(raw))
   } catch {
     return null
   }
 }
 
-export function saveAuthToken(token: OAuthToken): void {
+export function saveAuthToken(
+  token: OAuthToken,
+  config?: GitLabAuthScopeConfig,
+): void {
+  const scopeKey = getGitLabAuthScopeKey(config)
+  if (scopeKey) {
+    const map = readTokenMap()
+    map[scopeKey] = token
+    writeTokenMap(map)
+    return
+  }
   localStorage.setItem(TOKEN_STORAGE_KEY, JSON.stringify(token))
 }
 
-export function clearAuthToken(): void {
-  localStorage.removeItem(TOKEN_STORAGE_KEY)
+export function clearAuthToken(config?: GitLabAuthScopeConfig): void {
+  const scopeKey = getGitLabAuthScopeKey(config)
+  if (scopeKey) {
+    const map = readTokenMap()
+    if (scopeKey in map) {
+      delete map[scopeKey]
+      writeTokenMap(map)
+    }
+  } else {
+    localStorage.removeItem(TOKEN_STORAGE_KEY)
+  }
   sessionStorage.removeItem(PKCE_PENDING_KEY)
+}
+
+/**
+ * OAuth リダイレクト前に保存した PKCE セッションの送信元ワークスペース ID を取得する。
+ */
+export function getPendingPkceWorkspaceId(): string | null {
+  try {
+    const raw = sessionStorage.getItem(PKCE_PENDING_KEY)
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as Partial<PendingPkceState>
+    return typeof parsed.workspaceId === 'string' ? parsed.workspaceId : null
+  } catch {
+    return null
+  }
 }
 
 export function isTokenExpired(token: OAuthToken, bufferSeconds = 60): boolean {
@@ -76,7 +159,10 @@ export function isTokenExpired(token: OAuthToken, bufferSeconds = 60): boolean {
 /**
  * GitLab OAuth 2.0 PKCE 認可画面へリダイレクトする。
  */
-export async function startPkceLogin(config: ByosConfig): Promise<void> {
+export async function startPkceLogin(
+  config: ByosConfig,
+  options?: { workspaceId?: string },
+): Promise<void> {
   if (!config.clientId) {
     throw createLocalizedError({
       en: 'OAuth Client ID is not configured',
@@ -90,7 +176,15 @@ export async function startPkceLogin(config: ByosConfig): Promise<void> {
   const state = generateCodeVerifier(24)
   const redirectUri = getRedirectUri()
 
-  const pending: PendingPkceState = { codeVerifier, state, redirectUri }
+  const pending: PendingPkceState = {
+    codeVerifier,
+    state,
+    redirectUri,
+    ...(options?.workspaceId ? { workspaceId: options.workspaceId } : {}),
+    ...(getGitLabAuthScopeKey(config)
+      ? { scopeKey: getGitLabAuthScopeKey(config) ?? undefined }
+      : {}),
+  }
   sessionStorage.setItem(PKCE_PENDING_KEY, JSON.stringify(pending))
 
   const params = new URLSearchParams({
@@ -111,11 +205,11 @@ export async function startPkceLogin(config: ByosConfig): Promise<void> {
 }
 
 async function requestToken(
-  gitlabUrl: string,
+  config: GitLabAuthScopeConfig,
   body: URLSearchParams,
   fetchFn: typeof fetch = fetch,
 ): Promise<OAuthToken> {
-  const baseUrl = validateByosUrl(gitlabUrl, { label: 'GitLab URL' })
+  const baseUrl = validateByosUrl(config.gitlabUrl, { label: 'GitLab URL' })
   const response = await fetchFn(`${baseUrl}/oauth/token`, {
     method: 'POST',
     headers: {
@@ -153,7 +247,7 @@ async function requestToken(
     token_type: data.token_type ?? 'Bearer',
     expires_at: expiresAt,
   }
-  saveAuthToken(token)
+  saveAuthToken(token, config)
   return token
 }
 
@@ -230,7 +324,7 @@ export async function handlePkceCallback(
     code_verifier: pending.codeVerifier,
   })
 
-  return requestToken(config.gitlabUrl, body, fetchFn)
+  return requestToken(config, body, fetchFn)
 }
 
 /**
@@ -255,5 +349,5 @@ export async function refreshAccessToken(
     redirect_uri: getRedirectUri(),
   })
 
-  return requestToken(config.gitlabUrl, body, fetchFn)
+  return requestToken(config, body, fetchFn)
 }

@@ -134,7 +134,7 @@ export function createByosSyncStore(options: CreateByosSyncStoreOptions) {
       return
     }
     let cancelled = false
-    void collectPendingWorkspaceIds(wsList, config, options.snapshotStore).then(
+    void collectPendingWorkspaceIds(wsList, options.snapshotStore).then(
       (ids) => {
         if (!cancelled) {
           setStoredPendingWorkspaceIds(ids)

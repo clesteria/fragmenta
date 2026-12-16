@@ -5,33 +5,49 @@ import {
   onCleanup,
   onMount,
   untrack,
+  type Accessor,
 } from 'solid-js'
 import {
   createAuthClient,
   createRemoteStorageProvider,
-  detectPublicByosConfigConflict,
   getByosSnapshotKey,
+  getPendingPkceWorkspaceId,
   getStorageProviderMeta,
-  loadByosConfig,
-  saveByosConfig,
+  getWorkspaceSyncFilePath,
+  isSameByosRemoteTarget,
+  resolveWorkspaceByosConfig,
   type ByosConfig,
   type OAuthToken,
   type PublicByosConfigConflict,
+  type PublicEnvConfigResolution,
 } from '../byos'
+import {
+  DEFAULT_LOCALE,
+  resolveLocalizedErrorMessage,
+  serializeWorkspaceData,
+  toExportedNotes,
+  type Locale,
+} from '../domain'
 import {
   getSharedTokenResolver,
   getTokenResolverScopeKey,
   type PendingRemoteMigration,
 } from '../hooks/useByosAuth'
-import {
-  DEFAULT_LOCALE,
-  resolveLocalizedErrorMessage,
-  type Locale,
-} from '../domain'
+import { LocalNoteRepository } from '../repositories'
 import type { ImageStore } from '../storage/imageStore'
 import type { SnapshotStore } from '../storage/snapshotStore'
+import type { WorkspaceMeta } from '../types'
 
 export interface CreateByosAuthStoreOptions {
+  byosConfig: Accessor<ByosConfig>
+  activeWorkspaceId: Accessor<string>
+  workspaces: Accessor<readonly WorkspaceMeta[]>
+  onSaveWorkspaceByosConfig: (
+    workspaceId: string,
+    config: ByosConfig,
+  ) => ByosConfig
+  onSelectWorkspace?: (workspaceId: string) => void
+  publicEnvResolution?: PublicEnvConfigResolution
   snapshotStore: SnapshotStore
   imageStore: ImageStore
   locale?: () => Locale
@@ -39,17 +55,36 @@ export interface CreateByosAuthStoreOptions {
   onSessionChanged?: () => void
 }
 
+function detectWorkspacePublicConflict(
+  workspaces: readonly WorkspaceMeta[],
+  activeConfig: ByosConfig,
+  publicEnv?: PublicEnvConfigResolution,
+): PublicByosConfigConflict | null {
+  const buildDefaultConfig = publicEnv?.config
+  if (!buildDefaultConfig) return null
+  const hasMatchingWorkspace = workspaces.some((ws) =>
+    isSameByosRemoteTarget(resolveWorkspaceByosConfig(ws), buildDefaultConfig),
+  )
+  if (hasMatchingWorkspace) return null
+  return {
+    buildDefaultConfig,
+    storedConfig: activeConfig,
+  }
+}
+
 /**
- * BYOS の接続設定・認証セッション・OAuth コールバック・初回リモート移行確認を管理するストア。
+ * ワークスペース単位の BYOS 接続設定・認証セッション・OAuth コールバックを管理するストア。
  */
 export function createByosAuthStore(options: CreateByosAuthStoreOptions) {
-  const [byosConfig, setByosConfig] = createSignal<ByosConfig>(loadByosConfig())
+  const byosConfig = options.byosConfig
   const providerMeta = createMemo(() =>
     getStorageProviderMeta(byosConfig().provider),
   )
   const authClient = createMemo(() => createAuthClient(byosConfig().provider))
   const [authToken, setAuthToken] = createSignal<OAuthToken | null>(
-    createAuthClient(loadByosConfig().provider).loadSession(),
+    createAuthClient(untrack(byosConfig).provider).loadSession(
+      untrack(byosConfig),
+    ),
   )
   const [authError, setAuthError] = createSignal<string | null>(null)
   const [pendingRemoteMigration, setPendingRemoteMigration] =
@@ -57,7 +92,11 @@ export function createByosAuthStore(options: CreateByosAuthStoreOptions) {
   const [isMigratingRemote, setIsMigratingRemote] = createSignal(false)
   const [publicConfigConflict, setPublicConfigConflict] =
     createSignal<PublicByosConfigConflict | null>(
-      detectPublicByosConfigConflict(),
+      detectWorkspacePublicConflict(
+        untrack(options.workspaces),
+        untrack(byosConfig),
+        options.publicEnvResolution,
+      ),
     )
 
   const resolverScopeKey = createMemo(() =>
@@ -66,6 +105,13 @@ export function createByosAuthStore(options: CreateByosAuthStoreOptions) {
   const tokenResolver = createMemo(() =>
     getSharedTokenResolver(resolverScopeKey()),
   )
+
+  // アクティブワークスペースや接続設定が切り替わったとき、対応する保存済みトークンを再利用する
+  createEffect(() => {
+    const config = byosConfig()
+    const session = createAuthClient(config.provider).loadSession(config)
+    setAuthToken(session)
+  })
 
   createEffect(() => {
     const resolver = tokenResolver()
@@ -87,31 +133,43 @@ export function createByosAuthStore(options: CreateByosAuthStoreOptions) {
     let active = true
     const processCallback = async () => {
       try {
-        const token = await authClient().completeRedirectCallback(byosConfig())
+        const pendingWsId = getPendingPkceWorkspaceId()
+        const targetWorkspace = pendingWsId
+          ? options.workspaces().find((w) => w.id === pendingWsId)
+          : undefined
+        const targetConfig = targetWorkspace
+          ? resolveWorkspaceByosConfig(targetWorkspace)
+          : byosConfig()
+        const targetClient = createAuthClient(targetConfig.provider)
+
+        const token = await targetClient.completeRedirectCallback(targetConfig)
         if (active && token) {
+          if (
+            targetWorkspace &&
+            targetWorkspace.id !== options.activeWorkspaceId()
+          ) {
+            options.onSelectWorkspace?.(targetWorkspace.id)
+          }
           tokenResolver().invalidate()
           setAuthToken(token)
           setAuthError(null)
-          const latestConfig = loadByosConfig()
-          if (latestConfig.mode === 'remote') {
-            const snapKey = getByosSnapshotKey(
-              latestConfig,
-              'data/default.json',
-            )
+          if (targetConfig.mode === 'remote') {
+            const syncFilePath = targetWorkspace
+              ? getWorkspaceSyncFilePath(targetWorkspace)
+              : targetConfig.filePath
+            const snapKey = getByosSnapshotKey(targetConfig, syncFilePath)
             const existingSnap = await options.snapshotStore.load(snapKey)
             if (!existingSnap) {
-              const provider = createRemoteStorageProvider(latestConfig)
-              const { checkRemoteManifestExists } =
-                await import('../byos/remoteMigration')
-              const { exists } = await checkRemoteManifestExists(
-                provider,
-                token.access_token,
-              )
+              const provider = createRemoteStorageProvider(targetConfig)
+              const res = await provider.pullRawFile({
+                filePath: syncFilePath,
+                token: token.access_token,
+              })
               if (active) {
                 setPendingRemoteMigration({
-                  config: latestConfig,
+                  config: targetConfig,
                   token: token.access_token,
-                  remoteExists: exists,
+                  remoteExists: res.exists,
                   confirmingOverwrite: false,
                 })
               }
@@ -151,13 +209,14 @@ export function createByosAuthStore(options: CreateByosAuthStoreOptions) {
   const startMigrationCheck = async (nextConfig: ByosConfig, token: string) => {
     try {
       const provider = createRemoteStorageProvider(nextConfig)
-      const { checkRemoteManifestExists } =
-        await import('../byos/remoteMigration')
-      const { exists } = await checkRemoteManifestExists(provider, token)
+      const res = await provider.pullRawFile({
+        filePath: nextConfig.filePath,
+        token,
+      })
       setPendingRemoteMigration({
         config: nextConfig,
         token,
-        remoteExists: exists,
+        remoteExists: res.exists,
         confirmingOverwrite: false,
       })
     } catch (e) {
@@ -178,23 +237,52 @@ export function createByosAuthStore(options: CreateByosAuthStoreOptions) {
     setIsMigratingRemote(true)
     setAuthError(null)
     try {
-      const { collectLocalWorkspaceBundles, pushWorkspaceBundlesToRemote } =
-        await import('../byos/remoteMigration')
-      const bundles = await collectLocalWorkspaceBundles(options.imageStore)
+      const wsId = options.activeWorkspaceId()
+      const localRepo = new LocalNoteRepository(wsId, options.imageStore)
+      const [notes, tagConfigs, decks] = await Promise.all([
+        localRepo.getAllNotes(),
+        localRepo.getTagConfigs(),
+        localRepo.getDecks(),
+      ])
+      const exportedNotes = toExportedNotes(notes)
+      const serialized = serializeWorkspaceData(
+        exportedNotes,
+        tagConfigs,
+        decks,
+      )
       const provider = createRemoteStorageProvider(migration.config)
-      const { activeWorkspaceId: nextActiveId } =
-        await pushWorkspaceBundlesToRemote({
-          provider,
-          token: migration.token,
-          config: migration.config,
-          snapshotStore: options.snapshotStore,
-          imageStore: options.imageStore,
-          bundles,
-          mode: 'replace_all',
-          commitMessage: 'fragmenta: initial migration from local storage',
-        })
+      const existing = await provider.pullRawFile({
+        filePath: migration.config.filePath,
+        token: migration.token,
+      })
+      const commitRes = await provider.commitBatch({
+        token: migration.token,
+        commitMessage: 'fragmenta: initial workspace sync from local storage',
+        actions: [
+          {
+            action: existing.exists ? 'update' : 'create',
+            filePath: migration.config.filePath,
+            content: serialized,
+            lastCommitId: existing.exists
+              ? (existing.revision ?? undefined)
+              : undefined,
+          },
+        ],
+      })
+      const snapKey = getByosSnapshotKey(
+        migration.config,
+        migration.config.filePath,
+      )
+      await options.snapshotStore.save(snapKey, {
+        revision: commitRes.revision,
+        notes: exportedNotes,
+        tagConfigs,
+        decks,
+        hasPendingChanges: false,
+        updatedAt: new Date().toISOString(),
+      })
       setPendingRemoteMigration(null)
-      await onCompleted(nextActiveId)
+      await onCompleted(wsId)
     } catch (e) {
       setAuthError(
         resolveLocalizedErrorMessage(e, options.locale?.() ?? DEFAULT_LOCALE, {
@@ -217,16 +305,18 @@ export function createByosAuthStore(options: CreateByosAuthStoreOptions) {
 
   const handleSaveByosConfig = (nextConfig: ByosConfig) => {
     const current = byosConfig()
-    const prevKey = getByosSnapshotKey(current, '')
-    const nextKey = getByosSnapshotKey(nextConfig, '')
+    const prevKey = getByosSnapshotKey(current, current.filePath)
+    const nextKey = getByosSnapshotKey(nextConfig, nextConfig.filePath)
     const shouldCheckMigration =
       nextConfig.mode === 'remote' &&
       (current.mode !== 'remote' || prevKey !== nextKey)
 
-    const saved = saveByosConfig(nextConfig)
+    const saved = options.onSaveWorkspaceByosConfig(
+      options.activeWorkspaceId(),
+      nextConfig,
+    )
     tokenResolver().invalidate()
-    setByosConfig(saved)
-    const session = createAuthClient(saved.provider).loadSession()
+    const session = createAuthClient(saved.provider).loadSession(saved)
     setAuthToken(session)
     options.onSessionChanged?.()
 
@@ -236,7 +326,7 @@ export function createByosAuthStore(options: CreateByosAuthStoreOptions) {
   }
 
   const handleLogin = () => {
-    const latestConfig = loadByosConfig()
+    const latestConfig = byosConfig()
     const latestMeta = getStorageProviderMeta(latestConfig.provider)
     if (
       latestMeta.authMethod === 'sigv4' ||
@@ -246,7 +336,7 @@ export function createByosAuthStore(options: CreateByosAuthStoreOptions) {
       return
     }
     void createAuthClient(latestConfig.provider)
-      .startLogin(latestConfig)
+      .startLogin(latestConfig, { workspaceId: options.activeWorkspaceId() })
       .catch((e) => {
         setAuthError(
           resolveLocalizedErrorMessage(
@@ -262,35 +352,47 @@ export function createByosAuthStore(options: CreateByosAuthStoreOptions) {
   }
 
   const invalidateAuthSession = () => {
+    const config = byosConfig()
     tokenResolver().invalidate()
-    authClient().clearSession()
+    authClient().clearSession(config)
     setAuthToken(null)
   }
 
   const handleLogout = () => {
+    const config = byosConfig()
     invalidateAuthSession()
-    if (byosConfig().provider === 's3') {
-      setByosConfig(loadByosConfig())
+    if (config.provider === 's3') {
+      options.onSaveWorkspaceByosConfig(options.activeWorkspaceId(), {
+        ...config,
+        s3AccessKeyId: '',
+        s3SecretAccessKey: '',
+      })
     }
     options.onSessionChanged?.()
   }
 
   const switchToLocalMode = () => {
+    const config = byosConfig()
     tokenResolver().invalidate()
-    authClient().clearSession()
+    authClient().clearSession(config)
     setAuthToken(null)
-    const localConfig = saveByosConfig({ ...byosConfig(), mode: 'local' })
-    setByosConfig(localConfig)
+    options.onSaveWorkspaceByosConfig(options.activeWorkspaceId(), {
+      ...config,
+      mode: 'local',
+    })
   }
 
   const resolvePublicConfigConflict = () => {
     const conflict = publicConfigConflict()
     if (!conflict) return
+    const current = byosConfig()
     tokenResolver().invalidate()
-    authClient().clearSession()
+    authClient().clearSession(current)
     setAuthToken(null)
-    const saved = saveByosConfig(conflict.buildDefaultConfig)
-    setByosConfig(saved)
+    options.onSaveWorkspaceByosConfig(
+      options.activeWorkspaceId(),
+      conflict.buildDefaultConfig,
+    )
     setPublicConfigConflict(null)
     options.onSessionChanged?.()
   }

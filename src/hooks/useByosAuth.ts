@@ -1,4 +1,4 @@
-import { getByosSnapshotKey, type ByosConfig, type OAuthToken } from '../byos'
+import { type ByosConfig, type OAuthToken } from '../byos'
 import { createLocalizedError } from '../domain'
 
 export interface PendingRemoteMigration {
@@ -82,7 +82,14 @@ export function createSharedTokenResolver(options?: {
 const sharedTokenResolvers = new Map<string, SharedTokenResolver>()
 
 export function getTokenResolverScopeKey(config: ByosConfig): string {
-  return getByosSnapshotKey(config, '')
+  if (config.mode !== 'remote') {
+    return 'local'
+  }
+  if (config.provider === 's3') {
+    const hostKey = config.s3Endpoint || config.s3PublicUrl
+    return `s3:${hostKey}:${config.s3Bucket}:${config.s3AccessKeyId}`
+  }
+  return `gitlab:${config.gitlabUrl}:${config.clientId}`
 }
 
 export function getSharedTokenResolver(scopeKey: string): SharedTokenResolver {

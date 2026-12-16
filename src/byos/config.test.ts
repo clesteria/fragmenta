@@ -6,8 +6,11 @@ import {
   getByosSnapshotKey,
   getDefaultByosConfig,
   getStorageProviderMeta,
+  getWorkspaceSyncFilePath,
   isS3AutoSyncEligible,
   loadByosConfig,
+  resolvePublicWorkspaceEnvConfig,
+  resolveWorkspaceByosConfig,
   saveByosConfig,
   shouldConfirmStorageTargetSwitch,
   validateByosUrl,
@@ -411,5 +414,74 @@ describe('byos config & providerFactory', () => {
         s3SecretAccessKey: 'secret',
       }),
     ).toBe(false)
+  })
+
+  it('resolvePublicWorkspaceEnvConfig は公開モード未指定・有効設定・設定不備を正しく判定する', () => {
+    expect(resolvePublicWorkspaceEnvConfig({})).toEqual({
+      isConfigured: false,
+      config: null,
+      warning: null,
+    })
+
+    const validGitLab = resolvePublicWorkspaceEnvConfig({
+      VITE_STORAGE_MODE: 'remote',
+      VITE_STORAGE_PROVIDER: 'gitlab',
+      VITE_GITLAB_URL: 'https://gitlab.example.com/',
+      VITE_GITLAB_PROJECT_ID: 'team/notes',
+      VITE_GITLAB_BRANCH: 'main',
+      VITE_GITLAB_FILE_PATH: '/data/public.json',
+      VITE_GITLAB_CLIENT_ID: 'cid-1',
+    })
+    expect(validGitLab.isConfigured).toBe(true)
+    expect(validGitLab.warning).toBeNull()
+    expect(validGitLab.config?.mode).toBe('remote')
+    expect(validGitLab.config?.gitlabUrl).toBe('https://gitlab.example.com')
+    expect(validGitLab.config?.filePath).toBe('data/public.json')
+
+    const missingProjectId = resolvePublicWorkspaceEnvConfig({
+      VITE_STORAGE_MODE: 'remote',
+      VITE_STORAGE_PROVIDER: 'gitlab',
+    })
+    expect(missingProjectId.isConfigured).toBe(true)
+    expect(missingProjectId.config).toBeNull()
+    expect(missingProjectId.warning).not.toBeNull()
+
+    const invalidUrl = resolvePublicWorkspaceEnvConfig({
+      VITE_STORAGE_MODE: 'remote',
+      VITE_STORAGE_PROVIDER: 'gitlab',
+      VITE_GITLAB_URL: 'http://insecure.example.com',
+      VITE_GITLAB_PROJECT_ID: 'team/notes',
+    })
+    expect(invalidUrl.isConfigured).toBe(true)
+    expect(invalidUrl.config).toBeNull()
+    expect(invalidUrl.warning).not.toBeNull()
+
+    const incompleteS3 = resolvePublicWorkspaceEnvConfig({
+      VITE_STORAGE_MODE: 'remote',
+      VITE_STORAGE_PROVIDER: 's3',
+      VITE_S3_ENDPOINT: 'https://s3.example.com',
+    })
+    expect(incompleteS3.isConfigured).toBe(true)
+    expect(incompleteS3.config).toBeNull()
+    expect(incompleteS3.warning).not.toBeNull()
+  })
+
+  it('resolveWorkspaceByosConfig と getWorkspaceSyncFilePath はワークスペース設定を解決する', () => {
+    const localResolved = resolveWorkspaceByosConfig({})
+    expect(localResolved.mode).toBe('local')
+
+    const remoteWs = {
+      syncFilePath: 'data/ws-1.json',
+      byosConfig: {
+        ...getDefaultByosConfig(),
+        mode: 'remote' as const,
+        filePath: '/custom/path.json',
+      },
+    }
+    expect(resolveWorkspaceByosConfig(remoteWs).mode).toBe('remote')
+    expect(getWorkspaceSyncFilePath(remoteWs)).toBe('custom/path.json')
+    expect(getWorkspaceSyncFilePath({ syncFilePath: 'data/ws-1.json' })).toBe(
+      'data/ws-1.json',
+    )
   })
 })

@@ -1,6 +1,8 @@
 import {
   createRemoteStorageProvider,
   getByosSnapshotKey,
+  getWorkspaceSyncFilePath,
+  resolveWorkspaceByosConfig,
   type ByosConfig,
 } from '../byos'
 import {
@@ -95,9 +97,15 @@ export async function exportRepositoryZipBlob({
           decks: activeData.decks,
         }
       }
+      const wsConfig = ws.byosConfig
+        ? resolveWorkspaceByosConfig(ws)
+        : byosConfig
       const repo = createWorkspaceRepository(
-        ws,
-        byosConfig,
+        {
+          ...ws,
+          syncFilePath: getWorkspaceSyncFilePath(ws),
+        },
+        wsConfig,
         snapshotStore,
         imageStore,
         getValidToken,

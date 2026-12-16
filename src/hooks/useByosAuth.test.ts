@@ -190,12 +190,14 @@ describe('getSharedTokenResolver', () => {
   it('接続設定キーが異なる場合は別のリゾルバとして分離される', () => {
     const configA = {
       ...getDefaultByosConfig(),
+      mode: 'remote' as const,
       provider: 'gitlab' as const,
       gitlabUrl: 'https://gitlab-a.example.com',
       projectId: '1',
     }
     const configB = {
       ...getDefaultByosConfig(),
+      mode: 'remote' as const,
       provider: 'gitlab' as const,
       gitlabUrl: 'https://gitlab-b.example.com',
       projectId: '2',

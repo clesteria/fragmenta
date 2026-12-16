@@ -1,3 +1,4 @@
+import type { ByosConfig } from '../byos/config'
 import type { ExportedNote } from '../domain/export'
 import type { Deck, NoteSortBy, TagConfig } from './note'
 
@@ -30,6 +31,8 @@ export interface WorkspaceMeta {
   noteDateFormat?: string
   /** ワークスペース単位の閲覧専用時標準ソート順（未指定時は VITE_READONLY_SORT_BY にフォールバック） */
   readOnlySortBy?: NoteSortBy
+  /** ワークスペース単位の BYOS 接続設定（未指定時はローカルモードとして扱う） */
+  byosConfig?: ByosConfig
 }
 
 /** リポジトリルートの workspaces.json 構造 */

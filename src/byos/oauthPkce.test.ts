@@ -1,6 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { getDefaultByosConfig } from './config'
-import { handlePkceCallback, startPkceLogin } from './oauthPkce'
+import {
+  clearAuthToken,
+  getStoredAuthToken,
+  handlePkceCallback,
+  saveAuthToken,
+  startPkceLogin,
+} from './oauthPkce'
 
 describe('oauthPkce URL scheme validation', () => {
   const assignMock = vi.fn()
@@ -153,5 +159,49 @@ describe('oauthPkce URL scheme validation', () => {
     expect(localMap.get('fragmenta_byos_oauth_token_v1')).toBe(
       JSON.stringify({ access_token: 'keep-old' }),
     )
+  })
+
+  it('同一 GitLab URL・Client ID のワークスペース間でトークンを再利用し、異なる接続先は分離する', () => {
+    const localMap = new Map<string, string>()
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => localMap.get(k) ?? null,
+      setItem: (k: string, v: string) => localMap.set(k, v),
+      removeItem: (k: string) => localMap.delete(k),
+    })
+    vi.stubGlobal('sessionStorage', {
+      getItem: () => null,
+      setItem: () => {},
+      removeItem: () => {},
+    })
+
+    const ws1Config = {
+      gitlabUrl: 'https://gitlab.example.com',
+      clientId: 'client-shared',
+    }
+    const ws2SameAuthConfig = {
+      gitlabUrl: 'https://gitlab.example.com/',
+      clientId: 'client-shared',
+    }
+    const ws3OtherClientConfig = {
+      gitlabUrl: 'https://gitlab.example.com',
+      clientId: 'client-other',
+    }
+
+    saveAuthToken(
+      {
+        access_token: 'token-shared',
+        token_type: 'Bearer',
+        expires_at: null,
+      },
+      ws1Config,
+    )
+
+    expect(getStoredAuthToken(ws2SameAuthConfig)?.access_token).toBe(
+      'token-shared',
+    )
+    expect(getStoredAuthToken(ws3OtherClientConfig)).toBeNull()
+
+    clearAuthToken(ws1Config)
+    expect(getStoredAuthToken(ws2SameAuthConfig)).toBeNull()
   })
 })
