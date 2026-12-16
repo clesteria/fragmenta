@@ -142,6 +142,24 @@ export class S3StorageProvider implements RemoteStorageProvider {
     })
   }
 
+  /**
+   * 冪等な GET リクエストで一時的なネットワークエラー（Failed to fetch 等）が発生した場合に 1 回だけリトライする。
+   */
+  private async fetchGetWithRetry(
+    url: string,
+    init: RequestInit,
+  ): Promise<Response> {
+    try {
+      return await this.fetchFn(url, init)
+    } catch (firstErr) {
+      if (firstErr instanceof DOMException && firstErr.name === 'AbortError') {
+        throw firstErr
+      }
+      await new Promise((resolve) => setTimeout(resolve, 100))
+      return await this.fetchFn(url, init)
+    }
+  }
+
   async pullRawFile(options: {
     filePath: string
     token?: string | null
@@ -150,24 +168,20 @@ export class S3StorageProvider implements RemoteStorageProvider {
     const url = this.buildObjectUrl(options.filePath, {
       preferPublicUrl: !hasS3Credentials(this.config),
     })
-    const reqHeaders: Record<string, string> = {}
-    if (options.ifNoneMatch) {
-      reqHeaders['If-None-Match'] = options.ifNoneMatch
-    }
-
+    // S3 互換ストレージでは If-None-Match に対する 304 Not Modified 応答に CORS ヘッダが付与されず
+    // ブラウザで Failed to fetch になる場合があるため、条件付きヘッダは送らず常に no-store で GET する。
     const headers = await this.buildHeaders({
       method: 'GET',
       url,
-      headers: reqHeaders,
       requireAuth: false,
     })
 
     let response: Response
     try {
-      response = await this.fetchFn(url.toString(), {
+      response = await this.fetchGetWithRetry(url.toString(), {
         method: 'GET',
         headers,
-        ...(options.ifNoneMatch ? {} : { cache: 'no-store' }),
+        cache: 'no-store',
       })
     } catch (err) {
       if (!hasS3Credentials(this.config)) {
@@ -258,7 +272,7 @@ export class S3StorageProvider implements RemoteStorageProvider {
 
     let response: Response
     try {
-      response = await this.fetchFn(url.toString(), {
+      response = await this.fetchGetWithRetry(url.toString(), {
         method: 'GET',
         headers,
       })

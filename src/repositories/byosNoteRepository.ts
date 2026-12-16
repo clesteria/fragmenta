@@ -288,17 +288,27 @@ export class ByosNoteRepository implements NoteRepository {
       ifNoneMatch: force ? null : this.currentEtag,
     })
 
-    if (pulled.notModified) {
+    if (
+      pulled.notModified ||
+      (!force &&
+        pulled.revision !== null &&
+        pulled.revision === this.currentRevision)
+    ) {
       const cached = await this.loadFromLocalCache()
-      const record = await this.snapshotStore.load(this.snapshotKey)
-      return {
-        updated: false,
-        notes: cached?.notes ?? [],
-        tags: cached?.tags ?? [],
-        tagConfigs: normalizeTagConfigs(record?.tagConfigs ?? []),
-        decks: normalizeDecks(record?.decks ?? []),
-        revision: this.currentRevision,
-        hasPendingChanges: false,
+      if (cached) {
+        if (pulled.etag) {
+          this.currentEtag = pulled.etag
+        }
+        const record = await this.snapshotStore.load(this.snapshotKey)
+        return {
+          updated: false,
+          notes: cached.notes,
+          tags: cached.tags,
+          tagConfigs: normalizeTagConfigs(record?.tagConfigs ?? []),
+          decks: normalizeDecks(record?.decks ?? []),
+          revision: this.currentRevision,
+          hasPendingChanges: false,
+        }
       }
     }
 
