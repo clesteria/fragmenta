@@ -5,26 +5,13 @@ test.describe('公開配信・リードオンリー状態の操作境界', () =>
   test('未認証リードオンリー状態で複数ワークスペース閲覧とJSON出力のみ許可され編集・ZIP・インポートが抑止される', async ({
     page,
   }) => {
-    const workspacesPayload = {
-      workspaces: [
-        {
-          id: 'ws-public-1',
-          name: '公開ノート 1',
-          icon: 'globe',
-          syncFilePath: 'data/ws-public-1.json',
-          updatedAt: '2026-12-01T00:00:00.000Z',
-        },
-        {
-          id: 'ws-public-2',
-          name: '公開ノート 2',
-          icon: 'book',
-          syncFilePath: 'data/ws-public-2.json',
-          updatedAt: '2026-12-01T00:00:00.000Z',
-        },
-      ],
-    }
-
     const ws1Payload = {
+      version: 3,
+      workspace: {
+        id: 'ws-public-1',
+        name: '公開ノート 1',
+        icon: 'globe',
+      },
       notes: [
         {
           id: 'pub-note-1',
@@ -49,11 +36,17 @@ test.describe('公開配信・リードオンリー状態の操作境界', () =>
           tags: [],
         },
       ],
-      tagConfigs: [],
+      tag_configs: [],
       decks: [],
     }
 
     const ws2Payload = {
+      version: 3,
+      workspace: {
+        id: 'ws-public-2',
+        name: '公開ノート 2',
+        icon: 'book',
+      },
       notes: [
         {
           id: 'pub-note-3',
@@ -67,39 +60,53 @@ test.describe('公開配信・リードオンリー状態の操作境界', () =>
           tags: [],
         },
       ],
-      tagConfigs: [],
+      tag_configs: [],
       decks: [],
     }
 
     await page.addInitScript(() => {
+      const publicS3Config = {
+        mode: 'remote',
+        provider: 's3',
+        gitlabUrl: 'https://gitlab.com',
+        projectId: '',
+        branch: 'main',
+        clientId: '',
+        s3PublicUrl: 'https://pub.mock.local',
+        s3Endpoint: '',
+        s3Bucket: '',
+        s3Region: 'auto',
+        s3AccessKeyId: '',
+        s3SecretAccessKey: '',
+        s3ForcePathStyle: true,
+      }
       localStorage.setItem(
-        'fragmenta_byos_config_v1',
-        JSON.stringify({
-          mode: 'remote',
-          provider: 's3',
-          s3PublicUrl: 'https://pub.mock.local',
-          s3Endpoint: '',
-          s3Bucket: '',
-          s3Prefix: '',
-          s3Region: 'auto',
-          s3AccessKeyId: '',
-          s3SecretAccessKey: '',
-          s3ForcePathStyle: true,
-        }),
+        'fragmenta_workspaces_v1',
+        JSON.stringify([
+          {
+            id: 'ws-public-1',
+            name: '公開ノート 1',
+            icon: 'globe',
+            syncFilePath: 'ws-public-1/notes.json',
+            updatedAt: '2026-12-01T00:00:00.000Z',
+            byosConfig: publicS3Config,
+          },
+          {
+            id: 'ws-public-2',
+            name: '公開ノート 2',
+            icon: 'book',
+            syncFilePath: 'ws-public-2/notes.json',
+            updatedAt: '2026-12-01T00:00:00.000Z',
+            byosConfig: publicS3Config,
+          },
+        ]),
       )
+      localStorage.setItem('fragmenta_active_workspace_v1', 'ws-public-1')
     })
 
     await page.route('https://pub.mock.local/**', async (route) => {
       const key = new URL(route.request().url()).pathname
-      if (key.endsWith('/workspaces.json')) {
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify(workspacesPayload),
-        })
-        return
-      }
-      if (key.endsWith('/data/ws-public-1.json')) {
+      if (key.endsWith('/ws-public-1/notes.json')) {
         await route.fulfill({
           status: 200,
           contentType: 'application/json',
@@ -107,7 +114,7 @@ test.describe('公開配信・リードオンリー状態の操作境界', () =>
         })
         return
       }
-      if (key.endsWith('/data/ws-public-2.json')) {
+      if (key.endsWith('/ws-public-2/notes.json')) {
         await route.fulfill({
           status: 200,
           contentType: 'application/json',

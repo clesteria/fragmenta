@@ -5,26 +5,13 @@ test.describe('付箋 UUID パーマリンク共有と公開 Ready 判定', () =
   test('GitLab 公開リポジトリでパーマリンク直開き・replaceState除去・フォーカス/一覧の共有とsキーが動作する', async ({
     page,
   }) => {
-    const workspacesPayload = {
-      workspaces: [
-        {
-          id: 'ws-1',
-          name: '公開スペース 1',
-          icon: 'globe',
-          syncFilePath: 'data/ws-1.json',
-          updatedAt: '2026-12-01T00:00:00.000Z',
-        },
-        {
-          id: 'ws-2',
-          name: '公開スペース 2',
-          icon: 'book',
-          syncFilePath: 'data/ws-2.json',
-          updatedAt: '2026-12-01T00:00:00.000Z',
-        },
-      ],
-    }
-
     const ws1Payload = {
+      version: 3,
+      workspace: {
+        id: 'ws-1',
+        name: '公開スペース 1',
+        icon: 'globe',
+      },
       notes: [
         {
           id: 'note-1-1',
@@ -38,11 +25,17 @@ test.describe('付箋 UUID パーマリンク共有と公開 Ready 判定', () =
           tags: [],
         },
       ],
-      tagConfigs: [],
+      tag_configs: [],
       decks: [],
     }
 
     const ws2Payload = {
+      version: 3,
+      workspace: {
+        id: 'ws-2',
+        name: '公開スペース 2',
+        icon: 'book',
+      },
       notes: [
         {
           id: 'note-2-1',
@@ -56,23 +49,48 @@ test.describe('付箋 UUID パーマリンク共有と公開 Ready 判定', () =
           tags: [],
         },
       ],
-      tagConfigs: [],
+      tag_configs: [],
       decks: [],
     }
 
     await page.addInitScript(() => {
+      const publicGitLabConfig = {
+        mode: 'remote',
+        provider: 'gitlab',
+        gitlabUrl: 'https://gitlab.mock.local',
+        projectId: 'user/public-notes',
+        branch: 'main',
+        clientId: '',
+        s3Endpoint: '',
+        s3Region: 'auto',
+        s3Bucket: '',
+        s3AccessKeyId: '',
+        s3SecretAccessKey: '',
+        s3ForcePathStyle: false,
+        s3PublicUrl: '',
+      }
       localStorage.setItem(
-        'fragmenta_byos_config_v1',
-        JSON.stringify({
-          mode: 'remote',
-          provider: 'gitlab',
-          gitlabUrl: 'https://gitlab.mock.local',
-          projectId: 'user/public-notes',
-          branch: 'main',
-          filePath: 'notes.json',
-          clientId: '',
-        }),
+        'fragmenta_workspaces_v1',
+        JSON.stringify([
+          {
+            id: 'ws-1',
+            name: '公開スペース 1',
+            icon: 'globe',
+            syncFilePath: 'ws-1/notes.json',
+            updatedAt: '2026-12-01T00:00:00.000Z',
+            byosConfig: publicGitLabConfig,
+          },
+          {
+            id: 'ws-2',
+            name: '公開スペース 2',
+            icon: 'book',
+            syncFilePath: 'ws-2/notes.json',
+            updatedAt: '2026-12-01T00:00:00.000Z',
+            byosConfig: publicGitLabConfig,
+          },
+        ]),
       )
+      localStorage.setItem('fragmenta_active_workspace_v1', 'ws-1')
       const copied: string[] = []
       ;(globalThis as unknown as { __copiedLinks: string[] }).__copiedLinks =
         copied
@@ -111,21 +129,7 @@ test.describe('付箋 UUID パーマリンク共有と公開 Ready 判定', () =
         })
         return
       }
-      if (url.includes('workspaces.json')) {
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({
-            content: Buffer.from(JSON.stringify(workspacesPayload)).toString(
-              'base64',
-            ),
-            encoding: 'base64',
-            commit_id: 'c-ws',
-          }),
-        })
-        return
-      }
-      if (url.includes('ws-1.json')) {
+      if (url.includes('ws-1') && url.includes('notes.json')) {
         await route.fulfill({
           status: 200,
           contentType: 'application/json',
@@ -137,7 +141,7 @@ test.describe('付箋 UUID パーマリンク共有と公開 Ready 判定', () =
         })
         return
       }
-      if (url.includes('ws-2.json')) {
+      if (url.includes('ws-2') && url.includes('notes.json')) {
         await route.fulfill({
           status: 200,
           contentType: 'application/json',
@@ -208,19 +212,13 @@ test.describe('付箋 UUID パーマリンク共有と公開 Ready 判定', () =
       page.getByRole('button', { name: 'Copy share link' }),
     ).toBeHidden()
 
-    // 2. S3 公開設定で存在しない付箋 ID を指定した場合はトースト通知＋一覧フォールバックになること
-    const s3Workspaces = {
-      workspaces: [
-        {
-          id: 'ws-pub',
-          name: 'S3 公開ノート',
-          icon: 'globe',
-          syncFilePath: 'data/ws-pub.json',
-          updatedAt: '2026-12-01T00:00:00.000Z',
-        },
-      ],
-    }
     const s3Notes = {
+      version: 3,
+      workspace: {
+        id: 'ws-pub',
+        name: 'S3 公開ノート',
+        icon: 'globe',
+      },
       notes: [
         {
           id: 's3-note-1',
@@ -234,40 +232,44 @@ test.describe('付箋 UUID パーマリンク共有と公開 Ready 判定', () =
           tags: [],
         },
       ],
-      tagConfigs: [],
+      tag_configs: [],
       decks: [],
     }
 
     await page.addInitScript(() => {
       localStorage.setItem(
-        'fragmenta_byos_config_v1',
-        JSON.stringify({
-          mode: 'remote',
-          provider: 's3',
-          s3PublicUrl: 'https://pub.mock.local',
-          s3Endpoint: 'https://s3.mock.local',
-          s3Region: 'auto',
-          s3Bucket: 'pub-bucket',
-          s3Prefix: '',
-          s3AccessKeyId: 'AKIA_TEST',
-          s3SecretAccessKey: 'SECRET_TEST',
-          s3ForcePathStyle: true,
-        }),
+        'fragmenta_workspaces_v1',
+        JSON.stringify([
+          {
+            id: 'ws-pub',
+            name: 'S3 公開ノート',
+            icon: 'globe',
+            syncFilePath: 'ws-pub/notes.json',
+            updatedAt: '2026-12-01T00:00:00.000Z',
+            byosConfig: {
+              mode: 'remote',
+              provider: 's3',
+              gitlabUrl: 'https://gitlab.com',
+              projectId: '',
+              branch: 'main',
+              clientId: '',
+              s3PublicUrl: 'https://pub.mock.local',
+              s3Endpoint: 'https://s3.mock.local',
+              s3Region: 'auto',
+              s3Bucket: 'pub-bucket',
+              s3AccessKeyId: 'AKIA_TEST',
+              s3SecretAccessKey: 'SECRET_TEST',
+              s3ForcePathStyle: true,
+            },
+          },
+        ]),
       )
+      localStorage.setItem('fragmenta_active_workspace_v1', 'ws-pub')
     })
 
     await page.route('https://s3.mock.local/**', async (route) => {
       const key = new URL(route.request().url()).pathname
-      if (key.endsWith('/workspaces.json')) {
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          headers: { ETag: '"etag-ws"' },
-          body: JSON.stringify(s3Workspaces),
-        })
-        return
-      }
-      if (key.endsWith('/data/ws-pub.json')) {
+      if (key.endsWith('/ws-pub/notes.json')) {
         await route.fulfill({
           status: 200,
           contentType: 'application/json',
