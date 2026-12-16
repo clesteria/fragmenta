@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
+  clearDismissibleNotifications,
   dismissToast,
   enqueueToast,
   removeNotificationById,
@@ -94,9 +95,28 @@ describe('notificationUtils', () => {
       expect(res.changed).toBe(true)
       expect(res.notifications).toEqual([updatedSync, other])
     })
+
+    it('同一キーで title/message/dismissible/actions のラベル構成が同じ場合は関数参照が異なっても changed=false', () => {
+      const withActions: PersistentNotification = {
+        ...base,
+        title: '競合あり',
+        dismissible: false,
+        actions: [{ label: 'Load', variant: 'secondary', onClick: vi.fn() }],
+      }
+      const sameStructure: PersistentNotification = {
+        ...base,
+        id: 'n1-next',
+        title: '競合あり',
+        dismissible: false,
+        actions: [{ label: 'Load', variant: 'secondary', onClick: vi.fn() }],
+      }
+
+      const res = upsertNotification([withActions], sameStructure)
+      expect(res.changed).toBe(false)
+    })
   })
 
-  describe('removeNotificationById / removeNotificationByKey', () => {
+  describe('removeNotificationById / removeNotificationByKey / clearDismissibleNotifications', () => {
     const n1: PersistentNotification = {
       id: 'n1',
       key: 'sync',
@@ -111,13 +131,34 @@ describe('notificationUtils', () => {
       variant: 'warning',
       createdAt: 200,
     }
+    const locked: PersistentNotification = {
+      id: 'n3',
+      key: 'sync-conflict',
+      message: '競合発生',
+      variant: 'warning',
+      dismissible: false,
+      createdAt: 300,
+    }
 
     it('ID 指定で該当通知のみ削除する', () => {
       expect(removeNotificationById([n1, n2], 'n1')).toEqual([n2])
     })
 
-    it('キー指定で該当通知のみ削除する', () => {
-      expect(removeNotificationByKey([n1, n2], 'remote-update')).toEqual([n1])
+    it('dismissible=false の通知は ID 指定でも削除されない', () => {
+      expect(removeNotificationById([n1, locked], 'n3')).toEqual([n1, locked])
+    })
+
+    it('キー指定で該当通知のみ削除する（dismissible=false も自動解消対象）', () => {
+      expect(
+        removeNotificationByKey([n1, n2, locked], 'remote-update'),
+      ).toEqual([n1, locked])
+      expect(removeNotificationByKey([n1, locked], 'sync-conflict')).toEqual([
+        n1,
+      ])
+    })
+
+    it('clearDismissibleNotifications は dismissible=false の通知だけを残す', () => {
+      expect(clearDismissibleNotifications([n1, locked, n2])).toEqual([locked])
     })
   })
 })

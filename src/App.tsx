@@ -95,11 +95,6 @@ const TagManageBar = lazy(() =>
     default: m.TagManageBar,
   })),
 )
-const SyncConflictBanner = lazy(() =>
-  import('./components/layout/SyncConflictBanner').then((m) => ({
-    default: m.SyncConflictBanner,
-  })),
-)
 const RemoteMigrationModal = lazy(() =>
   import('./components/modal/RemoteMigrationModal').then((m) => ({
     default: m.RemoteMigrationModal,
@@ -533,36 +528,30 @@ export function App() {
     clearAllNotifications,
   })
 
-  const {
-    syncConflict,
-    pendingWorkspaceIds,
-    isAutoSyncPausedByAuthError,
-    handleSyncNow,
-    handleResolveSyncAcceptRemote,
-    handleResolveSyncForceOverwrite,
-  } = createByosSyncStore({
-    byosConfig,
-    workspaces,
-    activeWorkspaceId,
-    snapshotStore,
-    isByos,
-    isAuthenticated,
-    isAnyModalOpen,
-    isSyncing,
-    isDeleteUndoActive: () => deleteUndo() !== null,
-    autoSyncEnabled: autoSync,
-    hasPendingChanges,
-    revision,
-    locale,
-    syncFromRemote,
-    checkRemoteUpdate,
-    pushPendingChanges,
-    acceptRemoteConflict,
-    pushPersistentNotification,
-    clearNotificationByKey,
-    isNotificationDismissed,
-    resetDismissedNotification,
-  })
+  const { pendingWorkspaceIds, isAutoSyncPausedByAuthError, handleSyncNow } =
+    createByosSyncStore({
+      byosConfig,
+      workspaces,
+      activeWorkspaceId,
+      snapshotStore,
+      isByos,
+      isAuthenticated,
+      isAnyModalOpen,
+      isSyncing,
+      isDeleteUndoActive: () => deleteUndo() !== null,
+      autoSyncEnabled: autoSync,
+      hasPendingChanges,
+      revision,
+      locale,
+      syncFromRemote,
+      checkRemoteUpdate,
+      pushPendingChanges,
+      acceptRemoteConflict,
+      pushPersistentNotification,
+      clearNotificationByKey,
+      isNotificationDismissed,
+      resetDismissedNotification,
+    })
 
   const handleShareNote = async (target: Note) => {
     if (!isPublicReady() || hasPendingChanges()) return
@@ -1272,17 +1261,6 @@ export function App() {
           tabIndex={-1}
           class="notes-scroll-container flex-1 overflow-y-auto focus:outline-none"
         >
-          <Show when={syncConflict()}>
-            <Suspense>
-              <SyncConflictBanner
-                locale={locale()}
-                isSyncing={isSyncing()}
-                onAcceptRemote={() => void handleResolveSyncAcceptRemote()}
-                onForceOverwrite={() => void handleResolveSyncForceOverwrite()}
-              />
-            </Suspense>
-          </Show>
-
           <Show
             when={
               !shouldShowNotesLoading(

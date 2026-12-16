@@ -146,6 +146,8 @@ export class ByosNoteRepository implements NoteRepository {
   private detectedRemoteEtag: string | null = null
   private hasDetectedRemoteUpdate = false
   private pendingRepairWarnings: string[] = []
+  private localMutationGeneration = 0
+  private pushQueue: Promise<void> = Promise.resolve()
 
   private resetRemoteUpdateDetection(): void {
     this.detectedRemoteEtag = null
@@ -286,17 +288,27 @@ export class ByosNoteRepository implements NoteRepository {
       ifNoneMatch: force ? null : this.currentEtag,
     })
 
-    if (pulled.notModified) {
+    if (
+      pulled.notModified ||
+      (!force &&
+        pulled.revision !== null &&
+        pulled.revision === this.currentRevision)
+    ) {
       const cached = await this.loadFromLocalCache()
-      const record = await this.snapshotStore.load(this.snapshotKey)
-      return {
-        updated: false,
-        notes: cached?.notes ?? [],
-        tags: cached?.tags ?? [],
-        tagConfigs: normalizeTagConfigs(record?.tagConfigs ?? []),
-        decks: normalizeDecks(record?.decks ?? []),
-        revision: this.currentRevision,
-        hasPendingChanges: false,
+      if (cached) {
+        if (pulled.etag) {
+          this.currentEtag = pulled.etag
+        }
+        const record = await this.snapshotStore.load(this.snapshotKey)
+        return {
+          updated: false,
+          notes: cached.notes,
+          tags: cached.tags,
+          tagConfigs: normalizeTagConfigs(record?.tagConfigs ?? []),
+          decks: normalizeDecks(record?.decks ?? []),
+          revision: this.currentRevision,
+          hasPendingChanges: false,
+        }
       }
     }
 
@@ -392,6 +404,7 @@ export class ByosNoteRepository implements NoteRepository {
       ? (record.baseRevision ?? record.revision)
       : (record?.revision ?? this.currentRevision)
 
+    this.localMutationGeneration += 1
     this.pendingChanges = true
     await this.snapshotStore.save(this.snapshotKey, {
       notes,
@@ -564,6 +577,20 @@ export class ByosNoteRepository implements NoteRepository {
     forceOverwrite?: boolean
     commitMessage?: string
   }): Promise<TransactionResult> {
+    const run = this.pushQueue.then(() =>
+      this.executePushPendingChanges(options),
+    )
+    this.pushQueue = run.then(
+      () => undefined,
+      () => undefined,
+    )
+    return run
+  }
+
+  private async executePushPendingChanges(options?: {
+    forceOverwrite?: boolean
+    commitMessage?: string
+  }): Promise<TransactionResult> {
     const token = await this.getToken()
     if (!token) {
       throw createLocalizedError({
@@ -572,6 +599,7 @@ export class ByosNoteRepository implements NoteRepository {
       })
     }
 
+    const pushGeneration = this.localMutationGeneration
     const record = await this.snapshotStore.load(this.snapshotKey)
     if (!record || !record.hasPendingChanges) {
       const synced = await this.syncFromRemote(true)
@@ -611,7 +639,10 @@ export class ByosNoteRepository implements NoteRepository {
             record.tagConfigs ?? [],
             record.decks ?? [],
           ),
-          lastCommitId: pulled.revision,
+          lastCommitId:
+            this.remoteProvider.providerType === 's3'
+              ? pulled.etag
+              : pulled.revision,
         },
       ]
 
@@ -639,10 +670,12 @@ export class ByosNoteRepository implements NoteRepository {
       }
 
       if (uploadCandidateImageIds.length > 0) {
+        const latestForStage =
+          (await this.snapshotStore.load(this.snapshotKey)) ?? record
         await this.snapshotStore.save(this.snapshotKey, {
-          ...record,
+          ...latestForStage,
           stagedRemoteImageIds: deduplicateIds([
-            ...(record.stagedRemoteImageIds ?? []),
+            ...(latestForStage.stagedRemoteImageIds ?? []),
             ...uploadCandidateImageIds,
           ]),
         })
@@ -665,24 +698,30 @@ export class ByosNoteRepository implements NoteRepository {
           `fragmenta: sync notes (${new Date().toISOString()})`,
       })
 
+      const hasConcurrentLocalMutation =
+        this.localMutationGeneration !== pushGeneration
+      const latestRecord = hasConcurrentLocalMutation
+        ? ((await this.snapshotStore.load(this.snapshotKey)) ?? record)
+        : record
+
       this.currentRevision = pushed.revision
       this.currentEtag = pushed.etag
-      this.pendingChanges = false
+      this.pendingChanges = hasConcurrentLocalMutation
       this.resetRemoteUpdateDetection()
 
       await this.snapshotStore.save(this.snapshotKey, {
-        notes: record.notes,
-        tagConfigs: record.tagConfigs ?? [],
-        decks: record.decks ?? [],
+        notes: latestRecord.notes,
+        tagConfigs: latestRecord.tagConfigs ?? [],
+        decks: latestRecord.decks ?? [],
         syncedImageIds: localImageIds,
         stagedRemoteImageIds: [],
         revision: pushed.revision,
         baseRevision: pushed.revision,
-        hasPendingChanges: false,
+        hasPendingChanges: hasConcurrentLocalMutation,
         updatedAt: new Date().toISOString(),
       })
 
-      const hydrated = hydrateExportedNotes(record.notes)
+      const hydrated = hydrateExportedNotes(latestRecord.notes)
       return {
         status: 'committed',
         notes: hydrated.notes,
@@ -691,14 +730,19 @@ export class ByosNoteRepository implements NoteRepository {
       }
     } catch (error) {
       if (error instanceof RemotePartialSyncError) {
+        const hasConcurrentLocalMutation =
+          this.localMutationGeneration !== pushGeneration
+        const latestRecord = hasConcurrentLocalMutation
+          ? ((await this.snapshotStore.load(this.snapshotKey)) ?? record)
+          : record
         this.currentRevision = error.updatedRevision
         this.currentEtag = error.updatedEtag
         this.pendingChanges = true
         await this.snapshotStore.save(this.snapshotKey, {
-          notes: record.notes,
-          tagConfigs: record.tagConfigs ?? [],
-          decks: record.decks ?? [],
-          syncedImageIds: record.syncedImageIds,
+          notes: latestRecord.notes,
+          tagConfigs: latestRecord.tagConfigs ?? [],
+          decks: latestRecord.decks ?? [],
+          syncedImageIds: latestRecord.syncedImageIds,
           stagedRemoteImageIds: [],
           revision: error.updatedRevision,
           baseRevision: error.updatedRevision,
@@ -730,6 +774,7 @@ export class ByosNoteRepository implements NoteRepository {
   ): Promise<void> {
     const previousRecord = await this.snapshotStore.load(this.snapshotKey)
     const exported = toExportedNotes(remoteNotes)
+    this.localMutationGeneration += 1
     this.currentRevision = remoteRevision
     this.currentEtag = remoteRevision
     this.pendingChanges = false

@@ -235,14 +235,20 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
     await reload(repo)
   }
 
+  let inFlightSync: {
+    repo: NoteRepository
+    force: boolean
+    promise: Promise<void>
+  } | null = null
+
   const syncFromRemote = async (
     force = false,
     syncOptions?: { silent?: boolean },
   ) => {
     const repo = options.repository()
     if (!(repo instanceof ByosNoteRepository)) return
-    setIsSyncing(true)
-    try {
+
+    const runSync = async () => {
       const result = await repo.syncFromRemote(force)
       if (options.repository() !== repo) return
       if (result.updated) {
@@ -262,6 +268,28 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
       }
       setError(null)
       flushRepairWarnings(repo)
+    }
+
+    setIsSyncing(true)
+    try {
+      // 初期化時のバックグラウンド同期進行中に手動同期が呼ばれた場合など、同一条件の重複実行を合流させる
+      if (
+        inFlightSync &&
+        inFlightSync.repo === repo &&
+        (!force || inFlightSync.force)
+      ) {
+        await inFlightSync.promise
+      } else {
+        const promise = runSync()
+        inFlightSync = { repo, force, promise }
+        try {
+          await promise
+        } finally {
+          if (inFlightSync?.promise === promise) {
+            inFlightSync = null
+          }
+        }
+      }
     } catch (e) {
       if (e instanceof RemoteAuthError) {
         options.onAuthExpired?.()
@@ -279,7 +307,9 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
         )
       }
     } finally {
-      setIsSyncing(false)
+      if (!inFlightSync) {
+        setIsSyncing(false)
+      }
     }
   }
 

@@ -37,7 +37,7 @@ describe('S3StorageProvider', () => {
     )
   })
 
-  it('未認証時は署名なしで公開閲覧 GET を送り、pull / 304 を処理する', async () => {
+  it('未認証時は署名なしで公開閲覧 GET を送り、pull を処理する（304 応答も処理できる）', async () => {
     const fetchMock = vi
       .fn<typeof fetch>()
       .mockResolvedValueOnce(
@@ -242,7 +242,7 @@ describe('S3StorageProvider', () => {
     )
   })
 
-  it('Weak ETag (W/"...") の場合は update / delete で If-Match を付与せず、If-None-Match には維持する', async () => {
+  it('Weak ETag (W/"...") の場合は update / delete で If-Match を付与せず、GET でも If-None-Match を付与しない', async () => {
     const calls: Array<{
       method: string
       headers: Record<string, string>
@@ -252,9 +252,6 @@ describe('S3StorageProvider', () => {
       const headers = (init?.headers ?? {}) as Record<string, string>
       calls.push({ method, headers })
       if (method === 'GET') {
-        if (headers['if-none-match']) {
-          return new Response(null, { status: 304 })
-        }
         return new Response(
           JSON.stringify({ version: 2, notes: [], tag_configs: [] }),
           { status: 200, headers: { ETag: 'W/"weak-etag-1"' } },
@@ -268,23 +265,25 @@ describe('S3StorageProvider', () => {
 
     const provider = new S3StorageProvider(s3Config, fetchMock)
     const pulled = await provider.pull({ filePath: 'data/ws-guide.json' })
-    expect(pulled.revision).toBe('W/"weak-etag-1"')
+    expect(pulled.etag).toBe('W/"weak-etag-1"')
+    expect(pulled.revision).toBe('"weak-etag-1"')
 
     const polled = await provider.pull({
       filePath: 'data/ws-guide.json',
-      ifNoneMatch: pulled.revision,
+      ifNoneMatch: pulled.etag,
     })
-    expect(polled.notModified).toBe(true)
-    expect(calls[1]?.headers['if-none-match']).toBe('W/"weak-etag-1"')
+    expect(polled.notModified).toBe(false)
+    expect(polled.revision).toBe('"weak-etag-1"')
+    expect(calls[1]?.headers['if-none-match']).toBeUndefined()
 
-    await provider.commitBatch({
+    const pushed = await provider.commitBatch({
       token: 'sigv4',
       actions: [
         {
           action: 'update',
           filePath: 'data/ws-guide.json',
           content: '{"version":2,"notes":[],"tag_configs":[]}',
-          lastCommitId: pulled.revision,
+          lastCommitId: pulled.etag,
         },
         {
           action: 'delete',
@@ -294,19 +293,83 @@ describe('S3StorageProvider', () => {
       ],
     })
 
+    expect(pushed.etag).toBe('"etag-new"')
+    expect(pushed.revision).toBe('"etag-new"')
     expect(calls[2]?.method).toBe('PUT')
     expect(calls[2]?.headers['if-match']).toBeUndefined()
     expect(calls[3]?.method).toBe('DELETE')
     expect(calls[3]?.headers['if-match']).toBeUndefined()
   })
 
-  it('pullRawFile は ifNoneMatch 未指定時に cache: no-store を渡し、指定時は省略する', async () => {
+  it('PUT レスポンスに ETag が含まれない場合は HEAD で確定 ETag を補完し、Weak ETag でも revision を正規化する', async () => {
+    const calls: string[] = []
+    const fetchMock = vi.fn<typeof fetch>(async (_input, init) => {
+      const method = init?.method ?? 'GET'
+      calls.push(method)
+      if (method === 'PUT') {
+        return new Response(null, { status: 200 })
+      }
+      if (method === 'HEAD') {
+        return new Response(null, {
+          status: 200,
+          headers: { ETag: 'W/"etag-from-head"' },
+        })
+      }
+      return new Response(null, { status: 404 })
+    })
+
+    const provider = new S3StorageProvider(s3Config, fetchMock)
+    const pushed = await provider.commitBatch({
+      token: 'sigv4',
+      actions: [
+        {
+          action: 'update',
+          filePath: 'data/ws-guide.json',
+          content: '{"version":2,"notes":[],"tag_configs":[]}',
+          lastCommitId: '"etag-old"',
+        },
+      ],
+    })
+
+    expect(calls).toEqual(['PUT', 'HEAD'])
+    expect(pushed.etag).toBe('W/"etag-from-head"')
+    expect(pushed.revision).toBe('"etag-from-head"')
+  })
+
+  it('PUT レスポンスに ETag がなく HEAD も失敗した場合はエラーにせず null へフォールバックする', async () => {
+    const fetchMock = vi.fn<typeof fetch>(async (_input, init) => {
+      const method = init?.method ?? 'GET'
+      if (method === 'PUT') {
+        return new Response(null, { status: 200 })
+      }
+      throw new Error('HEAD not allowed by CORS')
+    })
+
+    const provider = new S3StorageProvider(s3Config, fetchMock)
+    const pushed = await provider.commitBatch({
+      token: 'sigv4',
+      actions: [
+        {
+          action: 'create',
+          filePath: 'data/ws-guide.json',
+          content: '{"version":2,"notes":[],"tag_configs":[]}',
+        },
+      ],
+    })
+
+    expect(pushed.etag).toBeNull()
+    expect(pushed.revision).toBeNull()
+  })
+
+  it('pullRawFile は ifNoneMatch 指定時も If-None-Match を送信せず常に cache: no-store を渡す', async () => {
     const fetchMock = vi
       .fn<typeof fetch>()
       .mockResolvedValueOnce(
         new Response('{}', { status: 200, headers: { ETag: '"v1"' } }),
       )
-      .mockResolvedValueOnce(new Response(null, { status: 304 }))
+      .mockResolvedValueOnce(
+        new Response('{}', { status: 200, headers: { ETag: '"v1"' } }),
+      )
 
     const provider = new S3StorageProvider(s3Config, fetchMock)
     await provider.pullRawFile({ filePath: 'workspaces.json' })
@@ -316,6 +379,42 @@ describe('S3StorageProvider', () => {
     })
 
     expect(fetchMock.mock.calls[0]?.[1]?.cache).toBe('no-store')
-    expect(fetchMock.mock.calls[1]?.[1]?.cache).toBeUndefined()
+    expect(fetchMock.mock.calls[1]?.[1]?.cache).toBe('no-store')
+    const secondHeaders = (fetchMock.mock.calls[1]?.[1]?.headers ??
+      {}) as Record<string, string>
+    expect(secondHeaders['if-none-match']).toBeUndefined()
+  })
+
+  it('pullRawFile は初回 fetch が一時的なネットワークエラー (Failed to fetch) で失敗しても 1 回だけリトライして成功する', async () => {
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValueOnce(
+        new Response('{"version":2,"notes":[],"tag_configs":[]}', {
+          status: 200,
+          headers: { ETag: '"retry-ok"' },
+        }),
+      )
+
+    const provider = new S3StorageProvider(s3Config, fetchMock)
+    const pulled = await provider.pullRawFile({
+      filePath: 'data/ws-guide.json',
+      ifNoneMatch: '"old"',
+    })
+
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(pulled.revision).toBe('"retry-ok"')
+  })
+
+  it('pullRawFile は HTTP 401 等の応答時はリトライせず即座にエラーを送出する', async () => {
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response('Forbidden', { status: 403 }))
+
+    const provider = new S3StorageProvider(s3Config, fetchMock)
+    await expect(
+      provider.pullRawFile({ filePath: 'data/ws-guide.json' }),
+    ).rejects.toThrow(RemoteAuthError)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 })

@@ -1,6 +1,8 @@
 import { createRoot, createSignal } from 'solid-js'
 import { describe, expect, it, vi } from 'vitest'
-import type { NoteRepository } from '../repositories'
+import { ByosNoteRepository, type NoteRepository } from '../repositories'
+import type { RemoteStorageProvider } from '../byos'
+import { InMemorySnapshotStore } from '../storage/snapshotStore'
 import type {
   CreateNoteInput,
   Deck,
@@ -310,6 +312,76 @@ describe('createNotesStore', () => {
             await store.renameTag('target', 'TargetRenamed')
             expect(store.excludedTagIds()).toEqual(['t2'])
             expect(store.filteredNotes()).toEqual([])
+
+            dispose()
+            resolve()
+          } catch (err) {
+            dispose()
+            reject(err)
+          }
+        })()
+      })
+    })
+  })
+
+  it('syncFromRemote の進行中に重ねて呼ばれた非強制同期は重複実行せず合流し、非 silent 側へエラーも伝播する', async () => {
+    const snapshotStore = new InMemorySnapshotStore()
+    await snapshotStore.save('notes-store-dedup-test', {
+      notes: [],
+      tagConfigs: [],
+      decks: [],
+      revision: '"etag-1"',
+      baseRevision: '"etag-1"',
+      hasPendingChanges: false,
+      updatedAt: '2026-12-01T00:00:00.000Z',
+    })
+
+    await new Promise<void>((resolve, reject) => {
+      createRoot((dispose) => {
+        let releasePull!: () => void
+        const pullGate = new Promise<void>((r) => {
+          releasePull = r
+        })
+        let pullCount = 0
+
+        const remote: RemoteStorageProvider = {
+          providerType: 's3',
+          pull: async () => {
+            pullCount += 1
+            await pullGate
+            throw new TypeError('Failed to fetch')
+          },
+          pullRawFile: async () => ({
+            content: '',
+            revision: null,
+            etag: null,
+            notModified: false,
+            exists: false,
+          }),
+          pullBinaryFile: async () => null,
+          commitBatch: async () => ({ revision: null, etag: null }),
+        }
+
+        const repo = new ByosNoteRepository({
+          snapshotKey: 'notes-store-dedup-test',
+          snapshotStore,
+          remoteProvider: remote,
+          getToken: async () => 'sigv4',
+        })
+        const [repoSignal] = createSignal<NoteRepository>(repo)
+        const store = createNotesStore({ repository: repoSignal })
+
+        void (async () => {
+          try {
+            // init() の silent 同期が始まるのを待ってから手動の非 silent 同期を重ねる
+            await new Promise((r) => setTimeout(r, 10))
+            const manualSync = store.syncFromRemote(false)
+            releasePull()
+            await manualSync
+
+            expect(pullCount).toBe(1)
+            expect(store.error()).toContain('Failed to fetch')
+            expect(store.isSyncing()).toBe(false)
 
             dispose()
             resolve()

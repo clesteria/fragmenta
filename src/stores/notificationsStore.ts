@@ -1,5 +1,6 @@
 import { createSignal, onCleanup } from 'solid-js'
 import {
+  clearDismissibleNotifications,
   dismissToast,
   enqueueToast,
   MAX_VISIBLE_TOASTS,
@@ -7,6 +8,7 @@ import {
   removeNotificationByKey,
   TOAST_DURATION_MS,
   upsertNotification,
+  type NotificationAction,
   type PersistentNotification,
   type PersistentNotificationVariant,
   type ToastItem,
@@ -15,10 +17,18 @@ import {
 
 export interface PushPersistentNotificationOptions {
   key: string
+  /** 見出しまたはサマリ（省略時は message のみを表示） */
+  title?: string
   message: string
   variant: PersistentNotificationVariant
   /** 通知スタックへの新規追加・更新時にトーストも表示するか（既定: true） */
   alsoToast?: boolean
+  /** トーストに表示する短い文面（省略時は title ?? message） */
+  toastMessage?: string
+  /** false の場合は個別 Dismiss および Clear all で消去不可（既定: true） */
+  dismissible?: boolean
+  /** ベル通知欄内に表示する解決アクションボタン */
+  actions?: NotificationAction[]
 }
 
 /**
@@ -82,16 +92,23 @@ export function createNotificationsStore() {
 
   const pushPersistentNotification = ({
     key,
+    title,
     message,
     variant,
     alsoToast = true,
+    toastMessage,
+    dismissible = true,
+    actions,
   }: PushPersistentNotificationOptions) => {
     const candidate: PersistentNotification = {
       id: nextId('notif'),
       key,
+      ...(title !== undefined ? { title } : {}),
       message,
       variant,
       createdAt: Date.now(),
+      ...(dismissible ? {} : { dismissible: false }),
+      ...(actions && actions.length > 0 ? { actions } : {}),
     }
     const current = notifications()
     const { notifications: next, changed } = upsertNotification(
@@ -101,7 +118,7 @@ export function createNotificationsStore() {
     if (!changed) return
     setNotifications(next)
     if (alsoToast) {
-      showToast(message, variant)
+      showToast(toastMessage ?? title ?? message, variant)
     }
   }
 
@@ -120,8 +137,11 @@ export function createNotificationsStore() {
   }
 
   const clearAllNotifications = () => {
-    if (notifications().length === 0) return
-    setNotifications([])
+    const current = notifications()
+    if (current.length === 0) return
+    const next = clearDismissibleNotifications(current)
+    if (next.length === current.length) return
+    setNotifications(next)
   }
 
   return {

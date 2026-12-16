@@ -16,8 +16,9 @@ description: >-
    - 当該バージョンの変更差分・追加ファイルを確認し、未使用の state・関数・import などの不要コードや重複ロジックがないか点検する。
    - 変更差分のスタイル記述（TSX の `className` および CSS）を点検し、色・反復サイズの直書きや `[var(--th-*)]` の生参照、重複した長大なクラス列が残っていないか（`@theme` トークンや UI プリミティブへ適切に抽象化されているか）を確認する。
    - 必要に応じてリファクタリングおよび単体テスト（`src/**/*.test.ts`）の整備を行う。
-2. **ビルド・テスト・lint・脆弱性チェックの実行（1 回目）**
+2. **ビルド・テスト・lint・フォーマット・脆弱性チェックの実行（1 回目）**
    - 以下をすべて実行し、エラーおよび既知脆弱性がないことを確認する。
+     - `npm run format:check`（整形差分がある場合は `npx prettier --write .` で整形する）
      - `npm test`
      - `npm run lint`
      - `npm run build`
@@ -29,8 +30,9 @@ description: >-
      - `README.adoc` / `README_ja.adoc`
      - `docs/design_spec.md`
      - `src/repositories/sampleData.ts`
-5. **ビルド・テスト・lint の実行（2 回目）**
+5. **ビルド・テスト・lint・フォーマットの実行（2 回目）**
    - 手順 4 の更新（特にサンプルデータの変更等）を含めて問題がないか確認するため、以下をすべて再実行する。
+     - `npm run format:check`
      - `npm test`
      - `npm run lint`
      - `npm run build`

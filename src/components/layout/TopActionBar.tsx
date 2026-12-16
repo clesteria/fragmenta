@@ -36,6 +36,7 @@ import {
   type ThemePreference,
 } from '../../hooks/useTheme'
 import type { LayoutMode } from '../../types'
+import { ActionButton } from '../ui/ActionButton'
 import { MENU_SURFACE_CLASS } from '../ui/ContextMenu'
 import {
   FilterBreadcrumbBar,
@@ -163,6 +164,8 @@ export function TopActionBar(props: TopActionBarProps) {
   const totalNotesCount = () => props.totalNotesCount ?? 0
   const isImporting = () => props.isImporting ?? false
   const notifications = () => props.notifications ?? []
+  const hasDismissibleNotifications = () =>
+    notifications().some((item) => item.dismissible !== false)
 
   const hasActiveSearchQuery = () => props.searchQuery.trim().length > 0
   const mobileConditionCount = () =>
@@ -412,18 +415,28 @@ export function TopActionBar(props: TopActionBarProps) {
               <div
                 role="dialog"
                 aria-label="Notification list"
-                class="absolute top-full right-0 z-50 mt-2 w-80 max-w-[calc(100vw-1.5rem)] rounded-xl border border-th-border bg-th-surface p-2 shadow-xl"
+                class="absolute top-full right-0 z-50 mt-2 w-80 max-w-[calc(100vw-1.5rem)] rounded-xl border border-th-border bg-th-surface p-2 shadow-xl sm:w-96"
               >
                 <div class="mb-1.5 flex items-center justify-between px-2 py-1">
                   <span class="text-xs font-semibold text-th-text-strong">
                     Notifications ({notifications().length})
                   </span>
-                  <Show when={props.onClearAllNotifications}>
+                  <Show
+                    when={
+                      props.onClearAllNotifications &&
+                      hasDismissibleNotifications()
+                    }
+                  >
                     <button
                       type="button"
                       onClick={() => {
+                        const hasLocked = notifications().some(
+                          (item) => item.dismissible === false,
+                        )
                         props.onClearAllNotifications?.()
-                        setIsNotificationsOpen(false)
+                        if (!hasLocked) {
+                          setIsNotificationsOpen(false)
+                        }
                       }}
                       class="rounded px-1.5 py-0.5 text-2xs font-medium text-th-text-muted transition-colors hover:bg-th-surface-hover hover:text-th-text"
                     >
@@ -455,10 +468,56 @@ export function TopActionBar(props: TopActionBarProps) {
                               aria-hidden="true"
                             />
                           )}
-                          <span class="min-w-0 flex-1 break-words leading-relaxed">
-                            {item.message}
-                          </span>
-                          <Show when={props.onDismissNotification}>
+                          <div class="min-w-0 flex-1">
+                            <Show when={item.title}>
+                              <p class="font-semibold break-words">
+                                {item.title}
+                              </p>
+                            </Show>
+                            <p
+                              class={`break-words leading-relaxed ${item.title ? 'mt-0.5 opacity-90' : ''}`.trim()}
+                            >
+                              {item.message}
+                            </p>
+                            <Show
+                              when={item.actions && item.actions.length > 0}
+                            >
+                              <div class="mt-2 flex flex-wrap gap-1.5">
+                                <For each={item.actions}>
+                                  {(action) => {
+                                    const variant = () =>
+                                      action.variant ?? 'secondary'
+                                    const isDisabled = () =>
+                                      typeof action.disabled === 'function'
+                                        ? action.disabled()
+                                        : Boolean(action.disabled)
+                                    return (
+                                      <ActionButton
+                                        variant={variant()}
+                                        size="xs"
+                                        disabled={isDisabled()}
+                                        onClick={() => action.onClick()}
+                                        class={
+                                          variant() === 'secondary' &&
+                                          isWarning()
+                                            ? 'border-th-warning-border bg-th-surface text-th-warning-text hover:bg-th-warning-soft'
+                                            : undefined
+                                        }
+                                      >
+                                        {action.label}
+                                      </ActionButton>
+                                    )
+                                  }}
+                                </For>
+                              </div>
+                            </Show>
+                          </div>
+                          <Show
+                            when={
+                              props.onDismissNotification &&
+                              item.dismissible !== false
+                            }
+                          >
                             <button
                               type="button"
                               onClick={() =>

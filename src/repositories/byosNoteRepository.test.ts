@@ -1145,4 +1145,119 @@ describe('ByosNoteRepository (ローカル蓄積＋まとめ同期)', () => {
       snap?.notes.some((n) => n.content === '消えてはいけない未同期メモ'),
     ).toBe(true)
   })
+
+  it('Push 通信中に新しいローカル変更が発生してもスナップショットと hasPendingChanges が保持され、次回 Push が競合しない', async () => {
+    const store = new InMemorySnapshotStore()
+    const remote = new MockRemoteStorageProvider([], 'rev-1')
+    const repo = new ByosNoteRepository({
+      snapshotKey: 'concurrent-local-mutation-test',
+      snapshotStore: store,
+      remoteProvider: remote,
+      getToken: async () => 'token-1',
+    })
+
+    await repo.syncFromRemote(true)
+    await repo.createNote({ content: '1つ目の変更' })
+
+    let releaseCommit!: () => void
+    const commitGate = new Promise<void>((resolve) => {
+      releaseCommit = resolve
+    })
+    let commitStarted!: () => void
+    const commitStartedPromise = new Promise<void>((resolve) => {
+      commitStarted = resolve
+    })
+
+    const origCommitBatch = remote.commitBatch.bind(remote)
+    remote.commitBatch = async (opts) => {
+      commitStarted()
+      await commitGate
+      return origCommitBatch(opts)
+    }
+
+    const pushPromise = repo.pushPendingChanges()
+    await commitStartedPromise
+
+    // 通信中に2つ目のローカル変更を追加
+    await repo.createNote({ content: '通信中の2つ目の変更' })
+
+    releaseCommit()
+    const firstResult = await pushPromise
+    expect(firstResult.status).toBe('committed')
+    expect(repo.hasPendingChanges()).toBe(true)
+
+    const midSnap = await store.load('concurrent-local-mutation-test')
+    expect(midSnap?.hasPendingChanges).toBe(true)
+    expect(midSnap?.baseRevision).toBe('rev-2')
+    expect(midSnap?.notes.map((n) => n.content)).toEqual([
+      '通信中の2つ目の変更',
+      '1つ目の変更',
+    ])
+
+    // 2回目の Push が競合せずに完了する
+    remote.commitBatch = origCommitBatch
+    const secondResult = await repo.pushPendingChanges()
+    expect(secondResult.status).toBe('committed')
+    expect(repo.hasPendingChanges()).toBe(false)
+    expect(remote.notes.map((n) => n.content)).toEqual([
+      '通信中の2つ目の変更',
+      '1つ目の変更',
+    ])
+  })
+
+  it('pushPendingChanges の連続呼び出しは直列化され、並列実行による誤競合を起こさない', async () => {
+    const store = new InMemorySnapshotStore()
+    const remote = new MockRemoteStorageProvider([], 'rev-1')
+    const repo = new ByosNoteRepository({
+      snapshotKey: 'push-serialize-test',
+      snapshotStore: store,
+      remoteProvider: remote,
+      getToken: async () => 'token-1',
+    })
+
+    await repo.syncFromRemote(true)
+    await repo.createNote({ content: '直列化テスト' })
+
+    const [res1, res2] = await Promise.all([
+      repo.pushPendingChanges(),
+      repo.pushPendingChanges(),
+    ])
+
+    expect(res1.status).toBe('committed')
+    expect(res2.status).toBe('committed')
+    expect(remote.commitBatchCount).toBe(1)
+    expect(repo.hasPendingChanges()).toBe(false)
+  })
+
+  it('S3 プロバイダ時は Weak ETag 正規化済み revision で比較しつつ、commitBatch の lastCommitId には生の etag を渡す', async () => {
+    const store = new InMemorySnapshotStore()
+    const remote = new MockRemoteStorageProvider([], '"etag-1"')
+    Object.defineProperty(remote, 'providerType', { value: 's3' })
+    remote.revision = '"etag-1"'
+    remote.etag = 'W/"etag-1"'
+
+    const repo = new ByosNoteRepository({
+      snapshotKey: 's3-etag-conflict-test',
+      snapshotStore: store,
+      remoteProvider: remote,
+      getToken: async () => 'sigv4',
+    })
+
+    await repo.syncFromRemote(true)
+    await repo.createNote({ content: 'S3 メモ' })
+
+    const res1 = await repo.pushPendingChanges()
+    expect(res1.status).toBe('committed')
+    const sentAction = remote.lastCommitActions.find(
+      (a) => a.action === 'update',
+    )
+    expect(sentAction?.lastCommitId).toBe('W/"etag-1"')
+
+    // 他端末が ETag を進めた場合は conflict になる
+    await repo.createNote({ content: 'ローカル更新' })
+    remote.revision = '"etag-remote-other"'
+    remote.etag = 'W/"etag-remote-other"'
+    const res2 = await repo.pushPendingChanges()
+    expect(res2.status).toBe('conflict')
+  })
 })
