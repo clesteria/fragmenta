@@ -12,7 +12,7 @@ import { StatusBanner } from '../ui/StatusBanner'
 
 export interface WorkspaceSwitchConfirmModalProps {
   locale?: Locale
-  targetWorkspaceName: string
+  targetWorkspaceName?: string
   canSync: boolean
   onDiscardAndSwitch: () => Promise<void>
   onSyncAndSwitch: () => Promise<void>
@@ -94,10 +94,15 @@ export function WorkspaceSwitchConfirmModal(
           })}
         </h3>
         <p class="mt-2 text-xs leading-relaxed text-th-text-muted">
-          {getLocalizedText(locale(), {
-            en: `You have unsynced changes before switching to "${props.targetWorkspaceName}". Choose whether to sync them now or discard them.`,
-            ja: `「${props.targetWorkspaceName}」へ切り替える前に、未同期の変更を同期するか破棄するかを選択してください。`,
-          })}
+          {props.targetWorkspaceName
+            ? getLocalizedText(locale(), {
+                en: `You have unsynced changes before switching to "${props.targetWorkspaceName}". Choose whether to sync them now or discard them.`,
+                ja: `「${props.targetWorkspaceName}」へ切り替える前に、未同期の変更を同期するか破棄するかを選択してください。`,
+              })
+            : getLocalizedText(locale(), {
+                en: 'You have unsynced changes in the current Workspace. Choose whether to sync them now or discard them before opening the Workspace menu.',
+                ja: '現在の Workspace に未同期の変更があります。Workspace メニューを開く前に、変更を同期するか破棄するかを選択してください。',
+              })}
         </p>
 
         {errorMessage() && (

@@ -158,15 +158,18 @@ export interface AppModalsProps {
     typeof WorkspaceModalType
   >['onUpdateWorkspace']
   onDeleteWorkspace: (workspaceId: string) => Promise<void>
+  onAfterSaveByosConfig: ComponentProps<
+    typeof WorkspaceModalType
+  >['onAfterSaveByosConfig']
   onAcceptRemoteWorkspaceConflict: () => Promise<void>
   onOverwriteWorkspaceConflict: () => Promise<void>
   onCloseWorkspaceModal: () => void
 
-  pendingWorkspaceSwitchTarget: WorkspaceMeta | null
+  isWorkspaceMenuConfirmOpen: boolean
   canSyncBeforeSwitch: boolean
-  onDiscardAndSwitchWorkspace: () => Promise<void>
-  onSyncAndSwitchWorkspace: () => Promise<void>
-  onCancelWorkspaceSwitch: () => void
+  onDiscardAndContinueWorkspaceMenu: () => Promise<void>
+  onSyncAndContinueWorkspaceMenu: () => Promise<void>
+  onCancelWorkspaceMenuConfirm: () => void
 
   sortModalGroup: 'pinned' | 'normal' | null
   sortModalNotes: Note[]
@@ -297,6 +300,7 @@ export function AppModals(props: AppModalsProps) {
           onCreateWorkspace={props.onCreateWorkspace}
           onUpdateWorkspace={props.onUpdateWorkspace}
           onDeleteWorkspace={props.onDeleteWorkspace}
+          onAfterSaveByosConfig={props.onAfterSaveByosConfig}
           onLogin={props.onLogin}
           onLogout={props.onLogout}
           onAcceptRemoteConflict={props.onAcceptRemoteWorkspaceConflict}
@@ -305,17 +309,14 @@ export function AppModals(props: AppModalsProps) {
         />
       </Show>
 
-      <Show when={props.pendingWorkspaceSwitchTarget}>
-        {(target) => (
-          <WorkspaceSwitchConfirmModal
-            locale={props.locale}
-            targetWorkspaceName={target().name}
-            canSync={props.canSyncBeforeSwitch}
-            onDiscardAndSwitch={props.onDiscardAndSwitchWorkspace}
-            onSyncAndSwitch={props.onSyncAndSwitchWorkspace}
-            onCancel={props.onCancelWorkspaceSwitch}
-          />
-        )}
+      <Show when={props.isWorkspaceMenuConfirmOpen}>
+        <WorkspaceSwitchConfirmModal
+          locale={props.locale}
+          canSync={props.canSyncBeforeSwitch}
+          onDiscardAndSwitch={props.onDiscardAndContinueWorkspaceMenu}
+          onSyncAndSwitch={props.onSyncAndContinueWorkspaceMenu}
+          onCancel={props.onCancelWorkspaceMenuConfirm}
+        />
       </Show>
 
       <Show when={!props.isReadOnly && props.sortModalGroup}>

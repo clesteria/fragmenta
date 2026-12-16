@@ -9,9 +9,11 @@ interface SidebarWorkspaceSectionProps {
   workspaces: WorkspaceMeta[]
   activeWorkspaceId: string
   pendingWorkspaceIds?: string[]
+  hasPendingChanges?: boolean
   isReadOnly: boolean
   onSelectWorkspace: (id: string) => void
   onOpenWorkspaceModal: () => void
+  onRequireSyncDecision?: (onResolved: () => void) => void
   onCloseMobile?: () => void
 }
 
@@ -44,7 +46,17 @@ export function SidebarWorkspaceSection(props: SidebarWorkspaceSectionProps) {
     <div ref={containerEl} class="relative min-w-0 flex-1">
       <button
         type="button"
-        onClick={() => setIsOpen((prev) => !prev)}
+        onClick={() => {
+          if (
+            !isOpen() &&
+            props.hasPendingChanges &&
+            props.onRequireSyncDecision
+          ) {
+            props.onRequireSyncDecision(() => setIsOpen(true))
+            return
+          }
+          setIsOpen((prev) => !prev)
+        }}
         aria-haspopup="menu"
         aria-expanded={isOpen()}
         aria-label="Switch workspace"

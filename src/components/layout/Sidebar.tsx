@@ -38,8 +38,10 @@ interface SidebarProps {
   workspaces: WorkspaceMeta[]
   activeWorkspaceId: string
   pendingWorkspaceIds?: string[]
+  hasPendingChanges?: boolean
   onSelectWorkspace: (id: string) => void
   onOpenWorkspaceModal: () => void
+  onRequireSyncDecision?: (onResolved: () => void) => void
   onCloseMobile?: () => void
   onToggleCollapse: () => void
   onSelectUntagged: () => void
@@ -209,9 +211,11 @@ export function Sidebar(props: SidebarProps) {
               workspaces={props.workspaces}
               activeWorkspaceId={props.activeWorkspaceId}
               pendingWorkspaceIds={props.pendingWorkspaceIds}
+              hasPendingChanges={props.hasPendingChanges}
               isReadOnly={props.isReadOnly}
               onSelectWorkspace={props.onSelectWorkspace}
               onOpenWorkspaceModal={props.onOpenWorkspaceModal}
+              onRequireSyncDecision={props.onRequireSyncDecision}
               onCloseMobile={props.onCloseMobile}
             />
             <button

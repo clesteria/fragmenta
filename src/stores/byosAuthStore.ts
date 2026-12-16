@@ -332,6 +332,35 @@ export function createByosAuthStore(options: CreateByosAuthStoreOptions) {
     }
   }
 
+  /**
+   * ワークスペース編集モーダル等で BYOS 接続設定を保存した後に認証セッション同期・初回移行チェックを行う。
+   */
+  const handleAfterSaveWorkspaceByosConfig = (
+    workspaceId: string,
+    prevConfig: ByosConfig,
+    nextConfig: ByosConfig,
+  ) => {
+    const syncFilePath = getWorkspaceSyncFilePath({ id: workspaceId })
+    const prevKey = getByosSnapshotKey(prevConfig, syncFilePath)
+    const nextKey = getByosSnapshotKey(nextConfig, syncFilePath)
+    const shouldCheckMigration =
+      nextConfig.mode === 'remote' &&
+      (prevConfig.mode !== 'remote' || prevKey !== nextKey)
+
+    tokenResolver().invalidate()
+    const session = createAuthClient(nextConfig.provider).loadSession(
+      nextConfig,
+    )
+    setAuthToken(session)
+
+    if (shouldCheckMigration && session?.access_token) {
+      if (workspaceId !== options.activeWorkspaceId()) {
+        options.onSelectWorkspace?.(workspaceId)
+      }
+      void startMigrationCheck(nextConfig, session.access_token)
+    }
+  }
+
   const handleLogin = () => {
     const latestConfig = byosConfig()
     const latestMeta = getStorageProviderMeta(latestConfig.provider)
@@ -419,6 +448,7 @@ export function createByosAuthStore(options: CreateByosAuthStoreOptions) {
     executeMigrationUploadLocal,
     executeMigrationUseRemote,
     handleSaveByosConfig,
+    handleAfterSaveWorkspaceByosConfig,
     handleLogin,
     handleLogout,
     invalidateAuthSession,

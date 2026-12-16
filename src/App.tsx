@@ -190,6 +190,7 @@ export function App() {
     executeMigrationUploadLocal,
     executeMigrationUseRemote,
     handleSaveByosConfig,
+    handleAfterSaveWorkspaceByosConfig,
     handleLogin,
     handleLogout,
     invalidateAuthSession,
@@ -415,9 +416,8 @@ export function App() {
   const [isWorkspaceModalOpen, setIsWorkspaceModalOpen] = createSignal(false)
   const [workspaceModalInitialEditId, setWorkspaceModalInitialEditId] =
     createSignal<string | null>(null)
-  const [pendingWorkspaceSwitchId, setPendingWorkspaceSwitchId] = createSignal<
-    string | null
-  >(null)
+  const [pendingWorkspaceMenuAction, setPendingWorkspaceMenuAction] =
+    createSignal<(() => void) | null>(null)
   const [isConfirmingDiscard, setIsConfirmingDiscard] = createSignal(false)
   const [selectedNoteIds, setSelectedNoteIds] = createSignal<string[]>([])
   const [isManagingTags, setIsManagingTags] = createSignal(false)
@@ -532,7 +532,7 @@ export function App() {
     pendingImport() !== null ||
     importError() !== null ||
     isWorkspaceModalOpen() ||
-    pendingWorkspaceSwitchId() !== null ||
+    pendingWorkspaceMenuAction() !== null ||
     sortModalGroup() !== null ||
     lightboxImageId() !== null ||
     pendingRemoteMigration() !== null
@@ -1124,37 +1124,20 @@ export function App() {
     setIsWorkspaceModalOpen(true)
   }
 
-  const requestSelectWorkspace = (targetId: string) => {
-    if (targetId === activeWorkspaceId()) return
-    if (hasPendingChanges()) {
-      setPendingWorkspaceSwitchId(targetId)
-      return
-    }
-    selectWorkspace(targetId)
-  }
-
-  const pendingWorkspaceSwitchTarget = createMemo(() => {
-    const targetId = pendingWorkspaceSwitchId()
-    if (!targetId) return null
-    return workspaces().find((w) => w.id === targetId) ?? null
-  })
-
-  const handleDiscardAndSwitchWorkspace = async () => {
-    const targetId = pendingWorkspaceSwitchId()
-    if (!targetId) return
+  const handleDiscardAndContinueWorkspaceMenu = async () => {
+    const action = pendingWorkspaceMenuAction()
     await discardPendingChanges()
-    selectWorkspace(targetId)
-    setPendingWorkspaceSwitchId(null)
+    setPendingWorkspaceMenuAction(null)
+    action?.()
   }
 
-  const handleSyncAndSwitchWorkspace = async () => {
-    const targetId = pendingWorkspaceSwitchId()
-    if (!targetId) return
+  const handleSyncAndContinueWorkspaceMenu = async () => {
+    const action = pendingWorkspaceMenuAction()
     const result = await pushPendingChanges()
+    setPendingWorkspaceMenuAction(null)
     if (result.status === 'committed') {
-      selectWorkspace(targetId)
+      action?.()
     }
-    setPendingWorkspaceSwitchId(null)
   }
 
   return (
@@ -1219,11 +1202,15 @@ export function App() {
         workspaces={workspaces()}
         activeWorkspaceId={activeWorkspaceId()}
         pendingWorkspaceIds={pendingWorkspaceIds()}
-        onSelectWorkspace={requestSelectWorkspace}
+        hasPendingChanges={hasPendingChanges()}
+        onSelectWorkspace={selectWorkspace}
         onOpenWorkspaceModal={() => {
           setWorkspaceModalInitialEditId(null)
           setIsWorkspaceModalOpen(true)
         }}
+        onRequireSyncDecision={(onResolved) =>
+          setPendingWorkspaceMenuAction(() => onResolved)
+        }
         onCloseMobile={() => setIsMobileSidebarOpen(false)}
         onToggleCollapse={() => setIsSidebarCollapsed((prev) => !prev)}
         onSelectUntagged={selectUntagged}
@@ -1284,7 +1271,9 @@ export function App() {
             hasPendingChanges={hasPendingChanges()}
             onSyncNow={() => void handleSyncNow()}
             onOpenAbout={() => setIsAboutModalOpen(true)}
-            onOpenStorageSettings={handleOpenStorageOrAuthSettings}
+            onOpenStorageSettings={
+              isReadOnly() ? () => setIsPublicAuthOpen(true) : undefined
+            }
             totalNotesCount={notes().length}
             onExportRepositoryZip={
               isReadOnly() ? undefined : handleExportRepositoryZip
@@ -1642,21 +1631,24 @@ export function App() {
         workspaces={workspaces()}
         activeWorkspaceId={activeWorkspaceId()}
         workspaceConflict={workspaceConflict()}
-        onSelectWorkspace={requestSelectWorkspace}
+        onSelectWorkspace={selectWorkspace}
         onCreateWorkspace={createWorkspace}
         onUpdateWorkspace={updateWorkspace}
         onDeleteWorkspace={deleteWorkspace}
+        onAfterSaveByosConfig={handleAfterSaveWorkspaceByosConfig}
         onAcceptRemoteWorkspaceConflict={acceptRemoteWorkspaceConflict}
         onOverwriteWorkspaceConflict={overwriteWorkspaceConflict}
         onCloseWorkspaceModal={() => {
           setIsWorkspaceModalOpen(false)
           setWorkspaceModalInitialEditId(null)
         }}
-        pendingWorkspaceSwitchTarget={pendingWorkspaceSwitchTarget()}
+        isWorkspaceMenuConfirmOpen={pendingWorkspaceMenuAction() !== null}
         canSyncBeforeSwitch={isAuthenticated()}
-        onDiscardAndSwitchWorkspace={handleDiscardAndSwitchWorkspace}
-        onSyncAndSwitchWorkspace={handleSyncAndSwitchWorkspace}
-        onCancelWorkspaceSwitch={() => setPendingWorkspaceSwitchId(null)}
+        onDiscardAndContinueWorkspaceMenu={
+          handleDiscardAndContinueWorkspaceMenu
+        }
+        onSyncAndContinueWorkspaceMenu={handleSyncAndContinueWorkspaceMenu}
+        onCancelWorkspaceMenuConfirm={() => setPendingWorkspaceMenuAction(null)}
         sortModalGroup={sortModalGroup()}
         sortModalNotes={sortModalNotes()}
         onSaveSortOrder={handleSaveSortOrder}

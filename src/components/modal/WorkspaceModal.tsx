@@ -1,6 +1,7 @@
 import { createSignal, For, onCleanup, Show, untrack } from 'solid-js'
 import { Check, Copy, Pencil, Plus, Trash2 } from 'lucide-solid'
 import {
+  getLocalDefaultByosConfig,
   getStorageProviderMeta,
   RemoteConflictError,
   resolveWorkspaceByosConfig,
@@ -52,6 +53,11 @@ interface WorkspaceModalProps {
     },
   ) => Promise<WorkspaceMeta>
   onDeleteWorkspace: (id: string) => Promise<void>
+  onAfterSaveByosConfig?: (
+    workspaceId: string,
+    prevConfig: ByosConfig,
+    nextConfig: ByosConfig,
+  ) => void
   onLogin?: () => void
   onLogout?: () => void
   initialEditWorkspaceId?: string | null
@@ -140,9 +146,10 @@ export function WorkspaceModal(props: WorkspaceModalProps) {
       readOnlySortBy?: NoteSortBy
       byosConfig?: ByosConfig
     },
+    options?: { skipAfterSaveCheck?: boolean },
   ) => {
     if (current.mode === 'create') {
-      await props.onCreateWorkspace({
+      const created = await props.onCreateWorkspace({
         name: input.name,
         id: input.id || undefined,
         icon: input.icon,
@@ -151,8 +158,17 @@ export function WorkspaceModal(props: WorkspaceModalProps) {
         readOnlySortBy: input.readOnlySortBy,
         byosConfig: input.byosConfig,
       })
+      if (!options?.skipAfterSaveCheck) {
+        props.onAfterSaveByosConfig?.(
+          created.id,
+          getLocalDefaultByosConfig(),
+          resolveWorkspaceByosConfig(created),
+        )
+      }
+      return created
     } else {
-      await props.onUpdateWorkspace(current.workspace.id, {
+      const prevConfig = resolveWorkspaceByosConfig(current.workspace)
+      const updated = await props.onUpdateWorkspace(current.workspace.id, {
         name: input.name,
         id: input.id,
         icon: input.icon,
@@ -161,6 +177,14 @@ export function WorkspaceModal(props: WorkspaceModalProps) {
         readOnlySortBy: input.readOnlySortBy,
         byosConfig: input.byosConfig,
       })
+      if (!options?.skipAfterSaveCheck) {
+        props.onAfterSaveByosConfig?.(
+          updated.id,
+          prevConfig,
+          resolveWorkspaceByosConfig(updated),
+        )
+      }
+      return updated
     }
   }
 
@@ -426,17 +450,19 @@ export function WorkspaceModal(props: WorkspaceModalProps) {
                   ).workspace
                 : undefined
             }
-            onSubmit={(input) => handleEditSubmit(state(), input)}
+            onSubmit={(input) => {
+              const current = state()
+              return handleEditSubmit(current, input).then(() => undefined)
+            }}
             onLoginAfterSave={
               props.onLogin
                 ? async (input) => {
                     const current = state()
-                    await handleEditSubmit(current, input)
-                    if (current.mode === 'edit') {
-                      const targetId = input.id || current.workspace.id
-                      if (targetId !== props.activeWorkspaceId) {
-                        props.onSelectWorkspace(targetId)
-                      }
+                    const saved = await handleEditSubmit(current, input, {
+                      skipAfterSaveCheck: true,
+                    })
+                    if (saved.id !== props.activeWorkspaceId) {
+                      props.onSelectWorkspace(saved.id)
                     }
                     props.onLogin?.()
                   }

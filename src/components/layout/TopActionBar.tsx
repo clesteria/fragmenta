@@ -12,6 +12,7 @@ import {
   AlertTriangle,
   Bell,
   Download,
+  KeyRound,
   LayoutGrid,
   Menu,
   Monitor,
@@ -20,7 +21,6 @@ import {
   RefreshCw,
   Rows3,
   Search,
-  Settings,
   Sun,
   Upload,
   X,
@@ -951,11 +951,11 @@ export function TopActionBar(props: TopActionBarProps) {
                           setIsActionMenuOpen(false)
                           props.onOpenStorageSettings?.()
                         }}
-                        title="Storage settings"
-                        aria-label="Storage and sync settings"
+                        title="Unlock editing"
+                        aria-label="Unlock editing"
                         class="rounded p-1 transition-colors hover:bg-th-hover-tint hover:text-th-text"
                       >
-                        <Settings class="h-3.5 w-3.5" aria-hidden="true" />
+                        <KeyRound class="h-3.5 w-3.5" aria-hidden="true" />
                       </button>
                     </Show>
                   </div>
