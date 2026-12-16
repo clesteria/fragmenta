@@ -133,7 +133,16 @@ test.describe('BYOS（S3 / GitLab）モック検証', () => {
     await expect(migrationDialog).toBeHidden()
     expect(s3Objects.size).toBeGreaterThan(0)
 
-    // 5. リモートモードで付箋を作成し、未同期トーストから S3 へ保存できること
+    // 5. 自動同期を OFF にしてリモートモードで付箋を作成し、未同期トーストから S3 へ保存できること
+    await page.getByRole('button', { name: 'Display and actions menu' }).click()
+    const autoSyncBtn = page.getByRole('button', { name: 'Auto sync: On' })
+    await expect(autoSyncBtn).toBeVisible()
+    await autoSyncBtn.click()
+    await expect(
+      page.getByRole('button', { name: 'Auto sync: Off' }),
+    ).toBeVisible()
+    await page.keyboard.press('Escape')
+
     const remoteNote = 'E2E S3 同期テスト付箋'
     await createNote(page, { content: remoteNote })
     await expect(noteCardByText(page, remoteNote)).toBeVisible()
