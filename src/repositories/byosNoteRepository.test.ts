@@ -1248,7 +1248,9 @@ describe('ByosNoteRepository (ローカル蓄積＋まとめ同期)', () => {
 
     const res1 = await repo.pushPendingChanges()
     expect(res1.status).toBe('committed')
-    const sentAction = remote.lastCommitActions.find((a) => a.action === 'update')
+    const sentAction = remote.lastCommitActions.find(
+      (a) => a.action === 'update',
+    )
     expect(sentAction?.lastCommitId).toBe('W/"etag-1"')
 
     // 他端末が ETag を進めた場合は conflict になる

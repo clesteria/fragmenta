@@ -172,8 +172,12 @@ describe('useGlobalShortcuts helpers', () => {
     expect(dispatchGlobalShortcut('z', writable, false)).toBe(false)
 
     // 条件未達時・旧キー（p / u）・誤修飾時は発火しない（Cmd/Ctrl+S と Cmd/Ctrl+Shift+D は標準動作抑止のため true）
-    expect(dispatchGlobalShortcut('p', writable, false, { canSyncPending: true })).toBe(false)
-    expect(dispatchGlobalShortcut('u', writable, false, { canUndo: true })).toBe(false)
+    expect(
+      dispatchGlobalShortcut('p', writable, false, { canSyncPending: true }),
+    ).toBe(false)
+    expect(
+      dispatchGlobalShortcut('u', writable, false, { canUndo: true }),
+    ).toBe(false)
     expect(
       dispatchGlobalShortcut('s', writable, false, {
         modKey: true,
