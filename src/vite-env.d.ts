@@ -8,6 +8,7 @@ interface ImportMetaEnv {
   readonly VITE_FAVICON_URL?: string
   readonly VITE_STORAGE_MODE?: string
   readonly VITE_STORAGE_PROVIDER?: string
+  readonly VITE_ENABLE_WORKSPACES?: string
   readonly VITE_PUBLIC_WORKSPACE_ID?: string
   readonly VITE_GITLAB_URL?: string
   readonly VITE_GITLAB_PROJECT_ID?: string

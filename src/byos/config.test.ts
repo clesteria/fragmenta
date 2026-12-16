@@ -415,8 +415,15 @@ describe('byos config & providerFactory', () => {
       isConfigured: false,
       config: null,
       workspaceId: 'default',
+      workspacesEnabled: true,
       warning: null,
     })
+
+    expect(
+      resolvePublicWorkspaceEnvConfig({
+        VITE_ENABLE_WORKSPACES: 'false',
+      }).workspacesEnabled,
+    ).toBe(true)
 
     const validGitLab = resolvePublicWorkspaceEnvConfig({
       VITE_STORAGE_MODE: 'remote',
@@ -430,15 +437,28 @@ describe('byos config & providerFactory', () => {
     expect(validGitLab.isConfigured).toBe(true)
     expect(validGitLab.warning).toBeNull()
     expect(validGitLab.workspaceId).toBe('pub-ws')
+    expect(validGitLab.workspacesEnabled).toBe(true)
     expect(validGitLab.config?.mode).toBe('remote')
     expect(validGitLab.config?.gitlabUrl).toBe('https://gitlab.example.com')
+
+    const disabledWorkspacesPublic = resolvePublicWorkspaceEnvConfig({
+      VITE_STORAGE_MODE: 'remote',
+      VITE_STORAGE_PROVIDER: 'gitlab',
+      VITE_PUBLIC_WORKSPACE_ID: 'pub-ws',
+      VITE_GITLAB_PROJECT_ID: 'team/notes',
+      VITE_ENABLE_WORKSPACES: 'false',
+    })
+    expect(disabledWorkspacesPublic.config).not.toBeNull()
+    expect(disabledWorkspacesPublic.workspacesEnabled).toBe(false)
 
     const missingProjectId = resolvePublicWorkspaceEnvConfig({
       VITE_STORAGE_MODE: 'remote',
       VITE_STORAGE_PROVIDER: 'gitlab',
+      VITE_ENABLE_WORKSPACES: 'false',
     })
     expect(missingProjectId.isConfigured).toBe(true)
     expect(missingProjectId.config).toBeNull()
+    expect(missingProjectId.workspacesEnabled).toBe(true)
     expect(missingProjectId.warning).not.toBeNull()
 
     const invalidUrl = resolvePublicWorkspaceEnvConfig({

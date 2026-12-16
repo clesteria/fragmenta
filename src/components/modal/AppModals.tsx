@@ -145,6 +145,7 @@ export interface AppModalsProps {
   onCancelPendingImport: () => void
   onClearImportError: () => void
 
+  workspacesEnabled?: boolean
   isWorkspaceModalOpen: boolean
   initialEditWorkspaceId?: string | null
   workspaces: WorkspaceMeta[]
@@ -289,7 +290,13 @@ export function AppModals(props: AppModalsProps) {
         />
       </Show>
 
-      <Show when={!props.isReadOnly && props.isWorkspaceModalOpen}>
+      <Show
+        when={
+          !props.isReadOnly &&
+          props.workspacesEnabled !== false &&
+          props.isWorkspaceModalOpen
+        }
+      >
         <WorkspaceModal
           locale={props.locale}
           workspaces={props.workspaces}

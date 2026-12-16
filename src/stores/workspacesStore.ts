@@ -3,6 +3,7 @@ import {
   getByosSnapshotKey,
   getLocalDefaultByosConfig,
   getWorkspaceSyncFilePath,
+  isSameByosRemoteTarget,
   resolveReusableS3Credentials,
   resolveWorkspaceByosConfig,
   sanitizeByosConfigForSave,
@@ -96,6 +97,61 @@ function writeLocalWorkspaces(list: WorkspaceMeta[]): void {
   localStorage.setItem(LOCAL_WORKSPACES_KEY, JSON.stringify(list))
 }
 
+/**
+ * 単一ワークスペース固定モード時に localStorage 上の他ワークスペースを破壊せず、
+ * 固定ワークスペースを解決する（一致する既存メタ情報があれば引き継ぐ）。
+ */
+function resolveFixedPublicWorkspace(
+  publicWorkspaceConfig: ByosConfig,
+  publicWorkspaceId = 'default',
+): WorkspaceMeta {
+  const raw = localStorage.getItem(LOCAL_WORKSPACES_KEY)
+  if (raw) {
+    try {
+      const parsed = JSON.parse(raw) as unknown
+      if (Array.isArray(parsed)) {
+        const matched = (parsed as WorkspaceMeta[]).find(
+          (ws) =>
+            ws.id === publicWorkspaceId &&
+            isSameByosRemoteTarget(
+              resolveWorkspaceByosConfig(ws),
+              publicWorkspaceConfig,
+            ),
+        )
+        if (matched) {
+          return {
+            ...matched,
+            byosConfig: resolveWorkspaceByosConfig(matched),
+          }
+        }
+      }
+    } catch {
+      // 破損時はフォールバックを生成する
+    }
+  }
+  return createFallbackWorkspace(publicWorkspaceConfig, publicWorkspaceId)
+}
+
+function updateSingleWorkspaceInLocalStorage(updated: WorkspaceMeta): void {
+  const raw = localStorage.getItem(LOCAL_WORKSPACES_KEY)
+  if (!raw) return
+  try {
+    const parsed = JSON.parse(raw) as unknown
+    if (!Array.isArray(parsed)) return
+    let replaced = false
+    const next = (parsed as WorkspaceMeta[]).map((ws) => {
+      if (ws.id !== updated.id) return ws
+      replaced = true
+      return updated
+    })
+    if (replaced) {
+      writeLocalWorkspaces(next)
+    }
+  } catch {
+    // ignore
+  }
+}
+
 function readActiveWorkspaceId(
   storageKey: string,
   list: WorkspaceMeta[],
@@ -146,6 +202,8 @@ export interface CreateWorkspacesStoreOptions {
   locale?: Accessor<Locale>
   publicWorkspaceConfig?: ByosConfig | null
   publicWorkspaceId?: string
+  /** ワークスペース機能が有効か（false かつ公開設定ありのとき単一ワークスペース固定） */
+  workspacesEnabled?: boolean
 }
 
 /**
@@ -153,21 +211,50 @@ export interface CreateWorkspacesStoreOptions {
  */
 export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
   const imageStore = options.imageStore ?? new IndexedDbImageStore()
-  const initialList = readLocalWorkspaces(
-    options.publicWorkspaceConfig,
-    options.publicWorkspaceId,
-  )
+  const singleWorkspaceMode =
+    options.workspacesEnabled === false &&
+    Boolean(options.publicWorkspaceConfig)
+  const fixedPublicId = options.publicWorkspaceId || 'default'
+
+  const resolveInitialList = (): WorkspaceMeta[] =>
+    singleWorkspaceMode && options.publicWorkspaceConfig
+      ? [
+          resolveFixedPublicWorkspace(
+            options.publicWorkspaceConfig,
+            fixedPublicId,
+          ),
+        ]
+      : readLocalWorkspaces(
+          options.publicWorkspaceConfig,
+          options.publicWorkspaceId,
+        )
+
+  const initialList = resolveInitialList()
 
   const [workspaces, setWorkspaces] = createSignal<WorkspaceMeta[]>(initialList)
   const [activeWorkspaceId, setActiveWorkspaceId] = createSignal<string>(
-    readActiveWorkspaceId(LOCAL_ACTIVE_WORKSPACE_KEY, initialList),
+    singleWorkspaceMode
+      ? fixedPublicId
+      : readActiveWorkspaceId(LOCAL_ACTIVE_WORKSPACE_KEY, initialList),
   )
   const [isLoadingWorkspaces, setIsLoadingWorkspaces] =
     createSignal<boolean>(false)
   const [workspaceError, setWorkspaceError] = createSignal<string | null>(null)
   const workspaceConflict: Accessor<WorkspaceConflictState | null> = () => null
 
+  const persistWorkspaceList = (nextList: WorkspaceMeta[]) => {
+    if (singleWorkspaceMode) {
+      const target = nextList.find((w) => w.id === fixedPublicId)
+      if (target) {
+        updateSingleWorkspaceInLocalStorage(target)
+      }
+      return
+    }
+    writeLocalWorkspaces(nextList)
+  }
+
   const selectWorkspace = (id: string) => {
+    if (singleWorkspaceMode) return
     localStorage.setItem(LOCAL_ACTIVE_WORKSPACE_KEY, id)
     setActiveWorkspaceId(id)
   }
@@ -175,10 +262,12 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
   const reloadWorkspaces = async () => {
     setIsLoadingWorkspaces(true)
     try {
-      const list = readLocalWorkspaces(options.publicWorkspaceConfig)
+      const list = resolveInitialList()
       setWorkspaces(list)
       setActiveWorkspaceId(
-        readActiveWorkspaceId(LOCAL_ACTIVE_WORKSPACE_KEY, list),
+        singleWorkspaceMode
+          ? fixedPublicId
+          : readActiveWorkspaceId(LOCAL_ACTIVE_WORKSPACE_KEY, list),
       )
       setWorkspaceError(null)
     } catch (err) {
@@ -214,6 +303,12 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
     readOnlySortBy?: NoteSortBy
     byosConfig?: ByosConfig
   }): Promise<WorkspaceMeta> => {
+    if (singleWorkspaceMode) {
+      throw createLocalizedError({
+        en: 'Workspaces are disabled in this build',
+        ja: 'このビルドではワークスペース機能が制限されています',
+      })
+    }
     const name = input.name.trim()
     if (!name) {
       throw createLocalizedError({
@@ -348,7 +443,7 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
       }
     }
 
-    writeLocalWorkspaces(nextList)
+    persistWorkspaceList(nextList)
     setWorkspaces(nextList)
     if (idChanged && activeWorkspaceId() === oldId) {
       selectWorkspace(newId)
@@ -374,12 +469,18 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
         byosConfig: normalized,
       }
     })
-    writeLocalWorkspaces(nextList)
+    persistWorkspaceList(nextList)
     setWorkspaces(nextList)
     return normalized
   }
 
   const deleteWorkspace = async (id: string): Promise<void> => {
+    if (singleWorkspaceMode) {
+      throw createLocalizedError({
+        en: 'Workspaces are disabled in this build',
+        ja: 'このビルドではワークスペース機能が制限されています',
+      })
+    }
     const current = workspaces()
     if (current.length <= 1) {
       throw createLocalizedError({
@@ -505,7 +606,7 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
     }
 
     const nextList = current.map((w) => (w.id === workspaceId ? updated : w))
-    writeLocalWorkspaces(nextList)
+    persistWorkspaceList(nextList)
     setWorkspaces(nextList)
   }
 

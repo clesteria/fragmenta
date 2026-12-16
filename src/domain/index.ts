@@ -87,6 +87,7 @@ export {
   parseNotePermalinkSearch,
   stripNotePermalinkSearch,
   type NotePermalinkParams,
+  type PermalinkOptions,
 } from './permalink'
 export {
   decompressGzipToText,

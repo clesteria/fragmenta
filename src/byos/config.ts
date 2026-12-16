@@ -467,6 +467,8 @@ export interface PublicEnvConfigResolution {
   config: ByosConfig | null
   /** 公開ワークスペース ID（VITE_PUBLIC_WORKSPACE_ID、既定 'default'） */
   workspaceId: string
+  /** ワークスペース機能の有効・無効（公開モード時のみ VITE_ENABLE_WORKSPACES=false で無効化） */
+  workspacesEnabled: boolean
   /** 設定不備時の警告メッセージ（正常時および未指定時は null） */
   warning: LocalizedText | null
 }
@@ -483,12 +485,15 @@ function readEnvString(env: Record<string, unknown>, key: string): string {
 export function resolvePublicWorkspaceEnvConfig(
   env: Record<string, unknown> = import.meta.env as Record<string, unknown>,
 ): PublicEnvConfigResolution {
+  const enableWorkspacesFlag =
+    readEnvString(env, 'VITE_ENABLE_WORKSPACES').toLowerCase() !== 'false'
   const envMode = readEnvString(env, 'VITE_STORAGE_MODE')
   if (envMode !== 'remote') {
     return {
       isConfigured: false,
       config: null,
       workspaceId: 'default',
+      workspacesEnabled: true,
       warning: null,
     }
   }
@@ -501,6 +506,7 @@ export function resolvePublicWorkspaceEnvConfig(
       isConfigured: true,
       config: null,
       workspaceId: 'default',
+      workspacesEnabled: true,
       warning: {
         en: `Public mode was disabled because VITE_PUBLIC_WORKSPACE_ID is invalid (${idErrorEn}).`,
         ja: `VITE_PUBLIC_WORKSPACE_ID が不正なため、公開モードは無効化されました。`,
@@ -514,6 +520,7 @@ export function resolvePublicWorkspaceEnvConfig(
       isConfigured: true,
       config: null,
       workspaceId,
+      workspacesEnabled: true,
       warning: {
         en: `Public mode was disabled because VITE_STORAGE_PROVIDER ("${rawProvider}") is unsupported.`,
         ja: `VITE_STORAGE_PROVIDER（"${rawProvider}"）が未対応のため、公開モードは無効化されました。`,
@@ -536,6 +543,7 @@ export function resolvePublicWorkspaceEnvConfig(
           isConfigured: true,
           config: null,
           workspaceId,
+          workspacesEnabled: true,
           warning: {
             en: 'Public mode was disabled because VITE_GITLAB_URL is invalid.',
             ja: 'VITE_GITLAB_URL の形式が不正なため、公開モードは無効化されました。',
@@ -550,6 +558,7 @@ export function resolvePublicWorkspaceEnvConfig(
         isConfigured: true,
         config: null,
         workspaceId,
+        workspacesEnabled: true,
         warning: {
           en: 'Public mode was disabled because VITE_GITLAB_PROJECT_ID is missing.',
           ja: 'VITE_GITLAB_PROJECT_ID が未設定のため、公開モードは無効化されました。',
@@ -566,7 +575,13 @@ export function resolvePublicWorkspaceEnvConfig(
       branch: readEnvString(env, 'VITE_GITLAB_BRANCH') || 'main',
       clientId: readEnvString(env, 'VITE_GITLAB_CLIENT_ID'),
     }
-    return { isConfigured: true, config, workspaceId, warning: null }
+    return {
+      isConfigured: true,
+      config,
+      workspaceId,
+      workspacesEnabled: enableWorkspacesFlag,
+      warning: null,
+    }
   }
 
   const rawS3Endpoint = readEnvString(env, 'VITE_S3_ENDPOINT')
@@ -582,6 +597,7 @@ export function resolvePublicWorkspaceEnvConfig(
         isConfigured: true,
         config: null,
         workspaceId,
+        workspacesEnabled: true,
         warning: {
           en: 'Public mode was disabled because VITE_S3_ENDPOINT is invalid.',
           ja: 'VITE_S3_ENDPOINT の形式が不正なため、公開モードは無効化されました。',
@@ -603,6 +619,7 @@ export function resolvePublicWorkspaceEnvConfig(
         isConfigured: true,
         config: null,
         workspaceId,
+        workspacesEnabled: true,
         warning: {
           en: 'Public mode was disabled because VITE_S3_PUBLIC_URL is invalid.',
           ja: 'VITE_S3_PUBLIC_URL の形式が不正なため、公開モードは無効化されました。',
@@ -617,6 +634,7 @@ export function resolvePublicWorkspaceEnvConfig(
       isConfigured: true,
       config: null,
       workspaceId,
+      workspacesEnabled: true,
       warning: {
         en: 'Public mode was disabled because S3 destination settings (VITE_S3_PUBLIC_URL or VITE_S3_ENDPOINT + VITE_S3_BUCKET) are incomplete.',
         ja: 'S3 公開接続先（VITE_S3_PUBLIC_URL または VITE_S3_ENDPOINT + VITE_S3_BUCKET）が不足しているため、公開モードは無効化されました。',
@@ -635,5 +653,11 @@ export function resolvePublicWorkspaceEnvConfig(
       readEnvString(env, 'VITE_S3_FORCE_PATH_STYLE') !== 'false',
     s3PublicUrl,
   }
-  return { isConfigured: true, config, workspaceId, warning: null }
+  return {
+    isConfigured: true,
+    config,
+    workspaceId,
+    workspacesEnabled: enableWorkspacesFlag,
+    warning: null,
+  }
 }

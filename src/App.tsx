@@ -113,12 +113,20 @@ export function App() {
   const [isAboutModalOpen, setIsAboutModalOpen] = createSignal(false)
   const [isDisclaimerModalOpen, setIsDisclaimerModalOpen] = createSignal(false)
   const [modalState, setModalState] = createSignal<ModalState>(null)
+  const publicEnvResolution = resolvePublicWorkspaceEnvConfig()
+  const workspacesEnabled = publicEnvResolution.workspacesEnabled
   const [pendingPermalink, setPendingPermalink] =
     createSignal<NotePermalinkParams | null>(
       (() => {
-        if (!hasNotePermalinkParams(window.location.search)) return null
+        if (
+          !hasNotePermalinkParams(window.location.search, { workspacesEnabled })
+        ) {
+          return null
+        }
         return (
-          parseNotePermalinkSearch(window.location.search) ?? {
+          parseNotePermalinkSearch(window.location.search, {
+            workspacesEnabled,
+          }) ?? {
             workspaceId: '',
             noteId: '',
           }
@@ -138,7 +146,6 @@ export function App() {
   } = createNotificationsStore()
 
   const { locale, setLocale } = createLocaleStore()
-  const publicEnvResolution = resolvePublicWorkspaceEnvConfig()
 
   const {
     workspaces,
@@ -163,6 +170,7 @@ export function App() {
     locale,
     publicWorkspaceConfig: publicEnvResolution.config,
     publicWorkspaceId: publicEnvResolution.workspaceId,
+    workspacesEnabled,
   })
 
   if (publicEnvResolution.warning) {
@@ -209,7 +217,7 @@ export function App() {
     onRequireSettings: () => {
       if (isReadOnly()) {
         setIsPublicAuthOpen(true)
-      } else {
+      } else if (workspacesEnabled) {
         setWorkspaceModalInitialEditId(activeWorkspaceId())
         setIsWorkspaceModalOpen(true)
       }
@@ -588,10 +596,14 @@ export function App() {
 
   const handleShareNote = async (target: Note) => {
     if (!isPublicReady() || hasPendingChanges()) return
-    const url = buildNotePermalinkUrl(window.location.href, {
-      workspaceId: activeWorkspaceId(),
-      noteId: target.id,
-    })
+    const url = buildNotePermalinkUrl(
+      window.location.href,
+      {
+        workspaceId: workspacesEnabled ? activeWorkspaceId() : undefined,
+        noteId: target.id,
+      },
+      { workspacesEnabled },
+    )
     try {
       await navigator.clipboard.writeText(url)
       showToast('Share link copied')
@@ -612,22 +624,29 @@ export function App() {
       }
     }
 
-    if (
-      workspaceError() ||
-      !permalink.workspaceId ||
-      workspaces().every((ws) => ws.id !== permalink.workspaceId)
-    ) {
-      clearUrlQuery()
-      showToast(
-        'Workspace for the specified share link was not found',
-        'warning',
-      )
-      setPendingPermalink(null)
-      return
-    }
+    if (workspacesEnabled) {
+      if (
+        workspaceError() ||
+        !permalink.workspaceId ||
+        workspaces().every((ws) => ws.id !== permalink.workspaceId)
+      ) {
+        clearUrlQuery()
+        showToast(
+          'Workspace for the specified share link was not found',
+          'warning',
+        )
+        setPendingPermalink(null)
+        return
+      }
 
-    if (activeWorkspaceId() !== permalink.workspaceId) {
-      selectWorkspace(permalink.workspaceId)
+      if (activeWorkspaceId() !== permalink.workspaceId) {
+        selectWorkspace(permalink.workspaceId)
+        return
+      }
+    } else if (workspaceError() || !permalink.noteId) {
+      clearUrlQuery()
+      showToast('Card for the specified share link was not found', 'warning')
+      setPendingPermalink(null)
       return
     }
 
@@ -1120,6 +1139,7 @@ export function App() {
       setIsPublicAuthOpen(true)
       return
     }
+    if (!workspacesEnabled) return
     setWorkspaceModalInitialEditId(activeWorkspaceId())
     setIsWorkspaceModalOpen(true)
   }
@@ -1201,10 +1221,12 @@ export function App() {
         }}
         workspaces={workspaces()}
         activeWorkspaceId={activeWorkspaceId()}
+        workspacesEnabled={workspacesEnabled}
         pendingWorkspaceIds={pendingWorkspaceIds()}
         hasPendingChanges={hasPendingChanges()}
         onSelectWorkspace={selectWorkspace}
         onOpenWorkspaceModal={() => {
+          if (!workspacesEnabled) return
           setWorkspaceModalInitialEditId(null)
           setIsWorkspaceModalOpen(true)
         }}
@@ -1623,7 +1645,8 @@ export function App() {
         onConfirmImport={(target) => void handleConfirmImport(target)}
         onCancelPendingImport={cancelPendingImport}
         onClearImportError={clearImportError}
-        isWorkspaceModalOpen={isWorkspaceModalOpen()}
+        workspacesEnabled={workspacesEnabled}
+        isWorkspaceModalOpen={workspacesEnabled && isWorkspaceModalOpen()}
         initialEditWorkspaceId={workspaceModalInitialEditId()}
         workspaces={workspaces()}
         activeWorkspaceId={activeWorkspaceId()}

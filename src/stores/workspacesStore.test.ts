@@ -111,4 +111,56 @@ describe('createWorkspacesStore', () => {
       dispose()
     })
   })
+
+  it('workspacesEnabled=false かつ publicWorkspaceConfig 指定時は localStorage の他ワークスペースを表示・切替させず固定する', async () => {
+    const snapshotStore = new InMemorySnapshotStore()
+    const imageStore = new InMemoryImageStore()
+    localStorage.setItem(
+      'fragmenta_workspaces_v1',
+      JSON.stringify([
+        {
+          id: 'other-ws',
+          name: 'Other',
+          syncFilePath: 'other-ws/notes.json',
+          updatedAt: '2026-01-01T00:00:00.000Z',
+          byosConfig: getLocalDefaultByosConfig(),
+        },
+      ]),
+    )
+    localStorage.setItem('fragmenta_active_workspace_v1', 'other-ws')
+
+    const publicConfig = {
+      ...getLocalDefaultByosConfig(),
+      mode: 'remote' as const,
+      provider: 's3' as const,
+      s3PublicUrl: 'https://cdn.example.com',
+    }
+
+    await createRoot(async (dispose) => {
+      const store = createWorkspacesStore({
+        snapshotStore,
+        imageStore,
+        publicWorkspaceConfig: publicConfig,
+        publicWorkspaceId: 'pub-fixed',
+        workspacesEnabled: false,
+      })
+
+      expect(store.workspaces()).toHaveLength(1)
+      expect(store.activeWorkspaceId()).toBe('pub-fixed')
+      expect(store.activeByosConfig().s3PublicUrl).toBe(
+        'https://cdn.example.com',
+      )
+
+      store.selectWorkspace('other-ws')
+      expect(store.activeWorkspaceId()).toBe('pub-fixed')
+
+      await expect(store.createWorkspace({ name: 'New' })).rejects.toThrow()
+      await expect(store.deleteWorkspace('pub-fixed')).rejects.toThrow()
+
+      // localStorage に残存していた他ワークスペース自体は破壊されない
+      const raw = localStorage.getItem('fragmenta_workspaces_v1')
+      expect(raw).toContain('other-ws')
+      dispose()
+    })
+  })
 })

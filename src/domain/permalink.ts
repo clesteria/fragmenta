@@ -1,29 +1,48 @@
 export interface NotePermalinkParams {
-  workspaceId: string
+  workspaceId?: string
   noteId: string
+}
+
+export interface PermalinkOptions {
+  /** ワークスペース機能が有効か（false の場合は ws パラメータを省略・無視する） */
+  workspacesEnabled?: boolean
 }
 
 const OAUTH_TRANSIENT_PARAMS = ['code', 'state', 'error', 'error_description']
 
 /**
- * URL クエリ文字列にパーマリンク用パラメータ（ws または note）が含まれるかを返す。
+ * URL クエリ文字列にパーマリンク用パラメータが含まれるかを返す。
+ * ワークスペース機能有効時は ws または note、無効時は note のみを検知する。
  */
-export function hasNotePermalinkParams(search: string): boolean {
+export function hasNotePermalinkParams(
+  search: string,
+  options?: PermalinkOptions,
+): boolean {
   const params = new URLSearchParams(search)
+  if (options?.workspacesEnabled === false) {
+    return params.has('note')
+  }
   return params.has('ws') || params.has('note')
 }
 
 /**
  * URL クエリ文字列からパーマリンクパラメータ（ws・note）を解析する。
- * 両方が非空文字列として揃っている場合のみ結果を返し、不足時は null を返す。
+ * ワークスペース機能有効時は両方が揃っている場合のみ返し、無効時は note のみで返す。
  */
 export function parseNotePermalinkSearch(
   search: string,
+  options?: PermalinkOptions,
 ): NotePermalinkParams | null {
   const params = new URLSearchParams(search)
-  const workspaceId = params.get('ws')?.trim() ?? ''
   const noteId = params.get('note')?.trim() ?? ''
-  if (!workspaceId || !noteId) {
+  if (!noteId) {
+    return null
+  }
+  if (options?.workspacesEnabled === false) {
+    return { noteId }
+  }
+  const workspaceId = params.get('ws')?.trim() ?? ''
+  if (!workspaceId) {
     return null
   }
   return { workspaceId, noteId }
@@ -31,17 +50,22 @@ export function parseNotePermalinkSearch(
 
 /**
  * 現在の URL を基準に指定ワークスペース・付箋 UUID のパーマリンク URL を構築する。
- * OAuth コールバック用の一時パラメータは除外する。
+ * OAuth コールバック用の一時パラメータは除外し、ワークスペース機能無効時は ws を省略する。
  */
 export function buildNotePermalinkUrl(
   currentHref: string,
   params: NotePermalinkParams,
+  options?: PermalinkOptions,
 ): string {
   const url = new URL(currentHref)
   for (const key of OAUTH_TRANSIENT_PARAMS) {
     url.searchParams.delete(key)
   }
-  url.searchParams.set('ws', params.workspaceId)
+  if (options?.workspacesEnabled !== false && params.workspaceId) {
+    url.searchParams.set('ws', params.workspaceId)
+  } else {
+    url.searchParams.delete('ws')
+  }
   url.searchParams.set('note', params.noteId)
   return url.toString()
 }

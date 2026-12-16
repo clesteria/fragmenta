@@ -37,6 +37,7 @@ interface SidebarProps {
   onToggleManageTagName: (tagName: string) => void
   workspaces: WorkspaceMeta[]
   activeWorkspaceId: string
+  workspacesEnabled?: boolean
   pendingWorkspaceIds?: string[]
   hasPendingChanges?: boolean
   onSelectWorkspace: (id: string) => void
@@ -210,6 +211,7 @@ export function Sidebar(props: SidebarProps) {
             <SidebarWorkspaceSection
               workspaces={props.workspaces}
               activeWorkspaceId={props.activeWorkspaceId}
+              workspacesEnabled={props.workspacesEnabled}
               pendingWorkspaceIds={props.pendingWorkspaceIds}
               hasPendingChanges={props.hasPendingChanges}
               isReadOnly={props.isReadOnly}
