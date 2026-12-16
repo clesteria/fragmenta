@@ -13,7 +13,7 @@
 3. **文脈の連結（分岐連結・DAG）**: 付箋同士の連続性や派生は、所属（親子）ではなく `next_note_ids` による有向非巡回グラフ（DAG）の連結で表現する。
 4. **動的タグドリルダウン（ファセット検索）**: 静的なタグツリーを管理せず、選択中のタグ（パンくずリスト）や検索キーワードで絞り込まれた付箋群から「共起する別タグ」だけを動的に抽出して表示する。
 5. **関連付箋の自動抽出**: 共通のタグをハブとして、関連する付箋を連結フォーカスビュー内の「関連」FAB・ボトムシートから最大 10 件自動提示する。
-6. **高いデータ可搬性と完全静的ホスティング**: 単一ワークスペース JSON（Base64 画像付き）およびリポジトリ構成そのままの完全バックアップ ZIP のエクスポート／インポートに対応し、バックエンドサーバーなしで静的ホスティング＋ユーザー自身の外部ストレージ（BYOS）で運用できる。
+6. **高いデータ可搬性と完全静的ホスティング**: 単一ワークスペースの `.json.gz`（Base64 画像付き）エクスポート／インポートおよび全ワークスペース一括順次エクスポートに対応し、バックエンドサーバーなしで静的ホスティング＋ユーザー自身の外部ストレージ（BYOS）で運用できる。
 
 ---
 
@@ -28,15 +28,15 @@
   - **初期ロケール解決**: `resolveInitialLocale` / `resolveRuntimeLocale` により `localStorage` → `VITE_DEFAULT_LOCALE` → `navigator.language` → `'en'` の優先順位でロケール（`'en' | 'ja'`）を決定する。
   - **概念命名の境界**: データモデル・ドメイン・リポジトリ・ストレージ・ストア・フック層（`src/types/`, `src/domain/`, `src/repositories/`, `src/storage/`, `src/stores/`, `src/hooks/`）では `Note` / `notes` を用い、UI コンポーネント層（`src/components/`）および画面上の表記では `Card` / `card` を用いる。
 - **Markdown 描画**: 自前ライト実装（`src/domain/markdown.ts` + `MarkdownRenderer.tsx`。段落・コードブロック・引用・1 段リスト・太字・斜体・取り消し線・インラインコード・リンク／自動リンクに対応し、生 HTML 解釈無効・URL スキームを `http:` / `https:` / `mailto:` / 相対パスのみに制限）
-- **アーカイブ処理**: `jszip`（エクスポート・インポート実行時のみ `import('jszip')` で動的ロード）
+- **アーカイブ／圧縮処理**: Web 標準の `CompressionStream` / `DecompressionStream`（`gzip`）による `.json.gz` エクスポート・インポート（外部ライブラリ不要）
 - **テスト**: Vitest（単体テスト） / Playwright（Blink・WebKit・Gecko の 3 エンジン E2E テスト、および `e2e-bench/` による 500/1,000 件性能ベンチマーク `npm run bench:e2e`）
 - **データアクセス抽象化（`src/repositories/`）**:
   - `NoteRepository` インターフェース配下に、ブラウザ完結用の `LocalNoteRepository`（`localStorage`）と、外部ストレージ連携用の `ByosNoteRepository`（`IndexedDB` キャッシュ + リモート同期）を実装し切り替え可能とする。
   - ローカル保存モードの初回起動時（`localStorage` 空時）は、`sampleWorkspaces.ts`（`getSampleWorkspaces(locale)`）および `sampleData.ts`（`getSampleSeedData(workspaceId, locale)` / `getAllSampleSeedBundles(locale)`）により、`resolveRuntimeLocale()` で解決された言語（`'en'` / `'ja'`）に応じた 3 つの初期サンプルワークスペース（操作ガイド `ws-guide`、設定ガイド `ws-settings`、マイクロブログ例 `ws-log`）を投入する。
 - **外部ストレージ連携・認証（`src/byos/`, `src/storage/`）**:
   - **ローカルキャッシュ**: ブラウザ標準の `IndexedDB`（`IndexedDbSnapshotStore`, `IndexedDbImageStore`）にスナップショット・リビジョン識別子・WebP 画像 Blob を保持する。
-  - **プロバイダ抽象化**: `ByosConfig`（`mode: 'local' | 'remote'`, `provider: 'gitlab' | 's3'`）と `createRemoteStorageProvider` ファクトリ経由で `RemoteStorageProvider` 実装（`GitLabStorageProvider`, `S3StorageProvider` + `s3SigV4`）を生成する。保存先ルートの `workspaces.json`、各ワークスペース実体 `data/<id>.json`（`WorkspaceDataFile`）、および添付画像 `images/<ws_id>/<image_id>.webp` を扱う。
-  - **認証・認可**: `ByosAuthClient`（`createAuthClient`）経由でプロバイダごとの認証ライフサイクル（GitLab: **OAuth 2.0 PKCE フロー**（`client_secret` 不要）、S3: アクセスキー認証）を扱い、取得した資格情報はブラウザ内にのみ保持する。ローカル保存モードへ戻す際は資格情報をクリアする。
+  - **プロバイダ抽象化**: ワークスペース単位の `ByosConfig`（`mode: 'local' | 'remote'`, `provider: 'gitlab' | 's3'`）と `createRemoteStorageProvider` ファクトリ経由で `RemoteStorageProvider` 実装（`GitLabStorageProvider`, `S3StorageProvider` + `s3SigV4`）を生成する。ワークスペース一覧メタデータは `localStorage` で管理し、各ワークスペース実体 `<workspace_id>/notes.json`（`WorkspaceDataFile` v3）および添付画像 `images/<ws_id>/<image_id>.webp` を扱う。
+  - **認証・認可**: `ByosAuthClient`（`createAuthClient`）経由でプロバイダごとの認証ライフサイクル（GitLab: **OAuth 2.0 PKCE フロー**（`client_secret` 不要）、S3: アクセスキー認証）を扱い、取得した資格情報はブラウザ内にのみ保持する（同一認証先ターゲットの資格情報はワークスペース間で再利用可能）。ローカル保存モードへ戻す際は該当資格情報をクリアする。
 
 > [!NOTE]
 > BYOS ではないサーバーバックエンド型（Cloudflare Workers / D1 / RDB 等）や将来の外部プロバイダ拡張などの検討事項は `docs/backlog/` 配下で管理する。
@@ -58,22 +58,22 @@
   - `image_id`: 添付画像 ID（任意）
   - `created_at` / `updated_at`: ISO 8601 UTC 文字列
   - `tags`: `Tag[]`（`id`, `user_id`, `name`）
-- **`WorkspaceMeta`**: `id`, `name`, `syncFilePath`, `updatedAt`, `icon`（`WorkspaceIconKey` プリセット識別子、未設定時はデフォルト `sticky-note`）
+- **`WorkspaceMeta`**: `id`（不変のランダム英数字または `'default'` 等）, `name`, `icon`（`WorkspaceIconKey` プリセット識別子、未設定時はデフォルト `sticky-note`）, `byosConfig?`, `showNoteDate?`, `noteDateFormat?`, `focusDateFormat?`, `readOnlySortBy?`
 - **`Deck` / `DeckConditions`**: 検索・ファセット条件の保存単位。`id`, `name`, `sort_order?`, `conditions`（タグ名ベースの `includedTagNames` / `excludedTagNames`, `untaggedOnly`, `searchQuery`, `mediaFilter`, `excludedMediaFilter`, `selectedColors`, `excludedColors`, 他デッキ参照 `includedDeckIds` / `excludedDeckIds`）を保持する。再帰評価時の循環参照はドメイン・UI 双方で防止され、デッキ削除やタグ削除時は他デッキからの参照を自動クリーンアップする。
 - **同期用データ構造（`WorkspaceDataFile` / `ExportedNote`）**:
-  - `WorkspaceDataFile` は `{ version: 2, notes: ExportedNote[], tag_configs: TagConfig[], decks?: Deck[] }` 形式。`ExportedNote` は `Note` の `tags` を `string[]`（タグ名配列）へ非正規化した形式。
+  - `WorkspaceDataFile` は `{ version: 3, workspace: WorkspaceExportMeta, notes: ExportedNote[], tag_configs: TagConfig[], decks?: Deck[] }` 形式。`ExportedNote` は `Note` の `tags` を `string[]`（タグ名配列）へ非正規化した形式。
 
 ### 認証・閲覧専用制御
 
 - **未認証時（閲覧専用モード）**:
   - **GitLab**: 公開リポジトリ API（Public リポジトリ＋`projectId` 指定）からデータを読み取って閲覧のみ許可する。リポジトリが非公開または見つからない場合はプロジェクト可視性を確認し、Private リポジトリ向けのログイン案内メッセージを表示する。
   - **S3 互換**: `s3PublicUrl`（公開アクセス用ベース URL）が設定されている場合のみ、署名なし GET による閲覧専用表示を許可する。
-  - 新規作成・一括選択・ワークスペース管理・付箋編集・削除・ZIP エクスポート・インポートなどの変更／構造系操作を無効化し、単一ワークスペース JSON エクスポートと一覧カードクリック時のフォーカスビュー起動のみ許可する。
+  - 新規作成・一括選択・ワークスペース管理・付箋編集・削除・インポートなどの変更／構造系操作を無効化し、単一ワークスペース `.json.gz` エクスポートと一覧カードクリック時のフォーカスビュー起動のみ許可する。
 - **ビルド時公開設定との競合検知（`PublicConfigConflictModal`）**:
-  - ビルド時環境変数（`VITE_STORAGE_MODE=remote`）の公開配信設定と異なる設定が `localStorage` に残っている場合（同一ターゲットの認証情報のみ追加されているケースを除く）は、起動時に競合検知ダイアログを表示し、ZIP バックアップをエクスポートした上で公開設定へ切り替えられるようにする。
-- **公開 Ready 判定とパーマリンク共有（`?ws=<id>&note=<uuid>`）**:
-  - 接続先が `remote` かつ（ビルド時公開設定が指定されている場合はそれと一致し）、S3 の `s3PublicUrl` 指定済みまたは GitLab プロジェクトの `visibility === 'public'`（起動時に確認しセッションメモリへキャッシュ）である場合に公開 Ready と判定する。
-  - 公開 Ready 時のみ共有ボタン／`s` キーを有効化し（未同期変更 `hasPendingChanges` がある付箋は無効化、非公開時は非表示）、`?ws=<id>&note=<uuid>` 付きアクセス時は全画面ロード待機（`PermalinkLoadingOverlay`）後に該当ワークスペース選択・`CardChainFocusModal` 直開きと `history.replaceState` によるクエリ除去を行う（存在しない ID 指定時はトースト通知して一覧へフォールバック）。
+  - ビルド時環境変数（`VITE_STORAGE_MODE=remote` と `VITE_PUBLIC_WORKSPACE_ID`）の公開配信設定と異なる設定が `localStorage` に残っている場合（同一ターゲットの認証情報のみ追加されているケースを除く）は、起動時に競合検知ダイアログを表示し、`.json.gz` エクスポート退避をした上で公開設定へ切り替えられるようにする。
+- **公開モード時のワークスペース制御とパーマリンク共有（`?ws=<id>&note=<uuid>` / `?note=<uuid>`）**:
+  - `VITE_ENABLE_WORKSPACES=false` かつ公開モード時は、ワークスペース切替・管理 UI を非表示として `VITE_PUBLIC_WORKSPACE_ID` 単一ワークスペースへ固定する。
+  - `VITE_ENABLE_SHARE_LINK=true` が明示設定されている場合のみ共有ボタン／`s` キーおよびパーマリンク展開を有効化する（未同期変更 `hasPendingChanges` がある付箋は共有無効）。`?ws=<id>&note=<uuid>`（`VITE_ENABLE_WORKSPACES=false` 時は `?note=<uuid>`）付きアクセス時は全画面ロード待機（`PermalinkLoadingOverlay`）後に該当ワークスペース選択・`CardChainFocusModal` 直開きと `history.replaceState` によるクエリ除去を行う（存在しない ID 指定時はトースト通知して一覧へフォールバック）。
 - **認証済み時（編集可能モード）**:
   - 各プロバイダの資格情報（GitLab PKCE トークン / S3 アクセスキー）を保持している場合のみ、作成・編集・削除・同期操作を有効化する。
 
@@ -85,14 +85,13 @@
   2. 編集開始時の `baseRevision` と比較し、不一致の場合はトースト（見出しサマリ）と通知ベル（詳細説明および「最新を読み込む（ローカル変更を破棄）」／「ローカルの変更で上書きする」アクション、解消まで手動消去・一括クリア不可）で競合を通知する。
   3. 競合がなければ、テキスト変更・`tag_configs`・画像差分（追加 `create` / 削除 `delete`、強制上書き時はリモート最新参照基準で差分算出）を `commitBatch` で 1 コミットにまとめて **push** する（push は直列化キューおよび `localMutationGeneration` により実行中の後続編集による未同期状態上書きを防止する）。
 - 未同期変更を破棄してリモート最新へ巻き戻す `discardPendingChanges`、および変更破棄・競合解決時のローカル未同期画像クリーンアップを備える。
-- `workspaces.json` 側の作成・更新・削除時に競合が起きた場合も、`WorkspaceModal` 上でリロード破棄または上書きを選択できる。
 - 未同期変更なし・オンライン・モーダル非表示時は、30 秒間隔の軽量ポーリングでリモート更新を検知・反映する（同一リビジョン時はローカル再書き込みをスキップし、同時実行中の `syncFromRemote` は重複実行を抑止する）。未同期変更がある間はローカル状態を変更しない読み取り専用チェックのみを行い、リモート更新を検知した場合は警告通知（Toast＋通知ベル）で知らせる（同一警告の重複や毎回の再ダウンロードは抑止し、保存・破棄で解消）。
-- **S3 互換ストレージの自動同期（`byosSyncStore.ts`）**: 書き込み認証情報を持つ S3 設定かつオート Sync が有効（既定 ON、ローカル設定保存、公開 S3 や他プロバイダは対象外）の場合、未同期変更があり非抑止状態（オンライン・削除 Undo 猶予外・モーダル非表示・コンフリクトなし）が成立してから 5 秒のデバウンスで自動 push を実行する（稼働中は `PendingSyncToast` を非表示）。一時エラー時は 30 秒ポーリングで再試行し、`RemoteAuthError` 検知時は自動同期を停止して警告通知を出し、Storage 設定再保存または手動同期成功で再開する。
+- **S3 互換ストレージの自動同期（`byosSyncStore.ts`）**: 書き込み認証情報を持つ S3 設定かつオート Sync が有効（既定 ON、ローカル設定保存、公開 S3 や他プロバイダは対象外）の場合、未同期変更があり非抑止状態（オンライン・削除 Undo 猶予外・モーダル非表示・コンフリクトなし）が成立してから 5 秒のデバウンスで自動 push を実行する（稼働中は `PendingSyncToast` を非表示）。一時エラー時は 30 秒ポーリングで再試行し、`RemoteAuthError` 検知時は自動同期を停止して警告通知を出し、Workspace 設定再保存または手動同期成功で再開する。
 - **部分失敗・競合解消・認証失効・保存先切替時の状態整合**:
   - S3 等の非原子ストレージで画像 PUT 成功後に JSON PUT が失敗／競合した場合、再試行経路ではアップロード済み画像をロールバック削除せず冪等再送で収束させ、競合解消待ちの間は画像を保持する。「リモート優先」または「破棄」確定時はローカル未同期画像を削除し、先行アップロードされた未確定画像（`stagedRemoteImageIds`）があればリモートからもロールバック削除する。
   - JSON PUT 成功後に不要画像削除等の後続処理が失敗した場合は `RemotePartialSyncError` で更新済みリビジョン（`baseRevision`）を反映しつつ `hasPendingChanges = true` を維持し、警告通知の上で再試行可能とする。
   - 401 認証失効（`RemoteAuthError`）および PKCE 失敗時はローカルスナップショット・`hasPendingChanges`・既存設定を一切消去せず保持し、再認証を促す状態へ遷移する。
-  - 設定画面（`StorageSettingsModal`）で未同期変更を保持したまま保存先を切り替える場合、またはリモート保存先から別保存先・ローカルへ切り替える場合（`shouldConfirmStorageTargetSwitch`）は、バックアップ ZIP エクスポート退避付きの確認ダイアログを経由させる。
+  - 未同期変更を保持したままワークスペースを切り替える場合や設定画面を開く場合は `WorkspaceSwitchConfirmModal` で同期または破棄を確認し、ワークスペース編集画面（`WorkspaceEditModal`）でリモート保存先から別保存先・ローカルへ切り替える場合（`shouldConfirmStorageTargetSwitch`）は `.json.gz` エクスポート退避付きの確認ダイアログを経由させる。
 
 ---
 
@@ -133,9 +132,8 @@ UI コンポーネントから独立した純粋関数群として実装し、�
 ### データエクスポート・インポートと空間分離（`export.ts`, `importData.ts`, `remoteMigration.ts`）
 
 - **空間分離とローカル→外部移行**: `local`（`localStorage`）と `remote`（`IndexedDB` キャッシュ＋外部ストレージ）のデータ空間は独立して管理される。`local` から `remote` へ初めて切り替える際は `remoteMigration.ts` によりローカルデータの有無を確認し、「移行して切り替え」「移行せず切り替え」を選択できる。
-- **単一ワークスペース JSON**: `buildWorkspaceJsonExport` により `workspace`, `notes`, `tag_configs`, Base64 Data URI 埋め込み `images` を出力する。
-- **リポジトリ構成 ZIP**: `createRepositoryZipBlob` により `workspaces.json`・`data/<id>.json`・バイナリ WebP 画像を `JSZip` でアーカイブ化する。
-- **インポート**: `parseImportedWorkspaceJson` / `parseImportedRepositoryZip` により検証・復元する。ZIP は圧縮後 100 MB・展開後総量 500 MB・10,000 エントリを上限とし、ワークスペース ID・`syncFilePath`・`imageId` の不正や許可外画像 MIME（SVG 等）を検出した場合は Fail-Close でエラー中断する。「ローカル保存へインポート」（外部連携中であればローカルへ切り替え）に加え、認証済み外部連携時は「外部ストレージへ直接インポート（ローカルキャッシュへステージングし手動同期で反映）」を選択できる。
+- **単一ワークスペース `.json.gz` と全件順次エクスポート**: `buildWorkspaceJsonGzExport` により `workspace`, `notes`, `tag_configs`, `decks`, Base64 Data URI 埋め込み `images` を gzip 圧縮して出力する。`WorkspaceModal` からは全ワークスペースの `.json.gz` を一括順次ダウンロードできる。
+- **インポート**: `parseImportedWorkspaceJsonGz` / `parseImportedWorkspaceJson` により検証・復元する。`.json.gz` は圧縮後 100 MB・展開後総量 500 MB を上限とし、ワークスペース ID・`imageId` の不正や許可外画像 MIME（SVG 等）を検出した場合は Fail-Close でエラー中断する。「ローカル保存へインポート」（外部連携中であればローカルへ切り替え）に加え、認証済み外部連携時は「外部ストレージへ直接インポート（ローカルキャッシュへステージングし手動同期で反映）」を選択できる。
 
 ### データモデルの不変条件・孤立データ回収（`noteIntegrity.ts`, `protectedImages.ts`）
 
@@ -164,7 +162,7 @@ UI コンポーネントから独立した純粋関数群として実装し、�
   - GitLab 連携は Web Crypto API（`crypto.getRandomValues`, `SHA-256`）を用いた OAuth 2.0 PKCE（`S256`）と `state` 検証を実装し、コールバック処理後に `history.replaceState` で URL から `code` / `state` を除去する。S3 互換ストレージは Web Crypto API による SigV4 署名を使用する。
   - `VITE_*` 環境変数にはビルド時バンドル埋め込みを前提として API シークレット等の機密値を含めない。
 - **インポートデータ検証・DoS 耐性（`src/domain/importData.ts`, `src/domain/image.ts`）**:
-  - ZIP インポート（`parseImportedRepositoryZip`）は圧縮後 100 MB・展開後総量 500 MB・10,000 エントリを上限とし、展開時の実バイト数も計測して超過時は中断する。
+  - `.json.gz` インポート（`parseImportedWorkspaceJsonGz`）は圧縮後 100 MB・展開後総量 500 MB を上限とし、展開時の実バイト数も計測して超過時は中断する。
   - `validateSafeRelativePath`・`validateSafeImageId`・`validateWorkspaceId` によりパストラバーサル（`..`、バックスラッシュ、先頭 `/`、ドライブレター、制御文字）を遮断する。
   - 画像添付（`validateImageFile` / `processImageToWebp`）およびインポート Data URI 変換（`dataUriToBlob`）は JPEG / PNG / WebP / GIF のみ許可し、SVG 等を拒否する。
 - **外部 API エラーサニタイズ（`src/byos/remoteStorage.ts`）**:
@@ -185,11 +183,11 @@ UI コンポーネントから独立した純粋関数群として実装し、�
 | **A01: アクセス制御の不備**                          | 良好（外部委譲）             | アクセス制御は外部ストレージ（GitLab / S3 互換）側に委譲。インポート時のパス・ID 検証および BYOS リクエスト時の `encodeURIComponent` によりパストラバーサルを遮断。GitLab OAuth の `scope: 'api'` は全リポジトリ権限となるため、専用アカウントまたは自己ホスト環境での利用を前提としている。            |
 | **A02: 暗号化の失敗**                                | 制約受容（対策済＋構造制約） | `validateByosUrl` により原則 `https:` を強制し、SigV4・PKCE には Web Crypto API を使用。OAuth トークン・S3 キーの `localStorage` 平文保存は静的 SPA の構造的制約として受容しており、XSS 防御と端末・ブラウザプロファイル非共有を前提とする。                                                            |
 | **A03: インジェクション**                            | 良好（極低リスク残存）       | Markdown サニタイズ、生 HTML 無効化、dangerouslySetInnerHTML 等不使用、PKCE リダイレクト前の URL スキーム検証により XSS・オープンリダイレクトを抑止。ビルド時環境変数 `VITE_FAVICON_URL` を扱う `buildFaviconAttrs` のみスキーム検証未実施（開発者設定値のため影響は極めて低い）。                      |
-| **A04: 安全でない設計**                              | 良好（低リスク残存）         | ZIP インポートのサイズ／エントリ数上限と画像 MIME 制限を実装。単体 JSON インポート（`parseImportedWorkspaceJson`）には入力サイズ上限がなく、極端に巨大な JSON 読込時のメモリ消費リスクがわずかに残る。また ZIP 内画像は固定で `image/webp` 扱い（`<img>` 描画のみのためスクリプト実行リスクなし）。     |
+| **A04: 安全でない設計**                              | 良好（低リスク残存）         | `.json.gz` インポートの圧縮前／展開後サイズ上限と画像 MIME 制限を実装。非圧縮 JSON 単体読込（`parseImportedWorkspaceJson`）には入力サイズ上限がなく、極端に巨大な JSON 読込時のメモリ消費リスクがわずかに残る。                                                                                         |
 | **A05: セキュリティの設定ミス**                      | 良好（運用前提あり）         | 本番ビルドへ `script-src 'self'` / `style-src 'self'` / `connect-src 'self' https:` 等の厳格な `<meta>` CSP を自動注入（ローカル開発 `http://localhost` 接続は本番 CSP 適用時にはブロックされる安全側の挙動）。クリックジャッキング対策等はホスティング環境側の HTTP レスポンスヘッダ設定が前提となる。 |
 | **A06: 脆弱で古いコンポーネント**                    | 要定期確認                   | ランタイム依存は最小限（6 パッケージ）に抑え、CI での監査自動化は運用方針上見送っている。依存パッケージ更新時やオフライン制約のない環境での `npm audit` による照合が前提となる。                                                                                                                        |
 | **A07: 識別と認証の失敗**                            | 良好（極低リスク残存）       | OAuth 2.0 PKCE（`S256`）＋`state` 検証＋ワンタイム破棄＋URL クリーンアップを実装。`handlePkceCallback` 内の `JSON.parse(pendingRaw)` は呼び出し元フックの `try-catch` で捕捉されるためクラッシュしないが、破損時は生例外メッセージが返る。                                                              |
-| **A08: ソフトウェアとデータの整合性の不備**          | 良好                         | インポート時のワークスペースメタデータ・画像 MIME・ID 形式検証および `workspaces.json` / データファイル間の整合性チェックを単体テスト付きで維持している。                                                                                                                                               |
+| **A08: ソフトウェアとデータの整合性の不備**          | 良好                         | インポート時のワークスペースメタデータ・画像 MIME・ID 形式検証およびデータファイル間の整合性チェックを単体テスト付きで維持している。                                                                                                                                                                    |
 | **A09: セキュリティログとモニタリングの不備**        | 良好（静的 SPA 前提）        | `sanitizeRemoteErrorDetail` によりエラー応答からHTMLや長文・制御文字を排除し、安全なエラーコード等のみを UI へ通知する。集中監査ログは持たず、アクセス記録は外部ストレージ側のログに依存する。                                                                                                          |
 | **A10: サーバーサイドリクエストフォージェリ (SSRF)** | 該当リスク極小               | サーバー側リクエスト処理が存在せず、クライアント `fetch` 先も `validateByosUrl` で `https:`（および開発用 `localhost` 系）へ制限されているため、LAN 内平文 HTTP サービスへのプローブ等を抑止している。                                                                                                  |
 
@@ -201,18 +199,18 @@ UI コンポーネントから独立した純粋関数群として実装し、�
 
 1. **左サイドバー（`Sidebar.tsx`, `SidebarWorkspaceSection.tsx`, `SidebarBuiltinFilters.tsx`, `SidebarDeckSection.tsx`, `SidebarTagList.tsx`, `SidebarQuickFilters.tsx`）**
    - モバイル版ドロワーの開閉時は左端スライド＋バックドロップフェード、PC 版折りたたみ時は幅スライド遷移後にミニサイドバーへ切り替える。タグ・デッキ・組み込みフィルタの絞り込み／除外操作ではモバイルドロワーを自動で閉じず連続選択を可能とする（ワークスペース切替・モーダル起動時およびバックドロップ／閉じるボタン操作時は閉じる）。
-   - **ヘッダー**: ボーダーなしのワークスペース切り替えドロップダウン（アクセントカラー連動アイコン・未同期インジケータドット・末尾の `Workspace` 管理項目付き）、PC 折りたたみ／モバイル閉じるボタン（`PanelLeftClose`）
+   - **ヘッダー**: ボーダーなしのワークスペース切り替えドロップダウン（アクセントカラー連動アイコン・未同期インジケータドット・末尾の `Workspace` 管理項目付き。`VITE_ENABLE_WORKSPACES=false` の公開モード時は非表示）、PC 折りたたみ／モバイル閉じるボタン（`PanelLeftClose`）
    - **組み込み属性フィルタ（`SidebarBuiltinFilters.tsx`）**: 最上段へ見出しなしで `Untagged`（0 件時非表示）・`Image`（0 件時 Disabled）・`Chained`（0 件時 Disabled）を縦リスト配置し、1 件以上表示時は `Decks` との間に区切り線を入れる。左クリックで Include、右クリック／長押しメニューで Include / Exclude を切替可。
    - **デッキ一覧（`SidebarDeckSection.tsx`）**: 保存済みデッキのクリック適用／解除、右クリック／長押しメニューでの絞り込み・除外・上下移動・編集・削除、および現在条件からのインライン保存／新規作成（閲覧専用時は絞り込みのみ許可）。可変領域全体の約 1/3 を上限にスクロール表示する。
    - **動的タグ一覧（`SidebarTagList.tsx`）**: 共起タグ一覧を表示し、右クリック／長押しメニューによる除外・ピン留め／解除・インライン `Rename`（正規化名で既存タグと重複時は大文字・小文字のみの変更を含め `ConfirmDialog` で確認し統合／更新）・削除、および `Manage tags` モードでの選択強調による一括ピン留め／解除・1 件選択時 `Rename`・一括削除・ピン留めタグ上下移動を提供する。
    - **下部固定カラーフィルタ（`SidebarQuickFilters.tsx`）**: カラー 7 色スウォッチの常時展開によるクリック絞り込み／右クリック・長押し除外を下部へ固定配置。
 2. **右メインエリア**
-   - **上部アクションバー（`TopActionBar.tsx`）**: メイン領域と同色の背景（`--th-header-bg`）で下端ボーダーを排し、モバイルサイドバー起動ボタン（`PanelLeftOpen`）、虫眼鏡トリガーボタン（クリック／タップで開閉トグルし、PC 時は検索バー、モバイル時は検索入力＋適用中条件チップの折り返し一覧メニューをトップバー下へフローティング展開。検索クエリ入力中・モバイル条件適用中はアクセント色＋インジケータ／件数バッジを表示）、通知ベル（継続的なエラー／警告が 1 件以上ある場合のみ赤いアイコン＋件数バッジと一覧ポップオーバーを表示し、アクションボタン付き通知や解消まで手動消去・`Clear all` 対象外となる消去不可通知に対応）、表示・操作メニュー（`Menu` アイコン内に最上部の `About`、連結カードの束ね表示トグルスイッチ・PC 時レイアウト切替・`Language` 切替 `EN / JA`・カラーテーマ切替 `System / Light / Dark`・アクセントカラー選択（現在色ボタンから 6 色丸スウォッチサブポップオーバー展開、既定 `red`）、エクスポート `ZIP / JSON`・インポート、保存先状態表示／S3 書き込み設定時の `Auto sync` トグル／手動同期ボタン／歯車アイコンの `Storage` 設定起動）を配置
+   - **上部アクションバー（`TopActionBar.tsx`）**: メイン領域と同色の背景（`--th-header-bg`）で下端ボーダーを排し、モバイルサイドバー起動ボタン（`PanelLeftOpen`）、虫眼鏡トリガーボタン（クリック／タップで開閉トグルし、PC 時は検索バー、モバイル時は検索入力＋適用中条件チップの折り返し一覧メニューをトップバー下へフローティング展開。検索クエリ入力中・モバイル条件適用中はアクセント色＋インジケータ／件数バッジを表示）、通知ベル（継続的なエラー／警告が 1 件以上ある場合のみ赤いアイコン＋件数バッジと一覧ポップオーバーを表示し、アクションボタン付き通知や解消まで手動消去・`Clear all` 対象外となる消去不可通知に対応）、表示・操作メニュー（`Menu` アイコン内に最上部の `About`、連結カードの束ね表示トグルスイッチ・PC 時レイアウト切替・`Language` 切替 `EN / JA`・カラーテーマ切替 `System / Light / Dark`・アクセントカラー選択（現在色ボタンから 6 色丸スウォッチサブポップオーバー展開、既定 `red`）、エクスポート（`.json.gz`）・インポート、保存先状態表示／S3 書き込み設定時の `Auto sync` トグル／手動同期ボタン／公開モード時のログイン（`PublicAuthModal`）または編集可能・リモート設定時の現在ワークスペース設定ショートカットアイコン）を配置
    - **パンくずバー（`FilterBreadcrumbBar.tsx`）**: PC（`md:` 以上）では `TopActionBar` 中央（`min-w-0 flex-1`）へ統合してヘッダー高さを 1 行固定とし、モバイル（`< md`）では虫眼鏡フローティングメニュー内の折り返し横並びチップ一覧として表示する。全解除ボタン（`BrushCleaning`）と個別解除チップを備え、適用中の含む・除外条件（デッキ・タグ・カラー・画像有無・連結・未分類）を表示する（PC 横スクロール時は増減スライドアニメーションおよび左右フェードマスクを表示）。チップのシングルクリックで個別解除できる（ホバー時は取り消し線表示）。ヘッダーラッパー下端にはスクロール境界用のフェードグラデーション（`.top-header-fade`）を設ける。
    - **メイソンリー／リストグリッド（`MasonryGrid.tsx`, `CardItem.tsx`, `CardChainUnit.tsx`）**:
      - スクロールコンテナに `scrollbar-gutter: stable both-edges`（`.notes-scroll-container`）を適用し、絞り込みによるスクロールバー表示・非表示切り替え時の横幅ガタつきを防止する。
      - 連結付箋を束ねる表示（標準）と束ねず個別展開するフラット表示の切り替え、ピン留め／通常のグループ分割・折りたたみ・独立ソート（カスタムプルダウンによる `更新日時（新しい順／古い順）` / `作成日時（新しい順／古い順）` / `任意`、閲覧専用時はワークスペース設定 `readOnlySortBy` または未指定時 `VITE_READONLY_SORT_BY` で指定されたソート順〔既定 `custom`〕固定でプルダウン非表示。編集可能時は端末ローカル設定 `localStorage` を優先）・任意並び替えモーダル起動（編集ボタンは常時表示）に対応。メイソンリー表示時は実測高さ（未計測時は概算値フォールバック）に基づく低い列優先配置と、通常付箋側の段階的描画（無限スクロール）を行う。
-     - カードはテーマ標準背景＋左端 `6px` カラーボーダーで表現し、連結ヘッドには左上メタデータ行の先頭へ連結アイコンを表示する（非束ね表示時も連結関係を持つ付箋に連結アイコンを表示）。ワークスペース設定 `showNoteDate`（未指定時は `VITE_SHOW_NOTE_DATE=true`）で日付表示が有効な場合はメタデータ行の上（連結付箋の前後一覧では本文直前の同行）に `noteDateFormat`（未指定時は `VITE_NOTE_DATE_FORMAT`、既定 `%Y/%m/%d(%a)`、`date` コマンド仕様準拠）で `created_at` を表示する。一覧表示時もテキスト選択・標準コンテキストメニューを許可し、編集可能時はシングルクリックで選択／解除トグル（押下時は背面枠・画像サムネイルのみ縮小し文字は固定）、閲覧専用時はシングルクリックで連結フォーカスビューを起動する。また、クリック時は論理カーソル起点のみその付箋へ移動し（表示は出さず次の方向キー操作の起点とする）、ホバー（浮き上がり＋下方向ドロップシャドウ）・選択（背景色＋`ring-2`）・カーソル（外周を周回する発光フェード枠）を視覚的に分離している。1 件以上付箋が選択されている状態ではカード上の添付画像サムネイルのクリック拡大・ホバー拡大を抑止し、選択／解除操作へ伝播させる。
+     - カードはテーマ標準背景＋左端 `6px` カラーボーダーで表現し、連結ヘッドには左上メタデータ行の先頭へ連結アイコンを表示する（非束ね表示時も連結関係を持つ付箋に連結アイコンを表示）。ワークスペース設定 `showNoteDate`（未指定時は `VITE_SHOW_NOTE_DATE=true`）で日付表示が有効な場合はメタデータ行の上（連結付箋の前後一覧では本文直前の同行）に、一覧では `noteDateFormat`（未指定時は `VITE_NOTE_DATE_FORMAT`、既定 `%Y/%m/%d(%a)`）、フォーカスビューでは `focusDateFormat`（未指定時は `VITE_FOCUS_NOTE_DATE_FORMAT`、既定 `%Y/%m/%d(%a) %H:%M:%S`）で `created_at` を表示する。一覧表示時もテキスト選択・標準コンテキストメニューを許可し、編集可能時はシングルクリックで選択／解除トグル（押下時は背面枠・画像サムネイルのみ縮小し文字は固定）、閲覧専用時はシングルクリックで連結フォーカスビューを起動する。また、クリック時は論理カーソル起点のみその付箋へ移動し（表示は出さず次の方向キー操作の起点とする）、ホバー（浮き上がり＋下方向ドロップシャドウ）・選択（背景色＋`ring-2`）・カーソル（外周を周回する発光フェード枠）を視覚的に分離している。1 件以上付箋が選択されている状態ではカード上の添付画像サムネイルのクリック拡大・ホバー拡大を抑止し、選択／解除操作へ伝播させる。
    - **一括操作 FAB 群（`BulkActionBar.tsx`）・タグ整理バー（`TagManageBar.tsx`）**:
      - 付箋選択時は右下へ丸アイコン FAB 群をポップアップ表示する（1 件選択時は「編集」FAB と単体操作群〔フォーカス・連結先作成・本文コピー・ピン留め・削除〕、2 件以上選択時は件数バッジ・選択解除と一括操作群〔タグ追加/解除・色変更・ピン留め・一括削除〕）。タグ追加/解除・連結先作成の `+` / `-` バッジは背景色連動の袋文字で表現し、タグ・色変更ポップオーバーは呼び出しボタンの左横に展開する。既存のワンキーショートカットに対応するボタン（単体選択時のフォーカス `Enter`〔バッジ上は折り返し矢印記号〕・編集 `e`、複数選択時の選択解除 `Esc`）は固定キー表記とし、それ以外の表示中 FAB を上から順に数字キー `1`〜 で呼び出せ、非タッチ環境では各ボタン左下に可変幅のキーアサインヒントバッジを表示する。
      - タグ整理モード時は画面下部へ `[全選択/全解除]` `[名称変更（1件選択時のみ有効）]` `[ピン留め/ピン解除（選択タグの状態に応じ動的切替）]` `[削除]` の 4 ボタン構成のフローティングバーを表示し、トグルボタン再押下または `Esc` キーで終了する。
@@ -223,11 +221,10 @@ UI コンポーネントから独立した純粋関数群として実装し、�
 
 - **共通操作ルール**: 入力・変更を伴うモーダルは、ヘッダー右上の確定（チェック印アイコン、未保存変更時のみアクティブ、`Cmd/Ctrl + Enter` でも確定可）とキャンセル（`×` / `Esc` / 外側クリック、未保存変更時は `ConfirmDialog` で破棄確認）に統一。即時反映型モーダル・パネルでは確定ボタンを持たず、`Esc` / `×` / 外側クリックで閉じる。モーダル・コンテキストメニュー・モバイル版サイドバードロワー表示中は背後のスクロールを抑止する（内部スクロール領域の操作は維持）。
 - **`CardWriteModal.tsx`**: `DialogShell`（`max-w-2xl`）＋ `ModalHeader`（左上に `New`／`Edit`、右上に削除／保存／閉じる操作）で他モーダルと統一し、開いた時点で自動フォーカスされる本文テキストエリア（256文字超過ペーストインライン通知、モバイル 16px フォント対応）・本文下の 7 色パレット（`radiogroup` による左右方向キー移動および `Tab` スキップ対応）・横並び入力のタグ（候補の方向キー選択対応）・画像添付（画像未添付時はドロップゾーン全体のクリック／ドロップ／ペースト対応）・横並び検索の `Chain` セクション（候補の方向キー選択対応）・既存カード編集時の作成日時／更新日時表示を備える。
-- **`CardChainFocusModal.tsx`**: 単一選択時の FAB・`Enter` キー（閲覧専用時はクリック、またはパーマリンク直開き）時に中央へシングルカラム幅のアクティブカード、上下に前後連結カードを CSS ベースの垂直バス配線＋コンパクトな縦リストで表示（全体スクロール＋初期表示時のメインカード中央合わせ、上下アイテムクリックおよび `↑` / `↓` カーソル移動＋`Enter` で連続遷移）。右下には `Related` FAB（`Waypoints` アイコン、0 件時は `disabled`・バッジなし、1 件以上時は右上アクセントバッジ付き）を最上段に、編集可能時は単体操作 FAB 群（公開 Ready 時の共有・連結先作成・本文コピー・編集、各 FAB に `s` / `e` / `1`〜 のショートカットとヒント表示）を配置し、閲覧専用時は `Related` FAB（`1`）および公開 Ready 時の共有 FAB（`s`）を表示する（連結カードがカーソルアクティブな間は移動用 FAB のみに切り替わる）。関連ボトムシートは PC ではヘッダクリック、モバイルではヘッダからの下スワイプ（速度に応じたスライドアウト）、および背景クリック・`Escape` で閉じる。
+- **`CardChainFocusModal.tsx`**: 単一選択時の FAB・`Enter` キー（閲覧専用時はクリック、またはパーマリンク直開き）時に、PC（`lg:` 以上）では中央にフォーカスカード、左に上流、右に下流を 3 カラム展開（カード ID シードによる決定論的 X オフセット・2 行省略・選択／ホバー時の最前面表示と SVG ベジェワイヤー接続、片側 0 件時は対向側の半幅スペーサーで中央寄りを維持）で表示し、狭幅（`< lg`）では中央・上下に垂直バス配線＋縦リストで表示する。上下・左右アイテムクリックおよび方向キー移動＋`Enter` で連続遷移できる。右下には `Related` FAB（`Waypoints` アイコン、0 件時は `disabled`・バッジなし、1 件以上時は右上アクセントバッジ付き）を最上段に、編集可能時は単体操作 FAB 群（公開＋共有有効時の共有・連結先作成・本文コピー・編集、各 FAB に `s` / `e` / `1`〜 のショートカットとヒント表示）を配置し、閲覧専用時は `Related` FAB（`1`）および公開＋共有有効時の共有 FAB（`s`）を表示する（連結カードがカーソルアクティブな間は移動用 FAB のみに切り替わる）。関連ボトムシートは PC ではヘッダクリック、モバイルではヘッダからの下スワイプ（速度に応じたスライドアウト）、および背景クリック・`Escape` で閉じる。
 - **`ImageLightboxModal.tsx`**: 添付画像の拡大表示モーダル。タッチ入力（単指）時は上下左右全方向へ指に追従し、一定距離・速度を超えるとスワイプ方向へ送り出して閉じる。
-- **`StorageSettingsModal.tsx`**: 保存先とプロバイダを統合したプルダウン（`Local` / `GitLab` / `S3 Compatible`）で保存先を切り替え、`Local` 選択時は `localStorage` / `IndexedDB` 保存説明と保存に関する注意を、外部ストレージ選択時はプロバイダ別設定・認証操作・保存に関する注意を表示する（S3 互換設定確定時の CORS・権限確認およびローカル→外部移行・保存先切替時は確認ダイアログを経由し、変更時のみ右上チェックで確定）。
-- **`AboutModal.tsx` / `DisclaimerModal.tsx` / `ImportConfirmModal.tsx`**: `About` モーダル（`favicon.svg` ロゴ・アプリ名・権利者表記・配布元 URL・ビルド情報・`AGPL-3.0` ライセンス、右下リンクから `DisclaimerModal` 起動および `THIRD-PARTY-LICENSES.txt` 別タブ表示）、アプリ全般の免責モーダル（日英対応）、および JSON / ZIP インポート時の反映先確認・エラーダイアログ。
-- **`WorkspaceModal.tsx` / `WorkspaceEditModal.tsx`**: 管理モーダル（一覧・切替・削除確認・`workspaces.json` コンフリクト解決）と作成・編集モーダル（名前/ID/アイコンおよびワークスペース単位の日付表示・フォーマット・閲覧専用時標準ソート順の設定・検証・確定）を分離。
+- **`AboutModal.tsx` / `DisclaimerModal.tsx` / `ImportConfirmModal.tsx`**: `About` モーダル（`favicon.svg` ロゴ・アプリ名・権利者表記・配布元 URL・ビルド情報・`AGPL-3.0` ライセンス、右下リンクから `DisclaimerModal` 起動および `THIRD-PARTY-LICENSES.txt` 別タブ表示）、アプリ全般の免責モーダル（日英対応）、および `.json.gz` / `.json` インポート時の反映先確認・エラーダイアログ。
+- **`WorkspaceModal.tsx` / `WorkspaceEditModal.tsx` / `ByosConfigFields.tsx` / `PublicAuthModal.tsx` / `WorkspaceSwitchConfirmModal.tsx`**: 管理モーダル（一覧・ID コピー・切替・削除確認・全ワークスペース `.json.gz` 一括順次エクスポート）、作成・編集モーダル（名前・アイコン・日付表示／一覧およびフォーカス用フォーマット・閲覧専用時標準ソート順・ワークスペース単位の BYOS 保存先設定〔`ByosConfigFields.tsx`〕）、公開モードからの編集認証モーダル（`PublicAuthModal.tsx`）、および未同期変更ありでの切替／設定変更確認ダイアログ（`WorkspaceSwitchConfirmModal.tsx`）。
 - **`DeckModal.tsx`**: デッキの作成・名称変更・条件（キーワード・組み込みフィルタ `Untagged`/`Image`/`Chained`・他デッキ参照・タグ・カラー）編集・削除用モーダル。循環参照になる他デッキは選択不可（disabled）として保護。
 - **`ShortcutHelpModal.tsx`**: `?` キーで開くヘルプモーダル。`DialogShell` ＋ `ModalHeader`（閉じる `IconButton` 付き）で構成し、任意のキー入力でも閉じる。
 - **初期起動ローディングとタイムアウト導線（`LoadingStates.tsx`, `StartupTimeoutModal.tsx`）**: 付箋ロード完了（およびパーマリンク解決）まで黒背景・右下 `Now Loading...` 表示の全画面ローディング（`FullscreenLoadingOverlay`）で覆い、完了時はフェードアウトで本画面へ遷移する。規定時間内に初回ロードが完了しない場合は `StartupTimeoutModal` を表示し、保存先設定・ローカル続行・再試行を提示する。
