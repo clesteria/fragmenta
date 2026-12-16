@@ -1,6 +1,11 @@
-import { createMemo, createSignal, For, Show } from 'solid-js'
+import { createMemo, createSignal, For, Show, untrack } from 'solid-js'
 import { Pencil, Plus, Trash2 } from 'lucide-solid'
-import { RemoteConflictError } from '../../byos'
+import {
+  getStorageProviderMeta,
+  RemoteConflictError,
+  resolveWorkspaceByosConfig,
+  type ByosConfig,
+} from '../../byos'
 import { resolveLocalizedErrorMessage } from '../../domain'
 import {
   DEFAULT_LOCALE,
@@ -32,6 +37,7 @@ interface WorkspaceModalProps {
     showNoteDate?: boolean
     noteDateFormat?: string
     readOnlySortBy?: NoteSortBy
+    byosConfig?: ByosConfig
   }) => Promise<WorkspaceMeta>
   onUpdateWorkspace: (
     oldId: string,
@@ -42,9 +48,13 @@ interface WorkspaceModalProps {
       showNoteDate?: boolean
       noteDateFormat?: string
       readOnlySortBy?: NoteSortBy
+      byosConfig?: ByosConfig
     },
   ) => Promise<WorkspaceMeta>
   onDeleteWorkspace: (id: string) => Promise<void>
+  onLogin?: () => void
+  onLogout?: () => void
+  initialEditWorkspaceId?: string | null
   onAcceptRemoteConflict?: () => Promise<void>
   onOverwriteConflict?: () => Promise<void>
   onClose: () => void
@@ -55,9 +65,14 @@ interface WorkspaceModalProps {
  */
 export function WorkspaceModal(props: WorkspaceModalProps) {
   const locale = () => props.locale ?? DEFAULT_LOCALE
+  const initialEditTarget = untrack(() =>
+    props.initialEditWorkspaceId
+      ? props.workspaces.find((w) => w.id === props.initialEditWorkspaceId)
+      : undefined,
+  )
   const [editModalState, setEditModalState] = createSignal<
     { mode: 'create' } | { mode: 'edit'; workspace: WorkspaceMeta } | null
-  >(null)
+  >(initialEditTarget ? { mode: 'edit', workspace: initialEditTarget } : null)
   const [confirmDeleteId, setConfirmDeleteId] = createSignal<string | null>(
     null,
   )
@@ -99,6 +114,7 @@ export function WorkspaceModal(props: WorkspaceModalProps) {
       showNoteDate?: boolean
       noteDateFormat?: string
       readOnlySortBy?: NoteSortBy
+      byosConfig?: ByosConfig
     },
   ) => {
     if (current.mode === 'create') {
@@ -109,6 +125,7 @@ export function WorkspaceModal(props: WorkspaceModalProps) {
         showNoteDate: input.showNoteDate,
         noteDateFormat: input.noteDateFormat,
         readOnlySortBy: input.readOnlySortBy,
+        byosConfig: input.byosConfig,
       })
     } else {
       await props.onUpdateWorkspace(current.workspace.id, {
@@ -118,6 +135,7 @@ export function WorkspaceModal(props: WorkspaceModalProps) {
         showNoteDate: input.showNoteDate,
         noteDateFormat: input.noteDateFormat,
         readOnlySortBy: input.readOnlySortBy,
+        byosConfig: input.byosConfig,
       })
     }
   }
@@ -244,6 +262,18 @@ export function WorkspaceModal(props: WorkspaceModalProps) {
                               Active
                             </span>
                           </Show>
+                          {(() => {
+                            const cfg = resolveWorkspaceByosConfig(ws)
+                            const label =
+                              cfg.mode === 'local'
+                                ? 'Local'
+                                : getStorageProviderMeta(cfg.provider).label
+                            return (
+                              <span class="shrink-0 rounded-full border border-th-border bg-th-bg px-1.5 py-0.5 text-3xs font-medium text-th-text-muted">
+                                {label}
+                              </span>
+                            )
+                          })()}
                         </div>
                         <div class="mt-0.5 truncate font-mono text-2xs text-th-text-muted">
                           {ws.id}
@@ -341,6 +371,22 @@ export function WorkspaceModal(props: WorkspaceModalProps) {
             }
             existingIds={existingIds()}
             onSubmit={(input) => handleEditSubmit(state(), input)}
+            onLoginAfterSave={
+              props.onLogin
+                ? async (input) => {
+                    const current = state()
+                    await handleEditSubmit(current, input)
+                    if (current.mode === 'edit') {
+                      const targetId = input.id || current.workspace.id
+                      if (targetId !== props.activeWorkspaceId) {
+                        props.onSelectWorkspace(targetId)
+                      }
+                    }
+                    props.onLogin?.()
+                  }
+                : undefined
+            }
+            onLogout={props.onLogout}
             onClose={() => setEditModalState(null)}
           />
         )}

@@ -30,9 +30,14 @@ const CardSortOrderModal = lazy(() =>
     default: m.CardSortOrderModal,
   })),
 )
-const StorageSettingsModal = lazy(() =>
-  import('./StorageSettingsModal').then((m) => ({
-    default: m.StorageSettingsModal,
+const PublicAuthModal = lazy(() =>
+  import('./PublicAuthModal').then((m) => ({
+    default: m.PublicAuthModal,
+  })),
+)
+const WorkspaceSwitchConfirmModal = lazy(() =>
+  import('./WorkspaceSwitchConfirmModal').then((m) => ({
+    default: m.WorkspaceSwitchConfirmModal,
   })),
 )
 const AboutModal = lazy(() =>
@@ -118,15 +123,13 @@ export interface AppModalsProps {
     remoteRevision: string | null,
   ) => Promise<void>
 
-  isStorageSettingsOpen: boolean
+  isPublicAuthOpen: boolean
   byosConfig: ByosConfig
   isAuthenticated: boolean
-  hasPendingChanges?: boolean
-  onExportBackupZip?: () => Promise<void>
   onSaveByosConfig: (config: ByosConfig) => void
   onLogin: () => void
   onLogout: () => void
-  onCloseStorageSettings: () => void
+  onClosePublicAuth: () => void
 
   isAboutModalOpen: boolean
   onOpenDisclaimer: () => void
@@ -143,6 +146,7 @@ export interface AppModalsProps {
   onClearImportError: () => void
 
   isWorkspaceModalOpen: boolean
+  initialEditWorkspaceId?: string | null
   workspaces: WorkspaceMeta[]
   activeWorkspaceId: string
   workspaceConflict: WorkspaceConflictState | null
@@ -157,6 +161,12 @@ export interface AppModalsProps {
   onAcceptRemoteWorkspaceConflict: () => Promise<void>
   onOverwriteWorkspaceConflict: () => Promise<void>
   onCloseWorkspaceModal: () => void
+
+  pendingWorkspaceSwitchTarget: WorkspaceMeta | null
+  canSyncBeforeSwitch: boolean
+  onDiscardAndSwitchWorkspace: () => Promise<void>
+  onSyncAndSwitchWorkspace: () => Promise<void>
+  onCancelWorkspaceSwitch: () => void
 
   sortModalGroup: 'pinned' | 'normal' | null
   sortModalNotes: Note[]
@@ -235,17 +245,15 @@ export function AppModals(props: AppModalsProps) {
         />
       </Show>
 
-      <Show when={props.isStorageSettingsOpen}>
-        <StorageSettingsModal
+      <Show when={props.isPublicAuthOpen}>
+        <PublicAuthModal
           locale={props.locale}
           config={props.byosConfig}
           isAuthenticated={props.isAuthenticated}
-          hasPendingChanges={props.hasPendingChanges}
-          onExportBackupZip={props.onExportBackupZip}
           onSaveByosConfig={props.onSaveByosConfig}
           onLogin={props.onLogin}
           onLogout={props.onLogout}
-          onClose={props.onCloseStorageSettings}
+          onClose={props.onClosePublicAuth}
         />
       </Show>
 
@@ -282,15 +290,31 @@ export function AppModals(props: AppModalsProps) {
           locale={props.locale}
           workspaces={props.workspaces}
           activeWorkspaceId={props.activeWorkspaceId}
+          initialEditWorkspaceId={props.initialEditWorkspaceId}
           workspaceConflict={props.workspaceConflict}
           onSelectWorkspace={props.onSelectWorkspace}
           onCreateWorkspace={props.onCreateWorkspace}
           onUpdateWorkspace={props.onUpdateWorkspace}
           onDeleteWorkspace={props.onDeleteWorkspace}
+          onLogin={props.onLogin}
+          onLogout={props.onLogout}
           onAcceptRemoteConflict={props.onAcceptRemoteWorkspaceConflict}
           onOverwriteConflict={props.onOverwriteWorkspaceConflict}
           onClose={props.onCloseWorkspaceModal}
         />
+      </Show>
+
+      <Show when={props.pendingWorkspaceSwitchTarget}>
+        {(target) => (
+          <WorkspaceSwitchConfirmModal
+            locale={props.locale}
+            targetWorkspaceName={target().name}
+            canSync={props.canSyncBeforeSwitch}
+            onDiscardAndSwitch={props.onDiscardAndSwitchWorkspace}
+            onSyncAndSwitch={props.onSyncAndSwitchWorkspace}
+            onCancel={props.onCancelWorkspaceSwitch}
+          />
+        )}
       </Show>
 
       <Show when={!props.isReadOnly && props.sortModalGroup}>

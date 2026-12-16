@@ -1,26 +1,19 @@
+import { createUniqueId, For, Show } from 'solid-js'
+import { Info, KeyRound } from 'lucide-solid'
 import {
-  createMemo,
-  createSignal,
-  createUniqueId,
-  For,
-  Show,
-  untrack,
-} from 'solid-js'
-import { Check, Download, Info, KeyRound } from 'lucide-solid'
-import {
+  createAuthClient,
   getRedirectUri,
   getStorageProviderMeta,
-  shouldConfirmStorageTargetSwitch,
+  hasS3Credentials,
+  resolveReusableS3Credentials,
   validateByosUrl,
   type ByosConfig,
 } from '../../byos'
-import { resolveLocalizedErrorMessage } from '../../domain'
 import {
   STORAGE_LOCAL_NOTICES,
   STORAGE_REMOTE_NOTICES,
 } from '../../domain/disclaimer'
 import {
-  DEFAULT_LOCALE,
   getLocalizedText,
   type Locale,
   type LocalizedText,
@@ -29,27 +22,11 @@ import { useModalEscape } from '../../hooks'
 import { ActionButton } from '../ui/ActionButton'
 import { DialogShell } from '../ui/DialogShell'
 import { FIELD_INPUT_CLASS } from '../ui/FieldInput'
-import { IconButton } from '../ui/IconButton'
-import { ModalHeader } from '../ui/ModalHeader'
 import { ModalOverlay } from '../ui/ModalOverlay'
-import { StatusBanner } from '../ui/StatusBanner'
-import { ConfirmDialog } from './ConfirmDialog'
 
-type StorageTargetValue = 'local' | ByosConfig['provider']
+export type StorageTargetValue = 'local' | ByosConfig['provider']
 
-interface StorageSettingsModalProps {
-  locale?: Locale
-  config: ByosConfig
-  isAuthenticated: boolean
-  hasPendingChanges?: boolean
-  onExportBackupZip?: () => Promise<void>
-  onSaveByosConfig: (nextConfig: ByosConfig) => void
-  onLogin: () => void
-  onLogout: () => void
-  onClose: () => void
-}
-
-function isByosConfigEqual(a: ByosConfig, b: ByosConfig): boolean {
+export function isByosConfigEqual(a: ByosConfig, b: ByosConfig): boolean {
   return (
     a.mode === b.mode &&
     a.provider === b.provider &&
@@ -69,376 +46,117 @@ function isByosConfigEqual(a: ByosConfig, b: ByosConfig): boolean {
   )
 }
 
+export function validateByosConfigUrls(draft: ByosConfig): void {
+  const gitlabRaw = draft.gitlabUrl.trim().replace(/\/+$/, '')
+  if (gitlabRaw) {
+    validateByosUrl(gitlabRaw, { label: 'GitLab URL' })
+  }
+  validateByosUrl(draft.s3Endpoint, {
+    allowEmpty: true,
+    label: 'S3 Endpoint URL',
+  })
+  validateByosUrl(draft.s3PublicUrl, {
+    allowEmpty: true,
+    label: { en: 'Public read URL', ja: '公開閲覧用 URL' },
+  })
+}
+
+export interface ByosConfigSectionProps {
+  locale: Locale
+  draftConfig: ByosConfig
+  onUpdateDraft: (patch: Partial<ByosConfig>) => void
+  onSaveAndLoginGitLab?: () => void
+  onLogout?: () => void
+}
+
 /**
- * 保存先・外部連携設定モーダル（ローカル / GitLab / S3 互換）。
+ * ワークスペース作成・編集モーダル内に埋め込むデータストア接続設定セクション。
  */
-export function StorageSettingsModal(props: StorageSettingsModalProps) {
-  const [draftConfig, setDraftConfig] = createSignal<ByosConfig>(
-    untrack(() => props.config),
-  )
-  const [isConfirmingDiscard, setIsConfirmingDiscard] = createSignal(false)
-  const [pendingSwitchAction, setPendingSwitchAction] = createSignal<{
-    nextConfig: ByosConfig
-    triggerLogin: boolean
-  } | null>(null)
-  const [isExportingBackup, setIsExportingBackup] = createSignal(false)
-  const [backupExportDone, setBackupExportDone] = createSignal(false)
-  const [backupExportError, setBackupExportError] = createSignal<string | null>(
-    null,
-  )
-  const [pendingS3ConfirmDraft, setPendingS3ConfirmDraft] =
-    createSignal<ByosConfig | null>(null)
-  const [storageError, setStorageError] = createSignal<string | null>(null)
-  const locale = () => props.locale ?? DEFAULT_LOCALE
-
-  const updateDraft = (patch: Partial<ByosConfig>) => {
-    setDraftConfig((prev) => ({ ...prev, ...patch }))
-  }
-
-  const isDirty = createMemo(
-    () => !isByosConfigEqual(draftConfig(), props.config),
-  )
-
-  const attemptClose = () => {
-    if (!isDirty()) {
-      props.onClose()
-      return
-    }
-    setIsConfirmingDiscard(true)
-  }
-
-  useModalEscape({ onEscape: attemptClose })
-
-  const finalizeSaveStorageConfig = (draft: ByosConfig) => {
-    if (
-      shouldConfirmStorageTargetSwitch(
-        props.config,
-        draft,
-        props.hasPendingChanges ?? false,
-      )
-    ) {
-      setBackupExportDone(false)
-      setBackupExportError(null)
-      setPendingSwitchAction({ nextConfig: draft, triggerLogin: false })
-      return
-    }
-    props.onSaveByosConfig(draft)
-    props.onClose()
-  }
-
-  const commitStorageConfig = () => {
-    if (!isDirty()) return
-    const draft = draftConfig()
-    setStorageError(null)
-    try {
-      const gitlabRaw = draft.gitlabUrl.trim().replace(/\/+$/, '')
-      if (gitlabRaw) {
-        validateByosUrl(gitlabRaw, { label: 'GitLab URL' })
-      }
-      validateByosUrl(draft.s3Endpoint, {
-        allowEmpty: true,
-        label: 'S3 Endpoint URL',
-      })
-      validateByosUrl(draft.s3PublicUrl, {
-        allowEmpty: true,
-        label: { en: 'Public read URL', ja: '公開閲覧用 URL' },
-      })
-      // S3互換ストレージ保存時は毎回CORS・権限注意点の確認ダイアログを先に表示する
-      if (draft.mode === 'remote' && draft.provider === 's3') {
-        setPendingS3ConfirmDraft(draft)
-        return
-      }
-      finalizeSaveStorageConfig(draft)
-    } catch (err) {
-      setStorageError(
-        resolveLocalizedErrorMessage(err, locale(), {
-          en: 'Failed to validate storage settings',
-          ja: 'ストレージ設定の検証に失敗しました',
-        }),
-      )
-    }
-  }
-
-  const handleSubmit = (e: SubmitEvent) => {
-    e.preventDefault()
-    commitStorageConfig()
-  }
-
-  const handleLogoutClick = () => {
-    updateDraft({
-      s3AccessKeyId: '',
-      s3SecretAccessKey: '',
-    })
-    props.onLogout()
-  }
-
-  const handleSaveGitLabAndLogin = () => {
-    const draft = draftConfig()
-    const nextConfig: ByosConfig = {
-      ...props.config,
-      mode: draft.mode,
-      provider: draft.provider,
-      gitlabUrl: draft.gitlabUrl,
-      projectId: draft.projectId,
-      branch: draft.branch,
-      filePath: draft.filePath,
-      clientId: draft.clientId,
-    }
-    if (
-      shouldConfirmStorageTargetSwitch(
-        props.config,
-        nextConfig,
-        props.hasPendingChanges ?? false,
-      )
-    ) {
-      setBackupExportDone(false)
-      setBackupExportError(null)
-      setPendingSwitchAction({ nextConfig, triggerLogin: true })
-      return
-    }
-    props.onSaveByosConfig(nextConfig)
-    props.onLogin()
-  }
-
-  const handleExportSwitchBackup = async () => {
-    if (!props.onExportBackupZip || isExportingBackup()) return
-    setIsExportingBackup(true)
-    setBackupExportError(null)
-    try {
-      await props.onExportBackupZip()
-      setBackupExportDone(true)
-    } catch (err) {
-      setBackupExportError(
-        resolveLocalizedErrorMessage(err, locale(), {
-          en: 'Failed to export backup ZIP',
-          ja: 'バックアップ ZIP のエクスポートに失敗しました',
-        }),
-      )
-    } finally {
-      setIsExportingBackup(false)
-    }
-  }
-
-  const handleConfirmSwitch = () => {
-    const pending = pendingSwitchAction()
-    if (!pending) return
-    setPendingSwitchAction(null)
-    props.onSaveByosConfig(pending.nextConfig)
-    if (pending.triggerLogin) {
-      props.onLogin()
-    } else {
-      props.onClose()
-    }
-  }
-
+export function ByosConfigSection(props: ByosConfigSectionProps) {
+  const selectId = createUniqueId()
   const selectedTarget = (): StorageTargetValue =>
-    draftConfig().mode === 'local' ? 'local' : draftConfig().provider
-  const providerMeta = () => getStorageProviderMeta(draftConfig().provider)
-  const isSelectedProviderAuthenticated = () =>
-    draftConfig().provider === props.config.provider && props.isAuthenticated
+    props.draftConfig.mode === 'local' ? 'local' : props.draftConfig.provider
+  const providerMeta = () => getStorageProviderMeta(props.draftConfig.provider)
+
+  const isAuthenticatedForDraft = () => {
+    const draft = props.draftConfig
+    if (draft.mode !== 'remote') return false
+    if (draft.provider === 's3') {
+      return hasS3Credentials(resolveReusableS3Credentials(draft))
+    }
+    return createAuthClient('gitlab').loadSession(draft) !== null
+  }
 
   return (
-    <ModalOverlay onClose={attemptClose}>
-      <DialogShell ariaLabel="Storage" size="lg" scrollable>
-        <ModalHeader
-          title="Storage"
-          actions={
-            <IconButton
-              variant="primary"
-              disabled={!isDirty()}
-              active={isDirty()}
-              onClick={commitStorageConfig}
-              label="Save storage settings"
-              icon={<Check class="h-4.5 w-4.5" aria-hidden="true" />}
-            />
-          }
-          onClose={attemptClose}
-        />
-
-        <div class="overflow-y-auto p-5 text-xs">
-          <form onSubmit={handleSubmit} class="space-y-4">
-            <div>
-              <label
-                for="storage-target-select"
-                class="mb-1.5 block font-semibold text-th-text"
-              >
-                Storage
-              </label>
-              <select
-                id="storage-target-select"
-                value={selectedTarget()}
-                onChange={(e) => {
-                  const next = e.currentTarget.value as StorageTargetValue
-                  if (next === 'local') {
-                    updateDraft({ mode: 'local' })
-                  } else {
-                    updateDraft({ mode: 'remote', provider: next })
-                  }
-                }}
-                class={FIELD_INPUT_CLASS}
-              >
-                <option value="local">Local</option>
-                <option value="gitlab">GitLab</option>
-                <option value="s3">S3-compatible</option>
-              </select>
-            </div>
-
-            <Show when={storageError()}>
-              {(err) => (
-                <StatusBanner variant="danger" class="text-2xs">
-                  {err()}
-                </StatusBanner>
-              )}
-            </Show>
-
-            <Show
-              when={draftConfig().mode === 'remote'}
-              fallback={
-                <StorageNoticeBox
-                  locale={locale()}
-                  notices={STORAGE_LOCAL_NOTICES}
-                />
-              }
-            >
-              <div class="space-y-3">
-                <Show
-                  when={draftConfig().provider === 'gitlab'}
-                  fallback={
-                    <S3StorageFields
-                      draftConfig={draftConfig()}
-                      isSelectedProviderAuthenticated={isSelectedProviderAuthenticated()}
-                      onUpdateDraft={updateDraft}
-                      onLogout={handleLogoutClick}
-                    />
-                  }
-                >
-                  <GitLabStorageFields
-                    draftConfig={draftConfig()}
-                    providerLabel={providerMeta().label}
-                    isSelectedProviderAuthenticated={isSelectedProviderAuthenticated()}
-                    onUpdateDraft={updateDraft}
-                    onSaveGitLabAndLogin={handleSaveGitLabAndLogin}
-                    onLogout={handleLogoutClick}
-                  />
-                </Show>
-
-                <StorageNoticeBox
-                  locale={locale()}
-                  notices={STORAGE_REMOTE_NOTICES}
-                />
-              </div>
-            </Show>
-          </form>
-        </div>
-      </DialogShell>
-
-      <Show when={pendingS3ConfirmDraft()}>
-        <S3NoticeConfirmDialog
-          locale={locale()}
-          onCancel={() => setPendingS3ConfirmDraft(null)}
-          onConfirm={() => {
-            const draft = pendingS3ConfirmDraft()
-            setPendingS3ConfirmDraft(null)
-            if (draft) {
-              finalizeSaveStorageConfig(draft)
+    <div class="space-y-3 border-t border-th-border pt-3">
+      <div>
+        <label
+          for={selectId}
+          class="mb-1 block text-xs font-medium text-th-text-muted"
+        >
+          Storage
+        </label>
+        <select
+          id={selectId}
+          value={selectedTarget()}
+          onChange={(e) => {
+            const next = e.currentTarget.value as StorageTargetValue
+            if (next === 'local') {
+              props.onUpdateDraft({ mode: 'local' })
+            } else {
+              props.onUpdateDraft({ mode: 'remote', provider: next })
             }
           }}
-        />
-      </Show>
+          class={FIELD_INPUT_CLASS}
+        >
+          <option value="local">Local</option>
+          <option value="gitlab">GitLab</option>
+          <option value="s3">S3-compatible</option>
+        </select>
+      </div>
 
-      <Show when={isConfirmingDiscard()}>
-        <ConfirmDialog
-          title={getLocalizedText(locale(), {
-            en: 'Discard changes?',
-            ja: '変更を破棄しますか？',
-          })}
-          description={getLocalizedText(locale(), {
-            en: 'You have unsaved settings changes. Closing now will discard them.',
-            ja: '保存されていない設定の変更があります。このまま閉じると変更内容は失われます。',
-          })}
-          confirmLabel="Discard and close"
-          cancelLabel="Back to editing"
-          onConfirm={() => {
-            setIsConfirmingDiscard(false)
-            props.onClose()
-          }}
-          onCancel={() => setIsConfirmingDiscard(false)}
-        />
-      </Show>
-
-      <Show when={pendingSwitchAction()}>
-        <ModalOverlay onClose={() => setPendingSwitchAction(null)}>
-          <DialogShell
-            ariaLabel="Confirm backup before switching storage"
-            size="md"
-            surface="surface"
-            padding
+      <Show
+        when={props.draftConfig.mode === 'remote'}
+        fallback={
+          <StorageNoticeBox
+            locale={props.locale}
+            notices={STORAGE_LOCAL_NOTICES}
+          />
+        }
+      >
+        <div class="space-y-3 text-xs">
+          <Show
+            when={props.draftConfig.provider === 'gitlab'}
+            fallback={
+              <S3StorageFields
+                draftConfig={props.draftConfig}
+                isSelectedProviderAuthenticated={isAuthenticatedForDraft()}
+                onUpdateDraft={props.onUpdateDraft}
+                onLogout={props.onLogout}
+              />
+            }
           >
-            <h3 class="text-sm font-bold text-th-text">
-              {getLocalizedText(locale(), {
-                en: 'Back up your data before switching storage',
-                ja: '保存先を切り替える前にデータを退避できます',
-              })}
-            </h3>
-            <p class="mt-2 text-xs leading-relaxed text-th-text-muted">
-              {props.hasPendingChanges
-                ? getLocalizedText(locale(), {
-                    en: 'You have unsynced changes in the current storage. You can export a backup ZIP before switching.',
-                    ja: '現在の保存先に未同期の変更が残っています。切り替える前にバックアップ ZIP をエクスポートして手元へ退避できます。',
-                  })
-                : getLocalizedText(locale(), {
-                    en: 'You are about to switch to another remote storage or local storage. Export a backup ZIP first if needed.',
-                    ja: '別の保存先またはローカル保存へ切り替えます。必要に応じて現在のデータをバックアップ ZIP として退避してから切り替えてください。',
-                  })}
-            </p>
+            <GitLabStorageFields
+              draftConfig={props.draftConfig}
+              providerLabel={providerMeta().label}
+              isSelectedProviderAuthenticated={isAuthenticatedForDraft()}
+              onUpdateDraft={props.onUpdateDraft}
+              onSaveGitLabAndLogin={props.onSaveAndLoginGitLab}
+              onLogout={props.onLogout}
+            />
+          </Show>
 
-            <Show when={backupExportDone()}>
-              <p class="mt-2 rounded-lg bg-th-surface-subtle px-3 py-2 text-xs text-th-text">
-                Backup ZIP exported.
-              </p>
-            </Show>
-            <Show when={backupExportError()}>
-              <p class="mt-2 rounded-lg bg-th-danger-soft px-3 py-2 text-xs text-th-danger-text">
-                {backupExportError()}
-              </p>
-            </Show>
-
-            <div class="mt-4 flex flex-col gap-2 sm:flex-row sm:justify-end">
-              <Show when={props.onExportBackupZip}>
-                <ActionButton
-                  variant="secondary"
-                  disabled={isExportingBackup()}
-                  onClick={() => void handleExportSwitchBackup()}
-                >
-                  <Download class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  <span>
-                    {isExportingBackup() ? 'Exporting...' : 'Export backup ZIP'}
-                  </span>
-                </ActionButton>
-              </Show>
-              <ActionButton
-                variant="secondary"
-                disabled={isExportingBackup()}
-                onClick={() => setPendingSwitchAction(null)}
-              >
-                Cancel
-              </ActionButton>
-              <ActionButton
-                variant="primary"
-                disabled={isExportingBackup()}
-                onClick={handleConfirmSwitch}
-              >
-                Switch storage
-              </ActionButton>
-            </div>
-          </DialogShell>
-        </ModalOverlay>
+          <StorageNoticeBox
+            locale={props.locale}
+            notices={STORAGE_REMOTE_NOTICES}
+          />
+        </div>
       </Show>
-    </ModalOverlay>
+    </div>
   )
 }
 
-function StorageNoticeBox(props: {
+export function StorageNoticeBox(props: {
   locale: Locale
   notices: readonly LocalizedText[]
 }) {
@@ -462,7 +180,7 @@ function StorageNoticeBox(props: {
   )
 }
 
-function S3NoticeConfirmDialog(props: {
+export function S3NoticeConfirmDialog(props: {
   locale: Locale
   onConfirm: () => void
   onCancel: () => void
@@ -547,8 +265,8 @@ function GitLabStorageFields(props: {
   providerLabel: string
   isSelectedProviderAuthenticated: boolean
   onUpdateDraft: (patch: Partial<ByosConfig>) => void
-  onSaveGitLabAndLogin: () => void
-  onLogout: () => void
+  onSaveGitLabAndLogin?: () => void
+  onLogout?: () => void
 }) {
   const redirectUri = getRedirectUri()
   const gitlabUrlInputId = createUniqueId()
@@ -669,24 +387,28 @@ function GitLabStorageFields(props: {
         <Show
           when={props.isSelectedProviderAuthenticated}
           fallback={
-            <button
-              type="button"
-              disabled={!props.draftConfig.clientId.trim()}
-              onClick={() => props.onSaveGitLabAndLogin()}
-              class="inline-flex items-center gap-1 rounded-md bg-th-accent px-2.5 py-1 font-semibold text-th-on-accent hover:bg-th-accent-hover disabled:opacity-45"
-            >
-              <KeyRound class="h-3 w-3" aria-hidden="true" />
-              <span>Log in with {props.providerLabel}</span>
-            </button>
+            <Show when={props.onSaveGitLabAndLogin}>
+              <button
+                type="button"
+                disabled={!props.draftConfig.clientId.trim()}
+                onClick={() => props.onSaveGitLabAndLogin?.()}
+                class="inline-flex items-center gap-1 rounded-md bg-th-accent px-2.5 py-1 font-semibold text-th-on-accent hover:bg-th-accent-hover disabled:opacity-45"
+              >
+                <KeyRound class="h-3 w-3" aria-hidden="true" />
+                <span>Log in with {props.providerLabel}</span>
+              </button>
+            </Show>
           }
         >
-          <button
-            type="button"
-            onClick={() => props.onLogout()}
-            class="rounded-md border border-th-danger-border px-2.5 py-1 font-medium text-th-danger-text hover:bg-th-danger-soft"
-          >
-            Log out
-          </button>
+          <Show when={props.onLogout}>
+            <button
+              type="button"
+              onClick={() => props.onLogout?.()}
+              class="rounded-md border border-th-danger-border px-2.5 py-1 font-medium text-th-danger-text hover:bg-th-danger-soft"
+            >
+              Log out
+            </button>
+          </Show>
         </Show>
       </div>
     </>
@@ -697,7 +419,7 @@ function S3StorageFields(props: {
   draftConfig: ByosConfig
   isSelectedProviderAuthenticated: boolean
   onUpdateDraft: (patch: Partial<ByosConfig>) => void
-  onLogout: () => void
+  onLogout?: () => void
 }) {
   const hasPendingS3Keys = () =>
     props.draftConfig.s3AccessKeyId.trim().length > 0 &&
@@ -876,10 +598,10 @@ function S3StorageFields(props: {
               ? 'Unsaved (editable after saving)'
               : 'Not set (public read-only)'}
         </span>
-        <Show when={props.isSelectedProviderAuthenticated}>
+        <Show when={props.isSelectedProviderAuthenticated && props.onLogout}>
           <button
             type="button"
-            onClick={() => props.onLogout()}
+            onClick={() => props.onLogout?.()}
             class="rounded-md border border-th-danger-border px-2.5 py-1 font-medium text-th-danger-text hover:bg-th-danger-soft"
           >
             Remove keys

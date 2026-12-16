@@ -109,7 +109,7 @@ const PublicConfigConflictModal = lazy(() =>
 export function App() {
   const snapshotStore = new IndexedDbSnapshotStore()
   const imageStore = new IndexedDbImageStore()
-  const [isStorageSettingsOpen, setIsStorageSettingsOpen] = createSignal(false)
+  const [isPublicAuthOpen, setIsPublicAuthOpen] = createSignal(false)
   const [isAboutModalOpen, setIsAboutModalOpen] = createSignal(false)
   const [isDisclaimerModalOpen, setIsDisclaimerModalOpen] = createSignal(false)
   const [modalState, setModalState] = createSignal<ModalState>(null)
@@ -203,7 +203,14 @@ export function App() {
     snapshotStore,
     imageStore,
     locale,
-    onRequireSettings: () => setIsStorageSettingsOpen(true),
+    onRequireSettings: () => {
+      if (isReadOnly()) {
+        setIsPublicAuthOpen(true)
+      } else {
+        setWorkspaceModalInitialEditId(activeWorkspaceId())
+        setIsWorkspaceModalOpen(true)
+      }
+    },
     onSessionChanged: () => setModalState(null),
   })
 
@@ -403,6 +410,11 @@ export function App() {
     null,
   )
   const [isWorkspaceModalOpen, setIsWorkspaceModalOpen] = createSignal(false)
+  const [workspaceModalInitialEditId, setWorkspaceModalInitialEditId] =
+    createSignal<string | null>(null)
+  const [pendingWorkspaceSwitchId, setPendingWorkspaceSwitchId] = createSignal<
+    string | null
+  >(null)
   const [isConfirmingDiscard, setIsConfirmingDiscard] = createSignal(false)
   const [selectedNoteIds, setSelectedNoteIds] = createSignal<string[]>([])
   const [isManagingTags, setIsManagingTags] = createSignal(false)
@@ -511,12 +523,13 @@ export function App() {
 
   const isAnyModalOpen = () =>
     modalState() !== null ||
-    isStorageSettingsOpen() ||
+    isPublicAuthOpen() ||
     isAboutModalOpen() ||
     isDisclaimerModalOpen() ||
     pendingImport() !== null ||
     importError() !== null ||
     isWorkspaceModalOpen() ||
+    pendingWorkspaceSwitchId() !== null ||
     sortModalGroup() !== null ||
     lightboxImageId() !== null ||
     pendingRemoteMigration() !== null
@@ -1099,6 +1112,48 @@ export function App() {
     setIsConfirmingDiscard(false)
   }
 
+  const handleOpenStorageOrAuthSettings = () => {
+    if (isReadOnly()) {
+      setIsPublicAuthOpen(true)
+      return
+    }
+    setWorkspaceModalInitialEditId(activeWorkspaceId())
+    setIsWorkspaceModalOpen(true)
+  }
+
+  const requestSelectWorkspace = (targetId: string) => {
+    if (targetId === activeWorkspaceId()) return
+    if (hasPendingChanges()) {
+      setPendingWorkspaceSwitchId(targetId)
+      return
+    }
+    selectWorkspace(targetId)
+  }
+
+  const pendingWorkspaceSwitchTarget = createMemo(() => {
+    const targetId = pendingWorkspaceSwitchId()
+    if (!targetId) return null
+    return workspaces().find((w) => w.id === targetId) ?? null
+  })
+
+  const handleDiscardAndSwitchWorkspace = async () => {
+    const targetId = pendingWorkspaceSwitchId()
+    if (!targetId) return
+    await discardPendingChanges()
+    selectWorkspace(targetId)
+    setPendingWorkspaceSwitchId(null)
+  }
+
+  const handleSyncAndSwitchWorkspace = async () => {
+    const targetId = pendingWorkspaceSwitchId()
+    if (!targetId) return
+    const result = await pushPendingChanges()
+    if (result.status === 'committed') {
+      selectWorkspace(targetId)
+    }
+    setPendingWorkspaceSwitchId(null)
+  }
+
   return (
     <div class="flex h-dvh w-screen overflow-hidden bg-th-bg text-th-text">
       {/* 左サイドバー（PC: 常設ペイン / モバイル: ドロワー） */}
@@ -1161,8 +1216,11 @@ export function App() {
         workspaces={workspaces()}
         activeWorkspaceId={activeWorkspaceId()}
         pendingWorkspaceIds={pendingWorkspaceIds()}
-        onSelectWorkspace={selectWorkspace}
-        onOpenWorkspaceModal={() => setIsWorkspaceModalOpen(true)}
+        onSelectWorkspace={requestSelectWorkspace}
+        onOpenWorkspaceModal={() => {
+          setWorkspaceModalInitialEditId(null)
+          setIsWorkspaceModalOpen(true)
+        }}
         onCloseMobile={() => setIsMobileSidebarOpen(false)}
         onToggleCollapse={() => setIsSidebarCollapsed((prev) => !prev)}
         onSelectUntagged={selectUntagged}
@@ -1223,7 +1281,7 @@ export function App() {
             hasPendingChanges={hasPendingChanges()}
             onSyncNow={() => void handleSyncNow()}
             onOpenAbout={() => setIsAboutModalOpen(true)}
-            onOpenStorageSettings={() => setIsStorageSettingsOpen(true)}
+            onOpenStorageSettings={handleOpenStorageOrAuthSettings}
             totalNotesCount={notes().length}
             onExportRepositoryZip={
               isReadOnly() ? undefined : handleExportRepositoryZip
@@ -1558,15 +1616,13 @@ export function App() {
         onCommitUpdateNote={commitUpdateNote}
         onCommitDeleteNote={commitDeleteNote}
         onAcceptRemoteConflict={acceptRemoteConflict}
-        isStorageSettingsOpen={isStorageSettingsOpen()}
+        isPublicAuthOpen={isPublicAuthOpen()}
         byosConfig={byosConfig()}
         isAuthenticated={isAuthenticated()}
-        hasPendingChanges={hasPendingChanges()}
-        onExportBackupZip={handleExportRepositoryZip}
         onSaveByosConfig={handleSaveByosConfig}
         onLogin={handleLogin}
         onLogout={handleLogout}
-        onCloseStorageSettings={() => setIsStorageSettingsOpen(false)}
+        onClosePublicAuth={() => setIsPublicAuthOpen(false)}
         isAboutModalOpen={isAboutModalOpen()}
         onOpenDisclaimer={() => setIsDisclaimerModalOpen(true)}
         onCloseAboutModal={() => setIsAboutModalOpen(false)}
@@ -1579,16 +1635,25 @@ export function App() {
         onCancelPendingImport={cancelPendingImport}
         onClearImportError={clearImportError}
         isWorkspaceModalOpen={isWorkspaceModalOpen()}
+        initialEditWorkspaceId={workspaceModalInitialEditId()}
         workspaces={workspaces()}
         activeWorkspaceId={activeWorkspaceId()}
         workspaceConflict={workspaceConflict()}
-        onSelectWorkspace={selectWorkspace}
+        onSelectWorkspace={requestSelectWorkspace}
         onCreateWorkspace={createWorkspace}
         onUpdateWorkspace={updateWorkspace}
         onDeleteWorkspace={deleteWorkspace}
         onAcceptRemoteWorkspaceConflict={acceptRemoteWorkspaceConflict}
         onOverwriteWorkspaceConflict={overwriteWorkspaceConflict}
-        onCloseWorkspaceModal={() => setIsWorkspaceModalOpen(false)}
+        onCloseWorkspaceModal={() => {
+          setIsWorkspaceModalOpen(false)
+          setWorkspaceModalInitialEditId(null)
+        }}
+        pendingWorkspaceSwitchTarget={pendingWorkspaceSwitchTarget()}
+        canSyncBeforeSwitch={isAuthenticated()}
+        onDiscardAndSwitchWorkspace={handleDiscardAndSwitchWorkspace}
+        onSyncAndSwitchWorkspace={handleSyncAndSwitchWorkspace}
+        onCancelWorkspaceSwitch={() => setPendingWorkspaceSwitchId(null)}
         sortModalGroup={sortModalGroup()}
         sortModalNotes={sortModalNotes()}
         onSaveSortOrder={handleSaveSortOrder}
@@ -1691,7 +1756,8 @@ export function App() {
       <Show
         when={
           isStartupTimedOut() &&
-          !isStorageSettingsOpen() &&
+          !isPublicAuthOpen() &&
+          !isWorkspaceModalOpen() &&
           !publicConfigConflict() &&
           !pendingRemoteMigration()
         }
@@ -1699,7 +1765,7 @@ export function App() {
         <StartupTimeoutModal
           locale={locale()}
           isRemoteMode={byosConfig().mode === 'remote'}
-          onOpenSettings={() => setIsStorageSettingsOpen(true)}
+          onOpenSettings={handleOpenStorageOrAuthSettings}
           onContinueLocal={() => {
             switchToLocalMode()
             retryStartupTimeout()

@@ -7,7 +7,12 @@ import {
   untrack,
 } from 'solid-js'
 import { Check } from 'lucide-solid'
-import { RemoteConflictError } from '../../byos'
+import {
+  getLocalDefaultByosConfig,
+  RemoteConflictError,
+  resolveWorkspaceByosConfig,
+  type ByosConfig,
+} from '../../byos'
 import {
   DEFAULT_NOTE_DATE_FORMAT,
   formatNoteDate,
@@ -28,6 +33,12 @@ import { ModalHeader } from '../ui/ModalHeader'
 import { ModalOverlay } from '../ui/ModalOverlay'
 import { WORKSPACE_ICONS } from '../workspaceIconOptions'
 import { WorkspaceIcon } from '../workspaceIcons'
+import {
+  ByosConfigSection,
+  isByosConfigEqual,
+  S3NoticeConfirmDialog,
+  validateByosConfigUrls,
+} from './ByosConfigFields'
 import { ConfirmDialog } from './ConfirmDialog'
 
 interface WorkspaceEditModalProps {
@@ -42,7 +53,18 @@ interface WorkspaceEditModalProps {
     showNoteDate?: boolean
     noteDateFormat?: string
     readOnlySortBy?: NoteSortBy
+    byosConfig: ByosConfig
   }) => Promise<void>
+  onLoginAfterSave?: (input: {
+    name: string
+    id: string
+    icon: WorkspaceIconKey
+    showNoteDate?: boolean
+    noteDateFormat?: string
+    readOnlySortBy?: NoteSortBy
+    byosConfig: ByosConfig
+  }) => Promise<void>
+  onLogout?: () => void
   onClose: () => void
 }
 
@@ -104,6 +126,11 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
       ? props.workspace.readOnlySortBy
       : '',
   )
+  const initialByosConfig: ByosConfig = untrack(() =>
+    props.mode === 'edit' && props.workspace
+      ? resolveWorkspaceByosConfig(props.workspace)
+      : getLocalDefaultByosConfig(),
+  )
 
   const [name, setName] = createSignal(initialName)
   const [id, setId] = createSignal(initialId)
@@ -114,9 +141,24 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
   const [readOnlySortBy, setReadOnlySortBy] = createSignal<NoteSortBy | ''>(
     initialReadOnlySortBy,
   )
+  const [draftByosConfig, setDraftByosConfig] =
+    createSignal<ByosConfig>(initialByosConfig)
   const [formError, setFormError] = createSignal<string | null>(null)
   const [isSubmitting, setIsSubmitting] = createSignal(false)
   const [isConfirmingDiscard, setIsConfirmingDiscard] = createSignal(false)
+  const [pendingS3ConfirmInput, setPendingS3ConfirmInput] = createSignal<{
+    name: string
+    id: string
+    icon: WorkspaceIconKey
+    showNoteDate?: boolean
+    noteDateFormat?: string
+    readOnlySortBy?: NoteSortBy
+    byosConfig: ByosConfig
+  } | null>(null)
+
+  const updateDraftByosConfig = (patch: Partial<ByosConfig>) => {
+    setDraftByosConfig((prev) => ({ ...prev, ...patch }))
+  }
 
   const isDirty = createMemo(
     () =>
@@ -125,7 +167,8 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
       icon() !== initialIcon ||
       dateMode() !== initialDateMode ||
       dateFormat() !== initialDateFormat ||
-      readOnlySortBy() !== initialReadOnlySortBy,
+      readOnlySortBy() !== initialReadOnlySortBy ||
+      !isByosConfigEqual(draftByosConfig(), initialByosConfig),
   )
   const canSubmit = () =>
     isDirty() && !isSubmitting() && name().trim().length > 0
@@ -141,9 +184,7 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
 
   useModalEscape({ onEscape: attemptClose })
 
-  const handleSubmit = async (e?: SubmitEvent) => {
-    e?.preventDefault()
-    if (!canSubmit()) return
+  const buildValidatedInput = () => {
     setFormError(null)
     const trimmedName = name().trim()
     if (!trimmedName) {
@@ -153,7 +194,7 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
           ja: 'ワークスペース名を入力してください',
         }),
       )
-      return
+      return null
     }
     const trimmedId = id().trim()
     if (props.mode === 'edit') {
@@ -165,7 +206,7 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
       )
       if (idErr) {
         setFormError(idErr)
-        return
+        return null
       }
     } else if (trimmedId) {
       const idErr = validateWorkspaceId(
@@ -176,7 +217,7 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
       )
       if (idErr) {
         setFormError(idErr)
-        return
+        return null
       }
     }
 
@@ -185,25 +226,51 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
       const formatErr = validateNoteDateFormat(trimmedDateFormat, locale())
       if (formatErr) {
         setFormError(formatErr)
-        return
+        return null
       }
     }
 
+    const byosDraft = draftByosConfig()
+    try {
+      validateByosConfigUrls(byosDraft)
+    } catch (err) {
+      setFormError(
+        resolveLocalizedErrorMessage(err, locale(), {
+          en: 'Failed to validate storage settings',
+          ja: 'ストレージ設定の検証に失敗しました',
+        }),
+      )
+      return null
+    }
+
+    return {
+      name: trimmedName,
+      id: trimmedId,
+      icon: icon(),
+      showNoteDate:
+        dateMode() === 'show'
+          ? true
+          : dateMode() === 'hide'
+            ? false
+            : undefined,
+      noteDateFormat: trimmedDateFormat || undefined,
+      readOnlySortBy: readOnlySortBy() || undefined,
+      byosConfig: byosDraft,
+    }
+  }
+
+  const executeSubmit = async (payload: {
+    name: string
+    id: string
+    icon: WorkspaceIconKey
+    showNoteDate?: boolean
+    noteDateFormat?: string
+    readOnlySortBy?: NoteSortBy
+    byosConfig: ByosConfig
+  }) => {
     setIsSubmitting(true)
     try {
-      await props.onSubmit({
-        name: trimmedName,
-        id: trimmedId,
-        icon: icon(),
-        showNoteDate:
-          dateMode() === 'show'
-            ? true
-            : dateMode() === 'hide'
-              ? false
-              : undefined,
-        noteDateFormat: trimmedDateFormat || undefined,
-        readOnlySortBy: readOnlySortBy() || undefined,
-      })
+      await props.onSubmit(payload)
       props.onClose()
     } catch (err) {
       if (err instanceof RemoteConflictError) {
@@ -230,6 +297,41 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
     }
   }
 
+  const handleSubmit = async (e?: SubmitEvent) => {
+    e?.preventDefault()
+    if (!canSubmit()) return
+    const payload = buildValidatedInput()
+    if (!payload) return
+    if (
+      payload.byosConfig.mode === 'remote' &&
+      payload.byosConfig.provider === 's3' &&
+      !isByosConfigEqual(payload.byosConfig, initialByosConfig)
+    ) {
+      setPendingS3ConfirmInput(payload)
+      return
+    }
+    await executeSubmit(payload)
+  }
+
+  const handleSaveAndLoginGitLab = async () => {
+    if (!props.onLoginAfterSave || isSubmitting()) return
+    const payload = buildValidatedInput()
+    if (!payload) return
+    setIsSubmitting(true)
+    try {
+      await props.onLoginAfterSave(payload)
+    } catch (err) {
+      setFormError(
+        resolveLocalizedErrorMessage(err, locale(), {
+          en: 'Failed to save workspace before sign-in',
+          ja: 'ログイン前のワークスペース保存に失敗しました',
+        }),
+      )
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
   useModalSubmitShortcut({
     enabled: () => canSubmit() && !isConfirmingDiscard(),
     onSubmit: () => void handleSubmit(),
@@ -241,7 +343,7 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
         ariaLabel={
           props.mode === 'create' ? 'Create workspace' : 'Edit workspace'
         }
-        size="md"
+        size="lg"
         surface="bg"
       >
         <ModalHeader
@@ -420,8 +522,44 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
               </select>
             </div>
           </div>
+
+          <ByosConfigSection
+            locale={locale()}
+            draftConfig={draftByosConfig()}
+            onUpdateDraft={updateDraftByosConfig}
+            onSaveAndLoginGitLab={
+              props.onLoginAfterSave
+                ? () => void handleSaveAndLoginGitLab()
+                : undefined
+            }
+            onLogout={
+              props.onLogout
+                ? () => {
+                    updateDraftByosConfig({
+                      s3AccessKeyId: '',
+                      s3SecretAccessKey: '',
+                    })
+                    props.onLogout?.()
+                  }
+                : undefined
+            }
+          />
         </form>
       </DialogShell>
+
+      <Show when={pendingS3ConfirmInput()}>
+        {(pending) => (
+          <S3NoticeConfirmDialog
+            locale={locale()}
+            onConfirm={() => {
+              const payload = pending()
+              setPendingS3ConfirmInput(null)
+              void executeSubmit(payload)
+            }}
+            onCancel={() => setPendingS3ConfirmInput(null)}
+          />
+        )}
+      </Show>
 
       <Show when={isConfirmingDiscard()}>
         <ConfirmDialog
