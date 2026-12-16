@@ -14,7 +14,6 @@ const s3Config: ByosConfig = {
   s3Endpoint: 'https://r2.example.com',
   s3Region: 'auto',
   s3Bucket: 'fragmenta-bucket',
-  s3Prefix: 'vault',
   s3AccessKeyId: 'AKIAEXAMPLE',
   s3SecretAccessKey: 'secret-example',
   s3ForcePathStyle: true,
@@ -23,17 +22,16 @@ const s3Config: ByosConfig = {
 describe('S3StorageProvider', () => {
   it('Path-Style と Virtual-Hosted-Style の URL を正しく構築する', () => {
     const pathStyle = new S3StorageProvider(s3Config)
-    expect(pathStyle.buildObjectUrl('data/ws-guide.json').toString()).toBe(
-      'https://r2.example.com/fragmenta-bucket/vault/data/ws-guide.json',
+    expect(pathStyle.buildObjectUrl('ws-guide/notes.json').toString()).toBe(
+      'https://r2.example.com/fragmenta-bucket/ws-guide/notes.json',
     )
 
     const virtualHosted = new S3StorageProvider({
       ...s3Config,
       s3ForcePathStyle: false,
-      s3Prefix: '',
     })
-    expect(virtualHosted.buildObjectUrl('workspaces.json').toString()).toBe(
-      'https://fragmenta-bucket.r2.example.com/workspaces.json',
+    expect(virtualHosted.buildObjectUrl('ws-guide/notes.json').toString()).toBe(
+      'https://fragmenta-bucket.r2.example.com/ws-guide/notes.json',
     )
   })
 
@@ -104,7 +102,7 @@ describe('S3StorageProvider', () => {
       actions: [
         {
           action: 'delete',
-          filePath: 'images/ws-guide/old.webp',
+          filePath: 'ws-guide/images/old.webp',
         },
         {
           action: 'update',
@@ -114,7 +112,7 @@ describe('S3StorageProvider', () => {
         },
         {
           action: 'create',
-          filePath: 'images/ws-guide/new.webp',
+          filePath: 'ws-guide/images/new.webp',
           content: 'AQID',
           encoding: 'base64',
         },
@@ -123,9 +121,9 @@ describe('S3StorageProvider', () => {
 
     expect(result).toEqual({ revision: '"etag-v2"', etag: '"etag-v2"' })
     expect(calls.map((c) => `${c.method} ${c.url}`)).toEqual([
-      'PUT https://r2.example.com/fragmenta-bucket/vault/images/ws-guide/new.webp',
-      'PUT https://r2.example.com/fragmenta-bucket/vault/data/ws-guide.json',
-      'DELETE https://r2.example.com/fragmenta-bucket/vault/images/ws-guide/old.webp',
+      'PUT https://r2.example.com/fragmenta-bucket/ws-guide/images/new.webp',
+      'PUT https://r2.example.com/fragmenta-bucket/data/ws-guide.json',
+      'DELETE https://r2.example.com/fragmenta-bucket/ws-guide/images/old.webp',
     ])
     expect(calls[1].headers['if-match']).toBe('"etag-v1"')
     expect(calls[1].headers.Authorization).toMatch(/^AWS4-HMAC-SHA256 /)
@@ -187,13 +185,13 @@ describe('S3StorageProvider', () => {
     }
     const publicProvider = new S3StorageProvider(publicOnlyConfig, fetchMock)
     await publicProvider.pull({ filePath: 'data/ws-guide.json' })
-    await publicProvider.pullBinaryFile({ filePath: 'images/ws-guide/a.webp' })
+    await publicProvider.pullBinaryFile({ filePath: 'ws-guide/images/a.webp' })
 
     expect(fetchMock.mock.calls[0]?.[0]).toBe(
-      'https://pub-1234.r2.dev/vault/data/ws-guide.json',
+      'https://pub-1234.r2.dev/data/ws-guide.json',
     )
     expect(fetchMock.mock.calls[1]?.[0]).toBe(
-      'https://pub-1234.r2.dev/vault/images/ws-guide/a.webp',
+      'https://pub-1234.r2.dev/ws-guide/images/a.webp',
     )
 
     const authedProvider = new S3StorageProvider(
@@ -202,7 +200,7 @@ describe('S3StorageProvider', () => {
     )
     await authedProvider.pull({ filePath: 'data/ws-guide.json' })
     expect(fetchMock.mock.calls[2]?.[0]).toBe(
-      'https://r2.example.com/fragmenta-bucket/vault/data/ws-guide.json',
+      'https://r2.example.com/fragmenta-bucket/data/ws-guide.json',
     )
   })
 
@@ -230,7 +228,7 @@ describe('S3StorageProvider', () => {
           },
           {
             action: 'delete',
-            filePath: 'images/ws-guide/old.webp',
+            filePath: 'ws-guide/images/old.webp',
           },
         ],
       }),
@@ -287,7 +285,7 @@ describe('S3StorageProvider', () => {
         },
         {
           action: 'delete',
-          filePath: 'images/ws-guide/old.webp',
+          filePath: 'ws-guide/images/old.webp',
           lastCommitId: 'w/"weak-etag-2"',
         },
       ],

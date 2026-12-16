@@ -152,6 +152,7 @@ export function App() {
     createWorkspace,
     updateWorkspace,
     updateWorkspaceByosConfig,
+    applyRemoteWorkspaceMeta,
     deleteWorkspace,
     reloadWorkspaces,
     acceptRemoteWorkspaceConflict,
@@ -161,6 +162,7 @@ export function App() {
     imageStore,
     locale,
     publicWorkspaceConfig: publicEnvResolution.config,
+    publicWorkspaceId: publicEnvResolution.workspaceId,
   })
 
   if (publicEnvResolution.warning) {
@@ -221,6 +223,7 @@ export function App() {
     snapshotStore,
     imageStore,
     getValidToken,
+    onRemoteWorkspaceMeta: applyRemoteWorkspaceMeta,
   })
 
   const sortScopeKey = createMemo(() =>

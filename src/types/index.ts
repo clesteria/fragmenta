@@ -2,6 +2,7 @@ export type {
   WorkspaceDataFile,
   WorkspaceIconKey,
   WorkspaceMeta,
+  WorkspaceRemoteMeta,
   WorkspacesManifest,
 } from './workspace'
 export { MAX_NOTE_CONTENT_LENGTH } from './note'

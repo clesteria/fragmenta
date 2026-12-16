@@ -33,12 +33,10 @@ export function isByosConfigEqual(a: ByosConfig, b: ByosConfig): boolean {
     a.gitlabUrl === b.gitlabUrl &&
     a.projectId === b.projectId &&
     a.branch === b.branch &&
-    a.filePath === b.filePath &&
     a.clientId === b.clientId &&
     a.s3Endpoint === b.s3Endpoint &&
     a.s3Region === b.s3Region &&
     a.s3Bucket === b.s3Bucket &&
-    a.s3Prefix === b.s3Prefix &&
     a.s3AccessKeyId === b.s3AccessKeyId &&
     a.s3SecretAccessKey === b.s3SecretAccessKey &&
     a.s3ForcePathStyle === b.s3ForcePathStyle &&
@@ -272,7 +270,6 @@ function GitLabStorageFields(props: {
   const gitlabUrlInputId = createUniqueId()
   const projectIdInputId = createUniqueId()
   const branchInputId = createUniqueId()
-  const filePathInputId = createUniqueId()
   const clientIdInputId = createUniqueId()
 
   return (
@@ -316,43 +313,23 @@ function GitLabStorageFields(props: {
         </div>
       </div>
 
-      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <div>
-          <label
-            for={branchInputId}
-            class="mb-1 block font-medium text-th-text-muted"
-          >
-            Branch
-          </label>
-          <input
-            id={branchInputId}
-            type="text"
-            value={props.draftConfig.branch}
-            onInput={(e) =>
-              props.onUpdateDraft({ branch: e.currentTarget.value })
-            }
-            placeholder="main"
-            class={FIELD_INPUT_CLASS}
-          />
-        </div>
-        <div>
-          <label
-            for={filePathInputId}
-            class="mb-1 block font-medium text-th-text-muted"
-          >
-            File path
-          </label>
-          <input
-            id={filePathInputId}
-            type="text"
-            value={props.draftConfig.filePath}
-            onInput={(e) =>
-              props.onUpdateDraft({ filePath: e.currentTarget.value })
-            }
-            placeholder="notes.json"
-            class={FIELD_INPUT_CLASS}
-          />
-        </div>
+      <div>
+        <label
+          for={branchInputId}
+          class="mb-1 block font-medium text-th-text-muted"
+        >
+          Branch
+        </label>
+        <input
+          id={branchInputId}
+          type="text"
+          value={props.draftConfig.branch}
+          onInput={(e) =>
+            props.onUpdateDraft({ branch: e.currentTarget.value })
+          }
+          placeholder="main"
+          class={FIELD_INPUT_CLASS}
+        />
       </div>
 
       <div>
@@ -428,7 +405,6 @@ function S3StorageFields(props: {
   const endpointInputId = createUniqueId()
   const regionInputId = createUniqueId()
   const bucketInputId = createUniqueId()
-  const prefixInputId = createUniqueId()
   const publicUrlInputId = createUniqueId()
   const accessKeyInputId = createUniqueId()
   const secretKeyInputId = createUniqueId()
@@ -474,43 +450,23 @@ function S3StorageFields(props: {
         </div>
       </div>
 
-      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <div>
-          <label
-            for={bucketInputId}
-            class="mb-1 block font-medium text-th-text-muted"
-          >
-            Bucket name
-          </label>
-          <input
-            id={bucketInputId}
-            type="text"
-            value={props.draftConfig.s3Bucket}
-            onInput={(e) =>
-              props.onUpdateDraft({ s3Bucket: e.currentTarget.value })
-            }
-            placeholder="my-fragmenta-bucket"
-            class={FIELD_INPUT_CLASS}
-          />
-        </div>
-        <div>
-          <label
-            for={prefixInputId}
-            class="mb-1 block font-medium text-th-text-muted"
-          >
-            Key prefix (optional)
-          </label>
-          <input
-            id={prefixInputId}
-            type="text"
-            value={props.draftConfig.s3Prefix}
-            onInput={(e) =>
-              props.onUpdateDraft({ s3Prefix: e.currentTarget.value })
-            }
-            placeholder="fragmenta"
-            class={FIELD_INPUT_CLASS}
-          />
-        </div>
+      <div>
+        <label
+          for={bucketInputId}
+          class="mb-1 block font-medium text-th-text-muted"
+        >
+          Bucket name
+        </label>
+        <input
+          id={bucketInputId}
+          type="text"
+          value={props.draftConfig.s3Bucket}
+          onInput={(e) =>
+            props.onUpdateDraft({ s3Bucket: e.currentTarget.value })
+          }
+          placeholder="my-fragmenta-bucket"
+          class={FIELD_INPUT_CLASS}
+        />
       </div>
 
       <label class="flex cursor-pointer items-center gap-2 text-2xs text-th-text-muted">

@@ -75,17 +75,15 @@ describe('byos config & providerFactory', () => {
       s3Endpoint: 'https://example.r2.cloudflarestorage.com/',
       s3Region: 'auto',
       s3Bucket: 'my-bucket',
-      s3Prefix: '/fragmenta/',
       s3PublicUrl: 'https://pub-example.r2.dev/',
       s3AccessKeyId: 'AKIAEXAMPLE',
       s3SecretAccessKey: 'secret-example',
     })
 
     expect(saved.s3Endpoint).toBe('https://example.r2.cloudflarestorage.com')
-    expect(saved.s3Prefix).toBe('fragmenta')
     expect(saved.s3PublicUrl).toBe('https://pub-example.r2.dev')
-    expect(getByosSnapshotKey(saved, 'data/ws-1.json')).toBe(
-      's3:https://example.r2.cloudflarestorage.com:my-bucket:fragmenta:data/ws-1.json',
+    expect(getByosSnapshotKey(saved, 'ws-1/notes.json')).toBe(
+      's3:https://example.r2.cloudflarestorage.com:my-bucket:ws-1/notes.json',
     )
 
     const provider = createRemoteStorageProvider(saved)
@@ -120,12 +118,10 @@ describe('byos config & providerFactory', () => {
     vi.stubEnv('VITE_GITLAB_URL', 'https://gitlab.example.net')
     vi.stubEnv('VITE_GITLAB_PROJECT_ID', 'org/repo')
     vi.stubEnv('VITE_GITLAB_BRANCH', 'develop')
-    vi.stubEnv('VITE_GITLAB_FILE_PATH', 'custom.json')
     vi.stubEnv('VITE_GITLAB_CLIENT_ID', 'cid-env')
     vi.stubEnv('VITE_S3_ENDPOINT', 'https://r2.example.net')
     vi.stubEnv('VITE_S3_REGION', 'us-east-1')
     vi.stubEnv('VITE_S3_BUCKET', 'env-bucket')
-    vi.stubEnv('VITE_S3_PREFIX', '/notes/')
     vi.stubEnv('VITE_S3_FORCE_PATH_STYLE', 'false')
     vi.stubEnv('VITE_S3_PUBLIC_URL', 'https://pub.example.net/')
 
@@ -135,12 +131,10 @@ describe('byos config & providerFactory', () => {
     expect(defaults.gitlabUrl).toBe('https://gitlab.example.net')
     expect(defaults.projectId).toBe('org/repo')
     expect(defaults.branch).toBe('develop')
-    expect(defaults.filePath).toBe('custom.json')
     expect(defaults.clientId).toBe('cid-env')
     expect(defaults.s3Endpoint).toBe('https://r2.example.net')
     expect(defaults.s3Region).toBe('us-east-1')
     expect(defaults.s3Bucket).toBe('env-bucket')
-    expect(defaults.s3Prefix).toBe('notes')
     expect(defaults.s3ForcePathStyle).toBe(false)
     expect(defaults.s3PublicUrl).toBe('https://pub.example.net')
 
@@ -420,23 +414,24 @@ describe('byos config & providerFactory', () => {
     expect(resolvePublicWorkspaceEnvConfig({})).toEqual({
       isConfigured: false,
       config: null,
+      workspaceId: 'default',
       warning: null,
     })
 
     const validGitLab = resolvePublicWorkspaceEnvConfig({
       VITE_STORAGE_MODE: 'remote',
       VITE_STORAGE_PROVIDER: 'gitlab',
+      VITE_PUBLIC_WORKSPACE_ID: 'pub-ws',
       VITE_GITLAB_URL: 'https://gitlab.example.com/',
       VITE_GITLAB_PROJECT_ID: 'team/notes',
       VITE_GITLAB_BRANCH: 'main',
-      VITE_GITLAB_FILE_PATH: '/data/public.json',
       VITE_GITLAB_CLIENT_ID: 'cid-1',
     })
     expect(validGitLab.isConfigured).toBe(true)
     expect(validGitLab.warning).toBeNull()
+    expect(validGitLab.workspaceId).toBe('pub-ws')
     expect(validGitLab.config?.mode).toBe('remote')
     expect(validGitLab.config?.gitlabUrl).toBe('https://gitlab.example.com')
-    expect(validGitLab.config?.filePath).toBe('data/public.json')
 
     const missingProjectId = resolvePublicWorkspaceEnvConfig({
       VITE_STORAGE_MODE: 'remote',
@@ -471,17 +466,17 @@ describe('byos config & providerFactory', () => {
     expect(localResolved.mode).toBe('local')
 
     const remoteWs = {
-      syncFilePath: 'data/ws-1.json',
+      id: 'ws-1',
+      syncFilePath: 'ws-1/notes.json',
       byosConfig: {
         ...getDefaultByosConfig(),
         mode: 'remote' as const,
-        filePath: '/custom/path.json',
       },
     }
     expect(resolveWorkspaceByosConfig(remoteWs).mode).toBe('remote')
-    expect(getWorkspaceSyncFilePath(remoteWs)).toBe('custom/path.json')
-    expect(getWorkspaceSyncFilePath({ syncFilePath: 'data/ws-1.json' })).toBe(
-      'data/ws-1.json',
+    expect(getWorkspaceSyncFilePath(remoteWs)).toBe('ws-1/notes.json')
+    expect(getWorkspaceSyncFilePath({ syncFilePath: 'ws-2/notes.json' })).toBe(
+      'ws-2/notes.json',
     )
   })
 })

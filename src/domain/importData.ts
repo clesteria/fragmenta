@@ -460,7 +460,7 @@ export async function parseImportedRepositoryZip(
         )
       }
     } else {
-      data = { version: 2 as const, notes: [], tag_configs: [] }
+      data = { version: 3 as const, notes: [], tag_configs: [] }
     }
 
     const imageIds = Array.from(

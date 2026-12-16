@@ -6,7 +6,10 @@ import {
   createRepositoryZipBlob,
   hydrateExportedNotes,
   parseExportedNotesJson,
+  parseWorkspaceDataJson,
+  serializeWorkspaceData,
   toExportedNotes,
+  toWorkspaceRemoteMeta,
   type WorkspaceJsonExport,
 } from './export'
 
@@ -121,7 +124,7 @@ describe('export domain', () => {
     expect(fileNames).toEqual([
       'data/default.json',
       'data/design.json',
-      'images/default/img-a.webp',
+      'default/images/img-a.webp',
       'workspaces.json',
     ])
 
@@ -137,11 +140,11 @@ describe('export domain', () => {
       notes: Array<{ id: string }>
       tag_configs: unknown[]
     }
-    expect(ws1Data.version).toBe(2)
+    expect(ws1Data.version).toBe(3)
     expect(ws1Data.notes[0].id).toBe('note-1')
     expect(ws1Data.tag_configs).toHaveLength(1)
 
-    const imgText = await zip.file('images/default/img-a.webp')!.async('string')
+    const imgText = await zip.file('default/images/img-a.webp')!.async('string')
     expect(imgText).toBe('binary-a')
   })
 
@@ -194,5 +197,23 @@ describe('export domain', () => {
     })
     const parsedWithout = JSON.parse(withoutDecks) as { decks?: unknown[] }
     expect(parsedWithout.decks).toBeUndefined()
+  })
+
+  it('serializeWorkspaceData と parseWorkspaceDataJson は version 3 とワークスペースメタ情報を往復できる', () => {
+    const remoteMeta = toWorkspaceRemoteMeta({
+      id: 'ws-remote-1',
+      name: 'Remote Workspace',
+      syncFilePath: 'ws-remote-1/notes.json',
+      updatedAt: '2026-12-01T00:00:00.000Z',
+      icon: 'code',
+      showNoteDate: true,
+      noteDateFormat: '%Y-%m-%d',
+      readOnlySortBy: 'updated_at_desc',
+    })
+    const serialized = serializeWorkspaceData([], [], [], remoteMeta)
+    const parsed = parseWorkspaceDataJson(serialized)
+
+    expect(parsed.version).toBe(3)
+    expect(parsed.workspace).toEqual(remoteMeta)
   })
 })

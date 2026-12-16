@@ -5,6 +5,7 @@ import {
   getWorkspaceSyncFilePath,
   type ByosConfig,
 } from '../byos'
+import { toWorkspaceRemoteMeta } from '../domain'
 import {
   ByosNoteRepository,
   LocalNoteRepository,
@@ -13,7 +14,7 @@ import {
 } from '../repositories'
 import type { ImageStore } from '../storage/imageStore'
 import type { SnapshotStore } from '../storage/snapshotStore'
-import type { WorkspaceMeta } from '../types'
+import type { WorkspaceMeta, WorkspaceRemoteMeta } from '../types'
 
 export interface CreateNoteRepositoryStoreOptions {
   byosConfig: Accessor<ByosConfig>
@@ -22,6 +23,10 @@ export interface CreateNoteRepositoryStoreOptions {
   snapshotStore: SnapshotStore
   imageStore: ImageStore
   getValidToken: () => Promise<string | null>
+  onRemoteWorkspaceMeta?: (
+    workspaceId: string,
+    meta: WorkspaceRemoteMeta,
+  ) => void
 }
 
 /**
@@ -53,6 +58,9 @@ export function createNoteRepositoryMemo(
         workspaceId: workspace.id,
         imageStore: options.imageStore,
         getProtectedImageIds: resolveProtectedImageIds,
+        getWorkspaceMeta: () => toWorkspaceRemoteMeta(workspace),
+        onRemoteWorkspaceMeta: (meta) =>
+          options.onRemoteWorkspaceMeta?.(workspace.id, meta),
       })
     }
     return new LocalNoteRepository(workspace.id, options.imageStore, {

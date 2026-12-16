@@ -1,4 +1,8 @@
-import { createLocalizedError, type LocalizedText } from '../domain'
+import {
+  createLocalizedError,
+  validateWorkspaceId,
+  type LocalizedText,
+} from '../domain'
 
 export type StorageMode = 'local' | 'remote'
 export type RemoteProviderType = 'gitlab' | 's3'
@@ -46,8 +50,6 @@ export interface ByosConfig {
   projectId: string
   /** 対象ブランチ名 */
   branch: string
-  /** リポジトリ内の JSON ファイルパス */
-  filePath: string
   /** OAuth Application の Client ID（PKCE 用） */
   clientId: string
   /** S3 互換ストレージのエンドポイント URL */
@@ -56,8 +58,6 @@ export interface ByosConfig {
   s3Region: string
   /** S3 バケット名 */
   s3Bucket: string
-  /** S3 オブジェクトキーのプレフィックス（任意） */
-  s3Prefix: string
   /** S3 アクセスキー ID */
   s3AccessKeyId: string
   /** S3 シークレットアクセスキー */
@@ -69,10 +69,6 @@ export interface ByosConfig {
 }
 
 const BYOS_CONFIG_STORAGE_KEY = 'fragmenta_byos_config_v1'
-
-function normalizePrefix(prefix: string): string {
-  return prefix.trim().replace(/^\/+|\/+$/g, '')
-}
 
 function isSupportedProvider(value: unknown): value is RemoteProviderType {
   return value === 's3' || value === 'gitlab'
@@ -160,12 +156,10 @@ export function getLocalDefaultByosConfig(): ByosConfig {
     gitlabUrl: 'https://gitlab.com',
     projectId: '',
     branch: 'main',
-    filePath: 'notes.json',
     clientId: '',
     s3Endpoint: '',
     s3Region: 'auto',
     s3Bucket: '',
-    s3Prefix: '',
     s3AccessKeyId: '',
     s3SecretAccessKey: '',
     s3ForcePathStyle: true,
@@ -185,14 +179,12 @@ export function getDefaultByosConfig(): ByosConfig {
     ),
     projectId: import.meta.env.VITE_GITLAB_PROJECT_ID || '',
     branch: import.meta.env.VITE_GITLAB_BRANCH || 'main',
-    filePath: import.meta.env.VITE_GITLAB_FILE_PATH || 'notes.json',
     clientId: import.meta.env.VITE_GITLAB_CLIENT_ID || '',
     s3Endpoint: sanitizeLoadedByosUrl(import.meta.env.VITE_S3_ENDPOINT, '', {
       allowEmpty: true,
     }),
     s3Region: import.meta.env.VITE_S3_REGION || 'auto',
     s3Bucket: import.meta.env.VITE_S3_BUCKET || '',
-    s3Prefix: normalizePrefix(import.meta.env.VITE_S3_PREFIX || ''),
     s3AccessKeyId: '',
     s3SecretAccessKey: '',
     s3ForcePathStyle: import.meta.env.VITE_S3_FORCE_PATH_STYLE !== 'false',
@@ -230,14 +222,12 @@ export function normalizeByosConfig(
     gitlabUrl: sanitizeLoadedByosUrl(parsed.gitlabUrl, defaults.gitlabUrl),
     projectId: parsed.projectId ?? defaults.projectId,
     branch: parsed.branch ?? defaults.branch,
-    filePath: parsed.filePath ?? defaults.filePath,
     clientId: parsed.clientId ?? defaults.clientId,
     s3Endpoint: sanitizeLoadedByosUrl(parsed.s3Endpoint, defaults.s3Endpoint, {
       allowEmpty: true,
     }),
     s3Region: parsed.s3Region ?? defaults.s3Region,
     s3Bucket: parsed.s3Bucket ?? defaults.s3Bucket,
-    s3Prefix: normalizePrefix(parsed.s3Prefix ?? defaults.s3Prefix),
     s3AccessKeyId: parsed.s3AccessKeyId ?? defaults.s3AccessKeyId,
     s3SecretAccessKey: parsed.s3SecretAccessKey ?? defaults.s3SecretAccessKey,
     s3ForcePathStyle:
@@ -287,12 +277,10 @@ export function sanitizeByosConfigForSave(config: ByosConfig): ByosConfig {
     gitlabUrl,
     projectId: config.projectId.trim(),
     branch: config.branch.trim() || 'main',
-    filePath: config.filePath.trim().replace(/^\/+/, '') || 'notes.json',
     clientId: config.clientId.trim(),
     s3Endpoint,
     s3Region: config.s3Region.trim() || 'auto',
     s3Bucket: config.s3Bucket.trim(),
-    s3Prefix: normalizePrefix(config.s3Prefix),
     s3AccessKeyId: config.s3AccessKeyId.trim(),
     s3SecretAccessKey: config.s3SecretAccessKey.trim(),
     s3ForcePathStyle: config.s3ForcePathStyle,
@@ -323,16 +311,16 @@ export function resolveWorkspaceByosConfig(workspace: {
 }
 
 /**
- * ワークスペースのリモート同期対象ファイルパスを解決する。
+ * ワークスペースのリモート同期対象ファイルパス（<workspace_id>/notes.json）を解決する。
  */
 export function getWorkspaceSyncFilePath(workspace: {
+  id?: string
   syncFilePath?: string
-  byosConfig?: ByosConfig
 }): string {
-  const fromConfig = workspace.byosConfig?.filePath?.trim().replace(/^\/+/, '')
-  if (fromConfig) return fromConfig
+  const id = workspace.id?.trim()
+  if (id) return `${id}/notes.json`
   const fromMeta = workspace.syncFilePath?.trim().replace(/^\/+/, '')
-  return fromMeta || 'notes.json'
+  return fromMeta || 'default/notes.json'
 }
 
 export function hasS3Credentials(config: ByosConfig): boolean {
@@ -356,12 +344,12 @@ export function isS3AutoSyncEligible(config: ByosConfig): boolean {
 
 export function getByosSnapshotKey(
   config: ByosConfig,
-  filePathOverride?: string,
+  filePathOverride = 'notes.json',
 ): string {
-  const path = filePathOverride ?? config.filePath
+  const path = filePathOverride
   if (config.provider === 's3') {
     const hostKey = config.s3Endpoint || config.s3PublicUrl
-    return `s3:${hostKey}:${config.s3Bucket}:${config.s3Prefix}:${path}`
+    return `s3:${hostKey}:${config.s3Bucket}:${path}`
   }
   return `${config.provider}:${config.gitlabUrl}:${config.projectId}:${config.branch}:${path}`
 }
@@ -395,14 +383,11 @@ export function isSameByosRemoteTarget(a: ByosConfig, b: ByosConfig): boolean {
   if (a.mode !== b.mode || a.provider !== b.provider) return false
   if (a.mode === 'local') return true
   if (a.provider === 'gitlab') {
-    const normalizePath = (value: string) =>
-      value.trim().replace(/^\/+/, '') || 'notes.json'
     return (
       a.gitlabUrl.trim().replace(/\/+$/, '') ===
         b.gitlabUrl.trim().replace(/\/+$/, '') &&
       a.projectId.trim() === b.projectId.trim() &&
-      (a.branch.trim() || 'main') === (b.branch.trim() || 'main') &&
-      normalizePath(a.filePath) === normalizePath(b.filePath)
+      (a.branch.trim() || 'main') === (b.branch.trim() || 'main')
     )
   }
   return (
@@ -410,8 +395,7 @@ export function isSameByosRemoteTarget(a: ByosConfig, b: ByosConfig): boolean {
       b.s3PublicUrl.trim().replace(/\/+$/, '') &&
     a.s3Endpoint.trim().replace(/\/+$/, '') ===
       b.s3Endpoint.trim().replace(/\/+$/, '') &&
-    a.s3Bucket.trim() === b.s3Bucket.trim() &&
-    normalizePrefix(a.s3Prefix) === normalizePrefix(b.s3Prefix)
+    a.s3Bucket.trim() === b.s3Bucket.trim()
   )
 }
 
@@ -481,6 +465,8 @@ export interface PublicEnvConfigResolution {
   isConfigured: boolean
   /** 有効な公開接続設定（未指定または設定不備時は null） */
   config: ByosConfig | null
+  /** 公開ワークスペース ID（VITE_PUBLIC_WORKSPACE_ID、既定 'default'） */
+  workspaceId: string
   /** 設定不備時の警告メッセージ（正常時および未指定時は null） */
   warning: LocalizedText | null
 }
@@ -499,7 +485,27 @@ export function resolvePublicWorkspaceEnvConfig(
 ): PublicEnvConfigResolution {
   const envMode = readEnvString(env, 'VITE_STORAGE_MODE')
   if (envMode !== 'remote') {
-    return { isConfigured: false, config: null, warning: null }
+    return {
+      isConfigured: false,
+      config: null,
+      workspaceId: 'default',
+      warning: null,
+    }
+  }
+
+  const workspaceId =
+    readEnvString(env, 'VITE_PUBLIC_WORKSPACE_ID') || 'default'
+  const idErrorEn = validateWorkspaceId(workspaceId, [], undefined, 'en')
+  if (idErrorEn) {
+    return {
+      isConfigured: true,
+      config: null,
+      workspaceId: 'default',
+      warning: {
+        en: `Public mode was disabled because VITE_PUBLIC_WORKSPACE_ID is invalid (${idErrorEn}).`,
+        ja: `VITE_PUBLIC_WORKSPACE_ID が不正なため、公開モードは無効化されました。`,
+      },
+    }
   }
 
   const rawProvider = readEnvString(env, 'VITE_STORAGE_PROVIDER')
@@ -507,6 +513,7 @@ export function resolvePublicWorkspaceEnvConfig(
     return {
       isConfigured: true,
       config: null,
+      workspaceId,
       warning: {
         en: `Public mode was disabled because VITE_STORAGE_PROVIDER ("${rawProvider}") is unsupported.`,
         ja: `VITE_STORAGE_PROVIDER（"${rawProvider}"）が未対応のため、公開モードは無効化されました。`,
@@ -528,6 +535,7 @@ export function resolvePublicWorkspaceEnvConfig(
         return {
           isConfigured: true,
           config: null,
+          workspaceId,
           warning: {
             en: 'Public mode was disabled because VITE_GITLAB_URL is invalid.',
             ja: 'VITE_GITLAB_URL の形式が不正なため、公開モードは無効化されました。',
@@ -541,6 +549,7 @@ export function resolvePublicWorkspaceEnvConfig(
       return {
         isConfigured: true,
         config: null,
+        workspaceId,
         warning: {
           en: 'Public mode was disabled because VITE_GITLAB_PROJECT_ID is missing.',
           ja: 'VITE_GITLAB_PROJECT_ID が未設定のため、公開モードは無効化されました。',
@@ -555,12 +564,9 @@ export function resolvePublicWorkspaceEnvConfig(
       gitlabUrl,
       projectId,
       branch: readEnvString(env, 'VITE_GITLAB_BRANCH') || 'main',
-      filePath:
-        readEnvString(env, 'VITE_GITLAB_FILE_PATH').replace(/^\/+/, '') ||
-        'notes.json',
       clientId: readEnvString(env, 'VITE_GITLAB_CLIENT_ID'),
     }
-    return { isConfigured: true, config, warning: null }
+    return { isConfigured: true, config, workspaceId, warning: null }
   }
 
   const rawS3Endpoint = readEnvString(env, 'VITE_S3_ENDPOINT')
@@ -575,6 +581,7 @@ export function resolvePublicWorkspaceEnvConfig(
       return {
         isConfigured: true,
         config: null,
+        workspaceId,
         warning: {
           en: 'Public mode was disabled because VITE_S3_ENDPOINT is invalid.',
           ja: 'VITE_S3_ENDPOINT の形式が不正なため、公開モードは無効化されました。',
@@ -595,6 +602,7 @@ export function resolvePublicWorkspaceEnvConfig(
       return {
         isConfigured: true,
         config: null,
+        workspaceId,
         warning: {
           en: 'Public mode was disabled because VITE_S3_PUBLIC_URL is invalid.',
           ja: 'VITE_S3_PUBLIC_URL の形式が不正なため、公開モードは無効化されました。',
@@ -608,6 +616,7 @@ export function resolvePublicWorkspaceEnvConfig(
     return {
       isConfigured: true,
       config: null,
+      workspaceId,
       warning: {
         en: 'Public mode was disabled because S3 destination settings (VITE_S3_PUBLIC_URL or VITE_S3_ENDPOINT + VITE_S3_BUCKET) are incomplete.',
         ja: 'S3 公開接続先（VITE_S3_PUBLIC_URL または VITE_S3_ENDPOINT + VITE_S3_BUCKET）が不足しているため、公開モードは無効化されました。',
@@ -622,10 +631,9 @@ export function resolvePublicWorkspaceEnvConfig(
     s3Endpoint,
     s3Region: readEnvString(env, 'VITE_S3_REGION') || 'auto',
     s3Bucket,
-    s3Prefix: normalizePrefix(readEnvString(env, 'VITE_S3_PREFIX')),
     s3ForcePathStyle:
       readEnvString(env, 'VITE_S3_FORCE_PATH_STYLE') !== 'false',
     s3PublicUrl,
   }
-  return { isConfigured: true, config, warning: null }
+  return { isConfigured: true, config, workspaceId, warning: null }
 }

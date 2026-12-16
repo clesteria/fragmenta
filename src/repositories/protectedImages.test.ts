@@ -44,7 +44,6 @@ const byosConfig: ByosConfig = {
   gitlabUrl: 'https://gitlab.com',
   projectId: 'user/repo',
   branch: 'main',
-  filePath: 'notes.json',
   clientId: 'client-1',
 }
 
@@ -52,19 +51,19 @@ const workspaces: WorkspaceMeta[] = [
   {
     id: 'ws-active',
     name: 'アクティブ',
-    syncFilePath: 'data/active.json',
+    syncFilePath: 'ws-active/notes.json',
     updatedAt: '2026-01-01T00:00:00.000Z',
   },
   {
     id: 'ws-pending',
     name: '未同期あり',
-    syncFilePath: 'data/pending.json',
+    syncFilePath: 'ws-pending/notes.json',
     updatedAt: '2026-01-01T00:00:00.000Z',
   },
   {
     id: 'ws-clean',
     name: '同期済み',
-    syncFilePath: 'data/clean.json',
+    syncFilePath: 'ws-clean/notes.json',
     updatedAt: '2026-01-01T00:00:00.000Z',
   },
 ]
@@ -101,7 +100,7 @@ describe('getProtectedImageIds', () => {
   it('BYOS スナップショットはアクティブまたは hasPendingChanges=true のみ保護対象に含める', async () => {
     const snapshotStore = new InMemorySnapshotStore()
     await snapshotStore.save(
-      getByosSnapshotKey(byosConfig, 'data/active.json'),
+      getByosSnapshotKey(byosConfig, 'ws-active/notes.json'),
       {
         notes: [createExportedNote('n-active', 'img-active')],
         revision: 'rev-1',
@@ -110,7 +109,7 @@ describe('getProtectedImageIds', () => {
       },
     )
     await snapshotStore.save(
-      getByosSnapshotKey(byosConfig, 'data/pending.json'),
+      getByosSnapshotKey(byosConfig, 'ws-pending/notes.json'),
       {
         notes: [createExportedNote('n-pending', 'img-pending')],
         revision: 'rev-2',
@@ -119,7 +118,7 @@ describe('getProtectedImageIds', () => {
       },
     )
     await snapshotStore.save(
-      getByosSnapshotKey(byosConfig, 'data/clean.json'),
+      getByosSnapshotKey(byosConfig, 'ws-clean/notes.json'),
       {
         notes: [createExportedNote('n-clean', 'img-clean')],
         revision: 'rev-3',
@@ -143,7 +142,7 @@ describe('getProtectedImageIds', () => {
   it('localStorage が破損・例外発生時でもスキップしてスナップショット収集を継続する', async () => {
     const snapshotStore = new InMemorySnapshotStore()
     await snapshotStore.save(
-      getByosSnapshotKey(byosConfig, 'data/active.json'),
+      getByosSnapshotKey(byosConfig, 'ws-active/notes.json'),
       {
         notes: [createExportedNote('n-active', 'img-active')],
         revision: 'rev-1',
@@ -190,7 +189,7 @@ describe('getProtectedImageIds', () => {
       id: 'ws-1',
       name: 'WS1',
       icon: 'lightbulb',
-      syncFilePath: 'data/ws-1.json',
+      syncFilePath: 'ws-1/notes.json',
       updatedAt: '2026-12-01T00:00:00Z',
     }
 

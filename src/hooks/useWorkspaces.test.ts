@@ -11,7 +11,6 @@ const remoteConfig: ByosConfig = {
   gitlabUrl: 'https://gitlab.com',
   projectId: 'user/repo',
   branch: 'main',
-  filePath: 'notes.json',
   clientId: 'client-1',
 }
 
@@ -24,21 +23,21 @@ const workspaces: WorkspaceMeta[] = [
   {
     id: 'default',
     name: 'デフォルト',
-    syncFilePath: 'data/default.json',
+    syncFilePath: 'default/notes.json',
     updatedAt: '2026-01-01T00:00:00.000Z',
-    byosConfig: { ...remoteConfig, filePath: 'data/default.json' },
+    byosConfig: remoteConfig,
   },
   {
     id: 'ws-2',
     name: '設計メモ',
-    syncFilePath: 'data/ws-2.json',
+    syncFilePath: 'ws-2/notes.json',
     updatedAt: '2026-01-01T00:00:00.000Z',
-    byosConfig: { ...remoteConfig, filePath: 'data/ws-2.json' },
+    byosConfig: remoteConfig,
   },
   {
     id: 'ws-local',
     name: 'ローカル',
-    syncFilePath: 'data/ws-local.json',
+    syncFilePath: 'ws-local/notes.json',
     updatedAt: '2026-01-01T00:00:00.000Z',
     byosConfig: localConfig,
   },
@@ -48,7 +47,7 @@ describe('collectPendingWorkspaceIds', () => {
   it('ワークスペース単位の remote 設定を参照して hasPendingChanges=true の ID を収集する', async () => {
     const store = new InMemorySnapshotStore()
     await store.save(
-      'gitlab:https://gitlab.com:user/repo:main:data/default.json',
+      'gitlab:https://gitlab.com:user/repo:main:default/notes.json',
       {
         notes: [],
         revision: 'rev-1',
@@ -57,7 +56,7 @@ describe('collectPendingWorkspaceIds', () => {
       },
     )
     await store.save(
-      'gitlab:https://gitlab.com:user/repo:main:data/ws-2.json',
+      'gitlab:https://gitlab.com:user/repo:main:ws-2/notes.json',
       {
         notes: [],
         revision: 'rev-1',

@@ -6,6 +6,7 @@ import type {
   TagConfig,
   WorkspaceDataFile,
   WorkspaceMeta,
+  WorkspaceRemoteMeta,
 } from '../types'
 import { normalizeDecks } from './deck'
 import { createLocalizedError } from './localizedError'
@@ -202,8 +203,54 @@ export function parseExportedNotesJson(rawJson: string): ExportedNote[] {
   })
 }
 
+function normalizeWorkspaceRemoteMeta(
+  raw: unknown,
+): WorkspaceRemoteMeta | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined
+  const obj = raw as Partial<WorkspaceRemoteMeta>
+  if (typeof obj.id !== 'string' || !obj.id.trim()) return undefined
+  if (typeof obj.name !== 'string' || !obj.name.trim()) return undefined
+  return {
+    id: obj.id.trim(),
+    name: obj.name.trim(),
+    updatedAt:
+      typeof obj.updatedAt === 'string' && obj.updatedAt
+        ? obj.updatedAt
+        : new Date().toISOString(),
+    ...(typeof obj.icon === 'string' && obj.icon ? { icon: obj.icon } : {}),
+    ...(typeof obj.showNoteDate === 'boolean'
+      ? { showNoteDate: obj.showNoteDate }
+      : {}),
+    ...(typeof obj.noteDateFormat === 'string' && obj.noteDateFormat
+      ? { noteDateFormat: obj.noteDateFormat }
+      : {}),
+    ...(typeof obj.readOnlySortBy === 'string' && obj.readOnlySortBy
+      ? { readOnlySortBy: obj.readOnlySortBy }
+      : {}),
+  }
+}
+
 /**
- * ワークスペース実体ファイル（{ version: 2, notes, tag_configs }）をパースする。
+ * WorkspaceMeta からリモート保存用のメタ情報（接続設定を除外）を抽出する。
+ */
+export function toWorkspaceRemoteMeta(
+  meta: WorkspaceMeta,
+): WorkspaceRemoteMeta {
+  return {
+    id: meta.id,
+    name: meta.name,
+    updatedAt: meta.updatedAt,
+    ...(meta.icon ? { icon: meta.icon } : {}),
+    ...(meta.showNoteDate !== undefined
+      ? { showNoteDate: meta.showNoteDate }
+      : {}),
+    ...(meta.noteDateFormat ? { noteDateFormat: meta.noteDateFormat } : {}),
+    ...(meta.readOnlySortBy ? { readOnlySortBy: meta.readOnlySortBy } : {}),
+  }
+}
+
+/**
+ * ワークスペース実体ファイル（{ version: 3, workspace?, notes, tag_configs }）をパースする。
  */
 export function parseWorkspaceDataJson(rawJson: string): WorkspaceDataFile {
   const parsed: unknown = JSON.parse(rawJson)
@@ -230,8 +277,11 @@ export function parseWorkspaceDataJson(rawJson: string): WorkspaceDataFile {
       })
     : []
 
+  const workspace = normalizeWorkspaceRemoteMeta(obj.workspace)
+
   return {
-    version: 2,
+    version: 3,
+    ...(workspace ? { workspace } : {}),
     notes,
     tag_configs: Array.isArray(obj.tag_configs)
       ? normalizeTagConfigs(obj.tag_configs)
@@ -247,10 +297,12 @@ export function serializeWorkspaceData(
   notes: ExportedNote[],
   tagConfigs: TagConfig[] = [],
   decks: Deck[] = [],
+  workspace?: WorkspaceRemoteMeta,
 ): string {
   const normalizedDecks = normalizeDecks(decks)
   const payload: WorkspaceDataFile = {
-    version: 2,
+    version: 3,
+    ...(workspace ? { workspace } : {}),
     notes,
     tag_configs: normalizeTagConfigs(tagConfigs),
     ...(normalizedDecks.length > 0 ? { decks: normalizedDecks } : {}),

@@ -503,7 +503,7 @@ describe('ByosNoteRepository (ローカル蓄積＋まとめ同期)', () => {
       remote.lastCommitActions.some(
         (a) =>
           a.action === 'create' &&
-          a.filePath === 'images/ws-1/img-synced.webp' &&
+          a.filePath === 'ws-1/images/img-synced.webp' &&
           a.encoding === 'base64',
       ),
     ).toBe(true)
@@ -513,7 +513,7 @@ describe('ByosNoteRepository (ローカル蓄積＋まとめ同期)', () => {
     expect(
       remote.lastCommitActions.some(
         (a) =>
-          a.action === 'delete' && a.filePath === 'images/ws-1/img-synced.webp',
+          a.action === 'delete' && a.filePath === 'ws-1/images/img-synced.webp',
       ),
     ).toBe(true)
   })
@@ -729,7 +729,7 @@ describe('ByosNoteRepository (ローカル蓄積＋まとめ同期)', () => {
       remote.lastCommitActions.some(
         (a) =>
           a.action === 'delete' &&
-          a.filePath === 'images/ws-1/img-already-deleted-remotely.webp',
+          a.filePath === 'ws-1/images/img-already-deleted-remotely.webp',
       ),
     ).toBe(false)
 
@@ -738,7 +738,7 @@ describe('ByosNoteRepository (ローカル蓄積＋まとめ同期)', () => {
       remote.lastCommitActions.some(
         (a) =>
           a.action === 'create' &&
-          a.filePath === 'images/ws-1/img-keep-local.webp',
+          a.filePath === 'ws-1/images/img-keep-local.webp',
       ),
     ).toBe(true)
 
@@ -747,7 +747,7 @@ describe('ByosNoteRepository (ローカル蓄積＋まとめ同期)', () => {
       remote.lastCommitActions.some(
         (a) =>
           a.action === 'delete' &&
-          a.filePath === 'images/ws-1/img-remote-added.webp',
+          a.filePath === 'ws-1/images/img-remote-added.webp',
       ),
     ).toBe(true)
   })
@@ -810,11 +810,11 @@ describe('ByosNoteRepository (ローカル蓄積＋まとめ同期)', () => {
     const imageStore = new InMemoryImageStore()
     const remote = new MockRemoteStorageProvider(sampleExported, 'rev-1')
     remote.binaryFiles.set(
-      'images/ws-1/img-new.webp',
+      'ws-1/images/img-new.webp',
       new Blob(['123456'], { type: 'image/webp' }),
     )
     remote.binaryFiles.set(
-      'images/ws-1/img-old-unprotected.webp',
+      'ws-1/images/img-old-unprotected.webp',
       new Blob(['abcdef'], { type: 'image/webp' }),
     )
 
@@ -1101,7 +1101,7 @@ describe('ByosNoteRepository (ローカル蓄積＋まとめ同期)', () => {
     expect(conflictResult.status).toBe('conflict')
     // 競合解消前はローカル画像もリモート先行画像も残っている
     expect(await imageStore.get('img-unsynced')).not.toBeNull()
-    expect(remote.binaryFiles.has('images/ws-img/img-unsynced.webp')).toBe(true)
+    expect(remote.binaryFiles.has('ws-img/images/img-unsynced.webp')).toBe(true)
 
     // ロールバック用に通常の commitBatch へ戻す
     remote.commitBatch = origCommitBatch
@@ -1114,7 +1114,7 @@ describe('ByosNoteRepository (ローカル蓄積＋まとめ同期)', () => {
       )
     }
     expect(await imageStore.get('img-unsynced')).toBeNull()
-    expect(remote.binaryFiles.has('images/ws-img/img-unsynced.webp')).toBe(
+    expect(remote.binaryFiles.has('ws-img/images/img-unsynced.webp')).toBe(
       false,
     )
   })

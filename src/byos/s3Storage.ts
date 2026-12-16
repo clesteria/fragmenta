@@ -63,9 +63,7 @@ export class S3StorageProvider implements RemoteStorageProvider {
     options?: { preferPublicUrl?: boolean },
   ): URL {
     const cleanPath = filePath.trim().replace(/^\/+/, '')
-    const prefix = this.config.s3Prefix.trim().replace(/^\/+|\/+$/g, '')
-    const fullKey = prefix ? `${prefix}/${cleanPath}` : cleanPath
-    const encodedKey = fullKey
+    const encodedKey = cleanPath
       .split('/')
       .filter((seg) => seg.length > 0)
       .map((seg) => encodeURIComponent(seg))
@@ -250,7 +248,7 @@ export class S3StorageProvider implements RemoteStorageProvider {
     filePath?: string
   }): Promise<RemotePullResult> {
     const raw = await this.pullRawFile({
-      filePath: options?.filePath ?? this.config.filePath,
+      filePath: options?.filePath ?? 'notes.json',
       token: options?.token,
       ifNoneMatch: options?.ifNoneMatch,
     })

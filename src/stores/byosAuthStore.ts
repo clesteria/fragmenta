@@ -26,6 +26,7 @@ import {
   resolveLocalizedErrorMessage,
   serializeWorkspaceData,
   toExportedNotes,
+  toWorkspaceRemoteMeta,
   type Locale,
 } from '../domain'
 import {
@@ -154,9 +155,9 @@ export function createByosAuthStore(options: CreateByosAuthStoreOptions) {
           setAuthToken(token)
           setAuthError(null)
           if (targetConfig.mode === 'remote') {
-            const syncFilePath = targetWorkspace
-              ? getWorkspaceSyncFilePath(targetWorkspace)
-              : targetConfig.filePath
+            const syncFilePath = getWorkspaceSyncFilePath({
+              id: targetWorkspace?.id ?? options.activeWorkspaceId(),
+            })
             const snapKey = getByosSnapshotKey(targetConfig, syncFilePath)
             const existingSnap = await options.snapshotStore.load(snapKey)
             if (!existingSnap) {
@@ -208,9 +209,12 @@ export function createByosAuthStore(options: CreateByosAuthStoreOptions) {
 
   const startMigrationCheck = async (nextConfig: ByosConfig, token: string) => {
     try {
+      const syncFilePath = getWorkspaceSyncFilePath({
+        id: options.activeWorkspaceId(),
+      })
       const provider = createRemoteStorageProvider(nextConfig)
       const res = await provider.pullRawFile({
-        filePath: nextConfig.filePath,
+        filePath: syncFilePath,
         token,
       })
       setPendingRemoteMigration({
@@ -238,6 +242,8 @@ export function createByosAuthStore(options: CreateByosAuthStoreOptions) {
     setAuthError(null)
     try {
       const wsId = options.activeWorkspaceId()
+      const activeWs = options.workspaces().find((w) => w.id === wsId)
+      const syncFilePath = getWorkspaceSyncFilePath({ id: wsId })
       const localRepo = new LocalNoteRepository(wsId, options.imageStore)
       const [notes, tagConfigs, decks] = await Promise.all([
         localRepo.getAllNotes(),
@@ -249,10 +255,11 @@ export function createByosAuthStore(options: CreateByosAuthStoreOptions) {
         exportedNotes,
         tagConfigs,
         decks,
+        activeWs ? toWorkspaceRemoteMeta(activeWs) : undefined,
       )
       const provider = createRemoteStorageProvider(migration.config)
       const existing = await provider.pullRawFile({
-        filePath: migration.config.filePath,
+        filePath: syncFilePath,
         token: migration.token,
       })
       const commitRes = await provider.commitBatch({
@@ -261,7 +268,7 @@ export function createByosAuthStore(options: CreateByosAuthStoreOptions) {
         actions: [
           {
             action: existing.exists ? 'update' : 'create',
-            filePath: migration.config.filePath,
+            filePath: syncFilePath,
             content: serialized,
             lastCommitId: existing.exists
               ? (existing.revision ?? undefined)
@@ -269,10 +276,7 @@ export function createByosAuthStore(options: CreateByosAuthStoreOptions) {
           },
         ],
       })
-      const snapKey = getByosSnapshotKey(
-        migration.config,
-        migration.config.filePath,
-      )
+      const snapKey = getByosSnapshotKey(migration.config, syncFilePath)
       await options.snapshotStore.save(snapKey, {
         revision: commitRes.revision,
         notes: exportedNotes,
@@ -305,8 +309,11 @@ export function createByosAuthStore(options: CreateByosAuthStoreOptions) {
 
   const handleSaveByosConfig = (nextConfig: ByosConfig) => {
     const current = byosConfig()
-    const prevKey = getByosSnapshotKey(current, current.filePath)
-    const nextKey = getByosSnapshotKey(nextConfig, nextConfig.filePath)
+    const syncFilePath = getWorkspaceSyncFilePath({
+      id: options.activeWorkspaceId(),
+    })
+    const prevKey = getByosSnapshotKey(current, syncFilePath)
+    const nextKey = getByosSnapshotKey(nextConfig, syncFilePath)
     const shouldCheckMigration =
       nextConfig.mode === 'remote' &&
       (current.mode !== 'remote' || prevKey !== nextKey)

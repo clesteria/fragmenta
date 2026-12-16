@@ -76,6 +76,7 @@ export {
   parseWorkspaceDataJson,
   serializeWorkspaceData,
   toExportedNotes,
+  toWorkspaceRemoteMeta,
   type ExportedNote,
   type WorkspaceJsonExport,
 } from './export'

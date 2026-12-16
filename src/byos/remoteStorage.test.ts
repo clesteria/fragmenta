@@ -18,7 +18,6 @@ const baseConfig: ByosConfig = {
   gitlabUrl: 'https://gitlab.com',
   projectId: 'example-user/fragmenta-data',
   branch: 'main',
-  filePath: 'notes.json',
   clientId: 'client-1',
 }
 

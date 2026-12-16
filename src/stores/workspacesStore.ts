@@ -30,18 +30,24 @@ import {
 } from '../repositories'
 import { IndexedDbImageStore, type ImageStore } from '../storage/imageStore'
 import type { SnapshotStore } from '../storage/snapshotStore'
-import type { NoteSortBy, WorkspaceIconKey, WorkspaceMeta } from '../types'
+import type {
+  NoteSortBy,
+  WorkspaceIconKey,
+  WorkspaceMeta,
+  WorkspaceRemoteMeta,
+} from '../types'
 
 const LOCAL_WORKSPACES_KEY = 'fragmenta_workspaces_v1'
 const LOCAL_ACTIVE_WORKSPACE_KEY = 'fragmenta_active_workspace_v1'
 
-function createFallbackWorkspace(byosConfig?: ByosConfig): WorkspaceMeta {
+function createFallbackWorkspace(
+  byosConfig?: ByosConfig,
+  workspaceId = 'default',
+): WorkspaceMeta {
   return {
-    id: 'default',
+    id: workspaceId,
     name: 'Default',
-    syncFilePath: byosConfig
-      ? getWorkspaceSyncFilePath({ byosConfig })
-      : buildWorkspaceFilePath('default'),
+    syncFilePath: buildWorkspaceFilePath(workspaceId),
     updatedAt: new Date().toISOString(),
     byosConfig: byosConfig ?? getLocalDefaultByosConfig(),
   }
@@ -49,11 +55,12 @@ function createFallbackWorkspace(byosConfig?: ByosConfig): WorkspaceMeta {
 
 function readLocalWorkspaces(
   publicWorkspaceConfig?: ByosConfig | null,
+  publicWorkspaceId = 'default',
 ): WorkspaceMeta[] {
   const raw = localStorage.getItem(LOCAL_WORKSPACES_KEY)
   if (!raw) {
     const initialWorkspaces = publicWorkspaceConfig
-      ? [createFallbackWorkspace(publicWorkspaceConfig)]
+      ? [createFallbackWorkspace(publicWorkspaceConfig, publicWorkspaceId)]
       : getSampleWorkspaces(resolveRuntimeLocale()).map((ws) => ({
           ...ws,
           byosConfig: resolveWorkspaceByosConfig(ws),
@@ -76,7 +83,7 @@ function readLocalWorkspaces(
     // 破損時はサンプルデータで再初期化する
   }
   const fallbackWorkspaces = publicWorkspaceConfig
-    ? [createFallbackWorkspace(publicWorkspaceConfig)]
+    ? [createFallbackWorkspace(publicWorkspaceConfig, publicWorkspaceId)]
     : getSampleWorkspaces(resolveRuntimeLocale()).map((ws) => ({
         ...ws,
         byosConfig: resolveWorkspaceByosConfig(ws),
@@ -138,6 +145,7 @@ export interface CreateWorkspacesStoreOptions {
   imageStore?: ImageStore
   locale?: Accessor<Locale>
   publicWorkspaceConfig?: ByosConfig | null
+  publicWorkspaceId?: string
 }
 
 /**
@@ -145,7 +153,10 @@ export interface CreateWorkspacesStoreOptions {
  */
 export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
   const imageStore = options.imageStore ?? new IndexedDbImageStore()
-  const initialList = readLocalWorkspaces(options.publicWorkspaceConfig)
+  const initialList = readLocalWorkspaces(
+    options.publicWorkspaceConfig,
+    options.publicWorkspaceId,
+  )
 
   const [workspaces, setWorkspaces] = createSignal<WorkspaceMeta[]>(initialList)
   const [activeWorkspaceId, setActiveWorkspaceId] = createSignal<string>(
@@ -233,10 +244,7 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
     const newMeta: WorkspaceMeta = {
       id,
       name,
-      syncFilePath:
-        byosConfig.mode === 'remote'
-          ? byosConfig.filePath
-          : buildWorkspaceFilePath(id),
+      syncFilePath: buildWorkspaceFilePath(id),
       updatedAt: new Date().toISOString(),
       ...(input.icon && input.icon !== 'sticky-note'
         ? { icon: input.icon }
@@ -293,10 +301,7 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
     const nextByosConfig = input.byosConfig
       ? normalizeAndCacheByosConfig(input.byosConfig)
       : resolveWorkspaceByosConfig(target)
-    const newPath =
-      nextByosConfig.mode === 'remote'
-        ? nextByosConfig.filePath
-        : buildWorkspaceFilePath(newId)
+    const newPath = buildWorkspaceFilePath(newId)
     const nextIcon = input.icon !== undefined ? input.icon : target.icon
     const displayPrefs = normalizeWorkspaceDisplayPreferences(input)
     const updatedMeta: WorkspaceMeta = {
@@ -364,10 +369,7 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
       if (ws.id !== workspaceId) return ws
       return {
         ...ws,
-        syncFilePath:
-          normalized.mode === 'remote'
-            ? normalized.filePath
-            : buildWorkspaceFilePath(ws.id),
+        syncFilePath: buildWorkspaceFilePath(ws.id),
         updatedAt: new Date().toISOString(),
         byosConfig: normalized,
       }
@@ -460,11 +462,62 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
     }
   }
 
+  /**
+   * リモート同期で取得したワークスペースメタ情報（表示名・アイコン・表示設定等）をローカル一覧へ反映する。
+   */
+  const applyRemoteWorkspaceMeta = (
+    workspaceId: string,
+    remoteMeta: WorkspaceRemoteMeta,
+  ) => {
+    const current = workspaces()
+    const target = current.find((w) => w.id === workspaceId)
+    if (!target) return
+
+    const displayPrefs = normalizeWorkspaceDisplayPreferences(remoteMeta)
+    const nextIcon = remoteMeta.icon
+    const updated: WorkspaceMeta = {
+      ...target,
+      name: remoteMeta.name || target.name,
+      updatedAt: remoteMeta.updatedAt || target.updatedAt,
+      ...(nextIcon && nextIcon !== 'sticky-note' ? { icon: nextIcon } : {}),
+      ...displayPrefs,
+    }
+    if (!nextIcon || nextIcon === 'sticky-note') {
+      delete updated.icon
+    }
+    if (displayPrefs.showNoteDate === undefined) {
+      delete updated.showNoteDate
+    }
+    if (displayPrefs.noteDateFormat === undefined) {
+      delete updated.noteDateFormat
+    }
+    if (displayPrefs.readOnlySortBy === undefined) {
+      delete updated.readOnlySortBy
+    }
+
+    if (
+      target.name === updated.name &&
+      target.icon === updated.icon &&
+      target.showNoteDate === updated.showNoteDate &&
+      target.noteDateFormat === updated.noteDateFormat &&
+      target.readOnlySortBy === updated.readOnlySortBy
+    ) {
+      return
+    }
+
+    const nextList = current.map((w) => (w.id === workspaceId ? updated : w))
+    writeLocalWorkspaces(nextList)
+    setWorkspaces(nextList)
+  }
+
   const activeWorkspace = createMemo(
     () =>
       workspaces().find((w) => w.id === activeWorkspaceId()) ??
       workspaces()[0] ??
-      createFallbackWorkspace(options.publicWorkspaceConfig ?? undefined),
+      createFallbackWorkspace(
+        options.publicWorkspaceConfig ?? undefined,
+        options.publicWorkspaceId,
+      ),
   )
 
   const activeByosConfig = createMemo<ByosConfig>(() =>
@@ -483,6 +536,7 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
     createWorkspace,
     updateWorkspace,
     updateWorkspaceByosConfig,
+    applyRemoteWorkspaceMeta,
     deleteWorkspace,
     reloadWorkspaces,
     acceptRemoteWorkspaceConflict,

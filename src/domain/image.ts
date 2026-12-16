@@ -41,7 +41,7 @@ export function buildImageFilePath(
   workspaceId: string,
   imageId: string,
 ): string {
-  return `images/${workspaceId}/${imageId}.webp`
+  return `${workspaceId}/images/${imageId}.webp`
 }
 
 /**

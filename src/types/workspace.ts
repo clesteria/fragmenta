@@ -35,14 +35,26 @@ export interface WorkspaceMeta {
   byosConfig?: ByosConfig
 }
 
-/** リポジトリルートの workspaces.json 構造 */
+/** リモート実体ファイル (notes.json) に同梱するワークスペース自身のメタ情報（接続設定は除外） */
+export interface WorkspaceRemoteMeta {
+  id: string
+  name: string
+  updatedAt: string
+  icon?: WorkspaceIconKey | string
+  showNoteDate?: boolean
+  noteDateFormat?: string
+  readOnlySortBy?: NoteSortBy
+}
+
+/** リポジトリルートの workspaces.json 構造（レガシー/エクスポート互換） */
 export interface WorkspacesManifest {
   workspaces: WorkspaceMeta[]
 }
 
-/** 各ワークスペース実体ファイル (data/<id>.json) の構造 */
+/** 各ワークスペース実体ファイル (<workspace_id>/notes.json) の構造 */
 export interface WorkspaceDataFile {
-  version: 2
+  version: 3
+  workspace?: WorkspaceRemoteMeta
   notes: ExportedNote[]
   tag_configs: TagConfig[]
   decks?: Deck[]

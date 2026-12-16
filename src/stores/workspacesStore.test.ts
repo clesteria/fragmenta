@@ -46,7 +46,6 @@ describe('createWorkspacesStore', () => {
           provider: 'gitlab',
           gitlabUrl: 'https://gitlab.example.com',
           projectId: 'group/notes',
-          filePath: 'notes.json',
         },
       })
 
