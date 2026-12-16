@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   RemoteAuthError,
   RemoteConflictError,
@@ -1259,5 +1259,63 @@ describe('ByosNoteRepository (ローカル蓄積＋まとめ同期)', () => {
     remote.etag = 'W/"etag-remote-other"'
     const res2 = await repo.pushPendingChanges()
     expect(res2.status).toBe('conflict')
+  })
+
+  it('push 時に getWorkspaceMeta を version 3 で同梱し、pull 時に onRemoteWorkspaceMeta を呼び出す', async () => {
+    const store = new InMemorySnapshotStore()
+    const remote = new MockRemoteStorageProvider([], 'rev-1')
+    const remoteMeta = {
+      id: 'ws-meta-test',
+      name: 'Meta Workspace',
+      icon: 'code',
+      showNoteDate: true,
+    }
+    const onRemoteWorkspaceMeta = vi.fn()
+
+    const repo = new ByosNoteRepository({
+      snapshotKey: 'workspace-meta-sync-test',
+      snapshotStore: store,
+      remoteProvider: remote,
+      getToken: async () => 'token-1',
+      filePath: 'ws-meta-test/notes.json',
+      workspaceId: 'ws-meta-test',
+      getWorkspaceMeta: () => remoteMeta,
+      onRemoteWorkspaceMeta,
+    })
+
+    await repo.syncFromRemote(true)
+    await repo.createNote({ content: 'メタ情報テスト' })
+    const pushRes = await repo.pushPendingChanges()
+    expect(pushRes.status).toBe('committed')
+
+    const committedJsonAction = remote.lastCommitActions.find(
+      (a) => a.filePath === 'ws-meta-test/notes.json',
+    )
+    expect(committedJsonAction?.content).toBeDefined()
+    const committedData = parseWorkspaceDataJson(committedJsonAction!.content!)
+    expect(committedData.version).toBe(3)
+    expect(committedData.workspace).toEqual(remoteMeta)
+
+    // pull 時に RemotePullResult.workspace が返れば onRemoteWorkspaceMeta が呼ばれる
+    const origPull = remote.pull.bind(remote)
+    remote.pull = async (opts) => {
+      const base = await origPull(opts)
+      return {
+        ...base,
+        notModified: false,
+        revision: 'rev-remote-meta',
+        workspace: {
+          id: 'ws-meta-test',
+          name: 'Updated From Remote',
+          icon: 'sparkles',
+        },
+      }
+    }
+    await repo.syncFromRemote(true)
+    expect(onRemoteWorkspaceMeta).toHaveBeenCalledWith({
+      id: 'ws-meta-test',
+      name: 'Updated From Remote',
+      icon: 'sparkles',
+    })
   })
 })

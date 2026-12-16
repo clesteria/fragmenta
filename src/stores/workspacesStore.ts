@@ -478,7 +478,6 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
     const updated: WorkspaceMeta = {
       ...target,
       name: remoteMeta.name || target.name,
-      updatedAt: remoteMeta.updatedAt || target.updatedAt,
       ...(nextIcon && nextIcon !== 'sticky-note' ? { icon: nextIcon } : {}),
       ...displayPrefs,
     }

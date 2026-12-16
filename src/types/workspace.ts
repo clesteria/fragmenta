@@ -39,7 +39,6 @@ export interface WorkspaceMeta {
 export interface WorkspaceRemoteMeta {
   id: string
   name: string
-  updatedAt: string
   icon?: WorkspaceIconKey | string
   showNoteDate?: boolean
   noteDateFormat?: string

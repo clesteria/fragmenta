@@ -32,8 +32,8 @@ export interface ExportedNote {
 
 /** 単一ワークスペース JSON エクスポート形式 */
 export interface WorkspaceJsonExport {
-  version: 2
-  workspace: WorkspaceMeta
+  version: 3
+  workspace: WorkspaceRemoteMeta
   notes: ExportedNote[]
   tag_configs: TagConfig[]
   decks?: Deck[]
@@ -102,8 +102,8 @@ export async function buildWorkspaceJsonExport(options: {
 
   const normalizedDecks = normalizeDecks(options.decks ?? [])
   const payload: WorkspaceJsonExport = {
-    version: 2,
-    workspace: options.workspace,
+    version: 3,
+    workspace: toWorkspaceRemoteMeta(options.workspace),
     notes: exportedNotes,
     tag_configs: normalizeTagConfigs(options.tagConfigs),
     ...(normalizedDecks.length > 0 ? { decks: normalizedDecks } : {}),
@@ -213,10 +213,6 @@ function normalizeWorkspaceRemoteMeta(
   return {
     id: obj.id.trim(),
     name: obj.name.trim(),
-    updatedAt:
-      typeof obj.updatedAt === 'string' && obj.updatedAt
-        ? obj.updatedAt
-        : new Date().toISOString(),
     ...(typeof obj.icon === 'string' && obj.icon ? { icon: obj.icon } : {}),
     ...(typeof obj.showNoteDate === 'boolean'
       ? { showNoteDate: obj.showNoteDate }
@@ -231,7 +227,7 @@ function normalizeWorkspaceRemoteMeta(
 }
 
 /**
- * WorkspaceMeta からリモート保存用のメタ情報（接続設定を除外）を抽出する。
+ * WorkspaceMeta からリモート保存・エクスポート用のメタ情報（接続設定・updatedAt・syncFilePath を除外）を抽出する。
  */
 export function toWorkspaceRemoteMeta(
   meta: WorkspaceMeta,
@@ -239,7 +235,6 @@ export function toWorkspaceRemoteMeta(
   return {
     id: meta.id,
     name: meta.name,
-    updatedAt: meta.updatedAt,
     ...(meta.icon ? { icon: meta.icon } : {}),
     ...(meta.showNoteDate !== undefined
       ? { showNoteDate: meta.showNoteDate }
@@ -327,7 +322,16 @@ export async function createRepositoryZipBlob(options: {
   const zip = new JSZip()
   zip.file(
     'workspaces.json',
-    JSON.stringify({ workspaces: options.workspaces }, null, 2),
+    JSON.stringify(
+      {
+        workspaces: options.workspaces.map((ws) => ({
+          ...toWorkspaceRemoteMeta(ws),
+          syncFilePath: ws.syncFilePath,
+        })),
+      },
+      null,
+      2,
+    ),
   )
 
   for (const ws of options.workspaces) {

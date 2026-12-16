@@ -55,6 +55,24 @@ const ws2: WorkspaceMeta = {
 
 describe('export domain', () => {
   it('単一ワークスペースを Base64 画像付きの JSON へエクスポートできる（画像取得失敗時はスキップ）', async () => {
+    const ws1WithByos: WorkspaceMeta = {
+      ...ws1,
+      byosConfig: {
+        mode: 'remote',
+        provider: 's3',
+        gitlabUrl: 'https://gitlab.com',
+        projectId: '',
+        branch: 'main',
+        clientId: '',
+        s3Endpoint: 'https://s3.example.com',
+        s3Region: 'auto',
+        s3Bucket: 'secret-bucket',
+        s3AccessKeyId: 'SECRET_KEY_ID',
+        s3SecretAccessKey: 'SECRET_ACCESS_KEY',
+        s3ForcePathStyle: true,
+        s3PublicUrl: '',
+      },
+    }
     const n1 = makeNote('note-1', {
       content: '画像付きメモ',
       image_id: 'img-1',
@@ -67,7 +85,7 @@ describe('export domain', () => {
     })
 
     const rawJson = await buildWorkspaceJsonExport({
-      workspace: ws1,
+      workspace: ws1WithByos,
       notes: [n1, n2],
       tagConfigs: [{ name: '設計', is_pinned: true, sort_order: 0 }],
       getImageBlob: async (id) => {
@@ -79,8 +97,11 @@ describe('export domain', () => {
     })
 
     const parsed = JSON.parse(rawJson) as WorkspaceJsonExport
-    expect(parsed.version).toBe(2)
-    expect(parsed.workspace).toEqual(ws1)
+    expect(parsed.version).toBe(3)
+    expect(parsed.workspace).toEqual(toWorkspaceRemoteMeta(ws1))
+    expect('byosConfig' in parsed.workspace).toBe(false)
+    expect('updatedAt' in parsed.workspace).toBe(false)
+    expect('syncFilePath' in parsed.workspace).toBe(false)
     expect(parsed.notes).toHaveLength(2)
     expect(parsed.notes[0].tags).toEqual(['設計', 'UI'])
     expect(parsed.tag_configs).toEqual([
