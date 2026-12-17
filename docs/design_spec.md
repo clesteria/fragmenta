@@ -133,7 +133,7 @@ UI コンポーネントから独立した純粋関数群として実装し、�
 
 - **空間分離とローカル→外部移行**: `local`（`localStorage`）と `remote`（`IndexedDB` キャッシュ＋外部ストレージ）のデータ空間は独立して管理される。`local` から `remote` へ初めて切り替える際は `remoteMigration.ts` によりローカルデータの有無を確認し、「移行して切り替え」「移行せず切り替え」を選択できる。
 - **単一ワークスペース `.json.gz` と全件順次エクスポート**: `buildWorkspaceJsonGzExport` により `workspace`, `notes`, `tag_configs`, `decks`, Base64 Data URI 埋め込み `images` を gzip 圧縮して出力する。`WorkspaceModal` からは全ワークスペースの `.json.gz` を一括順次ダウンロードできる。
-- **インポート**: `parseImportedWorkspaceJsonGz` / `parseImportedWorkspaceJson` により検証・復元する。`.json.gz` は圧縮後 100 MB・展開後総量 500 MB を上限とし、ワークスペース ID・`imageId` の不正や許可外画像 MIME（SVG 等）を検出した場合は Fail-Close でエラー中断する。「ローカル保存へインポート」（外部連携中であればローカルへ切り替え）に加え、認証済み外部連携時は「外部ストレージへ直接インポート（ローカルキャッシュへステージングし手動同期で反映）」を選択できる。
+- **インポート**: `parseImportedWorkspaceJsonGz` / `parseImportedWorkspaceJson` により検証・復元する。`.json.gz` は圧縮後 100 MB・展開後総量 500 MB を上限とし、ワークスペース ID・`imageId` の不正や許可外画像 MIME（SVG 等）を検出した場合は Fail-Close でエラー中断する。「ローカル保存へインポート」（外部連携中の同一 ID へのインポート時のみ連携を解除し、別 ID の場合は現在の連携を保ったままローカル Workspace として追加・選択）に加え、認証済み外部連携時は「外部ストレージへ直接インポート（リモート反映の上、必要に応じて新規 Workspace として一覧へ登録）」を選択できる。
 
 ### データモデルの不変条件・孤立データ回収（`noteIntegrity.ts`, `protectedImages.ts`）
 
