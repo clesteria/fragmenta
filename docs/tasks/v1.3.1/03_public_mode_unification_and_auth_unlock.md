@@ -20,7 +20,7 @@
   - `localStorage` 上の永続選択 ID（`storedActiveWorkspaceId`）と外部へ公開する `activeWorkspaceId`・`activeWorkspace` を分離し、後者 2 つをモード判定（`restrictToPublicWorkspace`）を踏まえた同一の導出（`createMemo`）から返すことで、`activeWorkspaceId()` と `activeWorkspace()?.id` の不整合が構造上発生しないようにする。
   - 未認証公開状態からのログイン成功時は選択状態を公開ワークスペース ID へ揃え、以後は他ワークスペースへ切り替えても固定モードへ戻さず、公開セッションのログアウト／失効による再絞り込み時のみ再び公開ワークスペース ID へ戻す（認証後に公開ワークスペース自体を削除した状態でログアウト／リロードした場合も、公開ワークスペースが再補完されて単一固定へ復帰できるようにする）。
 - **UI・ショートカット・パーマリンクの制御**
-  - `src/App.tsx`・`src/components/layout/SidebarWorkspaceSection.tsx`・`src/components/modal/AppModals.tsx` 等の散在したモード判定を、モード解決結果（`effectiveWorkspacesEnabled`、`isReadOnly`、`settingsAction`、`canShareNote` 等）の参照へ統一する。
+  - `src/App.tsx`・`src/components/layout/SidebarWorkspaceSection.tsx`・`src/components/modal/AppModals.tsx` 等の散在したモード判定（`isStartupLoading` での単一ワークスペース固定＋`hasResolvedRemoteMeta` 待機判定を含む）を、モード解決結果（`restrictToPublicWorkspace`、`effectiveWorkspacesEnabled`、`isReadOnly`、`settingsAction`、`canShareNote` 等）の参照へ統一する。
   - 認証後の公開ワークスペースに対する編集・削除制限（特別な保護）は設けない。
   - パーマリンク仕様は `VITE_ENABLE_WORKSPACES=false` 時は引き続き `VITE_PUBLIC_WORKSPACE_ID` のワークスペースのみを対象（`?note=<id>`）とし、`VITE_ENABLE_SHARE_LINK=true` 下で認証後に他ワークスペースへ切り替えている間は `canShareNote` により共有リンクボタン・ショートカット（`s`）・ヘルプ表示等の共有導線を非表示／無効とする。
 - **ドキュメント更新**
