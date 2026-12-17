@@ -476,3 +476,30 @@ export function createByosAuthStore(options: CreateByosAuthStoreOptions) {
 }
 
 export type ByosAuthStore = ReturnType<typeof createByosAuthStore>
+
+/**
+ * 起動時の初期判定用に、公開環境設定に対応する有効な認証セッションが
+ * localStorage / sessionStorage 上に存在するか同期的に確認する。
+ */
+export function hasStoredPublicWorkspaceSession(
+  publicConfig: ByosConfig | null | undefined,
+): boolean {
+  if (!publicConfig) return false
+  let storedWorkspaces: WorkspaceMeta[] = []
+  try {
+    const raw = localStorage.getItem('fragmenta_workspaces_v1')
+    const parsed: unknown = raw ? JSON.parse(raw) : null
+    if (Array.isArray(parsed)) {
+      storedWorkspaces = parsed as WorkspaceMeta[]
+    }
+  } catch {
+    storedWorkspaces = []
+  }
+  const publicWs = storedWorkspaces.find((ws) =>
+    isSameByosRemoteTarget(resolveWorkspaceByosConfig(ws), publicConfig),
+  )
+  const targetConfig = publicWs
+    ? resolveWorkspaceByosConfig(publicWs)
+    : publicConfig
+  return createAuthClient(targetConfig.provider).loadSession(targetConfig) !== null
+}

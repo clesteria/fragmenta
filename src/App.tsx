@@ -83,6 +83,7 @@ import {
   createSourceErrorNotifications,
   createThemeStore,
   createViewPreferencesStore,
+  hasStoredPublicWorkspaceSession,
   createWorkspacesStore,
 } from './stores'
 import type { Note, Tag } from './types'
@@ -154,7 +155,11 @@ export function App() {
   const { locale, setLocale } = createLocaleStore()
 
   const [restrictToPublicWorkspace, setRestrictToPublicWorkspace] =
-    createSignal(Boolean(publicEnvResolution.config) && !workspacesEnabled)
+    createSignal(
+      Boolean(publicEnvResolution.config) &&
+        !workspacesEnabled &&
+        !hasStoredPublicWorkspaceSession(publicEnvResolution.config),
+    )
 
   const {
     workspaces,

@@ -130,5 +130,30 @@ test.describe('単一ワークスペース公開モードのリモートメタ�
     await expect(
       page.getByRole('button', { name: 'Switch workspace' }),
     ).toBeVisible()
+
+    // 新しいワークスペースを追加して切り替え、リロード後もそのワークスペースが維持されること
+    await page.getByRole('button', { name: 'Switch workspace' }).click()
+    await page.getByRole('menuitem', { name: 'Workspace' }).click()
+    const wsDialog = page.getByRole('dialog', { name: 'Manage workspaces' })
+    await expect(wsDialog).toBeVisible()
+    await wsDialog.getByRole('button', { name: 'Create workspace' }).click()
+
+    const createDialog = page.getByRole('dialog', { name: 'Create workspace' })
+    await expect(createDialog).toBeVisible()
+    await createDialog.getByPlaceholder('e.g. Design notes').fill('追加ローカルWS')
+    await createDialog.getByRole('button', { name: 'Create' }).click()
+    await expect(createDialog).toBeHidden()
+    await wsDialog.getByRole('button', { name: 'Close' }).click()
+    await expect(wsDialog).toBeHidden()
+
+    await expect(
+      page.getByRole('button', { name: 'Switch workspace' }),
+    ).toContainText('追加ローカルWS')
+
+    await page.reload()
+    await expect(
+      page.getByRole('button', { name: 'Switch workspace' }),
+    ).toContainText('追加ローカルWS')
+    await expect(page.getByRole('button', { name: 'New card' })).toBeVisible()
   })
 })

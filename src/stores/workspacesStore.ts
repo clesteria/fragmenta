@@ -1,4 +1,10 @@
-import { createMemo, createSignal, type Accessor } from 'solid-js'
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  untrack,
+  type Accessor,
+} from 'solid-js'
 import {
   getByosSnapshotKey,
   getLocalDefaultByosConfig,
@@ -235,10 +241,21 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
     restrictToPublic() ? [publicWorkspace()] : workspaces(),
   )
   const [rawActiveWorkspaceId, setRawActiveWorkspaceId] = createSignal<string>(
-    singleWorkspaceMode
-      ? publicWorkspace().id
-      : readActiveWorkspaceId(LOCAL_ACTIVE_WORKSPACE_KEY, initialList),
+    readActiveWorkspaceId(LOCAL_ACTIVE_WORKSPACE_KEY, initialList),
   )
+
+  let prevRestrictToPublic = restrictToPublic()
+  createEffect(() => {
+    const nextRestrict = restrictToPublic()
+    if (nextRestrict === prevRestrictToPublic) return
+    prevRestrictToPublic = nextRestrict
+    const pubId = untrack(() => publicWorkspace().id)
+    // 未認証からのログイン直後、およびログアウト／失効による再制限時は公開ワークスペースへ揃える
+    setRawActiveWorkspaceId(pubId)
+    if (nextRestrict) {
+      localStorage.setItem(LOCAL_ACTIVE_WORKSPACE_KEY, pubId)
+    }
+  })
   const [isLoadingWorkspaces, setIsLoadingWorkspaces] =
     createSignal<boolean>(false)
   const hasResolvedRemoteMeta = createMemo<boolean>(

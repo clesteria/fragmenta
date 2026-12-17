@@ -194,6 +194,52 @@ describe('createWorkspacesStore', () => {
       setRestrictToPublic(true)
       expect(store.visibleWorkspaces()).toHaveLength(1)
       expect(store.activeWorkspaceId()).toBe('pub-fixed')
+      expect(localStorage.getItem('fragmenta_active_workspace_v1')).toBe(
+        'pub-fixed',
+      )
+      dispose()
+    })
+  })
+
+  it('workspacesEnabled=false でも初期から認証済み（restrictToPublic=false）であれば localStorage の選択中ワークスペースを復元する', () => {
+    const snapshotStore = new InMemorySnapshotStore()
+    const imageStore = new InMemoryImageStore()
+    localStorage.setItem(
+      'fragmenta_workspaces_v1',
+      JSON.stringify([
+        {
+          id: 'other-ws',
+          name: 'Other',
+          syncFilePath: 'other-ws/notes.json',
+          updatedAt: '2026-01-01T00:00:00.000Z',
+          byosConfig: getLocalDefaultByosConfig(),
+        },
+      ]),
+    )
+    localStorage.setItem('fragmenta_active_workspace_v1', 'other-ws')
+
+    const publicConfig = {
+      ...getLocalDefaultByosConfig(),
+      mode: 'remote' as const,
+      provider: 's3' as const,
+      s3PublicUrl: 'https://cdn.example.com',
+    }
+
+    createRoot((dispose) => {
+      const store = createWorkspacesStore({
+        snapshotStore,
+        imageStore,
+        publicWorkspaceConfig: publicConfig,
+        publicWorkspaceId: 'pub-fixed',
+        workspacesEnabled: false,
+        restrictToPublicWorkspace: () => false,
+      })
+
+      expect(store.visibleWorkspaces().map((w) => w.id)).toEqual([
+        'pub-fixed',
+        'other-ws',
+      ])
+      expect(store.activeWorkspaceId()).toBe('other-ws')
       dispose()
     })
   })
