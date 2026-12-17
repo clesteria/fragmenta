@@ -207,6 +207,23 @@ export function createByosAuthStore(options: CreateByosAuthStoreOptions) {
     )
   }
 
+  /** 公開環境設定に対応するワークスペースで有効な認証セッションが成立しているか */
+  const isPublicWorkspaceAuthenticated = createMemo(() => {
+    const publicConfig = options.publicEnvResolution?.config
+    if (!publicConfig) return false
+    const publicWs = options
+      .workspaces()
+      .find((ws) =>
+        isSameByosRemoteTarget(resolveWorkspaceByosConfig(ws), publicConfig),
+      )
+    if (!publicWs) return false
+    if (options.activeWorkspaceId() === publicWs.id) {
+      return authToken() !== null
+    }
+    const wsConfig = resolveWorkspaceByosConfig(publicWs)
+    return createAuthClient(wsConfig.provider).loadSession(wsConfig) !== null
+  })
+
   const startMigrationCheck = async (nextConfig: ByosConfig, token: string) => {
     try {
       const syncFilePath = getWorkspaceSyncFilePath({
@@ -437,6 +454,7 @@ export function createByosAuthStore(options: CreateByosAuthStoreOptions) {
     byosConfig,
     providerMeta,
     authToken,
+    isPublicWorkspaceAuthenticated,
     authError,
     setAuthError,
     pendingRemoteMigration,

@@ -63,4 +63,72 @@ test.describe('単一ワークスペース公開モードのリモートメタ�
     await expect(noteCardByText(page, '単一ワークスペース公開付箋')).toBeVisible()
     await expect(page.getByText('公開シングルWS')).toBeVisible()
   })
+
+  test('未認証時はワークスペース切替が非表示で、公開ワークスペース認証後に解放される', async ({
+    page,
+  }) => {
+    const payload = {
+      version: 3,
+      workspace: {
+        id: 'default',
+        name: '公開シングルWS',
+        icon: 'globe',
+      },
+      notes: [
+        {
+          id: 'pub-single-auth-1',
+          user_id: 'public-owner',
+          next_note_ids: [],
+          content: '認証アンロック検証用付箋',
+          color: 'blue',
+          is_pinned: false,
+          created_at: '2026-12-01T00:00:00.000Z',
+          updated_at: '2026-12-01T00:00:00.000Z',
+          tags: [],
+        },
+      ],
+      tag_configs: [],
+      decks: [],
+    }
+
+    await page.route('https://pub.mock.local/**', async (route) => {
+      const url = new URL(route.request().url())
+      if (url.pathname.endsWith('/default/notes.json')) {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify(payload),
+        })
+        return
+      }
+      await route.fulfill({ status: 404, body: 'Not Found' })
+    })
+
+    await page.goto('/')
+    await expect(noteCardByText(page, '認証アンロック検証用付箋')).toBeVisible()
+
+    // 未認証時は閲覧専用でワークスペース切替ボタンが非表示
+    await expect(page.getByRole('button', { name: 'Switch workspace' })).toBeHidden()
+    await expect(page.getByRole('button', { name: 'New card' })).toBeHidden()
+
+    // 認証モーダルを開いて S3 キーを入力し編集モードへ移行する
+    await page.getByRole('button', { name: 'Display and actions menu' }).click()
+    const menu = page.getByRole('menu', { name: 'Display and actions menu' })
+    await menu.getByRole('button', { name: 'Unlock editing' }).click()
+
+    const authDialog = page.getByRole('dialog', {
+      name: 'Authenticate for editing',
+    })
+    await expect(authDialog).toBeVisible()
+    await authDialog.getByLabel('Access Key ID').fill('test-access-key')
+    await authDialog.getByLabel('Secret Access Key').fill('test-secret-key')
+    await authDialog.getByRole('button', { name: 'Unlock editing' }).click()
+    await expect(authDialog).toBeHidden()
+
+    // 認証後は編集操作とワークスペース切替機能が解放される
+    await expect(page.getByRole('button', { name: 'New card' })).toBeVisible()
+    await expect(
+      page.getByRole('button', { name: 'Switch workspace' }),
+    ).toBeVisible()
+  })
 })

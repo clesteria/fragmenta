@@ -46,6 +46,7 @@ import {
   collectLinkedNoteIds,
   hasNotePermalinkParams,
   parseNotePermalinkSearch,
+  resolveAppMode,
   resolveWorkspaceDisplayPreferences,
   sortChainsBy,
   stripNotePermalinkSearch,
@@ -152,8 +153,12 @@ export function App() {
 
   const { locale, setLocale } = createLocaleStore()
 
+  const [restrictToPublicWorkspace, setRestrictToPublicWorkspace] =
+    createSignal(Boolean(publicEnvResolution.config) && !workspacesEnabled)
+
   const {
     workspaces,
+    visibleWorkspaces,
     activeWorkspace,
     activeWorkspaceId,
     activeByosConfig,
@@ -177,6 +182,7 @@ export function App() {
     publicWorkspaceConfig: publicEnvResolution.config,
     publicWorkspaceId: publicEnvResolution.workspaceId,
     workspacesEnabled,
+    restrictToPublicWorkspace,
   })
 
   if (publicEnvResolution.warning) {
@@ -194,6 +200,7 @@ export function App() {
     byosConfig,
     providerMeta,
     authToken,
+    isPublicWorkspaceAuthenticated,
     authError,
     setAuthError,
     pendingRemoteMigration,
@@ -223,7 +230,7 @@ export function App() {
     onRequireSettings: () => {
       if (isReadOnly()) {
         setIsPublicAuthOpen(true)
-      } else if (workspacesEnabled) {
+      } else if (appMode().canManageWorkspaces) {
         setWorkspaceModalInitialEditId(activeWorkspaceId())
         setIsWorkspaceModalOpen(true)
       }
@@ -257,7 +264,20 @@ export function App() {
   } = createViewPreferencesStore(sortScopeKey)
 
   const isAuthenticated = () => authToken() !== null
-  const isReadOnly = () => byosConfig().mode === 'remote' && !isAuthenticated()
+  const appMode = createMemo(() =>
+    resolveAppMode({
+      hasPublicEnvConfig: Boolean(publicEnvResolution.config),
+      workspacesEnabled,
+      shareLinkEnabled,
+      byosMode: byosConfig().mode,
+      isAuthenticated: isAuthenticated(),
+      isPublicWorkspaceAuthenticated: isPublicWorkspaceAuthenticated(),
+    }),
+  )
+  createEffect(() => {
+    setRestrictToPublicWorkspace(appMode().restrictToPublicWorkspace)
+  })
+  const isReadOnly = () => appMode().isReadOnly
 
   const {
     preference,
@@ -386,8 +406,7 @@ export function App() {
   const isStartupLoading = () =>
     !publicConfigConflict() &&
     (pendingPermalink() !== null ||
-      (!workspacesEnabled &&
-        Boolean(publicEnvResolution.config) &&
+      (appMode().shouldWaitForPublicMetaBeforeReveal &&
         !hasResolvedRemoteMeta() &&
         !isCurrentRepositoryLoaded()) ||
       shouldShowNotesLoading(
@@ -601,14 +620,16 @@ export function App() {
     })
 
   const handleShareNote = async (target: Note) => {
-    if (!shareLinkEnabled || hasPendingChanges()) return
+    if (!appMode().canUseShareLink || hasPendingChanges()) return
     const url = buildNotePermalinkUrl(
       window.location.href,
       {
-        workspaceId: workspacesEnabled ? activeWorkspaceId() : undefined,
+        workspaceId: appMode().allowWorkspacePermalinkParam
+          ? activeWorkspaceId()
+          : undefined,
         noteId: target.id,
       },
-      { workspacesEnabled },
+      { workspacesEnabled: appMode().allowWorkspacePermalinkParam },
     )
     try {
       await navigator.clipboard.writeText(url)
@@ -630,7 +651,7 @@ export function App() {
       }
     }
 
-    if (workspacesEnabled) {
+    if (appMode().allowWorkspacePermalinkParam) {
       if (
         workspaceError() ||
         !permalink.workspaceId ||
@@ -915,7 +936,7 @@ export function App() {
     canSelectAll: () => !isManagingTags() && visibleNoteIds().length > 0,
     canEditSelected: () => !isManagingTags() && editableTargetNote() !== null,
     canShareSelected: () =>
-      shareLinkEnabled &&
+      appMode().canUseShareLink &&
       !hasPendingChanges() &&
       !isManagingTags() &&
       editableTargetNote() !== null,
@@ -1145,7 +1166,7 @@ export function App() {
       setIsPublicAuthOpen(true)
       return
     }
-    if (!workspacesEnabled) return
+    if (!appMode().canManageWorkspaces) return
     setWorkspaceModalInitialEditId(activeWorkspaceId())
     setIsWorkspaceModalOpen(true)
   }
@@ -1225,14 +1246,14 @@ export function App() {
               : [...prev, tagName],
           )
         }}
-        workspaces={workspaces()}
+        workspaces={visibleWorkspaces()}
         activeWorkspaceId={activeWorkspaceId()}
-        workspacesEnabled={workspacesEnabled}
+        workspacesEnabled={appMode().canSwitchWorkspaces}
         pendingWorkspaceIds={pendingWorkspaceIds()}
         hasPendingChanges={hasPendingChanges()}
         onSelectWorkspace={selectWorkspace}
         onOpenWorkspaceModal={() => {
-          if (!workspacesEnabled) return
+          if (!appMode().canManageWorkspaces) return
           setWorkspaceModalInitialEditId(null)
           setIsWorkspaceModalOpen(true)
         }}
@@ -1574,11 +1595,11 @@ export function App() {
                       </button>
                     }
                     hints={{
-                      share: shareLinkEnabled ? 's' : undefined,
+                      share: appMode().canUseShareLink ? 's' : undefined,
                       edit: !isReadOnly() ? 'e' : undefined,
                     }}
                     onShareNote={
-                      shareLinkEnabled
+                      appMode().canUseShareLink
                         ? (note) => void handleShareNote(note)
                         : undefined
                     }
@@ -1619,11 +1640,11 @@ export function App() {
         onSelectFocusNote={handleSelectFocusNote}
         onSelectEditNote={handleSelectEditNote}
         onShareNote={
-          shareLinkEnabled
+          appMode().canUseShareLink
             ? (target) => void handleShareNote(target)
             : undefined
         }
-        shareLinkEnabled={shareLinkEnabled}
+        shareLinkEnabled={appMode().canUseShareLink}
         isShareDisabled={hasPendingChanges()}
         onStartCreateLinkedNote={handleStartCreateLinkedNote}
         onCopyNoteContent={handleCopyFocusNote}
@@ -1654,10 +1675,12 @@ export function App() {
         onConfirmImport={(target) => void handleConfirmImport(target)}
         onCancelPendingImport={cancelPendingImport}
         onClearImportError={clearImportError}
-        workspacesEnabled={workspacesEnabled}
-        isWorkspaceModalOpen={workspacesEnabled && isWorkspaceModalOpen()}
+        workspacesEnabled={appMode().canManageWorkspaces}
+        isWorkspaceModalOpen={
+          appMode().canManageWorkspaces && isWorkspaceModalOpen()
+        }
         initialEditWorkspaceId={workspaceModalInitialEditId()}
-        workspaces={workspaces()}
+        workspaces={visibleWorkspaces()}
         activeWorkspaceId={activeWorkspaceId()}
         workspaceConflict={workspaceConflict()}
         onSelectWorkspace={selectWorkspace}

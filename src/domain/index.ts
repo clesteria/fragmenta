@@ -1,3 +1,8 @@
+export {
+  resolveAppMode,
+  type AppModeState,
+  type ResolveAppModeInput,
+} from './appMode'
 export { buildCommitUrl, normalizeRepositoryUrl } from './buildInfo'
 export {
   cleanupTagFromDecks,
