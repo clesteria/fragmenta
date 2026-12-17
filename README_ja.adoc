@@ -57,7 +57,7 @@ cp .env.example .env
 * `VITE_DEFAULT_LOCALE`: 初期表示言語（`'en'` / `'ja'`）。未指定時は `localStorage` → `VITE_DEFAULT_LOCALE` → ブラウザ言語（`navigator.language`）→ `'en'` の順で決定され、初期投入サンプルの言語にも反映される
 * `VITE_STORAGE_MODE` / `VITE_STORAGE_PROVIDER` / `VITE_PUBLIC_WORKSPACE_ID`: 既定の保存先モード（`local` / `remote`）、プロバイダ（`gitlab` / `s3`）、公開配信対象 Workspace ID
 * `VITE_GITLAB_*` / `VITE_S3_*`: 各プロバイダ接続先の初期値（Workspace 設定画面からワークスペース単位で変更可能）
-* `VITE_ENABLE_WORKSPACES`: 公開モード時の Workspace 切替・管理機能の有効化フラグ（`'false'` で `VITE_PUBLIC_WORKSPACE_ID` 単一固定、既定 `'true'`）
+* `VITE_ENABLE_WORKSPACES`: 公開モード時の Workspace 切替・管理機能の有効化フラグ（`'false'` で未認証時は `VITE_PUBLIC_WORKSPACE_ID` 単一固定、公開 Workspace 認証後は制限解除、既定 `'true'`）
 * `VITE_ENABLE_SHARE_LINK`: パーマリンク共有リンク取得および URL 展開の有効化フラグ（`'true'` で有効、既定 `'false'`）
 * `VITE_SHOW_NOTE_DATE` / `VITE_NOTE_DATE_FORMAT` / `VITE_FOCUS_NOTE_DATE_FORMAT`: 作成日時（`created_at`）表示フラグ（`'true'` で有効）と一覧用（未指定時 `%Y/%m/%d(%a)`）・Focus ビュー用（未指定時 `%Y/%m/%d(%a) %H:%M:%S`）の日付フォーマット（Workspace 設定側で未指定の場合の既定値として参照）
 * `VITE_READONLY_SORT_BY`: 閲覧専用時の標準ソート順（`created_at_desc` 等 `NoteSortBy` 値、未指定時 `custom`）。Workspace 設定側で未指定の場合の既定値として参照される

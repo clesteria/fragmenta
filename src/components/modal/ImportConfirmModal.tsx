@@ -18,6 +18,7 @@ interface ImportConfirmModalProps {
   pendingImport: ImportedData | null
   importError: string | null
   config: ByosConfig
+  activeWorkspaceId: string
   isAuthenticated: boolean
   isImporting: boolean
   onConfirmImport: (target: 'local' | 'remote') => void
@@ -145,10 +146,15 @@ export function ImportConfirmModal(props: ImportConfirmModalProps) {
               })}
             </h3>
             <p class="mt-2 text-xs leading-relaxed text-th-text-muted">
-              {getLocalizedText(locale(), {
-                en: `Choose whether to apply Workspace "${imp().workspace.meta.name}" to the connected ${providerMeta().label}, or unlink and restore to local storage.`,
-                ja: `Workspace「${imp().workspace.meta.name}」の内容を、連携中の ${providerMeta().label} へ反映するか、連携を解除してローカル保存へ復元するかを選択してください。`,
-              })}
+              {imp().workspace.meta.id === props.activeWorkspaceId
+                ? getLocalizedText(locale(), {
+                    en: `Choose whether to apply Workspace "${imp().workspace.meta.name}" to the connected ${providerMeta().label}, or unlink and restore to local storage.`,
+                    ja: `Workspace「${imp().workspace.meta.name}」の内容を、連携中の ${providerMeta().label} へ反映するか、連携を解除してローカル保存へ復元するかを選択してください。`,
+                  })
+                : getLocalizedText(locale(), {
+                    en: `Choose whether to sync Workspace "${imp().workspace.meta.name}" to the connected ${providerMeta().label}, or import it as a local workspace without changing the current link.`,
+                    ja: `Workspace「${imp().workspace.meta.name}」を、連携中の ${providerMeta().label} へ反映するか、現在の連携を保ったままローカルの Workspace としてインポートするかを選択してください。`,
+                  })}
             </p>
             <div class="mt-4 flex flex-col gap-2 sm:flex-row sm:justify-end">
               <ActionButton
@@ -160,11 +166,17 @@ export function ImportConfirmModal(props: ImportConfirmModalProps) {
                 Cancel
               </ActionButton>
               <ActionButton
-                variant="danger-soft"
+                variant={
+                  imp().workspace.meta.id === props.activeWorkspaceId
+                    ? 'danger-soft'
+                    : 'secondary'
+                }
                 disabled={props.isImporting}
                 onClick={() => props.onConfirmImport('local')}
               >
-                Unlink and restore locally
+                {imp().workspace.meta.id === props.activeWorkspaceId
+                  ? 'Unlink and restore locally'
+                  : 'Import locally'}
               </ActionButton>
               <ActionButton
                 variant="primary"

@@ -57,7 +57,7 @@ Key variables:
 * `VITE_DEFAULT_LOCALE`: Default locale (`'en'` / `'ja'`). When unset, resolved in the order `localStorage` -> `VITE_DEFAULT_LOCALE` -> browser language (`navigator.language`) -> `'en'`, also determining the language of initial seeded samples
 * `VITE_STORAGE_MODE` / `VITE_STORAGE_PROVIDER` / `VITE_PUBLIC_WORKSPACE_ID`: Default storage mode (`local` / `remote`), provider (`gitlab` / `s3`), and target Workspace ID for public publishing
 * `VITE_GITLAB_*` / `VITE_S3_*`: Initial connection defaults for each provider (configurable per Workspace from Workspace settings)
-* `VITE_ENABLE_WORKSPACES`: Enable/disable Workspace switcher and management in public mode (`'false'` locks to `VITE_PUBLIC_WORKSPACE_ID`, defaults to `'true'`)
+* `VITE_ENABLE_WORKSPACES`: Enable/disable Workspace switcher and management in public mode (`'false'` locks to `VITE_PUBLIC_WORKSPACE_ID` while unauthenticated and unlocks after authenticating the public Workspace, defaults to `'true'`)
 * `VITE_ENABLE_SHARE_LINK`: Enable/disable permalink sharing and `?note=` expansion (`'true'` to enable, defaults to `'false'`)
 * `VITE_SHOW_NOTE_DATE` / `VITE_NOTE_DATE_FORMAT` / `VITE_FOCUS_NOTE_DATE_FORMAT`: Creation timestamp (`created_at`) visibility flag (`'true'` to enable) and `date`-style format strings for list view (defaults to `%Y/%m/%d(%a)`) and Focus view (defaults to `%Y/%m/%d(%a) %H:%M:%S`), used as fallback defaults when not specified per Workspace
 * `VITE_READONLY_SORT_BY`: Default sort order in read-only mode (`NoteSortBy` value such as `created_at_desc`, defaults to `custom`), used as fallback when not specified per Workspace

@@ -1318,4 +1318,93 @@ describe('ByosNoteRepository (ローカル蓄積＋まとめ同期)', () => {
       icon: 'sparkles',
     })
   })
+
+  it('SnapshotRecord.workspace をキャッシュ復元・304・ローカル変更・push・acceptRemoteSnapshot を跨いで保持し通知する', async () => {
+    const store = new InMemorySnapshotStore()
+    const remote = new MockRemoteStorageProvider([], 'rev-1')
+    const remoteMeta = {
+      id: 'ws-persist',
+      name: 'Remote Persisted Name',
+      icon: 'globe',
+      showNoteDate: true,
+    }
+
+    const origPull = remote.pull.bind(remote)
+    let returnNotModified = false
+    remote.pull = async (opts) => {
+      if (returnNotModified) {
+        return {
+          notModified: true,
+          notes: [],
+          tagConfigs: [],
+          decks: [],
+          revision: 'rev-1',
+          etag: 'etag-1',
+        }
+      }
+      const base = await origPull(opts)
+      return {
+        ...base,
+        notModified: false,
+        etag: 'etag-1',
+        workspace: remoteMeta,
+      }
+    }
+
+    const onMeta1 = vi.fn()
+    const repo1 = new ByosNoteRepository({
+      snapshotKey: 'ws-persist-key',
+      snapshotStore: store,
+      remoteProvider: remote,
+      getToken: async () => null,
+      filePath: 'public/notes.json',
+      workspaceId: 'ws-persist',
+      onRemoteWorkspaceMeta: onMeta1,
+    })
+
+    // 初回 pull で SnapshotRecord.workspace が保存される
+    await repo1.syncFromRemote(true)
+    expect(onMeta1).toHaveBeenCalledWith(remoteMeta)
+    const saved1 = await store.load('ws-persist-key')
+    expect(saved1?.workspace).toEqual(remoteMeta)
+
+    // 新しいインスタンスで loadFromLocalCache すると保存された workspace が通知される
+    const onMeta2 = vi.fn()
+    const repo2 = new ByosNoteRepository({
+      snapshotKey: 'ws-persist-key',
+      snapshotStore: store,
+      remoteProvider: remote,
+      getToken: async () => 'token-1',
+      filePath: 'public/notes.json',
+      workspaceId: 'ws-persist',
+      getWorkspaceMeta: () => remoteMeta,
+      onRemoteWorkspaceMeta: onMeta2,
+    })
+    await repo2.loadFromLocalCache()
+    expect(onMeta2).toHaveBeenCalledWith(remoteMeta)
+
+    // 304 Not Modified でもキャッシュから workspace が通知される
+    onMeta2.mockClear()
+    returnNotModified = true
+    await repo2.syncFromRemote(false)
+    expect(onMeta2).toHaveBeenCalledWith(remoteMeta)
+
+    // ローカル変更（savePendingSnapshot）でも workspace が保持される
+    await repo2.createNote({ content: 'ローカル下書き' })
+    const savedPending = await store.load('ws-persist-key')
+    expect(savedPending?.hasPendingChanges).toBe(true)
+    expect(savedPending?.workspace).toEqual(remoteMeta)
+
+    // push 成功時にも workspace が保持される
+    returnNotModified = false
+    const pushRes = await repo2.pushPendingChanges()
+    expect(pushRes.status).toBe('committed')
+    const savedCommitted = await store.load('ws-persist-key')
+    expect(savedCommitted?.workspace).toEqual(remoteMeta)
+
+    // acceptRemoteSnapshot 時にも workspace が保持される
+    await repo2.acceptRemoteSnapshot([], 'rev-accepted')
+    const savedAccepted = await store.load('ws-persist-key')
+    expect(savedAccepted?.workspace).toEqual(remoteMeta)
+  })
 })

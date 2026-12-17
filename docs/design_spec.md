@@ -72,7 +72,7 @@
 - **ビルド時公開設定との競合検知（`PublicConfigConflictModal`）**:
   - ビルド時環境変数（`VITE_STORAGE_MODE=remote` と `VITE_PUBLIC_WORKSPACE_ID`）の公開配信設定と異なる設定が `localStorage` に残っている場合（同一ターゲットの認証情報のみ追加されているケースを除く）は、起動時に競合検知ダイアログを表示し、`.json.gz` エクスポート退避をした上で公開設定へ切り替えられるようにする。
 - **公開モード時のワークスペース制御とパーマリンク共有（`?ws=<id>&note=<uuid>` / `?note=<uuid>`）**:
-  - `VITE_ENABLE_WORKSPACES=false` かつ公開モード時は、ワークスペース切替・管理 UI を非表示として `VITE_PUBLIC_WORKSPACE_ID` 単一ワークスペースへ固定する。
+  - `VITE_ENABLE_WORKSPACES=false` かつ公開モード時は、未認証状態においてワークスペース切替・管理 UI を非表示として `VITE_PUBLIC_WORKSPACE_ID` 単一ワークスペースへ絞り込む。公開ワークスペースの認証成功後は制限を解除し、ログアウト・認証失効・公開ワークスペース削除・別ターゲット変更時は再び絞り込み状態へ戻す。これらのモード判定は `src/domain/appMode.ts`（`resolveAppMode`）に集約する。
   - `VITE_ENABLE_SHARE_LINK=true` が明示設定されている場合のみ共有ボタン／`s` キーおよびパーマリンク展開を有効化する（未同期変更 `hasPendingChanges` がある付箋は共有無効）。`?ws=<id>&note=<uuid>`（`VITE_ENABLE_WORKSPACES=false` 時は `?note=<uuid>`）付きアクセス時は全画面ロード待機（`PermalinkLoadingOverlay`）後に該当ワークスペース選択・`CardChainFocusModal` 直開きと `history.replaceState` によるクエリ除去を行う（存在しない ID 指定時はトースト通知して一覧へフォールバック）。
 - **認証済み時（編集可能モード）**:
   - 各プロバイダの資格情報（GitLab PKCE トークン / S3 アクセスキー）を保持している場合のみ、作成・編集・削除・同期操作を有効化する。
@@ -133,7 +133,7 @@ UI コンポーネントから独立した純粋関数群として実装し、�
 
 - **空間分離とローカル→外部移行**: `local`（`localStorage`）と `remote`（`IndexedDB` キャッシュ＋外部ストレージ）のデータ空間は独立して管理される。`local` から `remote` へ初めて切り替える際は `remoteMigration.ts` によりローカルデータの有無を確認し、「移行して切り替え」「移行せず切り替え」を選択できる。
 - **単一ワークスペース `.json.gz` と全件順次エクスポート**: `buildWorkspaceJsonGzExport` により `workspace`, `notes`, `tag_configs`, `decks`, Base64 Data URI 埋め込み `images` を gzip 圧縮して出力する。`WorkspaceModal` からは全ワークスペースの `.json.gz` を一括順次ダウンロードできる。
-- **インポート**: `parseImportedWorkspaceJsonGz` / `parseImportedWorkspaceJson` により検証・復元する。`.json.gz` は圧縮後 100 MB・展開後総量 500 MB を上限とし、ワークスペース ID・`imageId` の不正や許可外画像 MIME（SVG 等）を検出した場合は Fail-Close でエラー中断する。「ローカル保存へインポート」（外部連携中であればローカルへ切り替え）に加え、認証済み外部連携時は「外部ストレージへ直接インポート（ローカルキャッシュへステージングし手動同期で反映）」を選択できる。
+- **インポート**: `parseImportedWorkspaceJsonGz` / `parseImportedWorkspaceJson` により検証・復元する。`.json.gz` は圧縮後 100 MB・展開後総量 500 MB を上限とし、ワークスペース ID・`imageId` の不正や許可外画像 MIME（SVG 等）を検出した場合は Fail-Close でエラー中断する。「ローカル保存へインポート」（外部連携中の同一 ID へのインポート時のみ連携を解除し、別 ID の場合は現在の連携を保ったままローカル Workspace として追加・選択）に加え、認証済み外部連携時は「外部ストレージへ直接インポート（リモート反映の上、必要に応じて新規 Workspace として一覧へ登録）」を選択できる。
 
 ### データモデルの不変条件・孤立データ回収（`noteIntegrity.ts`, `protectedImages.ts`）
 
@@ -199,7 +199,7 @@ UI コンポーネントから独立した純粋関数群として実装し、�
 
 1. **左サイドバー（`Sidebar.tsx`, `SidebarWorkspaceSection.tsx`, `SidebarBuiltinFilters.tsx`, `SidebarDeckSection.tsx`, `SidebarTagList.tsx`, `SidebarQuickFilters.tsx`）**
    - モバイル版ドロワーの開閉時は左端スライド＋バックドロップフェード、PC 版折りたたみ時は幅スライド遷移後にミニサイドバーへ切り替える。タグ・デッキ・組み込みフィルタの絞り込み／除外操作ではモバイルドロワーを自動で閉じず連続選択を可能とする（ワークスペース切替・モーダル起動時およびバックドロップ／閉じるボタン操作時は閉じる）。
-   - **ヘッダー**: ボーダーなしのワークスペース切り替えドロップダウン（アクセントカラー連動アイコン・未同期インジケータドット・末尾の `Workspace` 管理項目付き。`VITE_ENABLE_WORKSPACES=false` の公開モード時は非表示）、PC 折りたたみ／モバイル閉じるボタン（`PanelLeftClose`）
+   - **ヘッダー**: ボーダーなしのワークスペース切り替えドロップダウン（アクセントカラー連動アイコン・未同期インジケータドット・末尾の `Workspace` 管理項目付き。未認証の `VITE_ENABLE_WORKSPACES=false` 公開モード時は非表示）、PC 折りたたみ／モバイル閉じるボタン（`PanelLeftClose`）
    - **組み込み属性フィルタ（`SidebarBuiltinFilters.tsx`）**: 最上段へ見出しなしで `Untagged`（0 件時非表示）・`Image`（0 件時 Disabled）・`Chained`（0 件時 Disabled）を縦リスト配置し、1 件以上表示時は `Decks` との間に区切り線を入れる。左クリックで Include、右クリック／長押しメニューで Include / Exclude を切替可。
    - **デッキ一覧（`SidebarDeckSection.tsx`）**: 保存済みデッキのクリック適用／解除、右クリック／長押しメニューでの絞り込み・除外・上下移動・編集・削除、および現在条件からのインライン保存／新規作成（閲覧専用時は絞り込みのみ許可）。可変領域全体の約 1/3 を上限にスクロール表示する。
    - **動的タグ一覧（`SidebarTagList.tsx`）**: 共起タグ一覧を表示し、右クリック／長押しメニューによる除外・ピン留め／解除・インライン `Rename`（正規化名で既存タグと重複時は大文字・小文字のみの変更を含め `ConfirmDialog` で確認し統合／更新）・削除、および `Manage tags` モードでの選択強調による一括ピン留め／解除・1 件選択時 `Rename`・一括削除・ピン留めタグ上下移動を提供する。

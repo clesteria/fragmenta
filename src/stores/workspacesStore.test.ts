@@ -1,4 +1,4 @@
-import { createRoot } from 'solid-js'
+import { createRoot, createSignal } from 'solid-js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { getLocalDefaultByosConfig } from '../byos'
 import { InMemoryImageStore } from '../storage/imageStore'
@@ -137,15 +137,23 @@ describe('createWorkspacesStore', () => {
     }
 
     await createRoot(async (dispose) => {
+      const [restrictToPublic, setRestrictToPublic] = createSignal(true)
       const store = createWorkspacesStore({
         snapshotStore,
         imageStore,
         publicWorkspaceConfig: publicConfig,
         publicWorkspaceId: 'pub-fixed',
         workspacesEnabled: false,
+        restrictToPublicWorkspace: restrictToPublic,
       })
 
-      expect(store.workspaces()).toHaveLength(1)
+      // 内部の全件リストは他ワークスペースを保持し、表示用リストのみ 1 件へ絞り込む
+      expect(store.workspaces().map((w) => w.id)).toEqual([
+        'pub-fixed',
+        'other-ws',
+      ])
+      expect(store.visibleWorkspaces()).toHaveLength(1)
+      expect(store.visibleWorkspaces()[0].id).toBe('pub-fixed')
       expect(store.activeWorkspaceId()).toBe('pub-fixed')
       expect(store.activeByosConfig().s3PublicUrl).toBe(
         'https://cdn.example.com',
@@ -160,6 +168,78 @@ describe('createWorkspacesStore', () => {
       // localStorage に残存していた他ワークスペース自体は破壊されない
       const raw = localStorage.getItem('fragmenta_workspaces_v1')
       expect(raw).toContain('other-ws')
+      expect(store.hasResolvedRemoteMeta()).toBe(false)
+
+      store.applyRemoteWorkspaceMeta('pub-fixed', {
+        id: 'pub-fixed',
+        name: 'Remote Public',
+        icon: 'globe',
+      })
+      expect(store.hasResolvedRemoteMeta()).toBe(true)
+      expect(store.activeWorkspace().name).toBe('Remote Public')
+
+      // 認証成立により restrictToPublic が解除されると他ワークスペースも選択・作成可能になる
+      // ただし解除直後は公開ワークスペースを選択したまま維持する
+      setRestrictToPublic(false)
+      expect(store.activeWorkspaceId()).toBe('pub-fixed')
+      expect(store.visibleWorkspaces()).toHaveLength(2)
+
+      store.selectWorkspace('other-ws')
+      expect(store.activeWorkspaceId()).toBe('other-ws')
+
+      const created = await store.createWorkspace({ name: 'New WS' })
+      expect(store.activeWorkspaceId()).toBe(created.id)
+
+      // ログアウト・失効等で再制限された場合は安全に公開ワークスペースへ戻る
+      setRestrictToPublic(true)
+      expect(store.visibleWorkspaces()).toHaveLength(1)
+      expect(store.activeWorkspaceId()).toBe('pub-fixed')
+      expect(localStorage.getItem('fragmenta_active_workspace_v1')).toBe(
+        'pub-fixed',
+      )
+      dispose()
+    })
+  })
+
+  it('workspacesEnabled=false でも初期から認証済み（restrictToPublic=false）であれば localStorage の選択中ワークスペースを復元する', () => {
+    const snapshotStore = new InMemorySnapshotStore()
+    const imageStore = new InMemoryImageStore()
+    localStorage.setItem(
+      'fragmenta_workspaces_v1',
+      JSON.stringify([
+        {
+          id: 'other-ws',
+          name: 'Other',
+          syncFilePath: 'other-ws/notes.json',
+          updatedAt: '2026-01-01T00:00:00.000Z',
+          byosConfig: getLocalDefaultByosConfig(),
+        },
+      ]),
+    )
+    localStorage.setItem('fragmenta_active_workspace_v1', 'other-ws')
+
+    const publicConfig = {
+      ...getLocalDefaultByosConfig(),
+      mode: 'remote' as const,
+      provider: 's3' as const,
+      s3PublicUrl: 'https://cdn.example.com',
+    }
+
+    createRoot((dispose) => {
+      const store = createWorkspacesStore({
+        snapshotStore,
+        imageStore,
+        publicWorkspaceConfig: publicConfig,
+        publicWorkspaceId: 'pub-fixed',
+        workspacesEnabled: false,
+        restrictToPublicWorkspace: () => false,
+      })
+
+      expect(store.visibleWorkspaces().map((w) => w.id)).toEqual([
+        'pub-fixed',
+        'other-ws',
+      ])
+      expect(store.activeWorkspaceId()).toBe('other-ws')
       dispose()
     })
   })

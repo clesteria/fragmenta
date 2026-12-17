@@ -18,9 +18,10 @@
   - `src/stores/workspacesStore.ts` において、`updateSingleWorkspaceInLocalStorage` 等の固定モード専用の `localStorage` 書き込み制限分岐を撤廃し、`localStorage`（`fragmenta_workspaces_v1`）の初期化・保存を通常モードと共通化する。
   - UI 表示用の絞り込み一覧（`restrictToPublicWorkspace === true` 時は `publicWorkspaceId` のみ、かつ `selectWorkspace`・CRUD を抑止）と、画像保護（`getProtectedImageIds`）や未同期チェック等の内部処理が参照する全ワークスペース一覧を明確に分離し、絞り込み中も他ワークスペースの画像等が保護対象から漏れないようにする。
   - `localStorage` 上の永続選択 ID（`storedActiveWorkspaceId`）と外部へ公開する `activeWorkspaceId`・`activeWorkspace` を分離し、後者 2 つをモード判定（`restrictToPublicWorkspace`）を踏まえた同一の導出（`createMemo`）から返すことで、`activeWorkspaceId()` と `activeWorkspace()?.id` の不整合が構造上発生しないようにする。
-  - 未認証公開状態からのログイン成功時は選択状態を公開ワークスペース ID へ揃え、以後は他ワークスペースへ切り替えても固定モードへ戻さず、公開セッションのログアウト／失効による再絞り込み時のみ再び公開ワークスペース ID へ戻す（認証後に公開ワークスペース自体を削除した状態でログアウト／リロードした場合も、公開ワークスペースが再補完されて単一固定へ復帰できるようにする）。
+  - `rawActiveWorkspaceId` の初期化時は `singleWorkspaceMode` であっても `localStorage`（`fragmenta_active_workspace_v1`）から直前の選択中ワークスペース ID を読み込む（未認証中は `restrictToPublicWorkspace` ガードにより公開ワークスペースのみが表示・選択される）。これにより、認証済み状態で他ワークスペースを選択したままリロードした場合も直前の選択が維持される。
+  - 未認証公開状態からの手動ログイン成功時は選択状態を公開ワークスペース ID へ揃え、以後は他ワークスペースへ切り替えても固定モードへ戻さず、公開セッションのログアウト／失効による再絞り込み時のみ再び公開ワークスペース ID（および `fragmenta_active_workspace_v1`）へ戻す（認証後に公開ワークスペース自体を削除した状態でログアウト／リロードした場合も、公開ワークスペースが再補完されて単一固定へ復帰できるようにする）。
 - **UI・ショートカット・パーマリンクの制御**
-  - `src/App.tsx`・`src/components/layout/SidebarWorkspaceSection.tsx`・`src/components/modal/AppModals.tsx` 等の散在したモード判定を、モード解決結果（`effectiveWorkspacesEnabled`、`isReadOnly`、`settingsAction`、`canShareNote` 等）の参照へ統一する。
+  - `src/App.tsx`・`src/components/layout/SidebarWorkspaceSection.tsx`・`src/components/modal/AppModals.tsx` 等の散在したモード判定（`isStartupLoading` での単一ワークスペース固定＋`hasResolvedRemoteMeta` 待機判定を含む）を、モード解決結果（`restrictToPublicWorkspace`、`effectiveWorkspacesEnabled`、`isReadOnly`、`settingsAction`、`canShareNote` 等）の参照へ統一する。
   - 認証後の公開ワークスペースに対する編集・削除制限（特別な保護）は設けない。
   - パーマリンク仕様は `VITE_ENABLE_WORKSPACES=false` 時は引き続き `VITE_PUBLIC_WORKSPACE_ID` のワークスペースのみを対象（`?note=<id>`）とし、`VITE_ENABLE_SHARE_LINK=true` 下で認証後に他ワークスペースへ切り替えている間は `canShareNote` により共有リンクボタン・ショートカット（`s`）・ヘルプ表示等の共有導線を非表示／無効とする。
 - **ドキュメント更新**
@@ -30,7 +31,7 @@
 
 - 公開設定・`VITE_ENABLE_WORKSPACES`・公開セッション認証状態・アクティブワークスペース状態から動作モードを導出する純粋関数と網羅的な単体テストが整備されていること。
 - `workspacesStore.ts` から `updateSingleWorkspaceInLocalStorage` 等の固定モード専用の `localStorage` 書き込み制限分岐が撤廃され、絞り込み制御へ整理されていること。
-- `VITE_ENABLE_WORKSPACES=false` の公開モードで、未認証時は単一ワークスペース固定、公開ワークスペース認証後は `localStorage` 上の他ワークスペースへの切替・管理モーダル操作が可能になり、他ワークスペース切替中も固定モードへ戻らないこと。
+- `VITE_ENABLE_WORKSPACES=false` の公開モードで、未認証時は単一ワークスペース固定、公開ワークスペース認証後は `localStorage` 上の他ワークスペースへの切替・管理モーダル操作が可能になり、他ワークスペース切替中も固定モードへ戻らないこと。また、認証後に他ワークスペースへ切り替えた状態でリロードした場合も直前の選択中ワークスペースが維持されること。
 - ログアウト／セッション失効時は再び公開ワークスペース固定へ戻ること（認証後に公開ワークスペースを削除していた場合も復帰すること）。
 - 他ワークスペース選択中は共有リンク導線が非表示／無効となること。
 - 単体テスト・E2E テスト（Task 01 で追加した `VITE_ENABLE_WORKSPACES=false` ＋公開設定＋ `VITE_ENABLE_SHARE_LINK=true` ビルド用 `webServer` 上での認証解放・切替・共有導線無効化・ログアウト再固定のスモーク E2E を含む）が追加・更新され、`npm test`・`npm run lint`・`npm run build` がパスすること。

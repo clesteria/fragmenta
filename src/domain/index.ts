@@ -1,3 +1,8 @@
+export {
+  resolveAppMode,
+  type AppModeState,
+  type ResolveAppModeInput,
+} from './appMode'
 export { buildCommitUrl, normalizeRepositoryUrl } from './buildInfo'
 export {
   cleanupTagFromDecks,
@@ -71,9 +76,6 @@ export {
   validateWorkspaceId,
 } from './workspace'
 export {
-  buildWorkspaceJsonExport,
-  buildWorkspaceJsonGzExport,
-  compressTextToGzipBlob,
   hydrateExportedNotes,
   parseExportedNotesJson,
   parseWorkspaceDataJson,
@@ -82,7 +84,7 @@ export {
   toWorkspaceRemoteMeta,
   type ExportedNote,
   type WorkspaceJsonExport,
-} from './export'
+} from './workspaceData'
 export {
   buildNotePermalinkUrl,
   hasNotePermalinkParams,

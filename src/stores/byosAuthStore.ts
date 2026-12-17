@@ -207,6 +207,23 @@ export function createByosAuthStore(options: CreateByosAuthStoreOptions) {
     )
   }
 
+  /** 公開環境設定に対応するワークスペースで有効な認証セッションが成立しているか */
+  const isPublicWorkspaceAuthenticated = createMemo(() => {
+    const publicConfig = options.publicEnvResolution?.config
+    if (!publicConfig) return false
+    const publicWs = options
+      .workspaces()
+      .find((ws) =>
+        isSameByosRemoteTarget(resolveWorkspaceByosConfig(ws), publicConfig),
+      )
+    if (!publicWs) return false
+    if (options.activeWorkspaceId() === publicWs.id) {
+      return authToken() !== null
+    }
+    const wsConfig = resolveWorkspaceByosConfig(publicWs)
+    return createAuthClient(wsConfig.provider).loadSession(wsConfig) !== null
+  })
+
   const startMigrationCheck = async (nextConfig: ByosConfig, token: string) => {
     try {
       const syncFilePath = getWorkspaceSyncFilePath({
@@ -437,6 +454,7 @@ export function createByosAuthStore(options: CreateByosAuthStoreOptions) {
     byosConfig,
     providerMeta,
     authToken,
+    isPublicWorkspaceAuthenticated,
     authError,
     setAuthError,
     pendingRemoteMigration,
@@ -458,3 +476,32 @@ export function createByosAuthStore(options: CreateByosAuthStoreOptions) {
 }
 
 export type ByosAuthStore = ReturnType<typeof createByosAuthStore>
+
+/**
+ * 起動時の初期判定用に、公開環境設定に対応する有効な認証セッションが
+ * localStorage / sessionStorage 上に存在するか同期的に確認する。
+ */
+export function hasStoredPublicWorkspaceSession(
+  publicConfig: ByosConfig | null | undefined,
+): boolean {
+  if (!publicConfig) return false
+  let storedWorkspaces: WorkspaceMeta[] = []
+  try {
+    const raw = localStorage.getItem('fragmenta_workspaces_v1')
+    const parsed: unknown = raw ? JSON.parse(raw) : null
+    if (Array.isArray(parsed)) {
+      storedWorkspaces = parsed as WorkspaceMeta[]
+    }
+  } catch {
+    storedWorkspaces = []
+  }
+  const publicWs = storedWorkspaces.find((ws) =>
+    isSameByosRemoteTarget(resolveWorkspaceByosConfig(ws), publicConfig),
+  )
+  const targetConfig = publicWs
+    ? resolveWorkspaceByosConfig(publicWs)
+    : publicConfig
+  return (
+    createAuthClient(targetConfig.provider).loadSession(targetConfig) !== null
+  )
+}

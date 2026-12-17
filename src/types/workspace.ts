@@ -1,5 +1,5 @@
 import type { ByosConfig } from '../byos/config'
-import type { ExportedNote } from '../domain/export'
+import type { ExportedNote } from '../domain/workspaceData'
 import type { Deck, NoteSortBy, TagConfig } from './note'
 
 /** ワークスペース用アイコン識別子 */
@@ -35,6 +35,8 @@ export interface WorkspaceMeta {
   readOnlySortBy?: NoteSortBy
   /** ワークスペース単位の BYOS 接続設定（未指定時はローカルモードとして扱う） */
   byosConfig?: ByosConfig
+  /** リモート実体ファイルからワークスペースメタ情報を同期済みか */
+  remoteMetaSynced?: boolean
 }
 
 /** リモート実体ファイル (notes.json) に同梱するワークスペース自身のメタ情報（接続設定は除外） */

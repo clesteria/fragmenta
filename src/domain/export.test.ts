@@ -1,17 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import type { Note, WorkspaceMeta } from '../types'
+import { buildWorkspaceJsonExport, buildWorkspaceJsonGzExport } from './export'
+import { decompressGzipToText } from './importData'
 import {
-  buildWorkspaceJsonExport,
-  buildWorkspaceJsonGzExport,
-  hydrateExportedNotes,
-  parseExportedNotesJson,
-  parseWorkspaceDataJson,
-  serializeWorkspaceData,
-  toExportedNotes,
   toWorkspaceRemoteMeta,
   type WorkspaceJsonExport,
-} from './export'
-import { decompressGzipToText } from './importData'
+} from './workspaceData'
 
 const makeNote = (
   id: string,
@@ -159,24 +153,6 @@ describe('export domain', () => {
     expect(parsed.images['img-a']).toMatch(/^data:image\/webp;base64,/)
   })
 
-  it('非正規化 JSON から Note[] と Tag[] を復元できる', () => {
-    const n1 = makeNote('n1', {
-      content: 'A',
-      tagNames: ['設計', 'UI'],
-      next_note_ids: ['n2'],
-    })
-    const n2 = makeNote('n2', { content: 'B', tagNames: ['UI'] })
-    const json = JSON.stringify(toExportedNotes([n1, n2]))
-
-    const parsed = parseExportedNotesJson(json)
-    const hydrated = hydrateExportedNotes(parsed)
-
-    expect(hydrated.notes).toHaveLength(2)
-    expect(hydrated.tags.map((t) => t.name)).toEqual(['設計', 'UI'])
-    expect(hydrated.notes[0].next_note_ids).toEqual(['n2'])
-    expect(hydrated.notes[0].tags[1].id).toBe(hydrated.notes[1].tags[0].id)
-  })
-
   it('decks を含む JSON / ZIP を出力でき、未記載時は省略・フォールバックする', async () => {
     const n1 = makeNote('n1', { content: 'A' })
     const deck = {
@@ -208,24 +184,5 @@ describe('export domain', () => {
     })
     const parsedWithout = JSON.parse(withoutDecks) as { decks?: unknown[] }
     expect(parsedWithout.decks).toBeUndefined()
-  })
-
-  it('serializeWorkspaceData と parseWorkspaceDataJson は version 3 とワークスペースメタ情報を往復できる', () => {
-    const remoteMeta = toWorkspaceRemoteMeta({
-      id: 'ws-remote-1',
-      name: 'Remote Workspace',
-      syncFilePath: 'ws-remote-1/notes.json',
-      updatedAt: '2026-12-01T00:00:00.000Z',
-      icon: 'code',
-      showNoteDate: true,
-      noteDateFormat: '%Y-%m-%d',
-      focusNoteDateFormat: '%Y-%m-%d %H:%M:%S',
-      readOnlySortBy: 'updated_at_desc',
-    })
-    const serialized = serializeWorkspaceData([], [], [], remoteMeta)
-    const parsed = parseWorkspaceDataJson(serialized)
-
-    expect(parsed.version).toBe(3)
-    expect(parsed.workspace).toEqual(remoteMeta)
   })
 })

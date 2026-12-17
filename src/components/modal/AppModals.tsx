@@ -283,6 +283,7 @@ export function AppModals(props: AppModalsProps) {
           pendingImport={props.pendingImport}
           importError={props.importError}
           config={props.byosConfig}
+          activeWorkspaceId={props.activeWorkspaceId}
           isAuthenticated={props.isAuthenticated}
           isImporting={props.isImporting}
           onConfirmImport={props.onConfirmImport}
