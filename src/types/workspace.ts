@@ -1,5 +1,5 @@
 import type { ByosConfig } from '../byos/config'
-import type { ExportedNote } from '../domain/export'
+import type { ExportedNote } from '../domain/workspaceData'
 import type { Deck, NoteSortBy, TagConfig } from './note'
 
 /** ワークスペース用アイコン識別子 */

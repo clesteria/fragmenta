@@ -4,7 +4,7 @@ import {
   hydrateExportedNotes,
   type ExportedNote,
   type WorkspaceJsonExport,
-} from './export'
+} from './workspaceData'
 import { ALLOWED_IMAGE_MIME_TYPES } from './image'
 import { validateAndNormalizeImportedNotes } from './noteIntegrity'
 import { normalizeTagConfigs } from './tagConfig'

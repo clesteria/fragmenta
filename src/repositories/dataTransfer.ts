@@ -5,11 +5,7 @@ import {
   resolveWorkspaceByosConfig,
   type ByosConfig,
 } from '../byos'
-import {
-  buildWorkspaceJsonGzExport,
-  createLocalizedError,
-  type ImportedData,
-} from '../domain'
+import { createLocalizedError, type ImportedData } from '../domain'
 import type { ImageStore } from '../storage/imageStore'
 import type { SnapshotStore } from '../storage/snapshotStore'
 import type { Deck, Note, TagConfig, WorkspaceMeta } from '../types'
@@ -88,6 +84,7 @@ export async function exportAllWorkspacesJsonGz({
   imageStore,
   getValidToken,
 }: ExportAllWorkspacesOptions): Promise<ExportedWorkspaceFile[]> {
+  const { buildWorkspaceJsonGzExport } = await import('../domain/export')
   const results: ExportedWorkspaceFile[] = []
 
   for (const ws of workspaces) {
