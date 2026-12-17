@@ -239,6 +239,11 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
   )
   const [isLoadingWorkspaces, setIsLoadingWorkspaces] =
     createSignal<boolean>(false)
+  const [hasResolvedRemoteMeta, setHasResolvedRemoteMeta] =
+    createSignal<boolean>(
+      !singleWorkspaceMode ||
+        (initialList[0]?.name !== undefined && initialList[0].name !== 'Default'),
+    )
   const [workspaceError, setWorkspaceError] = createSignal<string | null>(null)
   const workspaceConflict: Accessor<WorkspaceConflictState | null> = () => null
 
@@ -264,6 +269,10 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
     try {
       const list = resolveInitialList()
       setWorkspaces(list)
+      setHasResolvedRemoteMeta(
+        !singleWorkspaceMode ||
+          (list[0]?.name !== undefined && list[0].name !== 'Default'),
+      )
       setActiveWorkspaceId(
         singleWorkspaceMode
           ? fixedPublicId
@@ -575,6 +584,7 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
     const current = workspaces()
     const target = current.find((w) => w.id === workspaceId)
     if (!target) return
+    setHasResolvedRemoteMeta(true)
 
     const displayPrefs = normalizeWorkspaceDisplayPreferences(remoteMeta)
     const nextIcon = remoteMeta.icon
@@ -636,6 +646,7 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
     activeWorkspaceId: () => activeWorkspace().id,
     activeByosConfig,
     isLoadingWorkspaces,
+    hasResolvedRemoteMeta,
     workspaceError,
     workspaceConflict,
     selectWorkspace,

@@ -1,4 +1,4 @@
-import { createMemo, type Accessor } from 'solid-js'
+import { createMemo, untrack, type Accessor } from 'solid-js'
 import {
   createRemoteStorageProvider,
   getByosSnapshotKey,
@@ -44,9 +44,15 @@ export function createNoteRepositoryMemo(
     })
   }
 
+  const workspaceConnectionKey = createMemo(() => {
+    const workspace = options.activeWorkspace()
+    return `${workspace.id}\0${getWorkspaceSyncFilePath(workspace)}`
+  })
+
   return createMemo(() => {
     const config = options.byosConfig()
-    const workspace = options.activeWorkspace()
+    workspaceConnectionKey()
+    const workspace = untrack(options.activeWorkspace)
     if (config.mode === 'remote') {
       const syncFilePath = getWorkspaceSyncFilePath(workspace)
       return new ByosNoteRepository({
@@ -58,7 +64,8 @@ export function createNoteRepositoryMemo(
         workspaceId: workspace.id,
         imageStore: options.imageStore,
         getProtectedImageIds: resolveProtectedImageIds,
-        getWorkspaceMeta: () => toWorkspaceRemoteMeta(workspace),
+        getWorkspaceMeta: () =>
+          toWorkspaceRemoteMeta(untrack(options.activeWorkspace)),
         onRemoteWorkspaceMeta: (meta) =>
           options.onRemoteWorkspaceMeta?.(workspace.id, meta),
       })

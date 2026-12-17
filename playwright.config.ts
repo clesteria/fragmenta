@@ -45,5 +45,12 @@ export default defineConfig({
       reuseExistingServer: !process.env.CI,
       timeout: 60 * 1000,
     },
+    {
+      command:
+        'VITE_ENABLE_WORKSPACES=false VITE_STORAGE_MODE=remote VITE_STORAGE_PROVIDER=s3 VITE_S3_PUBLIC_URL=https://pub.mock.local VITE_ENABLE_SHARE_LINK=true npx vite build --outDir dist-public-single && npm run preview -- --outDir dist-public-single --host 127.0.0.1 --port 4175 --strictPort',
+      url: 'http://127.0.0.1:4175',
+      reuseExistingServer: !process.env.CI,
+      timeout: 60 * 1000,
+    },
   ],
 })

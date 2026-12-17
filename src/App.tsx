@@ -158,6 +158,7 @@ export function App() {
     activeWorkspaceId,
     activeByosConfig,
     isLoadingWorkspaces,
+    hasResolvedRemoteMeta,
     workspaceError,
     workspaceConflict,
     selectWorkspace,
@@ -385,6 +386,10 @@ export function App() {
   const isStartupLoading = () =>
     !publicConfigConflict() &&
     (pendingPermalink() !== null ||
+      (!workspacesEnabled &&
+        Boolean(publicEnvResolution.config) &&
+        !hasResolvedRemoteMeta() &&
+        !isCurrentRepositoryLoaded()) ||
       shouldShowNotesLoading(
         isLoading(),
         isSyncing(),

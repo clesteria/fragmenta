@@ -206,6 +206,9 @@ export class ByosNoteRepository implements NoteRepository {
     if (!record) return null
     this.currentRevision = record.revision
     this.pendingChanges = Boolean(record.hasPendingChanges)
+    if (record.workspace) {
+      this.onRemoteWorkspaceMeta?.(record.workspace)
+    }
     const rescued = rescueStoredNotes<ExportedNote>(record.notes, {
       defaultUserId: this.userId,
       mode: 'exported',
@@ -307,6 +310,9 @@ export class ByosNoteRepository implements NoteRepository {
           this.currentEtag = pulled.etag
         }
         const record = await this.snapshotStore.load(this.snapshotKey)
+        if (pulled.workspace) {
+          this.onRemoteWorkspaceMeta?.(pulled.workspace)
+        }
         return {
           updated: false,
           notes: cached.notes,
@@ -330,6 +336,7 @@ export class ByosNoteRepository implements NoteRepository {
     const hydrated = hydrateExportedNotes(rescued.notes)
     const normalizedTagConfigs = normalizeTagConfigs(pulled.tagConfigs)
     const normalizedDecks = normalizeDecks(pulled.decks ?? [])
+    const workspaceMeta = pulled.workspace ?? previousRecord?.workspace
     if (pulled.workspace) {
       this.onRemoteWorkspaceMeta?.(pulled.workspace)
     }
@@ -348,6 +355,7 @@ export class ByosNoteRepository implements NoteRepository {
       revision: pulled.revision,
       baseRevision: pulled.revision,
       hasPendingChanges: false,
+      workspace: workspaceMeta,
       updatedAt: new Date().toISOString(),
     })
 
@@ -425,6 +433,7 @@ export class ByosNoteRepository implements NoteRepository {
       revision: this.currentRevision,
       baseRevision: baseRev,
       hasPendingChanges: true,
+      workspace: record?.workspace,
       updatedAt: new Date().toISOString(),
     })
   }
@@ -638,6 +647,7 @@ export class ByosNoteRepository implements NoteRepository {
       }
     }
 
+    const workspaceMeta = this.getWorkspaceMeta?.()
     try {
       const actionType = pulled.revision === null ? 'create' : 'update'
       const actions: BatchCommitAction[] = [
@@ -648,7 +658,7 @@ export class ByosNoteRepository implements NoteRepository {
             record.notes,
             record.tagConfigs ?? [],
             record.decks ?? [],
-            this.getWorkspaceMeta?.(),
+            workspaceMeta,
           ),
           lastCommitId:
             this.remoteProvider.providerType === 's3'
@@ -729,6 +739,7 @@ export class ByosNoteRepository implements NoteRepository {
         revision: pushed.revision,
         baseRevision: pushed.revision,
         hasPendingChanges: hasConcurrentLocalMutation,
+        workspace: workspaceMeta ?? latestRecord.workspace,
         updatedAt: new Date().toISOString(),
       })
 
@@ -758,6 +769,7 @@ export class ByosNoteRepository implements NoteRepository {
           revision: error.updatedRevision,
           baseRevision: error.updatedRevision,
           hasPendingChanges: true,
+          workspace: latestRecord.workspace,
           updatedAt: new Date().toISOString(),
         })
         throw error
@@ -797,6 +809,7 @@ export class ByosNoteRepository implements NoteRepository {
       revision: remoteRevision,
       baseRevision: remoteRevision,
       hasPendingChanges: false,
+      workspace: previousRecord?.workspace,
       updatedAt: new Date().toISOString(),
     })
 

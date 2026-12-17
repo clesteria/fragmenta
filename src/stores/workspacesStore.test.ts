@@ -160,6 +160,15 @@ describe('createWorkspacesStore', () => {
       // localStorage に残存していた他ワークスペース自体は破壊されない
       const raw = localStorage.getItem('fragmenta_workspaces_v1')
       expect(raw).toContain('other-ws')
+      expect(store.hasResolvedRemoteMeta()).toBe(false)
+
+      store.applyRemoteWorkspaceMeta('pub-fixed', {
+        id: 'pub-fixed',
+        name: 'Remote Public',
+        icon: 'globe',
+      })
+      expect(store.hasResolvedRemoteMeta()).toBe(true)
+      expect(store.activeWorkspace().name).toBe('Remote Public')
       dispose()
     })
   })
