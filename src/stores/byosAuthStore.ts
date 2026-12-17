@@ -501,5 +501,7 @@ export function hasStoredPublicWorkspaceSession(
   const targetConfig = publicWs
     ? resolveWorkspaceByosConfig(publicWs)
     : publicConfig
-  return createAuthClient(targetConfig.provider).loadSession(targetConfig) !== null
+  return (
+    createAuthClient(targetConfig.provider).loadSession(targetConfig) !== null
+  )
 }

@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import type { Note, WorkspaceMeta } from '../types'
-import {
-  buildWorkspaceJsonExport,
-  buildWorkspaceJsonGzExport,
-} from './export'
+import { buildWorkspaceJsonExport, buildWorkspaceJsonGzExport } from './export'
 import { decompressGzipToText } from './importData'
-import { toWorkspaceRemoteMeta, type WorkspaceJsonExport } from './workspaceData'
+import {
+  toWorkspaceRemoteMeta,
+  type WorkspaceJsonExport,
+} from './workspaceData'
 
 const makeNote = (
   id: string,

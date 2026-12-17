@@ -37,9 +37,9 @@ describe('createNoteRepositoryMemo', () => {
           syncFilePath: 'public/notes.json',
           updatedAt: '2026-12-01T00:00:00.000Z',
         }
-        const [workspaces, setWorkspaces] = createSignal<readonly WorkspaceMeta[]>([
-          initialWorkspace,
-        ])
+        const [workspaces, setWorkspaces] = createSignal<
+          readonly WorkspaceMeta[]
+        >([initialWorkspace])
         const [activeWorkspace, setActiveWorkspace] =
           createSignal<WorkspaceMeta>(initialWorkspace)
 

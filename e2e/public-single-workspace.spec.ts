@@ -55,12 +55,16 @@ test.describe('単一ワークスペース公開モードのリモートメタ�
     })
 
     await page.goto('/')
-    await expect(noteCardByText(page, '単一ワークスペース公開付箋')).toBeVisible()
+    await expect(
+      noteCardByText(page, '単一ワークスペース公開付箋'),
+    ).toBeVisible()
     await expect(page.getByText('公開シングルWS')).toBeVisible()
 
     // リロードしてキャッシュ復元 + 304 Not Modified でもリモートメタ情報が保持されること
     await page.reload()
-    await expect(noteCardByText(page, '単一ワークスペース公開付箋')).toBeVisible()
+    await expect(
+      noteCardByText(page, '単一ワークスペース公開付箋'),
+    ).toBeVisible()
     await expect(page.getByText('公開シングルWS')).toBeVisible()
   })
 
@@ -108,7 +112,9 @@ test.describe('単一ワークスペース公開モードのリモートメタ�
     await expect(noteCardByText(page, '認証アンロック検証用付箋')).toBeVisible()
 
     // 未認証時は閲覧専用でワークスペース切替ボタンが非表示
-    await expect(page.getByRole('button', { name: 'Switch workspace' })).toBeHidden()
+    await expect(
+      page.getByRole('button', { name: 'Switch workspace' }),
+    ).toBeHidden()
     await expect(page.getByRole('button', { name: 'New card' })).toBeHidden()
 
     // 認証モーダルを開いて S3 キーを入力し編集モードへ移行する
@@ -140,7 +146,9 @@ test.describe('単一ワークスペース公開モードのリモートメタ�
 
     const createDialog = page.getByRole('dialog', { name: 'Create workspace' })
     await expect(createDialog).toBeVisible()
-    await createDialog.getByPlaceholder('e.g. Design notes').fill('追加ローカルWS')
+    await createDialog
+      .getByPlaceholder('e.g. Design notes')
+      .fill('追加ローカルWS')
     await createDialog.getByRole('button', { name: 'Create' }).click()
     await expect(createDialog).toBeHidden()
     await wsDialog.getByRole('button', { name: 'Close' }).click()

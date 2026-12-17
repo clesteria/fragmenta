@@ -162,7 +162,8 @@ export function createDataTransferStore(
     }
 
     const wasByos = config.mode === 'remote'
-    const isSameWorkspace = data.workspace.meta.id === options.activeWorkspaceId()
+    const isSameWorkspace =
+      data.workspace.meta.id === options.activeWorkspaceId()
     if (wasByos && isSameWorkspace) {
       // アクティブと同一 ID へのローカル復元時のみ、現在の連携を解除する
       options.switchToLocalMode()
