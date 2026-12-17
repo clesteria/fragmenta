@@ -1,14 +1,23 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { getDefaultByosConfig } from '../byos'
+import { getDefaultByosConfig, type ByosConfig } from '../byos'
 import { parseImportedWorkspaceJsonGz, type ImportedData } from '../domain'
 import { InMemoryImageStore } from '../storage/imageStore'
 import { InMemorySnapshotStore } from '../storage/snapshotStore'
 import type { WorkspaceMeta } from '../types'
 import {
   exportAllWorkspacesJsonGz,
+  pushImportedDataToRemote,
   restoreImportedDataToLocal,
 } from './dataTransfer'
 import { LocalNoteRepository } from './localNoteRepository'
+
+const { mockPushWorkspaceBundlesToRemote } = vi.hoisted(() => ({
+  mockPushWorkspaceBundlesToRemote: vi.fn().mockResolvedValue(undefined),
+}))
+
+vi.mock('../byos/remoteMigration', () => ({
+  pushWorkspaceBundlesToRemote: mockPushWorkspaceBundlesToRemote,
+}))
 
 function createMemoryStorage(initial: Record<string, string> = {}): Storage {
   const store = new Map<string, string>(Object.entries(initial))
@@ -175,5 +184,54 @@ describe('dataTransfer', () => {
     expect(parsedB.workspace.meta.id).toBe('ws-b')
     expect(parsedB.workspace.notes.map((n) => n.id)).toEqual(['note-b'])
     expect(parsedB.workspace.images.map((i) => i.id)).toEqual(['img-b'])
+  })
+
+  it('pushImportedDataToRemote はリモート反映後に新しいワークスペースを byosConfig 付きで一覧へ登録する', async () => {
+    mockPushWorkspaceBundlesToRemote.mockClear()
+    const storage = createMemoryStorage({
+      fragmenta_workspaces_v1: JSON.stringify([wsA]),
+      fragmenta_active_workspace_v1: 'ws-a',
+    })
+    const remoteConfig: ByosConfig = {
+      ...getDefaultByosConfig(),
+      mode: 'remote',
+      provider: 's3',
+      s3Endpoint: 'https://s3.example.com',
+      s3Region: 'auto',
+      s3Bucket: 'bucket-1',
+      s3AccessKeyId: 'ak',
+      s3SecretAccessKey: 'sk',
+    }
+    const imported: ImportedData = {
+      kind: 'workspace',
+      workspace: {
+        meta: wsB,
+        notes: [],
+        tagConfigs: [],
+        decks: [],
+        images: [],
+      },
+    }
+
+    const nextActiveId = await pushImportedDataToRemote({
+      data: imported,
+      byosConfig: remoteConfig,
+      snapshotStore: new InMemorySnapshotStore(),
+      imageStore: new InMemoryImageStore(),
+      getValidToken: async () => 'token-123',
+      storage,
+    })
+
+    expect(nextActiveId).toBe('ws-b')
+    expect(mockPushWorkspaceBundlesToRemote).toHaveBeenCalledTimes(1)
+    const savedWorkspaces = JSON.parse(
+      storage.getItem('fragmenta_workspaces_v1') ?? '[]',
+    ) as WorkspaceMeta[]
+    expect(savedWorkspaces.map((w) => w.id)).toEqual(['ws-a', 'ws-b'])
+    const savedB = savedWorkspaces.find((w) => w.id === 'ws-b')
+    expect(savedB?.byosConfig?.mode).toBe('remote')
+    expect(savedB?.byosConfig?.provider).toBe('s3')
+    expect(savedB?.remoteMetaSynced).toBe(true)
+    expect(storage.getItem('fragmenta_active_workspace_v1')).toBe('ws-b')
   })
 })

@@ -147,9 +147,9 @@ export function createDataTransferStore(
         imageStore: options.imageStore,
         getValidToken: options.getValidToken,
       })
+      await options.reloadWorkspaces()
       options.selectWorkspace(nextActiveId)
       options.onImportCompleted()
-      await options.reloadWorkspaces()
       await options.reload()
       await collectOrphanedImages({
         imageStore: options.imageStore,
@@ -162,24 +162,25 @@ export function createDataTransferStore(
     }
 
     const wasByos = config.mode === 'remote'
-    if (wasByos) {
+    const isSameWorkspace = data.workspace.meta.id === options.activeWorkspaceId()
+    if (wasByos && isSameWorkspace) {
+      // アクティブと同一 ID へのローカル復元時のみ、現在の連携を解除する
       options.switchToLocalMode()
     }
 
     await restoreImportedDataToLocal({ data, imageStore: options.imageStore })
-    options.onImportCompleted()
-    const nextWorkspaces = options.workspaces()
+    await options.reloadWorkspaces()
     const nextActiveId = data.workspace.meta.id
+    options.selectWorkspace(nextActiveId)
+    options.onImportCompleted()
+    await options.reload()
     await collectOrphanedImages({
       imageStore: options.imageStore,
-      workspaces: nextWorkspaces,
+      workspaces: options.workspaces(),
       activeWorkspaceId: nextActiveId,
-      byosConfig: wasByos ? { ...config, mode: 'local' } : config,
+      byosConfig: options.byosConfig(),
       snapshotStore: options.snapshotStore,
     }).catch(() => undefined)
-
-    await options.reloadWorkspaces()
-    await options.reload()
   }
 
   const handleConfirmImport = async (target: 'local' | 'remote') => {

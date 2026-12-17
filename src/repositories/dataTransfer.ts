@@ -3,6 +3,7 @@ import {
   getByosSnapshotKey,
   getWorkspaceSyncFilePath,
   resolveWorkspaceByosConfig,
+  sanitizeByosConfigForSave,
   type ByosConfig,
 } from '../byos'
 import { createLocalizedError, type ImportedData } from '../domain'
@@ -48,6 +49,7 @@ export interface PushImportedDataToRemoteOptions {
   snapshotStore: SnapshotStore
   imageStore: ImageStore
   getValidToken: () => Promise<string | null>
+  storage?: Storage
 }
 
 function createWorkspaceRepository(
@@ -142,6 +144,20 @@ function readStoredLocalWorkspaces(storage: Storage): WorkspaceMeta[] {
   return []
 }
 
+function upsertWorkspaceMetaToStorage(
+  storage: Storage,
+  meta: WorkspaceMeta,
+): void {
+  const existingList = readStoredLocalWorkspaces(storage)
+  const exists = existingList.some((w) => w.id === meta.id)
+  const nextList = exists
+    ? existingList.map((w) => (w.id === meta.id ? meta : w))
+    : [...existingList, meta]
+
+  storage.setItem(LOCAL_WORKSPACES_KEY, JSON.stringify(nextList))
+  storage.setItem(LOCAL_ACTIVE_WORKSPACE_KEY, meta.id)
+}
+
 /**
  * インポートデータをローカルストレージ（localStorage + IndexedDB 画像ストア）へ復元する。
  * 既存ワークスペース一覧へ upsert する。
@@ -151,16 +167,7 @@ export async function restoreImportedDataToLocal({
   imageStore,
   storage = localStorage,
 }: RestoreImportedDataToLocalOptions): Promise<void> {
-  const existingList = readStoredLocalWorkspaces(storage)
-  const exists = existingList.some((w) => w.id === data.workspace.meta.id)
-  const nextList = exists
-    ? existingList.map((w) =>
-        w.id === data.workspace.meta.id ? data.workspace.meta : w,
-      )
-    : [...existingList, data.workspace.meta]
-
-  storage.setItem(LOCAL_WORKSPACES_KEY, JSON.stringify(nextList))
-  storage.setItem(LOCAL_ACTIVE_WORKSPACE_KEY, data.workspace.meta.id)
+  upsertWorkspaceMetaToStorage(storage, data.workspace.meta)
 
   const repo = new LocalNoteRepository(data.workspace.meta.id, imageStore)
   await repo.restoreSnapshot({
@@ -172,7 +179,7 @@ export async function restoreImportedDataToLocal({
 }
 
 /**
- * インポートデータをリモート BYOS ストレージへ反映し、次に選択すべきワークスペース ID を返す。
+ * インポートデータをリモート BYOS ストレージへ反映し、ワークスペース一覧へ登録して次に選択すべきワークスペース ID を返す。
  */
 export async function pushImportedDataToRemote({
   data,
@@ -180,6 +187,7 @@ export async function pushImportedDataToRemote({
   snapshotStore,
   imageStore,
   getValidToken,
+  storage = localStorage,
 }: PushImportedDataToRemoteOptions): Promise<string> {
   const token = await getValidToken()
   if (!token) {
@@ -200,6 +208,12 @@ export async function pushImportedDataToRemote({
     imageStore,
     bundles,
     mode: 'upsert_single',
+  })
+
+  upsertWorkspaceMetaToStorage(storage, {
+    ...data.workspace.meta,
+    byosConfig: sanitizeByosConfigForSave(byosConfig),
+    remoteMetaSynced: true,
   })
 
   return data.workspace.meta.id
