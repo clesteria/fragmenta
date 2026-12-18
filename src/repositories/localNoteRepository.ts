@@ -68,7 +68,7 @@ export class LocalNoteRepository implements NoteRepository {
   private pendingRepairWarnings: string[] = []
 
   constructor(
-    workspaceId = 'ws-guide',
+    workspaceId = 'wsguide',
     imageStore: ImageStore = new IndexedDbImageStore(),
     options?: {
       getProtectedImageIds?: () => Promise<ReadonlySet<string>>
@@ -103,9 +103,9 @@ export class LocalNoteRepository implements NoteRepository {
       let seedTags: Tag[] = []
       let seedNotes: Note[] = []
       if (
-        this.workspaceId === 'ws-guide' ||
-        this.workspaceId === 'ws-settings' ||
-        this.workspaceId === 'ws-log'
+        this.workspaceId === 'wsguide' ||
+        this.workspaceId === 'wssettings' ||
+        this.workspaceId === 'wslog'
       ) {
         const sample = await import('./sampleData')
         const seed = sample.getSampleSeedData(

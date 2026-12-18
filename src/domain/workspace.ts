@@ -1,6 +1,6 @@
 import { getLocalizedText, type Locale } from './i18n'
 
-const VALID_WORKSPACE_ID_PATTERN = /^[a-zA-Z0-9_-]{1,64}$/
+const VALID_WORKSPACE_ID_PATTERN = /^[0-9a-z]{1,12}$/
 const RESERVED_IDS = new Set(['.', '..', 'con', 'prn', 'aux', 'nul'])
 
 /**
@@ -27,8 +27,8 @@ export function validateWorkspaceId(
   }
   if (!VALID_WORKSPACE_ID_PATTERN.test(trimmed)) {
     return getLocalizedText(locale, {
-      en: 'ID must be within 64 characters using only alphanumeric characters, hyphens (-), and underscores (_)',
-      ja: 'ID は半角英数字・ハイフン（-）・アンダースコア（_）のみで 64 文字以内にしてください',
+      en: 'ID must be 1 to 12 characters using only lowercase letters (a-z) and digits (0-9)',
+      ja: 'ID は半角の小文字英数字（a-z, 0-9）のみで 1〜12 文字にしてください',
     })
   }
   if (trimmed !== currentId && existingIds.includes(trimmed)) {

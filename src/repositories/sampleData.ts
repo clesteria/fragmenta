@@ -19,7 +19,7 @@ function tagById(id: string, pool: Tag[]): Tag {
 }
 
 // ============================================================================
-// 1. 使い方・基本操作ワークスペース (ws-guide)
+// 1. 使い方・基本操作ワークスペース (wsguide)
 // ============================================================================
 
 const SAMPLE_GUIDE_TAGS_JA: Tag[] = [
@@ -521,7 +521,7 @@ const SAMPLE_GUIDE_NOTES_EN: Note[] = [
 ]
 
 // ============================================================================
-// 2. 設定詳細・連携ワークスペース (ws-settings)
+// 2. 設定詳細・連携ワークスペース (wssettings)
 // ============================================================================
 
 const SAMPLE_SETTINGS_TAGS_JA: Tag[] = [
@@ -965,7 +965,7 @@ const SAMPLE_SETTINGS_NOTES_EN: Note[] = [
 ]
 
 // ============================================================================
-// 3. マイクロブログ風ワークスペース (ws-log)
+// 3. マイクロブログ風ワークスペース (wslog)
 // ============================================================================
 
 const SAMPLE_LOG_TAGS_JA: Tag[] = [
@@ -1117,20 +1117,20 @@ const SAMPLE_SEED_BY_LOCALE: Record<
   Record<string, SampleSeedBundle>
 > = {
   ja: {
-    'ws-guide': { tags: SAMPLE_GUIDE_TAGS_JA, notes: SAMPLE_GUIDE_NOTES_JA },
-    'ws-settings': {
+    wsguide: { tags: SAMPLE_GUIDE_TAGS_JA, notes: SAMPLE_GUIDE_NOTES_JA },
+    wssettings: {
       tags: SAMPLE_SETTINGS_TAGS_JA,
       notes: SAMPLE_SETTINGS_NOTES_JA,
     },
-    'ws-log': { tags: SAMPLE_LOG_TAGS_JA, notes: SAMPLE_LOG_NOTES_JA },
+    wslog: { tags: SAMPLE_LOG_TAGS_JA, notes: SAMPLE_LOG_NOTES_JA },
   },
   en: {
-    'ws-guide': { tags: SAMPLE_GUIDE_TAGS_EN, notes: SAMPLE_GUIDE_NOTES_EN },
-    'ws-settings': {
+    wsguide: { tags: SAMPLE_GUIDE_TAGS_EN, notes: SAMPLE_GUIDE_NOTES_EN },
+    wssettings: {
       tags: SAMPLE_SETTINGS_TAGS_EN,
       notes: SAMPLE_SETTINGS_NOTES_EN,
     },
-    'ws-log': { tags: SAMPLE_LOG_TAGS_EN, notes: SAMPLE_LOG_NOTES_EN },
+    wslog: { tags: SAMPLE_LOG_TAGS_EN, notes: SAMPLE_LOG_NOTES_EN },
   },
 }
 

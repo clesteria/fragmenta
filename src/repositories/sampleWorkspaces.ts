@@ -3,24 +3,24 @@ import type { WorkspaceMeta } from '../types'
 
 const SAMPLE_WORKSPACES_JA: WorkspaceMeta[] = [
   {
-    id: 'ws-guide',
+    id: 'wsguide',
     name: '使い方・基本操作',
     icon: 'guide',
-    syncFilePath: 'ws-guide/notes.json',
+    syncFilePath: 'wsguide/notes.json',
     updatedAt: '2026-11-25T11:10:00.000Z',
   },
   {
-    id: 'ws-settings',
+    id: 'wssettings',
     name: '設定詳細・連携',
     icon: 'settings',
-    syncFilePath: 'ws-settings/notes.json',
+    syncFilePath: 'wssettings/notes.json',
     updatedAt: '2026-11-25T13:40:00.000Z',
   },
   {
-    id: 'ws-log',
+    id: 'wslog',
     name: '日常ログ（マイクロブログ例）',
     icon: 'default',
-    syncFilePath: 'ws-log/notes.json',
+    syncFilePath: 'wslog/notes.json',
     updatedAt: '2026-11-22T21:10:00.000Z',
     showNoteDate: true,
     noteDateFormat: '%Y/%m/%d(%a) %H:%M',
@@ -30,24 +30,24 @@ const SAMPLE_WORKSPACES_JA: WorkspaceMeta[] = [
 
 const SAMPLE_WORKSPACES_EN: WorkspaceMeta[] = [
   {
-    id: 'ws-guide',
+    id: 'wsguide',
     name: 'Getting Started',
     icon: 'guide',
-    syncFilePath: 'ws-guide/notes.json',
+    syncFilePath: 'wsguide/notes.json',
     updatedAt: '2026-11-25T11:10:00.000Z',
   },
   {
-    id: 'ws-settings',
+    id: 'wssettings',
     name: 'Settings & Sync',
     icon: 'settings',
-    syncFilePath: 'ws-settings/notes.json',
+    syncFilePath: 'wssettings/notes.json',
     updatedAt: '2026-11-25T13:40:00.000Z',
   },
   {
-    id: 'ws-log',
+    id: 'wslog',
     name: 'Daily Log (Microblog)',
     icon: 'default',
-    syncFilePath: 'ws-log/notes.json',
+    syncFilePath: 'wslog/notes.json',
     updatedAt: '2026-11-22T21:10:00.000Z',
     showNoteDate: true,
     noteDateFormat: '%Y-%m-%d (%a) %H:%M',

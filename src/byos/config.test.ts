@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createAuthClient } from './authClient'
 import {
-  detectPublicByosConfigConflict,
   getByosSnapshotKey,
   getDefaultByosConfig,
   getStorageProviderMeta,
@@ -226,66 +225,6 @@ describe('byos config & providerFactory', () => {
     expect(mockFetch).not.toHaveBeenCalled()
   })
 
-  it('detectPublicByosConfigConflict はビルド時公開設定と異なる localStorage 設定があるときのみ競合を返す', () => {
-    vi.stubEnv('VITE_STORAGE_MODE', 'local')
-    saveByosConfig({ ...getDefaultByosConfig(), mode: 'local' })
-    expect(detectPublicByosConfigConflict()).toBeNull()
-
-    vi.stubEnv('VITE_STORAGE_MODE', 'remote')
-    vi.stubEnv('VITE_STORAGE_PROVIDER', 'gitlab')
-    vi.stubEnv('VITE_GITLAB_URL', 'https://gitlab.example.net')
-    vi.stubEnv('VITE_GITLAB_PROJECT_ID', 'org/public-notes')
-    vi.stubEnv('VITE_GITLAB_BRANCH', 'main')
-    vi.stubEnv('VITE_GITLAB_FILE_PATH', 'notes.json')
-
-    // localStorage 未保存時は競合なし
-    localStorage.clear()
-    expect(detectPublicByosConfigConflict()).toBeNull()
-
-    // 同一ターゲットで clientId のみ追加されている場合は競合なし
-    saveByosConfig({
-      ...getDefaultByosConfig(),
-      clientId: 'owner-client-id',
-    })
-    expect(detectPublicByosConfigConflict()).toBeNull()
-
-    // local モードが残っている場合は競合あり
-    saveByosConfig({
-      ...getDefaultByosConfig(),
-      mode: 'local',
-      projectId: '',
-    })
-    const localConflict = detectPublicByosConfigConflict()
-    expect(localConflict).not.toBeNull()
-    expect(localConflict?.buildDefaultConfig.projectId).toBe('org/public-notes')
-    expect(localConflict?.storedConfig.mode).toBe('local')
-
-    // 別プロジェクト ID が残っている場合は競合あり
-    saveByosConfig({
-      ...getDefaultByosConfig(),
-      projectId: 'other/repo',
-    })
-    const diffProjectConflict = detectPublicByosConfigConflict()
-    expect(diffProjectConflict).not.toBeNull()
-    expect(diffProjectConflict?.storedConfig.projectId).toBe('other/repo')
-
-    // S3 公開設定で別 s3PublicUrl が残っている場合も競合あり
-    vi.stubEnv('VITE_STORAGE_PROVIDER', 's3')
-    vi.stubEnv('VITE_S3_PUBLIC_URL', 'https://pub-public.r2.dev')
-    saveByosConfig({
-      ...getDefaultByosConfig(),
-      s3PublicUrl: 'https://pub-other.r2.dev',
-    })
-    const s3Conflict = detectPublicByosConfigConflict()
-    expect(s3Conflict).not.toBeNull()
-    expect(s3Conflict?.buildDefaultConfig.s3PublicUrl).toBe(
-      'https://pub-public.r2.dev',
-    )
-    expect(s3Conflict?.storedConfig.s3PublicUrl).toBe(
-      'https://pub-other.r2.dev',
-    )
-  })
-
   it('isShareLinkEnabled は VITE_ENABLE_SHARE_LINK === "true" のときのみ true を返す', () => {
     expect(isShareLinkEnabled({})).toBe(false)
     expect(isShareLinkEnabled({ VITE_ENABLE_SHARE_LINK: 'false' })).toBe(false)
@@ -400,7 +339,7 @@ describe('byos config & providerFactory', () => {
     const validGitLab = resolvePublicWorkspaceEnvConfig({
       VITE_STORAGE_MODE: 'remote',
       VITE_STORAGE_PROVIDER: 'gitlab',
-      VITE_PUBLIC_WORKSPACE_ID: 'pub-ws',
+      VITE_PUBLIC_WORKSPACE_ID: 'pubws',
       VITE_GITLAB_URL: 'https://gitlab.example.com/',
       VITE_GITLAB_PROJECT_ID: 'team/notes',
       VITE_GITLAB_BRANCH: 'main',
@@ -408,7 +347,7 @@ describe('byos config & providerFactory', () => {
     })
     expect(validGitLab.isConfigured).toBe(true)
     expect(validGitLab.warning).toBeNull()
-    expect(validGitLab.workspaceId).toBe('pub-ws')
+    expect(validGitLab.workspaceId).toBe('pubws')
     expect(validGitLab.workspacesEnabled).toBe(true)
     expect(validGitLab.config?.mode).toBe('remote')
     expect(validGitLab.config?.gitlabUrl).toBe('https://gitlab.example.com')
@@ -416,7 +355,7 @@ describe('byos config & providerFactory', () => {
     const disabledWorkspacesPublic = resolvePublicWorkspaceEnvConfig({
       VITE_STORAGE_MODE: 'remote',
       VITE_STORAGE_PROVIDER: 'gitlab',
-      VITE_PUBLIC_WORKSPACE_ID: 'pub-ws',
+      VITE_PUBLIC_WORKSPACE_ID: 'pubws',
       VITE_GITLAB_PROJECT_ID: 'team/notes',
       VITE_ENABLE_WORKSPACES: 'false',
     })

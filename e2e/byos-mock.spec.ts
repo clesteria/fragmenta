@@ -133,9 +133,9 @@ test.describe('BYOS（S3 / GitLab）モック検証', () => {
       .poll(() => s3Objects.size, { timeout: 10000 })
       .toBeGreaterThan(0)
 
-    if (await wsDialog.isVisible()) {
-      await wsDialog.getByRole('button', { name: 'Close' }).click()
-    }
+    await expect(wsDialog).toBeVisible()
+    await wsDialog.getByRole('button', { name: 'Close' }).click()
+    await expect(wsDialog).toBeHidden()
 
     // 5. 自動同期を OFF にしてリモートモードで付箋を作成し、未同期トーストから S3 へ保存できること
     await page.getByRole('button', { name: 'Display and actions menu' }).click()
@@ -178,7 +178,7 @@ test.describe('BYOS（S3 / GitLab）モック検証', () => {
     const notesPayload = {
       version: 3,
       workspace: {
-        id: 'ws-guide',
+        id: 'wsguide',
         name: 'GitLab 公開ノート',
         icon: 'globe',
       },

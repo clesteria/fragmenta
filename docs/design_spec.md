@@ -32,7 +32,7 @@
 - **テスト**: Vitest（単体テスト） / Playwright（Blink・WebKit・Gecko の 3 エンジン E2E テスト、および `e2e-bench/` による 500/1,000 件性能ベンチマーク `npm run bench:e2e`）
 - **データアクセス抽象化（`src/repositories/`）**:
   - `NoteRepository` インターフェース配下に、ブラウザ完結用の `LocalNoteRepository`（`localStorage`）と、外部ストレージ連携用の `ByosNoteRepository`（`IndexedDB` キャッシュ + リモート同期）を実装し切り替え可能とする。
-  - ローカル保存モードの初回起動時（`localStorage` 空時）は、`sampleWorkspaces.ts`（`getSampleWorkspaces(locale)`）および `sampleData.ts`（`getSampleSeedData(workspaceId, locale)` / `getAllSampleSeedBundles(locale)`）により、`resolveRuntimeLocale()` で解決された言語（`'en'` / `'ja'`）に応じた 3 つの初期サンプルワークスペース（操作ガイド `ws-guide`、設定ガイド `ws-settings`、マイクロブログ例 `ws-log`）を投入する。
+  - ローカル保存モードの初回起動時（`localStorage` 空時）は、`sampleWorkspaces.ts`（`getSampleWorkspaces(locale)`）および `sampleData.ts`（`getSampleSeedData(workspaceId, locale)` / `getAllSampleSeedBundles(locale)`）により、`resolveRuntimeLocale()` で解決された言語（`'en'` / `'ja'`）に応じた 3 つの初期サンプルワークスペース（操作ガイド `wsguide`、設定ガイド `wssettings`、マイクロブログ例 `wslog`）を投入する。
 - **外部ストレージ連携・認証（`src/byos/`, `src/storage/`）**:
   - **ローカルキャッシュ**: ブラウザ標準の `IndexedDB`（`IndexedDbSnapshotStore`, `IndexedDbImageStore`）にスナップショット・リビジョン識別子・WebP 画像 Blob を保持する。
   - **プロバイダ抽象化**: ワークスペース単位の `ByosConfig`（`mode: 'local' | 'remote'`, `provider: 'gitlab' | 's3'`）と `createRemoteStorageProvider` ファクトリ経由で `RemoteStorageProvider` 実装（`GitLabStorageProvider`, `S3StorageProvider` + `s3SigV4`）を生成する。ワークスペース一覧メタデータは `localStorage` で管理し、各ワークスペース実体 `<workspace_id>/notes.json`（`WorkspaceDataFile` v3）および添付画像 `images/<ws_id>/<image_id>.webp` を扱う。
@@ -69,8 +69,8 @@
   - **GitLab**: 公開リポジトリ API（Public リポジトリ＋`projectId` 指定）からデータを読み取って閲覧のみ許可する。リポジトリが非公開または見つからない場合はプロジェクト可視性を確認し、Private リポジトリ向けのログイン案内メッセージを表示する。
   - **S3 互換**: `s3PublicUrl`（公開アクセス用ベース URL）が設定されている場合のみ、署名なし GET による閲覧専用表示を許可する。
   - 新規作成・一括選択・ワークスペース管理・付箋編集・削除・インポートなどの変更／構造系操作を無効化し、単一ワークスペース `.json.gz` エクスポートと一覧カードクリック時のフォーカスビュー起動のみ許可する。
-- **ビルド時公開設定との競合検知（`PublicConfigConflictModal`）**:
-  - ビルド時環境変数（`VITE_STORAGE_MODE=remote` と `VITE_PUBLIC_WORKSPACE_ID`）の公開配信設定と異なる設定が `localStorage` に残っている場合（同一ターゲットの認証情報のみ追加されているケースを除く）は、起動時に競合検知ダイアログを表示し、`.json.gz` エクスポート退避をした上で公開設定へ切り替えられるようにする。
+- **同一オリジンでの旧ローカル設定と公開設定の混在**:
+  - 同一オリジン上で過去のローカル `localStorage` 設定とビルド時公開設定（`VITE_STORAGE_MODE=remote`・`VITE_PUBLIC_WORKSPACE_ID`）が混在する過渡的ケースについては、専用の競合検知モーダルは設けず、必要に応じてマニュアル／運用案内（不要データの `.json.gz` エクスポート退避やブラウザストレージの初期化）で吸収する。
 - **公開モード時のワークスペース制御とパーマリンク共有（`?ws=<id>&note=<uuid>` / `?note=<uuid>`）**:
   - `VITE_ENABLE_WORKSPACES=false` かつ公開モード時は、未認証状態においてワークスペース切替・管理 UI を非表示として `VITE_PUBLIC_WORKSPACE_ID` 単一ワークスペースへ絞り込む。公開ワークスペースの認証成功後は制限を解除し、ログアウト・認証失効・公開ワークスペース削除・別ターゲット変更時は再び絞り込み状態へ戻す。これらのモード判定は `src/domain/appMode.ts`（`resolveAppMode`）に集約する。
   - `VITE_ENABLE_SHARE_LINK=true` が明示設定されている場合のみ共有ボタン／`s` キーおよびパーマリンク展開を有効化する（未同期変更 `hasPendingChanges` がある付箋は共有無効）。`?ws=<id>&note=<uuid>`（`VITE_ENABLE_WORKSPACES=false` 時は `?note=<uuid>`）付きアクセス時は全画面ロード待機（`PermalinkLoadingOverlay`）後に該当ワークスペース選択・`CardChainFocusModal` 直開きと `history.replaceState` によるクエリ除去を行う（存在しない ID 指定時はトースト通知して一覧へフォールバック）。
@@ -92,6 +92,7 @@
   - JSON PUT 成功後に不要画像削除等の後続処理が失敗した場合は `RemotePartialSyncError` で更新済みリビジョン（`baseRevision`）を反映しつつ `hasPendingChanges = true` を維持し、警告通知の上で再試行可能とする。
   - 401 認証失効（`RemoteAuthError`）および PKCE 失敗時はローカルスナップショット・`hasPendingChanges`・既存設定を一切消去せず保持し、再認証を促す状態へ遷移する。
   - 未同期変更を保持したままワークスペースを切り替える場合や設定画面を開く場合は `WorkspaceSwitchConfirmModal` で同期または破棄を確認し、ワークスペース編集画面（`WorkspaceEditModal`）でリモート保存先から別保存先・ローカルへ切り替える場合（`shouldConfirmStorageTargetSwitch`）は `.json.gz` エクスポート退避付きの確認ダイアログを経由させる。
+  - **既存リモート Workspace への ID 指定接続**: `WorkspaceEditModal` でリモート連携を新規追加する際、任意の 1〜12 文字小文字英数字（`^[0-9a-z]{1,12}$`、予約語除外）の接続先 Workspace ID を指定できる（空欄時はランダム 12 文字 ID で新規作成）。ローカル `workspaces()` に同 ID が存在する場合は使用中の既存ワークスペース名を示して登録を止める。未存在時は接続先・認証確立後（GitLab OAuth PKCE 未認証時は仮接続状態を `sessionStorage` へ保持してリダイレクトし、コールバック後に確認）に `<id>/notes.json` の存在とスキーマを検証し、存在すればそのまま接続（強制アップロードなし）、存在しなければ確認ダイアログで「キャンセル」または「入力 ID を破棄しランダム 12 文字 ID で新規作成して初期データ確認（`RemoteMigrationModal`）へ進む」の 2 択を提示する。
 
 ---
 

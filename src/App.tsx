@@ -105,11 +105,6 @@ const RemoteMigrationModal = lazy(() =>
     default: m.RemoteMigrationModal,
   })),
 )
-const PublicConfigConflictModal = lazy(() =>
-  import('./components/modal/PublicConfigConflictModal').then((m) => ({
-    default: m.PublicConfigConflictModal,
-  })),
-)
 
 export function App() {
   const snapshotStore = new IndexedDbSnapshotStore()
@@ -211,22 +206,25 @@ export function App() {
     pendingRemoteMigration,
     setPendingRemoteMigration,
     isMigratingRemote,
-    publicConfigConflict,
+    pendingRemoteConnectMissing,
     getValidToken,
     executeMigrationUploadLocal,
     executeMigrationUseRemote,
+    connectRemoteWorkspaceById,
+    cancelMissingRemoteConnect,
+    createNewOnMissingRemoteConnect,
     handleSaveByosConfig,
     handleAfterSaveWorkspaceByosConfig,
     handleLogin,
     handleLogout,
     invalidateAuthSession,
     switchToLocalMode,
-    resolvePublicConfigConflict,
   } = createByosAuthStore({
     byosConfig: activeByosConfig,
     activeWorkspaceId,
     workspaces,
     onSaveWorkspaceByosConfig: updateWorkspaceByosConfig,
+    onCreateWorkspace: createWorkspace,
     onSelectWorkspace: selectWorkspace,
     publicEnvResolution,
     snapshotStore,
@@ -409,17 +407,16 @@ export function App() {
 
   const [deckModalState, setDeckModalState] = createSignal<DeckModalState>(null)
   const isStartupLoading = () =>
-    !publicConfigConflict() &&
-    (pendingPermalink() !== null ||
-      (appMode().shouldWaitForPublicMetaBeforeReveal &&
-        !hasResolvedRemoteMeta() &&
-        !isCurrentRepositoryLoaded()) ||
-      shouldShowNotesLoading(
-        isLoading(),
-        isSyncing(),
-        isLoadingWorkspaces(),
-        notes().length,
-      ))
+    pendingPermalink() !== null ||
+    (appMode().shouldWaitForPublicMetaBeforeReveal &&
+      !hasResolvedRemoteMeta() &&
+      !isCurrentRepositoryLoaded()) ||
+    shouldShowNotesLoading(
+      isLoading(),
+      isSyncing(),
+      isLoadingWorkspaces(),
+      notes().length,
+    )
   const { isTimedOut: isStartupTimedOut, retryTimeout: retryStartupTimeout } =
     useStartupTimeout({
       isLoading: isStartupLoading,
@@ -573,7 +570,8 @@ export function App() {
     pendingWorkspaceMenuAction() !== null ||
     sortModalGroup() !== null ||
     lightboxImageId() !== null ||
-    pendingRemoteMigration() !== null
+    pendingRemoteMigration() !== null ||
+    pendingRemoteConnectMissing() !== null
 
   const errorNotificationSources = createMemo(() => [
     {
@@ -646,7 +644,7 @@ export function App() {
 
   createEffect(() => {
     const permalink = pendingPermalink()
-    if (!permalink || publicConfigConflict()) return
+    if (!permalink) return
     if (isLoadingWorkspaces()) return
 
     const clearUrlQuery = () => {
@@ -1690,6 +1688,7 @@ export function App() {
         workspaceConflict={workspaceConflict()}
         onSelectWorkspace={selectWorkspace}
         onCreateWorkspace={createWorkspace}
+        onConnectRemoteById={connectRemoteWorkspaceById}
         onUpdateWorkspace={updateWorkspace}
         onDeleteWorkspace={deleteWorkspace}
         onAfterSaveByosConfig={handleAfterSaveWorkspaceByosConfig}
@@ -1769,6 +1768,25 @@ export function App() {
         />
       </Show>
 
+      <Show when={pendingRemoteConnectMissing()}>
+        {(missing) => (
+          <ConfirmDialog
+            title={getLocalizedText(locale(), {
+              en: 'Remote workspace not found',
+              ja: '指定されたリモート Workspace が見つかりません',
+            })}
+            description={getLocalizedText(locale(), {
+              en: `Workspace data was not found for ID "${missing().draft.targetId}". Do you want to create a new workspace with a newly generated ID instead?`,
+              ja: `指定された ID「${missing().draft.targetId}」のリモートデータが見つかりませんでした。入力した ID を破棄し、新しく採番した ID で Workspace を作成しますか？`,
+            })}
+            confirmLabel="Create new workspace"
+            cancelLabel="Cancel"
+            onConfirm={() => void createNewOnMissingRemoteConnect()}
+            onCancel={cancelMissingRemoteConnect}
+          />
+        )}
+      </Show>
+
       <Show when={pendingRemoteMigration()}>
         {(migration) => (
           <Suspense fallback={<ModalLoadingFallback />}>
@@ -1789,16 +1807,6 @@ export function App() {
         )}
       </Show>
 
-      <Show when={publicConfigConflict()}>
-        <Suspense fallback={<ModalLoadingFallback />}>
-          <PublicConfigConflictModal
-            locale={locale()}
-            onExportAllWorkspaces={handleExportAllWorkspacesJsonGz}
-            onSwitchToPublicConfig={resolvePublicConfigConflict}
-          />
-        </Suspense>
-      </Show>
-
       <FullscreenLoadingOverlay
         isOpen={isStartupLoading()}
         ariaLabel={
@@ -1811,8 +1819,8 @@ export function App() {
           isStartupTimedOut() &&
           !isPublicAuthOpen() &&
           !isWorkspaceModalOpen() &&
-          !publicConfigConflict() &&
-          !pendingRemoteMigration()
+          !pendingRemoteMigration() &&
+          !pendingRemoteConnectMissing()
         }
       >
         <StartupTimeoutModal

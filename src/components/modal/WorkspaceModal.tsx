@@ -6,6 +6,7 @@ import {
   RemoteConflictError,
   resolveWorkspaceByosConfig,
   type ByosConfig,
+  type PendingRemoteConnectDraft,
 } from '../../byos'
 import { resolveLocalizedErrorMessage } from '../../domain'
 import {
@@ -41,6 +42,10 @@ interface WorkspaceModalProps {
     readOnlySortBy?: NoteSortBy
     byosConfig?: ByosConfig
   }) => Promise<WorkspaceMeta>
+  onConnectRemoteById?: (
+    input: PendingRemoteConnectDraft,
+    options?: { forceOAuthRedirect?: boolean },
+  ) => Promise<'connected' | 'missing' | 'redirecting'>
   onUpdateWorkspace: (
     oldId: string,
     input: {
@@ -482,6 +487,7 @@ export function WorkspaceModal(props: WorkspaceModalProps) {
           <WorkspaceEditModal
             locale={locale()}
             mode={state().mode}
+            existingWorkspaces={props.workspaces}
             workspace={
               state().mode === 'edit'
                 ? (
@@ -496,6 +502,7 @@ export function WorkspaceModal(props: WorkspaceModalProps) {
               const current = state()
               return handleEditSubmit(current, input).then(() => undefined)
             }}
+            onConnectRemoteById={props.onConnectRemoteById}
             onLoginAfterSave={
               props.onLogin
                 ? async (input) => {

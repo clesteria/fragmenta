@@ -1,0 +1,126 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { getDefaultByosConfig } from './config'
+import {
+  checkRemoteWorkspaceById,
+  clearPendingRemoteConnectDraft,
+  getPendingRemoteConnectDraft,
+  savePendingRemoteConnectDraft,
+} from './remoteConnect'
+
+function installMockSessionStorage() {
+  const store = new Map<string, string>()
+  vi.stubGlobal('sessionStorage', {
+    getItem: (key: string) => store.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      store.set(key, value)
+    },
+    removeItem: (key: string) => {
+      store.delete(key)
+    },
+    clear: () => {
+      store.clear()
+    },
+  })
+}
+
+describe('remoteConnect', () => {
+  beforeEach(() => {
+    vi.unstubAllGlobals()
+    installMockSessionStorage()
+  })
+
+  it('savePendingRemoteConnectDraft / getPendingRemoteConnectDraft / clearPendingRemoteConnectDraft が sessionStorage を操作する', () => {
+    expect(getPendingRemoteConnectDraft()).toBeNull()
+
+    const draft = {
+      targetId: 'remote123',
+      name: 'Remote Workspace',
+      byosConfig: {
+        ...getDefaultByosConfig(),
+        mode: 'remote' as const,
+        provider: 'gitlab' as const,
+        projectId: 'group/repo',
+        clientId: 'cid-1',
+      },
+    }
+    savePendingRemoteConnectDraft(draft)
+    expect(getPendingRemoteConnectDraft()).toEqual(draft)
+
+    clearPendingRemoteConnectDraft()
+    expect(getPendingRemoteConnectDraft()).toBeNull()
+
+    sessionStorage.setItem('fragmenta_pending_remote_connect_v1', '{broken')
+    expect(getPendingRemoteConnectDraft()).toBeNull()
+  })
+
+  it('checkRemoteWorkspaceById は存在時にスキーマ検証済みデータを返し、未存在時は exists: false を返す', async () => {
+    const config = {
+      ...getDefaultByosConfig(),
+      mode: 'remote' as const,
+      provider: 's3' as const,
+      s3Endpoint: 'https://s3.example.com',
+      s3Region: 'auto',
+      s3Bucket: 'bucket',
+      s3AccessKeyId: 'AKIA',
+      s3SecretAccessKey: 'SECRET',
+    }
+
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        headers: new Headers({ ETag: '"etag-1"' }),
+        text: async () =>
+          JSON.stringify({
+            version: 3,
+            notes: [
+              {
+                id: 'n-1',
+                user_id: 'u1',
+                content: 'Remote card',
+                color: null,
+                tags: [],
+                is_pinned: false,
+                next_note_ids: [],
+                created_at: '2026-01-01T00:00:00.000Z',
+                updated_at: '2026-01-01T00:00:00.000Z',
+              },
+            ],
+            tag_configs: [],
+            decks: [],
+          }),
+      })
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 404,
+        headers: new Headers(),
+        text: async () => '',
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        headers: new Headers(),
+        text: async () => 'not-valid-json',
+      })
+
+    vi.stubGlobal('fetch', fetchMock)
+
+    const found = await checkRemoteWorkspaceById(config, 'remote123')
+    expect(found.exists).toBe(true)
+    if (found.exists) {
+      expect(found.revision).toBe('"etag-1"')
+      expect(found.data.notes.map((n) => n.content)).toEqual(['Remote card'])
+    }
+
+    const missing = await checkRemoteWorkspaceById(config, 'notfound99')
+    expect(missing).toEqual({
+      exists: false,
+      revision: null,
+    })
+
+    await expect(
+      checkRemoteWorkspaceById(config, 'broken123'),
+    ).rejects.toThrow()
+  })
+})

@@ -1,0 +1,333 @@
+import { createRoot, createSignal } from 'solid-js'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  getDefaultByosConfig,
+  getPendingRemoteConnectDraft,
+  savePendingRemoteConnectDraft,
+  type ByosConfig,
+} from '../byos'
+import { InMemorySnapshotStore } from '../storage/snapshotStore'
+import { InMemoryImageStore } from '../storage/imageStore'
+import type { WorkspaceMeta } from '../types'
+import { createByosAuthStore } from './byosAuthStore'
+
+function installMockWebStorages() {
+  const local = new Map<string, string>()
+  const session = new Map<string, string>()
+  vi.stubGlobal('localStorage', {
+    getItem: (k: string) => local.get(k) ?? null,
+    setItem: (k: string, v: string) => {
+      local.set(k, v)
+    },
+    removeItem: (k: string) => {
+      local.delete(k)
+    },
+    clear: () => {
+      local.clear()
+    },
+  })
+  vi.stubGlobal('sessionStorage', {
+    getItem: (k: string) => session.get(k) ?? null,
+    setItem: (k: string, v: string) => {
+      session.set(k, v)
+    },
+    removeItem: (k: string) => {
+      session.delete(k)
+    },
+    clear: () => {
+      session.clear()
+    },
+  })
+  vi.stubGlobal('window', {
+    location: {
+      origin: 'https://app.example.com',
+      pathname: '/',
+      href: 'https://app.example.com/',
+      search: '',
+      assign: vi.fn(),
+    },
+    history: {
+      replaceState: vi.fn(),
+    },
+  })
+}
+
+function createS3Config(): ByosConfig {
+  return {
+    ...getDefaultByosConfig(),
+    mode: 'remote',
+    provider: 's3',
+    s3Endpoint: 'https://s3.example.com',
+    s3Region: 'auto',
+    s3Bucket: 'bucket',
+    s3AccessKeyId: 'AKIA',
+    s3SecretAccessKey: 'SECRET',
+  }
+}
+
+describe('byosAuthStore remote workspace connect by ID', () => {
+  beforeEach(() => {
+    vi.unstubAllGlobals()
+    installMockWebStorages()
+  })
+
+  it('既存リモートデータが存在する場合はスナップショット保存後に指定 ID で本登録し、移行ダイアログを出さない', async () => {
+    const s3Config = createS3Config()
+    const snapshotStore = new InMemorySnapshotStore()
+    const imageStore = new InMemoryImageStore()
+    const createdWorkspaces: Array<{ id?: string; name: string }> = []
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        headers: new Headers({ ETag: '"etag-existing"' }),
+        text: async () =>
+          JSON.stringify({
+            version: 3,
+            notes: [
+              {
+                id: 'n-existing',
+                user_id: 'u1',
+                content: 'Existing remote card',
+                color: null,
+                tags: [],
+                is_pinned: false,
+                next_note_ids: [],
+                created_at: '2026-01-01T00:00:00.000Z',
+                updated_at: '2026-01-01T00:00:00.000Z',
+              },
+            ],
+            tag_configs: [],
+            decks: [],
+          }),
+      }),
+    )
+
+    await createRoot(async (dispose) => {
+      const [workspaces] = createSignal<WorkspaceMeta[]>([])
+      const [activeId] = createSignal('wsguide')
+      const [config] = createSignal<ByosConfig>(getDefaultByosConfig())
+
+      const store = createByosAuthStore({
+        byosConfig: config,
+        activeWorkspaceId: activeId,
+        workspaces,
+        onSaveWorkspaceByosConfig: (_id, next) => next,
+        onCreateWorkspace: async (input) => {
+          createdWorkspaces.push({ id: input.id, name: input.name })
+          return {
+            id: input.id ?? 'random123456',
+            name: input.name,
+            syncFilePath: `${input.id ?? 'random123456'}/notes.json`,
+            updatedAt: '2026-01-01T00:00:00.000Z',
+            byosConfig: input.byosConfig,
+          }
+        },
+        snapshotStore,
+        imageStore,
+        onRequireSettings: () => {},
+      })
+
+      const result = await store.connectRemoteWorkspaceById({
+        targetId: 'remote123',
+        name: 'Connected Remote',
+        byosConfig: s3Config,
+      })
+
+      expect(result).toBe('connected')
+      expect(createdWorkspaces).toEqual([
+        { id: 'remote123', name: 'Connected Remote' },
+      ])
+      expect(store.pendingRemoteMigration()).toBeNull()
+      expect(store.pendingRemoteConnectMissing()).toBeNull()
+      const savedSnap = await snapshotStore.load(
+        's3:https://s3.example.com:bucket:remote123/notes.json',
+      )
+      expect(savedSnap?.notes.map((n) => n.content)).toEqual([
+        'Existing remote card',
+      ])
+      dispose()
+    })
+  })
+
+  it('リモートデータが存在しない場合は本登録せず確認状態にし、キャンセルまたはランダム ID 新規作成＋初期データ確認へ進める', async () => {
+    const s3Config = createS3Config()
+    const snapshotStore = new InMemorySnapshotStore()
+    const imageStore = new InMemoryImageStore()
+    const createdInputs: Array<{ id?: string; name: string }> = []
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: false,
+        status: 404,
+        headers: new Headers(),
+        text: async () => '',
+      }),
+    )
+
+    await createRoot(async (dispose) => {
+      const [workspaces] = createSignal<WorkspaceMeta[]>([])
+      const [activeId] = createSignal('wsguide')
+      const [config] = createSignal<ByosConfig>(getDefaultByosConfig())
+
+      const store = createByosAuthStore({
+        byosConfig: config,
+        activeWorkspaceId: activeId,
+        workspaces,
+        onSaveWorkspaceByosConfig: (_id, next) => next,
+        onCreateWorkspace: async (input) => {
+          createdInputs.push({ id: input.id, name: input.name })
+          return {
+            id: input.id ?? 'rand99998888',
+            name: input.name,
+            syncFilePath: `${input.id ?? 'rand99998888'}/notes.json`,
+            updatedAt: '2026-01-01T00:00:00.000Z',
+            byosConfig: input.byosConfig,
+          }
+        },
+        snapshotStore,
+        imageStore,
+        onRequireSettings: () => {},
+      })
+
+      const result = await store.connectRemoteWorkspaceById({
+        targetId: 'missing123',
+        name: 'Missing Target',
+        byosConfig: s3Config,
+      })
+
+      expect(result).toBe('missing')
+      expect(createdInputs).toEqual([])
+      expect(store.pendingRemoteConnectMissing()?.draft.targetId).toBe(
+        'missing123',
+      )
+
+      // キャンセル時は作成せずに閉じる
+      store.cancelMissingRemoteConnect()
+      expect(store.pendingRemoteConnectMissing()).toBeNull()
+      expect(createdInputs).toEqual([])
+
+      // 再試行して「新しい Workspace として作成」を選ぶと入力 ID を破棄してランダム採番＋初期データ確認へ遷移
+      await store.connectRemoteWorkspaceById({
+        targetId: 'missing123',
+        name: 'Missing Target',
+        byosConfig: s3Config,
+      })
+      await store.createNewOnMissingRemoteConnect()
+      expect(createdInputs).toEqual([{ id: undefined, name: 'Missing Target' }])
+      expect(store.pendingRemoteConnectMissing()).toBeNull()
+      expect(store.pendingRemoteMigration()?.remoteExists).toBe(false)
+      dispose()
+    })
+  })
+
+  it('GitLab 未認証時は sessionStorage に仮接続状態を保存してリダイレクトを開始する', async () => {
+    const gitlabConfig: ByosConfig = {
+      ...getDefaultByosConfig(),
+      mode: 'remote',
+      provider: 'gitlab',
+      gitlabUrl: 'https://gitlab.example.com',
+      projectId: 'group/repo',
+      branch: 'main',
+      clientId: 'cid-1',
+    }
+    const snapshotStore = new InMemorySnapshotStore()
+    const imageStore = new InMemoryImageStore()
+    const assignMock = vi.fn()
+    vi.stubGlobal('window', {
+      location: {
+        origin: 'https://app.example.com',
+        pathname: '/',
+        href: 'https://app.example.com/',
+        search: '',
+        assign: assignMock,
+      },
+      history: {
+        replaceState: vi.fn(),
+      },
+    })
+
+    await createRoot(async (dispose) => {
+      const [workspaces] = createSignal<WorkspaceMeta[]>([])
+      const [activeId] = createSignal('wsguide')
+      const [config] = createSignal<ByosConfig>(getDefaultByosConfig())
+
+      const store = createByosAuthStore({
+        byosConfig: config,
+        activeWorkspaceId: activeId,
+        workspaces,
+        onSaveWorkspaceByosConfig: (_id, next) => next,
+        onCreateWorkspace: async () => {
+          throw new Error('should not be called before OAuth')
+        },
+        snapshotStore,
+        imageStore,
+        onRequireSettings: () => {},
+      })
+
+      const result = await store.connectRemoteWorkspaceById({
+        targetId: 'glremote1',
+        name: 'GitLab Remote',
+        byosConfig: gitlabConfig,
+      })
+
+      expect(result).toBe('redirecting')
+      expect(assignMock).toHaveBeenCalledTimes(1)
+      expect(getPendingRemoteConnectDraft()?.targetId).toBe('glremote1')
+      dispose()
+    })
+  })
+
+  it('仮接続状態がある状態で onMount の OAuth コールバックに失敗しても本登録されない', async () => {
+    const gitlabConfig: ByosConfig = {
+      ...getDefaultByosConfig(),
+      mode: 'remote',
+      provider: 'gitlab',
+      gitlabUrl: 'https://gitlab.example.com',
+      projectId: 'group/repo',
+      branch: 'main',
+      clientId: 'cid-1',
+    }
+    savePendingRemoteConnectDraft({
+      targetId: 'glremote1',
+      name: 'GitLab Remote',
+      byosConfig: gitlabConfig,
+    })
+    vi.stubGlobal('window', {
+      location: {
+        origin: 'https://app.example.com',
+        pathname: '/',
+        href: 'https://app.example.com/?error=access_denied',
+        search: '?error=access_denied',
+        assign: vi.fn(),
+      },
+      history: {
+        replaceState: vi.fn(),
+      },
+    })
+
+    const onCreateWorkspace = vi.fn()
+    await createRoot(async (dispose) => {
+      const [workspaces] = createSignal<WorkspaceMeta[]>([])
+      const [activeId] = createSignal('wsguide')
+      const [config] = createSignal<ByosConfig>(getDefaultByosConfig())
+
+      createByosAuthStore({
+        byosConfig: config,
+        activeWorkspaceId: activeId,
+        workspaces,
+        onSaveWorkspaceByosConfig: (_id, next) => next,
+        onCreateWorkspace,
+        snapshotStore: new InMemorySnapshotStore(),
+        imageStore: new InMemoryImageStore(),
+        onRequireSettings: () => {},
+      })
+
+      expect(onCreateWorkspace).not.toHaveBeenCalled()
+      dispose()
+    })
+  })
+})

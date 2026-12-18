@@ -38,7 +38,7 @@ describe('createWorkspacesStore', () => {
       const initialId = store.activeWorkspaceId()
 
       const remoteWs = await store.createWorkspace({
-        id: 'ws-gitlab',
+        id: 'wsgitlab',
         name: 'GitLab WS',
         byosConfig: {
           ...getLocalDefaultByosConfig(),
@@ -50,7 +50,7 @@ describe('createWorkspacesStore', () => {
       })
 
       expect(remoteWs.byosConfig?.mode).toBe('remote')
-      expect(store.activeWorkspaceId()).toBe('ws-gitlab')
+      expect(store.activeWorkspaceId()).toBe('wsgitlab')
       expect(store.activeByosConfig().provider).toBe('gitlab')
       expect(store.activeByosConfig().projectId).toBe('group/notes')
 
@@ -79,8 +79,8 @@ describe('createWorkspacesStore', () => {
         snapshotStore,
         imageStore,
       })
-      expect(reloaded.workspaces().some((w) => w.id === 'ws-gitlab')).toBe(true)
-      expect(reloaded.activeWorkspaceId()).not.toBe('ws-gitlab')
+      expect(reloaded.workspaces().some((w) => w.id === 'wsgitlab')).toBe(true)
+      expect(reloaded.activeWorkspaceId()).not.toBe('wsgitlab')
       expect(reloaded.activeByosConfig().provider).toBe('s3')
       expect(reloaded.activeByosConfig().s3AccessKeyId).toBe('AKIA123')
       dispose()
@@ -240,6 +240,40 @@ describe('createWorkspacesStore', () => {
         'other-ws',
       ])
       expect(store.activeWorkspaceId()).toBe('other-ws')
+      dispose()
+    })
+  })
+
+  it('createWorkspace は重複 ID 指定時に既存ワークスペース名を含むエラーを返し、不正 ID を拒否する', async () => {
+    const snapshotStore = new InMemorySnapshotStore()
+    const imageStore = new InMemoryImageStore()
+    localStorage.setItem(
+      'fragmenta_workspaces_v1',
+      JSON.stringify([
+        {
+          id: 'existing123',
+          name: 'Existing Note Space',
+          syncFilePath: 'existing123/notes.json',
+          updatedAt: '2026-01-01T00:00:00.000Z',
+          byosConfig: getLocalDefaultByosConfig(),
+        },
+      ]),
+    )
+
+    await createRoot(async (dispose) => {
+      const store = createWorkspacesStore({
+        snapshotStore,
+        imageStore,
+      })
+
+      await expect(
+        store.createWorkspace({ name: 'Duplicate', id: 'existing123' }),
+      ).rejects.toThrow(/Existing Note Space/)
+
+      await expect(
+        store.createWorkspace({ name: 'Invalid', id: 'Invalid-ID' }),
+      ).rejects.toThrow()
+
       dispose()
     })
   })

@@ -8,18 +8,23 @@ import {
   type Accessor,
 } from 'solid-js'
 import {
+  checkRemoteWorkspaceById,
+  clearPendingRemoteConnectDraft,
   createAuthClient,
   createRemoteStorageProvider,
   getByosSnapshotKey,
   getPendingPkceWorkspaceId,
+  getPendingRemoteConnectDraft,
   getStorageProviderMeta,
   getWorkspaceSyncFilePath,
   isSameByosRemoteTarget,
   resolveWorkspaceByosConfig,
+  savePendingRemoteConnectDraft,
   type ByosConfig,
   type OAuthToken,
-  type PublicByosConfigConflict,
+  type PendingRemoteConnectDraft,
   type PublicEnvConfigResolution,
+  type RemoteWorkspaceCheckResult,
 } from '../byos'
 import {
   DEFAULT_LOCALE,
@@ -37,7 +42,23 @@ import {
 import { LocalNoteRepository } from '../repositories'
 import type { ImageStore } from '../storage/imageStore'
 import type { SnapshotStore } from '../storage/snapshotStore'
-import type { WorkspaceMeta } from '../types'
+import type { NoteSortBy, WorkspaceIconKey, WorkspaceMeta } from '../types'
+
+export interface PendingRemoteConnectMissing {
+  draft: PendingRemoteConnectDraft
+  token: string | null
+}
+
+export interface CreateWorkspaceInput {
+  name: string
+  id?: string
+  icon?: WorkspaceIconKey
+  showNoteDate?: boolean
+  noteDateFormat?: string
+  focusNoteDateFormat?: string
+  readOnlySortBy?: NoteSortBy
+  byosConfig?: ByosConfig
+}
 
 export interface CreateByosAuthStoreOptions {
   byosConfig: Accessor<ByosConfig>
@@ -47,6 +68,7 @@ export interface CreateByosAuthStoreOptions {
     workspaceId: string,
     config: ByosConfig,
   ) => ByosConfig
+  onCreateWorkspace?: (input: CreateWorkspaceInput) => Promise<WorkspaceMeta>
   onSelectWorkspace?: (workspaceId: string) => void
   publicEnvResolution?: PublicEnvConfigResolution
   snapshotStore: SnapshotStore
@@ -54,23 +76,6 @@ export interface CreateByosAuthStoreOptions {
   locale?: () => Locale
   onRequireSettings: () => void
   onSessionChanged?: () => void
-}
-
-function detectWorkspacePublicConflict(
-  workspaces: readonly WorkspaceMeta[],
-  activeConfig: ByosConfig,
-  publicEnv?: PublicEnvConfigResolution,
-): PublicByosConfigConflict | null {
-  const buildDefaultConfig = publicEnv?.config
-  if (!buildDefaultConfig) return null
-  const hasMatchingWorkspace = workspaces.some((ws) =>
-    isSameByosRemoteTarget(resolveWorkspaceByosConfig(ws), buildDefaultConfig),
-  )
-  if (hasMatchingWorkspace) return null
-  return {
-    buildDefaultConfig,
-    storedConfig: activeConfig,
-  }
 }
 
 /**
@@ -91,14 +96,8 @@ export function createByosAuthStore(options: CreateByosAuthStoreOptions) {
   const [pendingRemoteMigration, setPendingRemoteMigration] =
     createSignal<PendingRemoteMigration | null>(null)
   const [isMigratingRemote, setIsMigratingRemote] = createSignal(false)
-  const [publicConfigConflict, setPublicConfigConflict] =
-    createSignal<PublicByosConfigConflict | null>(
-      detectWorkspacePublicConflict(
-        untrack(options.workspaces),
-        untrack(byosConfig),
-        options.publicEnvResolution,
-      ),
-    )
+  const [pendingRemoteConnectMissing, setPendingRemoteConnectMissing] =
+    createSignal<PendingRemoteConnectMissing | null>(null)
 
   const resolverScopeKey = createMemo(() =>
     getTokenResolverScopeKey(byosConfig()),
@@ -129,11 +128,77 @@ export function createByosAuthStore(options: CreateByosAuthStoreOptions) {
     onCleanup(unsubscribe)
   })
 
+  const finalizeExistingRemoteConnect = async (
+    draft: PendingRemoteConnectDraft,
+    checkResult: Extract<RemoteWorkspaceCheckResult, { exists: true }>,
+  ) => {
+    if (!options.onCreateWorkspace) {
+      throw new Error('onCreateWorkspace is not configured')
+    }
+    const syncFilePath = getWorkspaceSyncFilePath({ id: draft.targetId })
+    const snapKey = getByosSnapshotKey(draft.byosConfig, syncFilePath)
+    await options.snapshotStore.save(snapKey, {
+      revision: checkResult.revision,
+      notes: checkResult.data.notes,
+      tagConfigs: checkResult.data.tag_configs,
+      decks: checkResult.data.decks ?? [],
+      hasPendingChanges: false,
+      updatedAt: new Date().toISOString(),
+    })
+    const created = await options.onCreateWorkspace({
+      name: draft.name,
+      id: draft.targetId,
+      icon: draft.icon,
+      showNoteDate: draft.showNoteDate,
+      noteDateFormat: draft.noteDateFormat,
+      focusNoteDateFormat: draft.focusNoteDateFormat,
+      readOnlySortBy: draft.readOnlySortBy,
+      byosConfig: draft.byosConfig,
+    })
+    tokenResolver().invalidate()
+    const savedConfig = resolveWorkspaceByosConfig(created)
+    const session = createAuthClient(savedConfig.provider).loadSession(
+      savedConfig,
+    )
+    setAuthToken(session)
+    options.onSessionChanged?.()
+    return created
+  }
+
   // 初回マウント時の OAuth 2.0 PKCE 等の認証リダイレクトコールバック処理
   onMount(() => {
     let active = true
     const processCallback = async () => {
+      const pendingConnect = getPendingRemoteConnectDraft()
       try {
+        if (pendingConnect) {
+          const targetConfig = pendingConnect.byosConfig
+          const targetClient = createAuthClient(targetConfig.provider)
+          const token =
+            await targetClient.completeRedirectCallback(targetConfig)
+          if (active && token) {
+            clearPendingRemoteConnectDraft()
+            tokenResolver().invalidate()
+            setAuthToken(token)
+            setAuthError(null)
+            const res = await checkRemoteWorkspaceById(
+              targetConfig,
+              pendingConnect.targetId,
+              token.access_token,
+            )
+            if (!active) return
+            if (res.exists) {
+              await finalizeExistingRemoteConnect(pendingConnect, res)
+            } else {
+              setPendingRemoteConnectMissing({
+                draft: pendingConnect,
+                token: token.access_token,
+              })
+            }
+          }
+          return
+        }
+
         const pendingWsId = getPendingPkceWorkspaceId()
         const targetWorkspace = pendingWsId
           ? options.workspaces().find((w) => w.id === pendingWsId)
@@ -178,6 +243,9 @@ export function createByosAuthStore(options: CreateByosAuthStoreOptions) {
           }
         }
       } catch (e) {
+        if (pendingConnect) {
+          clearPendingRemoteConnectDraft()
+        }
         if (active) {
           setAuthError(
             resolveLocalizedErrorMessage(
@@ -435,19 +503,78 @@ export function createByosAuthStore(options: CreateByosAuthStoreOptions) {
     })
   }
 
-  const resolvePublicConfigConflict = () => {
-    const conflict = publicConfigConflict()
-    if (!conflict) return
-    const current = byosConfig()
-    tokenResolver().invalidate()
-    authClient().clearSession(current)
-    setAuthToken(null)
-    options.onSaveWorkspaceByosConfig(
-      options.activeWorkspaceId(),
-      conflict.buildDefaultConfig,
-    )
-    setPublicConfigConflict(null)
-    options.onSessionChanged?.()
+  const connectRemoteWorkspaceById = async (
+    draft: PendingRemoteConnectDraft,
+    optionsConnect?: { forceOAuthRedirect?: boolean },
+  ): Promise<'connected' | 'missing' | 'redirecting'> => {
+    const config = draft.byosConfig
+    const client = createAuthClient(config.provider)
+    const session = client.loadSession(config)
+    const resolved = session
+      ? await client.resolveValidToken(config, session)
+      : null
+    const token = resolved?.token ?? null
+
+    if (
+      config.provider === 'gitlab' &&
+      config.clientId.trim().length > 0 &&
+      (optionsConnect?.forceOAuthRedirect || !token)
+    ) {
+      savePendingRemoteConnectDraft(draft)
+      await client.startLogin(config)
+      return 'redirecting'
+    }
+
+    const res = await checkRemoteWorkspaceById(config, draft.targetId, token)
+    if (res.exists) {
+      await finalizeExistingRemoteConnect(draft, res)
+      return 'connected'
+    }
+    setPendingRemoteConnectMissing({
+      draft,
+      token,
+    })
+    return 'missing'
+  }
+
+  const cancelMissingRemoteConnect = () => {
+    setPendingRemoteConnectMissing(null)
+  }
+
+  const createNewOnMissingRemoteConnect = async () => {
+    const missing = pendingRemoteConnectMissing()
+    if (!missing || !options.onCreateWorkspace) return
+    setPendingRemoteConnectMissing(null)
+    try {
+      const created = await options.onCreateWorkspace({
+        name: missing.draft.name,
+        icon: missing.draft.icon,
+        showNoteDate: missing.draft.showNoteDate,
+        noteDateFormat: missing.draft.noteDateFormat,
+        focusNoteDateFormat: missing.draft.focusNoteDateFormat,
+        readOnlySortBy: missing.draft.readOnlySortBy,
+        byosConfig: missing.draft.byosConfig,
+      })
+      const savedConfig = resolveWorkspaceByosConfig(created)
+      tokenResolver().invalidate()
+      const session = createAuthClient(savedConfig.provider).loadSession(
+        savedConfig,
+      )
+      setAuthToken(session)
+      setPendingRemoteMigration({
+        config: savedConfig,
+        token: missing.token ?? session?.access_token ?? '',
+        remoteExists: false,
+        confirmingOverwrite: false,
+      })
+    } catch (e) {
+      setAuthError(
+        resolveLocalizedErrorMessage(e, options.locale?.() ?? DEFAULT_LOCALE, {
+          en: 'Failed to create workspace',
+          ja: 'ワークスペースの作成に失敗しました',
+        }),
+      )
+    }
   }
 
   return {
@@ -460,18 +587,20 @@ export function createByosAuthStore(options: CreateByosAuthStoreOptions) {
     pendingRemoteMigration,
     setPendingRemoteMigration,
     isMigratingRemote,
-    publicConfigConflict,
+    pendingRemoteConnectMissing,
     getValidToken,
     startMigrationCheck,
     executeMigrationUploadLocal,
     executeMigrationUseRemote,
+    connectRemoteWorkspaceById,
+    cancelMissingRemoteConnect,
+    createNewOnMissingRemoteConnect,
     handleSaveByosConfig,
     handleAfterSaveWorkspaceByosConfig,
     handleLogin,
     handleLogout,
     invalidateAuthSession,
     switchToLocalMode,
-    resolvePublicConfigConflict,
   }
 }
 

@@ -47,8 +47,8 @@ describe('image ドメインロジック', () => {
   })
 
   it('buildImageFilePath でワークスペース単位の WebP パスを生成する', () => {
-    expect(buildImageFilePath('ws-guide', 'img-1')).toBe(
-      'ws-guide/images/img-1.webp',
+    expect(buildImageFilePath('wsguide', 'img-1')).toBe(
+      'wsguide/images/img-1.webp',
     )
   })
 })

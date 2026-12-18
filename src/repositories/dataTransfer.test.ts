@@ -44,16 +44,16 @@ function createMemoryStorage(initial: Record<string, string> = {}): Storage {
 }
 
 const wsA: WorkspaceMeta = {
-  id: 'ws-a',
+  id: 'wsa',
   name: 'ワークスペースA',
-  syncFilePath: 'data/ws-a.json',
+  syncFilePath: 'data/wsa.json',
   updatedAt: '2026-01-01T00:00:00.000Z',
 }
 
 const wsB: WorkspaceMeta = {
-  id: 'ws-b',
+  id: 'wsb',
   name: 'ワークスペースB',
-  syncFilePath: 'data/ws-b.json',
+  syncFilePath: 'data/wsb.json',
   updatedAt: '2026-01-02T00:00:00.000Z',
 }
 
@@ -69,7 +69,7 @@ describe('dataTransfer', () => {
   it('restoreImportedDataToLocal は単一ワークスペースを既存一覧へ upsert して復元する', async () => {
     const storage = createMemoryStorage({
       fragmenta_workspaces_v1: JSON.stringify([wsA]),
-      fragmenta_active_workspace_v1: 'ws-a',
+      fragmenta_active_workspace_v1: 'wsa',
     })
     vi.stubGlobal('localStorage', storage)
 
@@ -105,10 +105,10 @@ describe('dataTransfer', () => {
     const savedWorkspaces = JSON.parse(
       storage.getItem('fragmenta_workspaces_v1') ?? '[]',
     ) as WorkspaceMeta[]
-    expect(savedWorkspaces.map((w) => w.id)).toEqual(['ws-a', 'ws-b'])
-    expect(storage.getItem('fragmenta_active_workspace_v1')).toBe('ws-b')
+    expect(savedWorkspaces.map((w) => w.id)).toEqual(['wsa', 'wsb'])
+    expect(storage.getItem('fragmenta_active_workspace_v1')).toBe('wsb')
 
-    const repoB = new LocalNoteRepository('ws-b', imageStore)
+    const repoB = new LocalNoteRepository('wsb', imageStore)
     const notesB = await repoB.getAllNotes()
     expect(notesB.map((n) => n.id)).toEqual(['note-b1'])
     expect(await repoB.getTagConfigs()).toEqual([
@@ -122,7 +122,7 @@ describe('dataTransfer', () => {
     await imageStore.save('img-a', new Blob(['a'], { type: 'image/png' }))
     await imageStore.save('img-b', new Blob(['b'], { type: 'image/png' }))
 
-    const repoB = new LocalNoteRepository('ws-b', imageStore)
+    const repoB = new LocalNoteRepository('wsb', imageStore)
     await repoB.restoreSnapshot({
       notes: [
         {
@@ -144,7 +144,7 @@ describe('dataTransfer', () => {
 
     const files = await exportAllWorkspacesJsonGz({
       workspaces: [wsA, wsB],
-      activeWorkspaceId: 'ws-a',
+      activeWorkspaceId: 'wsa',
       activeData: {
         notes: [
           {
@@ -170,18 +170,18 @@ describe('dataTransfer', () => {
       getValidToken: async () => null,
     })
 
-    expect(files.map((f) => f.workspaceId)).toEqual(['ws-a', 'ws-b'])
+    expect(files.map((f) => f.workspaceId)).toEqual(['wsa', 'wsb'])
     const parsedA = await parseImportedWorkspaceJsonGz(
       await files[0].blob.arrayBuffer(),
     )
-    expect(parsedA.workspace.meta.id).toBe('ws-a')
+    expect(parsedA.workspace.meta.id).toBe('wsa')
     expect(parsedA.workspace.notes.map((n) => n.id)).toEqual(['note-a'])
     expect(parsedA.workspace.images.map((i) => i.id)).toEqual(['img-a'])
 
     const parsedB = await parseImportedWorkspaceJsonGz(
       await files[1].blob.arrayBuffer(),
     )
-    expect(parsedB.workspace.meta.id).toBe('ws-b')
+    expect(parsedB.workspace.meta.id).toBe('wsb')
     expect(parsedB.workspace.notes.map((n) => n.id)).toEqual(['note-b'])
     expect(parsedB.workspace.images.map((i) => i.id)).toEqual(['img-b'])
   })
@@ -190,7 +190,7 @@ describe('dataTransfer', () => {
     mockPushWorkspaceBundlesToRemote.mockClear()
     const storage = createMemoryStorage({
       fragmenta_workspaces_v1: JSON.stringify([wsA]),
-      fragmenta_active_workspace_v1: 'ws-a',
+      fragmenta_active_workspace_v1: 'wsa',
     })
     const remoteConfig: ByosConfig = {
       ...getDefaultByosConfig(),
@@ -222,16 +222,16 @@ describe('dataTransfer', () => {
       storage,
     })
 
-    expect(nextActiveId).toBe('ws-b')
+    expect(nextActiveId).toBe('wsb')
     expect(mockPushWorkspaceBundlesToRemote).toHaveBeenCalledTimes(1)
     const savedWorkspaces = JSON.parse(
       storage.getItem('fragmenta_workspaces_v1') ?? '[]',
     ) as WorkspaceMeta[]
-    expect(savedWorkspaces.map((w) => w.id)).toEqual(['ws-a', 'ws-b'])
-    const savedB = savedWorkspaces.find((w) => w.id === 'ws-b')
+    expect(savedWorkspaces.map((w) => w.id)).toEqual(['wsa', 'wsb'])
+    const savedB = savedWorkspaces.find((w) => w.id === 'wsb')
     expect(savedB?.byosConfig?.mode).toBe('remote')
     expect(savedB?.byosConfig?.provider).toBe('s3')
     expect(savedB?.remoteMetaSynced).toBe(true)
-    expect(storage.getItem('fragmenta_active_workspace_v1')).toBe('ws-b')
+    expect(storage.getItem('fragmenta_active_workspace_v1')).toBe('wsb')
   })
 })

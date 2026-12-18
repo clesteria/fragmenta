@@ -181,6 +181,25 @@ export default defineConfig(({ mode }) => {
     test: {
       environment: 'node',
       include: ['src/**/*.test.ts', 'scripts/**/*.test.ts'],
+      coverage: {
+        provider: 'v8',
+        reporter: ['text', 'html', 'json-summary'],
+        include: [
+          'src/domain/**/*.ts',
+          'src/byos/**/*.ts',
+          'src/repositories/**/*.ts',
+          'src/storage/**/*.ts',
+        ],
+        exclude: [
+          '**/*.test.ts',
+          '**/*.bench.ts',
+          '**/index.ts',
+          'src/repositories/noteRepository.ts',
+          'src/types/**',
+          'src/main.tsx',
+          'src/App.tsx',
+        ],
+      },
     },
   }
 })

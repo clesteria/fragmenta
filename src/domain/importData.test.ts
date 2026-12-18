@@ -290,6 +290,7 @@ describe('importData domain', () => {
       images: {},
     })
     const parsedBroken = parseImportedWorkspaceJson(brokenPrefsJson)
+    expect(parsedBroken.kind).toBe('workspace')
     if (parsedBroken.kind === 'workspace') {
       expect(parsedBroken.workspace.meta.showNoteDate).toBeUndefined()
       expect(parsedBroken.workspace.meta.noteDateFormat).toBeUndefined()

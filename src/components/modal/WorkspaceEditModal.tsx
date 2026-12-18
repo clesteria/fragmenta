@@ -12,6 +12,7 @@ import {
   RemoteConflictError,
   resolveWorkspaceByosConfig,
   type ByosConfig,
+  type PendingRemoteConnectDraft,
 } from '../../byos'
 import {
   DEFAULT_FOCUS_NOTE_DATE_FORMAT,
@@ -19,6 +20,7 @@ import {
   formatNoteDate,
   resolveLocalizedErrorMessage,
   validateNoteDateFormat,
+  validateWorkspaceId,
 } from '../../domain'
 import {
   DEFAULT_LOCALE,
@@ -45,6 +47,7 @@ interface WorkspaceEditModalProps {
   locale?: Locale
   mode: 'create' | 'edit'
   workspace?: WorkspaceMeta
+  existingWorkspaces?: readonly WorkspaceMeta[]
   onSubmit: (input: {
     name: string
     id: string
@@ -55,6 +58,10 @@ interface WorkspaceEditModalProps {
     readOnlySortBy?: NoteSortBy
     byosConfig: ByosConfig
   }) => Promise<void>
+  onConnectRemoteById?: (
+    input: PendingRemoteConnectDraft,
+    options?: { forceOAuthRedirect?: boolean },
+  ) => Promise<'connected' | 'missing' | 'redirecting'>
   onLoginAfterSave?: (input: {
     name: string
     id: string
@@ -87,6 +94,7 @@ const READONLY_SORT_OPTIONS: Array<{ value: NoteSortBy | ''; label: string }> =
 export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
   const locale = () => props.locale ?? DEFAULT_LOCALE
   const nameInputId = createUniqueId()
+  const targetIdInputId = createUniqueId()
   const dateModeSelectId = createUniqueId()
   const dateFormatInputId = createUniqueId()
   const focusDateFormatInputId = createUniqueId()
@@ -139,6 +147,7 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
   )
 
   const [name, setName] = createSignal(initialName)
+  const [targetId, setTargetId] = createSignal(initialId)
   const [icon, setIcon] = createSignal<WorkspaceIconKey>(initialIcon)
   const [dateMode, setDateMode] =
     createSignal<DateDisplayChoice>(initialDateMode)
@@ -172,6 +181,7 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
   const isDirty = createMemo(
     () =>
       name() !== initialName ||
+      (props.mode === 'create' && targetId().trim().length > 0) ||
       icon() !== initialIcon ||
       dateMode() !== initialDateMode ||
       dateFormat() !== initialDateFormat ||
@@ -205,7 +215,33 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
       )
       return null
     }
-    const trimmedId = initialId
+    const byosDraft = draftByosConfig()
+    const rawTargetId = props.mode === 'create' ? targetId().trim() : initialId
+    if (
+      props.mode === 'create' &&
+      byosDraft.mode === 'remote' &&
+      rawTargetId.length > 0
+    ) {
+      const duplicate = props.existingWorkspaces?.find(
+        (w) => w.id === rawTargetId,
+      )
+      if (duplicate) {
+        setFormError(
+          getLocalizedText(locale(), {
+            en: `Workspace "${duplicate.name}" already uses this ID. Delete or switch to it from the Workspaces list.`,
+            ja: `この ID はすでに Workspace「${duplicate.name}」で使用されています。Workspaces 一覧から削除または切り替えてください。`,
+          }),
+        )
+        return null
+      }
+      const idErr = validateWorkspaceId(rawTargetId, [], undefined, locale())
+      if (idErr) {
+        setFormError(idErr)
+        return null
+      }
+    }
+    const trimmedId =
+      props.mode === 'create' && byosDraft.mode !== 'remote' ? '' : rawTargetId
 
     const trimmedDateFormat = dateFormat().trim()
     if (trimmedDateFormat) {
@@ -225,7 +261,6 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
       }
     }
 
-    const byosDraft = draftByosConfig()
     try {
       validateByosConfigUrls(byosDraft)
     } catch (err) {
@@ -267,6 +302,27 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
   }) => {
     setIsSubmitting(true)
     try {
+      if (
+        props.mode === 'create' &&
+        payload.byosConfig.mode === 'remote' &&
+        payload.id.length > 0 &&
+        props.onConnectRemoteById
+      ) {
+        const result = await props.onConnectRemoteById({
+          targetId: payload.id,
+          name: payload.name,
+          icon: payload.icon,
+          showNoteDate: payload.showNoteDate,
+          noteDateFormat: payload.noteDateFormat,
+          focusNoteDateFormat: payload.focusNoteDateFormat,
+          readOnlySortBy: payload.readOnlySortBy,
+          byosConfig: payload.byosConfig,
+        })
+        if (result !== 'redirecting') {
+          props.onClose()
+        }
+        return
+      }
       await props.onSubmit(payload)
       props.onClose()
     } catch (err) {
@@ -311,11 +367,40 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
   }
 
   const handleSaveAndLoginGitLab = async () => {
-    if (!props.onLoginAfterSave || isSubmitting()) return
+    if (
+      (!props.onLoginAfterSave && !props.onConnectRemoteById) ||
+      isSubmitting()
+    )
+      return
     const payload = buildValidatedInput()
     if (!payload) return
     setIsSubmitting(true)
     try {
+      if (
+        props.mode === 'create' &&
+        payload.byosConfig.mode === 'remote' &&
+        payload.id.length > 0 &&
+        props.onConnectRemoteById
+      ) {
+        const result = await props.onConnectRemoteById(
+          {
+            targetId: payload.id,
+            name: payload.name,
+            icon: payload.icon,
+            showNoteDate: payload.showNoteDate,
+            noteDateFormat: payload.noteDateFormat,
+            focusNoteDateFormat: payload.focusNoteDateFormat,
+            readOnlySortBy: payload.readOnlySortBy,
+            byosConfig: payload.byosConfig,
+          },
+          { forceOAuthRedirect: true },
+        )
+        if (result !== 'redirecting') {
+          props.onClose()
+        }
+        return
+      }
+      if (!props.onLoginAfterSave) return
       await props.onLoginAfterSave(payload)
     } catch (err) {
       setFormError(
@@ -550,6 +635,40 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
                 : undefined
             }
           />
+
+          <Show
+            when={
+              props.mode === 'create' && draftByosConfig().mode === 'remote'
+            }
+          >
+            <div>
+              <label
+                for={targetIdInputId}
+                class="mb-1 block text-xs font-medium text-th-text"
+              >
+                Target Workspace ID (optional)
+              </label>
+              <input
+                id={targetIdInputId}
+                type="text"
+                value={targetId()}
+                onInput={(e) => setTargetId(e.currentTarget.value)}
+                placeholder="e.g. a1b2c3d4e5f6 (leave empty to create new)"
+                disabled={isSubmitting()}
+                maxLength={12}
+                autocapitalize="off"
+                autocomplete="off"
+                spellcheck={false}
+                class="w-full rounded-lg border border-th-border bg-th-surface px-3 py-1.5 font-mono text-base text-th-text placeholder:text-th-text-subtle focus:border-th-accent focus:outline-none disabled:opacity-50 md:text-xs"
+              />
+              <p class="mt-1 text-2xs text-th-text-subtle">
+                {getLocalizedText(locale(), {
+                  en: 'Enter the 1–12 character lowercase ID (a-z, 0-9) of an existing remote workspace to connect. Leave empty to create a new workspace.',
+                  ja: '既存のリモート Workspace に接続する場合は 1〜12 文字の小文字英数字（a-z, 0-9）の ID を入力してください。空欄の場合は新しい Workspace を作成します。',
+                })}
+              </p>
+            </div>
+          </Show>
         </form>
       </DialogShell>
 
