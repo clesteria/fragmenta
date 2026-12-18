@@ -355,14 +355,6 @@ export function getByosSnapshotKey(
 }
 
 /**
- * ビルド時公開設定とブラウザ保存設定が競合している状態を表す情報。
- */
-export interface PublicByosConfigConflict {
-  buildDefaultConfig: ByosConfig
-  storedConfig: ByosConfig
-}
-
-/**
  * 設定が公開配信・リモート接続に必要な識別子を保持しているかを返す。
  */
 export function hasPublicDeliveryConfig(config: ByosConfig): boolean {
@@ -397,29 +389,6 @@ export function isSameByosRemoteTarget(a: ByosConfig, b: ByosConfig): boolean {
       b.s3Endpoint.trim().replace(/\/+$/, '') &&
     a.s3Bucket.trim() === b.s3Bucket.trim()
   )
-}
-
-/**
- * ビルド時環境変数の公開リモート設定と localStorage 上の既存設定が衝突しているか検知する。
- * 同一保存先に認証情報のみ保存されている場合や localStorage 未保存時は null を返す。
- */
-export function detectPublicByosConfigConflict(): PublicByosConfigConflict | null {
-  const buildDefaultConfig = getDefaultByosConfig()
-  if (!hasPublicDeliveryConfig(buildDefaultConfig)) {
-    return null
-  }
-  try {
-    if (typeof localStorage === 'undefined') return null
-    const raw = localStorage.getItem(BYOS_CONFIG_STORAGE_KEY)
-    if (!raw) return null
-  } catch {
-    return null
-  }
-  const storedConfig = loadByosConfig()
-  if (isSameByosRemoteTarget(buildDefaultConfig, storedConfig)) {
-    return null
-  }
-  return { buildDefaultConfig, storedConfig }
 }
 
 /**

@@ -1,5 +1,4 @@
 export {
-  detectPublicByosConfigConflict,
   getByosSnapshotKey,
   getDefaultByosConfig,
   getLocalDefaultByosConfig,
@@ -21,7 +20,6 @@ export {
   validateByosUrl,
   type AuthMethod,
   type ByosConfig,
-  type PublicByosConfigConflict,
   type PublicEnvConfigResolution,
   type RemoteProviderType,
   type StorageMode,

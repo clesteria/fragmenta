@@ -18,7 +18,6 @@ import {
   resolveWorkspaceByosConfig,
   type ByosConfig,
   type OAuthToken,
-  type PublicByosConfigConflict,
   type PublicEnvConfigResolution,
 } from '../byos'
 import {
@@ -56,23 +55,6 @@ export interface CreateByosAuthStoreOptions {
   onSessionChanged?: () => void
 }
 
-function detectWorkspacePublicConflict(
-  workspaces: readonly WorkspaceMeta[],
-  activeConfig: ByosConfig,
-  publicEnv?: PublicEnvConfigResolution,
-): PublicByosConfigConflict | null {
-  const buildDefaultConfig = publicEnv?.config
-  if (!buildDefaultConfig) return null
-  const hasMatchingWorkspace = workspaces.some((ws) =>
-    isSameByosRemoteTarget(resolveWorkspaceByosConfig(ws), buildDefaultConfig),
-  )
-  if (hasMatchingWorkspace) return null
-  return {
-    buildDefaultConfig,
-    storedConfig: activeConfig,
-  }
-}
-
 /**
  * ワークスペース単位の BYOS 接続設定・認証セッション・OAuth コールバックを管理するストア。
  */
@@ -91,14 +73,6 @@ export function createByosAuthStore(options: CreateByosAuthStoreOptions) {
   const [pendingRemoteMigration, setPendingRemoteMigration] =
     createSignal<PendingRemoteMigration | null>(null)
   const [isMigratingRemote, setIsMigratingRemote] = createSignal(false)
-  const [publicConfigConflict, setPublicConfigConflict] =
-    createSignal<PublicByosConfigConflict | null>(
-      detectWorkspacePublicConflict(
-        untrack(options.workspaces),
-        untrack(byosConfig),
-        options.publicEnvResolution,
-      ),
-    )
 
   const resolverScopeKey = createMemo(() =>
     getTokenResolverScopeKey(byosConfig()),
@@ -435,21 +409,6 @@ export function createByosAuthStore(options: CreateByosAuthStoreOptions) {
     })
   }
 
-  const resolvePublicConfigConflict = () => {
-    const conflict = publicConfigConflict()
-    if (!conflict) return
-    const current = byosConfig()
-    tokenResolver().invalidate()
-    authClient().clearSession(current)
-    setAuthToken(null)
-    options.onSaveWorkspaceByosConfig(
-      options.activeWorkspaceId(),
-      conflict.buildDefaultConfig,
-    )
-    setPublicConfigConflict(null)
-    options.onSessionChanged?.()
-  }
-
   return {
     byosConfig,
     providerMeta,
@@ -460,7 +419,6 @@ export function createByosAuthStore(options: CreateByosAuthStoreOptions) {
     pendingRemoteMigration,
     setPendingRemoteMigration,
     isMigratingRemote,
-    publicConfigConflict,
     getValidToken,
     startMigrationCheck,
     executeMigrationUploadLocal,
@@ -471,7 +429,6 @@ export function createByosAuthStore(options: CreateByosAuthStoreOptions) {
     handleLogout,
     invalidateAuthSession,
     switchToLocalMode,
-    resolvePublicConfigConflict,
   }
 }
 

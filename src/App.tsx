@@ -105,11 +105,6 @@ const RemoteMigrationModal = lazy(() =>
     default: m.RemoteMigrationModal,
   })),
 )
-const PublicConfigConflictModal = lazy(() =>
-  import('./components/modal/PublicConfigConflictModal').then((m) => ({
-    default: m.PublicConfigConflictModal,
-  })),
-)
 
 export function App() {
   const snapshotStore = new IndexedDbSnapshotStore()
@@ -211,7 +206,6 @@ export function App() {
     pendingRemoteMigration,
     setPendingRemoteMigration,
     isMigratingRemote,
-    publicConfigConflict,
     getValidToken,
     executeMigrationUploadLocal,
     executeMigrationUseRemote,
@@ -221,7 +215,6 @@ export function App() {
     handleLogout,
     invalidateAuthSession,
     switchToLocalMode,
-    resolvePublicConfigConflict,
   } = createByosAuthStore({
     byosConfig: activeByosConfig,
     activeWorkspaceId,
@@ -409,17 +402,16 @@ export function App() {
 
   const [deckModalState, setDeckModalState] = createSignal<DeckModalState>(null)
   const isStartupLoading = () =>
-    !publicConfigConflict() &&
-    (pendingPermalink() !== null ||
-      (appMode().shouldWaitForPublicMetaBeforeReveal &&
-        !hasResolvedRemoteMeta() &&
-        !isCurrentRepositoryLoaded()) ||
-      shouldShowNotesLoading(
-        isLoading(),
-        isSyncing(),
-        isLoadingWorkspaces(),
-        notes().length,
-      ))
+    pendingPermalink() !== null ||
+    (appMode().shouldWaitForPublicMetaBeforeReveal &&
+      !hasResolvedRemoteMeta() &&
+      !isCurrentRepositoryLoaded()) ||
+    shouldShowNotesLoading(
+      isLoading(),
+      isSyncing(),
+      isLoadingWorkspaces(),
+      notes().length,
+    )
   const { isTimedOut: isStartupTimedOut, retryTimeout: retryStartupTimeout } =
     useStartupTimeout({
       isLoading: isStartupLoading,
@@ -646,7 +638,7 @@ export function App() {
 
   createEffect(() => {
     const permalink = pendingPermalink()
-    if (!permalink || publicConfigConflict()) return
+    if (!permalink) return
     if (isLoadingWorkspaces()) return
 
     const clearUrlQuery = () => {
@@ -1789,16 +1781,6 @@ export function App() {
         )}
       </Show>
 
-      <Show when={publicConfigConflict()}>
-        <Suspense fallback={<ModalLoadingFallback />}>
-          <PublicConfigConflictModal
-            locale={locale()}
-            onExportAllWorkspaces={handleExportAllWorkspacesJsonGz}
-            onSwitchToPublicConfig={resolvePublicConfigConflict}
-          />
-        </Suspense>
-      </Show>
-
       <FullscreenLoadingOverlay
         isOpen={isStartupLoading()}
         ariaLabel={
@@ -1811,7 +1793,6 @@ export function App() {
           isStartupTimedOut() &&
           !isPublicAuthOpen() &&
           !isWorkspaceModalOpen() &&
-          !publicConfigConflict() &&
           !pendingRemoteMigration()
         }
       >

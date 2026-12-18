@@ -69,8 +69,8 @@
   - **GitLab**: 公開リポジトリ API（Public リポジトリ＋`projectId` 指定）からデータを読み取って閲覧のみ許可する。リポジトリが非公開または見つからない場合はプロジェクト可視性を確認し、Private リポジトリ向けのログイン案内メッセージを表示する。
   - **S3 互換**: `s3PublicUrl`（公開アクセス用ベース URL）が設定されている場合のみ、署名なし GET による閲覧専用表示を許可する。
   - 新規作成・一括選択・ワークスペース管理・付箋編集・削除・インポートなどの変更／構造系操作を無効化し、単一ワークスペース `.json.gz` エクスポートと一覧カードクリック時のフォーカスビュー起動のみ許可する。
-- **ビルド時公開設定との競合検知（`PublicConfigConflictModal`）**:
-  - ビルド時環境変数（`VITE_STORAGE_MODE=remote` と `VITE_PUBLIC_WORKSPACE_ID`）の公開配信設定と異なる設定が `localStorage` に残っている場合（同一ターゲットの認証情報のみ追加されているケースを除く）は、起動時に競合検知ダイアログを表示し、`.json.gz` エクスポート退避をした上で公開設定へ切り替えられるようにする。
+- **同一オリジンでの旧ローカル設定と公開設定の混在**:
+  - 同一オリジン上で過去のローカル `localStorage` 設定とビルド時公開設定（`VITE_STORAGE_MODE=remote`・`VITE_PUBLIC_WORKSPACE_ID`）が混在する過渡的ケースについては、専用の競合検知モーダルは設けず、必要に応じてマニュアル／運用案内（不要データの `.json.gz` エクスポート退避やブラウザストレージの初期化）で吸収する。
 - **公開モード時のワークスペース制御とパーマリンク共有（`?ws=<id>&note=<uuid>` / `?note=<uuid>`）**:
   - `VITE_ENABLE_WORKSPACES=false` かつ公開モード時は、未認証状態においてワークスペース切替・管理 UI を非表示として `VITE_PUBLIC_WORKSPACE_ID` 単一ワークスペースへ絞り込む。公開ワークスペースの認証成功後は制限を解除し、ログアウト・認証失効・公開ワークスペース削除・別ターゲット変更時は再び絞り込み状態へ戻す。これらのモード判定は `src/domain/appMode.ts`（`resolveAppMode`）に集約する。
   - `VITE_ENABLE_SHARE_LINK=true` が明示設定されている場合のみ共有ボタン／`s` キーおよびパーマリンク展開を有効化する（未同期変更 `hasPendingChanges` がある付箋は共有無効）。`?ws=<id>&note=<uuid>`（`VITE_ENABLE_WORKSPACES=false` 時は `?note=<uuid>`）付きアクセス時は全画面ロード待機（`PermalinkLoadingOverlay`）後に該当ワークスペース選択・`CardChainFocusModal` 直開きと `history.replaceState` によるクエリ除去を行う（存在しない ID 指定時はトースト通知して一覧へフォールバック）。
