@@ -42,15 +42,10 @@ import {
   SUB_FAB_CLASS,
 } from './components/ui/SingleCardActionFabs'
 import {
-  buildNotePermalinkUrl,
   collectLinkedNoteIds,
-  hasNotePermalinkParams,
-  parseNotePermalinkSearch,
   resolveAppMode,
   resolveWorkspaceDisplayPreferences,
   sortChainsBy,
-  stripNotePermalinkSearch,
-  type NotePermalinkParams,
 } from './domain'
 import { getLocalizedText } from './domain/i18n'
 import {
@@ -58,8 +53,9 @@ import {
   findNextSpatialItem,
   findSectionEdgeSpatialItem,
   reduceLogicalFocusState,
+  useAppLifecycle,
   useGlobalShortcuts,
-  useStartupTimeout,
+  useNotePermalink,
   type LogicalFocusAction,
   type LogicalFocusState,
 } from './hooks'
@@ -69,7 +65,6 @@ import {
   resolvePublicWorkspaceEnvConfig,
 } from './byos'
 import { resolveSortScopeKey } from './hooks/useViewPreferences'
-import { collectOrphanedImages } from './repositories'
 import { IndexedDbImageStore } from './storage/imageStore'
 import { IndexedDbSnapshotStore } from './storage/snapshotStore'
 import {
@@ -116,25 +111,6 @@ export function App() {
   const publicEnvResolution = resolvePublicWorkspaceEnvConfig()
   const workspacesEnabled = publicEnvResolution.workspacesEnabled
   const shareLinkEnabled = isShareLinkEnabled()
-  const [pendingPermalink, setPendingPermalink] =
-    createSignal<NotePermalinkParams | null>(
-      (() => {
-        if (
-          !shareLinkEnabled ||
-          !hasNotePermalinkParams(window.location.search, { workspacesEnabled })
-        ) {
-          return null
-        }
-        return (
-          parseNotePermalinkSearch(window.location.search, {
-            workspacesEnabled,
-          }) ?? {
-            workspaceId: '',
-            noteId: '',
-          }
-        )
-      })(),
-    )
 
   const {
     toasts,
@@ -184,17 +160,6 @@ export function App() {
     workspacesEnabled,
     restrictToPublicWorkspace,
   })
-
-  if (publicEnvResolution.warning) {
-    const warningText = publicEnvResolution.warning
-    createEffect(() => {
-      pushPersistentNotification({
-        key: 'public-env-config-warning',
-        variant: 'warning',
-        message: getLocalizedText(locale(), warningText),
-      })
-    })
-  }
 
   const {
     byosConfig,
@@ -406,41 +371,44 @@ export function App() {
   })
 
   const [deckModalState, setDeckModalState] = createSignal<DeckModalState>(null)
-  const isStartupLoading = () =>
-    pendingPermalink() !== null ||
-    (appMode().shouldWaitForPublicMetaBeforeReveal &&
-      !hasResolvedRemoteMeta() &&
-      !isCurrentRepositoryLoaded()) ||
-    shouldShowNotesLoading(
-      isLoading(),
-      isSyncing(),
-      isLoadingWorkspaces(),
-      notes().length,
-    )
-  const { isTimedOut: isStartupTimedOut, retryTimeout: retryStartupTimeout } =
-    useStartupTimeout({
-      isLoading: isStartupLoading,
-    })
-  let hasRunStartupImageGc = false
-
-  createEffect(() => {
-    if (hasRunStartupImageGc) return
-    if (isLoadingWorkspaces() || !isCurrentRepositoryLoaded()) return
-    hasRunStartupImageGc = true
-    void collectOrphanedImages({
+  const { pendingPermalink, handleShareNote } = useNotePermalink({
+    shareLinkEnabled,
+    workspacesEnabled,
+    canUseShareLink: () => appMode().canUseShareLink,
+    allowWorkspacePermalinkParam: () => appMode().allowWorkspacePermalinkParam,
+    hasPendingChanges,
+    isLoadingWorkspaces,
+    workspaceError,
+    workspaces,
+    activeWorkspaceId,
+    selectWorkspace,
+    isLoading,
+    isCurrentRepositoryLoaded,
+    notes,
+    onFocusNote: (noteId) => setModalState({ mode: 'focus', noteId }),
+    showToast,
+  })
+  const { isStartupLoading, isStartupTimedOut, retryStartupTimeout } =
+    useAppLifecycle({
+      publicEnvWarning: publicEnvResolution.warning,
+      locale,
+      pushPersistentNotification,
+      isResolvingPermalink: () => pendingPermalink() !== null,
+      shouldWaitForPublicMetaBeforeReveal: () =>
+        appMode().shouldWaitForPublicMetaBeforeReveal,
+      hasResolvedRemoteMeta,
+      isCurrentRepositoryLoaded,
+      isLoading,
+      isSyncing,
+      isLoadingWorkspaces,
+      notesCount: () => notes().length,
       imageStore,
-      workspaces: workspaces(),
-      activeWorkspaceId: activeWorkspaceId(),
-      byosConfig: byosConfig(),
       snapshotStore,
-    }).catch(() => undefined)
-  })
-
-  createEffect(() => {
-    const appTitle = import.meta.env.VITE_APP_TITLE || 'fragmenta'
-    const workspaceName = activeWorkspace()?.name?.trim()
-    document.title = workspaceName ? `${workspaceName} | ${appTitle}` : appTitle
-  })
+      workspaces,
+      activeWorkspace,
+      activeWorkspaceId,
+      byosConfig,
+    })
 
   const [sortModalGroup, setSortModalGroup] = createSignal<
     'pinned' | 'normal' | null
@@ -621,76 +589,6 @@ export function App() {
       isNotificationDismissed,
       resetDismissedNotification,
     })
-
-  const handleShareNote = async (target: Note) => {
-    if (!appMode().canUseShareLink || hasPendingChanges()) return
-    const url = buildNotePermalinkUrl(
-      window.location.href,
-      {
-        workspaceId: appMode().allowWorkspacePermalinkParam
-          ? activeWorkspaceId()
-          : undefined,
-        noteId: target.id,
-      },
-      { workspacesEnabled: appMode().allowWorkspacePermalinkParam },
-    )
-    try {
-      await navigator.clipboard.writeText(url)
-      showToast('Share link copied')
-    } catch {
-      showToast('Failed to copy share link', 'error')
-    }
-  }
-
-  createEffect(() => {
-    const permalink = pendingPermalink()
-    if (!permalink) return
-    if (isLoadingWorkspaces()) return
-
-    const clearUrlQuery = () => {
-      const cleaned = stripNotePermalinkSearch(window.location.href)
-      if (cleaned) {
-        window.history.replaceState(null, '', cleaned)
-      }
-    }
-
-    if (appMode().allowWorkspacePermalinkParam) {
-      if (
-        workspaceError() ||
-        !permalink.workspaceId ||
-        workspaces().every((ws) => ws.id !== permalink.workspaceId)
-      ) {
-        clearUrlQuery()
-        showToast(
-          'Workspace for the specified share link was not found',
-          'warning',
-        )
-        setPendingPermalink(null)
-        return
-      }
-
-      if (activeWorkspaceId() !== permalink.workspaceId) {
-        selectWorkspace(permalink.workspaceId)
-        return
-      }
-    } else if (workspaceError() || !permalink.noteId) {
-      clearUrlQuery()
-      showToast('Card for the specified share link was not found', 'warning')
-      setPendingPermalink(null)
-      return
-    }
-
-    if (isLoading() || !isCurrentRepositoryLoaded()) return
-
-    const targetNote = notes().find((n) => n.id === permalink.noteId)
-    if (targetNote) {
-      setModalState({ mode: 'focus', noteId: targetNote.id })
-    } else {
-      showToast('Card for the specified share link was not found', 'warning')
-    }
-    clearUrlQuery()
-    setPendingPermalink(null)
-  })
 
   const handleMigrationUploadLocal = async () => {
     await executeMigrationUploadLocal(async (nextActiveId) => {

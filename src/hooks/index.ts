@@ -47,6 +47,14 @@ export {
 } from './useModalSubmitShortcut'
 export { useNoteImage } from './useNoteImage'
 export {
+  useAppLifecycle,
+  type UseAppLifecycleOptions,
+} from './useAppLifecycle'
+export {
+  useNotePermalink,
+  type UseNotePermalinkOptions,
+} from './useNotePermalink'
+export {
   DEFAULT_STARTUP_TIMEOUT_MS,
   useStartupTimeout,
 } from './useStartupTimeout'
