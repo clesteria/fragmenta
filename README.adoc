@@ -98,6 +98,9 @@ npm run lint
 # Run unit tests
 npm test
 
+# Run unit tests with branch coverage report (pure TypeScript logic layers)
+npm run test:coverage
+
 # Run E2E tests (Blink / WebKit / Gecko)
 npm run test:e2e
 
