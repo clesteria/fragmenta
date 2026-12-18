@@ -16,14 +16,14 @@ test.describe('モバイルビューポート操作', () => {
     })
     await expect(closeDrawerBtn).toBeVisible()
 
-    // タグをクリックして絞り込み（ドロワー内のタグ選択後に閉じて結果が見える）
+    // タグをクリックして絞り込み（選択後もドロワーは開いたままのため手動で閉じて結果を確認）
     await page
       .getByRole('button', { name: /基本概念/ })
       .first()
       .click()
-    if (await closeDrawerBtn.isVisible()) {
-      await closeDrawerBtn.click()
-    }
+    await expect(closeDrawerBtn).toBeVisible()
+    await closeDrawerBtn.click()
+    await expect(closeDrawerBtn).toBeHidden()
     await page.getByRole('button', { name: 'Open keyword search' }).click()
     await expect(page.getByLabel('Active filters')).toContainText('基本概念')
     await page.getByRole('button', { name: 'Clear all filters' }).click()

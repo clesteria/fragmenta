@@ -175,7 +175,9 @@ test.describe('公開配信・リードオンリー状態の操作境界', () =>
     await noteCardByText(page, '公開リードオンリー付箋 A').click()
     const focusDialog = page.getByRole('dialog')
     await expect(focusDialog).toBeVisible()
-    await expect(focusDialog.getByRole('button', { name: '編集' })).toBeHidden()
+    await expect(
+      focusDialog.getByRole('button', { name: 'Edit card' }),
+    ).toBeHidden()
     await page.keyboard.press('Escape')
     await expect(focusDialog).toBeHidden()
 
