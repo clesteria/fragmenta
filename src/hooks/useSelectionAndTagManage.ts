@@ -1,4 +1,10 @@
-import { createEffect, createMemo, createSignal, on, type Accessor } from 'solid-js'
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  on,
+  type Accessor,
+} from 'solid-js'
 import type { Note, NoteChain, NoteColor, Tag, TagFacet } from '../types'
 
 export interface UseSelectionAndTagManageOptions {
@@ -11,7 +17,10 @@ export interface UseSelectionAndTagManageOptions {
   pinTags: (tagNames: string[], pinned: boolean) => Promise<void>
   deleteTags: (tagNames: string[]) => Promise<void>
   renameTag: (oldName: string, newName: string) => Promise<void>
-  showToast: (message: string, variant?: 'success' | 'error' | 'warning') => void
+  showToast: (
+    message: string,
+    variant?: 'success' | 'error' | 'warning',
+  ) => void
   onClearSelectionFocus?: () => void
 }
 

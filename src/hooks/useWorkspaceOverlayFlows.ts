@@ -1,4 +1,10 @@
-import { createEffect, createMemo, untrack, type Accessor, type Setter } from 'solid-js'
+import {
+  createEffect,
+  createMemo,
+  untrack,
+  type Accessor,
+  type Setter,
+} from 'solid-js'
 import type { DeckModalState, ModalState } from '../components/modal/AppModals'
 import { sortChainsBy } from '../domain'
 import type { SortPrefs } from './useViewPreferences'

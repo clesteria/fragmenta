@@ -65,10 +65,7 @@ export {
   type UseWorkspaceOverlayFlowsOptions,
 } from './useWorkspaceOverlayFlows'
 export { useNoteImage } from './useNoteImage'
-export {
-  useAppLifecycle,
-  type UseAppLifecycleOptions,
-} from './useAppLifecycle'
+export { useAppLifecycle, type UseAppLifecycleOptions } from './useAppLifecycle'
 export {
   useNotePermalink,
   type UseNotePermalinkOptions,

@@ -1,4 +1,10 @@
-import { createEffect, createMemo, createSignal, on, type Accessor } from 'solid-js'
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  on,
+  type Accessor,
+} from 'solid-js'
 import type { BulkActionBarHandle } from '../components/layout/BulkActionBar'
 import type { TopActionBarHandle } from '../components/layout/TopActionBar'
 import type { MasonryGridHandle } from '../components/masonry/MasonryGrid'

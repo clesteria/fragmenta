@@ -140,7 +140,6 @@ describe('useGridFocusAndShortcuts', () => {
         getTopActionBarHandle: () => undefined,
         getBulkActionBarHandle: () => undefined,
       })
-
     })
 
     expect(hook.hasBreadcrumbFilters()).toBe(false)

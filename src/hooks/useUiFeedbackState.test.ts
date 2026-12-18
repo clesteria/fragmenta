@@ -10,9 +10,9 @@ describe('useUiFeedbackState', () => {
     createRoot((d) => {
       dispose = d
       const [isReadOnly, setIsReadOnly] = createSignal(false)
-      const [deleteUndo, setDeleteUndo] = createSignal<{ label: string } | null>(
-        { label: 'Deleted 1 card' },
-      )
+      const [deleteUndo, setDeleteUndo] = createSignal<{
+        label: string
+      } | null>({ label: 'Deleted 1 card' })
       const [filterUndo, setFilterUndo] = createSignal<unknown>(null)
       const [byosConfig] = createSignal<ByosConfig>({
         mode: 'local',

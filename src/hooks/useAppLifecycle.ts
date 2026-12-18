@@ -1,7 +1,11 @@
 import { createEffect, type Accessor } from 'solid-js'
 import type { ByosConfig } from '../byos'
 import { shouldShowNotesLoading } from '../components/layout/loadingStateUtils'
-import { getLocalizedText, type Locale, type LocalizedText } from '../domain/i18n'
+import {
+  getLocalizedText,
+  type Locale,
+  type LocalizedText,
+} from '../domain/i18n'
 import { collectOrphanedImages } from '../repositories'
 import type { ImageStore } from '../storage/imageStore'
 import type { SnapshotStore } from '../storage/snapshotStore'
@@ -83,9 +87,7 @@ export function useAppLifecycle(options: UseAppLifecycleOptions) {
     const appTitle =
       options.appTitle ?? (import.meta.env.VITE_APP_TITLE || 'fragmenta')
     const workspaceName = options.activeWorkspace()?.name?.trim()
-    document.title = workspaceName
-      ? `${workspaceName} | ${appTitle}`
-      : appTitle
+    document.title = workspaceName ? `${workspaceName} | ${appTitle}` : appTitle
   })
 
   return {

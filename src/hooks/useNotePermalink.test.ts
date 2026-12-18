@@ -28,11 +28,13 @@ function createNote(id: string): Note {
 
 function stubBrowserWindow(initialUrl: string) {
   let currentUrl = new URL(initialUrl, 'https://example.test')
-  const replaceState = vi.fn((_data: unknown, _unused: string, url?: string) => {
-    if (url) {
-      currentUrl = new URL(url, currentUrl.origin)
-    }
-  })
+  const replaceState = vi.fn(
+    (_data: unknown, _unused: string, url?: string) => {
+      if (url) {
+        currentUrl = new URL(url, currentUrl.origin)
+      }
+    },
+  )
   const locationProxy = {
     get href() {
       return currentUrl.href
