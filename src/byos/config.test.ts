@@ -339,7 +339,7 @@ describe('byos config & providerFactory', () => {
     const validGitLab = resolvePublicWorkspaceEnvConfig({
       VITE_STORAGE_MODE: 'remote',
       VITE_STORAGE_PROVIDER: 'gitlab',
-      VITE_PUBLIC_WORKSPACE_ID: 'pub-ws',
+      VITE_PUBLIC_WORKSPACE_ID: 'pubws',
       VITE_GITLAB_URL: 'https://gitlab.example.com/',
       VITE_GITLAB_PROJECT_ID: 'team/notes',
       VITE_GITLAB_BRANCH: 'main',
@@ -347,7 +347,7 @@ describe('byos config & providerFactory', () => {
     })
     expect(validGitLab.isConfigured).toBe(true)
     expect(validGitLab.warning).toBeNull()
-    expect(validGitLab.workspaceId).toBe('pub-ws')
+    expect(validGitLab.workspaceId).toBe('pubws')
     expect(validGitLab.workspacesEnabled).toBe(true)
     expect(validGitLab.config?.mode).toBe('remote')
     expect(validGitLab.config?.gitlabUrl).toBe('https://gitlab.example.com')
@@ -355,7 +355,7 @@ describe('byos config & providerFactory', () => {
     const disabledWorkspacesPublic = resolvePublicWorkspaceEnvConfig({
       VITE_STORAGE_MODE: 'remote',
       VITE_STORAGE_PROVIDER: 'gitlab',
-      VITE_PUBLIC_WORKSPACE_ID: 'pub-ws',
+      VITE_PUBLIC_WORKSPACE_ID: 'pubws',
       VITE_GITLAB_PROJECT_ID: 'team/notes',
       VITE_ENABLE_WORKSPACES: 'false',
     })

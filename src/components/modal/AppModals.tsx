@@ -155,6 +155,9 @@ export interface AppModalsProps {
   onCreateWorkspace: ComponentProps<
     typeof WorkspaceModalType
   >['onCreateWorkspace']
+  onConnectRemoteById?: ComponentProps<
+    typeof WorkspaceModalType
+  >['onConnectRemoteById']
   onUpdateWorkspace: ComponentProps<
     typeof WorkspaceModalType
   >['onUpdateWorkspace']
@@ -308,6 +311,7 @@ export function AppModals(props: AppModalsProps) {
           workspaceConflict={props.workspaceConflict}
           onSelectWorkspace={props.onSelectWorkspace}
           onCreateWorkspace={props.onCreateWorkspace}
+          onConnectRemoteById={props.onConnectRemoteById}
           onUpdateWorkspace={props.onUpdateWorkspace}
           onDeleteWorkspace={props.onDeleteWorkspace}
           onAfterSaveByosConfig={props.onAfterSaveByosConfig}

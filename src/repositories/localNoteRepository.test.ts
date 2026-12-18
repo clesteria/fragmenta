@@ -112,10 +112,10 @@ describe('LocalNoteRepository', () => {
   })
 
   it('ワークスペースIDごとに localStorage のデータが分離される', async () => {
-    const guideRepo = new LocalNoteRepository('ws-guide')
-    const settingsRepo = new LocalNoteRepository('ws-settings')
-    const logRepo = new LocalNoteRepository('ws-log')
-    const customRepo = new LocalNoteRepository('ws-custom')
+    const guideRepo = new LocalNoteRepository('wsguide')
+    const settingsRepo = new LocalNoteRepository('wssettings')
+    const logRepo = new LocalNoteRepository('wslog')
+    const customRepo = new LocalNoteRepository('wscustom')
 
     const guideNotes = await guideRepo.getAllNotes()
     const settingsNotes = await settingsRepo.getAllNotes()
@@ -143,7 +143,7 @@ describe('LocalNoteRepository', () => {
 
   it('解決された初期ロケールに応じたサンプル付箋が投入される', async () => {
     localStorage.setItem(LOCALE_STORAGE_KEY, 'en')
-    const enGuideRepo = new LocalNoteRepository('ws-guide')
+    const enGuideRepo = new LocalNoteRepository('wsguide')
     const enNotes = await enGuideRepo.getAllNotes()
     expect(
       enNotes.some((n) => n.content.includes('fragmenta Core Concepts')),
@@ -151,7 +151,7 @@ describe('LocalNoteRepository', () => {
 
     localStorage.clear()
     localStorage.setItem(LOCALE_STORAGE_KEY, 'ja')
-    const jaGuideRepo = new LocalNoteRepository('ws-guide')
+    const jaGuideRepo = new LocalNoteRepository('wsguide')
     const jaNotes = await jaGuideRepo.getAllNotes()
     expect(
       jaNotes.some((n) => n.content.includes('fragmenta の基本概念')),
@@ -162,11 +162,11 @@ describe('LocalNoteRepository', () => {
     for (const locale of ['en', 'ja'] as const) {
       const workspaces = getSampleWorkspaces(locale)
       expect(workspaces.map((w) => w.id)).toEqual([
-        'ws-guide',
-        'ws-settings',
-        'ws-log',
+        'wsguide',
+        'wssettings',
+        'wslog',
       ])
-      const logWorkspace = workspaces.find((w) => w.id === 'ws-log')
+      const logWorkspace = workspaces.find((w) => w.id === 'wslog')
       expect(logWorkspace?.showNoteDate).toBe(true)
       expect(logWorkspace?.readOnlySortBy).toBe('created_at_desc')
       expect(logWorkspace?.noteDateFormat).toBe(

@@ -340,6 +340,13 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
 
     const current = workspaces()
     const id = input.id?.trim() || generateWorkspaceId()
+    const duplicate = current.find((w) => w.id === id)
+    if (duplicate) {
+      throw createLocalizedError({
+        en: `Workspace "${duplicate.name}" already uses this ID. Delete or switch to it from the Workspaces list.`,
+        ja: `この ID はすでに Workspace「${duplicate.name}」で使用されています。Workspaces 一覧から削除または切り替えてください。`,
+      })
+    }
     const existingIds = current.map((w) => w.id)
     const idErrorEn = validateWorkspaceId(
       id,

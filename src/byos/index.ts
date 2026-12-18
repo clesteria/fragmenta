@@ -31,6 +31,14 @@ export {
   collectLocalWorkspaceBundles,
   pushWorkspaceBundlesToRemote,
 } from './remoteMigration'
+export {
+  checkRemoteWorkspaceById,
+  clearPendingRemoteConnectDraft,
+  getPendingRemoteConnectDraft,
+  savePendingRemoteConnectDraft,
+  type PendingRemoteConnectDraft,
+  type RemoteWorkspaceCheckResult,
+} from './remoteConnect'
 export { S3StorageProvider } from './s3Storage'
 export { sha256Hex, signS3Request, type SignS3RequestOptions } from './s3SigV4'
 export {

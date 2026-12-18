@@ -32,7 +32,7 @@
 - **テスト**: Vitest（単体テスト） / Playwright（Blink・WebKit・Gecko の 3 エンジン E2E テスト、および `e2e-bench/` による 500/1,000 件性能ベンチマーク `npm run bench:e2e`）
 - **データアクセス抽象化（`src/repositories/`）**:
   - `NoteRepository` インターフェース配下に、ブラウザ完結用の `LocalNoteRepository`（`localStorage`）と、外部ストレージ連携用の `ByosNoteRepository`（`IndexedDB` キャッシュ + リモート同期）を実装し切り替え可能とする。
-  - ローカル保存モードの初回起動時（`localStorage` 空時）は、`sampleWorkspaces.ts`（`getSampleWorkspaces(locale)`）および `sampleData.ts`（`getSampleSeedData(workspaceId, locale)` / `getAllSampleSeedBundles(locale)`）により、`resolveRuntimeLocale()` で解決された言語（`'en'` / `'ja'`）に応じた 3 つの初期サンプルワークスペース（操作ガイド `ws-guide`、設定ガイド `ws-settings`、マイクロブログ例 `ws-log`）を投入する。
+  - ローカル保存モードの初回起動時（`localStorage` 空時）は、`sampleWorkspaces.ts`（`getSampleWorkspaces(locale)`）および `sampleData.ts`（`getSampleSeedData(workspaceId, locale)` / `getAllSampleSeedBundles(locale)`）により、`resolveRuntimeLocale()` で解決された言語（`'en'` / `'ja'`）に応じた 3 つの初期サンプルワークスペース（操作ガイド `wsguide`、設定ガイド `wssettings`、マイクロブログ例 `wslog`）を投入する。
 - **外部ストレージ連携・認証（`src/byos/`, `src/storage/`）**:
   - **ローカルキャッシュ**: ブラウザ標準の `IndexedDB`（`IndexedDbSnapshotStore`, `IndexedDbImageStore`）にスナップショット・リビジョン識別子・WebP 画像 Blob を保持する。
   - **プロバイダ抽象化**: ワークスペース単位の `ByosConfig`（`mode: 'local' | 'remote'`, `provider: 'gitlab' | 's3'`）と `createRemoteStorageProvider` ファクトリ経由で `RemoteStorageProvider` 実装（`GitLabStorageProvider`, `S3StorageProvider` + `s3SigV4`）を生成する。ワークスペース一覧メタデータは `localStorage` で管理し、各ワークスペース実体 `<workspace_id>/notes.json`（`WorkspaceDataFile` v3）および添付画像 `images/<ws_id>/<image_id>.webp` を扱う。
@@ -92,6 +92,7 @@
   - JSON PUT 成功後に不要画像削除等の後続処理が失敗した場合は `RemotePartialSyncError` で更新済みリビジョン（`baseRevision`）を反映しつつ `hasPendingChanges = true` を維持し、警告通知の上で再試行可能とする。
   - 401 認証失効（`RemoteAuthError`）および PKCE 失敗時はローカルスナップショット・`hasPendingChanges`・既存設定を一切消去せず保持し、再認証を促す状態へ遷移する。
   - 未同期変更を保持したままワークスペースを切り替える場合や設定画面を開く場合は `WorkspaceSwitchConfirmModal` で同期または破棄を確認し、ワークスペース編集画面（`WorkspaceEditModal`）でリモート保存先から別保存先・ローカルへ切り替える場合（`shouldConfirmStorageTargetSwitch`）は `.json.gz` エクスポート退避付きの確認ダイアログを経由させる。
+  - **既存リモート Workspace への ID 指定接続**: `WorkspaceEditModal` でリモート連携を新規追加する際、任意の 1〜12 文字小文字英数字（`^[0-9a-z]{1,12}$`、予約語除外）の接続先 Workspace ID を指定できる（空欄時はランダム 12 文字 ID で新規作成）。ローカル `workspaces()` に同 ID が存在する場合は使用中の既存ワークスペース名を示して登録を止める。未存在時は接続先・認証確立後（GitLab OAuth PKCE 未認証時は仮接続状態を `sessionStorage` へ保持してリダイレクトし、コールバック後に確認）に `<id>/notes.json` の存在とスキーマを検証し、存在すればそのまま接続（強制アップロードなし）、存在しなければ確認ダイアログで「キャンセル」または「入力 ID を破棄しランダム 12 文字 ID で新規作成して初期データ確認（`RemoteMigrationModal`）へ進む」の 2 択を提示する。
 
 ---
 

@@ -178,7 +178,7 @@ test.describe('BYOS（S3 / GitLab）モック検証', () => {
     const notesPayload = {
       version: 3,
       workspace: {
-        id: 'ws-guide',
+        id: 'wsguide',
         name: 'GitLab 公開ノート',
         icon: 'globe',
       },
