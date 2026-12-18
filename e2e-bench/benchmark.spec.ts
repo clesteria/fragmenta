@@ -16,7 +16,7 @@ import {
   type DatasetScale,
 } from './seed'
 
-const SCALES: DatasetScale[] = [500, 1000]
+const SCALES: DatasetScale[] = [500, 1000, 2500]
 const WARMUP_RUNS = 1
 const MEASURED_RUNS = 5
 
@@ -59,7 +59,7 @@ async function waitForFilterApplied(
 ): Promise<void> {
   await page.waitForFunction(
     (label) => {
-      const bar = document.querySelector('[aria-label="適用中の絞り込み条件"]')
+      const bar = document.querySelector('[aria-label="Active filters"]')
       if (!bar || !bar.textContent?.includes(label)) return false
       const articles = document.querySelectorAll('article')
       if (articles.length === 0) return false
@@ -85,7 +85,7 @@ async function waitForFilterCleared(
 ): Promise<void> {
   await page.waitForFunction(
     (marker) => {
-      const bar = document.querySelector('[aria-label="適用中の絞り込み条件"]')
+      const bar = document.querySelector('[aria-label="Active filters"]')
       if (bar) return false
       const articles = document.querySelectorAll('article')
       if (articles.length < 20) return false
@@ -146,7 +146,7 @@ async function runSingleIteration(
     })
     .first()
   const clearFilterBtn = page.getByRole('button', {
-    name: '絞り込みをすべて解除',
+    name: 'Clear all filters',
   })
 
   // シナリオ 2-a: 高頻度タグフィルタ適用
@@ -195,30 +195,33 @@ async function runSingleIteration(
     .first()
   await targetCard.scrollIntoViewIfNeeded()
   await targetCard.click()
-  await expect(targetCard).toHaveAttribute('aria-selected', 'true')
-  await page.getByRole('button', { name: 'この付箋を編集' }).click()
+  await expect(targetCard).toHaveAttribute('aria-label', 'Selected card')
+  await page.getByRole('button', { name: 'Edit card' }).click()
 
   const editDialog = page.getByRole('dialog')
   await expect(editDialog).toBeVisible()
   const updatedMarker = `BENCH_UPDATED_${iterationIndex}`
   const updatedContent = `${updatedMarker} 更新済みベンチマーク確認テキスト`
   await editDialog
-    .getByPlaceholder('Markdown で本文を入力（200文字以内）...')
+    .getByPlaceholder('Enter body in Markdown (max 256 characters)...')
     .fill(updatedContent)
-  await editDialog
-    .getByRole('button', { name: 'ピン留め', exact: true })
-    .click()
 
-  const saveBtn = editDialog.getByRole('button', { name: '変更を保存' })
+  const saveBtn = editDialog.getByRole('button', { name: 'Save changes' })
   const tEditStart = performance.now()
   await saveBtn.click()
+  await expect(editDialog).toBeHidden()
+  const editedCard = page
+    .getByRole('article')
+    .filter({ hasText: updatedMarker })
+    .first()
+  await expect(editedCard).toBeVisible()
+  if ((await editedCard.getAttribute('aria-label')) !== 'Selected card') {
+    await editedCard.click()
+  }
+  await page.getByRole('button', { name: 'Pin card', exact: true }).click()
   await page.waitForFunction(
     (marker) => {
-      const dialog = document.querySelector('[role="dialog"]')
-      if (dialog) return false
-      const pinnedRegion = document.querySelector(
-        '[aria-label="ピン留めされた付箋"]',
-      )
+      const pinnedRegion = document.querySelector('[aria-label="Pinned cards"]')
       if (!pinnedRegion) return false
       return Array.from(pinnedRegion.querySelectorAll('article')).some((el) =>
         el.textContent?.includes(marker),
