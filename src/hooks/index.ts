@@ -47,6 +47,20 @@ export {
 } from './useModalSubmitShortcut'
 export { useModalState } from './useModalState'
 export {
+  useSelectionAndTagManage,
+  type BulkSelectionSnapshot,
+  type UseSelectionAndTagManageOptions,
+} from './useSelectionAndTagManage'
+export {
+  useUiFeedbackState,
+  type ActiveUndoInfo,
+  type UseUiFeedbackStateOptions,
+} from './useUiFeedbackState'
+export {
+  useGridFocusAndShortcuts,
+  type UseGridFocusAndShortcutsOptions,
+} from './useGridFocusAndShortcuts'
+export {
   useWorkspaceOverlayFlows,
   type UseWorkspaceOverlayFlowsOptions,
 } from './useWorkspaceOverlayFlows'

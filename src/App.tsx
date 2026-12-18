@@ -43,17 +43,13 @@ import {
 } from './domain'
 import { getLocalizedText } from './domain/i18n'
 import {
-  INITIAL_LOGICAL_FOCUS_STATE,
-  findNextSpatialItem,
-  findSectionEdgeSpatialItem,
-  reduceLogicalFocusState,
   useAppLifecycle,
-  useGlobalShortcuts,
+  useGridFocusAndShortcuts,
   useModalState,
   useNotePermalink,
+  useSelectionAndTagManage,
+  useUiFeedbackState,
   useWorkspaceOverlayFlows,
-  type LogicalFocusAction,
-  type LogicalFocusState,
 } from './hooks'
 import {
   isS3AutoSyncEligible,
@@ -77,7 +73,7 @@ import {
   hasStoredPublicWorkspaceSession,
   createWorkspacesStore,
 } from './stores'
-import type { Note, Tag } from './types'
+import type { Note } from './types'
 
 const EMPTY_NOTES: Note[] = []
 
@@ -436,20 +432,47 @@ export function App() {
       byosConfig,
     })
 
-  const [selectedNoteIds, setSelectedNoteIds] = createSignal<string[]>([])
-  const [isManagingTags, setIsManagingTags] = createSignal(false)
-  const [selectedManageTagNames, setSelectedManageTagNames] = createSignal<
-    string[]
-  >([])
-  const [logicalFocus, setLogicalFocus] = createSignal<LogicalFocusState>(
-    INITIAL_LOGICAL_FOCUS_STATE,
-  )
-
   let topActionBarHandle: TopActionBarHandle | undefined
   let masonryGridHandle: MasonryGridHandle | undefined
   let bulkActionBarHandle: BulkActionBarHandle | undefined
   let sidebarTagListHandle: SidebarTagListHandle | undefined
   let mainScrollContainerEl: HTMLDivElement | undefined
+
+  const {
+    selectedNoteIds,
+    clearSelectedNoteIds,
+    isManagingTags,
+    selectedManageTagNames,
+    visibleNoteIds,
+    selectedNoteIdSet,
+    singleSelectedNote,
+    areAllSelectedTagsPinned,
+    bulkSnapshot,
+    handleToggleNoteSelection,
+    handleClearSelection,
+    handleSelectAllNotes,
+    handleExitTagManage,
+    handleToggleManageTags,
+    handleToggleManageTagName,
+    handleToggleSelectAllManageTags,
+    handleCopyNoteContent,
+    handleBulkDeleteSelected,
+    handleBulkPinTags,
+    handleBulkDeleteTags,
+    handleRenameTag,
+  } = useSelectionAndTagManage({
+    notes,
+    chains,
+    tagFacets,
+    isReadOnly,
+    activeWorkspaceId,
+    bulkDeleteNotes,
+    pinTags,
+    deleteTags,
+    renameTag,
+    showToast,
+    onClearSelectionFocus: () => hideGridCursor(),
+  })
 
   const {
     pendingImport,
@@ -480,7 +503,7 @@ export function App() {
     reload,
     onImportCompleted: () => {
       setModalState(null)
-      setSelectedNoteIds([])
+      clearSelectedNoteIds()
     },
   })
 
@@ -491,32 +514,10 @@ export function App() {
         clearFilters()
         setSearchQuery('')
         setModalState(null)
-        setSelectedNoteIds([])
-        setLogicalFocus(INITIAL_LOGICAL_FOCUS_STATE)
       },
       { defer: true },
     ),
   )
-
-  createEffect(() => {
-    if (isReadOnly()) {
-      setSelectedNoteIds([])
-    }
-  })
-
-  const hasBreadcrumbFilters = () =>
-    selectedDecks().length > 0 ||
-    excludedDecks().length > 0 ||
-    untaggedOnly() ||
-    excludeUntagged() ||
-    chainedOnly() ||
-    excludeChained() ||
-    mediaFilter() !== null ||
-    excludedMediaFilter() !== null ||
-    selectedColors().length > 0 ||
-    excludedColors().length > 0 ||
-    selectedTags().length > 0 ||
-    excludedTags().length > 0
 
   const masonryListKey = createMemo(() =>
     JSON.stringify([
@@ -645,367 +646,90 @@ export function App() {
     bundleChains() ? undefined : collectLinkedNoteIds(notes()),
   )
 
-  const visibleNoteIds = createMemo(() => chains().map((c) => c[0].id))
-
-  createEffect(() => {
-    const currentFocus = logicalFocus()
-    if (!currentFocus.itemId) return
-    if (!visibleNoteIds().includes(currentFocus.itemId)) {
-      setLogicalFocus((prev) => reduceLogicalFocusState(prev, null, false))
-    }
-  })
-
-  // 削除や絞り込み・編集により一覧から非表示になった付箋 ID を選択状態から除外する
-  createEffect(() => {
-    const currentSelected = selectedNoteIds()
-    if (currentSelected.length === 0) return
-    const visibleIdSet = new Set(visibleNoteIds())
-    const next = currentSelected.filter((id) => visibleIdSet.has(id))
-    if (next.length !== currentSelected.length) {
-      setSelectedNoteIds(next)
-    }
-  })
-
-  const handleToggleNoteSelection = (noteId: string) => {
-    setSelectedNoteIds((prev) =>
-      prev.includes(noteId)
-        ? prev.filter((id) => id !== noteId)
-        : [...prev, noteId],
-    )
-  }
-
-  const handleClearSelection = () => {
-    setSelectedNoteIds([])
-    setLogicalFocus((prev) => reduceLogicalFocusState(prev, prev.itemId, false))
-  }
-
-  const singleSelectedNote = createMemo(() => {
-    const ids = selectedNoteIds()
-    if (ids.length !== 1) return null
-    return notes().find((n) => n.id === ids[0]) ?? null
-  })
-
-  const isGridCursorVisible = () => {
-    const focus = logicalFocus()
-    return (
-      !isOverlayOpen() &&
-      focus.region === 'main' &&
-      focus.isVisible &&
-      focus.itemId !== null
-    )
-  }
-
-  const activeCursorNote = createMemo(() => {
-    const focus = logicalFocus()
-    if (!isGridCursorVisible() || !focus.itemId) return null
-    return notes().find((n) => n.id === focus.itemId) ?? null
-  })
-
-  let lastCursorNote: Note | null = null
-  const cursorEditFabNote = () => {
-    const active = activeCursorNote()
-    if (active) {
-      lastCursorNote = active
-    }
-    return active ?? lastCursorNote
-  }
-
-  const editableTargetNote = () =>
-    singleSelectedNote() ??
-    (selectedNoteIds().length === 0 ? activeCursorNote() : null)
-
-  const handleLogicalFocusAction = (action: LogicalFocusAction): boolean => {
-    const focus = logicalFocus()
-    switch (action.type) {
-      case 'move': {
-        const items = masonryGridHandle?.getSpatialItems() ?? []
-        const nextId = findNextSpatialItem(
-          items,
-          focus.itemId,
-          action.direction,
-        )
-        if (!nextId) {
-          if (
-            !focus.isVisible &&
-            focus.itemId !== null &&
-            items.some((item) => item.id === focus.itemId)
-          ) {
-            const targetId = focus.itemId
-            setLogicalFocus((prev) =>
-              reduceLogicalFocusState(prev, targetId, true),
-            )
-            masonryGridHandle?.scrollItemIntoView(targetId)
-            return true
-          }
-          if (action.direction === 'down') {
-            return masonryGridHandle?.prefetchMoreNormal() ?? false
-          }
-          return false
-        }
-        setLogicalFocus((prev) => reduceLogicalFocusState(prev, nextId, true))
-        masonryGridHandle?.scrollItemIntoView(nextId)
-        return true
-      }
-      case 'moveToEdge': {
-        if (focus.region !== 'main' || !focus.isVisible || !focus.itemId) {
-          return false
-        }
-        const items = masonryGridHandle?.getSpatialItems() ?? []
-        const targetId = findSectionEdgeSpatialItem(
-          items,
-          focus.itemId,
-          action.edge,
-        )
-        if (!targetId) return false
-        if (targetId !== focus.itemId) {
-          setLogicalFocus((prev) =>
-            reduceLogicalFocusState(prev, targetId, true),
-          )
-        }
-        masonryGridHandle?.scrollItemIntoView(targetId)
-        return true
-      }
-      case 'confirm': {
-        if (isManagingTags()) return false
-        const targetId =
-          focus.isVisible && focus.itemId
-            ? focus.itemId
-            : (singleSelectedNote()?.id ?? null)
-        if (!targetId) return false
-        const target = notes().find((n) => n.id === targetId)
-        if (!target) return false
-        setModalState({ mode: 'focus', noteId: target.id })
-        return true
-      }
-      case 'toggleSelect': {
-        if (isReadOnly() || !focus.isVisible || !focus.itemId) {
-          return false
-        }
-        if (isManagingTags()) {
-          setIsManagingTags(false)
-          setSelectedManageTagNames([])
-        }
-        handleToggleNoteSelection(focus.itemId)
-        return true
-      }
-      case 'cancel': {
-        if (isManagingTags()) {
-          setIsManagingTags(false)
-          setSelectedManageTagNames([])
-          return true
-        }
-        if (selectedNoteIds().length > 0) {
-          handleClearSelection()
-          return true
-        }
-        if (focus.isVisible && focus.itemId !== null) {
-          setLogicalFocus((prev) => reduceLogicalFocusState(prev, null, false))
-          return true
-        }
-        return false
-      }
-    }
-  }
-
-  useGlobalShortcuts({
+  const {
+    activeUndo,
+    showUndoToast,
+    showPendingSyncToast,
+    mobileFabPositionClass,
+    currentUndoLabel,
+  } = useUiFeedbackState({
     isReadOnly,
-    canSyncPending: () =>
-      isByos() && hasPendingChanges() && !isSyncing() && !isReadOnly(),
-    canUndo: () => Boolean(activeUndo()),
-    canClearFilters: () =>
-      selectedNoteIds().length === 0 &&
-      (hasBreadcrumbFilters() || searchQuery().trim().length > 0),
-    canSelectAll: () => !isManagingTags() && visibleNoteIds().length > 0,
-    canEditSelected: () => !isManagingTags() && editableTargetNote() !== null,
-    canShareSelected: () =>
-      appMode().canUseShareLink &&
-      !hasPendingChanges() &&
-      !isManagingTags() &&
-      editableTargetNote() !== null,
-    canTriggerBulkAction: () =>
-      !isReadOnly() &&
-      !isMobileSidebarOpen() &&
-      !isManagingTags() &&
-      selectedNoteIds().length > 0,
-    enabled: () => !isShortcutHelpOpen() && !isAnyModalOpen(),
-    handlers: {
-      onCreateNote: () => setModalState({ mode: 'create' }),
-      onEditSelectedNote: () => {
-        const target = editableTargetNote()
-        if (target) {
-          setModalState({ mode: 'edit', noteId: target.id })
-        }
-      },
-      onShareSelectedNote: () => {
-        const target = editableTargetNote()
-        if (target) {
-          void handleShareNote(target)
-        }
-      },
-      onSelectAllNotes: () => setSelectedNoteIds(visibleNoteIds()),
-      onToggleBundleChains: toggleBundleChains,
-      onToggleLayoutMode: toggleLayoutMode,
-      onToggleTheme: () =>
-        setPreference(resolvedTheme() === 'dark' ? 'light' : 'dark'),
-      onSyncPending: () => void handleSyncNow(),
-      onDiscardPending: () => setIsConfirmingDiscard(true),
-      onUndo: () => activeUndo()?.onUndo(),
-      onClearFilters: () =>
-        clearFilters({ includeSearch: true, recordUndo: true }),
-      onFocusSearch: () => topActionBarHandle?.focusSearch(),
-      onToggleSidebar: () => {
-        if (window.matchMedia('(min-width: 768px)').matches) {
-          setIsSidebarCollapsed((prev) => !prev)
-        } else {
-          setIsMobileSidebarOpen((prev) => !prev)
-        }
-      },
-      onOpenHelp: () => setIsShortcutHelpOpen(true),
-      onLogicalFocusAction: handleLogicalFocusAction,
-      onTriggerBulkAction: (index) =>
-        bulkActionBarHandle?.triggerActionByIndex(index) ?? false,
-    },
+    deleteUndo,
+    undoDelete,
+    dismissDeleteUndo,
+    filterUndo,
+    undoClearFilters,
+    dismissFilterUndo,
+    byosConfig,
+    autoSync,
+    isAutoSyncPausedByAuthError,
+    isAuthenticated,
+    hasPendingChanges,
+    selectedNoteIds,
+    isManagingTags,
+    tagFacets,
   })
 
-  const selectedNoteIdSet = createMemo(() => new Set(selectedNoteIds()))
-  const areAllSelectedPinned = createMemo(() => {
-    const idSet = selectedNoteIdSet()
-    const selectedNotes = notes().filter((note) => idSet.has(note.id))
-    return (
-      selectedNotes.length > 0 && selectedNotes.every((note) => note.is_pinned)
-    )
+  const {
+    logicalFocus,
+    hideGridCursor,
+    isGridCursorVisible,
+    activeCursorNote,
+    cursorEditFabNote,
+    handleNoteClick,
+  } = useGridFocusAndShortcuts({
+    notes,
+    visibleNoteIds,
+    activeWorkspaceId,
+    isReadOnly,
+    isOverlayOpen,
+    isAnyModalOpen,
+    isShortcutHelpOpen,
+    isMobileSidebarOpen,
+    isManagingTags,
+    selectedNoteIds,
+    singleSelectedNote,
+    activeUndo,
+    isByos,
+    hasPendingChanges,
+    isSyncing,
+    appMode,
+    resolvedTheme,
+    searchQuery,
+    selectedDecks,
+    excludedDecks,
+    untaggedOnly,
+    excludeUntagged,
+    chainedOnly,
+    excludeChained,
+    mediaFilter,
+    excludedMediaFilter,
+    selectedColors,
+    excludedColors,
+    selectedTags,
+    excludedTags,
+    setModalState,
+    setIsConfirmingDiscard,
+    setIsSidebarCollapsed,
+    setIsMobileSidebarOpen,
+    setIsShortcutHelpOpen,
+    setThemePreference: setPreference,
+    onSelectAllNotes: handleSelectAllNotes,
+    onToggleNoteSelection: handleToggleNoteSelection,
+    onClearSelection: handleClearSelection,
+    onExitTagManage: handleExitTagManage,
+    onShareNote: handleShareNote,
+    onToggleBundleChains: toggleBundleChains,
+    onToggleLayoutMode: toggleLayoutMode,
+    onSyncNow: handleSyncNow,
+    onClearFilters: clearFilters,
+    getMasonryGridHandle: () => masonryGridHandle,
+    getTopActionBarHandle: () => topActionBarHandle,
+    getBulkActionBarHandle: () => bulkActionBarHandle,
   })
-  const areAllSelectedTagsPinned = createMemo(() => {
-    const selectedNames = selectedManageTagNames()
-    if (selectedNames.length === 0) return false
-    const selectedSet = new Set(selectedNames)
-    const selectedFacets = tagFacets().filter((f) =>
-      selectedSet.has(f.tag.name),
-    )
-    return selectedFacets.length > 0 && selectedFacets.every((f) => f.isPinned)
-  })
-
-  const selectedNotesTags = createMemo(() => {
-    const idSet = selectedNoteIdSet()
-    const tagMap = new Map<string, Tag>()
-    for (const note of notes()) {
-      if (!idSet.has(note.id)) continue
-      for (const tag of note.tags) {
-        if (!tagMap.has(tag.id)) {
-          tagMap.set(tag.id, tag)
-        }
-      }
-    }
-    return Array.from(tagMap.values()).sort((a, b) =>
-      a.name.localeCompare(b.name, 'ja'),
-    )
-  })
-
-  const handleCopyNoteContent = async (target: Note) => {
-    if (!target.content) return
-    try {
-      await navigator.clipboard.writeText(target.content)
-      showToast('Copied body', 'success')
-    } catch {
-      showToast('Failed to copy', 'error')
-    }
-  }
-
-  const activeUndo = () => {
-    const del = !isReadOnly() ? deleteUndo() : null
-    if (del) {
-      return {
-        label: del.label,
-        onUndo: () => void undoDelete(),
-        onDismiss: dismissDeleteUndo,
-      }
-    }
-    const flt = filterUndo()
-    if (flt) {
-      return {
-        label: 'Cleared filters',
-        onUndo: undoClearFilters,
-        onDismiss: dismissFilterUndo,
-      }
-    }
-    return null
-  }
-  const showUndoToast = () => Boolean(activeUndo())
-  const isS3AutoSyncActive = () =>
-    isS3AutoSyncEligible(byosConfig()) &&
-    autoSync() &&
-    !isAutoSyncPausedByAuthError()
-  const showPendingSyncToast = () =>
-    isAuthenticated() &&
-    hasPendingChanges() &&
-    !isS3AutoSyncActive() &&
-    !(!isReadOnly() && selectedNoteIds().length > 0) &&
-    !(!isReadOnly() && isManagingTags() && tagFacets().length > 0)
-  const mobileFabPositionClass = () =>
-    showUndoToast()
-      ? 'hidden md:flex bottom-6'
-      : showPendingSyncToast()
-        ? 'flex bottom-20 md:bottom-6'
-        : 'flex bottom-6'
-
-  let lastUndoLabel = ''
-  const currentUndoLabel = () => {
-    const undo = activeUndo()
-    if (undo) {
-      lastUndoLabel = undo.label
-    }
-    return undo?.label ?? lastUndoLabel
-  }
-
-  let lastBulkSnapshot: {
-    selectedCount: number
-    singleSelectedNote: Note | null
-    allSelectedPinned: boolean
-    selectedNotesTags: Tag[]
-  } = {
-    selectedCount: 0,
-    singleSelectedNote: null,
-    allSelectedPinned: false,
-    selectedNotesTags: [],
-  }
-  const bulkSnapshot = () => {
-    const ids = selectedNoteIds()
-    if (ids.length > 0) {
-      lastBulkSnapshot = {
-        selectedCount: ids.length,
-        singleSelectedNote: singleSelectedNote(),
-        allSelectedPinned: areAllSelectedPinned(),
-        selectedNotesTags: selectedNotesTags(),
-      }
-    }
-    return lastBulkSnapshot
-  }
 
   const handleCopyFocusNote = (target: Note) => {
     void handleCopyNoteContent(target)
-  }
-  const handleBulkDeleteSelected = async () => {
-    await bulkDeleteNotes(selectedNoteIds())
-    setSelectedNoteIds([])
-  }
-  const handleBulkPinTags = async (pinned: boolean) => {
-    await pinTags(selectedManageTagNames(), pinned)
-    setSelectedManageTagNames([])
-  }
-  const handleBulkDeleteTags = async (tagNames: string[]) => {
-    await deleteTags(tagNames)
-    setSelectedManageTagNames((prev) =>
-      prev.filter((name) => !tagNames.includes(name)),
-    )
-  }
-  const handleRenameTag = async (oldName: string, newName: string) => {
-    await renameTag(oldName, newName)
-    const resolved = newName.trim()
-    setSelectedManageTagNames((prev) =>
-      prev.includes(oldName)
-        ? Array.from(new Set(prev.map((n) => (n === oldName ? resolved : n))))
-        : prev,
-    )
   }
   return (
     <div class="flex h-dvh w-screen overflow-hidden bg-th-bg text-th-text">
@@ -1048,24 +772,8 @@ export function App() {
         isReadOnly={isReadOnly()}
         isManagingTags={isManagingTags()}
         selectedManageTagNames={selectedManageTagNames()}
-        onToggleManageTags={() => {
-          setIsManagingTags((prev) => {
-            const next = !prev
-            if (next) {
-              setSelectedNoteIds([])
-            } else {
-              setSelectedManageTagNames([])
-            }
-            return next
-          })
-        }}
-        onToggleManageTagName={(tagName) => {
-          setSelectedManageTagNames((prev) =>
-            prev.includes(tagName)
-              ? prev.filter((name) => name !== tagName)
-              : [...prev, tagName],
-          )
-        }}
+        onToggleManageTags={handleToggleManageTags}
+        onToggleManageTagName={handleToggleManageTagName}
         workspaces={visibleWorkspaces()}
         activeWorkspaceId={activeWorkspaceId()}
         workspacesEnabled={appMode().canSwitchWorkspaces}
@@ -1225,20 +933,7 @@ export function App() {
               listResetKey={masonryListKey()}
               showNoteDate={displayPrefs().showNoteDate}
               noteDateFormat={displayPrefs().noteDateFormat}
-              onNoteClick={(note) => {
-                setLogicalFocus((prev) =>
-                  reduceLogicalFocusState(prev, note.id, false),
-                )
-                if (isReadOnly()) {
-                  setModalState({ mode: 'focus', noteId: note.id })
-                  return
-                }
-                if (isManagingTags()) {
-                  setIsManagingTags(false)
-                  setSelectedManageTagNames([])
-                }
-                handleToggleNoteSelection(note.id)
-              }}
+              onNoteClick={handleNoteClick}
               onTagClick={selectTag}
               loadImageBlob={getImageBlob}
               onImageClick={
@@ -1316,15 +1011,7 @@ export function App() {
                 selectedTagNames={selectedManageTagNames()}
                 allSelectedPinned={areAllSelectedTagsPinned()}
                 isExiting={isExiting}
-                onToggleSelectAll={() => {
-                  if (selectedManageTagNames().length === tagFacets().length) {
-                    setSelectedManageTagNames([])
-                  } else {
-                    setSelectedManageTagNames(
-                      tagFacets().map((f) => f.tag.name),
-                    )
-                  }
-                }}
+                onToggleSelectAll={handleToggleSelectAllManageTags}
                 onRename={(tagName) =>
                   sidebarTagListHandle?.startRename(tagName)
                 }
