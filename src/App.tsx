@@ -6,7 +6,6 @@ import {
   createSignal,
   lazy,
   on,
-  untrack,
 } from 'solid-js'
 import { BookOpen, CornerDownLeft, SquarePen } from 'lucide-solid'
 import type { BulkActionBarHandle } from './components/layout/BulkActionBar'
@@ -28,11 +27,7 @@ import {
   MasonryGrid,
   type MasonryGridHandle,
 } from './components/masonry/MasonryGrid'
-import {
-  AppModals,
-  type DeckModalState,
-  type ModalState,
-} from './components/modal/AppModals'
+import { AppModals } from './components/modal/AppModals'
 import { ConfirmDialog } from './components/modal/ConfirmDialog'
 import { StartupTimeoutModal } from './components/modal/StartupTimeoutModal'
 import { FloatingPresence } from './components/ui/FloatingPresence'
@@ -45,7 +40,6 @@ import {
   collectLinkedNoteIds,
   resolveAppMode,
   resolveWorkspaceDisplayPreferences,
-  sortChainsBy,
 } from './domain'
 import { getLocalizedText } from './domain/i18n'
 import {
@@ -55,7 +49,9 @@ import {
   reduceLogicalFocusState,
   useAppLifecycle,
   useGlobalShortcuts,
+  useModalState,
   useNotePermalink,
+  useWorkspaceOverlayFlows,
   type LogicalFocusAction,
   type LogicalFocusState,
 } from './hooks'
@@ -104,10 +100,41 @@ const RemoteMigrationModal = lazy(() =>
 export function App() {
   const snapshotStore = new IndexedDbSnapshotStore()
   const imageStore = new IndexedDbImageStore()
-  const [isPublicAuthOpen, setIsPublicAuthOpen] = createSignal(false)
-  const [isAboutModalOpen, setIsAboutModalOpen] = createSignal(false)
-  const [isDisclaimerModalOpen, setIsDisclaimerModalOpen] = createSignal(false)
-  const [modalState, setModalState] = createSignal<ModalState>(null)
+  const {
+    isPublicAuthOpen,
+    setIsPublicAuthOpen,
+    isAboutModalOpen,
+    setIsAboutModalOpen,
+    isDisclaimerModalOpen,
+    setIsDisclaimerModalOpen,
+    modalState,
+    setModalState,
+    deckModalState,
+    setDeckModalState,
+    sortModalGroup,
+    setSortModalGroup,
+    lightboxImageId,
+    setLightboxImageId,
+    isWorkspaceModalOpen,
+    setIsWorkspaceModalOpen,
+    workspaceModalInitialEditId,
+    setWorkspaceModalInitialEditId,
+    pendingWorkspaceMenuAction,
+    setPendingWorkspaceMenuAction,
+    isConfirmingDiscard,
+    setIsConfirmingDiscard,
+    isSidebarCollapsed,
+    setIsSidebarCollapsed,
+    isMobileSidebarOpen,
+    setIsMobileSidebarOpen,
+    isShortcutHelpOpen,
+    setIsShortcutHelpOpen,
+    handleCloseModalState,
+    handleSelectFocusNote,
+    handleSelectEditNote,
+    handleStartCreateLinkedNote,
+    handleOpenLightbox,
+  } = useModalState()
   const publicEnvResolution = resolvePublicWorkspaceEnvConfig()
   const workspacesEnabled = publicEnvResolution.workspacesEnabled
   const shareLinkEnabled = isShareLinkEnabled()
@@ -370,7 +397,6 @@ export function App() {
     onAuthExpired: invalidateAuthSession,
   })
 
-  const [deckModalState, setDeckModalState] = createSignal<DeckModalState>(null)
   const { pendingPermalink, handleShareNote } = useNotePermalink({
     shareLinkEnabled,
     workspacesEnabled,
@@ -410,26 +436,11 @@ export function App() {
       byosConfig,
     })
 
-  const [sortModalGroup, setSortModalGroup] = createSignal<
-    'pinned' | 'normal' | null
-  >(null)
-  const [lightboxImageId, setLightboxImageId] = createSignal<string | null>(
-    null,
-  )
-  const [isWorkspaceModalOpen, setIsWorkspaceModalOpen] = createSignal(false)
-  const [workspaceModalInitialEditId, setWorkspaceModalInitialEditId] =
-    createSignal<string | null>(null)
-  const [pendingWorkspaceMenuAction, setPendingWorkspaceMenuAction] =
-    createSignal<(() => void) | null>(null)
-  const [isConfirmingDiscard, setIsConfirmingDiscard] = createSignal(false)
   const [selectedNoteIds, setSelectedNoteIds] = createSignal<string[]>([])
   const [isManagingTags, setIsManagingTags] = createSignal(false)
   const [selectedManageTagNames, setSelectedManageTagNames] = createSignal<
     string[]
   >([])
-  const [isSidebarCollapsed, setIsSidebarCollapsed] = createSignal(false)
-  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = createSignal(false)
-  const [isShortcutHelpOpen, setIsShortcutHelpOpen] = createSignal(false)
   const [logicalFocus, setLogicalFocus] = createSignal<LogicalFocusState>(
     INITIAL_LOGICAL_FOCUS_STATE,
   )
@@ -527,19 +538,59 @@ export function App() {
     ]),
   )
 
-  const isAnyModalOpen = () =>
-    modalState() !== null ||
-    isPublicAuthOpen() ||
-    isAboutModalOpen() ||
-    isDisclaimerModalOpen() ||
-    pendingImport() !== null ||
-    importError() !== null ||
-    isWorkspaceModalOpen() ||
-    pendingWorkspaceMenuAction() !== null ||
-    sortModalGroup() !== null ||
-    lightboxImageId() !== null ||
-    pendingRemoteMigration() !== null ||
-    pendingRemoteConnectMissing() !== null
+  const {
+    isAnyModalOpen,
+    activeNote,
+    activeFocusNote,
+    isModalOpen,
+    isFocusModalOpen,
+    isOverlayOpen,
+    sortModalNotes,
+    handleMigrationUploadLocal,
+    handleMigrationUseRemote,
+    handleSaveSortOrder,
+    handleConfirmDiscardPendingChanges,
+    handleOpenStorageOrAuthSettings,
+    handleDiscardAndContinueWorkspaceMenu,
+    handleSyncAndContinueWorkspaceMenu,
+  } = useWorkspaceOverlayFlows({
+    modalState,
+    isPublicAuthOpen,
+    setIsPublicAuthOpen,
+    isAboutModalOpen,
+    isDisclaimerModalOpen,
+    deckModalState,
+    sortModalGroup,
+    lightboxImageId,
+    isWorkspaceModalOpen,
+    setIsWorkspaceModalOpen,
+    setWorkspaceModalInitialEditId,
+    pendingWorkspaceMenuAction,
+    setPendingWorkspaceMenuAction,
+    setIsConfirmingDiscard,
+    isMobileSidebarOpen,
+    isShortcutHelpOpen,
+    notes,
+    pinnedChains,
+    normalChains,
+    isReadOnly,
+    canManageWorkspaces: () => appMode().canManageWorkspaces,
+    activeWorkspaceId,
+    pendingImport,
+    importError,
+    pendingRemoteMigration,
+    pendingRemoteConnectMissing,
+    executeMigrationUploadLocal,
+    executeMigrationUseRemote,
+    selectWorkspace,
+    reloadWorkspaces,
+    reload,
+    updateNoteOrders,
+    updateSortPrefs,
+    discardPendingChanges,
+    pushPendingChanges,
+    getMainScrollContainerEl: () => mainScrollContainerEl,
+  })
 
   const errorNotificationSources = createMemo(() => [
     {
@@ -590,47 +641,6 @@ export function App() {
       resetDismissedNotification,
     })
 
-  const handleMigrationUploadLocal = async () => {
-    await executeMigrationUploadLocal(async (nextActiveId) => {
-      selectWorkspace(nextActiveId)
-      await reloadWorkspaces()
-      await reload()
-    })
-  }
-
-  const handleMigrationUseRemote = async () => {
-    await executeMigrationUseRemote(async () => {
-      await reloadWorkspaces()
-      await reload()
-    })
-  }
-
-  const activeNote = createMemo(() => {
-    const current = modalState()
-    if (current?.mode !== 'edit') return null
-    return notes().find((n) => n.id === current.noteId) ?? null
-  })
-
-  const activeFocusNote = createMemo(() => {
-    const current = modalState()
-    if (current?.mode !== 'focus') return null
-    return notes().find((n) => n.id === current.noteId) ?? null
-  })
-
-  const isModalOpen = () => {
-    const current = modalState()
-    return (
-      !isReadOnly() &&
-      (current?.mode === 'create' ||
-        (current?.mode === 'edit' && activeNote() !== null))
-    )
-  }
-
-  const isFocusModalOpen = () => {
-    const current = modalState()
-    return current?.mode === 'focus' && activeFocusNote() !== null
-  }
-
   const linkedNoteIds = createMemo(() =>
     bundleChains() ? undefined : collectLinkedNoteIds(notes()),
   )
@@ -673,35 +683,6 @@ export function App() {
     const ids = selectedNoteIds()
     if (ids.length !== 1) return null
     return notes().find((n) => n.id === ids[0]) ?? null
-  })
-
-  const isOverlayOpen = () =>
-    isAnyModalOpen() ||
-    isShortcutHelpOpen() ||
-    isMobileSidebarOpen() ||
-    deckModalState() !== null
-
-  let wasOverlayOpen = untrack(isOverlayOpen)
-  let hasInitializedMainFocus = false
-
-  createEffect(() => {
-    const open = isOverlayOpen()
-    const prevWasOverlayOpen = wasOverlayOpen
-    wasOverlayOpen = open
-
-    const isInitialFocusPending = !hasInitializedMainFocus
-    if (isInitialFocusPending) {
-      hasInitializedMainFocus = true
-    }
-
-    if (open) return
-    if (!isInitialFocusPending && !prevWasOverlayOpen) return
-
-    const activeEl = document.activeElement
-    if (activeEl && activeEl !== document.body) return
-
-    // リロード直後やモーダル終了後に PageUp/PageDown/Home/End がそのまま効くようメイン領域へフォーカスする
-    mainScrollContainerEl?.focus({ preventScroll: true })
   })
 
   const isGridCursorVisible = () => {
@@ -1000,40 +981,9 @@ export function App() {
     return lastBulkSnapshot
   }
 
-  const sortModalNotes = createMemo(() => {
-    const group = sortModalGroup()
-    if (isReadOnly() || group === null) return EMPTY_NOTES
-    return sortChainsBy(
-      group === 'pinned' ? pinnedChains() : normalChains(),
-      'custom',
-      group === 'pinned',
-    ).map((c) => c[0])
-  })
-
-  const handleSaveSortOrder = async (
-    group: 'pinned' | 'normal',
-    orderedIds: string[],
-    isDirty: boolean,
-  ) => {
-    if (isDirty) {
-      await updateNoteOrders(group, orderedIds)
-    }
-    updateSortPrefs(
-      group === 'pinned' ? { pinned: 'custom' } : { normal: 'custom' },
-    )
-  }
-
-  const handleCloseModalState = () => setModalState(null)
-  const handleSelectFocusNote = (target: Note) =>
-    setModalState({ mode: 'focus', noteId: target.id })
-  const handleSelectEditNote = (target: Note) =>
-    setModalState({ mode: 'edit', noteId: target.id })
-  const handleStartCreateLinkedNote = (parentNote: Note) =>
-    setModalState({ mode: 'create', parentNote })
   const handleCopyFocusNote = (target: Note) => {
     void handleCopyNoteContent(target)
   }
-  const handleOpenLightbox = (imageId: string) => setLightboxImageId(imageId)
   const handleBulkDeleteSelected = async () => {
     await bulkDeleteNotes(selectedNoteIds())
     setSelectedNoteIds([])
@@ -1057,37 +1007,6 @@ export function App() {
         : prev,
     )
   }
-  const handleConfirmDiscardPendingChanges = async () => {
-    await discardPendingChanges()
-    setIsConfirmingDiscard(false)
-  }
-
-  const handleOpenStorageOrAuthSettings = () => {
-    if (isReadOnly()) {
-      setIsPublicAuthOpen(true)
-      return
-    }
-    if (!appMode().canManageWorkspaces) return
-    setWorkspaceModalInitialEditId(activeWorkspaceId())
-    setIsWorkspaceModalOpen(true)
-  }
-
-  const handleDiscardAndContinueWorkspaceMenu = async () => {
-    const action = pendingWorkspaceMenuAction()
-    await discardPendingChanges()
-    setPendingWorkspaceMenuAction(null)
-    action?.()
-  }
-
-  const handleSyncAndContinueWorkspaceMenu = async () => {
-    const action = pendingWorkspaceMenuAction()
-    const result = await pushPendingChanges()
-    setPendingWorkspaceMenuAction(null)
-    if (result.status === 'committed') {
-      action?.()
-    }
-  }
-
   return (
     <div class="flex h-dvh w-screen overflow-hidden bg-th-bg text-th-text">
       {/* 左サイドバー（PC: 常設ペイン / モバイル: ドロワー） */}
