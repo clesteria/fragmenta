@@ -6,7 +6,14 @@ import {
   sanitizeByosConfigForSave,
   type ByosConfig,
 } from '../byos'
+import { pushWorkspaceBundlesToRemote } from '../byos/remoteMigration'
 import { createLocalizedError, type ImportedData } from '../domain'
+import { buildWorkspaceJsonGzExport } from '../domain/export'
+import {
+  isGzipBuffer,
+  parseImportedWorkspaceJson,
+  parseImportedWorkspaceJsonGz,
+} from '../domain/importData'
 import type { ImageStore } from '../storage/imageStore'
 import type { SnapshotStore } from '../storage/snapshotStore'
 import type { Deck, Note, TagConfig, WorkspaceMeta } from '../types'
@@ -16,6 +23,13 @@ import type { NoteRepository } from './noteRepository'
 
 const LOCAL_WORKSPACES_KEY = 'fragmenta_workspaces_v1'
 const LOCAL_ACTIVE_WORKSPACE_KEY = 'fragmenta_active_workspace_v1'
+
+export {
+  buildWorkspaceJsonGzExport,
+  isGzipBuffer,
+  parseImportedWorkspaceJson,
+  parseImportedWorkspaceJsonGz,
+}
 
 export interface ExportAllWorkspacesOptions {
   workspaces: readonly WorkspaceMeta[]
@@ -86,7 +100,6 @@ export async function exportAllWorkspacesJsonGz({
   imageStore,
   getValidToken,
 }: ExportAllWorkspacesOptions): Promise<ExportedWorkspaceFile[]> {
-  const { buildWorkspaceJsonGzExport } = await import('../domain/export')
   const results: ExportedWorkspaceFile[] = []
 
   for (const ws of workspaces) {
@@ -197,8 +210,6 @@ export async function pushImportedDataToRemote({
     })
   }
   const provider = createRemoteStorageProvider(byosConfig)
-  const { pushWorkspaceBundlesToRemote } =
-    await import('../byos/remoteMigration')
   const bundles = [data.workspace]
   await pushWorkspaceBundlesToRemote({
     provider,

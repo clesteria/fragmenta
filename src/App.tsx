@@ -77,18 +77,20 @@ import type { Note } from './types'
 
 const EMPTY_NOTES: Note[] = []
 
+const loadEditorBundle = () => import('./components/modal/editorBundle')
+
 const BulkActionBar = lazy(() =>
-  import('./components/layout/BulkActionBar').then((m) => ({
+  loadEditorBundle().then((m) => ({
     default: m.BulkActionBar,
   })),
 )
 const TagManageBar = lazy(() =>
-  import('./components/layout/TagManageBar').then((m) => ({
+  loadEditorBundle().then((m) => ({
     default: m.TagManageBar,
   })),
 )
 const RemoteMigrationModal = lazy(() =>
-  import('./components/modal/RemoteMigrationModal').then((m) => ({
+  import('./components/modal/workspaceBundle').then((m) => ({
     default: m.RemoteMigrationModal,
   })),
 )

@@ -10,13 +10,17 @@ import type { DeckModal as DeckModalType } from './DeckModal'
 import type { CardWriteModal as CardWriteModalType } from './CardWriteModal'
 import type { WorkspaceModal as WorkspaceModalType } from './WorkspaceModal'
 
+const loadViewerModals = () => import('./viewerModals')
+const loadEditorBundle = () => import('./editorBundle')
+const loadWorkspaceBundle = () => import('./workspaceBundle')
+
 const ImageLightboxModal = lazy(() =>
-  import('./ImageLightboxModal').then((m) => ({
+  loadViewerModals().then((m) => ({
     default: m.ImageLightboxModal,
   })),
 )
 const CardWriteModal = lazy(() =>
-  import('./CardWriteModal').then((m) => ({
+  loadEditorBundle().then((m) => ({
     default: m.CardWriteModal,
   })),
 )
@@ -26,47 +30,47 @@ const CardChainFocusModal = lazy(() =>
   })),
 )
 const CardSortOrderModal = lazy(() =>
-  import('./CardSortOrderModal').then((m) => ({
+  loadEditorBundle().then((m) => ({
     default: m.CardSortOrderModal,
   })),
 )
 const PublicAuthModal = lazy(() =>
-  import('./PublicAuthModal').then((m) => ({
+  loadViewerModals().then((m) => ({
     default: m.PublicAuthModal,
   })),
 )
 const WorkspaceSwitchConfirmModal = lazy(() =>
-  import('./WorkspaceSwitchConfirmModal').then((m) => ({
+  loadWorkspaceBundle().then((m) => ({
     default: m.WorkspaceSwitchConfirmModal,
   })),
 )
 const AboutModal = lazy(() =>
-  import('./AboutModal').then((m) => ({
+  loadViewerModals().then((m) => ({
     default: m.AboutModal,
   })),
 )
 const DisclaimerModal = lazy(() =>
-  import('./DisclaimerModal').then((m) => ({
+  loadViewerModals().then((m) => ({
     default: m.DisclaimerModal,
   })),
 )
 const ImportConfirmModal = lazy(() =>
-  import('./ImportConfirmModal').then((m) => ({
+  loadWorkspaceBundle().then((m) => ({
     default: m.ImportConfirmModal,
   })),
 )
 const WorkspaceModal = lazy(() =>
-  import('./WorkspaceModal').then((m) => ({
+  loadWorkspaceBundle().then((m) => ({
     default: m.WorkspaceModal,
   })),
 )
 const DeckModal = lazy(() =>
-  import('./DeckModal').then((m) => ({
+  loadWorkspaceBundle().then((m) => ({
     default: m.DeckModal,
   })),
 )
 const ShortcutHelpModal = lazy(() =>
-  import('./ShortcutHelpModal').then((m) => ({
+  loadViewerModals().then((m) => ({
     default: m.ShortcutHelpModal,
   })),
 )
