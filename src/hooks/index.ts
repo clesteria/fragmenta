@@ -45,7 +45,31 @@ export {
   useModalSubmitShortcut,
   type UseModalSubmitShortcutOptions,
 } from './useModalSubmitShortcut'
+export { useModalState } from './useModalState'
+export {
+  useSelectionAndTagManage,
+  type BulkSelectionSnapshot,
+  type UseSelectionAndTagManageOptions,
+} from './useSelectionAndTagManage'
+export {
+  useUiFeedbackState,
+  type ActiveUndoInfo,
+  type UseUiFeedbackStateOptions,
+} from './useUiFeedbackState'
+export {
+  useGridFocusAndShortcuts,
+  type UseGridFocusAndShortcutsOptions,
+} from './useGridFocusAndShortcuts'
+export {
+  useWorkspaceOverlayFlows,
+  type UseWorkspaceOverlayFlowsOptions,
+} from './useWorkspaceOverlayFlows'
 export { useNoteImage } from './useNoteImage'
+export { useAppLifecycle, type UseAppLifecycleOptions } from './useAppLifecycle'
+export {
+  useNotePermalink,
+  type UseNotePermalinkOptions,
+} from './useNotePermalink'
 export {
   DEFAULT_STARTUP_TIMEOUT_MS,
   useStartupTimeout,

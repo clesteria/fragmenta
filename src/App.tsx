@@ -6,7 +6,6 @@ import {
   createSignal,
   lazy,
   on,
-  untrack,
 } from 'solid-js'
 import { BookOpen, CornerDownLeft, SquarePen } from 'lucide-solid'
 import type { BulkActionBarHandle } from './components/layout/BulkActionBar'
@@ -28,11 +27,7 @@ import {
   MasonryGrid,
   type MasonryGridHandle,
 } from './components/masonry/MasonryGrid'
-import {
-  AppModals,
-  type DeckModalState,
-  type ModalState,
-} from './components/modal/AppModals'
+import { AppModals } from './components/modal/AppModals'
 import { ConfirmDialog } from './components/modal/ConfirmDialog'
 import { StartupTimeoutModal } from './components/modal/StartupTimeoutModal'
 import { FloatingPresence } from './components/ui/FloatingPresence'
@@ -42,26 +37,19 @@ import {
   SUB_FAB_CLASS,
 } from './components/ui/SingleCardActionFabs'
 import {
-  buildNotePermalinkUrl,
   collectLinkedNoteIds,
-  hasNotePermalinkParams,
-  parseNotePermalinkSearch,
   resolveAppMode,
   resolveWorkspaceDisplayPreferences,
-  sortChainsBy,
-  stripNotePermalinkSearch,
-  type NotePermalinkParams,
 } from './domain'
 import { getLocalizedText } from './domain/i18n'
 import {
-  INITIAL_LOGICAL_FOCUS_STATE,
-  findNextSpatialItem,
-  findSectionEdgeSpatialItem,
-  reduceLogicalFocusState,
-  useGlobalShortcuts,
-  useStartupTimeout,
-  type LogicalFocusAction,
-  type LogicalFocusState,
+  useAppLifecycle,
+  useGridFocusAndShortcuts,
+  useModalState,
+  useNotePermalink,
+  useSelectionAndTagManage,
+  useUiFeedbackState,
+  useWorkspaceOverlayFlows,
 } from './hooks'
 import {
   isS3AutoSyncEligible,
@@ -69,7 +57,6 @@ import {
   resolvePublicWorkspaceEnvConfig,
 } from './byos'
 import { resolveSortScopeKey } from './hooks/useViewPreferences'
-import { collectOrphanedImages } from './repositories'
 import { IndexedDbImageStore } from './storage/imageStore'
 import { IndexedDbSnapshotStore } from './storage/snapshotStore'
 import {
@@ -86,22 +73,24 @@ import {
   hasStoredPublicWorkspaceSession,
   createWorkspacesStore,
 } from './stores'
-import type { Note, Tag } from './types'
+import type { Note } from './types'
 
 const EMPTY_NOTES: Note[] = []
 
+const loadEditorBundle = () => import('./components/modal/editorBundle')
+
 const BulkActionBar = lazy(() =>
-  import('./components/layout/BulkActionBar').then((m) => ({
+  loadEditorBundle().then((m) => ({
     default: m.BulkActionBar,
   })),
 )
 const TagManageBar = lazy(() =>
-  import('./components/layout/TagManageBar').then((m) => ({
+  loadEditorBundle().then((m) => ({
     default: m.TagManageBar,
   })),
 )
 const RemoteMigrationModal = lazy(() =>
-  import('./components/modal/RemoteMigrationModal').then((m) => ({
+  import('./components/modal/workspaceBundle').then((m) => ({
     default: m.RemoteMigrationModal,
   })),
 )
@@ -109,32 +98,44 @@ const RemoteMigrationModal = lazy(() =>
 export function App() {
   const snapshotStore = new IndexedDbSnapshotStore()
   const imageStore = new IndexedDbImageStore()
-  const [isPublicAuthOpen, setIsPublicAuthOpen] = createSignal(false)
-  const [isAboutModalOpen, setIsAboutModalOpen] = createSignal(false)
-  const [isDisclaimerModalOpen, setIsDisclaimerModalOpen] = createSignal(false)
-  const [modalState, setModalState] = createSignal<ModalState>(null)
+  const {
+    isPublicAuthOpen,
+    setIsPublicAuthOpen,
+    isAboutModalOpen,
+    setIsAboutModalOpen,
+    isDisclaimerModalOpen,
+    setIsDisclaimerModalOpen,
+    modalState,
+    setModalState,
+    deckModalState,
+    setDeckModalState,
+    sortModalGroup,
+    setSortModalGroup,
+    lightboxImageId,
+    setLightboxImageId,
+    isWorkspaceModalOpen,
+    setIsWorkspaceModalOpen,
+    workspaceModalInitialEditId,
+    setWorkspaceModalInitialEditId,
+    pendingWorkspaceMenuAction,
+    setPendingWorkspaceMenuAction,
+    isConfirmingDiscard,
+    setIsConfirmingDiscard,
+    isSidebarCollapsed,
+    setIsSidebarCollapsed,
+    isMobileSidebarOpen,
+    setIsMobileSidebarOpen,
+    isShortcutHelpOpen,
+    setIsShortcutHelpOpen,
+    handleCloseModalState,
+    handleSelectFocusNote,
+    handleSelectEditNote,
+    handleStartCreateLinkedNote,
+    handleOpenLightbox,
+  } = useModalState()
   const publicEnvResolution = resolvePublicWorkspaceEnvConfig()
   const workspacesEnabled = publicEnvResolution.workspacesEnabled
   const shareLinkEnabled = isShareLinkEnabled()
-  const [pendingPermalink, setPendingPermalink] =
-    createSignal<NotePermalinkParams | null>(
-      (() => {
-        if (
-          !shareLinkEnabled ||
-          !hasNotePermalinkParams(window.location.search, { workspacesEnabled })
-        ) {
-          return null
-        }
-        return (
-          parseNotePermalinkSearch(window.location.search, {
-            workspacesEnabled,
-          }) ?? {
-            workspaceId: '',
-            noteId: '',
-          }
-        )
-      })(),
-    )
 
   const {
     toasts,
@@ -184,17 +185,6 @@ export function App() {
     workspacesEnabled,
     restrictToPublicWorkspace,
   })
-
-  if (publicEnvResolution.warning) {
-    const warningText = publicEnvResolution.warning
-    createEffect(() => {
-      pushPersistentNotification({
-        key: 'public-env-config-warning',
-        variant: 'warning',
-        message: getLocalizedText(locale(), warningText),
-      })
-    })
-  }
 
   const {
     byosConfig,
@@ -405,72 +395,86 @@ export function App() {
     onAuthExpired: invalidateAuthSession,
   })
 
-  const [deckModalState, setDeckModalState] = createSignal<DeckModalState>(null)
-  const isStartupLoading = () =>
-    pendingPermalink() !== null ||
-    (appMode().shouldWaitForPublicMetaBeforeReveal &&
-      !hasResolvedRemoteMeta() &&
-      !isCurrentRepositoryLoaded()) ||
-    shouldShowNotesLoading(
-      isLoading(),
-      isSyncing(),
-      isLoadingWorkspaces(),
-      notes().length,
-    )
-  const { isTimedOut: isStartupTimedOut, retryTimeout: retryStartupTimeout } =
-    useStartupTimeout({
-      isLoading: isStartupLoading,
-    })
-  let hasRunStartupImageGc = false
-
-  createEffect(() => {
-    if (hasRunStartupImageGc) return
-    if (isLoadingWorkspaces() || !isCurrentRepositoryLoaded()) return
-    hasRunStartupImageGc = true
-    void collectOrphanedImages({
+  const { pendingPermalink, handleShareNote } = useNotePermalink({
+    shareLinkEnabled,
+    workspacesEnabled,
+    canUseShareLink: () => appMode().canUseShareLink,
+    allowWorkspacePermalinkParam: () => appMode().allowWorkspacePermalinkParam,
+    hasPendingChanges,
+    isLoadingWorkspaces,
+    workspaceError,
+    workspaces,
+    activeWorkspaceId,
+    selectWorkspace,
+    isLoading,
+    isCurrentRepositoryLoaded,
+    notes,
+    onFocusNote: (noteId) => setModalState({ mode: 'focus', noteId }),
+    showToast,
+  })
+  const { isStartupLoading, isStartupTimedOut, retryStartupTimeout } =
+    useAppLifecycle({
+      publicEnvWarning: publicEnvResolution.warning,
+      locale,
+      pushPersistentNotification,
+      isResolvingPermalink: () => pendingPermalink() !== null,
+      shouldWaitForPublicMetaBeforeReveal: () =>
+        appMode().shouldWaitForPublicMetaBeforeReveal,
+      hasResolvedRemoteMeta,
+      isCurrentRepositoryLoaded,
+      isLoading,
+      isSyncing,
+      isLoadingWorkspaces,
+      notesCount: () => notes().length,
       imageStore,
-      workspaces: workspaces(),
-      activeWorkspaceId: activeWorkspaceId(),
-      byosConfig: byosConfig(),
       snapshotStore,
-    }).catch(() => undefined)
-  })
-
-  createEffect(() => {
-    const appTitle = import.meta.env.VITE_APP_TITLE || 'fragmenta'
-    const workspaceName = activeWorkspace()?.name?.trim()
-    document.title = workspaceName ? `${workspaceName} | ${appTitle}` : appTitle
-  })
-
-  const [sortModalGroup, setSortModalGroup] = createSignal<
-    'pinned' | 'normal' | null
-  >(null)
-  const [lightboxImageId, setLightboxImageId] = createSignal<string | null>(
-    null,
-  )
-  const [isWorkspaceModalOpen, setIsWorkspaceModalOpen] = createSignal(false)
-  const [workspaceModalInitialEditId, setWorkspaceModalInitialEditId] =
-    createSignal<string | null>(null)
-  const [pendingWorkspaceMenuAction, setPendingWorkspaceMenuAction] =
-    createSignal<(() => void) | null>(null)
-  const [isConfirmingDiscard, setIsConfirmingDiscard] = createSignal(false)
-  const [selectedNoteIds, setSelectedNoteIds] = createSignal<string[]>([])
-  const [isManagingTags, setIsManagingTags] = createSignal(false)
-  const [selectedManageTagNames, setSelectedManageTagNames] = createSignal<
-    string[]
-  >([])
-  const [isSidebarCollapsed, setIsSidebarCollapsed] = createSignal(false)
-  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = createSignal(false)
-  const [isShortcutHelpOpen, setIsShortcutHelpOpen] = createSignal(false)
-  const [logicalFocus, setLogicalFocus] = createSignal<LogicalFocusState>(
-    INITIAL_LOGICAL_FOCUS_STATE,
-  )
+      workspaces,
+      activeWorkspace,
+      activeWorkspaceId,
+      byosConfig,
+    })
 
   let topActionBarHandle: TopActionBarHandle | undefined
   let masonryGridHandle: MasonryGridHandle | undefined
   let bulkActionBarHandle: BulkActionBarHandle | undefined
   let sidebarTagListHandle: SidebarTagListHandle | undefined
   let mainScrollContainerEl: HTMLDivElement | undefined
+
+  const {
+    selectedNoteIds,
+    clearSelectedNoteIds,
+    isManagingTags,
+    selectedManageTagNames,
+    visibleNoteIds,
+    selectedNoteIdSet,
+    singleSelectedNote,
+    areAllSelectedTagsPinned,
+    bulkSnapshot,
+    handleToggleNoteSelection,
+    handleClearSelection,
+    handleSelectAllNotes,
+    handleExitTagManage,
+    handleToggleManageTags,
+    handleToggleManageTagName,
+    handleToggleSelectAllManageTags,
+    handleCopyNoteContent,
+    handleBulkDeleteSelected,
+    handleBulkPinTags,
+    handleBulkDeleteTags,
+    handleRenameTag,
+  } = useSelectionAndTagManage({
+    notes,
+    chains,
+    tagFacets,
+    isReadOnly,
+    activeWorkspaceId,
+    bulkDeleteNotes,
+    pinTags,
+    deleteTags,
+    renameTag,
+    showToast,
+    onClearSelectionFocus: () => hideGridCursor(),
+  })
 
   const {
     pendingImport,
@@ -501,7 +505,7 @@ export function App() {
     reload,
     onImportCompleted: () => {
       setModalState(null)
-      setSelectedNoteIds([])
+      clearSelectedNoteIds()
     },
   })
 
@@ -512,32 +516,10 @@ export function App() {
         clearFilters()
         setSearchQuery('')
         setModalState(null)
-        setSelectedNoteIds([])
-        setLogicalFocus(INITIAL_LOGICAL_FOCUS_STATE)
       },
       { defer: true },
     ),
   )
-
-  createEffect(() => {
-    if (isReadOnly()) {
-      setSelectedNoteIds([])
-    }
-  })
-
-  const hasBreadcrumbFilters = () =>
-    selectedDecks().length > 0 ||
-    excludedDecks().length > 0 ||
-    untaggedOnly() ||
-    excludeUntagged() ||
-    chainedOnly() ||
-    excludeChained() ||
-    mediaFilter() !== null ||
-    excludedMediaFilter() !== null ||
-    selectedColors().length > 0 ||
-    excludedColors().length > 0 ||
-    selectedTags().length > 0 ||
-    excludedTags().length > 0
 
   const masonryListKey = createMemo(() =>
     JSON.stringify([
@@ -559,19 +541,59 @@ export function App() {
     ]),
   )
 
-  const isAnyModalOpen = () =>
-    modalState() !== null ||
-    isPublicAuthOpen() ||
-    isAboutModalOpen() ||
-    isDisclaimerModalOpen() ||
-    pendingImport() !== null ||
-    importError() !== null ||
-    isWorkspaceModalOpen() ||
-    pendingWorkspaceMenuAction() !== null ||
-    sortModalGroup() !== null ||
-    lightboxImageId() !== null ||
-    pendingRemoteMigration() !== null ||
-    pendingRemoteConnectMissing() !== null
+  const {
+    isAnyModalOpen,
+    activeNote,
+    activeFocusNote,
+    isModalOpen,
+    isFocusModalOpen,
+    isOverlayOpen,
+    sortModalNotes,
+    handleMigrationUploadLocal,
+    handleMigrationUseRemote,
+    handleSaveSortOrder,
+    handleConfirmDiscardPendingChanges,
+    handleOpenStorageOrAuthSettings,
+    handleDiscardAndContinueWorkspaceMenu,
+    handleSyncAndContinueWorkspaceMenu,
+  } = useWorkspaceOverlayFlows({
+    modalState,
+    isPublicAuthOpen,
+    setIsPublicAuthOpen,
+    isAboutModalOpen,
+    isDisclaimerModalOpen,
+    deckModalState,
+    sortModalGroup,
+    lightboxImageId,
+    isWorkspaceModalOpen,
+    setIsWorkspaceModalOpen,
+    setWorkspaceModalInitialEditId,
+    pendingWorkspaceMenuAction,
+    setPendingWorkspaceMenuAction,
+    setIsConfirmingDiscard,
+    isMobileSidebarOpen,
+    isShortcutHelpOpen,
+    notes,
+    pinnedChains,
+    normalChains,
+    isReadOnly,
+    canManageWorkspaces: () => appMode().canManageWorkspaces,
+    activeWorkspaceId,
+    pendingImport,
+    importError,
+    pendingRemoteMigration,
+    pendingRemoteConnectMissing,
+    executeMigrationUploadLocal,
+    executeMigrationUseRemote,
+    selectWorkspace,
+    reloadWorkspaces,
+    reload,
+    updateNoteOrders,
+    updateSortPrefs,
+    discardPendingChanges,
+    pushPendingChanges,
+    getMainScrollContainerEl: () => mainScrollContainerEl,
+  })
 
   const errorNotificationSources = createMemo(() => [
     {
@@ -622,574 +644,95 @@ export function App() {
       resetDismissedNotification,
     })
 
-  const handleShareNote = async (target: Note) => {
-    if (!appMode().canUseShareLink || hasPendingChanges()) return
-    const url = buildNotePermalinkUrl(
-      window.location.href,
-      {
-        workspaceId: appMode().allowWorkspacePermalinkParam
-          ? activeWorkspaceId()
-          : undefined,
-        noteId: target.id,
-      },
-      { workspacesEnabled: appMode().allowWorkspacePermalinkParam },
-    )
-    try {
-      await navigator.clipboard.writeText(url)
-      showToast('Share link copied')
-    } catch {
-      showToast('Failed to copy share link', 'error')
-    }
-  }
-
-  createEffect(() => {
-    const permalink = pendingPermalink()
-    if (!permalink) return
-    if (isLoadingWorkspaces()) return
-
-    const clearUrlQuery = () => {
-      const cleaned = stripNotePermalinkSearch(window.location.href)
-      if (cleaned) {
-        window.history.replaceState(null, '', cleaned)
-      }
-    }
-
-    if (appMode().allowWorkspacePermalinkParam) {
-      if (
-        workspaceError() ||
-        !permalink.workspaceId ||
-        workspaces().every((ws) => ws.id !== permalink.workspaceId)
-      ) {
-        clearUrlQuery()
-        showToast(
-          'Workspace for the specified share link was not found',
-          'warning',
-        )
-        setPendingPermalink(null)
-        return
-      }
-
-      if (activeWorkspaceId() !== permalink.workspaceId) {
-        selectWorkspace(permalink.workspaceId)
-        return
-      }
-    } else if (workspaceError() || !permalink.noteId) {
-      clearUrlQuery()
-      showToast('Card for the specified share link was not found', 'warning')
-      setPendingPermalink(null)
-      return
-    }
-
-    if (isLoading() || !isCurrentRepositoryLoaded()) return
-
-    const targetNote = notes().find((n) => n.id === permalink.noteId)
-    if (targetNote) {
-      setModalState({ mode: 'focus', noteId: targetNote.id })
-    } else {
-      showToast('Card for the specified share link was not found', 'warning')
-    }
-    clearUrlQuery()
-    setPendingPermalink(null)
-  })
-
-  const handleMigrationUploadLocal = async () => {
-    await executeMigrationUploadLocal(async (nextActiveId) => {
-      selectWorkspace(nextActiveId)
-      await reloadWorkspaces()
-      await reload()
-    })
-  }
-
-  const handleMigrationUseRemote = async () => {
-    await executeMigrationUseRemote(async () => {
-      await reloadWorkspaces()
-      await reload()
-    })
-  }
-
-  const activeNote = createMemo(() => {
-    const current = modalState()
-    if (current?.mode !== 'edit') return null
-    return notes().find((n) => n.id === current.noteId) ?? null
-  })
-
-  const activeFocusNote = createMemo(() => {
-    const current = modalState()
-    if (current?.mode !== 'focus') return null
-    return notes().find((n) => n.id === current.noteId) ?? null
-  })
-
-  const isModalOpen = () => {
-    const current = modalState()
-    return (
-      !isReadOnly() &&
-      (current?.mode === 'create' ||
-        (current?.mode === 'edit' && activeNote() !== null))
-    )
-  }
-
-  const isFocusModalOpen = () => {
-    const current = modalState()
-    return current?.mode === 'focus' && activeFocusNote() !== null
-  }
-
   const linkedNoteIds = createMemo(() =>
     bundleChains() ? undefined : collectLinkedNoteIds(notes()),
   )
 
-  const visibleNoteIds = createMemo(() => chains().map((c) => c[0].id))
-
-  createEffect(() => {
-    const currentFocus = logicalFocus()
-    if (!currentFocus.itemId) return
-    if (!visibleNoteIds().includes(currentFocus.itemId)) {
-      setLogicalFocus((prev) => reduceLogicalFocusState(prev, null, false))
-    }
-  })
-
-  // 削除や絞り込み・編集により一覧から非表示になった付箋 ID を選択状態から除外する
-  createEffect(() => {
-    const currentSelected = selectedNoteIds()
-    if (currentSelected.length === 0) return
-    const visibleIdSet = new Set(visibleNoteIds())
-    const next = currentSelected.filter((id) => visibleIdSet.has(id))
-    if (next.length !== currentSelected.length) {
-      setSelectedNoteIds(next)
-    }
-  })
-
-  const handleToggleNoteSelection = (noteId: string) => {
-    setSelectedNoteIds((prev) =>
-      prev.includes(noteId)
-        ? prev.filter((id) => id !== noteId)
-        : [...prev, noteId],
-    )
-  }
-
-  const handleClearSelection = () => {
-    setSelectedNoteIds([])
-    setLogicalFocus((prev) => reduceLogicalFocusState(prev, prev.itemId, false))
-  }
-
-  const singleSelectedNote = createMemo(() => {
-    const ids = selectedNoteIds()
-    if (ids.length !== 1) return null
-    return notes().find((n) => n.id === ids[0]) ?? null
-  })
-
-  const isOverlayOpen = () =>
-    isAnyModalOpen() ||
-    isShortcutHelpOpen() ||
-    isMobileSidebarOpen() ||
-    deckModalState() !== null
-
-  let wasOverlayOpen = untrack(isOverlayOpen)
-  let hasInitializedMainFocus = false
-
-  createEffect(() => {
-    const open = isOverlayOpen()
-    const prevWasOverlayOpen = wasOverlayOpen
-    wasOverlayOpen = open
-
-    const isInitialFocusPending = !hasInitializedMainFocus
-    if (isInitialFocusPending) {
-      hasInitializedMainFocus = true
-    }
-
-    if (open) return
-    if (!isInitialFocusPending && !prevWasOverlayOpen) return
-
-    const activeEl = document.activeElement
-    if (activeEl && activeEl !== document.body) return
-
-    // リロード直後やモーダル終了後に PageUp/PageDown/Home/End がそのまま効くようメイン領域へフォーカスする
-    mainScrollContainerEl?.focus({ preventScroll: true })
-  })
-
-  const isGridCursorVisible = () => {
-    const focus = logicalFocus()
-    return (
-      !isOverlayOpen() &&
-      focus.region === 'main' &&
-      focus.isVisible &&
-      focus.itemId !== null
-    )
-  }
-
-  const activeCursorNote = createMemo(() => {
-    const focus = logicalFocus()
-    if (!isGridCursorVisible() || !focus.itemId) return null
-    return notes().find((n) => n.id === focus.itemId) ?? null
-  })
-
-  let lastCursorNote: Note | null = null
-  const cursorEditFabNote = () => {
-    const active = activeCursorNote()
-    if (active) {
-      lastCursorNote = active
-    }
-    return active ?? lastCursorNote
-  }
-
-  const editableTargetNote = () =>
-    singleSelectedNote() ??
-    (selectedNoteIds().length === 0 ? activeCursorNote() : null)
-
-  const handleLogicalFocusAction = (action: LogicalFocusAction): boolean => {
-    const focus = logicalFocus()
-    switch (action.type) {
-      case 'move': {
-        const items = masonryGridHandle?.getSpatialItems() ?? []
-        const nextId = findNextSpatialItem(
-          items,
-          focus.itemId,
-          action.direction,
-        )
-        if (!nextId) {
-          if (
-            !focus.isVisible &&
-            focus.itemId !== null &&
-            items.some((item) => item.id === focus.itemId)
-          ) {
-            const targetId = focus.itemId
-            setLogicalFocus((prev) =>
-              reduceLogicalFocusState(prev, targetId, true),
-            )
-            masonryGridHandle?.scrollItemIntoView(targetId)
-            return true
-          }
-          if (action.direction === 'down') {
-            return masonryGridHandle?.prefetchMoreNormal() ?? false
-          }
-          return false
-        }
-        setLogicalFocus((prev) => reduceLogicalFocusState(prev, nextId, true))
-        masonryGridHandle?.scrollItemIntoView(nextId)
-        return true
-      }
-      case 'moveToEdge': {
-        if (focus.region !== 'main' || !focus.isVisible || !focus.itemId) {
-          return false
-        }
-        const items = masonryGridHandle?.getSpatialItems() ?? []
-        const targetId = findSectionEdgeSpatialItem(
-          items,
-          focus.itemId,
-          action.edge,
-        )
-        if (!targetId) return false
-        if (targetId !== focus.itemId) {
-          setLogicalFocus((prev) =>
-            reduceLogicalFocusState(prev, targetId, true),
-          )
-        }
-        masonryGridHandle?.scrollItemIntoView(targetId)
-        return true
-      }
-      case 'confirm': {
-        if (isManagingTags()) return false
-        const targetId =
-          focus.isVisible && focus.itemId
-            ? focus.itemId
-            : (singleSelectedNote()?.id ?? null)
-        if (!targetId) return false
-        const target = notes().find((n) => n.id === targetId)
-        if (!target) return false
-        setModalState({ mode: 'focus', noteId: target.id })
-        return true
-      }
-      case 'toggleSelect': {
-        if (isReadOnly() || !focus.isVisible || !focus.itemId) {
-          return false
-        }
-        if (isManagingTags()) {
-          setIsManagingTags(false)
-          setSelectedManageTagNames([])
-        }
-        handleToggleNoteSelection(focus.itemId)
-        return true
-      }
-      case 'cancel': {
-        if (isManagingTags()) {
-          setIsManagingTags(false)
-          setSelectedManageTagNames([])
-          return true
-        }
-        if (selectedNoteIds().length > 0) {
-          handleClearSelection()
-          return true
-        }
-        if (focus.isVisible && focus.itemId !== null) {
-          setLogicalFocus((prev) => reduceLogicalFocusState(prev, null, false))
-          return true
-        }
-        return false
-      }
-    }
-  }
-
-  useGlobalShortcuts({
+  const {
+    activeUndo,
+    showUndoToast,
+    showPendingSyncToast,
+    mobileFabPositionClass,
+    currentUndoLabel,
+  } = useUiFeedbackState({
     isReadOnly,
-    canSyncPending: () =>
-      isByos() && hasPendingChanges() && !isSyncing() && !isReadOnly(),
-    canUndo: () => Boolean(activeUndo()),
-    canClearFilters: () =>
-      selectedNoteIds().length === 0 &&
-      (hasBreadcrumbFilters() || searchQuery().trim().length > 0),
-    canSelectAll: () => !isManagingTags() && visibleNoteIds().length > 0,
-    canEditSelected: () => !isManagingTags() && editableTargetNote() !== null,
-    canShareSelected: () =>
-      appMode().canUseShareLink &&
-      !hasPendingChanges() &&
-      !isManagingTags() &&
-      editableTargetNote() !== null,
-    canTriggerBulkAction: () =>
-      !isReadOnly() &&
-      !isMobileSidebarOpen() &&
-      !isManagingTags() &&
-      selectedNoteIds().length > 0,
-    enabled: () => !isShortcutHelpOpen() && !isAnyModalOpen(),
-    handlers: {
-      onCreateNote: () => setModalState({ mode: 'create' }),
-      onEditSelectedNote: () => {
-        const target = editableTargetNote()
-        if (target) {
-          setModalState({ mode: 'edit', noteId: target.id })
-        }
-      },
-      onShareSelectedNote: () => {
-        const target = editableTargetNote()
-        if (target) {
-          void handleShareNote(target)
-        }
-      },
-      onSelectAllNotes: () => setSelectedNoteIds(visibleNoteIds()),
-      onToggleBundleChains: toggleBundleChains,
-      onToggleLayoutMode: toggleLayoutMode,
-      onToggleTheme: () =>
-        setPreference(resolvedTheme() === 'dark' ? 'light' : 'dark'),
-      onSyncPending: () => void handleSyncNow(),
-      onDiscardPending: () => setIsConfirmingDiscard(true),
-      onUndo: () => activeUndo()?.onUndo(),
-      onClearFilters: () =>
-        clearFilters({ includeSearch: true, recordUndo: true }),
-      onFocusSearch: () => topActionBarHandle?.focusSearch(),
-      onToggleSidebar: () => {
-        if (window.matchMedia('(min-width: 768px)').matches) {
-          setIsSidebarCollapsed((prev) => !prev)
-        } else {
-          setIsMobileSidebarOpen((prev) => !prev)
-        }
-      },
-      onOpenHelp: () => setIsShortcutHelpOpen(true),
-      onLogicalFocusAction: handleLogicalFocusAction,
-      onTriggerBulkAction: (index) =>
-        bulkActionBarHandle?.triggerActionByIndex(index) ?? false,
-    },
+    deleteUndo,
+    undoDelete,
+    dismissDeleteUndo,
+    filterUndo,
+    undoClearFilters,
+    dismissFilterUndo,
+    byosConfig,
+    autoSync,
+    isAutoSyncPausedByAuthError,
+    isAuthenticated,
+    hasPendingChanges,
+    selectedNoteIds,
+    isManagingTags,
+    tagFacets,
   })
 
-  const selectedNoteIdSet = createMemo(() => new Set(selectedNoteIds()))
-  const areAllSelectedPinned = createMemo(() => {
-    const idSet = selectedNoteIdSet()
-    const selectedNotes = notes().filter((note) => idSet.has(note.id))
-    return (
-      selectedNotes.length > 0 && selectedNotes.every((note) => note.is_pinned)
-    )
-  })
-  const areAllSelectedTagsPinned = createMemo(() => {
-    const selectedNames = selectedManageTagNames()
-    if (selectedNames.length === 0) return false
-    const selectedSet = new Set(selectedNames)
-    const selectedFacets = tagFacets().filter((f) =>
-      selectedSet.has(f.tag.name),
-    )
-    return selectedFacets.length > 0 && selectedFacets.every((f) => f.isPinned)
-  })
-
-  const selectedNotesTags = createMemo(() => {
-    const idSet = selectedNoteIdSet()
-    const tagMap = new Map<string, Tag>()
-    for (const note of notes()) {
-      if (!idSet.has(note.id)) continue
-      for (const tag of note.tags) {
-        if (!tagMap.has(tag.id)) {
-          tagMap.set(tag.id, tag)
-        }
-      }
-    }
-    return Array.from(tagMap.values()).sort((a, b) =>
-      a.name.localeCompare(b.name, 'ja'),
-    )
-  })
-
-  const handleCopyNoteContent = async (target: Note) => {
-    if (!target.content) return
-    try {
-      await navigator.clipboard.writeText(target.content)
-      showToast('Copied body', 'success')
-    } catch {
-      showToast('Failed to copy', 'error')
-    }
-  }
-
-  const activeUndo = () => {
-    const del = !isReadOnly() ? deleteUndo() : null
-    if (del) {
-      return {
-        label: del.label,
-        onUndo: () => void undoDelete(),
-        onDismiss: dismissDeleteUndo,
-      }
-    }
-    const flt = filterUndo()
-    if (flt) {
-      return {
-        label: 'Cleared filters',
-        onUndo: undoClearFilters,
-        onDismiss: dismissFilterUndo,
-      }
-    }
-    return null
-  }
-  const showUndoToast = () => Boolean(activeUndo())
-  const isS3AutoSyncActive = () =>
-    isS3AutoSyncEligible(byosConfig()) &&
-    autoSync() &&
-    !isAutoSyncPausedByAuthError()
-  const showPendingSyncToast = () =>
-    isAuthenticated() &&
-    hasPendingChanges() &&
-    !isS3AutoSyncActive() &&
-    !(!isReadOnly() && selectedNoteIds().length > 0) &&
-    !(!isReadOnly() && isManagingTags() && tagFacets().length > 0)
-  const mobileFabPositionClass = () =>
-    showUndoToast()
-      ? 'hidden md:flex bottom-6'
-      : showPendingSyncToast()
-        ? 'flex bottom-20 md:bottom-6'
-        : 'flex bottom-6'
-
-  let lastUndoLabel = ''
-  const currentUndoLabel = () => {
-    const undo = activeUndo()
-    if (undo) {
-      lastUndoLabel = undo.label
-    }
-    return undo?.label ?? lastUndoLabel
-  }
-
-  let lastBulkSnapshot: {
-    selectedCount: number
-    singleSelectedNote: Note | null
-    allSelectedPinned: boolean
-    selectedNotesTags: Tag[]
-  } = {
-    selectedCount: 0,
-    singleSelectedNote: null,
-    allSelectedPinned: false,
-    selectedNotesTags: [],
-  }
-  const bulkSnapshot = () => {
-    const ids = selectedNoteIds()
-    if (ids.length > 0) {
-      lastBulkSnapshot = {
-        selectedCount: ids.length,
-        singleSelectedNote: singleSelectedNote(),
-        allSelectedPinned: areAllSelectedPinned(),
-        selectedNotesTags: selectedNotesTags(),
-      }
-    }
-    return lastBulkSnapshot
-  }
-
-  const sortModalNotes = createMemo(() => {
-    const group = sortModalGroup()
-    if (isReadOnly() || group === null) return EMPTY_NOTES
-    return sortChainsBy(
-      group === 'pinned' ? pinnedChains() : normalChains(),
-      'custom',
-      group === 'pinned',
-    ).map((c) => c[0])
+  const {
+    logicalFocus,
+    hideGridCursor,
+    isGridCursorVisible,
+    activeCursorNote,
+    cursorEditFabNote,
+    handleNoteClick,
+  } = useGridFocusAndShortcuts({
+    notes,
+    visibleNoteIds,
+    activeWorkspaceId,
+    isReadOnly,
+    isOverlayOpen,
+    isAnyModalOpen,
+    isShortcutHelpOpen,
+    isMobileSidebarOpen,
+    isManagingTags,
+    selectedNoteIds,
+    singleSelectedNote,
+    activeUndo,
+    isByos,
+    hasPendingChanges,
+    isSyncing,
+    appMode,
+    resolvedTheme,
+    searchQuery,
+    selectedDecks,
+    excludedDecks,
+    untaggedOnly,
+    excludeUntagged,
+    chainedOnly,
+    excludeChained,
+    mediaFilter,
+    excludedMediaFilter,
+    selectedColors,
+    excludedColors,
+    selectedTags,
+    excludedTags,
+    setModalState,
+    setIsConfirmingDiscard,
+    setIsSidebarCollapsed,
+    setIsMobileSidebarOpen,
+    setIsShortcutHelpOpen,
+    setThemePreference: setPreference,
+    onSelectAllNotes: handleSelectAllNotes,
+    onToggleNoteSelection: handleToggleNoteSelection,
+    onClearSelection: handleClearSelection,
+    onExitTagManage: handleExitTagManage,
+    onShareNote: handleShareNote,
+    onToggleBundleChains: toggleBundleChains,
+    onToggleLayoutMode: toggleLayoutMode,
+    onSyncNow: handleSyncNow,
+    onClearFilters: clearFilters,
+    getMasonryGridHandle: () => masonryGridHandle,
+    getTopActionBarHandle: () => topActionBarHandle,
+    getBulkActionBarHandle: () => bulkActionBarHandle,
   })
 
-  const handleSaveSortOrder = async (
-    group: 'pinned' | 'normal',
-    orderedIds: string[],
-    isDirty: boolean,
-  ) => {
-    if (isDirty) {
-      await updateNoteOrders(group, orderedIds)
-    }
-    updateSortPrefs(
-      group === 'pinned' ? { pinned: 'custom' } : { normal: 'custom' },
-    )
-  }
-
-  const handleCloseModalState = () => setModalState(null)
-  const handleSelectFocusNote = (target: Note) =>
-    setModalState({ mode: 'focus', noteId: target.id })
-  const handleSelectEditNote = (target: Note) =>
-    setModalState({ mode: 'edit', noteId: target.id })
-  const handleStartCreateLinkedNote = (parentNote: Note) =>
-    setModalState({ mode: 'create', parentNote })
   const handleCopyFocusNote = (target: Note) => {
     void handleCopyNoteContent(target)
   }
-  const handleOpenLightbox = (imageId: string) => setLightboxImageId(imageId)
-  const handleBulkDeleteSelected = async () => {
-    await bulkDeleteNotes(selectedNoteIds())
-    setSelectedNoteIds([])
-  }
-  const handleBulkPinTags = async (pinned: boolean) => {
-    await pinTags(selectedManageTagNames(), pinned)
-    setSelectedManageTagNames([])
-  }
-  const handleBulkDeleteTags = async (tagNames: string[]) => {
-    await deleteTags(tagNames)
-    setSelectedManageTagNames((prev) =>
-      prev.filter((name) => !tagNames.includes(name)),
-    )
-  }
-  const handleRenameTag = async (oldName: string, newName: string) => {
-    await renameTag(oldName, newName)
-    const resolved = newName.trim()
-    setSelectedManageTagNames((prev) =>
-      prev.includes(oldName)
-        ? Array.from(new Set(prev.map((n) => (n === oldName ? resolved : n))))
-        : prev,
-    )
-  }
-  const handleConfirmDiscardPendingChanges = async () => {
-    await discardPendingChanges()
-    setIsConfirmingDiscard(false)
-  }
-
-  const handleOpenStorageOrAuthSettings = () => {
-    if (isReadOnly()) {
-      setIsPublicAuthOpen(true)
-      return
-    }
-    if (!appMode().canManageWorkspaces) return
-    setWorkspaceModalInitialEditId(activeWorkspaceId())
-    setIsWorkspaceModalOpen(true)
-  }
-
-  const handleDiscardAndContinueWorkspaceMenu = async () => {
-    const action = pendingWorkspaceMenuAction()
-    await discardPendingChanges()
-    setPendingWorkspaceMenuAction(null)
-    action?.()
-  }
-
-  const handleSyncAndContinueWorkspaceMenu = async () => {
-    const action = pendingWorkspaceMenuAction()
-    const result = await pushPendingChanges()
-    setPendingWorkspaceMenuAction(null)
-    if (result.status === 'committed') {
-      action?.()
-    }
-  }
-
   return (
     <div class="flex h-dvh w-screen overflow-hidden bg-th-bg text-th-text">
       {/* 左サイドバー（PC: 常設ペイン / モバイル: ドロワー） */}
@@ -1231,24 +774,8 @@ export function App() {
         isReadOnly={isReadOnly()}
         isManagingTags={isManagingTags()}
         selectedManageTagNames={selectedManageTagNames()}
-        onToggleManageTags={() => {
-          setIsManagingTags((prev) => {
-            const next = !prev
-            if (next) {
-              setSelectedNoteIds([])
-            } else {
-              setSelectedManageTagNames([])
-            }
-            return next
-          })
-        }}
-        onToggleManageTagName={(tagName) => {
-          setSelectedManageTagNames((prev) =>
-            prev.includes(tagName)
-              ? prev.filter((name) => name !== tagName)
-              : [...prev, tagName],
-          )
-        }}
+        onToggleManageTags={handleToggleManageTags}
+        onToggleManageTagName={handleToggleManageTagName}
         workspaces={visibleWorkspaces()}
         activeWorkspaceId={activeWorkspaceId()}
         workspacesEnabled={appMode().canSwitchWorkspaces}
@@ -1408,20 +935,7 @@ export function App() {
               listResetKey={masonryListKey()}
               showNoteDate={displayPrefs().showNoteDate}
               noteDateFormat={displayPrefs().noteDateFormat}
-              onNoteClick={(note) => {
-                setLogicalFocus((prev) =>
-                  reduceLogicalFocusState(prev, note.id, false),
-                )
-                if (isReadOnly()) {
-                  setModalState({ mode: 'focus', noteId: note.id })
-                  return
-                }
-                if (isManagingTags()) {
-                  setIsManagingTags(false)
-                  setSelectedManageTagNames([])
-                }
-                handleToggleNoteSelection(note.id)
-              }}
+              onNoteClick={handleNoteClick}
               onTagClick={selectTag}
               loadImageBlob={getImageBlob}
               onImageClick={
@@ -1499,15 +1013,7 @@ export function App() {
                 selectedTagNames={selectedManageTagNames()}
                 allSelectedPinned={areAllSelectedTagsPinned()}
                 isExiting={isExiting}
-                onToggleSelectAll={() => {
-                  if (selectedManageTagNames().length === tagFacets().length) {
-                    setSelectedManageTagNames([])
-                  } else {
-                    setSelectedManageTagNames(
-                      tagFacets().map((f) => f.tag.name),
-                    )
-                  }
-                }}
+                onToggleSelectAll={handleToggleSelectAllManageTags}
                 onRename={(tagName) =>
                   sidebarTagListHandle?.startRename(tagName)
                 }

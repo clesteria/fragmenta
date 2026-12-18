@@ -167,12 +167,27 @@ export default defineConfig(({ mode }) => {
       rollupOptions: {
         output: {
           manualChunks(id) {
-            if (!id.includes('node_modules')) return
-            if (id.includes('/solid-js/')) {
-              return 'vendor-solid'
+            const normalizedId = id.replace(/\\/g, '/')
+            if (normalizedId.includes('node_modules')) {
+              if (normalizedId.includes('/solid-js/')) {
+                return 'vendor-solid'
+              }
+              if (normalizedId.includes('/lucide-solid/')) {
+                return 'vendor-icons'
+              }
+              return
             }
-            if (id.includes('/lucide-solid/')) {
-              return 'vendor-icons'
+
+            // 複数の遅延ロードモーダル間で共有される軽量 UI 部品・文言群
+            if (
+              normalizedId.includes('/src/components/ui/ModalHeader.tsx') ||
+              normalizedId.includes('/src/components/ui/FieldInput.tsx') ||
+              normalizedId.includes('/src/components/ui/StatusBanner.tsx') ||
+              normalizedId.includes('/src/components/ui/ConflictBanner.tsx') ||
+              normalizedId.includes('/src/domain/disclaimer.ts') ||
+              normalizedId.includes('/src/hooks/useModalSubmitShortcut.ts')
+            ) {
+              return 'modal-shared'
             }
           },
         },

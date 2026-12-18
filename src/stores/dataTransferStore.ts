@@ -60,7 +60,8 @@ export function createDataTransferStore(
 
   const handleExportWorkspaceJsonGz = async () => {
     const ws = options.activeWorkspace()
-    const { buildWorkspaceJsonGzExport } = await import('../domain/export')
+    const { buildWorkspaceJsonGzExport } =
+      await import('../repositories/dataTransfer')
     const blob = await buildWorkspaceJsonGzExport({
       workspace: ws,
       notes: options.notes(),
@@ -109,7 +110,7 @@ export function createDataTransferStore(
         isGzipBuffer,
         parseImportedWorkspaceJson,
         parseImportedWorkspaceJsonGz,
-      } = await import('../domain/importData')
+      } = await import('../repositories/dataTransfer')
       if (isGzipBuffer(buffer) || file.name.toLowerCase().endsWith('.gz')) {
         const parsed = await parseImportedWorkspaceJsonGz(buffer)
         setPendingImport(parsed)

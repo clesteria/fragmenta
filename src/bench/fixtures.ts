@@ -1,7 +1,7 @@
 import type { Note, NoteColor, Tag, TagConfig } from '../types'
 
 /** ベンチマーク対象のノート件数スケール */
-export const BENCHMARK_SCALES = [500, 1000, 2000] as const
+export const BENCHMARK_SCALES = [500, 1000, 2500] as const
 
 export interface BenchmarkDataset {
   notes: Note[]

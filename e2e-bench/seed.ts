@@ -29,7 +29,7 @@ export interface WorkspaceMeta {
   updatedAt: string
 }
 
-export type DatasetScale = 500 | 1000
+export type DatasetScale = 500 | 1000 | 2500
 
 export interface StoredNoteSeed {
   id: string
@@ -303,14 +303,20 @@ function buildNoteContent(
   return text
 }
 
+const SEED_BY_SCALE: Record<DatasetScale, number> = {
+  500: 0x5f3759df,
+  1000: 0x9e3779b9,
+  2500: 0x7f4a7c15,
+}
+
 /**
- * 指定件数（500 / 1000）の固定シードベンチマークデータセットを生成する。
+ * 指定件数（500 / 1000 / 2500）の固定シードベンチマークデータセットを生成する。
  */
 export function buildBenchmarkDataset(scale: DatasetScale): BenchmarkDataset {
-  const rng = createRng(scale === 500 ? 0x5f3759df : 0x9e3779b9)
+  const rng = createRng(SEED_BY_SCALE[scale])
   const noteCount = scale
   const scaleFactor = noteCount / 500
-  const tagCount = Math.round(noteCount * 0.2) // 500->100, 1000->200
+  const tagCount = Math.round(noteCount * 0.2) // 500->100, 1000->200, 2500->500
   const userId = 'local-user'
 
   // タグ生成（bench-tag-001 〜）
