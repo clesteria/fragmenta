@@ -55,7 +55,7 @@ Key variables:
 
 * `VITE_APP_TITLE` / `VITE_FAVICON_URL`: Application title and favicon URL
 * `VITE_DEFAULT_LOCALE`: Default locale (`'en'` / `'ja'`). When unset, resolved in the order `localStorage` -> `VITE_DEFAULT_LOCALE` -> browser language (`navigator.language`) -> `'en'`, also determining the language of initial seeded samples
-* `VITE_STORAGE_MODE` / `VITE_STORAGE_PROVIDER` / `VITE_PUBLIC_WORKSPACE_ID`: Default storage mode (`local` / `remote`), provider (`gitlab` / `s3`), and target Workspace ID for public publishing
+* `VITE_STORAGE_MODE` / `VITE_STORAGE_PROVIDER` / `VITE_PUBLIC_WORKSPACE_ID`: Default storage mode (`local` / `remote`), provider (`gitlab` / `s3`), and target Workspace ID (`^[0-9a-z]{1,12}$`) for public publishing
 * `VITE_GITLAB_*` / `VITE_S3_*`: Initial connection defaults for each provider (configurable per Workspace from Workspace settings)
 * `VITE_ENABLE_WORKSPACES`: Enable/disable Workspace switcher and management in public mode (`'false'` locks to `VITE_PUBLIC_WORKSPACE_ID` while unauthenticated and unlocks after authenticating the public Workspace, defaults to `'true'`)
 * `VITE_ENABLE_SHARE_LINK`: Enable/disable permalink sharing and `?note=` expansion (`'true'` to enable, defaults to `'false'`)
