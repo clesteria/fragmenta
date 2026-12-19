@@ -18,11 +18,11 @@ export function noteCardByText(page: Page, text: string | RegExp): Locator {
 }
 
 /**
- * 付箋カードが未選択ならクリックして選択状態にする。
+ * 付箋カードが未選択なら Cmd / Ctrl + クリックで選択状態にする。
  */
 export async function ensureNoteSelected(card: Locator): Promise<void> {
   if ((await card.getAttribute('aria-label')) !== 'Selected card') {
-    await card.click()
+    await card.click({ modifiers: ['ControlOrMeta'] })
   }
   await expect(card).toHaveAccessibleName('Selected card')
 }
@@ -68,7 +68,9 @@ export async function createNote(
     const createdCard = noteCardByText(page, options.content)
     await expect(createdCard).toBeVisible()
     await ensureNoteSelected(createdCard)
-    await page.getByRole('button', { name: 'Pin card', exact: true }).click()
+    await page
+      .getByRole('button', { name: 'Pin selected cards', exact: true })
+      .click()
     await expect(createdCard.getByLabel('Pinned')).toBeVisible()
     if ((await createdCard.getAttribute('aria-label')) === 'Selected card') {
       await createdCard.click()

@@ -47,7 +47,7 @@ test.describe('データエクスポート・インポート', () => {
 
     // 3. 付箋を削除してから正常 .json.gz をインポートして復元
     await ensureNoteSelected(noteCardByText(page, uniqueNote))
-    await page.getByRole('button', { name: 'Delete card', exact: true }).click()
+    await page.getByRole('button', { name: 'Delete selected cards' }).click()
     await page
       .getByRole('dialog')
       .getByRole('button', { name: 'Delete' })
@@ -124,9 +124,9 @@ test.describe('データエクスポート・インポート', () => {
     await page.keyboard.press('Escape')
 
     // 2. 付箋を削除して画像参照とローカル画像 Blob を消す
-    await card.getByText(noteContent).click()
+    await card.getByText(noteContent).click({ modifiers: ['ControlOrMeta'] })
     await expect(card).toHaveAccessibleName('Selected card')
-    await page.getByRole('button', { name: 'Delete card', exact: true }).click()
+    await page.getByRole('button', { name: 'Delete selected cards' }).click()
     await page
       .getByRole('dialog')
       .getByRole('button', { name: 'Delete' })

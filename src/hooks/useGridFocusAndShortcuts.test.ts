@@ -146,18 +146,32 @@ describe('useGridFocusAndShortcuts', () => {
     setSelectedTags(['work'])
     expect(hook.hasBreadcrumbFilters()).toBe(true)
 
-    // クリックで logicalFocus が更新され、非 ReadOnly ではタグ管理解除＋選択トグル
-    setIsManagingTags(true)
+    // 通常モード（未選択）クリックでは logicalFocus 更新＋focus modal を開く
     hook.handleNoteClick(n1)
     expect(hook.logicalFocus().itemId).toBe('n1')
     expect(hook.logicalFocus().isVisible).toBe(false)
+    expect(setModalState).toHaveBeenCalledWith({ mode: 'focus', noteId: 'n1' })
+
+    // Cmd / Ctrl + クリック、長押し、および選択モード中のクリックではタグ管理解除＋選択トグル
+    setIsManagingTags(true)
+    hook.handleNoteClick(n1, { metaKey: true })
     expect(onExitTagManage).toHaveBeenCalledTimes(1)
     expect(onToggleNoteSelection).toHaveBeenCalledWith('n1')
 
-    // ReadOnly では focus modal を開く
-    setIsReadOnly(true)
+    setSelectedNoteIds(['n1'])
     hook.handleNoteClick(n2)
+    expect(onToggleNoteSelection).toHaveBeenCalledWith('n2')
+    setSelectedNoteIds([])
+
+    hook.handleNoteLongPress(n2)
+    expect(onToggleNoteSelection).toHaveBeenCalledWith('n2')
+
+    // ReadOnly では常に focus modal を開き、長押しは無効
+    setIsReadOnly(true)
+    hook.handleNoteClick(n2, { ctrlKey: true })
     expect(setModalState).toHaveBeenCalledWith({ mode: 'focus', noteId: 'n2' })
+    hook.handleNoteLongPress(n1)
+    expect(onToggleNoteSelection).toHaveBeenCalledTimes(3)
 
     // 右移動でカーソル可視化
     setIsReadOnly(false)

@@ -37,7 +37,6 @@ test.describe('モバイルビューポート操作', () => {
     // 3. 連結済みサンプル付箋のフォーカスビューを開き、関連シート・閉じる操作が破綻しないこと
     const chainNote = noteCardByText(page, 'Chain と Focus')
     await chainNote.click()
-    await page.getByRole('button', { name: 'Open focus' }).click()
 
     const focusDialog = page.getByRole('dialog', {
       name: 'Focus',

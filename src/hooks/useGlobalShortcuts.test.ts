@@ -384,9 +384,18 @@ describe('useGlobalShortcuts helpers', () => {
     ).toBe(true)
     expect(onLogicalFocusAction).toHaveBeenNthCalledWith(7, { type: 'confirm' })
 
-    // z は書き込み可能時のみ選択トグルを発火する
-    expect(dispatchGlobalShortcut('z', handlers, true)).toBe(false)
-    expect(dispatchGlobalShortcut('z', handlers, false)).toBe(true)
+    // Space は書き込み可能かつ非インタラクティブ要素上のみ選択トグルを発火する
+    expect(dispatchGlobalShortcut(' ', handlers, true)).toBe(false)
+    expect(
+      dispatchGlobalShortcut(' ', handlers, false, {
+        isInteractiveTarget: true,
+      }),
+    ).toBe(false)
+    expect(
+      dispatchGlobalShortcut(' ', handlers, false, {
+        isInteractiveTarget: false,
+      }),
+    ).toBe(true)
     expect(onLogicalFocusAction).toHaveBeenNthCalledWith(8, {
       type: 'toggleSelect',
     })
