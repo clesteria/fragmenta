@@ -5,7 +5,7 @@ export type {
   WorkspaceRemoteMeta,
   WorkspacesManifest,
 } from './workspace'
-export { MAX_NOTE_CONTENT_LENGTH } from './note'
+export { MAX_NOTE_CONTENT_LENGTH, MAX_NOTE_RAW_LENGTH } from './note'
 export type {
   CreateNoteInput,
   Deck,

@@ -51,6 +51,8 @@ export {
 export { findRelatedNotes } from './related'
 export {
   countNoteChars,
+  countRenderedNoteChars,
+  extractRenderedNoteText,
   getNoteSummary,
   sliceNoteChars,
   validateNoteContent,

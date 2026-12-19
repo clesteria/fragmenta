@@ -44,7 +44,7 @@ export async function createNote(
   await expect(dialog).toBeVisible()
 
   await dialog
-    .getByPlaceholder('Enter body in Markdown (max 256 characters)...')
+    .getByPlaceholder('Enter body in Markdown (max 256 visible characters)...')
     .fill(options.content)
 
   if (options.tags && options.tags.length > 0) {
