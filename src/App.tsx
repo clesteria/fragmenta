@@ -637,6 +637,7 @@ export function App() {
       syncFromRemote,
       checkRemoteUpdate,
       pushPendingChanges,
+      discardPendingChanges,
       acceptRemoteConflict,
       pushPersistentNotification,
       clearNotificationByKey,
