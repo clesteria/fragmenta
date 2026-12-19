@@ -77,7 +77,8 @@ export function CardItem(props: CardItemProps) {
   let longPressTimer: number | null = null
   let longPressOrigin: Point | null = null
   let didLongPress = false
-  let releaseLongPressGuard: (() => void) | null = null
+  let releaseLongPressGuard: ((installGhostGuard: boolean) => void) | null =
+    null
   let releaseGhostClickGuard: (() => void) | null = null
 
   const clearLongPress = () => {
@@ -89,7 +90,7 @@ export function CardItem(props: CardItemProps) {
   }
 
   const installActiveLongPressGuard = () => {
-    releaseLongPressGuard?.()
+    releaseLongPressGuard?.(false)
     releaseGhostClickGuard?.()
     releaseGhostClickGuard = null
 
@@ -106,7 +107,7 @@ export function CardItem(props: CardItemProps) {
       }
     }
 
-    const cleanup = (installGhostGuard: boolean) => {
+    const cleanup = (installGhostGuard: boolean, trackGhostGuard = true) => {
       document.body.classList.remove('select-none', 'touch-callout-none')
       window.removeEventListener('selectstart', suppressEvent, {
         capture: true,
@@ -126,12 +127,15 @@ export function CardItem(props: CardItemProps) {
       window.removeEventListener('blur', handleRelease)
       releaseLongPressGuard = null
       if (installGhostGuard) {
-        releaseGhostClickGuard = installGhostClickGuard(window)
+        const releaseGhost = installGhostClickGuard(window)
+        if (trackGhostGuard) {
+          releaseGhostClickGuard = releaseGhost
+        }
       }
     }
 
     const handleRelease = () => {
-      cleanup(true)
+      cleanup(true, true)
     }
 
     window.addEventListener('selectstart', suppressEvent, { capture: true })
@@ -143,12 +147,14 @@ export function CardItem(props: CardItemProps) {
     window.addEventListener('touchcancel', handleRelease, { capture: true })
     window.addEventListener('blur', handleRelease)
 
-    releaseLongPressGuard = () => cleanup(false)
+    // アンマウント時に長押し保持中だった場合も、window 側の自動解除に委ねて合成 click を抑止する
+    releaseLongPressGuard = (installGhostGuard: boolean) =>
+      cleanup(installGhostGuard, false)
   }
 
   onCleanup(() => {
     clearLongPress()
-    releaseLongPressGuard?.()
+    releaseLongPressGuard?.(true)
     releaseGhostClickGuard?.()
     releaseGhostClickGuard = null
   })
