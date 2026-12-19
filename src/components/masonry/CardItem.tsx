@@ -167,7 +167,8 @@ export function CardItem(props: CardItemProps) {
         const buttonTarget = target?.closest('button')
         if (
           target?.closest('a') ||
-          (buttonTarget && !buttonTarget.hasAttribute('data-note-image-trigger'))
+          (buttonTarget &&
+            !buttonTarget.hasAttribute('data-note-image-trigger'))
         ) {
           return
         }

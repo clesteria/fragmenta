@@ -19,7 +19,7 @@ export const S3_AUTO_SYNC_AUTH_NOTIFICATION_KEY = 's3-auto-sync-auth-error'
 export const S3_AUTO_SYNC_TRANSIENT_NOTIFICATION_KEY =
   's3-auto-sync-transient-error'
 export const SYNC_CONFLICT_NOTIFICATION_KEY = 'sync-conflict'
-export const AUTO_PUSH_TRANSIENT_NOTIFY_THRESHOLD = 2
+const AUTO_PUSH_TRANSIENT_NOTIFY_THRESHOLD = 2
 
 export interface SyncConflictState {
   remoteNotes: Note[]
