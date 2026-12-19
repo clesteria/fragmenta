@@ -1,23 +1,30 @@
+import { Show } from 'solid-js'
 import { FloatingPresence } from '../ui/FloatingPresence'
+import { createDelayedFallbackVisible } from './loadingStateUtils'
 
 /**
  * 遅延ロード中のモーダル待ちに表示する軽量フォールバック
+ * 高速な読込完了時の点滅を防ぐため、一定時間経過後にのみ描画する
  */
 export function ModalLoadingFallback() {
+  const isVisible = createDelayedFallbackVisible()
+
   return (
-    <div
-      class="fixed inset-0 z-50 flex touch-none items-center justify-center overscroll-contain bg-black/50 backdrop-blur-[1px]"
-      role="status"
-      aria-label="Loading"
-    >
-      <div class="flex items-center gap-2.5 rounded-xl border border-th-border bg-th-surface px-4 py-3 text-sm text-th-text-muted shadow-lg">
-        <span
-          class="inline-block h-4 w-4 animate-spin rounded-full border-2 border-th-border border-t-th-accent"
-          aria-hidden="true"
-        />
-        <span>Loading...</span>
+    <Show when={isVisible()}>
+      <div
+        class="fixed inset-0 z-50 flex touch-none items-center justify-center overscroll-contain bg-black/50 backdrop-blur-[1px]"
+        role="status"
+        aria-label="Loading"
+      >
+        <div class="flex items-center gap-2.5 rounded-xl border border-th-border bg-th-surface px-4 py-3 text-sm text-th-text-muted shadow-lg">
+          <span
+            class="inline-block h-4 w-4 animate-spin rounded-full border-2 border-th-border border-t-th-accent"
+            aria-hidden="true"
+          />
+          <span>Loading...</span>
+        </div>
       </div>
-    </div>
+    </Show>
   )
 }
 
