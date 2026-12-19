@@ -149,7 +149,6 @@ export function CardWriteModal(rawProps: CardWriteModalProps) {
   const [imageError, setImageError] = createSignal<string | null>(null)
   const [txError, setTxError] = createSignal<string | null>(null)
   const [pasteTruncatedNotice, setPasteTruncatedNotice] = createSignal(false)
-  let isPasting = false
   const [conflictState, setConflictState] = createSignal<ConflictState | null>(
     null,
   )
@@ -191,7 +190,6 @@ export function CardWriteModal(rawProps: CardWriteModalProps) {
         setImageError(null)
         setTxError(null)
         setPasteTruncatedNotice(false)
-        isPasting = false
         setConflictState(null)
         setPendingDiscardAction(null)
       },
@@ -495,16 +493,12 @@ export function CardWriteModal(rawProps: CardWriteModalProps) {
     const sliced = sliceNoteChars(value, MAX_NOTE_RAW_LENGTH)
     setContent(sliced)
 
-    if (isPasting) {
-      isPasting = false
-    }
-
     if (countNoteChars(value) > MAX_NOTE_RAW_LENGTH) {
       setPasteTruncatedNotice(true)
       return
     }
 
-    if (countNoteChars(sliced) < MAX_NOTE_RAW_LENGTH) {
+    if (countNoteChars(sliced) <= MAX_NOTE_RAW_LENGTH) {
       setPasteTruncatedNotice(false)
     }
   }
@@ -512,7 +506,6 @@ export function CardWriteModal(rawProps: CardWriteModalProps) {
   const handleContentPaste = (
     e: ClipboardEvent & { currentTarget: HTMLTextAreaElement },
   ) => {
-    isPasting = true
     const pastedText = e.clipboardData?.getData('text/plain')
     if (pastedText === undefined) return
 
@@ -527,7 +520,7 @@ export function CardWriteModal(rawProps: CardWriteModalProps) {
 
     if (countNoteChars(nextRaw) > MAX_NOTE_RAW_LENGTH) {
       setPasteTruncatedNotice(true)
-    } else if (countNoteChars(nextRaw) < MAX_NOTE_RAW_LENGTH) {
+    } else if (countNoteChars(nextRaw) <= MAX_NOTE_RAW_LENGTH) {
       setPasteTruncatedNotice(false)
     }
   }
