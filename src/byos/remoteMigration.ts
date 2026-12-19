@@ -1,24 +1,20 @@
 import {
   buildImageFilePath,
   createLocalizedError,
-  resolveRuntimeLocale,
   serializeWorkspaceData,
   toWorkspaceRemoteMeta,
   type ExportedNote,
   type ImportedWorkspaceBundle,
 } from '../domain'
-import { LocalNoteRepository, getSampleWorkspaces } from '../repositories'
 import type { ImageStore } from '../storage/imageStore'
 import type { SnapshotStore } from '../storage/snapshotStore'
-import type { Note, WorkspaceMeta } from '../types'
+import type { Note } from '../types'
 import {
   getByosSnapshotKey,
   getWorkspaceSyncFilePath,
   type ByosConfig,
 } from './config'
 import type { BatchCommitAction, RemoteStorageProvider } from './remoteStorage'
-
-const LOCAL_WORKSPACES_KEY = 'fragmenta_workspaces_v1'
 
 async function blobToBase64(blob: Blob): Promise<string> {
   const buffer = await blob.arrayBuffer()
@@ -48,62 +44,6 @@ function toExportedNotesList(notes: Note[]): ExportedNote[] {
     updated_at: n.updated_at,
     tags: n.tags.map((t) => t.name),
   }))
-}
-
-function readLocalWorkspaceMetaList(): WorkspaceMeta[] {
-  try {
-    const raw = localStorage.getItem(LOCAL_WORKSPACES_KEY)
-    if (raw) {
-      const parsed = JSON.parse(raw) as unknown
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        return parsed as WorkspaceMeta[]
-      }
-    }
-  } catch {
-    // ignore
-  }
-  return getSampleWorkspaces(resolveRuntimeLocale())
-}
-
-/**
- * ローカル保存領域（localStorage + ImageStore）に保持されている全ワークスペースデータをバンドル配列として収集する。
- */
-export async function collectLocalWorkspaceBundles(
-  imageStore: ImageStore,
-): Promise<ImportedWorkspaceBundle[]> {
-  const metas = readLocalWorkspaceMetaList()
-  const bundles: ImportedWorkspaceBundle[] = []
-
-  for (const meta of metas) {
-    const repo = new LocalNoteRepository(meta.id, imageStore)
-    const [notes, tagConfigs, decks] = await Promise.all([
-      repo.getAllNotes(),
-      repo.getTagConfigs(),
-      repo.getDecks(),
-    ])
-    const imageIds = new Set<string>()
-    for (const note of notes) {
-      if (note.image_id) {
-        imageIds.add(note.image_id)
-      }
-    }
-    const images: Array<{ id: string; blob: Blob }> = []
-    for (const imageId of imageIds) {
-      const blob = await repo.getImageBlob(imageId)
-      if (blob) {
-        images.push({ id: imageId, blob })
-      }
-    }
-    bundles.push({
-      meta,
-      notes,
-      tagConfigs,
-      decks,
-      images,
-    })
-  }
-
-  return bundles
 }
 
 /**

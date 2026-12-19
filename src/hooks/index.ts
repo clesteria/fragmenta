@@ -70,10 +70,7 @@ export {
   useNotePermalink,
   type UseNotePermalinkOptions,
 } from './useNotePermalink'
-export {
-  DEFAULT_STARTUP_TIMEOUT_MS,
-  useStartupTimeout,
-} from './useStartupTimeout'
+export { useStartupTimeout } from './useStartupTimeout'
 export { type ErrorNotificationSource } from './useSourceErrorNotifications'
 export {
   ACCENT_COLOR_OPTIONS,

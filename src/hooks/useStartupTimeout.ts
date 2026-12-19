@@ -1,6 +1,6 @@
 import { createEffect, createSignal, onCleanup, type Accessor } from 'solid-js'
 
-export const DEFAULT_STARTUP_TIMEOUT_MS = 12_000
+const DEFAULT_STARTUP_TIMEOUT_MS = 12_000
 
 interface UseStartupTimeoutOptions {
   isLoading: Accessor<boolean>

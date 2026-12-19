@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import type { Deck, Note, Tag } from '../types'
 import {
   cleanupTagFromDecks,
-  deckConditionsToFilterOptions,
   filterOptionsToDeckConditions,
   getCircularRiskDeckIds,
   getReferencingDecks,
@@ -37,7 +36,7 @@ const tTodo = tag('t2', 'TODO')
 const tDone = tag('t3', '完了')
 
 describe('deck domain', () => {
-  it('FilterNotesOptions と DeckConditions をタグ名ベースで相互変換できる', () => {
+  it('FilterNotesOptions をタグ名ベースの DeckConditions へ変換できる', () => {
     const conditions = filterOptionsToDeckConditions(
       {
         selectedTagIds: ['t1', 't2'],
@@ -62,18 +61,6 @@ describe('deck domain', () => {
       includedDeckIds: ['d1'],
       excludedDeckIds: ['d2'],
     })
-
-    // タグIDが振り直されてもタグ名から再解決できる
-    const remappedTags = [
-      tag('new-1', '仕事'),
-      tag('new-2', 'todo'),
-      tag('new-3', '完了'),
-    ]
-    const restored = deckConditionsToFilterOptions(conditions, remappedTags)
-    expect(restored.selectedTagIds).toEqual(['new-1', 'new-2'])
-    expect(restored.excludedTagIds).toEqual(['new-3'])
-    expect(restored.includedDeckIds).toEqual(['d1'])
-    expect(restored.excludedDeckIds).toEqual(['d2'])
   })
 
   it('他デッキを includedDeckIds / excludedDeckIds に含めた多段ネスト評価ができる', () => {
@@ -280,7 +267,7 @@ describe('deck domain', () => {
     expect(afterDeleteTag[0].conditions.excludedTagNames).toEqual([])
   })
 
-  it('excludeUntagged を含む条件を DeckConditions と FilterNotesOptions 間で往復変換できる', () => {
+  it('excludeUntagged を含む条件を DeckConditions へ変換できる', () => {
     const deckCond = filterOptionsToDeckConditions(
       {
         selectedTagIds: [],
@@ -291,13 +278,10 @@ describe('deck domain', () => {
       [],
     )
     expect(deckCond.excludeUntagged).toBe(true)
-
-    const filterOpt = deckConditionsToFilterOptions(deckCond, [])
-    expect(filterOpt.excludeUntagged).toBe(true)
-    expect(filterOpt.untaggedOnly).toBe(false)
+    expect(deckCond.untaggedOnly).toBe(false)
   })
 
-  it('chainedOnly / excludeChained の往復変換と旧 without_image の互換正規化ができる', () => {
+  it('chainedOnly の変換と旧 without_image の互換正規化ができる', () => {
     const deckCond = filterOptionsToDeckConditions(
       {
         selectedTagIds: [],
@@ -310,11 +294,6 @@ describe('deck domain', () => {
     )
     expect(deckCond.chainedOnly).toBe(true)
     expect(deckCond.mediaFilter).toBe('with_image')
-
-    const filterOpt = deckConditionsToFilterOptions(deckCond, [])
-    expect(filterOpt.chainedOnly).toBe(true)
-    expect(filterOpt.excludeChained).toBe(false)
-    expect(filterOpt.mediaFilter).toBe('with_image')
 
     const normalized = normalizeDecks([
       {

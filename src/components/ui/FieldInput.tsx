@@ -20,20 +20,3 @@ export function FieldInput(props: FieldInputProps) {
     />
   )
 }
-
-type FieldSelectProps = JSX.SelectHTMLAttributes<HTMLSelectElement> & {
-  class?: string
-}
-
-/**
- * 標準スタイルのセレクトボックス。
- */
-export function FieldSelect(props: FieldSelectProps) {
-  const [local, rest] = splitProps(props, ['class'])
-  return (
-    <select
-      class={`${FIELD_INPUT_CLASS} ${local.class ?? ''}`.trim()}
-      {...rest}
-    />
-  )
-}

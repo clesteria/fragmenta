@@ -26,9 +26,7 @@ export type GitLabAuthScopeConfig = Pick<ByosConfig, 'gitlabUrl' | 'clientId'>
 /**
  * GitLab 接続先 URL と Client ID から OAuth トークン共有スコープキーを生成する。
  */
-export function getGitLabAuthScopeKey(
-  config?: GitLabAuthScopeConfig,
-): string | null {
+function getGitLabAuthScopeKey(config?: GitLabAuthScopeConfig): string | null {
   if (!config) return null
   const url = config.gitlabUrl.trim().replace(/\/+$/, '')
   const clientId = config.clientId.trim()
@@ -74,13 +72,13 @@ function base64UrlEncode(bytes: Uint8Array): string {
   return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
 }
 
-export function generateCodeVerifier(length = 64): string {
+function generateCodeVerifier(length = 64): string {
   const bytes = new Uint8Array(length)
   crypto.getRandomValues(bytes)
   return base64UrlEncode(bytes)
 }
 
-export async function computeCodeChallenge(verifier: string): Promise<string> {
+async function computeCodeChallenge(verifier: string): Promise<string> {
   const encoded = new TextEncoder().encode(verifier)
   const digest = await crypto.subtle.digest('SHA-256', encoded)
   return base64UrlEncode(new Uint8Array(digest))

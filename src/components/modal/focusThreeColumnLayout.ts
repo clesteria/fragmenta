@@ -25,7 +25,7 @@ export interface WireConnectionGeometry {
 /**
  * 文字列シードから FNV-1a で 32bit 符号なし整数ハッシュを生成する。
  */
-export function hashSeed(seed: string): number {
+function hashSeed(seed: string): number {
   let hash = 2166136261
   for (let i = 0; i < seed.length; i += 1) {
     hash ^= seed.charCodeAt(i)
@@ -37,7 +37,7 @@ export function hashSeed(seed: string): number {
 /**
  * 決定的擬似乱数生成器（Mulberry32）を作成する。
  */
-export function createDeterministicRng(seed: string): () => number {
+function createDeterministicRng(seed: string): () => number {
   let state = hashSeed(seed) || 1
   return () => {
     state = (state + 0x6d2b79f5) >>> 0
