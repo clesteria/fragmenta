@@ -6,6 +6,7 @@ import {
   resolveShowNoteDate,
 } from '../../domain'
 import { useNoteImage } from '../../hooks'
+import { installGhostClickGuard } from '../../hooks/ghostClickGuard'
 import {
   hasExceededMoveThreshold,
   hasTextSelectionWithin,
@@ -75,6 +76,8 @@ export function CardItem(props: CardItemProps) {
   let longPressTimer: number | null = null
   let longPressOrigin: Point | null = null
   let didLongPress = false
+  let releaseLongPressGuard: (() => void) | null = null
+  let releaseGhostClickGuard: (() => void) | null = null
 
   const clearLongPress = () => {
     if (longPressTimer !== null) {
@@ -84,14 +87,83 @@ export function CardItem(props: CardItemProps) {
     longPressOrigin = null
   }
 
-  onCleanup(clearLongPress)
+  const installActiveLongPressGuard = () => {
+    releaseLongPressGuard?.()
+    releaseGhostClickGuard?.()
+    releaseGhostClickGuard = null
+
+    document.body.classList.add('select-none', 'touch-callout-none')
+
+    const suppressEvent = (e: Event) => {
+      e.preventDefault()
+      e.stopPropagation()
+      if (
+        'stopImmediatePropagation' in e &&
+        typeof e.stopImmediatePropagation === 'function'
+      ) {
+        e.stopImmediatePropagation()
+      }
+    }
+
+    const cleanup = (installGhostGuard: boolean) => {
+      document.body.classList.remove('select-none', 'touch-callout-none')
+      window.removeEventListener('selectstart', suppressEvent, {
+        capture: true,
+      })
+      window.removeEventListener('click', suppressEvent, { capture: true })
+      window.removeEventListener('contextmenu', suppressEvent, {
+        capture: true,
+      })
+      window.removeEventListener('pointerup', handleRelease, { capture: true })
+      window.removeEventListener('pointercancel', handleRelease, {
+        capture: true,
+      })
+      window.removeEventListener('touchend', handleRelease, { capture: true })
+      window.removeEventListener('touchcancel', handleRelease, {
+        capture: true,
+      })
+      window.removeEventListener('blur', handleRelease)
+      releaseLongPressGuard = null
+      if (installGhostGuard) {
+        releaseGhostClickGuard = installGhostClickGuard(window)
+      }
+    }
+
+    const handleRelease = () => {
+      cleanup(true)
+    }
+
+    window.addEventListener('selectstart', suppressEvent, { capture: true })
+    window.addEventListener('click', suppressEvent, { capture: true })
+    window.addEventListener('contextmenu', suppressEvent, { capture: true })
+    window.addEventListener('pointerup', handleRelease, { capture: true })
+    window.addEventListener('pointercancel', handleRelease, { capture: true })
+    window.addEventListener('touchend', handleRelease, { capture: true })
+    window.addEventListener('touchcancel', handleRelease, { capture: true })
+    window.addEventListener('blur', handleRelease)
+
+    releaseLongPressGuard = () => cleanup(false)
+  }
+
+  onCleanup(() => {
+    clearLongPress()
+    releaseLongPressGuard?.()
+    releaseGhostClickGuard?.()
+    releaseGhostClickGuard = null
+  })
 
   return (
     <article
       onPointerDown={(e) => {
         if (isReadOnly() || !props.onLongPress || e.button !== 0) return
         const target = e.target as HTMLElement | null
-        if (target?.closest('button, a')) return
+        const buttonTarget = target?.closest('button')
+        if (
+          target?.closest('a') ||
+          (buttonTarget && !buttonTarget.hasAttribute('data-note-image-trigger'))
+        ) {
+          return
+        }
         clearLongPress()
         didLongPress = false
         const origin = { x: e.clientX, y: e.clientY }
@@ -101,6 +173,7 @@ export function CardItem(props: CardItemProps) {
           longPressTimer = null
           longPressOrigin = null
           window.getSelection()?.removeAllRanges()
+          installActiveLongPressGuard()
           props.onLongPress?.(props.note)
         }, LONG_PRESS_DURATION_MS)
       }}
@@ -117,6 +190,12 @@ export function CardItem(props: CardItemProps) {
       }}
       onPointerUp={clearLongPress}
       onPointerCancel={clearLongPress}
+      onPointerLeave={clearLongPress}
+      onContextMenu={(e) => {
+        const target = e.target as HTMLElement | null
+        if (target?.closest('a')) return
+        e.preventDefault()
+      }}
       onClick={(e) => {
         if (didLongPress) {
           didLongPress = false
@@ -131,7 +210,7 @@ export function CardItem(props: CardItemProps) {
         })
       }}
       aria-label={!isReadOnly() && isSelected() ? 'Selected card' : undefined}
-      class={`group relative z-10 select-text rounded-sm py-[11px] pr-[11px] pl-4 transition-transform duration-150 ${
+      class={`group relative z-10 select-none touch-callout-none rounded-sm py-[11px] pr-[11px] pl-4 transition-transform duration-150 ${
         disableHoverLift() ? '' : 'cursor-pointer hover:-translate-y-0.5'
       }`}
     >
@@ -278,6 +357,10 @@ export function CardItem(props: CardItemProps) {
                       data-note-image-trigger
                       onClick={(e) => {
                         e.stopPropagation()
+                        if (didLongPress) {
+                          didLongPress = false
+                          return
+                        }
                         if (props.note.image_id) {
                           props.onImageClick?.(props.note.image_id)
                         }
