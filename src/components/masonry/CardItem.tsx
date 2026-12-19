@@ -69,7 +69,8 @@ export function CardItem(props: CardItemProps) {
       ? formatNoteDate(props.note.created_at, effectiveNoteDateFormat())
       : ''
   const hasDateRow = () => formattedCreatedAt().length > 0
-  const hasLinkedNotes = () => linkedCount() > 0 || isLinked()
+  const isStacked = () => linkedCount() > 0
+  const hasLinkedNotes = () => isStacked() || isLinked()
   const hasMetadataRow = () =>
     hasLinkedNotes() || props.note.is_pinned || props.note.tags.length > 0
 
@@ -211,7 +212,11 @@ export function CardItem(props: CardItemProps) {
       }}
       aria-label={!isReadOnly() && isSelected() ? 'Selected card' : undefined}
       class={`group relative z-10 select-none touch-callout-none rounded-sm py-[11px] pr-[11px] pl-4 transition-transform duration-150 ${
-        disableHoverLift() ? '' : 'cursor-pointer hover:-translate-y-0.5'
+        isStacked() ? 'mt-[8px]' : ''
+      } ${
+        disableHoverLift()
+          ? ''
+          : 'cursor-pointer hover:z-30 hover:-translate-y-0.5'
       }`}
     >
       {/* 文字を縮小歪みさせないための背面枠線・背景レイヤー */}
@@ -221,6 +226,22 @@ export function CardItem(props: CardItemProps) {
           disableHoverLift() ? '' : 'group-active:scale-[0.99]'
         }`}
       >
+        <Show when={isStacked()}>
+          <div
+            class={`card-stack-layer-2 absolute inset-x-[17px] top-0 h-10 rounded-t-sm border border-b-0 -translate-y-[8px] shadow-xs transition-transform duration-200 ease-out motion-reduce:transition-none ${
+              disableHoverLift()
+                ? ''
+                : 'group-hover:-translate-y-[24px] motion-reduce:group-hover:-translate-y-[8px]'
+            }`}
+          />
+          <div
+            class={`card-stack-layer-1 absolute inset-x-[10px] top-0 h-8 rounded-t-sm border border-b-0 -translate-y-[4px] shadow-xs transition-transform duration-200 ease-out motion-reduce:transition-none ${
+              disableHoverLift()
+                ? ''
+                : 'group-hover:-translate-y-[12px] motion-reduce:group-hover:-translate-y-[4px]'
+            }`}
+          />
+        </Show>
         <div
           class={`relative h-full w-full rounded-sm border shadow-xs transition-[box-shadow,background-color,border-color] duration-150 ${
             disableHoverLift()

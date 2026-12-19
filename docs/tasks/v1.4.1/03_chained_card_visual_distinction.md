@@ -1,28 +1,28 @@
-# Task 03: 連結カードの視覚的区別（Depth Stack・リンクアイコン強化）
+# Task 03: 連結カードの視覚的区別（Depth Stack）
 
 ## 目的
 
-一覧上の連結カードについて、「後ろに複数枚が畳まれている（束である）」メタファーと、一目で連結状態が伝わるアイコン視認性を確保する。
+一覧上の連結カードについて、`bundleChains` ON の束カードに「後ろに複数枚が畳まれている（束である）」メタファーを Depth Stack で表現する。
 
 ## 要件・仕様
 
-- **Depth Stack（上方向への奥行き重なり）の導入（[CardItem.tsx](../../../src/components/masonry/CardItem.tsx)）**
-  - 束カード（`linkedCount() > 0`）のみ、背面レイヤーを横方向にわずかに縮めて上方向へ 1〜2 段覗かせる Depth Stack を表示する（`bundleChains` OFF 時の `isLinked` のみの単体カードには出さない）。
-  - 直上カードとの静止時の接触を防ぐため、束カードの上側余白を少し広げる（ホバー時の最大はみ出し量までは含めない）。
-  - ホバー時は背面レイヤーを少しせり上げ、上のカードに重なる程度の強めの主張を持たせる（必要に応じてホバー時の `z-index` を上げて重なり順を安定させる。まずはこの形で試し、煩雑なら後で調整する）。`prefers-reduced-motion` 対応とし、モバイルにはホバーがないため静止時でも識別できる視認性を確保する。
-  - ダークテーマで沈まないよう、背面レイヤーに明度差（`color-mix` 等）または十分な枠線コントラストを持たせる。
-  - フォーカスビーム（`note-cursor-beam` の `-inset-[2px]`）および選択リング（`ring-2`）と干渉しない配置に調整する。
-- **リンクアイコン（`<Link2>`）の視認性強化（[CardItem.tsx](../../../src/components/masonry/CardItem.tsx)）**
-  - 既存の `<Link2>` を継続しつつ、タグより目立ってもよい基準で埋没感を解消する。
-  - **サイズアップ**（例：`h-4 w-4` 程度）、**線幅の 1 段階太化**（`stroke-width` 調整）、**通常文字色（`text-th-text`）系での縁取り** をすべて組み合わせて強調する。
-  - ライト・ダークテーマ双方および各付箋カラー上でのコントラストを確認して微調整する。
-- **`Pin` アイコンの扱い**
-  - Pinned / Normal は表示グループが分かれておりカード上の `Pin` は添え物のため、今回は変更しない（適用後の実画面を見て、ノイズ減として削除するかは必要なら別途判断）。
-- **検討・棄却済みの案（対象外）**
-  - 右下方向への重なりずらし、アイコン横の件数添え、リンクアイコンへの始点・終点オーバーレイ、カード左上を挟むクリップ的デザイン。
+- **Depth Stack（上方向への奥行き重なり）の導入（[CardItem.tsx](../../../src/components/masonry/CardItem.tsx) / [index.css](../../../src/index.css)）**
+  - 束カード（`linkedCount() > 0`）のみ、背面レイヤーを常に 2 段（`.card-stack-layer-1` / `.card-stack-layer-2`）上方向へ覗かせる Depth Stack を表示する（`bundleChains` OFF 時の `isLinked` のみの単体カードには出さない）。
+  - 静止時のサイズ・余白:
+    - カード直後（`.card-stack-layer-1`）: 左右余白 `inset-x-[10px]`、上はみ出し `-translate-y-[4px]`、高さ `h-8`。
+    - 一番奥（`.card-stack-layer-2`）: 左右余白 `inset-x-[17px]`、上はみ出し `-translate-y-[8px]`、高さ `h-10`。
+    - 直上カードとの静止時の接触を防ぐため、束カードの `<article>` に `mt-[8px]` を付与する（ホバー時の最大はみ出し量までは含めない）。
+  - 背面レイヤーの階調（ライト／ダーク双方で明度差を確保）:
+    - `.card-stack-layer-1`: `color-mix(in srgb, var(--th-surface) 62%, var(--th-text) 38%)`
+    - `.card-stack-layer-2`: `color-mix(in srgb, var(--th-surface) 78%, var(--th-text) 22%)`
+    - 枠線は双方 `var(--th-border-strong)`。
+  - ホバー時は 1 段目を `-translate-y-[12px]`、2 段目を `-translate-y-[24px]` へせり上げ、`<article>` に `hover:z-30` を付与して上のカードに重なるようにする（`prefers-reduced-motion` では遷移・ホバー移動を抑止）。
+  - フォーカスビーム（`note-cursor-beam` の `-inset-[2px]`）および選択リング（`ring-2`）より背面に配置し、干渉を避ける。
+- **リンクアイコン（`<Link2>`）・`Pin` アイコンの扱い**
+  - 既存の表示条件・見た目のまま変更しない。
 
 ## 完了条件
 
-- `bundleChains` ON 時の束カード（`linkedCount() > 0`）に Depth Stack が表示され、ライト／ダーク双方で識別でき、ホバー時に背面レイヤーがせり上がること。
-- `<Link2>` アイコンがサイズアップ・太線・縁取りにより他要素に埋没せず識別できること。
+- `bundleChains` ON 時の束カード（`linkedCount() > 0`）に 2 段の Depth Stack が表示され、ライト／ダーク双方で識別でき、ホバー時に背面レイヤーがせり上がること。
+- `<Link2>` アイコンおよび `Pin` アイコンの表示が従来どおり維持されていること。
 - `npm test` および `npm run build` がパスすること。
