@@ -16,8 +16,8 @@ test.describe('一括操作・ワークスペース', () => {
     const cardA = noteCardByText(page, noteA)
     const cardB = noteCardByText(page, noteB)
 
-    // 1. 2件を選択して一括操作バーを出す
-    await cardA.click()
+    // 1. Cmd / Ctrl + クリックで選択モードへ入り、2件目を追加選択して一括操作バーを出す
+    await cardA.click({ modifiers: ['ControlOrMeta'] })
     await cardB.click()
 
     await expect(cardA).toHaveAccessibleName('Selected card')

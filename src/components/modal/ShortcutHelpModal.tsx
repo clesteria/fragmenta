@@ -36,14 +36,14 @@ const SHORTCUT_GROUPS: ShortcutGroup[] = [
         note: '(With cursor / 1 selected)',
       },
       {
-        keys: 'z',
+        keys: 'Space',
         description: 'Select / deselect card at cursor',
         note: '(With cursor)',
       },
       {
         keys: '1 - 5',
-        description: 'Run selected action (FAB)',
-        note: '(When selected)',
+        description: 'Run FAB action',
+        note: '(With cursor / selected)',
       },
       { keys: 'n', description: 'Create new card' },
       {

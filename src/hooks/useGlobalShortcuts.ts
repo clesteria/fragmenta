@@ -176,8 +176,8 @@ export function dispatchGlobalShortcut(
     return handlers.onLogicalFocusAction?.({ type: 'confirm' }) ?? false
   }
 
-  if (key === 'z') {
-    if (isReadOnly) return false
+  if (key === ' ') {
+    if (isReadOnly || context?.isInteractiveTarget) return false
     return handlers.onLogicalFocusAction?.({ type: 'toggleSelect' }) ?? false
   }
 

@@ -1,5 +1,8 @@
-/** 付箋本文の最大文字数（Unicode コードポイント数） */
+/** 付箋本文の最大文字数（レンダリング後の可視テキスト、Unicode コードポイント数） */
 export const MAX_NOTE_CONTENT_LENGTH = 256
+
+/** 付箋本文の生テキスト物理上限文字数（Unicode コードポイント数） */
+export const MAX_NOTE_RAW_LENGTH = MAX_NOTE_CONTENT_LENGTH * 8
 
 /** メインカラムの表示レイアウト */
 export type LayoutMode = 'masonry' | 'single'

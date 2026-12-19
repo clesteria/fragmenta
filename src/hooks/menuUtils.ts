@@ -5,7 +5,7 @@ export interface Point {
 
 export const LONG_PRESS_DURATION_MS = 450
 export const LONG_PRESS_MOVE_THRESHOLD_PX = 8
-export const CONTEXT_MENU_VIEWPORT_PADDING_PX = 8
+const CONTEXT_MENU_VIEWPORT_PADDING_PX = 8
 
 /**
  * 長押し開始位置からのポインタ移動量が閾値を超えているかを判定する。

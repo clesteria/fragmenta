@@ -1,6 +1,6 @@
 import { createEffect, on, onCleanup, Show, type JSX } from 'solid-js'
 import { AlertTriangle, X } from 'lucide-solid'
-import { MAX_NOTE_CONTENT_LENGTH } from '../../types'
+import { MAX_NOTE_CONTENT_LENGTH, MAX_NOTE_RAW_LENGTH } from '../../types'
 import { StatusBanner } from '../ui/StatusBanner'
 
 interface CardBodyEditorProps {
@@ -32,31 +32,84 @@ export function CardBodyEditor(props: CardBodyEditorProps) {
     ),
   )
 
+  const progressPercent = () =>
+    Math.min(
+      100,
+      Math.max(0, (props.charCount / MAX_NOTE_CONTENT_LENGTH) * 100),
+    )
+
+  const fillColorClass = () => {
+    if (props.isOverLimit) return 'bg-th-danger/25'
+    if (props.charCount >= MAX_NOTE_CONTENT_LENGTH * 0.8)
+      return 'bg-th-warning/25'
+    return 'bg-th-accent/25'
+  }
+
   return (
     <div>
-      <div class="mb-1.5 flex items-center gap-2">
+      <div class="mb-1.5 flex items-center justify-between gap-2">
         <span class="text-xs font-medium text-th-text-muted">
           Body (Markdown)
         </span>
-        <span
-          class={`text-xs font-medium ${
-            props.isOverLimit ? 'text-th-danger' : 'text-th-text-subtle'
-          }`}
-        >
-          {props.charCount} / {MAX_NOTE_CONTENT_LENGTH}
-        </span>
+        <Show when={props.isOverLimit}>
+          <span class="text-xs font-medium text-th-danger-text">
+            Exceeds {MAX_NOTE_CONTENT_LENGTH}-character visible limit
+          </span>
+        </Show>
       </div>
 
-      <textarea
-        ref={textareaEl}
-        value={props.content}
-        onInput={(e) => props.onContentChange(e.currentTarget.value)}
-        onPaste={(e) => props.onContentPaste?.(e)}
-        rows={6}
-        autofocus
-        placeholder={`Enter body in Markdown (max ${MAX_NOTE_CONTENT_LENGTH} characters)...`}
-        class="w-full resize-y rounded-xl border border-th-border bg-th-surface/90 p-3 text-base leading-relaxed text-th-text placeholder:text-th-text-subtle focus:border-th-accent focus:ring-2 focus:ring-th-accent/20 focus:outline-none md:text-sm"
-      />
+      {/* 可視文字数プログレスバーインジケータ + 本文入力欄（上下一体化） */}
+      <div
+        class={`overflow-hidden rounded-xl border transition-colors focus-within:ring-2 ${
+          props.isOverLimit
+            ? 'border-th-danger-border focus-within:border-th-danger focus-within:ring-th-danger/20'
+            : 'border-th-border focus-within:border-th-accent focus-within:ring-th-accent/20'
+        }`}
+      >
+        <div
+          role="progressbar"
+          aria-label="Visible character count"
+          aria-valuenow={props.charCount}
+          aria-valuemin={0}
+          aria-valuemax={MAX_NOTE_CONTENT_LENGTH}
+          class={`relative h-5 w-full border-b transition-colors ${
+            props.isOverLimit
+              ? 'border-th-danger-border bg-th-danger-soft/60'
+              : 'border-th-border bg-th-surface/70'
+          }`}
+        >
+          <div
+            class={`absolute inset-y-0 left-0 transition-[width] duration-150 ease-out ${fillColorClass()}`}
+            style={{ width: `${progressPercent()}%` }}
+          />
+          <span
+            class={`relative z-10 flex h-full w-full items-center justify-center text-2xs tabular-nums ${
+              props.isOverLimit
+                ? 'font-semibold text-th-danger-text'
+                : 'font-medium text-th-text'
+            }`}
+          >
+            {props.charCount} / {MAX_NOTE_CONTENT_LENGTH}
+          </span>
+        </div>
+
+        <textarea
+          ref={textareaEl}
+          value={props.content}
+          onInput={(e) => {
+            props.onContentChange(e.currentTarget.value)
+            // SolidJS は signal 値が不変の場合に DOM の value を再代入しないため、ハードガード切り詰め時に明示的に同期する
+            if (e.currentTarget.value !== props.content) {
+              e.currentTarget.value = props.content
+            }
+          }}
+          onPaste={(e) => props.onContentPaste?.(e)}
+          rows={6}
+          autofocus
+          placeholder={`Enter body in Markdown (max ${MAX_NOTE_CONTENT_LENGTH} visible characters)...`}
+          class="block w-full resize-y border-0 bg-th-surface/90 p-3 text-base leading-relaxed text-th-text placeholder:text-th-text-subtle focus:ring-0 focus:outline-none md:text-sm"
+        />
+      </div>
       <Show when={props.pasteTruncatedNotice}>
         <StatusBanner
           variant="warning"
@@ -69,7 +122,7 @@ export function CardBodyEditor(props: CardBodyEditorProps) {
               aria-hidden="true"
             />
             <span>
-              Truncated after exceeding the {MAX_NOTE_CONTENT_LENGTH}-character
+              Truncated after exceeding the {MAX_NOTE_RAW_LENGTH}-character raw
               limit
             </span>
           </div>

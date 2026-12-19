@@ -10,6 +10,7 @@ import {
 } from 'solid-js'
 import {
   countNoteChars,
+  countRenderedNoteChars,
   formatNoteDate,
   getExcludedNextNoteIds,
   processImageToWebp,
@@ -30,6 +31,7 @@ import {
 } from '../../domain/i18n'
 import {
   MAX_NOTE_CONTENT_LENGTH,
+  MAX_NOTE_RAW_LENGTH,
   type CreateNoteInput,
   type Note,
   type NoteColor,
@@ -147,7 +149,6 @@ export function CardWriteModal(rawProps: CardWriteModalProps) {
   const [imageError, setImageError] = createSignal<string | null>(null)
   const [txError, setTxError] = createSignal<string | null>(null)
   const [pasteTruncatedNotice, setPasteTruncatedNotice] = createSignal(false)
-  let isPasting = false
   const [conflictState, setConflictState] = createSignal<ConflictState | null>(
     null,
   )
@@ -189,7 +190,6 @@ export function CardWriteModal(rawProps: CardWriteModalProps) {
         setImageError(null)
         setTxError(null)
         setPasteTruncatedNotice(false)
-        isPasting = false
         setConflictState(null)
         setPendingDiscardAction(null)
       },
@@ -197,8 +197,10 @@ export function CardWriteModal(rawProps: CardWriteModalProps) {
     ),
   )
 
-  const charCount = createMemo(() => countNoteChars(content()))
-  const isOverLimit = () => charCount() > MAX_NOTE_CONTENT_LENGTH
+  const charCount = createMemo(() => countRenderedNoteChars(content()))
+  const isOverLimit = () =>
+    charCount() > MAX_NOTE_CONTENT_LENGTH ||
+    countNoteChars(content()) > MAX_NOTE_RAW_LENGTH
 
   const isDirty = createMemo(() => {
     const currentTags = tagNames()
@@ -260,7 +262,16 @@ export function CardWriteModal(rawProps: CardWriteModalProps) {
         props.onClose()
         return
       }
-      if (countNoteChars(trimmed) > MAX_NOTE_CONTENT_LENGTH) {
+      if (countNoteChars(trimmed) > MAX_NOTE_RAW_LENGTH) {
+        setTxError(
+          getLocalizedText(locale(), {
+            en: `Raw body must be ${MAX_NOTE_RAW_LENGTH} characters or less`,
+            ja: `生テキストは ${MAX_NOTE_RAW_LENGTH} 文字以内で入力してください`,
+          }),
+        )
+        return
+      }
+      if (countRenderedNoteChars(trimmed) > MAX_NOTE_CONTENT_LENGTH) {
         setTxError(
           getLocalizedText(locale(), {
             en: `Body must be ${MAX_NOTE_CONTENT_LENGTH} characters or less`,
@@ -348,7 +359,16 @@ export function CardWriteModal(rawProps: CardWriteModalProps) {
     // save（編集モードの確定保存）
     if (props.note && isDirty()) {
       const currentContent = content()
-      if (countNoteChars(currentContent) > MAX_NOTE_CONTENT_LENGTH) {
+      if (countNoteChars(currentContent) > MAX_NOTE_RAW_LENGTH) {
+        setTxError(
+          getLocalizedText(locale(), {
+            en: `Raw body must be ${MAX_NOTE_RAW_LENGTH} characters or less`,
+            ja: `生テキストは ${MAX_NOTE_RAW_LENGTH} 文字以内で入力してください`,
+          }),
+        )
+        return
+      }
+      if (countRenderedNoteChars(currentContent) > MAX_NOTE_CONTENT_LENGTH) {
         setTxError(
           getLocalizedText(locale(), {
             en: `Body must be ${MAX_NOTE_CONTENT_LENGTH} characters or less`,
@@ -470,18 +490,15 @@ export function CardWriteModal(rawProps: CardWriteModalProps) {
   })
 
   const handleContentChange = (value: string) => {
-    const sliced = sliceNoteChars(value, MAX_NOTE_CONTENT_LENGTH)
+    const sliced = sliceNoteChars(value, MAX_NOTE_RAW_LENGTH)
     setContent(sliced)
 
-    if (isPasting) {
-      isPasting = false
-      if (countNoteChars(value) > MAX_NOTE_CONTENT_LENGTH) {
-        setPasteTruncatedNotice(true)
-        return
-      }
+    if (countNoteChars(value) > MAX_NOTE_RAW_LENGTH) {
+      setPasteTruncatedNotice(true)
+      return
     }
 
-    if (countNoteChars(sliced) < MAX_NOTE_CONTENT_LENGTH) {
+    if (countNoteChars(sliced) <= MAX_NOTE_RAW_LENGTH) {
       setPasteTruncatedNotice(false)
     }
   }
@@ -489,7 +506,6 @@ export function CardWriteModal(rawProps: CardWriteModalProps) {
   const handleContentPaste = (
     e: ClipboardEvent & { currentTarget: HTMLTextAreaElement },
   ) => {
-    isPasting = true
     const pastedText = e.clipboardData?.getData('text/plain')
     if (pastedText === undefined) return
 
@@ -502,9 +518,9 @@ export function CardWriteModal(rawProps: CardWriteModalProps) {
     const after = currentContent.slice(selectionEnd ?? currentContent.length)
     const nextRaw = `${before}${pastedText}${after}`
 
-    if (countNoteChars(nextRaw) > MAX_NOTE_CONTENT_LENGTH) {
+    if (countNoteChars(nextRaw) > MAX_NOTE_RAW_LENGTH) {
       setPasteTruncatedNotice(true)
-    } else if (countNoteChars(nextRaw) < MAX_NOTE_CONTENT_LENGTH) {
+    } else if (countNoteChars(nextRaw) <= MAX_NOTE_RAW_LENGTH) {
       setPasteTruncatedNotice(false)
     }
   }

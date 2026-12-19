@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { createNote, ensureNoteSelected, noteCardByText } from './helpers'
+import { createNote, noteCardByText } from './helpers'
 
 test.describe('付箋 UUID パーマリンク共有（VITE_ENABLE_SHARE_LINK=true）', () => {
   test.use({ baseURL: 'http://127.0.0.1:4174' })
@@ -284,8 +284,7 @@ test.describe('付箋 UUID パーマリンク共有（VITE_ENABLE_SHARE_LINK=tru
 
     // 3. 未同期の付箋を作成した状態では共有ボタンが無効化されること
     await createNote(page, { content: '未同期ローカル新規付箋' })
-    await ensureNoteSelected(noteCardByText(page, '未同期ローカル新規付箋'))
-    await page.getByRole('button', { name: 'Open focus' }).click()
+    await noteCardByText(page, '未同期ローカル新規付箋').click()
     const focusDialog = page.getByRole('dialog')
     await expect(focusDialog).toBeVisible()
     await expect(

@@ -4,7 +4,7 @@ import { getLocalizedText, type Locale, type LocalizedText } from './i18n'
 import { createLocalizedError } from './localizedError'
 
 /** 許可される付箋背景色の集合 */
-export const VALID_NOTE_COLORS: ReadonlySet<NoteColor> = new Set<NoteColor>([
+const VALID_NOTE_COLORS: ReadonlySet<NoteColor> = new Set<NoteColor>([
   'default',
   'red',
   'amber',

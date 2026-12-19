@@ -672,6 +672,26 @@ export function App() {
     tagFacets,
   })
 
+  const [pendingDeleteCursorNote, setPendingDeleteCursorNote] =
+    createSignal<Note | null>(null)
+  const [isDeletingCursorNote, setIsDeletingCursorNote] = createSignal(false)
+
+  const handleToggleCursorPin = (note: Note) => {
+    void bulkUpdatePinned([note.id], !note.is_pinned)
+  }
+
+  const handleConfirmDeleteCursorNote = async () => {
+    const target = pendingDeleteCursorNote()
+    if (!target || isDeletingCursorNote()) return
+    setIsDeletingCursorNote(true)
+    try {
+      await bulkDeleteNotes([target.id])
+      setPendingDeleteCursorNote(null)
+    } finally {
+      setIsDeletingCursorNote(false)
+    }
+  }
+
   const {
     logicalFocus,
     hideGridCursor,
@@ -679,6 +699,7 @@ export function App() {
     activeCursorNote,
     cursorEditFabNote,
     handleNoteClick,
+    handleNoteLongPress,
   } = useGridFocusAndShortcuts({
     notes,
     visibleNoteIds,
@@ -721,6 +742,13 @@ export function App() {
     onClearSelection: handleClearSelection,
     onExitTagManage: handleExitTagManage,
     onShareNote: handleShareNote,
+    onCreateLinkedNote: (note) =>
+      setModalState({ mode: 'create', parentNote: note }),
+    onCopyNote: (note) => {
+      void handleCopyNoteContent(note)
+    },
+    onToggleCursorPin: handleToggleCursorPin,
+    onRequestDeleteCursorNote: (note) => setPendingDeleteCursorNote(note),
     onToggleBundleChains: toggleBundleChains,
     onToggleLayoutMode: toggleLayoutMode,
     onSyncNow: handleSyncNow,
@@ -901,6 +929,19 @@ export function App() {
           ref={(el) => {
             mainScrollContainerEl = el
           }}
+          onClick={(e) => {
+            if (selectedNoteIds().length === 0) return
+            const target = e.target as HTMLElement | null
+            if (!target) return
+            if (
+              target.closest(
+                'article, button, a, input, textarea, select, [role="button"], [role="menuitem"], [role="dialog"]',
+              )
+            ) {
+              return
+            }
+            handleClearSelection()
+          }}
           tabIndex={-1}
           class="notes-scroll-container flex-1 overflow-y-auto focus:outline-none"
         >
@@ -936,6 +977,7 @@ export function App() {
               showNoteDate={displayPrefs().showNoteDate}
               noteDateFormat={displayPrefs().noteDateFormat}
               onNoteClick={handleNoteClick}
+              onNoteLongPress={handleNoteLongPress}
               onTagClick={selectTag}
               loadImageBlob={getImageBlob}
               onImageClick={
@@ -965,25 +1007,12 @@ export function App() {
                     bulkActionBarHandle = handle
                   }}
                   selectedCount={snapshot.selectedCount}
-                  singleSelectedNote={snapshot.singleSelectedNote}
                   allSelectedPinned={snapshot.allSelectedPinned}
                   allTags={tags()}
                   selectedNotesTags={snapshot.selectedNotesTags}
                   hasBottomToast={showUndoToast()}
                   isExiting={isExiting}
                   onClearSelection={handleClearSelection}
-                  onEditNote={(note) =>
-                    setModalState({ mode: 'edit', noteId: note.id })
-                  }
-                  onOpenFocus={(note) =>
-                    setModalState({ mode: 'focus', noteId: note.id })
-                  }
-                  onCreateLinkedNote={(note) =>
-                    setModalState({ mode: 'create', parentNote: note })
-                  }
-                  onCopyNote={(note) => {
-                    void handleCopyNoteContent(note)
-                  }}
                   onAddTag={(tagName) => bulkAddTag(selectedNoteIds(), tagName)}
                   onRemoveTag={(tagName) =>
                     bulkRemoveTag(selectedNoteIds(), tagName)
@@ -1105,11 +1134,36 @@ export function App() {
                     }
                     hints={{
                       share: appMode().canUseShareLink ? 's' : undefined,
+                      link: !isReadOnly() ? '1' : undefined,
+                      copy: !isReadOnly() ? '2' : undefined,
+                      pin: !isReadOnly() ? '3' : undefined,
+                      delete: !isReadOnly() ? '4' : undefined,
                       edit: !isReadOnly() ? 'e' : undefined,
                     }}
                     onShareNote={
                       appMode().canUseShareLink
                         ? (note) => void handleShareNote(note)
+                        : undefined
+                    }
+                    onCreateLinkedNote={
+                      !isReadOnly()
+                        ? (note) =>
+                            setModalState({ mode: 'create', parentNote: note })
+                        : undefined
+                    }
+                    onCopyNote={
+                      !isReadOnly()
+                        ? (note) => void handleCopyNoteContent(note)
+                        : undefined
+                    }
+                    onTogglePin={
+                      !isReadOnly()
+                        ? () => handleToggleCursorPin(fabNote())
+                        : undefined
+                    }
+                    onRequestDelete={
+                      !isReadOnly()
+                        ? () => setPendingDeleteCursorNote(fabNote())
                         : undefined
                     }
                     onEditNote={
@@ -1255,6 +1309,23 @@ export function App() {
 
       {/* 操作完了・警告・エラーのトースト */}
       <StatusToast toasts={toasts()} onDismiss={dismissToastById} />
+
+      {/* カーソル FAB からの単体削除確認ダイアログ */}
+      <Show when={!isReadOnly() && pendingDeleteCursorNote() !== null}>
+        <ConfirmDialog
+          title={getLocalizedText(locale(), {
+            en: 'Delete selected Card?',
+            ja: '選択した Card を削除しますか？',
+          })}
+          description={getLocalizedText(locale(), {
+            en: 'Any Chain links pointing to the deleted Cards will also be removed from remaining Cards. This action cannot be undone.',
+            ja: '削除した Card への Chain リンクも残存 Card から自動的に解除されます。この操作は取り消せません。',
+          })}
+          isSubmitting={isDeletingCursorNote()}
+          onConfirm={() => void handleConfirmDeleteCursorNote()}
+          onCancel={() => setPendingDeleteCursorNote(null)}
+        />
+      </Show>
 
       {/* 未同期変更の破棄確認ダイアログ */}
       <Show when={!isReadOnly() && isConfirmingDiscard()}>

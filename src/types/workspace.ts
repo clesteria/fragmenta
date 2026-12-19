@@ -50,11 +50,6 @@ export interface WorkspaceRemoteMeta {
   readOnlySortBy?: NoteSortBy
 }
 
-/** リポジトリルートの workspaces.json 構造（レガシー/エクスポート互換） */
-export interface WorkspacesManifest {
-  workspaces: WorkspaceMeta[]
-}
-
 /** 各ワークスペース実体ファイル (<workspace_id>/notes.json) の構造 */
 export interface WorkspaceDataFile {
   version: 3

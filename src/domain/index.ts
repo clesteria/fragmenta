@@ -6,7 +6,6 @@ export {
 export { buildCommitUrl, normalizeRepositoryUrl } from './buildInfo'
 export {
   cleanupTagFromDecks,
-  deckConditionsToFilterOptions,
   filterOptionsToDeckConditions,
   getCircularRiskDeckIds,
   getReferencingDecks,
@@ -51,6 +50,8 @@ export {
 export { findRelatedNotes } from './related'
 export {
   countNoteChars,
+  countRenderedNoteChars,
+  extractRenderedNoteText,
   getNoteSummary,
   sliceNoteChars,
   validateNoteContent,
@@ -103,7 +104,6 @@ export {
   type ImportedWorkspaceBundle,
 } from './importData'
 export {
-  VALID_NOTE_COLORS,
   isValidIsoDateString,
   normalizeNoteColor,
   normalizeNoteTagNames,

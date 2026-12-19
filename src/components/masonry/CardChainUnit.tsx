@@ -3,7 +3,11 @@ import { CardItem } from './CardItem'
 
 interface CardChainUnitProps {
   chain: NoteChain
-  onNoteClick: (note: Note) => void
+  onNoteClick: (
+    note: Note,
+    modifiers?: { metaKey?: boolean; ctrlKey?: boolean },
+  ) => void
+  onNoteLongPress?: (note: Note) => void
   onTagClick?: (tagId: string) => void
   loadImageBlob?: (imageId: string) => Promise<Blob | null>
   onImageClick?: (imageId: string) => void
@@ -25,6 +29,7 @@ export function CardChainUnit(props: CardChainUnitProps) {
     <CardItem
       note={head()}
       onClick={props.onNoteClick}
+      onLongPress={props.onNoteLongPress}
       onTagClick={props.onTagClick}
       loadImageBlob={props.loadImageBlob}
       onImageClick={props.onImageClick}

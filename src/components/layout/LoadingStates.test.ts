@@ -1,5 +1,10 @@
-import { describe, expect, it } from 'vitest'
-import { shouldShowNotesLoading } from './loadingStateUtils'
+import { createRoot } from 'solid-js'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  createDelayedFallbackVisible,
+  MODAL_LOADING_FALLBACK_DELAY_MS,
+  shouldShowNotesLoading,
+} from './loadingStateUtils'
 
 describe('shouldShowNotesLoading', () => {
   it('初期読込中（isLoading=true）は常に true を返す', () => {
@@ -21,5 +26,59 @@ describe('shouldShowNotesLoading', () => {
   it('読込・同期・ワークスペース取得が完了している場合は件数に関わらず false を返す', () => {
     expect(shouldShowNotesLoading(false, false, false, 0)).toBe(false)
     expect(shouldShowNotesLoading(false, false, false, 5)).toBe(false)
+  })
+})
+
+describe('createDelayedFallbackVisible', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('遅延時間の経過前は false、経過後は true を返す', () => {
+    createRoot((dispose) => {
+      const isVisible = createDelayedFallbackVisible()
+      expect(isVisible()).toBe(false)
+
+      vi.advanceTimersByTime(MODAL_LOADING_FALLBACK_DELAY_MS - 1)
+      expect(isVisible()).toBe(false)
+
+      vi.advanceTimersByTime(1)
+      expect(isVisible()).toBe(true)
+      dispose()
+    })
+  })
+
+  it('カスタム遅延時間でも境界どおりに切り替わる', () => {
+    createRoot((dispose) => {
+      const isVisible = createDelayedFallbackVisible(200)
+      expect(isVisible()).toBe(false)
+
+      vi.advanceTimersByTime(199)
+      expect(isVisible()).toBe(false)
+
+      vi.advanceTimersByTime(1)
+      expect(isVisible()).toBe(true)
+      dispose()
+    })
+  })
+
+  it('遅延時間前に dispose されるとタイマーが解放され true にならない', () => {
+    const clearTimeoutSpy = vi.spyOn(globalThis, 'clearTimeout')
+    let isVisible!: () => boolean
+
+    createRoot((dispose) => {
+      isVisible = createDelayedFallbackVisible()
+      vi.advanceTimersByTime(MODAL_LOADING_FALLBACK_DELAY_MS - 1)
+      dispose()
+    })
+
+    expect(clearTimeoutSpy).toHaveBeenCalledTimes(1)
+    vi.advanceTimersByTime(1000)
+    expect(isVisible()).toBe(false)
+    clearTimeoutSpy.mockRestore()
   })
 })

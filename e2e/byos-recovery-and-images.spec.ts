@@ -200,7 +200,9 @@ test.describe('BYOS 同期競合・認証復旧・画像同期', () => {
       name: 'New card',
     })
     await createDialog
-      .getByPlaceholder('Enter body in Markdown (max 256 characters)...')
+      .getByPlaceholder(
+        'Enter body in Markdown (max 256 visible characters)...',
+      )
       .fill('競合で破棄されるローカル画像メモ')
     const [imgChooser] = await Promise.all([
       page.waitForEvent('filechooser'),
@@ -668,7 +670,9 @@ test.describe('BYOS 同期競合・認証復旧・画像同期', () => {
       name: 'New card',
     })
     await createDialog
-      .getByPlaceholder('Enter body in Markdown (max 256 characters)...')
+      .getByPlaceholder(
+        'Enter body in Markdown (max 256 visible characters)...',
+      )
       .fill(imgNote)
     const [imgChooser] = await Promise.all([
       page.waitForEvent('filechooser'),

@@ -154,7 +154,7 @@ export function ByosConfigSection(props: ByosConfigSectionProps) {
   )
 }
 
-export function StorageNoticeBox(props: {
+function StorageNoticeBox(props: {
   locale: Locale
   notices: readonly LocalizedText[]
 }) {

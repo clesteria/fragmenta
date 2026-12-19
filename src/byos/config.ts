@@ -78,7 +78,7 @@ function normalizeProvider(value: unknown): RemoteProviderType {
   return isSupportedProvider(value) ? value : 'gitlab'
 }
 
-export function isLocalhostHostname(hostname: string): boolean {
+function isLocalhostHostname(hostname: string): boolean {
   const normalized = hostname.toLowerCase()
   return (
     normalized === 'localhost' ||
@@ -197,7 +197,7 @@ export function getDefaultByosConfig(): ByosConfig {
 /**
  * 任意の入力オブジェクトをデフォルト値で補完しながら安全な ByosConfig へ正規化する。
  */
-export function normalizeByosConfig(
+function normalizeByosConfig(
   raw: unknown,
   defaults: ByosConfig = getLocalDefaultByosConfig(),
 ): ByosConfig {
@@ -355,20 +355,6 @@ export function getByosSnapshotKey(
 }
 
 /**
- * 設定が公開配信・リモート接続に必要な識別子を保持しているかを返す。
- */
-export function hasPublicDeliveryConfig(config: ByosConfig): boolean {
-  if (config.mode !== 'remote') return false
-  if (config.provider === 'gitlab') {
-    return config.projectId.trim().length > 0
-  }
-  return (
-    config.s3PublicUrl.trim().length > 0 ||
-    (config.s3Endpoint.trim().length > 0 && config.s3Bucket.trim().length > 0)
-  )
-}
-
-/**
  * 2 つの BYOS 設定が同一の保存先ターゲット（認証情報を除く）を指しているかを判定する。
  */
 export function isSameByosRemoteTarget(a: ByosConfig, b: ByosConfig): boolean {
@@ -389,23 +375,6 @@ export function isSameByosRemoteTarget(a: ByosConfig, b: ByosConfig): boolean {
       b.s3Endpoint.trim().replace(/\/+$/, '') &&
     a.s3Bucket.trim() === b.s3Bucket.trim()
   )
-}
-
-/**
- * 設定画面で保存先・プロバイダを切り替える際、確認ダイアログが必要か判定する。
- * 未同期変更がある場合、またはリモート保存先から別の保存先・ローカルへ切り替える場合に true を返す。
- */
-export function shouldConfirmStorageTargetSwitch(
-  prevConfig: ByosConfig,
-  nextConfig: ByosConfig,
-  hasPendingChanges: boolean,
-): boolean {
-  const targetChanged =
-    prevConfig.mode !== nextConfig.mode ||
-    (nextConfig.mode === 'remote' &&
-      getByosSnapshotKey(prevConfig, '') !== getByosSnapshotKey(nextConfig, ''))
-  if (!targetChanged) return false
-  return hasPendingChanges || prevConfig.mode === 'remote'
 }
 
 export interface PublicEnvConfigResolution {

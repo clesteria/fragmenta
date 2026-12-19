@@ -109,48 +109,6 @@ export function filterOptionsToDeckConditions(
 }
 
 /**
- * 永続化用の DeckConditions（タグ名ベース）を FilterNotesOptions へ変換する。
- */
-export function deckConditionsToFilterOptions(
-  conditions: DeckConditions,
-  tags: Tag[],
-): FilterNotesOptions {
-  const tagIdByName = new Map(tags.map((t) => [normalizeTagName(t.name), t.id]))
-
-  const selectedTagIds = deduplicateIds(
-    conditions.includedTagNames
-      .map((name) => tagIdByName.get(normalizeTagName(name)))
-      .filter((id): id is string => Boolean(id)),
-  )
-  const excludedTagIds = deduplicateIds(
-    conditions.excludedTagNames
-      .map((name) => tagIdByName.get(normalizeTagName(name)))
-      .filter((id): id is string => Boolean(id)),
-  )
-  const normalizedMedia = normalizeMediaPair(
-    conditions.mediaFilter,
-    conditions.excludedMediaFilter,
-  )
-
-  return {
-    selectedTagIds,
-    excludedTagIds,
-    untaggedOnly: conditions.untaggedOnly,
-    excludeUntagged: Boolean(conditions.excludeUntagged),
-    chainedOnly: Boolean(conditions.chainedOnly),
-    excludeChained:
-      Boolean(conditions.excludeChained) && !conditions.chainedOnly,
-    searchQuery: conditions.searchQuery,
-    mediaFilter: normalizedMedia.mediaFilter ?? null,
-    excludedMediaFilter: normalizedMedia.excludedMediaFilter ?? null,
-    selectedColors: [...(conditions.selectedColors ?? [])],
-    excludedColors: [...(conditions.excludedColors ?? [])],
-    includedDeckIds: [...(conditions.includedDeckIds ?? [])],
-    excludedDeckIds: [...(conditions.excludedDeckIds ?? [])],
-  }
-}
-
-/**
  * 対象デッキが条件として参照すると循環参照（または自己参照）になるデッキID集合を返す。
  * 逆辺グラフを辿り、targetDeckId へ到達可能な全ノードを収集する。
  */

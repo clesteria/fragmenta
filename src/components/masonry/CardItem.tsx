@@ -1,4 +1,4 @@
-import { For, Show } from 'solid-js'
+import { For, onCleanup, Show } from 'solid-js'
 import { ImageOff, Link2, Pin, RotateCcw } from 'lucide-solid'
 import {
   formatNoteDate,
@@ -6,7 +6,12 @@ import {
   resolveShowNoteDate,
 } from '../../domain'
 import { useNoteImage } from '../../hooks'
-import { hasTextSelectionWithin } from '../../hooks/menuUtils'
+import {
+  hasExceededMoveThreshold,
+  hasTextSelectionWithin,
+  LONG_PRESS_DURATION_MS,
+  type Point,
+} from '../../hooks/menuUtils'
 import type { Note } from '../../types'
 import { MarkdownRenderer } from '../MarkdownRenderer'
 import { getCardColorClass } from '../cardColors'
@@ -18,7 +23,11 @@ const NOTE_DATE_FORMAT = resolveNoteDateFormat(
 
 interface CardItemProps {
   note: Note
-  onClick: (note: Note) => void
+  onClick: (
+    note: Note,
+    modifiers?: { metaKey?: boolean; ctrlKey?: boolean },
+  ) => void
+  onLongPress?: (note: Note) => void
   onTagClick?: (tagId: string) => void
   loadImageBlob?: (imageId: string) => Promise<Blob | null>
   onImageClick?: (imageId: string) => void
@@ -63,13 +72,63 @@ export function CardItem(props: CardItemProps) {
   const hasMetadataRow = () =>
     hasLinkedNotes() || props.note.is_pinned || props.note.tags.length > 0
 
+  let longPressTimer: number | null = null
+  let longPressOrigin: Point | null = null
+  let didLongPress = false
+
+  const clearLongPress = () => {
+    if (longPressTimer !== null) {
+      window.clearTimeout(longPressTimer)
+      longPressTimer = null
+    }
+    longPressOrigin = null
+  }
+
+  onCleanup(clearLongPress)
+
   return (
     <article
+      onPointerDown={(e) => {
+        if (isReadOnly() || !props.onLongPress || e.button !== 0) return
+        const target = e.target as HTMLElement | null
+        if (target?.closest('button, a')) return
+        clearLongPress()
+        didLongPress = false
+        const origin = { x: e.clientX, y: e.clientY }
+        longPressOrigin = origin
+        longPressTimer = window.setTimeout(() => {
+          didLongPress = true
+          longPressTimer = null
+          longPressOrigin = null
+          window.getSelection()?.removeAllRanges()
+          props.onLongPress?.(props.note)
+        }, LONG_PRESS_DURATION_MS)
+      }}
+      onPointerMove={(e) => {
+        if (!longPressOrigin) return
+        if (
+          hasExceededMoveThreshold(longPressOrigin, {
+            x: e.clientX,
+            y: e.clientY,
+          })
+        ) {
+          clearLongPress()
+        }
+      }}
+      onPointerUp={clearLongPress}
+      onPointerCancel={clearLongPress}
       onClick={(e) => {
+        if (didLongPress) {
+          didLongPress = false
+          return
+        }
         if (hasTextSelectionWithin(window.getSelection(), e.currentTarget)) {
           return
         }
-        props.onClick(props.note)
+        props.onClick(props.note, {
+          metaKey: e.metaKey,
+          ctrlKey: e.ctrlKey,
+        })
       }}
       aria-label={!isReadOnly() && isSelected() ? 'Selected card' : undefined}
       class={`group relative z-10 select-text rounded-sm py-[11px] pr-[11px] pl-4 transition-transform duration-150 ${

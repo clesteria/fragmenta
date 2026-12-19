@@ -64,6 +64,10 @@ export interface UseGridFocusAndShortcutsOptions {
   onClearSelection: () => void
   onExitTagManage: () => void
   onShareNote: (note: Note) => Promise<void>
+  onCreateLinkedNote?: (note: Note) => void
+  onCopyNote?: (note: Note) => void
+  onToggleCursorPin?: (note: Note) => void
+  onRequestDeleteCursorNote?: (note: Note) => void
   onToggleBundleChains: () => void
   onToggleLayoutMode: () => void
   onSyncNow: () => Promise<void>
@@ -243,12 +247,29 @@ export function useGridFocusAndShortcuts(
     }
   }
 
-  const handleNoteClick = (note: Note) => {
+  const handleNoteClick = (
+    note: Note,
+    modifiers?: { metaKey?: boolean; ctrlKey?: boolean },
+  ) => {
     setLogicalFocus((prev) => reduceLogicalFocusState(prev, note.id, false))
     if (options.isReadOnly()) {
       options.setModalState({ mode: 'focus', noteId: note.id })
       return
     }
+    const isModClick = Boolean(modifiers?.metaKey || modifiers?.ctrlKey)
+    if (options.selectedNoteIds().length > 0 || isModClick) {
+      if (options.isManagingTags()) {
+        options.onExitTagManage()
+      }
+      options.onToggleNoteSelection(note.id)
+      return
+    }
+    options.setModalState({ mode: 'focus', noteId: note.id })
+  }
+
+  const handleNoteLongPress = (note: Note) => {
+    setLogicalFocus((prev) => reduceLogicalFocusState(prev, note.id, false))
+    if (options.isReadOnly()) return
     if (options.isManagingTags()) {
       options.onExitTagManage()
     }
@@ -279,7 +300,7 @@ export function useGridFocusAndShortcuts(
       !options.isReadOnly() &&
       !options.isMobileSidebarOpen() &&
       !options.isManagingTags() &&
-      options.selectedNoteIds().length > 0,
+      (options.selectedNoteIds().length > 0 || activeCursorNote() !== null),
     enabled: () => !options.isShortcutHelpOpen() && !options.isAnyModalOpen(),
     handlers: {
       onCreateNote: () => options.setModalState({ mode: 'create' }),
@@ -317,8 +338,36 @@ export function useGridFocusAndShortcuts(
       },
       onOpenHelp: () => options.setIsShortcutHelpOpen(true),
       onLogicalFocusAction: handleLogicalFocusAction,
-      onTriggerBulkAction: (index) =>
-        options.getBulkActionBarHandle()?.triggerActionByIndex(index) ?? false,
+      onTriggerBulkAction: (index) => {
+        if (options.selectedNoteIds().length > 0) {
+          return (
+            options.getBulkActionBarHandle()?.triggerActionByIndex(index) ??
+            false
+          )
+        }
+        const cursorNote = activeCursorNote()
+        if (!cursorNote) return false
+        switch (index) {
+          case 0:
+            if (!options.onCreateLinkedNote) return false
+            options.onCreateLinkedNote(cursorNote)
+            return true
+          case 1:
+            if (!cursorNote.content || !options.onCopyNote) return false
+            options.onCopyNote(cursorNote)
+            return true
+          case 2:
+            if (!options.onToggleCursorPin) return false
+            options.onToggleCursorPin(cursorNote)
+            return true
+          case 3:
+            if (!options.onRequestDeleteCursorNote) return false
+            options.onRequestDeleteCursorNote(cursorNote)
+            return true
+          default:
+            return false
+        }
+      },
     },
   })
 
@@ -332,5 +381,6 @@ export function useGridFocusAndShortcuts(
     hasBreadcrumbFilters,
     handleLogicalFocusAction,
     handleNoteClick,
+    handleNoteLongPress,
   }
 }

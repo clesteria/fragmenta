@@ -142,7 +142,7 @@ const SAMPLE_GUIDE_NOTES_JA: Note[] = [
     user_id: LOCAL_USER_ID,
     next_note_ids: ['guide-chain-edit', 'guide-related'],
     content:
-      '**Chain と Focus**\n\nCard を長押し（閲覧専用時はクリック）すると連結された Card を表示する Focus モーダルが開きます。PC では左右 3 カラム、狭幅では縦並びで表示され、クリックや方向キーで Focus を移動できます。',
+      '**Chain と Focus**\n\nCard をクリックすると連結された Card を表示する Focus モーダルが開きます。PC では左右 3 カラム、狭幅では縦並びで表示され、クリックや方向キーで Focus を移動できます。',
     color: 'blue',
     is_pinned: false,
     created_at: '2026-11-13T09:00:00.000Z',
@@ -157,7 +157,7 @@ const SAMPLE_GUIDE_NOTES_JA: Note[] = [
     user_id: LOCAL_USER_ID,
     next_note_ids: [],
     content:
-      '**Chain の作成と 256 文字制限**\n\nEdit 画面や単体選択時の右下ボタン（New linked card / 既存リンク追加）で Chain を広げられます。256 文字を超える内容は次の Card へ分割して繋ぎます。',
+      '**Chain の作成と 256 文字制限**\n\nEdit 画面やカーソル表示時の右下ボタン（New linked card / 既存リンク追加）で Chain を広げられます。可視 256 文字を超える内容は次の Card へ分割して繋ぎます。',
     color: 'blue',
     is_pinned: false,
     created_at: '2026-11-13T10:00:00.000Z',
@@ -202,7 +202,7 @@ const SAMPLE_GUIDE_NOTES_JA: Note[] = [
     user_id: LOCAL_USER_ID,
     next_note_ids: [],
     content:
-      '**並び替えと一括編集**\n\n各セクション右上の Sort manually で手動並び替えができます。Card をクリックして選択すると、右下ボタンから編集や複数選択時の一括 Tag 編集・Color 変更・Pin・削除を行えます。',
+      '**並び替えと一括編集**\n\n各セクション右上の Sort manually で手動並び替えができます。Card を長押し／`Cmd/Ctrl`+クリック／`Space` で選択すると、右下ボタンから一括 Tag 編集・Color 変更・Pin・削除を行えます。',
     color: 'default',
     is_pinned: false,
     created_at: '2026-11-15T10:00:00.000Z',
@@ -250,7 +250,7 @@ const SAMPLE_GUIDE_NOTES_JA: Note[] = [
     user_id: LOCAL_USER_ID,
     next_note_ids: ['guide-shortcuts-modal'],
     content:
-      '**キーボードショートカット（一覧）**\n\n入力欄外で以下のキーが使えます。\n- `↑↓←→`: 移動 / `Enter`: Focus / `z`: 選択\n- `1〜5`: 選択アクション\n- `n`: New / `e`: Edit / `c`: Deck / `l`: Layout / `t`: Theme\n- `/`: Search / `b`: Sidebar / `?`: 一覧',
+      '**キーボードショートカット（一覧）**\n\n入力欄外で以下のキーが使えます。\n- `↑↓←→`: 移動 / `Enter`: Focus / `Space`: 選択\n- `1〜5`: 選択アクション\n- `n`: New / `e`: Edit / `c`: Deck / `l`: Layout / `t`: Theme\n- `/`: Search / `b`: Sidebar / `?`: 一覧',
     color: 'green',
     is_pinned: false,
     created_at: '2026-11-16T22:00:00.000Z',
@@ -391,7 +391,7 @@ const SAMPLE_GUIDE_NOTES_EN: Note[] = [
     user_id: LOCAL_USER_ID,
     next_note_ids: ['guide-chain-edit', 'guide-related'],
     content:
-      '**Chains & Focus**\n\nLong-press a Card (or click in read-only mode) to open Focus view showing connected Chains (3 columns on PC, vertical on narrow screens). Click or use arrow keys to move Focus.',
+      '**Chains & Focus**\n\nClick a Card to open Focus view showing connected Chains (3 columns on PC, vertical on narrow screens). Click or use arrow keys to move Focus.',
     color: 'blue',
     is_pinned: false,
     created_at: '2026-11-13T09:00:00.000Z',
@@ -406,7 +406,7 @@ const SAMPLE_GUIDE_NOTES_EN: Note[] = [
     user_id: LOCAL_USER_ID,
     next_note_ids: [],
     content:
-      '**Creating Chains & 256-Char Limit**\n\nUse New linked card or add existing links from Edit or single selection to grow a Chain. Split longer thoughts across linked Cards within 256 chars each.',
+      '**Creating Chains & 256-Char Limit**\n\nUse New linked card or add existing links from Edit or cursor actions to grow a Chain. Split longer thoughts across linked Cards within 256 visible chars each.',
     color: 'blue',
     is_pinned: false,
     created_at: '2026-11-13T10:00:00.000Z',
@@ -451,7 +451,7 @@ const SAMPLE_GUIDE_NOTES_EN: Note[] = [
     user_id: LOCAL_USER_ID,
     next_note_ids: [],
     content:
-      '**Manual Sort & Bulk Actions**\n\nUse Sort manually at the top-right of each section to reorder Cards. Click Cards to select them and use the bottom-right actions for bulk Tag, Color, Pin, or Delete.',
+      '**Manual Sort & Bulk Actions**\n\nUse Sort manually at the top-right of each section to reorder Cards. Long-press, `Cmd/Ctrl`+click, or press `Space` on Cards to select them and use the bottom-right actions for bulk Tag, Color, Pin, or Delete.',
     color: 'default',
     is_pinned: false,
     created_at: '2026-11-15T10:00:00.000Z',
@@ -499,7 +499,7 @@ const SAMPLE_GUIDE_NOTES_EN: Note[] = [
     user_id: LOCAL_USER_ID,
     next_note_ids: ['guide-shortcuts-modal'],
     content:
-      '**Shortcuts (List)**\n\n- `↑↓←→`: Move / `Enter`: Focus / `z`: Select\n- `1-5`: Actions / `/`: Search / `b`: Sidebar / `?`: Help\n- `n`: New / `e`: Edit / `c`: Deck / `l`: Layout / `t`: Theme',
+      '**Shortcuts (List)**\n\n- `↑↓←→`: Move / `Enter`: Focus / `Space`: Select\n- `1-5`: Actions / `/`: Search / `b`: Sidebar / `?`: Help\n- `n`: New / `e`: Edit / `c`: Deck / `l`: Layout / `t`: Theme',
     color: 'green',
     is_pinned: false,
     created_at: '2026-11-16T22:00:00.000Z',

@@ -1,15 +1,14 @@
 import { createEffect, createMemo, createSignal, onCleanup } from 'solid-js'
 import {
+  ACCENT_STORAGE_KEY,
   applyThemeToDocument,
   DEFAULT_ACCENT_COLOR,
   readStoredAccentColor,
+  THEME_STORAGE_KEY,
   type AccentColor,
   type ResolvedTheme,
   type ThemePreference,
 } from '../hooks/useTheme'
-
-const THEME_STORAGE_KEY = 'fragmenta_theme_v1'
-const ACCENT_STORAGE_KEY = 'fragmenta_accent_v1'
 
 function readStoredPreference(): ThemePreference {
   try {

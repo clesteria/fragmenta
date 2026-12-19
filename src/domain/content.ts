@@ -1,11 +1,67 @@
-import { MAX_NOTE_CONTENT_LENGTH } from '../types'
+import { MAX_NOTE_CONTENT_LENGTH, MAX_NOTE_RAW_LENGTH } from '../types'
 import { createLocalizedError } from './localizedError'
+import {
+  parseMarkdownBlocks,
+  type MarkdownBlockNode,
+  type MarkdownInlineNode,
+} from './markdown'
 
 /**
  * Unicode コードポイント単位で文字数を数える（サロゲートペアの絵文字も1文字として扱う）。
  */
 export function countNoteChars(text: string): number {
   return Array.from(text).length
+}
+
+function extractInlineText(nodes: MarkdownInlineNode[]): string {
+  return nodes
+    .map((node) => {
+      switch (node.type) {
+        case 'text':
+        case 'code':
+          return node.text
+        case 'break':
+          return '\n'
+        case 'strong':
+        case 'em':
+        case 'del':
+        case 'link':
+          return extractInlineText(node.children)
+      }
+    })
+    .join('')
+}
+
+function extractBlockText(blocks: MarkdownBlockNode[]): string {
+  return blocks
+    .map((block) => {
+      switch (block.type) {
+        case 'paragraph':
+          return extractInlineText(block.inlines)
+        case 'code_block':
+          return block.code
+        case 'blockquote':
+          return extractBlockText(block.blocks)
+        case 'list':
+          return block.items.map((item) => extractInlineText(item)).join('\n')
+      }
+    })
+    .join('\n')
+}
+
+/**
+ * Markdown 構文記号および `[label](url)` の URL 部分を除外したレンダリング後の可視テキストを抽出する。
+ */
+export function extractRenderedNoteText(text: string): string {
+  if (!text) return ''
+  return extractBlockText(parseMarkdownBlocks(text))
+}
+
+/**
+ * レンダリング後の可視テキスト基準で文字数（Unicode コードポイント数）を数える。
+ */
+export function countRenderedNoteChars(text: string): number {
+  return countNoteChars(extractRenderedNoteText(text))
 }
 
 /**
@@ -18,17 +74,26 @@ export function sliceNoteChars(text: string, maxChars: number): string {
 }
 
 /**
- * 付箋本文の文字数制限を検証する。超過時はエラーを送出する。
+ * 付箋本文の文字数制限（生テキスト物理上限・レンダリング後可視文字数上限）を検証する。超過時はエラーを送出する。
  */
 export function validateNoteContent(
   content: string,
   maxChars = MAX_NOTE_CONTENT_LENGTH,
+  maxRawChars = MAX_NOTE_RAW_LENGTH,
 ): void {
-  const length = countNoteChars(content)
-  if (length > maxChars) {
+  const rawLength = countNoteChars(content)
+  if (rawLength > maxRawChars) {
     throw createLocalizedError({
-      en: `Card content must be within ${maxChars} characters (currently ${length})`,
-      ja: `付箋の本文は ${maxChars} 文字以内で入力してください（現在 ${length} 文字）`,
+      en: `Card raw content must be within ${maxRawChars} characters (currently ${rawLength})`,
+      ja: `付箋の生テキストは ${maxRawChars} 文字以内で入力してください（現在 ${rawLength} 文字）`,
+    })
+  }
+
+  const renderedLength = countRenderedNoteChars(content)
+  if (renderedLength > maxChars) {
+    throw createLocalizedError({
+      en: `Card content must be within ${maxChars} characters (currently ${renderedLength})`,
+      ja: `付箋の本文は ${maxChars} 文字以内で入力してください（現在 ${renderedLength} 文字）`,
     })
   }
 }

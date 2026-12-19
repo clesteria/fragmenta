@@ -1,10 +1,5 @@
 import { expect, test } from '@playwright/test'
-import {
-  createNote,
-  ensureNoteSelected,
-  gotoApp,
-  noteCardByText,
-} from './helpers'
+import { createNote, gotoApp, noteCardByText } from './helpers'
 
 test.describe('連結（Chain）とフォーカスビュー', () => {
   test('ノート同士の連結・フォーカスビューでの上流/下流移動・連結解除ができる', async ({
@@ -19,23 +14,27 @@ test.describe('連結（Chain）とフォーカスビュー', () => {
     await createNote(page, { content: parentText })
     await createNote(page, { content: childText })
 
-    // 2. 親ノートを編集して子ノートを検索・連結
-    await ensureNoteSelected(noteCardByText(page, parentText))
-    await page.getByRole('button', { name: 'Edit card' }).click()
+    // 2. 親ノートをフォーカスビュー経由で編集して子ノートを検索・連結
+    await noteCardByText(page, parentText).click()
+    await page
+      .getByRole('dialog')
+      .getByRole('button', { name: 'Edit card' })
+      .click()
 
-    const editDialog = page.getByRole('dialog')
+    const editDialog = page.getByRole('dialog', { name: 'Edit card' })
     await expect(editDialog).toBeVisible()
-    await editDialog
-      .getByPlaceholder('Search existing cards to link...')
-      .fill(childText)
+    const linkInput = editDialog.getByPlaceholder(
+      'Search existing cards to link...',
+    )
+    await linkInput.click()
+    await linkInput.fill(childText)
     await editDialog.getByRole('button', { name: childText }).click()
     await expect(editDialog.getByLabel('Unlink chain')).toHaveCount(1)
     await editDialog.getByRole('button', { name: 'Save changes' }).click()
     await expect(editDialog).toBeHidden()
 
-    // 3. 親ノートを選択しフォーカスビューを開く
-    await ensureNoteSelected(noteCardByText(page, parentText))
-    await page.getByRole('button', { name: 'Open focus' }).click()
+    // 3. 親ノートをクリックしてフォーカスビューを開く
+    await noteCardByText(page, parentText).click()
 
     const focusDialog = page.getByRole('dialog')
     await expect(focusDialog).toBeVisible()
@@ -57,8 +56,11 @@ test.describe('連結（Chain）とフォーカスビュー', () => {
     await page.keyboard.press('Escape')
     await expect(focusDialog).toBeHidden()
 
-    await ensureNoteSelected(noteCardByText(page, parentText))
-    await page.getByRole('button', { name: 'Edit card' }).click()
+    await noteCardByText(page, parentText).click()
+    await page
+      .getByRole('dialog')
+      .getByRole('button', { name: 'Edit card' })
+      .click()
     const unlinkDialog = page.getByRole('dialog')
     await expect(unlinkDialog).toBeVisible()
     await unlinkDialog.getByRole('button', { name: 'Unlink chain' }).click()
@@ -68,8 +70,7 @@ test.describe('連結（Chain）とフォーカスビュー', () => {
 
     // リロード後も連結解除が保持されていること（フォーカスビューを開いても子ノートが出ない）
     await page.reload()
-    await ensureNoteSelected(noteCardByText(page, parentText))
-    await page.getByRole('button', { name: 'Open focus' }).click()
+    await noteCardByText(page, parentText).click()
     const verifyDialog = page.getByRole('dialog')
     await expect(verifyDialog).toBeVisible()
     await expect(verifyDialog).not.toContainText(childText)
@@ -87,20 +88,24 @@ test.describe('連結（Chain）とフォーカスビュー', () => {
     await createNote(page, { content: parentText })
     await createNote(page, { content: childText })
 
-    await ensureNoteSelected(noteCardByText(page, parentText))
-    await page.getByRole('button', { name: 'Edit card' }).click()
+    await noteCardByText(page, parentText).click()
+    await page
+      .getByRole('dialog')
+      .getByRole('button', { name: 'Edit card' })
+      .click()
 
-    const editDialog = page.getByRole('dialog')
+    const editDialog = page.getByRole('dialog', { name: 'Edit card' })
     await expect(editDialog).toBeVisible()
-    await editDialog
-      .getByPlaceholder('Search existing cards to link...')
-      .fill(childText)
+    const linkInput = editDialog.getByPlaceholder(
+      'Search existing cards to link...',
+    )
+    await linkInput.click()
+    await linkInput.fill(childText)
     await editDialog.getByRole('button', { name: childText }).click()
     await editDialog.getByRole('button', { name: 'Save changes' }).click()
     await expect(editDialog).toBeHidden()
 
-    await ensureNoteSelected(noteCardByText(page, parentText))
-    await page.getByRole('button', { name: 'Open focus' }).click()
+    await noteCardByText(page, parentText).click()
 
     const focusDialog = page.getByRole('dialog')
     await expect(focusDialog).toBeVisible()

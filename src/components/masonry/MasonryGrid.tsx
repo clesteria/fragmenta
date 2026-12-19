@@ -46,7 +46,11 @@ interface MasonryGridProps {
   onPinnedSortByChange: (sort: NoteSortBy) => void
   onNormalSortByChange: (sort: NoteSortBy) => void
   onOpenSortModal: (group: 'pinned' | 'normal') => void
-  onNoteClick: (note: Note) => void
+  onNoteClick: (
+    note: Note,
+    modifiers?: { metaKey?: boolean; ctrlKey?: boolean },
+  ) => void
+  onNoteLongPress?: (note: Note) => void
   onTagClick?: (tagId: string) => void
   loadImageBlob?: (imageId: string) => Promise<Blob | null>
   onImageClick?: (imageId: string) => void
@@ -653,6 +657,7 @@ export function MasonryGrid(props: MasonryGridProps) {
                             <CardChainUnit
                               chain={resolvedChain()}
                               onNoteClick={props.onNoteClick}
+                              onNoteLongPress={props.onNoteLongPress}
                               onTagClick={props.onTagClick}
                               loadImageBlob={props.loadImageBlob}
                               onImageClick={props.onImageClick}

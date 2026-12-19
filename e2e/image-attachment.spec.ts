@@ -23,7 +23,9 @@ test.describe('画像添付・プレビュー・ライトボックス', () => {
     await expect(createDialog).toBeVisible()
 
     await createDialog
-      .getByPlaceholder('Enter body in Markdown (max 256 characters)...')
+      .getByPlaceholder(
+        'Enter body in Markdown (max 256 visible characters)...',
+      )
       .fill(noteContent)
 
     const [fileChooser] = await Promise.all([
@@ -59,10 +61,12 @@ test.describe('画像添付・プレビュー・ライトボックス', () => {
     await expect(closeLightbox).toBeHidden()
 
     // 3. 編集モーダルから画像を削除し、カードから画像が消えること
-    // 画像プレビュー上ではなく本文テキストをクリックしてカードを選択する
+    // 画像プレビュー上ではなく本文テキストをクリックしてフォーカスビューを開き、編集する
     await card.getByText(noteContent).click()
-    await expect(card).toHaveAccessibleName('Selected card')
-    await page.getByRole('button', { name: 'Edit card' }).click()
+    await page
+      .getByRole('dialog')
+      .getByRole('button', { name: 'Edit card' })
+      .click()
     const editDialog = page.getByRole('dialog', { name: 'Edit card' })
     await expect(editDialog).toBeVisible()
 
