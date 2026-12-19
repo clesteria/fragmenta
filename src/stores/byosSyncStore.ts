@@ -141,6 +141,8 @@ export function createByosSyncStore(options: CreateByosSyncStoreOptions) {
     if (prevWorkspaceId !== currentId) {
       prevWorkspaceId = currentId
       setSyncConflict(null)
+      setIsAutoSyncPausedByAuthError(false)
+      setTransientFailureCount(0)
     }
   })
 
