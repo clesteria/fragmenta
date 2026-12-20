@@ -501,4 +501,122 @@ describe('useGlobalShortcuts helpers', () => {
       ),
     ).toBe(false)
   })
+
+  it('Tab で moveRegion を発火し、Shift+Tab は対象外とする', () => {
+    const onLogicalFocusAction = vi.fn(() => true)
+    const handlers = {
+      onCreateNote: vi.fn(),
+      onToggleBundleChains: vi.fn(),
+      onToggleLayoutMode: vi.fn(),
+      onToggleTheme: vi.fn(),
+      onFocusSearch: vi.fn(),
+      onToggleSidebar: vi.fn(),
+      onOpenHelp: vi.fn(),
+      onLogicalFocusAction,
+    }
+
+    expect(dispatchGlobalShortcut('Tab', handlers, false)).toBe(true)
+    expect(onLogicalFocusAction).toHaveBeenCalledWith({ type: 'moveRegion' })
+
+    expect(
+      dispatchGlobalShortcut('Tab', handlers, false, { shiftKey: true }),
+    ).toBe(false)
+  })
+
+  it('sidebar 領域では項目操作キーのみディスパッチし、メインの e/s 等を誤爆しない', () => {
+    const onLogicalFocusAction = vi.fn(() => true)
+    const onEditSelectedNote = vi.fn()
+    const onShareSelectedNote = vi.fn()
+    const handlers = {
+      onCreateNote: vi.fn(),
+      onToggleBundleChains: vi.fn(),
+      onToggleLayoutMode: vi.fn(),
+      onToggleTheme: vi.fn(),
+      onFocusSearch: vi.fn(),
+      onToggleSidebar: vi.fn(),
+      onOpenHelp: vi.fn(),
+      onLogicalFocusAction,
+      onEditSelectedNote,
+      onShareSelectedNote,
+    }
+    const sidebarCtx = {
+      focusRegion: 'sidebar' as const,
+      canEditSelected: true,
+      canShareSelected: true,
+    }
+
+    expect(dispatchGlobalShortcut('i', handlers, false, sidebarCtx)).toBe(true)
+    expect(dispatchGlobalShortcut('e', handlers, false, sidebarCtx)).toBe(true)
+    expect(dispatchGlobalShortcut('p', handlers, false, sidebarCtx)).toBe(true)
+    expect(dispatchGlobalShortcut('Delete', handlers, false, sidebarCtx)).toBe(
+      true,
+    )
+    expect(
+      dispatchGlobalShortcut('Backspace', handlers, false, sidebarCtx),
+    ).toBe(true)
+    expect(dispatchGlobalShortcut('r', handlers, false, sidebarCtx)).toBe(true)
+    expect(dispatchGlobalShortcut('s', handlers, false, sidebarCtx)).toBe(true)
+    expect(dispatchGlobalShortcut('a', handlers, false, sidebarCtx)).toBe(true)
+
+    expect(onEditSelectedNote).not.toHaveBeenCalled()
+    expect(onShareSelectedNote).not.toHaveBeenCalled()
+    expect(onLogicalFocusAction).toHaveBeenCalledWith({
+      type: 'sidebarAction',
+      action: 'include',
+    })
+    expect(onLogicalFocusAction).toHaveBeenCalledWith({
+      type: 'sidebarAction',
+      action: 'exclude',
+    })
+    expect(onLogicalFocusAction).toHaveBeenCalledWith({
+      type: 'sidebarAction',
+      action: 'togglePin',
+    })
+    expect(onLogicalFocusAction).toHaveBeenCalledWith({
+      type: 'sidebarAction',
+      action: 'delete',
+    })
+    expect(onLogicalFocusAction).toHaveBeenCalledWith({
+      type: 'sidebarAction',
+      action: 'rename',
+    })
+    expect(onLogicalFocusAction).toHaveBeenCalledWith({
+      type: 'sidebarAction',
+      action: 'editDeck',
+    })
+    expect(onLogicalFocusAction).toHaveBeenCalledWith({
+      type: 'sidebarAction',
+      action: 'addDeck',
+    })
+
+    // サイドバーではカード系・左右・Home/End/Space は無効
+    expect(
+      dispatchGlobalShortcut('ArrowLeft', handlers, false, sidebarCtx),
+    ).toBe(false)
+    expect(
+      dispatchGlobalShortcut('ArrowRight', handlers, false, sidebarCtx),
+    ).toBe(false)
+    expect(dispatchGlobalShortcut('Home', handlers, false, sidebarCtx)).toBe(
+      false,
+    )
+    expect(dispatchGlobalShortcut('End', handlers, false, sidebarCtx)).toBe(
+      false,
+    )
+    expect(dispatchGlobalShortcut(' ', handlers, false, sidebarCtx)).toBe(false)
+    expect(dispatchGlobalShortcut('c', handlers, false, sidebarCtx)).toBe(false)
+    expect(dispatchGlobalShortcut('g', handlers, false, sidebarCtx)).toBe(false)
+    expect(dispatchGlobalShortcut('G', handlers, false, sidebarCtx)).toBe(false)
+    expect(dispatchGlobalShortcut('h', handlers, false, sidebarCtx)).toBe(false)
+
+    // Read-Only では i / e のみ有効、編集系は無効
+    expect(dispatchGlobalShortcut('i', handlers, true, sidebarCtx)).toBe(true)
+    expect(dispatchGlobalShortcut('e', handlers, true, sidebarCtx)).toBe(true)
+    expect(dispatchGlobalShortcut('p', handlers, true, sidebarCtx)).toBe(false)
+    expect(dispatchGlobalShortcut('Delete', handlers, true, sidebarCtx)).toBe(
+      false,
+    )
+    expect(dispatchGlobalShortcut('r', handlers, true, sidebarCtx)).toBe(false)
+    expect(dispatchGlobalShortcut('s', handlers, true, sidebarCtx)).toBe(false)
+    expect(dispatchGlobalShortcut('a', handlers, true, sidebarCtx)).toBe(false)
+  })
 })

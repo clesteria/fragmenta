@@ -479,7 +479,7 @@ describe('isLogicalFocusActionEnabled', () => {
         { type: 'sidebarAction', action: 'togglePin' },
         deckCtx,
       ),
-    ).toBe(true)
+    ).toBe(false)
     expect(
       isLogicalFocusActionEnabled(
         { type: 'sidebarAction', action: 'delete' },

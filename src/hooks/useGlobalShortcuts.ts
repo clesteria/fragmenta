@@ -1,5 +1,9 @@
 import { createEffect, onCleanup, type Accessor } from 'solid-js'
-import { type FocusDirection, type LogicalFocusAction } from './logicalFocus'
+import {
+  type FocusDirection,
+  type FocusRegion,
+  type LogicalFocusAction,
+} from './logicalFocus'
 import { createDoubleKeySequence } from './menuNavigation'
 import { defaultModalStack } from './modalStack'
 import { hasOpenDismissableLayer } from './useDismissableLayer'
@@ -30,6 +34,7 @@ export interface GlobalShortcutContext {
   canEditSelected?: boolean
   canShareSelected?: boolean
   canCopySelected?: boolean
+  focusRegion?: FocusRegion
   isInteractiveTarget?: boolean
   shiftKey?: boolean
   modKey?: boolean
@@ -153,8 +158,22 @@ export function dispatchGlobalShortcut(
     return false
   }
 
+  const isSidebarRegion = context?.focusRegion === 'sidebar'
+
+  if (key === 'Tab') {
+    if (context?.shiftKey) return false
+    return handlers.onLogicalFocusAction?.({ type: 'moveRegion' }) ?? false
+  }
+
   const arrowDirection = ARROW_KEY_TO_DIRECTION[key]
   if (arrowDirection) {
+    if (
+      isSidebarRegion &&
+      arrowDirection !== 'up' &&
+      arrowDirection !== 'down'
+    ) {
+      return false
+    }
     return (
       handlers.onLogicalFocusAction?.({
         type: 'move',
@@ -164,7 +183,7 @@ export function dispatchGlobalShortcut(
   }
 
   if (key === 'Home' || key === 'End') {
-    if (context?.shiftKey) return false
+    if (isSidebarRegion || context?.shiftKey) return false
     return (
       handlers.onLogicalFocusAction?.({
         type: 'moveToEdge',
@@ -179,7 +198,9 @@ export function dispatchGlobalShortcut(
   }
 
   if (key === ' ') {
-    if (isReadOnly || context?.isInteractiveTarget) return false
+    if (isSidebarRegion || isReadOnly || context?.isInteractiveTarget) {
+      return false
+    }
     return handlers.onLogicalFocusAction?.({ type: 'toggleSelect' }) ?? false
   }
 
@@ -197,10 +218,11 @@ export function dispatchGlobalShortcut(
   if (key === 'Delete' || key === 'Backspace') {
     if (isReadOnly || context?.shiftKey) return false
     return (
-      handlers.onLogicalFocusAction?.({
-        type: 'cardAction',
-        action: 'delete',
-      }) ?? false
+      handlers.onLogicalFocusAction?.(
+        isSidebarRegion
+          ? { type: 'sidebarAction', action: 'delete' }
+          : { type: 'cardAction', action: 'delete' },
+      ) ?? false
     )
   }
 
@@ -213,7 +235,7 @@ export function dispatchGlobalShortcut(
         handlers.onToggleBundleChains()
         return true
       case 'g':
-        if (isReadOnly) return false
+        if (isSidebarRegion || isReadOnly) return false
         return (
           handlers.onLogicalFocusAction?.({
             type: 'cardAction',
@@ -248,6 +270,78 @@ export function dispatchGlobalShortcut(
             menu: 'notifications',
           }) ?? false
         )
+      case '?':
+        handlers.onOpenHelp()
+        return true
+      default:
+        return false
+    }
+  }
+
+  if (isSidebarRegion) {
+    switch (key) {
+      case 'i':
+        return (
+          handlers.onLogicalFocusAction?.({
+            type: 'sidebarAction',
+            action: 'include',
+          }) ?? false
+        )
+      case 'e':
+        return (
+          handlers.onLogicalFocusAction?.({
+            type: 'sidebarAction',
+            action: 'exclude',
+          }) ?? false
+        )
+      case 'p':
+        if (isReadOnly) return false
+        return (
+          handlers.onLogicalFocusAction?.({
+            type: 'sidebarAction',
+            action: 'togglePin',
+          }) ?? false
+        )
+      case 'r':
+        if (isReadOnly) return false
+        return (
+          handlers.onLogicalFocusAction?.({
+            type: 'sidebarAction',
+            action: 'rename',
+          }) ?? false
+        )
+      case 's':
+        if (isReadOnly) return false
+        return (
+          handlers.onLogicalFocusAction?.({
+            type: 'sidebarAction',
+            action: 'editDeck',
+          }) ?? false
+        )
+      case 'a':
+        if (isReadOnly) return false
+        return (
+          handlers.onLogicalFocusAction?.({
+            type: 'sidebarAction',
+            action: 'addDeck',
+          }) ?? false
+        )
+      case 'n':
+        if (isReadOnly) return false
+        handlers.onCreateNote()
+        return true
+      case 'l':
+        handlers.onToggleLayoutMode()
+        return true
+      case 't':
+        handlers.onToggleTheme()
+        return true
+      case '/':
+        handlers.onFocusSearch()
+        return true
+      case 'b':
+        handlers.onToggleSidebar()
+        return true
       case '?':
         handlers.onOpenHelp()
         return true
@@ -361,8 +455,12 @@ export function useGlobalShortcuts(options: UseGlobalShortcutsOptions): void {
       }
 
       const modKey = e.ctrlKey || e.metaKey
+      const focusRegion = options.focusRegion?.() as FocusRegion | undefined
       if (!modKey && !e.shiftKey && e.key === 'y') {
-        if (!readBool(options.canCopySelected, false)) {
+        if (
+          focusRegion === 'sidebar' ||
+          !readBool(options.canCopySelected, false)
+        ) {
           yankSequence.reset()
           return
         }
@@ -399,6 +497,7 @@ export function useGlobalShortcuts(options: UseGlobalShortcutsOptions): void {
             canEditSelected: readBool(options.canEditSelected, false),
             canShareSelected: readBool(options.canShareSelected, false),
             canCopySelected: readBool(options.canCopySelected, false),
+            focusRegion,
             isInteractiveTarget: isInteractiveElementTarget(e.target),
             shiftKey: e.shiftKey,
             modKey,

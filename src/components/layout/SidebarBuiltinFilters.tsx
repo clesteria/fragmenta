@@ -7,7 +7,7 @@ import {
   Link2,
   Pin,
 } from 'lucide-solid'
-import { useContextMenu } from '../../hooks'
+import { SIDEBAR_BUILTIN_IDS, useContextMenu } from '../../hooks'
 import { ContextMenu, MenuItem } from '../ui/ContextMenu'
 
 type BuiltinFilterMenuTarget = {
@@ -28,6 +28,7 @@ interface SidebarBuiltinFiltersProps {
   chainedCount: number
   chainedOnly: boolean
   excludeChained: boolean
+  activeCursorId?: string | null
   onSelectUntagged: () => void
   onExcludeUntagged: () => void
   onSelectPinned: () => void
@@ -58,6 +59,9 @@ export function SidebarBuiltinFilters(props: SidebarBuiltinFiltersProps) {
   const isPinnedDisabled = () => !isPinnedActive() && props.pinnedCount === 0
   const isImageDisabled = () => !isImageActive() && props.imageCount === 0
   const isChainedDisabled = () => !isChainedActive() && props.chainedCount === 0
+
+  const getCursorRingClass = (itemId: string) =>
+    props.activeCursorId === itemId ? 'ring-2 ring-inset ring-th-accent' : ''
 
   const handleMenuInclude = () => {
     const current = filterMenu()
@@ -97,6 +101,7 @@ export function SidebarBuiltinFilters(props: SidebarBuiltinFiltersProps) {
         <Show when={props.untaggedCount > 0}>
           <button
             type="button"
+            data-sidebar-focus-id={SIDEBAR_BUILTIN_IDS.untagged}
             onClick={() => {
               if (consumeLongPressClick()) return
               props.onSelectUntagged()
@@ -111,7 +116,7 @@ export function SidebarBuiltinFilters(props: SidebarBuiltinFiltersProps) {
               isUntaggedActive()
                 ? 'bg-th-accent-soft font-medium text-th-accent-text'
                 : 'text-th-text hover:bg-th-hover-tint'
-            }`}
+            } ${getCursorRingClass(SIDEBAR_BUILTIN_IDS.untagged)}`}
           >
             <span class="flex min-w-0 flex-1 items-center gap-2 py-0.5 pl-1 text-left">
               <FolderX
@@ -130,6 +135,7 @@ export function SidebarBuiltinFilters(props: SidebarBuiltinFiltersProps) {
 
         <button
           type="button"
+          data-sidebar-focus-id={SIDEBAR_BUILTIN_IDS.pinned}
           disabled={isPinnedDisabled()}
           onClick={() => {
             if (consumeLongPressClick()) return
@@ -151,7 +157,7 @@ export function SidebarBuiltinFilters(props: SidebarBuiltinFiltersProps) {
               : isPinnedDisabled()
                 ? 'cursor-not-allowed text-th-text-subtle opacity-50'
                 : 'text-th-text hover:bg-th-hover-tint'
-          }`}
+          } ${getCursorRingClass(SIDEBAR_BUILTIN_IDS.pinned)}`}
         >
           <span class="flex min-w-0 flex-1 items-center gap-2 py-0.5 pl-1 text-left">
             <Pin
@@ -169,6 +175,7 @@ export function SidebarBuiltinFilters(props: SidebarBuiltinFiltersProps) {
 
         <button
           type="button"
+          data-sidebar-focus-id={SIDEBAR_BUILTIN_IDS.chained}
           disabled={isChainedDisabled()}
           onClick={() => {
             if (consumeLongPressClick()) return
@@ -190,7 +197,7 @@ export function SidebarBuiltinFilters(props: SidebarBuiltinFiltersProps) {
               : isChainedDisabled()
                 ? 'cursor-not-allowed text-th-text-subtle opacity-50'
                 : 'text-th-text hover:bg-th-hover-tint'
-          }`}
+          } ${getCursorRingClass(SIDEBAR_BUILTIN_IDS.chained)}`}
         >
           <span class="flex min-w-0 flex-1 items-center gap-2 py-0.5 pl-1 text-left">
             <Link2
@@ -208,6 +215,7 @@ export function SidebarBuiltinFilters(props: SidebarBuiltinFiltersProps) {
 
         <button
           type="button"
+          data-sidebar-focus-id={SIDEBAR_BUILTIN_IDS.image}
           disabled={isImageDisabled()}
           onClick={() => {
             if (consumeLongPressClick()) return
@@ -229,7 +237,7 @@ export function SidebarBuiltinFilters(props: SidebarBuiltinFiltersProps) {
               : isImageDisabled()
                 ? 'cursor-not-allowed text-th-text-subtle opacity-50'
                 : 'text-th-text hover:bg-th-hover-tint'
-          }`}
+          } ${getCursorRingClass(SIDEBAR_BUILTIN_IDS.image)}`}
         >
           <span class="flex min-w-0 flex-1 items-center gap-2 py-0.5 pl-1 text-left">
             <ImageIcon

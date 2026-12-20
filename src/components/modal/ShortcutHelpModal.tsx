@@ -151,6 +151,56 @@ const SHORTCUT_GROUPS: ShortcutGroup[] = [
       { keys: '?', description: 'Show this shortcut list' },
     ],
   },
+  {
+    title: 'Sidebar & navigation',
+    items: [
+      {
+        keys: 'Tab',
+        description: 'Move focus between main and sidebar',
+        note: '(Temporarily opens closed sidebar)',
+      },
+      {
+        keys: '↑ / ↓',
+        description: 'Move sidebar cursor',
+        note: '(Skips disabled filters)',
+      },
+      {
+        keys: 'Enter / i',
+        description: 'Include active item',
+        note: '(Sidebar focus)',
+      },
+      {
+        keys: 'e',
+        description: 'Exclude active item',
+        note: '(Sidebar focus)',
+      },
+      {
+        keys: 'p',
+        description: 'Pin / unpin tag',
+        note: '(Sidebar tag focus)',
+      },
+      {
+        keys: 'Delete / Backspace',
+        description: 'Delete deck or tag',
+        note: '(Sidebar focus)',
+      },
+      {
+        keys: 'r',
+        description: 'Rename tag',
+        note: '(Sidebar tag focus)',
+      },
+      {
+        keys: 's',
+        description: 'Edit deck',
+        note: '(Sidebar deck focus)',
+      },
+      {
+        keys: 'a',
+        description: 'Add deck',
+        note: '(Sidebar focus)',
+      },
+    ],
+  },
 ]
 
 const MODIFIER_ONLY_KEYS = new Set(['Shift', 'Control', 'Meta', 'Alt'])

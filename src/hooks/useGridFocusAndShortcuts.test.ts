@@ -330,4 +330,150 @@ describe('useGridFocusAndShortcuts', () => {
       dispose?.()
     }
   })
+
+  it('Tab 領域往復・復帰位置保持・openedSidebarByTab の状態遷移・サイドバー項目操作を検証する', () => {
+    const n1 = makeNote('n1')
+    const n2 = makeNote('n2')
+    const sidebarItems = [
+      { id: 'builtin:pinned', kind: 'builtinFilter' as const, filter: 'pinned' as const },
+      { id: 'deck:d1', kind: 'deck' as const, deckId: 'd1' },
+      { id: 'tag:t1', kind: 'tag' as const, tagId: 't1', tagName: 'alpha', isPinned: false },
+    ]
+    const scrollSidebarIntoView = vi.fn()
+    const triggerItemAction = vi.fn(() => true)
+    const setIsSidebarCollapsed = vi.fn((updater: (prev: boolean) => boolean) => {
+      setSidebarCollapsed((prev) => updater(prev))
+    })
+
+    let setSidebarCollapsed!: (updater: (prev: boolean) => boolean) => void
+    let dispose: (() => void) | undefined
+
+    try {
+      const hook = createRoot((d) => {
+        dispose = d
+        const [isSidebarCollapsed, setCollapsed] = createSignal(true)
+        setSidebarCollapsed = setCollapsed
+        return useGridFocusAndShortcuts({
+          notes: () => [n1, n2],
+          visibleNoteIds: () => ['n1', 'n2'],
+          activeWorkspaceId: () => 'ws-1',
+          isReadOnly: () => false,
+          isOverlayOpen: () => false,
+          isAnyModalOpen: () => false,
+          isShortcutHelpOpen: () => false,
+          isSidebarCollapsed,
+          isMobileSidebarOpen: () => false,
+          workspacesEnabled: () => true,
+          isManagingTags: () => false,
+          selectedNoteIds: () => [],
+          singleSelectedNote: () => null,
+          activeUndo: () => null,
+          isByos: () => false,
+          hasPendingChanges: () => false,
+          isSyncing: () => false,
+          appMode: () =>
+            ({
+              canUseShareLink: false,
+            }) as ReturnType<typeof import('../domain').resolveAppMode>,
+          resolvedTheme: () => 'light',
+          searchQuery: () => '',
+          selectedDecks: () => [],
+          excludedDecks: () => [],
+          untaggedOnly: () => false,
+          excludeUntagged: () => false,
+          pinnedOnly: () => false,
+          excludePinned: () => false,
+          chainedOnly: () => false,
+          excludeChained: () => false,
+          mediaFilter: () => null,
+          excludedMediaFilter: () => null,
+          selectedColors: () => [],
+          excludedColors: () => [],
+          selectedTags: () => [],
+          excludedTags: () => [],
+          setModalState: vi.fn(),
+          setIsConfirmingDiscard: vi.fn(),
+          setIsSidebarCollapsed,
+          setIsMobileSidebarOpen: vi.fn(),
+          setIsShortcutHelpOpen: vi.fn(),
+          setThemePreference: vi.fn(),
+          onSelectAllNotes: vi.fn(),
+          onToggleNoteSelection: vi.fn(),
+          onClearSelection: vi.fn(),
+          onExitTagManage: vi.fn(),
+          onShareNote: vi.fn(async () => {}),
+          onToggleBundleChains: vi.fn(),
+          onToggleLayoutMode: vi.fn(),
+          onSyncNow: vi.fn(async () => {}),
+          onClearFilters: vi.fn(),
+          getMasonryGridHandle: () => ({
+            getSpatialItems: () => [
+              { id: 'n1', rect: { left: 0, top: 0, width: 200, height: 100 } },
+              { id: 'n2', rect: { left: 0, top: 116, width: 200, height: 100 } },
+            ],
+            scrollItemIntoView: vi.fn(),
+            prefetchMoreNormal: () => false,
+          }),
+          getTopActionBarHandle: () => undefined,
+          getBulkActionBarHandle: () => undefined,
+          getSidebarHandle: () => ({
+            getFocusableItems: () => sidebarItems,
+            scrollItemIntoView: scrollSidebarIntoView,
+            triggerItemAction,
+          }),
+        })
+      })
+
+      // メインで n2 にカーソル移動
+      expect(hook.handleLogicalFocusAction({ type: 'move', direction: 'down' })).toBe(true)
+      expect(hook.handleLogicalFocusAction({ type: 'move', direction: 'down' })).toBe(true)
+      expect(hook.logicalFocus().itemId).toBe('n2')
+
+      // 閉状態で Tab → サイドバーが一時オープンして先頭へフォーカス
+      expect(hook.handleLogicalFocusAction({ type: 'moveRegion' })).toBe(true)
+      expect(setIsSidebarCollapsed).toHaveBeenCalledTimes(1)
+      expect(hook.logicalFocus().region).toBe('sidebar')
+      expect(hook.logicalFocus().itemId).toBe('builtin:pinned')
+
+      // サイドバー内で ↓ 移動して deck:d1 へ
+      expect(hook.handleLogicalFocusAction({ type: 'move', direction: 'down' })).toBe(true)
+      expect(hook.logicalFocus().itemId).toBe('deck:d1')
+      expect(scrollSidebarIntoView).toHaveBeenCalledWith('deck:d1')
+
+      // サイドバーフォーカス中に cardAction は発火しない
+      expect(
+        hook.handleLogicalFocusAction({ type: 'cardAction', action: 'delete' }),
+      ).toBe(false)
+
+      // deck:d1 に対して editDeck (s) は有効、rename (r) / togglePin (p) は無効
+      expect(
+        hook.handleLogicalFocusAction({ type: 'sidebarAction', action: 'editDeck' }),
+      ).toBe(true)
+      expect(triggerItemAction).toHaveBeenCalledWith('deck:d1', 'editDeck')
+      expect(
+        hook.handleLogicalFocusAction({ type: 'sidebarAction', action: 'rename' }),
+      ).toBe(false)
+      expect(
+        hook.handleLogicalFocusAction({ type: 'sidebarAction', action: 'togglePin' }),
+      ).toBe(false)
+
+      // 再度 Tab → メインの n2 に復帰し、一時オープンしたサイドバーは閉じる
+      expect(hook.handleLogicalFocusAction({ type: 'moveRegion' })).toBe(true)
+      expect(hook.logicalFocus().region).toBe('main')
+      expect(hook.logicalFocus().itemId).toBe('n2')
+      expect(setIsSidebarCollapsed).toHaveBeenCalledTimes(2)
+
+      // 再度 Tab → 閉状態から開くが、途中で明示操作（clearOpenedSidebarByTab）すると戻っても閉じない
+      expect(hook.handleLogicalFocusAction({ type: 'moveRegion' })).toBe(true)
+      expect(hook.logicalFocus().region).toBe('sidebar')
+      expect(hook.logicalFocus().itemId).toBe('deck:d1')
+      hook.clearOpenedSidebarByTab()
+      const callsBeforeReturn = setIsSidebarCollapsed.mock.calls.length
+      expect(hook.handleLogicalFocusAction({ type: 'moveRegion' })).toBe(true)
+      expect(hook.logicalFocus().region).toBe('main')
+      expect(setIsSidebarCollapsed).toHaveBeenCalledTimes(callsBeforeReturn)
+    } finally {
+      dispose?.()
+    }
+  })
 })

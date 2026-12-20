@@ -22,6 +22,16 @@ export {
   type TopBarMenuId,
 } from './logicalFocus'
 export {
+  SIDEBAR_BUILTIN_IDS,
+  buildSidebarFocusableItems,
+  findNextSidebarItemId,
+  getSidebarDeckItemId,
+  getSidebarTagItemId,
+  type BuiltinFilterId,
+  type SidebarFocusItem,
+  type SidebarFocusableItemsInput,
+} from './sidebarFocus'
+export {
   DOUBLE_KEY_TIMEOUT_MS,
   createDoubleKeySequence,
   focusInitialMenuItem,

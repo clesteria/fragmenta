@@ -1,4 +1,4 @@
-import { createMemo, createSignal, For, Show } from 'solid-js'
+import { createMemo, createSignal, For, onMount, Show } from 'solid-js'
 import {
   ArrowDown,
   ArrowUp,
@@ -17,11 +17,16 @@ import {
   getLocalizedText,
   type Locale,
 } from '../../domain/i18n'
-import { useContextMenu } from '../../hooks'
+import { getSidebarDeckItemId, useContextMenu } from '../../hooks'
 import type { Deck } from '../../types'
 import { ContextMenu, MenuItem } from '../ui/ContextMenu'
 import { IconButton } from '../ui/IconButton'
 import { ConfirmDialog } from '../modal/ConfirmDialog'
+
+export interface SidebarDeckSectionHandle {
+  openAddDeck: () => boolean
+  requestDeleteDeck: (deck: Deck) => void
+}
 
 interface SidebarDeckSectionProps {
   locale?: Locale
@@ -30,6 +35,7 @@ interface SidebarDeckSectionProps {
   excludedDeckIds: string[]
   hasActiveFilters: boolean
   isReadOnly: boolean
+  activeCursorId?: string | null
   onToggleDeck: (deckId: string) => void
   onSelectDeck: (deckId: string) => void
   onExcludeDeck: (deckId: string) => void
@@ -38,6 +44,7 @@ interface SidebarDeckSectionProps {
   onEditDeck?: (deck: Deck) => void
   onMoveDeckOrder?: (deckId: string, direction: 'up' | 'down') => Promise<void>
   onDeleteDeck: (deckId: string) => Promise<void>
+  onHandleReady?: (handle: SidebarDeckSectionHandle) => void
 }
 
 /**
@@ -64,6 +71,25 @@ export function SidebarDeckSection(props: SidebarDeckSectionProps) {
   const shouldRenderSection = () => props.decks.length > 0 || !props.isReadOnly
   const includedSet = createMemo(() => new Set(props.includedDeckIds))
   const excludedSet = createMemo(() => new Set(props.excludedDeckIds))
+
+  const openAddDeck = (): boolean => {
+    if (props.isReadOnly) return false
+    if (props.hasActiveFilters) {
+      setIsCreating(true)
+      setSaveError(null)
+      return true
+    }
+    if (!props.onCreateDeck) return false
+    props.onCreateDeck()
+    return true
+  }
+
+  onMount(() => {
+    props.onHandleReady?.({
+      openAddDeck,
+      requestDeleteDeck: (deck) => setPendingDeleteDeck(deck),
+    })
+  })
 
   const handleSaveSubmit = async (e: SubmitEvent) => {
     e.preventDefault()
@@ -195,9 +221,12 @@ export function SidebarDeckSection(props: SidebarDeckSectionProps) {
               {(deck) => {
                 const isIncluded = () => includedSet().has(deck.id)
                 const isExcluded = () => excludedSet().has(deck.id)
+                const itemId = () => getSidebarDeckItemId(deck.id)
+                const isCursorActive = () => props.activeCursorId === itemId()
                 return (
                   <button
                     type="button"
+                    data-sidebar-focus-id={itemId()}
                     onClick={() => {
                       if (consumeLongPressClick()) return
                       props.onToggleDeck(deck.id)
@@ -210,7 +239,7 @@ export function SidebarDeckSection(props: SidebarDeckSectionProps) {
                         : isExcluded()
                           ? 'bg-th-danger-soft font-medium text-th-danger-text line-through'
                           : 'text-th-text-muted hover:bg-th-hover-tint hover:text-th-text'
-                    }`}
+                    } ${isCursorActive() ? 'ring-2 ring-inset ring-th-accent' : ''}`}
                   >
                     {isExcluded() ? (
                       <Ban class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />

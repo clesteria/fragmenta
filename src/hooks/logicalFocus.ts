@@ -363,6 +363,7 @@ export function isLogicalFocusActionEnabled(
         case 'exclude':
           return true
         case 'togglePin':
+          return !ctx.isReadOnly && ctx.sidebarItemKind === 'tag'
         case 'delete':
           return (
             !ctx.isReadOnly &&

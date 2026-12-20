@@ -15,7 +15,7 @@ import {
 } from './components/layout/LoadingStates'
 import { shouldShowNotesLoading } from './components/layout/loadingStateUtils'
 import { PendingSyncToast } from './components/layout/PendingSyncToast'
-import { Sidebar } from './components/layout/Sidebar'
+import { Sidebar, type SidebarHandle } from './components/layout/Sidebar'
 import type { SidebarTagListHandle } from './components/layout/SidebarTagList'
 import type { SidebarWorkspaceSectionHandle } from './components/layout/SidebarWorkspaceSection'
 import { SortBar, type SortBarHandle } from './components/layout/SortBar'
@@ -444,6 +444,7 @@ export function App() {
   let topActionBarHandle: TopActionBarHandle | undefined
   let sortBarHandle: SortBarHandle | undefined
   let workspaceMenuHandle: SidebarWorkspaceSectionHandle | undefined
+  let sidebarHandle: SidebarHandle | undefined
   let masonryGridHandle: MasonryGridHandle | undefined
   let bulkActionBarHandle: BulkActionBarHandle | undefined
   let sidebarTagListHandle: SidebarTagListHandle | undefined
@@ -707,6 +708,8 @@ export function App() {
     logicalFocus,
     hideGridCursor,
     isGridCursorVisible,
+    activeSidebarCursorId,
+    clearOpenedSidebarByTab,
     activeCursorNote,
     cursorEditFabNote,
     handleNoteClick,
@@ -773,6 +776,7 @@ export function App() {
     getBulkActionBarHandle: () => bulkActionBarHandle,
     getSortBarHandle: () => sortBarHandle,
     getWorkspaceMenuHandle: () => workspaceMenuHandle,
+    getSidebarHandle: () => sidebarHandle,
   })
 
   const handleCopyFocusNote = (target: Note) => {
@@ -840,6 +844,11 @@ export function App() {
         isReadOnly={isReadOnly()}
         isManagingTags={isManagingTags()}
         selectedManageTagNames={selectedManageTagNames()}
+        activeCursorId={activeSidebarCursorId()}
+        onUserInteract={clearOpenedSidebarByTab}
+        onHandleReady={(handle) => {
+          sidebarHandle = handle
+        }}
         onToggleManageTags={handleToggleManageTags}
         onToggleManageTagName={handleToggleManageTagName}
         workspaces={visibleWorkspaces()}
@@ -856,8 +865,14 @@ export function App() {
         onRequireSyncDecision={(onResolved) =>
           setPendingWorkspaceMenuAction(() => onResolved)
         }
-        onCloseMobile={() => setIsMobileSidebarOpen(false)}
-        onToggleCollapse={() => setIsSidebarCollapsed((prev) => !prev)}
+        onCloseMobile={() => {
+          clearOpenedSidebarByTab()
+          setIsMobileSidebarOpen(false)
+        }}
+        onToggleCollapse={() => {
+          clearOpenedSidebarByTab()
+          setIsSidebarCollapsed((prev) => !prev)
+        }}
         onSelectUntagged={selectUntagged}
         onExcludeUntagged={selectExcludeUntagged}
         onSelectPinned={selectPinned}
@@ -933,7 +948,10 @@ export function App() {
             notifications={notifications()}
             onDismissNotification={handleDismissNotification}
             onClearAllNotifications={handleClearAllNotifications}
-            onOpenMobileSidebar={() => setIsMobileSidebarOpen(true)}
+            onOpenMobileSidebar={() => {
+              clearOpenedSidebarByTab()
+              setIsMobileSidebarOpen(true)
+            }}
             filterProps={{
               selectedDecks: selectedDecks(),
               excludedDecks: excludedDecks(),
