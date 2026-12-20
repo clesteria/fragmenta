@@ -147,7 +147,7 @@ export function MasonryGrid(props: MasonryGridProps) {
         const el = itemEls.get(noteId)
         if (!el) return
         const scrollContainer =
-          containerEl?.closest('.notes-scroll-container') ?? null
+          containerEl?.closest('[data-notes-scroll-container]') ?? null
         if (scrollContainer) {
           const itemRect = el.getBoundingClientRect()
           const containerRect = scrollContainer.getBoundingClientRect()

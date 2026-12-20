@@ -33,7 +33,6 @@ export interface GlobalShortcutContext {
   canSelectAll?: boolean
   canEditSelected?: boolean
   canShareSelected?: boolean
-  canCopySelected?: boolean
   focusRegion?: FocusRegion
   isInteractiveTarget?: boolean
   shiftKey?: boolean
@@ -496,7 +495,6 @@ export function useGlobalShortcuts(options: UseGlobalShortcutsOptions): void {
             canSelectAll: readBool(options.canSelectAll, true),
             canEditSelected: readBool(options.canEditSelected, false),
             canShareSelected: readBool(options.canShareSelected, false),
-            canCopySelected: readBool(options.canCopySelected, false),
             focusRegion,
             isInteractiveTarget: isInteractiveElementTarget(e.target),
             shiftKey: e.shiftKey,

@@ -163,7 +163,7 @@ export function validateDeckLinks(
   if (allRefs.includes(deckId)) {
     throw createLocalizedError({
       en: 'Cannot reference the deck itself in its conditions',
-      ja: '自分自身をデッキ条件に指定することはできません',
+      ja: '自分自身を Deck 条件に指定することはできません',
     })
   }
 
@@ -172,7 +172,7 @@ export function validateDeckLinks(
     if (riskIds.has(refId)) {
       throw createLocalizedError({
         en: 'Cannot save deck conditions with a circular reference',
-        ja: '循環参照となるデッキの組み合わせは指定できません',
+        ja: '循環参照となる Deck の組み合わせは指定できません',
       })
     }
   }

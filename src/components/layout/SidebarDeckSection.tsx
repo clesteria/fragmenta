@@ -96,7 +96,12 @@ export function SidebarDeckSection(props: SidebarDeckSectionProps) {
     if (isSaving()) return
     const trimmed = newName().trim()
     if (!trimmed) {
-      setSaveError('デッキ名を入力してください')
+      setSaveError(
+        getLocalizedText(locale(), {
+          en: 'Please enter a deck name',
+          ja: 'Deck 名を入力してください',
+        }),
+      )
       return
     }
     setIsSaving(true)
@@ -109,7 +114,7 @@ export function SidebarDeckSection(props: SidebarDeckSectionProps) {
       setSaveError(
         resolveLocalizedErrorMessage(err, locale(), {
           en: 'Failed to save deck',
-          ja: 'デッキの保存に失敗しました',
+          ja: 'Deck の保存に失敗しました',
         }),
       )
     } finally {
@@ -227,6 +232,13 @@ export function SidebarDeckSection(props: SidebarDeckSectionProps) {
                   <button
                     type="button"
                     data-sidebar-focus-id={itemId()}
+                    aria-label={
+                      isIncluded()
+                        ? `Include: ${deck.name}`
+                        : isExcluded()
+                          ? `Exclude: ${deck.name}`
+                          : deck.name
+                    }
                     onClick={() => {
                       if (consumeLongPressClick()) return
                       props.onToggleDeck(deck.id)

@@ -251,7 +251,7 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
   }
 
   const handleSheetHeaderPointerDown = (
-    e: PointerEvent & { currentTarget: HTMLDivElement },
+    e: PointerEvent & { currentTarget: HTMLButtonElement },
   ) => {
     lastPointerType = e.pointerType
     if (e.pointerType === 'mouse' || e.button !== 0 || isFlingingSheet()) return
@@ -275,7 +275,7 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
   }
 
   const finishSheetHeaderDrag = (
-    e: PointerEvent & { currentTarget: HTMLDivElement },
+    e: PointerEvent & { currentTarget: HTMLButtonElement },
     allowDismiss: boolean,
   ) => {
     const drag = sheetDragStart
@@ -803,7 +803,6 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
           entryEls.set(key, el)
           onCleanup(() => entryEls.delete(key))
         }}
-        data-focus-linked-card={cardProps.direction}
         style={{
           left: `${cardProps.x}px`,
           top: `${cardProps.y}px`,
@@ -1343,7 +1342,8 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
                           : ''
                   }`}
                 >
-                  <div
+                  <button
+                    type="button"
                     onClick={handleSheetHeaderClick}
                     onPointerDown={handleSheetHeaderPointerDown}
                     onPointerMove={handleSheetHeaderPointerMove}
@@ -1365,7 +1365,7 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
                         <span>Related ({relatedNotes().length})</span>
                       </span>
                     </span>
-                  </div>
+                  </button>
 
                   <CardRelatedSection
                     relatedNotes={relatedNotes()}

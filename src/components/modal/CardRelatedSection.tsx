@@ -28,8 +28,8 @@ import {
   moveRelatedCursorId,
 } from './focusCursorUtils'
 
-export const RELATED_INITIAL_VISIBLE_COUNT = 12
-export const RELATED_LOAD_MORE_COUNT = 12
+const RELATED_INITIAL_VISIBLE_COUNT = 12
+const RELATED_LOAD_MORE_COUNT = 12
 const RELATED_ROOT_MARGIN = '240px 0px'
 const SM_BREAKPOINT_QUERY = '(min-width: 640px)'
 const RELATED_COLUMN_GAP_PX = 10
@@ -253,9 +253,6 @@ export function CardRelatedSection(props: CardRelatedSectionProps) {
                                   itemEls.set(id, el)
                                   onCleanup(() => itemEls.delete(id))
                                 }}
-                                data-related-cursor={
-                                  isFocused() ? 'active' : undefined
-                                }
                                 class="relative flex"
                               >
                                 <Show when={isFocused()}>

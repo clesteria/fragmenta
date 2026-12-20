@@ -621,6 +621,7 @@ export function TopActionBar(props: TopActionBarProps) {
               <div
                 ref={actionMenuPanelEl}
                 role="menu"
+                tabIndex={-1}
                 aria-label="Display and actions menu"
                 onKeyDown={(e) => {
                   handleMenuArrowNavigation(e, actionMenuPanelEl)

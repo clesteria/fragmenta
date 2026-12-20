@@ -142,6 +142,7 @@ export function SidebarWorkspaceSection(props: SidebarWorkspaceSectionProps) {
           <div
             ref={menuEl}
             role="menu"
+            tabIndex={-1}
             aria-label="Workspace list"
             onKeyDown={(e) => {
               handleMenuArrowNavigation(e, menuEl)

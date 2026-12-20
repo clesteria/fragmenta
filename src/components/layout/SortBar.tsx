@@ -8,7 +8,7 @@ import {
 import type { LayoutMode, NoteSortBy } from '../../types'
 import { MENU_SURFACE_CLASS } from '../ui/ContextMenu'
 
-export const SORT_OPTIONS: Array<{ value: NoteSortBy; label: string }> = [
+const SORT_OPTIONS: Array<{ value: NoteSortBy; label: string }> = [
   { value: 'custom', label: 'Custom' },
   { value: 'updated_at_desc', label: 'Updated (newest)' },
   { value: 'updated_at_asc', label: 'Updated (oldest)' },
@@ -81,6 +81,7 @@ function SortSelectMenu(props: SortSelectMenuProps) {
         <div
           ref={menuEl}
           role="menu"
+          tabIndex={-1}
           aria-label={props.label}
           onKeyDown={(e) => {
             handleMenuArrowNavigation(e, menuEl)

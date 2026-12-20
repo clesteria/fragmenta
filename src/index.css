@@ -437,15 +437,6 @@
   }
 }
 
-@keyframes bus-flow-up {
-  from {
-    background-position: 0 16px;
-  }
-  to {
-    background-position: 0 0;
-  }
-}
-
 @keyframes bus-flow-left {
   from {
     background-position: 16px 0;
@@ -521,16 +512,6 @@
   );
   background-size: 2px 16px;
   animation: bus-flow-down 1s linear infinite;
-}
-
-.bus-wire-vertical-up {
-  background-image: repeating-linear-gradient(
-    to bottom,
-    var(--th-accent) 0 6px,
-    color-mix(in srgb, var(--th-accent) 28%, transparent) 6px 16px
-  );
-  background-size: 2px 16px;
-  animation: bus-flow-up 1s linear infinite;
 }
 
 /* 横向きバス枝線の流れ表現（上流カード→主幹、主幹→下流カード） */
@@ -630,7 +611,6 @@
   }
 
   .bus-wire-vertical-down,
-  .bus-wire-vertical-up,
   .bus-wire-horizontal-left,
   .bus-wire-horizontal-right {
     animation: none;

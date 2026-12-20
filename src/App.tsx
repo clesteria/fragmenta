@@ -1034,6 +1034,7 @@ export function App() {
             handleClearSelection()
           }}
           tabIndex={-1}
+          data-notes-scroll-container=""
           data-testid="notes-scroll-container"
           class="notes-scroll-container flex-1 overflow-y-auto focus:outline-none"
         >

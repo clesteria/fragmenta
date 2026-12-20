@@ -4,11 +4,7 @@ import type { Note } from '../types'
 import { useModalState } from './useModalState'
 import { useWorkspaceOverlayFlows } from './useWorkspaceOverlayFlows'
 
-function createNote(
-  id: string,
-  sort_order?: number,
-  pinned_sort_order?: number,
-): Note {
+function createNote(id: string, sort_order?: number): Note {
   return {
     id,
     user_id: 'user-1',
@@ -18,7 +14,6 @@ function createNote(
     color: 'default',
     is_pinned: false,
     sort_order,
-    pinned_sort_order,
     created_at: '2026-01-01T00:00:00.000Z',
     updated_at: '2026-01-01T00:00:00.000Z',
   }
@@ -121,8 +116,8 @@ describe('useWorkspaceOverlayFlows', () => {
     await createRoot(async (dispose) => {
       try {
         const modal = useModalState()
-        const noteA = createNote('a', 2, 2)
-        const noteB = createNote('b', 1, 1)
+        const noteA = createNote('a', 2)
+        const noteB = createNote('b', 1)
         const [isReadOnly, setIsReadOnly] = createSignal(false)
         const [canManageWorkspaces, setCanManageWorkspaces] = createSignal(true)
 

@@ -1,7 +1,7 @@
 /**
  * メニュー・プルダウン・通知一覧内でフォーカス可能な操作要素を取得する。
  */
-export function getMenuFocusableElements(
+function getMenuFocusableElements(
   container: HTMLElement | undefined,
 ): HTMLElement[] {
   if (!container) return []
@@ -63,9 +63,8 @@ export interface DoubleKeySequenceController {
    * 待機キー押下を処理する。
    * - 1 回目（待機開始）: `'pending'`
    * - 2 回目（シーケンス成立）: `'triggered'`
-   * - 待機対象外: `'idle'`
    */
-  handleTargetKey: () => 'pending' | 'triggered' | 'idle'
+  handleTargetKey: () => 'pending' | 'triggered'
   /** 待機状態を破棄し、タイマーを解放する */
   reset: () => void
   /** 現在待機中かを返す */
@@ -94,7 +93,7 @@ export function createDoubleKeySequence(
     clearTimer()
   }
 
-  const handleTargetKey = (): 'pending' | 'triggered' | 'idle' => {
+  const handleTargetKey = (): 'pending' | 'triggered' => {
     if (pending) {
       reset()
       return 'triggered'

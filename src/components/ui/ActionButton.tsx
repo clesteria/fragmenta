@@ -9,7 +9,7 @@ const VARIANT_CLASSES: Record<ActionButtonVariant, string> = {
     'bg-th-accent font-semibold text-th-on-accent hover:bg-th-accent-hover',
   secondary:
     'border border-th-border font-medium text-th-text hover:bg-th-hover-tint',
-  danger: 'bg-th-danger font-semibold text-th-on-accent hover:opacity-90',
+  danger: 'bg-th-danger font-semibold text-th-on-danger hover:opacity-90',
   'danger-soft':
     'border border-th-danger-border bg-th-danger-soft font-medium text-th-danger-text hover:opacity-90',
   warning: 'bg-th-warning font-semibold text-th-on-warning hover:opacity-90',

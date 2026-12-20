@@ -300,7 +300,7 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
                   type="button"
                   onClick={() => props.onClearExcludeUntagged()}
                   aria-label="Clear excluded untagged filter"
-                  class="inline-flex max-w-full shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-th-danger-border bg-th-danger-soft px-2 py-1 text-xs font-medium text-th-danger-text"
+                  class={`${VERTICAL_CHIP_BASE_CLASS} border-th-danger-border bg-th-danger-soft text-th-danger-text`}
                 >
                   <Ban class="h-3 w-3 shrink-0" aria-hidden="true" />
                   <span>Exclude: Untagged</span>
@@ -481,7 +481,7 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
           <button
             type="button"
             onClick={() => props.onClearAll()}
-            title="絞り込みをすべて解除"
+            title="Clear all filters"
             aria-label="Clear all filters"
             class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-th-border bg-th-surface text-th-text-muted transition-[background-color,color,transform] duration-150 hover:bg-th-sidebar hover:text-th-text active:scale-95"
           >

@@ -334,6 +334,8 @@ export function isLogicalFocusActionEnabled(
         case 'removeTags':
         case 'changeColor':
           return !ctx.isReadOnly && isMultiSelect
+        default:
+          return false
       }
     }
 
@@ -345,6 +347,8 @@ export function isLogicalFocusActionEnabled(
         case 'sort':
         case 'notifications':
           return true
+        default:
+          return false
       }
     }
 

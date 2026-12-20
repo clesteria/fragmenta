@@ -381,7 +381,7 @@ export function DeckModal(props: DeckModalProps) {
       setFormError(
         getLocalizedText(locale(), {
           en: 'Please enter a deck name',
-          ja: 'デッキ名を入力してください',
+          ja: 'Deck 名を入力してください',
         }),
       )
       return
@@ -399,7 +399,7 @@ export function DeckModal(props: DeckModalProps) {
       setFormError(
         resolveLocalizedErrorMessage(err, locale(), {
           en: 'Invalid deck reference',
-          ja: 'デッキの参照設定が不正です',
+          ja: 'Deck の参照設定が不正です',
         }),
       )
       return
@@ -451,7 +451,7 @@ export function DeckModal(props: DeckModalProps) {
       setFormError(
         resolveLocalizedErrorMessage(err, locale(), {
           en: 'Failed to save deck',
-          ja: 'デッキの保存に失敗しました',
+          ja: 'Deck の保存に失敗しました',
         }),
       )
     } finally {

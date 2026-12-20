@@ -35,7 +35,6 @@ export {
   DOUBLE_KEY_TIMEOUT_MS,
   createDoubleKeySequence,
   focusInitialMenuItem,
-  getMenuFocusableElements,
   handleMenuArrowNavigation,
   type DoubleKeySequenceController,
 } from './menuNavigation'

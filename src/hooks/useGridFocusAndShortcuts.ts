@@ -601,7 +601,6 @@ export function useGridFocusAndShortcuts(
     clearOpenedSidebarByTab,
     activeCursorNote,
     cursorEditFabNote,
-    editableTargetNote,
     hasBreadcrumbFilters,
     handleLogicalFocusAction,
     handleNoteClick,
