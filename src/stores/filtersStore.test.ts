@@ -241,4 +241,65 @@ describe('createFiltersStore', () => {
       }
     })
   })
+
+  it('pinnedCount の算出と Pinned フィルタの Include / Exclude / 解除 / Undo が動作する', () => {
+    createRoot((dispose) => {
+      try {
+        const [notes] = createSignal<Note[]>([
+          { ...makeNote('p1', [TAG_A]), is_pinned: true },
+          { ...makeNote('n1', [TAG_B]), is_pinned: false },
+          makeNote('n2', []),
+        ])
+        const [tags] = createSignal<Tag[]>([TAG_A, TAG_B])
+        const [tagConfigs] = createSignal<TagConfig[]>([])
+        const [decks] = createSignal<Deck[]>([])
+        const [resetKey] = createSignal('ws-1')
+
+        const store = createFiltersStore({
+          notes,
+          tags,
+          tagConfigs,
+          decks,
+          resetKey,
+        })
+
+        expect(store.pinnedCount()).toBe(1)
+
+        // Include
+        store.selectPinned()
+        expect(store.pinnedOnly()).toBe(true)
+        expect(store.excludePinned()).toBe(false)
+        expect(store.filteredNotes().map((n) => n.id)).toEqual(['p1'])
+
+        // Exclude 切り替え
+        store.selectExcludePinned()
+        expect(store.pinnedOnly()).toBe(false)
+        expect(store.excludePinned()).toBe(true)
+        expect(store.filteredNotes().map((n) => n.id)).toEqual(['n1', 'n2'])
+
+        // Undo 復元
+        store.clearFilters({ recordUndo: true })
+        expect(store.excludePinned()).toBe(false)
+        expect(store.filteredNotes().map((n) => n.id)).toEqual([
+          'p1',
+          'n1',
+          'n2',
+        ])
+
+        store.undoClearFilters()
+        expect(store.excludePinned()).toBe(true)
+        expect(store.filteredNotes().map((n) => n.id)).toEqual(['n1', 'n2'])
+
+        // 個別解除
+        store.clearExcludePinned()
+        expect(store.excludePinned()).toBe(false)
+
+        store.selectPinned()
+        store.clearPinned()
+        expect(store.pinnedOnly()).toBe(false)
+      } finally {
+        dispose()
+      }
+    })
+  })
 })

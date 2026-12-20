@@ -7,6 +7,7 @@ import {
   ImageOff,
   Layers,
   Link2,
+  Pin,
   Search,
   X,
 } from 'lucide-solid'
@@ -24,6 +25,8 @@ export interface FilterBreadcrumbBarProps extends FilterConditionsInput {
   onRemoveExcludedTag: (tagId: string) => void
   onClearUntagged: () => void
   onClearExcludeUntagged: () => void
+  onClearPinned: () => void
+  onClearExcludePinned: () => void
   onClearChained: () => void
   onClearExcludeChained: () => void
   onClearMediaFilter: () => void
@@ -55,6 +58,8 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
     props.excludedDecks.length > 0 ||
     props.untaggedOnly ||
     props.excludeUntagged ||
+    props.pinnedOnly ||
+    props.excludePinned ||
     props.chainedOnly ||
     props.excludeChained ||
     props.mediaFilter !== null ||
@@ -105,6 +110,8 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
     void props.excludedDecks
     void props.untaggedOnly
     void props.excludeUntagged
+    void props.pinnedOnly
+    void props.excludePinned
     void props.chainedOnly
     void props.excludeChained
     void props.mediaFilter
@@ -138,6 +145,8 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
     void props.excludedDecks
     void props.untaggedOnly
     void props.excludeUntagged
+    void props.pinnedOnly
+    void props.excludePinned
     void props.chainedOnly
     void props.excludeChained
     void props.mediaFilter
@@ -341,6 +350,30 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
                     <X class="h-3 w-3 shrink-0" aria-hidden="true" />
                   </button>
                 )}
+              </Show>
+              <Show when={props.pinnedOnly}>
+                <button
+                  type="button"
+                  onClick={() => props.onClearPinned()}
+                  aria-label="Clear pinned filter"
+                  class={`${VERTICAL_CHIP_BASE_CLASS} border-th-accent/25 bg-th-accent-soft text-th-accent-text`}
+                >
+                  <Pin class="h-3 w-3 shrink-0" aria-hidden="true" />
+                  <span>Pinned</span>
+                  <X class="h-3 w-3 shrink-0" aria-hidden="true" />
+                </button>
+              </Show>
+              <Show when={props.excludePinned}>
+                <button
+                  type="button"
+                  onClick={() => props.onClearExcludePinned()}
+                  aria-label="Clear excluded pinned filter"
+                  class={`${VERTICAL_CHIP_BASE_CLASS} border-th-danger-border bg-th-danger-soft text-th-danger-text`}
+                >
+                  <Ban class="h-3 w-3 shrink-0" aria-hidden="true" />
+                  <span>Exclude: Pinned</span>
+                  <X class="h-3 w-3 shrink-0" aria-hidden="true" />
+                </button>
               </Show>
               <Show when={props.chainedOnly}>
                 <button
@@ -567,6 +600,34 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
                     </span>
                   </button>
                 )}
+              </Show>
+
+              <Show when={props.pinnedOnly}>
+                <button
+                  ref={(el) => registerChipEl('pinned', el)}
+                  type="button"
+                  onClick={() => props.onClearPinned()}
+                  title="Click to clear pinned filter"
+                  aria-label="Clear pinned filter"
+                  class={`${CHIP_BASE_CLASS} gap-1 border-th-accent/25 bg-th-accent-soft text-th-accent-text`}
+                >
+                  <Pin class="h-3 w-3 shrink-0" aria-hidden="true" />
+                  <span>Pinned</span>
+                </button>
+              </Show>
+
+              <Show when={props.excludePinned}>
+                <button
+                  ref={(el) => registerChipEl('ex-pinned', el)}
+                  type="button"
+                  onClick={() => props.onClearExcludePinned()}
+                  title="Click to clear excluded pinned filter"
+                  aria-label="Clear excluded pinned filter"
+                  class={`${CHIP_BASE_CLASS} gap-1 border-th-danger-border bg-th-danger-soft text-th-danger-text`}
+                >
+                  <Ban class="h-3 w-3 shrink-0" aria-hidden="true" />
+                  <span>Exclude: Pinned</span>
+                </button>
               </Show>
 
               <Show when={props.chainedOnly}>

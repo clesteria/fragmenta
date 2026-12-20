@@ -33,6 +33,8 @@ export interface FilterUndoSnapshot {
   excludedDeckIds: string[]
   untaggedOnly: boolean
   excludeUntagged: boolean
+  pinnedOnly: boolean
+  excludePinned: boolean
   chainedOnly: boolean
   excludeChained: boolean
   mediaFilter: MediaFilter | null
@@ -65,6 +67,8 @@ export function createFiltersStore(params: CreateFiltersStoreParams) {
   const [excludedDeckIds, setExcludedDeckIds] = createSignal<string[]>([])
   const [untaggedOnly, setUntaggedOnly] = createSignal(false)
   const [excludeUntagged, setExcludeUntagged] = createSignal(false)
+  const [pinnedOnly, setPinnedOnly] = createSignal(false)
+  const [excludePinned, setExcludePinned] = createSignal(false)
   const [chainedOnly, setChainedOnly] = createSignal(false)
   const [excludeChained, setExcludeChained] = createSignal(false)
   const [mediaFilter, setMediaFilter] = createSignal<MediaFilter | null>(null)
@@ -98,6 +102,8 @@ export function createFiltersStore(params: CreateFiltersStoreParams) {
       setExcludedDeckIds([])
       setUntaggedOnly(false)
       setExcludeUntagged(false)
+      setPinnedOnly(false)
+      setExcludePinned(false)
       setChainedOnly(false)
       setExcludeChained(false)
       setMediaFilter(null)
@@ -116,6 +122,8 @@ export function createFiltersStore(params: CreateFiltersStoreParams) {
       excludedTagIds: excludedTagIds(),
       untaggedOnly: untaggedOnly(),
       excludeUntagged: excludeUntagged(),
+      pinnedOnly: pinnedOnly(),
+      excludePinned: excludePinned(),
       chainedOnly: chainedOnly(),
       excludeChained: excludeChained(),
       searchQuery: searchQuery(),
@@ -184,6 +192,10 @@ export function createFiltersStore(params: CreateFiltersStoreParams) {
     () => params.notes().filter((n) => n.tags.length === 0).length,
   )
 
+  const pinnedCount = createMemo(
+    () => params.notes().filter((n) => Boolean(n.is_pinned)).length,
+  )
+
   const imageCount = createMemo(
     () => params.notes().filter((n) => Boolean(n.image_id)).length,
   )
@@ -241,6 +253,24 @@ export function createFiltersStore(params: CreateFiltersStoreParams) {
 
   const clearExcludeUntagged = () => {
     setExcludeUntagged(false)
+  }
+
+  const selectPinned = () => {
+    setExcludePinned(false)
+    setPinnedOnly(true)
+  }
+
+  const clearPinned = () => {
+    setPinnedOnly(false)
+  }
+
+  const selectExcludePinned = () => {
+    setPinnedOnly(false)
+    setExcludePinned(true)
+  }
+
+  const clearExcludePinned = () => {
+    setExcludePinned(false)
   }
 
   const selectImage = () => {
@@ -314,6 +344,8 @@ export function createFiltersStore(params: CreateFiltersStoreParams) {
       excludedDeckIds().length > 0 ||
       untaggedOnly() ||
       excludeUntagged() ||
+      pinnedOnly() ||
+      excludePinned() ||
       chainedOnly() ||
       excludeChained() ||
       mediaFilter() !== null ||
@@ -330,6 +362,8 @@ export function createFiltersStore(params: CreateFiltersStoreParams) {
         excludedDeckIds: [...excludedDeckIds()],
         untaggedOnly: untaggedOnly(),
         excludeUntagged: excludeUntagged(),
+        pinnedOnly: pinnedOnly(),
+        excludePinned: excludePinned(),
         chainedOnly: chainedOnly(),
         excludeChained: excludeChained(),
         mediaFilter: mediaFilter(),
@@ -346,6 +380,8 @@ export function createFiltersStore(params: CreateFiltersStoreParams) {
     setExcludedDeckIds([])
     setUntaggedOnly(false)
     setExcludeUntagged(false)
+    setPinnedOnly(false)
+    setExcludePinned(false)
     setChainedOnly(false)
     setExcludeChained(false)
     setMediaFilter(null)
@@ -367,6 +403,8 @@ export function createFiltersStore(params: CreateFiltersStoreParams) {
     setExcludedDeckIds(undo.excludedDeckIds)
     setUntaggedOnly(undo.untaggedOnly)
     setExcludeUntagged(undo.excludeUntagged)
+    setPinnedOnly(undo.pinnedOnly)
+    setExcludePinned(undo.excludePinned)
     setChainedOnly(undo.chainedOnly)
     setExcludeChained(undo.excludeChained)
     setMediaFilter(undo.mediaFilter)
@@ -465,6 +503,9 @@ export function createFiltersStore(params: CreateFiltersStoreParams) {
     untaggedOnly,
     excludeUntagged,
     untaggedCount,
+    pinnedOnly,
+    excludePinned,
+    pinnedCount,
     chainedOnly,
     excludeChained,
     imageCount,
@@ -484,6 +525,10 @@ export function createFiltersStore(params: CreateFiltersStoreParams) {
     clearUntagged,
     selectExcludeUntagged,
     clearExcludeUntagged,
+    selectPinned,
+    clearPinned,
+    selectExcludePinned,
+    clearExcludePinned,
     selectImage,
     excludeImage,
     selectChained,

@@ -45,6 +45,8 @@ export interface UseGridFocusAndShortcutsOptions {
   excludedDecks: Accessor<readonly unknown[]>
   untaggedOnly: Accessor<boolean>
   excludeUntagged: Accessor<boolean>
+  pinnedOnly: Accessor<boolean>
+  excludePinned: Accessor<boolean>
   chainedOnly: Accessor<boolean>
   excludeChained: Accessor<boolean>
   mediaFilter: Accessor<MediaFilter | null>
@@ -146,6 +148,8 @@ export function useGridFocusAndShortcuts(
     options.excludedDecks().length > 0 ||
     options.untaggedOnly() ||
     options.excludeUntagged() ||
+    options.pinnedOnly() ||
+    options.excludePinned() ||
     options.chainedOnly() ||
     options.excludeChained() ||
     options.mediaFilter() !== null ||

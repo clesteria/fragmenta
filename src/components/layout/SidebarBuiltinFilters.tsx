@@ -1,10 +1,17 @@
 import { Show } from 'solid-js'
-import { Ban, Filter, FolderX, Image as ImageIcon, Link2 } from 'lucide-solid'
+import {
+  Ban,
+  Filter,
+  FolderX,
+  Image as ImageIcon,
+  Link2,
+  Pin,
+} from 'lucide-solid'
 import { useContextMenu } from '../../hooks'
 import { ContextMenu, MenuItem } from '../ui/ContextMenu'
 
 type BuiltinFilterMenuTarget = {
-  type: 'untagged' | 'image' | 'chained'
+  type: 'untagged' | 'pinned' | 'image' | 'chained'
   label: string
 }
 
@@ -12,6 +19,9 @@ interface SidebarBuiltinFiltersProps {
   untaggedCount: number
   untaggedOnly: boolean
   excludeUntagged: boolean
+  pinnedCount: number
+  pinnedOnly: boolean
+  excludePinned: boolean
   imageCount: number
   hasImageFilter: boolean
   excludeImageFilter: boolean
@@ -20,6 +30,8 @@ interface SidebarBuiltinFiltersProps {
   excludeChained: boolean
   onSelectUntagged: () => void
   onExcludeUntagged: () => void
+  onSelectPinned: () => void
+  onExcludePinned: () => void
   onSelectImage: () => void
   onExcludeImage: () => void
   onSelectChained: () => void
@@ -27,7 +39,7 @@ interface SidebarBuiltinFiltersProps {
 }
 
 /**
- * サイドバー最上段に配置する組み込み属性フィルタ（見出しなし：Untagged / Image / Chained）。
+ * サイドバー最上段に配置する組み込み属性フィルタ（見出しなし：Untagged / Pinned / Chained / Image）。
  */
 export function SidebarBuiltinFilters(props: SidebarBuiltinFiltersProps) {
   const {
@@ -39,9 +51,11 @@ export function SidebarBuiltinFilters(props: SidebarBuiltinFiltersProps) {
   } = useContextMenu<BuiltinFilterMenuTarget>()
 
   const isUntaggedActive = () => props.untaggedOnly || props.excludeUntagged
+  const isPinnedActive = () => props.pinnedOnly || props.excludePinned
   const isImageActive = () => props.hasImageFilter || props.excludeImageFilter
   const isChainedActive = () => props.chainedOnly || props.excludeChained
 
+  const isPinnedDisabled = () => !isPinnedActive() && props.pinnedCount === 0
   const isImageDisabled = () => !isImageActive() && props.imageCount === 0
   const isChainedDisabled = () => !isChainedActive() && props.chainedCount === 0
 
@@ -52,6 +66,8 @@ export function SidebarBuiltinFilters(props: SidebarBuiltinFiltersProps) {
     closeFilterMenu()
     if (target.type === 'untagged') {
       props.onSelectUntagged()
+    } else if (target.type === 'pinned') {
+      props.onSelectPinned()
     } else if (target.type === 'image') {
       props.onSelectImage()
     } else {
@@ -66,6 +82,8 @@ export function SidebarBuiltinFilters(props: SidebarBuiltinFiltersProps) {
     closeFilterMenu()
     if (target.type === 'untagged') {
       props.onExcludeUntagged()
+    } else if (target.type === 'pinned') {
+      props.onExcludePinned()
     } else if (target.type === 'image') {
       props.onExcludeImage()
     } else {
@@ -112,40 +130,40 @@ export function SidebarBuiltinFilters(props: SidebarBuiltinFiltersProps) {
 
         <button
           type="button"
-          disabled={isImageDisabled()}
+          disabled={isPinnedDisabled()}
           onClick={() => {
             if (consumeLongPressClick()) return
-            props.onSelectImage()
+            props.onSelectPinned()
           }}
           {...getTriggerProps(
-            { type: 'image', label: 'Image' },
-            { disabled: isImageDisabled() },
+            { type: 'pinned', label: 'Pinned' },
+            { disabled: isPinnedDisabled() },
           )}
-          aria-pressed={isImageActive()}
+          aria-pressed={isPinnedActive()}
           title={
-            isImageDisabled()
-              ? 'No cards with image'
+            isPinnedDisabled()
+              ? 'No pinned cards'
               : 'Click to include / right-click or long-press to exclude'
           }
           class={`flex w-full select-none items-center justify-between gap-1 rounded-lg px-2 py-1 text-sm transition-colors ${
-            isImageActive()
+            isPinnedActive()
               ? 'bg-th-accent-soft font-medium text-th-accent-text'
-              : isImageDisabled()
+              : isPinnedDisabled()
                 ? 'cursor-not-allowed text-th-text-subtle opacity-50'
                 : 'text-th-text hover:bg-th-hover-tint'
           }`}
         >
           <span class="flex min-w-0 flex-1 items-center gap-2 py-0.5 pl-1 text-left">
-            <ImageIcon
+            <Pin
               class={`h-4 w-4 shrink-0 ${
-                isImageActive() ? '' : 'text-th-text-muted'
+                isPinnedActive() ? '' : 'text-th-text-muted'
               }`}
               aria-hidden="true"
             />
-            <span class="truncate">Image</span>
+            <span class="truncate">Pinned</span>
           </span>
           <span class="ml-1 shrink-0 rounded-full bg-th-surface px-2 py-0.5 text-xs font-medium text-th-text-muted shadow-2xs">
-            {props.imageCount}
+            {props.pinnedCount}
           </span>
         </button>
 
@@ -185,6 +203,45 @@ export function SidebarBuiltinFilters(props: SidebarBuiltinFiltersProps) {
           </span>
           <span class="ml-1 shrink-0 rounded-full bg-th-surface px-2 py-0.5 text-xs font-medium text-th-text-muted shadow-2xs">
             {props.chainedCount}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          disabled={isImageDisabled()}
+          onClick={() => {
+            if (consumeLongPressClick()) return
+            props.onSelectImage()
+          }}
+          {...getTriggerProps(
+            { type: 'image', label: 'Image' },
+            { disabled: isImageDisabled() },
+          )}
+          aria-pressed={isImageActive()}
+          title={
+            isImageDisabled()
+              ? 'No cards with image'
+              : 'Click to include / right-click or long-press to exclude'
+          }
+          class={`flex w-full select-none items-center justify-between gap-1 rounded-lg px-2 py-1 text-sm transition-colors ${
+            isImageActive()
+              ? 'bg-th-accent-soft font-medium text-th-accent-text'
+              : isImageDisabled()
+                ? 'cursor-not-allowed text-th-text-subtle opacity-50'
+                : 'text-th-text hover:bg-th-hover-tint'
+          }`}
+        >
+          <span class="flex min-w-0 flex-1 items-center gap-2 py-0.5 pl-1 text-left">
+            <ImageIcon
+              class={`h-4 w-4 shrink-0 ${
+                isImageActive() ? '' : 'text-th-text-muted'
+              }`}
+              aria-hidden="true"
+            />
+            <span class="truncate">Image</span>
+          </span>
+          <span class="ml-1 shrink-0 rounded-full bg-th-surface px-2 py-0.5 text-xs font-medium text-th-text-muted shadow-2xs">
+            {props.imageCount}
           </span>
         </button>
       </div>

@@ -18,6 +18,9 @@ interface SidebarProps {
   untaggedCount: number
   untaggedOnly: boolean
   excludeUntagged: boolean
+  pinnedCount: number
+  pinnedOnly: boolean
+  excludePinned: boolean
   imageCount: number
   hasImageFilter: boolean
   excludeImageFilter: boolean
@@ -47,6 +50,8 @@ interface SidebarProps {
   onToggleCollapse: () => void
   onSelectUntagged: () => void
   onExcludeUntagged: () => void
+  onSelectPinned: () => void
+  onExcludePinned: () => void
   onSelectImage: () => void
   onExcludeImage: () => void
   onSelectChained: () => void
@@ -247,6 +252,9 @@ export function Sidebar(props: SidebarProps) {
               untaggedCount={props.untaggedCount}
               untaggedOnly={props.untaggedOnly}
               excludeUntagged={props.excludeUntagged}
+              pinnedCount={props.pinnedCount}
+              pinnedOnly={props.pinnedOnly}
+              excludePinned={props.excludePinned}
               imageCount={props.imageCount}
               hasImageFilter={props.hasImageFilter}
               excludeImageFilter={props.excludeImageFilter}
@@ -255,6 +263,8 @@ export function Sidebar(props: SidebarProps) {
               excludeChained={props.excludeChained}
               onSelectUntagged={props.onSelectUntagged}
               onExcludeUntagged={props.onExcludeUntagged}
+              onSelectPinned={props.onSelectPinned}
+              onExcludePinned={props.onExcludePinned}
               onSelectImage={props.onSelectImage}
               onExcludeImage={props.onExcludeImage}
               onSelectChained={props.onSelectChained}

@@ -308,6 +308,9 @@ export function App() {
     untaggedOnly,
     excludeUntagged,
     untaggedCount,
+    pinnedOnly,
+    excludePinned,
+    pinnedCount,
     chainedOnly,
     excludeChained,
     imageCount,
@@ -340,6 +343,10 @@ export function App() {
     clearUntagged,
     selectExcludeUntagged,
     clearExcludeUntagged,
+    selectPinned,
+    clearPinned,
+    selectExcludePinned,
+    clearExcludePinned,
     selectImage,
     excludeImage,
     selectChained,
@@ -532,6 +539,8 @@ export function App() {
       excludedDecks(),
       untaggedOnly(),
       excludeUntagged(),
+      pinnedOnly(),
+      excludePinned(),
       chainedOnly(),
       excludeChained(),
       mediaFilter(),
@@ -726,6 +735,8 @@ export function App() {
     excludedDecks,
     untaggedOnly,
     excludeUntagged,
+    pinnedOnly,
+    excludePinned,
     chainedOnly,
     excludeChained,
     mediaFilter,
@@ -795,6 +806,8 @@ export function App() {
           excludedDeckIds().length > 0 ||
           untaggedOnly() ||
           excludeUntagged() ||
+          pinnedOnly() ||
+          excludePinned() ||
           chainedOnly() ||
           excludeChained() ||
           mediaFilter() !== null ||
@@ -806,6 +819,9 @@ export function App() {
         untaggedCount={untaggedCount()}
         untaggedOnly={untaggedOnly()}
         excludeUntagged={excludeUntagged()}
+        pinnedCount={pinnedCount()}
+        pinnedOnly={pinnedOnly()}
+        excludePinned={excludePinned()}
         imageCount={imageCount()}
         hasImageFilter={mediaFilter() === 'with_image'}
         excludeImageFilter={excludedMediaFilter() === 'with_image'}
@@ -841,6 +857,8 @@ export function App() {
         onToggleCollapse={() => setIsSidebarCollapsed((prev) => !prev)}
         onSelectUntagged={selectUntagged}
         onExcludeUntagged={selectExcludeUntagged}
+        onSelectPinned={selectPinned}
+        onExcludePinned={selectExcludePinned}
         onSelectImage={selectImage}
         onExcludeImage={excludeImage}
         onSelectChained={selectChained}
@@ -917,6 +935,8 @@ export function App() {
               excludedTags: excludedTags(),
               untaggedOnly: untaggedOnly(),
               excludeUntagged: excludeUntagged(),
+              pinnedOnly: pinnedOnly(),
+              excludePinned: excludePinned(),
               chainedOnly: chainedOnly(),
               excludeChained: excludeChained(),
               mediaFilter: mediaFilter(),
@@ -929,6 +949,8 @@ export function App() {
               onRemoveExcludedTag: removeExcludedTag,
               onClearUntagged: clearUntagged,
               onClearExcludeUntagged: clearExcludeUntagged,
+              onClearPinned: clearPinned,
+              onClearExcludePinned: clearExcludePinned,
               onClearChained: clearChained,
               onClearExcludeChained: clearExcludeChained,
               onClearMediaFilter: clearMediaFilter,

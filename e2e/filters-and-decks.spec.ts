@@ -144,4 +144,87 @@ test.describe('フィルタ・検索・デッキ連動', () => {
       dialog.getByRole('button', { name: 'Untagged', exact: true }),
     ).toBeVisible()
   })
+
+  test('Pinned 組み込みフィルタで含む・除外・Deck保存復元・0件時disabledが動作する', async ({
+    page,
+  }) => {
+    await gotoApp(page)
+
+    const initialCount = await page.getByRole('article').count()
+    const pinnedButton = page
+      .locator('aside')
+      .getByRole('button', { name: /^Pinned\s+\d+$/ })
+    await expect(pinnedButton).toBeVisible()
+
+    // 並び順が Untagged -> Pinned -> Chained -> Image であること
+    const builtinLabels = await page
+      .locator('aside')
+      .getByRole('button', { name: /^(Untagged|Pinned|Chained|Image)\s+\d+$/ })
+      .allTextContents()
+    expect(builtinLabels.map((t) => t.replace(/\s*\d+$/, '').trim())).toEqual([
+      'Untagged',
+      'Pinned',
+      'Chained',
+      'Image',
+    ])
+
+    // 1. 含む（左クリック）
+    await pinnedButton.click()
+    const breadcrumbBar = page.getByLabel('Active filters')
+    await expect(breadcrumbBar).toContainText('Pinned')
+    const pinnedArticles = page.getByRole('article')
+    const pinnedCount = await pinnedArticles.count()
+    expect(pinnedCount).toBeGreaterThan(0)
+    expect(pinnedCount).toBeLessThan(initialCount)
+
+    // リージョン非依存で除外を検証するため、Pinned 表示中の各カード本文先頭を記録
+    const pinnedCardSnippets: string[] = []
+    for (let i = 0; i < pinnedCount; i++) {
+      const text = (
+        await pinnedArticles.nth(i).locator('p').first().innerText()
+      ).trim()
+      expect(text.length).toBeGreaterThan(0)
+      pinnedCardSnippets.push(text)
+    }
+
+    // 2. Deck 保存・再適用（リロード後も復元）
+    await page
+      .getByRole('button', { name: 'Save current filters as deck' })
+      .click()
+    await page.getByPlaceholder('Enter deck name').fill('ピン留めデッキ')
+    await page.getByRole('button', { name: 'Save deck' }).click()
+
+    await page.getByRole('button', { name: 'Clear all filters' }).click()
+    await expect(page.getByRole('article')).toHaveCount(initialCount)
+
+    await page.reload()
+    await page.getByRole('button', { name: /ピン留めデッキ/ }).click()
+    await expect(breadcrumbBar).toContainText('ピン留めデッキ')
+    await expect(page.getByRole('article')).toHaveCount(pinnedCount)
+
+    // 3. 除外（右クリックメニュー）
+    await page.getByRole('button', { name: 'Clear all filters' }).click()
+    await pinnedButton.click({ button: 'right' })
+    await page
+      .getByRole('menu', { name: 'Pinned filter actions' })
+      .getByRole('menuitem', { name: 'Exclude' })
+      .click()
+    await expect(breadcrumbBar).toContainText('Exclude: Pinned')
+    // リージョンに依存せず、Pinned だったカードがすべて消えていることを確認
+    for (const snippet of pinnedCardSnippets) {
+      await expect(noteCardByText(page, snippet)).toHaveCount(0)
+    }
+    const nonPinnedCount = await page.getByRole('article').count()
+    expect(nonPinnedCount).toBeGreaterThan(0)
+
+    // 4. Pinned が 0 件のときは disabled になること（Pinned で絞り込み → 全選択 → 一括解除）
+    await page.getByRole('button', { name: 'Clear all filters' }).click()
+    await pinnedButton.click()
+    await expect(page.getByRole('article')).toHaveCount(pinnedCount)
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.getByRole('button', { name: 'Unpin selected cards' }).click()
+    await page.getByRole('button', { name: 'Clear all filters' }).click()
+    await expect(pinnedButton).toBeDisabled()
+    await expect(pinnedButton).toContainText('0')
+  })
 })

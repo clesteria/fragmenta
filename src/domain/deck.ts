@@ -87,6 +87,10 @@ export function filterOptionsToDeckConditions(
     ...(options.excludeUntagged && !options.untaggedOnly
       ? { excludeUntagged: true }
       : {}),
+    ...(options.pinnedOnly ? { pinnedOnly: true } : {}),
+    ...(options.excludePinned && !options.pinnedOnly
+      ? { excludePinned: true }
+      : {}),
     ...(options.chainedOnly ? { chainedOnly: true } : {}),
     ...(options.excludeChained && !options.chainedOnly
       ? { excludeChained: true }
@@ -303,6 +307,10 @@ export function normalizeDecks(raw: unknown): Deck[] {
       untaggedOnly: Boolean(rawCond.untaggedOnly),
       ...(rawCond.excludeUntagged && !rawCond.untaggedOnly
         ? { excludeUntagged: true }
+        : {}),
+      ...(rawCond.pinnedOnly ? { pinnedOnly: true } : {}),
+      ...(rawCond.excludePinned && !rawCond.pinnedOnly
+        ? { excludePinned: true }
         : {}),
       ...(rawCond.chainedOnly ? { chainedOnly: true } : {}),
       ...(rawCond.excludeChained && !rawCond.chainedOnly

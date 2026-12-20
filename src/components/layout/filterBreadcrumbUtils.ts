@@ -8,6 +8,8 @@ export interface FilterConditionsInput {
   excludedTags: Tag[]
   untaggedOnly: boolean
   excludeUntagged: boolean
+  pinnedOnly: boolean
+  excludePinned: boolean
   chainedOnly: boolean
   excludeChained: boolean
   mediaFilter: MediaFilter | null
@@ -30,6 +32,8 @@ export function countActiveFilterConditions(
     conditions.excludedTags.length +
     (conditions.untaggedOnly ? 1 : 0) +
     (conditions.excludeUntagged ? 1 : 0) +
+    (conditions.pinnedOnly ? 1 : 0) +
+    (conditions.excludePinned ? 1 : 0) +
     (conditions.chainedOnly ? 1 : 0) +
     (conditions.excludeChained ? 1 : 0) +
     (conditions.mediaFilter !== null ? 1 : 0) +
