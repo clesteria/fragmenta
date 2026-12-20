@@ -647,6 +647,66 @@
     background: color-mix(in srgb, var(--th-text-strong) 85%, var(--th-accent));
     animation: note-cursor-pulse 3.4s ease-in-out infinite;
   }
+
+  .loading-dot-2,
+  .loading-dot-3 {
+    animation: none;
+    opacity: 1;
+  }
+}
+
+/* 初期ローディング（ピクセルアート・ドット遷移） */
+.pixelated {
+  image-rendering: pixelated;
+}
+
+.loading-pixel-text {
+  width: 128px;
+  height: 18px;
+}
+
+@media (min-width: 768px) {
+  .loading-pixel-text {
+    width: 192px;
+    height: 27px;
+  }
+}
+
+@media (min-width: 1280px) {
+  .loading-pixel-text {
+    width: 256px;
+    height: 36px;
+  }
+}
+
+@keyframes loading-dot-2 {
+  0%,
+  33.332% {
+    opacity: 0;
+  }
+  33.333%,
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes loading-dot-3 {
+  0%,
+  66.665% {
+    opacity: 0;
+  }
+  66.666%,
+  100% {
+    opacity: 1;
+  }
+}
+
+.loading-dot-2 {
+  animation: loading-dot-2 1.5s steps(1, end) infinite;
+}
+
+.loading-dot-3 {
+  animation: loading-dot-3 1.5s steps(1, end) infinite;
 }
 
 /* テーマ連動スクロールバー */
