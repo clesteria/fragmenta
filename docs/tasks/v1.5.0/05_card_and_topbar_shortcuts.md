@@ -9,8 +9,9 @@ FAB 表示順ベースの数字キー（`1`〜`4` / `1`〜`5`）による機能�
 - **前提**
   - [02_remove_pinned_group_and_unify_sort.md](./02_remove_pinned_group_and_unify_sort.md)（単一ソートの上部配置）および [04_logical_focus_action_and_region_memory.md](./04_logical_focus_action_and_region_memory.md)（抽象アクション基盤）が完了していること。
 - **カード操作キー（FAB 表示時・単体 / 複数共通）**
-  - 既存の数字キー `1`〜`5`（`onTriggerBulkAction`）は廃止・削除する。
-  - 各操作の有効／無効は `04` の enable/disable 判定に従い、複数選択中に単体専用操作（`c` / `y, y`）等を押した場合は発火しない。
+  - 既存の数字キー `1`〜`5`（`onTriggerBulkAction`）およびフォーカスビュー（[CardChainFocusModal.tsx](../../../src/components/modal/CardChainFocusModal.tsx)）内の数字キー `2`（連結作成）/ `3`（本文コピー）は廃止・削除する。
+  - フォーカスビュー内の連結作成（`c`）・本文コピー（`y, y`）の移行時は、`v1.4.3` で導入した `handleStartCreateLinkedNote` 経路を維持して `returnFocusNoteId` による元のフォーカスビューへの復帰を壊さないこと。
+  - 各操作の有効／無効は `04` の enable/disable 判定（＝現在表示されている FAB で有効なボタンか）に従う。したがって複数選択中の単体専用操作（`c` / `y, y`）や、単体カーソル時の複数選択専用操作（`g` / `Shift + g` / `h`）は無効となり発火しない。
   - 連結作成: `c`（一覧の連結バンドル切替は `Shift + c` へ変更）
   - 本文コピー: `y, y`（2 回押し）
   - ピン留めトグル: `p`
@@ -18,7 +19,7 @@ FAB 表示順ベースの数字キー（`1`〜`4` / `1`〜`5`）による機能�
   - タグ追加 / 削除: `g` / `Shift + g`
   - 色変更: `h`
 - **上部バー・グローバル開閉**
-  - ワークスペースプルダウン: `Shift + w`
+  - ワークスペースプルダウン: `Shift + w`（サイドバー閉状態および `workspacesEnabled === false` の単一ワークスペース時は状態を増やさず無効とする）
   - 右上メニュー: `Shift + m`
   - ソートメニュー: `Shift + s`（アクティブ＋プルダウン表示。カスタム並び替えボタンへの `Tab` 往復ループは WCAG 2.1.2 抵触のため実装せず、通常の `Tab` 移動に任せる）
   - 通知一覧（ベルアイコン）: `Shift + b`
@@ -31,7 +32,7 @@ FAB 表示順ベースの数字キー（`1`〜`4` / `1`〜`5`）による機能�
 - **UI・ヘルプ・テスト同期**
   - [App.tsx](../../../src/App.tsx)・[useGridFocusAndShortcuts.ts](../../../src/hooks/useGridFocusAndShortcuts.ts)・[BulkActionBar.tsx](../../../src/components/layout/BulkActionBar.tsx)・[TopActionBar.tsx](../../../src/components/layout/TopActionBar.tsx) を `04` の抽象アクション経由で接続する。
   - `KeyHintBadge` 表記（`yy` 等）および [ShortcutHelpModal.tsx](../../../src/components/modal/ShortcutHelpModal.tsx) を新キー体系へ同期する。
-  - `useGlobalShortcuts.test.ts`（`y, y` タイムアウト／リセット、`Shift` 組み合わせ、`Delete` / `Backspace` 入力要素ガード）および関連 E2E テストを更新する。
+  - `useGlobalShortcuts.test.ts`（`y, y` タイムアウト／リセット、`Shift` 組み合わせ、`Delete` / `Backspace` 入力要素ガード、Read-Only 時の編集系キー無効ガード）および [useGridFocusAndShortcuts.test.ts](../../../src/hooks/useGridFocusAndShortcuts.test.ts)（旧数字キー・旧 `c` キーの更新）と関連 E2E テストを更新する。
 
 ## 完了条件
 

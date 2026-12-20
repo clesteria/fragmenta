@@ -18,6 +18,7 @@
   - [FilterBreadcrumbBar.tsx](../../../src/components/layout/FilterBreadcrumbBar.tsx) および [filterBreadcrumbUtils.ts](../../../src/components/layout/filterBreadcrumbUtils.ts) に `Pinned` / `Exclude: Pinned` のチップ表示・解除処理・件数カウントを追加する。
 - **テスト**
   - `facet.test.ts` / `deck.test.ts` / `filtersStore.test.ts` / `FilterBreadcrumbBar.test.ts` に含む・除外・両方指定・Deck 保存復元・Undo 復元のケースを追加する。
+  - [filters-and-decks.spec.ts](../../../e2e/filters-and-decks.spec.ts) に `Pinned` 組み込みフィルタ（含む／除外／0 件時 `disabled`／Deck 保存復元）の E2E テストを追加する。
 
 ## 完了条件
 

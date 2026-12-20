@@ -20,6 +20,7 @@
   - 一覧リンクの `Tab` 対象外化（`v1.4.3` の `disableLinkTabFocus` 等）を維持する。
 - **テスト**
   - 共通フックの単体テスト（`createRoot` / `dispose`、`root` 指定、`disconnect` 確認）を追加し、`MasonryGrid` の既存無限スクロール挙動が維持されていることを確認する。
+  - `Related Cards` で上限 50 件取得および対象カード切替時の表示件数・スクロール位置リセットを確認する。
 
 ## 完了条件
 
