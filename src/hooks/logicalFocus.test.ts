@@ -3,7 +3,12 @@ import {
   INITIAL_LOGICAL_FOCUS_STATE,
   findNextSpatialItem,
   findSectionEdgeSpatialItem,
+  isLogicalFocusActionEnabled,
   reduceLogicalFocusState,
+  resolveRegionRestoreItemId,
+  switchLogicalFocusRegion,
+  toggleMainSidebarRegion,
+  type LogicalActionContext,
   type SpatialItem,
 } from './logicalFocus'
 
@@ -106,18 +111,436 @@ describe('findSectionEdgeSpatialItem', () => {
 })
 
 describe('reduceLogicalFocusState', () => {
-  it('region を維持したまま itemId と isVisible を更新・解除できる', () => {
+  it('region を維持したまま itemId と isVisible を更新・解除でき、直前 ID を保持する', () => {
     const clicked = reduceLogicalFocusState(
       INITIAL_LOGICAL_FOCUS_STATE,
       'n1',
       false,
     )
-    expect(clicked).toEqual({ region: 'main', itemId: 'n1', isVisible: false })
+    expect(clicked).toEqual({
+      region: 'main',
+      itemId: 'n1',
+      isVisible: false,
+      lastItemIdsByRegion: { main: 'n1' },
+    })
 
     const moved = reduceLogicalFocusState(clicked, 'n2', true)
-    expect(moved).toEqual({ region: 'main', itemId: 'n2', isVisible: true })
+    expect(moved).toEqual({
+      region: 'main',
+      itemId: 'n2',
+      isVisible: true,
+      lastItemIdsByRegion: { main: 'n2' },
+    })
 
     const cleared = reduceLogicalFocusState(moved, null)
-    expect(cleared).toEqual({ region: 'main', itemId: null, isVisible: false })
+    expect(cleared).toEqual({
+      region: 'main',
+      itemId: null,
+      isVisible: false,
+      lastItemIdsByRegion: { main: 'n2' },
+    })
+  })
+})
+
+describe('領域遷移・カーソル位置記憶', () => {
+  it('toggleMainSidebarRegion は main と sidebar を相互に切り替える', () => {
+    expect(toggleMainSidebarRegion('main')).toBe('sidebar')
+    expect(toggleMainSidebarRegion('sidebar')).toBe('main')
+    expect(toggleMainSidebarRegion('topBar')).toBe('sidebar')
+  })
+
+  it('resolveRegionRestoreItemId は記憶 ID の存在確認とフォールバックを行う', () => {
+    expect(resolveRegionRestoreItemId('b', ['a', 'b', 'c'])).toBe('b')
+    expect(resolveRegionRestoreItemId('deleted', ['a', 'b', 'c'])).toBe('a')
+    expect(resolveRegionRestoreItemId(null, ['a', 'b'])).toBe('a')
+    expect(resolveRegionRestoreItemId(undefined, ['a', 'b'])).toBe('a')
+    expect(resolveRegionRestoreItemId('a', [])).toBeNull()
+  })
+
+  it('switchLogicalFocusRegion は離脱元の itemId を記憶し、復帰時に復元する', () => {
+    const onMain = reduceLogicalFocusState(
+      INITIAL_LOGICAL_FOCUS_STATE,
+      'card-2',
+      true,
+    )
+
+    const toSidebar = switchLogicalFocusRegion(onMain, 'sidebar', [
+      'filter-untagged',
+      'tag-1',
+      'tag-2',
+    ])
+    expect(toSidebar).toEqual({
+      region: 'sidebar',
+      itemId: 'filter-untagged',
+      isVisible: true,
+      lastItemIdsByRegion: { main: 'card-2' },
+    })
+
+    const movedSidebar = reduceLogicalFocusState(toSidebar, 'tag-2', true)
+    const backToMain = switchLogicalFocusRegion(movedSidebar, 'main', [
+      'card-1',
+      'card-2',
+      'card-3',
+    ])
+    expect(backToMain).toEqual({
+      region: 'main',
+      itemId: 'card-2',
+      isVisible: true,
+      lastItemIdsByRegion: { main: 'card-2', sidebar: 'tag-2' },
+    })
+
+    const backToSidebar = switchLogicalFocusRegion(backToMain, 'sidebar', [
+      'filter-untagged',
+      'tag-1',
+      'tag-2',
+    ])
+    expect(backToSidebar.itemId).toBe('tag-2')
+  })
+
+  it('復帰先 ID が消失していた場合は先頭、候補空なら null / isVisible: false へフォールバックする', () => {
+    const state = {
+      region: 'sidebar' as const,
+      itemId: 'tag-1',
+      isVisible: true,
+      lastItemIdsByRegion: { main: 'card-deleted', sidebar: 'tag-1' },
+    }
+
+    const fallbackFirst = switchLogicalFocusRegion(state, 'main', [
+      'card-1',
+      'card-2',
+    ])
+    expect(fallbackFirst.itemId).toBe('card-1')
+    expect(fallbackFirst.isVisible).toBe(true)
+
+    const fallbackNull = switchLogicalFocusRegion(state, 'main', [])
+    expect(fallbackNull.itemId).toBeNull()
+    expect(fallbackNull.isVisible).toBe(false)
+  })
+})
+
+describe('isLogicalFocusActionEnabled', () => {
+  const baseCtx: LogicalActionContext = {
+    region: 'main',
+    activeItemId: 'card-1',
+    selectedCount: 0,
+    isReadOnly: false,
+    isTagManageMode: false,
+    sidebarItemKind: null,
+    workspacesEnabled: true,
+    isSidebarOpen: true,
+  }
+
+  it('単体カーソル時は単体専用と共通操作のみ有効になり、複数選択専用は無効になる', () => {
+    expect(
+      isLogicalFocusActionEnabled(
+        { type: 'cardAction', action: 'createLinked' },
+        baseCtx,
+      ),
+    ).toBe(true)
+    expect(
+      isLogicalFocusActionEnabled(
+        { type: 'cardAction', action: 'copyBody' },
+        baseCtx,
+      ),
+    ).toBe(true)
+    expect(
+      isLogicalFocusActionEnabled(
+        { type: 'cardAction', action: 'togglePin' },
+        baseCtx,
+      ),
+    ).toBe(true)
+    expect(
+      isLogicalFocusActionEnabled(
+        { type: 'cardAction', action: 'delete' },
+        baseCtx,
+      ),
+    ).toBe(true)
+    expect(
+      isLogicalFocusActionEnabled(
+        { type: 'cardAction', action: 'addTags' },
+        baseCtx,
+      ),
+    ).toBe(false)
+    expect(
+      isLogicalFocusActionEnabled(
+        { type: 'cardAction', action: 'removeTags' },
+        baseCtx,
+      ),
+    ).toBe(false)
+    expect(
+      isLogicalFocusActionEnabled(
+        { type: 'cardAction', action: 'changeColor' },
+        baseCtx,
+      ),
+    ).toBe(false)
+  })
+
+  it('複数選択時は複数専用と共通操作のみ有効になり、単体専用は無効になる', () => {
+    const multiCtx: LogicalActionContext = {
+      ...baseCtx,
+      selectedCount: 2,
+    }
+    expect(
+      isLogicalFocusActionEnabled(
+        { type: 'cardAction', action: 'createLinked' },
+        multiCtx,
+      ),
+    ).toBe(false)
+    expect(
+      isLogicalFocusActionEnabled(
+        { type: 'cardAction', action: 'copyBody' },
+        multiCtx,
+      ),
+    ).toBe(false)
+    expect(
+      isLogicalFocusActionEnabled(
+        { type: 'cardAction', action: 'togglePin' },
+        multiCtx,
+      ),
+    ).toBe(true)
+    expect(
+      isLogicalFocusActionEnabled(
+        { type: 'cardAction', action: 'delete' },
+        multiCtx,
+      ),
+    ).toBe(true)
+    expect(
+      isLogicalFocusActionEnabled(
+        { type: 'cardAction', action: 'addTags' },
+        multiCtx,
+      ),
+    ).toBe(true)
+    expect(
+      isLogicalFocusActionEnabled(
+        { type: 'cardAction', action: 'removeTags' },
+        multiCtx,
+      ),
+    ).toBe(true)
+    expect(
+      isLogicalFocusActionEnabled(
+        { type: 'cardAction', action: 'changeColor' },
+        multiCtx,
+      ),
+    ).toBe(true)
+  })
+
+  it('Read-Only 時は本文コピーのみ有効で編集系・選択トグルは無効になる', () => {
+    const roCtx: LogicalActionContext = {
+      ...baseCtx,
+      isReadOnly: true,
+    }
+    expect(
+      isLogicalFocusActionEnabled(
+        { type: 'cardAction', action: 'copyBody' },
+        roCtx,
+      ),
+    ).toBe(true)
+    expect(
+      isLogicalFocusActionEnabled(
+        { type: 'cardAction', action: 'createLinked' },
+        roCtx,
+      ),
+    ).toBe(false)
+    expect(
+      isLogicalFocusActionEnabled(
+        { type: 'cardAction', action: 'togglePin' },
+        roCtx,
+      ),
+    ).toBe(false)
+    expect(
+      isLogicalFocusActionEnabled(
+        { type: 'cardAction', action: 'delete' },
+        roCtx,
+      ),
+    ).toBe(false)
+    expect(isLogicalFocusActionEnabled({ type: 'toggleSelect' }, roCtx)).toBe(
+      false,
+    )
+  })
+
+  it('タグ管理モード中はカード操作・選択トグル・サイドバー項目操作が無効になる', () => {
+    const manageCtx: LogicalActionContext = {
+      ...baseCtx,
+      isTagManageMode: true,
+    }
+    expect(
+      isLogicalFocusActionEnabled(
+        { type: 'cardAction', action: 'copyBody' },
+        manageCtx,
+      ),
+    ).toBe(false)
+    expect(
+      isLogicalFocusActionEnabled({ type: 'toggleSelect' }, manageCtx),
+    ).toBe(false)
+    expect(
+      isLogicalFocusActionEnabled(
+        { type: 'sidebarAction', action: 'include' },
+        { ...manageCtx, region: 'sidebar', sidebarItemKind: 'tag' },
+      ),
+    ).toBe(false)
+  })
+
+  it('上部バー開閉はワークスペースのみ複数 WS かつサイドバー開を要求する', () => {
+    expect(
+      isLogicalFocusActionEnabled(
+        { type: 'toggleTopBarMenu', menu: 'workspace' },
+        baseCtx,
+      ),
+    ).toBe(true)
+    expect(
+      isLogicalFocusActionEnabled(
+        { type: 'toggleTopBarMenu', menu: 'workspace' },
+        { ...baseCtx, isSidebarOpen: false },
+      ),
+    ).toBe(false)
+    expect(
+      isLogicalFocusActionEnabled(
+        { type: 'toggleTopBarMenu', menu: 'workspace' },
+        { ...baseCtx, workspacesEnabled: false },
+      ),
+    ).toBe(false)
+    expect(
+      isLogicalFocusActionEnabled(
+        { type: 'toggleTopBarMenu', menu: 'sort' },
+        { ...baseCtx, isSidebarOpen: false, workspacesEnabled: false },
+      ),
+    ).toBe(true)
+  })
+
+  it('サイドバー項目種別ごとに操作可否が切り替わり、Read-Only では編集系が無効になる', () => {
+    const builtinCtx: LogicalActionContext = {
+      ...baseCtx,
+      region: 'sidebar',
+      activeItemId: 'filter-pinned',
+      sidebarItemKind: 'builtinFilter',
+    }
+    expect(
+      isLogicalFocusActionEnabled(
+        { type: 'sidebarAction', action: 'include' },
+        builtinCtx,
+      ),
+    ).toBe(true)
+    expect(
+      isLogicalFocusActionEnabled(
+        { type: 'sidebarAction', action: 'exclude' },
+        builtinCtx,
+      ),
+    ).toBe(true)
+    expect(
+      isLogicalFocusActionEnabled(
+        { type: 'sidebarAction', action: 'togglePin' },
+        builtinCtx,
+      ),
+    ).toBe(false)
+    expect(
+      isLogicalFocusActionEnabled(
+        { type: 'sidebarAction', action: 'delete' },
+        builtinCtx,
+      ),
+    ).toBe(false)
+    expect(
+      isLogicalFocusActionEnabled(
+        { type: 'sidebarAction', action: 'rename' },
+        builtinCtx,
+      ),
+    ).toBe(false)
+    expect(
+      isLogicalFocusActionEnabled(
+        { type: 'sidebarAction', action: 'editDeck' },
+        builtinCtx,
+      ),
+    ).toBe(false)
+    expect(
+      isLogicalFocusActionEnabled(
+        { type: 'sidebarAction', action: 'addDeck' },
+        builtinCtx,
+      ),
+    ).toBe(true)
+
+    const deckCtx: LogicalActionContext = {
+      ...builtinCtx,
+      activeItemId: 'deck-1',
+      sidebarItemKind: 'deck',
+    }
+    expect(
+      isLogicalFocusActionEnabled(
+        { type: 'sidebarAction', action: 'editDeck' },
+        deckCtx,
+      ),
+    ).toBe(true)
+    expect(
+      isLogicalFocusActionEnabled(
+        { type: 'sidebarAction', action: 'rename' },
+        deckCtx,
+      ),
+    ).toBe(false)
+    expect(
+      isLogicalFocusActionEnabled(
+        { type: 'sidebarAction', action: 'togglePin' },
+        deckCtx,
+      ),
+    ).toBe(true)
+    expect(
+      isLogicalFocusActionEnabled(
+        { type: 'sidebarAction', action: 'delete' },
+        deckCtx,
+      ),
+    ).toBe(true)
+
+    const tagCtx: LogicalActionContext = {
+      ...builtinCtx,
+      activeItemId: 'tag-1',
+      sidebarItemKind: 'tag',
+    }
+    expect(
+      isLogicalFocusActionEnabled(
+        { type: 'sidebarAction', action: 'rename' },
+        tagCtx,
+      ),
+    ).toBe(true)
+    expect(
+      isLogicalFocusActionEnabled(
+        { type: 'sidebarAction', action: 'editDeck' },
+        tagCtx,
+      ),
+    ).toBe(false)
+
+    const roTagCtx: LogicalActionContext = { ...tagCtx, isReadOnly: true }
+    expect(
+      isLogicalFocusActionEnabled(
+        { type: 'sidebarAction', action: 'include' },
+        roTagCtx,
+      ),
+    ).toBe(true)
+    expect(
+      isLogicalFocusActionEnabled(
+        { type: 'sidebarAction', action: 'rename' },
+        roTagCtx,
+      ),
+    ).toBe(false)
+    expect(
+      isLogicalFocusActionEnabled(
+        { type: 'sidebarAction', action: 'addDeck' },
+        roTagCtx,
+      ),
+    ).toBe(false)
+
+    const noItemCtx: LogicalActionContext = {
+      ...builtinCtx,
+      activeItemId: null,
+      sidebarItemKind: null,
+    }
+    expect(
+      isLogicalFocusActionEnabled(
+        { type: 'sidebarAction', action: 'addDeck' },
+        noItemCtx,
+      ),
+    ).toBe(true)
+    expect(
+      isLogicalFocusActionEnabled(
+        { type: 'sidebarAction', action: 'include' },
+        noItemCtx,
+      ),
+    ).toBe(false)
   })
 })

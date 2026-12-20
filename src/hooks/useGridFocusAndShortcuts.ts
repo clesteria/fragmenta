@@ -248,6 +248,8 @@ export function useGridFocusAndShortcuts(
         }
         return false
       }
+      default:
+        return false
     }
   }
 

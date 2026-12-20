@@ -4,10 +4,35 @@ export type FocusDirection = 'up' | 'down' | 'left' | 'right'
 
 export type FocusEdge = 'start' | 'end'
 
+export type LastRegionItemIds = Partial<Record<FocusRegion, string | null>>
+
+export type CardLogicalAction =
+  | 'createLinked'
+  | 'copyBody'
+  | 'togglePin'
+  | 'delete'
+  | 'addTags'
+  | 'removeTags'
+  | 'changeColor'
+
+export type TopBarMenuId = 'workspace' | 'appMenu' | 'sort' | 'notifications'
+
+export type SidebarLogicalAction =
+  | 'include'
+  | 'exclude'
+  | 'togglePin'
+  | 'delete'
+  | 'rename'
+  | 'editDeck'
+  | 'addDeck'
+
+export type SidebarFocusItemKind = 'builtinFilter' | 'deck' | 'tag'
+
 export interface LogicalFocusState {
   region: FocusRegion
   itemId: string | null
   isVisible: boolean
+  lastItemIdsByRegion: LastRegionItemIds
 }
 
 export type LogicalFocusAction =
@@ -16,6 +41,28 @@ export type LogicalFocusAction =
   | { type: 'confirm' }
   | { type: 'cancel' }
   | { type: 'toggleSelect' }
+  | { type: 'moveRegion'; region?: FocusRegion }
+  | { type: 'cardAction'; action: CardLogicalAction }
+  | { type: 'toggleTopBarMenu'; menu: TopBarMenuId }
+  | { type: 'sidebarAction'; action: SidebarLogicalAction }
+
+export interface LogicalActionContext {
+  region: FocusRegion
+  /** 現在フォーカスまたは対象となっている項目 ID（未選択時は null） */
+  activeItemId: string | null
+  /** メインカラムの複数選択件数（単体カーソル時は 0） */
+  selectedCount: number
+  /** Read-Only モードかどうか */
+  isReadOnly: boolean
+  /** タグ管理モード中かどうか */
+  isTagManageMode: boolean
+  /** サイドバーでアクティブな項目の種別（非該当時は null） */
+  sidebarItemKind: SidebarFocusItemKind | null
+  /** 複数ワークスペース機能が有効かどうか */
+  workspacesEnabled: boolean
+  /** サイドバーが開いているかどうか */
+  isSidebarOpen: boolean
+}
 
 export interface SpatialRect {
   left: number
@@ -33,6 +80,7 @@ export const INITIAL_LOGICAL_FOCUS_STATE: LogicalFocusState = {
   region: 'main',
   itemId: null,
   isVisible: false,
+  lastItemIdsByRegion: {},
 }
 
 function getRectCenter(rect: SpatialRect): { x: number; y: number } {
@@ -167,15 +215,164 @@ export function findSectionEdgeSpatialItem(
 
 /**
  * 論理フォーカス状態を更新する純粋リデューサ。
+ * 非 null の itemId へ更新した場合は現在領域の直前 ID としても記憶する。
  */
 export function reduceLogicalFocusState(
   state: LogicalFocusState,
   nextItemId: string | null,
   isVisible = nextItemId !== null,
 ): LogicalFocusState {
+  const nextLastItemIds =
+    nextItemId !== null
+      ? { ...state.lastItemIdsByRegion, [state.region]: nextItemId }
+      : state.lastItemIdsByRegion
   return {
     ...state,
     itemId: nextItemId,
     isVisible: nextItemId !== null ? isVisible : false,
+    lastItemIdsByRegion: nextLastItemIds,
+  }
+}
+
+/**
+ * 領域をまたぐトグル（main ↔ sidebar）先の領域を返す。
+ */
+export function toggleMainSidebarRegion(region: FocusRegion): FocusRegion {
+  return region === 'sidebar' ? 'main' : 'sidebar'
+}
+
+/**
+ * 記憶していた直前 ID を現在表示中の候補リストへ照合して復帰先 ID を解決する。
+ * 候補が空なら null、消失時は先頭要素へフォールバックする。
+ */
+export function resolveRegionRestoreItemId(
+  lastItemId: string | null | undefined,
+  availableIds: readonly string[],
+): string | null {
+  if (availableIds.length === 0) return null
+  if (lastItemId && availableIds.includes(lastItemId)) {
+    return lastItemId
+  }
+  return availableIds[0]
+}
+
+/**
+ * 領域遷移時に離脱元の itemId を記憶し、遷移先領域の直前 ID へ復帰する純粋関数。
+ * 復帰先 ID が候補リストから消えている場合は先頭または null へフォールバックする。
+ */
+export function switchLogicalFocusRegion(
+  state: LogicalFocusState,
+  nextRegion: FocusRegion,
+  nextRegionAvailableIds: readonly string[],
+  isVisible = true,
+): LogicalFocusState {
+  const savedLastItemIds: LastRegionItemIds = {
+    ...state.lastItemIdsByRegion,
+    [state.region]: state.itemId,
+  }
+
+  const candidateId =
+    nextRegion === state.region
+      ? state.itemId
+      : savedLastItemIds[nextRegion]
+  const restoredItemId = resolveRegionRestoreItemId(
+    candidateId,
+    nextRegionAvailableIds,
+  )
+
+  return {
+    region: nextRegion,
+    itemId: restoredItemId,
+    isVisible: restoredItemId !== null ? isVisible : false,
+    lastItemIdsByRegion: savedLastItemIds,
+  }
+}
+
+/**
+ * 抽象アクションが現在の UI 状態において有効かどうかを一元判定する純粋関数。
+ * FAB 等の活性表示とキーボード／ゲームパッド等の入力ディスパッチ双方で共有する。
+ */
+export function isLogicalFocusActionEnabled(
+  action: LogicalFocusAction,
+  ctx: LogicalActionContext,
+): boolean {
+  switch (action.type) {
+    case 'move':
+    case 'moveToEdge':
+    case 'confirm':
+    case 'cancel':
+    case 'moveRegion':
+      return true
+
+    case 'toggleSelect':
+      return (
+        ctx.region === 'main' &&
+        !ctx.isReadOnly &&
+        !ctx.isTagManageMode &&
+        ctx.activeItemId !== null
+      )
+
+    case 'cardAction': {
+      if (ctx.region !== 'main' || ctx.isTagManageMode) {
+        return false
+      }
+      const isSingleCursor =
+        ctx.selectedCount === 0 && ctx.activeItemId !== null
+      const isMultiSelect = ctx.selectedCount > 0
+      if (!isSingleCursor && !isMultiSelect) {
+        return false
+      }
+      switch (action.action) {
+        case 'copyBody':
+          return isSingleCursor
+        case 'createLinked':
+          return !ctx.isReadOnly && isSingleCursor
+        case 'togglePin':
+        case 'delete':
+          return !ctx.isReadOnly
+        case 'addTags':
+        case 'removeTags':
+        case 'changeColor':
+          return !ctx.isReadOnly && isMultiSelect
+      }
+    }
+
+    case 'toggleTopBarMenu': {
+      switch (action.menu) {
+        case 'workspace':
+          return ctx.workspacesEnabled && ctx.isSidebarOpen
+        case 'appMenu':
+        case 'sort':
+        case 'notifications':
+          return true
+      }
+    }
+
+    case 'sidebarAction': {
+      if (ctx.region !== 'sidebar' || ctx.isTagManageMode) {
+        return false
+      }
+      if (action.action === 'addDeck') {
+        return !ctx.isReadOnly
+      }
+      if (ctx.sidebarItemKind === null || ctx.activeItemId === null) {
+        return false
+      }
+      switch (action.action) {
+        case 'include':
+        case 'exclude':
+          return true
+        case 'togglePin':
+        case 'delete':
+          return (
+            !ctx.isReadOnly &&
+            (ctx.sidebarItemKind === 'deck' || ctx.sidebarItemKind === 'tag')
+          )
+        case 'rename':
+          return !ctx.isReadOnly && ctx.sidebarItemKind === 'tag'
+        case 'editDeck':
+          return !ctx.isReadOnly && ctx.sidebarItemKind === 'deck'
+      }
+    }
   }
 }
