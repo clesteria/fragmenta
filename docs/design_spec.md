@@ -229,7 +229,7 @@ UI コンポーネントから独立した純粋関数群として実装し、�
 - **`WorkspaceModal.tsx` / `WorkspaceEditModal.tsx` / `ByosConfigFields.tsx` / `PublicAuthModal.tsx` / `WorkspaceSwitchConfirmModal.tsx`**: 管理モーダル（一覧・ID コピー・切替・削除確認・全ワークスペース `.json.gz` 一括順次エクスポート）、作成・編集モーダル（名前・アイコン・日付表示／一覧およびフォーカス用フォーマット・閲覧専用時標準ソート順・ワークスペース単位の BYOS 保存先設定〔`ByosConfigFields.tsx`〕）、公開モードからの編集認証モーダル（`PublicAuthModal.tsx`）、および未同期変更ありでの切替／設定変更確認ダイアログ（`WorkspaceSwitchConfirmModal.tsx`）。
 - **`DeckModal.tsx`**: デッキの作成・名称変更・条件（キーワード・組み込みフィルタ `Untagged`/`Image`/`Chained`・他デッキ参照・タグ・カラー）編集・削除用モーダル。循環参照になる他デッキは選択不可（disabled）として保護。
 - **`ShortcutHelpModal.tsx`**: `?` キーで開くヘルプモーダル。`DialogShell` ＋ `ModalHeader`（閉じる `IconButton` 付き）で構成し、任意のキー入力でも閉じる。
-- **初期起動ローディングとタイムアウト導線（`LoadingStates.tsx`, `StartupTimeoutModal.tsx`）**: 付箋ロード完了（およびパーマリンク解決）まで黒背景・右下 `Now Loading...` 表示の全画面ローディング（`FullscreenLoadingOverlay`）で覆い、完了時はフェードアウトで本画面へ遷移する。規定時間内に初回ロードが完了しない場合は `StartupTimeoutModal` を表示し、保存先設定・ローカル続行・再試行を提示する。
+- **初期起動ローディングとタイムアウト導線（`LoadingStates.tsx`, `StartupTimeoutModal.tsx`）**: 付箋ロード完了（およびパーマリンク解決）まで黒背景・右下に `public/loading.webp`（32×32 アニメーション WebP、整数倍スケール＋`image-rendering: pixelated`）とインライン SVG ピクセル文字 `Now Loading...`（末尾 3 ドットの 500ms 遷移、`prefers-reduced-motion: reduce` 時はドットのみ `...` 固定）を表示する全画面ローディング（`FullscreenLoadingOverlay` / `index.html`）で覆い、完了時はフェードアウトで本画面へ遷移する。規定時間内に初回ロードが完了しない場合は `StartupTimeoutModal` を表示し、保存先設定・ローカル続行・再試行を提示する。
 
 ### レイヤ階層（`z-index`）定義
 
@@ -258,6 +258,7 @@ UI コンポーネントから独立した純粋関数群として実装し、�
 
 ```text
 public/
+├── loading.webp     # 初期ローディング用 32×32 ピクセルアートアニメーション
 └── theme-init.js    # 初期描画時のテーマ適用スクリプト（FOUC 防止・CSP 'self' 対応）
 src/
 ├── byos/            # BYOS設定管理, プロバイダファクトリ, 認証クライアント, OAuth PKCE, GitLab/S3(SigV4) Provider, ローカル→外部移行
