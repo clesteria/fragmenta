@@ -28,13 +28,44 @@ export function useModalState() {
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = createSignal(false)
   const [isShortcutHelpOpen, setIsShortcutHelpOpen] = createSignal(false)
 
-  const handleCloseModalState = () => setModalState(null)
+  const resolveReturnFocusNoteId = (current: ModalState): string | undefined => {
+    if (!current) return undefined
+    if (current.mode === 'focus') return current.noteId
+    return current.returnFocusNoteId
+  }
+
+  /**
+   * 現在のモーダル状態を閉じる。
+   * フォーカスビューから遷移した編集・連結作成モーダルの場合は、戻り先カードが存在する限りフォーカスビューへ復帰する。
+   */
+  const handleCloseModalState = (hasNote?: (noteId: string) => boolean) => {
+    const current = modalState()
+    const returnFocusNoteId =
+      current && current.mode !== 'focus'
+        ? current.returnFocusNoteId
+        : undefined
+    if (returnFocusNoteId && (!hasNote || hasNote(returnFocusNoteId))) {
+      setModalState({ mode: 'focus', noteId: returnFocusNoteId })
+      return
+    }
+    setModalState(null)
+  }
   const handleSelectFocusNote = (target: Note) =>
     setModalState({ mode: 'focus', noteId: target.id })
   const handleSelectEditNote = (target: Note) =>
-    setModalState({ mode: 'edit', noteId: target.id })
+    setModalState((prev) => {
+      const returnFocusNoteId = resolveReturnFocusNoteId(prev)
+      return returnFocusNoteId
+        ? { mode: 'edit', noteId: target.id, returnFocusNoteId }
+        : { mode: 'edit', noteId: target.id }
+    })
   const handleStartCreateLinkedNote = (parentNote: Note) =>
-    setModalState({ mode: 'create', parentNote })
+    setModalState((prev) => {
+      const returnFocusNoteId = resolveReturnFocusNoteId(prev)
+      return returnFocusNoteId
+        ? { mode: 'create', parentNote, returnFocusNoteId }
+        : { mode: 'create', parentNote }
+    })
   const handleOpenLightbox = (imageId: string) => setLightboxImageId(imageId)
 
   return {

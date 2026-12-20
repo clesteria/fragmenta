@@ -41,6 +41,9 @@ describe('useModalState', () => {
       state.handleSelectFocusNote(note)
       expect(state.modalState()).toEqual({ mode: 'focus', noteId: 'note-1' })
 
+      state.handleCloseModalState()
+      expect(state.modalState()).toBeNull()
+
       state.handleSelectEditNote(note)
       expect(state.modalState()).toEqual({ mode: 'edit', noteId: 'note-1' })
 
@@ -52,6 +55,75 @@ describe('useModalState', () => {
 
       state.handleOpenLightbox('img-1')
       expect(state.lightboxImageId()).toBe('img-1')
+
+      dispose()
+    })
+  })
+
+  it('フォーカスビューから編集・連結作成を開いて閉じると元のフォーカスへ復帰する', () => {
+    createRoot((dispose) => {
+      const state = useModalState()
+      const noteA = createNote('note-a')
+      const noteB = createNote('note-b')
+
+      // フォーカス -> 編集 -> クローズで復帰
+      state.handleSelectFocusNote(noteA)
+      state.handleSelectEditNote(noteA)
+      expect(state.modalState()).toEqual({
+        mode: 'edit',
+        noteId: 'note-a',
+        returnFocusNoteId: 'note-a',
+      })
+      state.handleCloseModalState((id) => id === 'note-a')
+      expect(state.modalState()).toEqual({ mode: 'focus', noteId: 'note-a' })
+
+      // フォーカス -> 連結作成 -> クローズで復帰
+      state.handleStartCreateLinkedNote(noteA)
+      expect(state.modalState()).toEqual({
+        mode: 'create',
+        parentNote: noteA,
+        returnFocusNoteId: 'note-a',
+      })
+      state.handleCloseModalState((id) => id === 'note-a')
+      expect(state.modalState()).toEqual({ mode: 'focus', noteId: 'note-a' })
+
+      // フォーカス -> 編集 -> 別カード編集切替でも最初の returnFocusNoteId を引き継ぐ
+      state.handleSelectEditNote(noteA)
+      state.handleSelectEditNote(noteB)
+      expect(state.modalState()).toEqual({
+        mode: 'edit',
+        noteId: 'note-b',
+        returnFocusNoteId: 'note-a',
+      })
+      state.handleCloseModalState((id) => id === 'note-a' || id === 'note-b')
+      expect(state.modalState()).toEqual({ mode: 'focus', noteId: 'note-a' })
+
+      // 戻り先カードが存在しない場合は null へフォールバック
+      state.handleSelectEditNote(noteA)
+      state.handleCloseModalState(() => false)
+      expect(state.modalState()).toBeNull()
+
+      dispose()
+    })
+  })
+
+  it('通常遷移の編集・連結作成は returnFocusNoteId を持たず null へ閉じる', () => {
+    createRoot((dispose) => {
+      const state = useModalState()
+      const noteA = createNote('note-a')
+      const noteB = createNote('note-b')
+
+      state.handleSelectEditNote(noteA)
+      expect(state.modalState()).toEqual({ mode: 'edit', noteId: 'note-a' })
+      state.handleSelectEditNote(noteB)
+      expect(state.modalState()).toEqual({ mode: 'edit', noteId: 'note-b' })
+      state.handleCloseModalState(() => true)
+      expect(state.modalState()).toBeNull()
+
+      state.handleStartCreateLinkedNote(noteA)
+      expect(state.modalState()).toEqual({ mode: 'create', parentNote: noteA })
+      state.handleCloseModalState(() => true)
+      expect(state.modalState()).toBeNull()
 
       dispose()
     })

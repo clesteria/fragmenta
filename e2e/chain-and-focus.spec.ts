@@ -33,9 +33,7 @@ test.describe('連結（Chain）とフォーカスビュー', () => {
     await editDialog.getByRole('button', { name: 'Save changes' }).click()
     await expect(editDialog).toBeHidden()
 
-    // 3. 親ノートをクリックしてフォーカスビューを開く
-    await noteCardByText(page, parentText).click()
-
+    // 3. 編集保存後は自動で親ノートのフォーカスビューへ復帰する
     const focusDialog = page.getByRole('dialog')
     await expect(focusDialog).toBeVisible()
     await expect(focusDialog).toContainText(parentText)
@@ -61,12 +59,17 @@ test.describe('連結（Chain）とフォーカスビュー', () => {
       .getByRole('dialog')
       .getByRole('button', { name: 'Edit card' })
       .click()
-    const unlinkDialog = page.getByRole('dialog')
+    const unlinkDialog = page.getByRole('dialog', { name: 'Edit card' })
     await expect(unlinkDialog).toBeVisible()
     await unlinkDialog.getByRole('button', { name: 'Unlink chain' }).click()
     await expect(unlinkDialog.getByLabel('Unlink chain')).toHaveCount(0)
     await unlinkDialog.getByRole('button', { name: 'Save changes' }).click()
     await expect(unlinkDialog).toBeHidden()
+
+    // 連結解除の保存後も自動で親ノートのフォーカスビューへ復帰する
+    await expect(focusDialog).toBeVisible()
+    await expect(focusDialog).toContainText(parentText)
+    await expect(focusDialog).not.toContainText(childText)
 
     // リロード後も連結解除が保持されていること（フォーカスビューを開いても子ノートが出ない）
     await page.reload()
@@ -105,10 +108,9 @@ test.describe('連結（Chain）とフォーカスビュー', () => {
     await editDialog.getByRole('button', { name: 'Save changes' }).click()
     await expect(editDialog).toBeHidden()
 
-    await noteCardByText(page, parentText).click()
-
     const focusDialog = page.getByRole('dialog')
     await expect(focusDialog).toBeVisible()
+    await expect(focusDialog).toContainText(parentText)
     await expect(
       focusDialog.locator('[data-focus-layout="three-column"]'),
     ).toBeVisible()
@@ -161,5 +163,74 @@ test.describe('連結（Chain）とフォーカスビュー', () => {
     await expect(
       focusDialog.locator('[data-focus-layout="three-column"]'),
     ).toHaveCount(0)
+  })
+
+  test('フォーカスビューから開いた編集・連結作成モーダルの復帰と元カード削除時のフォールバックが機能する', async ({
+    page,
+  }) => {
+    await gotoApp(page)
+
+    const parentText = 'E2E復帰テスト親ノート'
+    const childText = 'E2E復帰テスト子ノート'
+    const linkedNewText = 'E2E復帰テスト連結新規ノート'
+
+    // 1. 親ノートと子ノートを作成し、フォーカス経由の編集で連結
+    await createNote(page, { content: parentText })
+    await createNote(page, { content: childText })
+
+    await noteCardByText(page, parentText).click()
+    const focusDialog = page.getByRole('dialog')
+    await expect(focusDialog).toBeVisible()
+
+    // 2. 編集モーダルを開いて Esc で閉じると元のフォーカスビューへ復帰する
+    await focusDialog.getByRole('button', { name: 'Edit card' }).click()
+    const editDialog = page.getByRole('dialog', { name: 'Edit card' })
+    await expect(editDialog).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(editDialog).toBeHidden()
+    await expect(focusDialog).toBeVisible()
+    await expect(focusDialog).toContainText(parentText)
+
+    // 3. 連結カード作成モーダルから作成すると元のフォーカスビューへ復帰する
+    await focusDialog
+      .getByRole('button', { name: 'Create chained card' })
+      .click()
+    const createDialog = page.getByRole('dialog', { name: 'New card' })
+    await expect(createDialog).toBeVisible()
+    await createDialog.locator('textarea').fill(linkedNewText)
+    await createDialog.getByRole('button', { name: 'Create card' }).click()
+    await expect(createDialog).toBeHidden()
+    await expect(focusDialog).toBeVisible()
+    await expect(focusDialog).toContainText(parentText)
+    await expect(focusDialog).toContainText(linkedNewText)
+
+    // 4. 編集モーダルで子ノートを連結後、別カード（子ノート）編集へ切り替えて閉じても元の親フォーカスへ復帰する
+    await focusDialog.getByRole('button', { name: 'Edit card' }).click()
+    await expect(editDialog).toBeVisible()
+    const linkInput = editDialog.getByPlaceholder(
+      'Search existing cards to link...',
+    )
+    await linkInput.click()
+    await linkInput.fill(childText)
+    await editDialog.getByRole('button', { name: childText }).click()
+    await editDialog.getByRole('button', { name: 'Save changes' }).click()
+    await expect(editDialog).toBeHidden()
+    await expect(focusDialog).toBeVisible()
+
+    await focusDialog.getByRole('button', { name: 'Edit card' }).click()
+    await expect(editDialog).toBeVisible()
+    await editDialog.getByRole('button', { name: childText }).click()
+    await expect(editDialog.locator('textarea')).toHaveValue(childText)
+    await page.keyboard.press('Escape')
+    await expect(editDialog).toBeHidden()
+    await expect(focusDialog).toBeVisible()
+    await expect(focusDialog).toContainText(parentText)
+
+    // 5. 元カード（親ノート）を編集モーダル内で削除するとメイングリッドへ戻る
+    await focusDialog.getByRole('button', { name: 'Edit card' }).click()
+    await expect(editDialog).toBeVisible()
+    await editDialog.getByRole('button', { name: 'Delete card' }).click()
+    await expect(page.getByRole('dialog')).toBeHidden()
+    await expect(noteCardByText(page, parentText)).toHaveCount(0)
   })
 })
