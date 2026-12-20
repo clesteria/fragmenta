@@ -158,7 +158,7 @@ describe('LocalNoteRepository', () => {
     ).toBe(true)
   })
 
-  it('日英双方の3つの初期ワークスペースと全サンプル付箋が200文字制限・参照整合性を満たす', () => {
+  it('日英双方の3つの初期ワークスペースと全サンプル付箋が256文字制限・参照整合性を満たす', () => {
     for (const locale of ['en', 'ja'] as const) {
       const workspaces = getSampleWorkspaces(locale)
       expect(workspaces.map((w) => w.id)).toEqual([

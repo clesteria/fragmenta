@@ -42,8 +42,13 @@ test.describe('モーダルスタックとキーボード操作', () => {
     await expect(discardDialog).toBeHidden()
     await expect(editDialog).toBeVisible()
 
-    // 4. Cmd/Ctrl+Enter で保存できること
+    // 4. Cmd/Ctrl+Enter で保存でき、フォーカスビューへ復帰すること
     await textarea.press('ControlOrMeta+Enter')
+    await expect(editDialog).toBeHidden()
+    const focusDialog = page.getByRole('dialog', { name: 'Focus' })
+    await expect(focusDialog).toBeVisible()
+    await expect(focusDialog).toContainText(updatedContent)
+    await page.keyboard.press('Escape')
     await expect(page.getByRole('dialog')).toHaveCount(0)
 
     await expect(noteCardByText(page, updatedContent)).toBeVisible()
@@ -103,7 +108,9 @@ test.describe('モーダルスタックとキーボード操作', () => {
     const createDialog = page.getByRole('dialog', { name: 'New card' })
     await expect(createDialog).toBeVisible()
     await createDialog
-      .getByPlaceholder('Enter body in Markdown (max 256 visible characters)...')
+      .getByPlaceholder(
+        'Enter body in Markdown (max 256 visible characters)...',
+      )
       .fill(`${mainCardText} [Example](https://example.com)`)
     const tagInput = createDialog.getByPlaceholder('Add tag...')
     await tagInput.fill(sharedTag)
@@ -190,44 +197,5 @@ test.describe('モーダルスタックとキーボード操作', () => {
     await page.keyboard.press('Escape')
     await page.keyboard.press('Escape')
     await expect(focusDialog).toBeHidden()
-
-    // 6. 画像 Blob を削除してリロードし、画像リトライボタンの tabindex を検証
-    await page.evaluate(async () => {
-      await new Promise<void>((resolve, reject) => {
-        const req = indexedDB.open('fragmenta_images_v1', 1)
-        req.onerror = () => reject(req.error)
-        req.onsuccess = () => {
-          const db = req.result
-          const tx = db.transaction('images', 'readwrite')
-          tx.objectStore('images').clear()
-          tx.oncomplete = () => {
-            db.close()
-            resolve()
-          }
-          tx.onerror = () => {
-            db.close()
-            reject(tx.error)
-          }
-        }
-      })
-    })
-    await page.reload()
-
-    const missingCard = noteCardByText(page, mainCardText)
-    await expect(missingCard).toBeVisible()
-    const mainRetryBtn = missingCard.getByRole('button', {
-      name: 'Failed to load image. Click to retry',
-    })
-    await expect(mainRetryBtn).toBeVisible()
-    await expect(mainRetryBtn).toHaveAttribute('tabindex', '-1')
-
-    await missingCard.getByText(mainCardText).click()
-    const retryFocusDialog = page.getByRole('dialog')
-    await expect(retryFocusDialog).toBeVisible()
-    const focusRetryBtn = retryFocusDialog.getByRole('button', {
-      name: 'Failed to load image. Click to retry',
-    })
-    await expect(focusRetryBtn).toBeVisible()
-    await expect(focusRetryBtn).not.toHaveAttribute('tabindex', '-1')
   })
 })

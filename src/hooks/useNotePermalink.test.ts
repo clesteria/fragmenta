@@ -66,64 +66,67 @@ describe('useNotePermalink', () => {
     )
 
     await createRoot(async (dispose) => {
-      const [isLoadingWorkspaces] = createSignal(false)
-      const [workspaceError] = createSignal<unknown>(null)
-      const [workspaces] = createSignal([
-        createWorkspace('ws-1'),
-        createWorkspace('ws-2'),
-      ])
-      const [activeWorkspaceId, setActiveWorkspaceId] = createSignal('ws-1')
-      const [isLoading, setIsLoading] = createSignal(true)
-      const [isCurrentRepositoryLoaded, setIsCurrentRepositoryLoaded] =
-        createSignal(false)
-      const [notes, setNotes] = createSignal<Note[]>([])
-      const onFocusNote = vi.fn()
-      const showToast = vi.fn()
+      try {
+        const [isLoadingWorkspaces] = createSignal(false)
+        const [workspaceError] = createSignal<unknown>(null)
+        const [workspaces] = createSignal([
+          createWorkspace('ws-1'),
+          createWorkspace('ws-2'),
+        ])
+        const [activeWorkspaceId, setActiveWorkspaceId] = createSignal('ws-1')
+        const [isLoading, setIsLoading] = createSignal(true)
+        const [isCurrentRepositoryLoaded, setIsCurrentRepositoryLoaded] =
+          createSignal(false)
+        const [notes, setNotes] = createSignal<Note[]>([])
+        const onFocusNote = vi.fn()
+        const showToast = vi.fn()
 
-      const selectWorkspace = vi.fn((id: string) => {
-        setActiveWorkspaceId(id)
-      })
+        const selectWorkspace = vi.fn((id: string) => {
+          setActiveWorkspaceId(id)
+        })
 
-      const { pendingPermalink } = useNotePermalink({
-        shareLinkEnabled: true,
-        workspacesEnabled: true,
-        canUseShareLink: () => true,
-        allowWorkspacePermalinkParam: () => true,
-        hasPendingChanges: () => false,
-        isLoadingWorkspaces,
-        workspaceError,
-        workspaces,
-        activeWorkspaceId,
-        selectWorkspace,
-        isLoading,
-        isCurrentRepositoryLoaded,
-        notes,
-        onFocusNote,
-        showToast,
-      })
+        const { pendingPermalink } = useNotePermalink({
+          shareLinkEnabled: true,
+          workspacesEnabled: true,
+          canUseShareLink: () => true,
+          allowWorkspacePermalinkParam: () => true,
+          hasPendingChanges: () => false,
+          isLoadingWorkspaces,
+          workspaceError,
+          workspaces,
+          activeWorkspaceId,
+          selectWorkspace,
+          isLoading,
+          isCurrentRepositoryLoaded,
+          notes,
+          onFocusNote,
+          showToast,
+        })
 
-      expect(pendingPermalink()).toEqual({
-        workspaceId: 'ws-2',
-        noteId: 'note-2',
-      })
+        expect(pendingPermalink()).toEqual({
+          workspaceId: 'ws-2',
+          noteId: 'note-2',
+        })
 
-      await Promise.resolve()
-      // まず ws-2 への切り替えが走る
-      expect(selectWorkspace).toHaveBeenCalledWith('ws-2')
-      expect(onFocusNote).not.toHaveBeenCalled()
+        await Promise.resolve()
+        // まず ws-2 への切り替えが走る
+        expect(selectWorkspace).toHaveBeenCalledWith('ws-2')
+        expect(onFocusNote).not.toHaveBeenCalled()
 
-      // ws-2 のロード完了をシミュレート
-      setNotes([createNote('note-2')])
-      setIsLoading(false)
-      setIsCurrentRepositoryLoaded(true)
-      await Promise.resolve()
+        // ws-2 のロード完了をシミュレート
+        setNotes([createNote('note-2')])
+        setIsLoading(false)
+        setIsCurrentRepositoryLoaded(true)
+        await Promise.resolve()
 
-      expect(onFocusNote).toHaveBeenCalledWith('note-2')
-      expect(pendingPermalink()).toBeNull()
-      expect(replaceState).toHaveBeenCalledTimes(1)
-      expect(getSearch()).toBe('')
-      expect(showToast).not.toHaveBeenCalled()
-      dispose()
+        expect(onFocusNote).toHaveBeenCalledWith('note-2')
+        expect(pendingPermalink()).toBeNull()
+        expect(replaceState).toHaveBeenCalledTimes(1)
+        expect(getSearch()).toBe('')
+        expect(showToast).not.toHaveBeenCalled()
+      } finally {
+        dispose()
+      }
     })
   })
 
@@ -131,36 +134,39 @@ describe('useNotePermalink', () => {
     const { getSearch } = stubBrowserWindow('/?ws=missing&note=note-1')
 
     await createRoot(async (dispose) => {
-      const showToast = vi.fn()
-      const onFocusNote = vi.fn()
+      try {
+        const showToast = vi.fn()
+        const onFocusNote = vi.fn()
 
-      const { pendingPermalink } = useNotePermalink({
-        shareLinkEnabled: true,
-        workspacesEnabled: true,
-        canUseShareLink: () => true,
-        allowWorkspacePermalinkParam: () => true,
-        hasPendingChanges: () => false,
-        isLoadingWorkspaces: () => false,
-        workspaceError: () => null,
-        workspaces: () => [createWorkspace('ws-1')],
-        activeWorkspaceId: () => 'ws-1',
-        selectWorkspace: vi.fn(),
-        isLoading: () => false,
-        isCurrentRepositoryLoaded: () => true,
-        notes: () => [createNote('note-1')],
-        onFocusNote,
-        showToast,
-      })
+        const { pendingPermalink } = useNotePermalink({
+          shareLinkEnabled: true,
+          workspacesEnabled: true,
+          canUseShareLink: () => true,
+          allowWorkspacePermalinkParam: () => true,
+          hasPendingChanges: () => false,
+          isLoadingWorkspaces: () => false,
+          workspaceError: () => null,
+          workspaces: () => [createWorkspace('ws-1')],
+          activeWorkspaceId: () => 'ws-1',
+          selectWorkspace: vi.fn(),
+          isLoading: () => false,
+          isCurrentRepositoryLoaded: () => true,
+          notes: () => [createNote('note-1')],
+          onFocusNote,
+          showToast,
+        })
 
-      await Promise.resolve()
-      expect(onFocusNote).not.toHaveBeenCalled()
-      expect(showToast).toHaveBeenCalledWith(
-        'Workspace for the specified share link was not found',
-        'warning',
-      )
-      expect(pendingPermalink()).toBeNull()
-      expect(getSearch()).toBe('')
-      dispose()
+        await Promise.resolve()
+        expect(onFocusNote).not.toHaveBeenCalled()
+        expect(showToast).toHaveBeenCalledWith(
+          'Workspace for the specified share link was not found',
+          'warning',
+        )
+        expect(pendingPermalink()).toBeNull()
+        expect(getSearch()).toBe('')
+      } finally {
+        dispose()
+      }
     })
   })
 
@@ -168,36 +174,39 @@ describe('useNotePermalink', () => {
     const { getSearch } = stubBrowserWindow('/?note=missing-note')
 
     await createRoot(async (dispose) => {
-      const showToast = vi.fn()
-      const onFocusNote = vi.fn()
+      try {
+        const showToast = vi.fn()
+        const onFocusNote = vi.fn()
 
-      const { pendingPermalink } = useNotePermalink({
-        shareLinkEnabled: true,
-        workspacesEnabled: false,
-        canUseShareLink: () => true,
-        allowWorkspacePermalinkParam: () => false,
-        hasPendingChanges: () => false,
-        isLoadingWorkspaces: () => false,
-        workspaceError: () => null,
-        workspaces: () => [createWorkspace('ws-1')],
-        activeWorkspaceId: () => 'ws-1',
-        selectWorkspace: vi.fn(),
-        isLoading: () => false,
-        isCurrentRepositoryLoaded: () => true,
-        notes: () => [createNote('note-1')],
-        onFocusNote,
-        showToast,
-      })
+        const { pendingPermalink } = useNotePermalink({
+          shareLinkEnabled: true,
+          workspacesEnabled: false,
+          canUseShareLink: () => true,
+          allowWorkspacePermalinkParam: () => false,
+          hasPendingChanges: () => false,
+          isLoadingWorkspaces: () => false,
+          workspaceError: () => null,
+          workspaces: () => [createWorkspace('ws-1')],
+          activeWorkspaceId: () => 'ws-1',
+          selectWorkspace: vi.fn(),
+          isLoading: () => false,
+          isCurrentRepositoryLoaded: () => true,
+          notes: () => [createNote('note-1')],
+          onFocusNote,
+          showToast,
+        })
 
-      await Promise.resolve()
-      expect(onFocusNote).not.toHaveBeenCalled()
-      expect(showToast).toHaveBeenCalledWith(
-        'Card for the specified share link was not found',
-        'warning',
-      )
-      expect(pendingPermalink()).toBeNull()
-      expect(getSearch()).toBe('')
-      dispose()
+        await Promise.resolve()
+        expect(onFocusNote).not.toHaveBeenCalled()
+        expect(showToast).toHaveBeenCalledWith(
+          'Card for the specified share link was not found',
+          'warning',
+        )
+        expect(pendingPermalink()).toBeNull()
+        expect(getSearch()).toBe('')
+      } finally {
+        dispose()
+      }
     })
   })
 
@@ -208,53 +217,56 @@ describe('useNotePermalink', () => {
     })
 
     await createRoot(async (dispose) => {
-      const [canUseShareLink, setCanUseShareLink] = createSignal(true)
-      const [hasPendingChanges, setHasPendingChanges] = createSignal(false)
-      const showToast = vi.fn()
+      try {
+        const [canUseShareLink, setCanUseShareLink] = createSignal(true)
+        const [hasPendingChanges, setHasPendingChanges] = createSignal(false)
+        const showToast = vi.fn()
 
-      const { handleShareNote } = useNotePermalink({
-        shareLinkEnabled: true,
-        workspacesEnabled: true,
-        canUseShareLink,
-        allowWorkspacePermalinkParam: () => true,
-        hasPendingChanges,
-        isLoadingWorkspaces: () => false,
-        workspaceError: () => null,
-        workspaces: () => [createWorkspace('ws-1')],
-        activeWorkspaceId: () => 'ws-1',
-        selectWorkspace: vi.fn(),
-        isLoading: () => false,
-        isCurrentRepositoryLoaded: () => true,
-        notes: () => [],
-        onFocusNote: vi.fn(),
-        showToast,
-      })
+        const { handleShareNote } = useNotePermalink({
+          shareLinkEnabled: true,
+          workspacesEnabled: true,
+          canUseShareLink,
+          allowWorkspacePermalinkParam: () => true,
+          hasPendingChanges,
+          isLoadingWorkspaces: () => false,
+          workspaceError: () => null,
+          workspaces: () => [createWorkspace('ws-1')],
+          activeWorkspaceId: () => 'ws-1',
+          selectWorkspace: vi.fn(),
+          isLoading: () => false,
+          isCurrentRepositoryLoaded: () => true,
+          notes: () => [],
+          onFocusNote: vi.fn(),
+          showToast,
+        })
 
-      await handleShareNote(createNote('note-99'))
-      expect(writeText).toHaveBeenCalledTimes(1)
-      expect(writeText.mock.calls[0][0]).toContain('ws=ws-1')
-      expect(writeText.mock.calls[0][0]).toContain('note=note-99')
-      expect(showToast).toHaveBeenCalledWith('Share link copied')
+        await handleShareNote(createNote('note-99'))
+        expect(writeText).toHaveBeenCalledTimes(1)
+        expect(writeText.mock.calls[0][0]).toContain('ws=ws-1')
+        expect(writeText.mock.calls[0][0]).toContain('note=note-99')
+        expect(showToast).toHaveBeenCalledWith('Share link copied')
 
-      // pending changes 中や共有無効時はコピーしない
-      setHasPendingChanges(true)
-      await handleShareNote(createNote('note-99'))
-      expect(writeText).toHaveBeenCalledTimes(1)
+        // pending changes 中や共有無効時はコピーしない
+        setHasPendingChanges(true)
+        await handleShareNote(createNote('note-99'))
+        expect(writeText).toHaveBeenCalledTimes(1)
 
-      setHasPendingChanges(false)
-      setCanUseShareLink(false)
-      await handleShareNote(createNote('note-99'))
-      expect(writeText).toHaveBeenCalledTimes(1)
+        setHasPendingChanges(false)
+        setCanUseShareLink(false)
+        await handleShareNote(createNote('note-99'))
+        expect(writeText).toHaveBeenCalledTimes(1)
 
-      // クリップボード失敗時はエラートースト
-      setCanUseShareLink(true)
-      writeText.mockRejectedValueOnce(new Error('denied'))
-      await handleShareNote(createNote('note-99'))
-      expect(showToast).toHaveBeenLastCalledWith(
-        'Failed to copy share link',
-        'error',
-      )
-      dispose()
+        // クリップボード失敗時はエラートースト
+        setCanUseShareLink(true)
+        writeText.mockRejectedValueOnce(new Error('denied'))
+        await handleShareNote(createNote('note-99'))
+        expect(showToast).toHaveBeenLastCalledWith(
+          'Failed to copy share link',
+          'error',
+        )
+      } finally {
+        dispose()
+      }
     })
   })
 })

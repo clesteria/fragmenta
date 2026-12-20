@@ -28,7 +28,9 @@ export function useModalState() {
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = createSignal(false)
   const [isShortcutHelpOpen, setIsShortcutHelpOpen] = createSignal(false)
 
-  const resolveReturnFocusNoteId = (current: ModalState): string | undefined => {
+  const resolveReturnFocusNoteId = (
+    current: ModalState,
+  ): string | undefined => {
     if (!current) return undefined
     if (current.mode === 'focus') return current.noteId
     return current.returnFocusNoteId

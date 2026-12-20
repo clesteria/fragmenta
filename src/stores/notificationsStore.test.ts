@@ -5,87 +5,90 @@ import { createNotificationsStore } from './notificationsStore'
 describe('createNotificationsStore', () => {
   it('title/toastMessage が指定された場合はトーストに短い文面を表示し、ベル通知欄には詳細とアクションを保持する', () => {
     let disposeFn = () => {}
-    const onResolve = vi.fn()
+    try {
+      const onResolve = vi.fn()
 
-    const store = createRoot((dispose) => {
-      disposeFn = dispose
-      return createNotificationsStore()
-    })
+      const store = createRoot((dispose) => {
+        disposeFn = dispose
+        return createNotificationsStore()
+      })
 
-    store.pushPersistentNotification({
-      key: 'sync-conflict',
-      title: 'データが更新されています',
-      message: '最新データを読み込むか、ローカルで上書きしてください。',
-      variant: 'warning',
-      dismissible: false,
-      alsoToast: true,
-      actions: [
-        { label: 'Load latest', variant: 'secondary', onClick: onResolve },
-      ],
-    })
+      store.pushPersistentNotification({
+        key: 'sync-conflict',
+        title: 'データが更新されています',
+        message: '最新データを読み込むか、ローカルで上書きしてください。',
+        variant: 'warning',
+        dismissible: false,
+        alsoToast: true,
+        actions: [
+          { label: 'Load latest', variant: 'secondary', onClick: onResolve },
+        ],
+      })
 
-    expect(store.toasts()).toHaveLength(1)
-    expect(store.toasts()[0].message).toBe('データが更新されています')
-    expect(store.notifications()).toHaveLength(1)
-    expect(store.notifications()[0]).toMatchObject({
-      key: 'sync-conflict',
-      title: 'データが更新されています',
-      message: '最新データを読み込むか、ローカルで上書きしてください。',
-      dismissible: false,
-    })
-    expect(store.notifications()[0].actions).toHaveLength(1)
+      expect(store.toasts()).toHaveLength(1)
+      expect(store.toasts()[0].message).toBe('データが更新されています')
+      expect(store.notifications()).toHaveLength(1)
+      expect(store.notifications()[0]).toMatchObject({
+        key: 'sync-conflict',
+        title: 'データが更新されています',
+        message: '最新データを読み込むか、ローカルで上書きしてください。',
+        dismissible: false,
+      })
+      expect(store.notifications()[0].actions).toHaveLength(1)
 
-    store.pushPersistentNotification({
-      key: 'custom-toast',
-      title: 'タイトル',
-      toastMessage: 'カスタムサマリ',
-      message: '詳細本文',
-      variant: 'error',
-    })
-    expect(store.toasts()[1].message).toBe('カスタムサマリ')
-
-    disposeFn()
+      store.pushPersistentNotification({
+        key: 'custom-toast',
+        title: 'タイトル',
+        toastMessage: 'カスタムサマリ',
+        message: '詳細本文',
+        variant: 'error',
+      })
+      expect(store.toasts()[1].message).toBe('カスタムサマリ')
+    } finally {
+      disposeFn?.()
+    }
   })
 
   it('dismissible=false の通知は Dismiss / Clear all で消去されず、clearNotificationByKey で自動削除される', () => {
     let disposeFn = () => {}
+    try {
+      const store = createRoot((dispose) => {
+        disposeFn = dispose
+        return createNotificationsStore()
+      })
 
-    const store = createRoot((dispose) => {
-      disposeFn = dispose
-      return createNotificationsStore()
-    })
+      store.pushPersistentNotification({
+        key: 'sync-conflict',
+        title: '競合',
+        message: '解消が必要です',
+        variant: 'warning',
+        dismissible: false,
+        alsoToast: false,
+      })
+      store.pushPersistentNotification({
+        key: 'normal-error',
+        message: '通常のエラー',
+        variant: 'error',
+        alsoToast: false,
+      })
 
-    store.pushPersistentNotification({
-      key: 'sync-conflict',
-      title: '競合',
-      message: '解消が必要です',
-      variant: 'warning',
-      dismissible: false,
-      alsoToast: false,
-    })
-    store.pushPersistentNotification({
-      key: 'normal-error',
-      message: '通常のエラー',
-      variant: 'error',
-      alsoToast: false,
-    })
+      const conflictId = store
+        .notifications()
+        .find((item) => item.key === 'sync-conflict')!.id
 
-    const conflictId = store
-      .notifications()
-      .find((item) => item.key === 'sync-conflict')!.id
+      // 個別 Dismiss では消去不可通知は残る
+      store.dismissNotificationById(conflictId)
+      expect(store.notifications().map((n) => n.key)).toContain('sync-conflict')
 
-    // 個別 Dismiss では消去不可通知は残る
-    store.dismissNotificationById(conflictId)
-    expect(store.notifications().map((n) => n.key)).toContain('sync-conflict')
+      // Clear all でも消去可能通知のみ消え、消去不可通知は残る
+      store.clearAllNotifications()
+      expect(store.notifications().map((n) => n.key)).toEqual(['sync-conflict'])
 
-    // Clear all でも消去可能通知のみ消え、消去不可通知は残る
-    store.clearAllNotifications()
-    expect(store.notifications().map((n) => n.key)).toEqual(['sync-conflict'])
-
-    // 状態解消時のキー指定クリアでは削除される
-    store.clearNotificationByKey('sync-conflict')
-    expect(store.notifications()).toEqual([])
-
-    disposeFn()
+      // 状態解消時のキー指定クリアでは削除される
+      store.clearNotificationByKey('sync-conflict')
+      expect(store.notifications()).toEqual([])
+    } finally {
+      disposeFn?.()
+    }
   })
 })

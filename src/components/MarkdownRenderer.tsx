@@ -27,12 +27,16 @@ function renderInlines(
             return <code>{node.text}</code>
           case 'strong':
             return (
-              <strong>{renderInlines(node.children, disableLinkTabFocus)}</strong>
+              <strong>
+                {renderInlines(node.children, disableLinkTabFocus)}
+              </strong>
             )
           case 'em':
             return <em>{renderInlines(node.children, disableLinkTabFocus)}</em>
           case 'del':
-            return <del>{renderInlines(node.children, disableLinkTabFocus)}</del>
+            return (
+              <del>{renderInlines(node.children, disableLinkTabFocus)}</del>
+            )
           case 'link': {
             const safeHref = sanitizeMarkdownUrl(node.href)
             if (!safeHref) {

@@ -68,7 +68,6 @@ describe('importData domain', () => {
 
     const imported = parseImportedWorkspaceJson(rawJson)
     expect(imported.kind).toBe('workspace')
-    if (imported.kind !== 'workspace') return
 
     expect(imported.workspace.meta.id).toBe('default')
     expect(imported.workspace.meta.icon).toBe('lightbulb')
@@ -267,14 +266,10 @@ describe('importData domain', () => {
     })
     const parsed = parseImportedWorkspaceJson(json)
     expect(parsed.kind).toBe('workspace')
-    if (parsed.kind === 'workspace') {
-      expect(parsed.workspace.meta.showNoteDate).toBe(true)
-      expect(parsed.workspace.meta.noteDateFormat).toBe('%Y-%m-%d')
-      expect(parsed.workspace.meta.focusNoteDateFormat).toBe(
-        '%Y-%m-%d %H:%M:%S',
-      )
-      expect(parsed.workspace.meta.readOnlySortBy).toBe('created_at_desc')
-    }
+    expect(parsed.workspace.meta.showNoteDate).toBe(true)
+    expect(parsed.workspace.meta.noteDateFormat).toBe('%Y-%m-%d')
+    expect(parsed.workspace.meta.focusNoteDateFormat).toBe('%Y-%m-%d %H:%M:%S')
+    expect(parsed.workspace.meta.readOnlySortBy).toBe('created_at_desc')
 
     const brokenPrefsJson = JSON.stringify({
       version: 2,
@@ -291,12 +286,10 @@ describe('importData domain', () => {
     })
     const parsedBroken = parseImportedWorkspaceJson(brokenPrefsJson)
     expect(parsedBroken.kind).toBe('workspace')
-    if (parsedBroken.kind === 'workspace') {
-      expect(parsedBroken.workspace.meta.showNoteDate).toBeUndefined()
-      expect(parsedBroken.workspace.meta.noteDateFormat).toBeUndefined()
-      expect(parsedBroken.workspace.meta.focusNoteDateFormat).toBeUndefined()
-      expect(parsedBroken.workspace.meta.readOnlySortBy).toBeUndefined()
-    }
+    expect(parsedBroken.workspace.meta.showNoteDate).toBeUndefined()
+    expect(parsedBroken.workspace.meta.noteDateFormat).toBeUndefined()
+    expect(parsedBroken.workspace.meta.focusNoteDateFormat).toBeUndefined()
+    expect(parsedBroken.workspace.meta.readOnlySortBy).toBeUndefined()
   })
 
   it('インポート時は不正色のフォールバックと存在しないリンク・タグの除去を行い、自己参照・循環参照・不正日付は拒否する', () => {
@@ -333,13 +326,11 @@ describe('importData domain', () => {
 
     const parsed = parseImportedWorkspaceJson(repairableJson)
     expect(parsed.kind).toBe('workspace')
-    if (parsed.kind === 'workspace') {
-      expect(parsed.workspace.notes[0].color).toBe('default')
-      expect(parsed.workspace.notes[0].next_note_ids).toEqual(['n2'])
-      expect(parsed.workspace.notes[0].tags.map((t) => t.name)).toEqual([
-        '有効タグ',
-      ])
-    }
+    expect(parsed.workspace.notes[0].color).toBe('default')
+    expect(parsed.workspace.notes[0].next_note_ids).toEqual(['n2'])
+    expect(parsed.workspace.notes[0].tags.map((t) => t.name)).toEqual([
+      '有効タグ',
+    ])
 
     const cyclicJson = JSON.stringify({
       version: 2,

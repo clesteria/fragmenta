@@ -76,6 +76,10 @@ test.describe('画像添付・プレビュー・ライトボックス', () => {
     ).toHaveCount(0)
     await editDialog.getByRole('button', { name: 'Save changes' }).click()
     await expect(editDialog).toBeHidden()
+    const focusDialog = page.getByRole('dialog', { name: 'Focus' })
+    await expect(focusDialog).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(focusDialog).toBeHidden()
 
     await expect(
       card.getByRole('button', { name: 'Expand attached image' }),

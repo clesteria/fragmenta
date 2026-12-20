@@ -94,414 +94,428 @@ describe('createByosSyncStore (S3 auto sync)', () => {
 
   it('S3 書き込み可能かつ autoSync ON のとき非抑止から 5 秒後に未同期変更を自動 push する', async () => {
     let disposeFn = () => {}
-    const pushPendingChanges = vi.fn(
-      async (_opts?: {
-        forceOverwrite?: boolean
-      }): Promise<TransactionResult> => ({
-        status: 'committed',
-        notes: [],
-        tags: [],
-        revision: 'rev-2',
-      }),
-    )
-    const checkRemoteUpdate = vi.fn(async () => false)
-    const syncFromRemote = vi.fn(async () => undefined)
+    try {
+      const pushPendingChanges = vi.fn(
+        async (_opts?: {
+          forceOverwrite?: boolean
+        }): Promise<TransactionResult> => ({
+          status: 'committed',
+          notes: [],
+          tags: [],
+          revision: 'rev-2',
+        }),
+      )
+      const checkRemoteUpdate = vi.fn(async () => false)
+      const syncFromRemote = vi.fn(async () => undefined)
 
-    createRoot((dispose) => {
-      disposeFn = dispose
-      const [byosConfig] = createSignal(makeS3WriteConfig())
-      const [workspaces] = createSignal<WorkspaceMeta[]>([])
-      const [activeWorkspaceId] = createSignal('ws-1')
-      const [hasPendingChanges, setHasPendingChanges] = createSignal(true)
+      createRoot((dispose) => {
+        disposeFn = dispose
+        const [byosConfig] = createSignal(makeS3WriteConfig())
+        const [workspaces] = createSignal<WorkspaceMeta[]>([])
+        const [activeWorkspaceId] = createSignal('ws-1')
+        const [hasPendingChanges, setHasPendingChanges] = createSignal(true)
 
-      createByosSyncStore({
-        byosConfig,
-        workspaces,
-        activeWorkspaceId,
-        snapshotStore: dummySnapshotStore,
-        isByos: () => true,
-        isAuthenticated: () => true,
-        isAnyModalOpen: () => false,
-        isDeleteUndoActive: () => false,
-        autoSyncEnabled: () => true,
-        hasPendingChanges,
-        revision: () => 'rev-1',
-        syncFromRemote,
-        checkRemoteUpdate,
-        pushPendingChanges: async (opts) => {
-          const res = await pushPendingChanges(opts)
-          setHasPendingChanges(false)
-          return res
-        },
-        acceptRemoteConflict: vi.fn(async () => undefined),
-        pushPersistentNotification: vi.fn(),
-        clearNotificationByKey: vi.fn(),
-        isNotificationDismissed: () => false,
-        resetDismissedNotification: vi.fn(),
+        createByosSyncStore({
+          byosConfig,
+          workspaces,
+          activeWorkspaceId,
+          snapshotStore: dummySnapshotStore,
+          isByos: () => true,
+          isAuthenticated: () => true,
+          isAnyModalOpen: () => false,
+          isDeleteUndoActive: () => false,
+          autoSyncEnabled: () => true,
+          hasPendingChanges,
+          revision: () => 'rev-1',
+          syncFromRemote,
+          checkRemoteUpdate,
+          pushPendingChanges: async (opts) => {
+            const res = await pushPendingChanges(opts)
+            setHasPendingChanges(false)
+            return res
+          },
+          acceptRemoteConflict: vi.fn(async () => undefined),
+          pushPersistentNotification: vi.fn(),
+          clearNotificationByKey: vi.fn(),
+          isNotificationDismissed: () => false,
+          resetDismissedNotification: vi.fn(),
+        })
       })
-    })
 
-    await vi.advanceTimersByTimeAsync(AUTO_PUSH_DEBOUNCE_MS - 100)
-    await flushMicrotasks()
-    expect(pushPendingChanges).not.toHaveBeenCalled()
+      await vi.advanceTimersByTimeAsync(AUTO_PUSH_DEBOUNCE_MS - 100)
+      await flushMicrotasks()
+      expect(pushPendingChanges).not.toHaveBeenCalled()
 
-    await vi.advanceTimersByTimeAsync(100)
-    await flushMicrotasks()
-    expect(pushPendingChanges).toHaveBeenCalledTimes(1)
-    expect(checkRemoteUpdate).not.toHaveBeenCalled()
-    expect(syncFromRemote).not.toHaveBeenCalled()
-
-    disposeFn()
+      await vi.advanceTimersByTimeAsync(100)
+      await flushMicrotasks()
+      expect(pushPendingChanges).toHaveBeenCalledTimes(1)
+      expect(checkRemoteUpdate).not.toHaveBeenCalled()
+      expect(syncFromRemote).not.toHaveBeenCalled()
+    } finally {
+      disposeFn?.()
+    }
   })
 
   it('公開 S3・GitLab・autoSync OFF・deleteUndo 中は自動 push されず、deleteUndo 解除後 5 秒で実行される', async () => {
     let disposeFn = () => {}
-    const pushPendingChanges = vi.fn(async (): Promise<TransactionResult> => ({
-      status: 'committed',
-      notes: [],
-      tags: [],
-      revision: 'rev-2',
-    }))
-    const checkRemoteUpdate = vi.fn(async () => false)
+    try {
+      const pushPendingChanges = vi.fn(
+        async (): Promise<TransactionResult> => ({
+          status: 'committed',
+          notes: [],
+          tags: [],
+          revision: 'rev-2',
+        }),
+      )
+      const checkRemoteUpdate = vi.fn(async () => false)
 
-    const [byosConfig, setByosConfig] = createSignal(
-      makeS3WriteConfig({
-        s3AccessKeyId: '',
-        s3SecretAccessKey: '',
-        s3PublicUrl: 'https://pub.example.com',
-      }),
-    )
-    const [autoSyncEnabled, setAutoSyncEnabled] = createSignal(true)
-    const [isDeleteUndoActive, setIsDeleteUndoActive] = createSignal(false)
+      const [byosConfig, setByosConfig] = createSignal(
+        makeS3WriteConfig({
+          s3AccessKeyId: '',
+          s3SecretAccessKey: '',
+          s3PublicUrl: 'https://pub.example.com',
+        }),
+      )
+      const [autoSyncEnabled, setAutoSyncEnabled] = createSignal(true)
+      const [isDeleteUndoActive, setIsDeleteUndoActive] = createSignal(false)
 
-    createRoot((dispose) => {
-      disposeFn = dispose
-      createByosSyncStore({
-        byosConfig,
-        workspaces: () => [],
-        activeWorkspaceId: () => 'ws-1',
-        snapshotStore: dummySnapshotStore,
-        isByos: () => true,
-        isAuthenticated: () => true,
-        isAnyModalOpen: () => false,
-        isDeleteUndoActive,
-        autoSyncEnabled,
-        hasPendingChanges: () => true,
-        revision: () => 'rev-1',
-        syncFromRemote: vi.fn(async () => undefined),
-        checkRemoteUpdate,
-        pushPendingChanges,
-        acceptRemoteConflict: vi.fn(async () => undefined),
-        pushPersistentNotification: vi.fn(),
-        clearNotificationByKey: vi.fn(),
-        isNotificationDismissed: () => false,
-        resetDismissedNotification: vi.fn(),
+      createRoot((dispose) => {
+        disposeFn = dispose
+        createByosSyncStore({
+          byosConfig,
+          workspaces: () => [],
+          activeWorkspaceId: () => 'ws-1',
+          snapshotStore: dummySnapshotStore,
+          isByos: () => true,
+          isAuthenticated: () => true,
+          isAnyModalOpen: () => false,
+          isDeleteUndoActive,
+          autoSyncEnabled,
+          hasPendingChanges: () => true,
+          revision: () => 'rev-1',
+          syncFromRemote: vi.fn(async () => undefined),
+          checkRemoteUpdate,
+          pushPendingChanges,
+          acceptRemoteConflict: vi.fn(async () => undefined),
+          pushPersistentNotification: vi.fn(),
+          clearNotificationByKey: vi.fn(),
+          isNotificationDismissed: () => false,
+          resetDismissedNotification: vi.fn(),
+        })
       })
-    })
 
-    // 1. 公開 S3（認証情報なし）
-    await vi.advanceTimersByTimeAsync(POLLING_INTERVAL_MS)
-    await flushMicrotasks()
-    expect(pushPendingChanges).not.toHaveBeenCalled()
-    expect(checkRemoteUpdate).toHaveBeenCalledTimes(1)
+      // 1. 公開 S3（認証情報なし）
+      await vi.advanceTimersByTimeAsync(POLLING_INTERVAL_MS)
+      await flushMicrotasks()
+      expect(pushPendingChanges).not.toHaveBeenCalled()
+      expect(checkRemoteUpdate).toHaveBeenCalledTimes(1)
 
-    // 2. GitLab プロバイダ
-    setByosConfig(makeS3WriteConfig({ provider: 'gitlab' }))
-    await vi.advanceTimersByTimeAsync(POLLING_INTERVAL_MS)
-    await flushMicrotasks()
-    expect(pushPendingChanges).not.toHaveBeenCalled()
-    expect(checkRemoteUpdate).toHaveBeenCalledTimes(2)
+      // 2. GitLab プロバイダ
+      setByosConfig(makeS3WriteConfig({ provider: 'gitlab' }))
+      await vi.advanceTimersByTimeAsync(POLLING_INTERVAL_MS)
+      await flushMicrotasks()
+      expect(pushPendingChanges).not.toHaveBeenCalled()
+      expect(checkRemoteUpdate).toHaveBeenCalledTimes(2)
 
-    // 3. S3 + autoSync OFF
-    setByosConfig(makeS3WriteConfig())
-    setAutoSyncEnabled(false)
-    await vi.advanceTimersByTimeAsync(POLLING_INTERVAL_MS)
-    await flushMicrotasks()
-    expect(pushPendingChanges).not.toHaveBeenCalled()
-    expect(checkRemoteUpdate).toHaveBeenCalledTimes(3)
+      // 3. S3 + autoSync OFF
+      setByosConfig(makeS3WriteConfig())
+      setAutoSyncEnabled(false)
+      await vi.advanceTimersByTimeAsync(POLLING_INTERVAL_MS)
+      await flushMicrotasks()
+      expect(pushPendingChanges).not.toHaveBeenCalled()
+      expect(checkRemoteUpdate).toHaveBeenCalledTimes(3)
 
-    // 4. S3 + autoSync ON だが deleteUndo 中は抑止される
-    setAutoSyncEnabled(true)
-    setIsDeleteUndoActive(true)
-    await vi.advanceTimersByTimeAsync(POLLING_INTERVAL_MS)
-    await flushMicrotasks()
-    expect(pushPendingChanges).not.toHaveBeenCalled()
+      // 4. S3 + autoSync ON だが deleteUndo 中は抑止される
+      setAutoSyncEnabled(true)
+      setIsDeleteUndoActive(true)
+      await vi.advanceTimersByTimeAsync(POLLING_INTERVAL_MS)
+      await flushMicrotasks()
+      expect(pushPendingChanges).not.toHaveBeenCalled()
 
-    // 5. deleteUndo 終了後 5 秒で自動 push 実行
-    setIsDeleteUndoActive(false)
-    await vi.advanceTimersByTimeAsync(AUTO_PUSH_DEBOUNCE_MS)
-    await flushMicrotasks()
-    expect(pushPendingChanges).toHaveBeenCalledTimes(1)
-
-    disposeFn()
+      // 5. deleteUndo 終了後 5 秒で自動 push 実行
+      setIsDeleteUndoActive(false)
+      await vi.advanceTimersByTimeAsync(AUTO_PUSH_DEBOUNCE_MS)
+      await flushMicrotasks()
+      expect(pushPendingChanges).toHaveBeenCalledTimes(1)
+    } finally {
+      disposeFn?.()
+    }
   })
 
   it('オフライン時はスキップしオンライン復帰で再開、一時エラーは 30 秒ポーリングで再試行し認証エラーは停止・警告・手動同期で復帰する', async () => {
     let disposeFn = () => {}
-    let nextBehavior: 'transient' | 'auth' | 'ok' = 'transient'
-    const pushPendingChanges = vi.fn(async (): Promise<TransactionResult> => {
-      if (nextBehavior === 'transient') {
-        throw new Error('Network timeout')
-      }
-      if (nextBehavior === 'auth') {
-        throw new RemoteAuthError('Invalid S3 credentials')
-      }
-      return {
-        status: 'committed',
-        notes: [],
-        tags: [],
-        revision: 'rev-2',
-      }
-    })
-    const pushPersistentNotification = vi.fn()
-    const clearNotificationByKey = vi.fn()
-
-    let syncStore!: ReturnType<typeof createByosSyncStore>
-
-    mockNavigator.onLine = false
-    createRoot((dispose) => {
-      disposeFn = dispose
-      syncStore = createByosSyncStore({
-        byosConfig: () => makeS3WriteConfig(),
-        workspaces: () => [],
-        activeWorkspaceId: () => 'ws-1',
-        snapshotStore: dummySnapshotStore,
-        isByos: () => true,
-        isAuthenticated: () => true,
-        isAnyModalOpen: () => false,
-        isDeleteUndoActive: () => false,
-        autoSyncEnabled: () => true,
-        hasPendingChanges: () => true,
-        revision: () => 'rev-1',
-        syncFromRemote: vi.fn(async () => undefined),
-        checkRemoteUpdate: vi.fn(async () => false),
-        pushPendingChanges,
-        acceptRemoteConflict: vi.fn(async () => undefined),
-        pushPersistentNotification,
-        clearNotificationByKey,
-        isNotificationDismissed: () => false,
-        resetDismissedNotification: vi.fn(),
+    try {
+      let nextBehavior: 'transient' | 'auth' | 'ok' = 'transient'
+      const pushPendingChanges = vi.fn(async (): Promise<TransactionResult> => {
+        if (nextBehavior === 'transient') {
+          throw new Error('Network timeout')
+        }
+        if (nextBehavior === 'auth') {
+          throw new RemoteAuthError('Invalid S3 credentials')
+        }
+        return {
+          status: 'committed',
+          notes: [],
+          tags: [],
+          revision: 'rev-2',
+        }
       })
-    })
+      const pushPersistentNotification = vi.fn()
+      const clearNotificationByKey = vi.fn()
 
-    // オフライン中は 5 秒・30 秒経過してもスキップ
-    await vi.advanceTimersByTimeAsync(POLLING_INTERVAL_MS)
-    await flushMicrotasks()
-    expect(pushPendingChanges).not.toHaveBeenCalled()
+      let syncStore!: ReturnType<typeof createByosSyncStore>
 
-    // オンライン復帰 → 5 秒後に初回 push が走り一時エラー（停止しない）
-    mockNavigator.onLine = true
-    windowListeners.get('online')?.forEach((fn) => fn())
-    await vi.advanceTimersByTimeAsync(AUTO_PUSH_DEBOUNCE_MS)
-    await flushMicrotasks()
-    expect(pushPendingChanges).toHaveBeenCalledTimes(1)
-    expect(syncStore.isAutoSyncPausedByAuthError()).toBe(false)
+      mockNavigator.onLine = false
+      createRoot((dispose) => {
+        disposeFn = dispose
+        syncStore = createByosSyncStore({
+          byosConfig: () => makeS3WriteConfig(),
+          workspaces: () => [],
+          activeWorkspaceId: () => 'ws-1',
+          snapshotStore: dummySnapshotStore,
+          isByos: () => true,
+          isAuthenticated: () => true,
+          isAnyModalOpen: () => false,
+          isDeleteUndoActive: () => false,
+          autoSyncEnabled: () => true,
+          hasPendingChanges: () => true,
+          revision: () => 'rev-1',
+          syncFromRemote: vi.fn(async () => undefined),
+          checkRemoteUpdate: vi.fn(async () => false),
+          pushPendingChanges,
+          acceptRemoteConflict: vi.fn(async () => undefined),
+          pushPersistentNotification,
+          clearNotificationByKey,
+          isNotificationDismissed: () => false,
+          resetDismissedNotification: vi.fn(),
+        })
+      })
 
-    // 一時エラー後は 5 秒では連打せず、30 秒ポーリングで再試行される
-    await vi.advanceTimersByTimeAsync(AUTO_PUSH_DEBOUNCE_MS)
-    await flushMicrotasks()
-    expect(pushPendingChanges).toHaveBeenCalledTimes(1)
+      // オフライン中は 5 秒・30 秒経過してもスキップ
+      await vi.advanceTimersByTimeAsync(POLLING_INTERVAL_MS)
+      await flushMicrotasks()
+      expect(pushPendingChanges).not.toHaveBeenCalled()
 
-    nextBehavior = 'auth'
-    await vi.advanceTimersByTimeAsync(
-      POLLING_INTERVAL_MS - AUTO_PUSH_DEBOUNCE_MS,
-    )
-    await flushMicrotasks()
-    expect(pushPendingChanges).toHaveBeenCalledTimes(2)
-    expect(syncStore.isAutoSyncPausedByAuthError()).toBe(true)
-    expect(pushPersistentNotification).toHaveBeenCalledWith(
-      expect.objectContaining({
-        key: S3_AUTO_SYNC_AUTH_NOTIFICATION_KEY,
-        variant: 'warning',
-      }),
-    )
+      // オンライン復帰 → 5 秒後に初回 push が走り一時エラー（停止しない）
+      mockNavigator.onLine = true
+      windowListeners.get('online')?.forEach((fn) => fn())
+      await vi.advanceTimersByTimeAsync(AUTO_PUSH_DEBOUNCE_MS)
+      await flushMicrotasks()
+      expect(pushPendingChanges).toHaveBeenCalledTimes(1)
+      expect(syncStore.isAutoSyncPausedByAuthError()).toBe(false)
 
-    // 停止中は自動 push されない
-    nextBehavior = 'ok'
-    await vi.advanceTimersByTimeAsync(POLLING_INTERVAL_MS)
-    await flushMicrotasks()
-    expect(pushPendingChanges).toHaveBeenCalledTimes(2)
+      // 一時エラー後は 5 秒では連打せず、30 秒ポーリングで再試行される
+      await vi.advanceTimersByTimeAsync(AUTO_PUSH_DEBOUNCE_MS)
+      await flushMicrotasks()
+      expect(pushPendingChanges).toHaveBeenCalledTimes(1)
 
-    // 手動同期成功で自動同期が再開し、警告がクリアされる
-    await syncStore.handleSyncNow()
-    expect(pushPendingChanges).toHaveBeenCalledTimes(3)
-    expect(syncStore.isAutoSyncPausedByAuthError()).toBe(false)
-    expect(clearNotificationByKey).toHaveBeenCalledWith(
-      S3_AUTO_SYNC_AUTH_NOTIFICATION_KEY,
-    )
+      nextBehavior = 'auth'
+      await vi.advanceTimersByTimeAsync(
+        POLLING_INTERVAL_MS - AUTO_PUSH_DEBOUNCE_MS,
+      )
+      await flushMicrotasks()
+      expect(pushPendingChanges).toHaveBeenCalledTimes(2)
+      expect(syncStore.isAutoSyncPausedByAuthError()).toBe(true)
+      expect(pushPersistentNotification).toHaveBeenCalledWith(
+        expect.objectContaining({
+          key: S3_AUTO_SYNC_AUTH_NOTIFICATION_KEY,
+          variant: 'warning',
+        }),
+      )
 
-    disposeFn()
+      // 停止中は自動 push されない
+      nextBehavior = 'ok'
+      await vi.advanceTimersByTimeAsync(POLLING_INTERVAL_MS)
+      await flushMicrotasks()
+      expect(pushPendingChanges).toHaveBeenCalledTimes(2)
+
+      // 手動同期成功で自動同期が再開し、警告がクリアされる
+      await syncStore.handleSyncNow()
+      expect(pushPendingChanges).toHaveBeenCalledTimes(3)
+      expect(syncStore.isAutoSyncPausedByAuthError()).toBe(false)
+      expect(clearNotificationByKey).toHaveBeenCalledWith(
+        S3_AUTO_SYNC_AUTH_NOTIFICATION_KEY,
+      )
+    } finally {
+      disposeFn?.()
+    }
   })
 
   it('同期競合発生時に消去不可の通知を登録し、解決操作またはワークスペース切替で自動クリアする', async () => {
     let disposeFn = () => {}
-    let conflictOnPush = true
-    const pushPendingChanges = vi.fn(async (): Promise<TransactionResult> => {
-      if (conflictOnPush) {
-        return {
-          status: 'conflict',
-          remoteNotes: [],
-          remoteTags: [],
-          remoteRevision: 'rev-remote',
+    try {
+      let conflictOnPush = true
+      const pushPendingChanges = vi.fn(async (): Promise<TransactionResult> => {
+        if (conflictOnPush) {
+          return {
+            status: 'conflict',
+            remoteNotes: [],
+            remoteTags: [],
+            remoteRevision: 'rev-remote',
+          }
         }
-      }
-      return {
-        status: 'committed',
-        notes: [],
-        tags: [],
-        revision: 'rev-local-win',
-      }
-    })
-    const acceptRemoteConflict = vi.fn(async () => undefined)
-    const pushPersistentNotification = vi.fn()
-    const clearNotificationByKey = vi.fn()
-    const [activeWorkspaceId, setActiveWorkspaceId] = createSignal('ws-1')
-
-    let syncStore!: ReturnType<typeof createByosSyncStore>
-
-    createRoot((dispose) => {
-      disposeFn = dispose
-      syncStore = createByosSyncStore({
-        byosConfig: () => makeS3WriteConfig(),
-        workspaces: () => [],
-        activeWorkspaceId,
-        snapshotStore: dummySnapshotStore,
-        isByos: () => true,
-        isAuthenticated: () => true,
-        isAnyModalOpen: () => false,
-        isDeleteUndoActive: () => false,
-        autoSyncEnabled: () => false,
-        hasPendingChanges: () => true,
-        revision: () => 'rev-1',
-        syncFromRemote: vi.fn(async () => undefined),
-        checkRemoteUpdate: vi.fn(async () => false),
-        pushPendingChanges,
-        acceptRemoteConflict,
-        pushPersistentNotification,
-        clearNotificationByKey,
-        isNotificationDismissed: () => false,
-        resetDismissedNotification: vi.fn(),
+        return {
+          status: 'committed',
+          notes: [],
+          tags: [],
+          revision: 'rev-local-win',
+        }
       })
-    })
+      const acceptRemoteConflict = vi.fn(async () => undefined)
+      const pushPersistentNotification = vi.fn()
+      const clearNotificationByKey = vi.fn()
+      const [activeWorkspaceId, setActiveWorkspaceId] = createSignal('ws-1')
 
-    // 1. 競合発生 → 消去不可通知＋2つの解決アクションが登録される
-    await syncStore.handleSyncNow()
-    await flushMicrotasks()
-    expect(syncStore.syncConflict()).not.toBeNull()
-    expect(pushPersistentNotification).toHaveBeenCalledWith(
-      expect.objectContaining({
-        key: SYNC_CONFLICT_NOTIFICATION_KEY,
-        variant: 'warning',
-        dismissible: false,
-        alsoToast: true,
-      }),
-    )
-    const pushedOpts = pushPersistentNotification.mock.calls.at(-1)?.[0]
-    expect(pushedOpts.actions).toHaveLength(2)
+      let syncStore!: ReturnType<typeof createByosSyncStore>
 
-    // 2. Load latest アクション実行 → acceptRemoteConflict 後に通知クリア
-    pushedOpts.actions[0].onClick()
-    await flushMicrotasks()
-    expect(acceptRemoteConflict).toHaveBeenCalledWith([], [], 'rev-remote')
-    expect(syncStore.syncConflict()).toBeNull()
-    expect(clearNotificationByKey).toHaveBeenCalledWith(
-      SYNC_CONFLICT_NOTIFICATION_KEY,
-    )
+      createRoot((dispose) => {
+        disposeFn = dispose
+        syncStore = createByosSyncStore({
+          byosConfig: () => makeS3WriteConfig(),
+          workspaces: () => [],
+          activeWorkspaceId,
+          snapshotStore: dummySnapshotStore,
+          isByos: () => true,
+          isAuthenticated: () => true,
+          isAnyModalOpen: () => false,
+          isDeleteUndoActive: () => false,
+          autoSyncEnabled: () => false,
+          hasPendingChanges: () => true,
+          revision: () => 'rev-1',
+          syncFromRemote: vi.fn(async () => undefined),
+          checkRemoteUpdate: vi.fn(async () => false),
+          pushPendingChanges,
+          acceptRemoteConflict,
+          pushPersistentNotification,
+          clearNotificationByKey,
+          isNotificationDismissed: () => false,
+          resetDismissedNotification: vi.fn(),
+        })
+      })
 
-    // 3. 再度競合を発生させ、ワークスペース切替で自動クリアされることを確認
-    pushPersistentNotification.mockClear()
-    clearNotificationByKey.mockClear()
-    await syncStore.handleSyncNow()
-    await flushMicrotasks()
-    expect(syncStore.syncConflict()).not.toBeNull()
-    expect(pushPersistentNotification).toHaveBeenCalledTimes(1)
+      // 1. 競合発生 → 消去不可通知＋2つの解決アクションが登録される
+      await syncStore.handleSyncNow()
+      await flushMicrotasks()
+      expect(syncStore.syncConflict()).not.toBeNull()
+      expect(pushPersistentNotification).toHaveBeenCalledWith(
+        expect.objectContaining({
+          key: SYNC_CONFLICT_NOTIFICATION_KEY,
+          variant: 'warning',
+          dismissible: false,
+          alsoToast: true,
+        }),
+      )
+      const pushedOpts = pushPersistentNotification.mock.calls.at(-1)?.[0]
+      expect(pushedOpts.actions).toHaveLength(2)
 
-    setActiveWorkspaceId('ws-2')
-    await flushMicrotasks()
-    expect(syncStore.syncConflict()).toBeNull()
-    expect(clearNotificationByKey).toHaveBeenCalledWith(
-      SYNC_CONFLICT_NOTIFICATION_KEY,
-    )
+      // 2. Load latest アクション実行 → acceptRemoteConflict 後に通知クリア
+      pushedOpts.actions[0].onClick()
+      await flushMicrotasks()
+      expect(acceptRemoteConflict).toHaveBeenCalledWith([], [], 'rev-remote')
+      expect(syncStore.syncConflict()).toBeNull()
+      expect(clearNotificationByKey).toHaveBeenCalledWith(
+        SYNC_CONFLICT_NOTIFICATION_KEY,
+      )
 
-    // 4. 再競合後、Overwrite with local アクションで forceOverwrite 実行・解決
-    clearNotificationByKey.mockClear()
-    await syncStore.handleSyncNow()
-    await flushMicrotasks()
-    const overwriteOpts = pushPersistentNotification.mock.calls.at(-1)?.[0]
-    conflictOnPush = false
-    overwriteOpts.actions[1].onClick()
-    await flushMicrotasks()
-    expect(pushPendingChanges).toHaveBeenLastCalledWith({
-      forceOverwrite: true,
-    })
-    expect(syncStore.syncConflict()).toBeNull()
-    expect(clearNotificationByKey).toHaveBeenCalledWith(
-      SYNC_CONFLICT_NOTIFICATION_KEY,
-    )
+      // 3. 再度競合を発生させ、ワークスペース切替で自動クリアされることを確認
+      pushPersistentNotification.mockClear()
+      clearNotificationByKey.mockClear()
+      await syncStore.handleSyncNow()
+      await flushMicrotasks()
+      expect(syncStore.syncConflict()).not.toBeNull()
+      expect(pushPersistentNotification).toHaveBeenCalledTimes(1)
 
-    disposeFn()
+      setActiveWorkspaceId('ws-2')
+      await flushMicrotasks()
+      expect(syncStore.syncConflict()).toBeNull()
+      expect(clearNotificationByKey).toHaveBeenCalledWith(
+        SYNC_CONFLICT_NOTIFICATION_KEY,
+      )
+
+      // 4. 再競合後、Overwrite with local アクションで forceOverwrite 実行・解決
+      clearNotificationByKey.mockClear()
+      await syncStore.handleSyncNow()
+      await flushMicrotasks()
+      const overwriteOpts = pushPersistentNotification.mock.calls.at(-1)?.[0]
+      conflictOnPush = false
+      overwriteOpts.actions[1].onClick()
+      await flushMicrotasks()
+      expect(pushPendingChanges).toHaveBeenLastCalledWith({
+        forceOverwrite: true,
+      })
+      expect(syncStore.syncConflict()).toBeNull()
+      expect(clearNotificationByKey).toHaveBeenCalledWith(
+        SYNC_CONFLICT_NOTIFICATION_KEY,
+      )
+    } finally {
+      disposeFn?.()
+    }
   })
 
   it('visibilitychange と isSyncing 解除で再スケジュールされ、イベントなしの早期スキップも 30 秒ポーリングで救済する', async () => {
     let disposeFn = () => {}
-    const pushPendingChanges = vi.fn(async (): Promise<TransactionResult> => ({
-      status: 'committed',
-      notes: [],
-      tags: [],
-      revision: 'rev-2',
-    }))
-    const [isSyncing, setIsSyncing] = createSignal(true)
+    try {
+      const pushPendingChanges = vi.fn(
+        async (): Promise<TransactionResult> => ({
+          status: 'committed',
+          notes: [],
+          tags: [],
+          revision: 'rev-2',
+        }),
+      )
+      const [isSyncing, setIsSyncing] = createSignal(true)
 
-    // 1. 初期は isSyncing = true でスキップされ、解除後 5 秒で再スケジュールされる
-    createRoot((dispose) => {
-      disposeFn = dispose
-      createByosSyncStore({
-        byosConfig: () => makeS3WriteConfig(),
-        workspaces: () => [],
-        activeWorkspaceId: () => 'ws-1',
-        snapshotStore: dummySnapshotStore,
-        isByos: () => true,
-        isAuthenticated: () => true,
-        isAnyModalOpen: () => false,
-        isSyncing,
-        isDeleteUndoActive: () => false,
-        autoSyncEnabled: () => true,
-        hasPendingChanges: () => true,
-        revision: () => 'rev-1',
-        syncFromRemote: vi.fn(async () => undefined),
-        checkRemoteUpdate: vi.fn(async () => false),
-        pushPendingChanges,
-        acceptRemoteConflict: vi.fn(async () => undefined),
-        pushPersistentNotification: vi.fn(),
-        clearNotificationByKey: vi.fn(),
-        isNotificationDismissed: () => false,
-        resetDismissedNotification: vi.fn(),
+      // 1. 初期は isSyncing = true でスキップされ、解除後 5 秒で再スケジュールされる
+      createRoot((dispose) => {
+        disposeFn = dispose
+        createByosSyncStore({
+          byosConfig: () => makeS3WriteConfig(),
+          workspaces: () => [],
+          activeWorkspaceId: () => 'ws-1',
+          snapshotStore: dummySnapshotStore,
+          isByos: () => true,
+          isAuthenticated: () => true,
+          isAnyModalOpen: () => false,
+          isSyncing,
+          isDeleteUndoActive: () => false,
+          autoSyncEnabled: () => true,
+          hasPendingChanges: () => true,
+          revision: () => 'rev-1',
+          syncFromRemote: vi.fn(async () => undefined),
+          checkRemoteUpdate: vi.fn(async () => false),
+          pushPendingChanges,
+          acceptRemoteConflict: vi.fn(async () => undefined),
+          pushPersistentNotification: vi.fn(),
+          clearNotificationByKey: vi.fn(),
+          isNotificationDismissed: () => false,
+          resetDismissedNotification: vi.fn(),
+        })
       })
-    })
 
-    await vi.advanceTimersByTimeAsync(POLLING_INTERVAL_MS)
-    await flushMicrotasks()
-    expect(pushPendingChanges).not.toHaveBeenCalled()
+      await vi.advanceTimersByTimeAsync(POLLING_INTERVAL_MS)
+      await flushMicrotasks()
+      expect(pushPendingChanges).not.toHaveBeenCalled()
 
-    setIsSyncing(false)
-    await vi.advanceTimersByTimeAsync(AUTO_PUSH_DEBOUNCE_MS)
-    await flushMicrotasks()
-    expect(pushPendingChanges).toHaveBeenCalledTimes(1)
+      setIsSyncing(false)
+      await vi.advanceTimersByTimeAsync(AUTO_PUSH_DEBOUNCE_MS)
+      await flushMicrotasks()
+      expect(pushPendingChanges).toHaveBeenCalledTimes(1)
 
-    // 2. 非可視化で抑止され、visibilitychange 復帰後 5 秒で再スケジュールされる
-    mockDocument.visibilityState = 'hidden'
-    documentListeners.get('visibilitychange')?.forEach((fn) => fn())
-    await vi.advanceTimersByTimeAsync(POLLING_INTERVAL_MS)
-    await flushMicrotasks()
-    expect(pushPendingChanges).toHaveBeenCalledTimes(1)
+      // 2. 非可視化で抑止され、visibilitychange 復帰後 5 秒で再スケジュールされる
+      mockDocument.visibilityState = 'hidden'
+      documentListeners.get('visibilitychange')?.forEach((fn) => fn())
+      await vi.advanceTimersByTimeAsync(POLLING_INTERVAL_MS)
+      await flushMicrotasks()
+      expect(pushPendingChanges).toHaveBeenCalledTimes(1)
 
-    mockDocument.visibilityState = 'visible'
-    documentListeners.get('visibilitychange')?.forEach((fn) => fn())
-    await vi.advanceTimersByTimeAsync(AUTO_PUSH_DEBOUNCE_MS)
-    await flushMicrotasks()
-    expect(pushPendingChanges).toHaveBeenCalledTimes(2)
-
-    disposeFn()
+      mockDocument.visibilityState = 'visible'
+      documentListeners.get('visibilitychange')?.forEach((fn) => fn())
+      await vi.advanceTimersByTimeAsync(AUTO_PUSH_DEBOUNCE_MS)
+      await flushMicrotasks()
+      expect(pushPendingChanges).toHaveBeenCalledTimes(2)
+    } finally {
+      disposeFn?.()
+    }
     expect(mockDocument.removeEventListener).toHaveBeenCalledWith(
       'visibilitychange',
       expect.any(Function),
@@ -561,180 +575,184 @@ describe('createByosSyncStore (S3 auto sync)', () => {
 
   it('一時エラーは 2 回連続失敗で消去不可・アクション付きベル通知を出し、同期成功または破棄でクリアする', async () => {
     let disposeFn = () => {}
-    let shouldFail = true
-    const [hasPendingChanges, setHasPendingChanges] = createSignal(true)
-    const pushPendingChanges = vi.fn(async (): Promise<TransactionResult> => {
-      if (shouldFail) {
-        throw new Error('Network error')
-      }
-      setHasPendingChanges(false)
-      return {
-        status: 'committed',
-        notes: [],
-        tags: [],
-        revision: 'rev-2',
-      }
-    })
-    const discardPendingChanges = vi.fn(async () => {
-      setHasPendingChanges(false)
-    })
-    const pushPersistentNotification = vi.fn()
-    const clearNotificationByKey = vi.fn()
-
-    createRoot((dispose) => {
-      disposeFn = dispose
-      createByosSyncStore({
-        byosConfig: () => makeS3WriteConfig(),
-        workspaces: () => [],
-        activeWorkspaceId: () => 'ws-1',
-        snapshotStore: dummySnapshotStore,
-        isByos: () => true,
-        isAuthenticated: () => true,
-        isAnyModalOpen: () => false,
-        isSyncing: () => false,
-        isDeleteUndoActive: () => false,
-        autoSyncEnabled: () => true,
-        hasPendingChanges,
-        revision: () => 'rev-1',
-        syncFromRemote: vi.fn(async () => undefined),
-        checkRemoteUpdate: vi.fn(async () => false),
-        pushPendingChanges,
-        discardPendingChanges,
-        acceptRemoteConflict: vi.fn(async () => undefined),
-        pushPersistentNotification,
-        clearNotificationByKey,
-        isNotificationDismissed: () => false,
-        resetDismissedNotification: vi.fn(),
+    try {
+      let shouldFail = true
+      const [hasPendingChanges, setHasPendingChanges] = createSignal(true)
+      const pushPendingChanges = vi.fn(async (): Promise<TransactionResult> => {
+        if (shouldFail) {
+          throw new Error('Network error')
+        }
+        setHasPendingChanges(false)
+        return {
+          status: 'committed',
+          notes: [],
+          tags: [],
+          revision: 'rev-2',
+        }
       })
-    })
+      const discardPendingChanges = vi.fn(async () => {
+        setHasPendingChanges(false)
+      })
+      const pushPersistentNotification = vi.fn()
+      const clearNotificationByKey = vi.fn()
 
-    // 1 回目の失敗では通知を出さない
-    await vi.advanceTimersByTimeAsync(AUTO_PUSH_DEBOUNCE_MS)
-    await flushMicrotasks()
-    expect(pushPendingChanges).toHaveBeenCalledTimes(1)
-    expect(pushPersistentNotification).not.toHaveBeenCalled()
+      createRoot((dispose) => {
+        disposeFn = dispose
+        createByosSyncStore({
+          byosConfig: () => makeS3WriteConfig(),
+          workspaces: () => [],
+          activeWorkspaceId: () => 'ws-1',
+          snapshotStore: dummySnapshotStore,
+          isByos: () => true,
+          isAuthenticated: () => true,
+          isAnyModalOpen: () => false,
+          isSyncing: () => false,
+          isDeleteUndoActive: () => false,
+          autoSyncEnabled: () => true,
+          hasPendingChanges,
+          revision: () => 'rev-1',
+          syncFromRemote: vi.fn(async () => undefined),
+          checkRemoteUpdate: vi.fn(async () => false),
+          pushPendingChanges,
+          discardPendingChanges,
+          acceptRemoteConflict: vi.fn(async () => undefined),
+          pushPersistentNotification,
+          clearNotificationByKey,
+          isNotificationDismissed: () => false,
+          resetDismissedNotification: vi.fn(),
+        })
+      })
 
-    // 2 回目連続失敗で消去不可・トースト・アクション付きのベル通知を出す
-    await vi.advanceTimersByTimeAsync(
-      POLLING_INTERVAL_MS - AUTO_PUSH_DEBOUNCE_MS,
-    )
-    await flushMicrotasks()
-    expect(pushPendingChanges).toHaveBeenCalledTimes(2)
-    expect(pushPersistentNotification).toHaveBeenCalledTimes(1)
-    expect(pushPersistentNotification).toHaveBeenCalledWith(
-      expect.objectContaining({
-        key: S3_AUTO_SYNC_TRANSIENT_NOTIFICATION_KEY,
-        variant: 'warning',
-        dismissible: false,
-        alsoToast: true,
-      }),
-    )
-    const transientOpts = pushPersistentNotification.mock.calls.at(-1)?.[0]
-    expect(transientOpts.actions).toHaveLength(2)
+      // 1 回目の失敗では通知を出さない
+      await vi.advanceTimersByTimeAsync(AUTO_PUSH_DEBOUNCE_MS)
+      await flushMicrotasks()
+      expect(pushPendingChanges).toHaveBeenCalledTimes(1)
+      expect(pushPersistentNotification).not.toHaveBeenCalled()
 
-    // 3 回目の失敗では通知を連打しない
-    await vi.advanceTimersByTimeAsync(POLLING_INTERVAL_MS)
-    await flushMicrotasks()
-    expect(pushPendingChanges).toHaveBeenCalledTimes(3)
-    expect(pushPersistentNotification).toHaveBeenCalledTimes(1)
+      // 2 回目連続失敗で消去不可・トースト・アクション付きのベル通知を出す
+      await vi.advanceTimersByTimeAsync(
+        POLLING_INTERVAL_MS - AUTO_PUSH_DEBOUNCE_MS,
+      )
+      await flushMicrotasks()
+      expect(pushPendingChanges).toHaveBeenCalledTimes(2)
+      expect(pushPersistentNotification).toHaveBeenCalledTimes(1)
+      expect(pushPersistentNotification).toHaveBeenCalledWith(
+        expect.objectContaining({
+          key: S3_AUTO_SYNC_TRANSIENT_NOTIFICATION_KEY,
+          variant: 'warning',
+          dismissible: false,
+          alsoToast: true,
+        }),
+      )
+      const transientOpts = pushPersistentNotification.mock.calls.at(-1)?.[0]
+      expect(transientOpts.actions).toHaveLength(2)
 
-    // 同期アクション成功で通知クリア
-    shouldFail = false
-    transientOpts.actions[0].onClick()
-    await flushMicrotasks()
-    expect(clearNotificationByKey).toHaveBeenCalledWith(
-      S3_AUTO_SYNC_TRANSIENT_NOTIFICATION_KEY,
-    )
+      // 3 回目の失敗では通知を連打しない
+      await vi.advanceTimersByTimeAsync(POLLING_INTERVAL_MS)
+      await flushMicrotasks()
+      expect(pushPendingChanges).toHaveBeenCalledTimes(3)
+      expect(pushPersistentNotification).toHaveBeenCalledTimes(1)
 
-    // 再び 2 回連続失敗させ、破棄アクションでクリアされることを確認
-    shouldFail = true
-    setHasPendingChanges(true)
-    pushPersistentNotification.mockClear()
-    clearNotificationByKey.mockClear()
+      // 同期アクション成功で通知クリア
+      shouldFail = false
+      transientOpts.actions[0].onClick()
+      await flushMicrotasks()
+      expect(clearNotificationByKey).toHaveBeenCalledWith(
+        S3_AUTO_SYNC_TRANSIENT_NOTIFICATION_KEY,
+      )
 
-    await vi.advanceTimersByTimeAsync(AUTO_PUSH_DEBOUNCE_MS)
-    await flushMicrotasks()
-    expect(pushPersistentNotification).not.toHaveBeenCalled()
+      // 再び 2 回連続失敗させ、破棄アクションでクリアされることを確認
+      shouldFail = true
+      setHasPendingChanges(true)
+      pushPersistentNotification.mockClear()
+      clearNotificationByKey.mockClear()
 
-    await vi.advanceTimersByTimeAsync(
-      POLLING_INTERVAL_MS - AUTO_PUSH_DEBOUNCE_MS,
-    )
-    await flushMicrotasks()
-    expect(pushPersistentNotification).toHaveBeenCalledTimes(1)
+      await vi.advanceTimersByTimeAsync(AUTO_PUSH_DEBOUNCE_MS)
+      await flushMicrotasks()
+      expect(pushPersistentNotification).not.toHaveBeenCalled()
 
-    const retryOpts = pushPersistentNotification.mock.calls.at(-1)?.[0]
-    retryOpts.actions[1].onClick()
-    await flushMicrotasks()
-    expect(discardPendingChanges).toHaveBeenCalledTimes(1)
-    expect(clearNotificationByKey).toHaveBeenCalledWith(
-      S3_AUTO_SYNC_TRANSIENT_NOTIFICATION_KEY,
-    )
+      await vi.advanceTimersByTimeAsync(
+        POLLING_INTERVAL_MS - AUTO_PUSH_DEBOUNCE_MS,
+      )
+      await flushMicrotasks()
+      expect(pushPersistentNotification).toHaveBeenCalledTimes(1)
 
-    disposeFn()
+      const retryOpts = pushPersistentNotification.mock.calls.at(-1)?.[0]
+      retryOpts.actions[1].onClick()
+      await flushMicrotasks()
+      expect(discardPendingChanges).toHaveBeenCalledTimes(1)
+      expect(clearNotificationByKey).toHaveBeenCalledWith(
+        S3_AUTO_SYNC_TRANSIENT_NOTIFICATION_KEY,
+      )
+    } finally {
+      disposeFn?.()
+    }
   })
 
   it('認証エラー停止時に消去不可・アクション付きベル通知を出し、破棄アクションで解除・クリアする', async () => {
     let disposeFn = () => {}
-    const [hasPendingChanges, setHasPendingChanges] = createSignal(true)
-    const discardPendingChanges = vi.fn(async () => {
-      setHasPendingChanges(false)
-    })
-    const pushPersistentNotification = vi.fn()
-    const clearNotificationByKey = vi.fn()
-    let syncStore!: ReturnType<typeof createByosSyncStore>
-
-    createRoot((dispose) => {
-      disposeFn = dispose
-      syncStore = createByosSyncStore({
-        byosConfig: () => makeS3WriteConfig(),
-        workspaces: () => [],
-        activeWorkspaceId: () => 'ws-1',
-        snapshotStore: dummySnapshotStore,
-        isByos: () => true,
-        isAuthenticated: () => true,
-        isAnyModalOpen: () => false,
-        isSyncing: () => false,
-        isDeleteUndoActive: () => false,
-        autoSyncEnabled: () => true,
-        hasPendingChanges,
-        revision: () => 'rev-1',
-        syncFromRemote: vi.fn(async () => undefined),
-        checkRemoteUpdate: vi.fn(async () => false),
-        pushPendingChanges: vi.fn(async () => {
-          throw new RemoteAuthError('Access denied')
-        }),
-        discardPendingChanges,
-        acceptRemoteConflict: vi.fn(async () => undefined),
-        pushPersistentNotification,
-        clearNotificationByKey,
-        isNotificationDismissed: () => false,
-        resetDismissedNotification: vi.fn(),
+    try {
+      const [hasPendingChanges, setHasPendingChanges] = createSignal(true)
+      const discardPendingChanges = vi.fn(async () => {
+        setHasPendingChanges(false)
       })
-    })
+      const pushPersistentNotification = vi.fn()
+      const clearNotificationByKey = vi.fn()
+      let syncStore!: ReturnType<typeof createByosSyncStore>
 
-    await vi.advanceTimersByTimeAsync(AUTO_PUSH_DEBOUNCE_MS)
-    await flushMicrotasks()
+      createRoot((dispose) => {
+        disposeFn = dispose
+        syncStore = createByosSyncStore({
+          byosConfig: () => makeS3WriteConfig(),
+          workspaces: () => [],
+          activeWorkspaceId: () => 'ws-1',
+          snapshotStore: dummySnapshotStore,
+          isByos: () => true,
+          isAuthenticated: () => true,
+          isAnyModalOpen: () => false,
+          isSyncing: () => false,
+          isDeleteUndoActive: () => false,
+          autoSyncEnabled: () => true,
+          hasPendingChanges,
+          revision: () => 'rev-1',
+          syncFromRemote: vi.fn(async () => undefined),
+          checkRemoteUpdate: vi.fn(async () => false),
+          pushPendingChanges: vi.fn(async () => {
+            throw new RemoteAuthError('Access denied')
+          }),
+          discardPendingChanges,
+          acceptRemoteConflict: vi.fn(async () => undefined),
+          pushPersistentNotification,
+          clearNotificationByKey,
+          isNotificationDismissed: () => false,
+          resetDismissedNotification: vi.fn(),
+        })
+      })
 
-    expect(syncStore.isAutoSyncPausedByAuthError()).toBe(true)
-    expect(pushPersistentNotification).toHaveBeenCalledWith(
-      expect.objectContaining({
-        key: S3_AUTO_SYNC_AUTH_NOTIFICATION_KEY,
-        variant: 'warning',
-        dismissible: false,
-        alsoToast: true,
-      }),
-    )
-    const authOpts = pushPersistentNotification.mock.calls.at(-1)?.[0]
-    expect(authOpts.actions).toHaveLength(2)
+      await vi.advanceTimersByTimeAsync(AUTO_PUSH_DEBOUNCE_MS)
+      await flushMicrotasks()
 
-    authOpts.actions[1].onClick()
-    await flushMicrotasks()
-    expect(discardPendingChanges).toHaveBeenCalledTimes(1)
-    expect(syncStore.isAutoSyncPausedByAuthError()).toBe(false)
-    expect(clearNotificationByKey).toHaveBeenCalledWith(
-      S3_AUTO_SYNC_AUTH_NOTIFICATION_KEY,
-    )
+      expect(syncStore.isAutoSyncPausedByAuthError()).toBe(true)
+      expect(pushPersistentNotification).toHaveBeenCalledWith(
+        expect.objectContaining({
+          key: S3_AUTO_SYNC_AUTH_NOTIFICATION_KEY,
+          variant: 'warning',
+          dismissible: false,
+          alsoToast: true,
+        }),
+      )
+      const authOpts = pushPersistentNotification.mock.calls.at(-1)?.[0]
+      expect(authOpts.actions).toHaveLength(2)
 
-    disposeFn()
+      authOpts.actions[1].onClick()
+      await flushMicrotasks()
+      expect(discardPendingChanges).toHaveBeenCalledTimes(1)
+      expect(syncStore.isAutoSyncPausedByAuthError()).toBe(false)
+      expect(clearNotificationByKey).toHaveBeenCalledWith(
+        S3_AUTO_SYNC_AUTH_NOTIFICATION_KEY,
+      )
+    } finally {
+      disposeFn?.()
+    }
   })
 })

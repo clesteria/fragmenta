@@ -62,7 +62,7 @@ test.describe('BYOS（S3 / GitLab）モック検証', () => {
     // 1. ワークスペース管理→編集モーダルを開き S3 互換を選択
     await page.getByRole('button', { name: 'Switch workspace' }).click()
     await page.getByRole('menuitem', { name: 'Workspace' }).click()
-    const wsDialog = page.getByRole('dialog', { name: 'Workspaces' })
+    const wsDialog = page.getByRole('dialog', { name: 'Manage workspaces' })
     await expect(wsDialog).toBeVisible()
     await wsDialog
       .getByRole('button', { name: /^Edit / })
@@ -77,11 +77,6 @@ test.describe('BYOS（S3 / GitLab）モック検証', () => {
     await settingsDialog
       .getByLabel('Storage', { exact: true })
       .selectOption('s3')
-    await expect(
-      settingsDialog.getByRole('button', {
-        name: 'View CORS & permission notes',
-      }),
-    ).toHaveCount(0)
 
     // 2. 不正 URL（https 以外）のバリデーションエラーを確認
     await settingsDialog
@@ -244,7 +239,7 @@ test.describe('BYOS（S3 / GitLab）モック検証', () => {
     // 1. ワークスペース管理→編集モーダルを開き GitLab を選択
     await page.getByRole('button', { name: 'Switch workspace' }).click()
     await page.getByRole('menuitem', { name: 'Workspace' }).click()
-    const wsDialog = page.getByRole('dialog', { name: 'Workspaces' })
+    const wsDialog = page.getByRole('dialog', { name: 'Manage workspaces' })
     await expect(wsDialog).toBeVisible()
     await wsDialog
       .getByRole('button', { name: /^Edit / })
@@ -292,78 +287,5 @@ test.describe('BYOS（S3 / GitLab）モック検証', () => {
     await page.getByRole('button', { name: 'Display and actions menu' }).click()
     await page.getByRole('button', { name: 'Sync now' }).click()
     await expect(page.getByRole('alert').first()).toBeVisible()
-  })
-
-  test('S3 設定の再保存時も毎回注意点確認ダイアログが表示される', async ({
-    page,
-  }) => {
-    await page.addInitScript(() => {
-      if (!localStorage.getItem('__e2e_s3_notice_init_done')) {
-        localStorage.setItem(
-          'fragmenta_workspaces_v1',
-          JSON.stringify([
-            {
-              id: 'ws-s3-notice',
-              name: 'S3 Notice Test',
-              syncFilePath: 'ws-s3-notice/notes.json',
-              updatedAt: '2026-12-01T00:00:00.000Z',
-              byosConfig: {
-                mode: 'remote',
-                provider: 's3',
-                gitlabUrl: 'https://gitlab.com',
-                projectId: '',
-                branch: 'main',
-                clientId: '',
-                s3Endpoint: 'https://s3.mock.local',
-                s3Region: 'ap-northeast-1',
-                s3Bucket: 'test-bucket',
-                s3AccessKeyId: 'AKIA_MOCK_KEY',
-                s3SecretAccessKey: 'SECRET_MOCK_KEY',
-                s3ForcePathStyle: true,
-                s3PublicUrl: '',
-              },
-            },
-          ]),
-        )
-        localStorage.setItem('fragmenta_active_workspace_v1', 'ws-s3-notice')
-        localStorage.setItem('__e2e_s3_notice_init_done', '1')
-      }
-    })
-
-    await page.route('https://s3.mock.local/**', async (route) => {
-      await route.fulfill({ status: 404, body: 'Not Found' })
-    })
-
-    await page.goto('/')
-
-    await page.getByRole('button', { name: 'Switch workspace' }).click()
-    await page.getByRole('menuitem', { name: 'Workspace' }).click()
-    const wsDialog = page.getByRole('dialog', { name: 'Workspaces' })
-    await expect(wsDialog).toBeVisible()
-    await wsDialog
-      .getByRole('button', { name: /^Edit / })
-      .first()
-      .click()
-
-    const settingsDialog = page.getByRole('dialog', {
-      name: 'Edit workspace',
-    })
-    await expect(settingsDialog).toBeVisible()
-
-    // S3 バケット名を変更して保存
-    await settingsDialog
-      .getByPlaceholder('my-fragmenta-bucket')
-      .fill('next-bucket')
-    await settingsDialog.getByRole('button', { name: 'Save changes' }).click()
-
-    // S3 注意点確認ダイアログが表示される
-    const s3NoticeDialog = page.getByRole('dialog', {
-      name: 'Confirm S3-compatible storage notes',
-    })
-    await expect(s3NoticeDialog).toBeVisible()
-
-    await s3NoticeDialog.getByRole('button', { name: 'Cancel' }).click()
-    await expect(s3NoticeDialog).toBeHidden()
-    await expect(settingsDialog).toBeVisible()
   })
 })

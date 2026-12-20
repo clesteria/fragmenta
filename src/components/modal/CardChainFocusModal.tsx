@@ -1117,7 +1117,10 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
                       data-focus-column="center"
                       class="flex max-h-full w-140 shrink-0 flex-col justify-center xl:w-165"
                     >
-                      <div class="max-h-[calc(100vh-8rem)] overflow-y-auto p-1.5">
+                      <div
+                        data-focus-scroll="center"
+                        class="max-h-[calc(100vh-8rem)] overflow-y-auto p-1.5"
+                      >
                         {renderCenterCard('w-full')}
                       </div>
                     </div>

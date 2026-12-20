@@ -153,7 +153,7 @@ describe('export domain', () => {
     expect(parsed.images['img-a']).toMatch(/^data:image\/webp;base64,/)
   })
 
-  it('decks を含む JSON / ZIP を出力でき、未記載時は省略・フォールバックする', async () => {
+  it('decks を含む JSON を出力でき、未記載時は省略・フォールバックする', async () => {
     const n1 = makeNote('n1', { content: 'A' })
     const deck = {
       id: 'd-1',

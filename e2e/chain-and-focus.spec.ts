@@ -131,7 +131,7 @@ test.describe('連結（Chain）とフォーカスビュー', () => {
     // ArrowLeft で中央カードへカーソルを戻したとき、カーソル枠線がクリップされずスクロールバーが出ないこと
     await page.keyboard.press('ArrowLeft')
     const centerOverflow = await focusDialog
-      .locator('[data-focus-column="center"] > div')
+      .locator('[data-focus-scroll="center"]')
       .evaluate((el) => ({
         scrollWidth: el.scrollWidth,
         clientWidth: el.clientWidth,
@@ -197,7 +197,11 @@ test.describe('連結（Chain）とフォーカスビュー', () => {
       .click()
     const createDialog = page.getByRole('dialog', { name: 'New card' })
     await expect(createDialog).toBeVisible()
-    await createDialog.locator('textarea').fill(linkedNewText)
+    await createDialog
+      .getByPlaceholder(
+        'Enter body in Markdown (max 256 visible characters)...',
+      )
+      .fill(linkedNewText)
     await createDialog.getByRole('button', { name: 'Create card' }).click()
     await expect(createDialog).toBeHidden()
     await expect(focusDialog).toBeVisible()
@@ -220,7 +224,11 @@ test.describe('連結（Chain）とフォーカスビュー', () => {
     await focusDialog.getByRole('button', { name: 'Edit card' }).click()
     await expect(editDialog).toBeVisible()
     await editDialog.getByRole('button', { name: childText }).click()
-    await expect(editDialog.locator('textarea')).toHaveValue(childText)
+    await expect(
+      editDialog.getByPlaceholder(
+        'Enter body in Markdown (max 256 visible characters)...',
+      ),
+    ).toHaveValue(childText)
     await page.keyboard.press('Escape')
     await expect(editDialog).toBeHidden()
     await expect(focusDialog).toBeVisible()
