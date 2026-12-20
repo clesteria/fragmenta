@@ -17,6 +17,7 @@ import { shouldShowNotesLoading } from './components/layout/loadingStateUtils'
 import { PendingSyncToast } from './components/layout/PendingSyncToast'
 import { Sidebar } from './components/layout/Sidebar'
 import type { SidebarTagListHandle } from './components/layout/SidebarTagList'
+import { SortBar } from './components/layout/SortBar'
 import { StatusToast } from './components/layout/StatusToast'
 import {
   TopActionBar,
@@ -110,8 +111,8 @@ export function App() {
     setModalState,
     deckModalState,
     setDeckModalState,
-    sortModalGroup,
-    setSortModalGroup,
+    isSortModalOpen,
+    setIsSortModalOpen,
     lightboxImageId,
     setLightboxImageId,
     isWorkspaceModalOpen,
@@ -296,8 +297,6 @@ export function App() {
     tagConfigs,
     decks,
     chains,
-    pinnedChains,
-    normalChains,
     tagFacets,
     selectedTags,
     excludedTags,
@@ -394,10 +393,8 @@ export function App() {
     repository,
     locale,
     sortOptions: {
-      pinnedSortBy: () =>
-        isReadOnly() ? displayPrefs().readOnlySortBy : sortPrefs().pinned,
-      normalSortBy: () =>
-        isReadOnly() ? displayPrefs().readOnlySortBy : sortPrefs().normal,
+      sortBy: () =>
+        isReadOnly() ? displayPrefs().readOnlySortBy : sortPrefs().sortBy,
       bundleChains,
     },
     onWarning: (msg) => showToast(msg, 'warning'),
@@ -533,7 +530,7 @@ export function App() {
   const masonryListKey = createMemo(() =>
     JSON.stringify([
       activeWorkspaceId(),
-      sortPrefs().normal,
+      sortPrefs().sortBy,
       searchQuery(),
       selectedDecks(),
       excludedDecks(),
@@ -574,7 +571,7 @@ export function App() {
     isAboutModalOpen,
     isDisclaimerModalOpen,
     deckModalState,
-    sortModalGroup,
+    isSortModalOpen,
     lightboxImageId,
     isWorkspaceModalOpen,
     setIsWorkspaceModalOpen,
@@ -585,8 +582,7 @@ export function App() {
     isMobileSidebarOpen,
     isShortcutHelpOpen,
     notes,
-    pinnedChains,
-    normalChains,
+    chains,
     isReadOnly,
     canManageWorkspaces: () => appMode().canManageWorkspaces,
     activeWorkspaceId,
@@ -960,6 +956,29 @@ export function App() {
               onClearAll: () => clearFilters({ recordUndo: true }),
             }}
           />
+          <Show
+            when={
+              !shouldShowNotesLoading(
+                isLoading(),
+                isSyncing(),
+                isLoadingWorkspaces(),
+                notes().length,
+              )
+            }
+          >
+            <SortBar
+              count={chains().length}
+              layoutMode={layoutMode()}
+              sortBy={
+                isReadOnly()
+                  ? displayPrefs().readOnlySortBy
+                  : sortPrefs().sortBy
+              }
+              isReadOnly={isReadOnly()}
+              onSortByChange={(sortBy) => updateSortPrefs({ sortBy })}
+              onOpenSortModal={() => setIsSortModalOpen(true)}
+            />
+          </Show>
           <div
             aria-hidden="true"
             class="top-header-fade pointer-events-none absolute inset-x-0 top-full h-2"
@@ -1001,14 +1020,13 @@ export function App() {
               onHandleReady={(handle) => {
                 masonryGridHandle = handle
               }}
-              pinnedChains={pinnedChains()}
-              normalChains={normalChains()}
+              chains={chains()}
               layoutMode={layoutMode()}
-              pinnedSortBy={sortPrefs().pinned}
-              normalSortBy={sortPrefs().normal}
-              onPinnedSortByChange={(pinned) => updateSortPrefs({ pinned })}
-              onNormalSortByChange={(normal) => updateSortPrefs({ normal })}
-              onOpenSortModal={(group) => setSortModalGroup(group)}
+              sortBy={
+                isReadOnly()
+                  ? displayPrefs().readOnlySortBy
+                  : sortPrefs().sortBy
+              }
               isReadOnly={isReadOnly()}
               selectedNoteIds={selectedNoteIdSet()}
               focusedNoteId={
@@ -1312,10 +1330,10 @@ export function App() {
         }
         onSyncAndContinueWorkspaceMenu={handleSyncAndContinueWorkspaceMenu}
         onCancelWorkspaceMenuConfirm={() => setPendingWorkspaceMenuAction(null)}
-        sortModalGroup={sortModalGroup()}
+        isSortModalOpen={isSortModalOpen()}
         sortModalNotes={sortModalNotes()}
         onSaveSortOrder={handleSaveSortOrder}
-        onCloseSortModal={() => setSortModalGroup(null)}
+        onCloseSortModal={() => setIsSortModalOpen(false)}
         lightboxImageId={lightboxImageId()}
         onCloseLightbox={() => setLightboxImageId(null)}
         deckModalState={deckModalState()}

@@ -27,7 +27,7 @@ const SHORTCUT_GROUPS: ShortcutGroup[] = [
       { keys: '↑ / ↓ / ← / →', description: 'Move card cursor' },
       {
         keys: 'Home / End',
-        description: 'Jump to start / end of current section',
+        description: 'Jump to start / end of card list',
         note: '(With cursor)',
       },
       {

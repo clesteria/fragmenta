@@ -57,8 +57,7 @@ export interface CreateNotesStoreOptions {
   repository: Accessor<NoteRepository>
   locale?: Accessor<Locale>
   sortOptions?: {
-    pinnedSortBy?: Accessor<NoteSortBy | undefined>
-    normalSortBy?: Accessor<NoteSortBy | undefined>
+    sortBy?: Accessor<NoteSortBy | undefined>
     bundleChains?: Accessor<boolean | undefined>
   }
   onWarning?: (message: string) => void
@@ -725,12 +724,9 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
     setDeleteUndo(undo)
   }
 
-  const updateNoteOrders = async (
-    group: 'pinned' | 'normal',
-    orderedHeadIds: string[],
-  ) => {
+  const updateNoteOrders = async (orderedHeadIds: string[]) => {
     const repo = options.repository()
-    const updates = buildNoteOrderUpdates(group, orderedHeadIds)
+    const updates = buildNoteOrderUpdates(orderedHeadIds)
     await repo.updateNoteOrders(updates)
     await refreshAfterBulkMutation(repo)
   }
@@ -845,8 +841,6 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
     decks: filters.sortedDecks,
     filteredNotes: filters.filteredNotes,
     chains: filters.chains,
-    pinnedChains: filters.pinnedChains,
-    normalChains: filters.normalChains,
     tagFacets: filters.tagFacets,
     selectedTags: filters.selectedTags,
     selectedTagIds: filters.selectedTagIds,

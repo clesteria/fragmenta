@@ -926,15 +926,7 @@ export class ByosNoteRepository implements NoteRepository {
           content: input.content,
           color: input.color ?? 'default',
           is_pinned: input.is_pinned ?? false,
-          sort_order: getNextMinSortOrder(currentNotes, 'sort_order'),
-          ...(input.is_pinned
-            ? {
-                pinned_sort_order: getNextMinSortOrder(
-                  currentNotes,
-                  'pinned_sort_order',
-                ),
-              }
-            : {}),
+          sort_order: getNextMinSortOrder(currentNotes),
           ...(input.image_id ? { image_id: input.image_id } : {}),
           created_at: now,
           updated_at: now,
@@ -976,15 +968,7 @@ export class ByosNoteRepository implements NoteRepository {
           content: input.content,
           color: input.color ?? 'default',
           is_pinned: input.is_pinned ?? false,
-          sort_order: getNextMinSortOrder(currentNotes, 'sort_order'),
-          ...(input.is_pinned
-            ? {
-                pinned_sort_order: getNextMinSortOrder(
-                  currentNotes,
-                  'pinned_sort_order',
-                ),
-              }
-            : {}),
+          sort_order: getNextMinSortOrder(currentNotes),
           ...(input.image_id ? { image_id: input.image_id } : {}),
           created_at: now,
           updated_at: now,

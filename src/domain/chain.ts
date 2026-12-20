@@ -42,7 +42,6 @@ function getHeadCreatedAt(chain: NoteChain): number {
 export function sortChainsBy(
   chains: NoteChain[],
   sortBy: NoteSortBy,
-  isPinnedGroup: boolean,
 ): NoteChain[] {
   return [...chains].sort((a, b) => {
     if (sortBy === 'created_at_desc') {
@@ -64,12 +63,8 @@ export function sortChainsBy(
     if (sortBy === 'custom') {
       const headA = a[0]
       const headB = b[0]
-      const orderA = isPinnedGroup
-        ? (headA?.pinned_sort_order ?? Number.MAX_SAFE_INTEGER)
-        : (headA?.sort_order ?? Number.MAX_SAFE_INTEGER)
-      const orderB = isPinnedGroup
-        ? (headB?.pinned_sort_order ?? Number.MAX_SAFE_INTEGER)
-        : (headB?.sort_order ?? Number.MAX_SAFE_INTEGER)
+      const orderA = headA?.sort_order ?? Number.MAX_SAFE_INTEGER
+      const orderB = headB?.sort_order ?? Number.MAX_SAFE_INTEGER
       if (orderA !== orderB) return orderA - orderB
       return getChainLatestUpdatedAt(b) - getChainLatestUpdatedAt(a)
     }
@@ -153,21 +148,16 @@ export function buildNoteChains(notes: Note[]): NoteChain[] {
 
 /**
  * 表示対象の付箋集合から連結群を構築（bundleChains=false 時は各付箋を個別展開）し、
- * ピン留めグループと通常グループへ分割した上でそれぞれ独立したソート基準で並べて返す。
+ * 単一ソート基準で並べつつピン留め群を通常群より常に先頭へ配置して結合する。
  */
 export function splitAndSortNoteChains(
   notes: Note[],
   options: {
-    pinnedSortBy?: NoteSortBy
-    normalSortBy?: NoteSortBy
+    sortBy?: NoteSortBy
     bundleChains?: boolean
   } = {},
 ): { pinnedChains: NoteChain[]; normalChains: NoteChain[] } {
-  const {
-    pinnedSortBy = 'updated_at_desc',
-    normalSortBy = 'updated_at_desc',
-    bundleChains = true,
-  } = options
+  const { sortBy = 'updated_at_desc', bundleChains = true } = options
   const allChains: NoteChain[] = bundleChains
     ? buildNoteChains(notes)
     : notes.map((note) => [note])
@@ -184,8 +174,8 @@ export function splitAndSortNoteChains(
   }
 
   return {
-    pinnedChains: sortChainsBy(pinnedRaw, pinnedSortBy, true),
-    normalChains: sortChainsBy(normalRaw, normalSortBy, false),
+    pinnedChains: sortChainsBy(pinnedRaw, sortBy),
+    normalChains: sortChainsBy(normalRaw, sortBy),
   }
 }
 
@@ -209,15 +199,14 @@ export function collectLinkedNoteIds(
 }
 
 /**
- * 新規付箋作成時に先頭へ配置するための sort_order / pinned_sort_order を自動採番する。
+ * 新規付箋作成時に先頭へ配置するための sort_order を自動採番する。
  */
 export function getNextMinSortOrder(
-  notes: Array<{ sort_order?: number; pinned_sort_order?: number }>,
-  field: 'sort_order' | 'pinned_sort_order' = 'sort_order',
+  notes: Array<{ sort_order?: number }>,
 ): number {
   let min: number | null = null
   for (const note of notes) {
-    const val = note[field]
+    const val = note.sort_order
     if (typeof val === 'number' && Number.isFinite(val)) {
       if (min === null || val < min) {
         min = val

@@ -56,8 +56,7 @@ describe('useWorkspaceOverlayFlows', () => {
         const flows = useWorkspaceOverlayFlows({
           ...modal,
           notes,
-          pinnedChains: () => [],
-          normalChains: () => [[note1]],
+          chains: () => [[note1]],
           isReadOnly,
           canManageWorkspaces: () => true,
           activeWorkspaceId: () => 'ws-1',
@@ -148,8 +147,7 @@ describe('useWorkspaceOverlayFlows', () => {
         const flows = useWorkspaceOverlayFlows({
           ...modal,
           notes: () => [noteA, noteB],
-          pinnedChains: () => [[noteA], [noteB]],
-          normalChains: () => [[noteB]],
+          chains: () => [[noteA], [noteB]],
           isReadOnly,
           canManageWorkspaces,
           activeWorkspaceId: () => 'ws-active',
@@ -170,16 +168,16 @@ describe('useWorkspaceOverlayFlows', () => {
         })
 
         expect(flows.sortModalNotes()).toEqual([])
-        modal.setSortModalGroup('pinned')
+        modal.setIsSortModalOpen(true)
         expect(flows.sortModalNotes().map((n) => n.id)).toEqual(['b', 'a'])
 
-        await flows.handleSaveSortOrder('pinned', ['a', 'b'], true)
-        expect(updateNoteOrders).toHaveBeenCalledWith('pinned', ['a', 'b'])
-        expect(updateSortPrefs).toHaveBeenCalledWith({ pinned: 'custom' })
+        await flows.handleSaveSortOrder(['a', 'b'], true)
+        expect(updateNoteOrders).toHaveBeenCalledWith(['a', 'b'])
+        expect(updateSortPrefs).toHaveBeenCalledWith({ sortBy: 'custom' })
 
-        await flows.handleSaveSortOrder('normal', ['b'], false)
+        await flows.handleSaveSortOrder(['b', 'a'], false)
         expect(updateNoteOrders).toHaveBeenCalledTimes(1)
-        expect(updateSortPrefs).toHaveBeenLastCalledWith({ normal: 'custom' })
+        expect(updateSortPrefs).toHaveBeenLastCalledWith({ sortBy: 'custom' })
 
         flows.handleOpenStorageOrAuthSettings()
         expect(modal.workspaceModalInitialEditId()).toBe('ws-active')

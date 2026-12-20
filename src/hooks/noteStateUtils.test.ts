@@ -147,14 +147,11 @@ describe('buildReorderedDecks', () => {
 })
 
 describe('buildNoteOrderUpdates', () => {
-  it('pinned / normal に応じた sort_order フィールドを割り当てる', () => {
-    expect(buildNoteOrderUpdates('pinned', ['n2', 'n1'])).toEqual([
-      { id: 'n2', pinned_sort_order: 0 },
-      { id: 'n1', pinned_sort_order: 1 },
-    ])
-    expect(buildNoteOrderUpdates('normal', ['n3', 'n4'])).toEqual([
-      { id: 'n3', sort_order: 0 },
-      { id: 'n4', sort_order: 1 },
+  it('並び順に沿って通しの sort_order を割り当てる', () => {
+    expect(buildNoteOrderUpdates(['n2', 'n1', 'n3'])).toEqual([
+      { id: 'n2', sort_order: 0 },
+      { id: 'n1', sort_order: 1 },
+      { id: 'n3', sort_order: 2 },
     ])
   })
 })

@@ -78,14 +78,9 @@ export function buildReorderedDecks(
  * 付箋の並び替え操作からリポジトリ更新用の sort_order 配列を生成する。
  */
 export function buildNoteOrderUpdates(
-  group: 'pinned' | 'normal',
   orderedHeadIds: string[],
-): Array<{ id: string; sort_order?: number; pinned_sort_order?: number }> {
-  return orderedHeadIds.map((id, index) =>
-    group === 'pinned'
-      ? { id, pinned_sort_order: index }
-      : { id, sort_order: index },
-  )
+): Array<{ id: string; sort_order: number }> {
+  return orderedHeadIds.map((id, index) => ({ id, sort_order: index }))
 }
 
 /**

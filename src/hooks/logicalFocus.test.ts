@@ -54,63 +54,34 @@ describe('findNextSpatialItem', () => {
 })
 
 describe('findSectionEdgeSpatialItem', () => {
-  const sectionedItems: SpatialItem[] = [
-    // ピン留めセクション
-    {
-      id: 'p1',
-      section: 'pinned',
-      rect: { left: 0, top: 0, width: 200, height: 100 },
-    },
-    {
-      id: 'p2',
-      section: 'pinned',
-      rect: { left: 216, top: 0, width: 200, height: 150 },
-    },
-    // 通常セクション
-    {
-      id: 'n1',
-      section: 'normal',
-      rect: { left: 0, top: 220, width: 200, height: 100 },
-    },
-    {
-      id: 'n2',
-      section: 'normal',
-      rect: { left: 216, top: 220, width: 200, height: 120 },
-    },
-    {
-      id: 'n3',
-      section: 'normal',
-      rect: { left: 0, top: 336, width: 200, height: 140 },
-    },
-    {
-      id: 'n4',
-      section: 'normal',
-      rect: { left: 216, top: 356, width: 200, height: 90 },
-    },
+  const listItems: SpatialItem[] = [
+    { id: 'p1', rect: { left: 0, top: 0, width: 200, height: 100 } },
+    { id: 'p2', rect: { left: 216, top: 0, width: 200, height: 150 } },
+    { id: 'n1', rect: { left: 0, top: 220, width: 200, height: 100 } },
+    { id: 'n2', rect: { left: 216, top: 220, width: 200, height: 120 } },
+    { id: 'n3', rect: { left: 0, top: 336, width: 200, height: 140 } },
+    { id: 'n4', rect: { left: 216, top: 356, width: 200, height: 90 } },
   ]
 
-  it('同じセクション内の先頭（一番左上）・末尾（一番右下：右列優先）に移動し、セクション境界を跨がない', () => {
-    expect(findSectionEdgeSpatialItem(sectionedItems, 'p2', 'start')).toBe('p1')
-    expect(findSectionEdgeSpatialItem(sectionedItems, 'p1', 'end')).toBe('p2')
-    expect(findSectionEdgeSpatialItem(sectionedItems, 'n2', 'start')).toBe('n1')
-    expect(findSectionEdgeSpatialItem(sectionedItems, 'n1', 'end')).toBe('n4')
+  it('単一一覧全体の先頭（一番左上）・末尾（一番右下：右列優先）に移動する', () => {
+    expect(findSectionEdgeSpatialItem(listItems, 'p2', 'start')).toBe('p1')
+    expect(findSectionEdgeSpatialItem(listItems, 'p1', 'end')).toBe('n4')
+    expect(findSectionEdgeSpatialItem(listItems, 'n2', 'start')).toBe('p1')
+    expect(findSectionEdgeSpatialItem(listItems, 'n1', 'end')).toBe('n4')
   })
 
   it('End は右列が左列より少し上にあっても右側（最右列の最下段）を優先して選ぶ', () => {
     const slightlyShorterRightColumn: SpatialItem[] = [
       {
         id: 'left-bottom',
-        section: 'normal',
         rect: { left: 0, top: 0, width: 200, height: 160 },
       },
       {
         id: 'right-top',
-        section: 'normal',
         rect: { left: 216, top: 0, width: 200, height: 60 },
       },
       {
         id: 'right-bottom',
-        section: 'normal',
         rect: { left: 216, top: 76, width: 200, height: 60 },
       },
     ]
@@ -124,15 +95,13 @@ describe('findSectionEdgeSpatialItem', () => {
   })
 
   it('既に先頭・末尾にいる場合は自身の ID を返す', () => {
-    expect(findSectionEdgeSpatialItem(sectionedItems, 'p1', 'start')).toBe('p1')
-    expect(findSectionEdgeSpatialItem(sectionedItems, 'n4', 'end')).toBe('n4')
+    expect(findSectionEdgeSpatialItem(listItems, 'p1', 'start')).toBe('p1')
+    expect(findSectionEdgeSpatialItem(listItems, 'n4', 'end')).toBe('n4')
   })
 
   it('現在要素が見つからない場合や空配列では null を返す', () => {
     expect(findSectionEdgeSpatialItem([], 'n1', 'start')).toBeNull()
-    expect(
-      findSectionEdgeSpatialItem(sectionedItems, 'missing', 'end'),
-    ).toBeNull()
+    expect(findSectionEdgeSpatialItem(listItems, 'missing', 'end')).toBeNull()
   })
 })
 

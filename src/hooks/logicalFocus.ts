@@ -4,8 +4,6 @@ export type FocusDirection = 'up' | 'down' | 'left' | 'right'
 
 export type FocusEdge = 'start' | 'end'
 
-export type SpatialSection = 'pinned' | 'normal'
-
 export interface LogicalFocusState {
   region: FocusRegion
   itemId: string | null
@@ -29,7 +27,6 @@ export interface SpatialRect {
 export interface SpatialItem {
   id: string
   rect: SpatialRect
-  section?: SpatialSection
 }
 
 export const INITIAL_LOGICAL_FOCUS_STATE: LogicalFocusState = {
@@ -140,8 +137,8 @@ export function findNextSpatialItem(
 }
 
 /**
- * 現在カーソルがあるセクション内の先頭（一番左上）または表示中範囲の末尾（一番右下：右側優先）の要素 ID を返す。
- * ピン留めセクションと通常セクションを跨がず、対象要素が見つからない場合は null を返す。
+ * 表示中のカード一覧における先頭（一番左上）または末尾（一番右下：右側優先）の要素 ID を返す。
+ * 対象要素が見つからない場合は null を返す。
  */
 export function findSectionEdgeSpatialItem(
   items: readonly SpatialItem[],
@@ -152,12 +149,7 @@ export function findSectionEdgeSpatialItem(
   const currentItem = items.find((item) => item.id === currentId)
   if (!currentItem) return null
 
-  const sectionItems = items.filter(
-    (item) => item.section === currentItem.section,
-  )
-  if (sectionItems.length === 0) return null
-
-  const sorted = [...sectionItems].sort((a, b) => {
+  const sorted = [...items].sort((a, b) => {
     if (edge === 'start') {
       const dy = a.rect.top - b.rect.top
       if (Math.abs(dy) > 4) return dy

@@ -23,8 +23,7 @@ describe('chain', () => {
       ...datasets.map(({ scale, dataset }) =>
         bench(`${scale} notes`, () => {
           splitAndSortNoteChains(dataset.notes, {
-            pinnedSortBy: 'updated_at_desc',
-            normalSortBy: 'updated_at_desc',
+            sortBy: 'updated_at_desc',
             bundleChains: true,
           })
         }),

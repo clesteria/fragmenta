@@ -130,12 +130,10 @@ describe('useGridFocusAndShortcuts', () => {
             getSpatialItems: () => [
               {
                 id: 'n1',
-                section: 'normal',
                 rect: { left: 0, top: 0, width: 100, height: 100 },
               },
               {
                 id: 'n2',
-                section: 'normal',
                 rect: { left: 120, top: 0, width: 100, height: 100 },
               },
             ],

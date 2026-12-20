@@ -51,8 +51,7 @@ export interface CreateFiltersStoreParams {
   decks: Accessor<readonly Deck[]>
   resetKey: Accessor<unknown>
   sortOptions?: {
-    pinnedSortBy?: Accessor<NoteSortBy | undefined>
-    normalSortBy?: Accessor<NoteSortBy | undefined>
+    sortBy?: Accessor<NoteSortBy | undefined>
     bundleChains?: Accessor<boolean | undefined>
   }
 }
@@ -150,15 +149,15 @@ export function createFiltersStore(params: CreateFiltersStoreParams) {
 
   const chainGroups = createMemo(() =>
     splitAndSortNoteChains(filteredNotes(), {
-      pinnedSortBy: params.sortOptions?.pinnedSortBy?.(),
-      normalSortBy: params.sortOptions?.normalSortBy?.(),
+      sortBy: params.sortOptions?.sortBy?.(),
       bundleChains: params.sortOptions?.bundleChains?.(),
     }),
   )
 
-  const pinnedChains = createMemo(() => chainGroups().pinnedChains)
-  const normalChains = createMemo(() => chainGroups().normalChains)
-  const chains = createMemo(() => [...pinnedChains(), ...normalChains()])
+  const chains = createMemo(() => [
+    ...chainGroups().pinnedChains,
+    ...chainGroups().normalChains,
+  ])
 
   const selectedTags = createMemo(() => {
     const tagMap = new Map(params.tags().map((t) => [t.id, t]))
@@ -489,8 +488,6 @@ export function createFiltersStore(params: CreateFiltersStoreParams) {
     sortedDecks,
     filteredNotes,
     chains,
-    pinnedChains,
-    normalChains,
     tagFacets,
     selectedTags,
     selectedTagIds,

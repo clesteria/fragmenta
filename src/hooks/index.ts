@@ -10,7 +10,6 @@ export {
   type LogicalFocusState,
   type SpatialItem,
   type SpatialRect,
-  type SpatialSection,
 } from './logicalFocus'
 export { prefersReducedMotion } from './motionUtils'
 export {

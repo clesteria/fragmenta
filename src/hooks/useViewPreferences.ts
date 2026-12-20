@@ -9,13 +9,11 @@ const SORT_PREFS_STORAGE_KEY_PREFIX = 'fragmenta_sort_prefs_'
 const SORT_PREFS_STORAGE_KEY_SUFFIX = '_v1'
 
 export interface SortPrefs {
-  pinned: NoteSortBy
-  normal: NoteSortBy
+  sortBy: NoteSortBy
 }
 
 const DEFAULT_SORT_PREFS: SortPrefs = {
-  pinned: 'updated_at_desc',
-  normal: 'updated_at_desc',
+  sortBy: 'updated_at_desc',
 }
 
 export const isNoteSortBy = isValidNoteSortBy
@@ -43,12 +41,9 @@ export function loadSortPrefs(scopeKey: string): SortPrefs {
     }
     const record = parsed as Partial<SortPrefs>
     return {
-      pinned: isNoteSortBy(record.pinned)
-        ? record.pinned
-        : DEFAULT_SORT_PREFS.pinned,
-      normal: isNoteSortBy(record.normal)
-        ? record.normal
-        : DEFAULT_SORT_PREFS.normal,
+      sortBy: isNoteSortBy(record.sortBy)
+        ? record.sortBy
+        : DEFAULT_SORT_PREFS.sortBy,
     }
   } catch {
     return { ...DEFAULT_SORT_PREFS }
