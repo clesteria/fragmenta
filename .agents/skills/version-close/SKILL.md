@@ -15,7 +15,21 @@ description: >-
 1. **不要コード・テストの整備、リファクタリング確認**
    - 当該バージョンの変更差分・追加ファイルを確認し、未使用の state・関数・import などの不要コードや重複ロジックがないか点検する。
    - **未参照エクスポート・デッドコード監査**: 変更ファイルだけでなく、過去の仕様変更・機能削除で取り残された未参照の `export`（本番コードから参照されない、またはテストコードからのみ参照される不要関数・定数・コンポーネント・型定義）や未使用ファイルがないかを確認する。
-   - 変更差分のスタイル記述（TSX の `className` および CSS）を点検し、色・反復サイズの直書きや `[var(--th-*)]` の生参照、重複した長大なクラス列が残っていないか（`@theme` トークンや UI プリミティブへ適切に抽象化されているか）を確認する。
+   - **スタイル・規約監査（二段構え）**:
+     - **毎バージョン（PATCH 含む）— 機械的全走査**: `npm run lint`（レイヤ分離・セキュリティ・`className` 混入・`[var(--th-*)]` 生参照を自動検査）および以下の全件走査を実行する。
+       - レイヤ違反（`src/domain/`, `src/repositories/`, `src/byos/`, `src/storage/` からの `solid-js` や UI 層 import）— `npm run lint` で自動検査
+       - セキュリティ（`innerHTML`, `outerHTML`, `dangerouslySetInnerHTML`, `eval`, `new Function`）— `npm run lint` で自動検査
+       - スタイル（`className` 混入、`[var(--th-*)]` 生参照）— `npm run lint` で自動検査
+       - スタイル棚卸し（色直書き・Tailwind 任意値 `[...]`）— `git grep` で全件走査し、トークン化すべき不要な直書き・任意値がないか確認する
+         - `git grep -n -E "#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(" -- src ':!*.test.ts' ':!*.test.tsx' ':!src/index.css'`
+         - `git grep -n -E "(text|bg|border|ring|shadow|z|rounded|w|h|min-w|max-w|min-h|max-h|p|px|py|pt|pb|pl|pr|m|mx|my|mt|mb|ml|mr|gap|inset|top|left|right|bottom|translate-[xy]|backdrop-blur)-\[[^]]+\]" -- src ':!*.test.ts' ':!*.test.tsx'`
+       - E2E 規約（`locator('.xxx')`、DOM 構造依存セレクタ）— `npm run lint`（警告）および `git grep -n -E "locator\(" -- e2e` で確認する
+     - **毎バージョン（PATCH 含む）— 変更差分の意味点検**: 変更差分のスタイル記述（TSX の `class` および CSS）を点検し、UI セマンティクス・重複クラス列・抽象化（`@theme` トークンや UI プリミティブ化）の妥当性を確認する。
+     - **MINOR リリース時（`vX.Y.0`）— 意味的な全体監査**: 既存コード全体を対象に以下を棚卸し監査する。
+       - `aria-*` / `aria-label` の適切さ、2値/3状態の使い分け
+       - 重複した長大なクラス列の UI プリミティブ化要否
+       - 概念命名の境界（`Note` / `Card`）や `App.tsx` の責務肥大化
+       - 日英文章中の UI 概念名の英語統一
    - 必要に応じてリファクタリングおよび単体テスト（`src/**/*.test.ts`）の整備を行う。
    - **テスト形骸化監査**:
      - 毎バージョン（PATCH 含む）: 当該バージョンで追加・変更した単体テストおよび E2E テストを対象に、弱いアサーション・存在しない UI ラベルへの `toBeHidden()`・`if` 分岐による検証スキップ・エラー握りつぶし等の「テストを通すためだけの形骸化」がないか点検する。
