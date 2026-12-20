@@ -8,13 +8,18 @@ import {
   Show,
   untrack,
 } from 'solid-js'
-import { prefersReducedMotion, type SpatialItem } from '../../hooks'
+import {
+  prefersReducedMotion,
+  useInfiniteScroll,
+  type SpatialItem,
+} from '../../hooks'
 import type { LayoutMode, Note, NoteChain, NoteSortBy } from '../../types'
 import {
   computeScrollTopWithMargin,
   distributeChainsToColumns,
   getInitialVisibleCount,
   getNextVisibleCount,
+  sameStringArray,
   shouldPrefetchNextBatch,
 } from './masonryLayout'
 import { CardChainUnit } from './CardChainUnit'
@@ -48,14 +53,6 @@ interface MasonryGridProps {
   onHandleReady?: (handle: MasonryGridHandle) => void
 }
 
-function sameStringArray(a: string[] | undefined, b: string[]): boolean {
-  if (!a || a.length !== b.length) return false
-  for (let i = 0; i < a.length; i += 1) {
-    if (a[i] !== b[i]) return false
-  }
-  return true
-}
-
 function getColumnCount(width: number): number {
   if (width >= 1280) return 4
   if (width >= 920) return 3
@@ -65,7 +62,8 @@ function getColumnCount(width: number): number {
 
 export function MasonryGrid(props: MasonryGridProps) {
   let containerEl: HTMLDivElement | undefined
-  let loadMoreSentinelEl: HTMLDivElement | undefined
+  const [loadMoreSentinelEl, setLoadMoreSentinelEl] =
+    createSignal<HTMLDivElement | undefined>(undefined)
   const itemEls = new Map<string, HTMLDivElement>()
   const elToId = new WeakMap<Element, string>()
   const activeAnimations = new Map<HTMLDivElement, Animation>()
@@ -181,30 +179,13 @@ export function MasonryGrid(props: MasonryGridProps) {
   )
 
   // 無限スクロール監視
-  createEffect(() => {
-    const more = hasMore()
-    visibleCount()
-    columnCount()
-    if (!more) return
-
-    const sentinel = loadMoreSentinelEl
-    if (!sentinel) return
-
-    if (typeof IntersectionObserver === 'undefined') {
-      setVisibleCount(props.chains.length)
-      return
-    }
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
-          appendNextBatch()
-        }
-      },
-      { rootMargin: '800px 0px' },
-    )
-    observer.observe(sentinel)
-    onCleanup(() => observer.disconnect())
+  useInfiniteScroll({
+    hasMore,
+    onLoadMore: appendNextBatch,
+    sentinel: loadMoreSentinelEl,
+    rootMargin: '800px 0px',
+    onFallbackLoadAll: () => setVisibleCount(props.chains.length),
+    version: () => `${visibleCount()}:${columnCount()}`,
   })
 
   // フォーカスカーソル移動に伴う先読み
@@ -575,7 +556,10 @@ export function MasonryGrid(props: MasonryGridProps) {
           </div>
 
           <Show when={hasMore()}>
-            <div ref={loadMoreSentinelEl} class="mt-4 flex justify-center py-2">
+            <div
+              ref={setLoadMoreSentinelEl}
+              class="mt-4 flex justify-center py-2"
+            >
               <button
                 type="button"
                 onClick={() => {

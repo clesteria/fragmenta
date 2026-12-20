@@ -60,6 +60,10 @@ export {
   type UseGridFocusAndShortcutsOptions,
 } from './useGridFocusAndShortcuts'
 export {
+  useInfiniteScroll,
+  type UseInfiniteScrollOptions,
+} from './useInfiniteScroll'
+export {
   useWorkspaceOverlayFlows,
   type UseWorkspaceOverlayFlowsOptions,
 } from './useWorkspaceOverlayFlows'

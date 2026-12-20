@@ -170,9 +170,9 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
       .filter((n): n is Note => n !== undefined)
   })
 
-  // 2ホップ関連付箋（最大10件）
+  // 2ホップ関連付箋（最大50件）
   const relatedNotes = createMemo(() =>
-    findRelatedNotes(props.note, props.allNotes, 10),
+    findRelatedNotes(props.note, props.allNotes, 50),
   )
 
   const cursorEntries = createMemo(() =>
@@ -1353,6 +1353,7 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
 
                   <CardRelatedSection
                     relatedNotes={relatedNotes()}
+                    resetKey={props.note.id}
                     onSelectNote={(target) => {
                       handleCloseRelated()
                       setTransitionDirection('from-next')

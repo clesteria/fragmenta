@@ -14,6 +14,20 @@ const PREFETCH_TRAILING_ROWS = 2
 const DEFAULT_SCROLL_MARGIN_RATIO = 0.1
 
 /**
+ * 2 つの文字列配列の内容が完全一致するか判定する（`<For>` 用の参照等価チェック）。
+ */
+export function sameStringArray(
+  a: string[] | undefined,
+  b: string[],
+): boolean {
+  if (!a || a.length !== b.length) return false
+  for (let i = 0; i < a.length; i += 1) {
+    if (a[i] !== b[i]) return false
+  }
+  return true
+}
+
+/**
  * 可視領域の上下マージン（既定 10%）を保って対象要素を収めるためのスクロール位置を算出する。
  * すでに安全帯内に収まっている場合や移動不要時は null を返す。
  */
