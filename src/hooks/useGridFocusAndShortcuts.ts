@@ -402,7 +402,9 @@ export function useGridFocusAndShortcuts(
         }
         if (focus.region === 'sidebar') {
           if (focus.isVisible && focus.itemId !== null) {
-            setLogicalFocus((prev) => reduceLogicalFocusState(prev, null, false))
+            setLogicalFocus((prev) =>
+              reduceLogicalFocusState(prev, null, false),
+            )
             return true
           }
           return false
@@ -421,7 +423,10 @@ export function useGridFocusAndShortcuts(
         const ctx = buildLogicalActionContext()
         if (!isLogicalFocusActionEnabled(action, ctx)) return false
         if (!sidebarHandle) return false
-        return sidebarHandle.triggerItemAction(focus.itemId ?? '', action.action)
+        return sidebarHandle.triggerItemAction(
+          focus.itemId ?? '',
+          action.action,
+        )
       }
       case 'cardAction': {
         if (options.isMobileSidebarOpen()) return false
@@ -475,7 +480,9 @@ export function useGridFocusAndShortcuts(
         if (!isLogicalFocusActionEnabled(action, ctx)) return false
         switch (action.menu) {
           case 'workspace':
-            return options.getWorkspaceMenuHandle?.()?.toggleWorkspaceMenu() ?? false
+            return (
+              options.getWorkspaceMenuHandle?.()?.toggleWorkspaceMenu() ?? false
+            )
           case 'appMenu':
             return options.getTopActionBarHandle()?.toggleActionMenu() ?? false
           case 'sort':

@@ -242,11 +242,11 @@ export function CardRelatedSection(props: CardRelatedSectionProps) {
                           {(resolved) => {
                             const sharedIdSet = createMemo(
                               () =>
-                                new Set(
-                                  resolved().sharedTags.map((t) => t.id),
-                                ),
+                                new Set(resolved().sharedTags.map((t) => t.id)),
                             )
-                            const isFocused = createMemo(() => cursorId() === id)
+                            const isFocused = createMemo(
+                              () => cursorId() === id,
+                            )
                             return (
                               <div
                                 ref={(el) => {

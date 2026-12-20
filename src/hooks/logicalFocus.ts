@@ -272,9 +272,7 @@ export function switchLogicalFocusRegion(
   }
 
   const candidateId =
-    nextRegion === state.region
-      ? state.itemId
-      : savedLastItemIds[nextRegion]
+    nextRegion === state.region ? state.itemId : savedLastItemIds[nextRegion]
   const restoredItemId = resolveRegionRestoreItemId(
     candidateId,
     nextRegionAvailableIds,

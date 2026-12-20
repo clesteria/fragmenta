@@ -335,15 +335,27 @@ describe('useGridFocusAndShortcuts', () => {
     const n1 = makeNote('n1')
     const n2 = makeNote('n2')
     const sidebarItems = [
-      { id: 'builtin:pinned', kind: 'builtinFilter' as const, filter: 'pinned' as const },
+      {
+        id: 'builtin:pinned',
+        kind: 'builtinFilter' as const,
+        filter: 'pinned' as const,
+      },
       { id: 'deck:d1', kind: 'deck' as const, deckId: 'd1' },
-      { id: 'tag:t1', kind: 'tag' as const, tagId: 't1', tagName: 'alpha', isPinned: false },
+      {
+        id: 'tag:t1',
+        kind: 'tag' as const,
+        tagId: 't1',
+        tagName: 'alpha',
+        isPinned: false,
+      },
     ]
     const scrollSidebarIntoView = vi.fn()
     const triggerItemAction = vi.fn(() => true)
-    const setIsSidebarCollapsed = vi.fn((updater: (prev: boolean) => boolean) => {
-      setSidebarCollapsed((prev) => updater(prev))
-    })
+    const setIsSidebarCollapsed = vi.fn(
+      (updater: (prev: boolean) => boolean) => {
+        setSidebarCollapsed((prev) => updater(prev))
+      },
+    )
 
     let setSidebarCollapsed!: (updater: (prev: boolean) => boolean) => void
     let dispose: (() => void) | undefined
@@ -409,7 +421,10 @@ describe('useGridFocusAndShortcuts', () => {
           getMasonryGridHandle: () => ({
             getSpatialItems: () => [
               { id: 'n1', rect: { left: 0, top: 0, width: 200, height: 100 } },
-              { id: 'n2', rect: { left: 0, top: 116, width: 200, height: 100 } },
+              {
+                id: 'n2',
+                rect: { left: 0, top: 116, width: 200, height: 100 },
+              },
             ],
             scrollItemIntoView: vi.fn(),
             prefetchMoreNormal: () => false,
@@ -425,8 +440,12 @@ describe('useGridFocusAndShortcuts', () => {
       })
 
       // メインで n2 にカーソル移動
-      expect(hook.handleLogicalFocusAction({ type: 'move', direction: 'down' })).toBe(true)
-      expect(hook.handleLogicalFocusAction({ type: 'move', direction: 'down' })).toBe(true)
+      expect(
+        hook.handleLogicalFocusAction({ type: 'move', direction: 'down' }),
+      ).toBe(true)
+      expect(
+        hook.handleLogicalFocusAction({ type: 'move', direction: 'down' }),
+      ).toBe(true)
       expect(hook.logicalFocus().itemId).toBe('n2')
 
       // 閉状態で Tab → サイドバーが一時オープンして先頭へフォーカス
@@ -436,7 +455,9 @@ describe('useGridFocusAndShortcuts', () => {
       expect(hook.logicalFocus().itemId).toBe('builtin:pinned')
 
       // サイドバー内で ↓ 移動して deck:d1 へ
-      expect(hook.handleLogicalFocusAction({ type: 'move', direction: 'down' })).toBe(true)
+      expect(
+        hook.handleLogicalFocusAction({ type: 'move', direction: 'down' }),
+      ).toBe(true)
       expect(hook.logicalFocus().itemId).toBe('deck:d1')
       expect(scrollSidebarIntoView).toHaveBeenCalledWith('deck:d1')
 
@@ -447,14 +468,23 @@ describe('useGridFocusAndShortcuts', () => {
 
       // deck:d1 に対して editDeck (s) は有効、rename (r) / togglePin (p) は無効
       expect(
-        hook.handleLogicalFocusAction({ type: 'sidebarAction', action: 'editDeck' }),
+        hook.handleLogicalFocusAction({
+          type: 'sidebarAction',
+          action: 'editDeck',
+        }),
       ).toBe(true)
       expect(triggerItemAction).toHaveBeenCalledWith('deck:d1', 'editDeck')
       expect(
-        hook.handleLogicalFocusAction({ type: 'sidebarAction', action: 'rename' }),
+        hook.handleLogicalFocusAction({
+          type: 'sidebarAction',
+          action: 'rename',
+        }),
       ).toBe(false)
       expect(
-        hook.handleLogicalFocusAction({ type: 'sidebarAction', action: 'togglePin' }),
+        hook.handleLogicalFocusAction({
+          type: 'sidebarAction',
+          action: 'togglePin',
+        }),
       ).toBe(false)
 
       // 再度 Tab → メインの n2 に復帰し、一時オープンしたサイドバーは閉じる

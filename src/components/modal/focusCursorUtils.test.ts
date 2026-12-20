@@ -437,7 +437,9 @@ describe('focusCursorUtils', () => {
     expect(
       dispatchRelatedCardsKey({ key: 'ArrowDown', isComposing: true }),
     ).toBeNull()
-    expect(dispatchRelatedCardsKey({ key: 'ArrowDown', ctrlKey: true })).toBeNull()
+    expect(
+      dispatchRelatedCardsKey({ key: 'ArrowDown', ctrlKey: true }),
+    ).toBeNull()
     expect(dispatchRelatedCardsKey({ key: 'r' })).toBeNull()
     expect(dispatchRelatedCardsKey({ key: 'Escape' })).toBeNull()
   })

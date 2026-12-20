@@ -41,8 +41,7 @@ export type FocusModalKeyCommand =
   | { type: 'openRelated' }
 
 export type RelatedCardsKeyCommand =
-  | { type: 'moveCursor'; direction: FocusCursorDirection }
-  | { type: 'confirm' }
+  { type: 'moveCursor'; direction: FocusCursorDirection } | { type: 'confirm' }
 
 export interface DispatchRelatedCardsKeyInput {
   key: string
@@ -316,8 +315,7 @@ export function moveRelatedCursorId(
     return currentId
   }
 
-  const targetColIndex =
-    direction === 'left' ? colIndex - 1 : colIndex + 1
+  const targetColIndex = direction === 'left' ? colIndex - 1 : colIndex + 1
   if (targetColIndex < 0 || targetColIndex >= columns.length) {
     return currentId
   }

@@ -16,10 +16,7 @@ const DEFAULT_SCROLL_MARGIN_RATIO = 0.1
 /**
  * 2 つの文字列配列の内容が完全一致するか判定する（`<For>` 用の参照等価チェック）。
  */
-export function sameStringArray(
-  a: string[] | undefined,
-  b: string[],
-): boolean {
+export function sameStringArray(a: string[] | undefined, b: string[]): boolean {
   if (!a || a.length !== b.length) return false
   for (let i = 0; i < a.length; i += 1) {
     if (a[i] !== b[i]) return false

@@ -62,8 +62,9 @@ function getColumnCount(width: number): number {
 
 export function MasonryGrid(props: MasonryGridProps) {
   let containerEl: HTMLDivElement | undefined
-  const [loadMoreSentinelEl, setLoadMoreSentinelEl] =
-    createSignal<HTMLDivElement | undefined>(undefined)
+  const [loadMoreSentinelEl, setLoadMoreSentinelEl] = createSignal<
+    HTMLDivElement | undefined
+  >(undefined)
   const itemEls = new Map<string, HTMLDivElement>()
   const elToId = new WeakMap<Element, string>()
   const activeAnimations = new Map<HTMLDivElement, Animation>()

@@ -226,7 +226,9 @@ export function dispatchGlobalShortcut(
   }
 
   const lowerKey = key.toLowerCase()
-  const isShift = Boolean(context?.shiftKey) || (key !== lowerKey && key === key.toUpperCase())
+  const isShift =
+    Boolean(context?.shiftKey) ||
+    (key !== lowerKey && key === key.toUpperCase())
 
   if (isShift) {
     switch (lowerKey) {
