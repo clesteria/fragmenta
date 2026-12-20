@@ -662,7 +662,10 @@ export function MasonryGrid(props: MasonryGridProps) {
               { equals: sameStringArray },
             )
             return (
-              <div class="flex flex-col gap-3 md:gap-4">
+              <div
+                data-testid="masonry-column"
+                class="flex flex-col gap-3 md:gap-4"
+              >
                 <For each={colIds()}>
                   {(id) => {
                     const chain = createMemo(() => chainById().get(id))

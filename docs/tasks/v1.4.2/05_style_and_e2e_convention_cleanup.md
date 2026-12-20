@@ -26,6 +26,8 @@ Task 04 の機械的全走査で検出された既存項目のうち、保守性
   - `src/components/ui/ModalOverlay.tsx` の `backdrop-blur-[2px]` を `backdrop-blur-[1px]` に統一する（多数派の `LoadingStates.tsx`, `Sidebar.tsx`, `CardChainFocusModal.tsx` に合わせる）。
 - **レイヤ階層（`z-index`）定義表の明文化**
   - 既存の `z-*` / `z-[60]` / `z-[70]` / `z-[71]` の値は変更せず、`docs/design_spec.md` の `## UI/UX レイアウト仕様` 配下に重なり順の定義表を追加する（`design_spec.md` の分割は行わない）。
+- **既存 ESLint 警告の解消（`solid/reactivity`）**
+  - `src/App.tsx` の `onUpdateWorkspace` にインラインで渡していた `async` コールバックを `handleUpdateWorkspace` へ切り出し、JSX prop へ参照渡しする（挙動・型・リアクティブ追跡は不変）。
 - **現状維持（本タスクで変更しないもの）**
   - 色直書き（`rgba(0, 0, 0, ...)` の動的透過度オーバーレイ 3 件）
   - ビューポート相対・`calc()` 系の Tailwind 任意値
@@ -33,7 +35,7 @@ Task 04 の機械的全走査で検出された既存項目のうち、保守性
 
 ## 完了条件
 
-- `npm run lint` で E2E 規約違反の警告が 0 件になっていること。
+- `npm run lint` でエラー・警告ともに 0 件になっていること。
 - 対象の固定 `px` 任意値が標準スケールへ置換され、`backdrop-blur-[1px]` に統一されていること。
 - `docs/design_spec.md` にレイヤ階層（`z-index`）定義表が追加されていること。
 - `npm test` および `npm run build` がパスすること。
