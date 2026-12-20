@@ -463,12 +463,10 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
         return
       }
 
-      if (cmd.type === 'fabAction') {
-        if (cmd.index !== 0) return
+      if (cmd.type === 'openRelated') {
+        if (relatedNotes().length === 0) return
         e.preventDefault()
-        if (relatedNotes().length > 0) {
-          handleOpenRelated()
-        }
+        handleOpenRelated()
       }
     }
 
@@ -913,8 +911,8 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
         onClick={handleOpenRelated}
         title={
           hasRelated
-            ? `Related cards (${relatedCount}) (1)`
-            : 'No related cards (1)'
+            ? `Related cards (${relatedCount}) (r)`
+            : 'No related cards (r)'
         }
         aria-label={
           hasRelated ? `Related cards (${relatedCount})` : 'No related cards'
@@ -927,7 +925,7 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
             {relatedCount > 99 ? '99+' : relatedCount}
           </span>
         </Show>
-        <KeyHintBadge label="1" />
+        <KeyHintBadge label="r" />
       </button>
     )
   }
@@ -1372,6 +1370,9 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
                   <CardRelatedSection
                     relatedNotes={relatedNotes()}
                     resetKey={props.note.id}
+                    isActive={
+                      isRelatedOpen() && !isExiting && relatedNotes().length > 0
+                    }
                     onSelectNote={(target) => {
                       handleCloseRelated()
                       setTransitionDirection('from-next')

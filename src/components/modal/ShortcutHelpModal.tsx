@@ -201,6 +201,30 @@ const SHORTCUT_GROUPS: ShortcutGroup[] = [
       },
     ],
   },
+  {
+    title: 'Focus view',
+    items: [
+      {
+        keys: 'r',
+        description: 'Open related cards',
+        note: '(Focus view)',
+      },
+      {
+        keys: '↑ / ↓ / ← / →',
+        description: 'Move related cards cursor',
+        note: '(Related cards)',
+      },
+      {
+        keys: 'Enter',
+        description: 'Open selected related card',
+        note: '(Related cards)',
+      },
+      {
+        keys: 'Escape',
+        description: 'Close related cards / focus view',
+      },
+    ],
+  },
 ]
 
 const MODIFIER_ONLY_KEYS = new Set(['Shift', 'Control', 'Meta', 'Alt'])

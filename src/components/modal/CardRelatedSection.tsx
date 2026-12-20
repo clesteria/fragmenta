@@ -9,14 +9,24 @@ import {
   onMount,
 } from 'solid-js'
 import { Pin } from 'lucide-solid'
-import { useInfiniteScroll } from '../../hooks'
+import {
+  isEditableTarget,
+  isInteractiveElementTarget,
+  useInfiniteScroll,
+} from '../../hooks'
+import { defaultModalStack } from '../../hooks/modalStack'
 import type { Note, NoteChain, RelatedNote } from '../../types'
 import { MarkdownRenderer } from '../MarkdownRenderer'
 import { getCardColorClass } from '../cardColors'
 import {
+  computeScrollTopWithMargin,
   distributeChainsToColumns,
   sameStringArray,
 } from '../masonry/masonryLayout'
+import {
+  dispatchRelatedCardsKey,
+  moveRelatedCursorId,
+} from './focusCursorUtils'
 
 export const RELATED_INITIAL_VISIBLE_COUNT = 12
 export const RELATED_LOAD_MORE_COUNT = 12
@@ -28,6 +38,8 @@ interface CardRelatedSectionProps {
   relatedNotes: RelatedNote[]
   /** フォーカス対象カード切替時に表示件数とスクロール位置を初期化するためのキー */
   resetKey?: string
+  /** ドロワーが操作可能な状態か（false時はキー操作を受け付けずカーソルを初期化する） */
+  isActive?: boolean
   onSelectNote: (note: Note) => void
 }
 
@@ -49,6 +61,8 @@ export function CardRelatedSection(props: CardRelatedSectionProps) {
   const [visibleCount, setVisibleCount] = createSignal(
     RELATED_INITIAL_VISIBLE_COUNT,
   )
+  const [cursorId, setCursorId] = createSignal<string | null>(null)
+  const itemEls = new Map<string, HTMLElement>()
 
   onMount(() => {
     const media = window.matchMedia?.(SM_BREAKPOINT_QUERY)
@@ -61,12 +75,13 @@ export function CardRelatedSection(props: CardRelatedSectionProps) {
     onCleanup(() => media.removeEventListener('change', handleChange))
   })
 
-  // フォーカス対象カードが切り替わったら表示件数とスクロール位置を初期化
+  // フォーカス対象カードが切り替わったら表示件数・スクロール位置・カーソルを初期化
   createEffect(
     on(
       () => props.resetKey,
       () => {
         setVisibleCount(RELATED_INITIAL_VISIBLE_COUNT)
+        setCursorId(null)
         const container = scrollContainerEl()
         if (container) {
           container.scrollTop = 0
@@ -75,6 +90,13 @@ export function CardRelatedSection(props: CardRelatedSectionProps) {
       { defer: true },
     ),
   )
+
+  // ドロワーが閉じた／非アクティブになった際や関連0件時はカーソルを初期化
+  createEffect(() => {
+    if (props.isActive === false || props.relatedNotes.length === 0) {
+      setCursorId(null)
+    }
+  })
 
   const columnCount = createMemo(() => (isTwoColumn() ? 2 : 1))
   const visibleItems = createMemo(() =>
@@ -126,6 +148,67 @@ export function CardRelatedSection(props: CardRelatedSectionProps) {
     return map
   })
 
+  const scrollCursorItemIntoView = (id: string) => {
+    const container = scrollContainerEl()
+    const el = itemEls.get(id)
+    if (!container || !el) return
+
+    const containerRect = container.getBoundingClientRect()
+    const elRect = el.getBoundingClientRect()
+    const nextTop = computeScrollTopWithMargin(
+      elRect.top,
+      elRect.height,
+      containerRect.top,
+      container.clientHeight,
+      container.scrollTop,
+      container.scrollHeight,
+    )
+    if (nextTop !== null) {
+      container.scrollTop = nextTop
+    }
+  }
+
+  onMount(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (props.isActive === false) return
+      if (props.relatedNotes.length === 0) return
+      if (defaultModalStack.size() > 1) return
+
+      const cmd = dispatchRelatedCardsKey({
+        key: e.key,
+        isComposing: e.isComposing,
+        ctrlKey: e.ctrlKey,
+        metaKey: e.metaKey,
+        altKey: e.altKey,
+        isEditableTarget: isEditableTarget(e.target),
+        isInteractiveTarget: isInteractiveElementTarget(e.target),
+      })
+      if (!cmd) return
+
+      if (cmd.type === 'moveCursor') {
+        const colIds = columns().map((col) => col.map((chain) => chain[0].id))
+        const nextId = moveRelatedCursorId(colIds, cursorId(), cmd.direction)
+        if (!nextId) return
+        e.preventDefault()
+        setCursorId(nextId)
+        requestAnimationFrame(() => scrollCursorItemIntoView(nextId))
+        return
+      }
+
+      if (cmd.type === 'confirm') {
+        const activeId = cursorId()
+        if (!activeId) return
+        const target = relatedById().get(activeId)
+        if (!target) return
+        e.preventDefault()
+        props.onSelectNote(target.note)
+      }
+    }
+
+    window.addEventListener('keydown', handleKeyDown)
+    onCleanup(() => window.removeEventListener('keydown', handleKeyDown))
+  })
+
   return (
     <Show when={props.relatedNotes.length > 0}>
       <div
@@ -163,57 +246,75 @@ export function CardRelatedSection(props: CardRelatedSectionProps) {
                                   resolved().sharedTags.map((t) => t.id),
                                 ),
                             )
+                            const isFocused = createMemo(() => cursorId() === id)
                             return (
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation()
-                                  props.onSelectNote(resolved().note)
+                              <div
+                                ref={(el) => {
+                                  itemEls.set(id, el)
+                                  onCleanup(() => itemEls.delete(id))
                                 }}
-                                class={`flex flex-col items-stretch justify-start rounded-sm border p-2.5 text-left shadow-lg transition-all hover:shadow-xl hover:ring-1 hover:ring-th-accent/70 hover:brightness-[0.98] dark:hover:brightness-110 ${getCardColorClass(
-                                  resolved().note.color,
-                                )}`}
+                                data-related-cursor={
+                                  isFocused() ? 'active' : undefined
+                                }
+                                class="relative flex"
                               >
-                                <Show
-                                  when={
-                                    resolved().note.is_pinned ||
-                                    resolved().note.tags.length > 0
-                                  }
+                                <Show when={isFocused()}>
+                                  <span
+                                    aria-hidden="true"
+                                    class="note-cursor-beam pointer-events-none absolute -inset-0.5 rounded-sm"
+                                  />
+                                </Show>
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation()
+                                    props.onSelectNote(resolved().note)
+                                  }}
+                                  class={`relative z-10 flex w-full flex-col items-stretch justify-start rounded-sm border p-2.5 text-left shadow-lg transition-all hover:shadow-xl hover:ring-1 hover:ring-th-accent/70 hover:brightness-[0.98] dark:hover:brightness-110 ${getCardColorClass(
+                                    resolved().note.color,
+                                  )}`}
                                 >
-                                  <div class="flex flex-wrap items-center gap-1 px-1 pb-2">
-                                    <Show when={resolved().note.is_pinned}>
-                                      <span class="mr-0.5 inline-flex shrink-0 items-center">
-                                        <Pin
-                                          class="h-3.5 w-3.5 fill-th-warning text-th-warning"
-                                          aria-hidden="true"
-                                        />
-                                      </span>
-                                    </Show>
-                                    <For each={resolved().note.tags}>
-                                      {(t) => (
-                                        <span
-                                          class={`rounded-full border px-2 py-0.5 text-2xs ${
-                                            sharedIdSet().has(t.id)
-                                              ? 'border-th-border bg-th-subbar font-medium text-th-text'
-                                              : 'border-dashed border-th-border bg-transparent font-normal text-th-text-muted'
-                                          }`}
-                                        >
-                                          {t.name}
+                                  <Show
+                                    when={
+                                      resolved().note.is_pinned ||
+                                      resolved().note.tags.length > 0
+                                    }
+                                  >
+                                    <div class="flex flex-wrap items-center gap-1 px-1 pb-2">
+                                      <Show when={resolved().note.is_pinned}>
+                                        <span class="mr-0.5 inline-flex shrink-0 items-center">
+                                          <Pin
+                                            class="h-3.5 w-3.5 fill-th-warning text-th-warning"
+                                            aria-hidden="true"
+                                          />
                                         </span>
-                                      )}
-                                    </For>
-                                  </div>
-                                </Show>
+                                      </Show>
+                                      <For each={resolved().note.tags}>
+                                        {(t) => (
+                                          <span
+                                            class={`rounded-full border px-2 py-0.5 text-2xs ${
+                                              sharedIdSet().has(t.id)
+                                                ? 'border-th-border bg-th-subbar font-medium text-th-text'
+                                                : 'border-dashed border-th-border bg-transparent font-normal text-th-text-muted'
+                                            }`}
+                                          >
+                                            {t.name}
+                                          </span>
+                                        )}
+                                      </For>
+                                    </div>
+                                  </Show>
 
-                                <Show when={resolved().note.content}>
-                                  <div class="markdown-body line-clamp-6 px-1 py-0.5 text-th-text">
-                                    <MarkdownRenderer
-                                      content={resolved().note.content}
-                                      disableLinkTabFocus={true}
-                                    />
-                                  </div>
-                                </Show>
-                              </button>
+                                  <Show when={resolved().note.content}>
+                                    <div class="markdown-body line-clamp-6 px-1 py-0.5 text-th-text">
+                                      <MarkdownRenderer
+                                        content={resolved().note.content}
+                                        disableLinkTabFocus={true}
+                                      />
+                                    </div>
+                                  </Show>
+                                </button>
+                              </div>
                             )
                           }}
                         </Show>
