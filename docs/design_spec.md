@@ -54,12 +54,12 @@
   - `content`: 本文（Markdown 形式、レンダリング後の可視文字数ベースで最大 256 文字、生テキスト物理上限 2,048 文字）
   - `color`: 背景色識別子（`'default' | 'red' | 'amber' | 'green' | 'blue' | 'purple' | 'gray' | null`）
   - `is_pinned`: ピン留めフラグ（`boolean`）
-  - `sort_order` / `pinned_sort_order`: 通常／ピン留めグループ別のカスタム並び順
+  - `sort_order`: カスタム並び順（`pinned_sort_order` は旧データ互換のため読み込み時のみ保持し、書き込み・ソート時は `sort_order` に一本化）
   - `image_id`: 添付画像 ID（任意）
   - `created_at` / `updated_at`: ISO 8601 UTC 文字列
   - `tags`: `Tag[]`（`id`, `user_id`, `name`）
 - **`WorkspaceMeta`**: `id`（不変のランダム英数字または `'default'` 等）, `name`, `icon`（`WorkspaceIconKey` プリセット識別子、未設定時はデフォルト `sticky-note`）, `byosConfig?`, `showNoteDate?`, `noteDateFormat?`, `focusDateFormat?`, `readOnlySortBy?`
-- **`Deck` / `DeckConditions`**: 検索・ファセット条件の保存単位。`id`, `name`, `sort_order?`, `conditions`（タグ名ベースの `includedTagNames` / `excludedTagNames`, `untaggedOnly`, `searchQuery`, `mediaFilter`, `excludedMediaFilter`, `selectedColors`, `excludedColors`, 他デッキ参照 `includedDeckIds` / `excludedDeckIds`）を保持する。再帰評価時の循環参照はドメイン・UI 双方で防止され、デッキ削除やタグ削除時は他デッキからの参照を自動クリーンアップする。
+- **`Deck` / `DeckConditions`**: 検索・ファセット条件の保存単位。`id`, `name`, `sort_order?`, `conditions`（タグ名ベースの `includedTagNames` / `excludedTagNames`, `untaggedOnly`, `excludeUntagged`, `pinnedOnly`, `excludePinned`, `chainedOnly`, `excludeChained`, `searchQuery`, `mediaFilter`, `excludedMediaFilter`, `selectedColors`, `excludedColors`, 他デッキ参照 `includedDeckIds` / `excludedDeckIds`）を保持する。再帰評価時の循環参照はドメイン・UI 双方で防止され、デッキ削除やタグ削除時は他デッキからの参照を自動クリーンアップする。
 - **同期用データ構造（`WorkspaceDataFile` / `ExportedNote`）**:
   - `WorkspaceDataFile` は `{ version: 3, workspace: WorkspaceExportMeta, notes: ExportedNote[], tag_configs: TagConfig[], decks?: Deck[] }` 形式。`ExportedNote` は `Note` の `tags` を `string[]`（タグ名配列）へ非正規化した形式。
 
@@ -123,7 +123,7 @@ UI コンポーネントから独立した純粋関数群として実装し、�
 
 ### 関連付箋抽出（`related.ts`）
 
-- `targetNote` と共通のタグを 1 つ以上持つ他付箋を抽出し、「共通タグ数降順 → `updated_at` 降順」でソートして返す（UI 上は上限 10 件を表示）。
+- `targetNote` と共通のタグを 1 つ以上持つ他付箋を抽出し、「共通タグ数降順 → `updated_at` 降順」でソートして返す（UI 上は上限 50 件を表示）。
 
 ### 本文文字数制限・サマリー・Markdown URL 検証（`content.ts`, `markdown.ts`）
 
@@ -202,7 +202,7 @@ UI コンポーネントから独立した純粋関数群として実装し、�
 1. **左サイドバー（`Sidebar.tsx`, `SidebarWorkspaceSection.tsx`, `SidebarBuiltinFilters.tsx`, `SidebarDeckSection.tsx`, `SidebarTagList.tsx`, `SidebarQuickFilters.tsx`）**
    - モバイル版ドロワーの開閉時は左端スライド＋バックドロップフェード、PC 版折りたたみ時は幅スライド遷移後にミニサイドバーへ切り替える。タグ・デッキ・組み込みフィルタの絞り込み／除外操作ではモバイルドロワーを自動で閉じず連続選択を可能とする（ワークスペース切替・モーダル起動時およびバックドロップ／閉じるボタン操作時は閉じる）。
    - **ヘッダー**: ボーダーなしのワークスペース切り替えドロップダウン（アクセントカラー連動アイコン・未同期インジケータドット・末尾の `Workspace` 管理項目付き。未認証の `VITE_ENABLE_WORKSPACES=false` 公開モード時は非表示）、PC 折りたたみ／モバイル閉じるボタン（`PanelLeftClose`）
-   - **組み込み属性フィルタ（`SidebarBuiltinFilters.tsx`）**: 最上段へ見出しなしで `Untagged`（0 件時非表示）・`Image`（0 件時 Disabled）・`Chained`（0 件時 Disabled）を縦リスト配置し、1 件以上表示時は `Decks` との間に区切り線を入れる。左クリックで Include、右クリック／長押しメニューで Include / Exclude を切替可。
+   - **組み込み属性フィルタ（`SidebarBuiltinFilters.tsx`）**: 最上段へ見出しなしで `Untagged`（0 件時非表示）・`Pinned`（0 件時 Disabled）・`Chained`（0 件時 Disabled）・`Image`（0 件時 Disabled）を縦リスト配置し、1 件以上表示時は `Decks` との間に区切り線を入れる。左クリックで Include、右クリック／長押しメニューで Include / Exclude を切替可。
    - **デッキ一覧（`SidebarDeckSection.tsx`）**: 保存済みデッキのクリック適用／解除、右クリック／長押しメニューでの絞り込み・除外・上下移動・編集・削除、および現在条件からのインライン保存／新規作成（閲覧専用時は絞り込みのみ許可）。可変領域全体の約 1/3 を上限にスクロール表示する。
    - **動的タグ一覧（`SidebarTagList.tsx`）**: 共起タグ一覧を表示し、右クリック／長押しメニューによる除外・ピン留め／解除・インライン `Rename`（正規化名で既存タグと重複時は大文字・小文字のみの変更を含め `ConfirmDialog` で確認し統合／更新）・削除、および `Manage tags` モードでの選択強調による一括ピン留め／解除・1 件選択時 `Rename`・一括削除・ピン留めタグ上下移動を提供する。
    - **下部固定カラーフィルタ（`SidebarQuickFilters.tsx`）**: カラー 7 色スウォッチの常時展開によるクリック絞り込み／右クリック・長押し除外を下部へ固定配置。
@@ -211,23 +211,23 @@ UI コンポーネントから独立した純粋関数群として実装し、�
    - **パンくずバー（`FilterBreadcrumbBar.tsx`）**: PC（`md:` 以上）では `TopActionBar` 中央（`min-w-0 flex-1`）へ統合してヘッダー高さを 1 行固定とし、モバイル（`< md`）では虫眼鏡フローティングメニュー内の折り返し横並びチップ一覧として表示する。全解除ボタン（`BrushCleaning`）と個別解除チップを備え、適用中の含む・除外条件（デッキ・タグ・カラー・画像有無・連結・未分類）を表示する（PC 横スクロール時は増減スライドアニメーションおよび左右フェードマスクを表示）。チップのシングルクリックで個別解除できる（ホバー時は取り消し線表示）。ヘッダーラッパー下端にはスクロール境界用のフェードグラデーション（`.top-header-fade`）を設ける。
    - **メイソンリー／リストグリッド（`MasonryGrid.tsx`, `CardItem.tsx`, `CardChainUnit.tsx`）**:
      - スクロールコンテナに `scrollbar-gutter: stable both-edges`（`.notes-scroll-container`）を適用し、絞り込みによるスクロールバー表示・非表示切り替え時の横幅ガタつきを防止する。
-     - 連結付箋を束ねる表示（標準）と束ねず個別展開するフラット表示の切り替え、ピン留め／通常のグループ分割・折りたたみ・独立ソート（カスタムプルダウンによる `更新日時（新しい順／古い順）` / `作成日時（新しい順／古い順）` / `任意`、閲覧専用時はワークスペース設定 `readOnlySortBy` または未指定時 `VITE_READONLY_SORT_BY` で指定されたソート順〔既定 `custom`〕固定でプルダウン非表示。編集可能時は端末ローカル設定 `localStorage` を優先）・任意並び替えモーダル起動（編集ボタンは常時表示）に対応。メイソンリー表示時は実測高さ（未計測時は概算値フォールバック）に基づく低い列優先配置と、通常付箋側の段階的描画（無限スクロール）を行う。
+     - 連結付箋を束ねる表示（標準）と束ねず個別展開するフラット表示の切り替えに対応。一覧上部のスティッキーな `SortBar.tsx` にカード件数と単一ソート順（カスタムプルダウンによる `更新日時（新しい順／古い順）` / `作成日時（新しい順／古い順）` / `任意`、閲覧専用時はワークスペース設定 `readOnlySortBy` または未指定時 `VITE_READONLY_SORT_BY` で指定されたソート順〔既定 `custom`〕固定でプルダウン非表示。編集可能時は端末ローカル設定 `localStorage` を優先）・任意並び替えモーダル起動ボタン（編集ボタンは常時表示）を集約する。Pinned／通常のグループ分割・折りたたみは行わず、同一一覧内で Pinned を常に先頭へ優先配置した上で各群内を単一の `sort_order` で整列する。メイソンリー表示時は実測高さ（未計測時は概算値フォールバック）に基づく低い列優先配置と段階的描画（無限スクロール、`useInfiniteScroll`）を行う。
      - カードはテーマ標準背景＋左端 `6px` カラーボーダーで表現し、連結ヘッドには左上メタデータ行の先頭へ連結アイコンを表示する（非束ね表示時も連結関係を持つ付箋に連結アイコンを表示）。ワークスペース設定 `showNoteDate`（未指定時は `VITE_SHOW_NOTE_DATE=true`）で日付表示が有効な場合はメタデータ行の上（連結付箋の前後一覧では本文直前の同行）に、一覧では `noteDateFormat`（未指定時は `VITE_NOTE_DATE_FORMAT`、既定 `%Y/%m/%d(%a)`）、フォーカスビューでは `focusDateFormat`（未指定時は `VITE_FOCUS_NOTE_DATE_FORMAT`、既定 `%Y/%m/%d(%a) %H:%M:%S`）で `created_at` を表示する。一覧表示時もテキスト選択・標準コンテキストメニューを許可し、編集可能時はシングルクリックで選択／解除トグル（押下時は背面枠・画像サムネイルのみ縮小し文字は固定）、閲覧専用時はシングルクリックで連結フォーカスビューを起動する。また、クリック時は論理カーソル起点のみその付箋へ移動し（表示は出さず次の方向キー操作の起点とする）、ホバー（浮き上がり＋下方向ドロップシャドウ）・選択（背景色＋`ring-2`）・カーソル（外周を周回する発光フェード枠）を視覚的に分離している。1 件以上付箋が選択されている状態ではカード上の添付画像サムネイルのクリック拡大・ホバー拡大を抑止し、選択／解除操作へ伝播させる。一覧カード内の補助要素（タグボタン・画像リトライボタン・添付画像拡大ボタン・本文リンク）は `tabIndex={-1}` とし、Masonry の視覚順と一致しない `Tab` 巡回から除外する（マウス操作・セマンティクスは維持）。
    - **一括操作 FAB 群（`BulkActionBar.tsx`）・タグ整理バー（`TagManageBar.tsx`）**:
-     - 付箋選択時（1 件選択時も含む選択モード中）は右下へ件数バッジ・選択解除（`Esc`）と一括操作 FAB 群（タグ追加・タグ解除・色変更・ピン留め・削除、各ボタンへ `1`〜`5` を割り当て）をポップアップ表示する。タグ追加/解除の `+` / `-` バッジは背景色連動の袋文字で表現し、タグ・色変更ポップオーバーは呼び出しボタンの左横に展開する。非タッチ環境では各ボタン左下に可変幅のキーアサインヒントバッジを表示する。
+     - 付箋選択時（1 件選択時も含む選択モード中）は右下へ件数バッジ・選択解除（`Esc`）と一括操作 FAB 群（タグ追加 `g`・タグ解除 `Shift + G`・色変更 `h`・ピン留め `p`・削除 `Delete / Backspace`）をポップアップ表示する。タグ追加/解除の `+` / `-` バッジは背景色連動の袋文字で表現し、タグ・色変更ポップオーバーは呼び出しボタンの左横に展開する。非タッチ環境では各ボタン左下に可変幅のキーアサインヒントバッジを表示する。
      - タグ整理モード時は画面下部へ `[全選択/全解除]` `[名称変更（1件選択時のみ有効）]` `[ピン留め/ピン解除（選択タグの状態に応じ動的切替）]` `[削除]` の 4 ボタン構成のフローティングバーを表示し、トグルボタン再押下または `Esc` キーで終了する。
    - **トースト通知（`UndoToast.tsx`, `PendingSyncToast.tsx`, `StatusToast.tsx`）**: 単体／一括／タグ削除直後および絞り込み全解除直後の「元に戻す」通知（`UndoToast`、削除 Undo 優先）と、外部ストレージ未同期変更時の保存・破棄操作（`PendingSyncToast`）を画面下部へポップアップ出現・退場アニメーション付きで表示（下部アクション UI は `UndoToast > BulkActionBar > PendingSyncToast` の優先度で排他表示）。操作完了・警告・エラー通知（`StatusToast`）は画面上側中央へ最大 3 件まで表示し、消滅時は上方向へフェードしながら退場する（警告／エラーは長め表示＋手動閉じ対応、継続的なエラー／警告は通知ベルと連動）。
-   - **右下フローティング操作**: モバイルサイドバー閉・通常閲覧中・タグ整理外かつ未選択時、グリッドカーソル非表示かつ編集可能時は丸型の「新規追加」FAB（`SquarePen`＋`n` ヒントバッジ）を `FloatingPresence` で表示する。未選択かつグリッドカーソル表示時は「新規追加」FAB を非表示とし、右端縦積みのカーソル用 FAB 群（`SingleCardActionFabs`＋`FloatingPresence`、通常・閲覧専用共通の「フォーカスビューを開く」`BookOpen`＋`Enter` 折り返し矢印、公開 Ready 時の「共有リンクをコピー」`Share2`＋`s`〔未同期時は無効〕、および編集可能時の単体向けフル操作〔連結先作成 `1`・本文コピー `2`・ピン留め／解除 `3`・削除 `4`・編集 `Pencil`＋`e`〕）を表示する。選択モード時は `BulkActionBar` の右寄せ FAB 群を表示する。なお、下部トースト表示時の FAB／`BulkActionBar` の上方向オフセットはモバイル幅（`< md`）のみに限定し、PC 幅（`md:` 以上）では `UndoToast` の最大幅（`md:max-w-md`）とあわせて定位置に維持する。
+   - **右下フローティング操作**: モバイルサイドバー閉・通常閲覧中・タグ整理外かつ未選択時、グリッドカーソル非表示かつ編集可能時は丸型の「新規追加」FAB（`SquarePen`＋`n` ヒントバッジ）を `FloatingPresence` で表示する。未選択かつグリッドカーソル表示時は「新規追加」FAB を非表示とし、右端縦積みのカーソル用 FAB 群（`SingleCardActionFabs`＋`FloatingPresence`、通常・閲覧専用共通の「フォーカスビューを開く」`BookOpen`＋`Enter` 折り返し矢印、公開 Ready 時の「共有リンクをコピー」`Share2`＋`s`〔未同期時は無効〕、および編集可能時の単体向けフル操作〔連結先作成 `c`・本文コピー `y, y`・ピン留め／解除 `p`・削除 `Delete / Backspace`・編集 `Pencil`＋`e`〕）を表示する。選択モード時は `BulkActionBar` の右寄せ FAB 群を表示する。なお、下部トースト表示時の FAB／`BulkActionBar` の上方向オフセットはモバイル幅（`< md`）のみに限定し、PC 幅（`md:` 以上）では `UndoToast` の最大幅（`md:max-w-md`）とあわせて定位置に維持する。
 
 ### モーダル群（`src/components/modal/`）
 
 - **共通操作ルール**: 入力・変更を伴うモーダルは、ヘッダー右上の確定（チェック印アイコン、未保存変更時のみアクティブ、`Cmd/Ctrl + Enter` でも確定可）とキャンセル（`×` / `Esc` / 外側クリック、未保存変更時は `ConfirmDialog` で破棄確認）に統一。即時反映型モーダル・パネルでは確定ボタンを持たず、`Esc` / `×` / 外側クリックで閉じる。モーダル・コンテキストメニュー・モバイル版サイドバードロワー表示中は背後のスクロールを抑止する（内部スクロール領域の操作は維持）。
 - **`CardWriteModal.tsx`**: `DialogShell`（`max-w-2xl`）＋ `ModalHeader`（左上に `New`／`Edit`、右上に削除／保存／閉じる操作）で他モーダルと統一し、開いた時点で自動フォーカスされる本文テキストエリア（`CardBodyEditor.tsx` による可視 256 文字プログレスバー型インジケータ、2,048 文字超過時のハードガード切り詰め＆インライン警告バナー、モバイル 16px フォント対応）・本文下の 7 色パレット（`radiogroup` による左右方向キー移動および `Tab` スキップ対応）・横並び入力のタグ（候補の方向キー選択対応）・画像添付（画像未添付時はドロップゾーン全体のクリック／ドロップ／ペースト対応）・横並び検索の `Chain` セクション（候補の方向キー選択対応）・既存カード編集時の作成日時／更新日時表示を備える。
-- **`CardChainFocusModal.tsx`**: 単一選択時の FAB・`Enter` キー（閲覧専用時はクリック、またはパーマリンク直開き）時に、PC（`lg:` 以上）では中央にフォーカスカード、左に上流、右に下流を 3 カラム展開（カード ID シードによる決定論的 X オフセット・2 行省略・選択／ホバー時の最前面表示と SVG ベジェワイヤー接続、片側 0 件時は対向側の半幅スペーサーで中央寄りを維持）で表示し、狭幅（`< lg`）では中央・上下に垂直バス配線＋縦リストで表示する。上下・左右アイテムクリックおよび方向キー移動＋`Enter` で連続遷移できる。右下には `Related` FAB（`Waypoints` アイコン、0 件時は `disabled`・バッジなし、1 件以上時は右上アクセントバッジ付き）を最上段に、編集可能時は単体操作 FAB 群（公開＋共有有効時の共有・連結先作成・本文コピー・編集、各 FAB に `s` / `e` / `1`〜 のショートカットとヒント表示）を配置し、閲覧専用時は `Related` FAB（`1`）および公開＋共有有効時の共有 FAB（`s`）を表示する（連結カードがカーソルアクティブな間は移動用 FAB のみに切り替わる）。関連ボトムシートは PC ではヘッダクリック、モバイルではヘッダからの下スワイプ（速度に応じたスライドアウト）、および背景クリック・`Escape` で閉じる（関連カード一覧の本文リンクは `tabIndex={-1}`、フォーカスカード本体内の要素は通常通り `Tab` 対象）。フォーカスビューから開いた編集・連結カード作成モーダルを閉じた際は、別カード編集への切替を含めて元のフォーカス対象カード ID が存在する限りフォーカスビューへ自動復帰し、削除等で存在しない場合はメイングリッドへ戻る。
+- **`CardChainFocusModal.tsx`**: 単一選択時の FAB・`Enter` キー（閲覧専用時はクリック、またはパーマリンク直開き）時に、PC（`lg:` 以上）では中央にフォーカスカード、左に上流、右に下流を 3 カラム展開（カード ID シードによる決定論的 X オフセット・2 行省略・選択／ホバー時の最前面表示と SVG ベジェワイヤー接続、片側 0 件時は対向側の半幅スペーサーで中央寄りを維持）で表示し、狭幅（`< lg`）では中央・上下に垂直バス配線＋縦リストで表示する。上下・左右アイテムクリックおよび方向キー移動＋`Enter` で連続遷移できる。右下には `Related` FAB（`Waypoints` アイコン、0 件時は `disabled`・バッジなし、1 件以上時は右上アクセントバッジ付き）を最上段に、編集可能時は単体操作 FAB 群（公開＋共有有効時の共有 `s`・連結先作成 `c`・本文コピー `y, y`・編集 `e`）を配置し、閲覧専用時は `Related` FAB（`r`）および公開＋共有有効時の共有 FAB（`s`）を表示する（連結カードがカーソルアクティブな間は移動用 FAB のみに切り替わる）。関連ボトムシート（`CardRelatedSection.tsx`）はメイソンリー配置（最大 50 件・`useInfiniteScroll` による段階描画）で表示し、矢印キーによるカーソル移動と `Enter` でのフォーカス遷移に対応する。PC ではヘッダクリック、モバイルではヘッダからの下スワイプ（速度に応じたスライドアウト）、および背景クリック・`Escape` で閉じる（関連カード一覧の本文リンクは `tabIndex={-1}`、フォーカスカード本体内の要素は通常通り `Tab` 対象）。フォーカスビューから開いた編集・連結カード作成モーダルを閉じた際は、別カード編集への切替を含めて元のフォーカス対象カード ID が存在する限りフォーカスビューへ自動復帰し、削除等で存在しない場合はメイングリッドへ戻る。
 - **`ImageLightboxModal.tsx`**: 添付画像の拡大表示モーダル。タッチ入力（単指）時は上下左右全方向へ指に追従し、一定距離・速度を超えるとスワイプ方向へ送り出して閉じる。
 - **`AboutModal.tsx` / `DisclaimerModal.tsx` / `ImportConfirmModal.tsx`**: `About` モーダル（`favicon.svg` ロゴ・アプリ名・権利者表記・配布元 URL・ビルド情報・`AGPL-3.0` ライセンス、右下リンクから `DisclaimerModal` 起動および `THIRD-PARTY-LICENSES.txt` 別タブ表示）、アプリ全般の免責モーダル（日英対応）、および `.json.gz` / `.json` インポート時の反映先確認・エラーダイアログ。
 - **`WorkspaceModal.tsx` / `WorkspaceEditModal.tsx` / `ByosConfigFields.tsx` / `PublicAuthModal.tsx` / `WorkspaceSwitchConfirmModal.tsx`**: 管理モーダル（一覧・ID コピー・切替・削除確認・全ワークスペース `.json.gz` 一括順次エクスポート）、作成・編集モーダル（名前・アイコン・日付表示／一覧およびフォーカス用フォーマット・閲覧専用時標準ソート順・ワークスペース単位の BYOS 保存先設定〔`ByosConfigFields.tsx`〕）、公開モードからの編集認証モーダル（`PublicAuthModal.tsx`）、および未同期変更ありでの切替／設定変更確認ダイアログ（`WorkspaceSwitchConfirmModal.tsx`）。
-- **`DeckModal.tsx`**: デッキの作成・名称変更・条件（キーワード・組み込みフィルタ `Untagged`/`Image`/`Chained`・他デッキ参照・タグ・カラー）編集・削除用モーダル。循環参照になる他デッキは選択不可（disabled）として保護。
+- **`DeckModal.tsx`**: デッキの作成・名称変更・条件（キーワード・組み込みフィルタ `Untagged`/`Pinned`/`Chained`/`Image`・他デッキ参照・タグ・カラー）編集・削除用モーダル。循環参照になる他デッキは選択不可（disabled）として保護。
 - **`ShortcutHelpModal.tsx`**: `?` キーで開くヘルプモーダル。`DialogShell` ＋ `ModalHeader`（閉じる `IconButton` 付き）で構成し、任意のキー入力でも閉じる。
 - **初期起動ローディングとタイムアウト導線（`LoadingStates.tsx`, `StartupTimeoutModal.tsx`）**: 付箋ロード完了（およびパーマリンク解決）まで黒背景・右下に `public/loading.webp`（32×32 アニメーション WebP、整数倍スケール＋`image-rendering: pixelated`）とインライン SVG ピクセル文字 `Now Loading...`（末尾 3 ドットの 500ms 遷移、`prefers-reduced-motion: reduce` 時はドットのみ `...` 固定）を表示する全画面ローディング（`FullscreenLoadingOverlay` / `index.html`）で覆い、完了時はフェードアウトで本画面へ遷移する。規定時間内に初回ロードが完了しない場合は `StartupTimeoutModal` を表示し、保存先設定・ローカル続行・再試行を提示する。
 
