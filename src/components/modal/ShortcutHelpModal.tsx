@@ -41,9 +41,39 @@ const SHORTCUT_GROUPS: ShortcutGroup[] = [
         note: '(With cursor)',
       },
       {
-        keys: '1 - 5',
-        description: 'Run FAB action',
+        keys: 'c',
+        description: 'Create chained card',
+        note: '(With cursor / focus)',
+      },
+      {
+        keys: 'y, y',
+        description: 'Copy card body',
+        note: '(With cursor / focus)',
+      },
+      {
+        keys: 'p',
+        description: 'Pin / unpin card',
         note: '(With cursor / selected)',
+      },
+      {
+        keys: 'Delete / Backspace',
+        description: 'Delete card',
+        note: '(With cursor / selected)',
+      },
+      {
+        keys: 'g',
+        description: 'Add tag',
+        note: '(With selected)',
+      },
+      {
+        keys: 'Shift + G',
+        description: 'Remove tag',
+        note: '(With selected)',
+      },
+      {
+        keys: 'h',
+        description: 'Change color',
+        note: '(With selected)',
       },
       { keys: 'n', description: 'Create new card' },
       {
@@ -67,7 +97,7 @@ const SHORTCUT_GROUPS: ShortcutGroup[] = [
   {
     title: 'Display & layout',
     items: [
-      { keys: 'c', description: 'Toggle bundling chained cards' },
+      { keys: 'Shift + C', description: 'Toggle bundling chained cards' },
       {
         keys: 'l',
         description: 'Switch layout',
@@ -79,6 +109,18 @@ const SHORTCUT_GROUPS: ShortcutGroup[] = [
         note: '(Light / Dark)',
       },
       { keys: 'b', description: 'Toggle sidebar' },
+      {
+        keys: 'Shift + W',
+        description: 'Toggle workspace menu',
+        note: '(When sidebar open)',
+      },
+      { keys: 'Shift + M', description: 'Toggle display & actions menu' },
+      { keys: 'Shift + S', description: 'Toggle sort menu' },
+      {
+        keys: 'Shift + B',
+        description: 'Toggle notifications',
+        note: '(When present)',
+      },
     ],
   },
   {

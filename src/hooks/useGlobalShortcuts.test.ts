@@ -127,7 +127,10 @@ describe('useGlobalShortcuts helpers', () => {
         canEditSelected: false,
       }),
     ).toBe(false)
-    expect(dispatchGlobalShortcut('c', writable, false)).toBe(true)
+    expect(dispatchGlobalShortcut('C', writable, false)).toBe(true)
+    expect(
+      dispatchGlobalShortcut('c', writable, false, { shiftKey: true }),
+    ).toBe(true)
     expect(dispatchGlobalShortcut('l', writable, false)).toBe(true)
     expect(dispatchGlobalShortcut('t', writable, false)).toBe(true)
     expect(
@@ -223,7 +226,7 @@ describe('useGlobalShortcuts helpers', () => {
     expect(writable.onCreateNote).toHaveBeenCalledTimes(1)
     expect(writable.onEditSelectedNote).toHaveBeenCalledTimes(1)
     expect(writable.onSelectAllNotes).toHaveBeenCalledTimes(1)
-    expect(writable.onToggleBundleChains).toHaveBeenCalledTimes(1)
+    expect(writable.onToggleBundleChains).toHaveBeenCalledTimes(2)
     expect(writable.onToggleLayoutMode).toHaveBeenCalledTimes(1)
     expect(writable.onToggleTheme).toHaveBeenCalledTimes(1)
     expect(writable.onSyncPending).toHaveBeenCalledTimes(1)
@@ -270,7 +273,14 @@ describe('useGlobalShortcuts helpers', () => {
         canUndo: false,
       }),
     ).toBe(false)
-    expect(dispatchGlobalShortcut('c', readOnly, true)).toBe(true)
+    expect(dispatchGlobalShortcut('C', readOnly, true)).toBe(true)
+    expect(dispatchGlobalShortcut('c', readOnly, true)).toBe(false)
+    expect(dispatchGlobalShortcut('p', readOnly, true)).toBe(false)
+    expect(dispatchGlobalShortcut('g', readOnly, true)).toBe(false)
+    expect(dispatchGlobalShortcut('G', readOnly, true)).toBe(false)
+    expect(dispatchGlobalShortcut('h', readOnly, true)).toBe(false)
+    expect(dispatchGlobalShortcut('Delete', readOnly, true)).toBe(false)
+    expect(dispatchGlobalShortcut('Backspace', readOnly, true)).toBe(false)
     expect(dispatchGlobalShortcut('l', readOnly, true)).toBe(true)
     expect(dispatchGlobalShortcut('t', readOnly, true)).toBe(true)
     expect(dispatchGlobalShortcut('/', readOnly, true)).toBe(true)
@@ -320,9 +330,8 @@ describe('useGlobalShortcuts helpers', () => {
     expect(readOnly.onOpenHelp).toHaveBeenCalledTimes(1)
   })
 
-  it('方向キー・Enter・z・Escape・数字キーを論理フォーカス／BulkAction へ振り分ける', () => {
+  it('方向キー・Enter・Escape・機能別カード操作・上部バー開閉を論理フォーカスへ振り分ける', () => {
     const onLogicalFocusAction = vi.fn().mockReturnValue(true)
-    const onTriggerBulkAction = vi.fn().mockReturnValue(true)
     const handlers = {
       onCreateNote: vi.fn(),
       onToggleBundleChains: vi.fn(),
@@ -332,7 +341,6 @@ describe('useGlobalShortcuts helpers', () => {
       onToggleSidebar: vi.fn(),
       onOpenHelp: vi.fn(),
       onLogicalFocusAction,
-      onTriggerBulkAction,
     }
 
     expect(dispatchGlobalShortcut('ArrowUp', handlers, false)).toBe(true)
@@ -404,23 +412,93 @@ describe('useGlobalShortcuts helpers', () => {
     expect(dispatchGlobalShortcut('Escape', handlers, true)).toBe(true)
     expect(onLogicalFocusAction).toHaveBeenNthCalledWith(9, { type: 'cancel' })
 
-    // 数字キー 1〜9 は canTriggerBulkAction 有効時のみ 0 始まりインデックスで呼び出す
+    // 旧数字キー 1〜9 は廃止されている
+    expect(dispatchGlobalShortcut('1', handlers, false)).toBe(false)
+    expect(dispatchGlobalShortcut('5', handlers, false)).toBe(false)
+
+    // 機能別カード操作キー
+    expect(dispatchGlobalShortcut('c', handlers, false)).toBe(true)
+    expect(dispatchGlobalShortcut('p', handlers, false)).toBe(true)
+    expect(dispatchGlobalShortcut('Delete', handlers, false)).toBe(true)
+    expect(dispatchGlobalShortcut('Backspace', handlers, false)).toBe(true)
+    expect(dispatchGlobalShortcut('g', handlers, false)).toBe(true)
+    expect(dispatchGlobalShortcut('G', handlers, false)).toBe(true)
+    expect(dispatchGlobalShortcut('h', handlers, false)).toBe(true)
+    expect(onLogicalFocusAction).toHaveBeenCalledWith({
+      type: 'cardAction',
+      action: 'createLinked',
+    })
+    expect(onLogicalFocusAction).toHaveBeenCalledWith({
+      type: 'cardAction',
+      action: 'togglePin',
+    })
+    expect(onLogicalFocusAction).toHaveBeenCalledWith({
+      type: 'cardAction',
+      action: 'delete',
+    })
+    expect(onLogicalFocusAction).toHaveBeenCalledWith({
+      type: 'cardAction',
+      action: 'addTags',
+    })
+    expect(onLogicalFocusAction).toHaveBeenCalledWith({
+      type: 'cardAction',
+      action: 'removeTags',
+    })
+    expect(onLogicalFocusAction).toHaveBeenCalledWith({
+      type: 'cardAction',
+      action: 'changeColor',
+    })
+
+    // Shift 付き上部バー・グローバル開閉（Read-Only でも有効）
     expect(
-      dispatchGlobalShortcut('1', handlers, false, {
-        canTriggerBulkAction: false,
-      }),
+      dispatchGlobalShortcut('w', handlers, true, { shiftKey: true }),
+    ).toBe(true)
+    expect(dispatchGlobalShortcut('M', handlers, true)).toBe(true)
+    expect(dispatchGlobalShortcut('S', handlers, true)).toBe(true)
+    expect(dispatchGlobalShortcut('B', handlers, true)).toBe(true)
+    expect(onLogicalFocusAction).toHaveBeenCalledWith({
+      type: 'toggleTopBarMenu',
+      menu: 'workspace',
+    })
+    expect(onLogicalFocusAction).toHaveBeenCalledWith({
+      type: 'toggleTopBarMenu',
+      menu: 'appMenu',
+    })
+    expect(onLogicalFocusAction).toHaveBeenCalledWith({
+      type: 'toggleTopBarMenu',
+      menu: 'sort',
+    })
+    expect(onLogicalFocusAction).toHaveBeenCalledWith({
+      type: 'toggleTopBarMenu',
+      menu: 'notifications',
+    })
+
+    // Delete / Backspace は入力要素上では shouldHandleGlobalShortcut で抑止
+    expect(
+      shouldHandleGlobalShortcut(
+        {
+          key: 'Backspace',
+          isComposing: false,
+          ctrlKey: false,
+          metaKey: false,
+          altKey: false,
+          target: { tagName: 'INPUT' } as unknown as EventTarget,
+        },
+        false,
+      ),
     ).toBe(false)
     expect(
-      dispatchGlobalShortcut('1', handlers, false, {
-        canTriggerBulkAction: true,
-      }),
-    ).toBe(true)
-    expect(
-      dispatchGlobalShortcut('6', handlers, false, {
-        canTriggerBulkAction: true,
-      }),
-    ).toBe(true)
-    expect(onTriggerBulkAction).toHaveBeenNthCalledWith(1, 0)
-    expect(onTriggerBulkAction).toHaveBeenNthCalledWith(2, 5)
+      shouldHandleGlobalShortcut(
+        {
+          key: 'Delete',
+          isComposing: false,
+          ctrlKey: false,
+          metaKey: false,
+          altKey: false,
+          target: { tagName: 'TEXTAREA' } as unknown as EventTarget,
+        },
+        false,
+      ),
+    ).toBe(false)
   })
 })

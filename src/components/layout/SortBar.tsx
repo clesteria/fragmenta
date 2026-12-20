@@ -1,6 +1,10 @@
-import { createSignal, For, Show } from 'solid-js'
+import { createSignal, For, onMount, Show } from 'solid-js'
 import { ArrowUpDown, Check, ChevronDown } from 'lucide-solid'
-import { useDismissableLayer } from '../../hooks'
+import {
+  focusInitialMenuItem,
+  handleMenuArrowNavigation,
+  useDismissableLayer,
+} from '../../hooks'
 import type { LayoutMode, NoteSortBy } from '../../types'
 import { MENU_SURFACE_CLASS } from '../ui/ContextMenu'
 
@@ -12,20 +16,43 @@ export const SORT_OPTIONS: Array<{ value: NoteSortBy; label: string }> = [
   { value: 'created_at_asc', label: 'Created (oldest)' },
 ]
 
+export interface SortBarHandle {
+  toggleSortMenu: () => boolean
+}
+
 interface SortSelectMenuProps {
   label: string
   value: NoteSortBy
   onChange: (sort: NoteSortBy) => void
+  onHandleReady?: (handle: SortBarHandle) => void
 }
 
 function SortSelectMenu(props: SortSelectMenuProps) {
   const [isOpen, setIsOpen] = createSignal(false)
   let containerEl: HTMLDivElement | undefined
+  let menuEl: HTMLDivElement | undefined
 
   useDismissableLayer({
     isOpen,
     onDismiss: () => setIsOpen(false),
     containerRef: () => containerEl,
+  })
+
+  const toggleMenu = (): boolean => {
+    const next = !isOpen()
+    setIsOpen(next)
+    if (next) {
+      window.requestAnimationFrame(() => {
+        focusInitialMenuItem(menuEl)
+      })
+    }
+    return true
+  }
+
+  onMount(() => {
+    props.onHandleReady?.({
+      toggleSortMenu: toggleMenu,
+    })
   })
 
   const currentOption = () =>
@@ -52,8 +79,12 @@ function SortSelectMenu(props: SortSelectMenuProps) {
 
       <Show when={isOpen()}>
         <div
+          ref={menuEl}
           role="menu"
           aria-label={props.label}
+          onKeyDown={(e) => {
+            handleMenuArrowNavigation(e, menuEl)
+          }}
           class={`absolute top-full right-0 z-30 mt-1.5 w-48 ${MENU_SURFACE_CLASS} p-1.5`}
         >
           <div class="space-y-0.5">
@@ -97,6 +128,7 @@ export interface SortBarProps {
   isReadOnly?: boolean
   onSortByChange: (sort: NoteSortBy) => void
   onOpenSortModal: () => void
+  onHandleReady?: (handle: SortBarHandle) => void
 }
 
 /**
@@ -124,6 +156,7 @@ export function SortBar(props: SortBarProps) {
               label="Cards sort order"
               value={props.sortBy}
               onChange={props.onSortByChange}
+              onHandleReady={props.onHandleReady}
             />
             <button
               type="button"

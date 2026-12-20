@@ -36,6 +36,8 @@ export type FocusModalKeyCommand =
   | { type: 'confirmLinked' }
   | { type: 'edit' }
   | { type: 'share' }
+  | { type: 'createLinked' }
+  | { type: 'copyBody' }
   | { type: 'fabAction'; index: number }
 
 export interface DispatchFocusModalKeyInput {
@@ -241,8 +243,17 @@ export function dispatchFocusModalKey({
     return { type: 'share' }
   }
 
-  if (/^[1-9]$/.test(key)) {
-    return { type: 'fabAction', index: Number(key) - 1 }
+  if (key === 'c') {
+    if (isReadOnly) return null
+    return { type: 'createLinked' }
+  }
+
+  if (key === 'y') {
+    return { type: 'copyBody' }
+  }
+
+  if (key === '1') {
+    return { type: 'fabAction', index: 0 }
   }
 
   return null

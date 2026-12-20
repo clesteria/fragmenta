@@ -17,7 +17,8 @@ import { shouldShowNotesLoading } from './components/layout/loadingStateUtils'
 import { PendingSyncToast } from './components/layout/PendingSyncToast'
 import { Sidebar } from './components/layout/Sidebar'
 import type { SidebarTagListHandle } from './components/layout/SidebarTagList'
-import { SortBar } from './components/layout/SortBar'
+import type { SidebarWorkspaceSectionHandle } from './components/layout/SidebarWorkspaceSection'
+import { SortBar, type SortBarHandle } from './components/layout/SortBar'
 import { StatusToast } from './components/layout/StatusToast'
 import {
   TopActionBar,
@@ -441,6 +442,8 @@ export function App() {
     })
 
   let topActionBarHandle: TopActionBarHandle | undefined
+  let sortBarHandle: SortBarHandle | undefined
+  let workspaceMenuHandle: SidebarWorkspaceSectionHandle | undefined
   let masonryGridHandle: MasonryGridHandle | undefined
   let bulkActionBarHandle: BulkActionBarHandle | undefined
   let sidebarTagListHandle: SidebarTagListHandle | undefined
@@ -716,7 +719,9 @@ export function App() {
     isOverlayOpen,
     isAnyModalOpen,
     isShortcutHelpOpen,
+    isSidebarCollapsed,
     isMobileSidebarOpen,
+    workspacesEnabled: () => appMode().canSwitchWorkspaces,
     isManagingTags,
     selectedNoteIds,
     singleSelectedNote,
@@ -766,6 +771,8 @@ export function App() {
     getMasonryGridHandle: () => masonryGridHandle,
     getTopActionBarHandle: () => topActionBarHandle,
     getBulkActionBarHandle: () => bulkActionBarHandle,
+    getSortBarHandle: () => sortBarHandle,
+    getWorkspaceMenuHandle: () => workspaceMenuHandle,
   })
 
   const handleCopyFocusNote = (target: Note) => {
@@ -880,6 +887,9 @@ export function App() {
         onTagListHandleReady={(handle) => {
           sidebarTagListHandle = handle
         }}
+        onWorkspaceMenuHandleReady={(handle) => {
+          workspaceMenuHandle = handle
+        }}
       />
 
       {/* 右メインエリア */}
@@ -967,6 +977,9 @@ export function App() {
             }
           >
             <SortBar
+              onHandleReady={(handle) => {
+                sortBarHandle = handle
+              }}
               count={chains().length}
               layoutMode={layoutMode()}
               sortBy={
@@ -1194,10 +1207,10 @@ export function App() {
                     }
                     hints={{
                       share: appMode().canUseShareLink ? 's' : undefined,
-                      link: !isReadOnly() ? '1' : undefined,
-                      copy: !isReadOnly() ? '2' : undefined,
-                      pin: !isReadOnly() ? '3' : undefined,
-                      delete: !isReadOnly() ? '4' : undefined,
+                      link: !isReadOnly() ? 'c' : undefined,
+                      copy: 'yy',
+                      pin: !isReadOnly() ? 'p' : undefined,
+                      delete: !isReadOnly() ? 'Del' : undefined,
                       edit: !isReadOnly() ? 'e' : undefined,
                     }}
                     onShareNote={
@@ -1211,11 +1224,7 @@ export function App() {
                             setModalState({ mode: 'create', parentNote: note })
                         : undefined
                     }
-                    onCopyNote={
-                      !isReadOnly()
-                        ? (note) => void handleCopyNoteContent(note)
-                        : undefined
-                    }
+                    onCopyNote={(note) => void handleCopyNoteContent(note)}
                     onTogglePin={
                       !isReadOnly()
                         ? () => handleToggleCursorPin(fabNote())

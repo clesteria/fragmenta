@@ -1,9 +1,17 @@
-import { createMemo, createSignal, For, Show } from 'solid-js'
+import { createMemo, createSignal, For, onMount, Show } from 'solid-js'
 import { Check, ChevronDown, Settings } from 'lucide-solid'
-import { useDismissableLayer } from '../../hooks'
+import {
+  focusInitialMenuItem,
+  handleMenuArrowNavigation,
+  useDismissableLayer,
+} from '../../hooks'
 import type { WorkspaceMeta } from '../../types'
 import { MENU_SURFACE_CLASS } from '../ui/ContextMenu'
 import { WorkspaceIcon } from '../workspaceIcons'
+
+export interface SidebarWorkspaceSectionHandle {
+  toggleWorkspaceMenu: () => boolean
+}
 
 interface SidebarWorkspaceSectionProps {
   workspaces: WorkspaceMeta[]
@@ -16,6 +24,7 @@ interface SidebarWorkspaceSectionProps {
   onOpenWorkspaceModal: () => void
   onRequireSyncDecision?: (onResolved: () => void) => void
   onCloseMobile?: () => void
+  onHandleReady?: (handle: SidebarWorkspaceSectionHandle) => void
 }
 
 /**
@@ -24,6 +33,7 @@ interface SidebarWorkspaceSectionProps {
 export function SidebarWorkspaceSection(props: SidebarWorkspaceSectionProps) {
   const [isOpen, setIsOpen] = createSignal(false)
   let containerEl: HTMLDivElement | undefined
+  let menuEl: HTMLDivElement | undefined
 
   const isWorkspacesEnabled = () => props.workspacesEnabled !== false
   const activeWorkspace = createMemo(
@@ -42,6 +52,33 @@ export function SidebarWorkspaceSection(props: SidebarWorkspaceSectionProps) {
     isOpen,
     onDismiss: () => setIsOpen(false),
     containerRef: () => containerEl,
+  })
+
+  const openMenuWithFocus = () => {
+    setIsOpen(true)
+    window.requestAnimationFrame(() => {
+      focusInitialMenuItem(menuEl)
+    })
+  }
+
+  const toggleWorkspaceMenu = (): boolean => {
+    if (!isWorkspacesEnabled()) return false
+    if (!isOpen()) {
+      if (props.hasPendingChanges && props.onRequireSyncDecision) {
+        props.onRequireSyncDecision(() => openMenuWithFocus())
+        return true
+      }
+      openMenuWithFocus()
+      return true
+    }
+    setIsOpen(false)
+    return true
+  }
+
+  onMount(() => {
+    props.onHandleReady?.({
+      toggleWorkspaceMenu,
+    })
   })
 
   return (
@@ -103,8 +140,12 @@ export function SidebarWorkspaceSection(props: SidebarWorkspaceSectionProps) {
 
         <Show when={isOpen()}>
           <div
+            ref={menuEl}
             role="menu"
             aria-label="Workspace list"
+            onKeyDown={(e) => {
+              handleMenuArrowNavigation(e, menuEl)
+            }}
             class={`absolute top-full left-0 z-30 mt-1.5 w-60 max-w-[calc(100vw-2rem)] ${MENU_SURFACE_CLASS} p-1.5`}
           >
             <div class="max-h-60 space-y-0.5 overflow-y-auto">

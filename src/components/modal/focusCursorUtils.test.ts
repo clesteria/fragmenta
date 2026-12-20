@@ -128,7 +128,7 @@ describe('focusCursorUtils', () => {
       }),
     ).toBeNull()
 
-    // 中央フォーカス付箋時は数字キーと書き込み時 e が有効、Enter は無効
+    // 中央フォーカス付箋時は c / y / 1 と書き込み時 e が有効、2・3 や Enter は無効
     expect(
       dispatchFocusModalKey({
         key: '1',
@@ -137,6 +137,51 @@ describe('focusCursorUtils', () => {
         isReadOnly: true,
       }),
     ).toEqual({ type: 'fabAction', index: 0 })
+
+    expect(
+      dispatchFocusModalKey({
+        key: '2',
+        isRelatedOpen: false,
+        isLinkedCursorActive: false,
+        isReadOnly: false,
+      }),
+    ).toBeNull()
+
+    expect(
+      dispatchFocusModalKey({
+        key: '3',
+        isRelatedOpen: false,
+        isLinkedCursorActive: false,
+        isReadOnly: false,
+      }),
+    ).toBeNull()
+
+    expect(
+      dispatchFocusModalKey({
+        key: 'c',
+        isRelatedOpen: false,
+        isLinkedCursorActive: false,
+        isReadOnly: false,
+      }),
+    ).toEqual({ type: 'createLinked' })
+
+    expect(
+      dispatchFocusModalKey({
+        key: 'c',
+        isRelatedOpen: false,
+        isLinkedCursorActive: false,
+        isReadOnly: true,
+      }),
+    ).toBeNull()
+
+    expect(
+      dispatchFocusModalKey({
+        key: 'y',
+        isRelatedOpen: false,
+        isLinkedCursorActive: false,
+        isReadOnly: true,
+      }),
+    ).toEqual({ type: 'copyBody' })
 
     expect(
       dispatchFocusModalKey({

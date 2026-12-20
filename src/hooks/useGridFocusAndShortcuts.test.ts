@@ -54,6 +54,15 @@ describe('useGridFocusAndShortcuts', () => {
       const setModalState = vi.fn<(state: ModalState | null) => void>()
       const onToggleNoteSelection = vi.fn()
       const onClearSelection = vi.fn()
+      const onCopyNote = vi.fn()
+      const onCreateLinkedNote = vi.fn()
+      const onToggleCursorPin = vi.fn()
+      const onRequestDeleteCursorNote = vi.fn()
+      const bulkTriggerAction = vi.fn().mockReturnValue(true)
+      const toggleSortMenu = vi.fn().mockReturnValue(true)
+      const toggleActionMenu = vi.fn().mockReturnValue(true)
+      const toggleNotifications = vi.fn().mockReturnValue(true)
+      const toggleWorkspaceMenu = vi.fn().mockReturnValue(true)
       const onExitTagManage = vi.fn(() => {
         setIsManagingTags(false)
       })
@@ -122,6 +131,10 @@ describe('useGridFocusAndShortcuts', () => {
           onClearSelection,
           onExitTagManage,
           onShareNote: vi.fn(async () => {}),
+          onCreateLinkedNote,
+          onCopyNote,
+          onToggleCursorPin,
+          onRequestDeleteCursorNote,
           onToggleBundleChains: vi.fn(),
           onToggleLayoutMode: vi.fn(),
           onSyncNow: vi.fn(async () => {}),
@@ -140,8 +153,20 @@ describe('useGridFocusAndShortcuts', () => {
             scrollItemIntoView: vi.fn(),
             prefetchMoreNormal: () => false,
           }),
-          getTopActionBarHandle: () => undefined,
-          getBulkActionBarHandle: () => undefined,
+          getTopActionBarHandle: () => ({
+            focusSearch: vi.fn(),
+            toggleActionMenu,
+            toggleNotifications,
+          }),
+          getBulkActionBarHandle: () => ({
+            triggerAction: bulkTriggerAction,
+          }),
+          getSortBarHandle: () => ({
+            toggleSortMenu,
+          }),
+          getWorkspaceMenuHandle: () => ({
+            toggleWorkspaceMenu,
+          }),
         })
       })
 
@@ -199,8 +224,96 @@ describe('useGridFocusAndShortcuts', () => {
       setIsOverlayOpen(false)
       expect(hook.isGridCursorVisible()).toBe(true)
 
-      // 選択中は cancel で onClearSelection を呼ぶ
+      // 単体カーソル時の機能別カード操作
+      expect(
+        hook.handleLogicalFocusAction({
+          type: 'cardAction',
+          action: 'createLinked',
+        }),
+      ).toBe(true)
+      expect(onCreateLinkedNote).toHaveBeenCalledWith(n2)
+      expect(
+        hook.handleLogicalFocusAction({
+          type: 'cardAction',
+          action: 'copyBody',
+        }),
+      ).toBe(true)
+      expect(onCopyNote).toHaveBeenCalledWith(n2)
+      expect(
+        hook.handleLogicalFocusAction({
+          type: 'cardAction',
+          action: 'togglePin',
+        }),
+      ).toBe(true)
+      expect(onToggleCursorPin).toHaveBeenCalledWith(n2)
+      expect(
+        hook.handleLogicalFocusAction({
+          type: 'cardAction',
+          action: 'delete',
+        }),
+      ).toBe(true)
+      expect(onRequestDeleteCursorNote).toHaveBeenCalledWith(n2)
+      // 単体カーソル時は複数選択専用アクション（addTags 等）は無効
+      expect(
+        hook.handleLogicalFocusAction({
+          type: 'cardAction',
+          action: 'addTags',
+        }),
+      ).toBe(false)
+
+      // 上部バーメニュー開閉
+      expect(
+        hook.handleLogicalFocusAction({
+          type: 'toggleTopBarMenu',
+          menu: 'workspace',
+        }),
+      ).toBe(true)
+      expect(toggleWorkspaceMenu).toHaveBeenCalledTimes(1)
+      expect(
+        hook.handleLogicalFocusAction({
+          type: 'toggleTopBarMenu',
+          menu: 'appMenu',
+        }),
+      ).toBe(true)
+      expect(toggleActionMenu).toHaveBeenCalledTimes(1)
+      expect(
+        hook.handleLogicalFocusAction({
+          type: 'toggleTopBarMenu',
+          menu: 'sort',
+        }),
+      ).toBe(true)
+      expect(toggleSortMenu).toHaveBeenCalledTimes(1)
+      expect(
+        hook.handleLogicalFocusAction({
+          type: 'toggleTopBarMenu',
+          menu: 'notifications',
+        }),
+      ).toBe(true)
+      expect(toggleNotifications).toHaveBeenCalledTimes(1)
+
+      // 複数選択時は addTags が有効、単体専用 createLinked / copyBody は無効
       setSelectedNoteIds(['n2'])
+      expect(
+        hook.handleLogicalFocusAction({
+          type: 'cardAction',
+          action: 'addTags',
+        }),
+      ).toBe(true)
+      expect(bulkTriggerAction).toHaveBeenCalledWith('addTag')
+      expect(
+        hook.handleLogicalFocusAction({
+          type: 'cardAction',
+          action: 'createLinked',
+        }),
+      ).toBe(false)
+      expect(
+        hook.handleLogicalFocusAction({
+          type: 'cardAction',
+          action: 'copyBody',
+        }),
+      ).toBe(false)
+
+      // 選択中は cancel で onClearSelection を呼ぶ
       expect(hook.handleLogicalFocusAction({ type: 'cancel' })).toBe(true)
       expect(onClearSelection).toHaveBeenCalledTimes(1)
 

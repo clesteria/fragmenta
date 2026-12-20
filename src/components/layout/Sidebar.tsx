@@ -7,7 +7,10 @@ import { SidebarBuiltinFilters } from './SidebarBuiltinFilters'
 import { SidebarDeckSection } from './SidebarDeckSection'
 import { SidebarQuickFilters } from './SidebarQuickFilters'
 import { SidebarTagList, type SidebarTagListHandle } from './SidebarTagList'
-import { SidebarWorkspaceSection } from './SidebarWorkspaceSection'
+import {
+  SidebarWorkspaceSection,
+  type SidebarWorkspaceSectionHandle,
+} from './SidebarWorkspaceSection'
 
 interface SidebarProps {
   locale?: Locale
@@ -73,6 +76,7 @@ interface SidebarProps {
   onRenameTag: (oldName: string, newName: string) => Promise<void>
   onDeleteTags: (tagNames: string[]) => Promise<void>
   onTagListHandleReady?: (handle: SidebarTagListHandle) => void
+  onWorkspaceMenuHandleReady?: (handle: SidebarWorkspaceSectionHandle) => void
 }
 
 const SIDEBAR_TRANSITION_MS = 200
@@ -214,6 +218,7 @@ export function Sidebar(props: SidebarProps) {
         <div class="flex h-full w-full min-w-0 flex-col md:w-68 md:shrink-0">
           <div class="flex items-center justify-between gap-1.5 border-b border-th-border px-3 py-2.5">
             <SidebarWorkspaceSection
+              onHandleReady={props.onWorkspaceMenuHandleReady}
               workspaces={props.workspaces}
               activeWorkspaceId={props.activeWorkspaceId}
               workspacesEnabled={props.workspacesEnabled}

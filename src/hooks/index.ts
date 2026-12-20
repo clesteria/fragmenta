@@ -21,6 +21,14 @@ export {
   type SpatialRect,
   type TopBarMenuId,
 } from './logicalFocus'
+export {
+  DOUBLE_KEY_TIMEOUT_MS,
+  createDoubleKeySequence,
+  focusInitialMenuItem,
+  getMenuFocusableElements,
+  handleMenuArrowNavigation,
+  type DoubleKeySequenceController,
+} from './menuNavigation'
 export { prefersReducedMotion } from './motionUtils'
 export {
   useBackdropScrollLock,

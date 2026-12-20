@@ -24,6 +24,7 @@ import {
   resolveShowNoteDate,
 } from '../../domain'
 import {
+  createDoubleKeySequence,
   isEditableTarget,
   isInteractiveElementTarget,
   prefersReducedMotion,
@@ -351,8 +352,14 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
       onCleanup(() => media.removeEventListener('change', handleMediaChange))
     }
 
+    const yankSequence = createDoubleKeySequence()
+    onCleanup(() => yankSequence.reset())
+
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (defaultModalStack.size() > 1) return
+      if (defaultModalStack.size() > 1) {
+        yankSequence.reset()
+        return
+      }
 
       const targetInModal =
         e.target instanceof Node && Boolean(focusRootEl?.contains(e.target))
@@ -371,7 +378,14 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
         isReadOnly: props.isReadOnly,
         isThreeColumn: isDesktopThreeColumn(),
       })
-      if (!cmd) return
+      if (!cmd) {
+        yankSequence.reset()
+        return
+      }
+
+      if (cmd.type !== 'copyBody') {
+        yankSequence.reset()
+      }
 
       const entries = cursorEntries()
       const activeEntry = activeCursorEntry()
@@ -425,31 +439,35 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
         return
       }
 
-      if (cmd.type === 'fabAction') {
-        const actions: Array<{ disabled: boolean; run: () => void }> = [
-          { disabled: relatedNotes().length === 0, run: handleOpenRelated },
-        ]
-        if (!props.isReadOnly) {
-          if (props.onCreateLinkedNote) {
-            const onCreate = props.onCreateLinkedNote
-            actions.push({
-              disabled: false,
-              run: () => onCreate(props.note),
-            })
-          }
-          if (props.onCopyNote) {
-            const onCopy = props.onCopyNote
-            actions.push({
-              disabled: !props.note.content,
-              run: () => onCopy(props.note),
-            })
-          }
-        }
-        const targetAction = actions[cmd.index]
-        if (!targetAction) return
+      if (cmd.type === 'createLinked') {
+        if (props.isReadOnly || !props.onCreateLinkedNote) return
         e.preventDefault()
-        if (!targetAction.disabled) {
-          targetAction.run()
+        props.onCreateLinkedNote(props.note)
+        return
+      }
+
+      if (cmd.type === 'copyBody') {
+        if (!props.onCopyNote || !props.note.content) {
+          yankSequence.reset()
+          return
+        }
+        const status = yankSequence.handleTargetKey()
+        if (status === 'pending') {
+          e.preventDefault()
+          return
+        }
+        if (status === 'triggered') {
+          e.preventDefault()
+          props.onCopyNote(props.note)
+        }
+        return
+      }
+
+      if (cmd.type === 'fabAction') {
+        if (cmd.index !== 0) return
+        e.preventDefault()
+        if (relatedNotes().length > 0) {
+          handleOpenRelated()
         }
       }
     }
@@ -1201,8 +1219,8 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
                   topSlot={relatedFabEl()}
                   hints={{
                     share: props.onShareNote ? 's' : undefined,
-                    link: props.onCreateLinkedNote ? '2' : undefined,
-                    copy: props.onCopyNote ? '3' : undefined,
+                    link: props.onCreateLinkedNote ? 'c' : undefined,
+                    copy: props.onCopyNote ? 'yy' : undefined,
                     edit: props.onEditNote ? 'e' : undefined,
                   }}
                   onShareNote={props.onShareNote}
