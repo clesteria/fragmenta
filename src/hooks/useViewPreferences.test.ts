@@ -72,31 +72,35 @@ describe('useViewPreferences helpers', () => {
   describe('sortPrefs persistence', () => {
     it('未保存時はデフォルトのソート設定へフォールバックする', () => {
       expect(loadSortPrefs('local_default')).toEqual({
-        pinned: 'updated_at_desc',
-        normal: 'updated_at_desc',
+        sortBy: 'updated_at_desc',
       })
     })
 
-    it('破損 JSON や不正な値が含まれる場合はデフォルトへフォールバックする', () => {
+    it('破損 JSON や不正な値、旧 { pinned, normal } 形式はデフォルトへフォールバックする', () => {
       localStorage.setItem('fragmenta_sort_prefs_local_default_v1', '{broken')
       expect(loadSortPrefs('local_default')).toEqual({
-        pinned: 'updated_at_desc',
-        normal: 'updated_at_desc',
+        sortBy: 'updated_at_desc',
       })
 
       localStorage.setItem('fragmenta_sort_prefs_local_default_v1', 'null')
       expect(loadSortPrefs('local_default')).toEqual({
-        pinned: 'updated_at_desc',
-        normal: 'updated_at_desc',
+        sortBy: 'updated_at_desc',
       })
 
       localStorage.setItem(
         'fragmenta_sort_prefs_local_default_v1',
-        JSON.stringify({ pinned: 'custom', normal: 'unknown_sort' }),
+        JSON.stringify({ pinned: 'custom', normal: 'created_at_asc' }),
       )
       expect(loadSortPrefs('local_default')).toEqual({
-        pinned: 'custom',
-        normal: 'updated_at_desc',
+        sortBy: 'updated_at_desc',
+      })
+
+      localStorage.setItem(
+        'fragmenta_sort_prefs_local_default_v1',
+        JSON.stringify({ sortBy: 'unknown_sort' }),
+      )
+      expect(loadSortPrefs('local_default')).toEqual({
+        sortBy: 'updated_at_desc',
       })
     })
 
@@ -110,25 +114,21 @@ describe('useViewPreferences helpers', () => {
         syncFilePath: 'data/b.json',
       })
 
-      saveSortPrefs(scopeA, { pinned: 'custom', normal: 'created_at_asc' })
+      saveSortPrefs(scopeA, { sortBy: 'created_at_asc' })
       expect(loadSortPrefs(scopeA)).toEqual({
-        pinned: 'custom',
-        normal: 'created_at_asc',
+        sortBy: 'created_at_asc',
       })
       // 別ワークスペースへ切り替えた際は未保存ならデフォルト値になる
       expect(loadSortPrefs(scopeB)).toEqual({
-        pinned: 'updated_at_desc',
-        normal: 'updated_at_desc',
+        sortBy: 'updated_at_desc',
       })
 
-      saveSortPrefs(scopeB, { pinned: 'updated_at_asc', normal: 'custom' })
+      saveSortPrefs(scopeB, { sortBy: 'custom' })
       expect(loadSortPrefs(scopeA)).toEqual({
-        pinned: 'custom',
-        normal: 'created_at_asc',
+        sortBy: 'created_at_asc',
       })
       expect(loadSortPrefs(scopeB)).toEqual({
-        pinned: 'updated_at_asc',
-        normal: 'custom',
+        sortBy: 'custom',
       })
     })
 
@@ -143,14 +143,10 @@ describe('useViewPreferences helpers', () => {
       })
 
       expect(loadSortPrefs('local_default')).toEqual({
-        pinned: 'updated_at_desc',
-        normal: 'updated_at_desc',
+        sortBy: 'updated_at_desc',
       })
       expect(() =>
-        saveSortPrefs('local_default', {
-          pinned: 'custom',
-          normal: 'custom',
-        }),
+        saveSortPrefs('local_default', { sortBy: 'custom' }),
       ).not.toThrow()
     })
   })
@@ -187,10 +183,7 @@ describe('useViewPreferences helpers', () => {
 
   describe('removeSortPrefs', () => {
     it('指定スコープのソート設定を localStorage から削除する', () => {
-      saveSortPrefs('local_ws_del', {
-        pinned: 'custom',
-        normal: 'created_at_asc',
-      })
+      saveSortPrefs('local_ws_del', { sortBy: 'created_at_asc' })
       expect(
         localStorage.getItem('fragmenta_sort_prefs_local_ws_del_v1'),
       ).not.toBeNull()

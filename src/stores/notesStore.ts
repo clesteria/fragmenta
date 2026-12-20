@@ -57,8 +57,7 @@ export interface CreateNotesStoreOptions {
   repository: Accessor<NoteRepository>
   locale?: Accessor<Locale>
   sortOptions?: {
-    pinnedSortBy?: Accessor<NoteSortBy | undefined>
-    normalSortBy?: Accessor<NoteSortBy | undefined>
+    sortBy?: Accessor<NoteSortBy | undefined>
     bundleChains?: Accessor<boolean | undefined>
   }
   onWarning?: (message: string) => void
@@ -725,12 +724,9 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
     setDeleteUndo(undo)
   }
 
-  const updateNoteOrders = async (
-    group: 'pinned' | 'normal',
-    orderedHeadIds: string[],
-  ) => {
+  const updateNoteOrders = async (orderedHeadIds: string[]) => {
     const repo = options.repository()
-    const updates = buildNoteOrderUpdates(group, orderedHeadIds)
+    const updates = buildNoteOrderUpdates(orderedHeadIds)
     await repo.updateNoteOrders(updates)
     await refreshAfterBulkMutation(repo)
   }
@@ -780,6 +776,8 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
         excludedTagIds: filters.excludedTagIds(),
         untaggedOnly: filters.untaggedOnly(),
         excludeUntagged: filters.excludeUntagged(),
+        pinnedOnly: filters.pinnedOnly(),
+        excludePinned: filters.excludePinned(),
         chainedOnly: filters.chainedOnly(),
         excludeChained: filters.excludeChained(),
         searchQuery: filters.searchQuery(),
@@ -843,8 +841,6 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
     decks: filters.sortedDecks,
     filteredNotes: filters.filteredNotes,
     chains: filters.chains,
-    pinnedChains: filters.pinnedChains,
-    normalChains: filters.normalChains,
     tagFacets: filters.tagFacets,
     selectedTags: filters.selectedTags,
     selectedTagIds: filters.selectedTagIds,
@@ -857,6 +853,9 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
     untaggedOnly: filters.untaggedOnly,
     excludeUntagged: filters.excludeUntagged,
     untaggedCount: filters.untaggedCount,
+    pinnedOnly: filters.pinnedOnly,
+    excludePinned: filters.excludePinned,
+    pinnedCount: filters.pinnedCount,
     chainedOnly: filters.chainedOnly,
     excludeChained: filters.excludeChained,
     imageCount: filters.imageCount,
@@ -888,6 +887,10 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
     clearUntagged: filters.clearUntagged,
     selectExcludeUntagged: filters.selectExcludeUntagged,
     clearExcludeUntagged: filters.clearExcludeUntagged,
+    selectPinned: filters.selectPinned,
+    clearPinned: filters.clearPinned,
+    selectExcludePinned: filters.selectExcludePinned,
+    clearExcludePinned: filters.clearExcludePinned,
     selectImage: filters.selectImage,
     excludeImage: filters.excludeImage,
     selectChained: filters.selectChained,

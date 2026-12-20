@@ -250,7 +250,7 @@ const SAMPLE_GUIDE_NOTES_JA: Note[] = [
     user_id: LOCAL_USER_ID,
     next_note_ids: ['guide-shortcuts-modal'],
     content:
-      '**キーボードショートカット（一覧）**\n\n入力欄外で以下のキーが使えます。\n- `↑↓←→`: 移動 / `Enter`: Focus / `Space`: 選択\n- `1〜5`: 選択アクション\n- `n`: New / `e`: Edit / `c`: Deck / `l`: Layout / `t`: Theme\n- `/`: Search / `b`: Sidebar / `?`: 一覧',
+      '**キーボードショートカット（一覧）**\n\n入力欄外で以下のキーが使えます。\n- `↑↓←→`: 移動 / `Enter`: Focus / `Space`: 選択 / `Tab`: サイドバー移動\n- `c`: 連結作成 / `y, y`: コピー / `p`: Pin / `Delete`: 削除\n- `g` / `Shift+G`: Tag 追加・解除 / `h`: 色変更\n- `n`: New / `e`: Edit / `Shift+C`: 束ね切替 / `l`: Layout / `t`: Theme\n- `/`: Search / `b`: Sidebar / `?`: 一覧',
     color: 'green',
     is_pinned: false,
     created_at: '2026-11-16T22:00:00.000Z',
@@ -499,7 +499,7 @@ const SAMPLE_GUIDE_NOTES_EN: Note[] = [
     user_id: LOCAL_USER_ID,
     next_note_ids: ['guide-shortcuts-modal'],
     content:
-      '**Shortcuts (List)**\n\n- `↑↓←→`: Move / `Enter`: Focus / `Space`: Select\n- `1-5`: Actions / `/`: Search / `b`: Sidebar / `?`: Help\n- `n`: New / `e`: Edit / `c`: Deck / `l`: Layout / `t`: Theme',
+      '**Shortcuts (List)**\n\n- `↑↓←→`: Move / `Enter`: Focus / `Space`: Select / `Tab`: Sidebar\n- `c`: Chain / `y, y`: Copy / `p`: Pin / `Delete`: Delete\n- `g` / `Shift+G`: Add/Remove Tag / `h`: Color\n- `n`: New / `e`: Edit / `Shift+C`: Bundle / `l`: Layout / `t`: Theme\n- `/`: Search / `b`: Sidebar / `?`: Help',
     color: 'green',
     is_pinned: false,
     created_at: '2026-11-16T22:00:00.000Z',

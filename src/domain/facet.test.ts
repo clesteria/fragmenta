@@ -232,6 +232,42 @@ describe('filterNotes', () => {
       }).map((n) => n.id),
     ).toEqual(['ch2', 'ch3'])
   })
+
+  it('pinnedOnly / excludePinned でピン留め付箋を絞り込み・除外し、両方指定時は pinnedOnly を優先する', () => {
+    const pinnedA = { ...makeNote('p1', 'ピン1', [tDesign]), is_pinned: true }
+    const pinnedB = { ...makeNote('p2', 'ピン2', []), is_pinned: true }
+    const normal = { ...makeNote('n1', '通常', [tDesign]), is_pinned: false }
+    const all = [pinnedA, pinnedB, normal]
+
+    expect(
+      filterNotes(all, {
+        selectedTagIds: [],
+        untaggedOnly: false,
+        searchQuery: '',
+        pinnedOnly: true,
+      }).map((n) => n.id),
+    ).toEqual(['p1', 'p2'])
+
+    expect(
+      filterNotes(all, {
+        selectedTagIds: [],
+        untaggedOnly: false,
+        searchQuery: '',
+        excludePinned: true,
+      }).map((n) => n.id),
+    ).toEqual(['n1'])
+
+    // 両方指定時は pinnedOnly を優先（excludePinned を無効化）
+    expect(
+      filterNotes(all, {
+        selectedTagIds: [],
+        untaggedOnly: false,
+        searchQuery: '',
+        pinnedOnly: true,
+        excludePinned: true,
+      }).map((n) => n.id),
+    ).toEqual(['p1', 'p2'])
+  })
 })
 
 describe('extractTagFacets', () => {

@@ -41,9 +41,11 @@ interface BulkActionBarProps {
   onHandleReady?: (handle: BulkActionBarHandle) => void
 }
 
+export type BulkActionId = 'addTag' | 'removeTag' | 'color' | 'pin' | 'delete'
+
 export interface BulkActionBarHandle {
-  /** 表示中のアクションを上から 0 始まりインデックスで実行する */
-  triggerActionByIndex: (index: number) => boolean
+  /** 指定した一括操作アクションを実行する */
+  triggerAction: (action: BulkActionId) => boolean
 }
 
 function OutlinedActionBadge(props: {
@@ -122,13 +124,7 @@ export function BulkActionBar(props: BulkActionBarProps) {
     }
   }
 
-  const multiActions: Array<
-    'addTag' | 'removeTag' | 'color' | 'pin' | 'delete'
-  > = ['addTag', 'removeTag', 'color', 'pin', 'delete']
-
-  const executeMultiAction = (
-    action: 'addTag' | 'removeTag' | 'color' | 'pin' | 'delete',
-  ) => {
+  const executeMultiAction = (action: BulkActionId) => {
     switch (action) {
       case 'addTag':
       case 'removeTag':
@@ -147,7 +143,7 @@ export function BulkActionBar(props: BulkActionBarProps) {
 
   onMount(() => {
     props.onHandleReady?.({
-      triggerActionByIndex(index: number) {
+      triggerAction(action: BulkActionId) {
         if (
           props.selectedCount === 0 ||
           isSubmitting() ||
@@ -156,8 +152,6 @@ export function BulkActionBar(props: BulkActionBarProps) {
         ) {
           return false
         }
-        const action = multiActions[index]
-        if (!action) return false
         executeMultiAction(action)
         return true
       },
@@ -257,7 +251,7 @@ export function BulkActionBar(props: BulkActionBarProps) {
             type="button"
             disabled={isSubmitting()}
             onClick={() => togglePopover('addTag')}
-            title="Add tag (1)"
+            title="Add tag (g)"
             aria-label="Add tag"
             aria-expanded={activePopover() === 'addTag'}
             class={
@@ -267,7 +261,7 @@ export function BulkActionBar(props: BulkActionBarProps) {
             }
           >
             <TagActionIcon mode="add" isActive={activePopover() === 'addTag'} />
-            <KeyHintBadge label="1" />
+            <KeyHintBadge label="g" />
           </button>
 
           <Show when={activePopover() === 'addTag'}>
@@ -334,7 +328,7 @@ export function BulkActionBar(props: BulkActionBarProps) {
             type="button"
             disabled={isSubmitting()}
             onClick={() => togglePopover('removeTag')}
-            title="Remove tag (2)"
+            title="Remove tag (Shift + G)"
             aria-label="Remove tag"
             aria-expanded={activePopover() === 'removeTag'}
             class={
@@ -347,7 +341,7 @@ export function BulkActionBar(props: BulkActionBarProps) {
               mode="remove"
               isActive={activePopover() === 'removeTag'}
             />
-            <KeyHintBadge label="2" />
+            <KeyHintBadge label="⇧G" />
           </button>
 
           <Show when={activePopover() === 'removeTag'}>
@@ -400,7 +394,7 @@ export function BulkActionBar(props: BulkActionBarProps) {
             type="button"
             disabled={isSubmitting()}
             onClick={() => togglePopover('color')}
-            title="Change color (3)"
+            title="Change color (h)"
             aria-label="Change color"
             aria-expanded={activePopover() === 'color'}
             class={
@@ -410,7 +404,7 @@ export function BulkActionBar(props: BulkActionBarProps) {
             }
           >
             <Palette class="h-4 w-4" aria-hidden="true" />
-            <KeyHintBadge label="3" />
+            <KeyHintBadge label="h" />
           </button>
 
           <Show when={activePopover() === 'color'}>
@@ -452,7 +446,7 @@ export function BulkActionBar(props: BulkActionBarProps) {
           type="button"
           disabled={isSubmitting()}
           onClick={() => void handleTogglePinned()}
-          title={`${props.allSelectedPinned ? 'Unpin' : 'Pin'} (4)`}
+          title={`${props.allSelectedPinned ? 'Unpin' : 'Pin'} (p)`}
           aria-label={
             props.allSelectedPinned
               ? 'Unpin selected cards'
@@ -465,7 +459,7 @@ export function BulkActionBar(props: BulkActionBarProps) {
           ) : (
             <Pin class="h-4 w-4" aria-hidden="true" />
           )}
-          <KeyHintBadge label="4" />
+          <KeyHintBadge label="p" />
         </button>
 
         {/* 一括削除 */}
@@ -476,12 +470,12 @@ export function BulkActionBar(props: BulkActionBarProps) {
             setActivePopover(null)
             setIsConfirmingDelete(true)
           }}
-          title="Delete selected (5)"
+          title="Delete selected (Delete / Backspace)"
           aria-label="Delete selected cards"
           class={`${SUB_FAB_CLASS} text-th-danger! hover:border-th-danger hover:bg-th-danger-soft!`}
         >
           <Trash2 class="h-4 w-4" aria-hidden="true" />
-          <KeyHintBadge label="5" />
+          <KeyHintBadge label="Del" />
         </button>
       </div>
 

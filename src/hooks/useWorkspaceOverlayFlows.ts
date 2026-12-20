@@ -19,7 +19,7 @@ export interface UseWorkspaceOverlayFlowsOptions {
   isAboutModalOpen: Accessor<boolean>
   isDisclaimerModalOpen: Accessor<boolean>
   deckModalState: Accessor<DeckModalState>
-  sortModalGroup: Accessor<'pinned' | 'normal' | null>
+  isSortModalOpen: Accessor<boolean>
   lightboxImageId: Accessor<string | null>
   isWorkspaceModalOpen: Accessor<boolean>
   setIsWorkspaceModalOpen: Setter<boolean>
@@ -30,8 +30,7 @@ export interface UseWorkspaceOverlayFlowsOptions {
   isMobileSidebarOpen: Accessor<boolean>
   isShortcutHelpOpen: Accessor<boolean>
   notes: Accessor<Note[]>
-  pinnedChains: Accessor<Note[][]>
-  normalChains: Accessor<Note[][]>
+  chains: Accessor<Note[][]>
   isReadOnly: Accessor<boolean>
   canManageWorkspaces: Accessor<boolean>
   activeWorkspaceId: Accessor<string>
@@ -46,10 +45,7 @@ export interface UseWorkspaceOverlayFlowsOptions {
   selectWorkspace: (workspaceId: string) => void
   reloadWorkspaces: () => Promise<void>
   reload: () => Promise<void>
-  updateNoteOrders: (
-    group: 'pinned' | 'normal',
-    orderedIds: string[],
-  ) => Promise<void>
+  updateNoteOrders: (orderedIds: string[]) => Promise<void>
   updateSortPrefs: (patch: Partial<SortPrefs>) => void
   discardPendingChanges: () => Promise<void>
   pushPendingChanges: () => Promise<{ status: string }>
@@ -72,7 +68,7 @@ export function useWorkspaceOverlayFlows(
     options.importError() !== null ||
     options.isWorkspaceModalOpen() ||
     options.pendingWorkspaceMenuAction() !== null ||
-    options.sortModalGroup() !== null ||
+    options.isSortModalOpen() ||
     options.lightboxImageId() !== null ||
     options.pendingRemoteMigration() !== null ||
     options.pendingRemoteConnectMissing() !== null
@@ -133,13 +129,8 @@ export function useWorkspaceOverlayFlows(
   })
 
   const sortModalNotes = createMemo(() => {
-    const group = options.sortModalGroup()
-    if (options.isReadOnly() || group === null) return EMPTY_NOTES
-    return sortChainsBy(
-      group === 'pinned' ? options.pinnedChains() : options.normalChains(),
-      'custom',
-      group === 'pinned',
-    ).map((c) => c[0])
+    if (options.isReadOnly() || !options.isSortModalOpen()) return EMPTY_NOTES
+    return sortChainsBy(options.chains(), 'custom').map((c) => c[0])
   })
 
   const handleMigrationUploadLocal = async () => {
@@ -158,16 +149,13 @@ export function useWorkspaceOverlayFlows(
   }
 
   const handleSaveSortOrder = async (
-    group: 'pinned' | 'normal',
     orderedIds: string[],
     isDirty: boolean,
   ) => {
     if (isDirty) {
-      await options.updateNoteOrders(group, orderedIds)
+      await options.updateNoteOrders(orderedIds)
     }
-    options.updateSortPrefs(
-      group === 'pinned' ? { pinned: 'custom' } : { normal: 'custom' },
-    )
+    options.updateSortPrefs({ sortBy: 'custom' })
   }
 
   const handleConfirmDiscardPendingChanges = async () => {

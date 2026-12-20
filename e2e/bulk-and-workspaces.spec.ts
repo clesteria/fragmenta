@@ -35,15 +35,8 @@ test.describe('一括操作・ワークスペース', () => {
     await page
       .getByRole('button', { name: 'Pin selected cards', exact: true })
       .click()
-    const pinnedSection = page.getByRole('region', {
-      name: 'Pinned cards',
-    })
-    await expect(
-      pinnedSection.getByRole('article').filter({ hasText: noteA }),
-    ).toBeVisible()
-    await expect(
-      pinnedSection.getByRole('article').filter({ hasText: noteB }),
-    ).toBeVisible()
+    await expect(cardA.getByLabel('Pinned')).toBeVisible()
+    await expect(cardB.getByLabel('Pinned')).toBeVisible()
 
     // 4. 一括削除と確定
     await page.getByRole('button', { name: 'Delete selected cards' }).click()

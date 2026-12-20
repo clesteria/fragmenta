@@ -15,7 +15,7 @@ import {
   getLocalizedText,
   type Locale,
 } from '../../domain/i18n'
-import { useContextMenu } from '../../hooks'
+import { getSidebarTagItemId, useContextMenu } from '../../hooks'
 import type { Tag, TagFacet } from '../../types'
 import { ContextMenu, MenuItem } from '../ui/ContextMenu'
 import { IconButton } from '../ui/IconButton'
@@ -24,6 +24,7 @@ import { ConfirmDialog } from '../modal/ConfirmDialog'
 
 export interface SidebarTagListHandle {
   startRename: (tagName: string) => void
+  requestDeleteTag: (tagName: string) => void
 }
 
 type PendingRenameConfirm = {
@@ -48,6 +49,7 @@ interface SidebarTagListProps {
   isReadOnly: boolean
   isManagingTags: boolean
   selectedManageTagNames: string[]
+  activeCursorId?: string | null
   onToggleManageTags: () => void
   onToggleManageTagName: (tagName: string) => void
   onSelectTag: (tagId: string) => void
@@ -80,7 +82,13 @@ export function SidebarTagList(props: SidebarTagListProps) {
   }
 
   onMount(() => {
-    props.onHandleReady?.({ startRename })
+    props.onHandleReady?.({
+      startRename,
+      requestDeleteTag: (tagName: string) => {
+        if (props.isReadOnly || isMutatingTags()) return
+        setPendingDeleteTagNames([tagName])
+      },
+    })
   })
 
   const executeRename = async (oldName: string, newName: string) => {
@@ -238,7 +246,17 @@ export function SidebarTagList(props: SidebarTagListProps) {
                           <Show
                             when={props.isManagingTags && !props.isReadOnly}
                             fallback={
-                              <div class="group flex items-center justify-between gap-1 rounded-lg px-2 py-1 text-sm text-th-text transition-colors hover:bg-th-hover-tint">
+                              <div
+                                data-sidebar-focus-id={getSidebarTagItemId(
+                                  tagId,
+                                )}
+                                class={`group flex items-center justify-between gap-1 rounded-lg px-2 py-1 text-sm text-th-text transition-colors hover:bg-th-hover-tint ${
+                                  props.activeCursorId ===
+                                  getSidebarTagItemId(tagId)
+                                    ? 'ring-2 ring-inset ring-th-accent'
+                                    : ''
+                                }`}
+                              >
                                 <button
                                   type="button"
                                   onClick={() => {

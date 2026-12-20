@@ -180,13 +180,9 @@ export interface AppModalsProps {
   onSyncAndContinueWorkspaceMenu: () => Promise<void>
   onCancelWorkspaceMenuConfirm: () => void
 
-  sortModalGroup: 'pinned' | 'normal' | null
+  isSortModalOpen: boolean
   sortModalNotes: Note[]
-  onSaveSortOrder: (
-    group: 'pinned' | 'normal',
-    orderedIds: string[],
-    isDirty: boolean,
-  ) => Promise<void>
+  onSaveSortOrder: (orderedIds: string[], isDirty: boolean) => Promise<void>
   onCloseSortModal: () => void
 
   lightboxImageId: string | null
@@ -338,27 +334,15 @@ export function AppModals(props: AppModalsProps) {
         />
       </Show>
 
-      <Show when={!props.isReadOnly && props.sortModalGroup}>
-        {(group) => (
-          <CardSortOrderModal
-            locale={props.locale}
-            title={
-              group() === 'pinned'
-                ? 'Edit pinned card order'
-                : 'Edit normal card order'
-            }
-            ariaLabel={
-              group() === 'pinned'
-                ? 'Edit pinned card order'
-                : 'Edit normal card order'
-            }
-            notes={props.sortModalNotes}
-            onSave={(orderedIds, isDirty) =>
-              props.onSaveSortOrder(group(), orderedIds, isDirty)
-            }
-            onClose={props.onCloseSortModal}
-          />
-        )}
+      <Show when={!props.isReadOnly && props.isSortModalOpen}>
+        <CardSortOrderModal
+          locale={props.locale}
+          title="Edit card order"
+          ariaLabel="Edit card order"
+          notes={props.sortModalNotes}
+          onSave={props.onSaveSortOrder}
+          onClose={props.onCloseSortModal}
+        />
       </Show>
 
       <Show when={props.lightboxImageId}>

@@ -87,6 +87,10 @@ export function filterOptionsToDeckConditions(
     ...(options.excludeUntagged && !options.untaggedOnly
       ? { excludeUntagged: true }
       : {}),
+    ...(options.pinnedOnly ? { pinnedOnly: true } : {}),
+    ...(options.excludePinned && !options.pinnedOnly
+      ? { excludePinned: true }
+      : {}),
     ...(options.chainedOnly ? { chainedOnly: true } : {}),
     ...(options.excludeChained && !options.chainedOnly
       ? { excludeChained: true }
@@ -159,7 +163,7 @@ export function validateDeckLinks(
   if (allRefs.includes(deckId)) {
     throw createLocalizedError({
       en: 'Cannot reference the deck itself in its conditions',
-      ja: '自分自身をデッキ条件に指定することはできません',
+      ja: '自分自身を Deck 条件に指定することはできません',
     })
   }
 
@@ -168,7 +172,7 @@ export function validateDeckLinks(
     if (riskIds.has(refId)) {
       throw createLocalizedError({
         en: 'Cannot save deck conditions with a circular reference',
-        ja: '循環参照となるデッキの組み合わせは指定できません',
+        ja: '循環参照となる Deck の組み合わせは指定できません',
       })
     }
   }
@@ -303,6 +307,10 @@ export function normalizeDecks(raw: unknown): Deck[] {
       untaggedOnly: Boolean(rawCond.untaggedOnly),
       ...(rawCond.excludeUntagged && !rawCond.untaggedOnly
         ? { excludeUntagged: true }
+        : {}),
+      ...(rawCond.pinnedOnly ? { pinnedOnly: true } : {}),
+      ...(rawCond.excludePinned && !rawCond.pinnedOnly
+        ? { excludePinned: true }
         : {}),
       ...(rawCond.chainedOnly ? { chainedOnly: true } : {}),
       ...(rawCond.excludeChained && !rawCond.chainedOnly

@@ -4,11 +4,7 @@ import type { Note } from '../types'
 import { useModalState } from './useModalState'
 import { useWorkspaceOverlayFlows } from './useWorkspaceOverlayFlows'
 
-function createNote(
-  id: string,
-  sort_order?: number,
-  pinned_sort_order?: number,
-): Note {
+function createNote(id: string, sort_order?: number): Note {
   return {
     id,
     user_id: 'user-1',
@@ -18,7 +14,6 @@ function createNote(
     color: 'default',
     is_pinned: false,
     sort_order,
-    pinned_sort_order,
     created_at: '2026-01-01T00:00:00.000Z',
     updated_at: '2026-01-01T00:00:00.000Z',
   }
@@ -56,8 +51,7 @@ describe('useWorkspaceOverlayFlows', () => {
         const flows = useWorkspaceOverlayFlows({
           ...modal,
           notes,
-          pinnedChains: () => [],
-          normalChains: () => [[note1]],
+          chains: () => [[note1]],
           isReadOnly,
           canManageWorkspaces: () => true,
           activeWorkspaceId: () => 'ws-1',
@@ -122,8 +116,8 @@ describe('useWorkspaceOverlayFlows', () => {
     await createRoot(async (dispose) => {
       try {
         const modal = useModalState()
-        const noteA = createNote('a', 2, 2)
-        const noteB = createNote('b', 1, 1)
+        const noteA = createNote('a', 2)
+        const noteB = createNote('b', 1)
         const [isReadOnly, setIsReadOnly] = createSignal(false)
         const [canManageWorkspaces, setCanManageWorkspaces] = createSignal(true)
 
@@ -148,8 +142,7 @@ describe('useWorkspaceOverlayFlows', () => {
         const flows = useWorkspaceOverlayFlows({
           ...modal,
           notes: () => [noteA, noteB],
-          pinnedChains: () => [[noteA], [noteB]],
-          normalChains: () => [[noteB]],
+          chains: () => [[noteA], [noteB]],
           isReadOnly,
           canManageWorkspaces,
           activeWorkspaceId: () => 'ws-active',
@@ -170,16 +163,16 @@ describe('useWorkspaceOverlayFlows', () => {
         })
 
         expect(flows.sortModalNotes()).toEqual([])
-        modal.setSortModalGroup('pinned')
+        modal.setIsSortModalOpen(true)
         expect(flows.sortModalNotes().map((n) => n.id)).toEqual(['b', 'a'])
 
-        await flows.handleSaveSortOrder('pinned', ['a', 'b'], true)
-        expect(updateNoteOrders).toHaveBeenCalledWith('pinned', ['a', 'b'])
-        expect(updateSortPrefs).toHaveBeenCalledWith({ pinned: 'custom' })
+        await flows.handleSaveSortOrder(['a', 'b'], true)
+        expect(updateNoteOrders).toHaveBeenCalledWith(['a', 'b'])
+        expect(updateSortPrefs).toHaveBeenCalledWith({ sortBy: 'custom' })
 
-        await flows.handleSaveSortOrder('normal', ['b'], false)
+        await flows.handleSaveSortOrder(['b', 'a'], false)
         expect(updateNoteOrders).toHaveBeenCalledTimes(1)
-        expect(updateSortPrefs).toHaveBeenLastCalledWith({ normal: 'custom' })
+        expect(updateSortPrefs).toHaveBeenLastCalledWith({ sortBy: 'custom' })
 
         flows.handleOpenStorageOrAuthSettings()
         expect(modal.workspaceModalInitialEditId()).toBe('ws-active')

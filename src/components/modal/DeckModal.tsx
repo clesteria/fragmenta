@@ -13,6 +13,7 @@ import {
   Image as ImageIcon,
   Layers,
   Link2,
+  Pin,
   Trash2,
 } from 'lucide-solid'
 import {
@@ -67,6 +68,8 @@ const EMPTY_CONDITIONS: DeckConditions = {
   excludedTagNames: [],
   untaggedOnly: false,
   excludeUntagged: false,
+  pinnedOnly: false,
+  excludePinned: false,
   chainedOnly: false,
   excludeChained: false,
   searchQuery: '',
@@ -95,6 +98,8 @@ function normalizeConditionsSnapshot(c: DeckConditions): DeckConditions {
     excludedTagNames: [...(c.excludedTagNames ?? [])],
     untaggedOnly: Boolean(c.untaggedOnly),
     excludeUntagged: Boolean(c.excludeUntagged) && !c.untaggedOnly,
+    pinnedOnly: Boolean(c.pinnedOnly),
+    excludePinned: Boolean(c.excludePinned) && !c.pinnedOnly,
     chainedOnly: Boolean(c.chainedOnly),
     excludeChained: Boolean(c.excludeChained) && !c.chainedOnly,
     searchQuery: c.searchQuery ?? '',
@@ -270,6 +275,29 @@ export function DeckModal(props: DeckModalProps) {
     }
   }
 
+  const togglePinnedState = () => {
+    const cond = conditions()
+    if (!cond.pinnedOnly && !cond.excludePinned) {
+      setConditions((prev) => ({
+        ...prev,
+        pinnedOnly: true,
+        excludePinned: false,
+      }))
+    } else if (cond.pinnedOnly) {
+      setConditions((prev) => ({
+        ...prev,
+        pinnedOnly: false,
+        excludePinned: true,
+      }))
+    } else {
+      setConditions((prev) => ({
+        ...prev,
+        pinnedOnly: false,
+        excludePinned: false,
+      }))
+    }
+  }
+
   const toggleChainedState = () => {
     const cond = conditions()
     if (!cond.chainedOnly && !cond.excludeChained) {
@@ -353,7 +381,7 @@ export function DeckModal(props: DeckModalProps) {
       setFormError(
         getLocalizedText(locale(), {
           en: 'Please enter a deck name',
-          ja: 'デッキ名を入力してください',
+          ja: 'Deck 名を入力してください',
         }),
       )
       return
@@ -371,7 +399,7 @@ export function DeckModal(props: DeckModalProps) {
       setFormError(
         resolveLocalizedErrorMessage(err, locale(), {
           en: 'Invalid deck reference',
-          ja: 'デッキの参照設定が不正です',
+          ja: 'Deck の参照設定が不正です',
         }),
       )
       return
@@ -385,6 +413,10 @@ export function DeckModal(props: DeckModalProps) {
         untaggedOnly: cond.untaggedOnly,
         ...(cond.excludeUntagged && !cond.untaggedOnly
           ? { excludeUntagged: true }
+          : {}),
+        ...(cond.pinnedOnly ? { pinnedOnly: true } : {}),
+        ...(cond.excludePinned && !cond.pinnedOnly
+          ? { excludePinned: true }
           : {}),
         ...(cond.chainedOnly ? { chainedOnly: true } : {}),
         ...(cond.excludeChained && !cond.chainedOnly
@@ -419,7 +451,7 @@ export function DeckModal(props: DeckModalProps) {
       setFormError(
         resolveLocalizedErrorMessage(err, locale(), {
           en: 'Failed to save deck',
-          ja: 'デッキの保存に失敗しました',
+          ja: 'Deck の保存に失敗しました',
         }),
       )
     } finally {
@@ -565,15 +597,15 @@ export function DeckModal(props: DeckModalProps) {
 
                 <TriStateChip
                   mode={resolveTriStateMode(
-                    conditions().mediaFilter === 'with_image',
-                    conditions().excludedMediaFilter === 'with_image',
+                    Boolean(conditions().pinnedOnly),
+                    Boolean(conditions().excludePinned),
                   )}
-                  label="Image"
+                  label="Pinned"
                   disabled={isSubmitting()}
-                  onClick={toggleImageState}
+                  onClick={togglePinnedState}
                 >
-                  <ImageIcon class="h-3 w-3 shrink-0" aria-hidden="true" />
-                  <span>Image</span>
+                  <Pin class="h-3 w-3 shrink-0" aria-hidden="true" />
+                  <span>Pinned</span>
                 </TriStateChip>
 
                 <TriStateChip
@@ -587,6 +619,19 @@ export function DeckModal(props: DeckModalProps) {
                 >
                   <Link2 class="h-3 w-3 shrink-0" aria-hidden="true" />
                   <span>Chained</span>
+                </TriStateChip>
+
+                <TriStateChip
+                  mode={resolveTriStateMode(
+                    conditions().mediaFilter === 'with_image',
+                    conditions().excludedMediaFilter === 'with_image',
+                  )}
+                  label="Image"
+                  disabled={isSubmitting()}
+                  onClick={toggleImageState}
+                >
+                  <ImageIcon class="h-3 w-3 shrink-0" aria-hidden="true" />
+                  <span>Image</span>
                 </TriStateChip>
               </div>
 

@@ -217,4 +217,31 @@ describe('noteIntegrity domain', () => {
     })
     expect(rescued.warnings).toHaveLength(2)
   })
+
+  it('旧 pinned_sort_order を含むデータもエラーにせずそのまま読み込める', () => {
+    const result = rescueStoredNotes(
+      [
+        {
+          id: 'legacy-pinned',
+          user_id: 'u1',
+          next_note_ids: [],
+          content: 'legacy pinned card',
+          color: 'default',
+          is_pinned: true,
+          pinned_sort_order: 2,
+          sort_order: 5,
+          created_at: '2026-12-01T00:00:00Z',
+          updated_at: '2026-12-01T00:00:00Z',
+          tags: [],
+        },
+      ],
+      { now: '2026-12-06T12:00:00.000Z', mode: 'exported' },
+    )
+
+    expect(result.repaired).toBe(false)
+    expect(result.warnings).toHaveLength(0)
+    expect(result.notes).toHaveLength(1)
+    expect(result.notes[0].id).toBe('legacy-pinned')
+    expect(result.notes[0].sort_order).toBe(5)
+  })
 })

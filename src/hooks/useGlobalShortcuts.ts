@@ -1,5 +1,10 @@
 import { createEffect, onCleanup, type Accessor } from 'solid-js'
-import { type FocusDirection, type LogicalFocusAction } from './logicalFocus'
+import {
+  type FocusDirection,
+  type FocusRegion,
+  type LogicalFocusAction,
+} from './logicalFocus'
+import { createDoubleKeySequence } from './menuNavigation'
 import { defaultModalStack } from './modalStack'
 import { hasOpenDismissableLayer } from './useDismissableLayer'
 
@@ -19,7 +24,6 @@ export interface GlobalShortcutHandlers {
   onUndo?: () => void
   onClearFilters?: () => void
   onLogicalFocusAction?: (action: LogicalFocusAction) => boolean
-  onTriggerBulkAction?: (index: number) => boolean
 }
 
 export interface GlobalShortcutContext {
@@ -29,7 +33,7 @@ export interface GlobalShortcutContext {
   canSelectAll?: boolean
   canEditSelected?: boolean
   canShareSelected?: boolean
-  canTriggerBulkAction?: boolean
+  focusRegion?: FocusRegion
   isInteractiveTarget?: boolean
   shiftKey?: boolean
   modKey?: boolean
@@ -44,7 +48,9 @@ export interface UseGlobalShortcutsOptions {
   canSelectAll?: Accessor<boolean> | boolean
   canEditSelected?: Accessor<boolean> | boolean
   canShareSelected?: Accessor<boolean> | boolean
-  canTriggerBulkAction?: Accessor<boolean> | boolean
+  canCopySelected?: Accessor<boolean> | boolean
+  /** フォーカス領域の識別子（変更時に `y, y` などの待機状態をリセットする） */
+  focusRegion?: Accessor<string>
   /** ヘルプモーダルなど modalStack 外のオーバーレイ表示中などに無効化するフラグ */
   enabled?: Accessor<boolean> | boolean
 }
@@ -151,8 +157,22 @@ export function dispatchGlobalShortcut(
     return false
   }
 
+  const isSidebarRegion = context?.focusRegion === 'sidebar'
+
+  if (key === 'Tab') {
+    if (context?.shiftKey) return false
+    return handlers.onLogicalFocusAction?.({ type: 'moveRegion' }) ?? false
+  }
+
   const arrowDirection = ARROW_KEY_TO_DIRECTION[key]
   if (arrowDirection) {
+    if (
+      isSidebarRegion &&
+      arrowDirection !== 'up' &&
+      arrowDirection !== 'down'
+    ) {
+      return false
+    }
     return (
       handlers.onLogicalFocusAction?.({
         type: 'move',
@@ -162,7 +182,7 @@ export function dispatchGlobalShortcut(
   }
 
   if (key === 'Home' || key === 'End') {
-    if (context?.shiftKey) return false
+    if (isSidebarRegion || context?.shiftKey) return false
     return (
       handlers.onLogicalFocusAction?.({
         type: 'moveToEdge',
@@ -177,7 +197,9 @@ export function dispatchGlobalShortcut(
   }
 
   if (key === ' ') {
-    if (isReadOnly || context?.isInteractiveTarget) return false
+    if (isSidebarRegion || isReadOnly || context?.isInteractiveTarget) {
+      return false
+    }
     return handlers.onLogicalFocusAction?.({ type: 'toggleSelect' }) ?? false
   }
 
@@ -192,11 +214,141 @@ export function dispatchGlobalShortcut(
     return true
   }
 
-  if (/^[1-9]$/.test(key)) {
-    if (!context?.canTriggerBulkAction || !handlers.onTriggerBulkAction) {
-      return false
+  if (key === 'Delete' || key === 'Backspace') {
+    if (isReadOnly || context?.shiftKey) return false
+    return (
+      handlers.onLogicalFocusAction?.(
+        isSidebarRegion
+          ? { type: 'sidebarAction', action: 'delete' }
+          : { type: 'cardAction', action: 'delete' },
+      ) ?? false
+    )
+  }
+
+  const lowerKey = key.toLowerCase()
+  const isShift =
+    Boolean(context?.shiftKey) ||
+    (key !== lowerKey && key === key.toUpperCase())
+
+  if (isShift) {
+    switch (lowerKey) {
+      case 'c':
+        handlers.onToggleBundleChains()
+        return true
+      case 'g':
+        if (isSidebarRegion || isReadOnly) return false
+        return (
+          handlers.onLogicalFocusAction?.({
+            type: 'cardAction',
+            action: 'removeTags',
+          }) ?? false
+        )
+      case 'w':
+        return (
+          handlers.onLogicalFocusAction?.({
+            type: 'toggleTopBarMenu',
+            menu: 'workspace',
+          }) ?? false
+        )
+      case 'm':
+        return (
+          handlers.onLogicalFocusAction?.({
+            type: 'toggleTopBarMenu',
+            menu: 'appMenu',
+          }) ?? false
+        )
+      case 's':
+        return (
+          handlers.onLogicalFocusAction?.({
+            type: 'toggleTopBarMenu',
+            menu: 'sort',
+          }) ?? false
+        )
+      case 'b':
+        return (
+          handlers.onLogicalFocusAction?.({
+            type: 'toggleTopBarMenu',
+            menu: 'notifications',
+          }) ?? false
+        )
+      case '?':
+        handlers.onOpenHelp()
+        return true
+      default:
+        return false
     }
-    return handlers.onTriggerBulkAction(Number(key) - 1)
+  }
+
+  if (isSidebarRegion) {
+    switch (key) {
+      case 'i':
+        return (
+          handlers.onLogicalFocusAction?.({
+            type: 'sidebarAction',
+            action: 'include',
+          }) ?? false
+        )
+      case 'e':
+        return (
+          handlers.onLogicalFocusAction?.({
+            type: 'sidebarAction',
+            action: 'exclude',
+          }) ?? false
+        )
+      case 'p':
+        if (isReadOnly) return false
+        return (
+          handlers.onLogicalFocusAction?.({
+            type: 'sidebarAction',
+            action: 'togglePin',
+          }) ?? false
+        )
+      case 'r':
+        if (isReadOnly) return false
+        return (
+          handlers.onLogicalFocusAction?.({
+            type: 'sidebarAction',
+            action: 'rename',
+          }) ?? false
+        )
+      case 's':
+        if (isReadOnly) return false
+        return (
+          handlers.onLogicalFocusAction?.({
+            type: 'sidebarAction',
+            action: 'editDeck',
+          }) ?? false
+        )
+      case 'a':
+        if (isReadOnly) return false
+        return (
+          handlers.onLogicalFocusAction?.({
+            type: 'sidebarAction',
+            action: 'addDeck',
+          }) ?? false
+        )
+      case 'n':
+        if (isReadOnly) return false
+        handlers.onCreateNote()
+        return true
+      case 'l':
+        handlers.onToggleLayoutMode()
+        return true
+      case 't':
+        handlers.onToggleTheme()
+        return true
+      case '/':
+        handlers.onFocusSearch()
+        return true
+      case 'b':
+        handlers.onToggleSidebar()
+        return true
+      case '?':
+        handlers.onOpenHelp()
+        return true
+      default:
+        return false
+    }
   }
 
   switch (key) {
@@ -221,8 +373,37 @@ export function dispatchGlobalShortcut(
       handlers.onShareSelectedNote()
       return true
     case 'c':
-      handlers.onToggleBundleChains()
-      return true
+      if (isReadOnly) return false
+      return (
+        handlers.onLogicalFocusAction?.({
+          type: 'cardAction',
+          action: 'createLinked',
+        }) ?? false
+      )
+    case 'p':
+      if (isReadOnly) return false
+      return (
+        handlers.onLogicalFocusAction?.({
+          type: 'cardAction',
+          action: 'togglePin',
+        }) ?? false
+      )
+    case 'g':
+      if (isReadOnly) return false
+      return (
+        handlers.onLogicalFocusAction?.({
+          type: 'cardAction',
+          action: 'addTags',
+        }) ?? false
+      )
+    case 'h':
+      if (isReadOnly) return false
+      return (
+        handlers.onLogicalFocusAction?.({
+          type: 'cardAction',
+          action: 'changeColor',
+        }) ?? false
+      )
     case 'l':
       handlers.onToggleLayoutMode()
       return true
@@ -252,16 +433,57 @@ function readBool(
 }
 
 /**
- * 閲覧・一覧画面向けのグローバルショートカット（n / e / c / l / t / / / b / ? / Cmd+A・S・Z・Shift+D）を管理する。
+ * 閲覧・一覧画面向けのグローバルショートカットを管理する。
  */
 export function useGlobalShortcuts(options: UseGlobalShortcutsOptions): void {
+  const yankSequence = createDoubleKeySequence()
+
   createEffect(() => {
-    if (!readBool(options.enabled, true)) return
+    // フォーカス領域変更時または無効化（オーバーレイ表示）時に待機状態をリセットする
+    options.focusRegion?.()
+    const enabled = readBool(options.enabled, true)
+    yankSequence.reset()
+    if (!enabled) return
 
     const handleKeyDown = (e: KeyboardEvent) => {
       const hasOverlayOpen =
         defaultModalStack.size() > 0 || hasOpenDismissableLayer()
-      if (!shouldHandleGlobalShortcut(e, hasOverlayOpen)) return
+      if (!shouldHandleGlobalShortcut(e, hasOverlayOpen)) {
+        if (hasOverlayOpen) {
+          yankSequence.reset()
+        }
+        return
+      }
+
+      const modKey = e.ctrlKey || e.metaKey
+      const focusRegion = options.focusRegion?.() as FocusRegion | undefined
+      if (!modKey && !e.shiftKey && e.key === 'y') {
+        if (
+          focusRegion === 'sidebar' ||
+          !readBool(options.canCopySelected, false)
+        ) {
+          yankSequence.reset()
+          return
+        }
+        const status = yankSequence.handleTargetKey()
+        if (status === 'pending') {
+          e.preventDefault()
+          return
+        }
+        if (status === 'triggered') {
+          if (
+            options.handlers.onLogicalFocusAction?.({
+              type: 'cardAction',
+              action: 'copyBody',
+            })
+          ) {
+            e.preventDefault()
+          }
+          return
+        }
+      } else {
+        yankSequence.reset()
+      }
 
       if (
         dispatchGlobalShortcut(
@@ -275,10 +497,10 @@ export function useGlobalShortcuts(options: UseGlobalShortcutsOptions): void {
             canSelectAll: readBool(options.canSelectAll, true),
             canEditSelected: readBool(options.canEditSelected, false),
             canShareSelected: readBool(options.canShareSelected, false),
-            canTriggerBulkAction: readBool(options.canTriggerBulkAction, false),
+            focusRegion,
             isInteractiveTarget: isInteractiveElementTarget(e.target),
             shiftKey: e.shiftKey,
-            modKey: e.ctrlKey || e.metaKey,
+            modKey,
           },
         )
       ) {
@@ -288,6 +510,7 @@ export function useGlobalShortcuts(options: UseGlobalShortcutsOptions): void {
 
     window.addEventListener('keydown', handleKeyDown)
     onCleanup(() => {
+      yankSequence.reset()
       window.removeEventListener('keydown', handleKeyDown)
     })
   })

@@ -3,7 +3,9 @@ import type { Note } from '../../types'
 import {
   buildFocusCursorEntries,
   dispatchFocusModalKey,
+  dispatchRelatedCardsKey,
   moveFocusCursorIndex,
+  moveRelatedCursorId,
   moveThreeColumnFocusCursorIndex,
 } from './focusCursorUtils'
 
@@ -100,7 +102,7 @@ describe('focusCursorUtils', () => {
       }),
     ).toBeNull()
 
-    // 連結付箋カーソル時は Enter のみ有効で、e / 数字キーは無効
+    // 連結付箋カーソル時は Enter のみ有効で、e / r / 数字キーは無効
     expect(
       dispatchFocusModalKey({
         key: 'Enter',
@@ -109,6 +111,15 @@ describe('focusCursorUtils', () => {
         isReadOnly: true,
       }),
     ).toEqual({ type: 'confirmLinked' })
+
+    expect(
+      dispatchFocusModalKey({
+        key: 'r',
+        isRelatedOpen: false,
+        isLinkedCursorActive: true,
+        isReadOnly: false,
+      }),
+    ).toBeNull()
 
     expect(
       dispatchFocusModalKey({
@@ -128,7 +139,25 @@ describe('focusCursorUtils', () => {
       }),
     ).toBeNull()
 
-    // 中央フォーカス付箋時は数字キーと書き込み時 e が有効、Enter は無効
+    // 中央フォーカス付箋時は c / y / r と書き込み時 e が有効、1・2・3 や Enter は無効
+    expect(
+      dispatchFocusModalKey({
+        key: 'r',
+        isRelatedOpen: false,
+        isLinkedCursorActive: false,
+        isReadOnly: true,
+      }),
+    ).toEqual({ type: 'openRelated' })
+
+    expect(
+      dispatchFocusModalKey({
+        key: 'r',
+        isRelatedOpen: true,
+        isLinkedCursorActive: false,
+        isReadOnly: false,
+      }),
+    ).toBeNull()
+
     expect(
       dispatchFocusModalKey({
         key: '1',
@@ -136,7 +165,52 @@ describe('focusCursorUtils', () => {
         isLinkedCursorActive: false,
         isReadOnly: true,
       }),
-    ).toEqual({ type: 'fabAction', index: 0 })
+    ).toBeNull()
+
+    expect(
+      dispatchFocusModalKey({
+        key: '2',
+        isRelatedOpen: false,
+        isLinkedCursorActive: false,
+        isReadOnly: false,
+      }),
+    ).toBeNull()
+
+    expect(
+      dispatchFocusModalKey({
+        key: '3',
+        isRelatedOpen: false,
+        isLinkedCursorActive: false,
+        isReadOnly: false,
+      }),
+    ).toBeNull()
+
+    expect(
+      dispatchFocusModalKey({
+        key: 'c',
+        isRelatedOpen: false,
+        isLinkedCursorActive: false,
+        isReadOnly: false,
+      }),
+    ).toEqual({ type: 'createLinked' })
+
+    expect(
+      dispatchFocusModalKey({
+        key: 'c',
+        isRelatedOpen: false,
+        isLinkedCursorActive: false,
+        isReadOnly: true,
+      }),
+    ).toBeNull()
+
+    expect(
+      dispatchFocusModalKey({
+        key: 'y',
+        isRelatedOpen: false,
+        isLinkedCursorActive: false,
+        isReadOnly: true,
+      }),
+    ).toEqual({ type: 'copyBody' })
 
     expect(
       dispatchFocusModalKey({
@@ -292,5 +366,81 @@ describe('focusCursorUtils', () => {
         direction: 'right',
       }),
     ).toEqual({ nextIndex: 2, isVisible: true })
+  })
+
+  it('moveRelatedCursorId は2列・1列メイソンリー上で矢印移動・端クランプ・フォールバックを行う', () => {
+    const twoCols = [
+      ['a1', 'a2', 'a3'],
+      ['b1', 'b2'],
+    ]
+
+    expect(moveRelatedCursorId([], null, 'down')).toBeNull()
+    expect(moveRelatedCursorId([[], []], 'a1', 'down')).toBeNull()
+
+    // 未選択・未知IDは先頭を返す
+    expect(moveRelatedCursorId(twoCols, null, 'down')).toBe('a1')
+    expect(moveRelatedCursorId(twoCols, 'missing', 'right')).toBe('a1')
+
+    // 同一列の上下移動・端クランプ
+    expect(moveRelatedCursorId(twoCols, 'a1', 'up')).toBe('a1')
+    expect(moveRelatedCursorId(twoCols, 'a1', 'down')).toBe('a2')
+    expect(moveRelatedCursorId(twoCols, 'a3', 'down')).toBe('a3')
+
+    // 2列間の左右移動（短い列の末尾にクランプ）
+    expect(moveRelatedCursorId(twoCols, 'a1', 'right')).toBe('b1')
+    expect(moveRelatedCursorId(twoCols, 'a3', 'right')).toBe('b2')
+    expect(moveRelatedCursorId(twoCols, 'b2', 'left')).toBe('a2')
+    expect(moveRelatedCursorId(twoCols, 'b1', 'right')).toBe('b1')
+    expect(moveRelatedCursorId(twoCols, 'a1', 'left')).toBe('a1')
+
+    // 1列時は上下のみ移動し左右は留まる
+    const oneCol = [['c1', 'c2']]
+    expect(moveRelatedCursorId(oneCol, 'c1', 'down')).toBe('c2')
+    expect(moveRelatedCursorId(oneCol, 'c1', 'right')).toBe('c1')
+    expect(moveRelatedCursorId(oneCol, 'c2', 'left')).toBe('c2')
+
+    // 追加描画後も既存位置を保ちつつ新要素へ移動できる
+    const extendedCols = [
+      ['a1', 'a2', 'a3', 'a4'],
+      ['b1', 'b2', 'b3'],
+    ]
+    expect(moveRelatedCursorId(extendedCols, 'a3', 'down')).toBe('a4')
+    expect(moveRelatedCursorId(extendedCols, 'b2', 'down')).toBe('b3')
+  })
+
+  it('dispatchRelatedCardsKey は矢印キーと Enter を判定し、修飾・編集・インタラクティブ要素を抑止する', () => {
+    expect(dispatchRelatedCardsKey({ key: 'ArrowUp' })).toEqual({
+      type: 'moveCursor',
+      direction: 'up',
+    })
+    expect(dispatchRelatedCardsKey({ key: 'ArrowDown' })).toEqual({
+      type: 'moveCursor',
+      direction: 'down',
+    })
+    expect(dispatchRelatedCardsKey({ key: 'ArrowLeft' })).toEqual({
+      type: 'moveCursor',
+      direction: 'left',
+    })
+    expect(dispatchRelatedCardsKey({ key: 'ArrowRight' })).toEqual({
+      type: 'moveCursor',
+      direction: 'right',
+    })
+    expect(dispatchRelatedCardsKey({ key: 'Enter' })).toEqual({
+      type: 'confirm',
+    })
+    expect(
+      dispatchRelatedCardsKey({ key: 'Enter', isInteractiveTarget: true }),
+    ).toBeNull()
+    expect(
+      dispatchRelatedCardsKey({ key: 'ArrowDown', isEditableTarget: true }),
+    ).toBeNull()
+    expect(
+      dispatchRelatedCardsKey({ key: 'ArrowDown', isComposing: true }),
+    ).toBeNull()
+    expect(
+      dispatchRelatedCardsKey({ key: 'ArrowDown', ctrlKey: true }),
+    ).toBeNull()
+    expect(dispatchRelatedCardsKey({ key: 'r' })).toBeNull()
+    expect(dispatchRelatedCardsKey({ key: 'Escape' })).toBeNull()
   })
 })

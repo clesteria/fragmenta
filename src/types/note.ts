@@ -103,6 +103,10 @@ export interface DeckConditions {
   untaggedOnly: boolean
   /** タグなし付箋を除外するか */
   excludeUntagged?: boolean
+  /** ピン留め付箋のみを抽出するか */
+  pinnedOnly?: boolean
+  /** ピン留め付箋を除外するか */
+  excludePinned?: boolean
   /** 連結カードのみを抽出するか */
   chainedOnly?: boolean
   /** 連結カードを除外するか */

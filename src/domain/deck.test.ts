@@ -329,4 +329,61 @@ describe('deck domain', () => {
     expect(normalized[1].conditions.excludedMediaFilter).toBeUndefined()
     expect(normalized[1].conditions.chainedOnly).toBe(true)
   })
+
+  it('pinnedOnly / excludePinned の変換と正規化ができる（両方指定時は pinnedOnly 優先）', () => {
+    const includedCond = filterOptionsToDeckConditions(
+      {
+        selectedTagIds: [],
+        untaggedOnly: false,
+        pinnedOnly: true,
+        excludePinned: true,
+        searchQuery: '',
+      },
+      [],
+    )
+    expect(includedCond.pinnedOnly).toBe(true)
+    expect(includedCond.excludePinned).toBeUndefined()
+
+    const excludedCond = filterOptionsToDeckConditions(
+      {
+        selectedTagIds: [],
+        untaggedOnly: false,
+        excludePinned: true,
+        searchQuery: '',
+      },
+      [],
+    )
+    expect(excludedCond.pinnedOnly).toBeUndefined()
+    expect(excludedCond.excludePinned).toBe(true)
+
+    const normalized = normalizeDecks([
+      {
+        id: 'pin-inc',
+        name: 'Pinned Only',
+        conditions: {
+          includedTagNames: [],
+          excludedTagNames: [],
+          untaggedOnly: false,
+          pinnedOnly: true,
+          excludePinned: true,
+          searchQuery: '',
+        },
+      },
+      {
+        id: 'pin-exc',
+        name: 'Exclude Pinned',
+        conditions: {
+          includedTagNames: [],
+          excludedTagNames: [],
+          untaggedOnly: false,
+          excludePinned: true,
+          searchQuery: '',
+        },
+      },
+    ])
+    expect(normalized[0].conditions.pinnedOnly).toBe(true)
+    expect(normalized[0].conditions.excludePinned).toBeUndefined()
+    expect(normalized[1].conditions.pinnedOnly).toBeUndefined()
+    expect(normalized[1].conditions.excludePinned).toBe(true)
+  })
 })

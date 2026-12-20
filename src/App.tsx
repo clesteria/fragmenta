@@ -15,8 +15,10 @@ import {
 } from './components/layout/LoadingStates'
 import { shouldShowNotesLoading } from './components/layout/loadingStateUtils'
 import { PendingSyncToast } from './components/layout/PendingSyncToast'
-import { Sidebar } from './components/layout/Sidebar'
+import { Sidebar, type SidebarHandle } from './components/layout/Sidebar'
 import type { SidebarTagListHandle } from './components/layout/SidebarTagList'
+import type { SidebarWorkspaceSectionHandle } from './components/layout/SidebarWorkspaceSection'
+import { SortBar, type SortBarHandle } from './components/layout/SortBar'
 import { StatusToast } from './components/layout/StatusToast'
 import {
   TopActionBar,
@@ -110,8 +112,8 @@ export function App() {
     setModalState,
     deckModalState,
     setDeckModalState,
-    sortModalGroup,
-    setSortModalGroup,
+    isSortModalOpen,
+    setIsSortModalOpen,
     lightboxImageId,
     setLightboxImageId,
     isWorkspaceModalOpen,
@@ -296,8 +298,6 @@ export function App() {
     tagConfigs,
     decks,
     chains,
-    pinnedChains,
-    normalChains,
     tagFacets,
     selectedTags,
     excludedTags,
@@ -308,6 +308,9 @@ export function App() {
     untaggedOnly,
     excludeUntagged,
     untaggedCount,
+    pinnedOnly,
+    excludePinned,
+    pinnedCount,
     chainedOnly,
     excludeChained,
     imageCount,
@@ -340,6 +343,10 @@ export function App() {
     clearUntagged,
     selectExcludeUntagged,
     clearExcludeUntagged,
+    selectPinned,
+    clearPinned,
+    selectExcludePinned,
+    clearExcludePinned,
     selectImage,
     excludeImage,
     selectChained,
@@ -387,10 +394,8 @@ export function App() {
     repository,
     locale,
     sortOptions: {
-      pinnedSortBy: () =>
-        isReadOnly() ? displayPrefs().readOnlySortBy : sortPrefs().pinned,
-      normalSortBy: () =>
-        isReadOnly() ? displayPrefs().readOnlySortBy : sortPrefs().normal,
+      sortBy: () =>
+        isReadOnly() ? displayPrefs().readOnlySortBy : sortPrefs().sortBy,
       bundleChains,
     },
     onWarning: (msg) => showToast(msg, 'warning'),
@@ -437,6 +442,9 @@ export function App() {
     })
 
   let topActionBarHandle: TopActionBarHandle | undefined
+  let sortBarHandle: SortBarHandle | undefined
+  let workspaceMenuHandle: SidebarWorkspaceSectionHandle | undefined
+  let sidebarHandle: SidebarHandle | undefined
   let masonryGridHandle: MasonryGridHandle | undefined
   let bulkActionBarHandle: BulkActionBarHandle | undefined
   let sidebarTagListHandle: SidebarTagListHandle | undefined
@@ -526,12 +534,14 @@ export function App() {
   const masonryListKey = createMemo(() =>
     JSON.stringify([
       activeWorkspaceId(),
-      sortPrefs().normal,
+      sortPrefs().sortBy,
       searchQuery(),
       selectedDecks(),
       excludedDecks(),
       untaggedOnly(),
       excludeUntagged(),
+      pinnedOnly(),
+      excludePinned(),
       chainedOnly(),
       excludeChained(),
       mediaFilter(),
@@ -565,7 +575,7 @@ export function App() {
     isAboutModalOpen,
     isDisclaimerModalOpen,
     deckModalState,
-    sortModalGroup,
+    isSortModalOpen,
     lightboxImageId,
     isWorkspaceModalOpen,
     setIsWorkspaceModalOpen,
@@ -576,8 +586,7 @@ export function App() {
     isMobileSidebarOpen,
     isShortcutHelpOpen,
     notes,
-    pinnedChains,
-    normalChains,
+    chains,
     isReadOnly,
     canManageWorkspaces: () => appMode().canManageWorkspaces,
     activeWorkspaceId,
@@ -699,6 +708,8 @@ export function App() {
     logicalFocus,
     hideGridCursor,
     isGridCursorVisible,
+    activeSidebarCursorId,
+    clearOpenedSidebarByTab,
     activeCursorNote,
     cursorEditFabNote,
     handleNoteClick,
@@ -711,7 +722,9 @@ export function App() {
     isOverlayOpen,
     isAnyModalOpen,
     isShortcutHelpOpen,
+    isSidebarCollapsed,
     isMobileSidebarOpen,
+    workspacesEnabled: () => appMode().canSwitchWorkspaces,
     isManagingTags,
     selectedNoteIds,
     singleSelectedNote,
@@ -726,6 +739,8 @@ export function App() {
     excludedDecks,
     untaggedOnly,
     excludeUntagged,
+    pinnedOnly,
+    excludePinned,
     chainedOnly,
     excludeChained,
     mediaFilter,
@@ -759,6 +774,9 @@ export function App() {
     getMasonryGridHandle: () => masonryGridHandle,
     getTopActionBarHandle: () => topActionBarHandle,
     getBulkActionBarHandle: () => bulkActionBarHandle,
+    getSortBarHandle: () => sortBarHandle,
+    getWorkspaceMenuHandle: () => workspaceMenuHandle,
+    getSidebarHandle: () => sidebarHandle,
   })
 
   const handleCopyFocusNote = (target: Note) => {
@@ -795,6 +813,8 @@ export function App() {
           excludedDeckIds().length > 0 ||
           untaggedOnly() ||
           excludeUntagged() ||
+          pinnedOnly() ||
+          excludePinned() ||
           chainedOnly() ||
           excludeChained() ||
           mediaFilter() !== null ||
@@ -806,6 +826,9 @@ export function App() {
         untaggedCount={untaggedCount()}
         untaggedOnly={untaggedOnly()}
         excludeUntagged={excludeUntagged()}
+        pinnedCount={pinnedCount()}
+        pinnedOnly={pinnedOnly()}
+        excludePinned={excludePinned()}
         imageCount={imageCount()}
         hasImageFilter={mediaFilter() === 'with_image'}
         excludeImageFilter={excludedMediaFilter() === 'with_image'}
@@ -821,6 +844,11 @@ export function App() {
         isReadOnly={isReadOnly()}
         isManagingTags={isManagingTags()}
         selectedManageTagNames={selectedManageTagNames()}
+        activeCursorId={activeSidebarCursorId()}
+        onUserInteract={clearOpenedSidebarByTab}
+        onHandleReady={(handle) => {
+          sidebarHandle = handle
+        }}
         onToggleManageTags={handleToggleManageTags}
         onToggleManageTagName={handleToggleManageTagName}
         workspaces={visibleWorkspaces()}
@@ -837,10 +865,18 @@ export function App() {
         onRequireSyncDecision={(onResolved) =>
           setPendingWorkspaceMenuAction(() => onResolved)
         }
-        onCloseMobile={() => setIsMobileSidebarOpen(false)}
-        onToggleCollapse={() => setIsSidebarCollapsed((prev) => !prev)}
+        onCloseMobile={() => {
+          clearOpenedSidebarByTab()
+          setIsMobileSidebarOpen(false)
+        }}
+        onToggleCollapse={() => {
+          clearOpenedSidebarByTab()
+          setIsSidebarCollapsed((prev) => !prev)
+        }}
         onSelectUntagged={selectUntagged}
         onExcludeUntagged={selectExcludeUntagged}
+        onSelectPinned={selectPinned}
+        onExcludePinned={selectExcludePinned}
         onSelectImage={selectImage}
         onExcludeImage={excludeImage}
         onSelectChained={selectChained}
@@ -865,6 +901,9 @@ export function App() {
         onDeleteTags={deleteTags}
         onTagListHandleReady={(handle) => {
           sidebarTagListHandle = handle
+        }}
+        onWorkspaceMenuHandleReady={(handle) => {
+          workspaceMenuHandle = handle
         }}
       />
 
@@ -909,7 +948,10 @@ export function App() {
             notifications={notifications()}
             onDismissNotification={handleDismissNotification}
             onClearAllNotifications={handleClearAllNotifications}
-            onOpenMobileSidebar={() => setIsMobileSidebarOpen(true)}
+            onOpenMobileSidebar={() => {
+              clearOpenedSidebarByTab()
+              setIsMobileSidebarOpen(true)
+            }}
             filterProps={{
               selectedDecks: selectedDecks(),
               excludedDecks: excludedDecks(),
@@ -917,6 +959,8 @@ export function App() {
               excludedTags: excludedTags(),
               untaggedOnly: untaggedOnly(),
               excludeUntagged: excludeUntagged(),
+              pinnedOnly: pinnedOnly(),
+              excludePinned: excludePinned(),
               chainedOnly: chainedOnly(),
               excludeChained: excludeChained(),
               mediaFilter: mediaFilter(),
@@ -929,6 +973,8 @@ export function App() {
               onRemoveExcludedTag: removeExcludedTag,
               onClearUntagged: clearUntagged,
               onClearExcludeUntagged: clearExcludeUntagged,
+              onClearPinned: clearPinned,
+              onClearExcludePinned: clearExcludePinned,
               onClearChained: clearChained,
               onClearExcludeChained: clearExcludeChained,
               onClearMediaFilter: clearMediaFilter,
@@ -938,6 +984,32 @@ export function App() {
               onClearAll: () => clearFilters({ recordUndo: true }),
             }}
           />
+          <Show
+            when={
+              !shouldShowNotesLoading(
+                isLoading(),
+                isSyncing(),
+                isLoadingWorkspaces(),
+                notes().length,
+              )
+            }
+          >
+            <SortBar
+              onHandleReady={(handle) => {
+                sortBarHandle = handle
+              }}
+              count={chains().length}
+              layoutMode={layoutMode()}
+              sortBy={
+                isReadOnly()
+                  ? displayPrefs().readOnlySortBy
+                  : sortPrefs().sortBy
+              }
+              isReadOnly={isReadOnly()}
+              onSortByChange={(sortBy) => updateSortPrefs({ sortBy })}
+              onOpenSortModal={() => setIsSortModalOpen(true)}
+            />
+          </Show>
           <div
             aria-hidden="true"
             class="top-header-fade pointer-events-none absolute inset-x-0 top-full h-2"
@@ -962,6 +1034,7 @@ export function App() {
             handleClearSelection()
           }}
           tabIndex={-1}
+          data-notes-scroll-container=""
           data-testid="notes-scroll-container"
           class="notes-scroll-container flex-1 overflow-y-auto focus:outline-none"
         >
@@ -979,14 +1052,13 @@ export function App() {
               onHandleReady={(handle) => {
                 masonryGridHandle = handle
               }}
-              pinnedChains={pinnedChains()}
-              normalChains={normalChains()}
+              chains={chains()}
               layoutMode={layoutMode()}
-              pinnedSortBy={sortPrefs().pinned}
-              normalSortBy={sortPrefs().normal}
-              onPinnedSortByChange={(pinned) => updateSortPrefs({ pinned })}
-              onNormalSortByChange={(normal) => updateSortPrefs({ normal })}
-              onOpenSortModal={(group) => setSortModalGroup(group)}
+              sortBy={
+                isReadOnly()
+                  ? displayPrefs().readOnlySortBy
+                  : sortPrefs().sortBy
+              }
               isReadOnly={isReadOnly()}
               selectedNoteIds={selectedNoteIdSet()}
               focusedNoteId={
@@ -1154,10 +1226,10 @@ export function App() {
                     }
                     hints={{
                       share: appMode().canUseShareLink ? 's' : undefined,
-                      link: !isReadOnly() ? '1' : undefined,
-                      copy: !isReadOnly() ? '2' : undefined,
-                      pin: !isReadOnly() ? '3' : undefined,
-                      delete: !isReadOnly() ? '4' : undefined,
+                      link: !isReadOnly() ? 'c' : undefined,
+                      copy: 'yy',
+                      pin: !isReadOnly() ? 'p' : undefined,
+                      delete: !isReadOnly() ? 'Del' : undefined,
                       edit: !isReadOnly() ? 'e' : undefined,
                     }}
                     onShareNote={
@@ -1171,11 +1243,7 @@ export function App() {
                             setModalState({ mode: 'create', parentNote: note })
                         : undefined
                     }
-                    onCopyNote={
-                      !isReadOnly()
-                        ? (note) => void handleCopyNoteContent(note)
-                        : undefined
-                    }
+                    onCopyNote={(note) => void handleCopyNoteContent(note)}
                     onTogglePin={
                       !isReadOnly()
                         ? () => handleToggleCursorPin(fabNote())
@@ -1290,10 +1358,10 @@ export function App() {
         }
         onSyncAndContinueWorkspaceMenu={handleSyncAndContinueWorkspaceMenu}
         onCancelWorkspaceMenuConfirm={() => setPendingWorkspaceMenuAction(null)}
-        sortModalGroup={sortModalGroup()}
+        isSortModalOpen={isSortModalOpen()}
         sortModalNotes={sortModalNotes()}
         onSaveSortOrder={handleSaveSortOrder}
-        onCloseSortModal={() => setSortModalGroup(null)}
+        onCloseSortModal={() => setIsSortModalOpen(false)}
         lightboxImageId={lightboxImageId()}
         onCloseLightbox={() => setLightboxImageId(null)}
         deckModalState={deckModalState()}

@@ -6,6 +6,9 @@ import {
   type Accessor,
 } from 'solid-js'
 import type { BulkActionBarHandle } from '../components/layout/BulkActionBar'
+import type { SidebarHandle } from '../components/layout/Sidebar'
+import type { SidebarWorkspaceSectionHandle } from '../components/layout/SidebarWorkspaceSection'
+import type { SortBarHandle } from '../components/layout/SortBar'
 import type { TopActionBarHandle } from '../components/layout/TopActionBar'
 import type { MasonryGridHandle } from '../components/masonry/MasonryGrid'
 import type { ModalState } from '../components/modal/AppModals'
@@ -15,10 +18,15 @@ import {
   INITIAL_LOGICAL_FOCUS_STATE,
   findNextSpatialItem,
   findSectionEdgeSpatialItem,
+  isLogicalFocusActionEnabled,
   reduceLogicalFocusState,
+  switchLogicalFocusRegion,
+  toggleMainSidebarRegion,
+  type LogicalActionContext,
   type LogicalFocusAction,
   type LogicalFocusState,
 } from './logicalFocus'
+import { findNextSidebarItemId } from './sidebarFocus'
 import { useGlobalShortcuts } from './useGlobalShortcuts'
 import type { ActiveUndoInfo } from './useUiFeedbackState'
 
@@ -30,7 +38,9 @@ export interface UseGridFocusAndShortcutsOptions {
   isOverlayOpen: Accessor<boolean>
   isAnyModalOpen: Accessor<boolean>
   isShortcutHelpOpen: Accessor<boolean>
+  isSidebarCollapsed?: Accessor<boolean>
   isMobileSidebarOpen: Accessor<boolean>
+  workspacesEnabled?: Accessor<boolean>
   isManagingTags: Accessor<boolean>
   selectedNoteIds: Accessor<string[]>
   singleSelectedNote: Accessor<Note | null>
@@ -45,6 +55,8 @@ export interface UseGridFocusAndShortcutsOptions {
   excludedDecks: Accessor<readonly unknown[]>
   untaggedOnly: Accessor<boolean>
   excludeUntagged: Accessor<boolean>
+  pinnedOnly: Accessor<boolean>
+  excludePinned: Accessor<boolean>
   chainedOnly: Accessor<boolean>
   excludeChained: Accessor<boolean>
   mediaFilter: Accessor<MediaFilter | null>
@@ -78,6 +90,9 @@ export interface UseGridFocusAndShortcutsOptions {
   getMasonryGridHandle: () => MasonryGridHandle | undefined
   getTopActionBarHandle: () => TopActionBarHandle | undefined
   getBulkActionBarHandle: () => BulkActionBarHandle | undefined
+  getSortBarHandle?: () => SortBarHandle | undefined
+  getWorkspaceMenuHandle?: () => SidebarWorkspaceSectionHandle | undefined
+  getSidebarHandle?: () => SidebarHandle | undefined
 }
 
 /**
@@ -89,11 +104,17 @@ export function useGridFocusAndShortcuts(
   const [logicalFocus, setLogicalFocus] = createSignal<LogicalFocusState>(
     INITIAL_LOGICAL_FOCUS_STATE,
   )
+  let openedSidebarByTab = false
+
+  const clearOpenedSidebarByTab = () => {
+    openedSidebarByTab = false
+  }
 
   createEffect(
     on(
       options.activeWorkspaceId,
       () => {
+        openedSidebarByTab = false
         setLogicalFocus(INITIAL_LOGICAL_FOCUS_STATE)
       },
       { defer: true },
@@ -102,7 +123,7 @@ export function useGridFocusAndShortcuts(
 
   createEffect(() => {
     const currentFocus = logicalFocus()
-    if (!currentFocus.itemId) return
+    if (currentFocus.region !== 'main' || !currentFocus.itemId) return
     if (!options.visibleNoteIds().includes(currentFocus.itemId)) {
       setLogicalFocus((prev) => reduceLogicalFocusState(prev, null, false))
     }
@@ -120,6 +141,16 @@ export function useGridFocusAndShortcuts(
       focus.isVisible &&
       focus.itemId !== null
     )
+  }
+
+  const activeSidebarCursorId = () => {
+    const focus = logicalFocus()
+    return !options.isOverlayOpen() &&
+      focus.region === 'sidebar' &&
+      focus.isVisible &&
+      focus.itemId !== null
+      ? focus.itemId
+      : null
   }
 
   const activeCursorNote = createMemo(() => {
@@ -146,6 +177,8 @@ export function useGridFocusAndShortcuts(
     options.excludedDecks().length > 0 ||
     options.untaggedOnly() ||
     options.excludeUntagged() ||
+    options.pinnedOnly() ||
+    options.excludePinned() ||
     options.chainedOnly() ||
     options.excludeChained() ||
     options.mediaFilter() !== null ||
@@ -155,11 +188,135 @@ export function useGridFocusAndShortcuts(
     options.selectedTags().length > 0 ||
     options.excludedTags().length > 0
 
+  const isDesktopViewport = () =>
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(min-width: 768px)').matches
+
+  const isSidebarOpenNow = () =>
+    isDesktopViewport()
+      ? !(options.isSidebarCollapsed?.() ?? false)
+      : options.isMobileSidebarOpen()
+
+  createEffect(() => {
+    const isOpen = isSidebarOpenNow()
+    const focus = logicalFocus()
+    if (!isOpen && focus.region === 'sidebar' && !openedSidebarByTab) {
+      setLogicalFocus((prev) =>
+        switchLogicalFocusRegion(prev, 'main', options.visibleNoteIds(), false),
+      )
+    }
+  })
+
+  const getSidebarFocusableItems = () =>
+    options.getSidebarHandle?.()?.getFocusableItems() ?? []
+
+  const buildLogicalActionContext = (): LogicalActionContext => {
+    const focus = logicalFocus()
+    const activeItemId = focus.isVisible ? focus.itemId : null
+    const sidebarItemKind =
+      focus.region === 'sidebar' && activeItemId !== null
+        ? (getSidebarFocusableItems().find((item) => item.id === activeItemId)
+            ?.kind ?? null)
+        : null
+    return {
+      region: focus.region,
+      activeItemId,
+      selectedCount: options.selectedNoteIds().length,
+      isReadOnly: options.isReadOnly(),
+      isTagManageMode: options.isManagingTags(),
+      workspacesEnabled: options.workspacesEnabled?.() ?? true,
+      isSidebarOpen: isSidebarOpenNow(),
+      sidebarItemKind,
+    }
+  }
+
   const handleLogicalFocusAction = (action: LogicalFocusAction): boolean => {
     const focus = logicalFocus()
     const masonryGridHandle = options.getMasonryGridHandle()
+    const sidebarHandle = options.getSidebarHandle?.()
     switch (action.type) {
+      case 'moveRegion': {
+        const nextRegion =
+          action.region ?? toggleMainSidebarRegion(focus.region)
+        if (nextRegion === 'sidebar') {
+          if (!isSidebarOpenNow()) {
+            openedSidebarByTab = true
+            if (isDesktopViewport()) {
+              options.setIsSidebarCollapsed(() => false)
+            } else {
+              options.setIsMobileSidebarOpen(() => true)
+            }
+          }
+          const sidebarIds = getSidebarFocusableItems().map((item) => item.id)
+          const nextState = switchLogicalFocusRegion(
+            focus,
+            'sidebar',
+            sidebarIds,
+            true,
+          )
+          setLogicalFocus(nextState)
+          if (nextState.itemId) {
+            const targetId = nextState.itemId
+            queueMicrotask(() => {
+              options.getSidebarHandle?.()?.scrollItemIntoView(targetId)
+            })
+          }
+          return true
+        }
+        if (nextRegion === 'main') {
+          const nextState = switchLogicalFocusRegion(
+            focus,
+            'main',
+            options.visibleNoteIds(),
+            true,
+          )
+          setLogicalFocus(nextState)
+          if (nextState.itemId) {
+            masonryGridHandle?.scrollItemIntoView(nextState.itemId)
+          }
+          if (openedSidebarByTab) {
+            openedSidebarByTab = false
+            if (isDesktopViewport()) {
+              options.setIsSidebarCollapsed(() => true)
+            } else {
+              options.setIsMobileSidebarOpen(() => false)
+            }
+          }
+          return true
+        }
+        return false
+      }
       case 'move': {
+        if (focus.region === 'sidebar') {
+          if (action.direction !== 'up' && action.direction !== 'down') {
+            return false
+          }
+          const orderedIds = getSidebarFocusableItems().map((item) => item.id)
+          const nextId = findNextSidebarItemId(
+            orderedIds,
+            focus.isVisible ? focus.itemId : null,
+            action.direction,
+          )
+          if (!nextId) {
+            if (
+              !focus.isVisible &&
+              focus.itemId !== null &&
+              orderedIds.includes(focus.itemId)
+            ) {
+              const targetId = focus.itemId
+              setLogicalFocus((prev) =>
+                reduceLogicalFocusState(prev, targetId, true),
+              )
+              sidebarHandle?.scrollItemIntoView(targetId)
+              return true
+            }
+            return false
+          }
+          setLogicalFocus((prev) => reduceLogicalFocusState(prev, nextId, true))
+          sidebarHandle?.scrollItemIntoView(nextId)
+          return true
+        }
         const items = masonryGridHandle?.getSpatialItems() ?? []
         const nextId = findNextSpatialItem(
           items,
@@ -209,6 +366,10 @@ export function useGridFocusAndShortcuts(
       }
       case 'confirm': {
         if (options.isManagingTags()) return false
+        if (focus.region === 'sidebar') {
+          if (!focus.isVisible || !focus.itemId || !sidebarHandle) return false
+          return sidebarHandle.triggerItemAction(focus.itemId, 'include')
+        }
         const targetId =
           focus.isVisible && focus.itemId
             ? focus.itemId
@@ -220,7 +381,12 @@ export function useGridFocusAndShortcuts(
         return true
       }
       case 'toggleSelect': {
-        if (options.isReadOnly() || !focus.isVisible || !focus.itemId) {
+        if (
+          focus.region !== 'main' ||
+          options.isReadOnly() ||
+          !focus.isVisible ||
+          !focus.itemId
+        ) {
           return false
         }
         if (options.isManagingTags()) {
@@ -234,6 +400,15 @@ export function useGridFocusAndShortcuts(
           options.onExitTagManage()
           return true
         }
+        if (focus.region === 'sidebar') {
+          if (focus.isVisible && focus.itemId !== null) {
+            setLogicalFocus((prev) =>
+              reduceLogicalFocusState(prev, null, false),
+            )
+            return true
+          }
+          return false
+        }
         if (options.selectedNoteIds().length > 0) {
           options.onClearSelection()
           return true
@@ -244,6 +419,84 @@ export function useGridFocusAndShortcuts(
         }
         return false
       }
+      case 'sidebarAction': {
+        const ctx = buildLogicalActionContext()
+        if (!isLogicalFocusActionEnabled(action, ctx)) return false
+        if (!sidebarHandle) return false
+        return sidebarHandle.triggerItemAction(
+          focus.itemId ?? '',
+          action.action,
+        )
+      }
+      case 'cardAction': {
+        if (options.isMobileSidebarOpen()) return false
+        const ctx = buildLogicalActionContext()
+        if (!isLogicalFocusActionEnabled(action, ctx)) return false
+
+        if (options.selectedNoteIds().length > 0) {
+          const bulkHandle = options.getBulkActionBarHandle()
+          if (!bulkHandle) return false
+          switch (action.action) {
+            case 'addTags':
+              return bulkHandle.triggerAction('addTag')
+            case 'removeTags':
+              return bulkHandle.triggerAction('removeTag')
+            case 'changeColor':
+              return bulkHandle.triggerAction('color')
+            case 'togglePin':
+              return bulkHandle.triggerAction('pin')
+            case 'delete':
+              return bulkHandle.triggerAction('delete')
+            default:
+              return false
+          }
+        }
+
+        const cursorNote = activeCursorNote()
+        if (!cursorNote) return false
+        switch (action.action) {
+          case 'createLinked':
+            if (!options.onCreateLinkedNote) return false
+            options.onCreateLinkedNote(cursorNote)
+            return true
+          case 'copyBody':
+            if (!cursorNote.content || !options.onCopyNote) return false
+            options.onCopyNote(cursorNote)
+            return true
+          case 'togglePin':
+            if (!options.onToggleCursorPin) return false
+            options.onToggleCursorPin(cursorNote)
+            return true
+          case 'delete':
+            if (!options.onRequestDeleteCursorNote) return false
+            options.onRequestDeleteCursorNote(cursorNote)
+            return true
+          default:
+            return false
+        }
+      }
+      case 'toggleTopBarMenu': {
+        const ctx = buildLogicalActionContext()
+        if (!isLogicalFocusActionEnabled(action, ctx)) return false
+        switch (action.menu) {
+          case 'workspace':
+            return (
+              options.getWorkspaceMenuHandle?.()?.toggleWorkspaceMenu() ?? false
+            )
+          case 'appMenu':
+            return options.getTopActionBarHandle()?.toggleActionMenu() ?? false
+          case 'sort':
+            if (options.isReadOnly()) return false
+            return options.getSortBarHandle?.()?.toggleSortMenu() ?? false
+          case 'notifications':
+            return (
+              options.getTopActionBarHandle()?.toggleNotifications() ?? false
+            )
+        }
+        return false
+      }
+      default:
+        return false
     }
   }
 
@@ -290,17 +543,22 @@ export function useGridFocusAndShortcuts(
     canSelectAll: () =>
       !options.isManagingTags() && options.visibleNoteIds().length > 0,
     canEditSelected: () =>
-      !options.isManagingTags() && editableTargetNote() !== null,
+      logicalFocus().region === 'main' &&
+      !options.isManagingTags() &&
+      editableTargetNote() !== null,
     canShareSelected: () =>
+      logicalFocus().region === 'main' &&
       options.appMode().canUseShareLink &&
       !options.hasPendingChanges() &&
       !options.isManagingTags() &&
       editableTargetNote() !== null,
-    canTriggerBulkAction: () =>
-      !options.isReadOnly() &&
+    canCopySelected: () =>
+      logicalFocus().region === 'main' &&
       !options.isMobileSidebarOpen() &&
       !options.isManagingTags() &&
-      (options.selectedNoteIds().length > 0 || activeCursorNote() !== null),
+      options.selectedNoteIds().length === 0 &&
+      Boolean(activeCursorNote()?.content),
+    focusRegion: () => logicalFocus().region,
     enabled: () => !options.isShortcutHelpOpen() && !options.isAnyModalOpen(),
     handlers: {
       onCreateNote: () => options.setModalState({ mode: 'create' }),
@@ -330,6 +588,7 @@ export function useGridFocusAndShortcuts(
         options.onClearFilters({ includeSearch: true, recordUndo: true }),
       onFocusSearch: () => options.getTopActionBarHandle()?.focusSearch(),
       onToggleSidebar: () => {
+        openedSidebarByTab = false
         if (window.matchMedia('(min-width: 768px)').matches) {
           options.setIsSidebarCollapsed((prev) => !prev)
         } else {
@@ -338,36 +597,6 @@ export function useGridFocusAndShortcuts(
       },
       onOpenHelp: () => options.setIsShortcutHelpOpen(true),
       onLogicalFocusAction: handleLogicalFocusAction,
-      onTriggerBulkAction: (index) => {
-        if (options.selectedNoteIds().length > 0) {
-          return (
-            options.getBulkActionBarHandle()?.triggerActionByIndex(index) ??
-            false
-          )
-        }
-        const cursorNote = activeCursorNote()
-        if (!cursorNote) return false
-        switch (index) {
-          case 0:
-            if (!options.onCreateLinkedNote) return false
-            options.onCreateLinkedNote(cursorNote)
-            return true
-          case 1:
-            if (!cursorNote.content || !options.onCopyNote) return false
-            options.onCopyNote(cursorNote)
-            return true
-          case 2:
-            if (!options.onToggleCursorPin) return false
-            options.onToggleCursorPin(cursorNote)
-            return true
-          case 3:
-            if (!options.onRequestDeleteCursorNote) return false
-            options.onRequestDeleteCursorNote(cursorNote)
-            return true
-          default:
-            return false
-        }
-      },
     },
   })
 
@@ -375,9 +604,10 @@ export function useGridFocusAndShortcuts(
     logicalFocus,
     hideGridCursor,
     isGridCursorVisible,
+    activeSidebarCursorId,
+    clearOpenedSidebarByTab,
     activeCursorNote,
     cursorEditFabNote,
-    editableTargetNote,
     hasBreadcrumbFilters,
     handleLogicalFocusAction,
     handleNoteClick,

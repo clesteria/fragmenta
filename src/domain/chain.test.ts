@@ -141,14 +141,14 @@ describe('relinkNotesOnDelete', () => {
     expect(result.find((n) => n.id === 'd')?.next_note_ids).toEqual([])
   })
 
-  it('splitAndSortNoteChains でピン留めと通常を分割しそれぞれ独立したソート順で並べる', () => {
+  it('splitAndSortNoteChains で単一ソート基準を適用しつつピン留め群を通常群より常に先頭へ配置する', () => {
     const p1 = {
       ...makeNote('p1', {
         is_pinned: true,
         updated_at: '2026-11-01T00:00:00Z',
       }),
       created_at: '2026-11-10T00:00:00Z',
-      pinned_sort_order: 1,
+      sort_order: 2,
     }
     const p2 = {
       ...makeNote('p2', {
@@ -156,7 +156,15 @@ describe('relinkNotesOnDelete', () => {
         updated_at: '2026-11-05T00:00:00Z',
       }),
       created_at: '2026-11-02T00:00:00Z',
+      // 旧 pinned_sort_order のみ保持し sort_order 未設定のカードは Pinned 群内末尾
       pinned_sort_order: 0,
+    }
+    const p3 = {
+      ...makeNote('p3', {
+        is_pinned: true,
+        updated_at: '2026-11-09T00:00:00Z',
+      }),
+      created_at: '2026-11-01T00:00:00Z',
     }
     const n1 = {
       ...makeNote('n1', { updated_at: '2026-11-01T00:00:00Z' }),
@@ -173,40 +181,38 @@ describe('relinkNotesOnDelete', () => {
       created_at: '2026-11-04T00:00:00Z',
     }
 
-    const customAndCreated = splitAndSortNoteChains([p1, p2, n1, n2, n3], {
-      pinnedSortBy: 'custom',
-      normalSortBy: 'created_at_desc',
+    const customSorted = splitAndSortNoteChains([p1, p2, p3, n1, n2, n3], {
+      sortBy: 'custom',
     })
-    expect(customAndCreated.pinnedChains.map((c) => c[0].id)).toEqual([
-      'p2',
+    expect(customSorted.pinnedChains.map((c) => c[0].id)).toEqual([
       'p1',
+      'p3',
+      'p2',
     ])
-    expect(customAndCreated.normalChains.map((c) => c[0].id)).toEqual([
+    expect(customSorted.normalChains.map((c) => c[0].id)).toEqual([
+      'n2',
       'n1',
       'n3',
-      'n2',
     ])
 
-    const customNormal = splitAndSortNoteChains([p1, p2, n1, n2, n3], {
-      pinnedSortBy: 'updated_at_desc',
-      normalSortBy: 'custom',
+    const createdDesc = splitAndSortNoteChains([p1, p2, n1, n2, n3], {
+      sortBy: 'created_at_desc',
     })
-    expect(customNormal.pinnedChains.map((c) => c[0].id)).toEqual(['p2', 'p1'])
-    expect(customNormal.normalChains.map((c) => c[0].id)).toEqual([
-      'n2',
+    expect(createdDesc.pinnedChains.map((c) => c[0].id)).toEqual(['p1', 'p2'])
+    expect(createdDesc.normalChains.map((c) => c[0].id)).toEqual([
       'n1',
       'n3',
+      'n2',
     ])
 
     const ascSorted = splitAndSortNoteChains([p1, p2, n1, n2, n3], {
-      pinnedSortBy: 'updated_at_asc',
-      normalSortBy: 'created_at_asc',
+      sortBy: 'updated_at_asc',
     })
     expect(ascSorted.pinnedChains.map((c) => c[0].id)).toEqual(['p1', 'p2'])
     expect(ascSorted.normalChains.map((c) => c[0].id)).toEqual([
+      'n1',
       'n2',
       'n3',
-      'n1',
     ])
   })
 
@@ -227,8 +233,7 @@ describe('relinkNotesOnDelete', () => {
 
     const flat = splitAndSortNoteChains([parent, child, standalone], {
       bundleChains: false,
-      pinnedSortBy: 'updated_at_desc',
-      normalSortBy: 'updated_at_desc',
+      sortBy: 'updated_at_desc',
     })
 
     expect(flat.pinnedChains.map((c) => c.map((n) => n.id))).toEqual([

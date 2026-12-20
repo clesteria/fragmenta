@@ -28,7 +28,11 @@ import {
 } from 'lucide-solid'
 import type { StorageMode } from '../../byos'
 import { DEFAULT_LOCALE, type Locale } from '../../domain/i18n'
-import { useDismissableLayer } from '../../hooks/useDismissableLayer'
+import {
+  focusInitialMenuItem,
+  handleMenuArrowNavigation,
+  useDismissableLayer,
+} from '../../hooks'
 import type { PersistentNotification } from '../../hooks/notificationUtils'
 import {
   ACCENT_COLOR_OPTIONS,
@@ -86,6 +90,8 @@ const LOCALE_OPTIONS: Array<{
 
 export interface TopActionBarHandle {
   focusSearch: () => void
+  toggleActionMenu: () => boolean
+  toggleNotifications: () => boolean
 }
 
 interface TopActionBarProps {
@@ -146,7 +152,9 @@ export function TopActionBar(props: TopActionBarProps) {
   let searchPanelEl: HTMLDivElement | undefined
   let searchInputEl: HTMLInputElement | undefined
   let notificationMenuEl: HTMLDivElement | undefined
+  let notificationPanelEl: HTMLDivElement | undefined
   let actionMenuEl: HTMLDivElement | undefined
+  let actionMenuPanelEl: HTMLDivElement | undefined
   let importInputEl: HTMLInputElement | undefined
 
   const bundleChains = () => props.bundleChains ?? true
@@ -257,9 +265,43 @@ export function TopActionBar(props: TopActionBarProps) {
     ignoreRefs: () => [searchTriggerEl],
   })
 
+  const handleToggleActionMenu = (): boolean => {
+    if (!canOpenActionMenu()) return false
+    const next = !isActionMenuOpen()
+    setIsActionMenuOpen(next)
+    if (!next) {
+      setIsAccentPopoverOpen(false)
+    } else {
+      window.requestAnimationFrame(() => {
+        focusInitialMenuItem(actionMenuPanelEl)
+      })
+    }
+    return true
+  }
+
+  const handleToggleNotifications = (): boolean => {
+    if (notifications().length === 0) return false
+    const next = !isNotificationsOpen()
+    setIsNotificationsOpen(next)
+    if (next) {
+      window.requestAnimationFrame(() => {
+        focusInitialMenuItem(notificationPanelEl)
+        if (
+          notificationPanelEl &&
+          !notificationPanelEl.contains(document.activeElement)
+        ) {
+          notificationPanelEl.focus()
+        }
+      })
+    }
+    return true
+  }
+
   onMount(() => {
     props.onHandleReady?.({
       focusSearch: handleOpenSearch,
+      toggleActionMenu: handleToggleActionMenu,
+      toggleNotifications: handleToggleNotifications,
     })
 
     if (
@@ -410,9 +452,14 @@ export function TopActionBar(props: TopActionBarProps) {
 
             <Show when={isNotificationsOpen()}>
               <div
+                ref={notificationPanelEl}
                 role="dialog"
                 aria-label="Notification list"
-                class="absolute top-full right-0 z-50 mt-2 w-80 max-w-[calc(100vw-1.5rem)] rounded-xl border border-th-border bg-th-surface p-2 shadow-xl sm:w-96"
+                tabIndex={-1}
+                onKeyDown={(e) => {
+                  handleMenuArrowNavigation(e, notificationPanelEl)
+                }}
+                class="absolute top-full right-0 z-50 mt-2 w-80 max-w-[calc(100vw-1.5rem)] rounded-xl border border-th-border bg-th-surface p-2 shadow-xl focus:outline-none sm:w-96"
               >
                 <div class="mb-1.5 flex items-center justify-between px-2 py-1">
                   <span class="text-xs font-semibold text-th-text-strong">
@@ -572,8 +619,13 @@ export function TopActionBar(props: TopActionBarProps) {
 
             <Show when={isActionMenuOpen()}>
               <div
+                ref={actionMenuPanelEl}
                 role="menu"
+                tabIndex={-1}
                 aria-label="Display and actions menu"
+                onKeyDown={(e) => {
+                  handleMenuArrowNavigation(e, actionMenuPanelEl)
+                }}
                 class={`${MENU_SURFACE_CLASS} absolute top-full right-0 z-50 mt-2 w-64`}
               >
                 <Show when={props.onOpenAbout}>

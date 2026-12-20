@@ -7,6 +7,7 @@ import {
   getInitialVisibleCount,
   getLoadMoreChunkSize,
   getNextVisibleCount,
+  sameStringArray,
   shouldPrefetchNextBatch,
 } from './masonryLayout'
 
@@ -156,5 +157,13 @@ describe('masonryLayout', () => {
     // 巨大カード（safeHeight=800 を超える 900px）は上端基準にフォールバック
     expect(computeScrollTopWithMargin(120, 900, 0, 1000, 500, 3000)).toBeNull()
     expect(computeScrollTopWithMargin(950, 900, 0, 1000, 500, 3000)).toBe(1350)
+  })
+
+  it('sameStringArray は同じ長さかつ同順の文字列配列のみ true を返す', () => {
+    expect(sameStringArray(undefined, ['a'])).toBe(false)
+    expect(sameStringArray(['a'], ['a', 'b'])).toBe(false)
+    expect(sameStringArray(['a', 'b'], ['b', 'a'])).toBe(false)
+    expect(sameStringArray(['a', 'b'], ['a', 'b'])).toBe(true)
+    expect(sameStringArray([], [])).toBe(true)
   })
 })

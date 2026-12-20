@@ -22,6 +22,10 @@ export interface FilterNotesOptions {
   untaggedOnly: boolean
   /** タグなし付箋を除外するフィルタ */
   excludeUntagged?: boolean
+  /** ピン留め付箋のみを抽出するフィルタ */
+  pinnedOnly?: boolean
+  /** ピン留め付箋を除外するフィルタ */
+  excludePinned?: boolean
   /** 連結カードのみを抽出するフィルタ */
   chainedOnly?: boolean
   /** 連結カードを除外するフィルタ */
@@ -51,6 +55,8 @@ interface NormalizedConditions {
   excludedTagNames: string[]
   untaggedOnly: boolean
   excludeUntagged: boolean
+  pinnedOnly: boolean
+  excludePinned: boolean
   chainedOnly: boolean
   excludeChained: boolean
   searchQuery: string
@@ -130,6 +136,14 @@ function matchesConditions(
     return false
   }
 
+  // ピン留めフィルタ（含む／除外）
+  if (cond.pinnedOnly && !note.is_pinned) {
+    return false
+  }
+  if (cond.excludePinned && note.is_pinned) {
+    return false
+  }
+
   // 連結カードフィルタ（含む／除外）
   if (cond.chainedOnly && !linkedNoteIds.has(note.id)) {
     return false
@@ -191,6 +205,8 @@ function deckConditionsToNormalized(c: DeckConditions): NormalizedConditions {
     excludedTagNames: c.excludedTagNames ?? [],
     untaggedOnly: c.untaggedOnly,
     excludeUntagged: Boolean(c.excludeUntagged),
+    pinnedOnly: Boolean(c.pinnedOnly),
+    excludePinned: Boolean(c.excludePinned) && !c.pinnedOnly,
     chainedOnly: Boolean(c.chainedOnly),
     excludeChained: Boolean(c.excludeChained) && !c.chainedOnly,
     searchQuery: c.searchQuery ?? '',
@@ -247,6 +263,8 @@ export function filterNotes(
     excludedTagNames: [],
     untaggedOnly: options.untaggedOnly,
     excludeUntagged: Boolean(options.excludeUntagged),
+    pinnedOnly: Boolean(options.pinnedOnly),
+    excludePinned: Boolean(options.excludePinned) && !options.pinnedOnly,
     chainedOnly: Boolean(options.chainedOnly),
     excludeChained: Boolean(options.excludeChained) && !options.chainedOnly,
     searchQuery: options.searchQuery,

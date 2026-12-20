@@ -2,16 +2,42 @@ export {
   INITIAL_LOGICAL_FOCUS_STATE,
   findNextSpatialItem,
   findSectionEdgeSpatialItem,
+  isLogicalFocusActionEnabled,
   reduceLogicalFocusState,
+  resolveRegionRestoreItemId,
+  switchLogicalFocusRegion,
+  toggleMainSidebarRegion,
+  type CardLogicalAction,
   type FocusDirection,
   type FocusEdge,
   type FocusRegion,
+  type LastRegionItemIds,
+  type LogicalActionContext,
   type LogicalFocusAction,
   type LogicalFocusState,
+  type SidebarFocusItemKind,
+  type SidebarLogicalAction,
   type SpatialItem,
   type SpatialRect,
-  type SpatialSection,
+  type TopBarMenuId,
 } from './logicalFocus'
+export {
+  SIDEBAR_BUILTIN_IDS,
+  buildSidebarFocusableItems,
+  findNextSidebarItemId,
+  getSidebarDeckItemId,
+  getSidebarTagItemId,
+  type BuiltinFilterId,
+  type SidebarFocusItem,
+  type SidebarFocusableItemsInput,
+} from './sidebarFocus'
+export {
+  DOUBLE_KEY_TIMEOUT_MS,
+  createDoubleKeySequence,
+  focusInitialMenuItem,
+  handleMenuArrowNavigation,
+  type DoubleKeySequenceController,
+} from './menuNavigation'
 export { prefersReducedMotion } from './motionUtils'
 export {
   useBackdropScrollLock,
@@ -60,6 +86,10 @@ export {
   useGridFocusAndShortcuts,
   type UseGridFocusAndShortcutsOptions,
 } from './useGridFocusAndShortcuts'
+export {
+  useInfiniteScroll,
+  type UseInfiniteScrollOptions,
+} from './useInfiniteScroll'
 export {
   useWorkspaceOverlayFlows,
   type UseWorkspaceOverlayFlowsOptions,

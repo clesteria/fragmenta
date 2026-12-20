@@ -24,6 +24,7 @@ import {
   resolveShowNoteDate,
 } from '../../domain'
 import {
+  createDoubleKeySequence,
   isEditableTarget,
   isInteractiveElementTarget,
   prefersReducedMotion,
@@ -170,9 +171,9 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
       .filter((n): n is Note => n !== undefined)
   })
 
-  // 2ホップ関連付箋（最大10件）
+  // 2ホップ関連付箋（最大50件）
   const relatedNotes = createMemo(() =>
-    findRelatedNotes(props.note, props.allNotes, 10),
+    findRelatedNotes(props.note, props.allNotes, 50),
   )
 
   const cursorEntries = createMemo(() =>
@@ -250,7 +251,7 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
   }
 
   const handleSheetHeaderPointerDown = (
-    e: PointerEvent & { currentTarget: HTMLDivElement },
+    e: PointerEvent & { currentTarget: HTMLButtonElement },
   ) => {
     lastPointerType = e.pointerType
     if (e.pointerType === 'mouse' || e.button !== 0 || isFlingingSheet()) return
@@ -274,7 +275,7 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
   }
 
   const finishSheetHeaderDrag = (
-    e: PointerEvent & { currentTarget: HTMLDivElement },
+    e: PointerEvent & { currentTarget: HTMLButtonElement },
     allowDismiss: boolean,
   ) => {
     const drag = sheetDragStart
@@ -351,8 +352,14 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
       onCleanup(() => media.removeEventListener('change', handleMediaChange))
     }
 
+    const yankSequence = createDoubleKeySequence()
+    onCleanup(() => yankSequence.reset())
+
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (defaultModalStack.size() > 1) return
+      if (defaultModalStack.size() > 1) {
+        yankSequence.reset()
+        return
+      }
 
       const targetInModal =
         e.target instanceof Node && Boolean(focusRootEl?.contains(e.target))
@@ -371,7 +378,14 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
         isReadOnly: props.isReadOnly,
         isThreeColumn: isDesktopThreeColumn(),
       })
-      if (!cmd) return
+      if (!cmd) {
+        yankSequence.reset()
+        return
+      }
+
+      if (cmd.type !== 'copyBody') {
+        yankSequence.reset()
+      }
 
       const entries = cursorEntries()
       const activeEntry = activeCursorEntry()
@@ -425,32 +439,34 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
         return
       }
 
-      if (cmd.type === 'fabAction') {
-        const actions: Array<{ disabled: boolean; run: () => void }> = [
-          { disabled: relatedNotes().length === 0, run: handleOpenRelated },
-        ]
-        if (!props.isReadOnly) {
-          if (props.onCreateLinkedNote) {
-            const onCreate = props.onCreateLinkedNote
-            actions.push({
-              disabled: false,
-              run: () => onCreate(props.note),
-            })
-          }
-          if (props.onCopyNote) {
-            const onCopy = props.onCopyNote
-            actions.push({
-              disabled: !props.note.content,
-              run: () => onCopy(props.note),
-            })
-          }
-        }
-        const targetAction = actions[cmd.index]
-        if (!targetAction) return
+      if (cmd.type === 'createLinked') {
+        if (props.isReadOnly || !props.onCreateLinkedNote) return
         e.preventDefault()
-        if (!targetAction.disabled) {
-          targetAction.run()
+        props.onCreateLinkedNote(props.note)
+        return
+      }
+
+      if (cmd.type === 'copyBody') {
+        if (!props.onCopyNote || !props.note.content) {
+          yankSequence.reset()
+          return
         }
+        const status = yankSequence.handleTargetKey()
+        if (status === 'pending') {
+          e.preventDefault()
+          return
+        }
+        if (status === 'triggered') {
+          e.preventDefault()
+          props.onCopyNote(props.note)
+        }
+        return
+      }
+
+      if (cmd.type === 'openRelated') {
+        if (relatedNotes().length === 0) return
+        e.preventDefault()
+        handleOpenRelated()
       }
     }
 
@@ -787,7 +803,6 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
           entryEls.set(key, el)
           onCleanup(() => entryEls.delete(key))
         }}
-        data-focus-linked-card={cardProps.direction}
         style={{
           left: `${cardProps.x}px`,
           top: `${cardProps.y}px`,
@@ -895,8 +910,8 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
         onClick={handleOpenRelated}
         title={
           hasRelated
-            ? `Related cards (${relatedCount}) (1)`
-            : 'No related cards (1)'
+            ? `Related cards (${relatedCount}) (r)`
+            : 'No related cards (r)'
         }
         aria-label={
           hasRelated ? `Related cards (${relatedCount})` : 'No related cards'
@@ -909,7 +924,7 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
             {relatedCount > 99 ? '99+' : relatedCount}
           </span>
         </Show>
-        <KeyHintBadge label="1" />
+        <KeyHintBadge label="r" />
       </button>
     )
   }
@@ -1201,8 +1216,8 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
                   topSlot={relatedFabEl()}
                   hints={{
                     share: props.onShareNote ? 's' : undefined,
-                    link: props.onCreateLinkedNote ? '2' : undefined,
-                    copy: props.onCopyNote ? '3' : undefined,
+                    link: props.onCreateLinkedNote ? 'c' : undefined,
+                    copy: props.onCopyNote ? 'yy' : undefined,
                     edit: props.onEditNote ? 'e' : undefined,
                   }}
                   onShareNote={props.onShareNote}
@@ -1327,7 +1342,8 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
                           : ''
                   }`}
                 >
-                  <div
+                  <button
+                    type="button"
                     onClick={handleSheetHeaderClick}
                     onPointerDown={handleSheetHeaderPointerDown}
                     onPointerMove={handleSheetHeaderPointerMove}
@@ -1349,10 +1365,14 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
                         <span>Related ({relatedNotes().length})</span>
                       </span>
                     </span>
-                  </div>
+                  </button>
 
                   <CardRelatedSection
                     relatedNotes={relatedNotes()}
+                    resetKey={props.note.id}
+                    isActive={
+                      isRelatedOpen() && !isExiting && relatedNotes().length > 0
+                    }
                     onSelectNote={(target) => {
                       handleCloseRelated()
                       setTransitionDirection('from-next')

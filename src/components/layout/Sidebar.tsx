@@ -1,13 +1,37 @@
-import { createEffect, createSignal, onCleanup, Show, untrack } from 'solid-js'
+import {
+  createEffect,
+  createSignal,
+  onCleanup,
+  onMount,
+  Show,
+  untrack,
+} from 'solid-js'
 import { PanelLeftClose, PanelLeftOpen } from 'lucide-solid'
 import type { Locale } from '../../domain/i18n'
-import { useBackdropScrollLock } from '../../hooks'
+import {
+  buildSidebarFocusableItems,
+  useBackdropScrollLock,
+  type SidebarFocusItem,
+  type SidebarLogicalAction,
+} from '../../hooks'
 import type { Deck, NoteColor, Tag, TagFacet, WorkspaceMeta } from '../../types'
 import { SidebarBuiltinFilters } from './SidebarBuiltinFilters'
-import { SidebarDeckSection } from './SidebarDeckSection'
+import {
+  SidebarDeckSection,
+  type SidebarDeckSectionHandle,
+} from './SidebarDeckSection'
 import { SidebarQuickFilters } from './SidebarQuickFilters'
 import { SidebarTagList, type SidebarTagListHandle } from './SidebarTagList'
-import { SidebarWorkspaceSection } from './SidebarWorkspaceSection'
+import {
+  SidebarWorkspaceSection,
+  type SidebarWorkspaceSectionHandle,
+} from './SidebarWorkspaceSection'
+
+export interface SidebarHandle {
+  getFocusableItems: () => SidebarFocusItem[]
+  scrollItemIntoView: (itemId: string) => void
+  triggerItemAction: (itemId: string, action: SidebarLogicalAction) => boolean
+}
 
 interface SidebarProps {
   locale?: Locale
@@ -18,6 +42,9 @@ interface SidebarProps {
   untaggedCount: number
   untaggedOnly: boolean
   excludeUntagged: boolean
+  pinnedCount: number
+  pinnedOnly: boolean
+  excludePinned: boolean
   imageCount: number
   hasImageFilter: boolean
   excludeImageFilter: boolean
@@ -33,6 +60,9 @@ interface SidebarProps {
   isReadOnly: boolean
   isManagingTags: boolean
   selectedManageTagNames: string[]
+  activeCursorId?: string | null
+  onUserInteract?: () => void
+  onHandleReady?: (handle: SidebarHandle) => void
   onToggleManageTags: () => void
   onToggleManageTagName: (tagName: string) => void
   workspaces: WorkspaceMeta[]
@@ -47,6 +77,8 @@ interface SidebarProps {
   onToggleCollapse: () => void
   onSelectUntagged: () => void
   onExcludeUntagged: () => void
+  onSelectPinned: () => void
+  onExcludePinned: () => void
   onSelectImage: () => void
   onExcludeImage: () => void
   onSelectChained: () => void
@@ -68,6 +100,7 @@ interface SidebarProps {
   onRenameTag: (oldName: string, newName: string) => Promise<void>
   onDeleteTags: (tagNames: string[]) => Promise<void>
   onTagListHandleReady?: (handle: SidebarTagListHandle) => void
+  onWorkspaceMenuHandleReady?: (handle: SidebarWorkspaceSectionHandle) => void
 }
 
 const SIDEBAR_TRANSITION_MS = 200
@@ -124,6 +157,126 @@ export function Sidebar(props: SidebarProps) {
   let mobileTimer: number | null = null
   let mobileRaf: number | null = null
   let mobileBackdropEl: HTMLDivElement | undefined
+  let sidebarAsideEl: HTMLElement | undefined
+  let deckSectionHandle: SidebarDeckSectionHandle | undefined
+  let tagListHandle: SidebarTagListHandle | undefined
+
+  const getFocusableItems = (): SidebarFocusItem[] =>
+    buildSidebarFocusableItems({
+      untaggedCount: props.untaggedCount,
+      pinnedCount: props.pinnedCount,
+      pinnedOnly: props.pinnedOnly,
+      excludePinned: props.excludePinned,
+      chainedCount: props.chainedCount,
+      chainedOnly: props.chainedOnly,
+      excludeChained: props.excludeChained,
+      imageCount: props.imageCount,
+      hasImageFilter: props.hasImageFilter,
+      excludeImageFilter: props.excludeImageFilter,
+      decks: props.decks,
+      tagFacets: props.tagFacets,
+    })
+
+  const scrollItemIntoView = (itemId: string) => {
+    if (!sidebarAsideEl) return
+    const escaped =
+      typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
+        ? CSS.escape(itemId)
+        : itemId.replace(/["\\]/g, '\\$&')
+    const target = sidebarAsideEl.querySelector<HTMLElement>(
+      `[data-sidebar-focus-id="${escaped}"]`,
+    )
+    target?.scrollIntoView({ block: 'nearest' })
+  }
+
+  const triggerItemAction = (
+    itemId: string,
+    action: SidebarLogicalAction,
+  ): boolean => {
+    if (action === 'addDeck') {
+      if (props.isReadOnly) return false
+      return deckSectionHandle?.openAddDeck() ?? false
+    }
+
+    const item = getFocusableItems().find((entry) => entry.id === itemId)
+    if (!item) return false
+
+    if (item.kind === 'builtinFilter') {
+      if (action === 'include') {
+        if (item.filter === 'untagged') props.onSelectUntagged()
+        else if (item.filter === 'pinned') props.onSelectPinned()
+        else if (item.filter === 'chained') props.onSelectChained()
+        else props.onSelectImage()
+        return true
+      }
+      if (action === 'exclude') {
+        if (item.filter === 'untagged') props.onExcludeUntagged()
+        else if (item.filter === 'pinned') props.onExcludePinned()
+        else if (item.filter === 'chained') props.onExcludeChained()
+        else props.onExcludeImage()
+        return true
+      }
+      return false
+    }
+
+    if (item.kind === 'deck') {
+      const deck = props.decks.find((d) => d.id === item.deckId)
+      if (!deck) return false
+      if (action === 'include') {
+        props.onSelectDeck(deck.id)
+        return true
+      }
+      if (action === 'exclude') {
+        props.onExcludeDeck(deck.id)
+        return true
+      }
+      if (props.isReadOnly) return false
+      if (action === 'editDeck') {
+        if (!props.onEditDeck) return false
+        props.onEditDeck(deck)
+        return true
+      }
+      if (action === 'delete') {
+        if (!deckSectionHandle) return false
+        deckSectionHandle.requestDeleteDeck(deck)
+        return true
+      }
+      return false
+    }
+
+    if (action === 'include') {
+      props.onSelectTag(item.tagId)
+      return true
+    }
+    if (action === 'exclude') {
+      props.onExcludeTag(item.tagId)
+      return true
+    }
+    if (props.isReadOnly) return false
+    if (action === 'togglePin') {
+      void props.onPinTags([item.tagName], !item.isPinned)
+      return true
+    }
+    if (action === 'rename') {
+      if (!tagListHandle) return false
+      tagListHandle.startRename(item.tagName)
+      return true
+    }
+    if (action === 'delete') {
+      if (!tagListHandle) return false
+      tagListHandle.requestDeleteTag(item.tagName)
+      return true
+    }
+    return false
+  }
+
+  onMount(() => {
+    props.onHandleReady?.({
+      getFocusableItems,
+      scrollItemIntoView,
+      triggerItemAction,
+    })
+  })
 
   useBackdropScrollLock(() => mobileBackdropEl, { enabled: isMobileActive })
 
@@ -192,6 +345,8 @@ export function Sidebar(props: SidebarProps) {
       </Show>
 
       <aside
+        ref={sidebarAsideEl}
+        onPointerDown={() => props.onUserInteract?.()}
         class={`${
           isMobileMounted()
             ? `fixed inset-y-0 left-0 z-50 flex w-[calc(100vw-3.5rem)] min-w-72 max-w-[min(24rem,85vw)] shadow-2xl transition-transform duration-200 ease-out ${
@@ -209,6 +364,7 @@ export function Sidebar(props: SidebarProps) {
         <div class="flex h-full w-full min-w-0 flex-col md:w-68 md:shrink-0">
           <div class="flex items-center justify-between gap-1.5 border-b border-th-border px-3 py-2.5">
             <SidebarWorkspaceSection
+              onHandleReady={props.onWorkspaceMenuHandleReady}
               workspaces={props.workspaces}
               activeWorkspaceId={props.activeWorkspaceId}
               workspacesEnabled={props.workspacesEnabled}
@@ -247,6 +403,9 @@ export function Sidebar(props: SidebarProps) {
               untaggedCount={props.untaggedCount}
               untaggedOnly={props.untaggedOnly}
               excludeUntagged={props.excludeUntagged}
+              pinnedCount={props.pinnedCount}
+              pinnedOnly={props.pinnedOnly}
+              excludePinned={props.excludePinned}
               imageCount={props.imageCount}
               hasImageFilter={props.hasImageFilter}
               excludeImageFilter={props.excludeImageFilter}
@@ -255,10 +414,13 @@ export function Sidebar(props: SidebarProps) {
               excludeChained={props.excludeChained}
               onSelectUntagged={props.onSelectUntagged}
               onExcludeUntagged={props.onExcludeUntagged}
+              onSelectPinned={props.onSelectPinned}
+              onExcludePinned={props.onExcludePinned}
               onSelectImage={props.onSelectImage}
               onExcludeImage={props.onExcludeImage}
               onSelectChained={props.onSelectChained}
               onExcludeChained={props.onExcludeChained}
+              activeCursorId={props.activeCursorId}
             />
 
             <SidebarDeckSection
@@ -268,6 +430,7 @@ export function Sidebar(props: SidebarProps) {
               excludedDeckIds={props.excludedDeckIds}
               hasActiveFilters={props.hasActiveFilters}
               isReadOnly={props.isReadOnly}
+              activeCursorId={props.activeCursorId}
               onToggleDeck={props.onToggleDeck}
               onSelectDeck={props.onSelectDeck}
               onExcludeDeck={props.onExcludeDeck}
@@ -276,6 +439,9 @@ export function Sidebar(props: SidebarProps) {
               onEditDeck={props.onEditDeck}
               onMoveDeckOrder={props.onMoveDeckOrder}
               onDeleteDeck={props.onDeleteDeck}
+              onHandleReady={(handle) => {
+                deckSectionHandle = handle
+              }}
             />
 
             <SidebarTagList
@@ -286,6 +452,7 @@ export function Sidebar(props: SidebarProps) {
               isReadOnly={props.isReadOnly}
               isManagingTags={props.isManagingTags}
               selectedManageTagNames={props.selectedManageTagNames}
+              activeCursorId={props.activeCursorId}
               onToggleManageTags={props.onToggleManageTags}
               onToggleManageTagName={props.onToggleManageTagName}
               onSelectTag={props.onSelectTag}
@@ -294,7 +461,10 @@ export function Sidebar(props: SidebarProps) {
               onMovePinnedTag={props.onMovePinnedTag}
               onRenameTag={props.onRenameTag}
               onDeleteTags={props.onDeleteTags}
-              onHandleReady={props.onTagListHandleReady}
+              onHandleReady={(handle) => {
+                tagListHandle = handle
+                props.onTagListHandleReady?.(handle)
+              }}
             />
           </div>
 

@@ -60,14 +60,6 @@ test.describe('ノート CRUD と永続化', () => {
       .click()
     await expect(editedCard.getByLabel('Pinned')).toBeVisible()
 
-    // ピン留めセクション内に配置されていること
-    const pinnedSection = page.getByRole('region', {
-      name: 'Pinned cards',
-    })
-    await expect(
-      pinnedSection.getByRole('article').filter({ hasText: updatedContent }),
-    ).toBeVisible()
-
     // 4. 削除して確認ダイアログで確定
     await ensureNoteSelected(editedCard)
     await page.getByRole('button', { name: 'Delete selected cards' }).click()

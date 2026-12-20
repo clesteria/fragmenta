@@ -198,4 +198,102 @@ test.describe('モーダルスタックとキーボード操作', () => {
     await page.keyboard.press('Escape')
     await expect(focusDialog).toBeHidden()
   })
+
+  test('Related Cards が上限50件・メイソンリーレイアウトで段階読み込みされ、対象カード切替時に状態が初期化される', async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      const now = '2026-01-01T00:00:00.000Z'
+      const tag = { id: 'tag-rel-bulk', name: 'rel-bulk' }
+      const notes = Array.from({ length: 55 }, (_, i) => ({
+        id: `rel-note-${i}`,
+        user_id: 'local-user',
+        next_note_ids: [],
+        content:
+          i === 0
+            ? 'E2E Related 親カード'
+            : `E2E Related 関連カード ${String(i).padStart(2, '0')}`,
+        color: 'default',
+        is_pinned: false,
+        tagIds: [tag.id],
+        sort_order: i,
+        created_at: now,
+        updated_at: new Date(Date.parse(now) + (55 - i) * 1000).toISOString(),
+      }))
+      window.localStorage.setItem(
+        'fragmenta_notes_wsguide_v1',
+        JSON.stringify(notes),
+      )
+      window.localStorage.setItem(
+        'fragmenta_tags_wsguide_v1',
+        JSON.stringify([tag]),
+      )
+    })
+
+    await page.goto('/')
+    const parentCard = noteCardByText(page, 'E2E Related 親カード')
+    await expect(parentCard).toBeVisible()
+    await parentCard.click()
+
+    const focusDialog = page.getByRole('dialog').first()
+    await expect(focusDialog).toBeVisible()
+
+    const relatedBtn = focusDialog.getByRole('button', {
+      name: /Related cards \(50\)/,
+    })
+    await expect(relatedBtn).toBeVisible()
+    await relatedBtn.click()
+
+    const relatedDialog = focusDialog.getByRole('dialog', {
+      name: 'Related (50)',
+    })
+    await expect(relatedDialog).toBeVisible()
+
+    const viewport = page.viewportSize()
+    const expectedCols = viewport && viewport.width >= 640 ? 2 : 1
+    await expect(
+      relatedDialog.locator('[data-testid="related-masonry-column"]'),
+    ).toHaveCount(expectedCols)
+
+    // 段階読み込みで全 50 件まで到達可能（IntersectionObserver 交差を待つ）
+    const scrollEl = relatedDialog.locator(
+      '[data-testid="related-cards-scroll"]',
+    )
+    const itemButtons = scrollEl.locator(
+      '[data-testid="related-masonry-column"] button',
+    )
+    // 初期描画は上限 50 件より少なく段階表示されること
+    const initialCount = await itemButtons.count()
+    expect(initialCount).toBeLessThan(50)
+    expect(initialCount).toBeGreaterThanOrEqual(12)
+
+    await expect
+      .poll(
+        async () => {
+          const count = await itemButtons.count()
+          if (count < 50) {
+            await scrollEl.evaluate((el) => {
+              el.scrollTop = el.scrollHeight
+            })
+          }
+          return count
+        },
+        { timeout: 10000, intervals: [100, 150, 200] },
+      )
+      .toBe(50)
+
+    // 別カードへ遷移して再度 Related を開くとスクロール位置が初期化されていること
+    await scrollEl.evaluate((el) => {
+      el.scrollTop = el.scrollHeight
+    })
+    await itemButtons.last().click()
+    await expect(relatedDialog).toBeHidden()
+
+    await focusDialog
+      .getByRole('button', { name: /Related cards \(50\)/ })
+      .click()
+    await expect(relatedDialog).toBeVisible()
+    const resetScrollTop = await scrollEl.evaluate((el) => el.scrollTop)
+    expect(resetScrollTop).toBe(0)
+  })
 })

@@ -27,7 +27,7 @@ const SHORTCUT_GROUPS: ShortcutGroup[] = [
       { keys: '↑ / ↓ / ← / →', description: 'Move card cursor' },
       {
         keys: 'Home / End',
-        description: 'Jump to start / end of current section',
+        description: 'Jump to start / end of card list',
         note: '(With cursor)',
       },
       {
@@ -41,9 +41,39 @@ const SHORTCUT_GROUPS: ShortcutGroup[] = [
         note: '(With cursor)',
       },
       {
-        keys: '1 - 5',
-        description: 'Run FAB action',
+        keys: 'c',
+        description: 'Create chained card',
+        note: '(With cursor / focus)',
+      },
+      {
+        keys: 'y, y',
+        description: 'Copy card body',
+        note: '(With cursor / focus)',
+      },
+      {
+        keys: 'p',
+        description: 'Pin / unpin card',
         note: '(With cursor / selected)',
+      },
+      {
+        keys: 'Delete / Backspace',
+        description: 'Delete card',
+        note: '(With cursor / selected)',
+      },
+      {
+        keys: 'g',
+        description: 'Add tag',
+        note: '(With selected)',
+      },
+      {
+        keys: 'Shift + G',
+        description: 'Remove tag',
+        note: '(With selected)',
+      },
+      {
+        keys: 'h',
+        description: 'Change color',
+        note: '(With selected)',
       },
       { keys: 'n', description: 'Create new card' },
       {
@@ -67,7 +97,7 @@ const SHORTCUT_GROUPS: ShortcutGroup[] = [
   {
     title: 'Display & layout',
     items: [
-      { keys: 'c', description: 'Toggle bundling chained cards' },
+      { keys: 'Shift + C', description: 'Toggle bundling chained cards' },
       {
         keys: 'l',
         description: 'Switch layout',
@@ -79,6 +109,18 @@ const SHORTCUT_GROUPS: ShortcutGroup[] = [
         note: '(Light / Dark)',
       },
       { keys: 'b', description: 'Toggle sidebar' },
+      {
+        keys: 'Shift + W',
+        description: 'Toggle workspace menu',
+        note: '(When sidebar open)',
+      },
+      { keys: 'Shift + M', description: 'Toggle display & actions menu' },
+      { keys: 'Shift + S', description: 'Toggle sort menu' },
+      {
+        keys: 'Shift + B',
+        description: 'Toggle notifications',
+        note: '(When present)',
+      },
     ],
   },
   {
@@ -107,6 +149,80 @@ const SHORTCUT_GROUPS: ShortcutGroup[] = [
         note: '(Modal / Menu / Selection / Search)',
       },
       { keys: '?', description: 'Show this shortcut list' },
+    ],
+  },
+  {
+    title: 'Sidebar & navigation',
+    items: [
+      {
+        keys: 'Tab',
+        description: 'Move focus between main and sidebar',
+        note: '(Temporarily opens closed sidebar)',
+      },
+      {
+        keys: '↑ / ↓',
+        description: 'Move sidebar cursor',
+        note: '(Skips disabled filters)',
+      },
+      {
+        keys: 'Enter / i',
+        description: 'Include active item',
+        note: '(Sidebar focus)',
+      },
+      {
+        keys: 'e',
+        description: 'Exclude active item',
+        note: '(Sidebar focus)',
+      },
+      {
+        keys: 'p',
+        description: 'Pin / unpin tag',
+        note: '(Sidebar tag focus)',
+      },
+      {
+        keys: 'Delete / Backspace',
+        description: 'Delete deck or tag',
+        note: '(Sidebar focus)',
+      },
+      {
+        keys: 'r',
+        description: 'Rename tag',
+        note: '(Sidebar tag focus)',
+      },
+      {
+        keys: 's',
+        description: 'Edit deck',
+        note: '(Sidebar deck focus)',
+      },
+      {
+        keys: 'a',
+        description: 'Add deck',
+        note: '(Sidebar focus)',
+      },
+    ],
+  },
+  {
+    title: 'Focus view',
+    items: [
+      {
+        keys: 'r',
+        description: 'Open related cards',
+        note: '(Focus view)',
+      },
+      {
+        keys: '↑ / ↓ / ← / →',
+        description: 'Move related cards cursor',
+        note: '(Related cards)',
+      },
+      {
+        keys: 'Enter',
+        description: 'Open selected related card',
+        note: '(Related cards)',
+      },
+      {
+        keys: 'Escape',
+        description: 'Close related cards / focus view',
+      },
     ],
   },
 ]
