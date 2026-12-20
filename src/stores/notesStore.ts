@@ -828,6 +828,14 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
     setError(null)
   }
 
+  const markPendingChanges = () => {
+    const repo = options.repository()
+    if (repo instanceof ByosNoteRepository) {
+      repo.markPendingChanges()
+      setHasPendingChanges(true)
+    }
+  }
+
   return {
     notes: () => data.notes,
     tags: () => data.tags,
@@ -909,6 +917,7 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
     checkRemoteUpdate,
     discardPendingChanges,
     pushPendingChanges,
+    markPendingChanges,
     commitCreateNote,
     commitCreateLinkedNote,
     commitUpdateNote,

@@ -23,6 +23,7 @@ import {
   generateWorkspaceId,
   normalizeWorkspaceDisplayPreferences,
   resolveRuntimeLocale,
+  toWorkspaceRemoteMeta,
   validateWorkspaceId,
   type Locale,
 } from '../domain'
@@ -168,6 +169,23 @@ function readActiveWorkspaceId(
 export interface WorkspaceConflictState {
   operationLabel: string
   forceOverwrite: () => Promise<void>
+}
+
+/**
+ * リモート同期対象のワークスペースメタ情報に変更があるかを判定する。
+ */
+export function hasWorkspaceRemoteMetaChanged(
+  prev: WorkspaceMeta,
+  next: WorkspaceMeta,
+): boolean {
+  return (
+    prev.name !== next.name ||
+    prev.icon !== next.icon ||
+    prev.showNoteDate !== next.showNoteDate ||
+    prev.noteDateFormat !== next.noteDateFormat ||
+    prev.focusNoteDateFormat !== next.focusNoteDateFormat ||
+    prev.readOnlySortBy !== next.readOnlySortBy
+  )
 }
 
 /**
@@ -433,6 +451,7 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
       name,
       syncFilePath: newPath,
       updatedAt: new Date().toISOString(),
+      ...(target.remoteMetaSynced ? { remoteMetaSynced: true } : {}),
       ...(nextIcon && nextIcon !== 'sticky-note' ? { icon: nextIcon } : {}),
       ...displayPrefs,
       byosConfig: nextByosConfig,
@@ -469,6 +488,28 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
         )
       } else {
         removeSortPrefs(resolveSortScopeKey('remote', target))
+      }
+    }
+
+    if (
+      nextByosConfig.mode === 'remote' &&
+      hasWorkspaceRemoteMetaChanged(target, updatedMeta)
+    ) {
+      const snapKey = getByosSnapshotKey(
+        nextByosConfig,
+        getWorkspaceSyncFilePath(updatedMeta),
+      )
+      const existingSnapshot = await options.snapshotStore.load(snapKey)
+      if (existingSnapshot) {
+        await options.snapshotStore.save(snapKey, {
+          ...existingSnapshot,
+          workspace: toWorkspaceRemoteMeta(updatedMeta),
+          hasPendingChanges: true,
+          baseRevision: existingSnapshot.hasPendingChanges
+            ? (existingSnapshot.baseRevision ?? existingSnapshot.revision)
+            : existingSnapshot.revision,
+          updatedAt: new Date().toISOString(),
+        })
       }
     }
 

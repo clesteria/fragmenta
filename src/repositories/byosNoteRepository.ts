@@ -196,6 +196,15 @@ export class ByosNoteRepository implements NoteRepository {
     return this.pendingChanges
   }
 
+  /**
+   * ワークスペースメタ情報などスナップショット外で未同期変更が保存された際、
+   * メモリ上の未同期フラグと変更世代を同期させる。
+   */
+  markPendingChanges(): void {
+    this.localMutationGeneration += 1
+    this.pendingChanges = true
+  }
+
   async loadFromLocalCache(): Promise<{
     notes: Note[]
     tags: Tag[]
@@ -258,7 +267,9 @@ export class ByosNoteRepository implements NoteRepository {
    * リモート取得に失敗した場合は既存のローカル変更と pendingChanges 状態を保持する。
    */
   async discardPendingChanges(): Promise<SyncResult> {
-    return this.pullAndOverwriteSnapshot(true)
+    return this.pullAndOverwriteSnapshot(true, {
+      allowWorkspaceMetaOverwrite: true,
+    })
   }
 
   /**
@@ -290,7 +301,10 @@ export class ByosNoteRepository implements NoteRepository {
     return hasUpdate
   }
 
-  private async pullAndOverwriteSnapshot(force: boolean): Promise<SyncResult> {
+  private async pullAndOverwriteSnapshot(
+    force: boolean,
+    options?: { allowWorkspaceMetaOverwrite?: boolean },
+  ): Promise<SyncResult> {
     const token = await this.getToken()
     const pulled = await this.remoteProvider.pull({
       filePath: this.filePath,
@@ -310,7 +324,11 @@ export class ByosNoteRepository implements NoteRepository {
           this.currentEtag = pulled.etag
         }
         const record = await this.snapshotStore.load(this.snapshotKey)
-        if (pulled.workspace) {
+        const hasPending = Boolean(record?.hasPendingChanges)
+        if (
+          pulled.workspace &&
+          (options?.allowWorkspaceMetaOverwrite || !hasPending)
+        ) {
           this.onRemoteWorkspaceMeta?.(pulled.workspace)
         }
         return {
@@ -320,7 +338,7 @@ export class ByosNoteRepository implements NoteRepository {
           tagConfigs: normalizeTagConfigs(record?.tagConfigs ?? []),
           decks: normalizeDecks(record?.decks ?? []),
           revision: this.currentRevision,
-          hasPendingChanges: false,
+          hasPendingChanges: hasPending,
         }
       }
     }
@@ -336,8 +354,13 @@ export class ByosNoteRepository implements NoteRepository {
     const hydrated = hydrateExportedNotes(rescued.notes)
     const normalizedTagConfigs = normalizeTagConfigs(pulled.tagConfigs)
     const normalizedDecks = normalizeDecks(pulled.decks ?? [])
-    const workspaceMeta = pulled.workspace ?? previousRecord?.workspace
-    if (pulled.workspace) {
+    const shouldOverwriteMeta =
+      Boolean(options?.allowWorkspaceMetaOverwrite) ||
+      !previousRecord?.hasPendingChanges
+    const workspaceMeta = shouldOverwriteMeta
+      ? (pulled.workspace ?? previousRecord?.workspace)
+      : (previousRecord?.workspace ?? pulled.workspace)
+    if (pulled.workspace && shouldOverwriteMeta) {
       this.onRemoteWorkspaceMeta?.(pulled.workspace)
     }
     const isRevisionChanged = pulled.revision !== this.currentRevision

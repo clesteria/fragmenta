@@ -529,9 +529,15 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
                 disabled={isSubmitting()}
                 class="w-full rounded-lg border border-th-border bg-th-surface px-3 py-1.5 text-xs text-th-text focus:border-th-accent focus:outline-none"
               >
-                <option value="default">Follow preferences (default)</option>
-                <option value="show">Show</option>
-                <option value="hide">Hide</option>
+                <option value="default" selected={dateMode() === 'default'}>
+                  Follow preferences (default)
+                </option>
+                <option value="show" selected={dateMode() === 'show'}>
+                  Show
+                </option>
+                <option value="hide" selected={dateMode() === 'hide'}>
+                  Hide
+                </option>
               </select>
             </div>
 
@@ -608,7 +614,14 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
                 class="w-full rounded-lg border border-th-border bg-th-surface px-3 py-1.5 text-xs text-th-text focus:border-th-accent focus:outline-none"
               >
                 <For each={READONLY_SORT_OPTIONS}>
-                  {(opt) => <option value={opt.value}>{opt.label}</option>}
+                  {(opt) => (
+                    <option
+                      value={opt.value}
+                      selected={readOnlySortBy() === opt.value}
+                    >
+                      {opt.label}
+                    </option>
+                  )}
                 </For>
               </select>
             </div>

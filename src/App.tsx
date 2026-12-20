@@ -55,6 +55,7 @@ import {
   isS3AutoSyncEligible,
   isShareLinkEnabled,
   resolvePublicWorkspaceEnvConfig,
+  resolveWorkspaceByosConfig,
 } from './byos'
 import { resolveSortScopeKey } from './hooks/useViewPreferences'
 import { IndexedDbImageStore } from './storage/imageStore'
@@ -72,6 +73,7 @@ import {
   createViewPreferencesStore,
   hasStoredPublicWorkspaceSession,
   createWorkspacesStore,
+  hasWorkspaceRemoteMetaChanged,
 } from './stores'
 import type { Note } from './types'
 
@@ -365,6 +367,7 @@ export function App() {
     checkRemoteUpdate,
     discardPendingChanges,
     pushPendingChanges,
+    markPendingChanges,
     commitCreateNote,
     commitCreateLinkedNote,
     commitUpdateNote,
@@ -1250,7 +1253,19 @@ export function App() {
         onSelectWorkspace={selectWorkspace}
         onCreateWorkspace={createWorkspace}
         onConnectRemoteById={connectRemoteWorkspaceById}
-        onUpdateWorkspace={updateWorkspace}
+        onUpdateWorkspace={async (oldId, input) => {
+          const prev = workspaces().find((w) => w.id === oldId)
+          const updated = await updateWorkspace(oldId, input)
+          if (
+            prev &&
+            updated.id === activeWorkspaceId() &&
+            resolveWorkspaceByosConfig(updated).mode === 'remote' &&
+            hasWorkspaceRemoteMetaChanged(prev, updated)
+          ) {
+            markPendingChanges()
+          }
+          return updated
+        }}
         onDeleteWorkspace={deleteWorkspace}
         onAfterSaveByosConfig={handleAfterSaveWorkspaceByosConfig}
         onAcceptRemoteWorkspaceConflict={acceptRemoteWorkspaceConflict}

@@ -1,9 +1,16 @@
 import { createRoot, createSignal } from 'solid-js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { getLocalDefaultByosConfig } from '../byos'
+import {
+  getByosSnapshotKey,
+  getLocalDefaultByosConfig,
+  getWorkspaceSyncFilePath,
+} from '../byos'
 import { InMemoryImageStore } from '../storage/imageStore'
 import { InMemorySnapshotStore } from '../storage/snapshotStore'
-import { createWorkspacesStore } from './workspacesStore'
+import {
+  createWorkspacesStore,
+  hasWorkspaceRemoteMetaChanged,
+} from './workspacesStore'
 
 function installMockLocalStorage() {
   const store = new Map<string, string>()
@@ -273,6 +280,75 @@ describe('createWorkspacesStore', () => {
       await expect(
         store.createWorkspace({ name: 'Invalid', id: 'Invalid-ID' }),
       ).rejects.toThrow()
+
+      dispose()
+    })
+  })
+
+  it('updateWorkspace でリモートワークスペースの表示設定を変更すると remoteMetaSynced を引き継ぎスナップショットへ未同期変更を保存する', async () => {
+    const snapshotStore = new InMemorySnapshotStore()
+    const imageStore = new InMemoryImageStore()
+    const remoteConfig = {
+      ...getLocalDefaultByosConfig(),
+      mode: 'remote' as const,
+      provider: 's3' as const,
+      s3PublicUrl: 'https://cdn.example.com',
+      s3Endpoint: 'https://s3.example.com',
+      s3Bucket: 'my-bucket',
+    }
+    const ws = {
+      id: 'pubws01',
+      name: 'Public WS',
+      syncFilePath: 'pubws01/notes.json',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+      remoteMetaSynced: true,
+      showNoteDate: true,
+      byosConfig: remoteConfig,
+    }
+    localStorage.setItem('fragmenta_workspaces_v1', JSON.stringify([ws]))
+    localStorage.setItem('fragmenta_active_workspace_v1', 'pubws01')
+
+    const snapKey = getByosSnapshotKey(
+      remoteConfig,
+      getWorkspaceSyncFilePath(ws),
+    )
+    await snapshotStore.save(snapKey, {
+      notes: [],
+      tagConfigs: [],
+      decks: [],
+      revision: 'rev-1',
+      baseRevision: 'rev-1',
+      hasPendingChanges: false,
+      workspace: {
+        id: 'pubws01',
+        name: 'Public WS',
+        showNoteDate: true,
+      },
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    })
+
+    await createRoot(async (dispose) => {
+      const store = createWorkspacesStore({
+        snapshotStore,
+        imageStore,
+      })
+
+      const updated = await store.updateWorkspace('pubws01', {
+        id: 'pubws01',
+        name: 'Public WS',
+        showNoteDate: false,
+        byosConfig: remoteConfig,
+      })
+
+      expect(updated.remoteMetaSynced).toBe(true)
+      expect(updated.showNoteDate).toBe(false)
+      expect(hasWorkspaceRemoteMetaChanged(ws, updated)).toBe(true)
+      expect(hasWorkspaceRemoteMetaChanged(updated, updated)).toBe(false)
+
+      const savedSnap = await snapshotStore.load(snapKey)
+      expect(savedSnap?.hasPendingChanges).toBe(true)
+      expect(savedSnap?.baseRevision).toBe('rev-1')
+      expect(savedSnap?.workspace?.showNoteDate).toBe(false)
 
       dispose()
     })
