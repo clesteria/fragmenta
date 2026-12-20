@@ -436,14 +436,27 @@ export function MasonryGrid(props: MasonryGridProps) {
   })
 
   let prevColumnCount = untrack(() => columnCount())
+  let prevListResetKey = untrack(() => props.listResetKey)
+  let prevChainIds = new Set<string>(
+    untrack(() => allChains().map((chain) => chain[0].id)),
+  )
 
   // 描画後の未計測高さ読み取り
   createEffect(() => {
-    allChains()
+    const chains = allChains()
     const cols = columnCount()
+    const resetKey = props.listResetKey
     void props.layoutMode
     isPinnedCollapsed()
     isNormalCollapsed()
+
+    const currentChainIds = new Set(chains.map((chain) => chain[0].id))
+    const listResetKeyChanged = prevListResetKey !== resetKey
+    const chainIdsChanged =
+      prevChainIds.size !== currentChainIds.size ||
+      chains.some((chain) => !prevChainIds.has(chain[0].id))
+    prevListResetKey = resetKey
+    prevChainIds = currentChainIds
 
     if (cols <= 1) {
       prevColumnCount = cols
@@ -468,7 +481,10 @@ export function MasonryGrid(props: MasonryGridProps) {
     }
 
     if (changed) {
-      skipNextFlip = true
+      // 列数・条件・カード集合がいずれも変わらない純粋な高さ補正リフローのみ FLIP を抑止
+      if (!columnsChanged && !listResetKeyChanged && !chainIdsChanged) {
+        skipNextFlip = true
+      }
       setItemHeights(next)
     }
   })
@@ -646,7 +662,10 @@ export function MasonryGrid(props: MasonryGridProps) {
               { equals: sameStringArray },
             )
             return (
-              <div class="flex flex-col gap-3 md:gap-4">
+              <div
+                data-testid="masonry-column"
+                class="flex flex-col gap-3 md:gap-4"
+              >
                 <For each={colIds()}>
                   {(id) => {
                     const chain = createMemo(() => chainById().get(id))

@@ -167,7 +167,7 @@ test.describe('ノート CRUD と永続化', () => {
 
     // 3. メインカラム内の余白クリックで選択解除される
     await page
-      .locator('.notes-scroll-container')
+      .getByTestId('notes-scroll-container')
       .click({ position: { x: 8, y: 8 } })
     await expect(card).not.toHaveAccessibleName('Selected card')
     await expect(page.getByRole('button', { name: 'Add tag' })).toBeHidden()

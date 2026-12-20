@@ -63,6 +63,9 @@
   --text-3xs: 0.625rem;
   --text-2xs: 0.6875rem;
   --text-13: 0.8125rem;
+
+  --shadow-th-card: var(--th-shadow-card);
+  --shadow-th-card-hover: var(--th-shadow-card-hover);
 }
 
 /* 既定テーマ（One Light）のセマンティックカラー変数 */
@@ -106,6 +109,8 @@
   --th-hover-tint: rgba(0, 0, 0, 0.06);
   --th-active-tint: rgba(0, 0, 0, 0.1);
   --th-tint-border: rgba(0, 0, 0, 0.1);
+  --th-shadow-card: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+  --th-shadow-card-hover: 0 10px 18px -8px rgba(0, 0, 0, 0.22);
 
   /* 付箋カラー（デフォルト / スウォッチ） */
   --th-note-default: #c8c8cc;
@@ -164,6 +169,8 @@
   --th-hover-tint: rgba(255, 255, 255, 0.08);
   --th-active-tint: rgba(255, 255, 255, 0.12);
   --th-tint-border: rgba(255, 255, 255, 0.1);
+  --th-shadow-card: 0 2px 6px -1px rgba(0, 0, 0, 0.4);
+  --th-shadow-card-hover: 0 10px 18px -8px rgba(0, 0, 0, 0.55);
 
   --th-note-default: #4b5263;
   --th-note-default-swatch-bg: #2c313c;
@@ -640,6 +647,66 @@
     background: color-mix(in srgb, var(--th-text-strong) 85%, var(--th-accent));
     animation: note-cursor-pulse 3.4s ease-in-out infinite;
   }
+
+  .loading-dot-2,
+  .loading-dot-3 {
+    animation: none;
+    opacity: 1;
+  }
+}
+
+/* 初期ローディング（ピクセルアート・ドット遷移） */
+.pixelated {
+  image-rendering: pixelated;
+}
+
+.loading-pixel-text {
+  width: 128px;
+  height: 18px;
+}
+
+@media (min-width: 768px) {
+  .loading-pixel-text {
+    width: 192px;
+    height: 27px;
+  }
+}
+
+@media (min-width: 1280px) {
+  .loading-pixel-text {
+    width: 256px;
+    height: 36px;
+  }
+}
+
+@keyframes loading-dot-2 {
+  0%,
+  33.332% {
+    opacity: 0;
+  }
+  33.333%,
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes loading-dot-3 {
+  0%,
+  66.665% {
+    opacity: 0;
+  }
+  66.666%,
+  100% {
+    opacity: 1;
+  }
+}
+
+.loading-dot-2 {
+  animation: loading-dot-2 1.5s steps(1, end) infinite;
+}
+
+.loading-dot-3 {
+  animation: loading-dot-3 1.5s steps(1, end) infinite;
 }
 
 /* テーマ連動スクロールバー */
@@ -700,7 +767,7 @@
     var(--th-surface) 62%,
     var(--th-text) 38%
   );
-  border-color: var(--th-border-strong);
+  border-color: var(--th-bg);
 }
 
 .card-stack-layer-2 {
@@ -709,5 +776,5 @@
     var(--th-surface) 78%,
     var(--th-text) 22%
   );
-  border-color: var(--th-border-strong);
+  border-color: var(--th-bg);
 }

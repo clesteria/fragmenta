@@ -686,7 +686,7 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
         {/* 分岐接続点と横枝 */}
         <span
           aria-hidden="true"
-          class="pointer-events-none absolute top-1/2 left-[14px] h-1.5 w-1.5 -translate-y-1/2 rounded-full bg-th-accent"
+          class="pointer-events-none absolute top-1/2 left-3.5 h-1.5 w-1.5 -translate-y-1/2 rounded-full bg-th-accent"
         />
         <span
           aria-hidden="true"
@@ -699,7 +699,7 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
         <Show when={!isPrev()}>
           <span
             aria-hidden="true"
-            class="pointer-events-none absolute top-1/2 left-[28px] z-20 h-0 w-0 -translate-y-1/2 border-y-[5px] border-l-[8px] border-y-transparent border-l-th-accent sm:left-[32px]"
+            class="pointer-events-none absolute top-1/2 left-7 z-20 h-0 w-0 -translate-y-1/2 border-y-[5px] border-l-8 border-y-transparent border-l-th-accent sm:left-8"
           />
         </Show>
 
@@ -714,7 +714,7 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
           <Show when={isEntryFocused()}>
             <span
               aria-hidden="true"
-              class="note-cursor-beam pointer-events-none absolute -inset-[2px] rounded-sm"
+              class="note-cursor-beam pointer-events-none absolute -inset-0.5 rounded-sm"
             />
           </Show>
           <button
@@ -806,7 +806,7 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
         <Show when={isEntryFocused()}>
           <span
             aria-hidden="true"
-            class="note-cursor-beam pointer-events-none absolute -inset-[2px] rounded-sm"
+            class="note-cursor-beam pointer-events-none absolute -inset-0.5 rounded-sm"
           />
         </Show>
         <button
@@ -1115,7 +1115,7 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
                     {/* 中央カラム（アクティブ付箋・十分な可読幅を確保） */}
                     <div
                       data-focus-column="center"
-                      class="flex max-h-full w-[560px] shrink-0 flex-col justify-center xl:w-[660px]"
+                      class="flex max-h-full w-140 shrink-0 flex-col justify-center xl:w-165"
                     >
                       <div class="max-h-[calc(100vh-8rem)] overflow-y-auto p-1.5">
                         {renderCenterCard('w-full')}

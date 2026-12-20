@@ -72,6 +72,7 @@ import {
   createViewPreferencesStore,
   hasStoredPublicWorkspaceSession,
   createWorkspacesStore,
+  shouldMarkWorkspaceRemoteMetaPending,
 } from './stores'
 import type { Note } from './types'
 
@@ -365,6 +366,7 @@ export function App() {
     checkRemoteUpdate,
     discardPendingChanges,
     pushPendingChanges,
+    markPendingChanges,
     commitCreateNote,
     commitCreateLinkedNote,
     commitUpdateNote,
@@ -762,6 +764,22 @@ export function App() {
   const handleCopyFocusNote = (target: Note) => {
     void handleCopyNoteContent(target)
   }
+
+  const handleUpdateWorkspace: typeof updateWorkspace = async (
+    oldId,
+    input,
+  ) => {
+    const prev = workspaces().find((w) => w.id === oldId)
+    const updated = await updateWorkspace(oldId, input)
+    if (
+      prev &&
+      updated.id === activeWorkspaceId() &&
+      shouldMarkWorkspaceRemoteMetaPending(prev, updated)
+    ) {
+      markPendingChanges()
+    }
+    return updated
+  }
   return (
     <div class="flex h-dvh w-screen overflow-hidden bg-th-bg text-th-text">
       {/* 左サイドバー（PC: 常設ペイン / モバイル: ドロワー） */}
@@ -944,6 +962,7 @@ export function App() {
             handleClearSelection()
           }}
           tabIndex={-1}
+          data-testid="notes-scroll-container"
           class="notes-scroll-container flex-1 overflow-y-auto focus:outline-none"
         >
           <Show
@@ -1250,7 +1269,7 @@ export function App() {
         onSelectWorkspace={selectWorkspace}
         onCreateWorkspace={createWorkspace}
         onConnectRemoteById={connectRemoteWorkspaceById}
-        onUpdateWorkspace={updateWorkspace}
+        onUpdateWorkspace={handleUpdateWorkspace}
         onDeleteWorkspace={deleteWorkspace}
         onAfterSaveByosConfig={handleAfterSaveWorkspaceByosConfig}
         onAcceptRemoteWorkspaceConflict={acceptRemoteWorkspaceConflict}

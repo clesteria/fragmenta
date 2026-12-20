@@ -88,7 +88,7 @@ test.describe('フィルタ・検索・デッキ連動', () => {
 
     const normalGridColumns = page
       .getByRole('region', { name: 'Normal cards' })
-      .locator('> div.grid > div')
+      .getByTestId('masonry-column')
     const initialCols = await normalGridColumns.count()
     expect(initialCols).toBeGreaterThan(1)
 

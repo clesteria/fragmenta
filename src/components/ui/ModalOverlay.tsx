@@ -19,9 +19,9 @@ export interface ModalOverlayProps {
 
 const VARIANT_CLASSES: Record<ModalOverlayVariant, string> = {
   default:
-    'flex items-center justify-center overscroll-contain bg-black/50 p-4 backdrop-blur-[2px]',
+    'flex items-center justify-center overscroll-contain bg-black/50 p-4 backdrop-blur-[1px]',
   scrollable:
-    'overflow-y-auto overscroll-contain bg-black/50 p-2 backdrop-blur-[2px] sm:p-6',
+    'overflow-y-auto overscroll-contain bg-black/50 p-2 backdrop-blur-[1px] sm:p-6',
   lightbox:
     'flex items-center justify-center overscroll-contain bg-black/80 p-4 backdrop-blur-xs',
 }

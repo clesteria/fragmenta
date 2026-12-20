@@ -23,6 +23,7 @@ import {
   generateWorkspaceId,
   normalizeWorkspaceDisplayPreferences,
   resolveRuntimeLocale,
+  toWorkspaceRemoteMeta,
   validateWorkspaceId,
   type Locale,
 } from '../domain'
@@ -168,6 +169,41 @@ function readActiveWorkspaceId(
 export interface WorkspaceConflictState {
   operationLabel: string
   forceOverwrite: () => Promise<void>
+}
+
+/**
+ * リモート同期対象のワークスペースメタ情報に変更があるかを判定する。
+ */
+export function hasWorkspaceRemoteMetaChanged(
+  prev: WorkspaceMeta,
+  next: WorkspaceMeta,
+): boolean {
+  return (
+    prev.name !== next.name ||
+    prev.icon !== next.icon ||
+    prev.showNoteDate !== next.showNoteDate ||
+    prev.noteDateFormat !== next.noteDateFormat ||
+    prev.focusNoteDateFormat !== next.focusNoteDateFormat ||
+    prev.readOnlySortBy !== next.readOnlySortBy
+  )
+}
+
+/**
+ * 同一リモート接続先を保持したまま同期対象メタ情報のみが変更されたかを判定する。
+ * ローカル→リモート切り替えや接続先変更時は初回 pull を妨げないよう false を返す。
+ */
+export function shouldMarkWorkspaceRemoteMetaPending(
+  prev: WorkspaceMeta,
+  next: WorkspaceMeta,
+): boolean {
+  const prevConfig = resolveWorkspaceByosConfig(prev)
+  const nextConfig = resolveWorkspaceByosConfig(next)
+  if (prevConfig.mode !== 'remote' || nextConfig.mode !== 'remote') {
+    return false
+  }
+  const prevKey = getByosSnapshotKey(prevConfig, getWorkspaceSyncFilePath(prev))
+  const nextKey = getByosSnapshotKey(nextConfig, getWorkspaceSyncFilePath(next))
+  return prevKey === nextKey && hasWorkspaceRemoteMetaChanged(prev, next)
 }
 
 /**
@@ -433,6 +469,7 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
       name,
       syncFilePath: newPath,
       updatedAt: new Date().toISOString(),
+      ...(target.remoteMetaSynced ? { remoteMetaSynced: true } : {}),
       ...(nextIcon && nextIcon !== 'sticky-note' ? { icon: nextIcon } : {}),
       ...displayPrefs,
       byosConfig: nextByosConfig,
@@ -469,6 +506,25 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
         )
       } else {
         removeSortPrefs(resolveSortScopeKey('remote', target))
+      }
+    }
+
+    if (shouldMarkWorkspaceRemoteMetaPending(target, updatedMeta)) {
+      const snapKey = getByosSnapshotKey(
+        nextByosConfig,
+        getWorkspaceSyncFilePath(updatedMeta),
+      )
+      const existingSnapshot = await options.snapshotStore.load(snapKey)
+      if (existingSnapshot) {
+        await options.snapshotStore.save(snapKey, {
+          ...existingSnapshot,
+          workspace: toWorkspaceRemoteMeta(updatedMeta),
+          hasPendingChanges: true,
+          baseRevision: existingSnapshot.hasPendingChanges
+            ? (existingSnapshot.baseRevision ?? existingSnapshot.revision)
+            : existingSnapshot.revision,
+          updatedAt: new Date().toISOString(),
+        })
       }
     }
 

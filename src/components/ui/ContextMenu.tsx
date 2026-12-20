@@ -93,7 +93,7 @@ export function ContextMenu(props: ContextMenuProps) {
           left: `${position().x}px`,
           top: `${position().y}px`,
         }}
-        class={`fixed z-[71] min-w-[168px] select-none ${MENU_SURFACE_CLASS} ${props.class ?? ''}`.trim()}
+        class={`fixed z-[71] min-w-42 select-none ${MENU_SURFACE_CLASS} ${props.class ?? ''}`.trim()}
       >
         {props.children}
       </div>

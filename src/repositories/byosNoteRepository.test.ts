@@ -1407,4 +1407,91 @@ describe('ByosNoteRepository (ローカル蓄積＋まとめ同期)', () => {
     const savedAccepted = await store.load('ws-persist-key')
     expect(savedAccepted?.workspace).toEqual(remoteMeta)
   })
+
+  it('スナップショットに未同期のメタ変更がある場合は pull 時に古いリモート workspace で上書きせず、discardPendingChanges では上書きする', async () => {
+    const store = new InMemorySnapshotStore()
+    const remote = new MockRemoteStorageProvider([], 'rev-1')
+    const staleRemoteMeta = {
+      id: 'ws-meta-pending',
+      name: 'Pending Test',
+      showNoteDate: true,
+    }
+    const localPendingMeta = {
+      id: 'ws-meta-pending',
+      name: 'Pending Test',
+      showNoteDate: false,
+    }
+
+    await store.save('ws-meta-pending-key', {
+      notes: [],
+      tagConfigs: [],
+      decks: [],
+      revision: 'rev-1',
+      baseRevision: 'rev-1',
+      hasPendingChanges: true,
+      workspace: localPendingMeta,
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    })
+
+    const origPull = remote.pull.bind(remote)
+    let returnNotModified = false
+    remote.pull = async (opts) => {
+      if (returnNotModified) {
+        return {
+          notModified: true,
+          notes: [],
+          tagConfigs: [],
+          decks: [],
+          revision: 'rev-1',
+          etag: 'etag-1',
+          workspace: staleRemoteMeta,
+        }
+      }
+      const base = await origPull(opts)
+      return {
+        ...base,
+        notModified: false,
+        revision: 'rev-2',
+        etag: 'etag-2',
+        workspace: staleRemoteMeta,
+      }
+    }
+
+    const onRemoteWorkspaceMeta = vi.fn()
+    const repo = new ByosNoteRepository({
+      snapshotKey: 'ws-meta-pending-key',
+      snapshotStore: store,
+      remoteProvider: remote,
+      getToken: async () => 'token-1',
+      filePath: 'ws-meta-pending/notes.json',
+      workspaceId: 'ws-meta-pending',
+      onRemoteWorkspaceMeta,
+    })
+
+    // notModified 分岐で未同期ローカルメタを維持する
+    returnNotModified = true
+    const notModRes = await repo.syncFromRemote(false)
+    expect(notModRes.hasPendingChanges).toBe(true)
+    expect(onRemoteWorkspaceMeta).not.toHaveBeenCalledWith(staleRemoteMeta)
+
+    // force pull（更新分岐）でも未同期メタを古いリモート値で上書きしない
+    returnNotModified = false
+    onRemoteWorkspaceMeta.mockClear()
+    await repo.syncFromRemote(true)
+    expect(onRemoteWorkspaceMeta).not.toHaveBeenCalledWith(staleRemoteMeta)
+    const afterForcePull = await store.load('ws-meta-pending-key')
+    expect(afterForcePull?.workspace).toEqual(localPendingMeta)
+
+    // markPendingChanges() でメモリ上フラグも true になり syncFromRemote() が上書きを抑止する
+    repo.markPendingChanges()
+    expect(repo.hasPendingChanges()).toBe(true)
+
+    // discardPendingChanges() ではリモート値で上書きする
+    onRemoteWorkspaceMeta.mockClear()
+    await repo.discardPendingChanges()
+    expect(onRemoteWorkspaceMeta).toHaveBeenCalledWith(staleRemoteMeta)
+    const afterDiscard = await store.load('ws-meta-pending-key')
+    expect(afterDiscard?.workspace).toEqual(staleRemoteMeta)
+    expect(afterDiscard?.hasPendingChanges).toBe(false)
+  })
 })

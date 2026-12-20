@@ -218,8 +218,8 @@ export function CardItem(props: CardItemProps) {
         })
       }}
       aria-label={!isReadOnly() && isSelected() ? 'Selected card' : undefined}
-      class={`group relative z-10 select-none touch-callout-none rounded-sm py-[11px] pr-[11px] pl-4 transition-transform duration-150 ${
-        isStacked() ? 'mt-[8px]' : ''
+      class={`group relative z-10 select-none touch-callout-none rounded-sm py-2.5 pr-2.5 pl-4 transition-transform duration-150 ${
+        isStacked() ? 'mt-2' : ''
       } ${
         disableHoverLift()
           ? ''
@@ -235,25 +235,23 @@ export function CardItem(props: CardItemProps) {
       >
         <Show when={isStacked()}>
           <div
-            class={`card-stack-layer-2 absolute inset-x-[17px] top-0 h-10 rounded-t-sm border border-b-0 -translate-y-[8px] shadow-xs transition-transform duration-200 ease-out motion-reduce:transition-none ${
+            class={`card-stack-layer-2 absolute inset-x-[17px] top-0 h-10 rounded-t-sm border border-b-0 -translate-y-2 shadow-th-card transition-transform duration-200 ease-out motion-reduce:transition-none ${
               disableHoverLift()
                 ? ''
-                : 'group-hover:-translate-y-[24px] motion-reduce:group-hover:-translate-y-[8px]'
+                : 'group-hover:-translate-y-6 motion-reduce:group-hover:-translate-y-2'
             }`}
           />
           <div
-            class={`card-stack-layer-1 absolute inset-x-[10px] top-0 h-8 rounded-t-sm border border-b-0 -translate-y-[4px] shadow-xs transition-transform duration-200 ease-out motion-reduce:transition-none ${
+            class={`card-stack-layer-1 absolute inset-x-[10px] top-0 h-8 rounded-t-sm border border-b-0 -translate-y-1 shadow-th-card transition-transform duration-200 ease-out motion-reduce:transition-none ${
               disableHoverLift()
                 ? ''
-                : 'group-hover:-translate-y-[12px] motion-reduce:group-hover:-translate-y-[4px]'
+                : 'group-hover:-translate-y-3 motion-reduce:group-hover:-translate-y-1'
             }`}
           />
         </Show>
         <div
-          class={`relative h-full w-full rounded-sm border shadow-xs transition-[box-shadow,background-color,border-color] duration-150 ${
-            disableHoverLift()
-              ? ''
-              : 'group-hover:shadow-[0_10px_18px_-8px_rgba(0,0,0,0.22)] dark:group-hover:shadow-[0_10px_18px_-8px_rgba(0,0,0,0.55)]'
+          class={`relative h-full w-full rounded-sm border shadow-th-card transition-[box-shadow,background-color,border-color] duration-150 ${
+            disableHoverLift() ? '' : 'group-hover:shadow-th-card-hover'
           } ${getCardColorClass(props.note.color)} ${
             !isReadOnly() && isSelected()
               ? 'bg-th-selected-bg! shadow-md ring-2 ring-th-accent'
@@ -263,7 +261,7 @@ export function CardItem(props: CardItemProps) {
         <Show when={isFocused()}>
           <div
             aria-hidden="true"
-            class="note-cursor-beam pointer-events-none absolute -inset-[2px] rounded-[4px]"
+            class="note-cursor-beam pointer-events-none absolute -inset-0.5 rounded-sm"
           />
         </Show>
       </div>

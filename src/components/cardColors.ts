@@ -10,7 +10,7 @@ export interface CardColorOption {
   swatchClass: string
 }
 
-const BASE_CARD_CLASS = 'bg-th-surface border-th-border-strong border-l-[6px]'
+const BASE_CARD_CLASS = 'bg-th-surface border-th-bg border-l-[6px]'
 
 export const CARD_COLORS: CardColorOption[] = [
   {
