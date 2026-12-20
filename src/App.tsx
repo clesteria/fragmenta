@@ -55,7 +55,6 @@ import {
   isS3AutoSyncEligible,
   isShareLinkEnabled,
   resolvePublicWorkspaceEnvConfig,
-  resolveWorkspaceByosConfig,
 } from './byos'
 import { resolveSortScopeKey } from './hooks/useViewPreferences'
 import { IndexedDbImageStore } from './storage/imageStore'
@@ -73,7 +72,7 @@ import {
   createViewPreferencesStore,
   hasStoredPublicWorkspaceSession,
   createWorkspacesStore,
-  hasWorkspaceRemoteMetaChanged,
+  shouldMarkWorkspaceRemoteMetaPending,
 } from './stores'
 import type { Note } from './types'
 
@@ -775,8 +774,7 @@ export function App() {
     if (
       prev &&
       updated.id === activeWorkspaceId() &&
-      resolveWorkspaceByosConfig(updated).mode === 'remote' &&
-      hasWorkspaceRemoteMetaChanged(prev, updated)
+      shouldMarkWorkspaceRemoteMetaPending(prev, updated)
     ) {
       markPendingChanges()
     }

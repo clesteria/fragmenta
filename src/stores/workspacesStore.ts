@@ -189,6 +189,24 @@ export function hasWorkspaceRemoteMetaChanged(
 }
 
 /**
+ * 同一リモート接続先を保持したまま同期対象メタ情報のみが変更されたかを判定する。
+ * ローカル→リモート切り替えや接続先変更時は初回 pull を妨げないよう false を返す。
+ */
+export function shouldMarkWorkspaceRemoteMetaPending(
+  prev: WorkspaceMeta,
+  next: WorkspaceMeta,
+): boolean {
+  const prevConfig = resolveWorkspaceByosConfig(prev)
+  const nextConfig = resolveWorkspaceByosConfig(next)
+  if (prevConfig.mode !== 'remote' || nextConfig.mode !== 'remote') {
+    return false
+  }
+  const prevKey = getByosSnapshotKey(prevConfig, getWorkspaceSyncFilePath(prev))
+  const nextKey = getByosSnapshotKey(nextConfig, getWorkspaceSyncFilePath(next))
+  return prevKey === nextKey && hasWorkspaceRemoteMetaChanged(prev, next)
+}
+
+/**
  * 各ワークスペース自身の BYOS 設定を参照し、未同期変更を持つワークスペース ID 一覧を収集する。
  */
 export async function collectPendingWorkspaceIds(
@@ -491,10 +509,7 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
       }
     }
 
-    if (
-      nextByosConfig.mode === 'remote' &&
-      hasWorkspaceRemoteMetaChanged(target, updatedMeta)
-    ) {
+    if (shouldMarkWorkspaceRemoteMetaPending(target, updatedMeta)) {
       const snapKey = getByosSnapshotKey(
         nextByosConfig,
         getWorkspaceSyncFilePath(updatedMeta),

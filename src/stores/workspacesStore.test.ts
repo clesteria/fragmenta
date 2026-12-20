@@ -4,12 +4,15 @@ import {
   getByosSnapshotKey,
   getLocalDefaultByosConfig,
   getWorkspaceSyncFilePath,
+  type ByosConfig,
 } from '../byos'
 import { InMemoryImageStore } from '../storage/imageStore'
 import { InMemorySnapshotStore } from '../storage/snapshotStore'
+import type { WorkspaceMeta } from '../types'
 import {
   createWorkspacesStore,
   hasWorkspaceRemoteMetaChanged,
+  shouldMarkWorkspaceRemoteMetaPending,
 } from './workspacesStore'
 
 function installMockLocalStorage() {
@@ -352,5 +355,58 @@ describe('createWorkspacesStore', () => {
 
       dispose()
     })
+  })
+
+  it('ローカルからリモートへの切り替えや接続先変更時は pending 化対象外となる', () => {
+    const localWs: WorkspaceMeta = {
+      id: 'wsguide',
+      name: '使い方・基本操作',
+      icon: 'guide',
+      syncFilePath: 'wsguide/notes.json',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    }
+    const remoteConfigA: ByosConfig = {
+      ...getLocalDefaultByosConfig(),
+      mode: 'remote',
+      provider: 'gitlab',
+      gitlabUrl: 'https://gitlab.example.com',
+      projectId: 'user/notes',
+      branch: 'main',
+      clientId: '',
+    }
+    const remoteConfigB: ByosConfig = {
+      ...remoteConfigA,
+      projectId: 'user/other-notes',
+    }
+
+    const switchedToRemote: WorkspaceMeta = {
+      ...localWs,
+      icon: undefined,
+      byosConfig: remoteConfigA,
+    }
+    expect(hasWorkspaceRemoteMetaChanged(localWs, switchedToRemote)).toBe(true)
+    expect(
+      shouldMarkWorkspaceRemoteMetaPending(localWs, switchedToRemote),
+    ).toBe(false)
+
+    const switchedRemoteTarget: WorkspaceMeta = {
+      ...switchedToRemote,
+      name: 'Renamed',
+      byosConfig: remoteConfigB,
+    }
+    expect(
+      shouldMarkWorkspaceRemoteMetaPending(
+        switchedToRemote,
+        switchedRemoteTarget,
+      ),
+    ).toBe(false)
+
+    const updatedSameRemote: WorkspaceMeta = {
+      ...switchedToRemote,
+      showNoteDate: false,
+    }
+    expect(
+      shouldMarkWorkspaceRemoteMetaPending(switchedToRemote, updatedSameRemote),
+    ).toBe(true)
   })
 })
