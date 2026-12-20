@@ -18,68 +18,83 @@ function createMemoryStorage(initial: Record<string, string> = {}) {
 describe('createLocaleStore', () => {
   it('保存済み・環境変数・navigator.languageの優先順で初期ロケールを解決する', () => {
     createRoot((dispose) => {
-      const storage = createMemoryStorage({ [LOCALE_STORAGE_KEY]: 'ja' })
-      const store = createLocaleStore({
-        storage,
-        envDefaultLocale: 'en',
-        navigatorLanguage: 'en-US',
-      })
-      expect(store.locale()).toBe('ja')
-      dispose()
+      try {
+        const storage = createMemoryStorage({ [LOCALE_STORAGE_KEY]: 'ja' })
+        const store = createLocaleStore({
+          storage,
+          envDefaultLocale: 'en',
+          navigatorLanguage: 'en-US',
+        })
+        expect(store.locale()).toBe('ja')
+      } finally {
+        dispose()
+      }
     })
 
     createRoot((dispose) => {
-      const storage = createMemoryStorage()
-      const store = createLocaleStore({
-        storage,
-        envDefaultLocale: 'ja',
-        navigatorLanguage: 'en-US',
-      })
-      expect(store.locale()).toBe('ja')
-      dispose()
+      try {
+        const storage = createMemoryStorage()
+        const store = createLocaleStore({
+          storage,
+          envDefaultLocale: 'ja',
+          navigatorLanguage: 'en-US',
+        })
+        expect(store.locale()).toBe('ja')
+      } finally {
+        dispose()
+      }
     })
 
     createRoot((dispose) => {
-      const storage = createMemoryStorage()
-      const store = createLocaleStore({
-        storage,
-        envDefaultLocale: undefined,
-        navigatorLanguage: 'ja-JP',
-      })
-      expect(store.locale()).toBe('ja')
-      dispose()
+      try {
+        const storage = createMemoryStorage()
+        const store = createLocaleStore({
+          storage,
+          envDefaultLocale: undefined,
+          navigatorLanguage: 'ja-JP',
+        })
+        expect(store.locale()).toBe('ja')
+      } finally {
+        dispose()
+      }
     })
 
     createRoot((dispose) => {
-      const storage = createMemoryStorage()
-      const store = createLocaleStore({
-        storage,
-        envDefaultLocale: undefined,
-        navigatorLanguage: 'en-US',
-      })
-      expect(store.locale()).toBe('en')
-      dispose()
+      try {
+        const storage = createMemoryStorage()
+        const store = createLocaleStore({
+          storage,
+          envDefaultLocale: undefined,
+          navigatorLanguage: 'en-US',
+        })
+        expect(store.locale()).toBe('en')
+      } finally {
+        dispose()
+      }
     })
   })
 
   it('setLocale で状態と localStorage を更新する', () => {
     createRoot((dispose) => {
-      const storage = createMemoryStorage()
-      const store = createLocaleStore({
-        storage,
-        envDefaultLocale: 'en',
-        navigatorLanguage: 'en-US',
-      })
-      expect(store.locale()).toBe('en')
+      try {
+        const storage = createMemoryStorage()
+        const store = createLocaleStore({
+          storage,
+          envDefaultLocale: 'en',
+          navigatorLanguage: 'en-US',
+        })
+        expect(store.locale()).toBe('en')
 
-      store.setLocale('ja')
-      expect(store.locale()).toBe('ja')
-      expect(storage.getItem(LOCALE_STORAGE_KEY)).toBe('ja')
+        store.setLocale('ja')
+        expect(store.locale()).toBe('ja')
+        expect(storage.getItem(LOCALE_STORAGE_KEY)).toBe('ja')
 
-      store.setLocale('en')
-      expect(store.locale()).toBe('en')
-      expect(storage.getItem(LOCALE_STORAGE_KEY)).toBe('en')
-      dispose()
+        store.setLocale('en')
+        expect(store.locale()).toBe('en')
+        expect(storage.getItem(LOCALE_STORAGE_KEY)).toBe('en')
+      } finally {
+        dispose()
+      }
     })
   })
 })

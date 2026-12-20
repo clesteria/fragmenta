@@ -38,6 +38,7 @@ interface CardItemProps {
   linkedCount?: number
   isLinked?: boolean
   disableHoverLift?: boolean
+  disableInnerTabFocus?: boolean
   showNoteDate?: boolean
   noteDateFormat?: string
 }
@@ -61,6 +62,8 @@ export function CardItem(props: CardItemProps) {
   const linkedCount = () => props.linkedCount ?? 0
   const isLinked = () => props.isLinked ?? false
   const disableHoverLift = () => props.disableHoverLift ?? false
+  const disableInnerTabFocus = () => props.disableInnerTabFocus ?? false
+  const innerTabIndex = () => (disableInnerTabFocus() ? -1 : undefined)
 
   const effectiveShowNoteDate = () => props.showNoteDate ?? SHOW_NOTE_DATE
   const effectiveNoteDateFormat = () => props.noteDateFormat ?? NOTE_DATE_FORMAT
@@ -303,6 +306,7 @@ export function CardItem(props: CardItemProps) {
               {(tag) => (
                 <button
                   type="button"
+                  tabIndex={innerTabIndex()}
                   onClick={(e) => {
                     e.stopPropagation()
                     props.onTagClick?.(tag.id)
@@ -320,7 +324,10 @@ export function CardItem(props: CardItemProps) {
       {/* 本文（カード本体と一体化した高コントラスト表示 + Markdownレンダリング） */}
       <Show when={props.note.content}>
         <div class="markdown-body line-clamp-12 px-1 py-0.5 text-th-text">
-          <MarkdownRenderer content={props.note.content} />
+          <MarkdownRenderer
+            content={props.note.content}
+            disableLinkTabFocus={disableInnerTabFocus()}
+          />
         </div>
       </Show>
 
@@ -332,6 +339,7 @@ export function CardItem(props: CardItemProps) {
             fallback={
               <button
                 type="button"
+                tabIndex={innerTabIndex()}
                 onClick={(e) => {
                   e.stopPropagation()
                   retryImageLoad()
@@ -381,6 +389,7 @@ export function CardItem(props: CardItemProps) {
                     <button
                       type="button"
                       data-note-image-trigger
+                      tabIndex={innerTabIndex()}
                       onClick={(e) => {
                         e.stopPropagation()
                         if (didLongPress) {

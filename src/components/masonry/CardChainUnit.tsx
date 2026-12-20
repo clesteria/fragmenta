@@ -38,6 +38,7 @@ export function CardChainUnit(props: CardChainUnitProps) {
       isFocused={props.isFocused}
       linkedCount={linkedCount()}
       isLinked={isLinked()}
+      disableInnerTabFocus={true}
       showNoteDate={props.showNoteDate}
       noteDateFormat={props.noteDateFormat}
     />

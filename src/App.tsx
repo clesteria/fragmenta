@@ -1219,7 +1219,11 @@ export function App() {
         revision={revision()}
         imageStore={imageStore}
         getImageBlob={getImageBlob}
-        onCloseModalState={handleCloseModalState}
+        onCloseModalState={() =>
+          handleCloseModalState((noteId) =>
+            notes().some((n) => n.id === noteId),
+          )
+        }
         onSelectFocusNote={handleSelectFocusNote}
         onSelectEditNote={handleSelectEditNote}
         onShareNote={

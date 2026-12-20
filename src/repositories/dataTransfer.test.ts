@@ -224,6 +224,14 @@ describe('dataTransfer', () => {
 
     expect(nextActiveId).toBe('wsb')
     expect(mockPushWorkspaceBundlesToRemote).toHaveBeenCalledTimes(1)
+    expect(mockPushWorkspaceBundlesToRemote).toHaveBeenCalledWith(
+      expect.objectContaining({
+        mode: 'upsert_single',
+        token: 'token-123',
+        config: remoteConfig,
+        bundles: [imported.workspace],
+      }),
+    )
     const savedWorkspaces = JSON.parse(
       storage.getItem('fragmenta_workspaces_v1') ?? '[]',
     ) as WorkspaceMeta[]

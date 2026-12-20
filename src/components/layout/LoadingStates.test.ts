@@ -40,29 +40,35 @@ describe('createDelayedFallbackVisible', () => {
 
   it('遅延時間の経過前は false、経過後は true を返す', () => {
     createRoot((dispose) => {
-      const isVisible = createDelayedFallbackVisible()
-      expect(isVisible()).toBe(false)
+      try {
+        const isVisible = createDelayedFallbackVisible()
+        expect(isVisible()).toBe(false)
 
-      vi.advanceTimersByTime(MODAL_LOADING_FALLBACK_DELAY_MS - 1)
-      expect(isVisible()).toBe(false)
+        vi.advanceTimersByTime(MODAL_LOADING_FALLBACK_DELAY_MS - 1)
+        expect(isVisible()).toBe(false)
 
-      vi.advanceTimersByTime(1)
-      expect(isVisible()).toBe(true)
-      dispose()
+        vi.advanceTimersByTime(1)
+        expect(isVisible()).toBe(true)
+      } finally {
+        dispose()
+      }
     })
   })
 
   it('カスタム遅延時間でも境界どおりに切り替わる', () => {
     createRoot((dispose) => {
-      const isVisible = createDelayedFallbackVisible(200)
-      expect(isVisible()).toBe(false)
+      try {
+        const isVisible = createDelayedFallbackVisible(200)
+        expect(isVisible()).toBe(false)
 
-      vi.advanceTimersByTime(199)
-      expect(isVisible()).toBe(false)
+        vi.advanceTimersByTime(199)
+        expect(isVisible()).toBe(false)
 
-      vi.advanceTimersByTime(1)
-      expect(isVisible()).toBe(true)
-      dispose()
+        vi.advanceTimersByTime(1)
+        expect(isVisible()).toBe(true)
+      } finally {
+        dispose()
+      }
     })
   })
 
@@ -71,9 +77,12 @@ describe('createDelayedFallbackVisible', () => {
     let isVisible!: () => boolean
 
     createRoot((dispose) => {
-      isVisible = createDelayedFallbackVisible()
-      vi.advanceTimersByTime(MODAL_LOADING_FALLBACK_DELAY_MS - 1)
-      dispose()
+      try {
+        isVisible = createDelayedFallbackVisible()
+        vi.advanceTimersByTime(MODAL_LOADING_FALLBACK_DELAY_MS - 1)
+      } finally {
+        dispose()
+      }
     })
 
     expect(clearTimeoutSpy).toHaveBeenCalledTimes(1)

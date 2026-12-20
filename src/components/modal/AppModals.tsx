@@ -76,8 +76,8 @@ const ShortcutHelpModal = lazy(() =>
 )
 
 export type ModalState =
-  | { mode: 'create'; parentNote?: Note }
-  | { mode: 'edit'; noteId: string }
+  | { mode: 'create'; parentNote?: Note; returnFocusNoteId?: string }
+  | { mode: 'edit'; noteId: string; returnFocusNoteId?: string }
   | { mode: 'focus'; noteId: string }
   | null
 

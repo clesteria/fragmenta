@@ -38,7 +38,7 @@ test.describe('ノート CRUD と永続化', () => {
     await expect(focusDialog).toBeVisible()
     await focusDialog.getByRole('button', { name: 'Edit card' }).click()
 
-    const editDialog = page.getByRole('dialog')
+    const editDialog = page.getByRole('dialog', { name: 'Edit card' })
     await expect(editDialog).toBeVisible()
     await editDialog
       .getByPlaceholder(
@@ -47,6 +47,10 @@ test.describe('ノート CRUD と永続化', () => {
       .fill(updatedContent)
     await editDialog.getByRole('button', { name: 'Save changes' }).click()
     await expect(editDialog).toBeHidden()
+    await expect(focusDialog).toBeVisible()
+    await expect(focusDialog).toContainText(updatedContent)
+    await page.keyboard.press('Escape')
+    await expect(focusDialog).toBeHidden()
 
     const editedCard = noteCardByText(page, updatedContent)
     await expect(editedCard).toBeVisible()

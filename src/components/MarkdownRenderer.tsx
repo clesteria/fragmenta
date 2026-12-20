@@ -8,9 +8,13 @@ import {
 
 interface MarkdownRendererProps {
   content: string
+  disableLinkTabFocus?: boolean
 }
 
-function renderInlines(nodes: MarkdownInlineNode[]): JSX.Element {
+function renderInlines(
+  nodes: MarkdownInlineNode[],
+  disableLinkTabFocus: () => boolean,
+): JSX.Element {
   return (
     <For each={nodes}>
       {(node) => {
@@ -22,25 +26,34 @@ function renderInlines(nodes: MarkdownInlineNode[]): JSX.Element {
           case 'code':
             return <code>{node.text}</code>
           case 'strong':
-            return <strong>{renderInlines(node.children)}</strong>
+            return (
+              <strong>
+                {renderInlines(node.children, disableLinkTabFocus)}
+              </strong>
+            )
           case 'em':
-            return <em>{renderInlines(node.children)}</em>
+            return <em>{renderInlines(node.children, disableLinkTabFocus)}</em>
           case 'del':
-            return <del>{renderInlines(node.children)}</del>
+            return (
+              <del>{renderInlines(node.children, disableLinkTabFocus)}</del>
+            )
           case 'link': {
             const safeHref = sanitizeMarkdownUrl(node.href)
             if (!safeHref) {
-              return <span>{renderInlines(node.children)}</span>
+              return (
+                <span>{renderInlines(node.children, disableLinkTabFocus)}</span>
+              )
             }
             const isExternal = /^https?:\/\//i.test(safeHref)
             return (
               <a
                 href={safeHref}
+                tabIndex={disableLinkTabFocus() ? -1 : undefined}
                 onClick={(e) => e.stopPropagation()}
                 target={isExternal ? '_blank' : undefined}
                 rel={isExternal ? 'noopener noreferrer' : undefined}
               >
-                {renderInlines(node.children)}
+                {renderInlines(node.children, disableLinkTabFocus)}
               </a>
             )
           }
@@ -50,13 +63,16 @@ function renderInlines(nodes: MarkdownInlineNode[]): JSX.Element {
   )
 }
 
-function renderBlocks(blocks: MarkdownBlockNode[]): JSX.Element {
+function renderBlocks(
+  blocks: MarkdownBlockNode[],
+  disableLinkTabFocus: () => boolean,
+): JSX.Element {
   return (
     <For each={blocks}>
       {(block) => {
         switch (block.type) {
           case 'paragraph':
-            return <p>{renderInlines(block.inlines)}</p>
+            return <p>{renderInlines(block.inlines, disableLinkTabFocus)}</p>
           case 'code_block':
             return (
               <pre>
@@ -64,18 +80,26 @@ function renderBlocks(blocks: MarkdownBlockNode[]): JSX.Element {
               </pre>
             )
           case 'blockquote':
-            return <blockquote>{renderBlocks(block.blocks)}</blockquote>
+            return (
+              <blockquote>
+                {renderBlocks(block.blocks, disableLinkTabFocus)}
+              </blockquote>
+            )
           case 'list':
             return block.ordered ? (
               <ol>
                 <For each={block.items}>
-                  {(item) => <li>{renderInlines(item)}</li>}
+                  {(item) => (
+                    <li>{renderInlines(item, disableLinkTabFocus)}</li>
+                  )}
                 </For>
               </ol>
             ) : (
               <ul>
                 <For each={block.items}>
-                  {(item) => <li>{renderInlines(item)}</li>}
+                  {(item) => (
+                    <li>{renderInlines(item, disableLinkTabFocus)}</li>
+                  )}
                 </For>
               </ul>
             )
@@ -90,5 +114,6 @@ function renderBlocks(blocks: MarkdownBlockNode[]): JSX.Element {
  */
 export function MarkdownRenderer(props: MarkdownRendererProps) {
   const blocks = createMemo(() => parseMarkdownBlocks(props.content))
-  return <>{renderBlocks(blocks())}</>
+  const disableLinkTabFocus = () => props.disableLinkTabFocus ?? false
+  return <>{renderBlocks(blocks(), disableLinkTabFocus)}</>
 }

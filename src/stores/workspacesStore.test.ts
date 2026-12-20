@@ -1,5 +1,5 @@
 import { createRoot, createSignal } from 'solid-js'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   getByosSnapshotKey,
   getLocalDefaultByosConfig,
@@ -34,66 +34,78 @@ describe('createWorkspacesStore', () => {
     installMockLocalStorage()
   })
 
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
   it('ワークスペースごとに異なる BYOS 設定を localStorage に保存し切り替えられる', async () => {
     const snapshotStore = new InMemorySnapshotStore()
     const imageStore = new InMemoryImageStore()
 
     await createRoot(async (dispose) => {
-      const store = createWorkspacesStore({
-        snapshotStore,
-        imageStore,
-      })
+      try {
+        const store = createWorkspacesStore({
+          snapshotStore,
+          imageStore,
+        })
 
-      expect(store.activeByosConfig().mode).toBe('local')
-      const initialId = store.activeWorkspaceId()
+        expect(store.activeByosConfig().mode).toBe('local')
+        const initialId = store.activeWorkspaceId()
 
-      const remoteWs = await store.createWorkspace({
-        id: 'wsgitlab',
-        name: 'GitLab WS',
-        byosConfig: {
+        const remoteWs = await store.createWorkspace({
+          id: 'wsgitlab',
+          name: 'GitLab WS',
+          byosConfig: {
+            ...getLocalDefaultByosConfig(),
+            mode: 'remote',
+            provider: 'gitlab',
+            gitlabUrl: 'https://gitlab.example.com',
+            projectId: 'group/notes',
+          },
+        })
+
+        expect(remoteWs.byosConfig?.mode).toBe('remote')
+        expect(store.activeWorkspaceId()).toBe('wsgitlab')
+        expect(store.activeByosConfig().provider).toBe('gitlab')
+        expect(store.activeByosConfig().projectId).toBe('group/notes')
+
+        store.selectWorkspace(initialId)
+        expect(store.activeByosConfig().mode).toBe('local')
+
+        store.updateWorkspaceByosConfig(initialId, {
           ...getLocalDefaultByosConfig(),
           mode: 'remote',
-          provider: 'gitlab',
-          gitlabUrl: 'https://gitlab.example.com',
-          projectId: 'group/notes',
-        },
-      })
+          provider: 's3',
+          s3Endpoint: 'https://s3.example.com',
+          s3Bucket: 'my-bucket',
+          s3AccessKeyId: 'AKIA123',
+          s3SecretAccessKey: 'SEC123',
+        })
 
-      expect(remoteWs.byosConfig?.mode).toBe('remote')
-      expect(store.activeWorkspaceId()).toBe('wsgitlab')
-      expect(store.activeByosConfig().provider).toBe('gitlab')
-      expect(store.activeByosConfig().projectId).toBe('group/notes')
-
-      store.selectWorkspace(initialId)
-      expect(store.activeByosConfig().mode).toBe('local')
-
-      store.updateWorkspaceByosConfig(initialId, {
-        ...getLocalDefaultByosConfig(),
-        mode: 'remote',
-        provider: 's3',
-        s3Endpoint: 'https://s3.example.com',
-        s3Bucket: 'my-bucket',
-        s3AccessKeyId: 'AKIA123',
-        s3SecretAccessKey: 'SEC123',
-      })
-
-      expect(store.activeByosConfig().mode).toBe('remote')
-      expect(store.activeByosConfig().provider).toBe('s3')
-      expect(store.activeByosConfig().s3Bucket).toBe('my-bucket')
-      dispose()
+        expect(store.activeByosConfig().mode).toBe('remote')
+        expect(store.activeByosConfig().provider).toBe('s3')
+        expect(store.activeByosConfig().s3Bucket).toBe('my-bucket')
+      } finally {
+        dispose()
+      }
     })
 
     // 別インスタンスで再読込しても localStorage から復元される
     createRoot((dispose) => {
-      const reloaded = createWorkspacesStore({
-        snapshotStore,
-        imageStore,
-      })
-      expect(reloaded.workspaces().some((w) => w.id === 'wsgitlab')).toBe(true)
-      expect(reloaded.activeWorkspaceId()).not.toBe('wsgitlab')
-      expect(reloaded.activeByosConfig().provider).toBe('s3')
-      expect(reloaded.activeByosConfig().s3AccessKeyId).toBe('AKIA123')
-      dispose()
+      try {
+        const reloaded = createWorkspacesStore({
+          snapshotStore,
+          imageStore,
+        })
+        expect(reloaded.workspaces().some((w) => w.id === 'wsgitlab')).toBe(
+          true,
+        )
+        expect(reloaded.activeWorkspaceId()).not.toBe('wsgitlab')
+        expect(reloaded.activeByosConfig().provider).toBe('s3')
+        expect(reloaded.activeByosConfig().s3AccessKeyId).toBe('AKIA123')
+      } finally {
+        dispose()
+      }
     })
   })
 
@@ -102,23 +114,26 @@ describe('createWorkspacesStore', () => {
     const imageStore = new InMemoryImageStore()
 
     createRoot((dispose) => {
-      const store = createWorkspacesStore({
-        snapshotStore,
-        imageStore,
-        publicWorkspaceConfig: {
-          ...getLocalDefaultByosConfig(),
-          mode: 'remote',
-          provider: 's3',
-          s3PublicUrl: 'https://cdn.example.com',
-        },
-      })
+      try {
+        const store = createWorkspacesStore({
+          snapshotStore,
+          imageStore,
+          publicWorkspaceConfig: {
+            ...getLocalDefaultByosConfig(),
+            mode: 'remote',
+            provider: 's3',
+            s3PublicUrl: 'https://cdn.example.com',
+          },
+        })
 
-      expect(store.workspaces()).toHaveLength(1)
-      expect(store.activeByosConfig().mode).toBe('remote')
-      expect(store.activeByosConfig().s3PublicUrl).toBe(
-        'https://cdn.example.com',
-      )
-      dispose()
+        expect(store.workspaces()).toHaveLength(1)
+        expect(store.activeByosConfig().mode).toBe('remote')
+        expect(store.activeByosConfig().s3PublicUrl).toBe(
+          'https://cdn.example.com',
+        )
+      } finally {
+        dispose()
+      }
     })
   })
 
@@ -147,67 +162,70 @@ describe('createWorkspacesStore', () => {
     }
 
     await createRoot(async (dispose) => {
-      const [restrictToPublic, setRestrictToPublic] = createSignal(true)
-      const store = createWorkspacesStore({
-        snapshotStore,
-        imageStore,
-        publicWorkspaceConfig: publicConfig,
-        publicWorkspaceId: 'pub-fixed',
-        workspacesEnabled: false,
-        restrictToPublicWorkspace: restrictToPublic,
-      })
+      try {
+        const [restrictToPublic, setRestrictToPublic] = createSignal(true)
+        const store = createWorkspacesStore({
+          snapshotStore,
+          imageStore,
+          publicWorkspaceConfig: publicConfig,
+          publicWorkspaceId: 'pub-fixed',
+          workspacesEnabled: false,
+          restrictToPublicWorkspace: restrictToPublic,
+        })
 
-      // 内部の全件リストは他ワークスペースを保持し、表示用リストのみ 1 件へ絞り込む
-      expect(store.workspaces().map((w) => w.id)).toEqual([
-        'pub-fixed',
-        'other-ws',
-      ])
-      expect(store.visibleWorkspaces()).toHaveLength(1)
-      expect(store.visibleWorkspaces()[0].id).toBe('pub-fixed')
-      expect(store.activeWorkspaceId()).toBe('pub-fixed')
-      expect(store.activeByosConfig().s3PublicUrl).toBe(
-        'https://cdn.example.com',
-      )
+        // 内部の全件リストは他ワークスペースを保持し、表示用リストのみ 1 件へ絞り込む
+        expect(store.workspaces().map((w) => w.id)).toEqual([
+          'pub-fixed',
+          'other-ws',
+        ])
+        expect(store.visibleWorkspaces()).toHaveLength(1)
+        expect(store.visibleWorkspaces()[0].id).toBe('pub-fixed')
+        expect(store.activeWorkspaceId()).toBe('pub-fixed')
+        expect(store.activeByosConfig().s3PublicUrl).toBe(
+          'https://cdn.example.com',
+        )
 
-      store.selectWorkspace('other-ws')
-      expect(store.activeWorkspaceId()).toBe('pub-fixed')
+        store.selectWorkspace('other-ws')
+        expect(store.activeWorkspaceId()).toBe('pub-fixed')
 
-      await expect(store.createWorkspace({ name: 'New' })).rejects.toThrow()
-      await expect(store.deleteWorkspace('pub-fixed')).rejects.toThrow()
+        await expect(store.createWorkspace({ name: 'New' })).rejects.toThrow()
+        await expect(store.deleteWorkspace('pub-fixed')).rejects.toThrow()
 
-      // localStorage に残存していた他ワークスペース自体は破壊されない
-      const raw = localStorage.getItem('fragmenta_workspaces_v1')
-      expect(raw).toContain('other-ws')
-      expect(store.hasResolvedRemoteMeta()).toBe(false)
+        // localStorage に残存していた他ワークスペース自体は破壊されない
+        const raw = localStorage.getItem('fragmenta_workspaces_v1')
+        expect(raw).toContain('other-ws')
+        expect(store.hasResolvedRemoteMeta()).toBe(false)
 
-      store.applyRemoteWorkspaceMeta('pub-fixed', {
-        id: 'pub-fixed',
-        name: 'Remote Public',
-        icon: 'globe',
-      })
-      expect(store.hasResolvedRemoteMeta()).toBe(true)
-      expect(store.activeWorkspace().name).toBe('Remote Public')
+        store.applyRemoteWorkspaceMeta('pub-fixed', {
+          id: 'pub-fixed',
+          name: 'Remote Public',
+          icon: 'globe',
+        })
+        expect(store.hasResolvedRemoteMeta()).toBe(true)
+        expect(store.activeWorkspace().name).toBe('Remote Public')
 
-      // 認証成立により restrictToPublic が解除されると他ワークスペースも選択・作成可能になる
-      // ただし解除直後は公開ワークスペースを選択したまま維持する
-      setRestrictToPublic(false)
-      expect(store.activeWorkspaceId()).toBe('pub-fixed')
-      expect(store.visibleWorkspaces()).toHaveLength(2)
+        // 認証成立により restrictToPublic が解除されると他ワークスペースも選択・作成可能になる
+        // ただし解除直後は公開ワークスペースを選択したまま維持する
+        setRestrictToPublic(false)
+        expect(store.activeWorkspaceId()).toBe('pub-fixed')
+        expect(store.visibleWorkspaces()).toHaveLength(2)
 
-      store.selectWorkspace('other-ws')
-      expect(store.activeWorkspaceId()).toBe('other-ws')
+        store.selectWorkspace('other-ws')
+        expect(store.activeWorkspaceId()).toBe('other-ws')
 
-      const created = await store.createWorkspace({ name: 'New WS' })
-      expect(store.activeWorkspaceId()).toBe(created.id)
+        const created = await store.createWorkspace({ name: 'New WS' })
+        expect(store.activeWorkspaceId()).toBe(created.id)
 
-      // ログアウト・失効等で再制限された場合は安全に公開ワークスペースへ戻る
-      setRestrictToPublic(true)
-      expect(store.visibleWorkspaces()).toHaveLength(1)
-      expect(store.activeWorkspaceId()).toBe('pub-fixed')
-      expect(localStorage.getItem('fragmenta_active_workspace_v1')).toBe(
-        'pub-fixed',
-      )
-      dispose()
+        // ログアウト・失効等で再制限された場合は安全に公開ワークスペースへ戻る
+        setRestrictToPublic(true)
+        expect(store.visibleWorkspaces()).toHaveLength(1)
+        expect(store.activeWorkspaceId()).toBe('pub-fixed')
+        expect(localStorage.getItem('fragmenta_active_workspace_v1')).toBe(
+          'pub-fixed',
+        )
+      } finally {
+        dispose()
+      }
     })
   })
 
@@ -236,21 +254,24 @@ describe('createWorkspacesStore', () => {
     }
 
     createRoot((dispose) => {
-      const store = createWorkspacesStore({
-        snapshotStore,
-        imageStore,
-        publicWorkspaceConfig: publicConfig,
-        publicWorkspaceId: 'pub-fixed',
-        workspacesEnabled: false,
-        restrictToPublicWorkspace: () => false,
-      })
+      try {
+        const store = createWorkspacesStore({
+          snapshotStore,
+          imageStore,
+          publicWorkspaceConfig: publicConfig,
+          publicWorkspaceId: 'pub-fixed',
+          workspacesEnabled: false,
+          restrictToPublicWorkspace: () => false,
+        })
 
-      expect(store.visibleWorkspaces().map((w) => w.id)).toEqual([
-        'pub-fixed',
-        'other-ws',
-      ])
-      expect(store.activeWorkspaceId()).toBe('other-ws')
-      dispose()
+        expect(store.visibleWorkspaces().map((w) => w.id)).toEqual([
+          'pub-fixed',
+          'other-ws',
+        ])
+        expect(store.activeWorkspaceId()).toBe('other-ws')
+      } finally {
+        dispose()
+      }
     })
   })
 
@@ -271,20 +292,22 @@ describe('createWorkspacesStore', () => {
     )
 
     await createRoot(async (dispose) => {
-      const store = createWorkspacesStore({
-        snapshotStore,
-        imageStore,
-      })
+      try {
+        const store = createWorkspacesStore({
+          snapshotStore,
+          imageStore,
+        })
 
-      await expect(
-        store.createWorkspace({ name: 'Duplicate', id: 'existing123' }),
-      ).rejects.toThrow(/Existing Note Space/)
+        await expect(
+          store.createWorkspace({ name: 'Duplicate', id: 'existing123' }),
+        ).rejects.toThrow(/Existing Note Space/)
 
-      await expect(
-        store.createWorkspace({ name: 'Invalid', id: 'Invalid-ID' }),
-      ).rejects.toThrow()
-
-      dispose()
+        await expect(
+          store.createWorkspace({ name: 'Invalid', id: 'Invalid-ID' }),
+        ).rejects.toThrow()
+      } finally {
+        dispose()
+      }
     })
   })
 
@@ -331,29 +354,31 @@ describe('createWorkspacesStore', () => {
     })
 
     await createRoot(async (dispose) => {
-      const store = createWorkspacesStore({
-        snapshotStore,
-        imageStore,
-      })
+      try {
+        const store = createWorkspacesStore({
+          snapshotStore,
+          imageStore,
+        })
 
-      const updated = await store.updateWorkspace('pubws01', {
-        id: 'pubws01',
-        name: 'Public WS',
-        showNoteDate: false,
-        byosConfig: remoteConfig,
-      })
+        const updated = await store.updateWorkspace('pubws01', {
+          id: 'pubws01',
+          name: 'Public WS',
+          showNoteDate: false,
+          byosConfig: remoteConfig,
+        })
 
-      expect(updated.remoteMetaSynced).toBe(true)
-      expect(updated.showNoteDate).toBe(false)
-      expect(hasWorkspaceRemoteMetaChanged(ws, updated)).toBe(true)
-      expect(hasWorkspaceRemoteMetaChanged(updated, updated)).toBe(false)
+        expect(updated.remoteMetaSynced).toBe(true)
+        expect(updated.showNoteDate).toBe(false)
+        expect(hasWorkspaceRemoteMetaChanged(ws, updated)).toBe(true)
+        expect(hasWorkspaceRemoteMetaChanged(updated, updated)).toBe(false)
 
-      const savedSnap = await snapshotStore.load(snapKey)
-      expect(savedSnap?.hasPendingChanges).toBe(true)
-      expect(savedSnap?.baseRevision).toBe('rev-1')
-      expect(savedSnap?.workspace?.showNoteDate).toBe(false)
-
-      dispose()
+        const savedSnap = await snapshotStore.load(snapKey)
+        expect(savedSnap?.hasPendingChanges).toBe(true)
+        expect(savedSnap?.baseRevision).toBe('rev-1')
+        expect(savedSnap?.workspace?.showNoteDate).toBe(false)
+      } finally {
+        dispose()
+      }
     })
   })
 

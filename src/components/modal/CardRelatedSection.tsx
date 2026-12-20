@@ -60,7 +60,10 @@ export function CardRelatedSection(props: CardRelatedSectionProps) {
 
                   <Show when={item.note.content}>
                     <div class="markdown-body line-clamp-6 px-1 py-0.5 text-th-text">
-                      <MarkdownRenderer content={item.note.content} />
+                      <MarkdownRenderer
+                        content={item.note.content}
+                        disableLinkTabFocus={true}
+                      />
                     </div>
                   </Show>
                 </button>
