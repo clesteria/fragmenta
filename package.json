@@ -17,7 +17,8 @@
     "test:coverage": "vitest run --coverage",
     "test:e2e": "vite build && playwright test",
     "bench:e2e": "vite build && playwright test --config=playwright.bench.config.ts",
-    "bench:unit": "vitest bench --run"
+    "bench:unit": "vitest bench --run",
+    "screenshot:readme": "npm run build && node scripts/captureReadmeScreenshots.ts"
   },
   "dependencies": {
     "lucide-solid": "^1.88.0",
