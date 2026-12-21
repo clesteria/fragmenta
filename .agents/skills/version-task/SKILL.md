@@ -38,6 +38,7 @@ description: >-
 
 - <検証可能な受け入れ条件>
 - `npm test` および `npm run build` がパスすること。
+- E2E テストを追加・変更した場合は、対象 spec がパスすること。
 ```
 
 ## 進行・同期ルール
@@ -45,4 +46,4 @@ description: >-
 1. **バックログの整理**: `docs/backlog/` から昇格させてタスク化した項目は、重複管理を防ぐため元の `docs/backlog/<name>.md` を削除する。
 2. **仕様先行と実装分離**: 新規機能やまとまった改修では、タスク定義の追加（`docs/tasks/vX.Y.Z/`）と実装コミットを分けて管理するのを基本とする。
 3. **設計書の同期**: アーキテクチャ・データモデル・環境変数・セキュリティ仕様に影響する変更を行った場合は、[docs/design_spec.md](../../../docs/design_spec.md)（および必要に応じ `README.adoc`）を合わせて更新する。
-4. **完了検証**: 実装完了時は `npm test`（ドメイン／リポジトリ単体テスト）および `npm run build`（型チェック・CSP 注入・`THIRD-PARTY-LICENSES.txt` 生成・チャンク分割ビルド）が通ることを確認する。
+4. **完了検証**: 実装完了時は `npm test`（ドメイン／リポジトリ単体テスト）および `npm run build`（型チェック・CSP 注入・`THIRD-PARTY-LICENSES.txt` 生成・チャンク分割ビルド）が通ることを確認する。当該タスクで E2E テスト（`e2e/*.spec.ts`）を追加・変更した場合は、`npm run build` 後に `npx playwright test <対象spec> --project=blink` を実行し、対象 spec がパスすることも確認する。
