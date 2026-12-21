@@ -99,16 +99,16 @@ const SHORTCUT_GROUPS: ShortcutGroup[] = [
     items: [
       { keys: 'Shift + C', description: 'Toggle bundling chained cards' },
       {
-        keys: 'l',
+        keys: 'Shift + L',
         description: 'Switch layout',
         note: '(Grid / List)',
       },
       {
-        keys: 't',
+        keys: 'Shift + T',
         description: 'Switch color theme',
         note: '(Light / Dark)',
       },
-      { keys: 'b', description: 'Toggle sidebar' },
+      { keys: 'Shift + B', description: 'Toggle sidebar' },
       {
         keys: 'Shift + W',
         description: 'Toggle workspace menu',
@@ -116,11 +116,6 @@ const SHORTCUT_GROUPS: ShortcutGroup[] = [
       },
       { keys: 'Shift + M', description: 'Toggle display & actions menu' },
       { keys: 'Shift + S', description: 'Toggle sort menu' },
-      {
-        keys: 'Shift + B',
-        description: 'Toggle notifications',
-        note: '(When present)',
-      },
     ],
   },
   {

@@ -264,13 +264,15 @@ export function dispatchGlobalShortcut(
             menu: 'sort',
           }) ?? false
         )
+      case 'l':
+        handlers.onToggleLayoutMode()
+        return true
+      case 't':
+        handlers.onToggleTheme()
+        return true
       case 'b':
-        return (
-          handlers.onLogicalFocusAction?.({
-            type: 'toggleTopBarMenu',
-            menu: 'notifications',
-          }) ?? false
-        )
+        handlers.onToggleSidebar()
+        return true
       case '?':
         handlers.onOpenHelp()
         return true
@@ -331,17 +333,8 @@ export function dispatchGlobalShortcut(
         if (isReadOnly) return false
         handlers.onCreateNote()
         return true
-      case 'l':
-        handlers.onToggleLayoutMode()
-        return true
-      case 't':
-        handlers.onToggleTheme()
-        return true
       case '/':
         handlers.onFocusSearch()
-        return true
-      case 'b':
-        handlers.onToggleSidebar()
         return true
       case '?':
         handlers.onOpenHelp()
@@ -404,17 +397,8 @@ export function dispatchGlobalShortcut(
           action: 'changeColor',
         }) ?? false
       )
-    case 'l':
-      handlers.onToggleLayoutMode()
-      return true
-    case 't':
-      handlers.onToggleTheme()
-      return true
     case '/':
       handlers.onFocusSearch()
-      return true
-    case 'b':
-      handlers.onToggleSidebar()
       return true
     case '?':
       handlers.onOpenHelp()

@@ -290,17 +290,36 @@ test.describe('BYOS 同期競合・認証復旧・画像同期', () => {
       ),
     )
 
-    // 同期実行 → 競合通知登録 → ベル通知一覧から解決
+    // 通知0件時は右上メニューの2番目に Notifications が常時存在し disabled であること
+    const actionMenuBtn = page.getByRole('button', {
+      name: 'Display and actions menu',
+    })
+    const actionMenu = page.getByRole('menu', {
+      name: 'Display and actions menu',
+    })
+    const notificationsItem = actionMenu.getByRole('menuitem', {
+      name: 'Notifications',
+    })
+    await actionMenuBtn.click()
+    await expect(actionMenu.getByRole('menuitem').nth(1)).toHaveText(
+      'Notifications',
+    )
+    await expect(notificationsItem).toBeDisabled()
+    await page.keyboard.press('Escape')
+
+    // 同期実行 → 競合通知登録 → 右上メニューの Notifications から通知一覧を開く
     const syncButton = page.getByRole('button', {
       name: /Save unsynced changes to S3-compatible/,
     })
     await syncButton.click()
 
-    const notificationsBtn = page.getByRole('button', {
-      name: /Notifications \(/,
-    })
-    await expect(notificationsBtn).toBeVisible()
-    await notificationsBtn.click()
+    await actionMenuBtn.click()
+    await expect(notificationsItem).toBeEnabled()
+    await notificationsItem.click()
+    await expect(actionMenu).toBeHidden()
+    await expect(
+      page.getByRole('dialog', { name: 'Notification list' }),
+    ).toBeVisible()
 
     const acceptRemoteBtn = page.getByRole('button', {
       name: 'Load latest (discard local)',
@@ -329,8 +348,9 @@ test.describe('BYOS 同期競合・認証復旧・画像同期', () => {
     )
 
     await syncButton.click()
-    await expect(notificationsBtn).toBeVisible()
-    await notificationsBtn.click()
+    await actionMenuBtn.click()
+    await expect(notificationsItem).toBeEnabled()
+    await notificationsItem.click()
     const overwriteBtn = page.getByRole('button', {
       name: 'Overwrite with local',
     })

@@ -10,7 +10,6 @@ import { Dynamic } from 'solid-js/web'
 import {
   AlertCircle,
   AlertTriangle,
-  Bell,
   Download,
   KeyRound,
   LayoutGrid,
@@ -91,7 +90,6 @@ const LOCALE_OPTIONS: Array<{
 export interface TopActionBarHandle {
   focusSearch: () => void
   toggleActionMenu: () => boolean
-  toggleNotifications: () => boolean
 }
 
 interface TopActionBarProps {
@@ -151,9 +149,9 @@ export function TopActionBar(props: TopActionBarProps) {
   let searchTriggerEl: HTMLButtonElement | undefined
   let searchPanelEl: HTMLDivElement | undefined
   let searchInputEl: HTMLInputElement | undefined
-  let notificationMenuEl: HTMLDivElement | undefined
   let notificationPanelEl: HTMLDivElement | undefined
   let actionMenuEl: HTMLDivElement | undefined
+  let actionMenuButtonEl: HTMLButtonElement | undefined
   let actionMenuPanelEl: HTMLDivElement | undefined
   let importInputEl: HTMLInputElement | undefined
 
@@ -171,6 +169,10 @@ export function TopActionBar(props: TopActionBarProps) {
   const totalNotesCount = () => props.totalNotesCount ?? 0
   const isImporting = () => props.isImporting ?? false
   const notifications = () => props.notifications ?? []
+  const hasActionableNotification = () =>
+    notifications().some(
+      (item) => Array.isArray(item.actions) && item.actions.length > 0,
+    )
   const hasDismissibleNotifications = () =>
     notifications().some((item) => item.dismissible !== false)
 
@@ -219,7 +221,8 @@ export function TopActionBar(props: TopActionBarProps) {
   useDismissableLayer({
     isOpen: () => isNotificationsOpen() && notifications().length > 0,
     onDismiss: () => setIsNotificationsOpen(false),
-    containerRef: () => notificationMenuEl,
+    containerRef: () => notificationPanelEl,
+    ignoreRefs: () => [actionMenuButtonEl],
   })
 
   useDismissableLayer({
@@ -267,6 +270,9 @@ export function TopActionBar(props: TopActionBarProps) {
 
   const handleToggleActionMenu = (): boolean => {
     if (!canOpenActionMenu()) return false
+    if (isNotificationsOpen()) {
+      setIsNotificationsOpen(false)
+    }
     const next = !isActionMenuOpen()
     setIsActionMenuOpen(next)
     if (!next) {
@@ -279,29 +285,26 @@ export function TopActionBar(props: TopActionBarProps) {
     return true
   }
 
-  const handleToggleNotifications = (): boolean => {
-    if (notifications().length === 0) return false
-    const next = !isNotificationsOpen()
-    setIsNotificationsOpen(next)
-    if (next) {
-      window.requestAnimationFrame(() => {
-        focusInitialMenuItem(notificationPanelEl)
-        if (
-          notificationPanelEl &&
-          !notificationPanelEl.contains(document.activeElement)
-        ) {
-          notificationPanelEl.focus()
-        }
-      })
-    }
-    return true
+  const handleOpenNotificationsFromMenu = () => {
+    if (notifications().length === 0) return
+    setIsActionMenuOpen(false)
+    setIsAccentPopoverOpen(false)
+    setIsNotificationsOpen(true)
+    window.requestAnimationFrame(() => {
+      focusInitialMenuItem(notificationPanelEl)
+      if (
+        notificationPanelEl &&
+        !notificationPanelEl.contains(document.activeElement)
+      ) {
+        notificationPanelEl.focus()
+      }
+    })
   }
 
   onMount(() => {
     props.onHandleReady?.({
       focusSearch: handleOpenSearch,
       toggleActionMenu: handleToggleActionMenu,
-      toggleNotifications: handleToggleNotifications,
     })
 
     if (
@@ -434,23 +437,57 @@ export function TopActionBar(props: TopActionBarProps) {
       </Show>
 
       <div class="flex shrink-0 items-center gap-1.5">
-        <Show when={notifications().length > 0}>
-          <div ref={notificationMenuEl} class="relative">
+        <Show when={canOpenActionMenu()}>
+          <div ref={actionMenuEl} class="relative">
+            <Show when={props.onSelectImportFile}>
+              <input
+                ref={importInputEl}
+                type="file"
+                accept=".json.gz,.gz,.json,application/gzip,application/json"
+                class="hidden"
+                onChange={(e) => {
+                  const file = e.currentTarget.files?.[0]
+                  if (file) {
+                    void props.onSelectImportFile?.(file)
+                  }
+                  e.currentTarget.value = ''
+                }}
+              />
+            </Show>
             <button
+              ref={actionMenuButtonEl}
               type="button"
-              onClick={() => setIsNotificationsOpen((prev) => !prev)}
-              title={`Notifications (${notifications().length})`}
-              aria-label={`Notifications (${notifications().length})`}
-              aria-expanded={isNotificationsOpen()}
-              class="relative flex h-8 w-8 items-center justify-center rounded-lg border border-th-danger-border bg-th-danger-soft text-th-danger transition-[filter,transform] duration-150 hover:brightness-95 active:scale-95"
+              onClick={() => {
+                if (isNotificationsOpen()) {
+                  setIsNotificationsOpen(false)
+                }
+                setIsActionMenuOpen((prev) => {
+                  const next = !prev
+                  if (!next) setIsAccentPopoverOpen(false)
+                  return next
+                })
+              }}
+              title="Display and actions menu"
+              aria-label="Display and actions menu"
+              aria-expanded={isActionMenuOpen() || isNotificationsOpen()}
+              class={`relative flex h-8 w-8 items-center justify-center rounded-lg transition-colors active:scale-95 ${
+                hasActionableNotification()
+                  ? 'border border-th-danger-border bg-th-danger-soft text-th-danger hover:brightness-95'
+                  : 'text-th-text-muted hover:bg-th-sidebar hover:text-th-text'
+              }`}
             >
-              <Bell class="h-4 w-4" aria-hidden="true" />
-              <span class="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-th-danger px-1 text-3xs leading-none font-bold text-th-on-danger">
-                {notifications().length > 99 ? '99+' : notifications().length}
-              </span>
+              <Menu class="h-4.5 w-4.5" aria-hidden="true" />
+              <Show when={notifications().length > 0}>
+                <span
+                  aria-hidden="true"
+                  class="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-th-danger px-1 text-3xs leading-none font-bold text-th-on-danger"
+                >
+                  {notifications().length > 99 ? '99+' : notifications().length}
+                </span>
+              </Show>
             </button>
 
-            <Show when={isNotificationsOpen()}>
+            <Show when={isNotificationsOpen() && notifications().length > 0}>
               <div
                 ref={notificationPanelEl}
                 role="dialog"
@@ -580,42 +617,6 @@ export function TopActionBar(props: TopActionBarProps) {
                 </ul>
               </div>
             </Show>
-          </div>
-        </Show>
-
-        <Show when={canOpenActionMenu()}>
-          <div ref={actionMenuEl} class="relative">
-            <Show when={props.onSelectImportFile}>
-              <input
-                ref={importInputEl}
-                type="file"
-                accept=".json.gz,.gz,.json,application/gzip,application/json"
-                class="hidden"
-                onChange={(e) => {
-                  const file = e.currentTarget.files?.[0]
-                  if (file) {
-                    void props.onSelectImportFile?.(file)
-                  }
-                  e.currentTarget.value = ''
-                }}
-              />
-            </Show>
-            <button
-              type="button"
-              onClick={() => {
-                setIsActionMenuOpen((prev) => {
-                  const next = !prev
-                  if (!next) setIsAccentPopoverOpen(false)
-                  return next
-                })
-              }}
-              title="Display and actions menu"
-              aria-label="Display and actions menu"
-              aria-expanded={isActionMenuOpen()}
-              class="flex h-8 w-8 items-center justify-center rounded-lg text-th-text-muted transition-colors hover:bg-th-sidebar hover:text-th-text active:scale-95"
-            >
-              <Menu class="h-4.5 w-4.5" aria-hidden="true" />
-            </button>
 
             <Show when={isActionMenuOpen()}>
               <div
@@ -640,15 +641,30 @@ export function TopActionBar(props: TopActionBarProps) {
                   >
                     About this app
                   </button>
-                  <Show
-                    when={
-                      hasDisplayGroup() ||
-                      hasDataGroup() ||
-                      Boolean(storageMode())
-                    }
-                  >
-                    <div class="my-1 border-t border-th-border" />
-                  </Show>
+                </Show>
+
+                <button
+                  type="button"
+                  role="menuitem"
+                  disabled={notifications().length === 0}
+                  onClick={() => handleOpenNotificationsFromMenu()}
+                  class={`flex w-full items-center px-3 py-2 text-left text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
+                    notifications().length > 0
+                      ? 'bg-th-danger-soft text-th-danger-text hover:brightness-95'
+                      : 'text-th-text hover:bg-th-surface-hover'
+                  }`}
+                >
+                  Notifications
+                </button>
+
+                <Show
+                  when={
+                    hasDisplayGroup() ||
+                    hasDataGroup() ||
+                    Boolean(storageMode())
+                  }
+                >
+                  <div class="my-1 border-t border-th-border" />
                 </Show>
 
                 <Show when={props.onToggleBundleChains}>

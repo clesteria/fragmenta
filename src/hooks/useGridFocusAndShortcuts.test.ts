@@ -61,7 +61,6 @@ describe('useGridFocusAndShortcuts', () => {
       const bulkTriggerAction = vi.fn().mockReturnValue(true)
       const toggleSortMenu = vi.fn().mockReturnValue(true)
       const toggleActionMenu = vi.fn().mockReturnValue(true)
-      const toggleNotifications = vi.fn().mockReturnValue(true)
       const toggleWorkspaceMenu = vi.fn().mockReturnValue(true)
       const onExitTagManage = vi.fn(() => {
         setIsManagingTags(false)
@@ -156,7 +155,6 @@ describe('useGridFocusAndShortcuts', () => {
           getTopActionBarHandle: () => ({
             focusSearch: vi.fn(),
             toggleActionMenu,
-            toggleNotifications,
           }),
           getBulkActionBarHandle: () => ({
             triggerAction: bulkTriggerAction,
@@ -283,13 +281,6 @@ describe('useGridFocusAndShortcuts', () => {
         }),
       ).toBe(true)
       expect(toggleSortMenu).toHaveBeenCalledTimes(1)
-      expect(
-        hook.handleLogicalFocusAction({
-          type: 'toggleTopBarMenu',
-          menu: 'notifications',
-        }),
-      ).toBe(true)
-      expect(toggleNotifications).toHaveBeenCalledTimes(1)
 
       // 複数選択時は addTags が有効、単体専用 createLinked / copyBody は無効
       setSelectedNoteIds(['n2'])

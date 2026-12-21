@@ -488,10 +488,6 @@ export function useGridFocusAndShortcuts(
           case 'sort':
             if (options.isReadOnly()) return false
             return options.getSortBarHandle?.()?.toggleSortMenu() ?? false
-          case 'notifications':
-            return (
-              options.getTopActionBarHandle()?.toggleNotifications() ?? false
-            )
         }
         return false
       }
