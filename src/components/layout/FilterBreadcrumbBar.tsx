@@ -322,7 +322,7 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
                     type="button"
                     onClick={() => props.onRemoveExcludedDeck(deck.id)}
                     aria-label={`Clear excluded deck filter: ${deck.name}`}
-                    class={`${VERTICAL_CHIP_BASE_CLASS} border-th-danger-border bg-th-danger-soft text-th-danger-text`}
+                    class={`${VERTICAL_CHIP_BASE_CLASS} border-th-border bg-th-surface text-th-text`}
                   >
                     <Ban class="h-3 w-3 shrink-0" aria-hidden="true" />
                     <span class="truncate">Exclude: {deck.name}</span>
@@ -347,7 +347,7 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
                   type="button"
                   onClick={() => props.onClearExcludeUntagged()}
                   aria-label="Clear excluded untagged filter"
-                  class={`${VERTICAL_CHIP_BASE_CLASS} border-th-danger-border bg-th-danger-soft text-th-danger-text`}
+                  class={`${VERTICAL_CHIP_BASE_CLASS} border-th-border bg-th-surface text-th-text`}
                 >
                   <Ban class="h-3 w-3 shrink-0" aria-hidden="true" />
                   <span>Exclude: Untagged</span>
@@ -386,7 +386,7 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
                     type="button"
                     onClick={() => props.onClearExcludedMediaFilter()}
                     aria-label="Clear excluded image filter"
-                    class={`${VERTICAL_CHIP_BASE_CLASS} border-th-danger-border bg-th-danger-soft text-th-danger-text`}
+                    class={`${VERTICAL_CHIP_BASE_CLASS} border-th-border bg-th-surface text-th-text`}
                   >
                     <Ban class="h-3 w-3 shrink-0" aria-hidden="true" />
                     <span>
@@ -415,7 +415,7 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
                   type="button"
                   onClick={() => props.onClearExcludePinned()}
                   aria-label="Clear excluded pinned filter"
-                  class={`${VERTICAL_CHIP_BASE_CLASS} border-th-danger-border bg-th-danger-soft text-th-danger-text`}
+                  class={`${VERTICAL_CHIP_BASE_CLASS} border-th-border bg-th-surface text-th-text`}
                 >
                   <Ban class="h-3 w-3 shrink-0" aria-hidden="true" />
                   <span>Exclude: Pinned</span>
@@ -439,7 +439,7 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
                   type="button"
                   onClick={() => props.onClearExcludeChained()}
                   aria-label="Clear excluded chained filter"
-                  class={`${VERTICAL_CHIP_BASE_CLASS} border-th-danger-border bg-th-danger-soft text-th-danger-text`}
+                  class={`${VERTICAL_CHIP_BASE_CLASS} border-th-border bg-th-surface text-th-text`}
                 >
                   <Ban class="h-3 w-3 shrink-0" aria-hidden="true" />
                   <span>Exclude: Chained</span>
@@ -476,7 +476,7 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
                       type="button"
                       onClick={() => props.onRemoveExcludedColorFilter(colorId)}
                       aria-label={`Clear excluded ${colorOption().ariaLabel} filter`}
-                      class={`${VERTICAL_CHIP_BASE_CLASS} border-th-danger-border bg-th-danger-soft text-th-danger-text`}
+                      class={`${VERTICAL_CHIP_BASE_CLASS} border-th-border bg-th-surface text-th-text`}
                     >
                       <Ban class="h-3 w-3 shrink-0" aria-hidden="true" />
                       <span
@@ -509,7 +509,7 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
                     type="button"
                     onClick={() => props.onRemoveExcludedTag(tag.id)}
                     aria-label={`Clear excluded tag filter: ${tag.name}`}
-                    class={`${VERTICAL_CHIP_BASE_CLASS} border-th-danger-border bg-th-danger-soft text-th-danger-text`}
+                    class={`${VERTICAL_CHIP_BASE_CLASS} border-th-border bg-th-surface text-th-text`}
                   >
                     <Ban class="h-3 w-3 shrink-0" aria-hidden="true" />
                     <span class="truncate">Exclude: {tag.name}</span>
@@ -576,7 +576,7 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
                     onClick={() => props.onRemoveExcludedDeck(deck.id)}
                     title={`Click to clear excluded deck "${deck.name}"`}
                     aria-label={`Clear excluded deck filter: ${deck.name}`}
-                    class={`${CHIP_BASE_CLASS} gap-1 border-th-danger-border bg-th-danger-soft text-th-danger-text`}
+                    class={`${CHIP_BASE_CLASS} gap-1 bg-th-surface-hover text-th-text`}
                   >
                     <Ban class="h-3 w-3 shrink-0" aria-hidden="true" />
                     <span>Exclude: {deck.name}</span>
@@ -605,7 +605,7 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
                   onClick={() => props.onClearExcludeUntagged()}
                   title="Click to clear excluded untagged filter"
                   aria-label="Clear excluded untagged filter"
-                  class={`${CHIP_BASE_CLASS} gap-1 border-th-danger-border bg-th-danger-soft text-th-danger-text`}
+                  class={`${CHIP_BASE_CLASS} gap-1 bg-th-surface-hover text-th-text`}
                 >
                   <Ban class="h-3 w-3 shrink-0" aria-hidden="true" />
                   <span>Exclude: Untagged</span>
@@ -648,7 +648,7 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
                     onClick={() => props.onClearExcludedMediaFilter()}
                     title="Click to clear excluded image filter"
                     aria-label="Clear excluded image filter"
-                    class={`${CHIP_BASE_CLASS} gap-1 border-th-danger-border bg-th-danger-soft text-th-danger-text`}
+                    class={`${CHIP_BASE_CLASS} gap-1 bg-th-surface-hover text-th-text`}
                   >
                     <Ban class="h-3 w-3 shrink-0" aria-hidden="true" />
                     <span>
@@ -681,7 +681,7 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
                   onClick={() => props.onClearExcludePinned()}
                   title="Click to clear excluded pinned filter"
                   aria-label="Clear excluded pinned filter"
-                  class={`${CHIP_BASE_CLASS} gap-1 border-th-danger-border bg-th-danger-soft text-th-danger-text`}
+                  class={`${CHIP_BASE_CLASS} gap-1 bg-th-surface-hover text-th-text`}
                 >
                   <Ban class="h-3 w-3 shrink-0" aria-hidden="true" />
                   <span>Exclude: Pinned</span>
@@ -709,7 +709,7 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
                   onClick={() => props.onClearExcludeChained()}
                   title="Click to clear excluded chained filter"
                   aria-label="Clear excluded chained filter"
-                  class={`${CHIP_BASE_CLASS} gap-1 border-th-danger-border bg-th-danger-soft text-th-danger-text`}
+                  class={`${CHIP_BASE_CLASS} gap-1 bg-th-surface-hover text-th-text`}
                 >
                   <Ban class="h-3 w-3 shrink-0" aria-hidden="true" />
                   <span>Exclude: Chained</span>
@@ -750,7 +750,7 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
                       onClick={() => props.onRemoveExcludedColorFilter(colorId)}
                       title={`Click to clear excluded ${colorOption().label} filter`}
                       aria-label={`Clear excluded ${colorOption().ariaLabel} filter`}
-                      class={`${CHIP_BASE_CLASS} gap-1.5 border-th-danger-border bg-th-danger-soft text-th-danger-text`}
+                      class={`${CHIP_BASE_CLASS} gap-1.5 bg-th-surface-hover text-th-text`}
                     >
                       <Ban class="h-3 w-3 shrink-0" aria-hidden="true" />
                       <span
@@ -787,7 +787,7 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
                     onClick={() => props.onRemoveExcludedTag(tag.id)}
                     title={`Click to clear excluded "${tag.name}"`}
                     aria-label={`Clear excluded tag filter: ${tag.name}`}
-                    class={`${CHIP_BASE_CLASS} gap-1 border-th-danger-border bg-th-danger-soft text-th-danger-text`}
+                    class={`${CHIP_BASE_CLASS} gap-1 bg-th-surface-hover text-th-text`}
                   >
                     <Ban class="h-3 w-3 shrink-0" aria-hidden="true" />
                     <span>Exclude: {tag.name}</span>

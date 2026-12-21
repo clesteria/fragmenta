@@ -8,8 +8,7 @@ export type { TriStateChipMode }
 
 const CHIP_STATE_CLASSES: Record<TriStateChipMode, string> = {
   include: 'border-th-accent/30 bg-th-accent-soft text-th-accent-text',
-  exclude:
-    'border-th-danger-border bg-th-danger-soft text-th-danger-text line-through',
+  exclude: 'border-th-border bg-th-surface text-th-text line-through',
   none: 'border-th-border bg-th-surface text-th-text-muted hover:text-th-text',
 }
 

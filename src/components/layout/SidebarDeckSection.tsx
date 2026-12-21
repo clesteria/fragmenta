@@ -143,7 +143,7 @@ export function SidebarDeckSection(props: SidebarDeckSectionProps) {
                       isIncluded()
                         ? 'bg-th-accent-soft font-medium text-th-accent-text'
                         : isExcluded()
-                          ? 'bg-th-danger-soft font-medium text-th-danger-text line-through'
+                          ? 'bg-th-hover-tint font-medium text-th-text line-through'
                           : 'text-th-text-muted hover:bg-th-hover-tint hover:text-th-text'
                     } ${isCursorActive() ? 'ring-2 ring-inset ring-th-accent' : ''}`}
                   >
