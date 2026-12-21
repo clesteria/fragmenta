@@ -39,7 +39,9 @@ test.describe('フィルタ・検索・デッキ連動', () => {
     await searchInput.fill('パンくず')
 
     await expect(page.getByRole('article')).toHaveCount(1)
-    await expect(noteCardByText(page, 'パンくずバーでの条件解除')).toBeVisible()
+    await expect(
+      noteCardByText(page, 'パンくずバーでの解除と Deck 保存'),
+    ).toBeVisible()
 
     // 4. パンくずの Clear all だけで検索語とフィルタ条件が一括クリアされること
     await page.getByRole('button', { name: 'Clear all filters' }).click()

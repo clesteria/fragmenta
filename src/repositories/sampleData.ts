@@ -66,7 +66,7 @@ const SAMPLE_GUIDE_NOTES_JA: Note[] = [
     content:
       '**Workspace と初期データ**\n\n左上の Workspace 切替から複数の空間を切り替えられます。詳細な連携や環境変数の解説は「設定詳細・連携」、作例は「日常ログ（マイクロブログ例）」に用意しています。',
     color: 'purple',
-    is_pinned: true,
+    is_pinned: false,
     created_at: '2026-11-10T09:30:00.000Z',
     updated_at: '2026-12-22T09:00:00.000Z',
     tags: [tagById('tag-settings', SAMPLE_GUIDE_TAGS_JA)],
@@ -372,7 +372,7 @@ const SAMPLE_GUIDE_NOTES_EN: Note[] = [
     content:
       '**Workspaces & Initial Data**\n\nSwitch spaces from the top-left Workspace menu. Detailed sync & env docs live in "Settings & Sync", and a microblog example is in "Daily Log (Microblog)".',
     color: 'purple',
-    is_pinned: true,
+    is_pinned: false,
     created_at: '2026-11-10T09:30:00.000Z',
     updated_at: '2026-12-22T09:00:00.000Z',
     tags: [tagById('tag-settings', SAMPLE_GUIDE_TAGS_EN)],
