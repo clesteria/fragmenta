@@ -47,9 +47,10 @@ description: >-
 4. **ドキュメント・サンプルデータの反映**
    - 当該バージョンでの追加・更新内容から反映すべき事項を確認し、必要に応じて以下を更新する（リリース時は `package.json` のバージョン整合も確認する）。
      - `README.adoc` / `README_ja.adoc`
+     - `docs/assets/readme-desktop.webp` / `docs/assets/readme-mobile.webp`（UI 表現が変わっている更新があった場合、`npm run screenshot:readme` を実行して再作成する。`npm run build` 後の `dist/` を `vite preview` で配信して撮影するため、生成後は画像を表示確認し、テキスト抽象化バーや `/` 境界・アイコン色・折り返しが崩れていないか点検する）
      - `docs/design_spec.md`
      - `src/repositories/sampleData.ts`
-       - **毎バージョン（PATCH 含む）**: 当該バージョンの仕様・UI 変更（キーバインド、画面配置、挙動等）との齟齬がないか確認し、該当箇所を更新する。
+       - **毎バージョン（PATCH 含む）**: 当該バージョンの仕様・UI 変更（キーバインド、画面配置、挙動等）との齟齬がないか確認し、該当箇所を更新する。更新時は `src/hooks/useGlobalShortcuts.ts`・`src/domain/markdown.ts`・実 UI ラベルとの一致、および 256 文字制限・`next_note_ids` 整合性を確認する。また、`localNoteRepository.test.ts` や `e2e/`（`helpers.ts` 等）が直接参照する見出し文字列（例: `'fragmenta Core Concepts'` / `'fragmenta の基本概念'`）を変更する場合は該当テストも同時に追従する。
        - **MINOR リリース時（`vX.Y.0`）**: 差分反映にとどめず、マニュアル全体としてカード構成・Chain の通し方・Pinned の役割・中核機能の網羅性・他 UI（`?` モーダル等）との二重管理に歪みがないか評価し、構成レベルの見直しが必要と判断した場合はその場で更新する。
 5. **ビルド・テスト・lint・フォーマットの実行（2 回目）**
    - 手順 4 の更新（特にサンプルデータの変更等）を含めて問題がないか確認するため、以下をすべて再実行する。

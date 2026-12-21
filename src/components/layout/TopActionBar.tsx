@@ -414,10 +414,10 @@ export function TopActionBar(props: TopActionBarProps) {
             isSearchOpen() ? 'Close keyword search' : 'Open keyword search'
           }
           aria-expanded={isSearchOpen()}
-          class={`relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2 transition-colors ${
+          class={`relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-colors ${
             isSearchTriggerActive()
-              ? 'border-th-accent bg-th-accent-soft text-th-accent-text'
-              : 'border-th-border-strong bg-th-bg text-th-text-muted hover:bg-th-sidebar hover:text-th-text'
+              ? 'bg-th-accent-soft text-th-accent-text'
+              : 'text-th-text-muted hover:bg-th-sidebar hover:text-th-text'
           }`}
         >
           <Search class="h-4 w-4" aria-hidden="true" />
@@ -464,9 +464,9 @@ export function TopActionBar(props: TopActionBarProps) {
       <Show when={isSearchOpen()}>
         <div
           ref={searchPanelEl}
-          class="absolute top-full right-3 left-3 z-30 mt-1.5 space-y-2.5 rounded-xl border border-th-border bg-th-surface p-2.5 shadow-xl md:right-auto md:left-6 md:w-full md:max-w-md"
+          class="absolute top-full right-3 left-3 z-30 mt-1.5 space-y-2.5 rounded-xl border border-th-border bg-th-surface p-2.5 shadow-xl md:right-auto md:left-6 md:w-full md:max-w-md md:space-y-0 md:rounded-none md:border-0 md:bg-transparent md:p-0 md:shadow-none"
         >
-          <div class="relative flex items-center gap-1.5 rounded-lg border border-th-border-strong bg-th-bg px-2.5 py-1.5 focus-within:border-th-accent focus-within:ring-2 focus-within:ring-th-accent/20">
+          <div class="relative flex items-center gap-1.5 rounded-full border-2 border-th-border-strong bg-th-bg px-3.5 py-1.5 focus-within:border-th-accent focus-within:ring-2 focus-within:ring-th-accent/20 md:shadow-xl">
             <Search
               class="h-4 w-4 shrink-0 text-th-text-subtle"
               aria-hidden="true"
@@ -487,7 +487,7 @@ export function TopActionBar(props: TopActionBarProps) {
               }}
               placeholder="Keyword search..."
               aria-label="Keyword search"
-              class="min-w-0 flex-1 bg-transparent pr-6 text-base text-th-text placeholder:text-th-text-subtle focus:outline-none md:text-sm"
+              class="min-w-0 flex-1 bg-transparent pr-7 text-base text-th-text placeholder:text-th-text-subtle focus:outline-none md:text-sm"
             />
             <Show when={props.searchQuery.length > 0 || isDesktop()}>
               <button
@@ -496,7 +496,7 @@ export function TopActionBar(props: TopActionBarProps) {
                 onClick={handleCloseOrClearSearch}
                 title="Clear search and close"
                 aria-label="Clear search and close"
-                class="absolute top-1/2 right-1.5 -translate-y-1/2 rounded-full p-0.5 text-th-text-muted transition-[background-color,color,transform] duration-150 hover:bg-th-hover-tint hover:text-th-text active:scale-95"
+                class="absolute top-1/2 right-2 -translate-y-1/2 rounded-full p-0.5 text-th-text-muted transition-[background-color,color,transform] duration-150 hover:bg-th-hover-tint hover:text-th-text active:scale-95"
               >
                 <X class="h-3.5 w-3.5" aria-hidden="true" />
               </button>

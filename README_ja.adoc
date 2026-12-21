@@ -6,6 +6,12 @@ link:README.adoc[English] | 日本語
 
 階層構造に縛られず、付箋にメモするような情報（アイデアの断片等）を蓄積し、あとからタグ検索で探索できるパーソナルナレッジベース。
 
+[cols="78a,22a", frame=none, grid=none]
+|===
+|image::docs/assets/readme-desktop.webp[fragmenta PC 画面（ライト／ダーク比較）, width=100%]
+|image::docs/assets/readme-mobile.webp[fragmenta モバイル画面（ライト／ダーク比較）, width=100%]
+|===
+
 toc::[]
 
 == 主な機能

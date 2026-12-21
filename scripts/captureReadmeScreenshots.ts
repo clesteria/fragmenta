@@ -1,0 +1,454 @@
+import { spawn } from 'node:child_process'
+import { mkdir, writeFile } from 'node:fs/promises'
+import path from 'node:path'
+import { chromium, type Browser, type Page } from '@playwright/test'
+
+interface TargetSpec {
+  name: string
+  viewport: { width: number; height: number }
+  deviceScaleFactor: number
+  isMobile: boolean
+  hasTouch: boolean
+}
+
+const PREVIEW_HOST = '127.0.0.1'
+const PREVIEW_PORT = 4183
+const PREVIEW_URL = `http://${PREVIEW_HOST}:${PREVIEW_PORT}`
+const OUTPUT_DIR = path.resolve('docs/assets')
+
+const TARGETS: TargetSpec[] = [
+  {
+    name: 'desktop',
+    viewport: { width: 1920, height: 1080 },
+    deviceScaleFactor: 1,
+    isMobile: false,
+    hasTouch: false,
+  },
+  {
+    name: 'mobile',
+    viewport: { width: 390, height: 844 },
+    deviceScaleFactor: 2,
+    isMobile: true,
+    hasTouch: true,
+  },
+]
+
+async function waitForServer(url: string, timeoutMs = 30000): Promise<void> {
+  const start = Date.now()
+  while (Date.now() - start < timeoutMs) {
+    try {
+      const res = await fetch(url)
+      if (res.ok) return
+    } catch {
+      // サーバー起動待ち
+    }
+    await new Promise((resolve) => setTimeout(resolve, 250))
+  }
+  throw new Error(`Preview server did not start within ${timeoutMs}ms: ${url}`)
+}
+
+/**
+ * ページ上の UI 骨格・アイコン・配色を維持しつつ、テキスト全般を
+ * スケルトン風の角丸バーへ置き換える（アプリ本体には手を加えない）。
+ */
+async function applySkeletonTextOverlay(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const EXISTING_ID = 'fragmenta-readme-skeleton-overlay'
+    const existing = document.getElementById(EXISTING_ID)
+    if (existing) existing.remove()
+
+    interface BarRect {
+      left: number
+      top: number
+      width: number
+      height: number
+      r: number
+      g: number
+      b: number
+      alpha: number
+    }
+
+    const parseRgb = (color: string): [number, number, number] => {
+      const m = color.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/)
+      if (!m) return [120, 120, 120]
+      return [Number(m[1]), Number(m[2]), Number(m[3])]
+    }
+
+    const isTransparent = (color: string): boolean => {
+      if (color === 'transparent') return true
+      const m = color.match(/rgba\([^,]+,[^,]+,[^,]+,\s*([0-9.]+)\)/)
+      return m ? Number(m[1]) === 0 : false
+    }
+
+    const getClipRect = (el: Element): DOMRect => {
+      let left = 0
+      let top = 0
+      let right = window.innerWidth
+      let bottom = window.innerHeight
+
+      let cur: Element | null = el
+      while (cur && cur !== document.documentElement) {
+        const style = window.getComputedStyle(cur)
+        const ovX = style.overflowX
+        const ovY = style.overflowY
+        const clipsX =
+          ovX === 'hidden' ||
+          ovX === 'auto' ||
+          ovX === 'scroll' ||
+          ovX === 'clip'
+        const clipsY =
+          ovY === 'hidden' ||
+          ovY === 'auto' ||
+          ovY === 'scroll' ||
+          ovY === 'clip'
+        if (clipsX || clipsY) {
+          const r = cur.getBoundingClientRect()
+          if (clipsX) {
+            left = Math.max(left, r.left)
+            right = Math.min(right, r.right)
+          }
+          if (clipsY) {
+            top = Math.max(top, r.top)
+            bottom = Math.min(bottom, r.bottom)
+          }
+        }
+        cur = cur.parentElement
+      }
+      return new DOMRect(
+        left,
+        top,
+        Math.max(0, right - left),
+        Math.max(0, bottom - top),
+      )
+    }
+
+    // テキスト色透明化で SVG アイコン（currentColor）まで消えないよう、先に色を固定する
+    const svgs = document.querySelectorAll('svg')
+    for (const svg of svgs) {
+      const computed = window.getComputedStyle(svg).color
+      ;(svg as SVGElement).style.setProperty('color', computed, 'important')
+    }
+
+    const skipTags = new Set([
+      'SCRIPT',
+      'STYLE',
+      'NOSCRIPT',
+      'SVG',
+      'TITLE',
+      'TEXTAREA',
+      'OPTION',
+    ])
+
+    const rawBars: BarRect[] = []
+    const textParents = new Set<HTMLElement>()
+    const walker = document.createTreeWalker(
+      document.body,
+      NodeFilter.SHOW_TEXT,
+    )
+
+    let node: Node | null = walker.nextNode()
+    while (node) {
+      const text = node.textContent ?? ''
+      const parent = node.parentElement
+      if (text.trim().length > 0 && parent) {
+        let shouldSkip = false
+        let check: Element | null = parent
+        while (check) {
+          if (
+            skipTags.has(check.tagName.toUpperCase()) ||
+            check.closest('svg')
+          ) {
+            shouldSkip = true
+            break
+          }
+          check = check.parentElement
+        }
+
+        if (!shouldSkip) {
+          const style = window.getComputedStyle(parent)
+          if (
+            style.display !== 'none' &&
+            style.visibility !== 'hidden' &&
+            Number(style.opacity) > 0 &&
+            !isTransparent(style.color)
+          ) {
+            const clip = getClipRect(parent)
+            if (clip.width > 0 && clip.height > 0) {
+              const range = document.createRange()
+              range.selectNodeContents(node)
+              const rects = range.getClientRects()
+              const [r, g, b] = parseRgb(style.color)
+              const fontSize = parseFloat(style.fontSize) || 14
+              const fontWeight = parseInt(style.fontWeight, 10) || 400
+              const isBold = fontWeight >= 600
+              const alpha = isBold ? 0.42 : 0.24
+              const barHeight = Math.max(
+                5,
+                Math.round(Math.min(fontSize * 0.68, 13)),
+              )
+
+              for (const rect of rects) {
+                if (rect.width < 2 || rect.height < 2) continue
+                const cLeft = Math.max(rect.left, clip.left)
+                const cRight = Math.min(rect.right, clip.right)
+                const cTop = Math.max(rect.top, clip.top)
+                const cBottom = Math.min(rect.bottom, clip.bottom)
+                const cWidth = cRight - cLeft
+                const cHeight = cBottom - cTop
+                if (cWidth < 3 || cHeight < 3) continue
+
+                const centerY = rect.top + rect.height / 2
+                const bTop = centerY - barHeight / 2
+                if (bTop + barHeight <= clip.top || bTop >= clip.bottom)
+                  continue
+
+                const clippedTop = Math.max(bTop, clip.top)
+                const clippedHeight =
+                  Math.min(bTop + barHeight, clip.bottom) - clippedTop
+                if (clippedHeight < 2) continue
+
+                rawBars.push({
+                  left: cLeft,
+                  top: clippedTop,
+                  width: cWidth,
+                  height: clippedHeight,
+                  r,
+                  g,
+                  b,
+                  alpha,
+                })
+              }
+              textParents.add(parent)
+            }
+          }
+        }
+      }
+      node = walker.nextNode()
+    }
+
+    // 同じ行で近接する断片（インラインコードや太字の境界）を 1 本のバーに統合する
+    const merged: BarRect[] = []
+    const sorted = rawBars.sort((a, b) =>
+      Math.abs(a.top - b.top) < 3 ? a.left - b.left : a.top - b.top,
+    )
+    for (const bar of sorted) {
+      const prev = merged[merged.length - 1]
+      if (
+        prev &&
+        Math.abs(prev.top - bar.top) < 3 &&
+        Math.abs(prev.height - bar.height) < 3 &&
+        prev.alpha === bar.alpha &&
+        prev.r === bar.r &&
+        prev.g === bar.g &&
+        prev.b === bar.b &&
+        bar.left - (prev.left + prev.width) < 10
+      ) {
+        const right = Math.max(prev.left + prev.width, bar.left + bar.width)
+        prev.width = right - prev.left
+      } else {
+        merged.push({ ...bar })
+      }
+    }
+
+    // 元のテキストのみ透明化する
+    for (const el of textParents) {
+      el.style.setProperty('color', 'transparent', 'important')
+      el.style.setProperty(
+        '-webkit-text-fill-color',
+        'transparent',
+        'important',
+      )
+      el.style.setProperty('text-decoration-color', 'transparent', 'important')
+    }
+
+    const overlay = document.createElement('div')
+    overlay.id = EXISTING_ID
+    overlay.style.position = 'fixed'
+    overlay.style.inset = '0'
+    overlay.style.pointerEvents = 'none'
+    overlay.style.zIndex = '99999'
+
+    for (const bar of merged) {
+      const div = document.createElement('div')
+      div.style.position = 'absolute'
+      div.style.left = `${bar.left}px`
+      div.style.top = `${bar.top}px`
+      div.style.width = `${bar.width}px`
+      div.style.height = `${bar.height}px`
+      div.style.borderRadius = '9999px'
+      div.style.backgroundColor = `rgba(${bar.r}, ${bar.g}, ${bar.b}, ${bar.alpha})`
+      overlay.appendChild(div)
+    }
+
+    document.body.appendChild(overlay)
+  })
+}
+
+async function captureTheme(
+  browser: Browser,
+  spec: TargetSpec,
+  theme: 'light' | 'dark',
+): Promise<Buffer> {
+  const context = await browser.newContext({
+    viewport: spec.viewport,
+    deviceScaleFactor: spec.deviceScaleFactor,
+    isMobile: spec.isMobile,
+    hasTouch: spec.hasTouch,
+    locale: 'en-US',
+    colorScheme: theme,
+  })
+  try {
+    const page = await context.newPage()
+    await page.addInitScript((targetTheme) => {
+      localStorage.setItem('fragmenta_theme_v1', targetTheme)
+      localStorage.setItem('fragmenta_locale_v1', 'en')
+    }, theme)
+
+    await page.goto(PREVIEW_URL, { waitUntil: 'networkidle' })
+    await page.waitForSelector('article', { timeout: 15000 })
+    // フォント・メイソンリー計算・テーマ適用を安定させる
+    await page.evaluate(() => document.fonts?.ready)
+    await page.waitForTimeout(350)
+
+    await applySkeletonTextOverlay(page)
+    await page.waitForTimeout(100)
+
+    return await page.screenshot({ fullPage: false })
+  } finally {
+    await context.close()
+  }
+}
+
+async function composeSplitImage(
+  browser: Browser,
+  lightPng: Buffer,
+  darkPng: Buffer,
+  format: 'png' | 'webp' = 'webp',
+  angleDeg = 12,
+): Promise<Buffer> {
+  const context = await browser.newContext()
+  try {
+    const page = await context.newPage()
+    const dataUrl = await page.evaluate(
+      async ({ lightB64, darkB64, mimeType, quality, deg }) => {
+        const loadImg = (b64: string): Promise<HTMLImageElement> =>
+          new Promise((resolve, reject) => {
+            const img = new Image()
+            img.onload = () => resolve(img)
+            img.onerror = reject
+            img.src = `data:image/png;base64,${b64}`
+          })
+        const [lightImg, darkImg] = await Promise.all([
+          loadImg(lightB64),
+          loadImg(darkB64),
+        ])
+        const w = lightImg.width
+        const h = lightImg.height
+        // PC・モバイルで見た目の角度を揃えるため高さ基準で `/` 境界のオフセットを算出
+        const halfShift = Math.round((h * Math.tan((deg * Math.PI) / 180)) / 2)
+        const maxShift = Math.round(w * 0.25)
+        const offset = Math.min(halfShift, maxShift)
+        const topX = Math.round(w / 2 + offset)
+        const bottomX = Math.round(w / 2 - offset)
+
+        const canvas = document.createElement('canvas')
+        canvas.width = w
+        canvas.height = h
+        const ctx = canvas.getContext('2d')
+        if (!ctx) throw new Error('Failed to get 2D canvas context')
+
+        // ベースに dark を描画し、左側の斜め領域に light をクリップ描画する
+        ctx.drawImage(darkImg, 0, 0)
+
+        ctx.save()
+        ctx.beginPath()
+        ctx.moveTo(0, 0)
+        ctx.lineTo(topX, 0)
+        ctx.lineTo(bottomX, h)
+        ctx.lineTo(0, h)
+        ctx.closePath()
+        ctx.clip()
+        ctx.drawImage(lightImg, 0, 0)
+        ctx.restore()
+
+        // 境界線（控えめに視認性を確保）
+        ctx.save()
+        ctx.beginPath()
+        ctx.moveTo(topX, 0)
+        ctx.lineTo(bottomX, h)
+        ctx.strokeStyle = 'rgba(128, 128, 128, 0.4)'
+        ctx.lineWidth = Math.max(2, Math.round(w / 600))
+        ctx.stroke()
+        ctx.restore()
+
+        return quality !== undefined
+          ? canvas.toDataURL(mimeType, quality)
+          : canvas.toDataURL(mimeType)
+      },
+      {
+        lightB64: lightPng.toString('base64'),
+        darkB64: darkPng.toString('base64'),
+        mimeType: format === 'webp' ? 'image/webp' : 'image/png',
+        quality: format === 'webp' ? 0.9 : undefined,
+        deg: angleDeg,
+      },
+    )
+    const base64 = dataUrl.replace(/^data:image\/(png|webp);base64,/, '')
+    return Buffer.from(base64, 'base64')
+  } finally {
+    await context.close()
+  }
+}
+
+async function main(): Promise<void> {
+  await mkdir(OUTPUT_DIR, { recursive: true })
+
+  const previewProc = spawn(
+    'npm',
+    [
+      'run',
+      'preview',
+      '--',
+      '--host',
+      PREVIEW_HOST,
+      '--port',
+      String(PREVIEW_PORT),
+      '--strictPort',
+    ],
+    {
+      stdio: 'ignore',
+      detached: false,
+    },
+  )
+
+  let browser: Browser | undefined
+  try {
+    await waitForServer(PREVIEW_URL)
+    browser = await chromium.launch()
+
+    for (const spec of TARGETS) {
+      const lightPng = await captureTheme(browser, spec, 'light')
+      const darkPng = await captureTheme(browser, spec, 'dark')
+      const splitWebp = await composeSplitImage(
+        browser,
+        lightPng,
+        darkPng,
+        'webp',
+        12,
+      )
+      const outPath = path.join(OUTPUT_DIR, `readme-${spec.name}.webp`)
+      await writeFile(outPath, splitWebp)
+      console.log(
+        `Generated ${path.relative(process.cwd(), outPath)} (${(splitWebp.byteLength / 1024).toFixed(1)} KB)`,
+      )
+    }
+  } finally {
+    await browser?.close()
+    previewProc.kill('SIGTERM')
+  }
+}
+
+main().catch((err: unknown) => {
+  console.error(err)
+  process.exit(1)
+})
