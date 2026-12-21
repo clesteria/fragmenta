@@ -994,7 +994,8 @@ export function App() {
               onClearExcludedMediaFilter: clearExcludedMediaFilter,
               onRemoveColorFilter: removeColorFilter,
               onRemoveExcludedColorFilter: removeExcludedColorFilter,
-              onClearAll: () => clearFilters({ recordUndo: true }),
+              onClearAll: () =>
+                clearFilters({ includeSearch: true, recordUndo: true }),
             }}
           />
           <div

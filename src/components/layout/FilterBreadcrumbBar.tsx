@@ -230,13 +230,10 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
               </span>
               <button
                 type="button"
-                onClick={() => {
-                  props.onClearAll()
-                  props.onClearSearchQuery?.()
-                }}
+                onClick={() => props.onClearAll()}
                 title="Clear all filters"
                 aria-label="Clear all filters"
-                class="inline-flex items-center gap-1 rounded-md border border-th-border bg-th-surface px-2 py-1 text-2xs font-medium text-th-text-muted transition-colors hover:bg-th-hover-tint hover:text-th-text"
+                class="inline-flex items-center gap-1 rounded-full border border-th-border bg-th-surface px-2.5 py-1 text-2xs font-medium text-th-text-muted transition-colors hover:bg-th-hover-tint hover:text-th-text"
               >
                 <BrushCleaning class="h-3 w-3" aria-hidden="true" />
                 <span>Clear all</span>
@@ -483,7 +480,7 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
             onClick={() => props.onClearAll()}
             title="Clear all filters"
             aria-label="Clear all filters"
-            class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-th-border bg-th-surface text-th-text-muted transition-[background-color,color,transform] duration-150 hover:bg-th-sidebar hover:text-th-text active:scale-95"
+            class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-th-border bg-th-surface text-th-text-muted transition-[background-color,color,transform] duration-150 hover:bg-th-sidebar hover:text-th-text active:scale-95"
           >
             <BrushCleaning class="h-3.5 w-3.5" aria-hidden="true" />
           </button>

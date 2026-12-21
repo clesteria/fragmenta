@@ -514,6 +514,10 @@ export function TopActionBar(props: TopActionBarProps) {
                 variant="vertical"
                 searchQuery={props.searchQuery}
                 onClearSearchQuery={() => props.onSearchChange('')}
+                onClearAll={() => {
+                  fp().onClearAll()
+                  setIsSearchOpen(false)
+                }}
               />
             )}
           </Show>

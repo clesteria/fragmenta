@@ -41,10 +41,20 @@ test.describe('フィルタ・検索・デッキ連動', () => {
     await expect(page.getByRole('article')).toHaveCount(1)
     await expect(noteCardByText(page, 'パンくずバーでの条件解除')).toBeVisible()
 
-    // 4. 検索クリアとパンくず全解除で元の件数に戻ること
-    await page.getByRole('button', { name: 'Clear search and close' }).click()
+    // 4. パンくずの Clear all だけで検索語とフィルタ条件が一括クリアされること
     await page.getByRole('button', { name: 'Clear all filters' }).click()
     await expect(breadcrumbBar).toBeHidden()
+    await expect(page.getByRole('article')).toHaveCount(initialCount)
+    await page.getByRole('button', { name: 'Open keyword search' }).click()
+    await expect(searchInput).toHaveValue('')
+
+    // 5. PC 版で検索キーワードのみ入力中はパンくず・Clear all が非表示であること
+    await searchInput.fill('パンくず')
+    await expect(breadcrumbBar).toBeHidden()
+    await expect(
+      page.getByRole('button', { name: 'Clear all filters' }),
+    ).toBeHidden()
+    await page.getByRole('button', { name: 'Clear search and close' }).click()
     await expect(page.getByRole('article')).toHaveCount(initialCount)
   })
 

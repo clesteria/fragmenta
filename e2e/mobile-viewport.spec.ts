@@ -27,7 +27,10 @@ test.describe('モバイルビューポート操作', () => {
     await page.getByRole('button', { name: 'Open keyword search' }).click()
     await expect(page.getByLabel('Active filters')).toContainText('基本概念')
     await page.getByRole('button', { name: 'Clear all filters' }).click()
-    await page.getByRole('button', { name: 'Close keyword search' }).click()
+    await expect(
+      page.getByRole('textbox', { name: 'Keyword search' }),
+    ).toBeHidden()
+    await expect(page.getByLabel('Active filters')).toBeHidden()
 
     // 2. モバイル幅で新規付箋を作成して表示されること
     const mobileNote = 'E2E モバイルビューポート付箋'
