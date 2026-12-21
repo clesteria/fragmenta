@@ -178,7 +178,25 @@ test.describe('公開配信・リードオンリー状態の操作境界', () =>
     await searchInput.fill('検索フィルタ確認用')
     await expect(noteCardByText(page, '公開リードオンリー付箋 A')).toBeHidden()
     await expect(noteCardByText(page, '検索フィルタ確認用付箋 B')).toBeVisible()
+    await expect(
+      page.getByRole('button', { name: 'Save current filters as deck' }),
+    ).toBeHidden()
     await searchInput.fill('')
+
+    // リードオンリー時はパンくずのチップを右クリックしても保存メニューが出ない
+    await page
+      .locator('aside')
+      .getByRole('button', { name: 'pub', exact: true })
+      .click()
+    const breadcrumbBar = page.getByLabel('Active filters')
+    await expect(breadcrumbBar).toContainText('pub')
+    await breadcrumbBar
+      .getByRole('button', { name: 'Clear tag filter: pub' })
+      .click({ button: 'right' })
+    await expect(
+      page.getByRole('menu', { name: 'Active filter actions' }),
+    ).toBeHidden()
+    await page.getByRole('button', { name: 'Clear all filters' }).click()
 
     // 付箋を開いたフォーカスモーダルでも編集操作は非表示
     await noteCardByText(page, '公開リードオンリー付箋 A').click()

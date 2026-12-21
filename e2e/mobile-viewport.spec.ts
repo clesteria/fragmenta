@@ -26,6 +26,19 @@ test.describe('モバイルビューポート操作', () => {
     await expect(closeDrawerBtn).toBeHidden()
     await page.getByRole('button', { name: 'Open keyword search' }).click()
     await expect(page.getByLabel('Active filters')).toContainText('基本概念')
+    await page
+      .getByRole('button', { name: 'Save current filters as deck' })
+      .click()
+    const deckDialog = page.getByRole('dialog', { name: 'Create deck' })
+    await expect(deckDialog).toBeVisible()
+    await expect(
+      deckDialog.getByRole('button', { name: 'Include: 基本概念' }),
+    ).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(deckDialog).toBeHidden()
+
+    await page.getByRole('button', { name: 'Open keyword search' }).click()
+    await expect(page.getByLabel('Active filters')).toContainText('基本概念')
     await page.getByRole('button', { name: 'Clear all filters' }).click()
     await expect(
       page.getByRole('textbox', { name: 'Keyword search' }),

@@ -769,8 +769,8 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
     return saved.find((d) => d.id === targetId) ?? null
   }
 
-  const saveCurrentFiltersAsDeck = async (name: string) => {
-    const conditions = filterOptionsToDeckConditions(
+  const getCurrentFilterConditions = () =>
+    filterOptionsToDeckConditions(
       {
         selectedTagIds: filters.selectedTagIds(),
         excludedTagIds: filters.excludedTagIds(),
@@ -790,7 +790,9 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
       },
       unwrap(data.tags),
     )
-    return saveDeck({ name, conditions })
+
+  const saveCurrentFiltersAsDeck = async (name: string) => {
+    return saveDeck({ name, conditions: getCurrentFilterConditions() })
   }
 
   const deleteDeck = async (deckId: string) => {
@@ -913,6 +915,7 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
     excludeDeck: filters.excludeDeck,
     removeExcludedDeck: filters.removeExcludedDeck,
     saveDeck,
+    getCurrentFilterConditions,
     saveCurrentFiltersAsDeck,
     deleteDeck,
     moveDeckOrder,

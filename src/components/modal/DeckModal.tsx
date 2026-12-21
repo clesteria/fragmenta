@@ -52,6 +52,7 @@ interface DeckModalProps {
   locale?: Locale
   mode: 'create' | 'edit'
   deck?: Deck
+  initialConditions?: DeckConditions
   allDecks: Deck[]
   availableTags: Tag[]
   onSubmit: (input: {
@@ -125,7 +126,9 @@ export function DeckModal(props: DeckModalProps) {
   const initialConditions = untrack(() =>
     props.mode === 'edit' && props.deck
       ? normalizeConditionsSnapshot(props.deck.conditions)
-      : normalizeConditionsSnapshot(EMPTY_CONDITIONS),
+      : props.initialConditions
+        ? normalizeConditionsSnapshot(props.initialConditions)
+        : normalizeConditionsSnapshot(EMPTY_CONDITIONS),
   )
 
   const [name, setName] = createSignal(initialName)

@@ -365,7 +365,7 @@ export function App() {
     excludeDeck,
     removeExcludedDeck,
     saveDeck,
-    saveCurrentFiltersAsDeck,
+    getCurrentFilterConditions,
     deleteDeck,
     moveDeckOrder,
     syncFromRemote,
@@ -803,23 +803,6 @@ export function App() {
         decks={decks()}
         includedDeckIds={includedDeckIds()}
         excludedDeckIds={excludedDeckIds()}
-        hasActiveFilters={
-          selectedTags().length > 0 ||
-          excludedTags().length > 0 ||
-          includedDeckIds().length > 0 ||
-          excludedDeckIds().length > 0 ||
-          untaggedOnly() ||
-          excludeUntagged() ||
-          pinnedOnly() ||
-          excludePinned() ||
-          chainedOnly() ||
-          excludeChained() ||
-          mediaFilter() !== null ||
-          excludedMediaFilter() !== null ||
-          selectedColors().length > 0 ||
-          excludedColors().length > 0 ||
-          searchQuery().trim().length > 0
-        }
         untaggedCount={untaggedCount()}
         untaggedOnly={untaggedOnly()}
         excludeUntagged={excludeUntagged()}
@@ -883,7 +866,6 @@ export function App() {
         onToggleDeck={toggleDeck}
         onSelectDeck={selectDeck}
         onExcludeDeck={excludeDeck}
-        onSaveCurrentAsDeck={saveCurrentFiltersAsDeck}
         onCreateDeck={() => setDeckModalState({ mode: 'create' })}
         onEditDeck={(deck) =>
           setDeckModalState({ mode: 'edit', deckId: deck.id })
@@ -953,6 +935,15 @@ export function App() {
             isReadOnly={isReadOnly()}
             onSortByChange={(sortBy) => updateSortPrefs({ sortBy })}
             onOpenSortModal={() => setIsSortModalOpen(true)}
+            onSaveCurrentAsDeck={
+              isReadOnly()
+                ? undefined
+                : () =>
+                    setDeckModalState({
+                      mode: 'create',
+                      initialConditions: getCurrentFilterConditions(),
+                    })
+            }
             onExportWorkspaceJsonGz={handleExportWorkspaceJsonGz}
             onSelectImportFile={
               isReadOnly() ? undefined : handleSelectImportFile

@@ -135,6 +135,7 @@ interface TopActionBarProps {
   isReadOnly?: boolean
   onSortByChange?: (sort: NoteSortBy) => void
   onOpenSortModal?: () => void
+  onSaveCurrentAsDeck?: () => void
   onExportWorkspaceJsonGz?: () => Promise<void>
   onSelectImportFile?: (file: File) => Promise<void>
   isImporting?: boolean
@@ -218,6 +219,10 @@ export function TopActionBar(props: TopActionBarProps) {
       : hasActiveSearchQuery()
         ? 1
         : 0
+  const canSaveCurrentAsDeck = () =>
+    !props.isReadOnly &&
+    Boolean(props.onSaveCurrentAsDeck) &&
+    mobileConditionCount() > 0
   const isSearchTriggerActive = () =>
     isDesktop() ? hasActiveSearchQuery() : mobileConditionCount() > 0
   const hasDisplayGroup = () =>
@@ -451,7 +456,13 @@ export function TopActionBar(props: TopActionBarProps) {
         <Show when={isDesktop() && props.filterProps}>
           {(fp) => (
             <div class="flex min-w-0 flex-1 items-center md:pl-1.5">
-              <FilterBreadcrumbBar {...fp()} variant="inline" />
+              <FilterBreadcrumbBar
+                {...fp()}
+                variant="inline"
+                onSaveCurrentAsDeck={
+                  !props.isReadOnly ? props.onSaveCurrentAsDeck : undefined
+                }
+              />
             </div>
           )}
         </Show>
@@ -518,6 +529,14 @@ export function TopActionBar(props: TopActionBarProps) {
                   fp().onClearAll()
                   setIsSearchOpen(false)
                 }}
+                onSaveCurrentAsDeck={
+                  canSaveCurrentAsDeck()
+                    ? () => {
+                        setIsSearchOpen(false)
+                        props.onSaveCurrentAsDeck?.()
+                      }
+                    : undefined
+                }
               />
             )}
           </Show>

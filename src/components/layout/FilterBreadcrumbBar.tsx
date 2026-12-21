@@ -8,11 +8,14 @@ import {
   Layers,
   Link2,
   Pin,
+  Plus,
   Search,
   X,
 } from 'lucide-solid'
 import type { NoteColor } from '../../types'
+import { useContextMenu } from '../../hooks'
 import { CARD_COLORS } from '../cardColors'
+import { ContextMenu, MenuItem } from '../ui/ContextMenu'
 import { TagIcon } from '../ui/TagIcon'
 import type { FilterConditionsInput } from './filterBreadcrumbUtils'
 
@@ -34,6 +37,50 @@ export interface FilterBreadcrumbBarProps extends FilterConditionsInput {
   onRemoveColorFilter: (color: NoteColor) => void
   onRemoveExcludedColorFilter: (color: NoteColor) => void
   onClearAll: () => void
+  onSaveCurrentAsDeck?: () => void
+}
+
+/**
+ * 現在の検索・絞り込み条件を Deck として保存するボタン。
+ * `SingleCardActionFabs.tsx` の `LinkCreateIcon` と同じフチ取り付き重ね手法を踏襲する。
+ * `label` 指定時はモバイル向けのピル型（アイコン＋ラベル）、未指定時は PC 向けの真円アイコンボタンとして描画する。
+ */
+export function SaveDeckButton(props: {
+  onClick: () => void
+  label?: string
+}) {
+  return (
+    <button
+      type="button"
+      onClick={() => props.onClick()}
+      title="Save current filters as deck"
+      aria-label="Save current filters as deck"
+      class={`group inline-flex shrink-0 items-center justify-center rounded-full border border-th-border bg-th-surface text-th-text-muted transition-[background-color,color,transform] duration-150 hover:bg-th-sidebar hover:text-th-text active:scale-95 ${
+        props.label
+          ? 'gap-1.5 px-2.5 py-1 text-2xs font-medium'
+          : 'h-6 w-6'
+      }`}
+    >
+      <span
+        class={`relative inline-flex items-center justify-center ${
+          props.label ? 'h-3 w-3' : 'h-3.5 w-3.5'
+        }`}
+        aria-hidden="true"
+      >
+        <Layers class={props.label ? 'h-3 w-3' : 'h-3.5 w-3.5'} />
+        <span class="pointer-events-none absolute -right-1 -bottom-1 inline-flex h-2.5 w-2.5 items-center justify-center">
+          <Plus
+            class="absolute inset-0 h-2.5 w-2.5 stroke-[7] text-th-surface transition-colors duration-150 group-hover:text-th-sidebar"
+            aria-hidden="true"
+          />
+          <Plus class="relative h-2.5 w-2.5 stroke-[2.75]" aria-hidden="true" />
+        </span>
+      </span>
+      <Show when={props.label}>
+        <span>{props.label}</span>
+      </Show>
+    </button>
+  )
 }
 
 const CHIP_BASE_CLASS =
@@ -76,6 +123,7 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
   let cleanupTimer: number | null = null
   const [canScrollLeft, setCanScrollLeft] = createSignal(false)
   const [canScrollRight, setCanScrollRight] = createSignal(false)
+  const contextMenu = useContextMenu<true>()
 
   onCleanup(() => {
     if (cleanupTimer !== null) {
@@ -225,9 +273,16 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
             class="space-y-2 border-t border-th-border pt-2.5"
           >
             <div class="flex items-center justify-between gap-2">
-              <span class="text-2xs font-semibold text-th-text-muted">
-                Active filters
-              </span>
+              <div class="flex items-center gap-1.5">
+                <span class="text-2xs font-semibold text-th-text-muted">
+                  Active filters
+                </span>
+                <Show when={props.onSaveCurrentAsDeck}>
+                  {(onSave) => (
+                    <SaveDeckButton label="Add deck" onClick={onSave()} />
+                  )}
+                </Show>
+              </div>
               <button
                 type="button"
                 onClick={() => props.onClearAll()}
@@ -489,8 +544,17 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
             <div
               ref={scrollContainerEl}
               onScroll={updateScrollMasks}
-              class="no-scrollbar flex items-center gap-1.5 overflow-x-auto pr-2"
+              class="no-scrollbar flex items-center overflow-x-auto pr-2"
             >
+              <div
+                onContextMenu={(e) => {
+                  if (!props.onSaveCurrentAsDeck) return
+                  e.preventDefault()
+                  e.stopPropagation()
+                  contextMenu.openMenuAt(true, e.clientX, e.clientY)
+                }}
+                class="flex w-fit shrink-0 items-center gap-1.5"
+              >
               <For each={props.selectedDecks}>
                 {(deck) => (
                   <button
@@ -733,6 +797,7 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
                   </button>
                 )}
               </For>
+              </div>
             </div>
 
             {/* 左端フェードマスク */}
@@ -752,6 +817,34 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
             />
           </div>
         </nav>
+
+        <Show
+          when={
+            variant() === 'inline' &&
+            props.onSaveCurrentAsDeck &&
+            contextMenu.menuState()
+          }
+        >
+          {(state) => (
+            <ContextMenu
+              x={state().x}
+              y={state().y}
+              ariaLabel="Active filter actions"
+              setMenuRef={contextMenu.setMenuRef}
+              onClose={contextMenu.closeMenu}
+            >
+              <MenuItem
+                icon={<Layers class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
+                onClick={() => {
+                  contextMenu.closeMenu()
+                  props.onSaveCurrentAsDeck?.()
+                }}
+              >
+                Save current filters as deck
+              </MenuItem>
+            </ContextMenu>
+          )}
+        </Show>
       </Show>
     </Show>
   )
