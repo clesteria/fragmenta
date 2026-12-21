@@ -437,21 +437,6 @@ export function TopActionBar(props: TopActionBarProps) {
           </Show>
         </button>
 
-        {/* PC: カード枚数ピル（検索ボタンの右、パンくずの左） */}
-        <Show when={isDesktop() && showCardsCount()}>
-          <span
-            aria-label={cardsCountLabel()}
-            class="inline-flex shrink-0 flex-col items-center justify-center rounded-full bg-th-text px-2.5 py-0.5 leading-none text-th-bg shadow-xs"
-          >
-            <span class="text-sm leading-none font-bold tabular-nums">
-              {cardsCount()}{' '}
-            </span>
-            <span class="text-3xs leading-[0.9] font-medium opacity-85">
-              {cardsUnit()}
-            </span>
-          </span>
-        </Show>
-
         {/* PC: パンくずをトップバー中央へ統合 */}
         <Show when={isDesktop() && props.filterProps}>
           {(fp) => (
@@ -468,9 +453,9 @@ export function TopActionBar(props: TopActionBarProps) {
         </Show>
       </div>
 
-      {/* モバイル: カード枚数ピル（トップバー中央・1行表示） */}
+      {/* モバイル: カード枚数表示（トップバー中央・1行・枠なしテキスト） */}
       <Show when={!isDesktop() && showCardsCount()}>
-        <span class="pointer-events-none absolute left-1/2 -translate-x-1/2 rounded-full bg-th-text px-2.5 py-0.5 text-2xs font-semibold whitespace-nowrap text-th-bg shadow-xs tabular-nums">
+        <span class="pointer-events-none absolute left-1/2 -translate-x-1/2 text-2xs font-semibold whitespace-nowrap text-th-text tabular-nums">
           {cardsCountLabel()}
         </span>
       </Show>
@@ -544,6 +529,21 @@ export function TopActionBar(props: TopActionBarProps) {
       </Show>
 
       <div class="flex shrink-0 items-center gap-1.5">
+        {/* PC: カード枚数表示（ソートメニューの左、枠なしテキスト） */}
+        <Show when={isDesktop() && showCardsCount()}>
+          <span
+            aria-label={cardsCountLabel()}
+            class="inline-flex shrink-0 flex-col items-center justify-center px-1 leading-none text-th-text"
+          >
+            <span class="text-sm leading-none font-bold tabular-nums">
+              {cardsCount()}{' '}
+            </span>
+            <span class="text-3xs leading-[0.9] font-medium">
+              {cardsUnit()}
+            </span>
+          </span>
+        </Show>
+
         <Show when={canOpenSortMenu()}>
           <div ref={sortMenuEl} class="relative">
             <button
