@@ -41,10 +41,24 @@ test.describe('フィルタ・検索・デッキ連動', () => {
     await expect(page.getByRole('article')).toHaveCount(1)
     await expect(noteCardByText(page, 'パンくずバーでの条件解除')).toBeVisible()
 
-    // 4. 検索クリアとパンくず全解除で元の件数に戻ること
-    await page.getByRole('button', { name: 'Clear search and close' }).click()
+    // 4. パンくずの Clear all だけで検索語とフィルタ条件が一括クリアされること
     await page.getByRole('button', { name: 'Clear all filters' }).click()
     await expect(breadcrumbBar).toBeHidden()
+    await expect(page.getByRole('article')).toHaveCount(initialCount)
+    await page.getByRole('button', { name: 'Open keyword search' }).click()
+    await expect(searchInput).toHaveValue('')
+
+    // 5. PC 版で検索キーワードのみ入力中はパンくず・Clear all・Deck 保存ボタンが非表示であること
+    await searchInput.fill('パンくず')
+    await expect(breadcrumbBar).toBeHidden()
+    await expect(
+      page.getByRole('button', { name: 'Clear all filters' }),
+    ).toBeHidden()
+    await expect(
+      page.getByRole('button', { name: 'Save current filters as deck' }),
+    ).toBeHidden()
+
+    await page.getByRole('button', { name: 'Clear search and close' }).click()
     await expect(page.getByRole('article')).toHaveCount(initialCount)
   })
 
@@ -59,11 +73,36 @@ test.describe('フィルタ・検索・デッキ連動', () => {
     const filteredCount = await page.getByRole('article').count()
     expect(filteredCount).toBeGreaterThan(0)
 
+    const breadcrumbBar = page.getByLabel('Active filters')
+    await expect(breadcrumbBar).toContainText('基本概念')
+
+    // パンくず右側の空白部分を右クリックしてもメニューは開かないこと
+    const barBox = await breadcrumbBar.boundingBox()
+    expect(barBox).not.toBeNull()
+    await page.mouse.click(
+      barBox!.x + barBox!.width - 10,
+      barBox!.y + barBox!.height / 2,
+      { button: 'right' },
+    )
+    await expect(
+      page.getByRole('menu', { name: 'Active filter actions' }),
+    ).toBeHidden()
+
+    // チップ実幅領域を右クリックするとメニューから現在条件を引き継いだ Deck 作成モーダルが開けること
+    await breadcrumbBar
+      .getByRole('button', { name: 'Clear tag filter: 基本概念' })
+      .click({ button: 'right' })
     await page
-      .getByRole('button', { name: 'Save current filters as deck' })
+      .getByRole('menu', { name: 'Active filter actions' })
+      .getByRole('menuitem', { name: 'Save current filters as deck' })
       .click()
-    await page.getByPlaceholder('Enter deck name').fill('基本概念デッキ')
-    await page.getByRole('button', { name: 'Save deck' }).click()
+    const deckDialog = page.getByRole('dialog', { name: 'Create deck' })
+    await expect(deckDialog).toBeVisible()
+    await deckDialog
+      .getByPlaceholder('e.g. Unsorted TODO')
+      .fill('基本概念デッキ')
+    await deckDialog.getByRole('button', { name: 'Create deck' }).click()
+    await expect(deckDialog).toBeHidden()
 
     // 絞り込みをすべて解除
     await page.getByRole('button', { name: 'Clear all filters' }).click()
@@ -72,7 +111,6 @@ test.describe('フィルタ・検索・デッキ連動', () => {
 
     // 保存したデッキを選択すると、同じ条件・件数に戻りパンくずにデッキ名が出る
     await page.getByRole('button', { name: /基本概念デッキ/ }).click()
-    const breadcrumbBar = page.getByLabel('Active filters')
     await expect(breadcrumbBar).toContainText('基本概念デッキ')
     await expect(page.getByRole('article')).toHaveCount(filteredCount)
   })
@@ -186,11 +224,20 @@ test.describe('フィルタ・検索・デッキ連動', () => {
     }
 
     // 2. Deck 保存・再適用（リロード後も復元）
+    await breadcrumbBar
+      .getByRole('button', { name: 'Clear pinned filter' })
+      .click({ button: 'right' })
     await page
-      .getByRole('button', { name: 'Save current filters as deck' })
+      .getByRole('menu', { name: 'Active filter actions' })
+      .getByRole('menuitem', { name: 'Save current filters as deck' })
       .click()
-    await page.getByPlaceholder('Enter deck name').fill('ピン留めデッキ')
-    await page.getByRole('button', { name: 'Save deck' }).click()
+    const deckDialog = page.getByRole('dialog', { name: 'Create deck' })
+    await expect(deckDialog).toBeVisible()
+    await deckDialog
+      .getByPlaceholder('e.g. Unsorted TODO')
+      .fill('ピン留めデッキ')
+    await deckDialog.getByRole('button', { name: 'Create deck' }).click()
+    await expect(deckDialog).toBeHidden()
 
     await page.getByRole('button', { name: 'Clear all filters' }).click()
     await expect(page.getByRole('article')).toHaveCount(initialCount)

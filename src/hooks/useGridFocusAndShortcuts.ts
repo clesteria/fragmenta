@@ -8,7 +8,6 @@ import {
 import type { BulkActionBarHandle } from '../components/layout/BulkActionBar'
 import type { SidebarHandle } from '../components/layout/Sidebar'
 import type { SidebarWorkspaceSectionHandle } from '../components/layout/SidebarWorkspaceSection'
-import type { SortBarHandle } from '../components/layout/SortBar'
 import type { TopActionBarHandle } from '../components/layout/TopActionBar'
 import type { MasonryGridHandle } from '../components/masonry/MasonryGrid'
 import type { ModalState } from '../components/modal/AppModals'
@@ -90,7 +89,6 @@ export interface UseGridFocusAndShortcutsOptions {
   getMasonryGridHandle: () => MasonryGridHandle | undefined
   getTopActionBarHandle: () => TopActionBarHandle | undefined
   getBulkActionBarHandle: () => BulkActionBarHandle | undefined
-  getSortBarHandle?: () => SortBarHandle | undefined
   getWorkspaceMenuHandle?: () => SidebarWorkspaceSectionHandle | undefined
   getSidebarHandle?: () => SidebarHandle | undefined
 }
@@ -487,11 +485,7 @@ export function useGridFocusAndShortcuts(
             return options.getTopActionBarHandle()?.toggleActionMenu() ?? false
           case 'sort':
             if (options.isReadOnly()) return false
-            return options.getSortBarHandle?.()?.toggleSortMenu() ?? false
-          case 'notifications':
-            return (
-              options.getTopActionBarHandle()?.toggleNotifications() ?? false
-            )
+            return options.getTopActionBarHandle()?.toggleSortMenu() ?? false
         }
         return false
       }

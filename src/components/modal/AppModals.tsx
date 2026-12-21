@@ -4,7 +4,13 @@ import type { ImportedData } from '../../domain'
 import type { Locale } from '../../domain/i18n'
 import type { WorkspaceConflictState } from '../../hooks'
 import type { ImageStore } from '../../storage/imageStore'
-import type { Deck, Note, Tag, WorkspaceMeta } from '../../types'
+import type {
+  Deck,
+  DeckConditions,
+  Note,
+  Tag,
+  WorkspaceMeta,
+} from '../../types'
 import { ModalLoadingFallback } from '../layout/LoadingStates'
 import type { DeckModal as DeckModalType } from './DeckModal'
 import type { CardWriteModal as CardWriteModalType } from './CardWriteModal'
@@ -82,7 +88,9 @@ export type ModalState =
   | null
 
 export type DeckModalState =
-  { mode: 'create' } | { mode: 'edit'; deckId: string } | null
+  | { mode: 'create'; initialConditions?: DeckConditions }
+  | { mode: 'edit'; deckId: string }
+  | null
 
 export interface AppModalsProps {
   locale?: Locale
@@ -367,6 +375,16 @@ export function AppModals(props: AppModalsProps) {
                       d.id ===
                       (dmState() as { mode: 'edit'; deckId: string }).deckId,
                   )
+                : undefined
+            }
+            initialConditions={
+              dmState().mode === 'create'
+                ? (
+                    dmState() as {
+                      mode: 'create'
+                      initialConditions?: DeckConditions
+                    }
+                  ).initialConditions
                 : undefined
             }
             allDecks={props.decks}

@@ -131,8 +131,10 @@ describe('useGlobalShortcuts helpers', () => {
     expect(
       dispatchGlobalShortcut('c', writable, false, { shiftKey: true }),
     ).toBe(true)
-    expect(dispatchGlobalShortcut('l', writable, false)).toBe(true)
-    expect(dispatchGlobalShortcut('t', writable, false)).toBe(true)
+    expect(dispatchGlobalShortcut('l', writable, false)).toBe(false)
+    expect(dispatchGlobalShortcut('t', writable, false)).toBe(false)
+    expect(dispatchGlobalShortcut('L', writable, false)).toBe(true)
+    expect(dispatchGlobalShortcut('T', writable, false)).toBe(true)
     expect(
       dispatchGlobalShortcut('s', writable, false, {
         modKey: true,
@@ -158,7 +160,8 @@ describe('useGlobalShortcuts helpers', () => {
       }),
     ).toBe(true)
     expect(dispatchGlobalShortcut('/', writable, false)).toBe(true)
-    expect(dispatchGlobalShortcut('b', writable, false)).toBe(true)
+    expect(dispatchGlobalShortcut('b', writable, false)).toBe(false)
+    expect(dispatchGlobalShortcut('B', writable, false)).toBe(true)
     expect(dispatchGlobalShortcut('?', writable, false)).toBe(true)
     expect(
       dispatchGlobalShortcut('a', writable, false, {
@@ -281,10 +284,13 @@ describe('useGlobalShortcuts helpers', () => {
     expect(dispatchGlobalShortcut('h', readOnly, true)).toBe(false)
     expect(dispatchGlobalShortcut('Delete', readOnly, true)).toBe(false)
     expect(dispatchGlobalShortcut('Backspace', readOnly, true)).toBe(false)
-    expect(dispatchGlobalShortcut('l', readOnly, true)).toBe(true)
-    expect(dispatchGlobalShortcut('t', readOnly, true)).toBe(true)
+    expect(dispatchGlobalShortcut('l', readOnly, true)).toBe(false)
+    expect(dispatchGlobalShortcut('t', readOnly, true)).toBe(false)
+    expect(dispatchGlobalShortcut('L', readOnly, true)).toBe(true)
+    expect(dispatchGlobalShortcut('T', readOnly, true)).toBe(true)
     expect(dispatchGlobalShortcut('/', readOnly, true)).toBe(true)
-    expect(dispatchGlobalShortcut('b', readOnly, true)).toBe(true)
+    expect(dispatchGlobalShortcut('b', readOnly, true)).toBe(false)
+    expect(dispatchGlobalShortcut('B', readOnly, true)).toBe(true)
     expect(
       dispatchGlobalShortcut('Escape', readOnly, true, {
         canClearFilters: true,
@@ -455,7 +461,6 @@ describe('useGlobalShortcuts helpers', () => {
     ).toBe(true)
     expect(dispatchGlobalShortcut('M', handlers, true)).toBe(true)
     expect(dispatchGlobalShortcut('S', handlers, true)).toBe(true)
-    expect(dispatchGlobalShortcut('B', handlers, true)).toBe(true)
     expect(onLogicalFocusAction).toHaveBeenCalledWith({
       type: 'toggleTopBarMenu',
       menu: 'workspace',
@@ -467,10 +472,6 @@ describe('useGlobalShortcuts helpers', () => {
     expect(onLogicalFocusAction).toHaveBeenCalledWith({
       type: 'toggleTopBarMenu',
       menu: 'sort',
-    })
-    expect(onLogicalFocusAction).toHaveBeenCalledWith({
-      type: 'toggleTopBarMenu',
-      menu: 'notifications',
     })
 
     // Delete / Backspace は入力要素上では shouldHandleGlobalShortcut で抑止

@@ -16,7 +16,7 @@
   - 独立したベル通知ボタンを廃止する。
   - `Display and actions menu`（`appMenu`）の2番目（`About this app` の直下）に `Notifications` 項目を常時配置し、通知0件時は非表示にせず `disabled` にする。
   - `Notifications` 項目を押下した際は、`appMenu` を閉じてから既存の通知ポップオーバーへ切り替える。
-  - `Notifications` 行の右側に件数バッジは出さず、通知が1件以上ある場合は既存の強調表現（`TopActionBar.tsx` の既存通知 UI で使用している `th-danger-soft` / `th-danger-text` / `th-danger` 等のトークン）を流用して強調する。
+  - `Notifications` 行にベルアイコンや件数バッジは置かず（他メニュー項目と左端の揃えを統一）、通知が1件以上ある場合は既存の強調表現（`TopActionBar.tsx` の既存通知 UI で使用している `th-danger-soft` / `th-danger-text` 等のトークン）を流用して強調する。
   - 右上メニューボタン（`appMenu`）の強調ルールを以下とする。
     - `actions`（解決ボタン）付きの通知が存在する場合、緊急度が高いとみなしてメニューボタン背景色を赤（danger 系）にする。
     - 件数バッジは緊急度や `variant` に関わらず、通知が1件以上存在する限り表示する。

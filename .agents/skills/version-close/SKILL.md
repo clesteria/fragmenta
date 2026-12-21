@@ -40,6 +40,7 @@ description: >-
      - `npm test`
      - `npm run lint`
      - `npm run build`
+     - `npx playwright test --project=blink`（`npm run build` 後の `dist/` に対して E2E フルスイートを実行し、CI と同条件で回帰を確認する）
      - `npm audit`（脆弱性が検出された場合は、対応可否を確認し、即時対応しないものはバックログ化する）
 3. **コード確認・整備のコミット作成**
    - 手順 1 で変更が発生した場合のみ、関連変更をステージしてコミットを作成する（変更がなければスキップする）。
@@ -54,5 +55,6 @@ description: >-
      - `npm test`
      - `npm run lint`
      - `npm run build`
+     - 手順 4 で `src/` 配下（`sampleData.ts` 等）を変更した場合は `npx playwright test --project=blink` も再実行する
 6. **ドキュメント更新のコミット作成**
    - 手順 4 で変更が発生した場合のみ、関連変更をステージしてコミットを作成する（変更がなければスキップする）。

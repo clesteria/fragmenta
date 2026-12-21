@@ -30,7 +30,7 @@ export function IconButton(props: IconButtonProps) {
 
   const variantClass = () => {
     if (variant() === 'danger') {
-      return 'text-th-text-muted hover:bg-th-danger-soft hover:text-th-danger disabled:opacity-45'
+      return 'text-th-danger hover:bg-th-danger-soft hover:text-th-danger-text disabled:opacity-45'
     }
     if (variant() === 'primary') {
       return isPrimaryActive()

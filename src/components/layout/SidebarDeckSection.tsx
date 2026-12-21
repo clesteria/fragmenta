@@ -3,15 +3,13 @@ import {
   ArrowDown,
   ArrowUp,
   Ban,
-  Check,
   Filter,
   Layers,
   Pencil,
   Plus,
   Trash2,
-  X,
 } from 'lucide-solid'
-import { getReferencingDecks, resolveLocalizedErrorMessage } from '../../domain'
+import { getReferencingDecks } from '../../domain'
 import {
   DEFAULT_LOCALE,
   getLocalizedText,
@@ -33,13 +31,11 @@ interface SidebarDeckSectionProps {
   decks: Deck[]
   includedDeckIds: string[]
   excludedDeckIds: string[]
-  hasActiveFilters: boolean
   isReadOnly: boolean
   activeCursorId?: string | null
   onToggleDeck: (deckId: string) => void
   onSelectDeck: (deckId: string) => void
   onExcludeDeck: (deckId: string) => void
-  onSaveCurrentAsDeck: (name: string) => Promise<unknown>
   onCreateDeck?: () => void
   onEditDeck?: (deck: Deck) => void
   onMoveDeckOrder?: (deckId: string, direction: 'up' | 'down') => Promise<void>
@@ -52,10 +48,6 @@ interface SidebarDeckSectionProps {
  */
 export function SidebarDeckSection(props: SidebarDeckSectionProps) {
   const locale = () => props.locale ?? DEFAULT_LOCALE
-  const [isCreating, setIsCreating] = createSignal(false)
-  const [newName, setNewName] = createSignal('')
-  const [saveError, setSaveError] = createSignal<string | null>(null)
-  const [isSaving, setIsSaving] = createSignal(false)
   const [pendingDeleteDeck, setPendingDeleteDeck] = createSignal<Deck | null>(
     null,
   )
@@ -73,13 +65,7 @@ export function SidebarDeckSection(props: SidebarDeckSectionProps) {
   const excludedSet = createMemo(() => new Set(props.excludedDeckIds))
 
   const openAddDeck = (): boolean => {
-    if (props.isReadOnly) return false
-    if (props.hasActiveFilters) {
-      setIsCreating(true)
-      setSaveError(null)
-      return true
-    }
-    if (!props.onCreateDeck) return false
+    if (props.isReadOnly || !props.onCreateDeck) return false
     props.onCreateDeck()
     return true
   }
@@ -90,37 +76,6 @@ export function SidebarDeckSection(props: SidebarDeckSectionProps) {
       requestDeleteDeck: (deck) => setPendingDeleteDeck(deck),
     })
   })
-
-  const handleSaveSubmit = async (e: SubmitEvent) => {
-    e.preventDefault()
-    if (isSaving()) return
-    const trimmed = newName().trim()
-    if (!trimmed) {
-      setSaveError(
-        getLocalizedText(locale(), {
-          en: 'Please enter a deck name',
-          ja: 'Deck 名を入力してください',
-        }),
-      )
-      return
-    }
-    setIsSaving(true)
-    setSaveError(null)
-    try {
-      await props.onSaveCurrentAsDeck(trimmed)
-      setNewName('')
-      setIsCreating(false)
-    } catch (err) {
-      setSaveError(
-        resolveLocalizedErrorMessage(err, locale(), {
-          en: 'Failed to save deck',
-          ja: 'Deck の保存に失敗しました',
-        }),
-      )
-    } finally {
-      setIsSaving(false)
-    }
-  }
 
   const handleConfirmDelete = async () => {
     const target = pendingDeleteDeck()
@@ -146,79 +101,18 @@ export function SidebarDeckSection(props: SidebarDeckSectionProps) {
           <div class="flex items-center text-xs font-semibold tracking-wider text-th-text-muted">
             <span>Decks</span>
           </div>
-          <Show when={!props.isReadOnly && !isCreating()}>
+          <Show when={!props.isReadOnly && props.onCreateDeck}>
             <div class="flex items-center gap-1">
-              <Show
-                when={props.hasActiveFilters}
-                fallback={
-                  <Show when={props.onCreateDeck}>
-                    <IconButton
-                      size="sm"
-                      onClick={() => props.onCreateDeck?.()}
-                      title="Create new deck"
-                      label="Create new deck"
-                      icon={<Plus class="h-3.5 w-3.5" aria-hidden="true" />}
-                    />
-                  </Show>
-                }
-              >
-                <IconButton
-                  size="sm"
-                  onClick={() => {
-                    setIsCreating(true)
-                    setSaveError(null)
-                  }}
-                  title="Save current filters as deck"
-                  label="Save current filters as deck"
-                  class="text-th-accent-text hover:bg-th-accent-soft hover:text-th-accent-text"
-                  icon={<Plus class="h-3.5 w-3.5" aria-hidden="true" />}
-                />
-              </Show>
+              <IconButton
+                size="sm"
+                onClick={() => props.onCreateDeck?.()}
+                title="Create new deck"
+                label="Create new deck"
+                icon={<Plus class="h-3.5 w-3.5" aria-hidden="true" />}
+              />
             </div>
           </Show>
         </div>
-
-        <Show when={isCreating()}>
-          <form
-            onSubmit={(e) => void handleSaveSubmit(e)}
-            class="mx-1 mb-1.5 space-y-1 rounded-lg border border-th-border bg-th-surface p-1.5"
-          >
-            <div class="flex items-center gap-1">
-              <input
-                type="text"
-                value={newName()}
-                onInput={(e) => setNewName(e.currentTarget.value)}
-                placeholder="Enter deck name"
-                autofocus
-                class="min-w-0 flex-1 rounded border border-th-border bg-th-bg px-2 py-1 text-xs text-th-text outline-none focus:border-th-accent"
-              />
-              <IconButton
-                type="submit"
-                variant="primary"
-                size="sm"
-                disabled={isSaving()}
-                active={!isSaving()}
-                title="Save"
-                label="Save deck"
-                icon={<Check class="h-3.5 w-3.5" aria-hidden="true" />}
-              />
-              <IconButton
-                size="sm"
-                onClick={() => {
-                  setIsCreating(false)
-                  setNewName('')
-                  setSaveError(null)
-                }}
-                title="Cancel"
-                label="Cancel saving deck"
-                icon={<X class="h-3.5 w-3.5" aria-hidden="true" />}
-              />
-            </div>
-            <Show when={saveError()}>
-              <p class="px-1 text-2xs text-th-danger-text">{saveError()}</p>
-            </Show>
-          </form>
-        </Show>
 
         <Show when={props.decks.length > 0}>
           <div class="min-h-0 flex-1 space-y-0.5 overflow-y-auto overscroll-contain">
@@ -249,7 +143,7 @@ export function SidebarDeckSection(props: SidebarDeckSectionProps) {
                       isIncluded()
                         ? 'bg-th-accent-soft font-medium text-th-accent-text'
                         : isExcluded()
-                          ? 'bg-th-danger-soft font-medium text-th-danger-text line-through'
+                          ? 'bg-th-hover-tint font-medium text-th-text line-through'
                           : 'text-th-text-muted hover:bg-th-hover-tint hover:text-th-text'
                     } ${isCursorActive() ? 'ring-2 ring-inset ring-th-accent' : ''}`}
                   >

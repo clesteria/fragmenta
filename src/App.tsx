@@ -18,7 +18,6 @@ import { PendingSyncToast } from './components/layout/PendingSyncToast'
 import { Sidebar, type SidebarHandle } from './components/layout/Sidebar'
 import type { SidebarTagListHandle } from './components/layout/SidebarTagList'
 import type { SidebarWorkspaceSectionHandle } from './components/layout/SidebarWorkspaceSection'
-import { SortBar, type SortBarHandle } from './components/layout/SortBar'
 import { StatusToast } from './components/layout/StatusToast'
 import {
   TopActionBar,
@@ -366,7 +365,7 @@ export function App() {
     excludeDeck,
     removeExcludedDeck,
     saveDeck,
-    saveCurrentFiltersAsDeck,
+    getCurrentFilterConditions,
     deleteDeck,
     moveDeckOrder,
     syncFromRemote,
@@ -442,7 +441,6 @@ export function App() {
     })
 
   let topActionBarHandle: TopActionBarHandle | undefined
-  let sortBarHandle: SortBarHandle | undefined
   let workspaceMenuHandle: SidebarWorkspaceSectionHandle | undefined
   let sidebarHandle: SidebarHandle | undefined
   let masonryGridHandle: MasonryGridHandle | undefined
@@ -774,7 +772,6 @@ export function App() {
     getMasonryGridHandle: () => masonryGridHandle,
     getTopActionBarHandle: () => topActionBarHandle,
     getBulkActionBarHandle: () => bulkActionBarHandle,
-    getSortBarHandle: () => sortBarHandle,
     getWorkspaceMenuHandle: () => workspaceMenuHandle,
     getSidebarHandle: () => sidebarHandle,
   })
@@ -806,23 +803,6 @@ export function App() {
         decks={decks()}
         includedDeckIds={includedDeckIds()}
         excludedDeckIds={excludedDeckIds()}
-        hasActiveFilters={
-          selectedTags().length > 0 ||
-          excludedTags().length > 0 ||
-          includedDeckIds().length > 0 ||
-          excludedDeckIds().length > 0 ||
-          untaggedOnly() ||
-          excludeUntagged() ||
-          pinnedOnly() ||
-          excludePinned() ||
-          chainedOnly() ||
-          excludeChained() ||
-          mediaFilter() !== null ||
-          excludedMediaFilter() !== null ||
-          selectedColors().length > 0 ||
-          excludedColors().length > 0 ||
-          searchQuery().trim().length > 0
-        }
         untaggedCount={untaggedCount()}
         untaggedOnly={untaggedOnly()}
         excludeUntagged={excludeUntagged()}
@@ -886,7 +866,6 @@ export function App() {
         onToggleDeck={toggleDeck}
         onSelectDeck={selectDeck}
         onExcludeDeck={excludeDeck}
-        onSaveCurrentAsDeck={saveCurrentFiltersAsDeck}
         onCreateDeck={() => setDeckModalState({ mode: 'create' })}
         onEditDeck={(deck) =>
           setDeckModalState({ mode: 'edit', deckId: deck.id })
@@ -940,6 +919,31 @@ export function App() {
               isReadOnly() ? () => setIsPublicAuthOpen(true) : undefined
             }
             totalNotesCount={notes().length}
+            cardsCount={
+              shouldShowNotesLoading(
+                isLoading(),
+                isSyncing(),
+                isLoadingWorkspaces(),
+                notes().length,
+              )
+                ? undefined
+                : chains().length
+            }
+            sortBy={
+              isReadOnly() ? displayPrefs().readOnlySortBy : sortPrefs().sortBy
+            }
+            isReadOnly={isReadOnly()}
+            onSortByChange={(sortBy) => updateSortPrefs({ sortBy })}
+            onOpenSortModal={() => setIsSortModalOpen(true)}
+            onSaveCurrentAsDeck={
+              isReadOnly()
+                ? undefined
+                : () =>
+                    setDeckModalState({
+                      mode: 'create',
+                      initialConditions: getCurrentFilterConditions(),
+                    })
+            }
             onExportWorkspaceJsonGz={handleExportWorkspaceJsonGz}
             onSelectImportFile={
               isReadOnly() ? undefined : handleSelectImportFile
@@ -981,35 +985,10 @@ export function App() {
               onClearExcludedMediaFilter: clearExcludedMediaFilter,
               onRemoveColorFilter: removeColorFilter,
               onRemoveExcludedColorFilter: removeExcludedColorFilter,
-              onClearAll: () => clearFilters({ recordUndo: true }),
+              onClearAll: () =>
+                clearFilters({ includeSearch: true, recordUndo: true }),
             }}
           />
-          <Show
-            when={
-              !shouldShowNotesLoading(
-                isLoading(),
-                isSyncing(),
-                isLoadingWorkspaces(),
-                notes().length,
-              )
-            }
-          >
-            <SortBar
-              onHandleReady={(handle) => {
-                sortBarHandle = handle
-              }}
-              count={chains().length}
-              layoutMode={layoutMode()}
-              sortBy={
-                isReadOnly()
-                  ? displayPrefs().readOnlySortBy
-                  : sortPrefs().sortBy
-              }
-              isReadOnly={isReadOnly()}
-              onSortByChange={(sortBy) => updateSortPrefs({ sortBy })}
-              onOpenSortModal={() => setIsSortModalOpen(true)}
-            />
-          </Show>
           <div
             aria-hidden="true"
             class="top-header-fade pointer-events-none absolute inset-x-0 top-full h-2"

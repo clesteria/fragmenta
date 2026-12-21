@@ -15,7 +15,7 @@ export type CardLogicalAction =
   | 'removeTags'
   | 'changeColor'
 
-export type TopBarMenuId = 'workspace' | 'appMenu' | 'sort' | 'notifications'
+export type TopBarMenuId = 'workspace' | 'appMenu' | 'sort'
 
 export type SidebarLogicalAction =
   | 'include'
@@ -343,7 +343,6 @@ export function isLogicalFocusActionEnabled(
           return ctx.workspacesEnabled && ctx.isSidebarOpen
         case 'appMenu':
         case 'sort':
-        case 'notifications':
           return true
         default:
           return false

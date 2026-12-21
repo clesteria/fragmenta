@@ -38,7 +38,6 @@ interface SidebarProps {
   decks: Deck[]
   includedDeckIds: string[]
   excludedDeckIds: string[]
-  hasActiveFilters: boolean
   untaggedCount: number
   untaggedOnly: boolean
   excludeUntagged: boolean
@@ -88,7 +87,6 @@ interface SidebarProps {
   onToggleDeck: (deckId: string) => void
   onSelectDeck: (deckId: string) => void
   onExcludeDeck: (deckId: string) => void
-  onSaveCurrentAsDeck: (name: string) => Promise<unknown>
   onCreateDeck?: () => void
   onEditDeck?: (deck: Deck) => void
   onMoveDeckOrder?: (deckId: string, direction: 'up' | 'down') => Promise<void>
@@ -428,13 +426,11 @@ export function Sidebar(props: SidebarProps) {
               decks={props.decks}
               includedDeckIds={props.includedDeckIds}
               excludedDeckIds={props.excludedDeckIds}
-              hasActiveFilters={props.hasActiveFilters}
               isReadOnly={props.isReadOnly}
               activeCursorId={props.activeCursorId}
               onToggleDeck={props.onToggleDeck}
               onSelectDeck={props.onSelectDeck}
               onExcludeDeck={props.onExcludeDeck}
-              onSaveCurrentAsDeck={props.onSaveCurrentAsDeck}
               onCreateDeck={props.onCreateDeck}
               onEditDeck={props.onEditDeck}
               onMoveDeckOrder={props.onMoveDeckOrder}

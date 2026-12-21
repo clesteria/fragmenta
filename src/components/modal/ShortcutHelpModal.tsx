@@ -99,16 +99,16 @@ const SHORTCUT_GROUPS: ShortcutGroup[] = [
     items: [
       { keys: 'Shift + C', description: 'Toggle bundling chained cards' },
       {
-        keys: 'l',
+        keys: 'Shift + L',
         description: 'Switch layout',
         note: '(Grid / List)',
       },
       {
-        keys: 't',
+        keys: 'Shift + T',
         description: 'Switch color theme',
         note: '(Light / Dark)',
       },
-      { keys: 'b', description: 'Toggle sidebar' },
+      { keys: 'Shift + B', description: 'Toggle sidebar' },
       {
         keys: 'Shift + W',
         description: 'Toggle workspace menu',
@@ -116,11 +116,6 @@ const SHORTCUT_GROUPS: ShortcutGroup[] = [
       },
       { keys: 'Shift + M', description: 'Toggle display & actions menu' },
       { keys: 'Shift + S', description: 'Toggle sort menu' },
-      {
-        keys: 'Shift + B',
-        description: 'Toggle notifications',
-        note: '(When present)',
-      },
     ],
   },
   {
@@ -268,14 +263,14 @@ export function ShortcutHelpModal(props: ShortcutHelpModalProps) {
           onClose={() => props.onClose()}
         />
 
-        <div class="grid flex-1 grid-cols-1 gap-x-8 gap-y-5 overflow-y-auto px-5 py-4 md:grid-cols-2">
+        <div class="flex-1 space-y-6 overflow-y-auto px-5 py-4">
           <For each={SHORTCUT_GROUPS}>
             {(group) => (
               <section>
-                <h3 class="mb-1.5 text-2xs font-semibold tracking-wide text-th-text-subtle">
+                <h3 class="mb-2 text-center text-xs font-semibold tracking-wide text-th-text">
                   {group.title}
                 </h3>
-                <div class="divide-y divide-th-border/70">
+                <div class="grid grid-cols-1 gap-x-8 md:grid-cols-2">
                   <For
                     each={group.items.filter(
                       (item) =>
@@ -283,7 +278,7 @@ export function ShortcutHelpModal(props: ShortcutHelpModalProps) {
                     )}
                   >
                     {(item) => (
-                      <div class="grid grid-cols-[auto_1fr] items-center gap-3 py-2 text-xs">
+                      <div class="grid grid-cols-[auto_1fr] items-center gap-3 border-b border-th-border/70 py-2 text-xs">
                         <div class="min-w-28">
                           <kbd class="inline-block rounded-md border border-th-border bg-th-surface px-2 py-0.5 font-mono text-2xs font-medium text-th-text-muted">
                             {item.keys}

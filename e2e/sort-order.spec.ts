@@ -22,10 +22,11 @@ test.describe('手動並び替え（単一 sort_order・Pinned 先頭優先）',
     await expect(noteCardByText(page, pinnedA)).toBeVisible()
     await expect(noteCardByText(page, pinnedB)).toBeVisible()
 
-    // 1. 単一の並び順編集モーダルを開き、ピンA・通常A をそれぞれ上へ移動して保存
-    const sortButtons = page.getByRole('button', { name: 'Edit sort order' })
-    await expect(sortButtons).toHaveCount(1)
-    await sortButtons.click()
+    // 1. ソートメニューを開き、Custom 行右端の歯車ボタンから並び順編集モーダルを開いて並び替え
+    await page.getByRole('button', { name: /Cards sort order/ }).click()
+    const sortMenu = page.getByRole('menu', { name: 'Cards sort order' })
+    await expect(sortMenu).toBeVisible()
+    await sortMenu.getByRole('menuitem', { name: 'Edit sort order' }).click()
 
     const sortDialog = page.getByRole('dialog', {
       name: 'Edit card order',
