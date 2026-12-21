@@ -18,7 +18,6 @@ import { PendingSyncToast } from './components/layout/PendingSyncToast'
 import { Sidebar, type SidebarHandle } from './components/layout/Sidebar'
 import type { SidebarTagListHandle } from './components/layout/SidebarTagList'
 import type { SidebarWorkspaceSectionHandle } from './components/layout/SidebarWorkspaceSection'
-import { SortBar, type SortBarHandle } from './components/layout/SortBar'
 import { StatusToast } from './components/layout/StatusToast'
 import {
   TopActionBar,
@@ -442,7 +441,6 @@ export function App() {
     })
 
   let topActionBarHandle: TopActionBarHandle | undefined
-  let sortBarHandle: SortBarHandle | undefined
   let workspaceMenuHandle: SidebarWorkspaceSectionHandle | undefined
   let sidebarHandle: SidebarHandle | undefined
   let masonryGridHandle: MasonryGridHandle | undefined
@@ -774,7 +772,6 @@ export function App() {
     getMasonryGridHandle: () => masonryGridHandle,
     getTopActionBarHandle: () => topActionBarHandle,
     getBulkActionBarHandle: () => bulkActionBarHandle,
-    getSortBarHandle: () => sortBarHandle,
     getWorkspaceMenuHandle: () => workspaceMenuHandle,
     getSidebarHandle: () => sidebarHandle,
   })
@@ -940,6 +937,22 @@ export function App() {
               isReadOnly() ? () => setIsPublicAuthOpen(true) : undefined
             }
             totalNotesCount={notes().length}
+            cardsCount={
+              shouldShowNotesLoading(
+                isLoading(),
+                isSyncing(),
+                isLoadingWorkspaces(),
+                notes().length,
+              )
+                ? undefined
+                : chains().length
+            }
+            sortBy={
+              isReadOnly() ? displayPrefs().readOnlySortBy : sortPrefs().sortBy
+            }
+            isReadOnly={isReadOnly()}
+            onSortByChange={(sortBy) => updateSortPrefs({ sortBy })}
+            onOpenSortModal={() => setIsSortModalOpen(true)}
             onExportWorkspaceJsonGz={handleExportWorkspaceJsonGz}
             onSelectImportFile={
               isReadOnly() ? undefined : handleSelectImportFile
@@ -984,32 +997,6 @@ export function App() {
               onClearAll: () => clearFilters({ recordUndo: true }),
             }}
           />
-          <Show
-            when={
-              !shouldShowNotesLoading(
-                isLoading(),
-                isSyncing(),
-                isLoadingWorkspaces(),
-                notes().length,
-              )
-            }
-          >
-            <SortBar
-              onHandleReady={(handle) => {
-                sortBarHandle = handle
-              }}
-              count={chains().length}
-              layoutMode={layoutMode()}
-              sortBy={
-                isReadOnly()
-                  ? displayPrefs().readOnlySortBy
-                  : sortPrefs().sortBy
-              }
-              isReadOnly={isReadOnly()}
-              onSortByChange={(sortBy) => updateSortPrefs({ sortBy })}
-              onOpenSortModal={() => setIsSortModalOpen(true)}
-            />
-          </Show>
           <div
             aria-hidden="true"
             class="top-header-fade pointer-events-none absolute inset-x-0 top-full h-2"

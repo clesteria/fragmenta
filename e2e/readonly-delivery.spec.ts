@@ -133,13 +133,13 @@ test.describe('公開配信・リードオンリー状態の操作境界', () =>
     // 編集用の新規追加ボタンは非表示
     await expect(page.getByRole('button', { name: 'New card' })).toBeHidden()
 
-    // 上部固定バー下は件数のみ表示し、ソートメニュー・カスタム並び替えボタンは非表示
+    // 上部バーは件数のみ表示し、ソートメニュー・カスタム並び替えボタンは非表示
     await expect(page.getByText('2 cards')).toBeVisible()
     await expect(
-      page.getByRole('button', { name: 'Cards sort order' }),
+      page.getByRole('button', { name: /Cards sort order/ }),
     ).toBeHidden()
     await expect(
-      page.getByRole('button', { name: 'Edit sort order' }),
+      page.getByRole('menuitem', { name: 'Edit sort order' }),
     ).toBeHidden()
 
     // 操作メニューでは .json.gz エクスポートのみ許可され、インポートは非表示

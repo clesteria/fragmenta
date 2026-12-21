@@ -10,6 +10,8 @@ import { Dynamic } from 'solid-js/web'
 import {
   AlertCircle,
   AlertTriangle,
+  ArrowUpDown,
+  Check,
   Download,
   KeyRound,
   LayoutGrid,
@@ -20,6 +22,7 @@ import {
   RefreshCw,
   Rows3,
   Search,
+  Settings,
   Sun,
   Upload,
   X,
@@ -38,7 +41,7 @@ import {
   type AccentColor,
   type ThemePreference,
 } from '../../hooks/useTheme'
-import type { LayoutMode } from '../../types'
+import type { LayoutMode, NoteSortBy } from '../../types'
 import { ActionButton } from '../ui/ActionButton'
 import { MENU_SURFACE_CLASS } from '../ui/ContextMenu'
 import {
@@ -87,9 +90,18 @@ const LOCALE_OPTIONS: Array<{
   { value: 'ja', label: 'JA', ariaLabel: 'Japanese' },
 ]
 
+const SORT_OPTIONS: Array<{ value: NoteSortBy; label: string }> = [
+  { value: 'custom', label: 'Custom' },
+  { value: 'updated_at_desc', label: 'Updated (newest)' },
+  { value: 'updated_at_asc', label: 'Updated (oldest)' },
+  { value: 'created_at_desc', label: 'Created (newest)' },
+  { value: 'created_at_asc', label: 'Created (oldest)' },
+]
+
 export interface TopActionBarHandle {
   focusSearch: () => void
   toggleActionMenu: () => boolean
+  toggleSortMenu: () => boolean
 }
 
 interface TopActionBarProps {
@@ -118,6 +130,11 @@ interface TopActionBarProps {
   onOpenAbout?: () => void
   onOpenStorageSettings?: () => void
   totalNotesCount?: number
+  cardsCount?: number
+  sortBy?: NoteSortBy
+  isReadOnly?: boolean
+  onSortByChange?: (sort: NoteSortBy) => void
+  onOpenSortModal?: () => void
   onExportWorkspaceJsonGz?: () => Promise<void>
   onSelectImportFile?: (file: File) => Promise<void>
   isImporting?: boolean
@@ -143,6 +160,7 @@ export function TopActionBar(props: TopActionBarProps) {
   )
   const [isNotificationsOpen, setIsNotificationsOpen] = createSignal(false)
   const [isActionMenuOpen, setIsActionMenuOpen] = createSignal(false)
+  const [isSortMenuOpen, setIsSortMenuOpen] = createSignal(false)
   const [isAccentPopoverOpen, setIsAccentPopoverOpen] = createSignal(false)
   const [isExporting, setIsExporting] = createSignal(false)
 
@@ -153,6 +171,8 @@ export function TopActionBar(props: TopActionBarProps) {
   let actionMenuEl: HTMLDivElement | undefined
   let actionMenuButtonEl: HTMLButtonElement | undefined
   let actionMenuPanelEl: HTMLDivElement | undefined
+  let sortMenuEl: HTMLDivElement | undefined
+  let sortMenuPanelEl: HTMLDivElement | undefined
   let importInputEl: HTMLInputElement | undefined
 
   const bundleChains = () => props.bundleChains ?? true
@@ -167,6 +187,18 @@ export function TopActionBar(props: TopActionBarProps) {
   const isSyncing = () => props.isSyncing ?? false
   const hasPendingChanges = () => props.hasPendingChanges ?? false
   const totalNotesCount = () => props.totalNotesCount ?? 0
+  const showCardsCount = () => props.cardsCount !== undefined
+  const cardsCount = () => props.cardsCount ?? 0
+  const cardsUnit = () => (cardsCount() === 1 ? 'card' : 'cards')
+  const cardsCountLabel = () => `${cardsCount()} ${cardsUnit()}`
+  const canOpenSortMenu = () =>
+    !props.isReadOnly &&
+    props.sortBy !== undefined &&
+    Boolean(props.onSortByChange)
+  const currentSortOption = () =>
+    SORT_OPTIONS.find((opt) => opt.value === props.sortBy) ?? SORT_OPTIONS[1]
+  const sortTriggerLabel = () =>
+    `Cards sort order (${currentSortOption().label})`
   const isImporting = () => props.isImporting ?? false
   const notifications = () => props.notifications ?? []
   const hasActionableNotification = () =>
@@ -234,6 +266,12 @@ export function TopActionBar(props: TopActionBarProps) {
     containerRef: () => actionMenuEl,
   })
 
+  useDismissableLayer({
+    isOpen: isSortMenuOpen,
+    onDismiss: () => setIsSortMenuOpen(false),
+    containerRef: () => sortMenuEl,
+  })
+
   const handleOpenSearch = () => {
     setIsSearchOpen(true)
     window.requestAnimationFrame(() => {
@@ -273,6 +311,9 @@ export function TopActionBar(props: TopActionBarProps) {
     if (isNotificationsOpen()) {
       setIsNotificationsOpen(false)
     }
+    if (isSortMenuOpen()) {
+      setIsSortMenuOpen(false)
+    }
     const next = !isActionMenuOpen()
     setIsActionMenuOpen(next)
     if (!next) {
@@ -285,10 +326,30 @@ export function TopActionBar(props: TopActionBarProps) {
     return true
   }
 
+  const handleToggleSortMenu = (): boolean => {
+    if (!canOpenSortMenu()) return false
+    if (isNotificationsOpen()) {
+      setIsNotificationsOpen(false)
+    }
+    if (isActionMenuOpen()) {
+      setIsActionMenuOpen(false)
+      setIsAccentPopoverOpen(false)
+    }
+    const next = !isSortMenuOpen()
+    setIsSortMenuOpen(next)
+    if (next) {
+      window.requestAnimationFrame(() => {
+        focusInitialMenuItem(sortMenuPanelEl)
+      })
+    }
+    return true
+  }
+
   const handleOpenNotificationsFromMenu = () => {
     if (notifications().length === 0) return
     setIsActionMenuOpen(false)
     setIsAccentPopoverOpen(false)
+    setIsSortMenuOpen(false)
     setIsNotificationsOpen(true)
     window.requestAnimationFrame(() => {
       focusInitialMenuItem(notificationPanelEl)
@@ -305,6 +366,7 @@ export function TopActionBar(props: TopActionBarProps) {
     props.onHandleReady?.({
       focusSearch: handleOpenSearch,
       toggleActionMenu: handleToggleActionMenu,
+      toggleSortMenu: handleToggleSortMenu,
     })
 
     if (
@@ -370,6 +432,21 @@ export function TopActionBar(props: TopActionBarProps) {
           </Show>
         </button>
 
+        {/* PC: カード枚数ピル（検索ボタンの右、パンくずの左） */}
+        <Show when={isDesktop() && showCardsCount()}>
+          <span
+            aria-label={cardsCountLabel()}
+            class="inline-flex shrink-0 flex-col items-center justify-center rounded-full bg-th-text px-2.5 py-0.5 leading-none text-th-bg shadow-xs"
+          >
+            <span class="text-sm leading-none font-bold tabular-nums">
+              {cardsCount()}{' '}
+            </span>
+            <span class="text-3xs leading-[0.9] font-medium opacity-85">
+              {cardsUnit()}
+            </span>
+          </span>
+        </Show>
+
         {/* PC: パンくずをトップバー中央へ統合 */}
         <Show when={isDesktop() && props.filterProps}>
           {(fp) => (
@@ -379,6 +456,13 @@ export function TopActionBar(props: TopActionBarProps) {
           )}
         </Show>
       </div>
+
+      {/* モバイル: カード枚数ピル（トップバー中央・1行表示） */}
+      <Show when={!isDesktop() && showCardsCount()}>
+        <span class="pointer-events-none absolute left-1/2 -translate-x-1/2 rounded-full bg-th-text px-2.5 py-0.5 text-2xs font-semibold whitespace-nowrap text-th-bg shadow-xs tabular-nums">
+          {cardsCountLabel()}
+        </span>
+      </Show>
 
       {/* フローティング検索バー（PC） / 検索＋適用中条件メニュー（モバイル） */}
       <Show when={isSearchOpen()}>
@@ -437,6 +521,114 @@ export function TopActionBar(props: TopActionBarProps) {
       </Show>
 
       <div class="flex shrink-0 items-center gap-1.5">
+        <Show when={canOpenSortMenu()}>
+          <div ref={sortMenuEl} class="relative">
+            <button
+              type="button"
+              onClick={() => handleToggleSortMenu()}
+              aria-haspopup="menu"
+              aria-expanded={isSortMenuOpen()}
+              title={sortTriggerLabel()}
+              aria-label={sortTriggerLabel()}
+              class="flex h-8 w-8 items-center justify-center rounded-lg text-th-text-muted transition-colors hover:bg-th-sidebar hover:text-th-text active:scale-95"
+            >
+              <ArrowUpDown class="h-4.5 w-4.5" aria-hidden="true" />
+            </button>
+
+            <Show when={isSortMenuOpen()}>
+              <div
+                ref={sortMenuPanelEl}
+                role="menu"
+                tabIndex={-1}
+                aria-label="Cards sort order"
+                onKeyDown={(e) => {
+                  handleMenuArrowNavigation(e, sortMenuPanelEl)
+                }}
+                class={`absolute top-full right-0 z-50 mt-2 w-52 ${MENU_SURFACE_CLASS} p-1.5`}
+              >
+                <div class="space-y-0.5">
+                  <For each={SORT_OPTIONS}>
+                    {(opt) => {
+                      const isSelected = () => opt.value === props.sortBy
+                      return (
+                        <Show
+                          when={opt.value === 'custom' && props.onOpenSortModal}
+                          fallback={
+                            <button
+                              type="button"
+                              role="menuitemradio"
+                              aria-checked={isSelected()}
+                              onClick={() => {
+                                props.onSortByChange?.(opt.value)
+                                setIsSortMenuOpen(false)
+                              }}
+                              class={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition-colors ${
+                                isSelected()
+                                  ? 'bg-th-accent-soft font-semibold text-th-accent-text'
+                                  : 'text-th-text hover:bg-th-surface-hover'
+                              }`}
+                            >
+                              <span>{opt.label}</span>
+                              <Show when={isSelected()}>
+                                <Check
+                                  class="h-3.5 w-3.5 shrink-0"
+                                  aria-hidden="true"
+                                />
+                              </Show>
+                            </button>
+                          }
+                        >
+                          <div class="flex items-center gap-0.5">
+                            <button
+                              type="button"
+                              role="menuitemradio"
+                              aria-checked={isSelected()}
+                              onClick={() => {
+                                props.onSortByChange?.(opt.value)
+                                setIsSortMenuOpen(false)
+                              }}
+                              class={`flex min-w-0 flex-1 items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition-colors ${
+                                isSelected()
+                                  ? 'bg-th-accent-soft font-semibold text-th-accent-text'
+                                  : 'text-th-text hover:bg-th-surface-hover'
+                              }`}
+                            >
+                              <span>{opt.label}</span>
+                              <Show when={isSelected()}>
+                                <Check
+                                  class="h-3.5 w-3.5 shrink-0"
+                                  aria-hidden="true"
+                                />
+                              </Show>
+                            </button>
+                            <button
+                              type="button"
+                              role="menuitem"
+                              disabled={cardsCount() <= 1}
+                              onClick={() => {
+                                setIsSortMenuOpen(false)
+                                props.onOpenSortModal?.()
+                              }}
+                              title="Edit sort order"
+                              aria-label="Edit sort order"
+                              class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-th-text-muted transition-colors hover:bg-th-surface-hover hover:text-th-text disabled:cursor-not-allowed disabled:opacity-45"
+                            >
+                              <Settings
+                                class="h-3.5 w-3.5"
+                                aria-hidden="true"
+                              />
+                            </button>
+                          </div>
+                        </Show>
+                      )
+                    }}
+                  </For>
+                </div>
+              </div>
+            </Show>
+          </div>
+        </Show>
+
         <Show when={canOpenActionMenu()}>
           <div ref={actionMenuEl} class="relative">
             <Show when={props.onSelectImportFile}>
@@ -460,6 +652,9 @@ export function TopActionBar(props: TopActionBarProps) {
               onClick={() => {
                 if (isNotificationsOpen()) {
                   setIsNotificationsOpen(false)
+                }
+                if (isSortMenuOpen()) {
+                  setIsSortMenuOpen(false)
                 }
                 setIsActionMenuOpen((prev) => {
                   const next = !prev
