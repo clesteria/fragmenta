@@ -1,7 +1,6 @@
 import { createEffect, createSignal, For, onCleanup, Show } from 'solid-js'
 import {
   Ban,
-  BrushCleaning,
   FolderX,
   Image as ImageIcon,
   ImageOff,
@@ -84,7 +83,7 @@ export function SaveDeckButton(props: {
 }
 
 const CHIP_BASE_CLASS =
-  'inline-flex shrink-0 cursor-pointer items-center rounded-md border px-2 py-0.5 text-xs font-medium transition-[opacity,transform] duration-150 hover:line-through hover:opacity-80 active:scale-95'
+  'filter-chip-concave inline-flex h-6 shrink-0 cursor-pointer items-center rounded-r-full pl-3.5 pr-2.5 text-xs font-medium transition-[opacity,transform] duration-150 hover:line-through hover:opacity-80 active:scale-95'
 
 const VERTICAL_CHIP_BASE_CLASS =
   'inline-flex max-w-full shrink-0 items-center gap-1 whitespace-nowrap rounded-md border px-2 py-1 text-xs font-medium'
@@ -121,7 +120,6 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
   let prevChipRects = new Map<string, DOMRect>()
   let wasHasFilters = false
   let cleanupTimer: number | null = null
-  const [canScrollLeft, setCanScrollLeft] = createSignal(false)
   const [canScrollRight, setCanScrollRight] = createSignal(false)
   const contextMenu = useContextMenu<true>()
 
@@ -144,11 +142,9 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
   const updateScrollMasks = () => {
     const el = scrollContainerEl
     if (!el) {
-      setCanScrollLeft(false)
       setCanScrollRight(false)
       return
     }
-    setCanScrollLeft(el.scrollLeft > 2)
     setCanScrollRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 2)
   }
 
@@ -170,7 +166,6 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
     void props.excludedTags
 
     if (!active) {
-      setCanScrollLeft(false)
       setCanScrollRight(false)
       return
     }
@@ -288,9 +283,9 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
                 onClick={() => props.onClearAll()}
                 title="Clear all filters"
                 aria-label="Clear all filters"
-                class="inline-flex items-center gap-1 rounded-full border border-th-border bg-th-surface px-2.5 py-1 text-2xs font-medium text-th-text-muted transition-colors hover:bg-th-hover-tint hover:text-th-text"
+                class="inline-flex items-center gap-1 rounded-full border border-th-danger-border bg-th-danger-soft px-2.5 py-1 text-2xs font-medium text-th-danger-text transition-colors hover:bg-th-danger/15"
               >
-                <BrushCleaning class="h-3 w-3" aria-hidden="true" />
+                <X class="h-3 w-3" aria-hidden="true" />
                 <span>Clear all</span>
               </button>
             </div>
@@ -528,23 +523,25 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
       >
         <nav
           aria-label="Active filters"
-          class="flex min-w-0 flex-1 items-center gap-2"
+          class="flex min-w-0 flex-1 items-center"
         >
-          <button
-            type="button"
-            onClick={() => props.onClearAll()}
-            title="Clear all filters"
-            aria-label="Clear all filters"
-            class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-th-border bg-th-surface text-th-text-muted transition-[background-color,color,transform] duration-150 hover:bg-th-sidebar hover:text-th-text active:scale-95"
-          >
-            <BrushCleaning class="h-3.5 w-3.5" aria-hidden="true" />
-          </button>
+          <div class="relative z-10 flex shrink-0 items-center rounded-r-full bg-th-header-bg pr-0.5">
+            <button
+              type="button"
+              onClick={() => props.onClearAll()}
+              title="Clear all filters"
+              aria-label="Clear all filters"
+              class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-th-danger-border bg-th-danger-soft text-th-danger-text transition-[background-color,color,transform] duration-150 hover:bg-th-danger/15 active:scale-95"
+            >
+              <X class="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </div>
 
-          <div class="relative min-w-0 flex-1 overflow-hidden">
+          <div class="relative -ml-3 min-w-0 flex-1 overflow-hidden">
             <div
               ref={scrollContainerEl}
               onScroll={updateScrollMasks}
-              class="no-scrollbar flex items-center overflow-x-auto pr-2"
+              class="no-scrollbar flex items-center overflow-x-auto pr-2 pl-2.5"
             >
               <div
                 onContextMenu={(e) => {
@@ -553,7 +550,7 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
                   e.stopPropagation()
                   contextMenu.openMenuAt(true, e.clientX, e.clientY)
                 }}
-                class="flex w-fit shrink-0 items-center gap-1.5"
+                class="flex w-fit shrink-0 items-center -space-x-1"
               >
               <For each={props.selectedDecks}>
                 {(deck) => (
@@ -799,14 +796,6 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
               </For>
               </div>
             </div>
-
-            {/* 左端フェードマスク */}
-            <div
-              aria-hidden="true"
-              class={`pointer-events-none absolute top-0 bottom-0 left-0 w-6 bg-gradient-to-r from-th-header-bg to-transparent transition-opacity duration-150 ${
-                canScrollLeft() ? 'opacity-100' : 'opacity-0'
-              }`}
-            />
 
             {/* 右端フェードマスク */}
             <div

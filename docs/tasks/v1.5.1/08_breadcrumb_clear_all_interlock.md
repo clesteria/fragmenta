@@ -8,10 +8,10 @@
 
 - **アイコン変更（`src/components/layout/FilterBreadcrumbBar.tsx`）**
   - PC 版・モバイル版ともに、`All clear` / `Clear all` ボタンのアイコンを `BrushCleaning` から `X` に変更する。
-  - 色変更は保留とし、現状のトークンを維持する。
-- **PC 版の連結造形（`src/components/layout/FilterBreadcrumbBar.tsx`）**
+  - 色は PC 版・モバイル版ともに `danger` トークン（`border-th-danger-border bg-th-danger-soft text-th-danger-text`）へ変更する。
+- **PC 版の連結造形（`src/components/layout/FilterBreadcrumbBar.tsx`, `src/index.css`）**
   - `All clear` ボタン（丸）の手前（`z-10` 等）の下に、横スクロールする条件チップ列が流れ込む構造にする。
-  - チップ（または連結部）は、丸い `All clear` に噛み合う左倒し U 型の造形を目指す。
+  - チップは B 案（`mask-image: radial-gradient(...)` による左端の凹み＋右端 `rounded-r-full` の凸）とし、`◯ ⊃ ⊃ ⊃` のように直前の丸みと噛み合って連なる造形にする（`-space-x-1` で連結、凹み内側で `border` が沿わないため枠なし塗りつぶし表現に統一）。
   - 左端フェードマスクは廃止し、右端フェードマスクのみ維持する。
 
 - **テスト更新**
@@ -19,6 +19,6 @@
 
 ## 完了条件
 
-- PC 版・モバイル版ともに `All clear` / `Clear all` のアイコンが `X` になっていること。
-- PC 版で左端フェードがなくなり、条件チップ列が `All clear` の下に潜り込む連結構造で表示されること（右端フェードは維持）。
+- PC 版・モバイル版ともに `All clear` / `Clear all` のアイコンが `X` になり、`danger` トークンで表示されること。
+- PC 版で左端フェードがなくなり、左端凹み・右端丸みの条件チップ列が `All clear` の下に潜り込む連結構造で表示されること（右端フェードは維持）。
 - `npm test` および `npm run build` がパスすること。

@@ -758,3 +758,17 @@
   );
   border-color: var(--th-bg);
 }
+
+/* PC パンくずチップ左端の凹みマスク（丸い All clear および直前チップの右端と噛み合わせる） */
+.filter-chip-concave {
+  -webkit-mask-image: radial-gradient(
+    circle 14px at -8px 50%,
+    transparent 13.5px,
+    black 14px
+  );
+  mask-image: radial-gradient(
+    circle 14px at -8px 50%,
+    transparent 13.5px,
+    black 14px
+  );
+}
