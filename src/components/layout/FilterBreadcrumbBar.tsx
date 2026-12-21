@@ -44,10 +44,7 @@ export interface FilterBreadcrumbBarProps extends FilterConditionsInput {
  * `SingleCardActionFabs.tsx` の `LinkCreateIcon` と同じフチ取り付き重ね手法を踏襲する。
  * `label` 指定時はモバイル向けのピル型（アイコン＋ラベル）、未指定時は PC 向けの真円アイコンボタンとして描画する。
  */
-export function SaveDeckButton(props: {
-  onClick: () => void
-  label?: string
-}) {
+export function SaveDeckButton(props: { onClick: () => void; label?: string }) {
   return (
     <button
       type="button"
@@ -55,9 +52,7 @@ export function SaveDeckButton(props: {
       title="Save current filters as deck"
       aria-label="Save current filters as deck"
       class={`group inline-flex shrink-0 items-center justify-center rounded-full border border-th-border bg-th-surface text-th-text-muted transition-[background-color,color,transform] duration-150 hover:bg-th-sidebar hover:text-th-text active:scale-95 ${
-        props.label
-          ? 'gap-1.5 px-2.5 py-1 text-2xs font-medium'
-          : 'h-6 w-6'
+        props.label ? 'gap-1.5 px-2.5 py-1 text-2xs font-medium' : 'h-6 w-6'
       }`}
     >
       <span
@@ -552,248 +547,255 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
                 }}
                 class="flex w-fit shrink-0 items-center -space-x-1"
               >
-              <For each={props.selectedDecks}>
-                {(deck) => (
-                  <button
-                    ref={(el) => registerChipEl(`deck-${deck.id}`, el)}
-                    type="button"
-                    onClick={() => props.onRemoveDeck(deck.id)}
-                    title={`Click to clear deck "${deck.name}"`}
-                    aria-label={`Clear deck filter: ${deck.name}`}
-                    class={`${CHIP_BASE_CLASS} gap-1 border-th-accent/25 bg-th-accent-soft text-th-accent-text`}
-                  >
-                    <Layers class="h-3 w-3 shrink-0" aria-hidden="true" />
-                    <span>{deck.name}</span>
-                  </button>
-                )}
-              </For>
-
-              <For each={props.excludedDecks}>
-                {(deck) => (
-                  <button
-                    ref={(el) => registerChipEl(`ex-deck-${deck.id}`, el)}
-                    type="button"
-                    onClick={() => props.onRemoveExcludedDeck(deck.id)}
-                    title={`Click to clear excluded deck "${deck.name}"`}
-                    aria-label={`Clear excluded deck filter: ${deck.name}`}
-                    class={`${CHIP_BASE_CLASS} gap-1 bg-th-surface-hover text-th-text`}
-                  >
-                    <Ban class="h-3 w-3 shrink-0" aria-hidden="true" />
-                    <span>Exclude: {deck.name}</span>
-                  </button>
-                )}
-              </For>
-
-              <Show when={props.untaggedOnly}>
-                <button
-                  ref={(el) => registerChipEl('untagged', el)}
-                  type="button"
-                  onClick={() => props.onClearUntagged()}
-                  title="Click to clear untagged filter"
-                  aria-label="Clear untagged filter"
-                  class={`${CHIP_BASE_CLASS} gap-1 border-th-warning-border bg-th-warning-soft text-th-warning-text`}
-                >
-                  <FolderX class="h-3 w-3 shrink-0" aria-hidden="true" />
-                  <span>Untagged</span>
-                </button>
-              </Show>
-
-              <Show when={props.excludeUntagged}>
-                <button
-                  ref={(el) => registerChipEl('ex-untagged', el)}
-                  type="button"
-                  onClick={() => props.onClearExcludeUntagged()}
-                  title="Click to clear excluded untagged filter"
-                  aria-label="Clear excluded untagged filter"
-                  class={`${CHIP_BASE_CLASS} gap-1 bg-th-surface-hover text-th-text`}
-                >
-                  <Ban class="h-3 w-3 shrink-0" aria-hidden="true" />
-                  <span>Exclude: Untagged</span>
-                </button>
-              </Show>
-
-              <Show when={props.mediaFilter}>
-                {(mf) => (
-                  <button
-                    ref={(el) => registerChipEl('media', el)}
-                    type="button"
-                    onClick={() => props.onClearMediaFilter()}
-                    title="Click to clear image filter"
-                    aria-label="Clear image filter"
-                    class={`${CHIP_BASE_CLASS} gap-1 border-th-accent/25 bg-th-accent-soft text-th-accent-text`}
-                  >
-                    {mf() === 'without_image' ? (
-                      <>
-                        <ImageOff class="h-3 w-3 shrink-0" aria-hidden="true" />
-                        <span>No image</span>
-                      </>
-                    ) : (
-                      <>
-                        <ImageIcon
-                          class="h-3 w-3 shrink-0"
-                          aria-hidden="true"
-                        />
-                        <span>Image</span>
-                      </>
-                    )}
-                  </button>
-                )}
-              </Show>
-
-              <Show when={props.excludedMediaFilter}>
-                {(emf) => (
-                  <button
-                    ref={(el) => registerChipEl('ex-media', el)}
-                    type="button"
-                    onClick={() => props.onClearExcludedMediaFilter()}
-                    title="Click to clear excluded image filter"
-                    aria-label="Clear excluded image filter"
-                    class={`${CHIP_BASE_CLASS} gap-1 bg-th-surface-hover text-th-text`}
-                  >
-                    <Ban class="h-3 w-3 shrink-0" aria-hidden="true" />
-                    <span>
-                      {emf() === 'without_image'
-                        ? 'Exclude: No image'
-                        : 'Exclude: Image'}
-                    </span>
-                  </button>
-                )}
-              </Show>
-
-              <Show when={props.pinnedOnly}>
-                <button
-                  ref={(el) => registerChipEl('pinned', el)}
-                  type="button"
-                  onClick={() => props.onClearPinned()}
-                  title="Click to clear pinned filter"
-                  aria-label="Clear pinned filter"
-                  class={`${CHIP_BASE_CLASS} gap-1 border-th-accent/25 bg-th-accent-soft text-th-accent-text`}
-                >
-                  <Pin class="h-3 w-3 shrink-0" aria-hidden="true" />
-                  <span>Pinned</span>
-                </button>
-              </Show>
-
-              <Show when={props.excludePinned}>
-                <button
-                  ref={(el) => registerChipEl('ex-pinned', el)}
-                  type="button"
-                  onClick={() => props.onClearExcludePinned()}
-                  title="Click to clear excluded pinned filter"
-                  aria-label="Clear excluded pinned filter"
-                  class={`${CHIP_BASE_CLASS} gap-1 bg-th-surface-hover text-th-text`}
-                >
-                  <Ban class="h-3 w-3 shrink-0" aria-hidden="true" />
-                  <span>Exclude: Pinned</span>
-                </button>
-              </Show>
-
-              <Show when={props.chainedOnly}>
-                <button
-                  ref={(el) => registerChipEl('chained', el)}
-                  type="button"
-                  onClick={() => props.onClearChained()}
-                  title="Click to clear chained filter"
-                  aria-label="Clear chained filter"
-                  class={`${CHIP_BASE_CLASS} gap-1 border-th-accent/25 bg-th-accent-soft text-th-accent-text`}
-                >
-                  <Link2 class="h-3 w-3 shrink-0" aria-hidden="true" />
-                  <span>Chained</span>
-                </button>
-              </Show>
-
-              <Show when={props.excludeChained}>
-                <button
-                  ref={(el) => registerChipEl('ex-chained', el)}
-                  type="button"
-                  onClick={() => props.onClearExcludeChained()}
-                  title="Click to clear excluded chained filter"
-                  aria-label="Clear excluded chained filter"
-                  class={`${CHIP_BASE_CLASS} gap-1 bg-th-surface-hover text-th-text`}
-                >
-                  <Ban class="h-3 w-3 shrink-0" aria-hidden="true" />
-                  <span>Exclude: Chained</span>
-                </button>
-              </Show>
-
-              <For each={props.selectedColors}>
-                {(colorId) => {
-                  const colorOption = () =>
-                    CARD_COLORS.find((c) => c.id === colorId) ?? CARD_COLORS[0]
-                  return (
+                <For each={props.selectedDecks}>
+                  {(deck) => (
                     <button
-                      ref={(el) => registerChipEl(`color-${colorId}`, el)}
+                      ref={(el) => registerChipEl(`deck-${deck.id}`, el)}
                       type="button"
-                      onClick={() => props.onRemoveColorFilter(colorId)}
-                      title={`Click to clear ${colorOption().label} filter`}
-                      aria-label={`Clear ${colorOption().ariaLabel} filter`}
-                      class={`${CHIP_BASE_CLASS} gap-1.5 border-th-border bg-th-surface text-th-text`}
+                      onClick={() => props.onRemoveDeck(deck.id)}
+                      title={`Click to clear deck "${deck.name}"`}
+                      aria-label={`Clear deck filter: ${deck.name}`}
+                      class={`${CHIP_BASE_CLASS} gap-1 border-th-accent/25 bg-th-accent-soft text-th-accent-text`}
                     >
-                      <span
-                        aria-hidden="true"
-                        class={`h-2.5 w-2.5 rounded-full border ${colorOption().swatchClass}`}
-                      />
-                      <span>{colorOption().label}</span>
+                      <Layers class="h-3 w-3 shrink-0" aria-hidden="true" />
+                      <span>{deck.name}</span>
                     </button>
-                  )
-                }}
-              </For>
+                  )}
+                </For>
 
-              <For each={props.excludedColors}>
-                {(colorId) => {
-                  const colorOption = () =>
-                    CARD_COLORS.find((c) => c.id === colorId) ?? CARD_COLORS[0]
-                  return (
+                <For each={props.excludedDecks}>
+                  {(deck) => (
                     <button
-                      ref={(el) => registerChipEl(`ex-color-${colorId}`, el)}
+                      ref={(el) => registerChipEl(`ex-deck-${deck.id}`, el)}
                       type="button"
-                      onClick={() => props.onRemoveExcludedColorFilter(colorId)}
-                      title={`Click to clear excluded ${colorOption().label} filter`}
-                      aria-label={`Clear excluded ${colorOption().ariaLabel} filter`}
-                      class={`${CHIP_BASE_CLASS} gap-1.5 bg-th-surface-hover text-th-text`}
+                      onClick={() => props.onRemoveExcludedDeck(deck.id)}
+                      title={`Click to clear excluded deck "${deck.name}"`}
+                      aria-label={`Clear excluded deck filter: ${deck.name}`}
+                      class={`${CHIP_BASE_CLASS} gap-1 bg-th-surface-hover text-th-text`}
                     >
                       <Ban class="h-3 w-3 shrink-0" aria-hidden="true" />
-                      <span
-                        aria-hidden="true"
-                        class={`h-2.5 w-2.5 rounded-full border ${colorOption().swatchClass}`}
-                      />
-                      <span>Exclude: {colorOption().label}</span>
+                      <span>Exclude: {deck.name}</span>
                     </button>
-                  )
-                }}
-              </For>
+                  )}
+                </For>
 
-              <For each={props.selectedTags}>
-                {(tag) => (
+                <Show when={props.untaggedOnly}>
                   <button
-                    ref={(el) => registerChipEl(`tag-${tag.id}`, el)}
+                    ref={(el) => registerChipEl('untagged', el)}
                     type="button"
-                    onClick={() => props.onRemoveTag(tag.id)}
-                    title={`Click to clear "${tag.name}"`}
-                    aria-label={`Clear tag filter: ${tag.name}`}
-                    class={`${CHIP_BASE_CLASS} gap-1 border-th-accent/25 bg-th-accent-soft text-th-accent-text`}
+                    onClick={() => props.onClearUntagged()}
+                    title="Click to clear untagged filter"
+                    aria-label="Clear untagged filter"
+                    class={`${CHIP_BASE_CLASS} gap-1 border-th-warning-border bg-th-warning-soft text-th-warning-text`}
                   >
-                    <TagIcon class="h-3 w-3 shrink-0" aria-hidden="true" />
-                    <span>{tag.name}</span>
+                    <FolderX class="h-3 w-3 shrink-0" aria-hidden="true" />
+                    <span>Untagged</span>
                   </button>
-                )}
-              </For>
+                </Show>
 
-              <For each={props.excludedTags}>
-                {(tag) => (
+                <Show when={props.excludeUntagged}>
                   <button
-                    ref={(el) => registerChipEl(`ex-tag-${tag.id}`, el)}
+                    ref={(el) => registerChipEl('ex-untagged', el)}
                     type="button"
-                    onClick={() => props.onRemoveExcludedTag(tag.id)}
-                    title={`Click to clear excluded "${tag.name}"`}
-                    aria-label={`Clear excluded tag filter: ${tag.name}`}
+                    onClick={() => props.onClearExcludeUntagged()}
+                    title="Click to clear excluded untagged filter"
+                    aria-label="Clear excluded untagged filter"
                     class={`${CHIP_BASE_CLASS} gap-1 bg-th-surface-hover text-th-text`}
                   >
                     <Ban class="h-3 w-3 shrink-0" aria-hidden="true" />
-                    <span>Exclude: {tag.name}</span>
+                    <span>Exclude: Untagged</span>
                   </button>
-                )}
-              </For>
+                </Show>
+
+                <Show when={props.mediaFilter}>
+                  {(mf) => (
+                    <button
+                      ref={(el) => registerChipEl('media', el)}
+                      type="button"
+                      onClick={() => props.onClearMediaFilter()}
+                      title="Click to clear image filter"
+                      aria-label="Clear image filter"
+                      class={`${CHIP_BASE_CLASS} gap-1 border-th-accent/25 bg-th-accent-soft text-th-accent-text`}
+                    >
+                      {mf() === 'without_image' ? (
+                        <>
+                          <ImageOff
+                            class="h-3 w-3 shrink-0"
+                            aria-hidden="true"
+                          />
+                          <span>No image</span>
+                        </>
+                      ) : (
+                        <>
+                          <ImageIcon
+                            class="h-3 w-3 shrink-0"
+                            aria-hidden="true"
+                          />
+                          <span>Image</span>
+                        </>
+                      )}
+                    </button>
+                  )}
+                </Show>
+
+                <Show when={props.excludedMediaFilter}>
+                  {(emf) => (
+                    <button
+                      ref={(el) => registerChipEl('ex-media', el)}
+                      type="button"
+                      onClick={() => props.onClearExcludedMediaFilter()}
+                      title="Click to clear excluded image filter"
+                      aria-label="Clear excluded image filter"
+                      class={`${CHIP_BASE_CLASS} gap-1 bg-th-surface-hover text-th-text`}
+                    >
+                      <Ban class="h-3 w-3 shrink-0" aria-hidden="true" />
+                      <span>
+                        {emf() === 'without_image'
+                          ? 'Exclude: No image'
+                          : 'Exclude: Image'}
+                      </span>
+                    </button>
+                  )}
+                </Show>
+
+                <Show when={props.pinnedOnly}>
+                  <button
+                    ref={(el) => registerChipEl('pinned', el)}
+                    type="button"
+                    onClick={() => props.onClearPinned()}
+                    title="Click to clear pinned filter"
+                    aria-label="Clear pinned filter"
+                    class={`${CHIP_BASE_CLASS} gap-1 border-th-accent/25 bg-th-accent-soft text-th-accent-text`}
+                  >
+                    <Pin class="h-3 w-3 shrink-0" aria-hidden="true" />
+                    <span>Pinned</span>
+                  </button>
+                </Show>
+
+                <Show when={props.excludePinned}>
+                  <button
+                    ref={(el) => registerChipEl('ex-pinned', el)}
+                    type="button"
+                    onClick={() => props.onClearExcludePinned()}
+                    title="Click to clear excluded pinned filter"
+                    aria-label="Clear excluded pinned filter"
+                    class={`${CHIP_BASE_CLASS} gap-1 bg-th-surface-hover text-th-text`}
+                  >
+                    <Ban class="h-3 w-3 shrink-0" aria-hidden="true" />
+                    <span>Exclude: Pinned</span>
+                  </button>
+                </Show>
+
+                <Show when={props.chainedOnly}>
+                  <button
+                    ref={(el) => registerChipEl('chained', el)}
+                    type="button"
+                    onClick={() => props.onClearChained()}
+                    title="Click to clear chained filter"
+                    aria-label="Clear chained filter"
+                    class={`${CHIP_BASE_CLASS} gap-1 border-th-accent/25 bg-th-accent-soft text-th-accent-text`}
+                  >
+                    <Link2 class="h-3 w-3 shrink-0" aria-hidden="true" />
+                    <span>Chained</span>
+                  </button>
+                </Show>
+
+                <Show when={props.excludeChained}>
+                  <button
+                    ref={(el) => registerChipEl('ex-chained', el)}
+                    type="button"
+                    onClick={() => props.onClearExcludeChained()}
+                    title="Click to clear excluded chained filter"
+                    aria-label="Clear excluded chained filter"
+                    class={`${CHIP_BASE_CLASS} gap-1 bg-th-surface-hover text-th-text`}
+                  >
+                    <Ban class="h-3 w-3 shrink-0" aria-hidden="true" />
+                    <span>Exclude: Chained</span>
+                  </button>
+                </Show>
+
+                <For each={props.selectedColors}>
+                  {(colorId) => {
+                    const colorOption = () =>
+                      CARD_COLORS.find((c) => c.id === colorId) ??
+                      CARD_COLORS[0]
+                    return (
+                      <button
+                        ref={(el) => registerChipEl(`color-${colorId}`, el)}
+                        type="button"
+                        onClick={() => props.onRemoveColorFilter(colorId)}
+                        title={`Click to clear ${colorOption().label} filter`}
+                        aria-label={`Clear ${colorOption().ariaLabel} filter`}
+                        class={`${CHIP_BASE_CLASS} gap-1.5 border-th-border bg-th-surface text-th-text`}
+                      >
+                        <span
+                          aria-hidden="true"
+                          class={`h-2.5 w-2.5 rounded-full border ${colorOption().swatchClass}`}
+                        />
+                        <span>{colorOption().label}</span>
+                      </button>
+                    )
+                  }}
+                </For>
+
+                <For each={props.excludedColors}>
+                  {(colorId) => {
+                    const colorOption = () =>
+                      CARD_COLORS.find((c) => c.id === colorId) ??
+                      CARD_COLORS[0]
+                    return (
+                      <button
+                        ref={(el) => registerChipEl(`ex-color-${colorId}`, el)}
+                        type="button"
+                        onClick={() =>
+                          props.onRemoveExcludedColorFilter(colorId)
+                        }
+                        title={`Click to clear excluded ${colorOption().label} filter`}
+                        aria-label={`Clear excluded ${colorOption().ariaLabel} filter`}
+                        class={`${CHIP_BASE_CLASS} gap-1.5 bg-th-surface-hover text-th-text`}
+                      >
+                        <Ban class="h-3 w-3 shrink-0" aria-hidden="true" />
+                        <span
+                          aria-hidden="true"
+                          class={`h-2.5 w-2.5 rounded-full border ${colorOption().swatchClass}`}
+                        />
+                        <span>Exclude: {colorOption().label}</span>
+                      </button>
+                    )
+                  }}
+                </For>
+
+                <For each={props.selectedTags}>
+                  {(tag) => (
+                    <button
+                      ref={(el) => registerChipEl(`tag-${tag.id}`, el)}
+                      type="button"
+                      onClick={() => props.onRemoveTag(tag.id)}
+                      title={`Click to clear "${tag.name}"`}
+                      aria-label={`Clear tag filter: ${tag.name}`}
+                      class={`${CHIP_BASE_CLASS} gap-1 border-th-accent/25 bg-th-accent-soft text-th-accent-text`}
+                    >
+                      <TagIcon class="h-3 w-3 shrink-0" aria-hidden="true" />
+                      <span>{tag.name}</span>
+                    </button>
+                  )}
+                </For>
+
+                <For each={props.excludedTags}>
+                  {(tag) => (
+                    <button
+                      ref={(el) => registerChipEl(`ex-tag-${tag.id}`, el)}
+                      type="button"
+                      onClick={() => props.onRemoveExcludedTag(tag.id)}
+                      title={`Click to clear excluded "${tag.name}"`}
+                      aria-label={`Clear excluded tag filter: ${tag.name}`}
+                      class={`${CHIP_BASE_CLASS} gap-1 bg-th-surface-hover text-th-text`}
+                    >
+                      <Ban class="h-3 w-3 shrink-0" aria-hidden="true" />
+                      <span>Exclude: {tag.name}</span>
+                    </button>
+                  )}
+                </For>
               </div>
             </div>
 
@@ -823,7 +825,9 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
               onClose={contextMenu.closeMenu}
             >
               <MenuItem
-                icon={<Layers class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
+                icon={
+                  <Layers class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                }
                 onClick={() => {
                   contextMenu.closeMenu()
                   props.onSaveCurrentAsDeck?.()

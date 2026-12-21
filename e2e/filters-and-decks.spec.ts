@@ -98,7 +98,9 @@ test.describe('フィルタ・検索・デッキ連動', () => {
       .click()
     const deckDialog = page.getByRole('dialog', { name: 'Create deck' })
     await expect(deckDialog).toBeVisible()
-    await deckDialog.getByPlaceholder('e.g. Unsorted TODO').fill('基本概念デッキ')
+    await deckDialog
+      .getByPlaceholder('e.g. Unsorted TODO')
+      .fill('基本概念デッキ')
     await deckDialog.getByRole('button', { name: 'Create deck' }).click()
     await expect(deckDialog).toBeHidden()
 

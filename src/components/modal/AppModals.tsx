@@ -4,7 +4,13 @@ import type { ImportedData } from '../../domain'
 import type { Locale } from '../../domain/i18n'
 import type { WorkspaceConflictState } from '../../hooks'
 import type { ImageStore } from '../../storage/imageStore'
-import type { Deck, DeckConditions, Note, Tag, WorkspaceMeta } from '../../types'
+import type {
+  Deck,
+  DeckConditions,
+  Note,
+  Tag,
+  WorkspaceMeta,
+} from '../../types'
 import { ModalLoadingFallback } from '../layout/LoadingStates'
 import type { DeckModal as DeckModalType } from './DeckModal'
 import type { CardWriteModal as CardWriteModalType } from './CardWriteModal'
