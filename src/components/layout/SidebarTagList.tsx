@@ -1,15 +1,5 @@
 import { createMemo, createSignal, For, onMount, Show } from 'solid-js'
-import {
-  ArrowDown,
-  ArrowUp,
-  Ban,
-  Filter,
-  ListChecks,
-  Pencil,
-  Pin,
-  PinOff,
-  Trash2,
-} from 'lucide-solid'
+import { Ban, Filter, ListChecks, Pencil, Trash2 } from 'lucide-solid'
 import {
   DEFAULT_LOCALE,
   getLocalizedText,
@@ -38,7 +28,6 @@ type TagMenuTarget = {
   type: 'tag'
   tagId: string
   label: string
-  isPinned: boolean
 }
 
 interface SidebarTagListProps {
@@ -54,15 +43,13 @@ interface SidebarTagListProps {
   onToggleManageTagName: (tagName: string) => void
   onSelectTag: (tagId: string) => void
   onExcludeTag: (tagId: string) => void
-  onPinTags: (tagNames: string[], pinned: boolean) => Promise<void>
-  onMovePinnedTag: (tagName: string, direction: 'up' | 'down') => Promise<void>
   onRenameTag: (oldName: string, newName: string) => Promise<void>
   onDeleteTags: (tagNames: string[]) => Promise<void>
   onHandleReady?: (handle: SidebarTagListHandle) => void
 }
 
 /**
- * サイドバーの動的タグ一覧・ピン留め・順序変更・整理（一括操作）セクション。
+ * サイドバーの動的タグ一覧・整理（一括操作）セクション。
  */
 export function SidebarTagList(props: SidebarTagListProps) {
   const locale = () => props.locale ?? DEFAULT_LOCALE
@@ -163,20 +150,10 @@ export function SidebarTagList(props: SidebarTagListProps) {
     }
   }
 
-  const pinnedFacets = createMemo(() =>
-    props.tagFacets.filter((f) => f.isPinned),
-  )
-  const unpinnedFacets = createMemo(() =>
-    props.tagFacets.filter((f) => !f.isPinned),
-  )
-  const orderedFacets = createMemo(() => [
-    ...pinnedFacets(),
-    ...unpinnedFacets(),
-  ])
-  const orderedTagIds = createMemo(() => orderedFacets().map((f) => f.tag.id))
+  const orderedTagIds = createMemo(() => props.tagFacets.map((f) => f.tag.id))
   const facetById = createMemo(() => {
     const map = new Map<string, TagFacet>()
-    for (const f of orderedFacets()) {
+    for (const f of props.tagFacets) {
       map.set(f.tag.id, f)
     }
     return map
@@ -221,25 +198,14 @@ export function SidebarTagList(props: SidebarTagListProps) {
             }
           >
             <For each={orderedTagIds()}>
-              {(tagId, index) => {
+              {(tagId) => {
                 const facet = createMemo(() => facetById().get(tagId)!)
-                const showDivider = () =>
-                  pinnedFacets().length > 0 &&
-                  unpinnedFacets().length > 0 &&
-                  index() === pinnedFacets().length
-                const pinnedIndex = () =>
-                  facet().isPinned
-                    ? pinnedFacets().findIndex((f) => f.tag.id === tagId)
-                    : -1
                 const isSelectedForManage = () =>
                   selectedManageSet().has(facet().tag.name)
 
                 return (
                   <Show when={facetById().has(tagId)}>
                     <div>
-                      <Show when={showDivider()}>
-                        <div class="my-1.5 border-t border-th-border/70" />
-                      </Show>
                       <Show
                         when={editingTagName() === facet().tag.name}
                         fallback={
@@ -267,74 +233,17 @@ export function SidebarTagList(props: SidebarTagListProps) {
                                     type: 'tag',
                                     tagId,
                                     label: facet().tag.name,
-                                    isPinned: facet().isPinned,
                                   })}
                                   class="flex min-w-0 flex-1 select-none items-center gap-2 py-0.5 pl-1 text-left"
                                 >
-                                  {facet().isPinned ? (
-                                    <Pin
-                                      class="h-3.5 w-3.5 shrink-0 fill-th-warning text-th-warning"
-                                      aria-hidden="true"
-                                    />
-                                  ) : (
-                                    <TagIcon
-                                      class="h-4 w-4 shrink-0 text-th-text-muted"
-                                      aria-hidden="true"
-                                    />
-                                  )}
+                                  <TagIcon
+                                    class="h-4 w-4 shrink-0 text-th-text-muted"
+                                    aria-hidden="true"
+                                  />
                                   <span class="truncate">
                                     {facet().tag.name}
                                   </span>
                                 </button>
-
-                                <Show
-                                  when={!props.isReadOnly && facet().isPinned}
-                                >
-                                  <div class="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
-                                    <button
-                                      type="button"
-                                      disabled={
-                                        pinnedIndex() <= 0 || isMutatingTags()
-                                      }
-                                      onClick={() =>
-                                        void props.onMovePinnedTag(
-                                          facet().tag.name,
-                                          'up',
-                                        )
-                                      }
-                                      title="Move up"
-                                      aria-label={`Move ${facet().tag.name} up`}
-                                      class="rounded p-1 text-th-text-muted hover:bg-th-hover-tint hover:text-th-text disabled:opacity-30"
-                                    >
-                                      <ArrowUp
-                                        class="h-3 w-3"
-                                        aria-hidden="true"
-                                      />
-                                    </button>
-                                    <button
-                                      type="button"
-                                      disabled={
-                                        pinnedIndex() >=
-                                          pinnedFacets().length - 1 ||
-                                        isMutatingTags()
-                                      }
-                                      onClick={() =>
-                                        void props.onMovePinnedTag(
-                                          facet().tag.name,
-                                          'down',
-                                        )
-                                      }
-                                      title="Move down"
-                                      aria-label={`Move ${facet().tag.name} down`}
-                                      class="rounded p-1 text-th-text-muted hover:bg-th-hover-tint hover:text-th-text disabled:opacity-30"
-                                    >
-                                      <ArrowDown
-                                        class="h-3 w-3"
-                                        aria-hidden="true"
-                                      />
-                                    </button>
-                                  </div>
-                                </Show>
 
                                 <span class="ml-1 shrink-0 rounded-full bg-th-surface px-2 py-0.5 text-xs font-medium text-th-text-muted shadow-2xs">
                                   {facet().count}
@@ -355,17 +264,10 @@ export function SidebarTagList(props: SidebarTagListProps) {
                               }`}
                             >
                               <span class="flex min-w-0 items-center gap-2">
-                                {facet().isPinned ? (
-                                  <Pin
-                                    class="h-3.5 w-3.5 shrink-0 fill-th-warning text-th-warning"
-                                    aria-hidden="true"
-                                  />
-                                ) : (
-                                  <TagIcon
-                                    class="h-4 w-4 shrink-0 text-th-text-muted"
-                                    aria-hidden="true"
-                                  />
-                                )}
+                                <TagIcon
+                                  class="h-4 w-4 shrink-0 text-th-text-muted"
+                                  aria-hidden="true"
+                                />
                                 <span class="truncate">{facet().tag.name}</span>
                               </span>
                               <span class="ml-2 shrink-0 rounded-full bg-th-surface px-2 py-0.5 text-xs font-medium text-th-text-muted shadow-2xs">
@@ -377,17 +279,10 @@ export function SidebarTagList(props: SidebarTagListProps) {
                       >
                         <div class="flex items-center gap-2 rounded-lg bg-th-hover-tint px-2 py-1 text-sm">
                           <span class="pl-1">
-                            {facet().isPinned ? (
-                              <Pin
-                                class="h-3.5 w-3.5 shrink-0 fill-th-warning text-th-warning"
-                                aria-hidden="true"
-                              />
-                            ) : (
-                              <TagIcon
-                                class="h-4 w-4 shrink-0 text-th-text-muted"
-                                aria-hidden="true"
-                              />
-                            )}
+                            <TagIcon
+                              class="h-4 w-4 shrink-0 text-th-text-muted"
+                              aria-hidden="true"
+                            />
                           </span>
                           <input
                             ref={(el) => {
@@ -461,22 +356,6 @@ export function SidebarTagList(props: SidebarTagListProps) {
                 return (
                   <>
                     <div class="my-1 border-t border-th-border" />
-                    <MenuItem
-                      disabled={isMutatingTags()}
-                      onClick={() => {
-                        closeFilterMenu()
-                        void props.onPinTags([target.label], !target.isPinned)
-                      }}
-                      icon={
-                        target.isPinned ? (
-                          <PinOff class="h-3.5 w-3.5" aria-hidden="true" />
-                        ) : (
-                          <Pin class="h-3.5 w-3.5" aria-hidden="true" />
-                        )
-                      }
-                    >
-                      <span>{target.isPinned ? 'Unpin' : 'Pin'}</span>
-                    </MenuItem>
                     <MenuItem
                       disabled={isMutatingTags()}
                       onClick={() => {

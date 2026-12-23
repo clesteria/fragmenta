@@ -220,7 +220,7 @@ export function dispatchGlobalShortcut(
       handlers.onLogicalFocusAction?.(
         isSidebarRegion
           ? { type: 'sidebarAction', action: 'delete' }
-          : { type: 'cardAction', action: 'delete' },
+          : { type: 'noteAction', action: 'delete' },
       ) ?? false
     )
   }
@@ -239,7 +239,7 @@ export function dispatchGlobalShortcut(
         if (isSidebarRegion || isReadOnly) return false
         return (
           handlers.onLogicalFocusAction?.({
-            type: 'cardAction',
+            type: 'noteAction',
             action: 'removeTags',
           }) ?? false
         )
@@ -295,14 +295,6 @@ export function dispatchGlobalShortcut(
           handlers.onLogicalFocusAction?.({
             type: 'sidebarAction',
             action: 'exclude',
-          }) ?? false
-        )
-      case 'p':
-        if (isReadOnly) return false
-        return (
-          handlers.onLogicalFocusAction?.({
-            type: 'sidebarAction',
-            action: 'togglePin',
           }) ?? false
         )
       case 'r':
@@ -369,7 +361,7 @@ export function dispatchGlobalShortcut(
       if (isReadOnly) return false
       return (
         handlers.onLogicalFocusAction?.({
-          type: 'cardAction',
+          type: 'noteAction',
           action: 'createLinked',
         }) ?? false
       )
@@ -377,7 +369,7 @@ export function dispatchGlobalShortcut(
       if (isReadOnly) return false
       return (
         handlers.onLogicalFocusAction?.({
-          type: 'cardAction',
+          type: 'noteAction',
           action: 'togglePin',
         }) ?? false
       )
@@ -385,7 +377,7 @@ export function dispatchGlobalShortcut(
       if (isReadOnly) return false
       return (
         handlers.onLogicalFocusAction?.({
-          type: 'cardAction',
+          type: 'noteAction',
           action: 'addTags',
         }) ?? false
       )
@@ -393,7 +385,7 @@ export function dispatchGlobalShortcut(
       if (isReadOnly) return false
       return (
         handlers.onLogicalFocusAction?.({
-          type: 'cardAction',
+          type: 'noteAction',
           action: 'changeColor',
         }) ?? false
       )
@@ -457,7 +449,7 @@ export function useGlobalShortcuts(options: UseGlobalShortcutsOptions): void {
         if (status === 'triggered') {
           if (
             options.handlers.onLogicalFocusAction?.({
-              type: 'cardAction',
+              type: 'noteAction',
               action: 'copyBody',
             })
           ) {

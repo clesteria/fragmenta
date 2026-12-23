@@ -17,6 +17,7 @@ export {
 export {
   extractTagFacets,
   filterNotes,
+  getMatchingDeckIds,
   type FilterNotesOptions,
   type MediaFilter,
 } from './facet'
@@ -28,7 +29,6 @@ export {
   getExcludedNextNoteIds,
   getNextMinSortOrder,
   relinkNotesOnDelete,
-  sortChainsBy,
   splitAndSortNoteChains,
   wouldCreateCycle,
 } from './chain'
@@ -64,13 +64,6 @@ export {
   processImageToWebp,
   validateImageFile,
 } from './image'
-export {
-  movePinnedTagOrder,
-  normalizeTagConfigs,
-  removeTagConfigs,
-  renameTagConfig,
-  setTagsPinned,
-} from './tagConfig'
 export {
   buildWorkspaceFilePath,
   generateWorkspaceId,

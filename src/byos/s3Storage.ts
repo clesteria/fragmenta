@@ -471,7 +471,7 @@ export class S3StorageProvider implements RemoteStorageProvider {
         throw new RemotePartialSyncError(
           {
             en: `Card data was saved, but some image sync operations failed (${detailEn}). Please retry.`,
-            ja: `付箋データの保存は完了しましたが、一部の画像同期処理に失敗しました（${detailJa}）。再試行してください。`,
+            ja: `Card データの保存は完了しましたが、一部の画像同期処理に失敗しました（${detailJa}）。再試行してください。`,
           },
           normalizedRevision,
           lastEtag,

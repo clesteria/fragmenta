@@ -431,27 +431,27 @@ describe('useGlobalShortcuts helpers', () => {
     expect(dispatchGlobalShortcut('G', handlers, false)).toBe(true)
     expect(dispatchGlobalShortcut('h', handlers, false)).toBe(true)
     expect(onLogicalFocusAction).toHaveBeenCalledWith({
-      type: 'cardAction',
+      type: 'noteAction',
       action: 'createLinked',
     })
     expect(onLogicalFocusAction).toHaveBeenCalledWith({
-      type: 'cardAction',
+      type: 'noteAction',
       action: 'togglePin',
     })
     expect(onLogicalFocusAction).toHaveBeenCalledWith({
-      type: 'cardAction',
+      type: 'noteAction',
       action: 'delete',
     })
     expect(onLogicalFocusAction).toHaveBeenCalledWith({
-      type: 'cardAction',
+      type: 'noteAction',
       action: 'addTags',
     })
     expect(onLogicalFocusAction).toHaveBeenCalledWith({
-      type: 'cardAction',
+      type: 'noteAction',
       action: 'removeTags',
     })
     expect(onLogicalFocusAction).toHaveBeenCalledWith({
-      type: 'cardAction',
+      type: 'noteAction',
       action: 'changeColor',
     })
 
@@ -548,7 +548,6 @@ describe('useGlobalShortcuts helpers', () => {
 
     expect(dispatchGlobalShortcut('i', handlers, false, sidebarCtx)).toBe(true)
     expect(dispatchGlobalShortcut('e', handlers, false, sidebarCtx)).toBe(true)
-    expect(dispatchGlobalShortcut('p', handlers, false, sidebarCtx)).toBe(true)
     expect(dispatchGlobalShortcut('Delete', handlers, false, sidebarCtx)).toBe(
       true,
     )
@@ -568,10 +567,6 @@ describe('useGlobalShortcuts helpers', () => {
     expect(onLogicalFocusAction).toHaveBeenCalledWith({
       type: 'sidebarAction',
       action: 'exclude',
-    })
-    expect(onLogicalFocusAction).toHaveBeenCalledWith({
-      type: 'sidebarAction',
-      action: 'togglePin',
     })
     expect(onLogicalFocusAction).toHaveBeenCalledWith({
       type: 'sidebarAction',

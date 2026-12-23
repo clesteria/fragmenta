@@ -9,7 +9,7 @@ import {
 import { collectOrphanedImages } from '../repositories/protectedImages'
 import type { ImageStore } from '../storage/imageStore'
 import type { SnapshotStore } from '../storage/snapshotStore'
-import type { Deck, Note, TagConfig, WorkspaceMeta } from '../types'
+import type { Deck, Note, WorkspaceMeta } from '../types'
 
 function triggerDownload(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob)
@@ -31,7 +31,6 @@ export interface CreateDataTransferStoreOptions {
   activeWorkspace: Accessor<WorkspaceMeta>
   activeWorkspaceId: Accessor<string>
   notes: Accessor<Note[]>
-  tagConfigs: Accessor<TagConfig[]>
   decks: Accessor<Deck[]>
   getImageBlob: (imageId: string) => Promise<Blob | null>
   byosConfig: Accessor<ByosConfig>
@@ -65,7 +64,6 @@ export function createDataTransferStore(
     const blob = await buildWorkspaceJsonGzExport({
       workspace: ws,
       notes: options.notes(),
-      tagConfigs: options.tagConfigs(),
       decks: options.decks(),
       getImageBlob: options.getImageBlob,
     })
@@ -80,7 +78,6 @@ export function createDataTransferStore(
       activeWorkspaceId: options.activeWorkspaceId(),
       activeData: {
         notes: options.notes(),
-        tagConfigs: options.tagConfigs(),
         decks: options.decks(),
       },
       getActiveImageBlob: options.getImageBlob,

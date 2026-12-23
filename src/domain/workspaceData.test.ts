@@ -65,7 +65,7 @@ describe('workspaceData domain', () => {
       focusNoteDateFormat: '%Y-%m-%d %H:%M:%S',
       readOnlySortBy: 'updated_at_desc',
     })
-    const serialized = serializeWorkspaceData([], [], [], remoteMeta)
+    const serialized = serializeWorkspaceData([], [], remoteMeta)
     const parsed = parseWorkspaceDataJson(serialized)
 
     expect(parsed.version).toBe(3)

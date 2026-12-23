@@ -30,6 +30,7 @@ import {
 import { useModalEscape, useModalSubmitShortcut } from '../../hooks'
 import type { NoteSortBy, WorkspaceIconKey, WorkspaceMeta } from '../../types'
 import { DialogShell } from '../ui/DialogShell'
+import { FIELD_INPUT_CLASS, FieldInput } from '../ui/FieldInput'
 import { IconButton } from '../ui/IconButton'
 import { ModalHeader } from '../ui/ModalHeader'
 import { ModalOverlay } from '../ui/ModalOverlay'
@@ -210,7 +211,7 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
       setFormError(
         getLocalizedText(locale(), {
           en: 'Please enter a workspace name',
-          ja: 'ワークスペース名を入力してください',
+          ja: 'Workspace 名を入力してください',
         }),
       )
       return null
@@ -337,11 +338,11 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
           props.mode === 'create'
             ? {
                 en: 'Failed to create workspace',
-                ja: 'ワークスペースの作成に失敗しました',
+                ja: 'Workspace の作成に失敗しました',
               }
             : {
                 en: 'Failed to update workspace',
-                ja: 'ワークスペースの更新に失敗しました',
+                ja: 'Workspace の更新に失敗しました',
               },
         ),
       )
@@ -406,7 +407,7 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
       setFormError(
         resolveLocalizedErrorMessage(err, locale(), {
           en: 'Failed to save workspace before sign-in',
-          ja: 'ログイン前のワークスペース保存に失敗しました',
+          ja: 'ログイン前の Workspace 保存に失敗しました',
         }),
       )
     } finally {
@@ -527,7 +528,7 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
                   setDateMode(e.currentTarget.value as DateDisplayChoice)
                 }
                 disabled={isSubmitting()}
-                class="w-full rounded-lg border border-th-border bg-th-surface px-3 py-1.5 text-xs text-th-text focus:border-th-accent focus:outline-none"
+                class={FIELD_INPUT_CLASS}
               >
                 <option value="default" selected={dateMode() === 'default'}>
                   Follow preferences (default)
@@ -548,14 +549,14 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
               >
                 Date format (leave empty to follow preferences)
               </label>
-              <input
+              <FieldInput
                 id={dateFormatInputId}
                 type="text"
                 value={dateFormat()}
                 onInput={(e) => setDateFormat(e.currentTarget.value)}
                 placeholder={`e.g. ${DEFAULT_NOTE_DATE_FORMAT}`}
                 disabled={isSubmitting() || dateMode() === 'hide'}
-                class="w-full rounded-lg border border-th-border bg-th-surface px-3 py-1.5 font-mono text-base text-th-text placeholder:text-th-text-subtle focus:border-th-accent focus:outline-none disabled:opacity-50 md:text-xs"
+                class="font-mono disabled:opacity-50"
               />
               <Show
                 when={dateMode() !== 'hide' && dateFormat().trim().length > 0}
@@ -575,14 +576,14 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
               >
                 Focus view date format (leave empty to follow preferences)
               </label>
-              <input
+              <FieldInput
                 id={focusDateFormatInputId}
                 type="text"
                 value={focusDateFormat()}
                 onInput={(e) => setFocusDateFormat(e.currentTarget.value)}
                 placeholder={`e.g. ${DEFAULT_FOCUS_NOTE_DATE_FORMAT}`}
                 disabled={isSubmitting() || dateMode() === 'hide'}
-                class="w-full rounded-lg border border-th-border bg-th-surface px-3 py-1.5 font-mono text-base text-th-text placeholder:text-th-text-subtle focus:border-th-accent focus:outline-none disabled:opacity-50 md:text-xs"
+                class="font-mono disabled:opacity-50"
               />
               <Show
                 when={
@@ -611,7 +612,7 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
                   setReadOnlySortBy(e.currentTarget.value as NoteSortBy | '')
                 }
                 disabled={isSubmitting()}
-                class="w-full rounded-lg border border-th-border bg-th-surface px-3 py-1.5 text-xs text-th-text focus:border-th-accent focus:outline-none"
+                class={FIELD_INPUT_CLASS}
               >
                 <For each={READONLY_SORT_OPTIONS}>
                   {(opt) => (
@@ -661,7 +662,7 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
               >
                 Target Workspace ID (optional)
               </label>
-              <input
+              <FieldInput
                 id={targetIdInputId}
                 type="text"
                 value={targetId()}
@@ -672,7 +673,7 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
                 autocapitalize="off"
                 autocomplete="off"
                 spellcheck={false}
-                class="w-full rounded-lg border border-th-border bg-th-surface px-3 py-1.5 font-mono text-base text-th-text placeholder:text-th-text-subtle focus:border-th-accent focus:outline-none disabled:opacity-50 md:text-xs"
+                class="font-mono disabled:opacity-50"
               />
               <p class="mt-1 text-2xs text-th-text-subtle">
                 {getLocalizedText(locale(), {

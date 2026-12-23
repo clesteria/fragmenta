@@ -85,7 +85,7 @@ export function validateNoteContent(
   if (rawLength > maxRawChars) {
     throw createLocalizedError({
       en: `Card raw content must be within ${maxRawChars} characters (currently ${rawLength})`,
-      ja: `付箋の生テキストは ${maxRawChars} 文字以内で入力してください（現在 ${rawLength} 文字）`,
+      ja: `Card の生テキストは ${maxRawChars} 文字以内で入力してください（現在 ${rawLength} 文字）`,
     })
   }
 
@@ -93,7 +93,7 @@ export function validateNoteContent(
   if (renderedLength > maxChars) {
     throw createLocalizedError({
       en: `Card content must be within ${maxChars} characters (currently ${renderedLength})`,
-      ja: `付箋の本文は ${maxChars} 文字以内で入力してください（現在 ${renderedLength} 文字）`,
+      ja: `Card の本文は ${maxChars} 文字以内で入力してください（現在 ${renderedLength} 文字）`,
     })
   }
 }

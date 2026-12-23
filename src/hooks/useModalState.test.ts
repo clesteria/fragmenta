@@ -28,7 +28,6 @@ describe('useModalState', () => {
         expect(state.isAboutModalOpen()).toBe(false)
         expect(state.isDisclaimerModalOpen()).toBe(false)
         expect(state.deckModalState()).toBeNull()
-        expect(state.isSortModalOpen()).toBe(false)
         expect(state.lightboxImageId()).toBeNull()
         expect(state.isWorkspaceModalOpen()).toBe(false)
         expect(state.workspaceModalInitialEditId()).toBeNull()

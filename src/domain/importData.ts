@@ -1,4 +1,4 @@
-import type { Deck, Note, TagConfig, WorkspaceMeta } from '../types'
+import type { Deck, Note, WorkspaceMeta } from '../types'
 import { normalizeDecks } from './deck'
 import {
   hydrateExportedNotes,
@@ -7,7 +7,6 @@ import {
 } from './workspaceData'
 import { ALLOWED_IMAGE_MIME_TYPES } from './image'
 import { validateAndNormalizeImportedNotes } from './noteIntegrity'
-import { normalizeTagConfigs } from './tagConfig'
 import { normalizeWorkspaceDisplayPreferences } from './noteDate'
 import { createLocalizedError } from './localizedError'
 import type { LocalizedText } from './i18n'
@@ -33,7 +32,6 @@ export interface ImportGzipLimits {
 export interface ImportedWorkspaceBundle {
   meta: WorkspaceMeta
   notes: Note[]
-  tagConfigs: TagConfig[]
   decks?: Deck[]
   images: Array<{ id: string; blob: Blob }>
 }
@@ -106,14 +104,14 @@ function normalizeImportedWorkspaceMeta(
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
     throw createLocalizedError({
       en: `Invalid workspace metadata format${indexEn}`,
-      ja: `ワークスペースメタデータ${indexJa}の形式が不正です`,
+      ja: `Workspace メタデータ${indexJa}の形式が不正です`,
     })
   }
   const obj = raw as Partial<WorkspaceMeta>
   if (typeof obj.id !== 'string' || !obj.id.trim()) {
     throw createLocalizedError({
       en: `Invalid workspace ID${indexEn}`,
-      ja: `ワークスペース ID${indexJa}が不正です`,
+      ja: `Workspace ID${indexJa}が不正です`,
     })
   }
   const id = obj.id.trim()
@@ -122,7 +120,7 @@ function normalizeImportedWorkspaceMeta(
     const idErrorJa = validateWorkspaceId(id, [], undefined, 'ja') ?? idErrorEn
     throw createLocalizedError({
       en: `Invalid workspace ID "${id}"${indexEn}: ${idErrorEn}`,
-      ja: `ワークスペース ID「${id}」${indexJa}が不正です: ${idErrorJa}`,
+      ja: `Workspace ID「${id}」${indexJa}が不正です: ${idErrorJa}`,
     })
   }
 
@@ -175,7 +173,7 @@ export function parseImportedWorkspaceJson(rawJson: string): ImportedData {
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
     throw createLocalizedError({
       en: 'Invalid workspace JSON format (expected an object)',
-      ja: 'ワークスペース JSON の形式が不正です（オブジェクトではありません）',
+      ja: 'Workspace JSON の形式が不正です（オブジェクトではありません）',
     })
   }
 
@@ -183,7 +181,7 @@ export function parseImportedWorkspaceJson(rawJson: string): ImportedData {
   if (!Array.isArray(obj.notes)) {
     throw createLocalizedError({
       en: 'Workspace JSON does not contain a notes array',
-      ja: 'ワークスペース JSON に notes 配列が含まれていません',
+      ja: 'Workspace JSON に notes 配列が含まれていません',
     })
   }
 
@@ -198,22 +196,22 @@ export function parseImportedWorkspaceJson(rawJson: string): ImportedData {
   for (const [imageId, dataUri] of Object.entries(rawImages)) {
     const safeImageId = validateSafeImageId(imageId, {
       en: `Workspace "${meta.id}"`,
-      ja: `ワークスペース「${meta.id}」`,
+      ja: `Workspace「${meta.id}」`,
     })
     if (typeof dataUri !== 'string') {
       throw createLocalizedError({
         en: `Invalid data format for image "${safeImageId}" in workspace "${meta.id}"`,
-        ja: `ワークスペース「${meta.id}」の画像「${safeImageId}」のデータ形式が不正です`,
+        ja: `Workspace「${meta.id}」の画像「${safeImageId}」のデータ形式が不正です`,
       })
     }
     const blob = dataUriToBlob(dataUri, {
       en: `Workspace "${meta.id}", image "${safeImageId}"`,
-      ja: `ワークスペース「${meta.id}」の画像「${safeImageId}」`,
+      ja: `Workspace「${meta.id}」の画像「${safeImageId}」`,
     })
     if (!blob) {
       throw createLocalizedError({
         en: `Failed to decode Data URI for image "${safeImageId}" in workspace "${meta.id}"`,
-        ja: `ワークスペース「${meta.id}」の画像「${safeImageId}」の Data URI デコードに失敗しました`,
+        ja: `Workspace「${meta.id}」の画像「${safeImageId}」の Data URI デコードに失敗しました`,
       })
     }
     images.push({ id: safeImageId, blob })
@@ -228,14 +226,14 @@ export function parseImportedWorkspaceJson(rawJson: string): ImportedData {
     ) {
       throw createLocalizedError({
         en: `Invalid card object format (index ${idx}) in workspace "${meta.id}"`,
-        ja: `ワークスペース「${meta.id}」の付箋オブジェクト（インデックス ${idx}）の形式が不正です`,
+        ja: `Workspace「${meta.id}」の Card オブジェクト（インデックス ${idx}）の形式が不正です`,
       })
     }
     const noteItem = item as ExportedNote
     if (typeof noteItem.image_id === 'string' && noteItem.image_id.length > 0) {
       validateSafeImageId(noteItem.image_id, {
         en: `Card "${noteItem.id}" in workspace "${meta.id}"`,
-        ja: `ワークスペース「${meta.id}」の付箋「${noteItem.id}」`,
+        ja: `Workspace「${meta.id}」の Card「${noteItem.id}」`,
       })
     }
     return noteItem
@@ -247,12 +245,9 @@ export function parseImportedWorkspaceJson(rawJson: string): ImportedData {
   )
   const validatedNotes = validateAndNormalizeImportedNotes(cleanedNotes, {
     en: `Workspace "${meta.id}"`,
-    ja: `ワークスペース「${meta.id}」`,
+    ja: `Workspace「${meta.id}」`,
   })
   const hydrated = hydrateExportedNotes(validatedNotes)
-  const tagConfigs = Array.isArray(obj.tag_configs)
-    ? normalizeTagConfigs(obj.tag_configs)
-    : []
   const decks = normalizeDecks((obj as Partial<WorkspaceJsonExport>).decks)
 
   return {
@@ -260,7 +255,6 @@ export function parseImportedWorkspaceJson(rawJson: string): ImportedData {
     workspace: {
       meta,
       notes: hydrated.notes,
-      tagConfigs,
       decks,
       images,
     },

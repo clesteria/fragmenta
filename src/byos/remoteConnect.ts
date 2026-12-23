@@ -103,7 +103,6 @@ export async function checkRemoteWorkspaceById(
       data: {
         version: 3,
         notes,
-        tag_configs: [],
         decks: [],
       },
     }

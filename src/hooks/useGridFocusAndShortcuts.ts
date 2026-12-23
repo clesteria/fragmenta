@@ -426,7 +426,7 @@ export function useGridFocusAndShortcuts(
           action.action,
         )
       }
-      case 'cardAction': {
+      case 'noteAction': {
         if (options.isMobileSidebarOpen()) return false
         const ctx = buildLogicalActionContext()
         if (!isLogicalFocusActionEnabled(action, ctx)) return false

@@ -10,7 +10,7 @@ import {
 function toLocalizedText(message: string | LocalizedText): LocalizedText {
   return typeof message === 'string' ? { en: message, ja: message } : message
 }
-import type { Deck, TagConfig, WorkspaceRemoteMeta } from '../types'
+import type { Deck, WorkspaceRemoteMeta } from '../types'
 import {
   validateByosUrl,
   type ByosConfig,
@@ -20,7 +20,6 @@ import {
 export interface RemotePullResult {
   workspace?: WorkspaceRemoteMeta
   notes: ExportedNote[]
-  tagConfigs: TagConfig[]
   decks?: Deck[]
   revision: string | null
   etag: string | null
@@ -188,7 +187,6 @@ export function buildRemotePullResult(
   if (raw.notModified) {
     return {
       notes: [],
-      tagConfigs: [],
       revision: null,
       etag: raw.etag,
       notModified: true,
@@ -198,7 +196,6 @@ export function buildRemotePullResult(
   if (!raw.exists || !raw.content.trim()) {
     return {
       notes: [],
-      tagConfigs: [],
       revision: raw.revision,
       etag: raw.etag,
       notModified: false,
@@ -209,7 +206,6 @@ export function buildRemotePullResult(
   if (Array.isArray(parsed)) {
     return {
       notes: parseExportedNotesJson(raw.content),
-      tagConfigs: [],
       revision: raw.revision,
       etag: raw.etag,
       notModified: false,
@@ -219,7 +215,6 @@ export function buildRemotePullResult(
   return {
     ...(wsData.workspace ? { workspace: wsData.workspace } : {}),
     notes: wsData.notes,
-    tagConfigs: wsData.tag_configs,
     decks: wsData.decks ?? [],
     revision: raw.revision,
     etag: raw.etag,

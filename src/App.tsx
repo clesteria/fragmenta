@@ -57,6 +57,10 @@ import {
   isShareLinkEnabled,
   resolvePublicWorkspaceEnvConfig,
 } from './byos'
+import {
+  buildReorderedHeadIds,
+  type NoteMoveTarget,
+} from './hooks/noteStateUtils'
 import { resolveSortScopeKey } from './hooks/useViewPreferences'
 import { IndexedDbImageStore } from './storage/imageStore'
 import { IndexedDbSnapshotStore } from './storage/snapshotStore'
@@ -111,8 +115,6 @@ export function App() {
     setModalState,
     deckModalState,
     setDeckModalState,
-    isSortModalOpen,
-    setIsSortModalOpen,
     lightboxImageId,
     setLightboxImageId,
     isWorkspaceModalOpen,
@@ -294,7 +296,6 @@ export function App() {
   const {
     notes,
     tags,
-    tagConfigs,
     decks,
     chains,
     tagFacets,
@@ -319,6 +320,9 @@ export function App() {
     selectedColors,
     excludedColors,
     searchQuery,
+    isFilteredSubset,
+    hasActiveFilters,
+    matchingDeckIds,
     isLoading,
     isCurrentRepositoryLoaded,
     isSyncing,
@@ -378,8 +382,6 @@ export function App() {
     commitUpdateNote,
     commitDeleteNote,
     acceptRemoteConflict,
-    pinTags,
-    movePinnedTag,
     deleteTags,
     renameTag,
     bulkAddTag,
@@ -456,7 +458,6 @@ export function App() {
     visibleNoteIds,
     selectedNoteIdSet,
     singleSelectedNote,
-    areAllSelectedTagsPinned,
     bulkSnapshot,
     handleToggleNoteSelection,
     handleClearSelection,
@@ -467,7 +468,6 @@ export function App() {
     handleToggleSelectAllManageTags,
     handleCopyNoteContent,
     handleBulkDeleteSelected,
-    handleBulkPinTags,
     handleBulkDeleteTags,
     handleRenameTag,
   } = useSelectionAndTagManage({
@@ -477,7 +477,6 @@ export function App() {
     isReadOnly,
     activeWorkspaceId,
     bulkDeleteNotes,
-    pinTags,
     deleteTags,
     renameTag,
     showToast,
@@ -499,7 +498,6 @@ export function App() {
     activeWorkspace,
     activeWorkspaceId,
     notes,
-    tagConfigs,
     decks,
     getImageBlob,
     byosConfig,
@@ -558,10 +556,8 @@ export function App() {
     isModalOpen,
     isFocusModalOpen,
     isOverlayOpen,
-    sortModalNotes,
     handleMigrationUploadLocal,
     handleMigrationUseRemote,
-    handleSaveSortOrder,
     handleConfirmDiscardPendingChanges,
     handleOpenStorageOrAuthSettings,
     handleDiscardAndContinueWorkspaceMenu,
@@ -573,7 +569,6 @@ export function App() {
     isAboutModalOpen,
     isDisclaimerModalOpen,
     deckModalState,
-    isSortModalOpen,
     lightboxImageId,
     isWorkspaceModalOpen,
     setIsWorkspaceModalOpen,
@@ -584,7 +579,6 @@ export function App() {
     isMobileSidebarOpen,
     isShortcutHelpOpen,
     notes,
-    chains,
     isReadOnly,
     canManageWorkspaces: () => appMode().canManageWorkspaces,
     activeWorkspaceId,
@@ -597,8 +591,6 @@ export function App() {
     selectWorkspace,
     reloadWorkspaces,
     reload,
-    updateNoteOrders,
-    updateSortPrefs,
     discardPendingChanges,
     pushPendingChanges,
     getMainScrollContainerEl: () => mainScrollContainerEl,
@@ -688,6 +680,25 @@ export function App() {
 
   const handleToggleCursorPin = (note: Note) => {
     void bulkUpdatePinned([note.id], !note.is_pinned)
+  }
+
+  const canReorder = createMemo(
+    () =>
+      !isReadOnly() && sortPrefs().sortBy === 'custom' && !isFilteredSubset(),
+  )
+
+  const handleReorderSelected = async (target: NoteMoveTarget) => {
+    if (!canReorder()) {
+      return
+    }
+    const orderedHeadIds = chains().map((chain) => chain[0].id)
+    const nextOrder = buildReorderedHeadIds(
+      orderedHeadIds,
+      selectedNoteIdSet(),
+      target,
+    )
+    if (!nextOrder) return
+    await updateNoteOrders(nextOrder)
   }
 
   const handleConfirmDeleteCursorNote = async () => {
@@ -803,6 +814,8 @@ export function App() {
         decks={decks()}
         includedDeckIds={includedDeckIds()}
         excludedDeckIds={excludedDeckIds()}
+        hasActiveFilters={hasActiveFilters()}
+        matchingDeckIds={matchingDeckIds()}
         untaggedCount={untaggedCount()}
         untaggedOnly={untaggedOnly()}
         excludeUntagged={excludeUntagged()}
@@ -874,8 +887,6 @@ export function App() {
         onDeleteDeck={deleteDeck}
         onSelectTag={selectTag}
         onExcludeTag={excludeTag}
-        onPinTags={pinTags}
-        onMovePinnedTag={movePinnedTag}
         onRenameTag={handleRenameTag}
         onDeleteTags={deleteTags}
         onTagListHandleReady={(handle) => {
@@ -934,7 +945,6 @@ export function App() {
             }
             isReadOnly={isReadOnly()}
             onSortByChange={(sortBy) => updateSortPrefs({ sortBy })}
-            onOpenSortModal={() => setIsSortModalOpen(true)}
             onSaveCurrentAsDeck={
               isReadOnly()
                 ? undefined
@@ -1046,6 +1056,13 @@ export function App() {
                 isGridCursorVisible() ? logicalFocus().itemId : null
               }
               linkedNoteIds={linkedNoteIds()}
+              canReorder={canReorder()}
+              onReorderBefore={(targetHeadId) => {
+                void handleReorderSelected({
+                  type: 'before',
+                  targetId: targetHeadId,
+                })
+              }}
               listResetKey={masonryListKey()}
               showNoteDate={displayPrefs().showNoteDate}
               noteDateFormat={displayPrefs().noteDateFormat}
@@ -1083,12 +1100,16 @@ export function App() {
                   allSelectedPinned={snapshot.allSelectedPinned}
                   allTags={tags()}
                   selectedNotesTags={snapshot.selectedNotesTags}
+                  canMove={canReorder()}
                   hasBottomToast={showUndoToast()}
                   isExiting={isExiting}
                   onClearSelection={handleClearSelection}
                   onAddTag={(tagName) => bulkAddTag(selectedNoteIds(), tagName)}
                   onRemoveTag={(tagName) =>
                     bulkRemoveTag(selectedNoteIds(), tagName)
+                  }
+                  onMoveSelected={(target) =>
+                    handleReorderSelected({ type: target })
                   }
                   onUpdateColor={(color) =>
                     bulkUpdateColor(selectedNoteIds(), color)
@@ -1113,13 +1134,11 @@ export function App() {
                 selectedCount={selectedManageTagNames().length}
                 totalCount={tagFacets().length}
                 selectedTagNames={selectedManageTagNames()}
-                allSelectedPinned={areAllSelectedTagsPinned()}
                 isExiting={isExiting}
                 onToggleSelectAll={handleToggleSelectAllManageTags}
                 onRename={(tagName) =>
                   sidebarTagListHandle?.startRename(tagName)
                 }
-                onBulkPin={handleBulkPinTags}
                 onBulkDelete={handleBulkDeleteTags}
               />
             </Suspense>
@@ -1339,10 +1358,6 @@ export function App() {
         }
         onSyncAndContinueWorkspaceMenu={handleSyncAndContinueWorkspaceMenu}
         onCancelWorkspaceMenuConfirm={() => setPendingWorkspaceMenuAction(null)}
-        isSortModalOpen={isSortModalOpen()}
-        sortModalNotes={sortModalNotes()}
-        onSaveSortOrder={handleSaveSortOrder}
-        onCloseSortModal={() => setIsSortModalOpen(false)}
         lightboxImageId={lightboxImageId()}
         onCloseLightbox={() => setLightboxImageId(null)}
         deckModalState={deckModalState()}

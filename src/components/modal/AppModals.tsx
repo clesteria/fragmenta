@@ -35,11 +35,6 @@ const CardChainFocusModal = lazy(() =>
     default: m.CardChainFocusModal,
   })),
 )
-const CardSortOrderModal = lazy(() =>
-  loadEditorBundle().then((m) => ({
-    default: m.CardSortOrderModal,
-  })),
-)
 const PublicAuthModal = lazy(() =>
   loadViewerModals().then((m) => ({
     default: m.PublicAuthModal,
@@ -187,11 +182,6 @@ export interface AppModalsProps {
   onDiscardAndContinueWorkspaceMenu: () => Promise<void>
   onSyncAndContinueWorkspaceMenu: () => Promise<void>
   onCancelWorkspaceMenuConfirm: () => void
-
-  isSortModalOpen: boolean
-  sortModalNotes: Note[]
-  onSaveSortOrder: (orderedIds: string[], isDirty: boolean) => Promise<void>
-  onCloseSortModal: () => void
 
   lightboxImageId: string | null
   onCloseLightbox: () => void
@@ -342,17 +332,6 @@ export function AppModals(props: AppModalsProps) {
         />
       </Show>
 
-      <Show when={!props.isReadOnly && props.isSortModalOpen}>
-        <CardSortOrderModal
-          locale={props.locale}
-          title="Edit card order"
-          ariaLabel="Edit card order"
-          notes={props.sortModalNotes}
-          onSave={props.onSaveSortOrder}
-          onClose={props.onCloseSortModal}
-        />
-      </Show>
-
       <Show when={props.lightboxImageId}>
         {(imgId) => (
           <ImageLightboxModal
@@ -363,29 +342,18 @@ export function AppModals(props: AppModalsProps) {
         )}
       </Show>
 
-      <Show when={!props.isReadOnly && props.deckModalState}>
+      <Show when={!props.isReadOnly && props.deckModalState} keyed>
         {(dmState) => (
           <DeckModal
             locale={props.locale}
-            mode={dmState().mode}
+            mode={dmState.mode}
             deck={
-              dmState().mode === 'edit'
-                ? props.decks.find(
-                    (d) =>
-                      d.id ===
-                      (dmState() as { mode: 'edit'; deckId: string }).deckId,
-                  )
+              dmState.mode === 'edit'
+                ? props.decks.find((d) => d.id === dmState.deckId)
                 : undefined
             }
             initialConditions={
-              dmState().mode === 'create'
-                ? (
-                    dmState() as {
-                      mode: 'create'
-                      initialConditions?: DeckConditions
-                    }
-                  ).initialConditions
-                : undefined
+              dmState.mode === 'create' ? dmState.initialConditions : undefined
             }
             allDecks={props.decks}
             availableTags={props.tags}

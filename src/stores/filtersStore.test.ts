@@ -1,6 +1,6 @@
 import { createRoot, createSignal } from 'solid-js'
 import { describe, expect, it } from 'vitest'
-import type { Deck, Note, Tag, TagConfig } from '../types'
+import type { Deck, Note, Tag } from '../types'
 import { createFiltersStore } from './filtersStore'
 
 const TAG_A: Tag = { id: 't1', user_id: 'u1', name: 'tag-a' }
@@ -31,7 +31,6 @@ describe('createFiltersStore', () => {
           makeNote('n4', []),
         ])
         const [tags] = createSignal<Tag[]>([TAG_A, TAG_B])
-        const [tagConfigs] = createSignal<TagConfig[]>([])
         const [decks] = createSignal<Deck[]>([
           {
             id: 'd1',
@@ -49,7 +48,6 @@ describe('createFiltersStore', () => {
         const store = createFiltersStore({
           notes,
           tags,
-          tagConfigs,
           decks,
           resetKey,
         })
@@ -91,14 +89,12 @@ describe('createFiltersStore', () => {
           makeNote('n2', [TAG_A, TAG_B], 'beta'),
         ])
         const [tags] = createSignal<Tag[]>([TAG_A, TAG_B])
-        const [tagConfigs] = createSignal<TagConfig[]>([])
         const [decks] = createSignal<Deck[]>([])
         const [resetKey] = createSignal('ws-1')
 
         const store = createFiltersStore({
           notes,
           tags,
-          tagConfigs,
           decks,
           resetKey,
         })
@@ -138,14 +134,12 @@ describe('createFiltersStore', () => {
           { id: 't2', name: 'tag2', user_id: 'u1' },
           { id: 't3', name: 'tag3', user_id: 'u1' },
         ])
-        const [tagConfigs] = createSignal<TagConfig[]>([])
         const [decks] = createSignal<Deck[]>([])
         const [resetKey] = createSignal('ws-1')
 
         const store = createFiltersStore({
           notes,
           tags,
-          tagConfigs,
           decks,
           resetKey,
         })
@@ -185,14 +179,12 @@ describe('createFiltersStore', () => {
           makeNote('n3', []),
         ])
         const [tags] = createSignal<Tag[]>([TAG_A, TAG_B])
-        const [tagConfigs] = createSignal<TagConfig[]>([])
         const [decks] = createSignal<Deck[]>([])
         const [resetKey] = createSignal('ws-1')
 
         const store = createFiltersStore({
           notes,
           tags,
-          tagConfigs,
           decks,
           resetKey,
         })
@@ -251,14 +243,12 @@ describe('createFiltersStore', () => {
           makeNote('n2', []),
         ])
         const [tags] = createSignal<Tag[]>([TAG_A, TAG_B])
-        const [tagConfigs] = createSignal<TagConfig[]>([])
         const [decks] = createSignal<Deck[]>([])
         const [resetKey] = createSignal('ws-1')
 
         const store = createFiltersStore({
           notes,
           tags,
-          tagConfigs,
           decks,
           resetKey,
         })

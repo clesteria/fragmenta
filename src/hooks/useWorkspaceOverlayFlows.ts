@@ -6,11 +6,7 @@ import {
   type Setter,
 } from 'solid-js'
 import type { DeckModalState, ModalState } from '../components/modal/AppModals'
-import { sortChainsBy } from '../domain'
-import type { SortPrefs } from './useViewPreferences'
 import type { Note } from '../types'
-
-const EMPTY_NOTES: Note[] = []
 
 export interface UseWorkspaceOverlayFlowsOptions {
   modalState: Accessor<ModalState>
@@ -19,7 +15,6 @@ export interface UseWorkspaceOverlayFlowsOptions {
   isAboutModalOpen: Accessor<boolean>
   isDisclaimerModalOpen: Accessor<boolean>
   deckModalState: Accessor<DeckModalState>
-  isSortModalOpen: Accessor<boolean>
   lightboxImageId: Accessor<string | null>
   isWorkspaceModalOpen: Accessor<boolean>
   setIsWorkspaceModalOpen: Setter<boolean>
@@ -30,7 +25,6 @@ export interface UseWorkspaceOverlayFlowsOptions {
   isMobileSidebarOpen: Accessor<boolean>
   isShortcutHelpOpen: Accessor<boolean>
   notes: Accessor<Note[]>
-  chains: Accessor<Note[][]>
   isReadOnly: Accessor<boolean>
   canManageWorkspaces: Accessor<boolean>
   activeWorkspaceId: Accessor<string>
@@ -45,8 +39,6 @@ export interface UseWorkspaceOverlayFlowsOptions {
   selectWorkspace: (workspaceId: string) => void
   reloadWorkspaces: () => Promise<void>
   reload: () => Promise<void>
-  updateNoteOrders: (orderedIds: string[]) => Promise<void>
-  updateSortPrefs: (patch: Partial<SortPrefs>) => void
   discardPendingChanges: () => Promise<void>
   pushPendingChanges: () => Promise<{ status: string }>
   getMainScrollContainerEl: () => HTMLDivElement | undefined
@@ -54,7 +46,7 @@ export interface UseWorkspaceOverlayFlowsOptions {
 
 /**
  * モーダル・オーバーレイの統合判定、終了後のメイン領域フォーカス復帰、
- * およびワークスペース確認・マイグレーション・ソート保存フローを管理するフック。
+ * およびワークスペース確認・マイグレーションフローを管理するフック。
  */
 export function useWorkspaceOverlayFlows(
   options: UseWorkspaceOverlayFlowsOptions,
@@ -68,7 +60,6 @@ export function useWorkspaceOverlayFlows(
     options.importError() !== null ||
     options.isWorkspaceModalOpen() ||
     options.pendingWorkspaceMenuAction() !== null ||
-    options.isSortModalOpen() ||
     options.lightboxImageId() !== null ||
     options.pendingRemoteMigration() !== null ||
     options.pendingRemoteConnectMissing() !== null
@@ -128,11 +119,6 @@ export function useWorkspaceOverlayFlows(
     options.getMainScrollContainerEl()?.focus({ preventScroll: true })
   })
 
-  const sortModalNotes = createMemo(() => {
-    if (options.isReadOnly() || !options.isSortModalOpen()) return EMPTY_NOTES
-    return sortChainsBy(options.chains(), 'custom').map((c) => c[0])
-  })
-
   const handleMigrationUploadLocal = async () => {
     await options.executeMigrationUploadLocal(async (nextActiveId) => {
       options.selectWorkspace(nextActiveId)
@@ -146,16 +132,6 @@ export function useWorkspaceOverlayFlows(
       await options.reloadWorkspaces()
       await options.reload()
     })
-  }
-
-  const handleSaveSortOrder = async (
-    orderedIds: string[],
-    isDirty: boolean,
-  ) => {
-    if (isDirty) {
-      await options.updateNoteOrders(orderedIds)
-    }
-    options.updateSortPrefs({ sortBy: 'custom' })
   }
 
   const handleConfirmDiscardPendingChanges = async () => {
@@ -196,10 +172,8 @@ export function useWorkspaceOverlayFlows(
     isModalOpen,
     isFocusModalOpen,
     isOverlayOpen,
-    sortModalNotes,
     handleMigrationUploadLocal,
     handleMigrationUseRemote,
-    handleSaveSortOrder,
     handleConfirmDiscardPendingChanges,
     handleOpenStorageOrAuthSettings,
     handleDiscardAndContinueWorkspaceMenu,

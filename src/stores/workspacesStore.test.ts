@@ -340,7 +340,6 @@ describe('createWorkspacesStore', () => {
     )
     await snapshotStore.save(snapKey, {
       notes: [],
-      tagConfigs: [],
       decks: [],
       revision: 'rev-1',
       baseRevision: 'rev-1',

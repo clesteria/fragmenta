@@ -1,43 +1,25 @@
 import { expect, test } from '@playwright/test'
 import { createNote, gotoApp, noteCardByText } from './helpers'
 
-test.describe('手動並び替え（単一 sort_order・Pinned 先頭優先）', () => {
-  test('単一一覧の並び順編集モーダルで並び替えができ、リロード後も表示順とピン留め優先が維持される', async ({
+test.describe('カスタムソート（一覧 D&D・Move アクション）', () => {
+  test('custom ソート時に Move（Top / Bottom）と D&D で並び替えでき、リロード後も維持される', async ({
     page,
   }) => {
     await gotoApp(page)
 
-    const normalA = 'E2E 手動並び替え通常A'
-    const normalB = 'E2E 手動並び替え通常B'
-    const pinnedA = 'E2E 手動並び替えピンA'
-    const pinnedB = 'E2E 手動並び替えピンB'
+    const noteA = 'E2E 並び替えA'
+    const noteB = 'E2E 並び替えB'
+    const notePinned = 'E2E 並び替えピン'
 
-    await createNote(page, { content: normalA })
-    await createNote(page, { content: normalB })
-    await createNote(page, { content: pinnedA, pinned: true })
-    await createNote(page, { content: pinnedB, pinned: true })
+    await createNote(page, { content: noteA })
+    await createNote(page, { content: noteB })
+    await createNote(page, { content: notePinned, pinned: true })
 
-    await expect(noteCardByText(page, normalA)).toBeVisible()
-    await expect(noteCardByText(page, normalB)).toBeVisible()
-    await expect(noteCardByText(page, pinnedA)).toBeVisible()
-    await expect(noteCardByText(page, pinnedB)).toBeVisible()
+    await expect(noteCardByText(page, noteA)).toBeVisible()
+    await expect(noteCardByText(page, noteB)).toBeVisible()
+    await expect(noteCardByText(page, notePinned)).toBeVisible()
 
-    // 1. ソートメニューを開き、Custom 行右端の歯車ボタンから並び順編集モーダルを開いて並び替え
-    await page.getByRole('button', { name: /Cards sort order/ }).click()
-    const sortMenu = page.getByRole('menu', { name: 'Cards sort order' })
-    await expect(sortMenu).toBeVisible()
-    await sortMenu.getByRole('menuitem', { name: 'Edit sort order' }).click()
-
-    const sortDialog = page.getByRole('dialog', {
-      name: 'Edit card order',
-    })
-    await expect(sortDialog).toBeVisible()
-    await sortDialog.getByRole('button', { name: `Move ${pinnedA} up` }).click()
-    await sortDialog.getByRole('button', { name: `Move ${normalA} up` }).click()
-    await sortDialog.getByRole('button', { name: 'Save sort order' }).click()
-    await expect(sortDialog).toBeHidden()
-
-    // 2. リスト（1列）レイアウトにしてメイン画面の表示順を検証（ピン留めが先、かつ A が B より前）
+    // リスト（1列）レイアウトにして順序検証しやすくする
     await page.getByRole('button', { name: 'Display and actions menu' }).click()
     await page.getByRole('button', { name: 'List layout', exact: true }).click()
     await page.keyboard.press('Escape')
@@ -53,30 +35,69 @@ test.describe('手動並び替え（単一 sort_order・Pinned 先頭優先）',
           ),
         )
 
-    const textsBeforeReload = await readTexts()
-    const idxPinnedA = textsBeforeReload.findIndex((t) => t.includes(pinnedA))
-    const idxPinnedB = textsBeforeReload.findIndex((t) => t.includes(pinnedB))
-    const idxNormalA = textsBeforeReload.findIndex((t) => t.includes(normalA))
-    const idxNormalB = textsBeforeReload.findIndex((t) => t.includes(normalB))
+    // 1. Custom order 以外は Move ボタンが表示されないこと
+    const cardA = noteCardByText(page, noteA)
+    await cardA.click({ modifiers: ['ControlOrMeta'] })
+    await expect(
+      page.getByRole('button', { name: 'Move', exact: true }),
+    ).toBeHidden()
+    await page.keyboard.press('Escape')
 
-    expect(idxPinnedA).toBeGreaterThanOrEqual(0)
-    expect(idxPinnedB).toBeGreaterThan(idxPinnedA)
-    expect(idxNormalA).toBeGreaterThan(idxPinnedB)
-    expect(idxNormalB).toBeGreaterThan(idxNormalA)
+    // 2. ソートメニューに想定の並び替え項目のみ並び、Custom を選択できること
+    await page.getByRole('button', { name: /Cards sort order/ }).click()
+    const sortMenu = page.getByRole('menu', { name: 'Cards sort order' })
+    await expect(sortMenu).toBeVisible()
+    await expect(sortMenu.getByRole('menuitemradio')).toHaveCount(5)
+    await expect(sortMenu.getByRole('menuitem')).toHaveCount(0)
+    await sortMenu
+      .getByRole('menuitemradio', { name: 'Custom', exact: true })
+      .click()
 
-    // 3. リロード後もソート順とピン留め優先が永続化されていること
+    // 3. noteA を選択し、Move -> Bottom で末尾へ移動（Pinned の先頭固定なし）
+    await cardA.click({ modifiers: ['ControlOrMeta'] })
+    const moveButton = page.getByRole('button', { name: 'Move', exact: true })
+    await expect(moveButton).toBeVisible()
+    await moveButton.click()
+    await page
+      .getByRole('button', { name: 'Move to bottom', exact: true })
+      .click()
+
+    const afterMoveBottom = await readTexts()
+    expect(afterMoveBottom[afterMoveBottom.length - 1]).toContain(noteA)
+
+    // 4. Move -> Top で先頭へ移動
+    await moveButton.click()
+    await page.getByRole('button', { name: 'Move to top', exact: true }).click()
+
+    const afterMoveTop = await readTexts()
+    expect(afterMoveTop[0]).toContain(noteA)
+
+    // 5. noteA を noteB の直前へ D&D で割り込ませる
+    const draggableA = page.locator('[draggable="true"]').filter({
+      hasText: noteA,
+    })
+    const targetB = noteCardByText(page, noteB)
+    await draggableA.dragTo(targetB)
+
+    const afterDrop = await readTexts()
+    const idxA = afterDrop.findIndex((t) => t.includes(noteA))
+    const idxB = afterDrop.findIndex((t) => t.includes(noteB))
+    expect(idxA).toBe(idxB - 1)
+
+    // 6. 検索フィルタにより表示枚数が減っている間は Move が非表示になること
+    await page.getByRole('button', { name: 'Open keyword search' }).click()
+    const searchInput = page.getByRole('textbox', { name: 'Keyword search' })
+    await searchInput.fill(noteA)
+    await expect(moveButton).toBeHidden()
+    await page.getByRole('button', { name: 'Clear search and close' }).click()
+    await expect(moveButton).toBeVisible()
+
+    // 7. リロード後もカスタム順が永続化されていること
     await page.reload()
-    await expect(noteCardByText(page, normalA)).toBeVisible()
-
-    const textsAfterReload = await readTexts()
-    const rIdxPinnedA = textsAfterReload.findIndex((t) => t.includes(pinnedA))
-    const rIdxPinnedB = textsAfterReload.findIndex((t) => t.includes(pinnedB))
-    const rIdxNormalA = textsAfterReload.findIndex((t) => t.includes(normalA))
-    const rIdxNormalB = textsAfterReload.findIndex((t) => t.includes(normalB))
-
-    expect(rIdxPinnedA).toBeGreaterThanOrEqual(0)
-    expect(rIdxPinnedB).toBeGreaterThan(rIdxPinnedA)
-    expect(rIdxNormalA).toBeGreaterThan(rIdxPinnedB)
-    expect(rIdxNormalB).toBeGreaterThan(rIdxNormalA)
+    await expect(noteCardByText(page, noteA)).toBeVisible()
+    const afterReload = await readTexts()
+    const rIdxA = afterReload.findIndex((t) => t.includes(noteA))
+    const rIdxB = afterReload.findIndex((t) => t.includes(noteB))
+    expect(rIdxA).toBe(rIdxB - 1)
   })
 })

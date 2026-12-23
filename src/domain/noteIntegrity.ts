@@ -252,13 +252,13 @@ export function validateAndNormalizeImportedNotes<T extends RawNoteRecordLike>(
     if (!id) {
       throw createLocalizedError({
         en: `${prefix.en}Invalid card object id (index ${idx})`,
-        ja: `${prefix.ja}付箋オブジェクト（インデックス ${idx}）の id が不正です`,
+        ja: `${prefix.ja}Card オブジェクト（インデックス ${idx}）の id が不正です`,
       })
     }
     if (seenIds.has(id)) {
       throw createLocalizedError({
         en: `${prefix.en}Duplicate card ID "${id}"`,
-        ja: `${prefix.ja}付箋 ID「${id}」が重複しています`,
+        ja: `${prefix.ja}Card ID「${id}」が重複しています`,
       })
     }
     seenIds.add(id)
@@ -266,13 +266,13 @@ export function validateAndNormalizeImportedNotes<T extends RawNoteRecordLike>(
     if (!isValidIsoDateString(raw.created_at)) {
       throw createLocalizedError({
         en: `${prefix.en}Invalid created_at timestamp on card "${id}"`,
-        ja: `${prefix.ja}付箋「${id}」の created_at（作成日時）が不正です`,
+        ja: `${prefix.ja}Card「${id}」の created_at（作成日時）が不正です`,
       })
     }
     if (!isValidIsoDateString(raw.updated_at)) {
       throw createLocalizedError({
         en: `${prefix.en}Invalid updated_at timestamp on card "${id}"`,
-        ja: `${prefix.ja}付箋「${id}」の updated_at（更新日時）が不正です`,
+        ja: `${prefix.ja}Card「${id}」の updated_at（更新日時）が不正です`,
       })
     }
 
@@ -310,7 +310,7 @@ export function validateAndNormalizeImportedNotes<T extends RawNoteRecordLike>(
   if (linkResult.removedSelfRefCount > 0 || linkResult.removedCycleCount > 0) {
     throw createLocalizedError({
       en: `${prefix.en}Card chain links (next_note_ids) contain a self-reference or circular reference`,
-      ja: `${prefix.ja}付箋の連結設定（next_note_ids）に自己参照または循環参照が含まれています`,
+      ja: `${prefix.ja}Card の連結設定（next_note_ids）に自己参照または循環参照が含まれています`,
     })
   }
 
@@ -449,7 +449,7 @@ export function rescueStoredNotes<
     warnings.push(
       getLocalizedText(locale, {
         en: `Removed ${cycleOrSelfCount} invalid chain link(s) due to self-reference or circular reference`,
-        ja: `付箋の連結設定に自己参照または循環参照が見つかったため ${cycleOrSelfCount} 件の不正リンクを自動解除しました`,
+        ja: `Card の連結設定に自己参照または循環参照が見つかったため ${cycleOrSelfCount} 件の不正リンクを自動解除しました`,
       }),
     )
   }
@@ -457,7 +457,7 @@ export function rescueStoredNotes<
     warnings.push(
       getLocalizedText(locale, {
         en: `Repaired invalid timestamps on ${repairedDatesCount} card(s)`,
-        ja: `不正な日時データを含む付箋（${repairedDatesCount} 件）を安全な日時へ自動補正しました`,
+        ja: `不正な日時データを含む Card（${repairedDatesCount} 件）を安全な日時へ自動補正しました`,
       }),
     )
   }

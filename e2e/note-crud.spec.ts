@@ -159,14 +159,18 @@ test.describe('ノート CRUD と永続化', () => {
     await page.mouse.up()
 
     await expect(card).toHaveAccessibleName('Selected card')
-    await expect(page.getByRole('button', { name: 'Add tag' })).toBeVisible()
+    await expect(
+      page.getByRole('button', { name: 'Tags', exact: true }),
+    ).toBeVisible()
 
     // 3. メインカラム内の余白クリックで選択解除される
     await page
       .getByTestId('notes-scroll-container')
       .click({ position: { x: 8, y: 8 } })
     await expect(card).not.toHaveAccessibleName('Selected card')
-    await expect(page.getByRole('button', { name: 'Add tag' })).toBeHidden()
+    await expect(
+      page.getByRole('button', { name: 'Tags', exact: true }),
+    ).toBeHidden()
 
     // 4. カーソル移動時は単体フル操作 FAB が表示され、Space で選択トグルできる
     await page.keyboard.press('ArrowDown')
@@ -183,6 +187,8 @@ test.describe('ノート CRUD と永続化', () => {
     await expect(page.getByRole('button', { name: 'Edit card' })).toBeVisible()
 
     await page.keyboard.press(' ')
-    await expect(page.getByRole('button', { name: 'Add tag' })).toBeVisible()
+    await expect(
+      page.getByRole('button', { name: 'Tags', exact: true }),
+    ).toBeVisible()
   })
 })

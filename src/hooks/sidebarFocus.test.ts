@@ -34,12 +34,10 @@ const BASE_TAG_FACETS: TagFacet[] = [
   {
     tag: { id: 't-normal', name: 'beta', user_id: 'u1' },
     count: 2,
-    isPinned: false,
   },
   {
     tag: { id: 't-pinned', name: 'alpha', user_id: 'u1' },
     count: 5,
-    isPinned: true,
   },
 ]
 
@@ -67,8 +65,8 @@ describe('buildSidebarFocusableItems', () => {
       SIDEBAR_BUILTIN_IDS.image,
       getSidebarDeckItemId('d1'),
       getSidebarDeckItemId('d2'),
-      getSidebarTagItemId('t-pinned'),
       getSidebarTagItemId('t-normal'),
+      getSidebarTagItemId('t-pinned'),
     ])
   })
 
@@ -92,6 +90,47 @@ describe('buildSidebarFocusableItems', () => {
       SIDEBAR_BUILTIN_IDS.pinned,
       SIDEBAR_BUILTIN_IDS.image,
     ])
+  })
+
+  it('includedDeckIds / excludedDeckIds に含まれる Deck を除外する', () => {
+    const items = buildSidebarFocusableItems({
+      untaggedCount: 0,
+      pinnedCount: 0,
+      pinnedOnly: false,
+      excludePinned: false,
+      chainedCount: 0,
+      chainedOnly: false,
+      excludeChained: false,
+      imageCount: 0,
+      hasImageFilter: false,
+      excludeImageFilter: false,
+      decks: BASE_DECKS,
+      includedDeckIds: ['d1'],
+      excludedDeckIds: ['d2'],
+      tagFacets: [],
+    })
+
+    expect(items).toEqual([])
+  })
+
+  it('matchingDeckIds が指定されている場合は一致しない Deck を除外する', () => {
+    const items = buildSidebarFocusableItems({
+      untaggedCount: 0,
+      pinnedCount: 0,
+      pinnedOnly: false,
+      excludePinned: false,
+      chainedCount: 0,
+      chainedOnly: false,
+      excludeChained: false,
+      imageCount: 0,
+      hasImageFilter: false,
+      excludeImageFilter: false,
+      decks: BASE_DECKS,
+      matchingDeckIds: new Set(['d2']),
+      tagFacets: [],
+    })
+
+    expect(items.map((item) => item.id)).toEqual([getSidebarDeckItemId('d2')])
   })
 })
 

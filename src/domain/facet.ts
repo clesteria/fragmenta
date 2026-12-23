@@ -5,7 +5,6 @@ import type {
   Note,
   NoteColor,
   Tag,
-  TagConfig,
   TagFacet,
 } from '../types'
 import { collectLinkedNoteIds } from './chain'
@@ -282,26 +281,47 @@ export function filterNotes(
 }
 
 /**
+ * 絞り込み済みの付箋群に対して条件が 1 件以上一致するデッキ ID 集合を返す。
+ * 連結条件の評価に使う `linkedNoteIds` は絞り込み後ではなく全付箋から算出する。
+ * 件数集計は不要なため、各デッキで最初の一致が見つかった時点で早期打ち切りする。
+ */
+export function getMatchingDeckIds(
+  filteredNotes: readonly Note[],
+  allNotes: readonly Note[],
+  decks: readonly Deck[],
+): Set<string> {
+  const matchingIds = new Set<string>()
+  if (filteredNotes.length === 0 || decks.length === 0) {
+    return matchingIds
+  }
+
+  const deckMap = new Map<string, Deck>(decks.map((d) => [d.id, d]))
+  const linkedNoteIds = collectLinkedNoteIds([...allNotes])
+
+  for (const deck of decks) {
+    const matched = filteredNotes.some((note) =>
+      matchesDeckById(note, deck.id, deckMap, new Set(), linkedNoteIds),
+    )
+    if (matched) {
+      matchingIds.add(deck.id)
+    }
+  }
+
+  return matchingIds
+}
+
+/**
  * 絞り込まれた付箋群から、未選択（含む・除外済み双方を除く）の共起タグを集計する。
- * - ピン留め済みタグ（is_pinned: true）を最上部に優先表示し、sort_order 昇順で並べる
- * - 未ピン留めタグは「出現付箋数降順 → タグ名昇順」で並べる
+ * 「出現付箋数降順 → タグ名昇順」で並べる。
  */
 export function extractTagFacets(
   filteredNotes: Note[],
   selectedTagIds: string[],
-  tagConfigs: TagConfig[] = [],
   excludedTagIds: string[] = [],
 ): TagFacet[] {
   const selectedSet = new Set([...selectedTagIds, ...excludedTagIds])
   const tagMap = new Map<string, Tag>()
   const countMap = new Map<string, number>()
-  const configMap = new Map<string, TagConfig>()
-
-  for (const cfg of tagConfigs) {
-    if (cfg.is_pinned) {
-      configMap.set(cfg.name.trim().toLowerCase(), cfg)
-    }
-  }
 
   for (const note of filteredNotes) {
     // 1つの付箋内で同一タグが重複しても1回としてカウントする
@@ -320,25 +340,11 @@ export function extractTagFacets(
   for (const [tagId, count] of countMap.entries()) {
     const tag = tagMap.get(tagId)
     if (tag) {
-      const cfg = configMap.get(tag.name.trim().toLowerCase())
-      facets.push({
-        tag,
-        count,
-        isPinned: Boolean(cfg?.is_pinned),
-        sortOrder: cfg?.sort_order,
-      })
+      facets.push({ tag, count })
     }
   }
 
   facets.sort((a, b) => {
-    if (a.isPinned !== b.isPinned) {
-      return a.isPinned ? -1 : 1
-    }
-    if (a.isPinned && b.isPinned) {
-      const orderA = a.sortOrder ?? Number.MAX_SAFE_INTEGER
-      const orderB = b.sortOrder ?? Number.MAX_SAFE_INTEGER
-      if (orderA !== orderB) return orderA - orderB
-    }
     if (b.count !== a.count) return b.count - a.count
     return a.tag.name.localeCompare(b.tag.name, 'ja')
   })

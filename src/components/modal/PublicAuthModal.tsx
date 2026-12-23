@@ -103,7 +103,7 @@ export function PublicAuthModal(props: PublicAuthModalProps) {
           <p class="leading-relaxed text-th-text-muted">
             {getLocalizedText(locale(), {
               en: 'This workspace is currently in read-only mode. Enter credentials for the connected storage to switch to edit mode.',
-              ja: '現在このワークスペースは閲覧専用です。編集モードへ切り替えるには接続先データストアの認証情報を入力してください。',
+              ja: '現在この Workspace は閲覧専用です。編集モードへ切り替えるには接続先データストアの認証情報を入力してください。',
             })}
           </p>
 

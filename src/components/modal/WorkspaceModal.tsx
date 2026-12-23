@@ -154,7 +154,7 @@ export function WorkspaceModal(props: WorkspaceModalProps) {
       setFormError(
         resolveLocalizedErrorMessage(err, locale(), {
           en: 'Failed to delete workspace',
-          ja: 'ワークスペースの削除に失敗しました',
+          ja: 'Workspace の削除に失敗しました',
         }),
       )
     } finally {
@@ -228,7 +228,7 @@ export function WorkspaceModal(props: WorkspaceModalProps) {
       setFormError(
         resolveLocalizedErrorMessage(err, locale(), {
           en: 'Failed to load latest workspaces',
-          ja: '最新のワークスペースの読み込みに失敗しました',
+          ja: '最新の Workspace の読み込みに失敗しました',
         }),
       )
     } finally {
@@ -246,7 +246,7 @@ export function WorkspaceModal(props: WorkspaceModalProps) {
       setFormError(
         resolveLocalizedErrorMessage(err, locale(), {
           en: 'Failed to overwrite workspaces',
-          ja: 'ワークスペースの上書きに失敗しました',
+          ja: 'Workspace の上書きに失敗しました',
         }),
       )
     } finally {

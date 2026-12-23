@@ -61,7 +61,6 @@ describe('importData domain', () => {
     const rawJson = await buildWorkspaceJsonExport({
       workspace: ws1,
       notes: [n1, n2],
-      tagConfigs: [{ name: '設計', is_pinned: true, sort_order: 0 }],
       getImageBlob: async (id) =>
         id === 'img-1' ? new Blob(['webp-data'], { type: 'image/webp' }) : null,
     })
@@ -76,9 +75,6 @@ describe('importData domain', () => {
     expect(imported.workspace.notes[1].image_id).toBeUndefined()
     expect(imported.workspace.images).toHaveLength(1)
     expect(await imported.workspace.images[0].blob.text()).toBe('webp-data')
-    expect(imported.workspace.tagConfigs).toEqual([
-      { name: '設計', is_pinned: true, sort_order: 0 },
-    ])
   })
 
   it('エクスポートした .json.gz と Base64 画像を復元できる', async () => {
@@ -86,7 +82,6 @@ describe('importData domain', () => {
     const gzBlob = await buildWorkspaceJsonGzExport({
       workspace: ws1,
       notes: [n1],
-      tagConfigs: [{ name: '重要', is_pinned: true, sort_order: 0 }],
       getImageBlob: async () =>
         new Blob(['binary-webp'], { type: 'image/webp' }),
     })
@@ -133,7 +128,6 @@ describe('importData domain', () => {
     const gzBlob = await buildWorkspaceJsonGzExport({
       workspace: ws1,
       notes: [n1],
-      tagConfigs: [],
       decks: [sampleDeck],
       getImageBlob: async () => null,
     })
@@ -163,7 +157,6 @@ describe('importData domain', () => {
     const gzBlob = await buildWorkspaceJsonGzExport({
       workspace: ws1,
       notes: [n1],
-      tagConfigs: [],
       getImageBlob: async () => null,
     })
     const buf = await gzBlob.arrayBuffer()
@@ -184,7 +177,6 @@ describe('importData domain', () => {
         version: 3,
         workspace: { ...ws1, id: badId },
         notes: [],
-        tag_configs: [],
         images: {},
       })
       expect(() => parseImportedWorkspaceJson(json)).toThrow(badId)
@@ -195,7 +187,6 @@ describe('importData domain', () => {
       version: 3,
       workspace: ws1,
       notes: [],
-      tag_configs: [],
       images: {
         '../escape': 'data:image/png;base64,AAAA',
       },
@@ -222,7 +213,6 @@ describe('importData domain', () => {
           tags: [],
         },
       ],
-      tag_configs: [],
       images: {},
     })
     expect(() => parseImportedWorkspaceJson(badNoteImageJson)).toThrow(
@@ -261,7 +251,6 @@ describe('importData domain', () => {
     const json = await buildWorkspaceJsonExport({
       workspace: customWs,
       notes: [],
-      tagConfigs: [],
       getImageBlob: async () => null,
     })
     const parsed = parseImportedWorkspaceJson(json)

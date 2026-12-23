@@ -190,7 +190,6 @@ test.describe('BYOS（S3 / GitLab）モック検証', () => {
           tags: [],
         },
       ],
-      tag_configs: [],
       decks: [],
     }
 

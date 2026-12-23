@@ -10,7 +10,6 @@ export type SidebarFocusItem =
       kind: 'tag'
       tagId: string
       tagName: string
-      isPinned: boolean
     }
 
 export interface SidebarFocusableItemsInput {
@@ -25,6 +24,9 @@ export interface SidebarFocusableItemsInput {
   hasImageFilter: boolean
   excludeImageFilter: boolean
   decks: readonly Deck[]
+  includedDeckIds?: readonly string[]
+  excludedDeckIds?: readonly string[]
+  matchingDeckIds?: ReadonlySet<string> | null
   tagFacets: readonly TagFacet[]
 }
 
@@ -41,6 +43,25 @@ export function getSidebarDeckItemId(deckId: string): string {
 
 export function getSidebarTagItemId(tagId: string): string {
   return `tag:${tagId}`
+}
+
+/**
+ * サイドバーで可視となる Deck 一覧を絞り込んで返す。
+ * 選択中（含む／除外）の Deck を除外し、絞り込み中の場合は一致する Deck のみに制限する。
+ */
+export function filterVisibleSidebarDecks(
+  decks: readonly Deck[],
+  includedDeckIds: readonly string[],
+  excludedDeckIds: readonly string[],
+  matchingDeckIds: ReadonlySet<string> | null,
+): Deck[] {
+  const selectedDeckIds = new Set([...includedDeckIds, ...excludedDeckIds])
+  if (selectedDeckIds.size === 0 && !matchingDeckIds) return [...decks]
+  return decks.filter((deck) => {
+    if (selectedDeckIds.has(deck.id)) return false
+    if (matchingDeckIds && !matchingDeckIds.has(deck.id)) return false
+    return true
+  })
 }
 
 /**
@@ -87,7 +108,12 @@ export function buildSidebarFocusableItems(
     })
   }
 
-  for (const deck of input.decks) {
+  for (const deck of filterVisibleSidebarDecks(
+    input.decks,
+    input.includedDeckIds ?? [],
+    input.excludedDeckIds ?? [],
+    input.matchingDeckIds ?? null,
+  )) {
     items.push({
       id: getSidebarDeckItemId(deck.id),
       kind: 'deck',
@@ -95,15 +121,12 @@ export function buildSidebarFocusableItems(
     })
   }
 
-  const pinnedFacets = input.tagFacets.filter((f) => f.isPinned)
-  const unpinnedFacets = input.tagFacets.filter((f) => !f.isPinned)
-  for (const facet of [...pinnedFacets, ...unpinnedFacets]) {
+  for (const facet of input.tagFacets) {
     items.push({
       id: getSidebarTagItemId(facet.tag.id),
       kind: 'tag',
       tagId: facet.tag.id,
       tagName: facet.tag.name,
-      isPinned: facet.isPinned,
     })
   }
 

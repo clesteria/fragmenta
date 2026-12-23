@@ -140,7 +140,6 @@ export function createByosAuthStore(options: CreateByosAuthStoreOptions) {
     await options.snapshotStore.save(snapKey, {
       revision: checkResult.revision,
       notes: checkResult.data.notes,
-      tagConfigs: checkResult.data.tag_configs,
       decks: checkResult.data.decks ?? [],
       hasPendingChanges: false,
       updatedAt: new Date().toISOString(),
@@ -330,15 +329,13 @@ export function createByosAuthStore(options: CreateByosAuthStoreOptions) {
       const activeWs = options.workspaces().find((w) => w.id === wsId)
       const syncFilePath = getWorkspaceSyncFilePath({ id: wsId })
       const localRepo = new LocalNoteRepository(wsId, options.imageStore)
-      const [notes, tagConfigs, decks] = await Promise.all([
+      const [notes, decks] = await Promise.all([
         localRepo.getAllNotes(),
-        localRepo.getTagConfigs(),
         localRepo.getDecks(),
       ])
       const exportedNotes = toExportedNotes(notes)
       const serialized = serializeWorkspaceData(
         exportedNotes,
-        tagConfigs,
         decks,
         activeWs ? toWorkspaceRemoteMeta(activeWs) : undefined,
       )
@@ -365,7 +362,6 @@ export function createByosAuthStore(options: CreateByosAuthStoreOptions) {
       await options.snapshotStore.save(snapKey, {
         revision: commitRes.revision,
         notes: exportedNotes,
-        tagConfigs,
         decks,
         hasPendingChanges: false,
         updatedAt: new Date().toISOString(),
@@ -571,7 +567,7 @@ export function createByosAuthStore(options: CreateByosAuthStoreOptions) {
       setAuthError(
         resolveLocalizedErrorMessage(e, options.locale?.() ?? DEFAULT_LOCALE, {
           en: 'Failed to create workspace',
-          ja: 'ワークスペースの作成に失敗しました',
+          ja: 'Workspace の作成に失敗しました',
         }),
       )
     }

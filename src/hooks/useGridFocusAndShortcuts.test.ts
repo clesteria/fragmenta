@@ -223,28 +223,28 @@ describe('useGridFocusAndShortcuts', () => {
       // 単体カーソル時の機能別カード操作
       expect(
         hook.handleLogicalFocusAction({
-          type: 'cardAction',
+          type: 'noteAction',
           action: 'createLinked',
         }),
       ).toBe(true)
       expect(onCreateLinkedNote).toHaveBeenCalledWith(n2)
       expect(
         hook.handleLogicalFocusAction({
-          type: 'cardAction',
+          type: 'noteAction',
           action: 'copyBody',
         }),
       ).toBe(true)
       expect(onCopyNote).toHaveBeenCalledWith(n2)
       expect(
         hook.handleLogicalFocusAction({
-          type: 'cardAction',
+          type: 'noteAction',
           action: 'togglePin',
         }),
       ).toBe(true)
       expect(onToggleCursorPin).toHaveBeenCalledWith(n2)
       expect(
         hook.handleLogicalFocusAction({
-          type: 'cardAction',
+          type: 'noteAction',
           action: 'delete',
         }),
       ).toBe(true)
@@ -252,7 +252,7 @@ describe('useGridFocusAndShortcuts', () => {
       // 単体カーソル時は複数選択専用アクション（addTags 等）は無効
       expect(
         hook.handleLogicalFocusAction({
-          type: 'cardAction',
+          type: 'noteAction',
           action: 'addTags',
         }),
       ).toBe(false)
@@ -284,20 +284,20 @@ describe('useGridFocusAndShortcuts', () => {
       setSelectedNoteIds(['n2'])
       expect(
         hook.handleLogicalFocusAction({
-          type: 'cardAction',
+          type: 'noteAction',
           action: 'addTags',
         }),
       ).toBe(true)
       expect(bulkTriggerAction).toHaveBeenCalledWith('addTag')
       expect(
         hook.handleLogicalFocusAction({
-          type: 'cardAction',
+          type: 'noteAction',
           action: 'createLinked',
         }),
       ).toBe(false)
       expect(
         hook.handleLogicalFocusAction({
-          type: 'cardAction',
+          type: 'noteAction',
           action: 'copyBody',
         }),
       ).toBe(false)
@@ -335,7 +335,6 @@ describe('useGridFocusAndShortcuts', () => {
         kind: 'tag' as const,
         tagId: 't1',
         tagName: 'alpha',
-        isPinned: false,
       },
     ]
     const scrollSidebarIntoView = vi.fn()
@@ -450,12 +449,12 @@ describe('useGridFocusAndShortcuts', () => {
       expect(hook.logicalFocus().itemId).toBe('deck:d1')
       expect(scrollSidebarIntoView).toHaveBeenCalledWith('deck:d1')
 
-      // サイドバーフォーカス中に cardAction は発火しない
+      // サイドバーフォーカス中に noteAction は発火しない
       expect(
-        hook.handleLogicalFocusAction({ type: 'cardAction', action: 'delete' }),
+        hook.handleLogicalFocusAction({ type: 'noteAction', action: 'delete' }),
       ).toBe(false)
 
-      // deck:d1 に対して editDeck (s) は有効、rename (r) / togglePin (p) は無効
+      // deck:d1 に対して editDeck (s) は有効、rename (r) は無効
       expect(
         hook.handleLogicalFocusAction({
           type: 'sidebarAction',
@@ -467,12 +466,6 @@ describe('useGridFocusAndShortcuts', () => {
         hook.handleLogicalFocusAction({
           type: 'sidebarAction',
           action: 'rename',
-        }),
-      ).toBe(false)
-      expect(
-        hook.handleLogicalFocusAction({
-          type: 'sidebarAction',
-          action: 'togglePin',
         }),
       ).toBe(false)
 

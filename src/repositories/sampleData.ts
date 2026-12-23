@@ -151,7 +151,7 @@ const SAMPLE_GUIDE_NOTES_JA: Note[] = [
     user_id: LOCAL_USER_ID,
     next_note_ids: [],
     content:
-      '**Tag の整理と Pin**\n\nSidebar の Tags 横にある Organize を押すと操作バーが現れ、複数 Tag の一括 Pin・解除・削除ができます。Pin した Tag は上下ボタンで並び替え可能です。',
+      '**Tag の整理**\n\nSidebar の Tags 横にある Organize を押すと操作バーが現れ、選択した Tag の名称変更（1 件時 Rename）や一括削除（Delete）ができます。',
     color: 'green',
     is_pinned: false,
     created_at: '2026-11-12T09:00:00.000Z',
@@ -253,7 +253,7 @@ const SAMPLE_GUIDE_NOTES_JA: Note[] = [
     user_id: LOCAL_USER_ID,
     next_note_ids: ['guide-bulk-edit'],
     content:
-      '**並び替え（ソートメニュー）**\n\nトップバー右上のソートメニュー（`Shift+S`）から表示順を切り替えられます。手動並び替え（Custom / Sort manually）を選ぶと Card をドラッグして順番を変更できます。',
+      '**並び替え（ソートメニュー）**\n\nトップバー右上のソートメニュー（`Shift+S`）から表示順を切り替えられます。Custom では Pin 優先を行わず、全件表示時に選択 Card の D&D や `Move`（Top / Bottom）で並び替えできます。',
     color: 'default',
     is_pinned: false,
     created_at: '2026-11-15T09:30:00.000Z',
@@ -265,7 +265,7 @@ const SAMPLE_GUIDE_NOTES_JA: Note[] = [
     user_id: LOCAL_USER_ID,
     next_note_ids: ['guide-delete-undo'],
     content:
-      '**複数選択と一括編集**\n\nCard を長押し／`Cmd/Ctrl`+クリック／`Space` で選択すると、右下ボタンから一括 Tag 編集・Color 変更・Pin・削除を行えます。',
+      '**複数選択と一括編集**\n\nCard を長押し／`Cmd/Ctrl`+クリック／`Space` で選択すると、右下ボタンから一括 Tag 追加・解除、`Move`（Custom 時）、Color 変更、Pin、削除を行えます。',
     color: 'default',
     is_pinned: false,
     created_at: '2026-11-15T10:00:00.000Z',
@@ -457,7 +457,7 @@ const SAMPLE_GUIDE_NOTES_EN: Note[] = [
     user_id: LOCAL_USER_ID,
     next_note_ids: [],
     content:
-      '**Organizing & Pinning Tags**\n\nClick Organize next to Tags in the sidebar to open the action bar for batch Pin, unpin, or delete. Pinned Tags can be reordered with the up/down buttons.',
+      '**Organizing Tags**\n\nClick Organize next to Tags in the sidebar to open the action bar for renaming a single Tag (`Rename`) or batch deleting selected Tags (`Delete`).',
     color: 'green',
     is_pinned: false,
     created_at: '2026-11-12T09:00:00.000Z',
@@ -559,7 +559,7 @@ const SAMPLE_GUIDE_NOTES_EN: Note[] = [
     user_id: LOCAL_USER_ID,
     next_note_ids: ['guide-bulk-edit'],
     content:
-      '**Sorting Cards**\n\nUse the sort menu at the top-right bar (`Shift+S`) to switch order. Choose manual sort to drag and reorder Cards directly.',
+      '**Sorting Cards**\n\nUse the sort menu at the top-right bar (`Shift+S`) to switch order. In `Custom`, Pin priority is ignored and you can reorder selected Cards via drag-and-drop or `Move` (Top / Bottom) when unfiltered.',
     color: 'default',
     is_pinned: false,
     created_at: '2026-11-15T09:30:00.000Z',
@@ -571,7 +571,7 @@ const SAMPLE_GUIDE_NOTES_EN: Note[] = [
     user_id: LOCAL_USER_ID,
     next_note_ids: ['guide-delete-undo'],
     content:
-      '**Multi-Select & Bulk Edit**\n\nLong-press, `Cmd/Ctrl`+click, or press `Space` on Cards to select them, then use the bottom-right actions for bulk Tag, Color, Pin, or Delete.',
+      '**Multi-Select & Bulk Edit**\n\nLong-press, `Cmd/Ctrl`+click, or press `Space` on Cards to select them, then use the bottom-right actions for bulk Tag add/remove, `Move` (in `Custom`), Color, Pin, or Delete.',
     color: 'default',
     is_pinned: false,
     created_at: '2026-11-15T10:00:00.000Z',

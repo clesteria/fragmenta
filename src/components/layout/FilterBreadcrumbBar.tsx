@@ -44,7 +44,7 @@ export interface FilterBreadcrumbBarProps extends FilterConditionsInput {
  * `SingleCardActionFabs.tsx` の `LinkCreateIcon` と同じフチ取り付き重ね手法を踏襲する。
  * `label` 指定時はモバイル向けのピル型（アイコン＋ラベル）、未指定時は PC 向けの真円アイコンボタンとして描画する。
  */
-export function SaveDeckButton(props: { onClick: () => void; label?: string }) {
+function SaveDeckButton(props: { onClick: () => void; label?: string }) {
   return (
     <button
       type="button"

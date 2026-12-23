@@ -3,7 +3,6 @@ import type {
   Note,
   NoteColor,
   Tag,
-  TagConfig,
   WorkspaceDataFile,
   WorkspaceMeta,
   WorkspaceRemoteMeta,
@@ -11,7 +10,6 @@ import type {
 import { normalizeDecks } from './deck'
 import { createLocalizedError } from './localizedError'
 import { normalizeNoteColor, normalizeNoteTagNames } from './noteIntegrity'
-import { normalizeTagConfigs } from './tagConfig'
 
 /** JSON エクスポート／ワークスペース保存時の非正規化付箋オブジェクト */
 export interface ExportedNote {
@@ -34,7 +32,6 @@ export interface WorkspaceJsonExport {
   version: 3
   workspace: WorkspaceRemoteMeta
   notes: ExportedNote[]
-  tag_configs: TagConfig[]
   decks?: Deck[]
   /** image_id -> Data URI ("data:image/webp;base64,...") */
   images: Record<string, string>
@@ -148,7 +145,7 @@ export function parseExportedNotesJson(rawJson: string): ExportedNote[] {
     ) {
       throw createLocalizedError({
         en: 'Invalid card object format',
-        ja: '付箋オブジェクトの形式が不正です',
+        ja: 'Card オブジェクトの形式が不正です',
       })
     }
     return item as ExportedNote
@@ -203,14 +200,14 @@ export function toWorkspaceRemoteMeta(
 }
 
 /**
- * ワークスペース実体ファイル（{ version: 3, workspace?, notes, tag_configs }）をパースする。
+ * ワークスペース実体ファイル（{ version: 3, workspace?, notes, decks? }）をパースする。
  */
 export function parseWorkspaceDataJson(rawJson: string): WorkspaceDataFile {
   const parsed: unknown = JSON.parse(rawJson)
   if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
     throw createLocalizedError({
       en: 'Invalid workspace data format',
-      ja: 'ワークスペースデータの形式が不正です',
+      ja: 'Workspace データの形式が不正です',
     })
   }
   const obj = parsed as Partial<WorkspaceDataFile>
@@ -223,7 +220,7 @@ export function parseWorkspaceDataJson(rawJson: string): WorkspaceDataFile {
         ) {
           throw createLocalizedError({
             en: 'Invalid card object format',
-            ja: '付箋オブジェクトの形式が不正です',
+            ja: 'Card オブジェクトの形式が不正です',
           })
         }
         return item as ExportedNote
@@ -236,9 +233,6 @@ export function parseWorkspaceDataJson(rawJson: string): WorkspaceDataFile {
     version: 3,
     ...(workspace ? { workspace } : {}),
     notes,
-    tag_configs: Array.isArray(obj.tag_configs)
-      ? normalizeTagConfigs(obj.tag_configs)
-      : [],
     decks: normalizeDecks(obj.decks),
   }
 }
@@ -248,7 +242,6 @@ export function parseWorkspaceDataJson(rawJson: string): WorkspaceDataFile {
  */
 export function serializeWorkspaceData(
   notes: ExportedNote[],
-  tagConfigs: TagConfig[] = [],
   decks: Deck[] = [],
   workspace?: WorkspaceRemoteMeta,
 ): string {
@@ -257,7 +250,6 @@ export function serializeWorkspaceData(
     version: 3,
     ...(workspace ? { workspace } : {}),
     notes,
-    tag_configs: normalizeTagConfigs(tagConfigs),
     ...(normalizedDecks.length > 0 ? { decks: normalizedDecks } : {}),
   }
   return JSON.stringify(payload, null, 2)

@@ -141,7 +141,7 @@ describe('relinkNotesOnDelete', () => {
     expect(result.find((n) => n.id === 'd')?.next_note_ids).toEqual([])
   })
 
-  it('splitAndSortNoteChains で単一ソート基準を適用しつつピン留め群を通常群より常に先頭へ配置する', () => {
+  it('splitAndSortNoteChains で custom 時はピン留め先頭固定を行わず単一の sort_order 順にし、日時順ではピン留め群を先頭へ配置する', () => {
     const p1 = {
       ...makeNote('p1', {
         is_pinned: true,
@@ -156,7 +156,7 @@ describe('relinkNotesOnDelete', () => {
         updated_at: '2026-11-05T00:00:00Z',
       }),
       created_at: '2026-11-02T00:00:00Z',
-      // 旧 pinned_sort_order のみ保持し sort_order 未設定のカードは Pinned 群内末尾
+      // 旧 pinned_sort_order のみ保持し sort_order 未設定のカードは末尾（更新日時降順）
       pinned_sort_order: 0,
     }
     const p3 = {
@@ -184,15 +184,14 @@ describe('relinkNotesOnDelete', () => {
     const customSorted = splitAndSortNoteChains([p1, p2, p3, n1, n2, n3], {
       sortBy: 'custom',
     })
-    expect(customSorted.pinnedChains.map((c) => c[0].id)).toEqual([
-      'p1',
-      'p3',
-      'p2',
-    ])
+    expect(customSorted.pinnedChains).toEqual([])
     expect(customSorted.normalChains.map((c) => c[0].id)).toEqual([
       'n2',
       'n1',
+      'p1',
       'n3',
+      'p3',
+      'p2',
     ])
 
     const createdDesc = splitAndSortNoteChains([p1, p2, n1, n2, n3], {
@@ -248,5 +247,26 @@ describe('relinkNotesOnDelete', () => {
     expect(linked.has('parent')).toBe(true)
     expect(linked.has('child')).toBe(true)
     expect(linked.has('standalone')).toBe(false)
+  })
+
+  it('splitAndSortNoteChains は custom 時に sort_order 未設定かつ updated_at 同一でも is_pinned で順序を変えない', () => {
+    const sameUpdated = '2026-12-22T09:00:00.000Z'
+    const a = makeNote('a', { is_pinned: false, updated_at: sameUpdated })
+    const b = makeNote('b', { is_pinned: false, updated_at: sameUpdated })
+    const c = makeNote('c', { is_pinned: true, updated_at: sameUpdated })
+    const d = makeNote('d', { is_pinned: false, updated_at: sameUpdated })
+
+    const customSorted = splitAndSortNoteChains([a, b, c, d], {
+      sortBy: 'custom',
+      bundleChains: true,
+    })
+
+    expect(customSorted.pinnedChains).toEqual([])
+    expect(customSorted.normalChains.map((ch) => ch[0].id)).toEqual([
+      'a',
+      'b',
+      'c',
+      'd',
+    ])
   })
 })

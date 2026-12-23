@@ -17,7 +17,6 @@ export type {
   NoteSortBy,
   RelatedNote,
   Tag,
-  TagConfig,
   TagFacet,
   UpdateNoteInput,
 } from './note'

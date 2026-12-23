@@ -28,7 +28,6 @@ test.describe('単一ワークスペース公開モードのリモートメタ�
           tags: ['single'],
         },
       ],
-      tag_configs: [],
       decks: [],
     }
 
@@ -91,7 +90,6 @@ test.describe('単一ワークスペース公開モードのリモートメタ�
           tags: [],
         },
       ],
-      tag_configs: [],
       decks: [],
     }
 

@@ -1,7 +1,6 @@
-import type { Deck, Note, TagConfig, WorkspaceMeta } from '../types'
+import type { Deck, Note, WorkspaceMeta } from '../types'
 import { normalizeDecks } from './deck'
 import { blobToBase64 } from './image'
-import { normalizeTagConfigs } from './tagConfig'
 import {
   toExportedNotes,
   toWorkspaceRemoteMeta,
@@ -15,7 +14,6 @@ import {
 export async function buildWorkspaceJsonExport(options: {
   workspace: WorkspaceMeta
   notes: Note[]
-  tagConfigs: TagConfig[]
   decks?: Deck[]
   getImageBlob: (imageId: string) => Promise<Blob | null>
 }): Promise<string> {
@@ -48,7 +46,6 @@ export async function buildWorkspaceJsonExport(options: {
     version: 3,
     workspace: toWorkspaceRemoteMeta(options.workspace),
     notes: exportedNotes,
-    tag_configs: normalizeTagConfigs(options.tagConfigs),
     ...(normalizedDecks.length > 0 ? { decks: normalizedDecks } : {}),
     images,
   }
@@ -73,7 +70,6 @@ export async function compressTextToGzipBlob(text: string): Promise<Blob> {
 export async function buildWorkspaceJsonGzExport(options: {
   workspace: WorkspaceMeta
   notes: Note[]
-  tagConfigs: TagConfig[]
   decks?: Deck[]
   getImageBlob: (imageId: string) => Promise<Blob | null>
 }): Promise<Blob> {

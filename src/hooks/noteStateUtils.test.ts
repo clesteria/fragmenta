@@ -4,6 +4,7 @@ import {
   buildNextDecksAfterSave,
   buildNoteOrderUpdates,
   buildReorderedDecks,
+  buildReorderedHeadIds,
   extractTargetImageIds,
   resolveDeletedTagIds,
   sortDecksByOrder,
@@ -143,6 +144,67 @@ describe('buildReorderedDecks', () => {
     expect(buildReorderedDecks(sorted, 'd1', 'up')).toBeNull()
     expect(buildReorderedDecks(sorted, 'd3', 'down')).toBeNull()
     expect(buildReorderedDecks(sorted, 'missing', 'up')).toBeNull()
+  })
+})
+
+describe('buildReorderedHeadIds', () => {
+  const ordered = ['a', 'b', 'c', 'd', 'e']
+
+  it('選択中のカードを表示順を保ったまま一塊で top / bottom / before へ移動できる', () => {
+    expect(
+      buildReorderedHeadIds(ordered, new Set(['d', 'b']), { type: 'top' }),
+    ).toEqual(['b', 'd', 'a', 'c', 'e'])
+
+    expect(
+      buildReorderedHeadIds(ordered, new Set(['c', 'a']), { type: 'bottom' }),
+    ).toEqual(['b', 'd', 'e', 'a', 'c'])
+
+    expect(
+      buildReorderedHeadIds(ordered, new Set(['d', 'b']), {
+        type: 'before',
+        targetId: 'e',
+      }),
+    ).toEqual(['a', 'c', 'b', 'd', 'e'])
+
+    expect(
+      buildReorderedHeadIds(ordered, new Set(['e']), {
+        type: 'before',
+        targetId: 'b',
+      }),
+    ).toEqual(['a', 'e', 'b', 'c', 'd'])
+  })
+
+  it('選択中自身へのドロップ・無効ターゲット・結果不変・全件選択は null を返す', () => {
+    expect(
+      buildReorderedHeadIds(ordered, new Set(['b', 'd']), {
+        type: 'before',
+        targetId: 'd',
+      }),
+    ).toBeNull()
+    expect(
+      buildReorderedHeadIds(ordered, new Set(['b']), {
+        type: 'before',
+        targetId: 'missing',
+      }),
+    ).toBeNull()
+    expect(
+      buildReorderedHeadIds(ordered, new Set(['a', 'b']), { type: 'top' }),
+    ).toBeNull()
+    expect(
+      buildReorderedHeadIds(ordered, new Set(['d', 'e']), { type: 'bottom' }),
+    ).toBeNull()
+    expect(
+      buildReorderedHeadIds(ordered, new Set(['b']), {
+        type: 'before',
+        targetId: 'c',
+      }),
+    ).toBeNull()
+    expect(
+      buildReorderedHeadIds(ordered, new Set(ordered), { type: 'top' }),
+    ).toBeNull()
+    expect(
+      buildReorderedHeadIds(ordered, new Set(), { type: 'top' }),
+    ).toBeNull()
   })
 })
 

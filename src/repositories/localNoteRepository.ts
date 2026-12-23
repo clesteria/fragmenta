@@ -6,10 +6,7 @@ import {
   getLocalizedText,
   getNextMinSortOrder,
   normalizeDecks,
-  normalizeTagConfigs,
   relinkNotesOnDelete,
-  removeTagConfigs,
-  renameTagConfig,
   replaceTagInDecks,
   rescueStoredNotes,
   resolveRuntimeLocale,
@@ -22,7 +19,6 @@ import type {
   Note,
   NoteColor,
   Tag,
-  TagConfig,
   UpdateNoteInput,
 } from '../types'
 import { IndexedDbImageStore, type ImageStore } from '../storage/imageStore'
@@ -34,7 +30,6 @@ export function getLocalWorkspaceStorageKeys(workspaceId: string) {
   return {
     notesKey: `fragmenta_notes_${workspaceId}_v1`,
     tagsKey: `fragmenta_tags_${workspaceId}_v1`,
-    tagConfigsKey: `fragmenta_tag_configs_${workspaceId}_v1`,
     decksKey: `fragmenta_decks_${workspaceId}_v1`,
   }
 }
@@ -60,7 +55,6 @@ interface StoredNote {
 export class LocalNoteRepository implements NoteRepository {
   private readonly notesKey: string
   private readonly tagsKey: string
-  private readonly tagConfigsKey: string
   private readonly decksKey: string
   private readonly workspaceId: string
   private readonly imageStore: ImageStore
@@ -80,7 +74,6 @@ export class LocalNoteRepository implements NoteRepository {
     const keys = getLocalWorkspaceStorageKeys(workspaceId)
     this.notesKey = keys.notesKey
     this.tagsKey = keys.tagsKey
-    this.tagConfigsKey = keys.tagConfigsKey
     this.decksKey = keys.decksKey
   }
 
@@ -168,7 +161,7 @@ export class LocalNoteRepository implements NoteRepository {
         this.pushRepairWarnings([
           getLocalizedText(resolveRuntimeLocale(), {
             en: 'Stored card data format was invalid and has been reset',
-            ja: '保存されていた付箋データの形式が不正だったため初期化しました',
+            ja: '保存されていた Card データの形式が不正だったため初期化しました',
           }),
         ])
         this.writeStoredNotes([])
@@ -190,7 +183,7 @@ export class LocalNoteRepository implements NoteRepository {
       this.pushRepairWarnings([
         getLocalizedText(resolveRuntimeLocale(), {
           en: 'Stored card data format was invalid and has been reset',
-          ja: '保存されていた付箋データの形式が不正だったため初期化しました',
+          ja: '保存されていた Card データの形式が不正だったため初期化しました',
         }),
       ])
       this.writeStoredNotes([])
@@ -308,23 +301,6 @@ export class LocalNoteRepository implements NoteRepository {
     return this.readTags()
   }
 
-  async getTagConfigs(): Promise<TagConfig[]> {
-    const raw = localStorage.getItem(this.tagConfigsKey)
-    if (!raw) return []
-    try {
-      const parsed: unknown = JSON.parse(raw)
-      return Array.isArray(parsed) ? normalizeTagConfigs(parsed) : []
-    } catch {
-      return []
-    }
-  }
-
-  async saveTagConfigs(configs: TagConfig[]): Promise<TagConfig[]> {
-    const normalized = normalizeTagConfigs(configs)
-    localStorage.setItem(this.tagConfigsKey, JSON.stringify(normalized))
-    return normalized
-  }
-
   async getDecks(): Promise<Deck[]> {
     const raw = localStorage.getItem(this.decksKey)
     if (!raw) return []
@@ -365,9 +341,6 @@ export class LocalNoteRepository implements NoteRepository {
       this.writeTags(allTags.filter((t) => !targetTagIds.has(t.id)))
     }
 
-    const currentConfigs = await this.getTagConfigs()
-    await this.saveTagConfigs(removeTagConfigs(currentConfigs, tagNames))
-
     const currentDecks = await this.getDecks()
     if (currentDecks.length > 0) {
       await this.saveDecks(cleanupTagFromDecks(currentDecks, tagNames))
@@ -397,11 +370,6 @@ export class LocalNoteRepository implements NoteRepository {
       )
       this.writeTags(updatedTags)
 
-      const currentConfigs = await this.getTagConfigs()
-      await this.saveTagConfigs(
-        renameTagConfig(currentConfigs, sourceTag.name, trimmedNew),
-      )
-
       const currentDecks = await this.getDecks()
       if (currentDecks.length > 0) {
         await this.saveDecks(
@@ -423,11 +391,6 @@ export class LocalNoteRepository implements NoteRepository {
     })
     this.writeStoredNotes(updatedNotes)
     this.writeTags(allTags.filter((t) => t.id !== sourceTag.id))
-
-    const currentConfigs = await this.getTagConfigs()
-    await this.saveTagConfigs(
-      removeTagConfigs(currentConfigs, [sourceTag.name]),
-    )
 
     const currentDecks = await this.getDecks()
     if (currentDecks.length > 0) {
@@ -478,7 +441,7 @@ export class LocalNoteRepository implements NoteRepository {
     if (parentIndex === -1) {
       throw createLocalizedError({
         en: `Parent card not found: ${parentId}`,
-        ja: `親付箋が見つかりません: ${parentId}`,
+        ja: `親 Card が見つかりません: ${parentId}`,
       })
     }
 
@@ -523,7 +486,7 @@ export class LocalNoteRepository implements NoteRepository {
     if (index === -1) {
       throw createLocalizedError({
         en: `Note not found: ${id}`,
-        ja: `付箋が見つかりません: ${id}`,
+        ja: `Card が見つかりません: ${id}`,
       })
     }
 
@@ -539,7 +502,7 @@ export class LocalNoteRepository implements NoteRepository {
     ) {
       throw createLocalizedError({
         en: 'Cannot link this card as next because it would create a circular reference',
-        ja: '循環参照となるため、この付箋を続きに設定できません',
+        ja: '循環参照となるため、この Card を続きに設定できません',
       })
     }
 
@@ -652,10 +615,9 @@ export class LocalNoteRepository implements NoteRepository {
     const targetIds = new Set(noteIds)
     if (targetIds.size === 0) return
 
-    const now = new Date().toISOString()
     const storedNotes = await this.readStoredNotes()
     const updated = storedNotes.map((n) =>
-      targetIds.has(n.id) ? { ...n, is_pinned: isPinned, updated_at: now } : n,
+      targetIds.has(n.id) ? { ...n, is_pinned: isPinned } : n,
     )
     this.writeStoredNotes(updated)
   }
@@ -706,7 +668,6 @@ export class LocalNoteRepository implements NoteRepository {
 
   async restoreSnapshot(snapshot: {
     notes: Note[]
-    tagConfigs: TagConfig[]
     decks?: Deck[]
     images?: Array<{ id: string; blob: Blob }>
   }): Promise<void> {
@@ -745,7 +706,6 @@ export class LocalNoteRepository implements NoteRepository {
 
     this.writeTags(Array.from(tagMap.values()))
     this.writeStoredNotes(storedNotes)
-    await this.saveTagConfigs(snapshot.tagConfigs)
     if (snapshot.decks !== undefined) {
       await this.saveDecks(snapshot.decks)
     }

@@ -9,10 +9,7 @@ import {
   getNoteSummary,
   hydrateExportedNotes,
   normalizeDecks,
-  normalizeTagConfigs,
   relinkNotesOnDelete,
-  removeTagConfigs,
-  renameTagConfig,
   replaceTagInDecks,
   rescueStoredNotes,
   serializeWorkspaceData,
@@ -39,7 +36,6 @@ import type {
   Note,
   NoteColor,
   Tag,
-  TagConfig,
   UpdateNoteInput,
   WorkspaceRemoteMeta,
 } from '../types'
@@ -50,7 +46,6 @@ export type TransactionResult =
       status: 'committed'
       notes: Note[]
       tags: Tag[]
-      tagConfigs?: TagConfig[]
       decks?: Deck[]
       revision: string | null
     }
@@ -65,7 +60,6 @@ export interface SyncResult {
   updated: boolean
   notes: Note[]
   tags: Tag[]
-  tagConfigs?: TagConfig[]
   decks?: Deck[]
   revision: string | null
   hasPendingChanges: boolean
@@ -252,7 +246,6 @@ export class ByosNoteRepository implements NoteRepository {
         updated: false,
         notes: cached?.notes ?? [],
         tags: cached?.tags ?? [],
-        tagConfigs: normalizeTagConfigs(record?.tagConfigs ?? []),
         decks: normalizeDecks(record?.decks ?? []),
         revision: this.currentRevision,
         hasPendingChanges: true,
@@ -335,7 +328,6 @@ export class ByosNoteRepository implements NoteRepository {
           updated: false,
           notes: cached.notes,
           tags: cached.tags,
-          tagConfigs: normalizeTagConfigs(record?.tagConfigs ?? []),
           decks: normalizeDecks(record?.decks ?? []),
           revision: this.currentRevision,
           hasPendingChanges: hasPending,
@@ -352,7 +344,6 @@ export class ByosNoteRepository implements NoteRepository {
       this.pushRepairWarnings(rescued.warnings)
     }
     const hydrated = hydrateExportedNotes(rescued.notes)
-    const normalizedTagConfigs = normalizeTagConfigs(pulled.tagConfigs)
     const normalizedDecks = normalizeDecks(pulled.decks ?? [])
     const shouldOverwriteMeta =
       Boolean(options?.allowWorkspaceMetaOverwrite) ||
@@ -371,7 +362,6 @@ export class ByosNoteRepository implements NoteRepository {
 
     await this.snapshotStore.save(this.snapshotKey, {
       notes: rescued.notes,
-      tagConfigs: normalizedTagConfigs,
       decks: normalizedDecks,
       syncedImageIds: collectReferencedImageIds(rescued.notes),
       stagedRemoteImageIds: [],
@@ -392,7 +382,6 @@ export class ByosNoteRepository implements NoteRepository {
       updated: isRevisionChanged || force,
       notes: hydrated.notes,
       tags: hydrated.tags,
-      tagConfigs: normalizedTagConfigs,
       decks: normalizedDecks,
       revision: pulled.revision,
       hasPendingChanges: false,
@@ -417,15 +406,6 @@ export class ByosNoteRepository implements NoteRepository {
     return synced.tags
   }
 
-  async getTagConfigs(): Promise<TagConfig[]> {
-    const record = await this.snapshotStore.load(this.snapshotKey)
-    if (record) {
-      return normalizeTagConfigs(record.tagConfigs ?? [])
-    }
-    const synced = await this.syncFromRemote(true)
-    return synced.tagConfigs ?? []
-  }
-
   async getDecks(): Promise<Deck[]> {
     const record = await this.snapshotStore.load(this.snapshotKey)
     if (record) {
@@ -438,7 +418,6 @@ export class ByosNoteRepository implements NoteRepository {
   private async savePendingSnapshot(
     record: Awaited<ReturnType<SnapshotStore['load']>>,
     notes: ExportedNote[],
-    tagConfigs: TagConfig[],
     decks: Deck[] = record?.decks ?? [],
   ): Promise<void> {
     const baseRev = record?.hasPendingChanges
@@ -449,7 +428,6 @@ export class ByosNoteRepository implements NoteRepository {
     this.pendingChanges = true
     await this.snapshotStore.save(this.snapshotKey, {
       notes,
-      tagConfigs,
       decks,
       syncedImageIds: record?.syncedImageIds,
       stagedRemoteImageIds: record?.stagedRemoteImageIds,
@@ -461,22 +439,10 @@ export class ByosNoteRepository implements NoteRepository {
     })
   }
 
-  async saveTagConfigs(configs: TagConfig[]): Promise<TagConfig[]> {
-    const record = await this.snapshotStore.load(this.snapshotKey)
-    const normalized = normalizeTagConfigs(configs)
-    await this.savePendingSnapshot(record, record?.notes ?? [], normalized)
-    return normalized
-  }
-
   async saveDecks(decks: Deck[]): Promise<Deck[]> {
     const record = await this.snapshotStore.load(this.snapshotKey)
     const normalized = normalizeDecks(decks)
-    await this.savePendingSnapshot(
-      record,
-      record?.notes ?? [],
-      record?.tagConfigs ?? [],
-      normalized,
-    )
+    await this.savePendingSnapshot(record, record?.notes ?? [], normalized)
     return normalized
   }
 
@@ -492,12 +458,10 @@ export class ByosNoteRepository implements NoteRepository {
       ...n,
       tags: n.tags.filter((t) => !targetKeys.has(t.name.trim().toLowerCase())),
     }))
-    const nextTagConfigs = removeTagConfigs(record?.tagConfigs ?? [], tagNames)
     const nextDecks = cleanupTagFromDecks(record?.decks ?? [], tagNames)
     await this.savePendingSnapshot(
       record,
       toExportedNotes(nextNotes),
-      nextTagConfigs,
       nextDecks,
     )
   }
@@ -545,13 +509,6 @@ export class ByosNoteRepository implements NoteRepository {
       }
     })
 
-    const nextTagConfigs = targetTag
-      ? removeTagConfigs(record?.tagConfigs ?? [], [sourceTag.name])
-      : renameTagConfig(
-          record?.tagConfigs ?? [],
-          sourceTag.name,
-          resolvedNewName,
-        )
     const nextDecks = replaceTagInDecks(
       record?.decks ?? [],
       sourceTag.name,
@@ -561,7 +518,6 @@ export class ByosNoteRepository implements NoteRepository {
     await this.savePendingSnapshot(
       record,
       toExportedNotes(nextNotes),
-      nextTagConfigs,
       nextDecks,
     )
   }
@@ -580,11 +536,7 @@ export class ByosNoteRepository implements NoteRepository {
     const nextExported: ExportedNote[] = toExportedNotes(nextNotes)
     const nextHydrated = hydrateExportedNotes(nextExported)
 
-    await this.savePendingSnapshot(
-      record,
-      nextExported,
-      record?.tagConfigs ?? [],
-    )
+    await this.savePendingSnapshot(record, nextExported)
 
     const prevImageIds = collectReferencedImageIds(currentExported)
     const nextImageIdSet = new Set(collectReferencedImageIds(nextExported))
@@ -679,7 +631,6 @@ export class ByosNoteRepository implements NoteRepository {
           filePath: this.filePath,
           content: serializeWorkspaceData(
             record.notes,
-            record.tagConfigs ?? [],
             record.decks ?? [],
             workspaceMeta,
           ),
@@ -755,7 +706,6 @@ export class ByosNoteRepository implements NoteRepository {
 
       await this.snapshotStore.save(this.snapshotKey, {
         notes: latestRecord.notes,
-        tagConfigs: latestRecord.tagConfigs ?? [],
         decks: latestRecord.decks ?? [],
         syncedImageIds: localImageIds,
         stagedRemoteImageIds: [],
@@ -785,7 +735,6 @@ export class ByosNoteRepository implements NoteRepository {
         this.pendingChanges = true
         await this.snapshotStore.save(this.snapshotKey, {
           notes: latestRecord.notes,
-          tagConfigs: latestRecord.tagConfigs ?? [],
           decks: latestRecord.decks ?? [],
           syncedImageIds: latestRecord.syncedImageIds,
           stagedRemoteImageIds: [],
@@ -914,7 +863,7 @@ export class ByosNoteRepository implements NoteRepository {
           if (!currentNotes.some((n) => n.id === nextId)) {
             throw createLocalizedError({
               en: 'Specified target card does not exist',
-              ja: '指定されたリンク先の付箋が存在しません',
+              ja: '指定されたリンク先の Card が存在しません',
             })
           }
         }
@@ -956,7 +905,7 @@ export class ByosNoteRepository implements NoteRepository {
         if (!parentExists) {
           throw createLocalizedError({
             en: `Parent card not found: ${parentId}`,
-            ja: `親付箋が見つかりません: ${parentId}`,
+            ja: `親 Card が見つかりません: ${parentId}`,
           })
         }
 
@@ -1008,7 +957,7 @@ export class ByosNoteRepository implements NoteRepository {
       if (!target) {
         throw createLocalizedError({
           en: `Card not found: ${id}`,
-          ja: `付箋が見つかりません: ${id}`,
+          ja: `Card が見つかりません: ${id}`,
         })
       }
 
@@ -1022,7 +971,7 @@ export class ByosNoteRepository implements NoteRepository {
           if (!currentNotes.some((n) => n.id === nextId)) {
             throw createLocalizedError({
               en: 'Specified target card does not exist',
-              ja: '指定されたリンク先の付箋が存在しません',
+              ja: '指定されたリンク先の Card が存在しません',
             })
           }
         }
@@ -1077,7 +1026,7 @@ export class ByosNoteRepository implements NoteRepository {
     if (!created) {
       throw createLocalizedError({
         en: `Created card not found: ${getNoteSummary(input.content, 20)}`,
-        ja: `作成した付箋が見つかりません: ${getNoteSummary(input.content, 20)}`,
+        ja: `作成した Card が見つかりません: ${getNoteSummary(input.content, 20)}`,
       })
     }
     return created
@@ -1092,7 +1041,7 @@ export class ByosNoteRepository implements NoteRepository {
     if (!updated) {
       throw createLocalizedError({
         en: `Card not found: ${id}`,
-        ja: `付箋が見つかりません: ${id}`,
+        ja: `Card が見つかりません: ${id}`,
       })
     }
     return updated
@@ -1165,12 +1114,9 @@ export class ByosNoteRepository implements NoteRepository {
     const targetIds = new Set(noteIds)
     if (targetIds.size === 0) return
 
-    const now = new Date().toISOString()
     await this.applyLocalMutation((currentNotes) =>
       currentNotes.map((n) =>
-        targetIds.has(n.id)
-          ? { ...n, is_pinned: isPinned, updated_at: now }
-          : n,
+        targetIds.has(n.id) ? { ...n, is_pinned: isPinned } : n,
       ),
     )
   }
@@ -1242,7 +1188,6 @@ export class ByosNoteRepository implements NoteRepository {
 
   async restoreSnapshot(snapshot: {
     notes: Note[]
-    tagConfigs: TagConfig[]
     decks?: Deck[]
     images?: Array<{ id: string; blob: Blob }>
   }): Promise<void> {
@@ -1255,7 +1200,6 @@ export class ByosNoteRepository implements NoteRepository {
     await this.savePendingSnapshot(
       record,
       toExportedNotes(snapshot.notes),
-      normalizeTagConfigs(snapshot.tagConfigs),
       snapshot.decks !== undefined
         ? normalizeDecks(snapshot.decks)
         : normalizeDecks(record?.decks ?? []),

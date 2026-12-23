@@ -16,7 +16,7 @@ export function validateWorkspaceId(
   if (!trimmed) {
     return getLocalizedText(locale, {
       en: 'Please enter a workspace ID',
-      ja: 'ワークスペース ID を入力してください',
+      ja: 'Workspace ID を入力してください',
     })
   }
   if (RESERVED_IDS.has(trimmed.toLowerCase())) {
@@ -34,7 +34,7 @@ export function validateWorkspaceId(
   if (trimmed !== currentId && existingIds.includes(trimmed)) {
     return getLocalizedText(locale, {
       en: 'A workspace with this ID already exists',
-      ja: '同じ ID のワークスペースがすでに存在します',
+      ja: '同じ ID の Workspace がすでに存在します',
     })
   }
   return null

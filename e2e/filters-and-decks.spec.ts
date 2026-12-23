@@ -274,4 +274,183 @@ test.describe('フィルタ・検索・デッキ連動', () => {
     await expect(pinnedButton).toBeDisabled()
     await expect(pinnedButton).toContainText('0')
   })
+
+  test('選択中の Deck はサイドバーから非表示になり、Move up / Move down も非表示になる', async ({
+    page,
+  }) => {
+    await gotoApp(page)
+
+    const sidebar = page.locator('aside')
+    const breadcrumbBar = page.getByLabel('Active filters')
+
+    // Deck を 2 件作成
+    for (const name of ['Alpha Deck', 'Beta Deck']) {
+      await sidebar.getByRole('button', { name: 'Create new deck' }).click()
+      const dialog = page.getByRole('dialog', { name: 'Create deck' })
+      await expect(dialog).toBeVisible()
+      await dialog.getByPlaceholder('e.g. Unsorted TODO').fill(name)
+      await dialog.getByRole('button', { name: 'Create deck' }).click()
+      await expect(dialog).toBeHidden()
+    }
+
+    const alphaDeckBtn = sidebar.getByRole('button', {
+      name: 'Alpha Deck',
+      exact: true,
+    })
+    const betaDeckBtn = sidebar.getByRole('button', {
+      name: 'Beta Deck',
+      exact: true,
+    })
+    await expect(alphaDeckBtn).toBeVisible()
+    await expect(betaDeckBtn).toBeVisible()
+
+    // 未選択時は右クリックメニューに Move up / Move down が表示される
+    await alphaDeckBtn.click({ button: 'right' })
+    const alphaMenu = page.getByRole('menu', {
+      name: 'Deck actions for Alpha Deck',
+    })
+    await expect(
+      alphaMenu.getByRole('menuitem', { name: 'Move up' }),
+    ).toBeVisible()
+    await expect(
+      alphaMenu.getByRole('menuitem', { name: 'Move down' }),
+    ).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(alphaMenu).toBeHidden()
+
+    // Include で選択するとサイドバーから非表示になり、Decks 見出しは残る
+    await alphaDeckBtn.click()
+    await expect(alphaDeckBtn).toBeHidden()
+    await expect(breadcrumbBar).toContainText('Alpha Deck')
+    await expect(sidebar.getByText('Decks', { exact: true })).toBeVisible()
+
+    // 1 件でも選択中は他 Deck の右クリックメニューから Move up / Move down が非表示になる
+    await betaDeckBtn.click({ button: 'right' })
+    const betaMenu = page.getByRole('menu', {
+      name: 'Deck actions for Beta Deck',
+    })
+    await expect(
+      betaMenu.getByRole('menuitem', { name: 'Move up' }),
+    ).toHaveCount(0)
+    await expect(
+      betaMenu.getByRole('menuitem', { name: 'Move down' }),
+    ).toHaveCount(0)
+
+    // 残りも Exclude で選択して全件選択状態にしても Decks 見出しが残る
+    await betaMenu.getByRole('menuitem', { name: 'Exclude' }).click()
+    await expect(betaDeckBtn).toBeHidden()
+    await expect(breadcrumbBar).toContainText('Exclude: Beta Deck')
+    await expect(sidebar.getByText('Decks', { exact: true })).toBeVisible()
+
+    // パンくずチップから Alpha Deck を解除しても、Exclude: Beta Deck で 0 件絞り込み中のため非表示のまま
+    await breadcrumbBar
+      .getByRole('button', { name: 'Clear deck filter: Alpha Deck' })
+      .click()
+    await expect(alphaDeckBtn).toBeHidden()
+    await expect(sidebar.getByText('Decks', { exact: true })).toBeVisible()
+
+    // Exclude: Beta Deck も解除すると全件表示に戻り、両方再表示される
+    await breadcrumbBar
+      .getByRole('button', { name: 'Clear excluded deck filter: Beta Deck' })
+      .click()
+    await expect(alphaDeckBtn).toBeVisible()
+    await expect(betaDeckBtn).toBeVisible()
+  })
+
+  test('非絞り込み時は 0 件 Deck も表示・編集・削除でき、絞り込み中は一致 0 件 Deck と並べ替え操作が非表示になる', async ({
+    page,
+  }) => {
+    await gotoApp(page)
+
+    const sidebar = page.locator('aside')
+
+    // どのカードにも一致しない 0 件 Deck を作成
+    await sidebar.getByRole('button', { name: 'Create new deck' }).click()
+    const createDialog = page.getByRole('dialog', { name: 'Create deck' })
+    await createDialog.getByPlaceholder('e.g. Unsorted TODO').fill('Empty Deck')
+    await createDialog
+      .getByPlaceholder('Words in body (prefix - to exclude)')
+      .fill('__no_matching_card_token__')
+    await createDialog.getByRole('button', { name: 'Create deck' }).click()
+    await expect(createDialog).toBeHidden()
+
+    // 全件一致の Deck も作成
+    await sidebar.getByRole('button', { name: 'Create new deck' }).click()
+    await expect(createDialog).toBeVisible()
+    await createDialog.getByPlaceholder('e.g. Unsorted TODO').fill('All Deck')
+    await createDialog.getByRole('button', { name: 'Create deck' }).click()
+    await expect(createDialog).toBeHidden()
+
+    const emptyDeckBtn = sidebar.getByRole('button', {
+      name: 'Empty Deck',
+      exact: true,
+    })
+    const allDeckBtn = sidebar.getByRole('button', {
+      name: 'All Deck',
+      exact: true,
+    })
+
+    // 非絞り込み時は 0 件 Deck も表示される
+    await expect(emptyDeckBtn).toBeVisible()
+    await expect(allDeckBtn).toBeVisible()
+
+    // 検索語で絞り込み中は一致 0 件の Empty Deck が非表示になる
+    await page.getByRole('button', { name: 'Open keyword search' }).click()
+    const searchInput = page.getByRole('textbox', { name: 'Keyword search' })
+    await searchInput.fill('a')
+    await expect(emptyDeckBtn).toBeHidden()
+    await expect(allDeckBtn).toBeVisible()
+
+    // Deck 以外のフィルタで絞り込み中も Move up / Move down が非表示になる
+    await allDeckBtn.click({ button: 'right' })
+    const allMenu = page.getByRole('menu', {
+      name: 'Deck actions for All Deck',
+    })
+    await expect(
+      allMenu.getByRole('menuitem', { name: 'Move up' }),
+    ).toHaveCount(0)
+    await expect(
+      allMenu.getByRole('menuitem', { name: 'Move down' }),
+    ).toHaveCount(0)
+    await page.keyboard.press('Escape')
+
+    // 0 件になる検索語では全 Deck が非表示になるが、Decks 見出しは残る
+    await page.getByRole('button', { name: 'Open keyword search' }).click()
+    await searchInput.fill('__definitely_no_cards__')
+    await expect(allDeckBtn).toBeHidden()
+    await expect(emptyDeckBtn).toBeHidden()
+    await expect(sidebar.getByText('Decks', { exact: true })).toBeVisible()
+
+    // 絞り込み解除すると 0 件 Deck も再表示され、編集・削除が可能
+    await searchInput.fill('')
+    await expect(emptyDeckBtn).toBeVisible()
+    await expect(allDeckBtn).toBeVisible()
+
+    await emptyDeckBtn.click({ button: 'right' })
+    await page
+      .getByRole('menu', { name: 'Deck actions for Empty Deck' })
+      .getByRole('menuitem', { name: 'Edit' })
+      .click()
+    const editDialog = page.getByRole('dialog', { name: 'Edit deck' })
+    await expect(editDialog).toBeVisible()
+    await editDialog
+      .getByPlaceholder('e.g. Unsorted TODO')
+      .fill('Empty Deck Renamed')
+    await editDialog.getByRole('button', { name: 'Save changes' }).click()
+    await expect(editDialog).toBeHidden()
+
+    const renamedBtn = sidebar.getByRole('button', {
+      name: 'Empty Deck Renamed',
+      exact: true,
+    })
+    await expect(renamedBtn).toBeVisible()
+    await renamedBtn.click({ button: 'right' })
+    await page
+      .getByRole('menu', { name: 'Deck actions for Empty Deck Renamed' })
+      .getByRole('menuitem', { name: 'Delete' })
+      .click()
+    const confirmDialog = page.getByRole('dialog')
+    await confirmDialog.getByRole('button', { name: 'Delete' }).click()
+    await expect(renamedBtn).toBeHidden()
+  })
 })

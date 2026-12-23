@@ -38,6 +38,8 @@ interface SidebarProps {
   decks: Deck[]
   includedDeckIds: string[]
   excludedDeckIds: string[]
+  hasActiveFilters?: boolean
+  matchingDeckIds?: ReadonlySet<string> | null
   untaggedCount: number
   untaggedOnly: boolean
   excludeUntagged: boolean
@@ -93,8 +95,6 @@ interface SidebarProps {
   onDeleteDeck: (deckId: string) => Promise<void>
   onSelectTag: (tagId: string) => void
   onExcludeTag: (tagId: string) => void
-  onPinTags: (tagNames: string[], pinned: boolean) => Promise<void>
-  onMovePinnedTag: (tagName: string, direction: 'up' | 'down') => Promise<void>
   onRenameTag: (oldName: string, newName: string) => Promise<void>
   onDeleteTags: (tagNames: string[]) => Promise<void>
   onTagListHandleReady?: (handle: SidebarTagListHandle) => void
@@ -172,6 +172,9 @@ export function Sidebar(props: SidebarProps) {
       hasImageFilter: props.hasImageFilter,
       excludeImageFilter: props.excludeImageFilter,
       decks: props.decks,
+      includedDeckIds: props.includedDeckIds,
+      excludedDeckIds: props.excludedDeckIds,
+      matchingDeckIds: props.matchingDeckIds,
       tagFacets: props.tagFacets,
     })
 
@@ -251,10 +254,6 @@ export function Sidebar(props: SidebarProps) {
       return true
     }
     if (props.isReadOnly) return false
-    if (action === 'togglePin') {
-      void props.onPinTags([item.tagName], !item.isPinned)
-      return true
-    }
     if (action === 'rename') {
       if (!tagListHandle) return false
       tagListHandle.startRename(item.tagName)
@@ -426,6 +425,8 @@ export function Sidebar(props: SidebarProps) {
               decks={props.decks}
               includedDeckIds={props.includedDeckIds}
               excludedDeckIds={props.excludedDeckIds}
+              hasActiveFilters={props.hasActiveFilters}
+              matchingDeckIds={props.matchingDeckIds}
               isReadOnly={props.isReadOnly}
               activeCursorId={props.activeCursorId}
               onToggleDeck={props.onToggleDeck}
@@ -453,8 +454,6 @@ export function Sidebar(props: SidebarProps) {
               onToggleManageTagName={props.onToggleManageTagName}
               onSelectTag={props.onSelectTag}
               onExcludeTag={props.onExcludeTag}
-              onPinTags={props.onPinTags}
-              onMovePinnedTag={props.onMovePinnedTag}
               onRenameTag={props.onRenameTag}
               onDeleteTags={props.onDeleteTags}
               onHandleReady={(handle) => {

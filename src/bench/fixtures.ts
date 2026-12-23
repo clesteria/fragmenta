@@ -1,4 +1,4 @@
-import type { Note, NoteColor, Tag, TagConfig } from '../types'
+import type { Note, NoteColor, Tag } from '../types'
 
 /** ベンチマーク対象のノート件数スケール */
 export const BENCHMARK_SCALES = [500, 1000, 2500] as const
@@ -6,7 +6,6 @@ export const BENCHMARK_SCALES = [500, 1000, 2500] as const
 export interface BenchmarkDataset {
   notes: Note[]
   tags: Tag[]
-  tagConfigs: TagConfig[]
   measuredHeights: Map<string, number>
 }
 
@@ -52,18 +51,12 @@ export function createBenchmarkDataset(
 ): BenchmarkDataset {
   const rand = createSeededRandom(seed + noteCount)
 
-  // タグマスタ（30件）とピン留め設定（先頭5件）を生成
+  // タグマスタ（30件）を生成
   const tagCount = 30
   const tags: Tag[] = Array.from({ length: tagCount }, (_, i) => ({
     id: `tag-${i + 1}`,
     user_id: 'bench-user',
     name: `topic-${String(i + 1).padStart(2, '0')}`,
-  }))
-
-  const tagConfigs: TagConfig[] = tags.slice(0, 5).map((tag, idx) => ({
-    name: tag.name,
-    is_pinned: true,
-    sort_order: idx + 1,
   }))
 
   const notes: Note[] = []
@@ -142,7 +135,6 @@ export function createBenchmarkDataset(
   return {
     notes,
     tags,
-    tagConfigs,
     measuredHeights,
   }
 }

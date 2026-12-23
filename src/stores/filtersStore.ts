@@ -11,18 +11,12 @@ import {
   deduplicateIds,
   extractTagFacets,
   filterNotes,
+  getMatchingDeckIds,
   splitAndSortNoteChains,
   type MediaFilter,
 } from '../domain'
 import { sortDecksByOrder } from '../hooks/noteStateUtils'
-import type {
-  Deck,
-  Note,
-  NoteColor,
-  NoteSortBy,
-  Tag,
-  TagConfig,
-} from '../types'
+import type { Deck, Note, NoteColor, NoteSortBy, Tag } from '../types'
 
 const FILTER_UNDO_TIMEOUT_MS = 6000
 
@@ -47,7 +41,6 @@ export interface FilterUndoSnapshot {
 export interface CreateFiltersStoreParams {
   notes: Accessor<readonly Note[]>
   tags: Accessor<readonly Tag[]>
-  tagConfigs: Accessor<readonly TagConfig[]>
   decks: Accessor<readonly Deck[]>
   resetKey: Accessor<unknown>
   sortOptions?: {
@@ -139,12 +132,7 @@ export function createFiltersStore(params: CreateFiltersStoreParams) {
   const tagFacets = createMemo(() =>
     untaggedOnly()
       ? []
-      : extractTagFacets(
-          filteredNotes(),
-          selectedTagIds(),
-          [...params.tagConfigs()],
-          excludedTagIds(),
-        ),
+      : extractTagFacets(filteredNotes(), selectedTagIds(), excludedTagIds()),
   )
 
   const chainGroups = createMemo(() =>
@@ -152,6 +140,38 @@ export function createFiltersStore(params: CreateFiltersStoreParams) {
       sortBy: params.sortOptions?.sortBy?.(),
       bundleChains: params.sortOptions?.bundleChains?.(),
     }),
+  )
+
+  const isFilteredSubset = createMemo(
+    () => filteredNotes().length < params.notes().length,
+  )
+
+  const hasBreadcrumbFilters = createMemo(
+    () =>
+      includedDeckIds().length > 0 ||
+      excludedDeckIds().length > 0 ||
+      untaggedOnly() ||
+      excludeUntagged() ||
+      pinnedOnly() ||
+      excludePinned() ||
+      chainedOnly() ||
+      excludeChained() ||
+      mediaFilter() !== null ||
+      excludedMediaFilter() !== null ||
+      selectedColors().length > 0 ||
+      excludedColors().length > 0 ||
+      selectedTagIds().length > 0 ||
+      excludedTagIds().length > 0,
+  )
+
+  const hasActiveFilters = createMemo(
+    () => searchQuery().trim().length > 0 || hasBreadcrumbFilters(),
+  )
+
+  const matchingDeckIds = createMemo(() =>
+    hasActiveFilters()
+      ? getMatchingDeckIds(filteredNotes(), params.notes(), params.decks())
+      : null,
   )
 
   const chains = createMemo(() => [
@@ -336,21 +356,7 @@ export function createFiltersStore(params: CreateFiltersStoreParams) {
   }) => {
     const includeSearch = options?.includeSearch ?? false
     const recordUndo = options?.recordUndo ?? false
-    const hasAnyBreadcrumbFilter =
-      selectedTagIds().length > 0 ||
-      excludedTagIds().length > 0 ||
-      includedDeckIds().length > 0 ||
-      excludedDeckIds().length > 0 ||
-      untaggedOnly() ||
-      excludeUntagged() ||
-      pinnedOnly() ||
-      excludePinned() ||
-      chainedOnly() ||
-      excludeChained() ||
-      mediaFilter() !== null ||
-      excludedMediaFilter() !== null ||
-      selectedColors().length > 0 ||
-      excludedColors().length > 0
+    const hasAnyBreadcrumbFilter = hasBreadcrumbFilters()
     const hasSearch = includeSearch && searchQuery().trim().length > 0
 
     if (recordUndo && (hasAnyBreadcrumbFilter || hasSearch)) {
@@ -487,6 +493,9 @@ export function createFiltersStore(params: CreateFiltersStoreParams) {
   return {
     sortedDecks,
     filteredNotes,
+    isFilteredSubset,
+    hasActiveFilters,
+    matchingDeckIds,
     chains,
     tagFacets,
     selectedTags,
