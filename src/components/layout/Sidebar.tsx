@@ -172,6 +172,8 @@ export function Sidebar(props: SidebarProps) {
       hasImageFilter: props.hasImageFilter,
       excludeImageFilter: props.excludeImageFilter,
       decks: props.decks,
+      includedDeckIds: props.includedDeckIds,
+      excludedDeckIds: props.excludedDeckIds,
       tagFacets: props.tagFacets,
     })
 

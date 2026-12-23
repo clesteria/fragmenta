@@ -25,6 +25,8 @@ export interface SidebarFocusableItemsInput {
   hasImageFilter: boolean
   excludeImageFilter: boolean
   decks: readonly Deck[]
+  includedDeckIds?: readonly string[]
+  excludedDeckIds?: readonly string[]
   tagFacets: readonly TagFacet[]
 }
 
@@ -87,7 +89,12 @@ export function buildSidebarFocusableItems(
     })
   }
 
+  const selectedDeckIds = new Set([
+    ...(input.includedDeckIds ?? []),
+    ...(input.excludedDeckIds ?? []),
+  ])
   for (const deck of input.decks) {
+    if (selectedDeckIds.has(deck.id)) continue
     items.push({
       id: getSidebarDeckItemId(deck.id),
       kind: 'deck',

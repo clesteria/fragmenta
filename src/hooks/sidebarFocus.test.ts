@@ -93,6 +93,27 @@ describe('buildSidebarFocusableItems', () => {
       SIDEBAR_BUILTIN_IDS.image,
     ])
   })
+
+  it('includedDeckIds / excludedDeckIds に含まれる Deck を除外する', () => {
+    const items = buildSidebarFocusableItems({
+      untaggedCount: 0,
+      pinnedCount: 0,
+      pinnedOnly: false,
+      excludePinned: false,
+      chainedCount: 0,
+      chainedOnly: false,
+      excludeChained: false,
+      imageCount: 0,
+      hasImageFilter: false,
+      excludeImageFilter: false,
+      decks: BASE_DECKS,
+      includedDeckIds: ['d1'],
+      excludedDeckIds: ['d2'],
+      tagFacets: [],
+    })
+
+    expect(items).toEqual([])
+  })
 })
 
 describe('findNextSidebarItemId', () => {

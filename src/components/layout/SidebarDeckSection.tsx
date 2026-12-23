@@ -61,8 +61,16 @@ export function SidebarDeckSection(props: SidebarDeckSectionProps) {
   } = useContextMenu<Deck>()
 
   const shouldRenderSection = () => props.decks.length > 0 || !props.isReadOnly
-  const includedSet = createMemo(() => new Set(props.includedDeckIds))
-  const excludedSet = createMemo(() => new Set(props.excludedDeckIds))
+  const hasSelectedDeck = () =>
+    props.includedDeckIds.length > 0 || props.excludedDeckIds.length > 0
+  const selectedDeckIdSet = createMemo(
+    () => new Set([...props.includedDeckIds, ...props.excludedDeckIds]),
+  )
+  const visibleDecks = createMemo(() => {
+    const selected = selectedDeckIdSet()
+    if (selected.size === 0) return props.decks
+    return props.decks.filter((deck) => !selected.has(deck.id))
+  })
 
   const openAddDeck = (): boolean => {
     if (props.isReadOnly || !props.onCreateDeck) return false
@@ -114,44 +122,28 @@ export function SidebarDeckSection(props: SidebarDeckSectionProps) {
           </Show>
         </div>
 
-        <Show when={props.decks.length > 0}>
+        <Show when={visibleDecks().length > 0}>
           <div class="min-h-0 flex-1 space-y-0.5 overflow-y-auto overscroll-contain">
-            <For each={props.decks}>
+            <For each={visibleDecks()}>
               {(deck) => {
-                const isIncluded = () => includedSet().has(deck.id)
-                const isExcluded = () => excludedSet().has(deck.id)
                 const itemId = () => getSidebarDeckItemId(deck.id)
                 const isCursorActive = () => props.activeCursorId === itemId()
                 return (
                   <button
                     type="button"
                     data-sidebar-focus-id={itemId()}
-                    aria-label={
-                      isIncluded()
-                        ? `Include: ${deck.name}`
-                        : isExcluded()
-                          ? `Exclude: ${deck.name}`
-                          : deck.name
-                    }
+                    aria-label={deck.name}
                     onClick={() => {
                       if (consumeLongPressClick()) return
                       props.onToggleDeck(deck.id)
                     }}
                     {...getTriggerProps(deck)}
-                    title="Click to apply/clear, right-click or long-press for menu"
-                    class={`flex w-full select-none items-center gap-2 rounded-lg px-3 py-1 text-left text-sm transition-colors ${
-                      isIncluded()
-                        ? 'bg-th-accent-soft font-medium text-th-accent-text'
-                        : isExcluded()
-                          ? 'bg-th-hover-tint font-medium text-th-text line-through'
-                          : 'text-th-text-muted hover:bg-th-hover-tint hover:text-th-text'
-                    } ${isCursorActive() ? 'ring-2 ring-inset ring-th-accent' : ''}`}
+                    title="Click to apply, right-click or long-press for menu"
+                    class={`flex w-full select-none items-center gap-2 rounded-lg px-3 py-1 text-left text-sm text-th-text-muted transition-colors hover:bg-th-hover-tint hover:text-th-text ${
+                      isCursorActive() ? 'ring-2 ring-inset ring-th-accent' : ''
+                    }`}
                   >
-                    {isExcluded() ? (
-                      <Ban class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    ) : (
-                      <Layers class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    )}
+                    <Layers class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                     <span class="truncate">{deck.name}</span>
                   </button>
                 )
@@ -188,7 +180,11 @@ export function SidebarDeckSection(props: SidebarDeckSectionProps) {
             >
               <span>Exclude</span>
             </MenuItem>
-            <Show when={!props.isReadOnly && props.onMoveDeckOrder}>
+            <Show
+              when={
+                !props.isReadOnly && props.onMoveDeckOrder && !hasSelectedDeck()
+              }
+            >
               <MenuItem
                 disabled={props.decks[0]?.id === menu().target.id}
                 onClick={() => {

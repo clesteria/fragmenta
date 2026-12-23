@@ -274,4 +274,78 @@ test.describe('フィルタ・検索・デッキ連動', () => {
     await expect(pinnedButton).toBeDisabled()
     await expect(pinnedButton).toContainText('0')
   })
+
+  test('選択中の Deck はサイドバーから非表示になり、Move up / Move down も非表示になる', async ({
+    page,
+  }) => {
+    await gotoApp(page)
+
+    const sidebar = page.locator('aside')
+    const breadcrumbBar = page.getByLabel('Active filters')
+
+    // Deck を 2 件作成
+    for (const name of ['Alpha Deck', 'Beta Deck']) {
+      await sidebar.getByRole('button', { name: 'Create new deck' }).click()
+      const dialog = page.getByRole('dialog', { name: 'Create deck' })
+      await expect(dialog).toBeVisible()
+      await dialog.getByPlaceholder('e.g. Unsorted TODO').fill(name)
+      await dialog.getByRole('button', { name: 'Create deck' }).click()
+      await expect(dialog).toBeHidden()
+    }
+
+    const alphaDeckBtn = sidebar.getByRole('button', {
+      name: 'Alpha Deck',
+      exact: true,
+    })
+    const betaDeckBtn = sidebar.getByRole('button', {
+      name: 'Beta Deck',
+      exact: true,
+    })
+    await expect(alphaDeckBtn).toBeVisible()
+    await expect(betaDeckBtn).toBeVisible()
+
+    // 未選択時は右クリックメニューに Move up / Move down が表示される
+    await alphaDeckBtn.click({ button: 'right' })
+    const alphaMenu = page.getByRole('menu', {
+      name: 'Deck actions for Alpha Deck',
+    })
+    await expect(
+      alphaMenu.getByRole('menuitem', { name: 'Move up' }),
+    ).toBeVisible()
+    await expect(
+      alphaMenu.getByRole('menuitem', { name: 'Move down' }),
+    ).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(alphaMenu).toBeHidden()
+
+    // Include で選択するとサイドバーから非表示になり、Decks 見出しは残る
+    await alphaDeckBtn.click()
+    await expect(alphaDeckBtn).toBeHidden()
+    await expect(breadcrumbBar).toContainText('Alpha Deck')
+    await expect(sidebar.getByText('Decks', { exact: true })).toBeVisible()
+
+    // 1 件でも選択中は他 Deck の右クリックメニューから Move up / Move down が非表示になる
+    await betaDeckBtn.click({ button: 'right' })
+    const betaMenu = page.getByRole('menu', {
+      name: 'Deck actions for Beta Deck',
+    })
+    await expect(
+      betaMenu.getByRole('menuitem', { name: 'Move up' }),
+    ).toHaveCount(0)
+    await expect(
+      betaMenu.getByRole('menuitem', { name: 'Move down' }),
+    ).toHaveCount(0)
+
+    // 残りも Exclude で選択して全件選択状態にしても Decks 見出しが残る
+    await betaMenu.getByRole('menuitem', { name: 'Exclude' }).click()
+    await expect(betaDeckBtn).toBeHidden()
+    await expect(breadcrumbBar).toContainText('Exclude: Beta Deck')
+    await expect(sidebar.getByText('Decks', { exact: true })).toBeVisible()
+
+    // パンくずチップから解除するとサイドバーに再表示される
+    await breadcrumbBar
+      .getByRole('button', { name: 'Clear deck filter: Alpha Deck' })
+      .click()
+    await expect(alphaDeckBtn).toBeVisible()
+  })
 })
