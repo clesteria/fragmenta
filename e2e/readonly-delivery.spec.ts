@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { noteCardByText } from './helpers'
 
 test.describe('公開配信・リードオンリー状態の操作境界', () => {
-  test('未認証リードオンリー状態で公開ワークスペース閲覧と.json.gz出力のみ許可され編集・インポートが抑止される', async ({
+  test('未認証リードオンリー状態で公開ワークスペース閲覧のみ許可され編集・エクスポート・インポートが抑止される', async ({
     page,
   }) => {
     const ws1Payload = {
@@ -142,29 +142,19 @@ test.describe('公開配信・リードオンリー状態の操作境界', () =>
       page.getByRole('menuitem', { name: 'Edit sort order' }),
     ).toBeHidden()
 
-    // 操作メニューでは .json.gz エクスポートのみ許可され、インポートは非表示
+    // 操作メニューではエクスポート・インポートともに非表示
     await page.getByRole('button', { name: 'Display and actions menu' }).click()
     const menu = page.getByRole('menu', { name: 'Display and actions menu' })
     await expect(menu).toBeVisible()
     await expect(menu.getByText('S3-compatible (read-only)')).toBeVisible()
     await expect(
       menu.getByRole('button', { name: 'Export workspace (.json.gz)' }),
-    ).toBeVisible()
+    ).toBeHidden()
     await expect(
       menu.getByRole('button', {
         name: 'Import workspace (.json.gz)',
       }),
     ).toBeHidden()
-
-    // .json.gz エクスポートがダウンロード可能であること
-    const downloadPromise = page.waitForEvent('download')
-    await menu
-      .getByRole('button', { name: 'Export workspace (.json.gz)' })
-      .click()
-    const download = await downloadPromise
-    expect(download.suggestedFilename()).toMatch(
-      /^fragmenta-ws-public-1-\d{8}\.json\.gz$/,
-    )
 
     // メニューを閉じてショートカット境界を確認（n は抑止、/ は有効）
     await page.keyboard.press('Escape')

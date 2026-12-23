@@ -944,7 +944,9 @@ export function App() {
                       initialConditions: getCurrentFilterConditions(),
                     })
             }
-            onExportWorkspaceJsonGz={handleExportWorkspaceJsonGz}
+            onExportWorkspaceJsonGz={
+              isReadOnly() ? undefined : handleExportWorkspaceJsonGz
+            }
             onSelectImportFile={
               isReadOnly() ? undefined : handleSelectImportFile
             }
