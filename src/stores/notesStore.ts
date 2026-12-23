@@ -15,6 +15,7 @@ import {
   validateDeckLinks,
   type Locale,
 } from '../domain'
+import { clearNoteImageCache } from '../hooks'
 import {
   buildNextDecksAfterSave,
   buildNoteOrderUpdates,
@@ -338,6 +339,7 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
   // リポジトリ変更時の初期ロード＋バックグラウンド同期
   createEffect(() => {
     const repo = options.repository()
+    clearNoteImageCache()
     setDeleteUndo(null)
     let cancelled = false
     const init = async () => {

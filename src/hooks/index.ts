@@ -94,7 +94,12 @@ export {
   useWorkspaceOverlayFlows,
   type UseWorkspaceOverlayFlowsOptions,
 } from './useWorkspaceOverlayFlows'
-export { useNoteImage } from './useNoteImage'
+export {
+  clearNoteImageCache,
+  IMAGE_OBJECT_URL_REVOKE_DELAY_MS,
+  invalidateNoteImageCache,
+  useNoteImage,
+} from './useNoteImage'
 export { useAppLifecycle, type UseAppLifecycleOptions } from './useAppLifecycle'
 export {
   useNotePermalink,
