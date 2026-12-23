@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { extractTagFacets, filterNotes } from './facet'
-import type { Note, Tag } from '../types'
+import { extractTagFacets, filterNotes, getMatchingDeckIds } from './facet'
+import type { Deck, Note, Tag } from '../types'
 
 const tag = (id: string, name: string): Tag => ({ id, user_id: 'u1', name })
 
@@ -319,5 +319,106 @@ describe('extractTagFacets', () => {
     })
 
     expect(result.map((n) => n.id)).toEqual(['n1'])
+  })
+})
+
+describe('getMatchingDeckIds', () => {
+  const emptyConditions = {
+    includedTagNames: [],
+    excludedTagNames: [],
+    untaggedOnly: false,
+    searchQuery: '',
+  }
+
+  it('一致あり・0件除外・全件一致維持を判定する', () => {
+    const notes: Note[] = [
+      makeNote('n1', '設計メモ', [tDesign, tUi]),
+      makeNote('n2', '調査メモ', [tResearch]),
+    ]
+    const filtered = [notes[0]]
+    const decks: Deck[] = [
+      {
+        id: 'd-match',
+        name: 'UI',
+        conditions: { ...emptyConditions, includedTagNames: ['UI'] },
+      },
+      {
+        id: 'd-all',
+        name: 'すべて',
+        conditions: emptyConditions,
+      },
+      {
+        id: 'd-empty',
+        name: '運用',
+        conditions: { ...emptyConditions, includedTagNames: ['運用'] },
+      },
+    ]
+
+    const result = getMatchingDeckIds(filtered, notes, decks)
+    expect([...result]).toEqual(['d-match', 'd-all'])
+  })
+
+  it('filteredNotes が空または decks が空なら空集合を返す', () => {
+    const notes: Note[] = [makeNote('n1', '設計メモ', [tDesign])]
+    const decks: Deck[] = [
+      { id: 'd1', name: 'すべて', conditions: emptyConditions },
+    ]
+    expect(getMatchingDeckIds([], notes, decks).size).toBe(0)
+    expect(getMatchingDeckIds(notes, notes, []).size).toBe(0)
+  })
+
+  it('ネスト Deck と循環参照 Deck を安全に評価する', () => {
+    const notes: Note[] = [makeNote('n1', '設計メモ', [tDesign])]
+    const decks: Deck[] = [
+      {
+        id: 'd-base',
+        name: '設計',
+        conditions: { ...emptyConditions, includedTagNames: ['設計'] },
+      },
+      {
+        id: 'd-nested',
+        name: '設計ネスト',
+        conditions: { ...emptyConditions, includedDeckIds: ['d-base'] },
+      },
+      {
+        id: 'd-cycle-a',
+        name: '循環A',
+        conditions: { ...emptyConditions, includedDeckIds: ['d-cycle-b'] },
+      },
+      {
+        id: 'd-cycle-b',
+        name: '循環B',
+        conditions: { ...emptyConditions, includedDeckIds: ['d-cycle-a'] },
+      },
+    ]
+
+    const result = getMatchingDeckIds(notes, notes, decks)
+    expect([...result]).toEqual(['d-base', 'd-nested'])
+  })
+
+  it('連結条件の linkedNoteIds は絞り込み後ではなく全カード基準で算出する', () => {
+    const parent: Note = {
+      ...makeNote('parent', '親カード', [tResearch]),
+      next_note_ids: ['child'],
+    }
+    const child: Note = makeNote('child', '子カード', [tDesign])
+    const allNotes = [parent, child]
+    // 絞り込み後は child 1 件だけだが、allNotes 上では parent から連結されている
+    const filteredNotes = [child]
+    const decks: Deck[] = [
+      {
+        id: 'd-chained',
+        name: 'Chained',
+        conditions: { ...emptyConditions, chainedOnly: true },
+      },
+      {
+        id: 'd-unchained',
+        name: 'Unchained',
+        conditions: { ...emptyConditions, excludeChained: true },
+      },
+    ]
+
+    const result = getMatchingDeckIds(filteredNotes, allNotes, decks)
+    expect([...result]).toEqual(['d-chained'])
   })
 })

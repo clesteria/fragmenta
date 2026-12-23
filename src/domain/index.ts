@@ -17,6 +17,7 @@ export {
 export {
   extractTagFacets,
   filterNotes,
+  getMatchingDeckIds,
   type FilterNotesOptions,
   type MediaFilter,
 } from './facet'

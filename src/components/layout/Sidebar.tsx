@@ -38,6 +38,8 @@ interface SidebarProps {
   decks: Deck[]
   includedDeckIds: string[]
   excludedDeckIds: string[]
+  hasActiveFilters?: boolean
+  matchingDeckIds?: ReadonlySet<string> | null
   untaggedCount: number
   untaggedOnly: boolean
   excludeUntagged: boolean
@@ -172,6 +174,7 @@ export function Sidebar(props: SidebarProps) {
       decks: props.decks,
       includedDeckIds: props.includedDeckIds,
       excludedDeckIds: props.excludedDeckIds,
+      matchingDeckIds: props.matchingDeckIds,
       tagFacets: props.tagFacets,
     })
 
@@ -422,6 +425,8 @@ export function Sidebar(props: SidebarProps) {
               decks={props.decks}
               includedDeckIds={props.includedDeckIds}
               excludedDeckIds={props.excludedDeckIds}
+              hasActiveFilters={props.hasActiveFilters}
+              matchingDeckIds={props.matchingDeckIds}
               isReadOnly={props.isReadOnly}
               activeCursorId={props.activeCursorId}
               onToggleDeck={props.onToggleDeck}

@@ -31,6 +31,8 @@ interface SidebarDeckSectionProps {
   decks: Deck[]
   includedDeckIds: string[]
   excludedDeckIds: string[]
+  hasActiveFilters?: boolean
+  matchingDeckIds?: ReadonlySet<string> | null
   isReadOnly: boolean
   activeCursorId?: string | null
   onToggleDeck: (deckId: string) => void
@@ -66,10 +68,20 @@ export function SidebarDeckSection(props: SidebarDeckSectionProps) {
   const selectedDeckIdSet = createMemo(
     () => new Set([...props.includedDeckIds, ...props.excludedDeckIds]),
   )
+  const canMoveDeckOrder = () =>
+    !props.isReadOnly &&
+    Boolean(props.onMoveDeckOrder) &&
+    !hasSelectedDeck() &&
+    !props.hasActiveFilters
   const visibleDecks = createMemo(() => {
     const selected = selectedDeckIdSet()
-    if (selected.size === 0) return props.decks
-    return props.decks.filter((deck) => !selected.has(deck.id))
+    const matching = props.matchingDeckIds
+    if (selected.size === 0 && !matching) return props.decks
+    return props.decks.filter((deck) => {
+      if (selected.has(deck.id)) return false
+      if (matching && !matching.has(deck.id)) return false
+      return true
+    })
   })
 
   const openAddDeck = (): boolean => {
@@ -180,11 +192,7 @@ export function SidebarDeckSection(props: SidebarDeckSectionProps) {
             >
               <span>Exclude</span>
             </MenuItem>
-            <Show
-              when={
-                !props.isReadOnly && props.onMoveDeckOrder && !hasSelectedDeck()
-              }
-            >
+            <Show when={canMoveDeckOrder()}>
               <MenuItem
                 disabled={props.decks[0]?.id === menu().target.id}
                 onClick={() => {

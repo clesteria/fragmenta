@@ -112,6 +112,26 @@ describe('buildSidebarFocusableItems', () => {
 
     expect(items).toEqual([])
   })
+
+  it('matchingDeckIds が指定されている場合は一致しない Deck を除外する', () => {
+    const items = buildSidebarFocusableItems({
+      untaggedCount: 0,
+      pinnedCount: 0,
+      pinnedOnly: false,
+      excludePinned: false,
+      chainedCount: 0,
+      chainedOnly: false,
+      excludeChained: false,
+      imageCount: 0,
+      hasImageFilter: false,
+      excludeImageFilter: false,
+      decks: BASE_DECKS,
+      matchingDeckIds: new Set(['d2']),
+      tagFacets: [],
+    })
+
+    expect(items.map((item) => item.id)).toEqual([getSidebarDeckItemId('d2')])
+  })
 })
 
 describe('findNextSidebarItemId', () => {

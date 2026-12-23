@@ -321,6 +321,8 @@ export function App() {
     excludedColors,
     searchQuery,
     isFilteredSubset,
+    hasActiveFilters,
+    matchingDeckIds,
     isLoading,
     isCurrentRepositoryLoaded,
     isSyncing,
@@ -811,6 +813,8 @@ export function App() {
         decks={decks()}
         includedDeckIds={includedDeckIds()}
         excludedDeckIds={excludedDeckIds()}
+        hasActiveFilters={hasActiveFilters()}
+        matchingDeckIds={matchingDeckIds()}
         untaggedCount={untaggedCount()}
         untaggedOnly={untaggedOnly()}
         excludeUntagged={excludeUntagged()}

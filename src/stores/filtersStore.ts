@@ -11,6 +11,7 @@ import {
   deduplicateIds,
   extractTagFacets,
   filterNotes,
+  getMatchingDeckIds,
   splitAndSortNoteChains,
   type MediaFilter,
 } from '../domain'
@@ -143,6 +144,31 @@ export function createFiltersStore(params: CreateFiltersStoreParams) {
 
   const isFilteredSubset = createMemo(
     () => filteredNotes().length < params.notes().length,
+  )
+
+  const hasActiveFilters = createMemo(
+    () =>
+      searchQuery().trim().length > 0 ||
+      includedDeckIds().length > 0 ||
+      excludedDeckIds().length > 0 ||
+      untaggedOnly() ||
+      excludeUntagged() ||
+      pinnedOnly() ||
+      excludePinned() ||
+      chainedOnly() ||
+      excludeChained() ||
+      mediaFilter() !== null ||
+      excludedMediaFilter() !== null ||
+      selectedColors().length > 0 ||
+      excludedColors().length > 0 ||
+      selectedTagIds().length > 0 ||
+      excludedTagIds().length > 0,
+  )
+
+  const matchingDeckIds = createMemo(() =>
+    hasActiveFilters()
+      ? getMatchingDeckIds(filteredNotes(), params.notes(), params.decks())
+      : null,
   )
 
   const chains = createMemo(() => [
@@ -479,6 +505,8 @@ export function createFiltersStore(params: CreateFiltersStoreParams) {
     sortedDecks,
     filteredNotes,
     isFilteredSubset,
+    hasActiveFilters,
+    matchingDeckIds,
     chains,
     tagFacets,
     selectedTags,

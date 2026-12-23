@@ -281,6 +281,36 @@ export function filterNotes(
 }
 
 /**
+ * 絞り込み済みの付箋群に対して条件が 1 件以上一致するデッキ ID 集合を返す。
+ * 連結条件の評価に使う `linkedNoteIds` は絞り込み後ではなく全付箋から算出する。
+ * 件数集計は不要なため、各デッキで最初の一致が見つかった時点で早期打ち切りする。
+ */
+export function getMatchingDeckIds(
+  filteredNotes: readonly Note[],
+  allNotes: readonly Note[],
+  decks: readonly Deck[],
+): Set<string> {
+  const matchingIds = new Set<string>()
+  if (filteredNotes.length === 0 || decks.length === 0) {
+    return matchingIds
+  }
+
+  const deckMap = new Map<string, Deck>(decks.map((d) => [d.id, d]))
+  const linkedNoteIds = collectLinkedNoteIds([...allNotes])
+
+  for (const deck of decks) {
+    const matched = filteredNotes.some((note) =>
+      matchesDeckById(note, deck.id, deckMap, new Set(), linkedNoteIds),
+    )
+    if (matched) {
+      matchingIds.add(deck.id)
+    }
+  }
+
+  return matchingIds
+}
+
+/**
  * 絞り込まれた付箋群から、未選択（含む・除外済み双方を除く）の共起タグを集計する。
  * 「出現付箋数降順 → タグ名昇順」で並べる。
  */

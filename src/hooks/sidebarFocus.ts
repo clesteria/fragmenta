@@ -26,6 +26,7 @@ export interface SidebarFocusableItemsInput {
   decks: readonly Deck[]
   includedDeckIds?: readonly string[]
   excludedDeckIds?: readonly string[]
+  matchingDeckIds?: ReadonlySet<string> | null
   tagFacets: readonly TagFacet[]
 }
 
@@ -94,6 +95,7 @@ export function buildSidebarFocusableItems(
   ])
   for (const deck of input.decks) {
     if (selectedDeckIds.has(deck.id)) continue
+    if (input.matchingDeckIds && !input.matchingDeckIds.has(deck.id)) continue
     items.push({
       id: getSidebarDeckItemId(deck.id),
       kind: 'deck',
