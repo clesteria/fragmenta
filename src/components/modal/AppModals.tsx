@@ -342,29 +342,18 @@ export function AppModals(props: AppModalsProps) {
         )}
       </Show>
 
-      <Show when={!props.isReadOnly && props.deckModalState}>
+      <Show when={!props.isReadOnly && props.deckModalState} keyed>
         {(dmState) => (
           <DeckModal
             locale={props.locale}
-            mode={dmState().mode}
+            mode={dmState.mode}
             deck={
-              dmState().mode === 'edit'
-                ? props.decks.find(
-                    (d) =>
-                      d.id ===
-                      (dmState() as { mode: 'edit'; deckId: string }).deckId,
-                  )
+              dmState.mode === 'edit'
+                ? props.decks.find((d) => d.id === dmState.deckId)
                 : undefined
             }
             initialConditions={
-              dmState().mode === 'create'
-                ? (
-                    dmState() as {
-                      mode: 'create'
-                      initialConditions?: DeckConditions
-                    }
-                  ).initialConditions
-                : undefined
+              dmState.mode === 'create' ? dmState.initialConditions : undefined
             }
             allDecks={props.decks}
             availableTags={props.tags}
