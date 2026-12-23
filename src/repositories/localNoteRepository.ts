@@ -652,10 +652,9 @@ export class LocalNoteRepository implements NoteRepository {
     const targetIds = new Set(noteIds)
     if (targetIds.size === 0) return
 
-    const now = new Date().toISOString()
     const storedNotes = await this.readStoredNotes()
     const updated = storedNotes.map((n) =>
-      targetIds.has(n.id) ? { ...n, is_pinned: isPinned, updated_at: now } : n,
+      targetIds.has(n.id) ? { ...n, is_pinned: isPinned } : n,
     )
     this.writeStoredNotes(updated)
   }

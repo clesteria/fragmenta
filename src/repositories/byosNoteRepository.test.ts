@@ -424,14 +424,21 @@ describe('ByosNoteRepository (ローカル蓄積＋まとめ同期)', () => {
     await repo.bulkUpdateColor(['n1', created.id], 'green')
     let notes = await repo.getAllNotes()
     expect(notes.find((n) => n.id === 'n1')?.color).toBe('green')
+    const updatedAtBeforePin = notes.find((n) => n.id === 'n1')?.updated_at
     await repo.bulkUpdatePinned(['n1', created.id], true)
     notes = await repo.getAllNotes()
     expect(notes.find((n) => n.id === 'n1')?.is_pinned).toBe(true)
     expect(notes.find((n) => n.id === created.id)?.is_pinned).toBe(true)
+    expect(notes.find((n) => n.id === 'n1')?.updated_at).toBe(
+      updatedAtBeforePin,
+    )
 
     await repo.bulkUpdatePinned(['n1'], false)
     notes = await repo.getAllNotes()
     expect(notes.find((n) => n.id === 'n1')?.is_pinned).toBe(false)
+    expect(notes.find((n) => n.id === 'n1')?.updated_at).toBe(
+      updatedAtBeforePin,
+    )
     expect(
       notes.find((n) => n.id === created.id)?.tags.map((t) => t.name),
     ).toContain('共通')

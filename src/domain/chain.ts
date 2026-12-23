@@ -80,7 +80,11 @@ export function sortChainsBy(
  * - 訪問済み Set により循環参照による無限ループを防止する
  * - 結果の配列は「ピン留め優先 → 連結群内の最新 updated_at 降順」でソートする
  */
-export function buildNoteChains(notes: Note[]): NoteChain[] {
+export function buildNoteChains(
+  notes: Note[],
+  options: { sortByPin?: boolean } = {},
+): NoteChain[] {
+  const { sortByPin = true } = options
   const noteMap = new Map<string, Note>(notes.map((n) => [n.id, n]))
 
   // 表示対象内で誰かの next_note_ids として参照されているIDを収集
@@ -135,20 +139,24 @@ export function buildNoteChains(notes: Note[]): NoteChain[] {
     }
   }
 
-  // ピン留め優先、次いで更新日時降順でソート
-  chains.sort((a, b) => {
-    const aPinned = a.some((n) => n.is_pinned)
-    const bPinned = b.some((n) => n.is_pinned)
-    if (aPinned !== bPinned) return aPinned ? -1 : 1
-    return getChainLatestUpdatedAt(b) - getChainLatestUpdatedAt(a)
-  })
+  if (sortByPin) {
+    // ピン留め優先、次いで更新日時降順でソート
+    chains.sort((a, b) => {
+      const aPinned = a.some((n) => n.is_pinned)
+      const bPinned = b.some((n) => n.is_pinned)
+      if (aPinned !== bPinned) return aPinned ? -1 : 1
+      return getChainLatestUpdatedAt(b) - getChainLatestUpdatedAt(a)
+    })
+  }
 
   return chains
 }
 
 /**
  * 表示対象の付箋集合から連結群を構築（bundleChains=false 時は各付箋を個別展開）し、
- * 単一ソート基準で並べつつピン留め群を通常群より常に先頭へ配置して結合する。
+ * 指定のソート基準で並び替える。
+ * `sortBy === 'custom'` 時はピン留めの先頭固定を行わず、単一の `sort_order` 順で整列する。
+ * それ以外のソート基準ではピン留め群を通常群より先頭へ配置する。
  */
 export function splitAndSortNoteChains(
   notes: Note[],
@@ -159,8 +167,15 @@ export function splitAndSortNoteChains(
 ): { pinnedChains: NoteChain[]; normalChains: NoteChain[] } {
   const { sortBy = 'updated_at_desc', bundleChains = true } = options
   const allChains: NoteChain[] = bundleChains
-    ? buildNoteChains(notes)
+    ? buildNoteChains(notes, { sortByPin: false })
     : notes.map((note) => [note])
+
+  if (sortBy === 'custom') {
+    return {
+      pinnedChains: [],
+      normalChains: sortChainsBy(allChains, sortBy),
+    }
+  }
 
   const pinnedRaw: NoteChain[] = []
   const normalRaw: NoteChain[] = []

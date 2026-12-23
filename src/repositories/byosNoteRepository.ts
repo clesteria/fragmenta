@@ -1165,12 +1165,9 @@ export class ByosNoteRepository implements NoteRepository {
     const targetIds = new Set(noteIds)
     if (targetIds.size === 0) return
 
-    const now = new Date().toISOString()
     await this.applyLocalMutation((currentNotes) =>
       currentNotes.map((n) =>
-        targetIds.has(n.id)
-          ? { ...n, is_pinned: isPinned, updated_at: now }
-          : n,
+        targetIds.has(n.id) ? { ...n, is_pinned: isPinned } : n,
       ),
     )
   }
