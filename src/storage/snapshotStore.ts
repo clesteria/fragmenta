@@ -1,5 +1,5 @@
 import { createLocalizedError, type ExportedNote } from '../domain'
-import type { Deck, TagConfig, WorkspaceRemoteMeta } from '../types'
+import type { Deck, WorkspaceRemoteMeta } from '../types'
 
 /**
  * IndexedDB / メモリに保存する BYOS スナップショット構造。
@@ -8,8 +8,6 @@ export interface SnapshotRecord {
   notes: ExportedNote[]
   revision: string | null
   updatedAt: string
-  /** ワークスペース JSON 内の tag_configs */
-  tagConfigs?: TagConfig[]
   /** ワークスペース JSON 内の decks */
   decks?: Deck[]
   /** 最後にリモート同期した時点でリモートに存在していた image_id 一覧 */

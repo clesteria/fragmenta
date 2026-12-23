@@ -428,12 +428,6 @@ describe('isLogicalFocusActionEnabled', () => {
     ).toBe(true)
     expect(
       isLogicalFocusActionEnabled(
-        { type: 'sidebarAction', action: 'togglePin' },
-        builtinCtx,
-      ),
-    ).toBe(false)
-    expect(
-      isLogicalFocusActionEnabled(
         { type: 'sidebarAction', action: 'delete' },
         builtinCtx,
       ),
@@ -471,12 +465,6 @@ describe('isLogicalFocusActionEnabled', () => {
     expect(
       isLogicalFocusActionEnabled(
         { type: 'sidebarAction', action: 'rename' },
-        deckCtx,
-      ),
-    ).toBe(false)
-    expect(
-      isLogicalFocusActionEnabled(
-        { type: 'sidebarAction', action: 'togglePin' },
         deckCtx,
       ),
     ).toBe(false)

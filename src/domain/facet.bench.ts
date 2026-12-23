@@ -32,12 +32,7 @@ describe('facet', () => {
         const selectedTagIds = [dataset.tags[0].id]
         const excludedTagIds = [dataset.tags[10].id]
         return bench(`${scale} notes`, () => {
-          extractTagFacets(
-            dataset.notes,
-            selectedTagIds,
-            dataset.tagConfigs,
-            excludedTagIds,
-          )
+          extractTagFacets(dataset.notes, selectedTagIds, excludedTagIds)
         })
       }),
     )

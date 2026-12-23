@@ -296,7 +296,6 @@ export function App() {
   const {
     notes,
     tags,
-    tagConfigs,
     decks,
     chains,
     tagFacets,
@@ -381,8 +380,6 @@ export function App() {
     commitUpdateNote,
     commitDeleteNote,
     acceptRemoteConflict,
-    pinTags,
-    movePinnedTag,
     deleteTags,
     renameTag,
     bulkAddTag,
@@ -459,7 +456,6 @@ export function App() {
     visibleNoteIds,
     selectedNoteIdSet,
     singleSelectedNote,
-    areAllSelectedTagsPinned,
     bulkSnapshot,
     handleToggleNoteSelection,
     handleClearSelection,
@@ -470,7 +466,6 @@ export function App() {
     handleToggleSelectAllManageTags,
     handleCopyNoteContent,
     handleBulkDeleteSelected,
-    handleBulkPinTags,
     handleBulkDeleteTags,
     handleRenameTag,
   } = useSelectionAndTagManage({
@@ -480,7 +475,6 @@ export function App() {
     isReadOnly,
     activeWorkspaceId,
     bulkDeleteNotes,
-    pinTags,
     deleteTags,
     renameTag,
     showToast,
@@ -502,7 +496,6 @@ export function App() {
     activeWorkspace,
     activeWorkspaceId,
     notes,
-    tagConfigs,
     decks,
     getImageBlob,
     byosConfig,
@@ -889,8 +882,6 @@ export function App() {
         onDeleteDeck={deleteDeck}
         onSelectTag={selectTag}
         onExcludeTag={excludeTag}
-        onPinTags={pinTags}
-        onMovePinnedTag={movePinnedTag}
         onRenameTag={handleRenameTag}
         onDeleteTags={deleteTags}
         onTagListHandleReady={(handle) => {
@@ -1146,13 +1137,11 @@ export function App() {
                 selectedCount={selectedManageTagNames().length}
                 totalCount={tagFacets().length}
                 selectedTagNames={selectedManageTagNames()}
-                allSelectedPinned={areAllSelectedTagsPinned()}
                 isExiting={isExiting}
                 onToggleSelectAll={handleToggleSelectAllManageTags}
                 onRename={(tagName) =>
                   sidebarTagListHandle?.startRename(tagName)
                 }
-                onBulkPin={handleBulkPinTags}
                 onBulkDelete={handleBulkDeleteTags}
               />
             </Suspense>

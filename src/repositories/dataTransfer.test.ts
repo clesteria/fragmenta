@@ -94,7 +94,6 @@ describe('dataTransfer', () => {
             image_id: 'img-b1',
           },
         ],
-        tagConfigs: [{ name: 'tag1', is_pinned: true }],
         decks: [],
         images: [{ id: 'img-b1', blob }],
       },
@@ -111,9 +110,6 @@ describe('dataTransfer', () => {
     const repoB = new LocalNoteRepository('wsb', imageStore)
     const notesB = await repoB.getAllNotes()
     expect(notesB.map((n) => n.id)).toEqual(['note-b1'])
-    expect(await repoB.getTagConfigs()).toEqual([
-      { name: 'tag1', is_pinned: true, sort_order: 0 },
-    ])
     expect(await repoB.getImageBlob('img-b1')).not.toBeNull()
   })
 
@@ -138,7 +134,6 @@ describe('dataTransfer', () => {
           image_id: 'img-b',
         },
       ],
-      tagConfigs: [],
       decks: [],
     })
 
@@ -160,7 +155,6 @@ describe('dataTransfer', () => {
             image_id: 'img-a',
           },
         ],
-        tagConfigs: [],
         decks: [],
       },
       getActiveImageBlob: (id) => imageStore.get(id),
@@ -207,7 +201,6 @@ describe('dataTransfer', () => {
       workspace: {
         meta: wsB,
         notes: [],
-        tagConfigs: [],
         decks: [],
         images: [],
       },

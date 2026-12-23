@@ -65,13 +65,6 @@ export {
   validateImageFile,
 } from './image'
 export {
-  movePinnedTagOrder,
-  normalizeTagConfigs,
-  removeTagConfigs,
-  renameTagConfig,
-  setTagsPinned,
-} from './tagConfig'
-export {
   buildWorkspaceFilePath,
   generateWorkspaceId,
   validateWorkspaceId,

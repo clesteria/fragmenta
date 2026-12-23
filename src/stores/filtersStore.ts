@@ -15,14 +15,7 @@ import {
   type MediaFilter,
 } from '../domain'
 import { sortDecksByOrder } from '../hooks/noteStateUtils'
-import type {
-  Deck,
-  Note,
-  NoteColor,
-  NoteSortBy,
-  Tag,
-  TagConfig,
-} from '../types'
+import type { Deck, Note, NoteColor, NoteSortBy, Tag } from '../types'
 
 const FILTER_UNDO_TIMEOUT_MS = 6000
 
@@ -47,7 +40,6 @@ export interface FilterUndoSnapshot {
 export interface CreateFiltersStoreParams {
   notes: Accessor<readonly Note[]>
   tags: Accessor<readonly Tag[]>
-  tagConfigs: Accessor<readonly TagConfig[]>
   decks: Accessor<readonly Deck[]>
   resetKey: Accessor<unknown>
   sortOptions?: {
@@ -139,12 +131,7 @@ export function createFiltersStore(params: CreateFiltersStoreParams) {
   const tagFacets = createMemo(() =>
     untaggedOnly()
       ? []
-      : extractTagFacets(
-          filteredNotes(),
-          selectedTagIds(),
-          [...params.tagConfigs()],
-          excludedTagIds(),
-        ),
+      : extractTagFacets(filteredNotes(), selectedTagIds(), excludedTagIds()),
   )
 
   const chainGroups = createMemo(() =>

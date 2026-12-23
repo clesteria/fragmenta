@@ -297,14 +297,6 @@ export function dispatchGlobalShortcut(
             action: 'exclude',
           }) ?? false
         )
-      case 'p':
-        if (isReadOnly) return false
-        return (
-          handlers.onLogicalFocusAction?.({
-            type: 'sidebarAction',
-            action: 'togglePin',
-          }) ?? false
-        )
       case 'r':
         if (isReadOnly) return false
         return (

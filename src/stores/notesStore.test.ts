@@ -8,7 +8,6 @@ import type {
   Deck,
   Note,
   Tag,
-  TagConfig,
   UpdateNoteInput,
 } from '../types'
 import { createNotesStore } from './notesStore'
@@ -18,18 +17,12 @@ function createMockRepository(initialNotes: Note[]): NoteRepository {
   let tags: Tag[] = Array.from(
     new Map(initialNotes.flatMap((n) => n.tags.map((t) => [t.id, t]))).values(),
   )
-  let tagConfigs: TagConfig[] = []
   let decks: Deck[] = []
   let seq = 1
 
   return {
     getAllNotes: vi.fn(async () => structuredClone(notes)),
     getAllTags: vi.fn(async () => structuredClone(tags)),
-    getTagConfigs: vi.fn(async () => structuredClone(tagConfigs)),
-    saveTagConfigs: vi.fn(async (next: TagConfig[]) => {
-      tagConfigs = structuredClone(next)
-      return structuredClone(tagConfigs)
-    }),
     getDecks: vi.fn(async () => structuredClone(decks)),
     saveDecks: vi.fn(async (next: Deck[]) => {
       decks = structuredClone(next)
@@ -130,7 +123,6 @@ function createMockRepository(initialNotes: Note[]): NoteRepository {
     getImageBlob: vi.fn(async () => null),
     restoreSnapshot: vi.fn(async (snapshot) => {
       notes = structuredClone(snapshot.notes)
-      tagConfigs = structuredClone(snapshot.tagConfigs)
       if (snapshot.decks) decks = structuredClone(snapshot.decks)
     }),
   }
@@ -328,7 +320,6 @@ describe('createNotesStore', () => {
     const snapshotStore = new InMemorySnapshotStore()
     await snapshotStore.save('notes-store-dedup-test', {
       notes: [],
-      tagConfigs: [],
       decks: [],
       revision: '"etag-1"',
       baseRevision: '"etag-1"',

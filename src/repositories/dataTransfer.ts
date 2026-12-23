@@ -16,7 +16,7 @@ import {
 } from '../domain/importData'
 import type { ImageStore } from '../storage/imageStore'
 import type { SnapshotStore } from '../storage/snapshotStore'
-import type { Deck, Note, TagConfig, WorkspaceMeta } from '../types'
+import type { Deck, Note, WorkspaceMeta } from '../types'
 import { ByosNoteRepository } from './byosNoteRepository'
 import { LocalNoteRepository } from './localNoteRepository'
 import type { NoteRepository } from './noteRepository'
@@ -36,7 +36,6 @@ export interface ExportAllWorkspacesOptions {
   activeWorkspaceId: string
   activeData: {
     notes: Note[]
-    tagConfigs: TagConfig[]
     decks: Deck[]
   }
   getActiveImageBlob: (imageId: string) => Promise<Blob | null>
@@ -107,7 +106,6 @@ export async function exportAllWorkspacesJsonGz({
       const blob = await buildWorkspaceJsonGzExport({
         workspace: ws,
         notes: activeData.notes,
-        tagConfigs: activeData.tagConfigs,
         decks: activeData.decks,
         getImageBlob: getActiveImageBlob,
       })
@@ -126,15 +124,13 @@ export async function exportAllWorkspacesJsonGz({
       imageStore,
       getValidToken,
     )
-    const [wsNotes, wsTagConfigs, wsDecks] = await Promise.all([
+    const [wsNotes, wsDecks] = await Promise.all([
       repo.getAllNotes(),
-      repo.getTagConfigs(),
       repo.getDecks(),
     ])
     const blob = await buildWorkspaceJsonGzExport({
       workspace: ws,
       notes: wsNotes,
-      tagConfigs: wsTagConfigs,
       decks: wsDecks,
       getImageBlob: (imageId) => repo.getImageBlob(imageId),
     })
@@ -185,7 +181,6 @@ export async function restoreImportedDataToLocal({
   const repo = new LocalNoteRepository(data.workspace.meta.id, imageStore)
   await repo.restoreSnapshot({
     notes: data.workspace.notes,
-    tagConfigs: data.workspace.tagConfigs,
     decks: data.workspace.decks ?? [],
     images: data.workspace.images,
   })

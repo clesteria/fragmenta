@@ -34,12 +34,10 @@ const BASE_TAG_FACETS: TagFacet[] = [
   {
     tag: { id: 't-normal', name: 'beta', user_id: 'u1' },
     count: 2,
-    isPinned: false,
   },
   {
     tag: { id: 't-pinned', name: 'alpha', user_id: 'u1' },
     count: 5,
-    isPinned: true,
   },
 ]
 
@@ -67,8 +65,8 @@ describe('buildSidebarFocusableItems', () => {
       SIDEBAR_BUILTIN_IDS.image,
       getSidebarDeckItemId('d1'),
       getSidebarDeckItemId('d2'),
-      getSidebarTagItemId('t-pinned'),
       getSidebarTagItemId('t-normal'),
+      getSidebarTagItemId('t-pinned'),
     ])
   })
 

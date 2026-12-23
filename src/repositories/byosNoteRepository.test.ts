@@ -44,7 +44,6 @@ class MockRemoteStorageProvider implements RemoteStorageProvider {
     if (options?.ifNoneMatch && options.ifNoneMatch === this.etag) {
       return {
         notes: [],
-        tagConfigs: [],
         revision: null,
         etag: this.etag,
         notModified: true,
@@ -52,7 +51,6 @@ class MockRemoteStorageProvider implements RemoteStorageProvider {
     }
     return {
       notes: structuredClone(this.notes),
-      tagConfigs: [],
       revision: this.revision,
       etag: this.etag,
       notModified: false,
@@ -335,18 +333,10 @@ describe('ByosNoteRepository (ローカル蓄積＋まとめ同期)', () => {
     })
 
     await repo.syncFromRemote(true)
-    await repo.saveTagConfigs([
-      { name: '世界観', is_pinned: true, sort_order: 0 },
-      { name: '歴史', is_pinned: true, sort_order: 1 },
-    ])
-    expect(repo.hasPendingChanges()).toBe(true)
 
     await repo.deleteTags(['世界観'])
     const notesAfter = await repo.getAllNotes()
     expect(notesAfter[0].tags.map((t) => t.name)).not.toContain('世界観')
-    expect(await repo.getTagConfigs()).toEqual([
-      { name: '歴史', is_pinned: true, sort_order: 0 },
-    ])
 
     const res = await repo.pushPendingChanges()
     expect(res.status).toBe('committed')
@@ -365,10 +355,6 @@ describe('ByosNoteRepository (ローカル蓄積＋まとめ同期)', () => {
 
     await repo.syncFromRemote(true)
     await repo.createNote({ content: '統合元', tagNames: ['Draft', '歴史'] })
-    await repo.saveTagConfigs([
-      { name: 'Draft', is_pinned: true, sort_order: 0 },
-      { name: '歴史', is_pinned: true, sort_order: 1 },
-    ])
     await repo.saveDecks([
       {
         id: 'd1',
@@ -386,19 +372,12 @@ describe('ByosNoteRepository (ローカル蓄積＋まとめ同期)', () => {
     await repo.renameTag('Draft', 'draft')
     let notes = await repo.getAllNotes()
     expect(notes.some((n) => n.tags.some((t) => t.name === 'draft'))).toBe(true)
-    expect(await repo.getTagConfigs()).toEqual([
-      { name: 'draft', is_pinned: true, sort_order: 0 },
-      { name: '歴史', is_pinned: true, sort_order: 1 },
-    ])
 
-    // 2. 別タグへの統合（draft -> 歴史）: 統合先 TagConfig に従い、ノート内・Deck 内タグも重複除去
+    // 2. 別タグへの統合（draft -> 歴史）: ノート内・Deck 内タグも重複除去
     await repo.renameTag('draft', '歴史')
     notes = await repo.getAllNotes()
     const mergedNote = notes.find((n) => n.content === '統合元')!
     expect(mergedNote.tags.map((t) => t.name)).toEqual(['歴史'])
-    expect(await repo.getTagConfigs()).toEqual([
-      { name: '歴史', is_pinned: true, sort_order: 0 },
-    ])
     const decks = await repo.getDecks()
     expect(decks[0].conditions.includedTagNames).toEqual(['歴史'])
 
@@ -782,12 +761,8 @@ describe('ByosNoteRepository (ローカル蓄積＋まとめ同期)', () => {
       tagNames: ['重要'],
       image_id: 'img-byos-undo',
     })
-    await repo.saveTagConfigs([
-      { name: '重要', is_pinned: true, sort_order: 0 },
-    ])
 
     const beforeNotes = await repo.getAllNotes()
-    const beforeTagConfigs = await repo.getTagConfigs()
     const savedBlob = await repo.getImageBlob('img-byos-undo')
     expect(savedBlob).not.toBeNull()
 
@@ -799,15 +774,11 @@ describe('ByosNoteRepository (ローカル蓄積＋まとめ同期)', () => {
 
     await repo.restoreSnapshot({
       notes: beforeNotes,
-      tagConfigs: beforeTagConfigs,
       images: savedBlob ? [{ id: 'img-byos-undo', blob: savedBlob }] : [],
     })
 
     const restored = await repo.getAllNotes()
     expect(restored.map((n) => n.id)).toContain(created.id)
-    expect(await repo.getTagConfigs()).toEqual([
-      { name: '重要', is_pinned: true, sort_order: 0 },
-    ])
     expect(await imageStore.get('img-byos-undo')).not.toBeNull()
     expect(repo.hasPendingChanges()).toBe(true)
   })
@@ -1343,8 +1314,7 @@ describe('ByosNoteRepository (ローカル蓄積＋まとめ同期)', () => {
         return {
           notModified: true,
           notes: [],
-          tagConfigs: [],
-          decks: [],
+              decks: [],
           revision: 'rev-1',
           etag: 'etag-1',
         }
@@ -1431,7 +1401,6 @@ describe('ByosNoteRepository (ローカル蓄積＋まとめ同期)', () => {
 
     await store.save('ws-meta-pending-key', {
       notes: [],
-      tagConfigs: [],
       decks: [],
       revision: 'rev-1',
       baseRevision: 'rev-1',
@@ -1447,8 +1416,7 @@ describe('ByosNoteRepository (ローカル蓄積＋まとめ同期)', () => {
         return {
           notModified: true,
           notes: [],
-          tagConfigs: [],
-          decks: [],
+              decks: [],
           revision: 'rev-1',
           etag: 'etag-1',
           workspace: staleRemoteMeta,

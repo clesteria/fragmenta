@@ -20,7 +20,6 @@ export type TopBarMenuId = 'workspace' | 'appMenu' | 'sort'
 export type SidebarLogicalAction =
   | 'include'
   | 'exclude'
-  | 'togglePin'
   | 'delete'
   | 'rename'
   | 'editDeck'
@@ -363,8 +362,6 @@ export function isLogicalFocusActionEnabled(
         case 'include':
         case 'exclude':
           return true
-        case 'togglePin':
-          return !ctx.isReadOnly && ctx.sidebarItemKind === 'tag'
         case 'delete':
           return (
             !ctx.isReadOnly &&

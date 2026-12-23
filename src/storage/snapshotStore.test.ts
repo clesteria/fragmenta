@@ -25,7 +25,6 @@ function createSampleRecord(
     ],
     revision: 'rev-1',
     updatedAt: '2026-01-01T00:00:00.000Z',
-    tagConfigs: [{ name: 'tag1', is_pinned: true }],
     decks: [
       {
         id: 'deck-1',
@@ -87,13 +86,11 @@ describe('InMemorySnapshotStore', () => {
     // 保存後に元のオブジェクトを破壊的に変更する
     record.revision = 'mutated-rev'
     record.notes[0].content = '変更後本文'
-    record.tagConfigs![0].is_pinned = false
 
     const loaded = await store.load('ws-1')
     expect(loaded).not.toBeNull()
     expect(loaded!.revision).toBe('rev-1')
     expect(loaded!.notes[0].content).toBe('本文テスト')
-    expect(loaded!.tagConfigs![0].is_pinned).toBe(true)
   })
 
   it('load 時に structuredClone で参照を分離し、返却値の変更がストア内に影響しない', async () => {

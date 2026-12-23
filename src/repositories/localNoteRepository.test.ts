@@ -189,16 +189,10 @@ describe('LocalNoteRepository', () => {
     }
   })
 
-  it('saveTagConfigs と deleteTags でタグ設定の保存と全ノートからのタグ削除ができる', async () => {
+  it('deleteTags で全ノートから対象タグを削除できる', async () => {
     const repo = new LocalNoteRepository('ws-tag-test')
     await repo.createNote({ content: 'ノート1', tagNames: ['帝国', '設計'] })
     await repo.createNote({ content: 'ノート2', tagNames: ['帝国'] })
-
-    const saved = await repo.saveTagConfigs([
-      { name: '帝国', is_pinned: true, sort_order: 0 },
-      { name: '設計', is_pinned: false },
-    ])
-    expect(saved).toEqual([{ name: '帝国', is_pinned: true, sort_order: 0 }])
 
     await repo.deleteTags(['帝国'])
 
@@ -208,7 +202,6 @@ describe('LocalNoteRepository', () => {
       notes.find((n) => n.content === 'ノート1')?.tags.map((t) => t.name),
     ).toEqual(['設計'])
     expect(notes.find((n) => n.content === 'ノート2')?.tags).toEqual([])
-    expect(await repo.getTagConfigs()).toEqual([])
   })
 
   it('一括編集（タグ追加/解除・色変更・一括削除）とリンククリーンアップが動作する', async () => {
@@ -295,7 +288,7 @@ describe('LocalNoteRepository', () => {
     expect(await imageStore.get('img-2')).toBeNull()
   })
 
-  it('restoreSnapshot で削除前のノート・連結リンク・タグ設定・画像 Blob を復元できる', async () => {
+  it('restoreSnapshot で削除前のノート・連結リンク・画像 Blob を復元できる', async () => {
     const imageStore = new InMemoryImageStore()
     const repo = new LocalNoteRepository('ws-undo-test', imageStore)
     await imageStore.save('img-undo', new Blob(['u'], { type: 'image/webp' }))
@@ -310,12 +303,8 @@ describe('LocalNoteRepository', () => {
       image_id: 'img-undo',
       next_note_ids: [child.id],
     })
-    await repo.saveTagConfigs([
-      { name: 'タグA', is_pinned: true, sort_order: 0 },
-    ])
 
     const beforeNotes = await repo.getAllNotes()
-    const beforeTagConfigs = await repo.getTagConfigs()
     const savedBlob = await repo.getImageBlob('img-undo')
     expect(savedBlob).not.toBeNull()
 
@@ -325,7 +314,6 @@ describe('LocalNoteRepository', () => {
 
     await repo.restoreSnapshot({
       notes: beforeNotes,
-      tagConfigs: beforeTagConfigs,
       images: savedBlob ? [{ id: 'img-undo', blob: savedBlob }] : [],
     })
 
@@ -333,9 +321,6 @@ describe('LocalNoteRepository', () => {
     expect(restored.map((n) => n.id)).toContain(parent.id)
     expect(restored.find((n) => n.id === parent.id)?.next_note_ids).toEqual([
       child.id,
-    ])
-    expect(await repo.getTagConfigs()).toEqual([
-      { name: 'タグA', is_pinned: true, sort_order: 0 },
     ])
     expect(await imageStore.get('img-undo')).not.toBeNull()
   })
@@ -376,7 +361,6 @@ describe('LocalNoteRepository', () => {
 
     await repo.restoreSnapshot({
       notes: [],
-      tagConfigs: [],
       decks: [
         {
           id: 'd-restored',
@@ -466,10 +450,6 @@ describe('LocalNoteRepository', () => {
     const repo = new LocalNoteRepository('ws-rename', new InMemoryImageStore())
     await repo.createNote({ content: 'n1', tagNames: ['Draft', 'Target'] })
     await repo.createNote({ content: 'n2', tagNames: ['Draft'] })
-    await repo.saveTagConfigs([
-      { name: 'Draft', is_pinned: true, sort_order: 0 },
-      { name: 'Target', is_pinned: true, sort_order: 1 },
-    ])
     await repo.saveDecks([
       {
         id: 'd1',
@@ -489,10 +469,6 @@ describe('LocalNoteRepository', () => {
       'draft',
       'Target',
     ])
-    expect(await repo.getTagConfigs()).toEqual([
-      { name: 'draft', is_pinned: true, sort_order: 0 },
-      { name: 'Target', is_pinned: true, sort_order: 1 },
-    ])
     expect((await repo.getDecks())[0].conditions.includedTagNames).toEqual([
       'draft',
       'Target',
@@ -504,9 +480,8 @@ describe('LocalNoteRepository', () => {
       'Pending',
       'Target',
     ])
-    expect((await repo.getTagConfigs())[0].name).toBe('Pending')
 
-    // 3. 別タグ（target -> Target）への重複統合（TagConfig は統合先に従い、ノート内・Deck 内タグも重複除去）
+    // 3. 別タグ（target -> Target）への重複統合（ノート内・Deck 内タグも重複除去）
     await repo.renameTag('Pending', 'target')
     const allTags = await repo.getAllTags()
     expect(allTags.map((t) => t.name)).toEqual(['Target'])
@@ -514,9 +489,6 @@ describe('LocalNoteRepository', () => {
     for (const note of notes) {
       expect(note.tags.map((t) => t.name)).toEqual(['Target'])
     }
-    expect(await repo.getTagConfigs()).toEqual([
-      { name: 'Target', is_pinned: true, sort_order: 0 },
-    ])
     expect((await repo.getDecks())[0].conditions.includedTagNames).toEqual([
       'Target',
     ])

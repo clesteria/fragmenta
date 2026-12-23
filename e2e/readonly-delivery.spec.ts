@@ -36,7 +36,6 @@ test.describe('公開配信・リードオンリー状態の操作境界', () =>
           tags: [],
         },
       ],
-      tag_configs: [],
       decks: [],
     }
 
@@ -60,7 +59,6 @@ test.describe('公開配信・リードオンリー状態の操作境界', () =>
           tags: [],
         },
       ],
-      tag_configs: [],
       decks: [],
     }
 

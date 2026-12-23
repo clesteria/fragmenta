@@ -548,7 +548,6 @@ describe('useGlobalShortcuts helpers', () => {
 
     expect(dispatchGlobalShortcut('i', handlers, false, sidebarCtx)).toBe(true)
     expect(dispatchGlobalShortcut('e', handlers, false, sidebarCtx)).toBe(true)
-    expect(dispatchGlobalShortcut('p', handlers, false, sidebarCtx)).toBe(true)
     expect(dispatchGlobalShortcut('Delete', handlers, false, sidebarCtx)).toBe(
       true,
     )
@@ -568,10 +567,6 @@ describe('useGlobalShortcuts helpers', () => {
     expect(onLogicalFocusAction).toHaveBeenCalledWith({
       type: 'sidebarAction',
       action: 'exclude',
-    })
-    expect(onLogicalFocusAction).toHaveBeenCalledWith({
-      type: 'sidebarAction',
-      action: 'togglePin',
     })
     expect(onLogicalFocusAction).toHaveBeenCalledWith({
       type: 'sidebarAction',

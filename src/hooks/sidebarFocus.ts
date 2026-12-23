@@ -10,7 +10,6 @@ export type SidebarFocusItem =
       kind: 'tag'
       tagId: string
       tagName: string
-      isPinned: boolean
     }
 
 export interface SidebarFocusableItemsInput {
@@ -102,15 +101,12 @@ export function buildSidebarFocusableItems(
     })
   }
 
-  const pinnedFacets = input.tagFacets.filter((f) => f.isPinned)
-  const unpinnedFacets = input.tagFacets.filter((f) => !f.isPinned)
-  for (const facet of [...pinnedFacets, ...unpinnedFacets]) {
+  for (const facet of input.tagFacets) {
     items.push({
       id: getSidebarTagItemId(facet.tag.id),
       kind: 'tag',
       tagId: facet.tag.id,
       tagName: facet.tag.name,
-      isPinned: facet.isPinned,
     })
   }
 

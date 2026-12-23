@@ -10,10 +10,8 @@ import { RemoteAuthError, RemotePartialSyncError } from '../byos'
 import {
   DEFAULT_LOCALE,
   filterOptionsToDeckConditions,
-  movePinnedTagOrder,
   removeDeckReferences,
   resolveLocalizedErrorMessage,
-  setTagsPinned,
   validateDeckLinks,
   type Locale,
 } from '../domain'
@@ -38,7 +36,6 @@ import type {
   NoteColor,
   NoteSortBy,
   Tag,
-  TagConfig,
   UpdateNoteInput,
 } from '../types'
 import { createFiltersStore } from './filtersStore'
@@ -46,7 +43,6 @@ import { createFiltersStore } from './filtersStore'
 export interface DeleteUndoState {
   label: string
   notes: Note[]
-  tagConfigs: TagConfig[]
   decks?: Deck[]
   images: Array<{ id: string; blob: Blob }>
 }
@@ -72,18 +68,15 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
   const [data, setData] = createStore<{
     notes: Note[]
     tags: Tag[]
-    tagConfigs: TagConfig[]
     decks: Deck[]
   }>({
     notes: [],
     tags: [],
-    tagConfigs: [],
     decks: [],
   })
 
   const [rawNotes, setRawNotes] = createSignal<Note[]>([])
   const [rawTags, setRawTags] = createSignal<Tag[]>([])
-  const [rawTagConfigs, setRawTagConfigs] = createSignal<TagConfig[]>([])
   const [rawDecks, setRawDecks] = createSignal<Deck[]>([])
 
   const setNotes = (next: Note[]) => {
@@ -94,10 +87,6 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
     setRawTags(next)
     setData('tags', reconcile(next, { key: 'id' }))
     filters.pruneMissingTagIds(new Set(next.map((t) => t.id)))
-  }
-  const setTagConfigs = (next: TagConfig[]) => {
-    setRawTagConfigs(next)
-    setData('tagConfigs', reconcile(next, { key: 'name' }))
   }
   const setDecks = (next: Deck[]) => {
     setRawDecks(next)
@@ -124,7 +113,6 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
   const filters = createFiltersStore({
     notes: rawNotes,
     tags: rawTags,
-    tagConfigs: rawTagConfigs,
     decks: rawDecks,
     resetKey: options.repository,
     sortOptions: options.sortOptions,
@@ -154,7 +142,6 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
   ): Promise<DeleteUndoState> => {
     const repo = options.repository()
     const rawNotes = unwrap(data.notes)
-    const rawTagConfigs = unwrap(data.tagConfigs)
     const rawDecks = unwrap(data.decks)
     const images: Array<{ id: string; blob: Blob }> = []
     const imageIds = extractTargetImageIds(rawNotes, targetNoteIds)
@@ -172,7 +159,6 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
     return {
       label,
       notes: structuredClone(rawNotes),
-      tagConfigs: structuredClone(rawTagConfigs),
       decks: structuredClone(rawDecks),
       images,
     }
@@ -184,17 +170,14 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
 
   const reload = async (targetRepo = options.repository()) => {
     try {
-      const [loadedNotes, loadedTags, loadedTagConfigs, loadedDecks] =
-        await Promise.all([
-          targetRepo.getAllNotes(),
-          targetRepo.getAllTags(),
-          targetRepo.getTagConfigs(),
-          targetRepo.getDecks(),
-        ])
+      const [loadedNotes, loadedTags, loadedDecks] = await Promise.all([
+        targetRepo.getAllNotes(),
+        targetRepo.getAllTags(),
+        targetRepo.getDecks(),
+      ])
       if (options.repository() !== targetRepo) return
       setNotes(loadedNotes)
       setTags(loadedTags)
-      setTagConfigs(loadedTagConfigs)
       setDecks(loadedDecks)
       if (targetRepo instanceof ByosNoteRepository) {
         setRevision(targetRepo.getRevision())
@@ -227,7 +210,6 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
     setDeleteUndo(null)
     await repo.restoreSnapshot({
       notes: target.notes,
-      tagConfigs: target.tagConfigs,
       decks: target.decks,
       images: target.images,
     })
@@ -253,9 +235,6 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
       if (result.updated) {
         setNotes(result.notes)
         setTags(result.tags)
-        if (result.tagConfigs) {
-          setTagConfigs(result.tagConfigs)
-        }
         if (result.decks) {
           setDecks(result.decks)
         }
@@ -336,9 +315,6 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
       const result = await repo.discardPendingChanges()
       setNotes(result.notes)
       setTags(result.tags)
-      if (result.tagConfigs) {
-        setTagConfigs(result.tagConfigs)
-      }
       if (result.decks) {
         setDecks(result.decks)
       }
@@ -390,9 +366,6 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
   ) => {
     setNotes(result.notes)
     setTags(result.tags)
-    if (result.tagConfigs) {
-      setTagConfigs(result.tagConfigs)
-    }
     if (result.decks) {
       setDecks(result.decks)
     }
@@ -424,14 +397,12 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
     }
 
     await localAction(repo)
-    const [loadedNotes, loadedTags, loadedTagConfigs] = await Promise.all([
+    const [loadedNotes, loadedTags] = await Promise.all([
       repo.getAllNotes(),
       repo.getAllTags(),
-      repo.getTagConfigs(),
     ])
     setNotes(loadedNotes)
     setTags(loadedTags)
-    setTagConfigs(loadedTagConfigs)
     return {
       status: 'committed',
       notes: loadedNotes,
@@ -579,28 +550,6 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
     setError(null)
   }
 
-  const pinTags = async (tagNames: string[], pinned: boolean) => {
-    const repo = options.repository()
-    const next = setTagsPinned(unwrap(data.tagConfigs), tagNames, pinned)
-    const saved = await repo.saveTagConfigs(next)
-    setTagConfigs(saved)
-    if (repo instanceof ByosNoteRepository) {
-      setHasPendingChanges(repo.hasPendingChanges())
-    }
-    setError(null)
-  }
-
-  const movePinnedTag = async (tagName: string, direction: 'up' | 'down') => {
-    const repo = options.repository()
-    const next = movePinnedTagOrder(unwrap(data.tagConfigs), tagName, direction)
-    const saved = await repo.saveTagConfigs(next)
-    setTagConfigs(saved)
-    if (repo instanceof ByosNoteRepository) {
-      setHasPendingChanges(repo.hasPendingChanges())
-    }
-    setError(null)
-  }
-
   const deleteTags = async (tagNames: string[]) => {
     const repo = options.repository()
     const label =
@@ -611,17 +560,14 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
     const deletedIds = resolveDeletedTagIds(unwrap(data.tags), tagNames)
 
     await repo.deleteTags(tagNames)
-    const [loadedNotes, loadedTags, loadedTagConfigs, loadedDecks] =
-      await Promise.all([
-        repo.getAllNotes(),
-        repo.getAllTags(),
-        repo.getTagConfigs(),
-        repo.getDecks(),
-      ])
+    const [loadedNotes, loadedTags, loadedDecks] = await Promise.all([
+      repo.getAllNotes(),
+      repo.getAllTags(),
+      repo.getDecks(),
+    ])
     if (options.repository() !== repo) return
     setNotes(loadedNotes)
     setTags(loadedTags)
-    setTagConfigs(loadedTagConfigs)
     setDecks(loadedDecks)
 
     filters.removeDeletedTagIdsFromSelection(deletedIds)
@@ -644,18 +590,15 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
     )
 
     await repo.renameTag(trimmedOld, trimmedNew)
-    const [loadedNotes, loadedTags, loadedTagConfigs, loadedDecks] =
-      await Promise.all([
-        repo.getAllNotes(),
-        repo.getAllTags(),
-        repo.getTagConfigs(),
-        repo.getDecks(),
-      ])
+    const [loadedNotes, loadedTags, loadedDecks] = await Promise.all([
+      repo.getAllNotes(),
+      repo.getAllTags(),
+      repo.getDecks(),
+    ])
     if (options.repository() !== repo) return
 
     setNotes(loadedNotes)
     setTags(loadedTags)
-    setTagConfigs(loadedTagConfigs)
     setDecks(loadedDecks)
 
     const newKey = trimmedNew.toLowerCase()
@@ -839,7 +782,6 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
   return {
     notes: () => data.notes,
     tags: () => data.tags,
-    tagConfigs: () => data.tagConfigs,
     decks: filters.sortedDecks,
     filteredNotes: filters.filteredNotes,
     chains: filters.chains,
@@ -930,8 +872,6 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
     commitUpdateNote,
     commitDeleteNote,
     acceptRemoteConflict,
-    pinTags,
-    movePinnedTag,
     deleteTags,
     renameTag,
     bulkAddTag,

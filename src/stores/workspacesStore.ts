@@ -483,7 +483,6 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
         const newKeys = getLocalWorkspaceStorageKeys(newId)
         const oldNotes = localStorage.getItem(oldKeys.notesKey)
         const oldTags = localStorage.getItem(oldKeys.tagsKey)
-        const oldTagConfigs = localStorage.getItem(oldKeys.tagConfigsKey)
         const oldDecks = localStorage.getItem(oldKeys.decksKey)
         if (oldNotes !== null) {
           localStorage.setItem(newKeys.notesKey, oldNotes)
@@ -491,15 +490,11 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
         if (oldTags !== null) {
           localStorage.setItem(newKeys.tagsKey, oldTags)
         }
-        if (oldTagConfigs !== null) {
-          localStorage.setItem(newKeys.tagConfigsKey, oldTagConfigs)
-        }
         if (oldDecks !== null) {
           localStorage.setItem(newKeys.decksKey, oldDecks)
         }
         localStorage.removeItem(oldKeys.notesKey)
         localStorage.removeItem(oldKeys.tagsKey)
-        localStorage.removeItem(oldKeys.tagConfigsKey)
         localStorage.removeItem(oldKeys.decksKey)
         removeSortPrefs(
           resolveSortScopeKey('local', { id: oldId, syncFilePath: oldId }),
@@ -606,7 +601,6 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
       }
       localStorage.removeItem(keys.notesKey)
       localStorage.removeItem(keys.tagsKey)
-      localStorage.removeItem(keys.tagConfigsKey)
       localStorage.removeItem(keys.decksKey)
       removeSortPrefs(resolveSortScopeKey('local', target))
     } else {

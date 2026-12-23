@@ -4,7 +4,6 @@ import type {
   Note,
   NoteColor,
   Tag,
-  TagConfig,
   UpdateNoteInput,
 } from '../types'
 
@@ -18,12 +17,6 @@ export interface NoteRepository {
 
   /** ユーザーの全タグを取得する */
   getAllTags(): Promise<Tag[]>
-
-  /** タグ設定（ピン留め・並び順）を取得する */
-  getTagConfigs(): Promise<TagConfig[]>
-
-  /** タグ設定（ピン留め・並び順）を保存する */
-  saveTagConfigs(configs: TagConfig[]): Promise<TagConfig[]>
 
   /** デッキ一覧を取得する */
   getDecks(): Promise<Deck[]>
@@ -73,10 +66,9 @@ export interface NoteRepository {
   /** 付箋添付画像の Blob を取得する（BYOS 時は必要に応じてリモートからフェッチ） */
   getImageBlob(imageId: string): Promise<Blob | null>
 
-  /** 削除直前のノート・タグ設定・画像スナップショットを復元する（Undo 用） */
+  /** 削除直前のノート・画像スナップショットを復元する（Undo 用） */
   restoreSnapshot(snapshot: {
     notes: Note[]
-    tagConfigs: TagConfig[]
     decks?: Deck[]
     images?: Array<{ id: string; blob: Blob }>
   }): Promise<void>

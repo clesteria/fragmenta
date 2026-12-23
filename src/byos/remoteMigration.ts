@@ -124,7 +124,6 @@ export async function pushWorkspaceBundlesToRemote(options: {
       filePath: syncFilePath,
       content: serializeWorkspaceData(
         exportedNotes,
-        bundle.tagConfigs,
         bundle.decks ?? [],
         toWorkspaceRemoteMeta(bundle.meta),
       ),
@@ -148,7 +147,6 @@ export async function pushWorkspaceBundlesToRemote(options: {
     const syncedImageIds = bundle.images.map((img) => img.id)
     await snapshotStore.save(getByosSnapshotKey(config, syncFilePath), {
       notes: exportedNotes,
-      tagConfigs: bundle.tagConfigs,
       decks: bundle.decks ?? [],
       syncedImageIds,
       revision: pushed.revision,

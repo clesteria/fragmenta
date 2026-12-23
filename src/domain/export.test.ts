@@ -74,7 +74,6 @@ describe('export domain', () => {
     const rawJson = await buildWorkspaceJsonExport({
       workspace: ws1WithByos,
       notes: [n1, n2],
-      tagConfigs: [{ name: '設計', is_pinned: true, sort_order: 0 }],
       getImageBlob: async (id) => {
         if (id === 'img-1') {
           return new Blob(['webp-binary'], { type: 'image/webp' })
@@ -91,9 +90,6 @@ describe('export domain', () => {
     expect('syncFilePath' in parsed.workspace).toBe(false)
     expect(parsed.notes).toHaveLength(2)
     expect(parsed.notes[0].tags).toEqual(['設計', 'UI'])
-    expect(parsed.tag_configs).toEqual([
-      { name: '設計', is_pinned: true, sort_order: 0 },
-    ])
     expect(parsed.images['img-1']).toMatch(/^data:image\/webp;base64,/)
     expect(parsed.images['img-missing']).toBeUndefined()
   })
@@ -121,7 +117,6 @@ describe('export domain', () => {
         },
       },
       notes: [n1],
-      tagConfigs: [{ name: '優先', is_pinned: true, sort_order: 0 }],
       getImageBlob: async (imageId) =>
         imageId === 'img-a'
           ? new Blob(['binary-a'], { type: 'image/webp' })
@@ -147,9 +142,6 @@ describe('export domain', () => {
     ).toBeUndefined()
     expect(parsed.notes).toHaveLength(1)
     expect(parsed.notes[0].id).toBe('note-1')
-    expect(parsed.tag_configs).toEqual([
-      { name: '優先', is_pinned: true, sort_order: 0 },
-    ])
     expect(parsed.images['img-a']).toMatch(/^data:image\/webp;base64,/)
   })
 
@@ -169,7 +161,6 @@ describe('export domain', () => {
     const withDecks = await buildWorkspaceJsonExport({
       workspace: ws1,
       notes: [n1],
-      tagConfigs: [],
       decks: [deck],
       getImageBlob: async () => null,
     })
@@ -179,7 +170,6 @@ describe('export domain', () => {
     const withoutDecks = await buildWorkspaceJsonExport({
       workspace: ws1,
       notes: [n1],
-      tagConfigs: [],
       getImageBlob: async () => null,
     })
     const parsedWithout = JSON.parse(withoutDecks) as { decks?: unknown[] }

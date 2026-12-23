@@ -14,7 +14,6 @@ export interface UseSelectionAndTagManageOptions {
   isReadOnly: Accessor<boolean>
   activeWorkspaceId: Accessor<string>
   bulkDeleteNotes: (ids: string[]) => Promise<void>
-  pinTags: (tagNames: string[], pinned: boolean) => Promise<void>
   deleteTags: (tagNames: string[]) => Promise<void>
   renameTag: (oldName: string, newName: string) => Promise<void>
   showToast: (
@@ -143,16 +142,6 @@ export function useSelectionAndTagManage(
     )
   })
 
-  const areAllSelectedTagsPinned = createMemo(() => {
-    const selectedNames = selectedManageTagNames()
-    if (selectedNames.length === 0) return false
-    const selectedSet = new Set(selectedNames)
-    const selectedFacets = options
-      .tagFacets()
-      .filter((f) => selectedSet.has(f.tag.name))
-    return selectedFacets.length > 0 && selectedFacets.every((f) => f.isPinned)
-  })
-
   const selectedNotesTags = createMemo(() => {
     const idSet = selectedNoteIdSet()
     const tagMap = new Map<string, Tag>()
@@ -204,11 +193,6 @@ export function useSelectionAndTagManage(
     setSelectedNoteIds([])
   }
 
-  const handleBulkPinTags = async (pinned: boolean) => {
-    await options.pinTags(selectedManageTagNames(), pinned)
-    setSelectedManageTagNames([])
-  }
-
   const handleBulkDeleteTags = async (tagNames: string[]) => {
     await options.deleteTags(tagNames)
     setSelectedManageTagNames((prev) =>
@@ -235,7 +219,6 @@ export function useSelectionAndTagManage(
     selectedNoteIdSet,
     singleSelectedNote,
     areAllSelectedPinned,
-    areAllSelectedTagsPinned,
     selectedNotesTags,
     bulkSnapshot,
     handleToggleNoteSelection,
@@ -247,7 +230,6 @@ export function useSelectionAndTagManage(
     handleToggleSelectAllManageTags,
     handleCopyNoteContent,
     handleBulkDeleteSelected,
-    handleBulkPinTags,
     handleBulkDeleteTags,
     handleRenameTag,
   }

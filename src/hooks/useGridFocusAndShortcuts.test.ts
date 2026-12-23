@@ -335,7 +335,6 @@ describe('useGridFocusAndShortcuts', () => {
         kind: 'tag' as const,
         tagId: 't1',
         tagName: 'alpha',
-        isPinned: false,
       },
     ]
     const scrollSidebarIntoView = vi.fn()
@@ -455,7 +454,7 @@ describe('useGridFocusAndShortcuts', () => {
         hook.handleLogicalFocusAction({ type: 'cardAction', action: 'delete' }),
       ).toBe(false)
 
-      // deck:d1 に対して editDeck (s) は有効、rename (r) / togglePin (p) は無効
+      // deck:d1 に対して editDeck (s) は有効、rename (r) は無効
       expect(
         hook.handleLogicalFocusAction({
           type: 'sidebarAction',
@@ -467,12 +466,6 @@ describe('useGridFocusAndShortcuts', () => {
         hook.handleLogicalFocusAction({
           type: 'sidebarAction',
           action: 'rename',
-        }),
-      ).toBe(false)
-      expect(
-        hook.handleLogicalFocusAction({
-          type: 'sidebarAction',
-          action: 'togglePin',
         }),
       ).toBe(false)
 

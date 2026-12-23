@@ -1,6 +1,6 @@
 import type { ByosConfig } from '../byos/config'
 import type { ExportedNote } from '../domain/workspaceData'
-import type { Deck, NoteSortBy, TagConfig } from './note'
+import type { Deck, NoteSortBy } from './note'
 
 /** ワークスペース用アイコン識別子 */
 export type WorkspaceIconKey =
@@ -55,6 +55,5 @@ export interface WorkspaceDataFile {
   version: 3
   workspace?: WorkspaceRemoteMeta
   notes: ExportedNote[]
-  tag_configs: TagConfig[]
   decks?: Deck[]
 }

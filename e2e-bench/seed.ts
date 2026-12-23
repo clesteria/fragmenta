@@ -3,12 +3,6 @@ import type { Page } from '@playwright/test'
 export type NoteColor =
   'default' | 'red' | 'amber' | 'green' | 'blue' | 'purple' | 'gray'
 
-export interface TagConfig {
-  name: string
-  is_pinned: boolean
-  sort_order?: number
-}
-
 export interface Deck {
   id: string
   name: string
@@ -77,7 +71,6 @@ export interface BenchmarkDataset {
   workspaces: WorkspaceMeta[]
   notes: StoredNoteSeed[]
   tags: TagSeed[]
-  tagConfigs: TagConfig[]
   decks: Deck[]
   images: ImageSeed[]
   meta: BenchmarkDatasetMeta
@@ -541,7 +534,6 @@ export function buildBenchmarkDataset(scale: DatasetScale): BenchmarkDataset {
     workspaces,
     notes,
     tags,
-    tagConfigs: [],
     decks,
     images,
     meta: {
@@ -583,10 +575,6 @@ export async function seedBenchmarkWorkspace(
     localStorage.setItem(
       'fragmenta_tags_ws-guide_v1',
       JSON.stringify(payload.tags),
-    )
-    localStorage.setItem(
-      'fragmenta_tag_configs_ws-guide_v1',
-      JSON.stringify(payload.tagConfigs),
     )
     localStorage.setItem(
       'fragmenta_decks_ws-guide_v1',

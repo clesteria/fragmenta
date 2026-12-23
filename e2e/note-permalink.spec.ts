@@ -27,7 +27,6 @@ test.describe('付箋 UUID パーマリンク共有（VITE_ENABLE_SHARE_LINK=tru
           tags: [],
         },
       ],
-      tag_configs: [],
       decks: [],
     }
 
@@ -51,7 +50,6 @@ test.describe('付箋 UUID パーマリンク共有（VITE_ENABLE_SHARE_LINK=tru
           tags: [],
         },
       ],
-      tag_configs: [],
       decks: [],
     }
 
@@ -226,7 +224,6 @@ test.describe('付箋 UUID パーマリンク共有（VITE_ENABLE_SHARE_LINK=tru
           tags: [],
         },
       ],
-      tag_configs: [],
       decks: [],
     }
 

@@ -92,7 +92,7 @@
 
 #### 同期用データ構造（`WorkspaceDataFile` / `ExportedNote`）
 
-- `WorkspaceDataFile` は `{ version: 3, workspace: WorkspaceExportMeta, notes: ExportedNote[], tag_configs: TagConfig[], decks?: Deck[] }` 形式とする。
+- `WorkspaceDataFile` は `{ version: 3, workspace: WorkspaceExportMeta, notes: ExportedNote[], decks?: Deck[] }` 形式とする。
 - `ExportedNote` は `Note` の `tags` を `string[]`（タグ名配列）へ非正規化した形式とする。
 
 ### 認証・閲覧専用制御と公開モード
@@ -125,7 +125,7 @@
 
 1. **最新リビジョンの pull**: リモートから最新データとリビジョン識別子（`X-Gitlab-Last-Commit-Id` / `ETag` 等）を取得する。S3 互換では `304 Not Modified` 応答の CORS ブロックを回避するため `If-None-Match` を送出せず常に `cache: 'no-store'` を指定し、一過性 `fetch` 失敗時は 1 回リトライする。リビジョン比較用 `revision` は Weak ETag プレフィックスを正規化する一方、更新・削除時の `If-Match` には生の Strong ETag のみを送出し、`PUT` 応答に `ETag` が含まれない場合は `HeadObject` で補完する。
 2. **競合検知と通知**: 編集開始時の `baseRevision` と比較し、不一致の場合はトースト（見出しサマリ）と通知ベル（詳細説明および「最新を読み込む（ローカル変更を破棄）」／「ローカルの変更で上書きする」アクション、解消まで手動消去・一括クリア不可）で競合を通知する。
-3. **バッチコミットによる push**: 競合がなければ、テキスト変更・`tag_configs`・画像差分（追加 `create` / 削除 `delete`、強制上書き時はリモート最新参照基準で差分算出）を `commitBatch` で 1 コミットにまとめて反映する。push は直列化キューおよび `localMutationGeneration` により、実行中の後続編集による未同期状態上書きを防止する。
+3. **バッチコミットによる push**: 競合がなければ、テキスト変更・画像差分（追加 `create` / 削除 `delete`、強制上書き時はリモート最新参照基準で差分算出）を `commitBatch` で 1 コミットにまとめて反映する。push は直列化キューおよび `localMutationGeneration` により、実行中の後続編集による未同期状態上書きを防止する。
 
 #### ポーリング検知と変更破棄
 
@@ -171,7 +171,7 @@ UI コンポーネントから独立した純粋関数群として実装し、�
 
 #### サイドバー用タグ集計（`extractTagFacets`）
 
-- 絞り込まれた `filteredNotes` が持つタグから `selectedTagIds` を除外し、「ピン留め優先 → 出現付箋数降順 → タグ名昇順」でソートして返す。
+- 絞り込まれた `filteredNotes` が持つタグから `selectedTagIds` を除外し、「出現付箋数降順 → タグ名昇順」でソートして返す。
 
 ### 分岐連結（DAG）構築と整合性保証（`chain.ts`）
 
@@ -208,7 +208,7 @@ UI コンポーネントから独立した純粋関数群として実装し、�
 
 #### 単一ワークスペース `.json.gz` と全件順次エクスポート
 
-- `buildWorkspaceJsonGzExport` により `workspace`, `notes`, `tag_configs`, `decks`, Base64 Data URI 埋め込み `images` を gzip 圧縮して出力する。
+- `buildWorkspaceJsonGzExport` により `workspace`, `notes`, `decks`, Base64 Data URI 埋め込み `images` を gzip 圧縮して出力する。
 - `WorkspaceModal` からは全ワークスペースの `.json.gz` を一括順次ダウンロードできる。
 
 #### インポート
@@ -317,8 +317,8 @@ UI コンポーネントから独立した純粋関数群として実装し、�
 
 #### 動的タグ一覧（`SidebarTagList.tsx`）
 
-- 共起タグ一覧を表示し、右クリック／長押しメニューによる除外・ピン留め／解除・インライン `Rename`（正規化名で既存タグと重複時は大文字・小文字のみの変更を含め `ConfirmDialog` で確認し統合／更新）・削除を提供する。
-- `Manage tags` モードでは選択強調による一括ピン留め／解除・1 件選択時 `Rename`・一括削除・ピン留めタグ上下移動を提供する。
+- 共起タグ一覧を表示し、右クリック／長押しメニューによる除外・インライン `Rename`（正規化名で既存タグと重複時は大文字・小文字のみの変更を含め `ConfirmDialog` で確認し統合／更新）・削除を提供する。
+- `Manage tags` モードでは選択強調による 1 件選択時 `Rename`・一括削除を提供する。
 
 #### 下部固定カラーフィルタ（`SidebarQuickFilters.tsx`）
 
@@ -360,7 +360,7 @@ UI コンポーネントから独立した純粋関数群として実装し、�
 #### 一括操作 FAB 群・タグ整理バー（`BulkActionBar.tsx`, `TagManageBar.tsx`）
 
 - **一括操作 FAB 群（`BulkActionBar.tsx`）**: 付箋選択時（1 件選択時も含む選択モード中）は右下へ件数バッジ・選択解除（`Esc`）と一括操作 FAB 群（`Tags` 横展開で `Add tag` / `Remove tag` モーダル、`Move` 横展開で `Move to top` / `Move to bottom`、色変更 `h` ポップオーバー、ピン留め `p`、削除 `Delete / Backspace`）をポップアップ表示する。`Move` は `custom` ソートかつ全件表示時のみ表示する。タグ追加／解除の `+` / `-` バッジは背景色連動の袋文字で表現し、横展開サブアクション・色変更ポップオーバーは呼び出しボタンの左横に展開する。非タッチ環境では各ボタン左下に可変幅のキーアサインヒントバッジを表示する。
-- **タグ整理バー（`TagManageBar.tsx`）**: タグ整理モード時は画面下部へ `[全選択/全解除]` `[名称変更（1件選択時のみ有効）]` `[ピン留め/ピン解除（選択タグの状態に応じ動的切替）]` `[削除]` の 4 ボタン構成のフローティングバーを表示し、トグルボタン再押下または `Esc` キーで終了する。
+- **タグ整理バー（`TagManageBar.tsx`）**: タグ整理モード時は画面下部へ `[全選択/全解除]` `[名称変更（1件選択時のみ有効）]` `[削除]` の 3 ボタン構成のフローティングバーを表示し、トグルボタン再押下または `Esc` キーで終了する。
 
 #### トースト通知（`UndoToast.tsx`, `PendingSyncToast.tsx`, `StatusToast.tsx`）
 

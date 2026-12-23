@@ -63,7 +63,6 @@ describe('useSelectionAndTagManage', () => {
           isReadOnly,
           activeWorkspaceId,
           bulkDeleteNotes: vi.fn(async () => {}),
-          pinTags: vi.fn(async () => {}),
           deleteTags: vi.fn(async () => {}),
           renameTag: vi.fn(async () => {}),
           showToast: vi.fn(),
@@ -127,7 +126,6 @@ describe('useSelectionAndTagManage', () => {
     try {
       let hook!: ReturnType<typeof useSelectionAndTagManage>
       const bulkDeleteNotes = vi.fn(async () => {})
-      const pinTags = vi.fn(async () => {})
       const deleteTags = vi.fn(async () => {})
       const renameTag = vi.fn(async () => {})
       const showToast = vi.fn()
@@ -137,8 +135,8 @@ describe('useSelectionAndTagManage', () => {
         const [notes] = createSignal<Note[]>([n1])
         const [chains] = createSignal<NoteChain[]>([[n1]])
         const [tagFacets] = createSignal<TagFacet[]>([
-          { tag: t1, count: 1, isPinned: true },
-          { tag: t2, count: 2, isPinned: false },
+          { tag: t1, count: 1 },
+          { tag: t2, count: 2 },
         ])
         const [isReadOnly] = createSignal(false)
         const [activeWorkspaceId] = createSignal('ws-1')
@@ -150,7 +148,6 @@ describe('useSelectionAndTagManage', () => {
           isReadOnly,
           activeWorkspaceId,
           bulkDeleteNotes,
-          pinTags,
           deleteTags,
           renameTag,
           showToast,
@@ -166,11 +163,9 @@ describe('useSelectionAndTagManage', () => {
 
         hook.handleToggleManageTagName('one')
         expect(hook.selectedManageTagNames()).toEqual(['one'])
-        expect(hook.areAllSelectedTagsPinned()).toBe(true)
 
         hook.handleToggleSelectAllManageTags()
         expect(hook.selectedManageTagNames()).toEqual(['one', 'two'])
-        expect(hook.areAllSelectedTagsPinned()).toBe(false)
 
         hook.handleToggleSelectAllManageTags()
         expect(hook.selectedManageTagNames()).toEqual([])
@@ -190,10 +185,6 @@ describe('useSelectionAndTagManage', () => {
       await hook.handleBulkDeleteTags(['two'])
       expect(deleteTags).toHaveBeenCalledWith(['two'])
       expect(hook.selectedManageTagNames()).toEqual(['one-renamed'])
-
-      await hook.handleBulkPinTags(true)
-      expect(pinTags).toHaveBeenCalledWith(['one-renamed'], true)
-      expect(hook.selectedManageTagNames()).toEqual([])
 
       hook.handleToggleNoteSelection('n1')
       await hook.handleBulkDeleteSelected()
