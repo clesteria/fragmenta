@@ -23,10 +23,41 @@ test.describe('一括操作・ワークスペース', () => {
     await expect(cardA).toHaveAccessibleName('Selected card')
     await expect(cardB).toHaveAccessibleName('Selected card')
 
-    // 2. 一括タグ追加
-    await page.getByRole('button', { name: 'Add tag' }).click()
-    await page.getByPlaceholder('Enter tag name...').fill('一括タグ')
-    await page.getByRole('button', { name: 'Add', exact: true }).click()
+    // 2. 一括タグ追加（Tags 親 FAB から横展開で Add tag を開き、モーダルで追加）
+    const tagsButton = page.getByRole('button', { name: 'Tags', exact: true })
+    await tagsButton.click()
+    await expect(tagsButton).toHaveAttribute('aria-expanded', 'true')
+    await page.getByRole('button', { name: 'Add tag', exact: true }).click()
+    const addTagDialog = page.getByRole('dialog', { name: 'Add tag' })
+    await expect(addTagDialog).toBeVisible()
+    await addTagDialog.getByPlaceholder('Enter tag name...').fill('一括タグ')
+    await addTagDialog.getByRole('button', { name: 'Add', exact: true }).click()
+    await expect(addTagDialog).toBeHidden()
+
+    await expect(cardA).toContainText('一括タグ')
+    await expect(cardB).toContainText('一括タグ')
+
+    // 2b. 一括タグ解除（ショートカット Shift+G でモーダルを直接開く）
+    await page.keyboard.press('Shift+G')
+    const removeTagDialog = page.getByRole('dialog', { name: 'Remove tag' })
+    await expect(removeTagDialog).toBeVisible()
+    await removeTagDialog
+      .getByRole('button', { name: '一括タグ', exact: true })
+      .click()
+    await expect(removeTagDialog).toBeHidden()
+
+    await expect(cardA).not.toContainText('一括タグ')
+    await expect(cardB).not.toContainText('一括タグ')
+
+    // 2c. 一括タグ追加（ショートカット g でモーダルを直接開く）
+    await page.keyboard.press('g')
+    const addTagDialogByKey = page.getByRole('dialog', { name: 'Add tag' })
+    await expect(addTagDialogByKey).toBeVisible()
+    await addTagDialogByKey.getByPlaceholder('Enter tag name...').fill('一括タグ')
+    await addTagDialogByKey
+      .getByRole('button', { name: 'Add', exact: true })
+      .click()
+    await expect(addTagDialogByKey).toBeHidden()
 
     await expect(cardA).toContainText('一括タグ')
     await expect(cardB).toContainText('一括タグ')
