@@ -1,5 +1,8 @@
 import { createSignal, For, onMount, Show } from 'solid-js'
 import {
+  ArrowDownToLine,
+  ArrowUpDown,
+  ArrowUpToLine,
   BrushCleaning,
   Minus,
   Palette,
@@ -27,7 +30,7 @@ import { KeyHintBadge } from '../ui/KeyHintBadge'
 import { SUB_FAB_CLASS } from '../ui/SingleCardActionFabs'
 import { TagIcon } from '../ui/TagIcon'
 
-type ActivePanel = 'tags' | 'color' | null
+type ActivePanel = 'tags' | 'move' | 'color' | null
 type ActiveModal = 'addTag' | 'removeTag' | 'confirmDelete' | null
 
 interface BulkActionBarProps {
@@ -36,11 +39,13 @@ interface BulkActionBarProps {
   allSelectedPinned: boolean
   allTags: Tag[]
   selectedNotesTags: Tag[]
+  canMove?: boolean
   hasBottomToast?: boolean
   isExiting?: boolean
   onClearSelection: () => void
   onAddTag: (tagName: string) => Promise<void>
   onRemoveTag: (tagName: string) => Promise<void>
+  onMoveSelected?: (target: 'top' | 'bottom') => Promise<void>
   onUpdateColor: (color: NoteColor) => Promise<void>
   onUpdatePinned: (isPinned: boolean) => Promise<void>
   onDeleteSelected: () => Promise<void>
@@ -189,6 +194,17 @@ export function BulkActionBar(props: BulkActionBarProps) {
     }
   }
 
+  const handleMoveSelected = async (target: 'top' | 'bottom') => {
+    if (isSubmitting() || !props.onMoveSelected) return
+    setActivePanel(null)
+    setIsSubmitting(true)
+    try {
+      await props.onMoveSelected(target)
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
   const handleSelectColor = async (color: NoteColor) => {
     if (isSubmitting()) return
     setIsSubmitting(true)
@@ -276,6 +292,40 @@ export function BulkActionBar(props: BulkActionBarProps) {
             <KeyHintBadge label="⇧G" />
           </button>
         </ExpandableFabGroup>
+
+        {/* 位置移動（custom ソートかつ全件表示時のみ） */}
+        <Show when={props.canMove && props.onMoveSelected}>
+          <ExpandableFabGroup
+            isOpen={activePanel() === 'move'}
+            onToggle={() => togglePanel('move')}
+            disabled={isSubmitting()}
+            label="Move"
+            title="Move selected cards"
+            icon={<ArrowUpDown class="h-4 w-4" aria-hidden="true" />}
+          >
+            <button
+              type="button"
+              disabled={isSubmitting()}
+              onClick={() => void handleMoveSelected('top')}
+              title="Move to top"
+              aria-label="Move to top"
+              class={SUB_FAB_CLASS}
+            >
+              <ArrowUpToLine class="h-4 w-4" aria-hidden="true" />
+            </button>
+
+            <button
+              type="button"
+              disabled={isSubmitting()}
+              onClick={() => void handleMoveSelected('bottom')}
+              title="Move to bottom"
+              aria-label="Move to bottom"
+              class={SUB_FAB_CLASS}
+            >
+              <ArrowDownToLine class="h-4 w-4" aria-hidden="true" />
+            </button>
+          </ExpandableFabGroup>
+        </Show>
 
         {/* 色変更 */}
         <div class="relative">

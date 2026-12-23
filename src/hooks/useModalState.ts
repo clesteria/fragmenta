@@ -12,7 +12,6 @@ export function useModalState() {
   const [isDisclaimerModalOpen, setIsDisclaimerModalOpen] = createSignal(false)
   const [modalState, setModalState] = createSignal<ModalState>(null)
   const [deckModalState, setDeckModalState] = createSignal<DeckModalState>(null)
-  const [isSortModalOpen, setIsSortModalOpen] = createSignal(false)
   const [lightboxImageId, setLightboxImageId] = createSignal<string | null>(
     null,
   )
@@ -79,8 +78,6 @@ export function useModalState() {
     setModalState,
     deckModalState,
     setDeckModalState,
-    isSortModalOpen,
-    setIsSortModalOpen,
     lightboxImageId,
     setLightboxImageId,
     isWorkspaceModalOpen,

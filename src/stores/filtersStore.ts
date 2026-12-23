@@ -154,6 +154,10 @@ export function createFiltersStore(params: CreateFiltersStoreParams) {
     }),
   )
 
+  const isFilteredSubset = createMemo(
+    () => filteredNotes().length < params.notes().length,
+  )
+
   const chains = createMemo(() => [
     ...chainGroups().pinnedChains,
     ...chainGroups().normalChains,
@@ -487,6 +491,7 @@ export function createFiltersStore(params: CreateFiltersStoreParams) {
   return {
     sortedDecks,
     filteredNotes,
+    isFilteredSubset,
     chains,
     tagFacets,
     selectedTags,

@@ -51,7 +51,6 @@ describe('useWorkspaceOverlayFlows', () => {
         const flows = useWorkspaceOverlayFlows({
           ...modal,
           notes,
-          chains: () => [[note1]],
           isReadOnly,
           canManageWorkspaces: () => true,
           activeWorkspaceId: () => 'ws-1',
@@ -64,8 +63,6 @@ describe('useWorkspaceOverlayFlows', () => {
           selectWorkspace: vi.fn(),
           reloadWorkspaces: vi.fn(async () => {}),
           reload: vi.fn(async () => {}),
-          updateNoteOrders: vi.fn(async () => {}),
-          updateSortPrefs: vi.fn(),
           discardPendingChanges: vi.fn(async () => {}),
           pushPendingChanges: vi.fn(async () => ({ status: 'committed' })),
           getMainScrollContainerEl: () => mainEl,
@@ -112,7 +109,7 @@ describe('useWorkspaceOverlayFlows', () => {
     })
   })
 
-  it('ソート対象・保存・設定起動・ワークスペースメニュー確認・マイグレーションを実行する', async () => {
+  it('設定起動・ワークスペースメニュー確認・マイグレーションを実行する', async () => {
     await createRoot(async (dispose) => {
       try {
         const modal = useModalState()
@@ -134,15 +131,12 @@ describe('useWorkspaceOverlayFlows', () => {
             await cb()
           },
         )
-        const updateNoteOrders = vi.fn(async () => {})
-        const updateSortPrefs = vi.fn()
         const discardPendingChanges = vi.fn(async () => {})
         const pushPendingChanges = vi.fn(async () => ({ status: 'committed' }))
 
         const flows = useWorkspaceOverlayFlows({
           ...modal,
           notes: () => [noteA, noteB],
-          chains: () => [[noteA], [noteB]],
           isReadOnly,
           canManageWorkspaces,
           activeWorkspaceId: () => 'ws-active',
@@ -155,24 +149,10 @@ describe('useWorkspaceOverlayFlows', () => {
           selectWorkspace,
           reloadWorkspaces,
           reload,
-          updateNoteOrders,
-          updateSortPrefs,
           discardPendingChanges,
           pushPendingChanges,
           getMainScrollContainerEl: () => undefined,
         })
-
-        expect(flows.sortModalNotes()).toEqual([])
-        modal.setIsSortModalOpen(true)
-        expect(flows.sortModalNotes().map((n) => n.id)).toEqual(['b', 'a'])
-
-        await flows.handleSaveSortOrder(['a', 'b'], true)
-        expect(updateNoteOrders).toHaveBeenCalledWith(['a', 'b'])
-        expect(updateSortPrefs).toHaveBeenCalledWith({ sortBy: 'custom' })
-
-        await flows.handleSaveSortOrder(['b', 'a'], false)
-        expect(updateNoteOrders).toHaveBeenCalledTimes(1)
-        expect(updateSortPrefs).toHaveBeenLastCalledWith({ sortBy: 'custom' })
 
         flows.handleOpenStorageOrAuthSettings()
         expect(modal.workspaceModalInitialEditId()).toBe('ws-active')

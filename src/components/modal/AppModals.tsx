@@ -35,11 +35,6 @@ const CardChainFocusModal = lazy(() =>
     default: m.CardChainFocusModal,
   })),
 )
-const CardSortOrderModal = lazy(() =>
-  loadEditorBundle().then((m) => ({
-    default: m.CardSortOrderModal,
-  })),
-)
 const PublicAuthModal = lazy(() =>
   loadViewerModals().then((m) => ({
     default: m.PublicAuthModal,
@@ -188,11 +183,6 @@ export interface AppModalsProps {
   onSyncAndContinueWorkspaceMenu: () => Promise<void>
   onCancelWorkspaceMenuConfirm: () => void
 
-  isSortModalOpen: boolean
-  sortModalNotes: Note[]
-  onSaveSortOrder: (orderedIds: string[], isDirty: boolean) => Promise<void>
-  onCloseSortModal: () => void
-
   lightboxImageId: string | null
   onCloseLightbox: () => void
 
@@ -339,17 +329,6 @@ export function AppModals(props: AppModalsProps) {
           onDiscardAndSwitch={props.onDiscardAndContinueWorkspaceMenu}
           onSyncAndSwitch={props.onSyncAndContinueWorkspaceMenu}
           onCancel={props.onCancelWorkspaceMenuConfirm}
-        />
-      </Show>
-
-      <Show when={!props.isReadOnly && props.isSortModalOpen}>
-        <CardSortOrderModal
-          locale={props.locale}
-          title="Edit card order"
-          ariaLabel="Edit card order"
-          notes={props.sortModalNotes}
-          onSave={props.onSaveSortOrder}
-          onClose={props.onCloseSortModal}
         />
       </Show>
 

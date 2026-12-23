@@ -867,6 +867,7 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
     selectedColors: filters.selectedColors,
     excludedColors: filters.excludedColors,
     searchQuery: filters.searchQuery,
+    isFilteredSubset: filters.isFilteredSubset,
     isLoading,
     isCurrentRepositoryLoaded,
     isSyncing,

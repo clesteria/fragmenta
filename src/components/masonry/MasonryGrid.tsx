@@ -46,11 +46,23 @@ interface MasonryGridProps {
   selectedNoteIds?: Set<string>
   focusedNoteId?: string | null
   linkedNoteIds?: ReadonlySet<string>
+  /** custom ソートかつ全件表示・編集可能時に並び替え操作を許可する */
+  canReorder?: boolean
+  /** 選択中カードを targetHeadId の直前へ移動する */
+  onReorderBefore?: (targetHeadId: string) => void
   /** 検索・絞り込み・ワークスペース・ソート条件が変わった際に段階表示件数をリセットするためのキー */
   listResetKey?: string
   showNoteDate?: boolean
   noteDateFormat?: string
   onHandleReady?: (handle: MasonryGridHandle) => void
+}
+
+function isCoarsePointerDevice(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(pointer: coarse)').matches
+  )
 }
 
 function getColumnCount(width: number): number {
@@ -83,6 +95,31 @@ export function MasonryGrid(props: MasonryGridProps) {
   const [itemHeights, setItemHeights] = createSignal<Map<string, number>>(
     new Map(),
   )
+  const [isCoarsePointer, setIsCoarsePointer] = createSignal(
+    isCoarsePointerDevice(),
+  )
+  const [draggingId, setDraggingId] = createSignal<string | null>(null)
+  const [dragOverId, setDragOverId] = createSignal<string | null>(null)
+
+  onMount(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function')
+      return
+    const mq = window.matchMedia('(pointer: coarse)')
+    const onChange = (e: MediaQueryListEvent) => setIsCoarsePointer(e.matches)
+    mq.addEventListener('change', onChange)
+    onCleanup(() => mq.removeEventListener('change', onChange))
+  })
+
+  const canDragReorder = () =>
+    Boolean(props.canReorder && props.onReorderBefore && !props.isReadOnly) &&
+    !isCoarsePointer()
+
+  createEffect(() => {
+    if (!canDragReorder()) {
+      setDraggingId(null)
+      setDragOverId(null)
+    }
+  })
 
   const columnCount = createMemo(() =>
     props.layoutMode === 'single' ? 1 : responsiveColumns(),
@@ -524,10 +561,72 @@ export function MasonryGrid(props: MasonryGridProps) {
                     <For each={colIds()}>
                       {(id) => {
                         const chain = createMemo(() => chainById().get(id))
+                        const isSelected = () =>
+                          props.selectedNoteIds?.has(id) ?? false
+                        const isDraggable = () =>
+                          canDragReorder() && isSelected()
+                        const isDimmedByDrag = () =>
+                          draggingId() !== null &&
+                          !isSelected() &&
+                          dragOverId() !== id
                         return (
                           <Show when={chain()}>
                             {(resolvedChain) => (
-                              <div ref={(el) => registerItemEl(id, el)}>
+                              <div
+                                ref={(el) => registerItemEl(id, el)}
+                                draggable={isDraggable() ? true : undefined}
+                                onDragStart={(e) => {
+                                  if (!isDraggable()) {
+                                    e.preventDefault()
+                                    return
+                                  }
+                                  if (e.dataTransfer) {
+                                    e.dataTransfer.effectAllowed = 'move'
+                                    e.dataTransfer.setData('text/plain', id)
+                                  }
+                                  setDraggingId(id)
+                                  setDragOverId(null)
+                                }}
+                                onDragEnd={() => {
+                                  setDraggingId(null)
+                                  setDragOverId(null)
+                                }}
+                                onDragOver={(e) => {
+                                  if (draggingId() === null) return
+                                  e.preventDefault()
+                                  if (e.dataTransfer) {
+                                    e.dataTransfer.dropEffect = isSelected()
+                                      ? 'none'
+                                      : 'move'
+                                  }
+                                  setDragOverId(isSelected() ? null : id)
+                                }}
+                                onDragLeave={(e) => {
+                                  if (
+                                    e.currentTarget.contains(
+                                      e.relatedTarget as Node | null,
+                                    )
+                                  ) {
+                                    return
+                                  }
+                                  if (dragOverId() === id) {
+                                    setDragOverId(null)
+                                  }
+                                }}
+                                onDrop={(e) => {
+                                  if (draggingId() === null) return
+                                  e.preventDefault()
+                                  const canDrop = !isSelected()
+                                  setDraggingId(null)
+                                  setDragOverId(null)
+                                  if (canDrop) {
+                                    props.onReorderBefore?.(id)
+                                  }
+                                }}
+                                class={`relative transition-opacity duration-150 ${
+                                  isDimmedByDrag() ? 'opacity-35' : ''
+                                }`.trim()}
+                              >
                                 <CardChainUnit
                                   chain={resolvedChain()}
                                   onNoteClick={props.onNoteClick}
@@ -536,9 +635,7 @@ export function MasonryGrid(props: MasonryGridProps) {
                                   loadImageBlob={props.loadImageBlob}
                                   onImageClick={props.onImageClick}
                                   isReadOnly={props.isReadOnly}
-                                  isSelected={
-                                    props.selectedNoteIds?.has(id) ?? false
-                                  }
+                                  isSelected={isSelected()}
                                   isFocused={props.focusedNoteId === id}
                                   linkedNoteIds={props.linkedNoteIds}
                                   showNoteDate={props.showNoteDate}

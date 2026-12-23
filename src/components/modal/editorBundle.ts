@@ -3,5 +3,4 @@
  */
 export { BulkActionBar } from '../layout/BulkActionBar'
 export { TagManageBar } from '../layout/TagManageBar'
-export { CardSortOrderModal } from './CardSortOrderModal'
 export { CardWriteModal } from './CardWriteModal'

@@ -74,6 +74,55 @@ export function buildReorderedDecks(
   return ordered.map((d, i) => ({ ...d, sort_order: i }))
 }
 
+export type CardMoveTarget =
+  | { type: 'top' }
+  | { type: 'bottom' }
+  | { type: 'before'; targetId: string }
+
+/**
+ * 選択中のヘッド ID 群を現在の表示順を保ったまま一塊として移動先へ並び替えた配列を返す。
+ * 移動対象が空・ターゲットが無効・結果が元配列と同一の場合は null（no-op）を返す。
+ */
+export function buildReorderedHeadIds(
+  orderedHeadIds: readonly string[],
+  selectedIds: ReadonlySet<string>,
+  target: CardMoveTarget,
+): string[] | null {
+  if (orderedHeadIds.length <= 1 || selectedIds.size === 0) return null
+
+  const moving: string[] = []
+  const remaining: string[] = []
+  for (const id of orderedHeadIds) {
+    if (selectedIds.has(id)) {
+      moving.push(id)
+    } else {
+      remaining.push(id)
+    }
+  }
+  if (moving.length === 0 || remaining.length === 0) return null
+
+  let next: string[]
+  if (target.type === 'top') {
+    next = [...moving, ...remaining]
+  } else if (target.type === 'bottom') {
+    next = [...remaining, ...moving]
+  } else {
+    if (selectedIds.has(target.targetId)) return null
+    const insertIdx = remaining.indexOf(target.targetId)
+    if (insertIdx < 0) return null
+    next = [
+      ...remaining.slice(0, insertIdx),
+      ...moving,
+      ...remaining.slice(insertIdx),
+    ]
+  }
+
+  for (let i = 0; i < orderedHeadIds.length; i += 1) {
+    if (next[i] !== orderedHeadIds[i]) return next
+  }
+  return null
+}
+
 /**
  * 付箋の並び替え操作からリポジトリ更新用の sort_order 配列を生成する。
  */

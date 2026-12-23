@@ -22,7 +22,6 @@ import {
   RefreshCw,
   Rows3,
   Search,
-  Settings,
   Sun,
   Upload,
   X,
@@ -134,7 +133,6 @@ interface TopActionBarProps {
   sortBy?: NoteSortBy
   isReadOnly?: boolean
   onSortByChange?: (sort: NoteSortBy) => void
-  onOpenSortModal?: () => void
   onSaveCurrentAsDeck?: () => void
   onExportWorkspaceJsonGz?: () => Promise<void>
   onSelectImportFile?: (file: File) => Promise<void>
@@ -574,75 +572,28 @@ export function TopActionBar(props: TopActionBarProps) {
                     {(opt) => {
                       const isSelected = () => opt.value === props.sortBy
                       return (
-                        <Show
-                          when={opt.value === 'custom' && props.onOpenSortModal}
-                          fallback={
-                            <button
-                              type="button"
-                              role="menuitemradio"
-                              aria-checked={isSelected()}
-                              onClick={() => {
-                                props.onSortByChange?.(opt.value)
-                                setIsSortMenuOpen(false)
-                              }}
-                              class={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition-colors ${
-                                isSelected()
-                                  ? 'bg-th-accent-soft font-semibold text-th-accent-text'
-                                  : 'text-th-text hover:bg-th-surface-hover'
-                              }`}
-                            >
-                              <span>{opt.label}</span>
-                              <Show when={isSelected()}>
-                                <Check
-                                  class="h-3.5 w-3.5 shrink-0"
-                                  aria-hidden="true"
-                                />
-                              </Show>
-                            </button>
-                          }
+                        <button
+                          type="button"
+                          role="menuitemradio"
+                          aria-checked={isSelected()}
+                          onClick={() => {
+                            props.onSortByChange?.(opt.value)
+                            setIsSortMenuOpen(false)
+                          }}
+                          class={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition-colors ${
+                            isSelected()
+                              ? 'bg-th-accent-soft font-semibold text-th-accent-text'
+                              : 'text-th-text hover:bg-th-surface-hover'
+                          }`}
                         >
-                          <div class="flex items-center gap-0.5">
-                            <button
-                              type="button"
-                              role="menuitemradio"
-                              aria-checked={isSelected()}
-                              onClick={() => {
-                                props.onSortByChange?.(opt.value)
-                                setIsSortMenuOpen(false)
-                              }}
-                              class={`flex min-w-0 flex-1 items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition-colors ${
-                                isSelected()
-                                  ? 'bg-th-accent-soft font-semibold text-th-accent-text'
-                                  : 'text-th-text hover:bg-th-surface-hover'
-                              }`}
-                            >
-                              <span>{opt.label}</span>
-                              <Show when={isSelected()}>
-                                <Check
-                                  class="h-3.5 w-3.5 shrink-0"
-                                  aria-hidden="true"
-                                />
-                              </Show>
-                            </button>
-                            <button
-                              type="button"
-                              role="menuitem"
-                              disabled={cardsCount() <= 1}
-                              onClick={() => {
-                                setIsSortMenuOpen(false)
-                                props.onOpenSortModal?.()
-                              }}
-                              title="Edit sort order"
-                              aria-label="Edit sort order"
-                              class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-th-text-muted transition-colors hover:bg-th-surface-hover hover:text-th-text disabled:cursor-not-allowed disabled:opacity-45"
-                            >
-                              <Settings
-                                class="h-3.5 w-3.5"
-                                aria-hidden="true"
-                              />
-                            </button>
-                          </div>
-                        </Show>
+                          <span>{opt.label}</span>
+                          <Show when={isSelected()}>
+                            <Check
+                              class="h-3.5 w-3.5 shrink-0"
+                              aria-hidden="true"
+                            />
+                          </Show>
+                        </button>
                       )
                     }}
                   </For>
