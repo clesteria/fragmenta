@@ -478,8 +478,8 @@ export function MasonryGrid(props: MasonryGridProps) {
           el,
           el.animate(
             [
-              { opacity: 0, transform: 'translateY(6px) scale(0.985)' },
-              { opacity: 1, transform: 'translateY(0) scale(1)' },
+              { transform: 'translateY(6px) scale(0.985)' },
+              { transform: 'translateY(0) scale(1)' },
             ],
             {
               duration: 200,
