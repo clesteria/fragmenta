@@ -50,7 +50,6 @@ describe('remoteMigration', () => {
             content: JSON.stringify({
               version: 3,
               notes: [],
-              tag_configs: [],
             }),
             revision: 'rev-existing',
             etag: 'rev-existing',
@@ -81,7 +80,6 @@ describe('remoteMigration', () => {
             tags: [],
           },
         ],
-        tagConfigs: [],
         revision: 'rev-existing',
         etag: 'rev-existing',
         notModified: false,

@@ -36,7 +36,7 @@ function LinkCreateIcon() {
   )
 }
 
-export interface SingleNoteActionHints {
+export interface SingleCardActionHints {
   share?: string
   link?: string
   copy?: string
@@ -51,7 +51,7 @@ interface SingleCardActionFabsProps {
   isShareDisabled?: boolean
   shareDisabledReason?: string
   topSlot?: JSX.Element
-  hints?: SingleNoteActionHints
+  hints?: SingleCardActionHints
   onBeforeAction?: () => void
   onShareNote?: (note: Note) => void
   onCreateLinkedNote?: (note: Note) => void

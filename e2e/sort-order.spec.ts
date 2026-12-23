@@ -43,21 +43,24 @@ test.describe('カスタムソート（一覧 D&D・Move アクション）', ()
     ).toBeHidden()
     await page.keyboard.press('Escape')
 
-    // 2. ソートメニューから Custom を選択（Edit sort order 歯車は廃止済み）
+    // 2. ソートメニューに想定の並び替え項目のみ並び、Custom を選択できること
     await page.getByRole('button', { name: /Cards sort order/ }).click()
     const sortMenu = page.getByRole('menu', { name: 'Cards sort order' })
     await expect(sortMenu).toBeVisible()
-    await expect(
-      sortMenu.getByRole('menuitem', { name: 'Edit sort order' }),
-    ).toHaveCount(0)
-    await sortMenu.getByRole('menuitemradio', { name: 'Custom', exact: true }).click()
+    await expect(sortMenu.getByRole('menuitemradio')).toHaveCount(5)
+    await expect(sortMenu.getByRole('menuitem')).toHaveCount(0)
+    await sortMenu
+      .getByRole('menuitemradio', { name: 'Custom', exact: true })
+      .click()
 
     // 3. noteA を選択し、Move -> Bottom で末尾へ移動（Pinned の先頭固定なし）
     await cardA.click({ modifiers: ['ControlOrMeta'] })
     const moveButton = page.getByRole('button', { name: 'Move', exact: true })
     await expect(moveButton).toBeVisible()
     await moveButton.click()
-    await page.getByRole('button', { name: 'Move to bottom', exact: true }).click()
+    await page
+      .getByRole('button', { name: 'Move to bottom', exact: true })
+      .click()
 
     const afterMoveBottom = await readTexts()
     expect(afterMoveBottom[afterMoveBottom.length - 1]).toContain(noteA)

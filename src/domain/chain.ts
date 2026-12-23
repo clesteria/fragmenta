@@ -39,10 +39,7 @@ function getHeadCreatedAt(chain: NoteChain): number {
 /**
  * 連結群配列を指定のソート基準で並び替えて返す。
  */
-export function sortChainsBy(
-  chains: NoteChain[],
-  sortBy: NoteSortBy,
-): NoteChain[] {
+function sortChainsBy(chains: NoteChain[], sortBy: NoteSortBy): NoteChain[] {
   return [...chains].sort((a, b) => {
     if (sortBy === 'created_at_desc') {
       const diff = getHeadCreatedAt(b) - getHeadCreatedAt(a)

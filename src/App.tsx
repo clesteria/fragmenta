@@ -59,7 +59,7 @@ import {
 } from './byos'
 import {
   buildReorderedHeadIds,
-  type CardMoveTarget,
+  type NoteMoveTarget,
 } from './hooks/noteStateUtils'
 import { resolveSortScopeKey } from './hooks/useViewPreferences'
 import { IndexedDbImageStore } from './storage/imageStore'
@@ -682,12 +682,13 @@ export function App() {
     void bulkUpdatePinned([note.id], !note.is_pinned)
   }
 
-  const handleReorderSelected = async (target: CardMoveTarget) => {
-    if (
-      isReadOnly() ||
-      sortPrefs().sortBy !== 'custom' ||
-      isFilteredSubset()
-    ) {
+  const canReorder = createMemo(
+    () =>
+      !isReadOnly() && sortPrefs().sortBy === 'custom' && !isFilteredSubset(),
+  )
+
+  const handleReorderSelected = async (target: NoteMoveTarget) => {
+    if (!canReorder()) {
       return
     }
     const orderedHeadIds = chains().map((chain) => chain[0].id)
@@ -1055,11 +1056,7 @@ export function App() {
                 isGridCursorVisible() ? logicalFocus().itemId : null
               }
               linkedNoteIds={linkedNoteIds()}
-              canReorder={
-                !isReadOnly() &&
-                sortPrefs().sortBy === 'custom' &&
-                !isFilteredSubset()
-              }
+              canReorder={canReorder()}
               onReorderBefore={(targetHeadId) => {
                 void handleReorderSelected({
                   type: 'before',
@@ -1103,11 +1100,7 @@ export function App() {
                   allSelectedPinned={snapshot.allSelectedPinned}
                   allTags={tags()}
                   selectedNotesTags={snapshot.selectedNotesTags}
-                  canMove={
-                    !isReadOnly() &&
-                    sortPrefs().sortBy === 'custom' &&
-                    !isFilteredSubset()
-                  }
+                  canMove={canReorder()}
                   hasBottomToast={showUndoToast()}
                   isExiting={isExiting}
                   onClearSelection={handleClearSelection}

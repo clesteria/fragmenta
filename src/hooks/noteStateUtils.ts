@@ -74,10 +74,8 @@ export function buildReorderedDecks(
   return ordered.map((d, i) => ({ ...d, sort_order: i }))
 }
 
-export type CardMoveTarget =
-  | { type: 'top' }
-  | { type: 'bottom' }
-  | { type: 'before'; targetId: string }
+export type NoteMoveTarget =
+  { type: 'top' } | { type: 'bottom' } | { type: 'before'; targetId: string }
 
 /**
  * 選択中のヘッド ID 群を現在の表示順を保ったまま一塊として移動先へ並び替えた配列を返す。
@@ -86,7 +84,7 @@ export type CardMoveTarget =
 export function buildReorderedHeadIds(
   orderedHeadIds: readonly string[],
   selectedIds: ReadonlySet<string>,
-  target: CardMoveTarget,
+  target: NoteMoveTarget,
 ): string[] | null {
   if (orderedHeadIds.length <= 1 || selectedIds.size === 0) return null
 

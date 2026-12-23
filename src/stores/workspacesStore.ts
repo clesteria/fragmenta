@@ -363,14 +363,14 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
     if (restrictToPublic()) {
       throw createLocalizedError({
         en: 'Workspaces are disabled in this build',
-        ja: 'このビルドではワークスペース機能が制限されています',
+        ja: 'このビルドでは Workspace 機能が制限されています',
       })
     }
     const name = input.name.trim()
     if (!name) {
       throw createLocalizedError({
         en: 'Please enter a workspace name',
-        ja: 'ワークスペース名を入力してください',
+        ja: 'Workspace 名を入力してください',
       })
     }
 
@@ -437,7 +437,7 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
     if (!target) {
       throw createLocalizedError({
         en: 'Target workspace not found',
-        ja: '対象のワークスペースが見つかりません',
+        ja: '対象の Workspace が見つかりません',
       })
     }
 
@@ -445,7 +445,7 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
     if (!name) {
       throw createLocalizedError({
         en: 'Please enter a workspace name',
-        ja: 'ワークスペース名を入力してください',
+        ja: 'Workspace 名を入力してください',
       })
     }
 
@@ -558,21 +558,21 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
     if (restrictToPublic()) {
       throw createLocalizedError({
         en: 'Workspaces are disabled in this build',
-        ja: 'このビルドではワークスペース機能が制限されています',
+        ja: 'このビルドでは Workspace 機能が制限されています',
       })
     }
     const current = workspaces()
     if (current.length <= 1) {
       throw createLocalizedError({
         en: 'Cannot delete the last workspace',
-        ja: '最後のワークスペースは削除できません',
+        ja: '最後の Workspace は削除できません',
       })
     }
     const target = current.find((w) => w.id === id)
     if (!target) {
       throw createLocalizedError({
         en: 'Target workspace not found',
-        ja: '対象のワークスペースが見つかりません',
+        ja: '対象の Workspace が見つかりません',
       })
     }
 

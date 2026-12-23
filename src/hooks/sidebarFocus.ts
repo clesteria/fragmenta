@@ -46,6 +46,25 @@ export function getSidebarTagItemId(tagId: string): string {
 }
 
 /**
+ * サイドバーで可視となる Deck 一覧を絞り込んで返す。
+ * 選択中（含む／除外）の Deck を除外し、絞り込み中の場合は一致する Deck のみに制限する。
+ */
+export function filterVisibleSidebarDecks(
+  decks: readonly Deck[],
+  includedDeckIds: readonly string[],
+  excludedDeckIds: readonly string[],
+  matchingDeckIds: ReadonlySet<string> | null,
+): Deck[] {
+  const selectedDeckIds = new Set([...includedDeckIds, ...excludedDeckIds])
+  if (selectedDeckIds.size === 0 && !matchingDeckIds) return [...decks]
+  return decks.filter((deck) => {
+    if (selectedDeckIds.has(deck.id)) return false
+    if (matchingDeckIds && !matchingDeckIds.has(deck.id)) return false
+    return true
+  })
+}
+
+/**
  * サイドバー内で ↑ / ↓ 巡回可能な項目を上から順（組み込みフィルタ → Decks → Tags）に構築する。
  * 0 件で非表示の Untagged や disabled の組み込みフィルタは除外する。
  */
@@ -89,13 +108,12 @@ export function buildSidebarFocusableItems(
     })
   }
 
-  const selectedDeckIds = new Set([
-    ...(input.includedDeckIds ?? []),
-    ...(input.excludedDeckIds ?? []),
-  ])
-  for (const deck of input.decks) {
-    if (selectedDeckIds.has(deck.id)) continue
-    if (input.matchingDeckIds && !input.matchingDeckIds.has(deck.id)) continue
+  for (const deck of filterVisibleSidebarDecks(
+    input.decks,
+    input.includedDeckIds ?? [],
+    input.excludedDeckIds ?? [],
+    input.matchingDeckIds ?? null,
+  )) {
     items.push({
       id: getSidebarDeckItemId(deck.id),
       kind: 'deck',

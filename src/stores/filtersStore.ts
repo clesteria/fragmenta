@@ -146,9 +146,8 @@ export function createFiltersStore(params: CreateFiltersStoreParams) {
     () => filteredNotes().length < params.notes().length,
   )
 
-  const hasActiveFilters = createMemo(
+  const hasBreadcrumbFilters = createMemo(
     () =>
-      searchQuery().trim().length > 0 ||
       includedDeckIds().length > 0 ||
       excludedDeckIds().length > 0 ||
       untaggedOnly() ||
@@ -163,6 +162,10 @@ export function createFiltersStore(params: CreateFiltersStoreParams) {
       excludedColors().length > 0 ||
       selectedTagIds().length > 0 ||
       excludedTagIds().length > 0,
+  )
+
+  const hasActiveFilters = createMemo(
+    () => searchQuery().trim().length > 0 || hasBreadcrumbFilters(),
   )
 
   const matchingDeckIds = createMemo(() =>
@@ -353,21 +356,7 @@ export function createFiltersStore(params: CreateFiltersStoreParams) {
   }) => {
     const includeSearch = options?.includeSearch ?? false
     const recordUndo = options?.recordUndo ?? false
-    const hasAnyBreadcrumbFilter =
-      selectedTagIds().length > 0 ||
-      excludedTagIds().length > 0 ||
-      includedDeckIds().length > 0 ||
-      excludedDeckIds().length > 0 ||
-      untaggedOnly() ||
-      excludeUntagged() ||
-      pinnedOnly() ||
-      excludePinned() ||
-      chainedOnly() ||
-      excludeChained() ||
-      mediaFilter() !== null ||
-      excludedMediaFilter() !== null ||
-      selectedColors().length > 0 ||
-      excludedColors().length > 0
+    const hasAnyBreadcrumbFilter = hasBreadcrumbFilters()
     const hasSearch = includeSearch && searchQuery().trim().length > 0
 
     if (recordUndo && (hasAnyBreadcrumbFilter || hasSearch)) {

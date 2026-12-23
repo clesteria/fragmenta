@@ -29,7 +29,6 @@ export {
   getExcludedNextNoteIds,
   getNextMinSortOrder,
   relinkNotesOnDelete,
-  sortChainsBy,
   splitAndSortNoteChains,
   wouldCreateCycle,
 } from './chain'

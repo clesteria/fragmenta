@@ -322,7 +322,7 @@ describe('ByosNoteRepository (ローカル蓄積＋まとめ同期)', () => {
     expect(cached?.notes[0].content).toBe('失敗する更新')
   })
 
-  it('saveTagConfigs と deleteTags がローカル蓄積され push で同期される', async () => {
+  it('deleteTags がローカル蓄積され push で同期される', async () => {
     const store = new InMemorySnapshotStore()
     const remote = new MockRemoteStorageProvider(sampleExported, 'rev-1')
     const repo = new ByosNoteRepository({
@@ -738,7 +738,7 @@ describe('ByosNoteRepository (ローカル蓄積＋まとめ同期)', () => {
     ).toBe(true)
   })
 
-  it('restoreSnapshot で削除前のノート・タグ設定・画像を復元できる', async () => {
+  it('restoreSnapshot で削除前のノート・画像を復元できる', async () => {
     const store = new InMemorySnapshotStore()
     const imageStore = new InMemoryImageStore()
     const remote = new MockRemoteStorageProvider(sampleExported, 'rev-1')
@@ -1314,7 +1314,7 @@ describe('ByosNoteRepository (ローカル蓄積＋まとめ同期)', () => {
         return {
           notModified: true,
           notes: [],
-              decks: [],
+          decks: [],
           revision: 'rev-1',
           etag: 'etag-1',
         }
@@ -1416,7 +1416,7 @@ describe('ByosNoteRepository (ローカル蓄積＋まとめ同期)', () => {
         return {
           notModified: true,
           notes: [],
-              decks: [],
+          decks: [],
           revision: 'rev-1',
           etag: 'etag-1',
           workspace: staleRemoteMeta,

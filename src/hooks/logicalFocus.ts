@@ -6,7 +6,7 @@ export type FocusEdge = 'start' | 'end'
 
 export type LastRegionItemIds = Partial<Record<FocusRegion, string | null>>
 
-export type CardLogicalAction =
+export type NoteLogicalAction =
   | 'createLinked'
   | 'copyBody'
   | 'togglePin'
@@ -18,12 +18,7 @@ export type CardLogicalAction =
 export type TopBarMenuId = 'workspace' | 'appMenu' | 'sort'
 
 export type SidebarLogicalAction =
-  | 'include'
-  | 'exclude'
-  | 'delete'
-  | 'rename'
-  | 'editDeck'
-  | 'addDeck'
+  'include' | 'exclude' | 'delete' | 'rename' | 'editDeck' | 'addDeck'
 
 export type SidebarFocusItemKind = 'builtinFilter' | 'deck' | 'tag'
 
@@ -41,7 +36,7 @@ export type LogicalFocusAction =
   | { type: 'cancel' }
   | { type: 'toggleSelect' }
   | { type: 'moveRegion'; region?: FocusRegion }
-  | { type: 'cardAction'; action: CardLogicalAction }
+  | { type: 'noteAction'; action: NoteLogicalAction }
   | { type: 'toggleTopBarMenu'; menu: TopBarMenuId }
   | { type: 'sidebarAction'; action: SidebarLogicalAction }
 
@@ -309,7 +304,7 @@ export function isLogicalFocusActionEnabled(
         ctx.activeItemId !== null
       )
 
-    case 'cardAction': {
+    case 'noteAction': {
       if (ctx.region !== 'main' || ctx.isTagManageMode) {
         return false
       }

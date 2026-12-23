@@ -252,16 +252,14 @@ test.describe('モーダルスタックとキーボード操作', () => {
     const viewport = page.viewportSize()
     const expectedCols = viewport && viewport.width >= 640 ? 2 : 1
     await expect(
-      relatedDialog.locator('[data-testid="related-masonry-column"]'),
+      relatedDialog.getByTestId('related-masonry-column'),
     ).toHaveCount(expectedCols)
 
     // 段階読み込みで全 50 件まで到達可能（IntersectionObserver 交差を待つ）
-    const scrollEl = relatedDialog.locator(
-      '[data-testid="related-cards-scroll"]',
-    )
-    const itemButtons = scrollEl.locator(
-      '[data-testid="related-masonry-column"] button',
-    )
+    const scrollEl = relatedDialog.getByTestId('related-cards-scroll')
+    const itemButtons = scrollEl
+      .getByTestId('related-masonry-column')
+      .getByRole('button')
     // 初期描画は上限 50 件より少なく段階表示されること
     const initialCount = await itemButtons.count()
     expect(initialCount).toBeLessThan(50)

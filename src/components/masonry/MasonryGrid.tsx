@@ -102,7 +102,10 @@ export function MasonryGrid(props: MasonryGridProps) {
   const [dragOverId, setDragOverId] = createSignal<string | null>(null)
 
   onMount(() => {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function')
+    if (
+      typeof window === 'undefined' ||
+      typeof window.matchMedia !== 'function'
+    )
       return
     const mq = window.matchMedia('(pointer: coarse)')
     const onChange = (e: MediaQueryListEvent) => setIsCoarsePointer(e.matches)

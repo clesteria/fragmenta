@@ -567,7 +567,7 @@ export function createByosAuthStore(options: CreateByosAuthStoreOptions) {
       setAuthError(
         resolveLocalizedErrorMessage(e, options.locale?.() ?? DEFAULT_LOCALE, {
           en: 'Failed to create workspace',
-          ja: 'ワークスペースの作成に失敗しました',
+          ja: 'Workspace の作成に失敗しました',
         }),
       )
     }

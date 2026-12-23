@@ -145,7 +145,7 @@ export function parseExportedNotesJson(rawJson: string): ExportedNote[] {
     ) {
       throw createLocalizedError({
         en: 'Invalid card object format',
-        ja: '付箋オブジェクトの形式が不正です',
+        ja: 'Card オブジェクトの形式が不正です',
       })
     }
     return item as ExportedNote
@@ -207,7 +207,7 @@ export function parseWorkspaceDataJson(rawJson: string): WorkspaceDataFile {
   if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
     throw createLocalizedError({
       en: 'Invalid workspace data format',
-      ja: 'ワークスペースデータの形式が不正です',
+      ja: 'Workspace データの形式が不正です',
     })
   }
   const obj = parsed as Partial<WorkspaceDataFile>
@@ -220,7 +220,7 @@ export function parseWorkspaceDataJson(rawJson: string): WorkspaceDataFile {
         ) {
           throw createLocalizedError({
             en: 'Invalid card object format',
-            ja: '付箋オブジェクトの形式が不正です',
+            ja: 'Card オブジェクトの形式が不正です',
           })
         }
         return item as ExportedNote

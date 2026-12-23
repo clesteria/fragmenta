@@ -53,7 +53,9 @@ test.describe('一括操作・ワークスペース', () => {
     await page.keyboard.press('g')
     const addTagDialogByKey = page.getByRole('dialog', { name: 'Add tag' })
     await expect(addTagDialogByKey).toBeVisible()
-    await addTagDialogByKey.getByPlaceholder('Enter tag name...').fill('一括タグ')
+    await addTagDialogByKey
+      .getByPlaceholder('Enter tag name...')
+      .fill('一括タグ')
     await addTagDialogByKey
       .getByRole('button', { name: 'Add', exact: true })
       .click()

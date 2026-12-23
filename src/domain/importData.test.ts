@@ -177,7 +177,6 @@ describe('importData domain', () => {
         version: 3,
         workspace: { ...ws1, id: badId },
         notes: [],
-        tag_configs: [],
         images: {},
       })
       expect(() => parseImportedWorkspaceJson(json)).toThrow(badId)
@@ -188,7 +187,6 @@ describe('importData domain', () => {
       version: 3,
       workspace: ws1,
       notes: [],
-      tag_configs: [],
       images: {
         '../escape': 'data:image/png;base64,AAAA',
       },
@@ -215,7 +213,6 @@ describe('importData domain', () => {
           tags: [],
         },
       ],
-      tag_configs: [],
       images: {},
     })
     expect(() => parseImportedWorkspaceJson(badNoteImageJson)).toThrow(

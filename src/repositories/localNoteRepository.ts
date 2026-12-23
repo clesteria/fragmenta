@@ -161,7 +161,7 @@ export class LocalNoteRepository implements NoteRepository {
         this.pushRepairWarnings([
           getLocalizedText(resolveRuntimeLocale(), {
             en: 'Stored card data format was invalid and has been reset',
-            ja: '保存されていた付箋データの形式が不正だったため初期化しました',
+            ja: '保存されていた Card データの形式が不正だったため初期化しました',
           }),
         ])
         this.writeStoredNotes([])
@@ -183,7 +183,7 @@ export class LocalNoteRepository implements NoteRepository {
       this.pushRepairWarnings([
         getLocalizedText(resolveRuntimeLocale(), {
           en: 'Stored card data format was invalid and has been reset',
-          ja: '保存されていた付箋データの形式が不正だったため初期化しました',
+          ja: '保存されていた Card データの形式が不正だったため初期化しました',
         }),
       ])
       this.writeStoredNotes([])
@@ -441,7 +441,7 @@ export class LocalNoteRepository implements NoteRepository {
     if (parentIndex === -1) {
       throw createLocalizedError({
         en: `Parent card not found: ${parentId}`,
-        ja: `親付箋が見つかりません: ${parentId}`,
+        ja: `親 Card が見つかりません: ${parentId}`,
       })
     }
 
@@ -486,7 +486,7 @@ export class LocalNoteRepository implements NoteRepository {
     if (index === -1) {
       throw createLocalizedError({
         en: `Note not found: ${id}`,
-        ja: `付箋が見つかりません: ${id}`,
+        ja: `Card が見つかりません: ${id}`,
       })
     }
 
@@ -502,7 +502,7 @@ export class LocalNoteRepository implements NoteRepository {
     ) {
       throw createLocalizedError({
         en: 'Cannot link this card as next because it would create a circular reference',
-        ja: '循環参照となるため、この付箋を続きに設定できません',
+        ja: '循環参照となるため、この Card を続きに設定できません',
       })
     }
 

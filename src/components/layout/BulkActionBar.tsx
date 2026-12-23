@@ -266,7 +266,7 @@ export function BulkActionBar(props: BulkActionBarProps) {
           disabled={isSubmitting()}
           label="Tags"
           title="Manage tags"
-          icon={<TagIcon class="h-4.5 w-4.5" />}
+          icon={<TagIcon class="h-4.5 w-4.5" aria-hidden="true" />}
         >
           <button
             type="button"

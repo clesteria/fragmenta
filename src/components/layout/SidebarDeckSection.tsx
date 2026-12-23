@@ -15,7 +15,11 @@ import {
   getLocalizedText,
   type Locale,
 } from '../../domain/i18n'
-import { getSidebarDeckItemId, useContextMenu } from '../../hooks'
+import {
+  filterVisibleSidebarDecks,
+  getSidebarDeckItemId,
+  useContextMenu,
+} from '../../hooks'
 import type { Deck } from '../../types'
 import { ContextMenu, MenuItem } from '../ui/ContextMenu'
 import { IconButton } from '../ui/IconButton'
@@ -65,24 +69,19 @@ export function SidebarDeckSection(props: SidebarDeckSectionProps) {
   const shouldRenderSection = () => props.decks.length > 0 || !props.isReadOnly
   const hasSelectedDeck = () =>
     props.includedDeckIds.length > 0 || props.excludedDeckIds.length > 0
-  const selectedDeckIdSet = createMemo(
-    () => new Set([...props.includedDeckIds, ...props.excludedDeckIds]),
-  )
   const canMoveDeckOrder = () =>
     !props.isReadOnly &&
     Boolean(props.onMoveDeckOrder) &&
     !hasSelectedDeck() &&
     !props.hasActiveFilters
-  const visibleDecks = createMemo(() => {
-    const selected = selectedDeckIdSet()
-    const matching = props.matchingDeckIds
-    if (selected.size === 0 && !matching) return props.decks
-    return props.decks.filter((deck) => {
-      if (selected.has(deck.id)) return false
-      if (matching && !matching.has(deck.id)) return false
-      return true
-    })
-  })
+  const visibleDecks = createMemo(() =>
+    filterVisibleSidebarDecks(
+      props.decks,
+      props.includedDeckIds,
+      props.excludedDeckIds,
+      props.matchingDeckIds ?? null,
+    ),
+  )
 
   const openAddDeck = (): boolean => {
     if (props.isReadOnly || !props.onCreateDeck) return false

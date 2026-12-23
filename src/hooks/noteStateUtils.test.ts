@@ -202,7 +202,9 @@ describe('buildReorderedHeadIds', () => {
     expect(
       buildReorderedHeadIds(ordered, new Set(ordered), { type: 'top' }),
     ).toBeNull()
-    expect(buildReorderedHeadIds(ordered, new Set(), { type: 'top' })).toBeNull()
+    expect(
+      buildReorderedHeadIds(ordered, new Set(), { type: 'top' }),
+    ).toBeNull()
   })
 })
 

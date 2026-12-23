@@ -114,7 +114,7 @@ function loadNoteImageUrl(
 /**
  * 指定された imageId のキャッシュエントリを破棄し、遅延タイマー解除と ObjectURL 解放を行う。
  */
-export function invalidateNoteImageCache(id: string): void {
+function invalidateNoteImageCache(id: string): void {
   const entry = noteImageCache.get(id)
   if (!entry) return
   noteImageCache.delete(id)

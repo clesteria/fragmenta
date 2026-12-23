@@ -7,7 +7,6 @@ export {
   resolveRegionRestoreItemId,
   switchLogicalFocusRegion,
   toggleMainSidebarRegion,
-  type CardLogicalAction,
   type FocusDirection,
   type FocusEdge,
   type FocusRegion,
@@ -15,6 +14,7 @@ export {
   type LogicalActionContext,
   type LogicalFocusAction,
   type LogicalFocusState,
+  type NoteLogicalAction,
   type SidebarFocusItemKind,
   type SidebarLogicalAction,
   type SpatialItem,
@@ -24,6 +24,7 @@ export {
 export {
   SIDEBAR_BUILTIN_IDS,
   buildSidebarFocusableItems,
+  filterVisibleSidebarDecks,
   findNextSidebarItemId,
   getSidebarDeckItemId,
   getSidebarTagItemId,
@@ -94,12 +95,7 @@ export {
   useWorkspaceOverlayFlows,
   type UseWorkspaceOverlayFlowsOptions,
 } from './useWorkspaceOverlayFlows'
-export {
-  clearNoteImageCache,
-  IMAGE_OBJECT_URL_REVOKE_DELAY_MS,
-  invalidateNoteImageCache,
-  useNoteImage,
-} from './useNoteImage'
+export { clearNoteImageCache, useNoteImage } from './useNoteImage'
 export { useAppLifecycle, type UseAppLifecycleOptions } from './useAppLifecycle'
 export {
   useNotePermalink,

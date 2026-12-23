@@ -24,7 +24,7 @@ export interface NoteRepository {
   /** デッキ一覧を保存する */
   saveDecks(decks: Deck[]): Promise<Deck[]>
 
-  /** 指定タグを全付箋およびタグ設定から削除する */
+  /** 指定タグを全付箋から削除する */
   deleteTags(tagNames: string[]): Promise<void>
 
   /** 指定タグの名称を変更する（変更先が既存別タグと正規化名で一致する場合は統合する） */

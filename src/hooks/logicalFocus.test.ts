@@ -233,43 +233,43 @@ describe('isLogicalFocusActionEnabled', () => {
   it('単体カーソル時は単体専用と共通操作のみ有効になり、複数選択専用は無効になる', () => {
     expect(
       isLogicalFocusActionEnabled(
-        { type: 'cardAction', action: 'createLinked' },
+        { type: 'noteAction', action: 'createLinked' },
         baseCtx,
       ),
     ).toBe(true)
     expect(
       isLogicalFocusActionEnabled(
-        { type: 'cardAction', action: 'copyBody' },
+        { type: 'noteAction', action: 'copyBody' },
         baseCtx,
       ),
     ).toBe(true)
     expect(
       isLogicalFocusActionEnabled(
-        { type: 'cardAction', action: 'togglePin' },
+        { type: 'noteAction', action: 'togglePin' },
         baseCtx,
       ),
     ).toBe(true)
     expect(
       isLogicalFocusActionEnabled(
-        { type: 'cardAction', action: 'delete' },
+        { type: 'noteAction', action: 'delete' },
         baseCtx,
       ),
     ).toBe(true)
     expect(
       isLogicalFocusActionEnabled(
-        { type: 'cardAction', action: 'addTags' },
+        { type: 'noteAction', action: 'addTags' },
         baseCtx,
       ),
     ).toBe(false)
     expect(
       isLogicalFocusActionEnabled(
-        { type: 'cardAction', action: 'removeTags' },
+        { type: 'noteAction', action: 'removeTags' },
         baseCtx,
       ),
     ).toBe(false)
     expect(
       isLogicalFocusActionEnabled(
-        { type: 'cardAction', action: 'changeColor' },
+        { type: 'noteAction', action: 'changeColor' },
         baseCtx,
       ),
     ).toBe(false)
@@ -282,43 +282,43 @@ describe('isLogicalFocusActionEnabled', () => {
     }
     expect(
       isLogicalFocusActionEnabled(
-        { type: 'cardAction', action: 'createLinked' },
+        { type: 'noteAction', action: 'createLinked' },
         multiCtx,
       ),
     ).toBe(false)
     expect(
       isLogicalFocusActionEnabled(
-        { type: 'cardAction', action: 'copyBody' },
+        { type: 'noteAction', action: 'copyBody' },
         multiCtx,
       ),
     ).toBe(false)
     expect(
       isLogicalFocusActionEnabled(
-        { type: 'cardAction', action: 'togglePin' },
+        { type: 'noteAction', action: 'togglePin' },
         multiCtx,
       ),
     ).toBe(true)
     expect(
       isLogicalFocusActionEnabled(
-        { type: 'cardAction', action: 'delete' },
+        { type: 'noteAction', action: 'delete' },
         multiCtx,
       ),
     ).toBe(true)
     expect(
       isLogicalFocusActionEnabled(
-        { type: 'cardAction', action: 'addTags' },
+        { type: 'noteAction', action: 'addTags' },
         multiCtx,
       ),
     ).toBe(true)
     expect(
       isLogicalFocusActionEnabled(
-        { type: 'cardAction', action: 'removeTags' },
+        { type: 'noteAction', action: 'removeTags' },
         multiCtx,
       ),
     ).toBe(true)
     expect(
       isLogicalFocusActionEnabled(
-        { type: 'cardAction', action: 'changeColor' },
+        { type: 'noteAction', action: 'changeColor' },
         multiCtx,
       ),
     ).toBe(true)
@@ -331,25 +331,25 @@ describe('isLogicalFocusActionEnabled', () => {
     }
     expect(
       isLogicalFocusActionEnabled(
-        { type: 'cardAction', action: 'copyBody' },
+        { type: 'noteAction', action: 'copyBody' },
         roCtx,
       ),
     ).toBe(true)
     expect(
       isLogicalFocusActionEnabled(
-        { type: 'cardAction', action: 'createLinked' },
+        { type: 'noteAction', action: 'createLinked' },
         roCtx,
       ),
     ).toBe(false)
     expect(
       isLogicalFocusActionEnabled(
-        { type: 'cardAction', action: 'togglePin' },
+        { type: 'noteAction', action: 'togglePin' },
         roCtx,
       ),
     ).toBe(false)
     expect(
       isLogicalFocusActionEnabled(
-        { type: 'cardAction', action: 'delete' },
+        { type: 'noteAction', action: 'delete' },
         roCtx,
       ),
     ).toBe(false)
@@ -365,7 +365,7 @@ describe('isLogicalFocusActionEnabled', () => {
     }
     expect(
       isLogicalFocusActionEnabled(
-        { type: 'cardAction', action: 'copyBody' },
+        { type: 'noteAction', action: 'copyBody' },
         manageCtx,
       ),
     ).toBe(false)

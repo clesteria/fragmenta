@@ -65,7 +65,7 @@ export async function pushWorkspaceBundlesToRemote(options: {
   if (bundles.length === 0) {
     throw createLocalizedError({
       en: 'No workspaces available to migrate',
-      ja: '移行対象のワークスペースがありません',
+      ja: '移行対象の Workspace がありません',
     })
   }
 

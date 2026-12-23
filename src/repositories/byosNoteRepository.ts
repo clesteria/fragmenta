@@ -863,7 +863,7 @@ export class ByosNoteRepository implements NoteRepository {
           if (!currentNotes.some((n) => n.id === nextId)) {
             throw createLocalizedError({
               en: 'Specified target card does not exist',
-              ja: '指定されたリンク先の付箋が存在しません',
+              ja: '指定されたリンク先の Card が存在しません',
             })
           }
         }
@@ -905,7 +905,7 @@ export class ByosNoteRepository implements NoteRepository {
         if (!parentExists) {
           throw createLocalizedError({
             en: `Parent card not found: ${parentId}`,
-            ja: `親付箋が見つかりません: ${parentId}`,
+            ja: `親 Card が見つかりません: ${parentId}`,
           })
         }
 
@@ -957,7 +957,7 @@ export class ByosNoteRepository implements NoteRepository {
       if (!target) {
         throw createLocalizedError({
           en: `Card not found: ${id}`,
-          ja: `付箋が見つかりません: ${id}`,
+          ja: `Card が見つかりません: ${id}`,
         })
       }
 
@@ -971,7 +971,7 @@ export class ByosNoteRepository implements NoteRepository {
           if (!currentNotes.some((n) => n.id === nextId)) {
             throw createLocalizedError({
               en: 'Specified target card does not exist',
-              ja: '指定されたリンク先の付箋が存在しません',
+              ja: '指定されたリンク先の Card が存在しません',
             })
           }
         }
@@ -1026,7 +1026,7 @@ export class ByosNoteRepository implements NoteRepository {
     if (!created) {
       throw createLocalizedError({
         en: `Created card not found: ${getNoteSummary(input.content, 20)}`,
-        ja: `作成した付箋が見つかりません: ${getNoteSummary(input.content, 20)}`,
+        ja: `作成した Card が見つかりません: ${getNoteSummary(input.content, 20)}`,
       })
     }
     return created
@@ -1041,7 +1041,7 @@ export class ByosNoteRepository implements NoteRepository {
     if (!updated) {
       throw createLocalizedError({
         en: `Card not found: ${id}`,
-        ja: `付箋が見つかりません: ${id}`,
+        ja: `Card が見つかりません: ${id}`,
       })
     }
     return updated
