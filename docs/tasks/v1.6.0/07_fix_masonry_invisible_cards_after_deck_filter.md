@@ -12,16 +12,26 @@
 - 同じ条件のタグを順番に選んで絞り込んだ場合は発生しない。
 - 別条件（タグ等）を選んで一度解除してから同じ `Deck` を選ぶと発生せず、並び順も同一である。
 
+## 調査結果（確定事項 / FIX）
+
+- **対象要素の絞り込み**
+  - カード要素に `opacity` / `transition-opacity` / Web Animations API（`el.animate`）を持つ箇所は [MasonryGrid.tsx](../../../src/components/masonry/MasonryGrid.tsx) のみに限定されている（`CardChainUnit.tsx`・`CardItem.tsx` にルート要素の透明化はない）。
+  - 「ホバー・クリック・カーソル操作が動作し、カードもカーソル枠も見えない」症状は、遮蔽・`display: none`・`visibility: hidden` では成立しないため、カードラッパー `<div>` の `opacity` 欠落または同一要素上での `opacity` アニメーション／合成レイヤの干渉が原因領域である。
+- **コード上の競合要因**
+  - [MasonryGrid.tsx](../../../src/components/masonry/MasonryGrid.tsx) のカードラッパー `<div>` に、以下 2 つが **非ドラッグ時も含め常時同居** している。
+    - 新規出現アニメーション（478-490 行）: `prevRects` 未登録カードに対する `el.animate([{ opacity: 0, transform: 'translateY(6px) scale(0.985)' }, { opacity: 1, transform: 'translateY(0) scale(1)' }], { duration: 200, easing: 'ease-out' })`
+    - ドラッグ中周囲減光用の CSS トランジション（626-628 行）: `transition-opacity duration-150`（Task 03 / `0accc83` で追加、非ドラッグ時も常時付与）
+- **3 ブラウザ再現検証結果（Blink / WebKit / Gecko）**
+  - 初期表示件数（24 件）外を含むカード群（`late` 12 件 + `filler` 24 件、幅 1440 / 1280 / 1000px）でリロード直後に `Deck` を選択する合成ケースを検証した。
+  - 選択直後 20ms 時点では `prevRects` 未登録カードに `opacity: 0.13〜0.23`（`running` な WAAPI `Animation`）と `transition-property: opacity` の共存を確認した。
+  - 一方、**600ms 経過時点では Blink / WebKit / Gecko のいずれでも全カードが `opacity: 1` / `anims: []` / `visibility: visible` に復帰**し、恒久的に透明化したまま残る現象はヘッドレス E2E 環境では未再現。
+
 ## 調査観点・要件・仕様
 
-- **原因の再現・特定（[MasonryGrid.tsx](../../../src/components/masonry/MasonryGrid.tsx)）**
-  - 再現時に非表示カード要素の computed `opacity` / `transform` / `visibility` / `element.getAnimations()` およびレイヤ状態を確認し、原因を特定する。
-  - 有力候補として以下を確認する。
-    - `prevRects` 未登録カードの新規出現時に実行している `el.animate([{ opacity: 0, transform: 'translateY(6px) scale(0.985)' }, { opacity: 1, transform: 'translateY(0) scale(1)' }], ...)` の状態遷移・キャンセル競合。
-    - ドラッグ中周囲減光用の `transition-opacity duration-150` と Web Animations API（`opacity: 0 -> 1`）の干渉。
-    - リロード直後の未計測高さ読み取り（`itemHeights` 更新）に伴う再配分（列移動）と FLIP アニメーション再実行の競合。
-- **修正方針**
-  - 原因箇所が特定でき次第、描画欠落が再発しない最小限の修正を適用する（例: `transition-opacity` はドラッグ中のみ付与する、またはフェードインアニメーションと状態遷移の競合を解消する等）。
+- **修正方針（案の選択は要確認）**
+  - **案 A（最小修正）**: `transition-opacity duration-150` をドラッグ中（`draggingId() !== null`）のみ付与し、非ドラッグ時の WAAPI `opacity` アニメーションとの競合を解消する。
+  - **案 B（透明化経路の根絶）**: 案 A に加え、新規出現時の `el.animate` から `opacity: 0 -> 1` を除去する（`transform` のみ、または新規出現フェードインなし）。
+- **追加検証・回帰防止**
   - 必要に応じて単体テストまたは E2E テストを追加して回帰を防止する。
 
 ## 完了条件
