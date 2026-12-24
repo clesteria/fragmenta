@@ -117,7 +117,7 @@ test.describe('単一ワークスペース公開モードのリモートメタ�
 
     // 認証モーダルを開いて S3 キーを入力し編集モードへ移行する
     await page.getByRole('button', { name: 'Display and actions menu' }).click()
-    const menu = page.getByRole('menu', { name: 'Display and actions menu' })
+    const menu = page.getByRole('dialog', { name: 'Display and actions menu' })
     await menu.getByRole('button', { name: 'Unlock editing' }).click()
 
     const authDialog = page.getByRole('dialog', {
