@@ -139,7 +139,7 @@ test.describe('公開配信・リードオンリー状態の操作境界', () =>
 
     // 操作メニューではエクスポート・インポートともに非表示
     await page.getByRole('button', { name: 'Display and actions menu' }).click()
-    const menu = page.getByRole('menu', { name: 'Display and actions menu' })
+    const menu = page.getByRole('dialog', { name: 'Display and actions menu' })
     await expect(menu).toBeVisible()
     await expect(menu.getByText('S3-compatible (read-only)')).toBeVisible()
     await expect(

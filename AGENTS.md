@@ -35,3 +35,7 @@
 - 日英切り替え対象の日本語文章内でも、UI 概念名（`Card`, `Workspace`, `Tag`, `Deck`, `Chain`, `BYOS` 等）は UI 表記に合わせて英語で統一する。
 - コード内のコメント・JSDoc、および `docs/` 配下の設計書・タスク・バックログは日本語で統一する。
 - コミットメッセージは Conventional Commits 形式の英語で記述する（詳細は `.agents/skills/git-commit/SKILL.md` を参照）。
+
+## テスト実行環境
+
+- `npx playwright test`（E2E / ベンチ等、`127.0.0.1` へ接続する Playwright 実行）は標準 sandbox の loopback 制限（`connect EPERM`）で必ずタイムアウトするため、sandbox 内での事前試行を省略し、初回から `BypassSandbox: true` で実行する。

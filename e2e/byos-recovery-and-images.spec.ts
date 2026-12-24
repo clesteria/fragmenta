@@ -293,14 +293,14 @@ test.describe('BYOS 同期競合・認証復旧・画像同期', () => {
     const actionMenuBtn = page.getByRole('button', {
       name: 'Display and actions menu',
     })
-    const actionMenu = page.getByRole('menu', {
+    const actionMenu = page.getByRole('dialog', {
       name: 'Display and actions menu',
     })
-    const notificationsItem = actionMenu.getByRole('menuitem', {
+    const notificationsItem = actionMenu.getByRole('button', {
       name: 'Notifications',
     })
     await actionMenuBtn.click()
-    await expect(actionMenu.getByRole('menuitem').nth(1)).toHaveText(
+    await expect(actionMenu.getByRole('button').nth(1)).toHaveText(
       'Notifications',
     )
     await expect(notificationsItem).toBeDisabled()

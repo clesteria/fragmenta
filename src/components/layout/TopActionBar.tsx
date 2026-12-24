@@ -638,6 +638,7 @@ export function TopActionBar(props: TopActionBarProps) {
               }}
               title="Display and actions menu"
               aria-label="Display and actions menu"
+              aria-haspopup="dialog"
               aria-expanded={isActionMenuOpen() || isNotificationsOpen()}
               class={`relative flex h-8 w-8 items-center justify-center rounded-lg transition-colors active:scale-95 ${
                 hasActionableNotification()
@@ -790,7 +791,7 @@ export function TopActionBar(props: TopActionBarProps) {
             <Show when={isActionMenuOpen()}>
               <div
                 ref={actionMenuPanelEl}
-                role="menu"
+                role="dialog"
                 tabIndex={-1}
                 aria-label="Display and actions menu"
                 onKeyDown={(e) => {
@@ -801,7 +802,6 @@ export function TopActionBar(props: TopActionBarProps) {
                 <Show when={props.onOpenAbout}>
                   <button
                     type="button"
-                    role="menuitem"
                     onClick={() => {
                       setIsActionMenuOpen(false)
                       props.onOpenAbout?.()
@@ -814,7 +814,6 @@ export function TopActionBar(props: TopActionBarProps) {
 
                 <button
                   type="button"
-                  role="menuitem"
                   disabled={notifications().length === 0}
                   onClick={() => handleOpenNotificationsFromMenu()}
                   class={`flex w-full items-center px-3 py-2 text-left text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
