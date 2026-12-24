@@ -6,11 +6,7 @@ English | link:README_ja.adoc[日本語]
 
 A personal knowledge base for accumulating sticky-note-like fragments of ideas and information without being bound to a hierarchy, and exploring them later via Tag search.
 
-[cols="78a,22a", frame=none, grid=none]
-|===
-|image::docs/assets/readme-desktop.webp[fragmenta desktop UI (light/dark split), width=100%]
-|image::docs/assets/readme-mobile.webp[fragmenta mobile UI (light/dark split), width=100%]
-|===
+image::docs/assets/readme-hero.webp[fragmenta desktop and mobile UI (light/dark split), width=100%]
 
 toc::[]
 

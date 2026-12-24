@@ -400,6 +400,203 @@ async function composeSplitImage(
   }
 }
 
+async function composeHeroImage(
+  browser: Browser,
+  desktopPng: Buffer,
+  mobilePng: Buffer,
+  format: 'png' | 'webp' = 'webp',
+): Promise<Buffer> {
+  const context = await browser.newContext()
+  try {
+    const page = await context.newPage()
+    const dataUrl = await page.evaluate(
+      async ({ desktopB64, mobileB64, mimeType, quality }) => {
+        const loadImg = (b64: string): Promise<HTMLImageElement> =>
+          new Promise((resolve, reject) => {
+            const img = new Image()
+            img.onload = () => resolve(img)
+            img.onerror = reject
+            img.src = `data:image/png;base64,${b64}`
+          })
+        const [desktopImg, mobileImg] = await Promise.all([
+          loadImg(desktopB64),
+          loadImg(mobileB64),
+        ])
+
+        const traceRoundedRect = (
+          ctx: CanvasRenderingContext2D,
+          x: number,
+          y: number,
+          w: number,
+          h: number,
+          r: number,
+        ): void => {
+          ctx.beginPath()
+          ctx.moveTo(x + r, y)
+          ctx.lineTo(x + w - r, y)
+          ctx.quadraticCurveTo(x + w, y, x + w, y + r)
+          ctx.lineTo(x + w, y + h - r)
+          ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h)
+          ctx.lineTo(x + r, y + h)
+          ctx.quadraticCurveTo(x, y + h, x, y + h - r)
+          ctx.lineTo(x, y + r)
+          ctx.quadraticCurveTo(x, y, x + r, y)
+          ctx.closePath()
+        }
+
+        // レイアウト定数（OS 非依存の PC＋モバイル オーバーラップ構成）
+        const padLeft = 56
+        const padTop = 36
+        const padRight = 56
+        const padBottom = 56
+
+        const desktopW = 1600
+        const desktopH = Math.round(
+          (desktopW * desktopImg.height) / desktopImg.width,
+        )
+        const desktopRadius = 20
+
+        const mobileScreenW = 300
+        const mobileScreenH = Math.round(
+          (mobileScreenW * mobileImg.height) / mobileImg.width,
+        )
+        const bezel = 11
+        const phoneW = mobileScreenW + bezel * 2
+        const phoneH = mobileScreenH + bezel * 2
+        const phoneOuterRadius = 38
+        const phoneInnerRadius = phoneOuterRadius - bezel
+
+        const phoneRightOverhang = 112
+        const phoneBottomOverhang = 24
+
+        const desktopX = padLeft
+        const desktopY = padTop
+        const phoneX = desktopX + desktopW + phoneRightOverhang - phoneW
+        const phoneY = desktopY + desktopH + phoneBottomOverhang - phoneH
+
+        const canvas = document.createElement('canvas')
+        canvas.width = desktopX + desktopW + phoneRightOverhang + padRight
+        canvas.height = desktopY + desktopH + phoneBottomOverhang + padBottom
+        const ctx = canvas.getContext('2d')
+        if (!ctx) throw new Error('Failed to get 2D canvas context')
+
+        // 背景は透過のまま維持する
+        ctx.clearRect(0, 0, canvas.width, canvas.height)
+
+        // PC 側：ドロップシャドウ＋角丸クリップ＋薄い枠線（OS 固有装飾なし）
+        ctx.save()
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.22)'
+        ctx.shadowBlur = 40
+        ctx.shadowOffsetX = 0
+        ctx.shadowOffsetY = 14
+        traceRoundedRect(
+          ctx,
+          desktopX,
+          desktopY,
+          desktopW,
+          desktopH,
+          desktopRadius,
+        )
+        ctx.fillStyle = '#20242c'
+        ctx.fill()
+        ctx.restore()
+
+        ctx.save()
+        traceRoundedRect(
+          ctx,
+          desktopX,
+          desktopY,
+          desktopW,
+          desktopH,
+          desktopRadius,
+        )
+        ctx.clip()
+        ctx.drawImage(desktopImg, desktopX, desktopY, desktopW, desktopH)
+        ctx.restore()
+
+        ctx.save()
+        traceRoundedRect(
+          ctx,
+          desktopX,
+          desktopY,
+          desktopW,
+          desktopH,
+          desktopRadius,
+        )
+        ctx.strokeStyle = 'rgba(128, 128, 128, 0.35)'
+        ctx.lineWidth = 2
+        ctx.stroke()
+        ctx.restore()
+
+        // モバイル側：ドロップシャドウ＋端末風ベゼル＋角丸スクリーン
+        ctx.save()
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.36)'
+        ctx.shadowBlur = 34
+        ctx.shadowOffsetX = -6
+        ctx.shadowOffsetY = 14
+        traceRoundedRect(ctx, phoneX, phoneY, phoneW, phoneH, phoneOuterRadius)
+        ctx.fillStyle = '#22262e'
+        ctx.fill()
+        ctx.restore()
+
+        ctx.save()
+        traceRoundedRect(
+          ctx,
+          phoneX + bezel,
+          phoneY + bezel,
+          mobileScreenW,
+          mobileScreenH,
+          phoneInnerRadius,
+        )
+        ctx.clip()
+        ctx.drawImage(
+          mobileImg,
+          phoneX + bezel,
+          phoneY + bezel,
+          mobileScreenW,
+          mobileScreenH,
+        )
+        ctx.restore()
+
+        ctx.save()
+        traceRoundedRect(
+          ctx,
+          phoneX + bezel,
+          phoneY + bezel,
+          mobileScreenW,
+          mobileScreenH,
+          phoneInnerRadius,
+        )
+        ctx.strokeStyle = 'rgba(0, 0, 0, 0.28)'
+        ctx.lineWidth = 1
+        ctx.stroke()
+        ctx.restore()
+
+        ctx.save()
+        traceRoundedRect(ctx, phoneX, phoneY, phoneW, phoneH, phoneOuterRadius)
+        ctx.strokeStyle = 'rgba(160, 170, 185, 0.45)'
+        ctx.lineWidth = 2
+        ctx.stroke()
+        ctx.restore()
+
+        return quality !== undefined
+          ? canvas.toDataURL(mimeType, quality)
+          : canvas.toDataURL(mimeType)
+      },
+      {
+        desktopB64: desktopPng.toString('base64'),
+        mobileB64: mobilePng.toString('base64'),
+        mimeType: format === 'webp' ? 'image/webp' : 'image/png',
+        quality: format === 'webp' ? 0.9 : undefined,
+      },
+    )
+    const base64 = dataUrl.replace(/^data:image\/(png|webp);base64,/, '')
+    return Buffer.from(base64, 'base64')
+  } finally {
+    await context.close()
+  }
+}
+
 async function main(): Promise<void> {
   await mkdir(OUTPUT_DIR, { recursive: true })
 
@@ -426,22 +623,37 @@ async function main(): Promise<void> {
     await waitForServer(PREVIEW_URL)
     browser = await chromium.launch()
 
+    const splitImages = new Map<string, Buffer>()
     for (const spec of TARGETS) {
       const lightPng = await captureTheme(browser, spec, 'light')
       const darkPng = await captureTheme(browser, spec, 'dark')
-      const splitWebp = await composeSplitImage(
+      const splitPng = await composeSplitImage(
         browser,
         lightPng,
         darkPng,
-        'webp',
+        'png',
         12,
       )
-      const outPath = path.join(OUTPUT_DIR, `readme-${spec.name}.webp`)
-      await writeFile(outPath, splitWebp)
-      console.log(
-        `Generated ${path.relative(process.cwd(), outPath)} (${(splitWebp.byteLength / 1024).toFixed(1)} KB)`,
-      )
+      splitImages.set(spec.name, splitPng)
     }
+
+    const desktopPng = splitImages.get('desktop')
+    const mobilePng = splitImages.get('mobile')
+    if (!desktopPng || !mobilePng) {
+      throw new Error('Missing desktop or mobile split image')
+    }
+
+    const heroWebp = await composeHeroImage(
+      browser,
+      desktopPng,
+      mobilePng,
+      'webp',
+    )
+    const outPath = path.join(OUTPUT_DIR, 'readme-hero.webp')
+    await writeFile(outPath, heroWebp)
+    console.log(
+      `Generated ${path.relative(process.cwd(), outPath)} (${(heroWebp.byteLength / 1024).toFixed(1)} KB)`,
+    )
   } finally {
     await browser?.close()
     previewProc.kill('SIGTERM')
