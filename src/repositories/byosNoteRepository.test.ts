@@ -11,11 +11,13 @@ import {
 import { parseWorkspaceDataJson, type ExportedNote } from '../domain'
 import { InMemoryImageStore } from '../storage/imageStore'
 import { InMemorySnapshotStore } from '../storage/snapshotStore'
+import type { Deck } from '../types'
 import { ByosNoteRepository } from './byosNoteRepository'
 
 class MockRemoteStorageProvider implements RemoteStorageProvider {
   readonly providerType = 'gitlab' as const
   notes: ExportedNote[]
+  decks: Deck[] = []
   revision: string | null
   etag: string | null
   failNextPush = false
@@ -51,6 +53,7 @@ class MockRemoteStorageProvider implements RemoteStorageProvider {
     }
     return {
       notes: structuredClone(this.notes),
+      decks: structuredClone(this.decks),
       revision: this.revision,
       etag: this.etag,
       notModified: false,
@@ -1468,5 +1471,83 @@ describe('ByosNoteRepository (ローカル蓄積＋まとめ同期)', () => {
     const afterDiscard = await store.load('ws-meta-pending-key')
     expect(afterDiscard?.workspace).toEqual(staleRemoteMeta)
     expect(afterDiscard?.hasPendingChanges).toBe(false)
+  })
+
+  it('競合検知時および RemoteConflictError 捕捉時に remoteDecks を返し、acceptRemoteSnapshot でリモート decks を保存する', async () => {
+    const store = new InMemorySnapshotStore()
+    const remote = new MockRemoteStorageProvider([], 'rev-1')
+    const emptyConditions = {
+      excludedTagNames: [],
+      includedTagNames: [],
+      searchQuery: '',
+      untaggedOnly: false,
+    }
+    const localDecks: Deck[] = [
+      { id: 'deck-local', name: 'Local deck', conditions: emptyConditions },
+    ]
+    const remoteDecks: Deck[] = [
+      { id: 'deck-remote', name: 'Remote deck', conditions: emptyConditions },
+    ]
+    const repo = new ByosNoteRepository({
+      snapshotKey: 'conflict-decks-test',
+      snapshotStore: store,
+      remoteProvider: remote,
+      getToken: async () => 'token-1',
+    })
+
+    await repo.syncFromRemote(true)
+    await repo.saveDecks(localDecks)
+    await repo.createNote({ content: 'ローカル変更' })
+
+    // 1. baseRevision 不一致による conflict
+    remote.revision = 'rev-2'
+    remote.etag = 'rev-2'
+    remote.decks = structuredClone(remoteDecks)
+
+    const conflictResult = await repo.pushPendingChanges()
+    expect(conflictResult.status).toBe('conflict')
+    if (conflictResult.status !== 'conflict') return
+    expect(conflictResult.remoteDecks).toEqual(remoteDecks)
+
+    await repo.acceptRemoteSnapshot(
+      conflictResult.remoteNotes,
+      conflictResult.remoteRevision,
+      conflictResult.remoteDecks,
+    )
+    const snapAfterAccept = await store.load('conflict-decks-test')
+    expect(snapAfterAccept?.decks).toEqual(remoteDecks)
+    expect(snapAfterAccept?.hasPendingChanges).toBe(false)
+
+    // 2. RemoteConflictError 捕捉による conflict
+    const remoteDecksV3: Deck[] = [
+      {
+        id: 'deck-remote-v3',
+        name: 'Remote deck v3',
+        conditions: emptyConditions,
+      },
+    ]
+    await repo.saveDecks(localDecks)
+    await repo.createNote({ content: '2回目のローカル変更' })
+    const origCommitBatch = remote.commitBatch.bind(remote)
+    remote.commitBatch = async () => {
+      remote.revision = 'rev-3'
+      remote.etag = 'rev-3'
+      remote.decks = structuredClone(remoteDecksV3)
+      throw new RemoteConflictError()
+    }
+
+    const raceConflict = await repo.pushPendingChanges()
+    remote.commitBatch = origCommitBatch
+    expect(raceConflict.status).toBe('conflict')
+    if (raceConflict.status !== 'conflict') return
+    expect(raceConflict.remoteDecks).toEqual(remoteDecksV3)
+
+    await repo.acceptRemoteSnapshot(
+      raceConflict.remoteNotes,
+      raceConflict.remoteRevision,
+      raceConflict.remoteDecks,
+    )
+    const snapAfterRaceAccept = await store.load('conflict-decks-test')
+    expect(snapAfterRaceAccept?.decks).toEqual(remoteDecksV3)
   })
 })

@@ -33,6 +33,7 @@ import {
   MAX_NOTE_CONTENT_LENGTH,
   MAX_NOTE_RAW_LENGTH,
   type CreateNoteInput,
+  type Deck,
   type Note,
   type NoteColor,
   type Tag,
@@ -58,6 +59,7 @@ type DiscardAction = { type: 'close' } | { type: 'select'; note: Note }
 interface ConflictState {
   remoteNotes: Note[]
   remoteTags: Tag[]
+  remoteDecks?: Deck[]
   remoteRevision: string | null
   pendingAction: PendingAction
 }
@@ -102,6 +104,7 @@ interface CardWriteModalProps {
     remoteNotes: Note[],
     remoteTags: Tag[],
     remoteRevision: string | null,
+    remoteDecks?: Deck[],
   ) => Promise<void>
 }
 
@@ -305,6 +308,7 @@ export function CardWriteModal(rawProps: CardWriteModalProps) {
           setConflictState({
             remoteNotes: result.remoteNotes,
             remoteTags: result.remoteTags,
+            remoteDecks: result.remoteDecks,
             remoteRevision: result.remoteRevision,
             pendingAction: action,
           })
@@ -337,6 +341,7 @@ export function CardWriteModal(rawProps: CardWriteModalProps) {
           setConflictState({
             remoteNotes: result.remoteNotes,
             remoteTags: result.remoteTags,
+            remoteDecks: result.remoteDecks,
             remoteRevision: result.remoteRevision,
             pendingAction: action,
           })
@@ -396,6 +401,7 @@ export function CardWriteModal(rawProps: CardWriteModalProps) {
           setConflictState({
             remoteNotes: result.remoteNotes,
             remoteTags: result.remoteTags,
+            remoteDecks: result.remoteDecks,
             remoteRevision: result.remoteRevision,
             pendingAction: action,
           })
@@ -632,11 +638,13 @@ export function CardWriteModal(rawProps: CardWriteModalProps) {
     setIsSaving(true)
     setTxError(null)
     try {
-      const { remoteNotes, remoteTags, remoteRevision } = currentConflict
+      const { remoteNotes, remoteTags, remoteDecks, remoteRevision } =
+        currentConflict
       await props.onAcceptRemoteConflict(
         remoteNotes,
         remoteTags,
         remoteRevision,
+        remoteDecks,
       )
       setConflictState(null)
       setBaseRevision(remoteRevision)

@@ -10,6 +10,7 @@ import { RemoteAuthError, RemotePartialSyncError } from '../byos'
 import {
   DEFAULT_LOCALE,
   filterOptionsToDeckConditions,
+  normalizeDecks,
   removeDeckReferences,
   resolveLocalizedErrorMessage,
   validateDeckLinks,
@@ -539,13 +540,20 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
     remoteNotes: Note[],
     remoteTags: Tag[],
     remoteRevision: string | null,
+    remoteDecks?: Deck[],
   ) => {
     const repo = options.repository()
+    const normalizedDecks = normalizeDecks(remoteDecks ?? [])
     if (repo instanceof ByosNoteRepository) {
-      await repo.acceptRemoteSnapshot(remoteNotes, remoteRevision)
+      await repo.acceptRemoteSnapshot(
+        remoteNotes,
+        remoteRevision,
+        normalizedDecks,
+      )
     }
     setNotes(remoteNotes)
     setTags(remoteTags)
+    setDecks(normalizedDecks)
     setRevision(remoteRevision)
     setHasPendingChanges(false)
     setLastSyncedAt(new Date().toISOString())

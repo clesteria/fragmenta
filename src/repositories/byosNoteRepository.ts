@@ -53,6 +53,7 @@ export type TransactionResult =
       status: 'conflict'
       remoteNotes: Note[]
       remoteTags: Tag[]
+      remoteDecks?: Deck[]
       remoteRevision: string | null
     }
 
@@ -618,6 +619,7 @@ export class ByosNoteRepository implements NoteRepository {
         status: 'conflict',
         remoteNotes: remoteHydrated.notes,
         remoteTags: remoteHydrated.tags,
+        remoteDecks: normalizeDecks(pulled.decks ?? []),
         remoteRevision: pulled.revision,
       }
     }
@@ -753,6 +755,7 @@ export class ByosNoteRepository implements NoteRepository {
           status: 'conflict',
           remoteNotes: latestHydrated.notes,
           remoteTags: latestHydrated.tags,
+          remoteDecks: normalizeDecks(latest.decks ?? []),
           remoteRevision: latest.revision,
         }
       }
@@ -766,6 +769,7 @@ export class ByosNoteRepository implements NoteRepository {
   async acceptRemoteSnapshot(
     remoteNotes: Note[],
     remoteRevision: string | null,
+    remoteDecks?: Deck[],
   ): Promise<void> {
     const previousRecord = await this.snapshotStore.load(this.snapshotKey)
     const exported = toExportedNotes(remoteNotes)
@@ -776,6 +780,7 @@ export class ByosNoteRepository implements NoteRepository {
     this.resetRemoteUpdateDetection()
     await this.snapshotStore.save(this.snapshotKey, {
       notes: exported,
+      decks: normalizeDecks(remoteDecks ?? []),
       syncedImageIds: collectReferencedImageIds(exported),
       stagedRemoteImageIds: [],
       revision: remoteRevision,
