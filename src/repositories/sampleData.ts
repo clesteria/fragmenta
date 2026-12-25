@@ -33,6 +33,18 @@ const SAMPLE_GUIDE_TAGS_JA: Tag[] = [
 
 const SAMPLE_GUIDE_NOTES_JA: Note[] = [
   {
+    id: 'guide-schema-backup-notice',
+    user_id: LOCAL_USER_ID,
+    next_note_ids: [],
+    content:
+      '**重要: スキーマ変更とバックアップ**\n\n本アプリは自動マイグレーションを保証せず、ローカル・リモート双方に破壊的変更が入る場合があります。更新前やデモ環境の利用時は、必ず `Export` でバックアップを取得してください。',
+    color: 'amber',
+    is_pinned: true,
+    created_at: '2026-12-25T09:00:00.000Z',
+    updated_at: '2026-12-25T09:00:00.000Z',
+    tags: [tagById('tag-settings', SAMPLE_GUIDE_TAGS_JA)],
+  },
+  {
     id: 'guide-welcome',
     user_id: LOCAL_USER_ID,
     next_note_ids: [],
@@ -338,6 +350,18 @@ const SAMPLE_GUIDE_TAGS_EN: Tag[] = [
 ]
 
 const SAMPLE_GUIDE_NOTES_EN: Note[] = [
+  {
+    id: 'guide-schema-backup-notice',
+    user_id: LOCAL_USER_ID,
+    next_note_ids: [],
+    content:
+      '**Notice: Schema Changes & Backups**\n\nAutomatic migrations are not guaranteed, and breaking schema changes may affect local or remote data. Always back up with `Export` before upgrading or when using the demo environment.',
+    color: 'amber',
+    is_pinned: true,
+    created_at: '2026-12-25T09:00:00.000Z',
+    updated_at: '2026-12-25T09:00:00.000Z',
+    tags: [tagById('tag-settings', SAMPLE_GUIDE_TAGS_EN)],
+  },
   {
     id: 'guide-welcome',
     user_id: LOCAL_USER_ID,

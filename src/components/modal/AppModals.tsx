@@ -128,6 +128,7 @@ export interface AppModalsProps {
     remoteNotes: Note[],
     remoteTags: Tag[],
     remoteRevision: string | null,
+    remoteDecks?: Deck[],
   ) => Promise<void>
 
   isPublicAuthOpen: boolean

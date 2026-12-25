@@ -14,6 +14,8 @@ export interface SnapshotRecord {
   syncedImageIds?: string[]
   /** 部分失敗や競合時にリモートへ先行アップロードされた可能性のある未確定画像 ID 一覧 */
   stagedRemoteImageIds?: string[]
+  /** 部分失敗（RemotePartialSyncError）により再試行で DELETE が必要な不要リモート画像 ID 一覧 */
+  pendingRemoteDeleteImageIds?: string[]
   /** 未同期変更がある場合に、編集開始時点のリモートリビジョンを保持する */
   baseRevision?: string | null
   /** ローカルに未同期の編集・作成・削除があるか */

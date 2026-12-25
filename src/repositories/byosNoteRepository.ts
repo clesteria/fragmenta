@@ -53,6 +53,7 @@ export type TransactionResult =
       status: 'conflict'
       remoteNotes: Note[]
       remoteTags: Tag[]
+      remoteDecks?: Deck[]
       remoteRevision: string | null
     }
 
@@ -365,6 +366,7 @@ export class ByosNoteRepository implements NoteRepository {
       decks: normalizedDecks,
       syncedImageIds: collectReferencedImageIds(rescued.notes),
       stagedRemoteImageIds: [],
+      pendingRemoteDeleteImageIds: [],
       revision: pulled.revision,
       baseRevision: pulled.revision,
       hasPendingChanges: false,
@@ -431,6 +433,7 @@ export class ByosNoteRepository implements NoteRepository {
       decks,
       syncedImageIds: record?.syncedImageIds,
       stagedRemoteImageIds: record?.stagedRemoteImageIds,
+      pendingRemoteDeleteImageIds: record?.pendingRemoteDeleteImageIds,
       revision: this.currentRevision,
       baseRevision: baseRev,
       hasPendingChanges: true,
@@ -618,11 +621,13 @@ export class ByosNoteRepository implements NoteRepository {
         status: 'conflict',
         remoteNotes: remoteHydrated.notes,
         remoteTags: remoteHydrated.tags,
+        remoteDecks: normalizeDecks(pulled.decks ?? []),
         remoteRevision: pulled.revision,
       }
     }
 
     const workspaceMeta = this.getWorkspaceMeta?.()
+    let deleteCandidateImageIds: string[] = []
     try {
       const actionType = pulled.revision === null ? 'create' : 'update'
       const actions: BatchCommitAction[] = [
@@ -676,13 +681,17 @@ export class ByosNoteRepository implements NoteRepository {
         })
       }
 
-      for (const remoteId of remoteImageSet) {
-        if (!localImageSet.has(remoteId)) {
-          actions.push({
-            action: 'delete',
-            filePath: buildImageFilePath(this.workspaceId, remoteId),
-          })
-        }
+      deleteCandidateImageIds = deduplicateIds([
+        ...Array.from(remoteImageSet).filter((id) => !localImageSet.has(id)),
+        ...(record.pendingRemoteDeleteImageIds ?? []).filter(
+          (id) => !localImageSet.has(id) && !remoteImageSet.has(id),
+        ),
+      ])
+      for (const remoteId of deleteCandidateImageIds) {
+        actions.push({
+          action: 'delete',
+          filePath: buildImageFilePath(this.workspaceId, remoteId),
+        })
       }
 
       const pushed = await this.remoteProvider.commitBatch({
@@ -709,6 +718,7 @@ export class ByosNoteRepository implements NoteRepository {
         decks: latestRecord.decks ?? [],
         syncedImageIds: localImageIds,
         stagedRemoteImageIds: [],
+        pendingRemoteDeleteImageIds: [],
         revision: pushed.revision,
         baseRevision: pushed.revision,
         hasPendingChanges: hasConcurrentLocalMutation,
@@ -738,6 +748,10 @@ export class ByosNoteRepository implements NoteRepository {
           decks: latestRecord.decks ?? [],
           syncedImageIds: latestRecord.syncedImageIds,
           stagedRemoteImageIds: [],
+          pendingRemoteDeleteImageIds: deduplicateIds([
+            ...(latestRecord.pendingRemoteDeleteImageIds ?? []),
+            ...deleteCandidateImageIds,
+          ]),
           revision: error.updatedRevision,
           baseRevision: error.updatedRevision,
           hasPendingChanges: true,
@@ -753,6 +767,7 @@ export class ByosNoteRepository implements NoteRepository {
           status: 'conflict',
           remoteNotes: latestHydrated.notes,
           remoteTags: latestHydrated.tags,
+          remoteDecks: normalizeDecks(latest.decks ?? []),
           remoteRevision: latest.revision,
         }
       }
@@ -766,6 +781,7 @@ export class ByosNoteRepository implements NoteRepository {
   async acceptRemoteSnapshot(
     remoteNotes: Note[],
     remoteRevision: string | null,
+    remoteDecks?: Deck[],
   ): Promise<void> {
     const previousRecord = await this.snapshotStore.load(this.snapshotKey)
     const exported = toExportedNotes(remoteNotes)
@@ -776,8 +792,10 @@ export class ByosNoteRepository implements NoteRepository {
     this.resetRemoteUpdateDetection()
     await this.snapshotStore.save(this.snapshotKey, {
       notes: exported,
+      decks: normalizeDecks(remoteDecks ?? []),
       syncedImageIds: collectReferencedImageIds(exported),
       stagedRemoteImageIds: [],
+      pendingRemoteDeleteImageIds: [],
       revision: remoteRevision,
       baseRevision: remoteRevision,
       hasPendingChanges: false,

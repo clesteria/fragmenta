@@ -11,11 +11,13 @@ import {
 import { parseWorkspaceDataJson, type ExportedNote } from '../domain'
 import { InMemoryImageStore } from '../storage/imageStore'
 import { InMemorySnapshotStore } from '../storage/snapshotStore'
+import type { Deck } from '../types'
 import { ByosNoteRepository } from './byosNoteRepository'
 
 class MockRemoteStorageProvider implements RemoteStorageProvider {
   readonly providerType = 'gitlab' as const
   notes: ExportedNote[]
+  decks: Deck[] = []
   revision: string | null
   etag: string | null
   failNextPush = false
@@ -51,6 +53,7 @@ class MockRemoteStorageProvider implements RemoteStorageProvider {
     }
     return {
       notes: structuredClone(this.notes),
+      decks: structuredClone(this.decks),
       revision: this.revision,
       etag: this.etag,
       notModified: false,
@@ -1468,5 +1471,167 @@ describe('ByosNoteRepository (ローカル蓄積＋まとめ同期)', () => {
     const afterDiscard = await store.load('ws-meta-pending-key')
     expect(afterDiscard?.workspace).toEqual(staleRemoteMeta)
     expect(afterDiscard?.hasPendingChanges).toBe(false)
+  })
+
+  it('競合検知時および RemoteConflictError 捕捉時に remoteDecks を返し、acceptRemoteSnapshot でリモート decks を保存する', async () => {
+    const store = new InMemorySnapshotStore()
+    const remote = new MockRemoteStorageProvider([], 'rev-1')
+    const emptyConditions = {
+      excludedTagNames: [],
+      includedTagNames: [],
+      searchQuery: '',
+      untaggedOnly: false,
+    }
+    const localDecks: Deck[] = [
+      { id: 'deck-local', name: 'Local deck', conditions: emptyConditions },
+    ]
+    const remoteDecks: Deck[] = [
+      { id: 'deck-remote', name: 'Remote deck', conditions: emptyConditions },
+    ]
+    const repo = new ByosNoteRepository({
+      snapshotKey: 'conflict-decks-test',
+      snapshotStore: store,
+      remoteProvider: remote,
+      getToken: async () => 'token-1',
+    })
+
+    await repo.syncFromRemote(true)
+    await repo.saveDecks(localDecks)
+    await repo.createNote({ content: 'ローカル変更' })
+
+    // 1. baseRevision 不一致による conflict
+    remote.revision = 'rev-2'
+    remote.etag = 'rev-2'
+    remote.decks = structuredClone(remoteDecks)
+
+    const conflictResult = await repo.pushPendingChanges()
+    expect(conflictResult.status).toBe('conflict')
+    if (conflictResult.status !== 'conflict') return
+    expect(conflictResult.remoteDecks).toEqual(remoteDecks)
+
+    await repo.acceptRemoteSnapshot(
+      conflictResult.remoteNotes,
+      conflictResult.remoteRevision,
+      conflictResult.remoteDecks,
+    )
+    const snapAfterAccept = await store.load('conflict-decks-test')
+    expect(snapAfterAccept?.decks).toEqual(remoteDecks)
+    expect(snapAfterAccept?.hasPendingChanges).toBe(false)
+
+    // 2. RemoteConflictError 捕捉による conflict
+    const remoteDecksV3: Deck[] = [
+      {
+        id: 'deck-remote-v3',
+        name: 'Remote deck v3',
+        conditions: emptyConditions,
+      },
+    ]
+    await repo.saveDecks(localDecks)
+    await repo.createNote({ content: '2回目のローカル変更' })
+    const origCommitBatch = remote.commitBatch.bind(remote)
+    remote.commitBatch = async () => {
+      remote.revision = 'rev-3'
+      remote.etag = 'rev-3'
+      remote.decks = structuredClone(remoteDecksV3)
+      throw new RemoteConflictError()
+    }
+
+    const raceConflict = await repo.pushPendingChanges()
+    remote.commitBatch = origCommitBatch
+    expect(raceConflict.status).toBe('conflict')
+    if (raceConflict.status !== 'conflict') return
+    expect(raceConflict.remoteDecks).toEqual(remoteDecksV3)
+
+    await repo.acceptRemoteSnapshot(
+      raceConflict.remoteNotes,
+      raceConflict.remoteRevision,
+      raceConflict.remoteDecks,
+    )
+    const snapAfterRaceAccept = await store.load('conflict-decks-test')
+    expect(snapAfterRaceAccept?.decks).toEqual(remoteDecksV3)
+  })
+
+  it('画像削除を伴う RemotePartialSyncError 発生後の再試行で、削除に失敗した不要リモート画像の DELETE が再実行されて収束する', async () => {
+    const store = new InMemorySnapshotStore()
+    const imageStore = new InMemoryImageStore()
+    const remote = new MockRemoteStorageProvider([], 'rev-1')
+    const repo = new ByosNoteRepository({
+      snapshotKey: 'partial-sync-delete-retry-test',
+      snapshotStore: store,
+      remoteProvider: remote,
+      getToken: async () => 'token-1',
+      workspaceId: 'ws-partial-del',
+      imageStore,
+    })
+
+    // 初期状態: img-old を持つノートをリモートへ同期済み
+    await repo.syncFromRemote(true)
+    await imageStore.save('img-old', new Blob(['old-img']))
+    remote.binaryFiles.set(
+      'ws-partial-del/images/img-old.webp',
+      new Blob(['old-img']),
+    )
+    const created = await repo.createNote({
+      content: '古い画像付きメモ',
+      image_id: 'img-old',
+    })
+    const initialPush = await repo.pushPendingChanges()
+    expect(initialPush.status).toBe('committed')
+    expect(remote.binaryFiles.has('ws-partial-del/images/img-old.webp')).toBe(
+      true,
+    )
+
+    // 画像参照を外した状態で push するが、JSON 保存後に DELETE のみ失敗した想定
+    await repo.updateNote(created.id, { image_id: null })
+
+    const origCommitBatch = remote.commitBatch.bind(remote)
+    let failDeleteOnce = true
+    remote.commitBatch = async (opts) => {
+      if (failDeleteOnce) {
+        failDeleteOnce = false
+        // JSON 保存だけ成功してリモートから img-old 参照が消え、DELETE は失敗した状態
+        const jsonAction = opts.actions.find((a) => a.filePath === 'notes.json')
+        if (jsonAction?.content) {
+          remote.notes = parseWorkspaceDataJson(jsonAction.content).notes
+        }
+        remote.revision = 'rev-3'
+        remote.etag = 'rev-3'
+        throw new RemotePartialSyncError(
+          'JSON 保存後の画像削除に失敗しました',
+          'rev-3',
+          'rev-3',
+        )
+      }
+      return origCommitBatch(opts)
+    }
+
+    await expect(repo.pushPendingChanges()).rejects.toThrow(
+      RemotePartialSyncError,
+    )
+    const midSnap = await store.load('partial-sync-delete-retry-test')
+    expect(midSnap?.hasPendingChanges).toBe(true)
+    expect(midSnap?.pendingRemoteDeleteImageIds).toEqual(['img-old'])
+    // リモートにはまだ img-old が残っている
+    expect(remote.binaryFiles.has('ws-partial-del/images/img-old.webp')).toBe(
+      true,
+    )
+
+    // 再試行すると notes.json 上は既に img-old が無いにもかかわらず DELETE が再実行される
+    const retryResult = await repo.pushPendingChanges()
+    expect(retryResult.status).toBe('committed')
+    expect(
+      remote.lastCommitActions.some(
+        (a) =>
+          a.action === 'delete' &&
+          a.filePath === 'ws-partial-del/images/img-old.webp',
+      ),
+    ).toBe(true)
+    expect(remote.binaryFiles.has('ws-partial-del/images/img-old.webp')).toBe(
+      false,
+    )
+
+    const finalSnap = await store.load('partial-sync-delete-retry-test')
+    expect(finalSnap?.hasPendingChanges).toBe(false)
+    expect(finalSnap?.pendingRemoteDeleteImageIds).toEqual([])
   })
 })

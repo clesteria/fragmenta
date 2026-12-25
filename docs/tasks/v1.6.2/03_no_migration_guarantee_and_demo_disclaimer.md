@@ -2,15 +2,15 @@
 
 ## 目的
 
-Fragmenta のデータ永続化・更新方針である「アプリ処理上での自動マイグレーションを担保しない」旨、バージョニング基準（`MAJOR` 条件）の見直し、およびバージョンアップ時・デモ環境利用時のバックアップ注意事項を `README.adoc`・`docs/design_spec.md`・初期表示サンプルデータ（`src/repositories/sampleData.ts`）へ明記する。
+Fragmenta のデータ永続化・更新方針である「アプリ処理上での自動マイグレーションを担保しない」旨、バージョニング基準（`MAJOR` 条件）の見直し、およびバージョンアップ時・デモ環境利用時のバックアップ注意事項を `README.adoc`・`README_ja.adoc`・`docs/design_spec.md`・初期表示サンプルデータ（`src/repositories/sampleData.ts`）へ明記する。
 
 ## 要件・仕様
 
-- **`README.adoc`（英語）**
-  - `== Disclaimers` 付近へ、マイグレーション非保証・バージョンアップ前バックアップ・デモ環境利用時の注意事項を追記する。
-  - 記載案:
-    - `=== Schema Changes & No Migration Guarantee`: 自動マイグレーションを保証しないこと、ローカル・リモート双方に破壊的変更が入り得ること、更新前に `Export` 等でバックアップすること。
-    - `=== Demo Environment`: デモ環境は常に最新へ更新されるため破壊的変更によりデータが破損・消失する可能性があること、無保証であること、利用時は常時 `Export` でバックアップすること。
+- **`README.adoc`（英語） / `README_ja.adoc`（日本語）**
+  - `== Disclaimers` / `== 免責事項` 付近へ、マイグレーション非保証・バージョンアップ前バックアップ・デモ環境利用時の注意事項を追記する。
+  - 記載内容:
+    - `=== Schema Changes & No Migration Guarantee` / `=== スキーマ変更と自動マイグレーション非保証`: 自動マイグレーションを保証しないこと、ローカル・リモート双方に破壊的変更が入り得ること、更新前に `Export` 等でバックアップすること。
+    - `=== Demo Environment` / `=== デモ環境の利用に関する注意`: デモ環境は常に最新へ更新されるため破壊的変更によりデータが破損・消失する可能性があること、無保証であること、利用時は常時 `Export` でバックアップすること。
 - **`docs/design_spec.md`（日本語）**
   - 自動マイグレーションを原則担保しない旨を簡潔に追記する。
   - バージョニング基準テーブルの `MAJOR（X）` 行を `.agents/skills/version-task/SKILL.md` と揃え、「バックエンド追加レベルの抜本的なアーキテクチャ変更、アプリ全体の概念・構造の作り直し（スキーマやローカルデータの破壊的変更だけでは上げない）」という趣旨へ更新する。
@@ -21,6 +21,6 @@ Fragmenta のデータ永続化・更新方針である「アプリ処理上で�
 
 ## 完了条件
 
-- `README.adoc`・`docs/design_spec.md`（マイグレーション非保証方針・`MAJOR` バージョニング基準）・`src/repositories/sampleData.ts`（日英）が更新されていること。
+- `README.adoc`・`README_ja.adoc`・`docs/design_spec.md`（マイグレーション非保証方針・`MAJOR` バージョニング基準）・`src/repositories/sampleData.ts`（日英）が更新されていること。
 - サンプルカードの本文が文字数上限（256 文字）以内に収まっていること。
 - `npm test` および `npm run build` がパスすること。

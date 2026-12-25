@@ -9,7 +9,7 @@ import { isS3AutoSyncEligible, RemoteAuthError, type ByosConfig } from '../byos'
 import { DEFAULT_LOCALE, getLocalizedText, type Locale } from '../domain'
 import type { TransactionResult } from '../repositories'
 import type { SnapshotStore } from '../storage/snapshotStore'
-import type { Note, Tag, WorkspaceMeta } from '../types'
+import type { Deck, Note, Tag, WorkspaceMeta } from '../types'
 import type { PushPersistentNotificationOptions } from './notificationsStore'
 import { collectPendingWorkspaceIds } from './workspacesStore'
 
@@ -24,6 +24,7 @@ const AUTO_PUSH_TRANSIENT_NOTIFY_THRESHOLD = 2
 export interface SyncConflictState {
   remoteNotes: Note[]
   remoteTags: Tag[]
+  remoteDecks?: Deck[]
   remoteRevision: string | null
 }
 
@@ -54,6 +55,7 @@ export interface CreateByosSyncStoreOptions {
     remoteNotes: Note[],
     remoteTags: Tag[],
     remoteRevision: string | null,
+    remoteDecks?: Deck[],
   ) => Promise<void>
   pushPersistentNotification: (opts: PushPersistentNotificationOptions) => void
   clearNotificationByKey: (key: string) => void
@@ -315,6 +317,7 @@ export function createByosSyncStore(options: CreateByosSyncStoreOptions) {
         setSyncConflict({
           remoteNotes: result.remoteNotes,
           remoteTags: result.remoteTags,
+          remoteDecks: result.remoteDecks,
           remoteRevision: result.remoteRevision,
         })
         return
@@ -355,6 +358,7 @@ export function createByosSyncStore(options: CreateByosSyncStoreOptions) {
       conflict.remoteNotes,
       conflict.remoteTags,
       conflict.remoteRevision,
+      conflict.remoteDecks,
     )
     setSyncConflict(null)
   }
