@@ -1,5 +1,11 @@
 import { For, onCleanup, onMount, Show } from 'solid-js'
 import { Keyboard } from 'lucide-solid'
+import {
+  formatShortcutKeys,
+  SHORTCUT_COMMAND_META,
+  SHORTCUT_HELP_GROUPS,
+  type ShortcutCommandId,
+} from '../../hooks/shortcutDefinitions'
 import { DialogShell } from '../ui/DialogShell'
 import { ModalHeader } from '../ui/ModalHeader'
 import { ModalOverlay } from '../ui/ModalOverlay'
@@ -10,6 +16,7 @@ interface ShortcutHelpModalProps {
 }
 
 interface ShortcutItem {
+  commandId: ShortcutCommandId
   keys: string
   description: string
   note?: string
@@ -20,207 +27,18 @@ interface ShortcutGroup {
   items: ShortcutItem[]
 }
 
-const SHORTCUT_GROUPS: ShortcutGroup[] = [
-  {
-    title: 'Card actions',
-    items: [
-      { keys: '↑ / ↓ / ← / →', description: 'Move card cursor' },
-      {
-        keys: 'Home / End',
-        description: 'Jump to start / end of card list',
-        note: '(With cursor)',
-      },
-      {
-        keys: 'Enter',
-        description: 'Open focus view',
-        note: '(With cursor / 1 selected)',
-      },
-      {
-        keys: 'Space',
-        description: 'Select / deselect card at cursor',
-        note: '(With cursor)',
-      },
-      {
-        keys: 'c',
-        description: 'Create chained card',
-        note: '(With cursor / focus)',
-      },
-      {
-        keys: 'y, y',
-        description: 'Copy card body',
-        note: '(With cursor / focus)',
-      },
-      {
-        keys: 'p',
-        description: 'Pin / unpin card',
-        note: '(With cursor / selected)',
-      },
-      {
-        keys: 'Delete / Backspace',
-        description: 'Delete card',
-        note: '(With cursor / selected)',
-      },
-      {
-        keys: 'g',
-        description: 'Add tag',
-        note: '(With selected)',
-      },
-      {
-        keys: 'Shift + G',
-        description: 'Remove tag',
-        note: '(With selected)',
-      },
-      {
-        keys: 'h',
-        description: 'Change color',
-        note: '(With selected)',
-      },
-      { keys: 'n', description: 'Create new card' },
-      {
-        keys: 'e',
-        description: 'Edit card',
-        note: '(With cursor / 1 selected)',
-      },
-      {
-        keys: 's',
-        description: 'Copy share link',
-        note: '(Public / cursor or focus)',
-      },
-      { keys: 'Cmd / Ctrl + A', description: 'Select all visible cards' },
-      {
-        keys: 'Cmd / Ctrl + Z',
-        description: 'Undo last delete',
-        note: '(When toast shown)',
-      },
-    ],
-  },
-  {
-    title: 'Display & layout',
-    items: [
-      { keys: 'Shift + C', description: 'Toggle bundling chained cards' },
-      {
-        keys: 'Shift + L',
-        description: 'Switch layout',
-        note: '(Grid / List)',
-      },
-      {
-        keys: 'Shift + T',
-        description: 'Switch color theme',
-        note: '(Light / Dark)',
-      },
-      { keys: 'Shift + B', description: 'Toggle sidebar' },
-      {
-        keys: 'Shift + W',
-        description: 'Toggle workspace menu',
-        note: '(When sidebar open)',
-      },
-      { keys: 'Shift + M', description: 'Toggle display & actions menu' },
-      { keys: 'Shift + S', description: 'Toggle sort menu' },
-    ],
-  },
-  {
-    title: 'Search & filter',
-    items: [
-      { keys: '/', description: 'Open / focus keyword search' },
-      { keys: 'Escape', description: 'Clear', note: '(Search)' },
-    ],
-  },
-  {
-    title: 'Sync, submit & help',
-    items: [
-      { keys: 'Cmd / Ctrl + S', description: 'Save unsynced changes' },
-      {
-        keys: 'Cmd / Ctrl + Shift + D',
-        description: 'Discard unsynced changes',
-      },
-      {
-        keys: 'Cmd / Ctrl + Enter',
-        description: 'Submit',
-        note: '(Create / Save)',
-      },
-      {
-        keys: 'Escape',
-        description: 'Cancel / clear filters',
-        note: '(Modal / Menu / Selection / Search)',
-      },
-      { keys: '?', description: 'Show this shortcut list' },
-    ],
-  },
-  {
-    title: 'Sidebar & navigation',
-    items: [
-      {
-        keys: 'Tab',
-        description: 'Move focus between main and sidebar',
-        note: '(Temporarily opens closed sidebar)',
-      },
-      {
-        keys: '↑ / ↓',
-        description: 'Move sidebar cursor',
-        note: '(Skips disabled filters)',
-      },
-      {
-        keys: 'Enter / i',
-        description: 'Include active item',
-        note: '(Sidebar focus)',
-      },
-      {
-        keys: 'e',
-        description: 'Exclude active item',
-        note: '(Sidebar focus)',
-      },
-      {
-        keys: 'p',
-        description: 'Pin / unpin tag',
-        note: '(Sidebar tag focus)',
-      },
-      {
-        keys: 'Delete / Backspace',
-        description: 'Delete deck or tag',
-        note: '(Sidebar focus)',
-      },
-      {
-        keys: 'r',
-        description: 'Rename tag',
-        note: '(Sidebar tag focus)',
-      },
-      {
-        keys: 's',
-        description: 'Edit deck',
-        note: '(Sidebar deck focus)',
-      },
-      {
-        keys: 'a',
-        description: 'Add deck',
-        note: '(Sidebar focus)',
-      },
-    ],
-  },
-  {
-    title: 'Focus view',
-    items: [
-      {
-        keys: 'r',
-        description: 'Open related cards',
-        note: '(Focus view)',
-      },
-      {
-        keys: '↑ / ↓ / ← / →',
-        description: 'Move related cards cursor',
-        note: '(Related cards)',
-      },
-      {
-        keys: 'Enter',
-        description: 'Open selected related card',
-        note: '(Related cards)',
-      },
-      {
-        keys: 'Escape',
-        description: 'Close related cards / focus view',
-      },
-    ],
-  },
-]
+const SHORTCUT_GROUPS: ShortcutGroup[] = SHORTCUT_HELP_GROUPS.map((group) => ({
+  title: group.title,
+  items: group.entries.map((entry) => {
+    const meta = SHORTCUT_COMMAND_META[entry.commandId]
+    return {
+      commandId: entry.commandId,
+      keys: entry.keysOverride ?? formatShortcutKeys(entry.commandId),
+      description: meta.description,
+      note: meta.note,
+    }
+  }),
+}))
 
 const MODIFIER_ONLY_KEYS = new Set(['Shift', 'Control', 'Meta', 'Alt'])
 
@@ -274,7 +92,8 @@ export function ShortcutHelpModal(props: ShortcutHelpModalProps) {
                   <For
                     each={group.items.filter(
                       (item) =>
-                        props.shareLinkEnabled !== false || item.keys !== 's',
+                        props.shareLinkEnabled !== false ||
+                        item.commandId !== 'note.share',
                     )}
                   >
                     {(item) => (
