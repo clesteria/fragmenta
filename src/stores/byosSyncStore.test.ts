@@ -778,4 +778,216 @@ describe('createByosSyncStore (S3 auto sync)', () => {
       disposeFn?.()
     }
   })
+
+  it('autoSyncEnabled 有効化時は transientFailure のみリセットし、pausedAuth と conflict は維持する', async () => {
+    let disposeFn = () => {}
+    try {
+      let behavior: 'transient' | 'auth' | 'conflict' | 'ok' = 'transient'
+      const [autoSyncEnabled, setAutoSyncEnabled] = createSignal(true)
+      const pushPendingChanges = vi.fn(async (): Promise<TransactionResult> => {
+        if (behavior === 'transient') {
+          throw new Error('Transient network failure')
+        }
+        if (behavior === 'auth') {
+          throw new RemoteAuthError('Invalid credentials')
+        }
+        if (behavior === 'conflict') {
+          return {
+            status: 'conflict',
+            remoteNotes: [],
+            remoteTags: [],
+            remoteRevision: 'rev-remote',
+          }
+        }
+        return {
+          status: 'committed',
+          notes: [],
+          tags: [],
+          revision: 'rev-2',
+        }
+      })
+      const pushPersistentNotification = vi.fn()
+      const clearNotificationByKey = vi.fn()
+      let syncStore!: ReturnType<typeof createByosSyncStore>
+
+      createRoot((dispose) => {
+        disposeFn = dispose
+        syncStore = createByosSyncStore({
+          byosConfig: () => makeS3WriteConfig(),
+          workspaces: () => [],
+          activeWorkspaceId: () => 'ws-1',
+          snapshotStore: dummySnapshotStore,
+          isByos: () => true,
+          isAuthenticated: () => true,
+          isAnyModalOpen: () => false,
+          isSyncing: () => false,
+          isDeleteUndoActive: () => false,
+          autoSyncEnabled,
+          hasPendingChanges: () => true,
+          revision: () => 'rev-1',
+          syncFromRemote: vi.fn(async () => undefined),
+          checkRemoteUpdate: vi.fn(async () => false),
+          pushPendingChanges,
+          acceptRemoteConflict: vi.fn(async () => undefined),
+          pushPersistentNotification,
+          clearNotificationByKey,
+          isNotificationDismissed: () => false,
+          resetDismissedNotification: vi.fn(),
+        })
+      })
+
+      // 1. transientFailure（2 回連続失敗で通知表示）→ autoSync OFF → ON でリセットされ 5 秒デバウンスが再開する
+      await vi.advanceTimersByTimeAsync(AUTO_PUSH_DEBOUNCE_MS)
+      await flushMicrotasks()
+      await vi.advanceTimersByTimeAsync(
+        POLLING_INTERVAL_MS - AUTO_PUSH_DEBOUNCE_MS,
+      )
+      await flushMicrotasks()
+      expect(pushPendingChanges).toHaveBeenCalledTimes(2)
+      expect(pushPersistentNotification).toHaveBeenCalledWith(
+        expect.objectContaining({
+          key: S3_AUTO_SYNC_TRANSIENT_NOTIFICATION_KEY,
+        }),
+      )
+
+      setAutoSyncEnabled(false)
+      await flushMicrotasks()
+      clearNotificationByKey.mockClear()
+      behavior = 'ok'
+      setAutoSyncEnabled(true)
+      await flushMicrotasks()
+      expect(clearNotificationByKey).toHaveBeenCalledWith(
+        S3_AUTO_SYNC_TRANSIENT_NOTIFICATION_KEY,
+      )
+      await vi.advanceTimersByTimeAsync(AUTO_PUSH_DEBOUNCE_MS)
+      await flushMicrotasks()
+      expect(pushPendingChanges).toHaveBeenCalledTimes(3)
+
+      // 2. pausedAuth は autoSync OFF → ON では解除されない
+      behavior = 'auth'
+      setAutoSyncEnabled(false)
+      await flushMicrotasks()
+      setAutoSyncEnabled(true)
+      await flushMicrotasks()
+      await vi.advanceTimersByTimeAsync(AUTO_PUSH_DEBOUNCE_MS)
+      await flushMicrotasks()
+      expect(syncStore.isAutoSyncPausedByAuthError()).toBe(true)
+
+      setAutoSyncEnabled(false)
+      await flushMicrotasks()
+      setAutoSyncEnabled(true)
+      await flushMicrotasks()
+      expect(syncStore.isAutoSyncPausedByAuthError()).toBe(true)
+
+      // 3. conflict も autoSync OFF → ON では解除されない
+      behavior = 'conflict'
+      await syncStore.handleSyncNow()
+      await flushMicrotasks()
+      expect(syncStore.syncConflict()).not.toBeNull()
+
+      setAutoSyncEnabled(false)
+      await flushMicrotasks()
+      setAutoSyncEnabled(true)
+      await flushMicrotasks()
+      expect(syncStore.syncConflict()).not.toBeNull()
+    } finally {
+      disposeFn?.()
+    }
+  })
+
+  it('byosConfig 変更および hasPendingChanges=false 時は pausedAuth/transientFailure を解除しつつ conflict は維持する', async () => {
+    let disposeFn = () => {}
+    try {
+      let behavior: 'transient' | 'auth' | 'conflict' = 'auth'
+      const [byosConfig, setByosConfig] = createSignal(makeS3WriteConfig())
+      const [hasPendingChanges, setHasPendingChanges] = createSignal(true)
+      const pushPendingChanges = vi.fn(async (): Promise<TransactionResult> => {
+        if (behavior === 'auth') {
+          throw new RemoteAuthError('Access denied')
+        }
+        if (behavior === 'transient') {
+          throw new Error('Network error')
+        }
+        return {
+          status: 'conflict',
+          remoteNotes: [],
+          remoteTags: [],
+          remoteRevision: 'rev-remote',
+        }
+      })
+      const clearNotificationByKey = vi.fn()
+      let syncStore!: ReturnType<typeof createByosSyncStore>
+
+      createRoot((dispose) => {
+        disposeFn = dispose
+        syncStore = createByosSyncStore({
+          byosConfig,
+          workspaces: () => [],
+          activeWorkspaceId: () => 'ws-1',
+          snapshotStore: dummySnapshotStore,
+          isByos: () => true,
+          isAuthenticated: () => true,
+          isAnyModalOpen: () => false,
+          isSyncing: () => false,
+          isDeleteUndoActive: () => false,
+          autoSyncEnabled: () => true,
+          hasPendingChanges,
+          revision: () => 'rev-1',
+          syncFromRemote: vi.fn(async () => undefined),
+          checkRemoteUpdate: vi.fn(async () => false),
+          pushPendingChanges,
+          acceptRemoteConflict: vi.fn(async () => undefined),
+          pushPersistentNotification: vi.fn(),
+          clearNotificationByKey,
+          isNotificationDismissed: () => false,
+          resetDismissedNotification: vi.fn(),
+        })
+      })
+
+      // 1. byosConfig 変更で pausedAuth が解除・通知クリアされる
+      await vi.advanceTimersByTimeAsync(AUTO_PUSH_DEBOUNCE_MS)
+      await flushMicrotasks()
+      expect(syncStore.isAutoSyncPausedByAuthError()).toBe(true)
+
+      clearNotificationByKey.mockClear()
+      setByosConfig(makeS3WriteConfig({ s3Region: 'us-east-1' }))
+      await flushMicrotasks()
+      expect(syncStore.isAutoSyncPausedByAuthError()).toBe(false)
+      expect(clearNotificationByKey).toHaveBeenCalledWith(
+        S3_AUTO_SYNC_AUTH_NOTIFICATION_KEY,
+      )
+
+      // 2. hasPendingChanges=false で transientFailure 通知がクリアされる
+      behavior = 'transient'
+      await vi.advanceTimersByTimeAsync(AUTO_PUSH_DEBOUNCE_MS)
+      await flushMicrotasks()
+      await vi.advanceTimersByTimeAsync(
+        POLLING_INTERVAL_MS - AUTO_PUSH_DEBOUNCE_MS,
+      )
+      await flushMicrotasks()
+      clearNotificationByKey.mockClear()
+      setHasPendingChanges(false)
+      await flushMicrotasks()
+      expect(clearNotificationByKey).toHaveBeenCalledWith(
+        S3_AUTO_SYNC_TRANSIENT_NOTIFICATION_KEY,
+      )
+
+      // 3. conflict は byosConfig 変更・hasPendingChanges=false でも維持される
+      setHasPendingChanges(true)
+      behavior = 'conflict'
+      await syncStore.handleSyncNow()
+      await flushMicrotasks()
+      expect(syncStore.syncConflict()).not.toBeNull()
+
+      setByosConfig(makeS3WriteConfig({ s3Region: 'ap-northeast-1' }))
+      await flushMicrotasks()
+      expect(syncStore.syncConflict()).not.toBeNull()
+
+      setHasPendingChanges(false)
+      await flushMicrotasks()
+      expect(syncStore.syncConflict()).not.toBeNull()
+    } finally {
+      disposeFn?.()
+    }
+  })
 })
