@@ -9,7 +9,7 @@ export {
 } from './noteRepository'
 export {
   LocalNoteRepository,
-  getLocalWorkspaceStorageKeys,
+  type LocalNoteRepositoryOptions,
 } from './localNoteRepository'
 export { getSampleWorkspaces } from './sampleWorkspaces'
 export {

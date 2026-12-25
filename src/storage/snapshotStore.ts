@@ -2,7 +2,7 @@ import { createLocalizedError, type ExportedNote } from '../domain'
 import type { Deck, WorkspaceRemoteMeta } from '../types'
 
 /**
- * IndexedDB / メモリに保存する BYOS スナップショット構造。
+ * IndexedDB / メモリに保存するスナップショット構造（ローカル／BYOS 共用）。
  */
 export interface SnapshotRecord {
   notes: ExportedNote[]
@@ -33,9 +33,17 @@ export interface SnapshotStore {
   clear(key: string): Promise<void>
 }
 
-const DB_NAME = 'fragmenta_byos_v1'
+const DB_NAME = 'fragmenta_snapshots_v1'
 const DB_VERSION = 1
 const STORE_NAME = 'snapshots'
+
+/**
+ * ローカルワークスペース用のスナップショットキーを生成する。
+ * BYOS 側のプロバイダプレフィックス（`gitlab:...` / `s3:...` 等）と衝突しないよう `local:` に固定する。
+ */
+export function getLocalSnapshotKey(workspaceId: string): string {
+  return `local:${workspaceId}`
+}
 
 function openDatabase(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {

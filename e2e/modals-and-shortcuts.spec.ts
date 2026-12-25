@@ -202,9 +202,11 @@ test.describe('モーダルスタックとキーボード操作', () => {
   test('Related Cards が上限50件・メイソンリーレイアウトで段階読み込みされ、対象カード切替時に状態が初期化される', async ({
     page,
   }) => {
-    await page.addInitScript(() => {
+    await page.goto('/')
+    // 初期サンプル投入の完了を待ってから上書きし、動的 import との書き込み競合を防ぐ
+    await expect(page.getByRole('article').first()).toBeVisible()
+    await page.evaluate(async () => {
       const now = '2026-01-01T00:00:00.000Z'
-      const tag = { id: 'tag-rel-bulk', name: 'rel-bulk' }
       const notes = Array.from({ length: 55 }, (_, i) => ({
         id: `rel-note-${i}`,
         user_id: 'local-user',
@@ -215,22 +217,46 @@ test.describe('モーダルスタックとキーボード操作', () => {
             : `E2E Related 関連カード ${String(i).padStart(2, '0')}`,
         color: 'default',
         is_pinned: false,
-        tagIds: [tag.id],
+        tags: ['rel-bulk'],
         sort_order: i,
         created_at: now,
         updated_at: new Date(Date.parse(now) + (55 - i) * 1000).toISOString(),
       }))
-      window.localStorage.setItem(
-        'fragmenta_notes_wsguide_v1',
-        JSON.stringify(notes),
-      )
-      window.localStorage.setItem(
-        'fragmenta_tags_wsguide_v1',
-        JSON.stringify([tag]),
-      )
+
+      const db = await new Promise<IDBDatabase>((resolve, reject) => {
+        const req = indexedDB.open('fragmenta_snapshots_v1', 1)
+        req.onupgradeneeded = () => {
+          const d = req.result
+          if (!d.objectStoreNames.contains('snapshots')) {
+            d.createObjectStore('snapshots')
+          }
+        }
+        req.onsuccess = () => resolve(req.result)
+        req.onerror = () => reject(req.error)
+      })
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction('snapshots', 'readwrite')
+        tx.objectStore('snapshots').put(
+          {
+            notes,
+            decks: [],
+            revision: null,
+            updatedAt: now,
+          },
+          'local:wsguide',
+        )
+        tx.oncomplete = () => {
+          db.close()
+          resolve()
+        }
+        tx.onerror = () => {
+          db.close()
+          reject(tx.error)
+        }
+      })
     })
 
-    await page.goto('/')
+    await page.reload()
     const parentCard = noteCardByText(page, 'E2E Related 親カード')
     await expect(parentCard).toBeVisible()
     await parentCard.click()

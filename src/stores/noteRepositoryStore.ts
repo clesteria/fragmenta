@@ -71,6 +71,7 @@ export function createNoteRepositoryMemo(
       })
     }
     return new LocalNoteRepository(workspace.id, options.imageStore, {
+      snapshotStore: options.snapshotStore,
       getProtectedImageIds: resolveProtectedImageIds,
     })
   })

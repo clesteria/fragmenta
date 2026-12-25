@@ -6,21 +6,12 @@ import {
 } from '../byos'
 import type { ExportedNote } from '../domain'
 import { InMemoryImageStore } from '../storage/imageStore'
-import { InMemorySnapshotStore } from '../storage/snapshotStore'
+import {
+  InMemorySnapshotStore,
+  getLocalSnapshotKey,
+} from '../storage/snapshotStore'
 import type { WorkspaceMeta } from '../types'
-import { getLocalWorkspaceStorageKeys } from './localNoteRepository'
 import { collectOrphanedImages, getProtectedImageIds } from './protectedImages'
-
-function createMemoryStorage(
-  initial: Record<string, string> = {},
-): Pick<Storage, 'getItem'> {
-  const map = new Map<string, string>(Object.entries(initial))
-  return {
-    getItem(key: string) {
-      return map.get(key) ?? null
-    },
-  }
-}
 
 function createExportedNote(id: string, imageId: string): ExportedNote {
   return {
@@ -69,29 +60,42 @@ const workspaces: WorkspaceMeta[] = [
 ]
 
 describe('getProtectedImageIds', () => {
-  it('ローカル全ワークスペースのノートに紐づく image_id を収集する', async () => {
-    const storage = createMemoryStorage({
-      fragmenta_workspaces_v1: JSON.stringify([
-        { id: 'local-1' },
-        { id: 'local-2' },
-        { id: 123 },
-      ]),
-      [getLocalWorkspaceStorageKeys('local-1').notesKey]: JSON.stringify([
-        { id: 'n1', image_id: 'img-local-1' },
-        { id: 'n2', image_id: '' },
-        { id: 'n3' },
-      ]),
-      [getLocalWorkspaceStorageKeys('local-2').notesKey]: JSON.stringify([
-        { id: 'n4', image_id: 'img-local-2' },
-      ]),
+  it('ローカルワークスペースは非アクティブでも常に保護対象に含める', async () => {
+    const snapshotStore = new InMemorySnapshotStore()
+    await snapshotStore.save(getLocalSnapshotKey('local-1'), {
+      notes: [createExportedNote('n1', 'img-local-1')],
+      revision: null,
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    })
+    await snapshotStore.save(getLocalSnapshotKey('local-2'), {
+      notes: [createExportedNote('n2', 'img-local-2')],
+      revision: null,
+      updatedAt: '2026-01-01T00:00:00.000Z',
+      hasPendingChanges: false,
     })
 
+    const localWorkspaces: WorkspaceMeta[] = [
+      {
+        id: 'local-1',
+        name: 'Local 1',
+        syncFilePath: 'local-1/notes.json',
+        updatedAt: '2026-01-01T00:00:00.000Z',
+        byosConfig: { ...getDefaultByosConfig(), mode: 'local' },
+      },
+      {
+        id: 'local-2',
+        name: 'Local 2',
+        syncFilePath: 'local-2/notes.json',
+        updatedAt: '2026-01-01T00:00:00.000Z',
+        byosConfig: { ...getDefaultByosConfig(), mode: 'local' },
+      },
+    ]
+
     const result = await getProtectedImageIds({
-      workspaces: [],
-      activeWorkspaceId: 'local-1',
+      workspaces: localWorkspaces,
+      activeWorkspaceId: 'other-ws',
       byosConfig,
-      snapshotStore: new InMemorySnapshotStore(),
-      storage,
+      snapshotStore,
     })
 
     expect(Array.from(result).sort()).toEqual(['img-local-1', 'img-local-2'])
@@ -132,57 +136,13 @@ describe('getProtectedImageIds', () => {
       activeWorkspaceId: 'ws-active',
       byosConfig,
       snapshotStore,
-      storage: createMemoryStorage(),
     })
 
     expect(Array.from(result).sort()).toEqual(['img-active', 'img-pending'])
     expect(result.has('img-clean')).toBe(false)
   })
 
-  it('localStorage が破損・例外発生時でもスキップしてスナップショット収集を継続する', async () => {
-    const snapshotStore = new InMemorySnapshotStore()
-    await snapshotStore.save(
-      getByosSnapshotKey(byosConfig, 'ws-active/notes.json'),
-      {
-        notes: [createExportedNote('n-active', 'img-active')],
-        revision: 'rev-1',
-        updatedAt: '2026-01-01T00:00:00.000Z',
-      },
-    )
-
-    const throwingStorage: Pick<Storage, 'getItem'> = {
-      getItem() {
-        throw new Error('storage error')
-      },
-    }
-
-    const resultFromThrowing = await getProtectedImageIds({
-      workspaces: [workspaces[0]],
-      activeWorkspaceId: 'ws-active',
-      byosConfig,
-      snapshotStore,
-      storage: throwingStorage,
-    })
-    expect(Array.from(resultFromThrowing)).toEqual(['img-active'])
-
-    const brokenJsonStorage = createMemoryStorage({
-      fragmenta_workspaces_v1: '{broken',
-    })
-    const resultFromBroken = await getProtectedImageIds({
-      workspaces: [workspaces[0]],
-      activeWorkspaceId: 'ws-active',
-      byosConfig,
-      snapshotStore,
-      storage: brokenJsonStorage,
-    })
-    expect(Array.from(resultFromBroken)).toEqual(['img-active'])
-  })
-
   it('collectOrphanedImages は保護対象に含まれない孤立画像 Blob のみを削除する', async () => {
-    const byosConfig: ByosConfig = {
-      ...getDefaultByosConfig(),
-      mode: 'remote',
-    }
     const snapshotStore = new InMemorySnapshotStore()
     const imageStore = new InMemoryImageStore()
     const ws: WorkspaceMeta = {
@@ -209,7 +169,6 @@ describe('getProtectedImageIds', () => {
       activeWorkspaceId: 'ws-1',
       byosConfig,
       snapshotStore,
-      storage: createMemoryStorage(),
     })
 
     expect(deleted.sort()).toEqual(['img-orphan-1', 'img-orphan-2'])

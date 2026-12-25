@@ -11,6 +11,7 @@ import { ContextMenu, MenuItem } from '../ui/ContextMenu'
 import { IconButton } from '../ui/IconButton'
 import { TagIcon } from '../ui/TagIcon'
 import { ConfirmDialog } from '../modal/ConfirmDialog'
+import { SIDEBAR_COUNT_BADGE_CLASS } from './SidebarBuiltinFilters'
 
 export interface SidebarTagListHandle {
   startRename: (tagName: string) => void
@@ -245,7 +246,9 @@ export function SidebarTagList(props: SidebarTagListProps) {
                                   </span>
                                 </button>
 
-                                <span class="ml-1 shrink-0 rounded-full bg-th-surface px-2 py-0.5 text-xs font-medium text-th-text-muted shadow-2xs">
+                                <span
+                                  class={`ml-1 ${SIDEBAR_COUNT_BADGE_CLASS}`}
+                                >
                                   {facet().count}
                                 </span>
                               </div>
@@ -270,7 +273,7 @@ export function SidebarTagList(props: SidebarTagListProps) {
                                 />
                                 <span class="truncate">{facet().tag.name}</span>
                               </span>
-                              <span class="ml-2 shrink-0 rounded-full bg-th-surface px-2 py-0.5 text-xs font-medium text-th-text-muted shadow-2xs">
+                              <span class={`ml-2 ${SIDEBAR_COUNT_BADGE_CLASS}`}>
                                 {facet().count}
                               </span>
                             </button>

@@ -167,7 +167,11 @@ export function createDataTransferStore(
       options.switchToLocalMode()
     }
 
-    await restoreImportedDataToLocal({ data, imageStore: options.imageStore })
+    await restoreImportedDataToLocal({
+      data,
+      snapshotStore: options.snapshotStore,
+      imageStore: options.imageStore,
+    })
     await options.reloadWorkspaces()
     const nextActiveId = data.workspace.meta.id
     options.selectWorkspace(nextActiveId)

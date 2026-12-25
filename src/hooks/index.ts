@@ -111,7 +111,4 @@ export {
   type ThemePreference,
 } from './useTheme'
 export { resolveSortScopeKey, type SortPrefs } from './useViewPreferences'
-export {
-  collectPendingWorkspaceIds,
-  type WorkspaceConflictState,
-} from './useWorkspaces'
+export { collectPendingWorkspaceIds } from './useWorkspaces'

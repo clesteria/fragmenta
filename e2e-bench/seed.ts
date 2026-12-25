@@ -554,7 +554,7 @@ export function buildBenchmarkDataset(scale: DatasetScale): BenchmarkDataset {
 }
 
 /**
- * localStorage および IndexedDB（fragmenta_images_v1）へベンチマークデータを投入する。
+ * localStorage（ワークスペース一覧）および IndexedDB（fragmenta_snapshots_v1 / fragmenta_images_v1）へベンチマークデータを投入する。
  * アプリ起動前に呼び出すため、まずオリジンを開いた状態で実行する。
  */
 export async function seedBenchmarkWorkspace(
@@ -568,18 +568,49 @@ export async function seedBenchmarkWorkspace(
       JSON.stringify(payload.workspaces),
     )
     localStorage.setItem('fragmenta_active_workspace_v1', 'ws-guide')
-    localStorage.setItem(
-      'fragmenta_notes_ws-guide_v1',
-      JSON.stringify(payload.notes),
-    )
-    localStorage.setItem(
-      'fragmenta_tags_ws-guide_v1',
-      JSON.stringify(payload.tags),
-    )
-    localStorage.setItem(
-      'fragmenta_decks_ws-guide_v1',
-      JSON.stringify(payload.decks),
-    )
+
+    const tagById = new Map(payload.tags.map((t) => [t.id, t.name]))
+    const exportedNotes = payload.notes.map(({ tagIds, ...rest }) => ({
+      ...rest,
+      tags: tagIds
+        .map((id) => tagById.get(id))
+        .filter((name): name is string => typeof name === 'string'),
+    }))
+
+    const snapDb = await new Promise<IDBDatabase>((resolve, reject) => {
+      const req = indexedDB.open('fragmenta_snapshots_v1', 1)
+      req.onupgradeneeded = () => {
+        const d = req.result
+        if (!d.objectStoreNames.contains('snapshots')) {
+          d.createObjectStore('snapshots')
+        }
+      }
+      req.onsuccess = () => resolve(req.result)
+      req.onerror = () => reject(req.error)
+    })
+
+    await new Promise<void>((resolve, reject) => {
+      const tx = snapDb.transaction('snapshots', 'readwrite')
+      const store = tx.objectStore('snapshots')
+      store.clear()
+      store.put(
+        {
+          notes: exportedNotes,
+          decks: payload.decks,
+          revision: null,
+          updatedAt: new Date().toISOString(),
+        },
+        'local:ws-guide',
+      )
+      tx.oncomplete = () => {
+        snapDb.close()
+        resolve()
+      }
+      tx.onerror = () => {
+        snapDb.close()
+        reject(tx.error)
+      }
+    })
 
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
       const req = indexedDB.open('fragmenta_images_v1', 1)

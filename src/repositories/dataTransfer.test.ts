@@ -73,6 +73,7 @@ describe('dataTransfer', () => {
     })
     vi.stubGlobal('localStorage', storage)
 
+    const snapshotStore = new InMemorySnapshotStore()
     const imageStore = new InMemoryImageStore()
     const blob = new Blob(['img-data'], { type: 'image/png' })
 
@@ -99,7 +100,12 @@ describe('dataTransfer', () => {
       },
     }
 
-    await restoreImportedDataToLocal({ data: imported, imageStore, storage })
+    await restoreImportedDataToLocal({
+      data: imported,
+      snapshotStore,
+      imageStore,
+      storage,
+    })
 
     const savedWorkspaces = JSON.parse(
       storage.getItem('fragmenta_workspaces_v1') ?? '[]',
@@ -107,18 +113,19 @@ describe('dataTransfer', () => {
     expect(savedWorkspaces.map((w) => w.id)).toEqual(['wsa', 'wsb'])
     expect(storage.getItem('fragmenta_active_workspace_v1')).toBe('wsb')
 
-    const repoB = new LocalNoteRepository('wsb', imageStore)
+    const repoB = new LocalNoteRepository('wsb', imageStore, { snapshotStore })
     const notesB = await repoB.getAllNotes()
     expect(notesB.map((n) => n.id)).toEqual(['note-b1'])
     expect(await repoB.getImageBlob('img-b1')).not.toBeNull()
   })
 
   it('exportAllWorkspacesJsonGz はアクティブおよび他ワークスペースのノート・画像を個別の .json.gz 化する', async () => {
+    const snapshotStore = new InMemorySnapshotStore()
     const imageStore = new InMemoryImageStore()
     await imageStore.save('img-a', new Blob(['a'], { type: 'image/png' }))
     await imageStore.save('img-b', new Blob(['b'], { type: 'image/png' }))
 
-    const repoB = new LocalNoteRepository('wsb', imageStore)
+    const repoB = new LocalNoteRepository('wsb', imageStore, { snapshotStore })
     await repoB.restoreSnapshot({
       notes: [
         {
@@ -159,7 +166,7 @@ describe('dataTransfer', () => {
       },
       getActiveImageBlob: (id) => imageStore.get(id),
       byosConfig: getDefaultByosConfig(),
-      snapshotStore: new InMemorySnapshotStore(),
+      snapshotStore,
       imageStore,
       getValidToken: async () => null,
     })

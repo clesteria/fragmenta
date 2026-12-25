@@ -52,6 +52,7 @@ export interface ExportedWorkspaceFile {
 
 export interface RestoreImportedDataToLocalOptions {
   data: ImportedData
+  snapshotStore: SnapshotStore
   imageStore: ImageStore
   storage?: Storage
 }
@@ -83,7 +84,7 @@ function createWorkspaceRepository(
       imageStore,
     })
   }
-  return new LocalNoteRepository(workspace.id, imageStore)
+  return new LocalNoteRepository(workspace.id, imageStore, { snapshotStore })
 }
 
 /**
@@ -168,17 +169,20 @@ function upsertWorkspaceMetaToStorage(
 }
 
 /**
- * インポートデータをローカルストレージ（localStorage + IndexedDB 画像ストア）へ復元する。
+ * インポートデータをローカル保存先（IndexedDB SnapshotStore + ImageStore）へ復元する。
  * 既存ワークスペース一覧へ upsert する。
  */
 export async function restoreImportedDataToLocal({
   data,
+  snapshotStore,
   imageStore,
   storage = localStorage,
 }: RestoreImportedDataToLocalOptions): Promise<void> {
   upsertWorkspaceMetaToStorage(storage, data.workspace.meta)
 
-  const repo = new LocalNoteRepository(data.workspace.meta.id, imageStore)
+  const repo = new LocalNoteRepository(data.workspace.meta.id, imageStore, {
+    snapshotStore,
+  })
   await repo.restoreSnapshot({
     notes: data.workspace.notes,
     decks: data.workspace.decks ?? [],

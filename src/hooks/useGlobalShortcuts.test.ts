@@ -1,5 +1,13 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
+  formatShortcutKeys,
+  GLOBAL_SHORTCUT_BINDINGS,
+  MOD_ALLOWED_KEYS,
+  SCOPED_SHORTCUT_BINDINGS,
+  SHORTCUT_COMMAND_META,
+  SHORTCUT_HELP_GROUPS,
+} from './shortcutDefinitions'
+import {
   dispatchGlobalShortcut,
   isEditableTarget,
   shouldHandleGlobalShortcut,
@@ -614,5 +622,75 @@ describe('useGlobalShortcuts helpers', () => {
     expect(dispatchGlobalShortcut('r', handlers, true, sidebarCtx)).toBe(false)
     expect(dispatchGlobalShortcut('s', handlers, true, sidebarCtx)).toBe(false)
     expect(dispatchGlobalShortcut('a', handlers, true, sidebarCtx)).toBe(false)
+  })
+
+  it('MOD_ALLOWED_KEYS は GLOBAL_SHORTCUT_BINDINGS の modKey エントリから導出される', () => {
+    const expected = new Set(
+      GLOBAL_SHORTCUT_BINDINGS.filter((b) => b.modKey).map((b) =>
+        b.key.toLowerCase(),
+      ),
+    )
+    expect(MOD_ALLOWED_KEYS).toEqual(expected)
+    expect(MOD_ALLOWED_KEYS).toEqual(new Set(['a', 's', 'd', 'z']))
+  })
+
+  it('Escape は cancel が false のときのみ onClearFilters へフォールバックする', () => {
+    const onClearFilters = vi.fn()
+    const baseHandlers = {
+      onCreateNote: vi.fn(),
+      onToggleBundleChains: vi.fn(),
+      onToggleLayoutMode: vi.fn(),
+      onToggleTheme: vi.fn(),
+      onFocusSearch: vi.fn(),
+      onToggleSidebar: vi.fn(),
+      onOpenHelp: vi.fn(),
+      onClearFilters,
+    }
+
+    // cancel が処理済みを返す場合、フィルタ解除は呼ばれない
+    const cancelHandled = vi.fn(() => true)
+    expect(
+      dispatchGlobalShortcut(
+        'Escape',
+        { ...baseHandlers, onLogicalFocusAction: cancelHandled },
+        false,
+        { canClearFilters: true },
+      ),
+    ).toBe(true)
+    expect(cancelHandled).toHaveBeenCalledWith({ type: 'cancel' })
+    expect(onClearFilters).not.toHaveBeenCalled()
+
+    // cancel が未処理の場合、canClearFilters ならフィルタ解除へフォールバックする
+    const cancelIgnored = vi.fn(() => false)
+    expect(
+      dispatchGlobalShortcut(
+        'Escape',
+        { ...baseHandlers, onLogicalFocusAction: cancelIgnored },
+        false,
+        { canClearFilters: true },
+      ),
+    ).toBe(true)
+    expect(cancelIgnored).toHaveBeenCalledWith({ type: 'cancel' })
+    expect(onClearFilters).toHaveBeenCalledTimes(1)
+  })
+
+  it('実行経路外のスコープ定義とヘルプメタデータがコマンド ID で整合する', () => {
+    const scopes = new Set(SCOPED_SHORTCUT_BINDINGS.map((b) => b.scope))
+    expect(scopes).toEqual(new Set(['sequence', 'editor', 'search', 'focus']))
+
+    expect(formatShortcutKeys('nav.move')).toBe('↑ / ↓ / ← / →')
+    expect(formatShortcutKeys('sync.save')).toBe('Cmd / Ctrl + S')
+    expect(formatShortcutKeys('sync.discard')).toBe('Cmd / Ctrl + Shift + D')
+    expect(formatShortcutKeys('note.copyBody')).toBe('y, y')
+    expect(formatShortcutKeys('editor.submit')).toBe('Cmd / Ctrl + Enter')
+    expect(formatShortcutKeys('global.cancel')).toBe('Escape')
+
+    for (const group of SHORTCUT_HELP_GROUPS) {
+      for (const entry of group.entries) {
+        expect(SHORTCUT_COMMAND_META[entry.commandId]).toBeDefined()
+        const label = entry.keysOverride ?? formatShortcutKeys(entry.commandId)
+        expect(label.length).toBeGreaterThan(0)
+      }
+    }
   })
 })

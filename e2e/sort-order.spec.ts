@@ -62,15 +62,23 @@ test.describe('カスタムソート（一覧 D&D・Move アクション）', ()
       .getByRole('button', { name: 'Move to bottom', exact: true })
       .click()
 
-    const afterMoveBottom = await readTexts()
-    expect(afterMoveBottom[afterMoveBottom.length - 1]).toContain(noteA)
+    await expect
+      .poll(async () => {
+        const texts = await readTexts()
+        return texts[texts.length - 1] ?? ''
+      })
+      .toContain(noteA)
 
     // 4. Move -> Top で先頭へ移動
     await moveButton.click()
     await page.getByRole('button', { name: 'Move to top', exact: true }).click()
 
-    const afterMoveTop = await readTexts()
-    expect(afterMoveTop[0]).toContain(noteA)
+    await expect
+      .poll(async () => {
+        const texts = await readTexts()
+        return texts[0] ?? ''
+      })
+      .toContain(noteA)
 
     // 5. noteA を noteB の直前へ D&D で割り込ませる
     const draggableA = page.locator('[draggable="true"]').filter({
@@ -79,10 +87,14 @@ test.describe('カスタムソート（一覧 D&D・Move アクション）', ()
     const targetB = noteCardByText(page, noteB)
     await draggableA.dragTo(targetB)
 
-    const afterDrop = await readTexts()
-    const idxA = afterDrop.findIndex((t) => t.includes(noteA))
-    const idxB = afterDrop.findIndex((t) => t.includes(noteB))
-    expect(idxA).toBe(idxB - 1)
+    await expect
+      .poll(async () => {
+        const afterDrop = await readTexts()
+        const idxA = afterDrop.findIndex((t) => t.includes(noteA))
+        const idxB = afterDrop.findIndex((t) => t.includes(noteB))
+        return idxA === idxB - 1
+      })
+      .toBe(true)
 
     // 6. 検索フィルタにより表示枚数が減っている間は Move が非表示になること
     await page.getByRole('button', { name: 'Open keyword search' }).click()

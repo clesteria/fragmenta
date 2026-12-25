@@ -9,15 +9,10 @@ import {
   type PendingRemoteConnectDraft,
 } from '../../byos'
 import { resolveLocalizedErrorMessage } from '../../domain'
-import {
-  DEFAULT_LOCALE,
-  getLocalizedText,
-  type Locale,
-} from '../../domain/i18n'
-import { useModalEscape, type WorkspaceConflictState } from '../../hooks'
+import { DEFAULT_LOCALE, type Locale } from '../../domain/i18n'
+import { useModalEscape } from '../../hooks'
 import type { NoteSortBy, WorkspaceIconKey, WorkspaceMeta } from '../../types'
 import { ActionButton } from '../ui/ActionButton'
-import { ConflictBanner } from '../ui/ConflictBanner'
 import { DialogShell } from '../ui/DialogShell'
 import { IconButton } from '../ui/IconButton'
 import { ModalHeader } from '../ui/ModalHeader'
@@ -30,7 +25,6 @@ interface WorkspaceModalProps {
   locale?: Locale
   workspaces: WorkspaceMeta[]
   activeWorkspaceId: string
-  workspaceConflict?: WorkspaceConflictState | null
   onSelectWorkspace: (id: string) => void
   onCreateWorkspace: (input: {
     name: string
@@ -69,14 +63,12 @@ interface WorkspaceModalProps {
   onLogout?: () => void
   initialEditWorkspaceId?: string | null
   directEditOnly?: boolean
-  onAcceptRemoteConflict?: () => Promise<void>
-  onOverwriteConflict?: () => Promise<void>
   onExportAllWorkspaces?: () => Promise<void>
   onClose: () => void
 }
 
 /**
- * ワークスペースの一覧・切り替え・削除・コンフリクト解決を行う管理モーダル。
+ * ワークスペースの一覧・切り替え・削除を行う管理モーダル。
  */
 export function WorkspaceModal(props: WorkspaceModalProps) {
   const locale = () => props.locale ?? DEFAULT_LOCALE
@@ -218,42 +210,6 @@ export function WorkspaceModal(props: WorkspaceModalProps) {
     }
   }
 
-  const handleAcceptRemote = async () => {
-    if (!props.onAcceptRemoteConflict) return
-    setIsSubmitting(true)
-    setFormError(null)
-    try {
-      await props.onAcceptRemoteConflict()
-    } catch (err) {
-      setFormError(
-        resolveLocalizedErrorMessage(err, locale(), {
-          en: 'Failed to load latest workspaces',
-          ja: '最新の Workspace の読み込みに失敗しました',
-        }),
-      )
-    } finally {
-      setIsSubmitting(false)
-    }
-  }
-
-  const handleForceOverwrite = async () => {
-    if (!props.onOverwriteConflict) return
-    setIsSubmitting(true)
-    setFormError(null)
-    try {
-      await props.onOverwriteConflict()
-    } catch (err) {
-      setFormError(
-        resolveLocalizedErrorMessage(err, locale(), {
-          en: 'Failed to overwrite workspaces',
-          ja: 'Workspace の上書きに失敗しました',
-        }),
-      )
-    } finally {
-      setIsSubmitting(false)
-    }
-  }
-
   return (
     <>
       <Show when={!props.directEditOnly}>
@@ -285,27 +241,6 @@ export function WorkspaceModal(props: WorkspaceModalProps) {
             />
 
             <div class="space-y-4 overflow-y-auto p-5">
-              <Show when={props.workspaceConflict}>
-                {(conflict) => (
-                  <ConflictBanner
-                    title={getLocalizedText(locale(), {
-                      en: 'Workspace list has been updated on another device or browser',
-                      ja: '他の端末やブラウザで Workspace 一覧が更新されています',
-                    })}
-                    description={getLocalizedText(locale(), {
-                      en: `A conflict occurred while applying "${conflict().operationLabel}". Load the latest list or overwrite with your current operation.`,
-                      ja: `${conflict().operationLabel} の反映中に競合が発生しました。最新の一覧を読み込むか、現在の操作で上書きするかを選択してください。`,
-                    })}
-                    acceptLabel="Load latest (discard changes)"
-                    overwriteLabel="Overwrite with these changes"
-                    disabled={isSubmitting()}
-                    onAcceptRemote={() => void handleAcceptRemote()}
-                    onForceOverwrite={() => void handleForceOverwrite()}
-                    class="rounded-xl p-3.5"
-                  />
-                )}
-              </Show>
-
               <Show when={formError()}>
                 {(err) => <StatusBanner variant="danger">{err()}</StatusBanner>}
               </Show>

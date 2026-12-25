@@ -17,7 +17,6 @@ import {
   type ByosConfig,
 } from '../byos'
 import {
-  DEFAULT_LOCALE,
   buildWorkspaceFilePath,
   createLocalizedError,
   generateWorkspaceId,
@@ -25,19 +24,17 @@ import {
   resolveRuntimeLocale,
   toWorkspaceRemoteMeta,
   validateWorkspaceId,
-  type Locale,
 } from '../domain'
 import {
   removeSortPrefs,
   resolveSortScopeKey,
 } from '../hooks/useViewPreferences'
-import {
-  getLocalWorkspaceStorageKeys,
-  getProtectedImageIds,
-  getSampleWorkspaces,
-} from '../repositories'
+import { getProtectedImageIds, getSampleWorkspaces } from '../repositories'
 import { IndexedDbImageStore, type ImageStore } from '../storage/imageStore'
-import type { SnapshotStore } from '../storage/snapshotStore'
+import {
+  getLocalSnapshotKey,
+  type SnapshotStore,
+} from '../storage/snapshotStore'
 import type {
   NoteSortBy,
   WorkspaceIconKey,
@@ -166,11 +163,6 @@ function readActiveWorkspaceId(
   return fallbackId
 }
 
-export interface WorkspaceConflictState {
-  operationLabel: string
-  forceOverwrite: () => Promise<void>
-}
-
 /**
  * リモート同期対象のワークスペースメタ情報に変更があるかを判定する。
  */
@@ -235,7 +227,6 @@ export async function collectPendingWorkspaceIds(
 export interface CreateWorkspacesStoreOptions {
   snapshotStore: SnapshotStore
   imageStore?: ImageStore
-  locale?: Accessor<Locale>
   publicWorkspaceConfig?: ByosConfig | null
   publicWorkspaceId?: string
   /** ワークスペース機能が有効か（false かつ公開設定ありのとき単一ワークスペース固定） */
@@ -298,7 +289,6 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
     () => !singleWorkspaceMode || publicWorkspace().remoteMetaSynced === true,
   )
   const [workspaceError, setWorkspaceError] = createSignal<string | null>(null)
-  const workspaceConflict: Accessor<WorkspaceConflictState | null> = () => null
 
   const persistWorkspaceList = (nextList: WorkspaceMeta[]) => {
     writeLocalWorkspaces(nextList)
@@ -333,14 +323,6 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
     } finally {
       setIsLoadingWorkspaces(false)
     }
-  }
-
-  const acceptRemoteWorkspaceConflict = async () => {
-    // localStorage 完結構成ではリモートマニフェスト競合は発生しない
-  }
-
-  const overwriteWorkspaceConflict = async () => {
-    // localStorage 完結構成ではリモートマニフェスト競合は発生しない
   }
 
   const normalizeAndCacheByosConfig = (config: ByosConfig): ByosConfig => {
@@ -384,12 +366,7 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
       })
     }
     const existingIds = current.map((w) => w.id)
-    const idErrorEn = validateWorkspaceId(
-      id,
-      existingIds,
-      undefined,
-      options.locale?.() ?? DEFAULT_LOCALE,
-    )
+    const idErrorEn = validateWorkspaceId(id, existingIds, undefined, 'en')
     if (idErrorEn) {
       const idErrorJa =
         validateWorkspaceId(id, existingIds, undefined, 'ja') ?? idErrorEn
@@ -479,23 +456,13 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
 
     if (idChanged) {
       if (nextByosConfig.mode === 'local') {
-        const oldKeys = getLocalWorkspaceStorageKeys(oldId)
-        const newKeys = getLocalWorkspaceStorageKeys(newId)
-        const oldNotes = localStorage.getItem(oldKeys.notesKey)
-        const oldTags = localStorage.getItem(oldKeys.tagsKey)
-        const oldDecks = localStorage.getItem(oldKeys.decksKey)
-        if (oldNotes !== null) {
-          localStorage.setItem(newKeys.notesKey, oldNotes)
+        const oldKey = getLocalSnapshotKey(oldId)
+        const newKey = getLocalSnapshotKey(newId)
+        const oldSnap = await options.snapshotStore.load(oldKey)
+        if (oldSnap) {
+          await options.snapshotStore.save(newKey, oldSnap)
         }
-        if (oldTags !== null) {
-          localStorage.setItem(newKeys.tagsKey, oldTags)
-        }
-        if (oldDecks !== null) {
-          localStorage.setItem(newKeys.decksKey, oldDecks)
-        }
-        localStorage.removeItem(oldKeys.notesKey)
-        localStorage.removeItem(oldKeys.tagsKey)
-        localStorage.removeItem(oldKeys.decksKey)
+        await options.snapshotStore.clear(oldKey)
         removeSortPrefs(
           resolveSortScopeKey('local', { id: oldId, syncFilePath: oldId }),
         )
@@ -580,45 +547,25 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
     const targetConfig = resolveWorkspaceByosConfig(target)
     const candidateImageIds: string[] = []
 
-    if (targetConfig.mode === 'local') {
-      const keys = getLocalWorkspaceStorageKeys(id)
-      const rawNotes = localStorage.getItem(keys.notesKey)
-      if (rawNotes) {
-        try {
-          const parsed = JSON.parse(rawNotes) as Array<{
-            image_id?: string | null
-          }>
-          if (Array.isArray(parsed)) {
-            for (const note of parsed) {
-              if (typeof note?.image_id === 'string' && note.image_id) {
-                candidateImageIds.push(note.image_id)
-              }
-            }
-          }
-        } catch {
-          // ignore
+    const snapKey =
+      targetConfig.mode === 'local'
+        ? getLocalSnapshotKey(id)
+        : getByosSnapshotKey(targetConfig, getWorkspaceSyncFilePath(target))
+    const snap = await options.snapshotStore.load(snapKey)
+    if (snap) {
+      for (const note of snap.notes) {
+        if (note.image_id) {
+          candidateImageIds.push(note.image_id)
         }
       }
-      localStorage.removeItem(keys.notesKey)
-      localStorage.removeItem(keys.tagsKey)
-      localStorage.removeItem(keys.decksKey)
-      removeSortPrefs(resolveSortScopeKey('local', target))
-    } else {
-      const snapKey = getByosSnapshotKey(
-        targetConfig,
-        getWorkspaceSyncFilePath(target),
-      )
-      const snap = await options.snapshotStore.load(snapKey)
-      if (snap) {
-        for (const note of snap.notes) {
-          if (note.image_id) {
-            candidateImageIds.push(note.image_id)
-          }
-        }
-      }
-      await options.snapshotStore.clear(snapKey)
-      removeSortPrefs(resolveSortScopeKey('remote', target))
     }
+    await options.snapshotStore.clear(snapKey)
+    removeSortPrefs(
+      resolveSortScopeKey(
+        targetConfig.mode === 'local' ? 'local' : 'remote',
+        target,
+      ),
+    )
 
     writeLocalWorkspaces(nextList)
     if (candidateImageIds.length > 0) {
@@ -722,7 +669,6 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
     isLoadingWorkspaces,
     hasResolvedRemoteMeta,
     workspaceError,
-    workspaceConflict,
     selectWorkspace,
     createWorkspace,
     updateWorkspace,
@@ -730,8 +676,6 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
     applyRemoteWorkspaceMeta,
     deleteWorkspace,
     reloadWorkspaces,
-    acceptRemoteWorkspaceConflict,
-    overwriteWorkspaceConflict,
   }
 }
 

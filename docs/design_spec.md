@@ -39,8 +39,8 @@
 
 ### データアクセス抽象化と初期データ（`src/repositories/`）
 
-- **リポジトリ抽象化**: `NoteRepository` インターフェース配下に、ブラウザ完結用の `LocalNoteRepository`（`localStorage`）と、外部ストレージ連携用の `ByosNoteRepository`（`IndexedDB` キャッシュ + リモート同期）を実装し切り替え可能とする。
-- **初期サンプルワークスペース投入**: ローカル保存モードの初回起動時（`localStorage` 空時）は、`sampleWorkspaces.ts`（`getSampleWorkspaces(locale)`）および `sampleData.ts`（`getSampleSeedData(workspaceId, locale)` / `getAllSampleSeedBundles(locale)`）により、`resolveRuntimeLocale()` で解決された言語（`'en'` / `'ja'`）に応じた 3 つの初期サンプルワークスペース（操作ガイド `wsguide`、設定ガイド `wssettings`、マイクロブログ例 `wslog`）を投入する。
+- **リポジトリ抽象化**: `NoteRepository` インターフェース配下に、ブラウザ完結用の `LocalNoteRepository`（`IndexedDB` の `SnapshotStore`）と、外部ストレージ連携用の `ByosNoteRepository`（`IndexedDB` キャッシュ + リモート同期）を実装し切り替え可能とする。
+- **初期サンプルワークスペース投入**: ローカル保存モードの初回起動時（`SnapshotStore` 未保存時）は、`sampleWorkspaces.ts`（`getSampleWorkspaces(locale)`）および `sampleData.ts`（`getSampleSeedData(workspaceId, locale)` / `getAllSampleSeedBundles(locale)`）により、`resolveRuntimeLocale()` で解決された言語（`'en'` / `'ja'`）に応じた 3 つの初期サンプルワークスペース（操作ガイド `wsguide`、設定ガイド `wssettings`、マイクロブログ例 `wslog`）を投入する。
 
 ### 外部ストレージ連携・認証（`src/byos/`, `src/storage/`）
 
@@ -207,7 +207,7 @@ UI コンポーネントから独立した純粋関数群として実装し、�
 
 #### 空間分離とローカル→外部移行
 
-- `local`（`localStorage`）と `remote`（`IndexedDB` キャッシュ＋外部ストレージ）のデータ空間は独立して管理される。
+- `local`（`IndexedDB` の `SnapshotStore`）と `remote`（`IndexedDB` キャッシュ＋外部ストレージ）のデータ空間は独立して管理される。
 - `local` から `remote` へ初めて切り替える際は `remoteMigration.ts` によりローカルデータの有無を確認し、「移行して切り替え」「移行せず切り替え」を選択できる。
 
 #### 単一ワークスペース `.json.gz` と全件順次エクスポート
@@ -227,7 +227,7 @@ UI コンポーネントから独立した純粋関数群として実装し、�
 
 - 不正な付箋背景色（`color`）は既定色 `'default'` へフォールバックし、存在しない付箋 ID を指す `next_note_ids` や不正なタグ要素は自動削除する。
 - 自己参照・循環参照および不正な日付文字列（`created_at` / `updated_at`）について、インポート時（`validateAndNormalizeImportedNotes`）はバリデーションエラーとして拒否する。
-- 既存ストレージ（IndexedDB / `localStorage`）読込時（`rescueStoredNotes`）は起動不能を防ぐため、自己参照・循環参照の除去および日付フォールバック（片方が有効なら引き継ぎ、両方不正な場合のみ現在時刻）で自動救済した上で警告トーストを通知する。
+- 既存ストレージ（IndexedDB）読込時（`rescueStoredNotes`）は起動不能を防ぐため、自己参照・循環参照の除去および日付フォールバック（片方が有効なら引き継ぎ、両方不正な場合のみ現在時刻）で自動救済した上で警告トーストを通知する。
 
 #### 孤立画像 Blob の保護と回収
 
@@ -236,7 +236,7 @@ UI コンポーネントから独立した純粋関数群として実装し、�
 
 #### ワークスペース削除時の付随データ掃除
 
-- ワークスペース削除時には、紐づくスナップショット・画像参照に加えて `localStorage` 上の付箋・タグ・デッキ（`decksKey`）およびスコープ別ソート設定（`fragmenta_sort_prefs_*`）を即座に削除する。
+- ワークスペース削除時には、紐づくスナップショット（付箋・タグ・デッキ）・画像参照およびスコープ別ソート設定（`fragmenta_sort_prefs_*`）を即座に削除する。
 
 ---
 
@@ -479,8 +479,8 @@ src/
 │   ├── masonry/     # メイソンリーグリッド, カード, 連結ユニット
 │   └── modal/       # 作成・編集, 連結フォーカス, 保存先・外部連携, アプリ情報, 免責, インポート確認, ワークスペース管理/編集, デッキ作成/編集, 一括タグ編集, ショートカット一覧, 起動タイムアウト, ライトボックス, 確認ダイアログ
 ├── domain/          # 純粋関数群（ファセット, デッキ, DAGチェーン, 関連抽出, 文字数, 画像, Markdown URL検証, エクスポート/インポート, データ整合・正規化, i18n, 日英エラー）
-├── hooks/           # ショートカット・論理フォーカスフック (useGlobalShortcuts, useModalSubmitShortcut, logicalFocus 等)
-├── repositories/    # 永続化抽象化 (NoteRepository, LocalNoteRepository, ByosNoteRepository, sampleWorkspaces, sampleData)
+├── hooks/           # ショートカット・論理フォーカスフック (shortcutDefinitions, useGlobalShortcuts, useModalSubmitShortcut, logicalFocus 等)
+├── repositories/    # 永続化抽象化 (NoteRepository, LocalNoteRepository, ByosNoteRepository, noteOperations, sampleWorkspaces, sampleData)
 ├── storage/         # IndexedDB / インメモリ ストア (snapshotStore, imageStore)
 ├── stores/          # SolidJS アプリケーションストア (notesStore, workspacesStore, filtersStore, localeStore, themeStore, byosSyncStore 等)
 ├── types/           # TypeScript 型定義

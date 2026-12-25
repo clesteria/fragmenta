@@ -6,6 +6,13 @@ import {
 } from './logicalFocus'
 import { createDoubleKeySequence } from './menuNavigation'
 import { defaultModalStack } from './modalStack'
+import {
+  GLOBAL_SHORTCUT_BINDINGS,
+  MOD_ALLOWED_KEYS,
+  type GlobalShortcutBinding,
+  type ShortcutCommandId,
+  type ShortcutRegion,
+} from './shortcutDefinitions'
 import { hasOpenDismissableLayer } from './useDismissableLayer'
 
 export interface GlobalShortcutHandlers {
@@ -82,8 +89,6 @@ export function isInteractiveElementTarget(
   )
 }
 
-const MOD_ALLOWED_KEYS = new Set(['a', 's', 'z', 'd'])
-
 /**
  * キーボードイベントがグローバルショートカットを発火可能な状態かを判定する。
  */
@@ -111,6 +116,209 @@ const ARROW_KEY_TO_DIRECTION: Record<string, FocusDirection> = {
   ArrowRight: 'right',
 }
 
+interface DispatchExecutionContext {
+  key: string
+  handlers: GlobalShortcutHandlers
+  context?: GlobalShortcutContext
+}
+
+type CommandExecutor = (exec: DispatchExecutionContext) => boolean
+
+const GLOBAL_COMMAND_EXECUTORS: Partial<
+  Record<ShortcutCommandId, CommandExecutor>
+> = {
+  'note.selectAll': ({ handlers, context }) => {
+    if (context?.canSelectAll === false || !handlers.onSelectAllNotes) {
+      return false
+    }
+    handlers.onSelectAllNotes()
+    return true
+  },
+  'sync.save': ({ handlers, context }) => {
+    if (!context?.canSyncPending) return false
+    handlers.onSyncPending?.()
+    return true
+  },
+  'sync.discard': ({ handlers, context }) => {
+    if (!context?.canSyncPending) return false
+    handlers.onDiscardPending?.()
+    return true
+  },
+  'note.undo': ({ handlers, context }) => {
+    if (!context?.canUndo || !handlers.onUndo) return false
+    handlers.onUndo()
+    return true
+  },
+  'nav.moveRegion': ({ handlers }) =>
+    handlers.onLogicalFocusAction?.({ type: 'moveRegion' }) ?? false,
+  'nav.move': ({ key, handlers }) => {
+    const direction = ARROW_KEY_TO_DIRECTION[key]
+    if (!direction) return false
+    return (
+      handlers.onLogicalFocusAction?.({
+        type: 'move',
+        direction,
+      }) ?? false
+    )
+  },
+  'nav.moveEdge': ({ key, handlers }) =>
+    handlers.onLogicalFocusAction?.({
+      type: 'moveToEdge',
+      edge: key === 'Home' ? 'start' : 'end',
+    }) ?? false,
+  'nav.confirm': ({ handlers }) =>
+    handlers.onLogicalFocusAction?.({ type: 'confirm' }) ?? false,
+  'note.toggleSelect': ({ handlers }) =>
+    handlers.onLogicalFocusAction?.({ type: 'toggleSelect' }) ?? false,
+  'note.delete': ({ handlers }) =>
+    handlers.onLogicalFocusAction?.({
+      type: 'noteAction',
+      action: 'delete',
+    }) ?? false,
+  'sidebar.delete': ({ handlers }) =>
+    handlers.onLogicalFocusAction?.({
+      type: 'sidebarAction',
+      action: 'delete',
+    }) ?? false,
+  'display.toggleBundleChains': ({ handlers }) => {
+    handlers.onToggleBundleChains()
+    return true
+  },
+  'note.removeTags': ({ handlers }) =>
+    handlers.onLogicalFocusAction?.({
+      type: 'noteAction',
+      action: 'removeTags',
+    }) ?? false,
+  'display.toggleWorkspaceMenu': ({ handlers }) =>
+    handlers.onLogicalFocusAction?.({
+      type: 'toggleTopBarMenu',
+      menu: 'workspace',
+    }) ?? false,
+  'display.toggleAppMenu': ({ handlers }) =>
+    handlers.onLogicalFocusAction?.({
+      type: 'toggleTopBarMenu',
+      menu: 'appMenu',
+    }) ?? false,
+  'display.toggleSortMenu': ({ handlers }) =>
+    handlers.onLogicalFocusAction?.({
+      type: 'toggleTopBarMenu',
+      menu: 'sort',
+    }) ?? false,
+  'display.toggleLayout': ({ handlers }) => {
+    handlers.onToggleLayoutMode()
+    return true
+  },
+  'display.toggleTheme': ({ handlers }) => {
+    handlers.onToggleTheme()
+    return true
+  },
+  'display.toggleSidebar': ({ handlers }) => {
+    handlers.onToggleSidebar()
+    return true
+  },
+  'help.open': ({ handlers }) => {
+    handlers.onOpenHelp()
+    return true
+  },
+  'search.focus': ({ handlers }) => {
+    handlers.onFocusSearch()
+    return true
+  },
+  'note.create': ({ handlers }) => {
+    handlers.onCreateNote()
+    return true
+  },
+  'sidebar.include': ({ handlers }) =>
+    handlers.onLogicalFocusAction?.({
+      type: 'sidebarAction',
+      action: 'include',
+    }) ?? false,
+  'sidebar.exclude': ({ handlers }) =>
+    handlers.onLogicalFocusAction?.({
+      type: 'sidebarAction',
+      action: 'exclude',
+    }) ?? false,
+  'sidebar.rename': ({ handlers }) =>
+    handlers.onLogicalFocusAction?.({
+      type: 'sidebarAction',
+      action: 'rename',
+    }) ?? false,
+  'sidebar.editDeck': ({ handlers }) =>
+    handlers.onLogicalFocusAction?.({
+      type: 'sidebarAction',
+      action: 'editDeck',
+    }) ?? false,
+  'sidebar.addDeck': ({ handlers }) =>
+    handlers.onLogicalFocusAction?.({
+      type: 'sidebarAction',
+      action: 'addDeck',
+    }) ?? false,
+  'note.edit': ({ handlers, context }) => {
+    if (!context?.canEditSelected || !handlers.onEditSelectedNote) {
+      return false
+    }
+    handlers.onEditSelectedNote()
+    return true
+  },
+  'note.share': ({ handlers, context }) => {
+    if (!context?.canShareSelected || !handlers.onShareSelectedNote) {
+      return false
+    }
+    handlers.onShareSelectedNote()
+    return true
+  },
+  'note.createLinked': ({ handlers }) =>
+    handlers.onLogicalFocusAction?.({
+      type: 'noteAction',
+      action: 'createLinked',
+    }) ?? false,
+  'note.togglePin': ({ handlers }) =>
+    handlers.onLogicalFocusAction?.({
+      type: 'noteAction',
+      action: 'togglePin',
+    }) ?? false,
+  'note.addTags': ({ handlers }) =>
+    handlers.onLogicalFocusAction?.({
+      type: 'noteAction',
+      action: 'addTags',
+    }) ?? false,
+  'note.changeColor': ({ handlers }) =>
+    handlers.onLogicalFocusAction?.({
+      type: 'noteAction',
+      action: 'changeColor',
+    }) ?? false,
+}
+
+function matchesRegion(
+  region: ShortcutRegion | undefined,
+  isSidebarRegion: boolean,
+): boolean {
+  if (!region || region === 'any') return true
+  return region === 'sidebar' ? isSidebarRegion : !isSidebarRegion
+}
+
+function matchesGlobalBinding(
+  binding: GlobalShortcutBinding,
+  key: string,
+  lowerKey: string,
+  modKey: boolean,
+  effectiveShiftKey: boolean,
+  isSidebarRegion: boolean,
+): boolean {
+  if (Boolean(binding.modKey) !== modKey) return false
+  if (
+    binding.shiftKey !== 'any' &&
+    Boolean(binding.shiftKey) !== effectiveShiftKey
+  ) {
+    return false
+  }
+  if (!matchesRegion(binding.region, isSidebarRegion)) return false
+  if (binding.key.length === 1) {
+    return lowerKey === binding.key.toLowerCase()
+  }
+  return key === binding.key
+}
+
 /**
  * 押下されたキーに対応するグローバルショートカットを実行する。
  * 処理した場合は true を返す。
@@ -121,89 +329,17 @@ export function dispatchGlobalShortcut(
   isReadOnly: boolean,
   context?: GlobalShortcutContext,
 ): boolean {
-  if (context?.modKey) {
-    const lowerKey = key.toLowerCase()
-    if (
-      lowerKey === 'a' &&
-      !context.shiftKey &&
-      !isReadOnly &&
-      context.canSelectAll !== false &&
-      handlers.onSelectAllNotes
-    ) {
-      handlers.onSelectAllNotes()
-      return true
-    }
-    if (lowerKey === 's' && !context.shiftKey) {
-      if (!isReadOnly && context.canSyncPending) {
-        handlers.onSyncPending?.()
-      }
-      return true
-    }
-    if (lowerKey === 'd' && context.shiftKey) {
-      if (!isReadOnly && context.canSyncPending) {
-        handlers.onDiscardPending?.()
-      }
-      return true
-    }
-    if (
-      lowerKey === 'z' &&
-      !context.shiftKey &&
-      context.canUndo &&
-      handlers.onUndo
-    ) {
-      handlers.onUndo()
-      return true
-    }
-    return false
-  }
-
+  const modKey = Boolean(context?.modKey)
+  const lowerKey = key.toLowerCase()
+  // modKey 併用時は大文字入力（例: Cmd+A）でも context.shiftKey をそのまま信頼する
+  const effectiveShiftKey = modKey
+    ? Boolean(context?.shiftKey)
+    : Boolean(context?.shiftKey) ||
+      (key !== lowerKey && key === key.toUpperCase())
   const isSidebarRegion = context?.focusRegion === 'sidebar'
 
-  if (key === 'Tab') {
-    if (context?.shiftKey) return false
-    return handlers.onLogicalFocusAction?.({ type: 'moveRegion' }) ?? false
-  }
-
-  const arrowDirection = ARROW_KEY_TO_DIRECTION[key]
-  if (arrowDirection) {
-    if (
-      isSidebarRegion &&
-      arrowDirection !== 'up' &&
-      arrowDirection !== 'down'
-    ) {
-      return false
-    }
-    return (
-      handlers.onLogicalFocusAction?.({
-        type: 'move',
-        direction: arrowDirection,
-      }) ?? false
-    )
-  }
-
-  if (key === 'Home' || key === 'End') {
-    if (isSidebarRegion || context?.shiftKey) return false
-    return (
-      handlers.onLogicalFocusAction?.({
-        type: 'moveToEdge',
-        edge: key === 'Home' ? 'start' : 'end',
-      }) ?? false
-    )
-  }
-
-  if (key === 'Enter') {
-    if (context?.isInteractiveTarget) return false
-    return handlers.onLogicalFocusAction?.({ type: 'confirm' }) ?? false
-  }
-
-  if (key === ' ') {
-    if (isSidebarRegion || isReadOnly || context?.isInteractiveTarget) {
-      return false
-    }
-    return handlers.onLogicalFocusAction?.({ type: 'toggleSelect' }) ?? false
-  }
-
-  if (key === 'Escape') {
+  // Escape の 2 段フォールバック（cancel → フィルタ解除）は性質が異なるため早期分岐で明示的に扱う
+  if (!modKey && key === 'Escape') {
     if (handlers.onLogicalFocusAction?.({ type: 'cancel' })) {
       return true
     }
@@ -214,190 +350,30 @@ export function dispatchGlobalShortcut(
     return true
   }
 
-  if (key === 'Delete' || key === 'Backspace') {
-    if (isReadOnly || context?.shiftKey) return false
-    return (
-      handlers.onLogicalFocusAction?.(
-        isSidebarRegion
-          ? { type: 'sidebarAction', action: 'delete' }
-          : { type: 'noteAction', action: 'delete' },
-      ) ?? false
-    )
+  const binding = GLOBAL_SHORTCUT_BINDINGS.find((entry) =>
+    matchesGlobalBinding(
+      entry,
+      key,
+      lowerKey,
+      modKey,
+      effectiveShiftKey,
+      isSidebarRegion,
+    ),
+  )
+  if (!binding) return false
+
+  if (binding.disallowInteractiveTarget && context?.isInteractiveTarget) {
+    return false
   }
 
-  const lowerKey = key.toLowerCase()
-  const isShift =
-    Boolean(context?.shiftKey) ||
-    (key !== lowerKey && key === key.toUpperCase())
-
-  if (isShift) {
-    switch (lowerKey) {
-      case 'c':
-        handlers.onToggleBundleChains()
-        return true
-      case 'g':
-        if (isSidebarRegion || isReadOnly) return false
-        return (
-          handlers.onLogicalFocusAction?.({
-            type: 'noteAction',
-            action: 'removeTags',
-          }) ?? false
-        )
-      case 'w':
-        return (
-          handlers.onLogicalFocusAction?.({
-            type: 'toggleTopBarMenu',
-            menu: 'workspace',
-          }) ?? false
-        )
-      case 'm':
-        return (
-          handlers.onLogicalFocusAction?.({
-            type: 'toggleTopBarMenu',
-            menu: 'appMenu',
-          }) ?? false
-        )
-      case 's':
-        return (
-          handlers.onLogicalFocusAction?.({
-            type: 'toggleTopBarMenu',
-            menu: 'sort',
-          }) ?? false
-        )
-      case 'l':
-        handlers.onToggleLayoutMode()
-        return true
-      case 't':
-        handlers.onToggleTheme()
-        return true
-      case 'b':
-        handlers.onToggleSidebar()
-        return true
-      case '?':
-        handlers.onOpenHelp()
-        return true
-      default:
-        return false
-    }
+  if (isReadOnly && binding.allowReadOnly === false) {
+    return Boolean(binding.consumeWhenDisabled)
   }
 
-  if (isSidebarRegion) {
-    switch (key) {
-      case 'i':
-        return (
-          handlers.onLogicalFocusAction?.({
-            type: 'sidebarAction',
-            action: 'include',
-          }) ?? false
-        )
-      case 'e':
-        return (
-          handlers.onLogicalFocusAction?.({
-            type: 'sidebarAction',
-            action: 'exclude',
-          }) ?? false
-        )
-      case 'r':
-        if (isReadOnly) return false
-        return (
-          handlers.onLogicalFocusAction?.({
-            type: 'sidebarAction',
-            action: 'rename',
-          }) ?? false
-        )
-      case 's':
-        if (isReadOnly) return false
-        return (
-          handlers.onLogicalFocusAction?.({
-            type: 'sidebarAction',
-            action: 'editDeck',
-          }) ?? false
-        )
-      case 'a':
-        if (isReadOnly) return false
-        return (
-          handlers.onLogicalFocusAction?.({
-            type: 'sidebarAction',
-            action: 'addDeck',
-          }) ?? false
-        )
-      case 'n':
-        if (isReadOnly) return false
-        handlers.onCreateNote()
-        return true
-      case '/':
-        handlers.onFocusSearch()
-        return true
-      case '?':
-        handlers.onOpenHelp()
-        return true
-      default:
-        return false
-    }
-  }
+  const executor = GLOBAL_COMMAND_EXECUTORS[binding.commandId]
+  const handled = executor ? executor({ key, handlers, context }) : false
 
-  switch (key) {
-    case 'n':
-      if (isReadOnly) return false
-      handlers.onCreateNote()
-      return true
-    case 'e':
-      if (
-        isReadOnly ||
-        !context?.canEditSelected ||
-        !handlers.onEditSelectedNote
-      ) {
-        return false
-      }
-      handlers.onEditSelectedNote()
-      return true
-    case 's':
-      if (!context?.canShareSelected || !handlers.onShareSelectedNote) {
-        return false
-      }
-      handlers.onShareSelectedNote()
-      return true
-    case 'c':
-      if (isReadOnly) return false
-      return (
-        handlers.onLogicalFocusAction?.({
-          type: 'noteAction',
-          action: 'createLinked',
-        }) ?? false
-      )
-    case 'p':
-      if (isReadOnly) return false
-      return (
-        handlers.onLogicalFocusAction?.({
-          type: 'noteAction',
-          action: 'togglePin',
-        }) ?? false
-      )
-    case 'g':
-      if (isReadOnly) return false
-      return (
-        handlers.onLogicalFocusAction?.({
-          type: 'noteAction',
-          action: 'addTags',
-        }) ?? false
-      )
-    case 'h':
-      if (isReadOnly) return false
-      return (
-        handlers.onLogicalFocusAction?.({
-          type: 'noteAction',
-          action: 'changeColor',
-        }) ?? false
-      )
-    case '/':
-      handlers.onFocusSearch()
-      return true
-    case '?':
-      handlers.onOpenHelp()
-      return true
-    default:
-      return false
-  }
+  return handled || Boolean(binding.consumeWhenDisabled)
 }
 
 function readBool(
