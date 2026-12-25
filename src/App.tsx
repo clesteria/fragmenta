@@ -42,6 +42,7 @@ import {
   resolveAppMode,
   resolveWorkspaceDisplayPreferences,
 } from './domain'
+import { buildDemoNoticeNotification } from './domain/demoNotice'
 import { getLocalizedText } from './domain/i18n'
 import {
   useAppLifecycle,
@@ -100,6 +101,14 @@ const RemoteMigrationModal = lazy(() =>
     default: m.RemoteMigrationModal,
   })),
 )
+const DemoBadge =
+  import.meta.env.VITE_IS_DEMO === 'true'
+    ? lazy(() =>
+        import('./components/layout/DemoBadge').then((m) => ({
+          default: m.DemoBadge,
+        })),
+      )
+    : undefined
 
 export function App() {
   const snapshotStore = new IndexedDbSnapshotStore()
@@ -151,6 +160,10 @@ export function App() {
     clearNotificationByKey,
     clearAllNotifications,
   } = createNotificationsStore()
+
+  if (import.meta.env.VITE_IS_DEMO === 'true') {
+    pushPersistentNotification(buildDemoNoticeNotification())
+  }
 
   const { locale, setLocale } = createLocaleStore()
 
@@ -926,6 +939,18 @@ export function App() {
             hasPendingChanges={hasPendingChanges()}
             onSyncNow={() => void handleSyncNow()}
             onOpenAbout={() => setIsAboutModalOpen(true)}
+            demoBadge={
+              DemoBadge ? (
+                <Suspense>
+                  <DemoBadge
+                    onClick={() => {
+                      pushPersistentNotification(buildDemoNoticeNotification())
+                      topActionBarHandle?.openNotifications()
+                    }}
+                  />
+                </Suspense>
+              ) : undefined
+            }
             onOpenStorageSettings={
               isReadOnly() ? () => setIsPublicAuthOpen(true) : undefined
             }

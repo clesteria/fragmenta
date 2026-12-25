@@ -5,6 +5,7 @@ import {
   onCleanup,
   onMount,
   Show,
+  type JSX,
 } from 'solid-js'
 import { Dynamic } from 'solid-js/web'
 import {
@@ -101,6 +102,7 @@ export interface TopActionBarHandle {
   focusSearch: () => void
   toggleActionMenu: () => boolean
   toggleSortMenu: () => boolean
+  openNotifications: () => void
 }
 
 interface TopActionBarProps {
@@ -140,6 +142,7 @@ interface TopActionBarProps {
   notifications?: PersistentNotification[]
   onDismissNotification?: (id: string) => void
   onClearAllNotifications?: () => void
+  demoBadge?: JSX.Element
   onOpenMobileSidebar?: () => void
   filterProps?: Omit<
     FilterBreadcrumbBarProps,
@@ -370,6 +373,7 @@ export function TopActionBar(props: TopActionBarProps) {
       focusSearch: handleOpenSearch,
       toggleActionMenu: handleToggleActionMenu,
       toggleSortMenu: handleToggleSortMenu,
+      openNotifications: handleOpenNotificationsFromMenu,
     })
 
     if (
@@ -434,6 +438,8 @@ export function TopActionBar(props: TopActionBarProps) {
             </span>
           </Show>
         </button>
+
+        <Show when={props.demoBadge}>{props.demoBadge}</Show>
 
         {/* PC: パンくずをトップバー中央へ統合 */}
         <Show when={isDesktop() && props.filterProps}>
@@ -726,7 +732,7 @@ export function TopActionBar(props: TopActionBarProps) {
                               </p>
                             </Show>
                             <p
-                              class={`break-words leading-relaxed ${item.title ? 'mt-0.5 opacity-90' : ''}`.trim()}
+                              class={`break-words leading-relaxed whitespace-pre-line ${item.title ? 'mt-0.5 opacity-90' : ''}`.trim()}
                             >
                               {item.message}
                             </p>

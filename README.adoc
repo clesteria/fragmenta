@@ -56,6 +56,7 @@ cp .env.example .env
 Key variables:
 
 * `VITE_APP_TITLE` / `VITE_FAVICON_URL`: Application title and favicon URL
+* `VITE_IS_DEMO`: Demo build flag (`'true'` to enable, defaults to `'false'`). When enabled, adds a `[DEMO] ` prefix to `<title>`, shows a persistent `DEMO` badge in the top bar, and registers a non-blocking demo notice on each reload (tree-shaken out of non-demo builds)
 * `VITE_DEFAULT_LOCALE`: Default locale (`'en'` / `'ja'`). When unset, resolved in the order `localStorage` -> `VITE_DEFAULT_LOCALE` -> browser language (`navigator.language`) -> `'en'`, also determining the language of initial seeded samples
 * `VITE_STORAGE_MODE` / `VITE_STORAGE_PROVIDER` / `VITE_PUBLIC_WORKSPACE_ID`: Default storage mode (`local` / `remote`), provider (`gitlab` / `s3`), and target Workspace ID (`^[0-9a-z]{1,12}$`) for public publishing
 * `VITE_GITLAB_*` / `VITE_S3_*`: Initial connection defaults for each provider (configurable per Workspace from Workspace settings)
