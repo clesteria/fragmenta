@@ -1,4 +1,12 @@
-export type { NoteRepository } from './noteRepository'
+export {
+  hasCreateLinkedNote,
+  isSyncableNoteRepository,
+  type LinkedNoteCreatableRepository,
+  type NoteRepository,
+  type SyncableNoteRepository,
+  type SyncResult,
+  type TransactionResult,
+} from './noteRepository'
 export {
   LocalNoteRepository,
   getLocalWorkspaceStorageKeys,
@@ -7,8 +15,6 @@ export { getSampleWorkspaces } from './sampleWorkspaces'
 export {
   ByosNoteRepository,
   type ByosNoteRepositoryOptions,
-  type SyncResult,
-  type TransactionResult,
 } from './byosNoteRepository'
 export {
   collectOrphanedImages,

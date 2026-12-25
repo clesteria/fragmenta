@@ -25,9 +25,10 @@ import {
   resolveDeletedTagIds,
 } from '../hooks/noteStateUtils'
 import {
-  ByosNoteRepository,
-  LocalNoteRepository,
+  hasCreateLinkedNote,
+  isSyncableNoteRepository,
   type NoteRepository,
+  type SyncableNoteRepository,
   type TransactionResult,
 } from '../repositories'
 import type {
@@ -105,8 +106,8 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
   const [error, setError] = createSignal<string | null>(null)
   const [deleteUndo, setDeleteUndo] = createSignal<DeleteUndoState | null>(null)
 
-  const isByos = createMemo(
-    () => options.repository() instanceof ByosNoteRepository,
+  const isByos = createMemo(() =>
+    isSyncableNoteRepository(options.repository()),
   )
   const isCurrentRepositoryLoaded = createMemo(
     () => loadedRepository() === options.repository(),
@@ -181,7 +182,7 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
       setNotes(loadedNotes)
       setTags(loadedTags)
       setDecks(loadedDecks)
-      if (targetRepo instanceof ByosNoteRepository) {
+      if (isSyncableNoteRepository(targetRepo)) {
         setRevision(targetRepo.getRevision())
         setHasPendingChanges(targetRepo.hasPendingChanges())
       } else {
@@ -229,7 +230,7 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
     syncOptions?: { silent?: boolean },
   ) => {
     const repo = options.repository()
-    if (!(repo instanceof ByosNoteRepository)) return
+    if (!isSyncableNoteRepository(repo)) return
 
     const runSync = async () => {
       const result = await repo.syncFromRemote(force)
@@ -295,7 +296,7 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
 
   const checkRemoteUpdate = async (): Promise<boolean> => {
     const repo = options.repository()
-    if (!(repo instanceof ByosNoteRepository)) return false
+    if (!isSyncableNoteRepository(repo)) return false
     try {
       return await repo.checkRemoteUpdate()
     } catch (e) {
@@ -311,7 +312,7 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
 
   const discardPendingChanges = async () => {
     const repo = options.repository()
-    if (!(repo instanceof ByosNoteRepository)) return
+    if (!isSyncableNoteRepository(repo)) return
     setIsSyncing(true)
     try {
       const result = await repo.discardPendingChanges()
@@ -348,7 +349,7 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
       await reload(repo)
       if (
         !cancelled &&
-        repo instanceof ByosNoteRepository &&
+        isSyncableNoteRepository(repo) &&
         (typeof navigator === 'undefined' || navigator.onLine)
       ) {
         await syncFromRemote(false, { silent: true })
@@ -373,7 +374,7 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
       setDecks(result.decks)
     }
     setRevision(result.revision)
-    if (repo instanceof ByosNoteRepository) {
+    if (isSyncableNoteRepository(repo)) {
       setHasPendingChanges(repo.hasPendingChanges())
       if (!repo.hasPendingChanges()) {
         setLastSyncedAt(new Date().toISOString())
@@ -386,12 +387,12 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
   }
 
   const runNoteTransaction = async (
-    byosAction: (repo: ByosNoteRepository) => Promise<TransactionResult>,
+    byosAction: (repo: SyncableNoteRepository) => Promise<TransactionResult>,
     localAction: (repo: NoteRepository) => Promise<void>,
   ): Promise<TransactionResult> => {
     const repo = options.repository()
     setDeleteUndo(null)
-    if (repo instanceof ByosNoteRepository) {
+    if (isSyncableNoteRepository(repo)) {
       const result = await byosAction(repo)
       if (result.status === 'committed') {
         applyCommittedResult(repo, result)
@@ -450,7 +451,7 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
         return result
       },
       async (repo) => {
-        if (repo instanceof LocalNoteRepository) {
+        if (hasCreateLinkedNote(repo)) {
           await repo.createLinkedNote(parentId, input)
         } else {
           const created = await repo.createNote(input)
@@ -498,7 +499,7 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
     forceOverwrite?: boolean
   }): Promise<TransactionResult> => {
     const repo = options.repository()
-    if (!(repo instanceof ByosNoteRepository)) {
+    if (!isSyncableNoteRepository(repo)) {
       return {
         status: 'committed',
         notes: unwrap(data.notes),
@@ -544,7 +545,7 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
   ) => {
     const repo = options.repository()
     const normalizedDecks = normalizeDecks(remoteDecks ?? [])
-    if (repo instanceof ByosNoteRepository) {
+    if (isSyncableNoteRepository(repo)) {
       await repo.acceptRemoteSnapshot(
         remoteNotes,
         remoteRevision,
@@ -581,7 +582,7 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
     setDecks(loadedDecks)
 
     filters.removeDeletedTagIdsFromSelection(deletedIds)
-    if (repo instanceof ByosNoteRepository) {
+    if (isSyncableNoteRepository(repo)) {
       setHasPendingChanges(repo.hasPendingChanges())
     }
     setError(null)
@@ -621,7 +622,7 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
     filters.pruneMissingTagIds(new Set(loadedTags.map((t) => t.id)))
     setDeleteUndo(null)
 
-    if (repo instanceof ByosNoteRepository) {
+    if (isSyncableNoteRepository(repo)) {
       setHasPendingChanges(repo.hasPendingChanges())
     }
     setError(null)
@@ -635,7 +636,7 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
     ])
     setNotes(loadedNotes)
     setTags(loadedTags)
-    if (repo instanceof ByosNoteRepository) {
+    if (isSyncableNoteRepository(repo)) {
       setHasPendingChanges(repo.hasPendingChanges())
     }
     setError(null)
@@ -715,7 +716,7 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
 
     const saved = await repo.saveDecks(nextDecks)
     setDecks(saved)
-    if (repo instanceof ByosNoteRepository) {
+    if (isSyncableNoteRepository(repo)) {
       setHasPendingChanges(repo.hasPendingChanges())
     }
     setError(null)
@@ -759,7 +760,7 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
     const saved = await repo.saveDecks(nextDecks)
     setDecks(saved)
     filters.removeDeckIdFromSelection(deckId)
-    if (repo instanceof ByosNoteRepository) {
+    if (isSyncableNoteRepository(repo)) {
       setHasPendingChanges(repo.hasPendingChanges())
     }
     setError(null)
@@ -775,7 +776,7 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
     if (!reindexed) return
     const saved = await repo.saveDecks(reindexed)
     setDecks(saved)
-    if (repo instanceof ByosNoteRepository) {
+    if (isSyncableNoteRepository(repo)) {
       setHasPendingChanges(repo.hasPendingChanges())
     }
     setError(null)
@@ -783,7 +784,7 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
 
   const markPendingChanges = () => {
     const repo = options.repository()
-    if (repo instanceof ByosNoteRepository) {
+    if (isSyncableNoteRepository(repo)) {
       repo.markPendingChanges()
       setHasPendingChanges(true)
     }
