@@ -31,13 +31,12 @@ import {
   removeSortPrefs,
   resolveSortScopeKey,
 } from '../hooks/useViewPreferences'
-import {
-  getLocalWorkspaceStorageKeys,
-  getProtectedImageIds,
-  getSampleWorkspaces,
-} from '../repositories'
+import { getProtectedImageIds, getSampleWorkspaces } from '../repositories'
 import { IndexedDbImageStore, type ImageStore } from '../storage/imageStore'
-import type { SnapshotStore } from '../storage/snapshotStore'
+import {
+  getLocalSnapshotKey,
+  type SnapshotStore,
+} from '../storage/snapshotStore'
 import type {
   NoteSortBy,
   WorkspaceIconKey,
@@ -479,23 +478,13 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
 
     if (idChanged) {
       if (nextByosConfig.mode === 'local') {
-        const oldKeys = getLocalWorkspaceStorageKeys(oldId)
-        const newKeys = getLocalWorkspaceStorageKeys(newId)
-        const oldNotes = localStorage.getItem(oldKeys.notesKey)
-        const oldTags = localStorage.getItem(oldKeys.tagsKey)
-        const oldDecks = localStorage.getItem(oldKeys.decksKey)
-        if (oldNotes !== null) {
-          localStorage.setItem(newKeys.notesKey, oldNotes)
+        const oldKey = getLocalSnapshotKey(oldId)
+        const newKey = getLocalSnapshotKey(newId)
+        const oldSnap = await options.snapshotStore.load(oldKey)
+        if (oldSnap) {
+          await options.snapshotStore.save(newKey, oldSnap)
         }
-        if (oldTags !== null) {
-          localStorage.setItem(newKeys.tagsKey, oldTags)
-        }
-        if (oldDecks !== null) {
-          localStorage.setItem(newKeys.decksKey, oldDecks)
-        }
-        localStorage.removeItem(oldKeys.notesKey)
-        localStorage.removeItem(oldKeys.tagsKey)
-        localStorage.removeItem(oldKeys.decksKey)
+        await options.snapshotStore.clear(oldKey)
         removeSortPrefs(
           resolveSortScopeKey('local', { id: oldId, syncFilePath: oldId }),
         )
@@ -581,27 +570,16 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
     const candidateImageIds: string[] = []
 
     if (targetConfig.mode === 'local') {
-      const keys = getLocalWorkspaceStorageKeys(id)
-      const rawNotes = localStorage.getItem(keys.notesKey)
-      if (rawNotes) {
-        try {
-          const parsed = JSON.parse(rawNotes) as Array<{
-            image_id?: string | null
-          }>
-          if (Array.isArray(parsed)) {
-            for (const note of parsed) {
-              if (typeof note?.image_id === 'string' && note.image_id) {
-                candidateImageIds.push(note.image_id)
-              }
-            }
+      const snapKey = getLocalSnapshotKey(id)
+      const snap = await options.snapshotStore.load(snapKey)
+      if (snap) {
+        for (const note of snap.notes) {
+          if (note.image_id) {
+            candidateImageIds.push(note.image_id)
           }
-        } catch {
-          // ignore
         }
       }
-      localStorage.removeItem(keys.notesKey)
-      localStorage.removeItem(keys.tagsKey)
-      localStorage.removeItem(keys.decksKey)
+      await options.snapshotStore.clear(snapKey)
       removeSortPrefs(resolveSortScopeKey('local', target))
     } else {
       const snapKey = getByosSnapshotKey(

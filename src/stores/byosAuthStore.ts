@@ -328,7 +328,9 @@ export function createByosAuthStore(options: CreateByosAuthStoreOptions) {
       const wsId = options.activeWorkspaceId()
       const activeWs = options.workspaces().find((w) => w.id === wsId)
       const syncFilePath = getWorkspaceSyncFilePath({ id: wsId })
-      const localRepo = new LocalNoteRepository(wsId, options.imageStore)
+      const localRepo = new LocalNoteRepository(wsId, options.imageStore, {
+        snapshotStore: options.snapshotStore,
+      })
       const [notes, decks] = await Promise.all([
         localRepo.getAllNotes(),
         localRepo.getDecks(),

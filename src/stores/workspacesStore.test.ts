@@ -7,7 +7,10 @@ import {
   type ByosConfig,
 } from '../byos'
 import { InMemoryImageStore } from '../storage/imageStore'
-import { InMemorySnapshotStore } from '../storage/snapshotStore'
+import {
+  InMemorySnapshotStore,
+  getLocalSnapshotKey,
+} from '../storage/snapshotStore'
 import type { WorkspaceMeta } from '../types'
 import {
   createWorkspacesStore,
@@ -432,5 +435,78 @@ describe('createWorkspacesStore', () => {
     expect(
       shouldMarkWorkspaceRemoteMetaPending(switchedToRemote, updatedSameRemote),
     ).toBe(true)
+  })
+
+  it('ローカルワークスペースの ID 変更・削除時に SnapshotStore のデータが移管・削除される', async () => {
+    const snapshotStore = new InMemorySnapshotStore()
+    const imageStore = new InMemoryImageStore()
+    const localWsA: WorkspaceMeta = {
+      id: 'locala',
+      name: 'Local A',
+      syncFilePath: 'locala/notes.json',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+      byosConfig: getLocalDefaultByosConfig(),
+    }
+    const localWsB: WorkspaceMeta = {
+      id: 'localb',
+      name: 'Local B',
+      syncFilePath: 'localb/notes.json',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+      byosConfig: getLocalDefaultByosConfig(),
+    }
+    localStorage.setItem(
+      'fragmenta_workspaces_v1',
+      JSON.stringify([localWsA, localWsB]),
+    )
+    localStorage.setItem('fragmenta_active_workspace_v1', 'locala')
+
+    await snapshotStore.save(getLocalSnapshotKey('locala'), {
+      notes: [
+        {
+          id: 'n1',
+          user_id: 'local-user',
+          content: 'test',
+          color: 'default',
+          tags: [],
+          is_pinned: false,
+          next_note_ids: [],
+          created_at: '2026-01-01T00:00:00.000Z',
+          updated_at: '2026-01-01T00:00:00.000Z',
+          image_id: 'img-del',
+        },
+      ],
+      decks: [],
+      revision: null,
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    })
+    await imageStore.save('img-del', new Blob(['img']))
+
+    await createRoot(async (dispose) => {
+      try {
+        const store = createWorkspacesStore({
+          snapshotStore,
+          imageStore,
+        })
+
+        await store.updateWorkspace('locala', {
+          id: 'localrenamed',
+          name: 'Local Renamed',
+          byosConfig: getLocalDefaultByosConfig(),
+        })
+        expect(await snapshotStore.load(getLocalSnapshotKey('locala'))).toBeNull()
+        const moved = await snapshotStore.load(
+          getLocalSnapshotKey('localrenamed'),
+        )
+        expect(moved?.notes.map((n) => n.id)).toEqual(['n1'])
+
+        await store.deleteWorkspace('localrenamed')
+        expect(
+          await snapshotStore.load(getLocalSnapshotKey('localrenamed')),
+        ).toBeNull()
+        expect(await imageStore.get('img-del')).toBeNull()
+      } finally {
+        dispose()
+      }
+    })
   })
 })

@@ -2,9 +2,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { LOCALE_STORAGE_KEY, validateNoteContent } from '../domain'
 import { InMemoryImageStore } from '../storage/imageStore'
 import {
-  LocalNoteRepository,
-  getLocalWorkspaceStorageKeys,
-} from './localNoteRepository'
+  InMemorySnapshotStore,
+  getLocalSnapshotKey,
+} from '../storage/snapshotStore'
+import { LocalNoteRepository } from './localNoteRepository'
 import { getAllSampleSeedBundles, getSampleWorkspaces } from './sampleData'
 
 function createMemoryStorage(): Storage {
@@ -26,12 +27,26 @@ function createMemoryStorage(): Storage {
 }
 
 describe('LocalNoteRepository', () => {
+  let snapshotStore: InMemorySnapshotStore
+
   beforeEach(() => {
     vi.stubGlobal('localStorage', createMemoryStorage())
+    snapshotStore = new InMemorySnapshotStore()
   })
 
+  function createRepo(
+    workspaceId = 'wsguide',
+    imageStore: InMemoryImageStore = new InMemoryImageStore(),
+    getProtectedImageIds?: () => Promise<ReadonlySet<string>>,
+  ) {
+    return new LocalNoteRepository(workspaceId, imageStore, {
+      snapshotStore,
+      getProtectedImageIds,
+    })
+  }
+
   it('中間付箋 B を削除したとき、A.next_note_ids に B の子リンクをマージして繋ぎ直す', async () => {
-    const repo = new LocalNoteRepository()
+    const repo = createRepo()
     const c = await repo.createNote({ content: 'note C' })
     const d = await repo.createNote({ content: 'note D' })
     const b = await repo.createNote({
@@ -52,7 +67,7 @@ describe('LocalNoteRepository', () => {
   })
 
   it('末尾付箋を削除したとき、先行付箋の next_note_ids から除外する', async () => {
-    const repo = new LocalNoteRepository()
+    const repo = createRepo()
     const b = await repo.createNote({ content: 'note B' })
     const a = await repo.createNote({
       content: 'note A',
@@ -67,7 +82,7 @@ describe('LocalNoteRepository', () => {
   })
 
   it('循環参照となる next_note_ids の更新を拒否する', async () => {
-    const repo = new LocalNoteRepository()
+    const repo = createRepo()
     const b = await repo.createNote({ content: 'note B' })
     const a = await repo.createNote({
       content: 'note A',
@@ -83,7 +98,7 @@ describe('LocalNoteRepository', () => {
   })
 
   it('256文字を超える本文の作成・更新を拒否する', async () => {
-    const repo = new LocalNoteRepository()
+    const repo = createRepo()
     const over = 'あ'.repeat(257)
 
     await expect(repo.createNote({ content: over })).rejects.toThrow(/256/)
@@ -95,7 +110,7 @@ describe('LocalNoteRepository', () => {
   })
 
   it('createLinkedNote で親の next_note_ids へ新規ノートを追加できる', async () => {
-    const repo = new LocalNoteRepository()
+    const repo = createRepo()
     const parent = await repo.createNote({
       content: '親ノート',
       tagNames: ['設計'],
@@ -111,11 +126,11 @@ describe('LocalNoteRepository', () => {
     expect(updatedParent?.next_note_ids).toEqual([child.id])
   })
 
-  it('ワークスペースIDごとに localStorage のデータが分離される', async () => {
-    const guideRepo = new LocalNoteRepository('wsguide')
-    const settingsRepo = new LocalNoteRepository('wssettings')
-    const logRepo = new LocalNoteRepository('wslog')
-    const customRepo = new LocalNoteRepository('wscustom')
+  it('ワークスペースIDごとに SnapshotStore のデータが分離され revision は null で保存される', async () => {
+    const guideRepo = createRepo('wsguide')
+    const settingsRepo = createRepo('wssettings')
+    const logRepo = createRepo('wslog')
+    const customRepo = createRepo('wscustom')
 
     const guideNotes = await guideRepo.getAllNotes()
     const settingsNotes = await settingsRepo.getAllNotes()
@@ -130,6 +145,9 @@ describe('LocalNoteRepository', () => {
     expect(settingsNotes[0]?.id).not.toBe(logNotes[0]?.id)
     expect(customNotes).toEqual([])
 
+    const guideSnap = await snapshotStore.load(getLocalSnapshotKey('wsguide'))
+    expect(guideSnap?.revision).toBeNull()
+
     await customRepo.createNote({ content: 'カスタム専用ノート' })
     expect((await customRepo.getAllNotes()).map((n) => n.content)).toEqual([
       'カスタム専用ノート',
@@ -139,19 +157,22 @@ describe('LocalNoteRepository', () => {
         (n) => n.content === 'カスタム専用ノート',
       ),
     ).toBe(false)
+    const customSnap = await snapshotStore.load(getLocalSnapshotKey('wscustom'))
+    expect(customSnap?.revision).toBeNull()
   })
 
   it('解決された初期ロケールに応じたサンプル付箋が投入される', async () => {
     localStorage.setItem(LOCALE_STORAGE_KEY, 'en')
-    const enGuideRepo = new LocalNoteRepository('wsguide')
+    const enGuideRepo = createRepo('wsguide')
     const enNotes = await enGuideRepo.getAllNotes()
     expect(
       enNotes.some((n) => n.content.includes('fragmenta Core Concepts')),
     ).toBe(true)
 
     localStorage.clear()
+    snapshotStore = new InMemorySnapshotStore()
     localStorage.setItem(LOCALE_STORAGE_KEY, 'ja')
-    const jaGuideRepo = new LocalNoteRepository('wsguide')
+    const jaGuideRepo = createRepo('wsguide')
     const jaNotes = await jaGuideRepo.getAllNotes()
     expect(
       jaNotes.some((n) => n.content.includes('fragmenta の基本概念')),
@@ -190,7 +211,7 @@ describe('LocalNoteRepository', () => {
   })
 
   it('deleteTags で全ノートから対象タグを削除できる', async () => {
-    const repo = new LocalNoteRepository('ws-tag-test')
+    const repo = createRepo('ws-tag-test')
     await repo.createNote({ content: 'ノート1', tagNames: ['帝国', '設計'] })
     await repo.createNote({ content: 'ノート2', tagNames: ['帝国'] })
 
@@ -205,7 +226,7 @@ describe('LocalNoteRepository', () => {
   })
 
   it('一括編集（タグ追加/解除・色変更・一括削除）とリンククリーンアップが動作する', async () => {
-    const repo = new LocalNoteRepository('ws-bulk-test')
+    const repo = createRepo('ws-bulk-test')
     const c = await repo.createNote({ content: 'C', tagNames: ['既存'] })
     const b = await repo.createNote({
       content: 'B',
@@ -252,7 +273,7 @@ describe('LocalNoteRepository', () => {
   })
 
   it('新規作成時は sort_order のみが先頭採番され、updateNoteOrders で更新できる', async () => {
-    const repo = new LocalNoteRepository('ws-sort-test')
+    const repo = createRepo('ws-sort-test')
     const first = await repo.createNote({ content: '1番目' })
     const second = await repo.createNote({ content: '2番目', is_pinned: true })
     expect(first.sort_order).toBe(0)
@@ -270,7 +291,7 @@ describe('LocalNoteRepository', () => {
 
   it('付箋の画像差し替え・削除時に孤立画像データが ImageStore から削除される', async () => {
     const imageStore = new InMemoryImageStore()
-    const repo = new LocalNoteRepository('ws-img-test', imageStore)
+    const repo = createRepo('ws-img-test', imageStore)
     await imageStore.save('img-1', new Blob(['a'], { type: 'image/webp' }))
     await imageStore.save('img-2', new Blob(['b'], { type: 'image/webp' }))
 
@@ -290,7 +311,7 @@ describe('LocalNoteRepository', () => {
 
   it('restoreSnapshot で削除前のノート・連結リンク・画像 Blob を復元できる', async () => {
     const imageStore = new InMemoryImageStore()
-    const repo = new LocalNoteRepository('ws-undo-test', imageStore)
+    const repo = createRepo('ws-undo-test', imageStore)
     await imageStore.save('img-undo', new Blob(['u'], { type: 'image/webp' }))
 
     const child = await repo.createNote({
@@ -326,11 +347,8 @@ describe('LocalNoteRepository', () => {
   })
 
   it('saveDecks / getDecks と deleteTags・restoreSnapshot でデッキを永続化・整合管理できる', async () => {
-    const repo = new LocalNoteRepository('ws-decks', new InMemoryImageStore())
-    const otherRepo = new LocalNoteRepository(
-      'ws-other',
-      new InMemoryImageStore(),
-    )
+    const repo = createRepo('ws-decks')
+    const otherRepo = createRepo('ws-other')
 
     await repo.saveDecks([
       {
@@ -377,20 +395,20 @@ describe('LocalNoteRepository', () => {
     expect((await repo.getDecks()).map((d) => d.id)).toEqual(['d-restored'])
   })
 
-  it('localStorage 読込時に不正データ（色・存在しないリンク・循環参照・不正日付）を救済し警告を返す', async () => {
-    const keys = getLocalWorkspaceStorageKeys('ws-rescue')
-    localStorage.setItem(keys.tagsKey, JSON.stringify([]))
-    localStorage.setItem(
-      keys.notesKey,
-      JSON.stringify([
+  it('SnapshotStore 読込時に不正データ（色・存在しないリンク・循環参照・不正日付）を救済し警告を返す', async () => {
+    await snapshotStore.save(getLocalSnapshotKey('ws-rescue'), {
+      revision: null,
+      updatedAt: '2026-12-01T00:00:00Z',
+      decks: [],
+      notes: [
         {
           id: 'n1',
           user_id: 'local-user',
           content: '循環',
-          color: 'bad-color',
+          color: 'bad-color' as 'default',
           is_pinned: false,
           next_note_ids: ['n1', 'n2', 'ghost'],
-          tagIds: [],
+          tags: [],
           created_at: '2026-12-01T00:00:00Z',
           updated_at: 'invalid',
         },
@@ -401,14 +419,14 @@ describe('LocalNoteRepository', () => {
           color: 'green',
           is_pinned: false,
           next_note_ids: ['n1'],
-          tagIds: [],
+          tags: [],
           created_at: 'bad1',
           updated_at: 'bad2',
         },
-      ]),
-    )
+      ],
+    })
 
-    const repo = new LocalNoteRepository('ws-rescue', new InMemoryImageStore())
+    const repo = createRepo('ws-rescue')
     const notes = await repo.getAllNotes()
     expect(notes).toHaveLength(2)
     expect(notes[0].color).toBe('default')
@@ -427,9 +445,11 @@ describe('LocalNoteRepository', () => {
     await imageStore.save('img-shared', new Blob(['shared']))
     await imageStore.save('img-local-only', new Blob(['only']))
 
-    const repo = new LocalNoteRepository('ws-protected', imageStore, {
-      getProtectedImageIds: async () => new Set(['img-shared']),
-    })
+    const repo = createRepo(
+      'ws-protected',
+      imageStore,
+      async () => new Set(['img-shared']),
+    )
     const n1 = await repo.createNote({
       content: '共有画像',
       image_id: 'img-shared',
@@ -447,7 +467,7 @@ describe('LocalNoteRepository', () => {
   })
 
   it('renameTag で単一リネーム・大文字小文字変更・別タグへの統合ができる', async () => {
-    const repo = new LocalNoteRepository('ws-rename', new InMemoryImageStore())
+    const repo = createRepo('ws-rename')
     await repo.createNote({ content: 'n1', tagNames: ['Draft', 'Target'] })
     await repo.createNote({ content: 'n2', tagNames: ['Draft'] })
     await repo.saveDecks([
