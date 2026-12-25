@@ -554,7 +554,7 @@ export function buildBenchmarkDataset(scale: DatasetScale): BenchmarkDataset {
 }
 
 /**
- * localStorage（ワークスペース一覧）および IndexedDB（fragmenta_snapshots / fragmenta_images_v1）へベンチマークデータを投入する。
+ * localStorage（ワークスペース一覧）および IndexedDB（fragmenta_snapshots_v1 / fragmenta_images_v1）へベンチマークデータを投入する。
  * アプリ起動前に呼び出すため、まずオリジンを開いた状態で実行する。
  */
 export async function seedBenchmarkWorkspace(
@@ -578,7 +578,7 @@ export async function seedBenchmarkWorkspace(
     }))
 
     const snapDb = await new Promise<IDBDatabase>((resolve, reject) => {
-      const req = indexedDB.open('fragmenta_snapshots', 1)
+      const req = indexedDB.open('fragmenta_snapshots_v1', 1)
       req.onupgradeneeded = () => {
         const d = req.result
         if (!d.objectStoreNames.contains('snapshots')) {

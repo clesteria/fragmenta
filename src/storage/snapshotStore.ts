@@ -33,7 +33,7 @@ export interface SnapshotStore {
   clear(key: string): Promise<void>
 }
 
-const DB_NAME = 'fragmenta_snapshots'
+const DB_NAME = 'fragmenta_snapshots_v1'
 const DB_VERSION = 1
 const STORE_NAME = 'snapshots'
 

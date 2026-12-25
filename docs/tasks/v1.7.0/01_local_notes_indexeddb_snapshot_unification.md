@@ -10,7 +10,7 @@
   - `localStorage` の 3 キー構成と `StoredNote`（`tagIds` 参照）を残したまま IndexedDB へ移す単純置換は行わず、既存の `SnapshotStore`（`ExportedNote[]` + `decks`）をローカルモードでも共用する。
   - `LocalNoteRepository` から `StoredNote` / `tagIds` 解決・`cleanupUnusedTags`・`hydrateNotes`・3 キー読み書きを廃止し、BYOS 側と同じ `hydrateExportedNotes` / `toExportedNotes` を共用する。
   - `SnapshotRecord` のローカル保存時は `revision: null` とし、BYOS 専用フィールドは既存の optional 定義をそのまま流用する。
-  - `IndexedDbSnapshotStore`（`src/storage/snapshotStore.ts`）の DB 名を `fragmenta_byos_v1` から `fragmenta_snapshots` へ変更する。今後のスキーマ変更は DB 名ではなく `DB_VERSION` のインクリメントと `onupgradeneeded` で管理する。
+  - `IndexedDbSnapshotStore`（`src/storage/snapshotStore.ts`）の DB 名を `fragmenta_byos_v1` から `fragmenta_snapshots_v1` へ変更する。今後のスキーマ変更は DB 名ではなく `DB_VERSION` のインクリメントと `onupgradeneeded` で管理する。
 - **スナップショットキーの衝突回避と配置**
   - `getByosSnapshotKey`（`src/byos/config.ts`）が `${config.provider}:...` および `s3:...` 形式のキーを生成するため、ローカル側は `local:<workspaceId>` 形式の専用プレフィックスに固定する。
   - `local:<workspaceId>` を生成する関数（例: `getLocalSnapshotKey`）は `src/storage/snapshotStore.ts` に配置し、`LocalNoteRepository` / `workspacesStore.ts` / `protectedImages.ts` から共通利用する。
@@ -28,7 +28,7 @@
   - `src/stores/noteRepositoryStore.ts` / `src/stores/byosAuthStore.ts` / `src/repositories/dataTransfer.ts`: `new LocalNoteRepository(...)` へ `snapshotStore` 引数（または既定の `new IndexedDbSnapshotStore()`）を渡す整合を取る。
   - `src/repositories/dataTransfer.ts` の `RestoreImportedDataToLocalOptions` と呼び出し元の `src/stores/dataTransferStore.ts` に `snapshotStore` を追加し、`src/repositories/dataTransfer.test.ts` を追従する。
 - **E2E / ベンチシード・設計書の追従**
-  - `e2e/modals-and-shortcuts.spec.ts` および `e2e-bench/seed.ts` で `localStorage` へ `fragmenta_notes_*` / `fragmenta_tags_*` / `fragmenta_decks_*` を `StoredNote`（`tagIds`）形式で直接投入している箇所を、`ExportedNote[]` + `decks` の `SnapshotRecord` 形式（IndexedDB `fragmenta_snapshots`）へ更新する。
+  - `e2e/modals-and-shortcuts.spec.ts` および `e2e-bench/seed.ts` で `localStorage` へ `fragmenta_notes_*` / `fragmenta_tags_*` / `fragmenta_decks_*` を `StoredNote`（`tagIds`）形式で直接投入している箇所を、`ExportedNote[]` + `decks` の `SnapshotRecord` 形式（IndexedDB `fragmenta_snapshots_v1`）へ更新する。
   - `e2e/modals-and-shortcuts.spec.ts` の `addInitScript` は、IndexedDB の非同期書き込みとアプリ起動時の読み込みが競合しない投入方法へ切り替える。
   - `docs/design_spec.md` の `LocalNoteRepository`（`localStorage`）前提の記述を IndexedDB（`SnapshotStore`）前提へ更新する。
 - **純粋 TypeScript 層の維持**
@@ -37,7 +37,7 @@
 ## 完了条件
 
 - `LocalNoteRepository` が `SnapshotStore`（`ExportedNote[]` + `decks`、`revision: null`）で動作し、`getLocalWorkspaceStorageKeys` および `localStorage` の 3 キー読み書きが残っていないこと。
-- `IndexedDbSnapshotStore` の DB 名が `fragmenta_snapshots` であり、ローカルキー生成関数が `src/storage/snapshotStore.ts` から共通利用されていること。
+- `IndexedDbSnapshotStore` の DB 名が `fragmenta_snapshots_v1` であり、ローカルキー生成関数が `src/storage/snapshotStore.ts` から共通利用されていること。
 - `src/repositories/localNoteRepository.test.ts`、`src/repositories/protectedImages.test.ts`（ローカル常時保護 / BYOS 条件付き保護）、`src/repositories/dataTransfer.test.ts`、`src/stores/workspacesStore.test.ts` が更新・パスすること。
 - `docs/design_spec.md` が新保存基盤と整合していること。
 - `npm test` および `npm run build` がパスすること。
