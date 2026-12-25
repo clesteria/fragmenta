@@ -1,19 +1,9 @@
 import {
-  cleanupTagFromDecks,
-  createLocalizedError,
-  deduplicateIds,
-  deleteNotesAndCleanLinks,
   getLocalizedText,
-  getNextMinSortOrder,
   hydrateExportedNotes,
   normalizeDecks,
-  relinkNotesOnDelete,
-  replaceTagInDecks,
-  rescueStoredNotes,
   resolveRuntimeLocale,
   toExportedNotes,
-  validateNoteContent,
-  wouldCreateCycle,
   type ExportedNote,
 } from '../domain'
 import { IndexedDbImageStore, type ImageStore } from '../storage/imageStore'
@@ -31,49 +21,25 @@ import type {
   UpdateNoteInput,
 } from '../types'
 import type { LinkedNoteCreatableRepository } from './noteRepository'
+import {
+  appendUniqueWarnings,
+  applyBulkAddTag,
+  applyBulkDeleteNotes,
+  applyBulkRemoveTag,
+  applyBulkUpdateColor,
+  applyBulkUpdatePinned,
+  applyCreateLinkedNote,
+  applyCreateNote,
+  applyDeleteNote,
+  applyDeleteTags,
+  applyRenameTag,
+  applyUpdateNote,
+  applyUpdateNoteOrders,
+  findOrphanedImageIds,
+  rescueSnapshotNotes,
+} from './noteOperations'
 
 const LOCAL_USER_ID = 'local-user'
-
-function buildTagsForNote(
-  tagNames: string[] | undefined,
-  existingTags: Tag[],
-  userId: string,
-): Tag[] {
-  if (!tagNames) return []
-  const byName = new Map(existingTags.map((t) => [t.name.toLowerCase(), t]))
-  const resolved: Tag[] = []
-  const seen = new Set<string>()
-
-  for (const rawName of tagNames) {
-    const name = rawName.trim()
-    if (!name) continue
-    const key = name.toLowerCase()
-    if (seen.has(key)) continue
-    seen.add(key)
-
-    const existing = byName.get(key)
-    resolved.push(
-      existing ?? {
-        id: `tag:${key}`,
-        user_id: userId,
-        name,
-      },
-    )
-  }
-  return resolved
-}
-
-function collectReferencedImageIds(
-  notes: Array<{ image_id?: string | null }>,
-): string[] {
-  const seen = new Set<string>()
-  for (const n of notes) {
-    if (typeof n.image_id === 'string' && n.image_id.length > 0) {
-      seen.add(n.image_id)
-    }
-  }
-  return Array.from(seen)
-}
 
 export interface LocalNoteRepositoryOptions {
   snapshotStore?: SnapshotStore
@@ -106,14 +72,6 @@ export class LocalNoteRepository implements LinkedNoteCreatableRepository {
     this.snapshotStore = options?.snapshotStore ?? new IndexedDbSnapshotStore()
     this.getProtectedImageIds = options?.getProtectedImageIds
     this.snapshotKey = getLocalSnapshotKey(workspaceId)
-  }
-
-  private pushRepairWarnings(warnings: string[]): void {
-    for (const msg of warnings) {
-      if (!this.pendingRepairWarnings.includes(msg)) {
-        this.pendingRepairWarnings.push(msg)
-      }
-    }
   }
 
   consumeRepairWarnings(): string[] {
@@ -155,7 +113,7 @@ export class LocalNoteRepository implements LinkedNoteCreatableRepository {
     }
 
     if (!Array.isArray(record.notes)) {
-      this.pushRepairWarnings([
+      appendUniqueWarnings(this.pendingRepairWarnings, [
         getLocalizedText(resolveRuntimeLocale(), {
           en: 'Stored card data format was invalid and has been reset',
           ja: '保存されていた Card データの形式が不正だったため初期化しました',
@@ -166,9 +124,8 @@ export class LocalNoteRepository implements LinkedNoteCreatableRepository {
       return { notes: [], decks: normalizedDecks }
     }
 
-    const rescued = rescueStoredNotes<ExportedNote>(record.notes, {
+    const rescued = rescueSnapshotNotes(record.notes, {
       defaultUserId: LOCAL_USER_ID,
-      mode: 'exported',
       locale: resolveRuntimeLocale(),
     })
     const normalizedDecks = normalizeDecks(record.decks ?? [])
@@ -176,7 +133,7 @@ export class LocalNoteRepository implements LinkedNoteCreatableRepository {
       await this.saveSnapshot(rescued.notes, normalizedDecks)
     }
     if (rescued.warnings.length > 0) {
-      this.pushRepairWarnings(rescued.warnings)
+      appendUniqueWarnings(this.pendingRepairWarnings, rescued.warnings)
     }
     return {
       notes: rescued.notes,
@@ -188,11 +145,7 @@ export class LocalNoteRepository implements LinkedNoteCreatableRepository {
     previousNotes: ExportedNote[],
     nextNotes: ExportedNote[],
   ): Promise<void> {
-    const prevIds = collectReferencedImageIds(previousNotes)
-    if (prevIds.length === 0) return
-
-    const nextSet = new Set(collectReferencedImageIds(nextNotes))
-    const orphanedIds = prevIds.filter((id) => !nextSet.has(id))
+    const orphanedIds = findOrphanedImageIds(previousNotes, nextNotes)
     if (orphanedIds.length === 0) return
 
     const protectedIds = this.getProtectedImageIds
@@ -243,94 +196,30 @@ export class LocalNoteRepository implements LinkedNoteCreatableRepository {
   }
 
   async deleteTags(tagNames: string[]): Promise<void> {
-    const targetKeys = new Set(
-      tagNames.map((n) => n.trim().toLowerCase()).filter(Boolean),
-    )
-    if (targetKeys.size === 0) return
-
     const state = await this.loadSnapshot()
-    const currentHydrated = hydrateExportedNotes(state.notes)
-    const nextNotes = currentHydrated.notes.map((n) => ({
-      ...n,
-      tags: n.tags.filter((t) => !targetKeys.has(t.name.trim().toLowerCase())),
-    }))
-    const nextDecks = cleanupTagFromDecks(state.decks, tagNames)
-    await this.saveSnapshot(toExportedNotes(nextNotes), nextDecks)
+    const result = applyDeleteTags(state.notes, state.decks, tagNames)
+    if (!result) return
+    await this.saveSnapshot(result.notes, result.decks)
   }
 
   async renameTag(oldName: string, newName: string): Promise<void> {
-    const trimmedOld = oldName.trim()
-    const trimmedNew = newName.trim()
-    if (!trimmedOld || !trimmedNew || trimmedOld === trimmedNew) return
-
-    const oldKey = trimmedOld.toLowerCase()
-    const newKey = trimmedNew.toLowerCase()
     const state = await this.loadSnapshot()
-    const currentHydrated = hydrateExportedNotes(state.notes)
-    const sourceTag = currentHydrated.tags.find(
-      (t) => t.name.trim().toLowerCase() === oldKey,
-    )
-    if (!sourceTag) return
-
-    const targetTag = currentHydrated.tags.find(
-      (t) => t.name.trim().toLowerCase() === newKey && t.id !== sourceTag.id,
-    )
-    const resolvedNewName = targetTag ? targetTag.name : trimmedNew
-
-    const nextNotes = currentHydrated.notes.map((n) => {
-      const hasOld = n.tags.some((t) => t.name.trim().toLowerCase() === oldKey)
-      if (!hasOld) return n
-
-      const seenKeys = new Set<string>()
-      const dedupedTags: Tag[] = []
-      for (const tag of n.tags) {
-        const isOld = tag.name.trim().toLowerCase() === oldKey
-        const nextTag = isOld
-          ? targetTag
-            ? targetTag
-            : { ...tag, name: resolvedNewName }
-          : tag
-        const key = nextTag.name.trim().toLowerCase()
-        if (!key || seenKeys.has(key)) continue
-        seenKeys.add(key)
-        dedupedTags.push(nextTag)
-      }
-      return {
-        ...n,
-        tags: dedupedTags,
-      }
-    })
-
-    const nextDecks = replaceTagInDecks(
-      state.decks,
-      sourceTag.name,
-      resolvedNewName,
-    )
-    await this.saveSnapshot(toExportedNotes(nextNotes), nextDecks)
+    const result = applyRenameTag(state.notes, state.decks, oldName, newName)
+    if (!result) return
+    await this.saveSnapshot(result.notes, result.decks)
   }
 
   async createNote(input: CreateNoteInput): Promise<Note> {
-    validateNoteContent(input.content)
     const now = new Date().toISOString()
     const createdId = crypto.randomUUID()
 
-    const { notes } = await this.mutateNotes((currentNotes, currentTags) => {
-      const nextIds = deduplicateIds(input.next_note_ids ?? [])
-      const newNote: Note = {
-        id: createdId,
-        user_id: LOCAL_USER_ID,
-        next_note_ids: nextIds,
-        content: input.content,
-        color: input.color ?? 'default',
-        is_pinned: input.is_pinned ?? false,
-        sort_order: getNextMinSortOrder(currentNotes),
-        ...(input.image_id ? { image_id: input.image_id } : {}),
-        created_at: now,
-        updated_at: now,
-        tags: buildTagsForNote(input.tagNames, currentTags, LOCAL_USER_ID),
-      }
-      return [newNote, ...currentNotes]
-    })
+    const { notes } = await this.mutateNotes((currentNotes, currentTags) =>
+      applyCreateNote(currentNotes, currentTags, input, {
+        userId: LOCAL_USER_ID,
+        createdId,
+        now,
+      }),
+    )
 
     return notes.find((n) => n.id === createdId)!
   }
@@ -342,98 +231,28 @@ export class LocalNoteRepository implements LinkedNoteCreatableRepository {
     parentId: string,
     input: CreateNoteInput,
   ): Promise<Note> {
-    validateNoteContent(input.content)
     const now = new Date().toISOString()
     const createdId = crypto.randomUUID()
 
-    const { notes } = await this.mutateNotes((currentNotes, currentTags) => {
-      const parentExists = currentNotes.some((n) => n.id === parentId)
-      if (!parentExists) {
-        throw createLocalizedError({
-          en: `Parent card not found: ${parentId}`,
-          ja: `親 Card が見つかりません: ${parentId}`,
-        })
-      }
-
-      const newNote: Note = {
-        id: createdId,
-        user_id: LOCAL_USER_ID,
-        next_note_ids: deduplicateIds(input.next_note_ids ?? []),
-        content: input.content,
-        color: input.color ?? 'default',
-        is_pinned: input.is_pinned ?? false,
-        sort_order: getNextMinSortOrder(currentNotes),
-        ...(input.image_id ? { image_id: input.image_id } : {}),
-        created_at: now,
-        updated_at: now,
-        tags: buildTagsForNote(input.tagNames, currentTags, LOCAL_USER_ID),
-      }
-
-      const updatedNotes = currentNotes.map((n) =>
-        n.id === parentId
-          ? {
-              ...n,
-              next_note_ids: deduplicateIds([...n.next_note_ids, createdId]),
-              updated_at: now,
-            }
-          : n,
-      )
-      return [newNote, ...updatedNotes]
-    })
+    const { notes } = await this.mutateNotes((currentNotes, currentTags) =>
+      applyCreateLinkedNote(currentNotes, currentTags, parentId, input, {
+        userId: LOCAL_USER_ID,
+        createdId,
+        now,
+      }),
+    )
 
     return notes.find((n) => n.id === createdId)!
   }
 
   async updateNote(id: string, input: UpdateNoteInput): Promise<Note> {
-    if (input.content !== undefined) {
-      validateNoteContent(input.content)
-    }
-
-    const { notes } = await this.mutateNotes((currentNotes, currentTags) => {
-      const target = currentNotes.find((n) => n.id === id)
-      if (!target) {
-        throw createLocalizedError({
-          en: `Note not found: ${id}`,
-          ja: `Card が見つかりません: ${id}`,
-        })
-      }
-
-      const nextIds =
-        input.next_note_ids !== undefined
-          ? deduplicateIds(input.next_note_ids)
-          : target.next_note_ids
-
-      if (
-        input.next_note_ids !== undefined &&
-        wouldCreateCycle(id, nextIds, currentNotes)
-      ) {
-        throw createLocalizedError({
-          en: 'Cannot link this card as next because it would create a circular reference',
-          ja: '循環参照となるため、この Card を続きに設定できません',
-        })
-      }
-
-      const updated: Note = {
-        ...target,
-        content: input.content !== undefined ? input.content : target.content,
-        color: input.color !== undefined ? input.color : target.color,
-        is_pinned:
-          input.is_pinned !== undefined ? input.is_pinned : target.is_pinned,
-        next_note_ids: nextIds,
-        ...(input.image_id !== undefined
-          ? { image_id: input.image_id }
-          : target.image_id
-            ? { image_id: target.image_id }
-            : {}),
-        updated_at: new Date().toISOString(),
-        tags:
-          input.tagNames !== undefined
-            ? buildTagsForNote(input.tagNames, currentTags, LOCAL_USER_ID)
-            : target.tags,
-      }
-
-      return currentNotes.map((n) => (n.id === id ? updated : n))
-    })
+    const now = new Date().toISOString()
+    const { notes } = await this.mutateNotes((currentNotes, currentTags) =>
+      applyUpdateNote(currentNotes, currentTags, id, input, {
+        userId: LOCAL_USER_ID,
+        now,
+      }),
+    )
 
     return notes.find((n) => n.id === id)!
   }
@@ -441,78 +260,45 @@ export class LocalNoteRepository implements LinkedNoteCreatableRepository {
   async deleteNote(id: string): Promise<void> {
     const now = new Date().toISOString()
     await this.mutateNotes((currentNotes) =>
-      relinkNotesOnDelete(currentNotes, id, now),
+      applyDeleteNote(currentNotes, id, now),
     )
   }
 
   async bulkAddTag(noteIds: string[], tagName: string): Promise<void> {
-    const targetIds = new Set(noteIds)
-    const trimmed = tagName.trim()
-    if (targetIds.size === 0 || !trimmed) return
+    if (noteIds.length === 0 || !tagName.trim()) return
 
     const now = new Date().toISOString()
-    await this.mutateNotes((currentNotes, currentTags) => {
-      const [tagToAdd] = buildTagsForNote(
-        [trimmed],
-        currentTags,
-        LOCAL_USER_ID,
-      )
-      if (!tagToAdd) return currentNotes
-      const key = tagToAdd.name.trim().toLowerCase()
-      return currentNotes.map((n) => {
-        if (!targetIds.has(n.id)) return n
-        if (n.tags.some((t) => t.name.trim().toLowerCase() === key)) return n
-        return {
-          ...n,
-          tags: [...n.tags, tagToAdd],
-          updated_at: now,
-        }
-      })
-    })
-  }
-
-  async bulkRemoveTag(noteIds: string[], tagName: string): Promise<void> {
-    const targetIds = new Set(noteIds)
-    const key = tagName.trim().toLowerCase()
-    if (targetIds.size === 0 || !key) return
-
-    const now = new Date().toISOString()
-    await this.mutateNotes((currentNotes) =>
-      currentNotes.map((n) => {
-        if (!targetIds.has(n.id)) return n
-        const nextTags = n.tags.filter(
-          (t) => t.name.trim().toLowerCase() !== key,
-        )
-        if (nextTags.length === n.tags.length) return n
-        return {
-          ...n,
-          tags: nextTags,
-          updated_at: now,
-        }
+    await this.mutateNotes((currentNotes, currentTags) =>
+      applyBulkAddTag(currentNotes, currentTags, noteIds, tagName, {
+        userId: LOCAL_USER_ID,
+        now,
       }),
     )
   }
 
-  async bulkUpdateColor(noteIds: string[], color: NoteColor): Promise<void> {
-    const targetIds = new Set(noteIds)
-    if (targetIds.size === 0) return
+  async bulkRemoveTag(noteIds: string[], tagName: string): Promise<void> {
+    if (noteIds.length === 0 || !tagName.trim()) return
 
     const now = new Date().toISOString()
     await this.mutateNotes((currentNotes) =>
-      currentNotes.map((n) =>
-        targetIds.has(n.id) ? { ...n, color, updated_at: now } : n,
-      ),
+      applyBulkRemoveTag(currentNotes, noteIds, tagName, now),
+    )
+  }
+
+  async bulkUpdateColor(noteIds: string[], color: NoteColor): Promise<void> {
+    if (noteIds.length === 0) return
+
+    const now = new Date().toISOString()
+    await this.mutateNotes((currentNotes) =>
+      applyBulkUpdateColor(currentNotes, noteIds, color, now),
     )
   }
 
   async bulkUpdatePinned(noteIds: string[], isPinned: boolean): Promise<void> {
-    const targetIds = new Set(noteIds)
-    if (targetIds.size === 0) return
+    if (noteIds.length === 0) return
 
     await this.mutateNotes((currentNotes) =>
-      currentNotes.map((n) =>
-        targetIds.has(n.id) ? { ...n, is_pinned: isPinned } : n,
-      ),
+      applyBulkUpdatePinned(currentNotes, noteIds, isPinned),
     )
   }
 
@@ -520,7 +306,7 @@ export class LocalNoteRepository implements LinkedNoteCreatableRepository {
     if (noteIds.length === 0) return
     const now = new Date().toISOString()
     await this.mutateNotes((currentNotes) =>
-      deleteNotesAndCleanLinks(currentNotes, noteIds, now),
+      applyBulkDeleteNotes(currentNotes, noteIds, now),
     )
   }
 
@@ -532,21 +318,8 @@ export class LocalNoteRepository implements LinkedNoteCreatableRepository {
     }>,
   ): Promise<void> {
     if (updates.length === 0) return
-    const updateMap = new Map(updates.map((u) => [u.id, u]))
     await this.mutateNotes((currentNotes) =>
-      currentNotes.map((n) => {
-        const patch = updateMap.get(n.id)
-        if (!patch) return n
-        return {
-          ...n,
-          ...(patch.sort_order !== undefined
-            ? { sort_order: patch.sort_order }
-            : {}),
-          ...(patch.pinned_sort_order !== undefined
-            ? { pinned_sort_order: patch.pinned_sort_order }
-            : {}),
-        }
-      }),
+      applyUpdateNoteOrders(currentNotes, updates),
     )
   }
 
