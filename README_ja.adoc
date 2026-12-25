@@ -56,6 +56,7 @@ cp .env.example .env
 代表的な設定項目:
 
 * `VITE_APP_TITLE` / `VITE_FAVICON_URL`: アプリ表示名と favicon URL
+* `VITE_IS_DEMO`: デモビルド用フラグ（`'true'` で有効、既定 `'false'`）。有効時は `<title>` への `[DEMO] ` プレフィックス付与、上部バーへの `DEMO` バッジ常時表示、リロードごとの非ブロッキングなデモ注意通知登録を行う（非デモビルドではバンドルから除外）
 * `VITE_DEFAULT_LOCALE`: 初期表示言語（`'en'` / `'ja'`）。未指定時は `localStorage` → `VITE_DEFAULT_LOCALE` → ブラウザ言語（`navigator.language`）→ `'en'` の順で決定され、初期投入サンプルの言語にも反映される
 * `VITE_STORAGE_MODE` / `VITE_STORAGE_PROVIDER` / `VITE_PUBLIC_WORKSPACE_ID`: 既定の保存先モード（`local` / `remote`）、プロバイダ（`gitlab` / `s3`）、公開配信対象 Workspace ID
 * `VITE_GITLAB_*` / `VITE_S3_*`: 各プロバイダ接続先の初期値（Workspace 設定画面からワークスペース単位で変更可能）

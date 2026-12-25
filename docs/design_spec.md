@@ -34,6 +34,7 @@
 
 - **UI 英語統一＋重要文章バイリンガル**: 操作ラベル・メニュー・ボタン・`aria-label`・見出し等の通常 UI は英語（Sentence case）で統一する。確認ダイアログ・免責事項（`DisclaimerModal`）・注意文・エラーメッセージ（`LocalizedError` / `resolveLocalizedErrorMessage`）・初期サンプルマニュアルは日英 2 言語切り替え（`Language` メニュー）に対応する。
 - **初期ロケール解決**: `resolveInitialLocale` / `resolveRuntimeLocale` により `localStorage` → `VITE_DEFAULT_LOCALE` → `navigator.language` → `'en'` の優先順位でロケール（`'en' | 'ja'`）を決定する。
+- **デモビルド限定表示（`VITE_IS_DEMO`）**: `VITE_IS_DEMO=true` のビルド時のみ、`import.meta.env.VITE_IS_DEMO === 'true'` の静的ガードにより以下を有効化する（未指定・`'true'` 以外の非デモビルドでは Rollup の Dead Code Elimination で除外する）。`<title>` への `[DEMO] ` プレフィックス重複なし付与（`src/domain/headMeta.ts`）、`TopActionBar.tsx` の常時 `DEMO` バッジ（クリックで注意通知を表示）、およびリロードごとの非永続常駐通知（`src/domain/demoNotice.ts` / `notificationsStore.pushPersistentNotification`、`alsoToast: true`、タイトル英語・本文日英併記）。
 - **概念命名の境界**: データモデル・ドメイン・リポジトリ・ストレージ・ストア・フック層（`src/types/`, `src/domain/`, `src/repositories/`, `src/storage/`, `src/stores/`, `src/hooks/`）では `Note` / `notes` を用い、UI コンポーネント層（`src/components/`）および画面上の表記では `Card` / `card` を用いる。
 
 ### データアクセス抽象化と初期データ（`src/repositories/`）

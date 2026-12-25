@@ -6,6 +6,7 @@ import tailwindcss from '@tailwindcss/vite'
 import { normalizeRepositoryUrl } from './src/domain/buildInfo'
 import {
   buildFaviconAttrs,
+  isDemoBuildFlag,
   replaceTitleTag,
   resolveAppTitle,
   resolveFaviconHref,
@@ -146,7 +147,8 @@ function headMetaPlugin(appTitle: string, faviconHref: string): Plugin {
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
-  const appTitle = resolveAppTitle(env.VITE_APP_TITLE)
+  const isDemo = isDemoBuildFlag(env.VITE_IS_DEMO)
+  const appTitle = resolveAppTitle(env.VITE_APP_TITLE, isDemo)
   const faviconHref = resolveFaviconHref(env.VITE_FAVICON_URL)
 
   return {

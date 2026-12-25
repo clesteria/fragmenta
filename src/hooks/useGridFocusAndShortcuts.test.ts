@@ -156,6 +156,7 @@ describe('useGridFocusAndShortcuts', () => {
             focusSearch: vi.fn(),
             toggleActionMenu,
             toggleSortMenu,
+            openNotifications: vi.fn(),
           }),
           getBulkActionBarHandle: () => ({
             triggerAction: bulkTriggerAction,

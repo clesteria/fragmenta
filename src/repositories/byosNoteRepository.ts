@@ -39,32 +39,13 @@ import type {
   UpdateNoteInput,
   WorkspaceRemoteMeta,
 } from '../types'
-import type { NoteRepository } from './noteRepository'
+import type {
+  SyncResult,
+  SyncableNoteRepository,
+  TransactionResult,
+} from './noteRepository'
 
-export type TransactionResult =
-  | {
-      status: 'committed'
-      notes: Note[]
-      tags: Tag[]
-      decks?: Deck[]
-      revision: string | null
-    }
-  | {
-      status: 'conflict'
-      remoteNotes: Note[]
-      remoteTags: Tag[]
-      remoteDecks?: Deck[]
-      remoteRevision: string | null
-    }
-
-export interface SyncResult {
-  updated: boolean
-  notes: Note[]
-  tags: Tag[]
-  decks?: Deck[]
-  revision: string | null
-  hasPendingChanges: boolean
-}
+export type { SyncResult, TransactionResult }
 
 function buildTagsForNote(
   tagNames: string[] | undefined,
@@ -126,7 +107,7 @@ export interface ByosNoteRepositoryOptions {
  * IndexedDB をローカルキャッシュ兼作業領域とし、変更をローカルに蓄積した上で
  * GitLab Commits API 等によりまとめてリモート同期する NoteRepository 実装。
  */
-export class ByosNoteRepository implements NoteRepository {
+export class ByosNoteRepository implements SyncableNoteRepository {
   private readonly snapshotKey: string
   private readonly snapshotStore: SnapshotStore
   private readonly remoteProvider: RemoteStorageProvider

@@ -22,7 +22,7 @@ import type {
   UpdateNoteInput,
 } from '../types'
 import { IndexedDbImageStore, type ImageStore } from '../storage/imageStore'
-import type { NoteRepository } from './noteRepository'
+import type { LinkedNoteCreatableRepository } from './noteRepository'
 
 const LOCAL_USER_ID = 'local-user'
 
@@ -52,7 +52,7 @@ interface StoredNote {
 /**
  * ブラウザの localStorage を永続化先とする NoteRepository 実装。
  */
-export class LocalNoteRepository implements NoteRepository {
+export class LocalNoteRepository implements LinkedNoteCreatableRepository {
   private readonly notesKey: string
   private readonly tagsKey: string
   private readonly decksKey: string

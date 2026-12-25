@@ -1,6 +1,11 @@
 import { createRoot, createSignal } from 'solid-js'
 import { describe, expect, it, vi } from 'vitest'
-import { ByosNoteRepository, type NoteRepository } from '../repositories'
+import {
+  ByosNoteRepository,
+  type LinkedNoteCreatableRepository,
+  type NoteRepository,
+  type SyncableNoteRepository,
+} from '../repositories'
 import type { RemoteStorageProvider } from '../byos'
 import { InMemorySnapshotStore } from '../storage/snapshotStore'
 import type {
@@ -374,6 +379,184 @@ describe('createNotesStore', () => {
             expect(store.error()).toContain('Failed to fetch')
             expect(store.isSyncing()).toBe(false)
 
+            dispose()
+            resolve()
+          } catch (err) {
+            dispose()
+            reject(err)
+          }
+        })()
+      })
+    })
+  })
+
+  it('SyncableNoteRepository 契約のみを満たすオブジェクトでも同期対応ストアとして動作する', async () => {
+    const base = createMockRepository([])
+    const commitCreateNote = vi.fn(async (input: CreateNoteInput) => {
+      const created: Note = {
+        id: 'sync-created-1',
+        user_id: 'u1',
+        next_note_ids: [],
+        content: input.content,
+        color: input.color ?? 'default',
+        is_pinned: input.is_pinned ?? false,
+        created_at: '2026-12-01T00:00:00.000Z',
+        updated_at: '2026-12-01T00:00:00.000Z',
+        tags: [],
+      }
+      return {
+        createdId: created.id,
+        result: {
+          status: 'committed' as const,
+          notes: [created],
+          tags: [],
+          revision: 'rev-2',
+        },
+      }
+    })
+    const markPendingChanges = vi.fn()
+    const syncableRepo: SyncableNoteRepository = {
+      ...base,
+      getRevision: vi.fn(() => 'rev-1'),
+      hasPendingChanges: vi.fn(() => true),
+      markPendingChanges,
+      syncFromRemote: vi.fn(async () => ({
+        updated: false,
+        notes: [],
+        tags: [],
+        revision: 'rev-1',
+        hasPendingChanges: true,
+      })),
+      checkRemoteUpdate: vi.fn(async () => false),
+      discardPendingChanges: vi.fn(async () => ({
+        updated: true,
+        notes: [],
+        tags: [],
+        revision: 'rev-1',
+        hasPendingChanges: false,
+      })),
+      pushPendingChanges: vi.fn(async () => ({
+        status: 'committed' as const,
+        notes: [],
+        tags: [],
+        revision: 'rev-2',
+      })),
+      acceptRemoteSnapshot: vi.fn(async () => undefined),
+      commitCreateNote,
+      commitCreateLinkedNote: vi.fn(),
+      commitUpdateNote: vi.fn(),
+      commitDeleteNote: vi.fn(),
+    }
+
+    await new Promise<void>((resolve, reject) => {
+      createRoot((dispose) => {
+        const [repoSignal] = createSignal<NoteRepository>(syncableRepo)
+        const store = createNotesStore({ repository: repoSignal })
+
+        void (async () => {
+          try {
+            await store.reload()
+            expect(store.isByos()).toBe(true)
+            expect(store.revision()).toBe('rev-1')
+            expect(store.hasPendingChanges()).toBe(true)
+
+            const res = await store.commitCreateNote({ content: 'hello' }, null)
+            expect(res.status).toBe('committed')
+            expect(commitCreateNote).toHaveBeenCalledTimes(1)
+            expect(store.notes().map((n) => n.id)).toEqual(['sync-created-1'])
+            expect(store.revision()).toBe('rev-2')
+
+            store.markPendingChanges()
+            expect(markPendingChanges).toHaveBeenCalledTimes(1)
+
+            dispose()
+            resolve()
+          } catch (err) {
+            dispose()
+            reject(err)
+          }
+        })()
+      })
+    })
+  })
+
+  it('commitCreateLinkedNote は createLinkedNote 契約の有無に応じて呼び分ける', async () => {
+    const parentNote: Note = {
+      id: 'parent-1',
+      user_id: 'u1',
+      next_note_ids: [],
+      content: 'parent',
+      color: 'default',
+      is_pinned: false,
+      created_at: '2026-12-01T00:00:00.000Z',
+      updated_at: '2026-12-01T00:00:00.000Z',
+      tags: [],
+    }
+
+    // createLinkedNote 対応モック
+    const baseWithLinked = createMockRepository([parentNote])
+    const createLinkedNote = vi.fn(
+      async (_parentId: string, input: CreateNoteInput): Promise<Note> => ({
+        id: 'linked-1',
+        user_id: 'u1',
+        next_note_ids: [],
+        content: input.content,
+        color: input.color ?? 'default',
+        is_pinned: false,
+        created_at: '2026-12-01T00:00:00.000Z',
+        updated_at: '2026-12-01T00:00:00.000Z',
+        tags: [],
+      }),
+    )
+    const creatableRepo: LinkedNoteCreatableRepository = {
+      ...baseWithLinked,
+      createLinkedNote,
+    }
+
+    await new Promise<void>((resolve, reject) => {
+      createRoot((dispose) => {
+        const [repoSignal] = createSignal<NoteRepository>(creatableRepo)
+        const store = createNotesStore({ repository: repoSignal })
+
+        void (async () => {
+          try {
+            await store.reload()
+            await store.commitCreateLinkedNote(
+              'parent-1',
+              { content: 'child via createLinkedNote' },
+              null,
+            )
+            expect(createLinkedNote).toHaveBeenCalledTimes(1)
+            expect(baseWithLinked.createNote).not.toHaveBeenCalled()
+            dispose()
+            resolve()
+          } catch (err) {
+            dispose()
+            reject(err)
+          }
+        })()
+      })
+    })
+
+    // createLinkedNote 非対応モック（createNote + updateNote へフォールバック）
+    const fallbackRepo = createMockRepository([parentNote])
+    await new Promise<void>((resolve, reject) => {
+      createRoot((dispose) => {
+        const [repoSignal] = createSignal<NoteRepository>(fallbackRepo)
+        const store = createNotesStore({ repository: repoSignal })
+
+        void (async () => {
+          try {
+            await store.reload()
+            await store.commitCreateLinkedNote(
+              'parent-1',
+              { content: 'child via fallback' },
+              null,
+            )
+            expect(fallbackRepo.createNote).toHaveBeenCalledTimes(1)
+            expect(fallbackRepo.updateNote).toHaveBeenCalledWith('parent-1', {
+              next_note_ids: ['created-1'],
+            })
             dispose()
             resolve()
           } catch (err) {

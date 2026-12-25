@@ -1,5 +1,13 @@
 export const DEFAULT_APP_TITLE = 'fragmenta'
 export const DEFAULT_FAVICON_URL = './favicon.svg'
+export const DEMO_TITLE_PREFIX = '[DEMO] '
+
+/**
+ * デモビルド判定フラグ文字列を真偽値に解決する（厳密に `'true'` のときのみ有効）
+ */
+export function isDemoBuildFlag(rawValue?: string): boolean {
+  return rawValue === 'true'
+}
 
 /**
  * HTML 文字列の特殊文字をエスケープする
@@ -15,10 +23,14 @@ export function escapeHtml(value: string): string {
 
 /**
  * アプリタイトルを解決する（未設定・空白のみの場合は既定値を返す）
+ * デモビルド時は先頭に `[DEMO] ` を付与する（既に `[DEMO]` で始まる場合は重複付与しない）
  */
-export function resolveAppTitle(rawTitle?: string): string {
+export function resolveAppTitle(rawTitle?: string, isDemo = false): string {
   const trimmed = rawTitle?.trim()
-  return trimmed ? trimmed : DEFAULT_APP_TITLE
+  const baseTitle = trimmed ? trimmed : DEFAULT_APP_TITLE
+  if (!isDemo) return baseTitle
+  if (/^\[DEMO\]/i.test(baseTitle)) return baseTitle
+  return `${DEMO_TITLE_PREFIX}${baseTitle}`
 }
 
 /**

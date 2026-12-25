@@ -40,6 +40,19 @@ export const DISCLAIMER_SECTIONS: readonly DisclaimerSection[] = [
       },
     ],
   },
+  {
+    id: 'no-migration-guarantee',
+    title: {
+      en: 'Schema changes and no migration guarantee',
+      ja: 'スキーマ変更とマイグレーション非保証',
+    },
+    paragraphs: [
+      {
+        en: 'This application does not guarantee automatic data migration across versions. Breaking schema changes may be introduced to both local data (localStorage / IndexedDB) and remote data (BYOS). Always back up your Workspaces using the Export menu before deploying or upgrading to a newer version.',
+        ja: '本アプリはバージョン間の自動データマイグレーションを保証しない。ローカルデータ（localStorage / IndexedDB）およびリモートデータ（BYOS）の双方に破壊的スキーマ変更が入る可能性がある。デプロイや新バージョンへの更新前に、必ず Export 機能で Workspace をバックアップすること。',
+      },
+    ],
+  },
 ] as const
 
 /**

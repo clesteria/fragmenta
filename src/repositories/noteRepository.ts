@@ -7,6 +7,33 @@ import type {
   UpdateNoteInput,
 } from '../types'
 
+/** 同期・リビジョン管理の結果 */
+export type TransactionResult =
+  | {
+      status: 'committed'
+      notes: Note[]
+      tags: Tag[]
+      decks?: Deck[]
+      revision: string | null
+    }
+  | {
+      status: 'conflict'
+      remoteNotes: Note[]
+      remoteTags: Tag[]
+      remoteDecks?: Deck[]
+      remoteRevision: string | null
+    }
+
+/** リモート同期・破棄取得の結果 */
+export interface SyncResult {
+  updated: boolean
+  notes: Note[]
+  tags: Tag[]
+  decks?: Deck[]
+  revision: string | null
+  hasPendingChanges: boolean
+}
+
 /**
  * 付箋・タグのデータ永続化を抽象化するリポジトリインターフェース。
  * LocalStorage実装やSupabase実装などへ差し替え可能にする。
@@ -75,4 +102,87 @@ export interface NoteRepository {
 
   /** 既存データ読込時の自動修復で発生した警告メッセージを取り出してクリアする */
   consumeRepairWarnings?(): string[]
+}
+
+/**
+ * 同期・リビジョン管理・トランザクション操作を備えた NoteRepository 契約。
+ */
+export interface SyncableNoteRepository extends NoteRepository {
+  getRevision(): string | null
+  hasPendingChanges(): boolean
+  markPendingChanges(): void
+  syncFromRemote(force?: boolean): Promise<SyncResult>
+  checkRemoteUpdate(): Promise<boolean>
+  discardPendingChanges(): Promise<SyncResult>
+  pushPendingChanges(options?: {
+    forceOverwrite?: boolean
+    commitMessage?: string
+  }): Promise<TransactionResult>
+  acceptRemoteSnapshot(
+    remoteNotes: Note[],
+    remoteRevision: string | null,
+    remoteDecks?: Deck[],
+  ): Promise<void>
+  commitCreateNote(
+    input: CreateNoteInput,
+    baseRevision?: string | null,
+    options?: { forceOverwrite?: boolean },
+  ): Promise<{ result: TransactionResult; createdId: string }>
+  commitCreateLinkedNote(
+    parentId: string,
+    input: CreateNoteInput,
+    baseRevision?: string | null,
+    options?: { forceOverwrite?: boolean },
+  ): Promise<{ result: TransactionResult; createdId: string }>
+  commitUpdateNote(
+    id: string,
+    input: UpdateNoteInput,
+    baseRevision?: string | null,
+    options?: { forceOverwrite?: boolean },
+  ): Promise<TransactionResult>
+  commitDeleteNote(
+    id: string,
+    baseRevision?: string | null,
+    options?: { forceOverwrite?: boolean },
+  ): Promise<TransactionResult>
+}
+
+/**
+ * 親ノードへの連結付きノート作成を単一操作で提供する NoteRepository 契約。
+ */
+export interface LinkedNoteCreatableRepository extends NoteRepository {
+  createLinkedNote(parentId: string, input: CreateNoteInput): Promise<Note>
+}
+
+const SYNCABLE_REPOSITORY_METHODS = [
+  'getRevision',
+  'hasPendingChanges',
+  'markPendingChanges',
+  'syncFromRemote',
+  'checkRemoteUpdate',
+  'discardPendingChanges',
+  'pushPendingChanges',
+  'acceptRemoteSnapshot',
+  'commitCreateNote',
+  'commitCreateLinkedNote',
+  'commitUpdateNote',
+  'commitDeleteNote',
+] as const
+
+/** リポジトリが同期・トランザクション契約を満たすか判定する型ガード */
+export function isSyncableNoteRepository(
+  repo: NoteRepository,
+): repo is SyncableNoteRepository {
+  const candidate = repo as unknown as Record<string, unknown>
+  return SYNCABLE_REPOSITORY_METHODS.every(
+    (name) => typeof candidate[name] === 'function',
+  )
+}
+
+/** リポジトリが createLinkedNote 契約を満たすか判定する型ガード */
+export function hasCreateLinkedNote(
+  repo: NoteRepository,
+): repo is LinkedNoteCreatableRepository {
+  const candidate = repo as unknown as Record<string, unknown>
+  return typeof candidate.createLinkedNote === 'function'
 }

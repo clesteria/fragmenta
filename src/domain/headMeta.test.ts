@@ -3,18 +3,38 @@ import {
   buildFaviconAttrs,
   DEFAULT_APP_TITLE,
   DEFAULT_FAVICON_URL,
+  DEMO_TITLE_PREFIX,
   escapeHtml,
+  isDemoBuildFlag,
   replaceTitleTag,
   resolveAppTitle,
   resolveFaviconHref,
 } from './headMeta'
 
 describe('headMeta', () => {
+  it('isDemoBuildFlag は厳密に true 文字列のときのみ true を返す', () => {
+    expect(isDemoBuildFlag('true')).toBe(true)
+    expect(isDemoBuildFlag('false')).toBe(false)
+    expect(isDemoBuildFlag('')).toBe(false)
+    expect(isDemoBuildFlag('TRUE')).toBe(false)
+    expect(isDemoBuildFlag(undefined)).toBe(false)
+  })
+
   it('resolveAppTitle は未設定・空白のみの場合に既定値を返す', () => {
     expect(resolveAppTitle()).toBe(DEFAULT_APP_TITLE)
     expect(resolveAppTitle('')).toBe(DEFAULT_APP_TITLE)
     expect(resolveAppTitle('   ')).toBe(DEFAULT_APP_TITLE)
     expect(resolveAppTitle(' My Notes ')).toBe('My Notes')
+  })
+
+  it('resolveAppTitle はデモビルド時に [DEMO] プレフィックスを重複なく付与する', () => {
+    expect(resolveAppTitle(undefined, true)).toBe(
+      `${DEMO_TITLE_PREFIX}${DEFAULT_APP_TITLE}`,
+    )
+    expect(resolveAppTitle('My Notes', true)).toBe('[DEMO] My Notes')
+    expect(resolveAppTitle('[DEMO] My Notes', true)).toBe('[DEMO] My Notes')
+    expect(resolveAppTitle('[demo] My Notes', true)).toBe('[demo] My Notes')
+    expect(resolveAppTitle('My Notes', false)).toBe('My Notes')
   })
 
   it('resolveFaviconHref は未設定・空白のみの場合に既定値を返す', () => {
