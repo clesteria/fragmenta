@@ -10,6 +10,7 @@ describe('disclaimer constants', () => {
     expect(DISCLAIMER_SECTIONS.map((s) => s.id)).toEqual([
       'data-and-as-is',
       'usage-responsibility',
+      'no-migration-guarantee',
     ])
 
     for (const section of DISCLAIMER_SECTIONS) {
@@ -19,6 +20,24 @@ describe('disclaimer constants', () => {
       for (const p of section.paragraphs) {
         expect(p.en.trim().length).toBeGreaterThan(0)
         expect(p.ja.trim().length).toBeGreaterThan(0)
+      }
+    }
+  })
+
+  it('マイグレーション非保証セクションのみを含み Demo Environment の文言を含まない', () => {
+    const migrationSection = DISCLAIMER_SECTIONS.find(
+      (s) => s.id === 'no-migration-guarantee',
+    )
+    expect(migrationSection).toBeDefined()
+    expect(migrationSection?.paragraphs[0].en).toContain('automatic data migration')
+    expect(migrationSection?.paragraphs[0].ja).toContain('自動データマイグレーション')
+
+    for (const section of DISCLAIMER_SECTIONS) {
+      expect(section.title.en).not.toMatch(/demo environment/i)
+      expect(section.title.ja).not.toContain('デモ環境')
+      for (const p of section.paragraphs) {
+        expect(p.en).not.toMatch(/demo environment/i)
+        expect(p.ja).not.toContain('デモ環境')
       }
     }
   })
