@@ -160,6 +160,12 @@ Users and self-host operators are responsible for managing and protecting OAuth 
 === Data Preservation & No Warranty (AS IS)
 This application is provided "AS IS" under link:LICENSE[LICENSE], without warranty of any kind, express or implied. The developer is not liable for any data loss or corruption caused by browser data clearing, sync conflicts, network failures, or defects. Back up important data regularly using the `Export` menu.
 
+=== Schema Changes & No Migration Guarantee
+This application does not guarantee automatic data migration across versions. Breaking schema changes may be introduced to both local data (`localStorage` / `IndexedDB`) and remote data (BYOS). Always back up your Workspaces using the `Export` menu before deploying or upgrading to a newer version.
+
+=== Demo Environment
+The demo environment is continuously updated to the latest version. Breaking schema changes may corrupt or erase both local and remote data stored through the demo deployment, and no warranty is provided for any data loss. If you use your own data with the demo environment, always keep backups via `Export`.
+
 == License
 
 link:LICENSE[GNU Affero General Public License v3.0 (AGPL-3.0)]
