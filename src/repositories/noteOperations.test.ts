@@ -87,8 +87,14 @@ describe('noteOperations', () => {
 
   describe('buildTagsForNote', () => {
     it('既存タグを大文字小文字無視で再利用し、新規タグを生成する', () => {
-      const existing: Tag[] = [{ id: 'tag:work', user_id: USER_ID, name: 'Work' }]
-      const result = buildTagsForNote([' work ', 'WORK', 'NewTag', ''], existing, USER_ID)
+      const existing: Tag[] = [
+        { id: 'tag:work', user_id: USER_ID, name: 'Work' },
+      ]
+      const result = buildTagsForNote(
+        [' work ', 'WORK', 'NewTag', ''],
+        existing,
+        USER_ID,
+      )
       expect(result).toEqual([
         { id: 'tag:work', user_id: USER_ID, name: 'Work' },
         { id: 'tag:newtag', user_id: USER_ID, name: 'NewTag' },
@@ -238,10 +244,22 @@ describe('noteOperations', () => {
       const n1 = makeNote({ id: 'n1', next_note_ids: ['n2'] })
       const n2 = makeNote({ id: 'n2', next_note_ids: [] })
       expect(() =>
-        applyUpdateNote([n1, n2], [], 'n2', { next_note_ids: ['n1'] }, { userId: USER_ID, now: NOW }),
+        applyUpdateNote(
+          [n1, n2],
+          [],
+          'n2',
+          { next_note_ids: ['n1'] },
+          { userId: USER_ID, now: NOW },
+        ),
       ).toThrow()
       expect(() =>
-        applyUpdateNote([n1], [], 'missing', { content: 'a' }, { userId: USER_ID, now: NOW }),
+        applyUpdateNote(
+          [n1],
+          [],
+          'missing',
+          { content: 'a' },
+          { userId: USER_ID, now: NOW },
+        ),
       ).toThrow()
     })
   })
@@ -275,10 +293,16 @@ describe('noteOperations', () => {
       expect(added[1]?.tags).toEqual([])
 
       // 重複追加は無視
-      const addedAgain = applyBulkAddTag(added, added[0]!.tags, ['n1'], 'taga', {
-        userId: USER_ID,
-        now: NOW,
-      })
+      const addedAgain = applyBulkAddTag(
+        added,
+        added[0]!.tags,
+        ['n1'],
+        'taga',
+        {
+          userId: USER_ID,
+          now: NOW,
+        },
+      )
       expect(addedAgain[0]?.tags).toHaveLength(1)
 
       const removed = applyBulkRemoveTag(added, ['n1'], 'TAGA', NOW)

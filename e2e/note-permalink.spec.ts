@@ -308,7 +308,14 @@ test.describe('共有リンク無効時（既定 VITE_ENABLE_SHARE_LINK=false）
           },
         })
       } catch {
-        // ignore
+        const nav = navigator as unknown as {
+          clipboard?: { writeText: (text: string) => Promise<void> }
+        }
+        if (nav.clipboard) {
+          nav.clipboard.writeText = async (text: string) => {
+            copied.push(text)
+          }
+        }
       }
     })
 

@@ -17,7 +17,6 @@ import {
   type ByosConfig,
 } from '../byos'
 import {
-  DEFAULT_LOCALE,
   buildWorkspaceFilePath,
   createLocalizedError,
   generateWorkspaceId,
@@ -25,7 +24,6 @@ import {
   resolveRuntimeLocale,
   toWorkspaceRemoteMeta,
   validateWorkspaceId,
-  type Locale,
 } from '../domain'
 import {
   removeSortPrefs,
@@ -165,11 +163,6 @@ function readActiveWorkspaceId(
   return fallbackId
 }
 
-export interface WorkspaceConflictState {
-  operationLabel: string
-  forceOverwrite: () => Promise<void>
-}
-
 /**
  * リモート同期対象のワークスペースメタ情報に変更があるかを判定する。
  */
@@ -234,7 +227,6 @@ export async function collectPendingWorkspaceIds(
 export interface CreateWorkspacesStoreOptions {
   snapshotStore: SnapshotStore
   imageStore?: ImageStore
-  locale?: Accessor<Locale>
   publicWorkspaceConfig?: ByosConfig | null
   publicWorkspaceId?: string
   /** ワークスペース機能が有効か（false かつ公開設定ありのとき単一ワークスペース固定） */
@@ -297,7 +289,6 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
     () => !singleWorkspaceMode || publicWorkspace().remoteMetaSynced === true,
   )
   const [workspaceError, setWorkspaceError] = createSignal<string | null>(null)
-  const workspaceConflict: Accessor<WorkspaceConflictState | null> = () => null
 
   const persistWorkspaceList = (nextList: WorkspaceMeta[]) => {
     writeLocalWorkspaces(nextList)
@@ -332,14 +323,6 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
     } finally {
       setIsLoadingWorkspaces(false)
     }
-  }
-
-  const acceptRemoteWorkspaceConflict = async () => {
-    // localStorage 完結構成ではリモートマニフェスト競合は発生しない
-  }
-
-  const overwriteWorkspaceConflict = async () => {
-    // localStorage 完結構成ではリモートマニフェスト競合は発生しない
   }
 
   const normalizeAndCacheByosConfig = (config: ByosConfig): ByosConfig => {
@@ -383,12 +366,7 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
       })
     }
     const existingIds = current.map((w) => w.id)
-    const idErrorEn = validateWorkspaceId(
-      id,
-      existingIds,
-      undefined,
-      options.locale?.() ?? DEFAULT_LOCALE,
-    )
+    const idErrorEn = validateWorkspaceId(id, existingIds, undefined, 'en')
     if (idErrorEn) {
       const idErrorJa =
         validateWorkspaceId(id, existingIds, undefined, 'ja') ?? idErrorEn
@@ -569,34 +547,25 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
     const targetConfig = resolveWorkspaceByosConfig(target)
     const candidateImageIds: string[] = []
 
-    if (targetConfig.mode === 'local') {
-      const snapKey = getLocalSnapshotKey(id)
-      const snap = await options.snapshotStore.load(snapKey)
-      if (snap) {
-        for (const note of snap.notes) {
-          if (note.image_id) {
-            candidateImageIds.push(note.image_id)
-          }
+    const snapKey =
+      targetConfig.mode === 'local'
+        ? getLocalSnapshotKey(id)
+        : getByosSnapshotKey(targetConfig, getWorkspaceSyncFilePath(target))
+    const snap = await options.snapshotStore.load(snapKey)
+    if (snap) {
+      for (const note of snap.notes) {
+        if (note.image_id) {
+          candidateImageIds.push(note.image_id)
         }
       }
-      await options.snapshotStore.clear(snapKey)
-      removeSortPrefs(resolveSortScopeKey('local', target))
-    } else {
-      const snapKey = getByosSnapshotKey(
-        targetConfig,
-        getWorkspaceSyncFilePath(target),
-      )
-      const snap = await options.snapshotStore.load(snapKey)
-      if (snap) {
-        for (const note of snap.notes) {
-          if (note.image_id) {
-            candidateImageIds.push(note.image_id)
-          }
-        }
-      }
-      await options.snapshotStore.clear(snapKey)
-      removeSortPrefs(resolveSortScopeKey('remote', target))
     }
+    await options.snapshotStore.clear(snapKey)
+    removeSortPrefs(
+      resolveSortScopeKey(
+        targetConfig.mode === 'local' ? 'local' : 'remote',
+        target,
+      ),
+    )
 
     writeLocalWorkspaces(nextList)
     if (candidateImageIds.length > 0) {
@@ -700,7 +669,6 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
     isLoadingWorkspaces,
     hasResolvedRemoteMeta,
     workspaceError,
-    workspaceConflict,
     selectWorkspace,
     createWorkspace,
     updateWorkspace,
@@ -708,8 +676,6 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
     applyRemoteWorkspaceMeta,
     deleteWorkspace,
     reloadWorkspaces,
-    acceptRemoteWorkspaceConflict,
-    overwriteWorkspaceConflict,
   }
 }
 

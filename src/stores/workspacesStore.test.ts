@@ -493,7 +493,9 @@ describe('createWorkspacesStore', () => {
           name: 'Local Renamed',
           byosConfig: getLocalDefaultByosConfig(),
         })
-        expect(await snapshotStore.load(getLocalSnapshotKey('locala'))).toBeNull()
+        expect(
+          await snapshotStore.load(getLocalSnapshotKey('locala')),
+        ).toBeNull()
         const moved = await snapshotStore.load(
           getLocalSnapshotKey('localrenamed'),
         )

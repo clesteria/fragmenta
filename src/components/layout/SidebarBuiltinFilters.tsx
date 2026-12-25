@@ -10,6 +10,10 @@ import {
 import { SIDEBAR_BUILTIN_IDS, useContextMenu } from '../../hooks'
 import { ContextMenu, MenuItem } from '../ui/ContextMenu'
 
+/** サイドバーのフィルタ・Tag 件数バッジ共通クラス */
+export const SIDEBAR_COUNT_BADGE_CLASS =
+  'shrink-0 rounded-full bg-th-surface px-2 py-0.5 text-xs font-medium text-th-text-muted shadow-2xs'
+
 type BuiltinFilterMenuTarget = {
   type: 'untagged' | 'pinned' | 'image' | 'chained'
   label: string
@@ -127,7 +131,7 @@ export function SidebarBuiltinFilters(props: SidebarBuiltinFiltersProps) {
               />
               <span class="truncate">Untagged</span>
             </span>
-            <span class="ml-1 shrink-0 rounded-full bg-th-surface px-2 py-0.5 text-xs font-medium text-th-text-muted shadow-2xs">
+            <span class={`ml-1 ${SIDEBAR_COUNT_BADGE_CLASS}`}>
               {props.untaggedCount}
             </span>
           </button>
@@ -168,7 +172,7 @@ export function SidebarBuiltinFilters(props: SidebarBuiltinFiltersProps) {
             />
             <span class="truncate">Pinned</span>
           </span>
-          <span class="ml-1 shrink-0 rounded-full bg-th-surface px-2 py-0.5 text-xs font-medium text-th-text-muted shadow-2xs">
+          <span class={`ml-1 ${SIDEBAR_COUNT_BADGE_CLASS}`}>
             {props.pinnedCount}
           </span>
         </button>
@@ -208,7 +212,7 @@ export function SidebarBuiltinFilters(props: SidebarBuiltinFiltersProps) {
             />
             <span class="truncate">Chained</span>
           </span>
-          <span class="ml-1 shrink-0 rounded-full bg-th-surface px-2 py-0.5 text-xs font-medium text-th-text-muted shadow-2xs">
+          <span class={`ml-1 ${SIDEBAR_COUNT_BADGE_CLASS}`}>
             {props.chainedCount}
           </span>
         </button>
@@ -248,7 +252,7 @@ export function SidebarBuiltinFilters(props: SidebarBuiltinFiltersProps) {
             />
             <span class="truncate">Image</span>
           </span>
-          <span class="ml-1 shrink-0 rounded-full bg-th-surface px-2 py-0.5 text-xs font-medium text-th-text-muted shadow-2xs">
+          <span class={`ml-1 ${SIDEBAR_COUNT_BADGE_CLASS}`}>
             {props.imageCount}
           </span>
         </button>

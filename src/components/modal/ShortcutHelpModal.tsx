@@ -65,10 +65,7 @@ export function ShortcutHelpModal(props: ShortcutHelpModalProps) {
   })
 
   return (
-    <ModalOverlay
-      ariaLabel="Keyboard shortcuts"
-      onClose={() => props.onClose()}
-    >
+    <ModalOverlay onClose={() => props.onClose()}>
       <DialogShell
         ariaLabel="Keyboard shortcuts"
         size="wide"

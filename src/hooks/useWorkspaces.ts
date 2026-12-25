@@ -1,4 +1,1 @@
-export {
-  collectPendingWorkspaceIds,
-  type WorkspaceConflictState,
-} from '../stores/workspacesStore'
+export { collectPendingWorkspaceIds } from '../stores/workspacesStore'

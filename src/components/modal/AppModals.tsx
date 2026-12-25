@@ -2,7 +2,6 @@ import { lazy, Show, Suspense, type ComponentProps } from 'solid-js'
 import type { ByosConfig } from '../../byos'
 import type { ImportedData } from '../../domain'
 import type { Locale } from '../../domain/i18n'
-import type { WorkspaceConflictState } from '../../hooks'
 import type { ImageStore } from '../../storage/imageStore'
 import type {
   Deck,
@@ -158,7 +157,6 @@ export interface AppModalsProps {
   initialEditWorkspaceId?: string | null
   workspaces: WorkspaceMeta[]
   activeWorkspaceId: string
-  workspaceConflict: WorkspaceConflictState | null
   onSelectWorkspace: (workspaceId: string) => void
   onCreateWorkspace: ComponentProps<
     typeof WorkspaceModalType
@@ -173,8 +171,6 @@ export interface AppModalsProps {
   onAfterSaveByosConfig: ComponentProps<
     typeof WorkspaceModalType
   >['onAfterSaveByosConfig']
-  onAcceptRemoteWorkspaceConflict: () => Promise<void>
-  onOverwriteWorkspaceConflict: () => Promise<void>
   onExportAllWorkspaces?: () => Promise<void>
   onCloseWorkspaceModal: () => void
 
@@ -307,7 +303,6 @@ export function AppModals(props: AppModalsProps) {
           activeWorkspaceId={props.activeWorkspaceId}
           initialEditWorkspaceId={props.initialEditWorkspaceId}
           directEditOnly={Boolean(props.initialEditWorkspaceId)}
-          workspaceConflict={props.workspaceConflict}
           onSelectWorkspace={props.onSelectWorkspace}
           onCreateWorkspace={props.onCreateWorkspace}
           onConnectRemoteById={props.onConnectRemoteById}
@@ -316,8 +311,6 @@ export function AppModals(props: AppModalsProps) {
           onAfterSaveByosConfig={props.onAfterSaveByosConfig}
           onLogin={props.onLogin}
           onLogout={props.onLogout}
-          onAcceptRemoteConflict={props.onAcceptRemoteWorkspaceConflict}
-          onOverwriteConflict={props.onOverwriteWorkspaceConflict}
           onExportAllWorkspaces={props.onExportAllWorkspaces}
           onClose={props.onCloseWorkspaceModal}
         />

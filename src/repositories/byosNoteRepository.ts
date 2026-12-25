@@ -427,18 +427,7 @@ export class ByosNoteRepository implements SyncableNoteRepository {
     const nextHydrated = hydrateExportedNotes(nextExported)
 
     await this.savePendingSnapshot(record, nextExported)
-
-    const orphanedIds = findOrphanedImageIds(currentExported, nextExported)
-    if (orphanedIds.length > 0) {
-      const protectedIds = this.getProtectedImageIds
-        ? await this.getProtectedImageIds()
-        : undefined
-      for (const prevId of orphanedIds) {
-        if (!protectedIds?.has(prevId)) {
-          await this.imageStore.delete(prevId)
-        }
-      }
-    }
+    await this.cleanupOrphanedLocalImages(currentExported, nextExported)
 
     return {
       status: 'committed',

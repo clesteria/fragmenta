@@ -119,8 +119,6 @@ const ARROW_KEY_TO_DIRECTION: Record<string, FocusDirection> = {
 interface DispatchExecutionContext {
   key: string
   handlers: GlobalShortcutHandlers
-  isReadOnly: boolean
-  isSidebarRegion: boolean
   context?: GlobalShortcutContext
 }
 
@@ -308,7 +306,10 @@ function matchesGlobalBinding(
   isSidebarRegion: boolean,
 ): boolean {
   if (Boolean(binding.modKey) !== modKey) return false
-  if (binding.shiftKey !== 'any' && Boolean(binding.shiftKey) !== effectiveShiftKey) {
+  if (
+    binding.shiftKey !== 'any' &&
+    Boolean(binding.shiftKey) !== effectiveShiftKey
+  ) {
     return false
   }
   if (!matchesRegion(binding.region, isSidebarRegion)) return false
@@ -333,7 +334,8 @@ export function dispatchGlobalShortcut(
   // modKey 併用時は大文字入力（例: Cmd+A）でも context.shiftKey をそのまま信頼する
   const effectiveShiftKey = modKey
     ? Boolean(context?.shiftKey)
-    : Boolean(context?.shiftKey) || (key !== lowerKey && key === key.toUpperCase())
+    : Boolean(context?.shiftKey) ||
+      (key !== lowerKey && key === key.toUpperCase())
   const isSidebarRegion = context?.focusRegion === 'sidebar'
 
   // Escape の 2 段フォールバック（cancel → フィルタ解除）は性質が異なるため早期分岐で明示的に扱う
@@ -369,9 +371,7 @@ export function dispatchGlobalShortcut(
   }
 
   const executor = GLOBAL_COMMAND_EXECUTORS[binding.commandId]
-  const handled = executor
-    ? executor({ key, handlers, isReadOnly, isSidebarRegion, context })
-    : false
+  const handled = executor ? executor({ key, handlers, context }) : false
 
   return handled || Boolean(binding.consumeWhenDisabled)
 }

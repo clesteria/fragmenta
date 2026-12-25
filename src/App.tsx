@@ -183,7 +183,6 @@ export function App() {
     isLoadingWorkspaces,
     hasResolvedRemoteMeta,
     workspaceError,
-    workspaceConflict,
     selectWorkspace,
     createWorkspace,
     updateWorkspace,
@@ -191,12 +190,9 @@ export function App() {
     applyRemoteWorkspaceMeta,
     deleteWorkspace,
     reloadWorkspaces,
-    acceptRemoteWorkspaceConflict,
-    overwriteWorkspaceConflict,
   } = createWorkspacesStore({
     snapshotStore,
     imageStore,
-    locale,
     publicWorkspaceConfig: publicEnvResolution.config,
     publicWorkspaceId: publicEnvResolution.workspaceId,
     workspacesEnabled,
@@ -1362,15 +1358,12 @@ export function App() {
         initialEditWorkspaceId={workspaceModalInitialEditId()}
         workspaces={visibleWorkspaces()}
         activeWorkspaceId={activeWorkspaceId()}
-        workspaceConflict={workspaceConflict()}
         onSelectWorkspace={selectWorkspace}
         onCreateWorkspace={createWorkspace}
         onConnectRemoteById={connectRemoteWorkspaceById}
         onUpdateWorkspace={handleUpdateWorkspace}
         onDeleteWorkspace={deleteWorkspace}
         onAfterSaveByosConfig={handleAfterSaveWorkspaceByosConfig}
-        onAcceptRemoteWorkspaceConflict={acceptRemoteWorkspaceConflict}
-        onOverwriteWorkspaceConflict={overwriteWorkspaceConflict}
         onExportAllWorkspaces={handleExportAllWorkspacesJsonGz}
         onCloseWorkspaceModal={() => {
           setIsWorkspaceModalOpen(false)

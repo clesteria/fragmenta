@@ -6,7 +6,8 @@
  * 表示メタデータを分離して管理する。
  */
 
-export type ShortcutScope = 'global' | 'sequence' | 'editor' | 'search' | 'focus'
+export type ShortcutScope =
+  'global' | 'sequence' | 'editor' | 'search' | 'focus'
 
 export type ShortcutRegion = 'any' | 'main' | 'sidebar'
 
@@ -50,7 +51,6 @@ export type ShortcutCommandId =
   | 'sidebar.move'
   | 'sidebar.include'
   | 'sidebar.exclude'
-  | 'sidebar.togglePinTag'
   | 'sidebar.delete'
   | 'sidebar.rename'
   | 'sidebar.editDeck'
@@ -112,8 +112,6 @@ export interface ShortcutHelpGroupDef {
 
 export interface ShortcutHelpEntryDef {
   commandId: ShortcutCommandId
-  /** 表示に使うスコープ（省略時は commandId 定義を自動参照） */
-  scope?: ShortcutScope
   /** ヘルプ上のキー表記を手動指定する場合のみ設定（例: サイドバー専用の ↑ / ↓ 等） */
   keysOverride?: string
 }
@@ -458,7 +456,12 @@ export const GLOBAL_SHORTCUT_BINDINGS: readonly GlobalShortcutBinding[] = [
  */
 export const SCOPED_SHORTCUT_BINDINGS: readonly ScopedShortcutBinding[] = [
   { commandId: 'note.copyBody', scope: 'sequence', keys: ['y', 'y'] },
-  { commandId: 'editor.submit', scope: 'editor', keys: ['Enter'], modKey: true },
+  {
+    commandId: 'editor.submit',
+    scope: 'editor',
+    keys: ['Enter'],
+    modKey: true,
+  },
   { commandId: 'search.clear', scope: 'search', keys: ['Escape'] },
   { commandId: 'focus.openRelated', scope: 'focus', keys: ['r'] },
   {
@@ -574,10 +577,6 @@ export const SHORTCUT_COMMAND_META: Readonly<
   'sidebar.exclude': {
     description: 'Exclude active item',
     note: '(Sidebar focus)',
-  },
-  'sidebar.togglePinTag': {
-    description: 'Pin / unpin tag',
-    note: '(Sidebar tag focus)',
   },
   'sidebar.delete': {
     description: 'Delete deck or tag',
@@ -733,7 +732,6 @@ export const SHORTCUT_HELP_GROUPS: readonly ShortcutHelpGroupDef[] = [
       { commandId: 'sidebar.move', keysOverride: '↑ / ↓' },
       { commandId: 'sidebar.include', keysOverride: 'Enter / i' },
       { commandId: 'sidebar.exclude' },
-      { commandId: 'sidebar.togglePinTag', keysOverride: 'p' },
       { commandId: 'sidebar.delete' },
       { commandId: 'sidebar.rename' },
       { commandId: 'sidebar.editDeck' },

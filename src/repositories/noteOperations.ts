@@ -196,7 +196,10 @@ export function applyCreateLinkedNote(
     n.id === parentId
       ? {
           ...n,
-          next_note_ids: deduplicateIds([...n.next_note_ids, options.createdId]),
+          next_note_ids: deduplicateIds([
+            ...n.next_note_ids,
+            options.createdId,
+          ]),
           updated_at: options.now,
         }
       : n,
