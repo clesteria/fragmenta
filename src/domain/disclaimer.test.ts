@@ -29,8 +29,12 @@ describe('disclaimer constants', () => {
       (s) => s.id === 'no-migration-guarantee',
     )
     expect(migrationSection).toBeDefined()
-    expect(migrationSection?.paragraphs[0].en).toContain('automatic data migration')
-    expect(migrationSection?.paragraphs[0].ja).toContain('自動データマイグレーション')
+    expect(migrationSection?.paragraphs[0].en).toContain(
+      'automatic data migration',
+    )
+    expect(migrationSection?.paragraphs[0].ja).toContain(
+      '自動データマイグレーション',
+    )
 
     for (const section of DISCLAIMER_SECTIONS) {
       expect(section.title.en).not.toMatch(/demo environment/i)
