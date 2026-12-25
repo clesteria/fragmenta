@@ -423,23 +423,18 @@ describe('createByosSyncStore (S3 auto sync)', () => {
       // 2. Load latest アクション実行 → acceptRemoteConflict 後に通知クリア
       pushedOpts.actions[0].onClick()
       await flushMicrotasks()
-      expect(acceptRemoteConflict).toHaveBeenCalledWith(
-        [],
-        [],
-        'rev-remote',
-        [
-          {
-            id: 'deck-remote',
-            name: 'Remote deck',
-            conditions: {
-              includedTagNames: [],
-              excludedTagNames: [],
-              untaggedOnly: false,
-              searchQuery: '',
-            },
+      expect(acceptRemoteConflict).toHaveBeenCalledWith([], [], 'rev-remote', [
+        {
+          id: 'deck-remote',
+          name: 'Remote deck',
+          conditions: {
+            includedTagNames: [],
+            excludedTagNames: [],
+            untaggedOnly: false,
+            searchQuery: '',
           },
-        ],
-      )
+        },
+      ])
       expect(syncStore.syncConflict()).toBeNull()
       expect(clearNotificationByKey).toHaveBeenCalledWith(
         SYNC_CONFLICT_NOTIFICATION_KEY,
