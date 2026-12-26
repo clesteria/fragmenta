@@ -97,6 +97,7 @@ jobs:
 
       - name: Run Playwright E2E tests
         if: steps.changes.outputs.run_build == 'true'
+        # CI 実行時間節約のため blink のみ実行（webkit / gecko はローカル実行で検証）
         run: npx playwright test --project=blink
 
       - name: Upload Playwright report on failure
