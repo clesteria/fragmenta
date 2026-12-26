@@ -1328,10 +1328,7 @@ const DEMO_LOG_NOTES_EN: Note[] = [
   },
 ]
 
-const DEMO_SEED_BY_LOCALE: Record<
-  Locale,
-  Record<string, DemoSeedBundle>
-> = {
+const DEMO_SEED_BY_LOCALE: Record<Locale, Record<string, DemoSeedBundle>> = {
   ja: {
     wsguide: { tags: DEMO_GUIDE_TAGS_JA, notes: DEMO_GUIDE_NOTES_JA },
     wssettings: {

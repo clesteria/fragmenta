@@ -197,7 +197,10 @@ test.describe('ノート CRUD と永続化', () => {
     browserName,
     context,
   }) => {
-    test.skip(browserName !== 'chromium', 'CDP Input.imeSetComposition は Blink 限定')
+    test.skip(
+      browserName !== 'chromium',
+      'CDP Input.imeSetComposition は Blink 限定',
+    )
 
     await gotoApp(page)
     await page.getByRole('button', { name: 'New card' }).click()

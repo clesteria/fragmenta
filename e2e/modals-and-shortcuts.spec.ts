@@ -409,7 +409,9 @@ test.describe('モーダルスタックとキーボード操作', () => {
     // 5. タグチップのクリック動作（フィルタ追加）が維持されていること
     await listCard.getByText(cardText).click()
     await expect(focusDialog).toBeVisible()
-    await focusDialog.getByRole('button', { name: tagName, exact: true }).click()
+    await focusDialog
+      .getByRole('button', { name: tagName, exact: true })
+      .click()
     await expect(focusDialog).toBeHidden()
     await expect(
       page.getByRole('button', { name: `Clear tag filter: ${tagName}` }),

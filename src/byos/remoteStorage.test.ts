@@ -360,9 +360,13 @@ describe('GitLabStorageProvider', () => {
         }),
       ),
     ).toBe('dup: second')
-    expect(sanitizeRemoteErrorDetail('<Error><Message>no code</Message></Error>')).toBeNull()
     expect(
-      sanitizeRemoteErrorDetail('<s3:Error><s3:Code>NoSuchKey</s3:Code></s3:Error>'),
+      sanitizeRemoteErrorDetail('<Error><Message>no code</Message></Error>'),
+    ).toBeNull()
+    expect(
+      sanitizeRemoteErrorDetail(
+        '<s3:Error><s3:Code>NoSuchKey</s3:Code></s3:Error>',
+      ),
     ).toBe('NoSuchKey')
 
     expect(formatRemoteApiErrorMessage('Failed', 500)).toBe('Failed (500)')
