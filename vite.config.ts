@@ -3,15 +3,15 @@ import { loadEnv, type Plugin } from 'vite'
 import { defineConfig } from 'vitest/config'
 import solid from 'vite-plugin-solid'
 import tailwindcss from '@tailwindcss/vite'
-import { normalizeRepositoryUrl } from './src/domain/buildInfo'
+import { normalizeRepositoryUrl } from './src/domain/buildInfo.ts'
 import {
   buildFaviconAttrs,
   isDemoBuildFlag,
   replaceTitleTag,
   resolveAppTitle,
   resolveFaviconHref,
-} from './src/domain/headMeta'
-import { generateThirdPartyLicensesText } from './scripts/thirdPartyLicenses'
+} from './src/domain/headMeta.ts'
+import { generateThirdPartyLicensesText } from './scripts/thirdPartyLicenses.ts'
 
 const PRODUCTION_CSP = [
   "default-src 'self'",
@@ -166,31 +166,24 @@ export default defineConfig(({ mode }) => {
       thirdPartyLicensesPlugin(),
     ],
     build: {
-      rollupOptions: {
+      rolldownOptions: {
         output: {
-          manualChunks(id) {
-            const normalizedId = id.replace(/\\/g, '/')
-            if (normalizedId.includes('node_modules')) {
-              if (normalizedId.includes('/solid-js/')) {
-                return 'vendor-solid'
-              }
-              if (normalizedId.includes('/lucide-solid/')) {
-                return 'vendor-icons'
-              }
-              return
-            }
-
-            // 複数の遅延ロードモーダル間で共有される軽量 UI 部品・文言群
-            if (
-              normalizedId.includes('/src/components/ui/ModalHeader.tsx') ||
-              normalizedId.includes('/src/components/ui/FieldInput.tsx') ||
-              normalizedId.includes('/src/components/ui/StatusBanner.tsx') ||
-              normalizedId.includes('/src/components/ui/ConflictBanner.tsx') ||
-              normalizedId.includes('/src/domain/disclaimer.ts') ||
-              normalizedId.includes('/src/hooks/useModalSubmitShortcut.ts')
-            ) {
-              return 'modal-shared'
-            }
+          codeSplitting: {
+            groups: [
+              {
+                name: 'vendor-solid',
+                test: /node_modules[\\/]solid-js[\\/]/,
+              },
+              {
+                name: 'vendor-icons',
+                test: /node_modules[\\/]lucide-solid[\\/]/,
+              },
+              {
+                // 複数の遅延ロードモーダル間で共有される軽量 UI 部品・文言群
+                name: 'modal-shared',
+                test: /[\\/]src[\\/](?:components[\\/]ui[\\/](?:ModalHeader|FieldInput|StatusBanner|ConflictBanner)\.tsx|domain[\\/]disclaimer\.ts|hooks[\\/]useModalSubmitShortcut\.ts)$/,
+              },
+            ],
           },
         },
       },
