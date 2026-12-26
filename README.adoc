@@ -15,7 +15,7 @@ toc::[]
 === Basic Features & Usability
 
 * **Short-form Cards with Images**: Titleless body only, up to 256 visible characters (excluding Markdown syntax and link URLs). Minimal Markdown formatting (bold, italic, strikethrough, code, blockquotes, 1-level lists, and links). Up to 1 attached image (JPEG / PNG / WebP / GIF), automatically converted to lossy WebP (resized and stripped of Exif metadata).
-* **Workspace Management**: Separate and manage Workspaces when the scope differs by purpose. By default, user manuals and sample data are seeded as separate Workspaces.
+* **Workspace Management**: Separate and manage Workspaces when the scope differs by purpose. By default, a minimal initial Workspace (`Tutorial`) is seeded; full user manuals and sample data are included in demo builds (`VITE_IS_DEMO=true`).
 * **Facet Search**: Filter dynamically by Tags, Pinned state, label colors, image presence, and chain presence, reflecting results in the Card list immediately. Also supports narrowing down and excluding via keyword search. Conditions including keyword search can be saved as named Decks, and Decks themselves can be treated like Tags.
 * **Chaining & Related Cards**: Chain Cards together to explicitly link pieces of information. Automatically displays up to 50 related Cards sharing common Tags (2-hop links).
 * **Keyboard Navigation**: Supports essential keyboard shortcuts for the Card list: arrow keys to move the cursor, `Space` to select, `Enter` to focus the selected Card, `s` to copy a share link (public mode only), `Escape` to cancel or clear filters, and more. Press `?` in the app for the full shortcut list.
@@ -27,12 +27,13 @@ toc::[]
 * **Fully Static SPA (No Backend Required)**: Ready to use simply by deploying the built output to any static hosting service.
 * **Data Portability (.json.gz)**: Export and import single-Workspace `.json.gz` files (including attached images), and sequentially export all Workspaces at once from the Workspace management modal.
 * **External Storage Sync**: Sync data stored locally in the browser by default with an external data store per Workspace. Supports GitLab and S3-compatible storage (with optional auto-sync when S3 write credentials are configured).
-* **Public Publishing**: By specifying external data store connection settings (including publishing parameters) in `.env` before building and deploying, you can replace the default sample data shown to visitors with your own data. Combined with Card date display, it can also be published as a microblog.
+* **Public Publishing**: By specifying external data store connection settings (including publishing parameters) in `.env` before building and deploying, you can replace the default initial data shown to visitors with your own data. Combined with Card date display, it can also be published as a microblog.
 
 [NOTE]
 ====
-User manuals and external storage setup instructions are included inside the initial sample data seeded automatically after deployment (Workspaces: `Usage & Basics` and `Settings & Sync Guide`).
-If you want to revisit the manuals after you have started using the app (e.g., after deleting or modifying the initial Workspaces), open the same URL in a browser private/incognito window to view the initial seeded samples.
+Normal builds seed only a minimal initial Workspace (`Tutorial`, ID: `deleteme`) with 3 introductory Cards.
+Full user manuals and external storage setup instructions (Workspaces: `Usage & Basics` and `Settings & Sync Guide`) are included only in demo builds (`VITE_IS_DEMO=true`).
+If you want to revisit the manuals after deleting or modifying the demo Workspaces, open the demo URL in a browser private/incognito window.
 ====
 
 == Setup
@@ -56,8 +57,8 @@ cp .env.example .env
 Key variables:
 
 * `VITE_APP_TITLE` / `VITE_FAVICON_URL`: Application title and favicon URL
-* `VITE_IS_DEMO`: Demo build flag (`'true'` to enable, defaults to `'false'`). When enabled, adds a `[DEMO] ` prefix to `<title>`, shows a persistent `DEMO` badge in the top bar, and registers a non-blocking demo notice on each reload (tree-shaken out of non-demo builds)
-* `VITE_DEFAULT_LOCALE`: Default locale (`'en'` / `'ja'`). When unset, resolved in the order `localStorage` -> `VITE_DEFAULT_LOCALE` -> browser language (`navigator.language`) -> `'en'`, also determining the language of initial seeded samples
+* `VITE_IS_DEMO`: Demo build flag (`'true'` to enable, defaults to `'false'`). When enabled, seeds 3 sample Workspaces (`Usage & Basics`, `Settings & Sync Guide`, and a microblog example), adds a `[DEMO] ` prefix to `<title>`, shows a persistent `DEMO` badge in the top bar, and registers a non-blocking demo notice on each reload (tree-shaken out of non-demo builds)
+* `VITE_DEFAULT_LOCALE`: Default locale (`'en'` / `'ja'`). When unset, resolved in the order `localStorage` -> `VITE_DEFAULT_LOCALE` -> browser language (`navigator.language`) -> `'en'`, also determining the language of initial data (and demo samples when `VITE_IS_DEMO=true`)
 * `VITE_STORAGE_MODE` / `VITE_STORAGE_PROVIDER` / `VITE_PUBLIC_WORKSPACE_ID`: Default storage mode (`local` / `remote`), provider (`gitlab` / `s3`), and target Workspace ID (`^[0-9a-z]{1,12}$`) for public publishing
 * `VITE_GITLAB_*` / `VITE_S3_*`: Initial connection defaults for each provider (configurable per Workspace from Workspace settings)
 * `VITE_ENABLE_WORKSPACES`: Enable/disable Workspace switcher and management in public mode (`'false'` locks to `VITE_PUBLIC_WORKSPACE_ID` while unauthenticated and unlocks after authenticating the public Workspace, defaults to `'true'`)
@@ -79,7 +80,7 @@ Works out of the box on fully static hosting such as GitLab Pages or Cloudflare 
 * **Supported Providers**: GitLab (recommended / OAuth 2.0 PKCE + Commits API) / S3-compatible storage (AWS S3, Cloudflare R2, MinIO, etc. / SigV4)
 * **Configuration**: Open `Workspace` from the top-left switcher (or the settings icon in the top-right menu when editing a remote Workspace) to choose and configure `Local`, `GitLab`, or `S3 Compatible` per Workspace (or specify public publishing defaults via `VITE_STORAGE_*` / `VITE_PUBLIC_WORKSPACE_ID` / `VITE_GITLAB_*` / `VITE_S3_*`).
 * **Public Publishing & Permalink Sharing**: When using a public GitLab repository (`visibility === 'public'`) or setting `VITE_S3_PUBLIC_URL` with `VITE_PUBLIC_WORKSPACE_ID`, the app can be served in unauthenticated read-only mode. Enabling `VITE_ENABLE_SHARE_LINK=true` allows opening specific Cards directly via `?ws=<Workspace ID>&note=<Card UUID>` (or `?note=<Card UUID>` when `VITE_ENABLE_WORKSPACES=false`).
-* **Detailed Setup Instructions**: Refer to the initial sample Workspace `Settings & Sync Guide` inside the app for step-by-step instructions including GitLab OAuth application registration.
+* **Detailed Setup Instructions**: Refer to the `Settings & Sync Guide` Workspace in a demo build (`VITE_IS_DEMO=true`) for step-by-step instructions including GitLab OAuth application registration.
 
 == Build & Testing
 
