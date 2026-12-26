@@ -1,5 +1,5 @@
-import { createEffect, createSignal, untrack, type JSX } from 'solid-js'
-import { Portal } from 'solid-js/web'
+import { createEffect, createSignal, untrack } from 'solid-js'
+import { Portal, type JSX } from '@solidjs/web'
 import { useBackdropScrollLock } from '../../hooks'
 import { clampMenuPosition, type Point } from '../../hooks/menuUtils'
 
@@ -40,23 +40,28 @@ export function ContextMenu(props: ContextMenuProps) {
     ),
   )
 
-  createEffect(() => {
-    const x = props.x
-    const y = props.y
-    void props.children
-    if (!localMenuEl) return
-    const rect = localMenuEl.getBoundingClientRect()
-    setPosition(
-      clampMenuPosition(
-        x,
-        y,
-        rect.width,
-        rect.height,
-        window.innerWidth,
-        window.innerHeight,
-      ),
-    )
-  })
+  createEffect(
+    () => {
+      const x = props.x
+      const y = props.y
+      void props.children
+      return { x, y }
+    },
+    ({ x, y }) => {
+      if (!localMenuEl) return
+      const rect = localMenuEl.getBoundingClientRect()
+      setPosition(
+        clampMenuPosition(
+          x,
+          y,
+          rect.width,
+          rect.height,
+          window.innerWidth,
+          window.innerHeight,
+        ),
+      )
+    },
+  )
 
   return (
     <Portal mount={document.body}>

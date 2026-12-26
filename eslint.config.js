@@ -1,7 +1,7 @@
 import js from '@eslint/js'
 import eslintConfigPrettier from 'eslint-config-prettier'
 import jsxA11y from 'eslint-plugin-jsx-a11y'
-import solid from 'eslint-plugin-solid/configs/typescript'
+import solid from 'eslint-plugin-solid/configs/v2'
 import globals from 'globals'
 import tseslint from 'typescript-eslint'
 
@@ -73,9 +73,9 @@ export default tseslint.config(
         {
           patterns: [
             {
-              group: ['solid-js', 'solid-js/*'],
+              group: ['solid-js', 'solid-js/*', '@solidjs/web', '@solidjs/*'],
               message:
-                'Pure TS layers must not depend on solid-js (see AGENTS.md).',
+                'Pure TS layers must not depend on solid-js or @solidjs/* (see AGENTS.md).',
             },
             {
               group: [

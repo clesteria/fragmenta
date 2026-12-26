@@ -1,5 +1,6 @@
-import { createEffect, on, onCleanup, Show, type JSX } from 'solid-js'
-import { AlertTriangle, X } from 'lucide-solid'
+import type { JSX } from '@solidjs/web'
+import { createEffect, Show } from 'solid-js'
+import { AlertTriangle, X } from '@lucide/solid'
 import { MAX_NOTE_CONTENT_LENGTH, MAX_NOTE_RAW_LENGTH } from '../../types'
 import { StatusBanner } from '../ui/StatusBanner'
 
@@ -21,15 +22,13 @@ export function CardBodyEditor(props: CardBodyEditorProps) {
   let textareaEl: HTMLTextAreaElement | undefined
 
   createEffect(
-    on(
-      () => props.focusKey,
-      () => {
-        const rafId = window.requestAnimationFrame(() => {
-          textareaEl?.focus()
-        })
-        onCleanup(() => window.cancelAnimationFrame(rafId))
-      },
-    ),
+    () => props.focusKey,
+    () => {
+      const rafId = window.requestAnimationFrame(() => {
+        textareaEl?.focus()
+      })
+      return () => window.cancelAnimationFrame(rafId)
+    },
   )
 
   const progressPercent = () =>

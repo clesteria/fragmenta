@@ -1,5 +1,5 @@
 import { createSignal, Show } from 'solid-js'
-import { ImageOff, ImagePlus, RotateCcw, Trash2 } from 'lucide-solid'
+import { ImageOff, ImagePlus, RotateCcw, Trash2 } from '@lucide/solid'
 
 interface CardImageSectionProps {
   imageId: string | null

@@ -6,7 +6,7 @@ import {
   Image as ImageIcon,
   Link2,
   Pin,
-} from 'lucide-solid'
+} from '@lucide/solid'
 import { SIDEBAR_BUILTIN_IDS, useContextMenu } from '../../hooks'
 import { ContextMenu, MenuItem } from '../ui/ContextMenu'
 
@@ -114,7 +114,7 @@ export function SidebarBuiltinFilters(props: SidebarBuiltinFiltersProps) {
               type: 'untagged',
               label: 'Untagged',
             })}
-            aria-pressed={isUntaggedActive()}
+            aria-pressed={isUntaggedActive() ? 'true' : 'false'}
             title="Click to include / right-click or long-press to exclude"
             class={`flex w-full select-none items-center justify-between gap-1 rounded-lg px-2 py-1 text-sm transition-colors ${
               isUntaggedActive()
@@ -149,7 +149,7 @@ export function SidebarBuiltinFilters(props: SidebarBuiltinFiltersProps) {
             { type: 'pinned', label: 'Pinned' },
             { disabled: isPinnedDisabled() },
           )}
-          aria-pressed={isPinnedActive()}
+          aria-pressed={isPinnedActive() ? 'true' : 'false'}
           title={
             isPinnedDisabled()
               ? 'No pinned cards'
@@ -189,7 +189,7 @@ export function SidebarBuiltinFilters(props: SidebarBuiltinFiltersProps) {
             { type: 'chained', label: 'Chained' },
             { disabled: isChainedDisabled() },
           )}
-          aria-pressed={isChainedActive()}
+          aria-pressed={isChainedActive() ? 'true' : 'false'}
           title={
             isChainedDisabled()
               ? 'No chained cards'
@@ -229,7 +229,7 @@ export function SidebarBuiltinFilters(props: SidebarBuiltinFiltersProps) {
             { type: 'image', label: 'Image' },
             { disabled: isImageDisabled() },
           )}
-          aria-pressed={isImageActive()}
+          aria-pressed={isImageActive() ? 'true' : 'false'}
           title={
             isImageDisabled()
               ? 'No cards with image'

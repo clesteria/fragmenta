@@ -1,4 +1,4 @@
-import type { JSX } from 'solid-js'
+import type { JSX } from '@solidjs/web'
 import { useBackdropScrollLock } from '../../hooks'
 
 export type ModalOverlayVariant = 'default' | 'scrollable' | 'lightbox'
@@ -40,7 +40,7 @@ export function ModalOverlay(props: ModalOverlayProps) {
     <div
       ref={overlayEl}
       role={props.ariaLabel ? 'dialog' : undefined}
-      aria-modal={props.ariaLabel ? true : undefined}
+      aria-modal={props.ariaLabel ? 'true' : undefined}
       aria-label={props.ariaLabel}
       style={props.style}
       onTouchStart={(e) => props.onTouchStart?.(e)}

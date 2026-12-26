@@ -1,12 +1,5 @@
-import {
-  createMemo,
-  createSignal,
-  For,
-  onCleanup,
-  onMount,
-  Show,
-} from 'solid-js'
-import { X } from 'lucide-solid'
+import { createMemo, createSignal, For, onSettled, Show } from 'solid-js'
+import { X } from '@lucide/solid'
 import { useModalEscape } from '../../hooks'
 import type { Tag } from '../../types'
 import { ActionButton } from '../ui/ActionButton'
@@ -50,7 +43,7 @@ export function BulkTagModal(props: BulkTagModalProps) {
     },
   })
 
-  onMount(() => {
+  onSettled(() => {
     const previousFocusedEl =
       document.activeElement instanceof HTMLElement
         ? document.activeElement
@@ -58,11 +51,11 @@ export function BulkTagModal(props: BulkTagModalProps) {
     if (props.mode === 'add') {
       inputEl?.focus()
     }
-    onCleanup(() => {
+    return () => {
       if (previousFocusedEl?.isConnected) {
         previousFocusedEl.focus()
       }
-    })
+    }
   })
 
   const tagSuggestions = createMemo(() => {

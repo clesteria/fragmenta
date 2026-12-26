@@ -1,4 +1,4 @@
-import { createSignal, For, onMount, Show } from 'solid-js'
+import { createSignal, For, onSettled, Show } from 'solid-js'
 import {
   ArrowDownToLine,
   ArrowUpDown,
@@ -11,7 +11,7 @@ import {
   Plus,
   Trash2,
   X,
-} from 'lucide-solid'
+} from '@lucide/solid'
 import {
   DEFAULT_LOCALE,
   getLocalizedText,
@@ -154,7 +154,7 @@ export function BulkActionBar(props: BulkActionBarProps) {
     }
   }
 
-  onMount(() => {
+  onSettled(() => {
     props.onHandleReady?.({
       triggerAction(action: BulkActionId) {
         if (
@@ -335,7 +335,7 @@ export function BulkActionBar(props: BulkActionBarProps) {
             onClick={() => togglePanel('color')}
             title="Change color (h)"
             aria-label="Change color"
-            aria-expanded={activePanel() === 'color'}
+            aria-expanded={activePanel() === 'color' ? 'true' : 'false'}
             class={
               activePanel() === 'color' ? ACTIVE_SUB_FAB_CLASS : SUB_FAB_CLASS
             }

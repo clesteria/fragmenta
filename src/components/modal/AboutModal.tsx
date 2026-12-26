@@ -1,5 +1,5 @@
 import { Show } from 'solid-js'
-import { ExternalLink } from 'lucide-solid'
+import { ExternalLink } from '@lucide/solid'
 import { buildCommitUrl } from '../../domain'
 import { useModalEscape } from '../../hooks'
 import { DialogShell } from '../ui/DialogShell'
@@ -30,7 +30,7 @@ export function AboutModal(props: AboutModalProps) {
         <div class="flex flex-col items-center overflow-y-auto px-6 pt-8 pb-7 text-center text-xs">
           <div class="flex flex-col items-center">
             <img
-              src="./favicon.svg"
+              src={`${import.meta.env.BASE_URL}favicon.svg`}
               alt="fragmenta logo"
               class="h-18 w-18 shrink-0 rounded-2xl"
             />

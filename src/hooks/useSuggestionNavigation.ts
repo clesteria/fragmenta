@@ -16,8 +16,7 @@ export function useSuggestionNavigation<T>(
   const [activeIndex, setActiveIndex] = createSignal(-1)
   const itemRefs: Array<HTMLElement | undefined> = []
 
-  createEffect(() => {
-    options.items()
+  createEffect(options.items, () => {
     setActiveIndex(-1)
   })
 

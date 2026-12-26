@@ -1,4 +1,4 @@
-import { onCleanup, onMount } from 'solid-js'
+import { onSettled } from 'solid-js'
 import { useModalEscape } from '../../hooks'
 import { ActionButton } from '../ui/ActionButton'
 import { DialogShell } from '../ui/DialogShell'
@@ -30,7 +30,7 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
     },
   })
 
-  onMount(() => {
+  onSettled(() => {
     const previousFocusedEl =
       document.activeElement instanceof HTMLElement
         ? document.activeElement
@@ -49,12 +49,12 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
     }
 
     window.addEventListener('keydown', handleKeyDown, true)
-    onCleanup(() => {
+    return () => {
       window.removeEventListener('keydown', handleKeyDown, true)
       if (previousFocusedEl?.isConnected) {
         previousFocusedEl.focus()
       }
-    })
+    }
   })
 
   return (

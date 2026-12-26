@@ -1,4 +1,4 @@
-import { RefreshCw, RotateCcw } from 'lucide-solid'
+import { RefreshCw, RotateCcw } from '@lucide/solid'
 
 interface PendingSyncToastProps {
   storageProviderLabel?: string

@@ -51,7 +51,7 @@ export function FullscreenLoadingOverlay(props: FullscreenLoadingOverlayProps) {
         >
           <div class="flex flex-col items-center gap-2 text-th-dock-text md:gap-3">
             <img
-              src="./loading.webp"
+              src={`${import.meta.env.BASE_URL}loading.webp`}
               alt=""
               width="32"
               height="32"

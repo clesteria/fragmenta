@@ -1,4 +1,4 @@
-import { createRoot } from 'solid-js'
+import { createRoot, flush } from 'solid-js'
 import { describe, expect, it, vi } from 'vitest'
 import { createNotificationsStore } from './notificationsStore'
 
@@ -24,6 +24,7 @@ describe('createNotificationsStore', () => {
           { label: 'Load latest', variant: 'secondary', onClick: onResolve },
         ],
       })
+      flush()
 
       expect(store.toasts()).toHaveLength(1)
       expect(store.toasts()[0].message).toBe('データが更新されています')
@@ -43,6 +44,7 @@ describe('createNotificationsStore', () => {
         message: '詳細本文',
         variant: 'error',
       })
+      flush()
       expect(store.toasts()[1].message).toBe('カスタムサマリ')
     } finally {
       disposeFn?.()
@@ -71,6 +73,7 @@ describe('createNotificationsStore', () => {
         variant: 'error',
         alsoToast: false,
       })
+      flush()
 
       const conflictId = store
         .notifications()
@@ -78,14 +81,17 @@ describe('createNotificationsStore', () => {
 
       // 個別 Dismiss では消去不可通知は残る
       store.dismissNotificationById(conflictId)
+      flush()
       expect(store.notifications().map((n) => n.key)).toContain('sync-conflict')
 
       // Clear all でも消去可能通知のみ消え、消去不可通知は残る
       store.clearAllNotifications()
+      flush()
       expect(store.notifications().map((n) => n.key)).toEqual(['sync-conflict'])
 
       // 状態解消時のキー指定クリアでは削除される
       store.clearNotificationByKey('sync-conflict')
+      flush()
       expect(store.notifications()).toEqual([])
     } finally {
       disposeFn?.()

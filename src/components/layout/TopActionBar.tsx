@@ -1,13 +1,5 @@
-import {
-  createEffect,
-  createSignal,
-  For,
-  onCleanup,
-  onMount,
-  Show,
-  type JSX,
-} from 'solid-js'
-import { Dynamic } from 'solid-js/web'
+import { createEffect, createSignal, For, onSettled, Show } from 'solid-js'
+import { Dynamic, type JSX } from '@solidjs/web'
 import {
   AlertCircle,
   AlertTriangle,
@@ -27,7 +19,7 @@ import {
   Upload,
   X,
   Zap,
-} from 'lucide-solid'
+} from '@lucide/solid'
 import type { StorageMode } from '../../byos'
 import { DEFAULT_LOCALE, type Locale } from '../../domain/i18n'
 import {
@@ -250,11 +242,14 @@ export function TopActionBar(props: TopActionBarProps) {
         ? `${storageProviderLabel()} (editable)`
         : `${storageProviderLabel()} (read-only)`
 
-  createEffect(() => {
-    if (notifications().length === 0) {
-      setIsNotificationsOpen(false)
-    }
-  })
+  createEffect(
+    () => notifications().length,
+    (count) => {
+      if (count === 0) {
+        setIsNotificationsOpen(false)
+      }
+    },
+  )
 
   useDismissableLayer({
     isOpen: () => isNotificationsOpen() && notifications().length > 0,
@@ -368,7 +363,7 @@ export function TopActionBar(props: TopActionBarProps) {
     })
   }
 
-  onMount(() => {
+  onSettled(() => {
     props.onHandleReady?.({
       focusSearch: handleOpenSearch,
       toggleActionMenu: handleToggleActionMenu,
@@ -385,9 +380,9 @@ export function TopActionBar(props: TopActionBarProps) {
         setIsDesktop(e.matches)
       }
       mediaQuery.addEventListener('change', handleMediaChange)
-      onCleanup(() => {
+      return () => {
         mediaQuery.removeEventListener('change', handleMediaChange)
-      })
+      }
     }
   })
 
@@ -415,7 +410,7 @@ export function TopActionBar(props: TopActionBarProps) {
           aria-label={
             isSearchOpen() ? 'Close keyword search' : 'Open keyword search'
           }
-          aria-expanded={isSearchOpen()}
+          aria-expanded={isSearchOpen() ? 'true' : 'false'}
           class={`relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-colors ${
             isSearchTriggerActive()
               ? 'bg-th-accent-soft text-th-accent-text'
@@ -554,7 +549,7 @@ export function TopActionBar(props: TopActionBarProps) {
               type="button"
               onClick={() => handleToggleSortMenu()}
               aria-haspopup="menu"
-              aria-expanded={isSortMenuOpen()}
+              aria-expanded={isSortMenuOpen() ? 'true' : 'false'}
               title={sortTriggerLabel()}
               aria-label={sortTriggerLabel()}
               class="flex h-8 w-8 items-center justify-center rounded-lg text-th-text-muted transition-colors hover:bg-th-sidebar hover:text-th-text active:scale-95"
@@ -566,7 +561,7 @@ export function TopActionBar(props: TopActionBarProps) {
               <div
                 ref={sortMenuPanelEl}
                 role="menu"
-                tabIndex={-1}
+                tabindex={-1}
                 aria-label="Cards sort order"
                 onKeyDown={(e) => {
                   handleMenuArrowNavigation(e, sortMenuPanelEl)
@@ -581,7 +576,7 @@ export function TopActionBar(props: TopActionBarProps) {
                         <button
                           type="button"
                           role="menuitemradio"
-                          aria-checked={isSelected()}
+                          aria-checked={isSelected() ? 'true' : 'false'}
                           onClick={() => {
                             props.onSortByChange?.(opt.value)
                             setIsSortMenuOpen(false)
@@ -645,7 +640,9 @@ export function TopActionBar(props: TopActionBarProps) {
               title="Display and actions menu"
               aria-label="Display and actions menu"
               aria-haspopup="dialog"
-              aria-expanded={isActionMenuOpen() || isNotificationsOpen()}
+              aria-expanded={
+                isActionMenuOpen() || isNotificationsOpen() ? 'true' : 'false'
+              }
               class={`relative flex h-8 w-8 items-center justify-center rounded-lg transition-colors active:scale-95 ${
                 hasActionableNotification()
                   ? 'border border-th-danger-border bg-th-danger-soft text-th-danger hover:brightness-95'
@@ -668,7 +665,7 @@ export function TopActionBar(props: TopActionBarProps) {
                 ref={notificationPanelEl}
                 role="dialog"
                 aria-label="Notification list"
-                tabIndex={-1}
+                tabindex={-1}
                 onKeyDown={(e) => {
                   handleMenuArrowNavigation(e, notificationPanelEl)
                 }}
@@ -798,7 +795,7 @@ export function TopActionBar(props: TopActionBarProps) {
               <div
                 ref={actionMenuPanelEl}
                 role="dialog"
-                tabIndex={-1}
+                tabindex={-1}
                 aria-label="Display and actions menu"
                 onKeyDown={(e) => {
                   handleMenuArrowNavigation(e, actionMenuPanelEl)
@@ -845,7 +842,7 @@ export function TopActionBar(props: TopActionBarProps) {
                   <button
                     type="button"
                     role="switch"
-                    aria-checked={bundleChains()}
+                    aria-checked={bundleChains() ? 'true' : 'false'}
                     onClick={() => props.onToggleBundleChains?.()}
                     class="flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left text-xs font-medium text-th-text-muted transition-colors hover:bg-th-surface-hover hover:text-th-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-th-accent"
                   >
@@ -888,7 +885,7 @@ export function TopActionBar(props: TopActionBarProps) {
                               onClick={() =>
                                 props.onChangeLayoutMode?.(opt.value)
                               }
-                              aria-pressed={active()}
+                              aria-pressed={active() ? 'true' : 'false'}
                               title={`${opt.label} layout`}
                               aria-label={opt.ariaLabel}
                               class={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-2xs font-medium transition-colors ${
@@ -930,7 +927,7 @@ export function TopActionBar(props: TopActionBarProps) {
                             <button
                               type="button"
                               onClick={() => props.onThemeChange?.(opt.value)}
-                              aria-pressed={active()}
+                              aria-pressed={active() ? 'true' : 'false'}
                               title={opt.label}
                               aria-label={opt.ariaLabel}
                               class={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-2xs font-medium transition-colors ${
@@ -964,7 +961,7 @@ export function TopActionBar(props: TopActionBarProps) {
                       type="button"
                       onClick={() => setIsAccentPopoverOpen((prev) => !prev)}
                       aria-haspopup="listbox"
-                      aria-expanded={isAccentPopoverOpen()}
+                      aria-expanded={isAccentPopoverOpen() ? 'true' : 'false'}
                       aria-label={`Change accent color (current: ${currentAccentOption().id})`}
                       class="inline-flex items-center gap-1.5 rounded-lg border border-th-border bg-th-sidebar px-2.5 py-1 text-2xs font-medium text-th-text transition-colors hover:bg-th-surface-hover"
                     >
@@ -988,7 +985,7 @@ export function TopActionBar(props: TopActionBarProps) {
                               <button
                                 type="button"
                                 role="option"
-                                aria-selected={isSelected()}
+                                aria-selected={isSelected() ? 'true' : 'false'}
                                 onClick={() => {
                                   props.onAccentColorChange?.(option.id)
                                   setIsAccentPopoverOpen(false)
@@ -1026,7 +1023,7 @@ export function TopActionBar(props: TopActionBarProps) {
                             <button
                               type="button"
                               onClick={() => props.onLocaleChange?.(opt.value)}
-                              aria-pressed={active()}
+                              aria-pressed={active() ? 'true' : 'false'}
                               aria-label={opt.ariaLabel}
                               class={`inline-flex items-center rounded-md px-2 py-1 text-2xs font-medium transition-colors ${
                                 active()
@@ -1106,7 +1103,9 @@ export function TopActionBar(props: TopActionBarProps) {
                       <button
                         type="button"
                         onClick={() => props.onToggleAutoSync?.()}
-                        aria-pressed={props.autoSyncEnabled ?? true}
+                        aria-pressed={
+                          (props.autoSyncEnabled ?? true) ? 'true' : 'false'
+                        }
                         title={
                           (props.autoSyncEnabled ?? true)
                             ? 'Auto sync: On (click to turn off)'

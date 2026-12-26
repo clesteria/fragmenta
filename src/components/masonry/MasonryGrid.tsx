@@ -4,7 +4,7 @@ import {
   createSignal,
   For,
   onCleanup,
-  onMount,
+  onSettled,
   Show,
   untrack,
 } from 'solid-js'
@@ -101,7 +101,7 @@ export function MasonryGrid(props: MasonryGridProps) {
   const [draggingId, setDraggingId] = createSignal<string | null>(null)
   const [dragOverId, setDragOverId] = createSignal<string | null>(null)
 
-  onMount(() => {
+  onSettled(() => {
     if (
       typeof window === 'undefined' ||
       typeof window.matchMedia !== 'function'
@@ -110,15 +110,15 @@ export function MasonryGrid(props: MasonryGridProps) {
     const mq = window.matchMedia('(pointer: coarse)')
     const onChange = (e: MediaQueryListEvent) => setIsCoarsePointer(e.matches)
     mq.addEventListener('change', onChange)
-    onCleanup(() => mq.removeEventListener('change', onChange))
+    return () => mq.removeEventListener('change', onChange)
   })
 
   const canDragReorder = () =>
     Boolean(props.canReorder && props.onReorderBefore && !props.isReadOnly) &&
     !isCoarsePointer()
 
-  createEffect(() => {
-    if (!canDragReorder()) {
+  createEffect(canDragReorder, (allowed) => {
+    if (!allowed) {
       setDraggingId(null)
       setDragOverId(null)
     }
@@ -135,21 +135,24 @@ export function MasonryGrid(props: MasonryGridProps) {
   // listResetKey または並び順が変わった時のみ初期件数へリセット
   let prevResetKey = untrack(() => props.listResetKey)
   let prevSort = untrack(() => props.sortBy)
-  createEffect(() => {
-    const rk = props.listResetKey
-    const s = props.sortBy
-    if (rk !== prevResetKey || s !== prevSort) {
-      prevResetKey = rk
-      prevSort = s
-      isAppending = false
-      setVisibleCount(getInitialVisibleCount(columnCount()))
-    }
-  })
+  createEffect(
+    () => ({ rk: props.listResetKey, s: props.sortBy }),
+    ({ rk, s }) => {
+      if (rk !== prevResetKey || s !== prevSort) {
+        prevResetKey = rk
+        prevSort = s
+        isAppending = false
+        setVisibleCount(getInitialVisibleCount(columnCount()))
+      }
+    },
+  )
 
-  createEffect(() => {
-    const minVisible = getInitialVisibleCount(columnCount())
-    setVisibleCount((prev) => (prev < minVisible ? minVisible : prev))
-  })
+  createEffect(
+    () => getInitialVisibleCount(columnCount()),
+    (minVisible) => {
+      setVisibleCount((prev) => (prev < minVisible ? minVisible : prev))
+    },
+  )
 
   const visibleChains = createMemo(() => props.chains.slice(0, visibleCount()))
   const hasMore = createMemo(() => visibleCount() < props.chains.length)
@@ -165,7 +168,7 @@ export function MasonryGrid(props: MasonryGridProps) {
     return true
   }
 
-  onMount(() => {
+  onSettled(() => {
     props.onHandleReady?.({
       getSpatialItems() {
         const items: SpatialItem[] = []
@@ -230,24 +233,23 @@ export function MasonryGrid(props: MasonryGridProps) {
   })
 
   // フォーカスカーソル移動に伴う先読み
-  createEffect(() => {
-    const focused = props.focusedNoteId ?? null
-    if (
-      !focused ||
-      !shouldPrefetchNextBatch(
-        visibleChains(),
-        props.chains.length,
-        columnCount(),
-        focused,
-      )
-    ) {
-      return
-    }
-    appendNextBatch()
-  })
+  createEffect(
+    () => ({
+      focused: props.focusedNoteId ?? null,
+      chains: visibleChains(),
+      total: props.chains.length,
+      cols: columnCount(),
+    }),
+    ({ focused, chains, total, cols }) => {
+      if (!focused || !shouldPrefetchNextBatch(chains, total, cols, focused)) {
+        return
+      }
+      appendNextBatch()
+    },
+  )
 
   // コンテナ幅の監視による列数更新
-  onMount(() => {
+  onSettled(() => {
     if (!containerEl) return
 
     const initialWidth = containerEl.clientWidth
@@ -267,11 +269,11 @@ export function MasonryGrid(props: MasonryGridProps) {
       }
     })
     observer.observe(containerEl)
-    onCleanup(() => observer.disconnect())
+    return () => observer.disconnect()
   })
 
   // カード高さ変化を監視し列配置を再計算（1フレーム単位でバッチ化）
-  onMount(() => {
+  onSettled(() => {
     const flushPendingHeights = () => {
       resizeRafId = null
       if (pendingResizeTargets.size === 0) return
@@ -316,7 +318,7 @@ export function MasonryGrid(props: MasonryGridProps) {
       observer.observe(el)
     }
 
-    onCleanup(() => {
+    return () => {
       if (resizeRafId !== null) {
         cancelAnimationFrame(resizeRafId)
         resizeRafId = null
@@ -324,7 +326,7 @@ export function MasonryGrid(props: MasonryGridProps) {
       pendingResizeTargets.clear()
       observer.disconnect()
       itemResizeObserver = null
-    })
+    }
   })
 
   let prevColumnCount = untrack(() => columnCount())
@@ -334,186 +336,202 @@ export function MasonryGrid(props: MasonryGridProps) {
   )
 
   // 描画後の未計測高さ読み取り
-  createEffect(() => {
-    const chains = visibleChains()
-    const cols = columnCount()
-    const resetKey = props.listResetKey
-    void props.layoutMode
+  createEffect(
+    () => {
+      const chains = visibleChains()
+      const cols = columnCount()
+      const resetKey = props.listResetKey
+      void props.layoutMode
+      return { chains, cols, resetKey }
+    },
+    ({ chains, cols, resetKey }) => {
+      const currentChainIds = new Set(chains.map((chain) => chain[0].id))
+      const listResetKeyChanged = prevListResetKey !== resetKey
+      const chainIdsChanged =
+        prevChainIds.size !== currentChainIds.size ||
+        chains.some((chain) => !prevChainIds.has(chain[0].id))
+      prevListResetKey = resetKey
+      prevChainIds = currentChainIds
 
-    const currentChainIds = new Set(chains.map((chain) => chain[0].id))
-    const listResetKeyChanged = prevListResetKey !== resetKey
-    const chainIdsChanged =
-      prevChainIds.size !== currentChainIds.size ||
-      chains.some((chain) => !prevChainIds.has(chain[0].id))
-    prevListResetKey = resetKey
-    prevChainIds = currentChainIds
+      if (cols <= 1) {
+        prevColumnCount = cols
+        return
+      }
 
-    if (cols <= 1) {
+      const columnsChanged = prevColumnCount !== cols
       prevColumnCount = cols
-      return
-    }
 
-    const columnsChanged = prevColumnCount !== cols
-    prevColumnCount = cols
+      let changed = false
+      const next = new Map(itemHeights())
 
-    let changed = false
-    const next = new Map(itemHeights())
-
-    for (const [id, el] of itemEls.entries()) {
-      if (!columnsChanged && next.has(id)) continue
-      const nextHeight = el.getBoundingClientRect().height
-      if (nextHeight <= 0) continue
-      const prevHeight = next.get(id)
-      if (prevHeight === undefined || Math.abs(prevHeight - nextHeight) >= 1) {
-        next.set(id, nextHeight)
-        changed = true
-      }
-    }
-
-    if (changed) {
-      // 列数・条件・カード集合がいずれも変わらない純粋な高さ補正リフローのみ FLIP を抑止
-      if (!columnsChanged && !listResetKeyChanged && !chainIdsChanged) {
-        skipNextFlip = true
-      }
-      setItemHeights(next)
-    }
-  })
-
-  // FLIP アニメーション
-  createEffect(() => {
-    columns()
-    const mode = props.layoutMode
-
-    const shouldSkip = skipNextFlip
-    skipNextFlip = false
-
-    const containerRect = containerEl?.getBoundingClientRect()
-    const originLeft = containerRect?.left ?? 0
-    const originTop = containerRect?.top ?? 0
-
-    const captureRects = () => {
-      const rects = new Map<string, { left: number; top: number }>()
       for (const [id, el] of itemEls.entries()) {
-        const rect = el.getBoundingClientRect()
-        rects.set(id, {
-          left: rect.left - originLeft,
-          top: rect.top - originTop,
-        })
-      }
-      return rects
-    }
-
-    // 進行中アニメーションの視覚的現在位置を控えてからキャンセルし、純粋なレイアウト座標を測る
-    const visualOriginRects = new Map<string, { left: number; top: number }>()
-    for (const [id, el] of itemEls.entries()) {
-      if (activeAnimations.has(el)) {
-        const rect = el.getBoundingClientRect()
-        visualOriginRects.set(id, {
-          left: rect.left - originLeft,
-          top: rect.top - originTop,
-        })
-      }
-    }
-    for (const anim of activeAnimations.values()) {
-      anim.cancel()
-    }
-    activeAnimations.clear()
-
-    if (mode !== 'single' && !isColumnConfirmed) {
-      isColumnConfirmed = true
-      prevRects = captureRects()
-      return
-    }
-
-    if (shouldSkip) {
-      prevRects = captureRects()
-      return
-    }
-
-    const appending = isAppending
-    isAppending = false
-
-    const nextRects = captureRects()
-
-    if (appending || prefersReducedMotion() || !hasRenderedOnce) {
-      prevRects = nextRects
-      hasRenderedOnce = true
-      return
-    }
-
-    const trackAnimation = (el: HTMLDivElement, anim: Animation) => {
-      activeAnimations.set(el, anim)
-      const clearAnim = () => {
-        if (activeAnimations.get(el) === anim) {
-          activeAnimations.delete(el)
+        if (!columnsChanged && next.has(id)) continue
+        const nextHeight = el.getBoundingClientRect().height
+        if (nextHeight <= 0) continue
+        const prevHeight = next.get(id)
+        if (
+          prevHeight === undefined ||
+          Math.abs(prevHeight - nextHeight) >= 1
+        ) {
+          next.set(id, nextHeight)
+          changed = true
         }
       }
-      anim.onfinish = clearAnim
-      anim.oncancel = clearAnim
-    }
 
-    const prevMap = prevRects
-    for (const [id, el] of itemEls.entries()) {
-      const rect = nextRects.get(id)
-      if (!rect) continue
+      if (changed) {
+        // 列数・条件・カード集合がいずれも変わらない純粋な高さ補正リフローのみ FLIP を抑止
+        if (!columnsChanged && !listResetKeyChanged && !chainIdsChanged) {
+          skipNextFlip = true
+        }
+        setItemHeights(next)
+      }
+    },
+  )
 
-      const prev = visualOriginRects.get(id) ?? prevMap.get(id)
-      if (prev) {
-        const dx = prev.left - rect.left
-        const dy = prev.top - rect.top
-        if (Math.abs(dx) > 1 || Math.abs(dy) > 1) {
+  // FLIP アニメーション
+  createEffect(
+    () => {
+      columns()
+      return props.layoutMode
+    },
+    (mode) => {
+      const shouldSkip = skipNextFlip
+      skipNextFlip = false
+
+      const containerRect = containerEl?.getBoundingClientRect()
+      const originLeft = containerRect?.left ?? 0
+      const originTop = containerRect?.top ?? 0
+
+      const captureRects = () => {
+        const rects = new Map<string, { left: number; top: number }>()
+        for (const [id, el] of itemEls.entries()) {
+          const rect = el.getBoundingClientRect()
+          rects.set(id, {
+            left: rect.left - originLeft,
+            top: rect.top - originTop,
+          })
+        }
+        return rects
+      }
+
+      // 進行中アニメーションの視覚的現在位置を控えてからキャンセルし、純粋なレイアウト座標を測る
+      const visualOriginRects = new Map<string, { left: number; top: number }>()
+      for (const [id, el] of itemEls.entries()) {
+        if (activeAnimations.has(el)) {
+          const rect = el.getBoundingClientRect()
+          visualOriginRects.set(id, {
+            left: rect.left - originLeft,
+            top: rect.top - originTop,
+          })
+        }
+      }
+      for (const anim of activeAnimations.values()) {
+        anim.cancel()
+      }
+      activeAnimations.clear()
+
+      if (mode !== 'single' && !isColumnConfirmed) {
+        isColumnConfirmed = true
+        prevRects = captureRects()
+        return
+      }
+
+      if (shouldSkip) {
+        prevRects = captureRects()
+        return
+      }
+
+      const appending = isAppending
+      isAppending = false
+
+      const nextRects = captureRects()
+
+      if (appending || prefersReducedMotion() || !hasRenderedOnce) {
+        prevRects = nextRects
+        hasRenderedOnce = true
+        return
+      }
+
+      const trackAnimation = (el: HTMLDivElement, anim: Animation) => {
+        activeAnimations.set(el, anim)
+        const clearAnim = () => {
+          if (activeAnimations.get(el) === anim) {
+            activeAnimations.delete(el)
+          }
+        }
+        anim.onfinish = clearAnim
+        anim.oncancel = clearAnim
+      }
+
+      const prevMap = prevRects
+      for (const [id, el] of itemEls.entries()) {
+        const rect = nextRects.get(id)
+        if (!rect) continue
+
+        const prev = visualOriginRects.get(id) ?? prevMap.get(id)
+        if (prev) {
+          const dx = prev.left - rect.left
+          const dy = prev.top - rect.top
+          if (Math.abs(dx) > 1 || Math.abs(dy) > 1) {
+            trackAnimation(
+              el,
+              el.animate(
+                [
+                  { transform: `translate(${dx}px, ${dy}px)` },
+                  { transform: 'translate(0, 0)' },
+                ],
+                {
+                  duration: 220,
+                  easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+                },
+              ),
+            )
+          }
+        } else {
           trackAnimation(
             el,
             el.animate(
               [
-                { transform: `translate(${dx}px, ${dy}px)` },
-                { transform: 'translate(0, 0)' },
+                { transform: 'translateY(6px) scale(0.985)' },
+                { transform: 'translateY(0) scale(1)' },
               ],
               {
-                duration: 220,
-                easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+                duration: 200,
+                easing: 'ease-out',
               },
             ),
           )
         }
-      } else {
-        trackAnimation(
-          el,
-          el.animate(
-            [
-              { transform: 'translateY(6px) scale(0.985)' },
-              { transform: 'translateY(0) scale(1)' },
-            ],
-            {
-              duration: 200,
-              easing: 'ease-out',
-            },
-          ),
-        )
       }
-    }
 
-    prevRects = nextRects
-    hasRenderedOnce = true
-  })
+      prevRects = nextRects
+      hasRenderedOnce = true
+    },
+  )
 
-  const registerItemEl = (id: string, el: HTMLDivElement) => {
-    itemEls.set(id, el)
-    elToId.set(el, id)
-    itemResizeObserver?.observe(el)
+  const registerItemEl = (id: string) => {
+    let currentEl: HTMLDivElement | null = null
     onCleanup(() => {
-      const anim = activeAnimations.get(el)
+      if (!currentEl) return
+      const anim = activeAnimations.get(currentEl)
       if (anim) {
         anim.cancel()
-        activeAnimations.delete(el)
+        activeAnimations.delete(currentEl)
       }
-      pendingResizeTargets.delete(el)
-      itemResizeObserver?.unobserve(el)
-      elToId.delete(el)
-      if (itemEls.get(id) === el) {
+      pendingResizeTargets.delete(currentEl)
+      itemResizeObserver?.unobserve(currentEl)
+      elToId.delete(currentEl)
+      if (itemEls.get(id) === currentEl) {
         itemEls.delete(id)
       }
+      currentEl = null
     })
+    return (el: HTMLDivElement) => {
+      currentEl = el
+      itemEls.set(id, el)
+      elToId.set(el, id)
+      itemResizeObserver?.observe(el)
+    }
   }
 
   const columnIndices = createMemo(() =>
@@ -553,7 +571,6 @@ export function MasonryGrid(props: MasonryGridProps) {
               {(colIdx) => {
                 const colIds = createMemo(
                   () => (columns()[colIdx] ?? []).map((c) => c[0].id),
-                  undefined,
                   { equals: sameStringArray },
                 )
                 return (
@@ -576,8 +593,8 @@ export function MasonryGrid(props: MasonryGridProps) {
                           <Show when={chain()}>
                             {(resolvedChain) => (
                               <div
-                                ref={(el) => registerItemEl(id, el)}
-                                draggable={isDraggable() ? true : undefined}
+                                ref={registerItemEl(id)}
+                                draggable={isDraggable() ? 'true' : undefined}
                                 onDragStart={(e) => {
                                   if (!isDraggable()) {
                                     e.preventDefault()

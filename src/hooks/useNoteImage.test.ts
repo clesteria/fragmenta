@@ -1,4 +1,4 @@
-import { createRoot, createSignal } from 'solid-js'
+import { createRoot, createSignal, flush } from 'solid-js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   clearNoteImageCache,
@@ -7,9 +7,11 @@ import {
 } from './useNoteImage'
 
 const flushMicrotasks = async () => {
+  flush()
   await Promise.resolve()
   await Promise.resolve()
   await Promise.resolve()
+  flush()
 }
 
 describe('useNoteImage', () => {
@@ -177,6 +179,7 @@ describe('useNoteImage', () => {
 
     // 画像読み込みエラー時にキャッシュが破棄され ObjectURL が解放される
     scope.result.onImageError()
+    flush()
     expect(scope.result.hasError()).toBe(true)
     expect(revokeObjectURLSpy).toHaveBeenCalledTimes(1)
     expect(revokeObjectURLSpy).toHaveBeenCalledWith('blob:test-1')

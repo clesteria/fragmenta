@@ -25,12 +25,12 @@ export function createSourceErrorNotifications(
 ) {
   const dismissedMessages: Record<string, string | null> = {}
 
-  createEffect(() => {
+  createEffect(options.sources, (sources) => {
     const actions = {
       pushPersistentNotification: options.pushPersistentNotification,
       clearNotificationByKey: options.clearNotificationByKey,
     }
-    for (const source of options.sources()) {
+    for (const source of sources) {
       syncSourceNotification(source, dismissedMessages, actions)
     }
   })

@@ -1,4 +1,4 @@
-import { createEffect, createSignal, onCleanup, type Accessor } from 'solid-js'
+import { createEffect, createSignal, type Accessor } from 'solid-js'
 
 export interface UseNoteImageResult {
   imageUrl: Accessor<string | null>
@@ -165,48 +165,48 @@ export function useNoteImage(
     setHasError(true)
   }
 
-  createEffect(() => {
-    const id = imageId()
-    reloadNonce()
-
-    if (!id) {
-      setObjectUrl(null)
-      setIsLoading(false)
-      setHasError(false)
-      return
-    }
-
-    const entry = acquireNoteImageEntry(id)
-    let cancelled = false
-
-    if (entry.objectUrl !== null) {
-      setObjectUrl(entry.objectUrl)
-      setIsLoading(false)
-      setHasError(false)
-    } else {
-      setObjectUrl(null)
-      setIsLoading(true)
-      setHasError(false)
-
-      void loadNoteImageUrl(id, entry, loadBlob).then((url) => {
-        if (cancelled) return
-        if (!url) {
-          setObjectUrl(null)
-          setIsLoading(false)
-          setHasError(true)
-          return
-        }
-        setObjectUrl(url)
+  createEffect(
+    () => ({ id: imageId(), nonce: reloadNonce() }),
+    ({ id }) => {
+      if (!id) {
+        setObjectUrl(null)
         setIsLoading(false)
         setHasError(false)
-      })
-    }
+        return
+      }
 
-    onCleanup(() => {
-      cancelled = true
-      releaseNoteImageEntry(id, entry)
-    })
-  })
+      const entry = acquireNoteImageEntry(id)
+      let cancelled = false
+
+      if (entry.objectUrl !== null) {
+        setObjectUrl(entry.objectUrl)
+        setIsLoading(false)
+        setHasError(false)
+      } else {
+        setObjectUrl(null)
+        setIsLoading(true)
+        setHasError(false)
+
+        void loadNoteImageUrl(id, entry, loadBlob).then((url) => {
+          if (cancelled) return
+          if (!url) {
+            setObjectUrl(null)
+            setIsLoading(false)
+            setHasError(true)
+            return
+          }
+          setObjectUrl(url)
+          setIsLoading(false)
+          setHasError(false)
+        })
+      }
+
+      return () => {
+        cancelled = true
+        releaseNoteImageEntry(id, entry)
+      }
+    },
+  )
 
   return {
     imageUrl: objectUrl,

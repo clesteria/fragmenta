@@ -1,4 +1,4 @@
-import { createMemo, createSignal, For, onMount, Show } from 'solid-js'
+import { createMemo, createSignal, For, onSettled, Show } from 'solid-js'
 import {
   ArrowDown,
   ArrowUp,
@@ -8,7 +8,7 @@ import {
   Pencil,
   Plus,
   Trash2,
-} from 'lucide-solid'
+} from '@lucide/solid'
 import { getReferencingDecks } from '../../domain'
 import {
   DEFAULT_LOCALE,
@@ -89,7 +89,7 @@ export function SidebarDeckSection(props: SidebarDeckSectionProps) {
     return true
   }
 
-  onMount(() => {
+  onSettled(() => {
     props.onHandleReady?.({
       openAddDeck,
       requestDeleteDeck: (deck) => setPendingDeleteDeck(deck),

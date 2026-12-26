@@ -1,11 +1,4 @@
-import {
-  createComputed,
-  createEffect,
-  createMemo,
-  createSignal,
-  onCleanup,
-  type Accessor,
-} from 'solid-js'
+import { createEffect, createMemo, createSignal, type Accessor } from 'solid-js'
 import {
   collectLinkedNoteIds,
   deduplicateIds,
@@ -73,18 +66,16 @@ export function createFiltersStore(params: CreateFiltersStoreParams) {
     null,
   )
 
-  createEffect(() => {
-    const undo = filterUndo()
+  createEffect(filterUndo, (undo) => {
     if (!undo) return
     const timer = globalThis.setTimeout(() => {
       setFilterUndo(null)
     }, FILTER_UNDO_TIMEOUT_MS)
-    onCleanup(() => globalThis.clearTimeout(timer))
+    return () => globalThis.clearTimeout(timer)
   })
 
   let prevResetKey = params.resetKey()
-  createComputed(() => {
-    const nextResetKey = params.resetKey()
+  createEffect(params.resetKey, (nextResetKey) => {
     if (nextResetKey !== prevResetKey) {
       prevResetKey = nextResetKey
       setFilterUndo(null)

@@ -1,5 +1,5 @@
 import { createSignal, Show } from 'solid-js'
-import { CheckSquare, Pencil, Trash2 } from 'lucide-solid'
+import { CheckSquare, Pencil, Trash2 } from '@lucide/solid'
 import {
   DEFAULT_LOCALE,
   getLocalizedText,

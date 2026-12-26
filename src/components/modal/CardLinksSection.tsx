@@ -1,5 +1,5 @@
 import { createMemo, For, Show } from 'solid-js'
-import { ArrowLeft, ArrowRight, Plus, Search, X } from 'lucide-solid'
+import { ArrowLeft, ArrowRight, Plus, Search, X } from '@lucide/solid'
 import { getNoteSummary } from '../../domain'
 import { useSuggestionNavigation } from '../../hooks'
 import type { Note } from '../../types'

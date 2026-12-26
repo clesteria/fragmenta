@@ -1,5 +1,5 @@
-import { createMemo, createSignal, For, onMount, Show } from 'solid-js'
-import { Ban, Filter, ListChecks, Pencil, Trash2 } from 'lucide-solid'
+import { createMemo, createSignal, For, onSettled, Show } from 'solid-js'
+import { Ban, Filter, ListChecks, Pencil, Trash2 } from '@lucide/solid'
 import {
   DEFAULT_LOCALE,
   getLocalizedText,
@@ -69,7 +69,7 @@ export function SidebarTagList(props: SidebarTagListProps) {
     setEditingValue(tagName)
   }
 
-  onMount(() => {
+  onSettled(() => {
     props.onHandleReady?.({
       startRename,
       requestDeleteTag: (tagName: string) => {
@@ -259,7 +259,9 @@ export function SidebarTagList(props: SidebarTagListProps) {
                               onClick={() =>
                                 props.onToggleManageTagName(facet().tag.name)
                               }
-                              aria-pressed={isSelectedForManage()}
+                              aria-pressed={
+                                isSelectedForManage() ? 'true' : 'false'
+                              }
                               class={`flex w-full items-center justify-between rounded-lg px-3 py-1.5 text-sm transition-colors ${
                                 isSelectedForManage()
                                   ? 'bg-th-active-tint font-medium text-th-text-strong'

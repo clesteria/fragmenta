@@ -1,5 +1,5 @@
-import { For, onCleanup, onMount, Show } from 'solid-js'
-import { Keyboard } from 'lucide-solid'
+import { For, onSettled, Show } from 'solid-js'
+import { Keyboard } from '@lucide/solid'
 import {
   formatShortcutKeys,
   SHORTCUT_COMMAND_META,
@@ -46,7 +46,7 @@ const MODIFIER_ONLY_KEYS = new Set(['Shift', 'Control', 'Meta', 'Alt'])
  * キーボードショートカット一覧を表示する軽量ヘルプモーダル。
  */
 export function ShortcutHelpModal(props: ShortcutHelpModalProps) {
-  onMount(() => {
+  onSettled(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.isComposing) return
       if (e.ctrlKey || e.metaKey || e.altKey) return
@@ -59,9 +59,9 @@ export function ShortcutHelpModal(props: ShortcutHelpModalProps) {
     }
 
     window.addEventListener('keydown', handleKeyDown, true)
-    onCleanup(() => {
+    return () => {
       window.removeEventListener('keydown', handleKeyDown, true)
-    })
+    }
   })
 
   return (

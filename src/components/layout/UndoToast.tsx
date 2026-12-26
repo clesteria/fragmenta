@@ -1,4 +1,4 @@
-import { RotateCcw, X } from 'lucide-solid'
+import { RotateCcw, X } from '@lucide/solid'
 
 interface UndoToastProps {
   label: string

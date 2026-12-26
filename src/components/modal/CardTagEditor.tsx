@@ -1,5 +1,5 @@
 import { For, Show } from 'solid-js'
-import { X } from 'lucide-solid'
+import { X } from '@lucide/solid'
 import { useSuggestionNavigation } from '../../hooks'
 import type { Tag } from '../../types'
 import { TagIcon } from '../ui/TagIcon'

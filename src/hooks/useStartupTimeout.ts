@@ -1,4 +1,4 @@
-import { createEffect, createSignal, onCleanup, type Accessor } from 'solid-js'
+import { createEffect, createSignal, type Accessor } from 'solid-js'
 
 const DEFAULT_STARTUP_TIMEOUT_MS = 12_000
 
@@ -17,26 +17,32 @@ export function useStartupTimeout(options: UseStartupTimeoutOptions) {
   const [isTimedOut, setIsTimedOut] = createSignal(false)
   const [retryToken, setRetryToken] = createSignal(0)
 
-  createEffect(() => {
-    retryToken()
-    if (hasCompletedInitialLoad()) return
+  createEffect(
+    () => {
+      retryToken()
+      if (hasCompletedInitialLoad()) return null
+      return options.isLoading()
+    },
+    (loading) => {
+      if (loading === null) return
 
-    if (!options.isLoading()) {
-      setHasCompletedInitialLoad(true)
-      setIsTimedOut(false)
-      return
-    }
-
-    const timerId = globalThis.setTimeout(() => {
-      if (!hasCompletedInitialLoad() && options.isLoading()) {
-        setIsTimedOut(true)
+      if (!loading) {
+        setHasCompletedInitialLoad(true)
+        setIsTimedOut(false)
+        return
       }
-    }, timeoutMs)
 
-    onCleanup(() => {
-      globalThis.clearTimeout(timerId)
-    })
-  })
+      const timerId = globalThis.setTimeout(() => {
+        if (!hasCompletedInitialLoad() && options.isLoading()) {
+          setIsTimedOut(true)
+        }
+      }, timeoutMs)
+
+      return () => {
+        globalThis.clearTimeout(timerId)
+      }
+    },
+  )
 
   const retryTimeout = () => {
     setIsTimedOut(false)

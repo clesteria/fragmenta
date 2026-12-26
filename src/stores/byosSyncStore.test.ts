@@ -974,6 +974,7 @@ describe('createByosSyncStore (S3 auto sync)', () => {
 
       // 3. conflict は byosConfig 変更・hasPendingChanges=false でも維持される
       setHasPendingChanges(true)
+      await flushMicrotasks()
       behavior = 'conflict'
       await syncStore.handleSyncNow()
       await flushMicrotasks()

@@ -1,11 +1,5 @@
-import {
-  createEffect,
-  createSignal,
-  onCleanup,
-  Show,
-  untrack,
-  type JSX,
-} from 'solid-js'
+import type { JSX } from '@solidjs/web'
+import { createEffect, createSignal, onCleanup, Show, untrack } from 'solid-js'
 
 interface FloatingPresenceProps {
   isOpen: boolean
@@ -32,26 +26,30 @@ export function FloatingPresence(props: FloatingPresenceProps) {
 
   onCleanup(clearTimer)
 
-  createEffect(() => {
-    const open = props.isOpen
-    const duration = props.exitDurationMs ?? 160
-    clearTimer()
+  createEffect(
+    () => ({
+      open: props.isOpen,
+      duration: props.exitDurationMs ?? 160,
+    }),
+    ({ open, duration }) => {
+      clearTimer()
 
-    if (open) {
-      setShouldRender(true)
-      setIsExiting(false)
-      return
-    }
+      if (open) {
+        setShouldRender(true)
+        setIsExiting(false)
+        return
+      }
 
-    if (!shouldRender()) return
+      if (!shouldRender()) return
 
-    setIsExiting(true)
-    timer = window.setTimeout(() => {
-      timer = null
-      setIsExiting(false)
-      setShouldRender(false)
-    }, duration)
-  })
+      setIsExiting(true)
+      timer = window.setTimeout(() => {
+        timer = null
+        setIsExiting(false)
+        setShouldRender(false)
+      }, duration)
+    },
+  )
 
   return (
     <Show when={shouldRender()}>

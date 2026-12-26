@@ -1,4 +1,4 @@
-import { createRoot, createSignal } from 'solid-js'
+import { createRoot, createSignal, flush } from 'solid-js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Note } from '../types'
 import { useModalState } from './useModalState'
@@ -35,105 +35,107 @@ describe('useWorkspaceOverlayFlows', () => {
   })
 
   it('モーダル派生状態・オーバーレイ終了後のメイン領域フォーカス復帰が動作する', async () => {
-    await createRoot(async (dispose) => {
-      try {
-        const modal = useModalState()
-        const note1 = createNote('note-1')
-        const [notes] = createSignal<Note[]>([note1])
-        const [isReadOnly, setIsReadOnly] = createSignal(false)
-        const [pendingImport] = createSignal<unknown | null>(null)
-        const [importError] = createSignal<unknown | null>(null)
-        const [pendingRemoteMigration] = createSignal<unknown | null>(null)
-        const [pendingRemoteConnectMissing] = createSignal<unknown | null>(null)
-        const focusMock = vi.fn()
-        const mainEl = { focus: focusMock } as unknown as HTMLDivElement
-
-        const flows = useWorkspaceOverlayFlows({
-          ...modal,
-          notes,
-          isReadOnly,
-          canManageWorkspaces: () => true,
-          activeWorkspaceId: () => 'ws-1',
-          pendingImport,
-          importError,
-          pendingRemoteMigration,
-          pendingRemoteConnectMissing,
-          executeMigrationUploadLocal: vi.fn(async () => {}),
-          executeMigrationUseRemote: vi.fn(async () => {}),
-          selectWorkspace: vi.fn(),
-          reloadWorkspaces: vi.fn(async () => {}),
-          reload: vi.fn(async () => {}),
-          discardPendingChanges: vi.fn(async () => {}),
-          pushPendingChanges: vi.fn(async () => ({ status: 'committed' })),
-          getMainScrollContainerEl: () => mainEl,
-        })
-
-        await Promise.resolve()
-        expect(focusMock).toHaveBeenCalledTimes(1)
-        expect(focusMock).toHaveBeenCalledWith({ preventScroll: true })
-        expect(flows.isAnyModalOpen()).toBe(false)
-        expect(flows.isOverlayOpen()).toBe(false)
-
-        modal.setModalState({ mode: 'edit', noteId: 'note-1' })
-        await Promise.resolve()
-        expect(flows.activeNote()?.id).toBe('note-1')
-        expect(flows.isModalOpen()).toBe(true)
-        expect(flows.isAnyModalOpen()).toBe(true)
-        expect(flows.isOverlayOpen()).toBe(true)
-
-        setIsReadOnly(true)
-        expect(flows.isModalOpen()).toBe(false)
-
-        modal.setModalState({ mode: 'focus', noteId: 'note-1' })
-        expect(flows.activeFocusNote()?.id).toBe('note-1')
-        expect(flows.isFocusModalOpen()).toBe(true)
-
-        modal.setModalState(null)
-        await Promise.resolve()
-        expect(flows.isOverlayOpen()).toBe(false)
-        expect(focusMock).toHaveBeenCalledTimes(2)
-
-        modal.setIsShortcutHelpOpen(true)
-        await Promise.resolve()
-        expect(flows.isAnyModalOpen()).toBe(false)
-        expect(flows.isOverlayOpen()).toBe(true)
-
-        // 他要素にフォーカスがある場合はフォーカスを奪わない
-        mockDocument.activeElement = {}
-        modal.setIsShortcutHelpOpen(false)
-        await Promise.resolve()
-        expect(focusMock).toHaveBeenCalledTimes(2)
-      } finally {
-        dispose()
-      }
+    let dispose!: () => void
+    const focusMock = vi.fn()
+    const mainEl = { focus: focusMock } as unknown as HTMLDivElement
+    const { modal, flows, setIsReadOnly } = createRoot((d) => {
+      dispose = d
+      const modal = useModalState()
+      const note1 = createNote('note-1')
+      const [notes] = createSignal<Note[]>([note1])
+      const [isReadOnly, setIsReadOnly] = createSignal(false)
+      const [pendingImport] = createSignal<unknown | null>(null)
+      const [importError] = createSignal<unknown | null>(null)
+      const [pendingRemoteMigration] = createSignal<unknown | null>(null)
+      const [pendingRemoteConnectMissing] = createSignal<unknown | null>(null)
+      const flows = useWorkspaceOverlayFlows({
+        ...modal,
+        notes,
+        isReadOnly,
+        canManageWorkspaces: () => true,
+        activeWorkspaceId: () => 'ws-1',
+        pendingImport,
+        importError,
+        pendingRemoteMigration,
+        pendingRemoteConnectMissing,
+        executeMigrationUploadLocal: vi.fn(async () => {}),
+        executeMigrationUseRemote: vi.fn(async () => {}),
+        selectWorkspace: vi.fn(),
+        reloadWorkspaces: vi.fn(async () => {}),
+        reload: vi.fn(async () => {}),
+        discardPendingChanges: vi.fn(async () => {}),
+        pushPendingChanges: vi.fn(async () => ({ status: 'committed' })),
+        getMainScrollContainerEl: () => mainEl,
+      })
+      return { modal, flows, setIsReadOnly }
     })
+    try {
+      flush()
+      expect(focusMock).toHaveBeenCalledTimes(1)
+      expect(focusMock).toHaveBeenCalledWith({ preventScroll: true })
+      expect(flows.isAnyModalOpen()).toBe(false)
+      expect(flows.isOverlayOpen()).toBe(false)
+
+      modal.setModalState({ mode: 'edit', noteId: 'note-1' })
+      flush()
+      expect(flows.activeNote()?.id).toBe('note-1')
+      expect(flows.isModalOpen()).toBe(true)
+      expect(flows.isAnyModalOpen()).toBe(true)
+      expect(flows.isOverlayOpen()).toBe(true)
+
+      setIsReadOnly(true)
+      flush()
+      expect(flows.isModalOpen()).toBe(false)
+
+      modal.setModalState({ mode: 'focus', noteId: 'note-1' })
+      flush()
+      expect(flows.activeFocusNote()?.id).toBe('note-1')
+      expect(flows.isFocusModalOpen()).toBe(true)
+
+      modal.setModalState(null)
+      flush()
+      expect(flows.isOverlayOpen()).toBe(false)
+      expect(focusMock).toHaveBeenCalledTimes(2)
+
+      modal.setIsShortcutHelpOpen(true)
+      flush()
+      expect(flows.isAnyModalOpen()).toBe(false)
+      expect(flows.isOverlayOpen()).toBe(true)
+
+      // 他要素にフォーカスがある場合はフォーカスを奪わない
+      mockDocument.activeElement = {}
+      modal.setIsShortcutHelpOpen(false)
+      flush()
+      expect(focusMock).toHaveBeenCalledTimes(2)
+    } finally {
+      dispose()
+    }
   })
 
   it('設定起動・ワークスペースメニュー確認・マイグレーションを実行する', async () => {
-    await createRoot(async (dispose) => {
-      try {
+    let dispose!: () => void
+    const selectWorkspace = vi.fn()
+    const reloadWorkspaces = vi.fn(async () => {})
+    const reload = vi.fn(async () => {})
+    const executeMigrationUploadLocal = vi.fn(
+      async (cb: (id: string) => Promise<void>) => {
+        await cb('ws-next')
+      },
+    )
+    const executeMigrationUseRemote = vi.fn(async (cb: () => Promise<void>) => {
+      await cb()
+    })
+    const discardPendingChanges = vi.fn(async () => {})
+    const pushPendingChanges = vi.fn(async () => ({ status: 'committed' }))
+
+    const { modal, flows, setIsReadOnly, setCanManageWorkspaces } = createRoot(
+      (d) => {
+        dispose = d
         const modal = useModalState()
         const noteA = createNote('a', 2)
         const noteB = createNote('b', 1)
         const [isReadOnly, setIsReadOnly] = createSignal(false)
         const [canManageWorkspaces, setCanManageWorkspaces] = createSignal(true)
-
-        const selectWorkspace = vi.fn()
-        const reloadWorkspaces = vi.fn(async () => {})
-        const reload = vi.fn(async () => {})
-        const executeMigrationUploadLocal = vi.fn(
-          async (cb: (id: string) => Promise<void>) => {
-            await cb('ws-next')
-          },
-        )
-        const executeMigrationUseRemote = vi.fn(
-          async (cb: () => Promise<void>) => {
-            await cb()
-          },
-        )
-        const discardPendingChanges = vi.fn(async () => {})
-        const pushPendingChanges = vi.fn(async () => ({ status: 'committed' }))
-
         const flows = useWorkspaceOverlayFlows({
           ...modal,
           notes: () => [noteA, noteB],
@@ -153,56 +155,71 @@ describe('useWorkspaceOverlayFlows', () => {
           pushPendingChanges,
           getMainScrollContainerEl: () => undefined,
         })
+        return { modal, flows, setIsReadOnly, setCanManageWorkspaces }
+      },
+    )
+    try {
+      flows.handleOpenStorageOrAuthSettings()
+      flush()
+      expect(modal.workspaceModalInitialEditId()).toBe('ws-active')
+      expect(modal.isWorkspaceModalOpen()).toBe(true)
 
-        flows.handleOpenStorageOrAuthSettings()
-        expect(modal.workspaceModalInitialEditId()).toBe('ws-active')
-        expect(modal.isWorkspaceModalOpen()).toBe(true)
+      modal.setIsWorkspaceModalOpen(false)
+      setCanManageWorkspaces(false)
+      flush()
+      flows.handleOpenStorageOrAuthSettings()
+      flush()
+      expect(modal.isWorkspaceModalOpen()).toBe(false)
 
-        modal.setIsWorkspaceModalOpen(false)
-        setCanManageWorkspaces(false)
-        flows.handleOpenStorageOrAuthSettings()
-        expect(modal.isWorkspaceModalOpen()).toBe(false)
+      setIsReadOnly(true)
+      flush()
+      flows.handleOpenStorageOrAuthSettings()
+      flush()
+      expect(modal.isPublicAuthOpen()).toBe(true)
 
-        setIsReadOnly(true)
-        flows.handleOpenStorageOrAuthSettings()
-        expect(modal.isPublicAuthOpen()).toBe(true)
+      modal.setIsConfirmingDiscard(true)
+      flush()
+      await flows.handleConfirmDiscardPendingChanges()
+      flush()
+      expect(discardPendingChanges).toHaveBeenCalledTimes(1)
+      expect(modal.isConfirmingDiscard()).toBe(false)
 
-        modal.setIsConfirmingDiscard(true)
-        await flows.handleConfirmDiscardPendingChanges()
-        expect(discardPendingChanges).toHaveBeenCalledTimes(1)
-        expect(modal.isConfirmingDiscard()).toBe(false)
+      const menuAction1 = vi.fn()
+      modal.setPendingWorkspaceMenuAction(() => menuAction1)
+      flush()
+      await flows.handleDiscardAndContinueWorkspaceMenu()
+      flush()
+      expect(discardPendingChanges).toHaveBeenCalledTimes(2)
+      expect(modal.pendingWorkspaceMenuAction()).toBeNull()
+      expect(menuAction1).toHaveBeenCalledTimes(1)
 
-        const menuAction1 = vi.fn()
-        modal.setPendingWorkspaceMenuAction(() => menuAction1)
-        await flows.handleDiscardAndContinueWorkspaceMenu()
-        expect(discardPendingChanges).toHaveBeenCalledTimes(2)
-        expect(modal.pendingWorkspaceMenuAction()).toBeNull()
-        expect(menuAction1).toHaveBeenCalledTimes(1)
+      const menuAction2 = vi.fn()
+      modal.setPendingWorkspaceMenuAction(() => menuAction2)
+      flush()
+      await flows.handleSyncAndContinueWorkspaceMenu()
+      flush()
+      expect(pushPendingChanges).toHaveBeenCalledTimes(1)
+      expect(modal.pendingWorkspaceMenuAction()).toBeNull()
+      expect(menuAction2).toHaveBeenCalledTimes(1)
 
-        const menuAction2 = vi.fn()
-        modal.setPendingWorkspaceMenuAction(() => menuAction2)
-        await flows.handleSyncAndContinueWorkspaceMenu()
-        expect(pushPendingChanges).toHaveBeenCalledTimes(1)
-        expect(modal.pendingWorkspaceMenuAction()).toBeNull()
-        expect(menuAction2).toHaveBeenCalledTimes(1)
+      pushPendingChanges.mockResolvedValueOnce({ status: 'conflict' })
+      const menuAction3 = vi.fn()
+      modal.setPendingWorkspaceMenuAction(() => menuAction3)
+      flush()
+      await flows.handleSyncAndContinueWorkspaceMenu()
+      flush()
+      expect(menuAction3).not.toHaveBeenCalled()
 
-        pushPendingChanges.mockResolvedValueOnce({ status: 'conflict' })
-        const menuAction3 = vi.fn()
-        modal.setPendingWorkspaceMenuAction(() => menuAction3)
-        await flows.handleSyncAndContinueWorkspaceMenu()
-        expect(menuAction3).not.toHaveBeenCalled()
+      await flows.handleMigrationUploadLocal()
+      expect(selectWorkspace).toHaveBeenCalledWith('ws-next')
+      expect(reloadWorkspaces).toHaveBeenCalledTimes(1)
+      expect(reload).toHaveBeenCalledTimes(1)
 
-        await flows.handleMigrationUploadLocal()
-        expect(selectWorkspace).toHaveBeenCalledWith('ws-next')
-        expect(reloadWorkspaces).toHaveBeenCalledTimes(1)
-        expect(reload).toHaveBeenCalledTimes(1)
-
-        await flows.handleMigrationUseRemote()
-        expect(reloadWorkspaces).toHaveBeenCalledTimes(2)
-        expect(reload).toHaveBeenCalledTimes(2)
-      } finally {
-        dispose()
-      }
-    })
+      await flows.handleMigrationUseRemote()
+      expect(reloadWorkspaces).toHaveBeenCalledTimes(2)
+      expect(reload).toHaveBeenCalledTimes(2)
+    } finally {
+      dispose()
+    }
   })
 })

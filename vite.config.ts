@@ -1,7 +1,8 @@
 import { execSync } from 'node:child_process'
+import path from 'node:path'
 import { loadEnv, type Plugin } from 'vite'
 import { defineConfig } from 'vitest/config'
-import solid from 'vite-plugin-solid'
+import solid from '@solidjs/vite-plugin'
 import tailwindcss from '@tailwindcss/vite'
 import { normalizeRepositoryUrl } from './src/domain/buildInfo.ts'
 import {
@@ -153,6 +154,17 @@ export default defineConfig(({ mode }) => {
 
   return {
     base: './',
+    resolve:
+      mode === 'test'
+        ? {
+            alias: {
+              'solid-js': path.resolve(
+                process.cwd(),
+                'node_modules/solid-js/dist/solid.dev.js',
+              ),
+            },
+          }
+        : undefined,
     define: {
       __APP_COMMIT_HASH__: JSON.stringify(getCommitHash()),
       __APP_REPO_URL__: JSON.stringify(getRepositoryUrl()),
@@ -172,11 +184,11 @@ export default defineConfig(({ mode }) => {
             groups: [
               {
                 name: 'vendor-solid',
-                test: /node_modules[\\/]solid-js[\\/]/,
+                test: /node_modules[\\/](?:solid-js|@solidjs[\\/]web)[\\/]/,
               },
               {
                 name: 'vendor-icons',
-                test: /node_modules[\\/]lucide-solid[\\/]/,
+                test: /node_modules[\\/]@lucide[\\/]solid[\\/]/,
               },
               {
                 // 複数の遅延ロードモーダル間で共有される軽量 UI 部品・文言群
@@ -191,6 +203,11 @@ export default defineConfig(({ mode }) => {
     test: {
       environment: 'node',
       include: ['src/**/*.test.ts', 'scripts/**/*.test.ts'],
+      server: {
+        deps: {
+          inline: ['solid-js', '@solidjs/signals'],
+        },
+      },
       coverage: {
         provider: 'v8',
         reporter: ['text', 'html', 'json-summary'],

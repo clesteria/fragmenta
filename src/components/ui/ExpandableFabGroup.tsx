@@ -1,4 +1,5 @@
-import { Show, type JSX } from 'solid-js'
+import type { JSX } from '@solidjs/web'
+import { Show } from 'solid-js'
 import { SUB_FAB_CLASS } from './SingleCardActionFabs'
 
 /** 横展開・ポップオーバーを開いている間の親サブ FAB スタイル */
@@ -44,7 +45,7 @@ export function ExpandableFabGroup(props: ExpandableFabGroupProps) {
         onClick={() => props.onToggle()}
         title={props.title ?? props.label}
         aria-label={props.label}
-        aria-expanded={props.isOpen}
+        aria-expanded={props.isOpen ? 'true' : 'false'}
         class={props.isOpen ? ACTIVE_SUB_FAB_CLASS : SUB_FAB_CLASS}
       >
         {props.icon}

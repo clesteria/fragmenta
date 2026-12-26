@@ -2,11 +2,11 @@ import {
   createEffect,
   createSignal,
   onCleanup,
-  onMount,
+  onSettled,
   Show,
   untrack,
 } from 'solid-js'
-import { PanelLeftClose, PanelLeftOpen } from 'lucide-solid'
+import { PanelLeftClose, PanelLeftOpen } from '@lucide/solid'
 import type { Locale } from '../../domain/i18n'
 import {
   buildSidebarFocusableItems,
@@ -114,36 +114,38 @@ export function Sidebar(props: SidebarProps) {
   let pcTimer: number | null = null
   let pcRaf: number | null = null
 
-  createEffect(() => {
-    const collapsed = props.isCollapsed
-    if (prevCollapsed === collapsed) return
-    prevCollapsed = collapsed
+  createEffect(
+    () => props.isCollapsed,
+    (collapsed) => {
+      if (prevCollapsed === collapsed) return
+      prevCollapsed = collapsed
 
-    if (pcTimer !== null) {
-      window.clearTimeout(pcTimer)
-      pcTimer = null
-    }
-    if (pcRaf !== null) {
-      window.cancelAnimationFrame(pcRaf)
-      pcRaf = null
-    }
-
-    if (collapsed) {
-      setShowMiniSidebar(false)
-      setIsPcExpandedWidth(false)
-      pcTimer = window.setTimeout(() => {
+      if (pcTimer !== null) {
+        window.clearTimeout(pcTimer)
         pcTimer = null
-        setShowMiniSidebar(true)
-      }, SIDEBAR_TRANSITION_MS)
-    } else {
-      setShowMiniSidebar(false)
-      setIsPcExpandedWidth(false)
-      pcRaf = window.requestAnimationFrame(() => {
+      }
+      if (pcRaf !== null) {
+        window.cancelAnimationFrame(pcRaf)
         pcRaf = null
-        setIsPcExpandedWidth(true)
-      })
-    }
-  })
+      }
+
+      if (collapsed) {
+        setShowMiniSidebar(false)
+        setIsPcExpandedWidth(false)
+        pcTimer = window.setTimeout(() => {
+          pcTimer = null
+          setShowMiniSidebar(true)
+        }, SIDEBAR_TRANSITION_MS)
+      } else {
+        setShowMiniSidebar(false)
+        setIsPcExpandedWidth(false)
+        pcRaf = window.requestAnimationFrame(() => {
+          pcRaf = null
+          setIsPcExpandedWidth(true)
+        })
+      }
+    },
+  )
 
   const [isMobileMounted, setIsMobileMounted] = createSignal(
     untrack(() => props.isMobileOpen ?? false),
@@ -267,7 +269,7 @@ export function Sidebar(props: SidebarProps) {
     return false
   }
 
-  onMount(() => {
+  onSettled(() => {
     props.onHandleReady?.({
       getFocusableItems,
       scrollItemIntoView,
@@ -277,35 +279,37 @@ export function Sidebar(props: SidebarProps) {
 
   useBackdropScrollLock(() => mobileBackdropEl, { enabled: isMobileActive })
 
-  createEffect(() => {
-    const open = props.isMobileOpen ?? false
-    if (prevMobileOpen === open) return
-    prevMobileOpen = open
+  createEffect(
+    () => props.isMobileOpen ?? false,
+    (open) => {
+      if (prevMobileOpen === open) return
+      prevMobileOpen = open
 
-    if (mobileTimer !== null) {
-      window.clearTimeout(mobileTimer)
-      mobileTimer = null
-    }
-    if (mobileRaf !== null) {
-      window.cancelAnimationFrame(mobileRaf)
-      mobileRaf = null
-    }
-
-    if (open) {
-      setIsMobileMounted(true)
-      setIsMobileActive(false)
-      mobileRaf = window.requestAnimationFrame(() => {
-        mobileRaf = null
-        setIsMobileActive(true)
-      })
-    } else {
-      setIsMobileActive(false)
-      mobileTimer = window.setTimeout(() => {
+      if (mobileTimer !== null) {
+        window.clearTimeout(mobileTimer)
         mobileTimer = null
-        setIsMobileMounted(false)
-      }, SIDEBAR_TRANSITION_MS)
-    }
-  })
+      }
+      if (mobileRaf !== null) {
+        window.cancelAnimationFrame(mobileRaf)
+        mobileRaf = null
+      }
+
+      if (open) {
+        setIsMobileMounted(true)
+        setIsMobileActive(false)
+        mobileRaf = window.requestAnimationFrame(() => {
+          mobileRaf = null
+          setIsMobileActive(true)
+        })
+      } else {
+        setIsMobileActive(false)
+        mobileTimer = window.setTimeout(() => {
+          mobileTimer = null
+          setIsMobileMounted(false)
+        }, SIDEBAR_TRANSITION_MS)
+      }
+    },
+  )
 
   onCleanup(() => {
     if (pcTimer !== null) window.clearTimeout(pcTimer)

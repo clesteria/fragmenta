@@ -1,4 +1,5 @@
-import { createMemo, For, type JSX } from 'solid-js'
+import type { JSX } from '@solidjs/web'
+import { createMemo, For } from 'solid-js'
 import {
   parseMarkdownBlocks,
   sanitizeMarkdownUrl,
@@ -48,7 +49,7 @@ function renderInlines(
             return (
               <a
                 href={safeHref}
-                tabIndex={disableLinkTabFocus() ? -1 : undefined}
+                tabindex={disableLinkTabFocus() ? -1 : undefined}
                 onClick={(e) => e.stopPropagation()}
                 target={isExternal ? '_blank' : undefined}
                 rel={isExternal ? 'noopener noreferrer' : undefined}

@@ -1,4 +1,4 @@
-import { createRoot, createSignal } from 'solid-js'
+import { createRoot, createSignal, flush } from 'solid-js'
 import { describe, expect, it, vi } from 'vitest'
 import {
   ByosNoteRepository,
@@ -234,15 +234,19 @@ describe('createNotesStore', () => {
 
             // 選択フィルタ中のタグが全ノートから除去された場合
             store.selectTag('t1')
+            flush()
             expect(store.filteredNotes().map((n) => n.id)).toEqual(['n1'])
             await store.bulkRemoveTag(['n1'], 'old')
+            flush()
             expect(store.selectedTagIds()).toEqual([])
             expect(store.filteredNotes().map((n) => n.id)).toEqual(['n1', 'n2'])
 
             // 除外フィルタ中のタグが全ノートから除去された場合
             store.excludeTag('t2')
+            flush()
             expect(store.filteredNotes().map((n) => n.id)).toEqual(['n1'])
             await store.bulkRemoveTag(['n2'], 'keep')
+            flush()
             expect(store.excludedTagIds()).toEqual([])
             expect(store.filteredNotes().map((n) => n.id)).toEqual(['n1', 'n2'])
 
@@ -296,17 +300,23 @@ describe('createNotesStore', () => {
 
             // t1 と t2 の両方を Include 中に t1 -> t2 へ統合すると、t2 のみに重複除去される
             store.selectTag('t1')
+            flush()
             store.selectTag('t2')
+            flush()
             expect(store.selectedTagIds()).toEqual(['t1', 't2'])
 
             await store.renameTag('old', 'target')
+            flush()
             expect(store.selectedTagIds()).toEqual(['t2'])
             expect(store.filteredNotes().map((n) => n.id)).toEqual(['n1', 'n2'])
 
             // 除外フィルタ中のタグをリネームしたときも維持される
             store.clearFilters()
+            flush()
             store.excludeTag('t2')
+            flush()
             await store.renameTag('target', 'TargetRenamed')
+            flush()
             expect(store.excludedTagIds()).toEqual(['t2'])
             expect(store.filteredNotes()).toEqual([])
 

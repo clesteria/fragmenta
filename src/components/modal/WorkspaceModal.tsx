@@ -1,5 +1,5 @@
 import { createSignal, For, onCleanup, Show, untrack } from 'solid-js'
-import { Check, Copy, Download, Pencil, Plus, Trash2 } from 'lucide-solid'
+import { Check, Copy, Download, Pencil, Plus, Trash2 } from '@lucide/solid'
 import {
   getLocalDefaultByosConfig,
   getStorageProviderMeta,

@@ -1,5 +1,5 @@
 import { Show } from 'solid-js'
-import { Check, RefreshCw, Trash2 } from 'lucide-solid'
+import { Check, RefreshCw, Trash2 } from '@lucide/solid'
 import { IconButton } from '../ui/IconButton'
 import { ModalHeader } from '../ui/ModalHeader'
 

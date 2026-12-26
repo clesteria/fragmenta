@@ -1,4 +1,4 @@
-import { createRoot, createSignal } from 'solid-js'
+import { createRoot, createSignal, flush } from 'solid-js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Note, WorkspaceMeta } from '../types'
 import { useNotePermalink } from './useNotePermalink'
@@ -248,16 +248,19 @@ describe('useNotePermalink', () => {
 
         // pending changes 中や共有無効時はコピーしない
         setHasPendingChanges(true)
+        flush()
         await handleShareNote(createNote('note-99'))
         expect(writeText).toHaveBeenCalledTimes(1)
 
         setHasPendingChanges(false)
         setCanUseShareLink(false)
+        flush()
         await handleShareNote(createNote('note-99'))
         expect(writeText).toHaveBeenCalledTimes(1)
 
         // クリップボード失敗時はエラートースト
         setCanUseShareLink(true)
+        flush()
         writeText.mockRejectedValueOnce(new Error('denied'))
         await handleShareNote(createNote('note-99'))
         expect(showToast).toHaveBeenLastCalledWith(

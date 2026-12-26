@@ -1,4 +1,4 @@
-import { createRoot, createSignal } from 'solid-js'
+import { createRoot, createSignal, flush } from 'solid-js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ModalState } from '../components/modal/AppModals'
 import type { resolveAppMode } from '../domain'
@@ -169,10 +169,12 @@ describe('useGridFocusAndShortcuts', () => {
 
       expect(hook.hasBreadcrumbFilters()).toBe(false)
       setSelectedTags(['work'])
+      flush()
       expect(hook.hasBreadcrumbFilters()).toBe(true)
 
       // 通常モード（未選択）クリックでは logicalFocus 更新＋focus modal を開く
       hook.handleNoteClick(n1)
+      flush()
       expect(hook.logicalFocus().itemId).toBe('n1')
       expect(hook.logicalFocus().isVisible).toBe(false)
       expect(setModalState).toHaveBeenCalledWith({
@@ -182,34 +184,45 @@ describe('useGridFocusAndShortcuts', () => {
 
       // Cmd / Ctrl + クリック、長押し、および選択モード中のクリックではタグ管理解除＋選択トグル
       setIsManagingTags(true)
+      flush()
       hook.handleNoteClick(n1, { metaKey: true })
+      flush()
       expect(onExitTagManage).toHaveBeenCalledTimes(1)
       expect(onToggleNoteSelection).toHaveBeenCalledWith('n1')
 
       setSelectedNoteIds(['n1'])
+      flush()
       hook.handleNoteClick(n2)
+      flush()
       expect(onToggleNoteSelection).toHaveBeenCalledWith('n2')
       setSelectedNoteIds([])
+      flush()
 
       hook.handleNoteLongPress(n2)
+      flush()
       expect(onToggleNoteSelection).toHaveBeenCalledWith('n2')
 
       // ReadOnly では常に focus modal を開き、長押しは無効
       setIsReadOnly(true)
+      flush()
       hook.handleNoteClick(n2, { ctrlKey: true })
+      flush()
       expect(setModalState).toHaveBeenCalledWith({
         mode: 'focus',
         noteId: 'n2',
       })
       hook.handleNoteLongPress(n1)
+      flush()
       expect(onToggleNoteSelection).toHaveBeenCalledTimes(3)
 
       // 右移動でカーソル可視化
       setIsReadOnly(false)
+      flush()
       const moved = hook.handleLogicalFocusAction({
         type: 'move',
         direction: 'right',
       })
+      flush()
       expect(moved).toBe(true)
       expect(hook.isGridCursorVisible()).toBe(true)
       expect(hook.activeCursorNote()?.id).toBe('n2')
@@ -217,8 +230,10 @@ describe('useGridFocusAndShortcuts', () => {
 
       // オーバーレイ表示中はカーソル非表示扱い
       setIsOverlayOpen(true)
+      flush()
       expect(hook.isGridCursorVisible()).toBe(false)
       setIsOverlayOpen(false)
+      flush()
       expect(hook.isGridCursorVisible()).toBe(true)
 
       // 単体カーソル時の機能別カード操作
@@ -283,6 +298,7 @@ describe('useGridFocusAndShortcuts', () => {
 
       // 複数選択時は addTags が有効、単体専用 createLinked / copyBody は無効
       setSelectedNoteIds(['n2'])
+      flush()
       expect(
         hook.handleLogicalFocusAction({
           type: 'noteAction',
@@ -309,12 +325,15 @@ describe('useGridFocusAndShortcuts', () => {
 
       // 可視リストから消えると itemId が null になる
       setVisibleNoteIds(['n1'])
+      flush()
       expect(hook.logicalFocus().itemId).toBeNull()
 
       // ワークスペース切替で初期化
       hook.handleNoteClick(n1)
+      flush()
       expect(hook.logicalFocus().itemId).toBe('n1')
       setActiveWorkspaceId('ws-2')
+      flush()
       expect(hook.logicalFocus().itemId).toBeNull()
     } finally {
       dispose?.()
@@ -432,13 +451,16 @@ describe('useGridFocusAndShortcuts', () => {
       expect(
         hook.handleLogicalFocusAction({ type: 'move', direction: 'down' }),
       ).toBe(true)
+      flush()
       expect(
         hook.handleLogicalFocusAction({ type: 'move', direction: 'down' }),
       ).toBe(true)
+      flush()
       expect(hook.logicalFocus().itemId).toBe('n2')
 
       // 閉状態で Tab → サイドバーが一時オープンして先頭へフォーカス
       expect(hook.handleLogicalFocusAction({ type: 'moveRegion' })).toBe(true)
+      flush()
       expect(setIsSidebarCollapsed).toHaveBeenCalledTimes(1)
       expect(hook.logicalFocus().region).toBe('sidebar')
       expect(hook.logicalFocus().itemId).toBe('builtin:pinned')
@@ -447,6 +469,7 @@ describe('useGridFocusAndShortcuts', () => {
       expect(
         hook.handleLogicalFocusAction({ type: 'move', direction: 'down' }),
       ).toBe(true)
+      flush()
       expect(hook.logicalFocus().itemId).toBe('deck:d1')
       expect(scrollSidebarIntoView).toHaveBeenCalledWith('deck:d1')
 
@@ -472,17 +495,20 @@ describe('useGridFocusAndShortcuts', () => {
 
       // 再度 Tab → メインの n2 に復帰し、一時オープンしたサイドバーは閉じる
       expect(hook.handleLogicalFocusAction({ type: 'moveRegion' })).toBe(true)
+      flush()
       expect(hook.logicalFocus().region).toBe('main')
       expect(hook.logicalFocus().itemId).toBe('n2')
       expect(setIsSidebarCollapsed).toHaveBeenCalledTimes(2)
 
       // 再度 Tab → 閉状態から開くが、途中で明示操作（clearOpenedSidebarByTab）すると戻っても閉じない
       expect(hook.handleLogicalFocusAction({ type: 'moveRegion' })).toBe(true)
+      flush()
       expect(hook.logicalFocus().region).toBe('sidebar')
       expect(hook.logicalFocus().itemId).toBe('deck:d1')
       hook.clearOpenedSidebarByTab()
       const callsBeforeReturn = setIsSidebarCollapsed.mock.calls.length
       expect(hook.handleLogicalFocusAction({ type: 'moveRegion' })).toBe(true)
+      flush()
       expect(hook.logicalFocus().region).toBe('main')
       expect(setIsSidebarCollapsed).toHaveBeenCalledTimes(callsBeforeReturn)
     } finally {

@@ -1,5 +1,5 @@
 import { createSignal, onCleanup, Show } from 'solid-js'
-import { ImageOff, RotateCcw, X } from 'lucide-solid'
+import { ImageOff, RotateCcw, X } from '@lucide/solid'
 import { prefersReducedMotion, useModalEscape, useNoteImage } from '../../hooks'
 import { ModalOverlay } from '../ui/ModalOverlay'
 import {
@@ -189,7 +189,7 @@ export function ImageLightboxModal(props: ImageLightboxModalProps) {
               <img
                 src={url()}
                 alt="Expanded attachment"
-                draggable={false}
+                draggable="false"
                 onError={onImageError}
                 class="max-h-[90dvh] max-w-[92vw] rounded-xl object-contain shadow-2xl select-none"
               />

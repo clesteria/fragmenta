@@ -1,4 +1,4 @@
-import { Dynamic } from 'solid-js/web'
+import { Dynamic } from '@solidjs/web'
 import { getWorkspaceIconComponent } from './workspaceIconOptions'
 
 export function WorkspaceIcon(props: { icon?: string; class?: string }) {

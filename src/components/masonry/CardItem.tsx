@@ -1,5 +1,5 @@
 import { For, onCleanup, Show } from 'solid-js'
-import { ImageOff, Link2, Pin, RotateCcw } from 'lucide-solid'
+import { ImageOff, Link2, Pin, RotateCcw } from '@lucide/solid'
 import {
   formatNoteDate,
   resolveNoteDateFormat,
@@ -306,7 +306,7 @@ export function CardItem(props: CardItemProps) {
               {(tag) => (
                 <button
                   type="button"
-                  tabIndex={innerTabIndex()}
+                  tabindex={innerTabIndex()}
                   onClick={(e) => {
                     e.stopPropagation()
                     props.onTagClick?.(tag.id)
@@ -339,7 +339,7 @@ export function CardItem(props: CardItemProps) {
             fallback={
               <button
                 type="button"
-                tabIndex={innerTabIndex()}
+                tabindex={innerTabIndex()}
                 onClick={(e) => {
                   e.stopPropagation()
                   retryImageLoad()
@@ -389,7 +389,7 @@ export function CardItem(props: CardItemProps) {
                     <button
                       type="button"
                       data-note-image-trigger
-                      tabIndex={innerTabIndex()}
+                      tabindex={innerTabIndex()}
                       onClick={(e) => {
                         e.stopPropagation()
                         if (didLongPress) {
@@ -418,7 +418,7 @@ export function CardItem(props: CardItemProps) {
       <Show when={hasDateRow()}>
         <div class="px-1 pt-1.5 text-right">
           <time
-            dateTime={props.note.created_at}
+            datetime={props.note.created_at}
             class="text-2xs font-medium text-th-text-muted tabular-nums"
           >
             {formattedCreatedAt()}

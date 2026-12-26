@@ -1,13 +1,12 @@
 import {
   Show,
-  Suspense,
+  Loading,
   createEffect,
   createMemo,
   createSignal,
   lazy,
-  on,
 } from 'solid-js'
-import { BookOpen, CornerDownLeft, SquarePen } from 'lucide-solid'
+import { BookOpen, CornerDownLeft, SquarePen } from '@lucide/solid'
 import type { BulkActionBarHandle } from './components/layout/BulkActionBar'
 import {
   FullscreenLoadingOverlay,
@@ -282,9 +281,12 @@ export function App() {
       isPublicWorkspaceAuthenticated: isPublicWorkspaceAuthenticated(),
     }),
   )
-  createEffect(() => {
-    setRestrictToPublicWorkspace(appMode().restrictToPublicWorkspace)
-  })
+  createEffect(
+    () => appMode().restrictToPublicWorkspace,
+    (restrict) => {
+      setRestrictToPublicWorkspace(restrict)
+    },
+  )
   const isReadOnly = () => appMode().isReadOnly
 
   const {
@@ -526,17 +528,14 @@ export function App() {
     },
   })
 
-  createEffect(
-    on(
-      activeWorkspaceId,
-      () => {
-        clearFilters()
-        setSearchQuery('')
-        setModalState(null)
-      },
-      { defer: true },
-    ),
-  )
+  let prevWorkspaceId = activeWorkspaceId()
+  createEffect(activeWorkspaceId, (nextId) => {
+    if (nextId === prevWorkspaceId) return
+    prevWorkspaceId = nextId
+    clearFilters()
+    setSearchQuery('')
+    setModalState(null)
+  })
 
   const masonryListKey = createMemo(() =>
     JSON.stringify([
@@ -944,14 +943,14 @@ export function App() {
             onOpenAbout={() => setIsAboutModalOpen(true)}
             demoBadge={
               DemoBadge ? (
-                <Suspense>
+                <Loading>
                   <DemoBadge
                     onClick={() => {
                       pushPersistentNotification(buildDemoNoticeNotification())
                       topActionBarHandle?.openNotifications()
                     }}
                   />
-                </Suspense>
+                </Loading>
               ) : undefined
             }
             onOpenStorageSettings={
@@ -1052,7 +1051,7 @@ export function App() {
             }
             handleClearSelection()
           }}
-          tabIndex={-1}
+          tabindex={-1}
           data-notes-scroll-container=""
           data-testid="notes-scroll-container"
           class="notes-scroll-container flex-1 overflow-y-auto focus:outline-none"
@@ -1118,7 +1117,7 @@ export function App() {
           {({ isExiting }) => {
             const snapshot = bulkSnapshot()
             return (
-              <Suspense>
+              <Loading>
                 <BulkActionBar
                   locale={locale()}
                   onHandleReady={(handle) => {
@@ -1147,7 +1146,7 @@ export function App() {
                   }
                   onDeleteSelected={handleBulkDeleteSelected}
                 />
-              </Suspense>
+              </Loading>
             )
           }}
         </FloatingPresence>
@@ -1156,7 +1155,7 @@ export function App() {
           isOpen={!isReadOnly() && isManagingTags() && tagFacets().length > 0}
         >
           {({ isExiting }) => (
-            <Suspense>
+            <Loading>
               <TagManageBar
                 locale={locale()}
                 selectedCount={selectedManageTagNames().length}
@@ -1169,7 +1168,7 @@ export function App() {
                 }
                 onBulkDelete={handleBulkDeleteTags}
               />
-            </Suspense>
+            </Loading>
           )}
         </FloatingPresence>
 
@@ -1479,7 +1478,7 @@ export function App() {
 
       <Show when={pendingRemoteMigration()}>
         {(migration) => (
-          <Suspense fallback={<ModalLoadingFallback />}>
+          <Loading fallback={<ModalLoadingFallback />}>
             <RemoteMigrationModal
               locale={locale()}
               migration={migration()}
@@ -1493,7 +1492,7 @@ export function App() {
               onUploadLocal={() => void handleMigrationUploadLocal()}
               onUseRemote={() => void handleMigrationUseRemote()}
             />
-          </Suspense>
+          </Loading>
         )}
       </Show>
 

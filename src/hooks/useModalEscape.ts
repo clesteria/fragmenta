@@ -1,4 +1,4 @@
-import { createEffect, onCleanup, type Accessor } from 'solid-js'
+import { createEffect, type Accessor } from 'solid-js'
 import { defaultModalStack } from './modalStack'
 
 let activeListenerCount = 0
@@ -40,26 +40,28 @@ export interface UseModalEscapeOptions {
 export function useModalEscape(options: UseModalEscapeOptions): void {
   const modalId = Symbol('modal')
 
-  createEffect(() => {
-    const enabled =
+  createEffect(
+    () =>
       typeof options.enabled === 'function'
         ? options.enabled()
-        : (options.enabled ?? true)
-    if (!enabled) return
+        : (options.enabled ?? true),
+    (enabled) => {
+      if (!enabled) return
 
-    defaultModalStack.push(modalId, () => options.onEscape())
+      defaultModalStack.push(modalId, () => options.onEscape())
 
-    if (activeListenerCount === 0) {
-      window.addEventListener('keydown', handleGlobalKeyDown)
-    }
-    activeListenerCount += 1
-
-    onCleanup(() => {
-      defaultModalStack.remove(modalId)
-      activeListenerCount -= 1
       if (activeListenerCount === 0) {
-        window.removeEventListener('keydown', handleGlobalKeyDown)
+        window.addEventListener('keydown', handleGlobalKeyDown)
       }
-    })
-  })
+      activeListenerCount += 1
+
+      return () => {
+        defaultModalStack.remove(modalId)
+        activeListenerCount -= 1
+        if (activeListenerCount === 0) {
+          window.removeEventListener('keydown', handleGlobalKeyDown)
+        }
+      }
+    },
+  )
 }

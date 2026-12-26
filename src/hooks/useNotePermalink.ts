@@ -74,61 +74,81 @@ export function useNotePermalink(options: UseNotePermalinkOptions) {
     }
   }
 
-  createEffect(() => {
-    const permalink = pendingPermalink()
-    if (!permalink) return
-    if (options.isLoadingWorkspaces()) return
+  createEffect(
+    () => ({
+      permalink: pendingPermalink(),
+      isLoadingWorkspaces: options.isLoadingWorkspaces(),
+      workspaceError: options.workspaceError(),
+      workspaces: options.workspaces(),
+      activeWorkspaceId: options.activeWorkspaceId(),
+      isLoading: options.isLoading(),
+      isCurrentRepositoryLoaded: options.isCurrentRepositoryLoaded(),
+      notes: options.notes(),
+    }),
+    ({
+      permalink,
+      isLoadingWorkspaces,
+      workspaceError,
+      workspaces,
+      activeWorkspaceId,
+      isLoading,
+      isCurrentRepositoryLoaded,
+      notes,
+    }) => {
+      if (!permalink) return
+      if (isLoadingWorkspaces) return
 
-    const clearUrlQuery = () => {
-      const cleaned = stripNotePermalinkSearch(window.location.href)
-      if (cleaned) {
-        window.history.replaceState(null, '', cleaned)
+      const clearUrlQuery = () => {
+        const cleaned = stripNotePermalinkSearch(window.location.href)
+        if (cleaned) {
+          window.history.replaceState(null, '', cleaned)
+        }
       }
-    }
 
-    if (options.allowWorkspacePermalinkParam()) {
-      if (
-        options.workspaceError() ||
-        !permalink.workspaceId ||
-        options.workspaces().every((ws) => ws.id !== permalink.workspaceId)
-      ) {
+      if (options.allowWorkspacePermalinkParam()) {
+        if (
+          workspaceError ||
+          !permalink.workspaceId ||
+          workspaces.every((ws) => ws.id !== permalink.workspaceId)
+        ) {
+          clearUrlQuery()
+          options.showToast(
+            'Workspace for the specified share link was not found',
+            'warning',
+          )
+          setPendingPermalink(null)
+          return
+        }
+
+        if (activeWorkspaceId !== permalink.workspaceId) {
+          options.selectWorkspace(permalink.workspaceId)
+          return
+        }
+      } else if (workspaceError || !permalink.noteId) {
         clearUrlQuery()
         options.showToast(
-          'Workspace for the specified share link was not found',
+          'Card for the specified share link was not found',
           'warning',
         )
         setPendingPermalink(null)
         return
       }
 
-      if (options.activeWorkspaceId() !== permalink.workspaceId) {
-        options.selectWorkspace(permalink.workspaceId)
-        return
+      if (isLoading || !isCurrentRepositoryLoaded) return
+
+      const targetNote = notes.find((n) => n.id === permalink.noteId)
+      if (targetNote) {
+        options.onFocusNote(targetNote.id)
+      } else {
+        options.showToast(
+          'Card for the specified share link was not found',
+          'warning',
+        )
       }
-    } else if (options.workspaceError() || !permalink.noteId) {
       clearUrlQuery()
-      options.showToast(
-        'Card for the specified share link was not found',
-        'warning',
-      )
       setPendingPermalink(null)
-      return
-    }
-
-    if (options.isLoading() || !options.isCurrentRepositoryLoaded()) return
-
-    const targetNote = options.notes().find((n) => n.id === permalink.noteId)
-    if (targetNote) {
-      options.onFocusNote(targetNote.id)
-    } else {
-      options.showToast(
-        'Card for the specified share link was not found',
-        'warning',
-      )
-    }
-    clearUrlQuery()
-    setPendingPermalink(null)
-  })
+    },
+  )
 
   return {
     pendingPermalink,

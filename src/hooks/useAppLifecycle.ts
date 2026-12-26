@@ -40,11 +40,11 @@ export interface UseAppLifecycleOptions {
 export function useAppLifecycle(options: UseAppLifecycleOptions) {
   if (options.publicEnvWarning) {
     const warningText = options.publicEnvWarning
-    createEffect(() => {
+    createEffect(options.locale, (locale) => {
       options.pushPersistentNotification({
         key: 'public-env-config-warning',
         variant: 'warning',
-        message: getLocalizedText(options.locale(), warningText),
+        message: getLocalizedText(locale, warningText),
       })
     })
   }
@@ -68,27 +68,32 @@ export function useAppLifecycle(options: UseAppLifecycleOptions) {
 
   let hasRunStartupImageGc = false
 
-  createEffect(() => {
-    if (hasRunStartupImageGc) return
-    if (options.isLoadingWorkspaces() || !options.isCurrentRepositoryLoaded()) {
-      return
-    }
-    hasRunStartupImageGc = true
-    void collectOrphanedImages({
-      imageStore: options.imageStore,
-      workspaces: options.workspaces(),
-      activeWorkspaceId: options.activeWorkspaceId(),
-      byosConfig: options.byosConfig(),
-      snapshotStore: options.snapshotStore,
-    }).catch(() => undefined)
-  })
+  createEffect(
+    () => !options.isLoadingWorkspaces() && options.isCurrentRepositoryLoaded(),
+    (ready) => {
+      if (hasRunStartupImageGc || !ready) return
+      hasRunStartupImageGc = true
+      void collectOrphanedImages({
+        imageStore: options.imageStore,
+        workspaces: options.workspaces(),
+        activeWorkspaceId: options.activeWorkspaceId(),
+        byosConfig: options.byosConfig(),
+        snapshotStore: options.snapshotStore,
+      }).catch(() => undefined)
+    },
+  )
 
-  createEffect(() => {
-    const appTitle =
-      options.appTitle ?? (import.meta.env.VITE_APP_TITLE || 'fragmenta')
-    const workspaceName = options.activeWorkspace()?.name?.trim()
-    document.title = workspaceName ? `${workspaceName} | ${appTitle}` : appTitle
-  })
+  createEffect(
+    () => {
+      const appTitle =
+        options.appTitle ?? (import.meta.env.VITE_APP_TITLE || 'fragmenta')
+      const workspaceName = options.activeWorkspace()?.name?.trim()
+      return workspaceName ? `${workspaceName} | ${appTitle}` : appTitle
+    },
+    (title) => {
+      document.title = title
+    },
+  )
 
   return {
     isStartupLoading,

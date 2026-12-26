@@ -1,4 +1,4 @@
-import { createEffect, onCleanup, type Accessor } from 'solid-js'
+import { createEffect, type Accessor } from 'solid-js'
 import {
   type FocusDirection,
   type FocusRegion,
@@ -390,80 +390,85 @@ function readBool(
 export function useGlobalShortcuts(options: UseGlobalShortcutsOptions): void {
   const yankSequence = createDoubleKeySequence()
 
-  createEffect(() => {
-    // フォーカス領域変更時または無効化（オーバーレイ表示）時に待機状態をリセットする
-    options.focusRegion?.()
-    const enabled = readBool(options.enabled, true)
-    yankSequence.reset()
-    if (!enabled) return
+  createEffect(
+    () => ({
+      focusRegion: options.focusRegion?.() as FocusRegion | undefined,
+      enabled: readBool(options.enabled, true),
+    }),
+    ({ focusRegion, enabled }) => {
+      // フォーカス領域変更時または無効化（オーバーレイ表示）時に待機状態をリセットする
+      yankSequence.reset()
+      if (!enabled) return
 
-    const handleKeyDown = (e: KeyboardEvent) => {
-      const hasOverlayOpen =
-        defaultModalStack.size() > 0 || hasOpenDismissableLayer()
-      if (!shouldHandleGlobalShortcut(e, hasOverlayOpen)) {
-        if (hasOverlayOpen) {
-          yankSequence.reset()
-        }
-        return
-      }
-
-      const modKey = e.ctrlKey || e.metaKey
-      const focusRegion = options.focusRegion?.() as FocusRegion | undefined
-      if (!modKey && !e.shiftKey && e.key === 'y') {
-        if (
-          focusRegion === 'sidebar' ||
-          !readBool(options.canCopySelected, false)
-        ) {
-          yankSequence.reset()
-          return
-        }
-        const status = yankSequence.handleTargetKey()
-        if (status === 'pending') {
-          e.preventDefault()
-          return
-        }
-        if (status === 'triggered') {
-          if (
-            options.handlers.onLogicalFocusAction?.({
-              type: 'noteAction',
-              action: 'copyBody',
-            })
-          ) {
-            e.preventDefault()
+      const handleKeyDown = (e: KeyboardEvent) => {
+        const hasOverlayOpen =
+          defaultModalStack.size() > 0 || hasOpenDismissableLayer()
+        if (!shouldHandleGlobalShortcut(e, hasOverlayOpen)) {
+          if (hasOverlayOpen) {
+            yankSequence.reset()
           }
           return
         }
-      } else {
+
+        const modKey = e.ctrlKey || e.metaKey
+        const currentFocusRegion =
+          (options.focusRegion?.() as FocusRegion | undefined) ?? focusRegion
+        if (!modKey && !e.shiftKey && e.key === 'y') {
+          if (
+            currentFocusRegion === 'sidebar' ||
+            !readBool(options.canCopySelected, false)
+          ) {
+            yankSequence.reset()
+            return
+          }
+          const status = yankSequence.handleTargetKey()
+          if (status === 'pending') {
+            e.preventDefault()
+            return
+          }
+          if (status === 'triggered') {
+            if (
+              options.handlers.onLogicalFocusAction?.({
+                type: 'noteAction',
+                action: 'copyBody',
+              })
+            ) {
+              e.preventDefault()
+            }
+            return
+          }
+        } else {
+          yankSequence.reset()
+        }
+
+        if (
+          dispatchGlobalShortcut(
+            e.key,
+            options.handlers,
+            readBool(options.isReadOnly, false),
+            {
+              canSyncPending: readBool(options.canSyncPending, false),
+              canUndo: readBool(options.canUndo, false),
+              canClearFilters: readBool(options.canClearFilters, false),
+              canSelectAll: readBool(options.canSelectAll, true),
+              canEditSelected: readBool(options.canEditSelected, false),
+              canShareSelected: readBool(options.canShareSelected, false),
+              focusRegion: currentFocusRegion,
+              isInteractiveTarget: isInteractiveElementTarget(e.target),
+              shiftKey: e.shiftKey,
+              modKey,
+            },
+          )
+        ) {
+          e.preventDefault()
+        }
+      }
+
+      window.addEventListener('keydown', handleKeyDown)
+      return () => {
         yankSequence.reset()
+        window.removeEventListener('keydown', handleKeyDown)
       }
-
-      if (
-        dispatchGlobalShortcut(
-          e.key,
-          options.handlers,
-          readBool(options.isReadOnly, false),
-          {
-            canSyncPending: readBool(options.canSyncPending, false),
-            canUndo: readBool(options.canUndo, false),
-            canClearFilters: readBool(options.canClearFilters, false),
-            canSelectAll: readBool(options.canSelectAll, true),
-            canEditSelected: readBool(options.canEditSelected, false),
-            canShareSelected: readBool(options.canShareSelected, false),
-            focusRegion,
-            isInteractiveTarget: isInteractiveElementTarget(e.target),
-            shiftKey: e.shiftKey,
-            modKey,
-          },
-        )
-      ) {
-        e.preventDefault()
-      }
-    }
-
-    window.addEventListener('keydown', handleKeyDown)
-    onCleanup(() => {
-      yankSequence.reset()
-      window.removeEventListener('keydown', handleKeyDown)
-    })
-  })
+    },
+  )
 }
