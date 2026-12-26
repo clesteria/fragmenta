@@ -31,6 +31,7 @@ const VARIANT_CLASSES: Record<ModalOverlayVariant, string> = {
  */
 export function ModalOverlay(props: ModalOverlayProps) {
   let overlayEl: HTMLDivElement | undefined
+  let pointerDownReachedOverlay = false
   useBackdropScrollLock(() => overlayEl, { allowInnerScroll: true })
 
   const variant = () => props.variant ?? 'default'
@@ -48,9 +49,17 @@ export function ModalOverlay(props: ModalOverlayProps) {
       onTouchEnd={(e) => props.onTouchEnd?.(e)}
       onTouchCancel={(e) => props.onTouchCancel?.(e)}
       class={`fixed inset-0 ${zIndexClassName()} ${VARIANT_CLASSES[variant()]} ${props.class ?? ''}`.trim()}
+      onPointerDown={(e) => {
+        pointerDownReachedOverlay = e.button === 0
+      }}
+      onPointerCancel={() => {
+        pointerDownReachedOverlay = false
+      }}
       onClick={(e) => {
         if (!props.onClose) return
         e.stopPropagation()
+        if (!pointerDownReachedOverlay) return
+        pointerDownReachedOverlay = false
         props.onClose()
       }}
     >

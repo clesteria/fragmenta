@@ -39,6 +39,7 @@ interface CardItemProps {
   isLinked?: boolean
   disableHoverLift?: boolean
   disableInnerTabFocus?: boolean
+  allowTextSelection?: boolean
   showNoteDate?: boolean
   noteDateFormat?: string
 }
@@ -63,6 +64,7 @@ export function CardItem(props: CardItemProps) {
   const isLinked = () => props.isLinked ?? false
   const disableHoverLift = () => props.disableHoverLift ?? false
   const disableInnerTabFocus = () => props.disableInnerTabFocus ?? false
+  const allowTextSelection = () => props.allowTextSelection ?? false
   const innerTabIndex = () => (disableInnerTabFocus() ? -1 : undefined)
 
   const effectiveShowNoteDate = () => props.showNoteDate ?? SHOW_NOTE_DATE
@@ -204,7 +206,12 @@ export function CardItem(props: CardItemProps) {
       onPointerLeave={clearLongPress}
       onContextMenu={(e) => {
         const target = e.target as HTMLElement | null
-        if (target?.closest('a')) return
+        if (
+          target?.closest('a') ||
+          (allowTextSelection() && target?.closest('.markdown-body'))
+        ) {
+          return
+        }
         e.preventDefault()
       }}
       onClick={(e) => {
@@ -324,7 +331,12 @@ export function CardItem(props: CardItemProps) {
 
       {/* 本文（カード本体と一体化した高コントラスト表示 + Markdownレンダリング） */}
       <Show when={props.note.content}>
-        <div class="markdown-body line-clamp-12 px-1 py-0.5 text-th-text">
+        <div
+          class={[
+            'markdown-body line-clamp-12 px-1 py-0.5 text-th-text',
+            allowTextSelection() && 'select-text touch-callout-default',
+          ]}
+        >
           <MarkdownRenderer
             content={props.note.content}
             disableLinkTabFocus={disableInnerTabFocus()}

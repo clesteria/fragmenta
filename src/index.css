@@ -740,6 +740,11 @@
   -webkit-touch-callout: none;
 }
 
+/* 本文テキスト選択許可時の OS 標準コールアウト復帰（iOS Safari 等） */
+.touch-callout-default {
+  -webkit-touch-callout: default;
+}
+
 /* 連結束カードの Depth Stack 背面レイヤー（本体 → 強め → 中間色の順でライト/ダーク双方にコントラストを確保） */
 .card-stack-layer-1 {
   background-color: color-mix(
