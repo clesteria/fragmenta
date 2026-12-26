@@ -68,7 +68,9 @@ describe('image ドメインロジック', () => {
       bytes[i] = i % 256
     }
     const base64 = await blobToBase64(new Blob([bytes]))
-    const decoded = Buffer.from(base64, 'base64')
+    // ブラウザ標準 API の atob でデコードし、Node.js 型（Buffer）に依存しない
+    const binary = atob(base64)
+    const decoded = Uint8Array.from(binary, (ch) => ch.charCodeAt(0))
     expect(decoded.byteLength).toBe(size)
     expect(decoded[0]).toBe(0)
     expect(decoded[0x8000]).toBe(0)

@@ -6,7 +6,7 @@ import {
   Image as ImageIcon,
   Link2,
   Pin,
-} from 'lucide-solid'
+} from '@lucide/solid'
 import { SIDEBAR_BUILTIN_IDS, useContextMenu } from '../../hooks'
 import { ContextMenu, MenuItem } from '../ui/ContextMenu'
 
@@ -114,19 +114,23 @@ export function SidebarBuiltinFilters(props: SidebarBuiltinFiltersProps) {
               type: 'untagged',
               label: 'Untagged',
             })}
-            aria-pressed={isUntaggedActive()}
+            aria-pressed={isUntaggedActive() ? 'true' : 'false'}
             title="Click to include / right-click or long-press to exclude"
-            class={`flex w-full select-none items-center justify-between gap-1 rounded-lg px-2 py-1 text-sm transition-colors ${
+            class={[
+              'flex w-full select-none items-center justify-between gap-1 rounded-lg px-2 py-1 text-sm transition-colors',
               isUntaggedActive()
                 ? 'bg-th-accent-soft font-medium text-th-accent-text'
-                : 'text-th-text hover:bg-th-hover-tint'
-            } ${getCursorRingClass(SIDEBAR_BUILTIN_IDS.untagged)}`}
+                : 'text-th-text hover:bg-th-hover-tint',
+              getCursorRingClass(SIDEBAR_BUILTIN_IDS.untagged),
+            ]}
           >
             <span class="flex min-w-0 flex-1 items-center gap-2 py-0.5 pl-1 text-left">
               <FolderX
-                class={`h-4 w-4 shrink-0 ${
-                  isUntaggedActive() ? '' : 'text-th-text-muted'
-                }`}
+                class={
+                  isUntaggedActive()
+                    ? 'h-4 w-4 shrink-0'
+                    : 'h-4 w-4 shrink-0 text-th-text-muted'
+                }
                 aria-hidden="true"
               />
               <span class="truncate">Untagged</span>
@@ -149,25 +153,29 @@ export function SidebarBuiltinFilters(props: SidebarBuiltinFiltersProps) {
             { type: 'pinned', label: 'Pinned' },
             { disabled: isPinnedDisabled() },
           )}
-          aria-pressed={isPinnedActive()}
+          aria-pressed={isPinnedActive() ? 'true' : 'false'}
           title={
             isPinnedDisabled()
               ? 'No pinned cards'
               : 'Click to include / right-click or long-press to exclude'
           }
-          class={`flex w-full select-none items-center justify-between gap-1 rounded-lg px-2 py-1 text-sm transition-colors ${
+          class={[
+            'flex w-full select-none items-center justify-between gap-1 rounded-lg px-2 py-1 text-sm transition-colors',
             isPinnedActive()
               ? 'bg-th-accent-soft font-medium text-th-accent-text'
               : isPinnedDisabled()
                 ? 'cursor-not-allowed text-th-text-subtle opacity-50'
-                : 'text-th-text hover:bg-th-hover-tint'
-          } ${getCursorRingClass(SIDEBAR_BUILTIN_IDS.pinned)}`}
+                : 'text-th-text hover:bg-th-hover-tint',
+            getCursorRingClass(SIDEBAR_BUILTIN_IDS.pinned),
+          ]}
         >
           <span class="flex min-w-0 flex-1 items-center gap-2 py-0.5 pl-1 text-left">
             <Pin
-              class={`h-4 w-4 shrink-0 ${
-                isPinnedActive() ? '' : 'text-th-text-muted'
-              }`}
+              class={
+                isPinnedActive()
+                  ? 'h-4 w-4 shrink-0'
+                  : 'h-4 w-4 shrink-0 text-th-text-muted'
+              }
               aria-hidden="true"
             />
             <span class="truncate">Pinned</span>
@@ -189,25 +197,29 @@ export function SidebarBuiltinFilters(props: SidebarBuiltinFiltersProps) {
             { type: 'chained', label: 'Chained' },
             { disabled: isChainedDisabled() },
           )}
-          aria-pressed={isChainedActive()}
+          aria-pressed={isChainedActive() ? 'true' : 'false'}
           title={
             isChainedDisabled()
               ? 'No chained cards'
               : 'Click to include / right-click or long-press to exclude'
           }
-          class={`flex w-full select-none items-center justify-between gap-1 rounded-lg px-2 py-1 text-sm transition-colors ${
+          class={[
+            'flex w-full select-none items-center justify-between gap-1 rounded-lg px-2 py-1 text-sm transition-colors',
             isChainedActive()
               ? 'bg-th-accent-soft font-medium text-th-accent-text'
               : isChainedDisabled()
                 ? 'cursor-not-allowed text-th-text-subtle opacity-50'
-                : 'text-th-text hover:bg-th-hover-tint'
-          } ${getCursorRingClass(SIDEBAR_BUILTIN_IDS.chained)}`}
+                : 'text-th-text hover:bg-th-hover-tint',
+            getCursorRingClass(SIDEBAR_BUILTIN_IDS.chained),
+          ]}
         >
           <span class="flex min-w-0 flex-1 items-center gap-2 py-0.5 pl-1 text-left">
             <Link2
-              class={`h-4 w-4 shrink-0 ${
-                isChainedActive() ? '' : 'text-th-text-muted'
-              }`}
+              class={
+                isChainedActive()
+                  ? 'h-4 w-4 shrink-0'
+                  : 'h-4 w-4 shrink-0 text-th-text-muted'
+              }
               aria-hidden="true"
             />
             <span class="truncate">Chained</span>
@@ -229,25 +241,29 @@ export function SidebarBuiltinFilters(props: SidebarBuiltinFiltersProps) {
             { type: 'image', label: 'Image' },
             { disabled: isImageDisabled() },
           )}
-          aria-pressed={isImageActive()}
+          aria-pressed={isImageActive() ? 'true' : 'false'}
           title={
             isImageDisabled()
               ? 'No cards with image'
               : 'Click to include / right-click or long-press to exclude'
           }
-          class={`flex w-full select-none items-center justify-between gap-1 rounded-lg px-2 py-1 text-sm transition-colors ${
+          class={[
+            'flex w-full select-none items-center justify-between gap-1 rounded-lg px-2 py-1 text-sm transition-colors',
             isImageActive()
               ? 'bg-th-accent-soft font-medium text-th-accent-text'
               : isImageDisabled()
                 ? 'cursor-not-allowed text-th-text-subtle opacity-50'
-                : 'text-th-text hover:bg-th-hover-tint'
-          } ${getCursorRingClass(SIDEBAR_BUILTIN_IDS.image)}`}
+                : 'text-th-text hover:bg-th-hover-tint',
+            getCursorRingClass(SIDEBAR_BUILTIN_IDS.image),
+          ]}
         >
           <span class="flex min-w-0 flex-1 items-center gap-2 py-0.5 pl-1 text-left">
             <ImageIcon
-              class={`h-4 w-4 shrink-0 ${
-                isImageActive() ? '' : 'text-th-text-muted'
-              }`}
+              class={
+                isImageActive()
+                  ? 'h-4 w-4 shrink-0'
+                  : 'h-4 w-4 shrink-0 text-th-text-muted'
+              }
               aria-hidden="true"
             />
             <span class="truncate">Image</span>

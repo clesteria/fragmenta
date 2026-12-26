@@ -2,8 +2,7 @@ import {
   createEffect,
   createMemo,
   createSignal,
-  onCleanup,
-  onMount,
+  onSettled,
   untrack,
   type Accessor,
 } from 'solid-js'
@@ -107,14 +106,12 @@ export function createByosAuthStore(options: CreateByosAuthStoreOptions) {
   )
 
   // アクティブワークスペースや接続設定が切り替わったとき、対応する保存済みトークンを再利用する
-  createEffect(() => {
-    const config = byosConfig()
+  createEffect(byosConfig, (config) => {
     const session = createAuthClient(config.provider).loadSession(config)
     setAuthToken(session)
   })
 
-  createEffect(() => {
-    const resolver = tokenResolver()
+  createEffect(tokenResolver, (resolver) => {
     const unsubscribe = resolver.subscribe((resolved) => {
       if (resolved.cleared) {
         setAuthToken(null)
@@ -125,7 +122,7 @@ export function createByosAuthStore(options: CreateByosAuthStoreOptions) {
         setAuthToken(resolved.updatedSession)
       }
     })
-    onCleanup(unsubscribe)
+    return unsubscribe
   })
 
   const finalizeExistingRemoteConnect = async (
@@ -165,7 +162,7 @@ export function createByosAuthStore(options: CreateByosAuthStoreOptions) {
   }
 
   // 初回マウント時の OAuth 2.0 PKCE 等の認証リダイレクトコールバック処理
-  onMount(() => {
+  onSettled(() => {
     let active = true
     const processCallback = async () => {
       const pendingConnect = getPendingRemoteConnectDraft()
@@ -260,9 +257,9 @@ export function createByosAuthStore(options: CreateByosAuthStoreOptions) {
       }
     }
     void processCallback()
-    onCleanup(() => {
+    return () => {
       active = false
-    })
+    }
   })
 
   const getValidToken = async (): Promise<string | null> => {

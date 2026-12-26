@@ -1,4 +1,4 @@
-import { createRoot, createSignal } from 'solid-js'
+import { createRoot, flush } from 'solid-js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   getDefaultByosConfig,
@@ -106,9 +106,9 @@ describe('byosAuthStore remote workspace connect by ID', () => {
 
     await createRoot(async (dispose) => {
       try {
-        const [workspaces] = createSignal<WorkspaceMeta[]>([])
-        const [activeId] = createSignal('wsguide')
-        const [config] = createSignal<ByosConfig>(getDefaultByosConfig())
+        const workspaces = () => [] as WorkspaceMeta[]
+        const activeId = () => 'wsguide'
+        const config = () => getDefaultByosConfig()
 
         const store = createByosAuthStore({
           byosConfig: config,
@@ -172,9 +172,9 @@ describe('byosAuthStore remote workspace connect by ID', () => {
 
     await createRoot(async (dispose) => {
       try {
-        const [workspaces] = createSignal<WorkspaceMeta[]>([])
-        const [activeId] = createSignal('wsguide')
-        const [config] = createSignal<ByosConfig>(getDefaultByosConfig())
+        const workspaces = () => [] as WorkspaceMeta[]
+        const activeId = () => 'wsguide'
+        const config = () => getDefaultByosConfig()
 
         const store = createByosAuthStore({
           byosConfig: config,
@@ -210,6 +210,7 @@ describe('byosAuthStore remote workspace connect by ID', () => {
 
         // キャンセル時は作成せずに閉じる
         store.cancelMissingRemoteConnect()
+        flush()
         expect(store.pendingRemoteConnectMissing()).toBeNull()
         expect(createdInputs).toEqual([])
 
@@ -219,7 +220,9 @@ describe('byosAuthStore remote workspace connect by ID', () => {
           name: 'Missing Target',
           byosConfig: s3Config,
         })
+        flush()
         await store.createNewOnMissingRemoteConnect()
+        flush()
         expect(createdInputs).toEqual([
           { id: undefined, name: 'Missing Target' },
         ])
@@ -259,9 +262,9 @@ describe('byosAuthStore remote workspace connect by ID', () => {
 
     await createRoot(async (dispose) => {
       try {
-        const [workspaces] = createSignal<WorkspaceMeta[]>([])
-        const [activeId] = createSignal('wsguide')
-        const [config] = createSignal<ByosConfig>(getDefaultByosConfig())
+        const workspaces = () => [] as WorkspaceMeta[]
+        const activeId = () => 'wsguide'
+        const config = () => getDefaultByosConfig()
 
         const store = createByosAuthStore({
           byosConfig: config,
@@ -291,7 +294,7 @@ describe('byosAuthStore remote workspace connect by ID', () => {
     })
   })
 
-  it('仮接続状態がある状態で onMount の OAuth コールバックに失敗しても本登録されない', async () => {
+  it('仮接続状態がある状態で onSettled の OAuth コールバックに失敗しても本登録されない', async () => {
     const gitlabConfig: ByosConfig = {
       ...getDefaultByosConfig(),
       mode: 'remote',
@@ -322,9 +325,9 @@ describe('byosAuthStore remote workspace connect by ID', () => {
     const onCreateWorkspace = vi.fn()
     await createRoot(async (dispose) => {
       try {
-        const [workspaces] = createSignal<WorkspaceMeta[]>([])
-        const [activeId] = createSignal('wsguide')
-        const [config] = createSignal<ByosConfig>(getDefaultByosConfig())
+        const workspaces = () => [] as WorkspaceMeta[]
+        const activeId = () => 'wsguide'
+        const config = () => getDefaultByosConfig()
 
         const store = createByosAuthStore({
           byosConfig: config,
@@ -337,7 +340,7 @@ describe('byosAuthStore remote workspace connect by ID', () => {
           onRequireSettings: () => {},
         })
 
-        // onMount 内の非同期 OAuth コールバック処理完了を待機する
+        // onSettled 内の非同期 OAuth コールバック処理完了を待機する
         await vi.waitFor(() => {
           expect(getPendingRemoteConnectDraft()).toBeNull()
           expect(store.authError()).not.toBeNull()

@@ -4,8 +4,7 @@ import {
   createEffect,
   createMemo,
   createSignal,
-  mergeProps,
-  on,
+  merge,
   untrack,
 } from 'solid-js'
 import {
@@ -109,7 +108,7 @@ interface CardWriteModalProps {
 }
 
 export function CardWriteModal(rawProps: CardWriteModalProps) {
-  const props = mergeProps(
+  const props = merge(
     {
       parentNote: null as Note | null,
       defaultTags: [] as Tag[],
@@ -166,38 +165,43 @@ export function CardWriteModal(rawProps: CardWriteModalProps) {
   } = useNoteImage(imageId, (id) => props.loadImageBlob(id))
 
   // 表示対象付箋（または新規作成モード・親ノート）が切り替わった際にフォーム状態と baseRevision を同期
+  let prevTargetKey: string | null = null
   createEffect(
-    on(
-      () => [props.note?.id, isCreateMode(), props.parentNote?.id] as const,
-      () => {
-        if (props.note) {
-          setContent(props.note.content)
-          setColor(props.note.color ?? 'default')
-          setNextNoteIds(props.note.next_note_ids)
-          setTagNames(props.note.tags.map((t) => t.name))
-          setImageId(props.note.image_id ?? null)
-        } else {
-          setContent('')
-          setColor(props.parentNote?.color ?? 'default')
-          setNextNoteIds([])
-          setTagNames(
-            props.parentNote
-              ? props.parentNote.tags.map((t) => t.name)
-              : props.defaultTags.map((t) => t.name),
-          )
-          setImageId(null)
-        }
-        setBaseRevision(props.currentRevision)
-        setTagInput('')
-        setNextSearch('')
-        setImageError(null)
-        setTxError(null)
-        setPasteTruncatedNotice(false)
-        setConflictState(null)
-        setPendingDiscardAction(null)
-      },
-      { defer: true },
-    ),
+    () => [props.note?.id, isCreateMode(), props.parentNote?.id] as const,
+    ([noteId, createMode, parentId]) => {
+      const nextKey = `${noteId ?? ''}:${createMode}:${parentId ?? ''}`
+      if (prevTargetKey === null) {
+        prevTargetKey = nextKey
+        return
+      }
+      if (nextKey === prevTargetKey) return
+      prevTargetKey = nextKey
+      if (props.note) {
+        setContent(props.note.content)
+        setColor(props.note.color ?? 'default')
+        setNextNoteIds(props.note.next_note_ids)
+        setTagNames(props.note.tags.map((t) => t.name))
+        setImageId(props.note.image_id ?? null)
+      } else {
+        setContent('')
+        setColor(props.parentNote?.color ?? 'default')
+        setNextNoteIds([])
+        setTagNames(
+          props.parentNote
+            ? props.parentNote.tags.map((t) => t.name)
+            : props.defaultTags.map((t) => t.name),
+        )
+        setImageId(null)
+      }
+      setBaseRevision(props.currentRevision)
+      setTagInput('')
+      setNextSearch('')
+      setImageError(null)
+      setTxError(null)
+      setPasteTruncatedNotice(false)
+      setConflictState(null)
+      setPendingDiscardAction(null)
+    },
   )
 
   const charCount = createMemo(() => countRenderedNoteChars(content()))
@@ -759,17 +763,17 @@ export function CardWriteModal(rawProps: CardWriteModalProps) {
                             }}
                             type="button"
                             role="radio"
-                            aria-checked={isSelected()}
-                            tabIndex={isSelected() ? 0 : -1}
+                            aria-checked={isSelected() ? 'true' : 'false'}
+                            tabindex={isSelected() ? 0 : -1}
                             onClick={() => handleColorChange(c.id)}
                             onKeyDown={(e) => handleColorKeyDown(e, index())}
                             title={c.label}
                             aria-label={`Card color: ${c.ariaLabel}`}
-                            class={`h-5 w-5 rounded-full border transition-transform ${c.swatchClass} ${
-                              isSelected()
-                                ? 'scale-110 ring-2 ring-th-accent'
-                                : ''
-                            }`}
+                            class={[
+                              'h-5 w-5 rounded-full border transition-transform',
+                              c.swatchClass,
+                              isSelected() && 'scale-110 ring-2 ring-th-accent',
+                            ]}
                           />
                         )
                       }}
@@ -831,7 +835,7 @@ export function CardWriteModal(rawProps: CardWriteModalProps) {
                       <Show when={createdAtLabel()}>
                         <span>
                           Created:{' '}
-                          <time dateTime={currentNote().created_at}>
+                          <time datetime={currentNote().created_at}>
                             {createdAtLabel()}
                           </time>
                         </span>
@@ -839,7 +843,7 @@ export function CardWriteModal(rawProps: CardWriteModalProps) {
                       <Show when={updatedAtLabel()}>
                         <span>
                           Updated:{' '}
-                          <time dateTime={currentNote().updated_at}>
+                          <time datetime={currentNote().updated_at}>
                             {updatedAtLabel()}
                           </time>
                         </span>

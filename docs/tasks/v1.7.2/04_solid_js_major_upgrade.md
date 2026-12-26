@@ -22,12 +22,17 @@
     - 廃止・改名 API（`onMount` / `batch` / `mergeProps` 等）の置き換え
     - `src/stores/notesStore.ts` の `solid-js/store`（`createStore` / `reconcile` / `unwrap`）の import 元および 2.0 挙動変更への追従
     - `vite.config.ts` のチャンク分割条件（`vendor-solid` / `vendor-icons`）を `@solidjs/web` / `@lucide/solid` にも整合させる。
-- **ドキュメント・規約の同期**
+- **ドキュメント・規約・ベンチマーク**
   - `AGENTS.md` 内の SolidJS 実装規約のうち 2.x の仕様と乖離する箇所（`<For>` / `mergeProps` 等）を更新する。
-  - 移行前後のベンチマーク（`npm run bench:unit` / 必要に応じ `npm run bench:e2e`）で著しい性能劣化がないことを確認する。
+  - 移行直前（Task 03 完了時点・`solid-js` 1.9.x）と移行後（`solid-js` 2.x）の双方で、同一環境・同一ブラウザ条件にてベンチマークを取得し、変更による変化を比較する。
+    - `npm run bench:unit`: 純粋 TS 層に予期せぬ劣化がないことを確認する。
+    - `npm run bench:e2e`（最低限 `--project=blink`）: 初期表示・操作レイテンシ・`JSHeapUsed`・`LayoutDuration`・`ScriptDuration`・`DOM Nodes`・`Long Tasks` を比較し、著しい性能劣化がないことを確認する（過去結果との参考比較が必要な場合は、React 19.1.0 時点の数値が残っている [docs/benchmarks.md](../../benchmarks.md) ではなく、現状最新の [docs/tasks/v1.3.3/01_baseline_benchmark.md](../v1.3.3/01_baseline_benchmark.md) を参照すること。直接の前後比較は Task 04 移行直前の実測値で行う）。
+    - Task 04 完了後の計測結果（`bench:unit` / `bench:e2e`）で [docs/benchmarks.md](../../benchmarks.md) を更新し、古いベースライン記載（React 19.1.0 時点・2,000 件表記等）を現行結果へ揃える。
 
 ## 完了条件
 
 - `solid-js` 2.x および `@solidjs/web` / `@solidjs/vite-plugin` / `@lucide/solid` への移行が完了し、旧パッケージ（`vite-plugin-solid` / `lucide-solid`）が依存から除去されていること。
+- 移行直前・移行後のベンチマーク（`npm run bench:unit` および `npm run bench:e2e`）を比較し、著しい性能劣化がないことを確認できていること。
+- Task 04 完了後のベンチマーク結果で [docs/benchmarks.md](../../benchmarks.md) が更新されていること。
 - `npm run format:check`・`npm test`・`npm run lint`・`npm run build` がパスすること。
 - `npm run build` 後の `dist/` で `npx playwright test --project=blink` がパスし、描画・状態更新に回帰がないこと。

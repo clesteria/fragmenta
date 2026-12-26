@@ -110,38 +110,41 @@ export function createNotificationsStore() {
       ...(dismissible ? {} : { dismissible: false }),
       ...(actions && actions.length > 0 ? { actions } : {}),
     }
-    const current = notifications()
-    const { notifications: next, changed } = upsertNotification(
-      current,
-      candidate,
-    )
-    if (!changed) return
-    setNotifications(next)
-    if (alsoToast) {
+    let didChange = false
+    setNotifications((current) => {
+      const { notifications: next, changed } = upsertNotification(
+        current,
+        candidate,
+      )
+      if (!changed) return current
+      didChange = true
+      return next
+    })
+    if (didChange && alsoToast) {
       showToast(toastMessage ?? title ?? message, variant)
     }
   }
 
   const dismissNotificationById = (id: string) => {
-    const current = notifications()
-    const next = removeNotificationById(current, id)
-    if (next.length === current.length) return
-    setNotifications(next)
+    setNotifications((current) => {
+      const next = removeNotificationById(current, id)
+      return next.length === current.length ? current : next
+    })
   }
 
   const clearNotificationByKey = (key: string) => {
-    const current = notifications()
-    const next = removeNotificationByKey(current, key)
-    if (next.length === current.length) return
-    setNotifications(next)
+    setNotifications((current) => {
+      const next = removeNotificationByKey(current, key)
+      return next.length === current.length ? current : next
+    })
   }
 
   const clearAllNotifications = () => {
-    const current = notifications()
-    if (current.length === 0) return
-    const next = clearDismissibleNotifications(current)
-    if (next.length === current.length) return
-    setNotifications(next)
+    setNotifications((current) => {
+      if (current.length === 0) return current
+      const next = clearDismissibleNotifications(current)
+      return next.length === current.length ? current : next
+    })
   }
 
   return {

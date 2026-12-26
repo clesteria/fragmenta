@@ -1,5 +1,5 @@
 import { createUniqueId, For, Show } from 'solid-js'
-import { Info, KeyRound } from 'lucide-solid'
+import { Info, KeyRound } from '@lucide/solid'
 import {
   createAuthClient,
   getRedirectUri,

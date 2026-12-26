@@ -28,9 +28,9 @@ export function createLocaleStore(options: CreateLocaleStoreOptions = {}) {
 
   const [locale, setLocaleState] = createSignal<Locale>(initialLocale)
 
-  createEffect(() => {
+  createEffect(locale, (currentLocale) => {
     if (typeof document === 'undefined') return
-    document.documentElement.lang = locale()
+    document.documentElement.lang = currentLocale
   })
 
   const setLocale = (next: Locale) => {

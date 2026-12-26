@@ -74,24 +74,60 @@ export function useNotePermalink(options: UseNotePermalinkOptions) {
     }
   }
 
-  createEffect(() => {
-    const permalink = pendingPermalink()
-    if (!permalink) return
-    if (options.isLoadingWorkspaces()) return
-
-    const clearUrlQuery = () => {
-      const cleaned = stripNotePermalinkSearch(window.location.href)
-      if (cleaned) {
-        window.history.replaceState(null, '', cleaned)
+  createEffect(
+    () => {
+      const permalink = pendingPermalink()
+      if (!permalink) return null
+      const isLoadingWorkspaces = options.isLoadingWorkspaces()
+      if (isLoadingWorkspaces) return null
+      const allowWorkspacePermalink = options.allowWorkspacePermalinkParam()
+      const workspaceError = options.workspaceError()
+      if (allowWorkspacePermalink) {
+        const workspaces = options.workspaces()
+        const activeWorkspaceId = options.activeWorkspaceId()
+        if (
+          workspaceError ||
+          !permalink.workspaceId ||
+          workspaces.every((ws) => ws.id !== permalink.workspaceId)
+        ) {
+          return {
+            kind: 'missingWorkspace' as const,
+            permalink,
+          }
+        }
+        if (activeWorkspaceId !== permalink.workspaceId) {
+          return {
+            kind: 'selectWorkspace' as const,
+            workspaceId: permalink.workspaceId,
+          }
+        }
+      } else if (workspaceError || !permalink.noteId) {
+        return {
+          kind: 'missingCard' as const,
+          permalink,
+        }
       }
-    }
 
-    if (options.allowWorkspacePermalinkParam()) {
-      if (
-        options.workspaceError() ||
-        !permalink.workspaceId ||
-        options.workspaces().every((ws) => ws.id !== permalink.workspaceId)
-      ) {
+      if (options.isLoading() || !options.isCurrentRepositoryLoaded()) {
+        return null
+      }
+      return {
+        kind: 'resolve' as const,
+        permalink,
+        notes: options.notes(),
+      }
+    },
+    (action) => {
+      if (!action) return
+
+      const clearUrlQuery = () => {
+        const cleaned = stripNotePermalinkSearch(window.location.href)
+        if (cleaned) {
+          window.history.replaceState(null, '', cleaned)
+        }
+      }
+
+      if (action.kind === 'missingWorkspace') {
         clearUrlQuery()
         options.showToast(
           'Workspace for the specified share link was not found',
@@ -101,34 +137,36 @@ export function useNotePermalink(options: UseNotePermalinkOptions) {
         return
       }
 
-      if (options.activeWorkspaceId() !== permalink.workspaceId) {
-        options.selectWorkspace(permalink.workspaceId)
+      if (action.kind === 'selectWorkspace') {
+        options.selectWorkspace(action.workspaceId)
         return
       }
-    } else if (options.workspaceError() || !permalink.noteId) {
+
+      if (action.kind === 'missingCard') {
+        clearUrlQuery()
+        options.showToast(
+          'Card for the specified share link was not found',
+          'warning',
+        )
+        setPendingPermalink(null)
+        return
+      }
+
+      const targetNote = action.notes.find(
+        (n) => n.id === action.permalink.noteId,
+      )
+      if (targetNote) {
+        options.onFocusNote(targetNote.id)
+      } else {
+        options.showToast(
+          'Card for the specified share link was not found',
+          'warning',
+        )
+      }
       clearUrlQuery()
-      options.showToast(
-        'Card for the specified share link was not found',
-        'warning',
-      )
       setPendingPermalink(null)
-      return
-    }
-
-    if (options.isLoading() || !options.isCurrentRepositoryLoaded()) return
-
-    const targetNote = options.notes().find((n) => n.id === permalink.noteId)
-    if (targetNote) {
-      options.onFocusNote(targetNote.id)
-    } else {
-      options.showToast(
-        'Card for the specified share link was not found',
-        'warning',
-      )
-    }
-    clearUrlQuery()
-    setPendingPermalink(null)
-  })
+    },
+  )
 
   return {
     pendingPermalink,

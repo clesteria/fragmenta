@@ -1,4 +1,4 @@
-import { createRoot } from 'solid-js'
+import { createRoot, flush } from 'solid-js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   createDelayedFallbackVisible,
@@ -39,37 +39,45 @@ describe('createDelayedFallbackVisible', () => {
   })
 
   it('遅延時間の経過前は false、経過後は true を返す', () => {
-    createRoot((dispose) => {
-      try {
-        const isVisible = createDelayedFallbackVisible()
-        expect(isVisible()).toBe(false)
-
-        vi.advanceTimersByTime(MODAL_LOADING_FALLBACK_DELAY_MS - 1)
-        expect(isVisible()).toBe(false)
-
-        vi.advanceTimersByTime(1)
-        expect(isVisible()).toBe(true)
-      } finally {
-        dispose()
-      }
+    let dispose!: () => void
+    const isVisible = createRoot((d) => {
+      dispose = d
+      return createDelayedFallbackVisible()
     })
+    try {
+      expect(isVisible()).toBe(false)
+
+      vi.advanceTimersByTime(MODAL_LOADING_FALLBACK_DELAY_MS - 1)
+      flush()
+      expect(isVisible()).toBe(false)
+
+      vi.advanceTimersByTime(1)
+      flush()
+      expect(isVisible()).toBe(true)
+    } finally {
+      dispose()
+    }
   })
 
   it('カスタム遅延時間でも境界どおりに切り替わる', () => {
-    createRoot((dispose) => {
-      try {
-        const isVisible = createDelayedFallbackVisible(200)
-        expect(isVisible()).toBe(false)
-
-        vi.advanceTimersByTime(199)
-        expect(isVisible()).toBe(false)
-
-        vi.advanceTimersByTime(1)
-        expect(isVisible()).toBe(true)
-      } finally {
-        dispose()
-      }
+    let dispose!: () => void
+    const isVisible = createRoot((d) => {
+      dispose = d
+      return createDelayedFallbackVisible(200)
     })
+    try {
+      expect(isVisible()).toBe(false)
+
+      vi.advanceTimersByTime(199)
+      flush()
+      expect(isVisible()).toBe(false)
+
+      vi.advanceTimersByTime(1)
+      flush()
+      expect(isVisible()).toBe(true)
+    } finally {
+      dispose()
+    }
   })
 
   it('遅延時間前に dispose されるとタイマーが解放され true にならない', () => {

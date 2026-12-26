@@ -1,5 +1,5 @@
 import { Show } from 'solid-js'
-import { AlertTriangle } from 'lucide-solid'
+import { AlertTriangle } from '@lucide/solid'
 import {
   DEFAULT_LOCALE,
   getLocalizedText,

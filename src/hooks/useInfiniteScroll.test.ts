@@ -1,4 +1,4 @@
-import { createRoot, createSignal } from 'solid-js'
+import { createRoot, createSignal, flush } from 'solid-js'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useInfiniteScroll } from './useInfiniteScroll'
 
@@ -51,7 +51,8 @@ function installMockIntersectionObserver() {
 }
 
 function flushMicrotasks() {
-  return new Promise<void>((resolve) => setTimeout(resolve, 0))
+  flush()
+  return Promise.resolve()
 }
 
 describe('useInfiniteScroll', () => {

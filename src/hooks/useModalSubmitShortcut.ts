@@ -1,4 +1,4 @@
-import { createEffect, onCleanup, type Accessor } from 'solid-js'
+import { createEffect, type Accessor } from 'solid-js'
 
 export interface UseModalSubmitShortcutOptions {
   onSubmit: () => void
@@ -26,24 +26,26 @@ export function shouldHandleModalSubmitShortcut(
 export function useModalSubmitShortcut(
   options: UseModalSubmitShortcutOptions,
 ): void {
-  createEffect(() => {
-    const enabled =
+  createEffect(
+    () =>
       typeof options.enabled === 'function'
         ? options.enabled()
-        : (options.enabled ?? true)
-    if (!enabled) return
+        : (options.enabled ?? true),
+    (enabled) => {
+      if (!enabled) return
 
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (!shouldHandleModalSubmitShortcut(e)) return
+      const handleKeyDown = (e: KeyboardEvent) => {
+        if (!shouldHandleModalSubmitShortcut(e)) return
 
-      e.preventDefault()
-      e.stopPropagation()
-      options.onSubmit()
-    }
+        e.preventDefault()
+        e.stopPropagation()
+        options.onSubmit()
+      }
 
-    window.addEventListener('keydown', handleKeyDown)
-    onCleanup(() => {
-      window.removeEventListener('keydown', handleKeyDown)
-    })
-  })
+      window.addEventListener('keydown', handleKeyDown)
+      return () => {
+        window.removeEventListener('keydown', handleKeyDown)
+      }
+    },
+  )
 }

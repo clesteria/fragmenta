@@ -1,4 +1,4 @@
-import { createEffect, onCleanup, type Accessor } from 'solid-js'
+import { createEffect, type Accessor } from 'solid-js'
 
 let activeDismissableLayerCount = 0
 
@@ -44,38 +44,43 @@ export interface UseDismissableLayerOptions {
 export function useDismissableLayer(options: UseDismissableLayerOptions): void {
   const closeOnOutsideClick = options.closeOnOutsideClick ?? true
 
-  createEffect(() => {
-    const open =
-      typeof options.isOpen === 'function' ? options.isOpen() : options.isOpen
-    if (!open) return
+  createEffect(
+    () =>
+      typeof options.isOpen === 'function' ? options.isOpen() : options.isOpen,
+    (open) => {
+      if (!open) return
 
-    const handleMouseDown = (e: MouseEvent) => {
-      const target = e.target as Node
-      const el = options.containerRef()
-      if (el && el.contains(target)) return
-      const ignored = options.ignoreRefs?.() ?? []
-      if (ignored.some((refEl) => refEl && refEl.contains(target))) return
-      if (el) {
-        options.onDismiss()
+      const handleMouseDown = (e: MouseEvent) => {
+        const target = e.target as Node
+        const el = options.containerRef()
+        if (el && el.contains(target)) return
+        const ignored = options.ignoreRefs?.() ?? []
+        if (ignored.some((refEl) => refEl && refEl.contains(target))) return
+        if (el) {
+          options.onDismiss()
+        }
       }
-    }
 
-    const handleKeyDown = (e: KeyboardEvent) => {
-      handleDismissableEscapeKeyDown(e, options.onEscape ?? options.onDismiss)
-    }
+      const handleKeyDown = (e: KeyboardEvent) => {
+        handleDismissableEscapeKeyDown(e, options.onEscape ?? options.onDismiss)
+      }
 
-    if (closeOnOutsideClick) {
-      document.addEventListener('mousedown', handleMouseDown)
-    }
-    window.addEventListener('keydown', handleKeyDown, true)
-    activeDismissableLayerCount += 1
-
-    onCleanup(() => {
-      activeDismissableLayerCount = Math.max(0, activeDismissableLayerCount - 1)
       if (closeOnOutsideClick) {
-        document.removeEventListener('mousedown', handleMouseDown)
+        document.addEventListener('mousedown', handleMouseDown)
       }
-      window.removeEventListener('keydown', handleKeyDown, true)
-    })
-  })
+      window.addEventListener('keydown', handleKeyDown, true)
+      activeDismissableLayerCount += 1
+
+      return () => {
+        activeDismissableLayerCount = Math.max(
+          0,
+          activeDismissableLayerCount - 1,
+        )
+        if (closeOnOutsideClick) {
+          document.removeEventListener('mousedown', handleMouseDown)
+        }
+        window.removeEventListener('keydown', handleKeyDown, true)
+      }
+    },
+  )
 }

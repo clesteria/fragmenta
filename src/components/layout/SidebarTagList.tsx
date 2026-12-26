@@ -1,5 +1,5 @@
-import { createMemo, createSignal, For, onMount, Show } from 'solid-js'
-import { Ban, Filter, ListChecks, Pencil, Trash2 } from 'lucide-solid'
+import { createMemo, createSignal, For, onSettled, Show } from 'solid-js'
+import { Ban, Filter, ListChecks, Pencil, Trash2 } from '@lucide/solid'
 import {
   DEFAULT_LOCALE,
   getLocalizedText,
@@ -69,7 +69,7 @@ export function SidebarTagList(props: SidebarTagListProps) {
     setEditingValue(tagName)
   }
 
-  onMount(() => {
+  onSettled(() => {
     props.onHandleReady?.({
       startRename,
       requestDeleteTag: (tagName: string) => {
@@ -217,12 +217,12 @@ export function SidebarTagList(props: SidebarTagListProps) {
                                 data-sidebar-focus-id={getSidebarTagItemId(
                                   tagId,
                                 )}
-                                class={`group flex items-center justify-between gap-1 rounded-lg px-2 py-1 text-sm text-th-text transition-colors hover:bg-th-hover-tint ${
+                                class={[
+                                  'group flex items-center justify-between gap-1 rounded-lg px-2 py-1 text-sm text-th-text transition-colors hover:bg-th-hover-tint',
                                   props.activeCursorId ===
-                                  getSidebarTagItemId(tagId)
-                                    ? 'ring-2 ring-inset ring-th-accent'
-                                    : ''
-                                }`}
+                                    getSidebarTagItemId(tagId) &&
+                                    'ring-2 ring-inset ring-th-accent',
+                                ]}
                               >
                                 <button
                                   type="button"
@@ -259,12 +259,15 @@ export function SidebarTagList(props: SidebarTagListProps) {
                               onClick={() =>
                                 props.onToggleManageTagName(facet().tag.name)
                               }
-                              aria-pressed={isSelectedForManage()}
-                              class={`flex w-full items-center justify-between rounded-lg px-3 py-1.5 text-sm transition-colors ${
+                              aria-pressed={
+                                isSelectedForManage() ? 'true' : 'false'
+                              }
+                              class={[
+                                'flex w-full items-center justify-between rounded-lg px-3 py-1.5 text-sm transition-colors',
                                 isSelectedForManage()
                                   ? 'bg-th-active-tint font-medium text-th-text-strong'
-                                  : 'text-th-text hover:bg-th-hover-tint'
-                              }`}
+                                  : 'text-th-text hover:bg-th-hover-tint',
+                              ]}
                             >
                               <span class="flex min-w-0 items-center gap-2">
                                 <TagIcon

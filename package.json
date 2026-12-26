@@ -1,7 +1,7 @@
 {
   "name": "fragmenta",
   "private": true,
-  "version": "1.7.1",
+  "version": "1.7.2",
   "type": "module",
   "engines": {
     "node": ">=26"
@@ -21,32 +21,36 @@
     "screenshot:readme": "npm run build && node scripts/captureReadmeScreenshots.ts"
   },
   "dependencies": {
-    "lucide-solid": "^1.88.0",
-    "solid-js": "^1.9.20"
+    "@lucide/solid": "^1.96.0",
+    "@solidjs/web": "^2.0.6",
+    "solid-js": "^2.0.6"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "@playwright/test": "^1.65.2",
+    "@playwright/test": "^1.66.1",
+    "@solidjs/vite-plugin": "^3.0.1",
     "@tailwindcss/vite": "^4.1.7",
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.12",
     "@vitest/coverage-v8": "^5.1.2",
-    "eslint": "^10.16.0",
-    "eslint-config-prettier": "^10.1.9",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
     "eslint-plugin-jsx-a11y": "^6.10.2",
     "eslint-plugin-solid": "^0.20.1",
-    "fake-indexeddb": "^6.2.8",
-    "globals": "^17.14.0",
-    "prettier": "^3.10.1",
+    "fake-indexeddb": "^6.2.9",
+    "globals": "^17.15.1",
+    "prettier": "^3.10.3",
     "tailwindcss": "^4.1.7",
-    "typescript": "~5.8.3",
-    "typescript-eslint": "^8.74.0",
-    "vite": "^6.4.6",
-    "vite-plugin-solid": "^2.11.17",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.77.0",
+    "vite": "^8.4.6",
     "vitest": "^5.1.2"
   },
   "overrides": {
     "eslint-plugin-jsx-a11y": {
       "eslint": "$eslint"
     }
+  },
+  "allowScripts": {
+    "fsevents": false
   }
 }

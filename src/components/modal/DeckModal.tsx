@@ -15,7 +15,7 @@ import {
   Link2,
   Pin,
   Trash2,
-} from 'lucide-solid'
+} from '@lucide/solid'
 import {
   getCircularRiskDeckIds,
   getReferencingDecks,

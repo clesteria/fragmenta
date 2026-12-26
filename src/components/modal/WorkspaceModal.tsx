@@ -1,5 +1,5 @@
 import { createSignal, For, onCleanup, Show, untrack } from 'solid-js'
-import { Check, Copy, Download, Pencil, Plus, Trash2 } from 'lucide-solid'
+import { Check, Copy, Download, Pencil, Plus, Trash2 } from '@lucide/solid'
 import {
   getLocalDefaultByosConfig,
   getStorageProviderMeta,
@@ -253,11 +253,12 @@ export function WorkspaceModal(props: WorkspaceModalProps) {
 
                     return (
                       <div
-                        class={`rounded-xl border p-3 transition-colors ${
+                        class={[
+                          'rounded-xl border p-3 transition-colors',
                           isActive()
                             ? 'border-th-accent bg-th-accent/5'
-                            : 'border-th-border bg-th-surface'
-                        }`}
+                            : 'border-th-border bg-th-surface',
+                        ]}
                       >
                         <div class="flex items-center justify-between gap-2">
                           <button

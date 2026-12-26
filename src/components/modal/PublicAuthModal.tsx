@@ -1,5 +1,5 @@
 import { createSignal, createUniqueId, Show, untrack } from 'solid-js'
-import { KeyRound } from 'lucide-solid'
+import { KeyRound } from '@lucide/solid'
 import { getStorageProviderMeta, type ByosConfig } from '../../byos'
 import {
   DEFAULT_LOCALE,

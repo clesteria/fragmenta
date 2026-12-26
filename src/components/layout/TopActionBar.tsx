@@ -1,13 +1,5 @@
-import {
-  createEffect,
-  createSignal,
-  For,
-  onCleanup,
-  onMount,
-  Show,
-  type JSX,
-} from 'solid-js'
-import { Dynamic } from 'solid-js/web'
+import { createEffect, createSignal, For, onSettled, Show } from 'solid-js'
+import { Dynamic, type JSX } from '@solidjs/web'
 import {
   AlertCircle,
   AlertTriangle,
@@ -27,7 +19,7 @@ import {
   Upload,
   X,
   Zap,
-} from 'lucide-solid'
+} from '@lucide/solid'
 import type { StorageMode } from '../../byos'
 import { DEFAULT_LOCALE, type Locale } from '../../domain/i18n'
 import {
@@ -250,11 +242,14 @@ export function TopActionBar(props: TopActionBarProps) {
         ? `${storageProviderLabel()} (editable)`
         : `${storageProviderLabel()} (read-only)`
 
-  createEffect(() => {
-    if (notifications().length === 0) {
-      setIsNotificationsOpen(false)
-    }
-  })
+  createEffect(
+    () => notifications().length,
+    (count) => {
+      if (count === 0) {
+        setIsNotificationsOpen(false)
+      }
+    },
+  )
 
   useDismissableLayer({
     isOpen: () => isNotificationsOpen() && notifications().length > 0,
@@ -368,7 +363,7 @@ export function TopActionBar(props: TopActionBarProps) {
     })
   }
 
-  onMount(() => {
+  onSettled(() => {
     props.onHandleReady?.({
       focusSearch: handleOpenSearch,
       toggleActionMenu: handleToggleActionMenu,
@@ -385,9 +380,9 @@ export function TopActionBar(props: TopActionBarProps) {
         setIsDesktop(e.matches)
       }
       mediaQuery.addEventListener('change', handleMediaChange)
-      onCleanup(() => {
+      return () => {
         mediaQuery.removeEventListener('change', handleMediaChange)
-      })
+      }
     }
   })
 
@@ -415,12 +410,13 @@ export function TopActionBar(props: TopActionBarProps) {
           aria-label={
             isSearchOpen() ? 'Close keyword search' : 'Open keyword search'
           }
-          aria-expanded={isSearchOpen()}
-          class={`relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-colors ${
+          aria-expanded={isSearchOpen() ? 'true' : 'false'}
+          class={[
+            'relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-colors',
             isSearchTriggerActive()
               ? 'bg-th-accent-soft text-th-accent-text'
-              : 'text-th-text-muted hover:bg-th-sidebar hover:text-th-text'
-          }`}
+              : 'text-th-text-muted hover:bg-th-sidebar hover:text-th-text',
+          ]}
         >
           <Search class="h-4 w-4" aria-hidden="true" />
           <Show when={isDesktop() && hasActiveSearchQuery() && !isSearchOpen()}>
@@ -554,7 +550,7 @@ export function TopActionBar(props: TopActionBarProps) {
               type="button"
               onClick={() => handleToggleSortMenu()}
               aria-haspopup="menu"
-              aria-expanded={isSortMenuOpen()}
+              aria-expanded={isSortMenuOpen() ? 'true' : 'false'}
               title={sortTriggerLabel()}
               aria-label={sortTriggerLabel()}
               class="flex h-8 w-8 items-center justify-center rounded-lg text-th-text-muted transition-colors hover:bg-th-sidebar hover:text-th-text active:scale-95"
@@ -566,7 +562,7 @@ export function TopActionBar(props: TopActionBarProps) {
               <div
                 ref={sortMenuPanelEl}
                 role="menu"
-                tabIndex={-1}
+                tabindex={-1}
                 aria-label="Cards sort order"
                 onKeyDown={(e) => {
                   handleMenuArrowNavigation(e, sortMenuPanelEl)
@@ -581,16 +577,17 @@ export function TopActionBar(props: TopActionBarProps) {
                         <button
                           type="button"
                           role="menuitemradio"
-                          aria-checked={isSelected()}
+                          aria-checked={isSelected() ? 'true' : 'false'}
                           onClick={() => {
                             props.onSortByChange?.(opt.value)
                             setIsSortMenuOpen(false)
                           }}
-                          class={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition-colors ${
+                          class={[
+                            'flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition-colors',
                             isSelected()
                               ? 'bg-th-accent-soft font-semibold text-th-accent-text'
-                              : 'text-th-text hover:bg-th-surface-hover'
-                          }`}
+                              : 'text-th-text hover:bg-th-surface-hover',
+                          ]}
                         >
                           <span>{opt.label}</span>
                           <Show when={isSelected()}>
@@ -645,12 +642,15 @@ export function TopActionBar(props: TopActionBarProps) {
               title="Display and actions menu"
               aria-label="Display and actions menu"
               aria-haspopup="dialog"
-              aria-expanded={isActionMenuOpen() || isNotificationsOpen()}
-              class={`relative flex h-8 w-8 items-center justify-center rounded-lg transition-colors active:scale-95 ${
+              aria-expanded={
+                isActionMenuOpen() || isNotificationsOpen() ? 'true' : 'false'
+              }
+              class={[
+                'relative flex h-8 w-8 items-center justify-center rounded-lg transition-colors active:scale-95',
                 hasActionableNotification()
                   ? 'border border-th-danger-border bg-th-danger-soft text-th-danger hover:brightness-95'
-                  : 'text-th-text-muted hover:bg-th-sidebar hover:text-th-text'
-              }`}
+                  : 'text-th-text-muted hover:bg-th-sidebar hover:text-th-text',
+              ]}
             >
               <Menu class="h-4.5 w-4.5" aria-hidden="true" />
               <Show when={notifications().length > 0}>
@@ -668,7 +668,7 @@ export function TopActionBar(props: TopActionBarProps) {
                 ref={notificationPanelEl}
                 role="dialog"
                 aria-label="Notification list"
-                tabIndex={-1}
+                tabindex={-1}
                 onKeyDown={(e) => {
                   handleMenuArrowNavigation(e, notificationPanelEl)
                 }}
@@ -708,11 +708,12 @@ export function TopActionBar(props: TopActionBarProps) {
                       const isWarning = () => item.variant === 'warning'
                       return (
                         <li
-                          class={`flex items-start gap-2 rounded-lg border px-2.5 py-2 text-xs ${
+                          class={[
+                            'flex items-start gap-2 rounded-lg border px-2.5 py-2 text-xs',
                             isWarning()
                               ? 'border-th-warning-border bg-th-warning-soft text-th-warning-text'
-                              : 'border-th-danger-border bg-th-danger-soft text-th-danger-text'
-                          }`}
+                              : 'border-th-danger-border bg-th-danger-soft text-th-danger-text',
+                          ]}
                         >
                           {isWarning() ? (
                             <AlertTriangle
@@ -798,7 +799,7 @@ export function TopActionBar(props: TopActionBarProps) {
               <div
                 ref={actionMenuPanelEl}
                 role="dialog"
-                tabIndex={-1}
+                tabindex={-1}
                 aria-label="Display and actions menu"
                 onKeyDown={(e) => {
                   handleMenuArrowNavigation(e, actionMenuPanelEl)
@@ -822,11 +823,12 @@ export function TopActionBar(props: TopActionBarProps) {
                   type="button"
                   disabled={notifications().length === 0}
                   onClick={() => handleOpenNotificationsFromMenu()}
-                  class={`flex w-full items-center px-3 py-2 text-left text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
+                  class={[
+                    'flex w-full items-center px-3 py-2 text-left text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-45',
                     notifications().length > 0
                       ? 'bg-th-danger-soft text-th-danger-text hover:brightness-95'
-                      : 'text-th-text hover:bg-th-surface-hover'
-                  }`}
+                      : 'text-th-text hover:bg-th-surface-hover',
+                  ]}
                 >
                   Notifications
                 </button>
@@ -845,25 +847,27 @@ export function TopActionBar(props: TopActionBarProps) {
                   <button
                     type="button"
                     role="switch"
-                    aria-checked={bundleChains()}
+                    aria-checked={bundleChains() ? 'true' : 'false'}
                     onClick={() => props.onToggleBundleChains?.()}
                     class="flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left text-xs font-medium text-th-text-muted transition-colors hover:bg-th-surface-hover hover:text-th-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-th-accent"
                   >
                     <span>Bundle chained cards</span>
                     <span
                       aria-hidden="true"
-                      class={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors ${
+                      class={[
+                        'relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors',
                         bundleChains()
                           ? 'border-th-accent bg-th-accent'
-                          : 'border-th-border-strong bg-th-sidebar'
-                      }`}
+                          : 'border-th-border-strong bg-th-sidebar',
+                      ]}
                     >
                       <span
-                        class={`inline-block h-3.5 w-3.5 rounded-full bg-white shadow-xs transition-transform ${
+                        class={[
+                          'inline-block h-3.5 w-3.5 rounded-full bg-white shadow-xs transition-transform',
                           bundleChains()
                             ? 'translate-x-[18px]'
-                            : 'translate-x-0.5'
-                        }`}
+                            : 'translate-x-0.5',
+                        ]}
                       />
                     </span>
                   </button>
@@ -888,14 +892,15 @@ export function TopActionBar(props: TopActionBarProps) {
                               onClick={() =>
                                 props.onChangeLayoutMode?.(opt.value)
                               }
-                              aria-pressed={active()}
+                              aria-pressed={active() ? 'true' : 'false'}
                               title={`${opt.label} layout`}
                               aria-label={opt.ariaLabel}
-                              class={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-2xs font-medium transition-colors ${
+                              class={[
+                                'inline-flex items-center gap-1 rounded-md px-2 py-1 text-2xs font-medium transition-colors',
                                 active()
                                   ? 'bg-th-accent-soft text-th-accent-text shadow-2xs'
-                                  : 'text-th-text-muted hover:text-th-text'
-                              }`}
+                                  : 'text-th-text-muted hover:text-th-text',
+                              ]}
                             >
                               <Dynamic
                                 component={opt.Icon}
@@ -930,14 +935,15 @@ export function TopActionBar(props: TopActionBarProps) {
                             <button
                               type="button"
                               onClick={() => props.onThemeChange?.(opt.value)}
-                              aria-pressed={active()}
+                              aria-pressed={active() ? 'true' : 'false'}
                               title={opt.label}
                               aria-label={opt.ariaLabel}
-                              class={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-2xs font-medium transition-colors ${
+                              class={[
+                                'inline-flex items-center gap-1 rounded-md px-2 py-1 text-2xs font-medium transition-colors',
                                 active()
                                   ? 'bg-th-accent-soft text-th-accent-text shadow-2xs'
-                                  : 'text-th-text-muted hover:text-th-text'
-                              }`}
+                                  : 'text-th-text-muted hover:text-th-text',
+                              ]}
                             >
                               <Dynamic
                                 component={opt.Icon}
@@ -964,7 +970,7 @@ export function TopActionBar(props: TopActionBarProps) {
                       type="button"
                       onClick={() => setIsAccentPopoverOpen((prev) => !prev)}
                       aria-haspopup="listbox"
-                      aria-expanded={isAccentPopoverOpen()}
+                      aria-expanded={isAccentPopoverOpen() ? 'true' : 'false'}
                       aria-label={`Change accent color (current: ${currentAccentOption().id})`}
                       class="inline-flex items-center gap-1.5 rounded-lg border border-th-border bg-th-sidebar px-2.5 py-1 text-2xs font-medium text-th-text transition-colors hover:bg-th-surface-hover"
                     >
@@ -988,18 +994,19 @@ export function TopActionBar(props: TopActionBarProps) {
                               <button
                                 type="button"
                                 role="option"
-                                aria-selected={isSelected()}
+                                aria-selected={isSelected() ? 'true' : 'false'}
                                 onClick={() => {
                                   props.onAccentColorChange?.(option.id)
                                   setIsAccentPopoverOpen(false)
                                 }}
                                 title={option.label}
                                 aria-label={`Select ${option.id} accent color`}
-                                class={`h-6 w-6 rounded-full border transition-transform hover:scale-110 ${option.swatchClass} ${
-                                  isSelected()
-                                    ? 'ring-2 ring-th-accent ring-offset-2 ring-offset-th-surface'
-                                    : ''
-                                }`}
+                                class={[
+                                  'h-6 w-6 rounded-full border transition-transform hover:scale-110',
+                                  option.swatchClass,
+                                  isSelected() &&
+                                    'ring-2 ring-th-accent ring-offset-2 ring-offset-th-surface',
+                                ]}
                               />
                             )
                           }}
@@ -1026,13 +1033,14 @@ export function TopActionBar(props: TopActionBarProps) {
                             <button
                               type="button"
                               onClick={() => props.onLocaleChange?.(opt.value)}
-                              aria-pressed={active()}
+                              aria-pressed={active() ? 'true' : 'false'}
                               aria-label={opt.ariaLabel}
-                              class={`inline-flex items-center rounded-md px-2 py-1 text-2xs font-medium transition-colors ${
+                              class={[
+                                'inline-flex items-center rounded-md px-2 py-1 text-2xs font-medium transition-colors',
                                 active()
                                   ? 'bg-th-accent-soft text-th-accent-text shadow-2xs'
-                                  : 'text-th-text-muted hover:text-th-text'
-                              }`}
+                                  : 'text-th-text-muted hover:text-th-text',
+                              ]}
                             >
                               {opt.label}
                             </button>
@@ -1106,7 +1114,9 @@ export function TopActionBar(props: TopActionBarProps) {
                       <button
                         type="button"
                         onClick={() => props.onToggleAutoSync?.()}
-                        aria-pressed={props.autoSyncEnabled ?? true}
+                        aria-pressed={
+                          (props.autoSyncEnabled ?? true) ? 'true' : 'false'
+                        }
                         title={
                           (props.autoSyncEnabled ?? true)
                             ? 'Auto sync: On (click to turn off)'
@@ -1117,11 +1127,12 @@ export function TopActionBar(props: TopActionBarProps) {
                             ? 'Auto sync: On'
                             : 'Auto sync: Off'
                         }
-                        class={`rounded p-1 transition-colors hover:bg-th-hover-tint ${
+                        class={[
+                          'rounded p-1 transition-colors hover:bg-th-hover-tint',
                           (props.autoSyncEnabled ?? true)
                             ? 'text-th-accent-text'
-                            : 'text-th-text-subtle opacity-60 hover:text-th-text'
-                        }`}
+                            : 'text-th-text-subtle opacity-60 hover:text-th-text',
+                        ]}
                       >
                         <Zap class="h-3.5 w-3.5" aria-hidden="true" />
                       </button>
@@ -1144,7 +1155,11 @@ export function TopActionBar(props: TopActionBarProps) {
                         class="rounded p-1 transition-colors hover:bg-th-hover-tint hover:text-th-text disabled:cursor-not-allowed disabled:opacity-45"
                       >
                         <RefreshCw
-                          class={`h-3.5 w-3.5 ${isSyncing() ? 'animate-spin' : ''}`}
+                          class={
+                            isSyncing()
+                              ? 'h-3.5 w-3.5 animate-spin'
+                              : 'h-3.5 w-3.5'
+                          }
                           aria-hidden="true"
                         />
                       </button>

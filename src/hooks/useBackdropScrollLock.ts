@@ -1,4 +1,4 @@
-import { createEffect, onCleanup, type Accessor } from 'solid-js'
+import { createEffect, type Accessor } from 'solid-js'
 import {
   shouldPreventBackdropTouchMove,
   shouldPreventBackdropWheel,
@@ -36,50 +36,57 @@ export function useBackdropScrollLock(
 ): void {
   const allowInnerScroll = options.allowInnerScroll ?? false
 
-  createEffect(() => {
-    const enabled =
-      typeof options.enabled === 'function'
-        ? options.enabled()
-        : (options.enabled ?? true)
-    const container = getContainer()
-    if (!enabled || !container) return
+  createEffect(
+    () => {
+      const enabled =
+        typeof options.enabled === 'function'
+          ? options.enabled()
+          : (options.enabled ?? true)
+      const container = getContainer()
+      return enabled ? container : null
+    },
+    (container) => {
+      if (!container) return
 
-    const handleWheel = (e: WheelEvent) => {
-      const target = resolveTargetElement(e.target)
-      if (
-        shouldPreventBackdropWheel({
-          target,
-          container,
-          deltaX: e.deltaX,
-          deltaY: e.deltaY,
-          allowInnerScroll,
-          getOverflow: getElementOverflow,
-        })
-      ) {
-        e.preventDefault()
+      const handleWheel = (e: WheelEvent) => {
+        const target = resolveTargetElement(e.target)
+        if (
+          shouldPreventBackdropWheel({
+            target,
+            container,
+            deltaX: e.deltaX,
+            deltaY: e.deltaY,
+            allowInnerScroll,
+            getOverflow: getElementOverflow,
+          })
+        ) {
+          e.preventDefault()
+        }
       }
-    }
 
-    const handleTouchMove = (e: TouchEvent) => {
-      const target = resolveTargetElement(e.target)
-      if (
-        shouldPreventBackdropTouchMove({
-          target,
-          container,
-          allowInnerScroll,
-          getOverflow: getElementOverflow,
-        })
-      ) {
-        e.preventDefault()
+      const handleTouchMove = (e: TouchEvent) => {
+        const target = resolveTargetElement(e.target)
+        if (
+          shouldPreventBackdropTouchMove({
+            target,
+            container,
+            allowInnerScroll,
+            getOverflow: getElementOverflow,
+          })
+        ) {
+          e.preventDefault()
+        }
       }
-    }
 
-    container.addEventListener('wheel', handleWheel, { passive: false })
-    container.addEventListener('touchmove', handleTouchMove, { passive: false })
+      container.addEventListener('wheel', handleWheel, { passive: false })
+      container.addEventListener('touchmove', handleTouchMove, {
+        passive: false,
+      })
 
-    onCleanup(() => {
-      container.removeEventListener('wheel', handleWheel)
-      container.removeEventListener('touchmove', handleTouchMove)
-    })
-  })
+      return () => {
+        container.removeEventListener('wheel', handleWheel)
+        container.removeEventListener('touchmove', handleTouchMove)
+      }
+    },
+  )
 }

@@ -6,7 +6,7 @@ import {
   Show,
   untrack,
 } from 'solid-js'
-import { AlertCircle, AlertTriangle, Check, X } from 'lucide-solid'
+import { AlertCircle, AlertTriangle, Check, X } from '@lucide/solid'
 import type { ToastItem, ToastVariant } from '../../hooks/notificationUtils'
 
 interface StatusToastProps {
@@ -77,47 +77,49 @@ export function StatusToast(props: StatusToastProps) {
     exitTimers.clear()
   })
 
-  createEffect(() => {
-    const activeToasts = props.toasts
-    const activeIds = new Set(activeToasts.map((t) => t.id))
+  createEffect(
+    () => props.toasts,
+    (activeToasts) => {
+      const activeIds = new Set(activeToasts.map((t) => t.id))
 
-    setRenderedToasts((prev) => {
-      const next: RenderedToast[] = []
-      const seenIds = new Set<string>()
+      setRenderedToasts((prev) => {
+        const next: RenderedToast[] = []
+        const seenIds = new Set<string>()
 
-      for (const item of prev) {
-        const active = activeToasts.find((t) => t.id === item.toast.id)
-        if (active) {
-          seenIds.add(active.id)
-          const pendingTimer = exitTimers.get(active.id)
-          if (pendingTimer !== undefined) {
-            window.clearTimeout(pendingTimer)
-            exitTimers.delete(active.id)
-          }
-          next.push({ toast: active, exiting: false })
-        } else {
-          next.push({ toast: item.toast, exiting: true })
-          if (!exitTimers.has(item.toast.id)) {
-            const timerId = window.setTimeout(() => {
-              exitTimers.delete(item.toast.id)
-              setRenderedToasts((current) =>
-                current.filter((entry) => entry.toast.id !== item.toast.id),
-              )
-            }, TOAST_EXIT_DURATION_MS)
-            exitTimers.set(item.toast.id, timerId)
+        for (const item of prev) {
+          const active = activeToasts.find((t) => t.id === item.toast.id)
+          if (active) {
+            seenIds.add(active.id)
+            const pendingTimer = exitTimers.get(active.id)
+            if (pendingTimer !== undefined) {
+              window.clearTimeout(pendingTimer)
+              exitTimers.delete(active.id)
+            }
+            next.push({ toast: active, exiting: false })
+          } else {
+            next.push({ toast: item.toast, exiting: true })
+            if (!exitTimers.has(item.toast.id)) {
+              const timerId = window.setTimeout(() => {
+                exitTimers.delete(item.toast.id)
+                setRenderedToasts((current) =>
+                  current.filter((entry) => entry.toast.id !== item.toast.id),
+                )
+              }, TOAST_EXIT_DURATION_MS)
+              exitTimers.set(item.toast.id, timerId)
+            }
           }
         }
-      }
 
-      for (const toast of activeToasts) {
-        if (!seenIds.has(toast.id) && activeIds.has(toast.id)) {
-          next.push({ toast, exiting: false })
+        for (const toast of activeToasts) {
+          if (!seenIds.has(toast.id) && activeIds.has(toast.id)) {
+            next.push({ toast, exiting: false })
+          }
         }
-      }
 
-      return next
-    })
-  })
+        return next
+      })
+    },
+  )
 
   return (
     <Show when={renderedToasts().length > 0}>
@@ -131,11 +133,13 @@ export function StatusToast(props: StatusToastProps) {
             return (
               <div
                 role={entry.toast.variant === 'error' ? 'alert' : 'status'}
-                class={`flex max-w-full items-center gap-2 rounded-xl px-4 py-2 text-xs font-medium shadow-lg backdrop-blur ${VARIANT_STYLES[entry.toast.variant].container} ${
+                class={[
+                  'flex max-w-full items-center gap-2 rounded-xl px-4 py-2 text-xs font-medium shadow-lg backdrop-blur',
+                  VARIANT_STYLES[entry.toast.variant].container,
                   entry.exiting
                     ? 'animate-toast-exit pointer-events-none!'
-                    : 'animate-toast-enter'
-                }`}
+                    : 'animate-toast-enter',
+                ]}
               >
                 <ToastIcon variant={entry.toast.variant} />
                 <span class="min-w-0 break-words">{entry.toast.message}</span>

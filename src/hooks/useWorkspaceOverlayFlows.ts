@@ -99,8 +99,7 @@ export function useWorkspaceOverlayFlows(
   let wasOverlayOpen = untrack(isOverlayOpen)
   let hasInitializedMainFocus = false
 
-  createEffect(() => {
-    const open = isOverlayOpen()
+  createEffect(isOverlayOpen, (open) => {
     const prevWasOverlayOpen = wasOverlayOpen
     wasOverlayOpen = open
 

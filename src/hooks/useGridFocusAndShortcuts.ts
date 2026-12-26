@@ -1,10 +1,4 @@
-import {
-  createEffect,
-  createMemo,
-  createSignal,
-  on,
-  type Accessor,
-} from 'solid-js'
+import { createEffect, createMemo, createSignal, type Accessor } from 'solid-js'
 import type { BulkActionBarHandle } from '../components/layout/BulkActionBar'
 import type { SidebarHandle } from '../components/layout/Sidebar'
 import type { SidebarWorkspaceSectionHandle } from '../components/layout/SidebarWorkspaceSection'
@@ -108,24 +102,26 @@ export function useGridFocusAndShortcuts(
     openedSidebarByTab = false
   }
 
-  createEffect(
-    on(
-      options.activeWorkspaceId,
-      () => {
-        openedSidebarByTab = false
-        setLogicalFocus(INITIAL_LOGICAL_FOCUS_STATE)
-      },
-      { defer: true },
-    ),
-  )
-
-  createEffect(() => {
-    const currentFocus = logicalFocus()
-    if (currentFocus.region !== 'main' || !currentFocus.itemId) return
-    if (!options.visibleNoteIds().includes(currentFocus.itemId)) {
-      setLogicalFocus((prev) => reduceLogicalFocusState(prev, null, false))
-    }
+  let prevActiveWorkspaceId = options.activeWorkspaceId()
+  createEffect(options.activeWorkspaceId, (nextId) => {
+    if (nextId === prevActiveWorkspaceId) return
+    prevActiveWorkspaceId = nextId
+    openedSidebarByTab = false
+    setLogicalFocus(INITIAL_LOGICAL_FOCUS_STATE)
   })
+
+  createEffect(
+    () => ({
+      currentFocus: logicalFocus(),
+      visibleIds: options.visibleNoteIds(),
+    }),
+    ({ currentFocus, visibleIds }) => {
+      if (currentFocus.region !== 'main' || !currentFocus.itemId) return
+      if (!visibleIds.includes(currentFocus.itemId)) {
+        setLogicalFocus((prev) => reduceLogicalFocusState(prev, null, false))
+      }
+    },
+  )
 
   const hideGridCursor = () => {
     setLogicalFocus((prev) => reduceLogicalFocusState(prev, prev.itemId, false))
@@ -196,15 +192,21 @@ export function useGridFocusAndShortcuts(
       ? !(options.isSidebarCollapsed?.() ?? false)
       : options.isMobileSidebarOpen()
 
-  createEffect(() => {
-    const isOpen = isSidebarOpenNow()
-    const focus = logicalFocus()
-    if (!isOpen && focus.region === 'sidebar' && !openedSidebarByTab) {
-      setLogicalFocus((prev) =>
-        switchLogicalFocusRegion(prev, 'main', options.visibleNoteIds(), false),
-      )
-    }
-  })
+  createEffect(
+    () => ({ isOpen: isSidebarOpenNow(), focus: logicalFocus() }),
+    ({ isOpen, focus }) => {
+      if (!isOpen && focus.region === 'sidebar' && !openedSidebarByTab) {
+        setLogicalFocus((prev) =>
+          switchLogicalFocusRegion(
+            prev,
+            'main',
+            options.visibleNoteIds(),
+            false,
+          ),
+        )
+      }
+    },
+  )
 
   const getSidebarFocusableItems = () =>
     options.getSidebarHandle?.()?.getFocusableItems() ?? []

@@ -12,7 +12,7 @@ import {
   Sparkles,
   StickyNote,
   type LucideProps,
-} from 'lucide-solid'
+} from '@lucide/solid'
 import type { Component } from 'solid-js'
 import type { WorkspaceIconKey } from '../types'
 

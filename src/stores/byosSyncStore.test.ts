@@ -110,9 +110,9 @@ describe('createByosSyncStore (S3 auto sync)', () => {
 
       createRoot((dispose) => {
         disposeFn = dispose
-        const [byosConfig] = createSignal(makeS3WriteConfig())
-        const [workspaces] = createSignal<WorkspaceMeta[]>([])
-        const [activeWorkspaceId] = createSignal('ws-1')
+        const byosConfig = () => makeS3WriteConfig()
+        const workspaces = () => [] as WorkspaceMeta[]
+        const activeWorkspaceId = () => 'ws-1'
         const [hasPendingChanges, setHasPendingChanges] = createSignal(true)
 
         createByosSyncStore({
@@ -974,6 +974,7 @@ describe('createByosSyncStore (S3 auto sync)', () => {
 
       // 3. conflict は byosConfig 変更・hasPendingChanges=false でも維持される
       setHasPendingChanges(true)
+      await flushMicrotasks()
       behavior = 'conflict'
       await syncStore.handleSyncNow()
       await flushMicrotasks()

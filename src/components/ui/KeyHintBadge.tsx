@@ -1,4 +1,4 @@
-import type { JSX } from 'solid-js'
+import type { JSX } from '@solidjs/web'
 
 /**
  * FAB 左下角に表示する可変幅のキーアサインヒントバッジ（非タッチ環境のみ表示）。

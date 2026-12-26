@@ -58,14 +58,13 @@ export function createThemeStore() {
     return pref === 'system' ? systemTheme() : pref
   })
 
-  createEffect(() => {
-    if (typeof document === 'undefined') return
-    applyThemeToDocument(
-      document.documentElement,
-      resolvedTheme(),
-      accentColor(),
-    )
-  })
+  createEffect(
+    () => ({ theme: resolvedTheme(), accent: accentColor() }),
+    ({ theme, accent }) => {
+      if (typeof document === 'undefined') return
+      applyThemeToDocument(document.documentElement, theme, accent)
+    },
+  )
 
   const setPreference = (next: ThemePreference) => {
     setPreferenceState(next)

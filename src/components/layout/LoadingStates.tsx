@@ -41,17 +41,16 @@ export function FullscreenLoadingOverlay(props: FullscreenLoadingOverlayProps) {
     <FloatingPresence isOpen={props.isOpen} exitDurationMs={380}>
       {(state) => (
         <div
-          class={`fixed inset-0 z-40 flex touch-none items-end justify-end bg-th-loading-bg p-6 sm:p-8 md:p-10 ${
-            state.isExiting
-              ? 'animate-loading-fade-out pointer-events-none'
-              : ''
-          }`}
+          class={[
+            'fixed inset-0 z-40 flex touch-none items-end justify-end bg-th-loading-bg p-6 sm:p-8 md:p-10',
+            state.isExiting && 'animate-loading-fade-out pointer-events-none',
+          ]}
           role="status"
           aria-label={props.ariaLabel ?? 'Loading'}
         >
           <div class="flex flex-col items-center gap-2 text-th-dock-text md:gap-3">
             <img
-              src="./loading.webp"
+              src={`${import.meta.env.BASE_URL}loading.webp`}
               alt=""
               width="32"
               height="32"

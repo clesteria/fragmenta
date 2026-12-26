@@ -1,4 +1,4 @@
-import { AlertTriangle } from 'lucide-solid'
+import { AlertTriangle } from '@lucide/solid'
 import { ActionButton } from './ActionButton'
 
 interface ConflictBannerProps {

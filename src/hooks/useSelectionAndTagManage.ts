@@ -1,10 +1,4 @@
-import {
-  createEffect,
-  createMemo,
-  createSignal,
-  on,
-  type Accessor,
-} from 'solid-js'
+import { createEffect, createMemo, createSignal, type Accessor } from 'solid-js'
 import type { Note, NoteChain, NoteColor, Tag, TagFacet } from '../types'
 
 export interface UseSelectionAndTagManageOptions {
@@ -44,32 +38,34 @@ export function useSelectionAndTagManage(
 
   const visibleNoteIds = createMemo(() => options.chains().map((c) => c[0].id))
 
-  createEffect(
-    on(
-      options.activeWorkspaceId,
-      () => {
-        setSelectedNoteIds([])
-      },
-      { defer: true },
-    ),
-  )
+  let prevActiveWorkspaceId = options.activeWorkspaceId()
+  createEffect(options.activeWorkspaceId, (nextId) => {
+    if (nextId === prevActiveWorkspaceId) return
+    prevActiveWorkspaceId = nextId
+    setSelectedNoteIds([])
+  })
 
-  createEffect(() => {
-    if (options.isReadOnly()) {
+  createEffect(options.isReadOnly, (readOnly) => {
+    if (readOnly) {
       setSelectedNoteIds([])
     }
   })
 
   // 削除や絞り込み・編集により一覧から非表示になった付箋 ID を選択状態から除外する
-  createEffect(() => {
-    const currentSelected = selectedNoteIds()
-    if (currentSelected.length === 0) return
-    const visibleIdSet = new Set(visibleNoteIds())
-    const next = currentSelected.filter((id) => visibleIdSet.has(id))
-    if (next.length !== currentSelected.length) {
-      setSelectedNoteIds(next)
-    }
-  })
+  createEffect(
+    () => ({
+      currentSelected: selectedNoteIds(),
+      visibleIds: visibleNoteIds(),
+    }),
+    ({ currentSelected, visibleIds }) => {
+      if (currentSelected.length === 0) return
+      const visibleIdSet = new Set(visibleIds)
+      const next = currentSelected.filter((id) => visibleIdSet.has(id))
+      if (next.length !== currentSelected.length) {
+        setSelectedNoteIds(next)
+      }
+    },
+  )
 
   const clearSelectedNoteIds = () => {
     setSelectedNoteIds([])

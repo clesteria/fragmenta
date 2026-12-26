@@ -369,8 +369,7 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
   }
 
   let prevRestrictToPublic = restrictToPublic()
-  createEffect(() => {
-    const nextRestrict = restrictToPublic()
+  createEffect(restrictToPublic, (nextRestrict) => {
     if (nextRestrict === prevRestrictToPublic) return
     prevRestrictToPublic = nextRestrict
     const pubId = untrack(() => publicWorkspace().id)
@@ -387,11 +386,15 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
   )
   const [workspaceError, setWorkspaceError] = createSignal<string | null>(null)
 
-  const selectWorkspace = (id: string) => {
+  const selectWorkspaceWithList = (id: string, list: WorkspaceMeta[]) => {
     if (restrictToPublic()) return
-    if (!workspaces().some((w) => w.id === id)) return
+    if (!list.some((w) => w.id === id)) return
     persistActiveWorkspaceId(id)
     setRawActiveWorkspaceId(id)
+  }
+
+  const selectWorkspace = (id: string) => {
+    selectWorkspaceWithList(id, workspaces())
   }
 
   const reloadWorkspaces = async () => {
@@ -493,7 +496,7 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
 
     persistWorkspaceList(nextList)
     setWorkspaces(nextList)
-    selectWorkspace(newMeta.id)
+    selectWorkspaceWithList(newMeta.id, nextList)
     return newMeta
   }
 
@@ -594,7 +597,7 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
     persistWorkspaceList(nextList)
     setWorkspaces(nextList)
     if (idChanged && activeWorkspaceId() === oldId) {
-      selectWorkspace(newId)
+      selectWorkspaceWithList(newId, nextList)
     }
     return updatedMeta
   }
@@ -686,7 +689,7 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
 
     setWorkspaces(nextList)
     if (rawActiveWorkspaceId() === id) {
-      selectWorkspace(nextList[0].id)
+      selectWorkspaceWithList(nextList[0].id, nextList)
     }
   }
 

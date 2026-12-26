@@ -149,8 +149,7 @@ export function createByosSyncStore(options: CreateByosSyncStoreOptions) {
   }
 
   let prevByosConfig = options.byosConfig()
-  createEffect(() => {
-    const nextConfig = options.byosConfig()
+  createEffect(options.byosConfig, (nextConfig) => {
     if (nextConfig !== prevByosConfig) {
       prevByosConfig = nextConfig
       resetSyncIssue('authAndTransient')
@@ -158,19 +157,20 @@ export function createByosSyncStore(options: CreateByosSyncStoreOptions) {
   })
 
   let prevAutoSyncEnabled = options.autoSyncEnabled?.() ?? true
-  createEffect(() => {
-    const nextEnabled = options.autoSyncEnabled?.() ?? true
-    if (nextEnabled !== prevAutoSyncEnabled) {
-      prevAutoSyncEnabled = nextEnabled
-      if (nextEnabled) {
-        resetSyncIssue('transientOnly')
+  createEffect(
+    () => options.autoSyncEnabled?.() ?? true,
+    (nextEnabled) => {
+      if (nextEnabled !== prevAutoSyncEnabled) {
+        prevAutoSyncEnabled = nextEnabled
+        if (nextEnabled) {
+          resetSyncIssue('transientOnly')
+        }
       }
-    }
-  })
+    },
+  )
 
   let prevWorkspaceId = options.activeWorkspaceId()
-  createEffect(() => {
-    const currentId = options.activeWorkspaceId()
+  createEffect(options.activeWorkspaceId, (currentId) => {
     if (prevWorkspaceId !== currentId) {
       prevWorkspaceId = currentId
       resetSyncIssue('all')
@@ -178,29 +178,33 @@ export function createByosSyncStore(options: CreateByosSyncStoreOptions) {
   })
 
   // 全ワークスペースの未同期変更状態をバックグラウンド集計する
-  createEffect(() => {
-    const config = options.byosConfig()
-    const wsList = options.workspaces()
-    options.activeWorkspaceId()
-    options.hasPendingChanges()
-    options.revision()
-
-    if (config.mode !== 'remote') {
-      setStoredPendingWorkspaceIds([])
-      return
-    }
-    let cancelled = false
-    void collectPendingWorkspaceIds(wsList, options.snapshotStore).then(
-      (ids) => {
-        if (!cancelled) {
-          setStoredPendingWorkspaceIds(ids)
-        }
-      },
-    )
-    onCleanup(() => {
-      cancelled = true
-    })
-  })
+  createEffect(
+    () => {
+      const config = options.byosConfig()
+      const wsList = options.workspaces()
+      options.activeWorkspaceId()
+      options.hasPendingChanges()
+      options.revision()
+      return { config, wsList }
+    },
+    ({ config, wsList }) => {
+      if (config.mode !== 'remote') {
+        setStoredPendingWorkspaceIds([])
+        return
+      }
+      let cancelled = false
+      void collectPendingWorkspaceIds(wsList, options.snapshotStore).then(
+        (ids) => {
+          if (!cancelled) {
+            setStoredPendingWorkspaceIds(ids)
+          }
+        },
+      )
+      return () => {
+        cancelled = true
+      }
+    },
+  )
 
   const pendingWorkspaceIds = createMemo(() => {
     if (options.byosConfig().mode !== 'remote') return []
@@ -246,115 +250,117 @@ export function createByosSyncStore(options: CreateByosSyncStoreOptions) {
   }
 
   // S3 書き込み可能設定かつオート Sync 有効時の 5 秒デバウンス自動 Push
-  createEffect(() => {
-    if (typeof window === 'undefined') return
-    if (
-      !canExecuteAutoPushNow({
+  createEffect(
+    () =>
+      typeof window !== 'undefined' &&
+      canExecuteAutoPushNow({
         allowTransientFailure: false,
         useLiveVisibility: false,
         checkInFlight: false,
-      })
-    ) {
-      return
-    }
+      }),
+    (eligible) => {
+      if (!eligible) return
 
-    const timer = window.setTimeout(() => {
-      if (
-        !canExecuteAutoPushNow({
-          allowTransientFailure: false,
-          useLiveVisibility: true,
-          checkInFlight: true,
-        })
-      ) {
-        return
-      }
-      void runPushWithConflictHandling({ isAutoSync: true })
-    }, AUTO_PUSH_DEBOUNCE_MS)
-
-    onCleanup(() => window.clearTimeout(timer))
-  })
-
-  // BYOS モード有効時の軽量定期ポーリング（30 秒周期）
-  createEffect(() => {
-    if (
-      !options.isByos() ||
-      options.isAnyModalOpen() ||
-      typeof window === 'undefined'
-    ) {
-      return
-    }
-    const timer = window.setInterval(() => {
-      if (document.visibilityState !== 'visible') return
-      if (!isOnline()) return
-      if (isPushInFlight || options.isSyncing?.()) return
-      if (options.hasPendingChanges()) {
-        const canAutoPush =
-          isS3AutoSyncEligible(options.byosConfig()) &&
-          (options.autoSyncEnabled?.() ?? true) &&
-          syncIssue().kind !== 'pausedAuth'
-
-        if (canAutoPush) {
-          // デバウンス発火時の取りこぼし救済と一時エラー後の再試行を兼ねて 30 秒ポーリングでも実行
-          if (
-            canExecuteAutoPushNow({
-              allowTransientFailure: true,
-              useLiveVisibility: true,
-              checkInFlight: true,
-            })
-          ) {
-            void runPushWithConflictHandling({ isAutoSync: true })
-          }
+      const timer = window.setTimeout(() => {
+        if (
+          !canExecuteAutoPushNow({
+            allowTransientFailure: false,
+            useLiveVisibility: true,
+            checkInFlight: true,
+          })
+        ) {
           return
         }
+        void runPushWithConflictHandling({ isAutoSync: true })
+      }, AUTO_PUSH_DEBOUNCE_MS)
 
-        void options.checkRemoteUpdate().then((hasUpdate) => {
-          if (!hasUpdate) return
-          if (options.isNotificationDismissed('remote-update')) {
+      return () => window.clearTimeout(timer)
+    },
+  )
+
+  // BYOS モード有効時の軽量定期ポーリング（30 秒周期）
+  createEffect(
+    () =>
+      options.isByos() &&
+      !options.isAnyModalOpen() &&
+      typeof window !== 'undefined',
+    (active) => {
+      if (!active) return
+      const timer = window.setInterval(() => {
+        if (document.visibilityState !== 'visible') return
+        if (!isOnline()) return
+        if (isPushInFlight || options.isSyncing?.()) return
+        if (options.hasPendingChanges()) {
+          const canAutoPush =
+            isS3AutoSyncEligible(options.byosConfig()) &&
+            (options.autoSyncEnabled?.() ?? true) &&
+            syncIssue().kind !== 'pausedAuth'
+
+          if (canAutoPush) {
+            // デバウンス発火時の取りこぼし救済と一時エラー後の再試行を兼ねて 30 秒ポーリングでも実行
+            if (
+              canExecuteAutoPushNow({
+                allowTransientFailure: true,
+                useLiveVisibility: true,
+                checkInFlight: true,
+              })
+            ) {
+              void runPushWithConflictHandling({ isAutoSync: true })
+            }
             return
           }
-          options.pushPersistentNotification({
-            key: 'remote-update',
-            message: getLocalizedText(options.locale?.() ?? DEFAULT_LOCALE, {
-              en: 'Remote has newer updates. Save or discard your local changes before checking the latest state.',
-              ja: 'リモートに新しい更新があります。現在のローカル変更を保存または破棄してから最新状態を確認してください。',
-            }),
-            variant: 'warning',
+
+          void options.checkRemoteUpdate().then((hasUpdate) => {
+            if (!hasUpdate) return
+            if (options.isNotificationDismissed('remote-update')) {
+              return
+            }
+            options.pushPersistentNotification({
+              key: 'remote-update',
+              message: getLocalizedText(options.locale?.() ?? DEFAULT_LOCALE, {
+                en: 'Remote has newer updates. Save or discard your local changes before checking the latest state.',
+                ja: 'リモートに新しい更新があります。現在のローカル変更を保存または破棄してから最新状態を確認してください。',
+              }),
+              variant: 'warning',
+            })
           })
-        })
-        return
-      }
-      void options.syncFromRemote(false, { silent: true })
-    }, POLLING_INTERVAL_MS)
-    onCleanup(() => window.clearInterval(timer))
-  })
+          return
+        }
+        void options.syncFromRemote(false, { silent: true })
+      }, POLLING_INTERVAL_MS)
+      return () => window.clearInterval(timer)
+    },
+  )
 
   // 未同期変更が解消されたらリモート更新警告・自動同期失敗状態を自動で取り除く
-  createEffect(() => {
-    if (!options.isByos() || !options.hasPendingChanges()) {
-      options.resetDismissedNotification('remote-update')
-      options.clearNotificationByKey('remote-update')
-      resetSyncIssue('authAndTransient')
-    }
-  })
+  createEffect(
+    () => !options.isByos() || !options.hasPendingChanges(),
+    (cleared) => {
+      if (cleared) {
+        options.resetDismissedNotification('remote-update')
+        options.clearNotificationByKey('remote-update')
+        resetSyncIssue('authAndTransient')
+      }
+    },
+  )
 
   // 未同期変更がある状態でページを離脱しようとした場合の警告
-  createEffect(() => {
-    if (
-      !options.isByos() ||
-      !options.hasPendingChanges() ||
-      typeof window === 'undefined'
-    ) {
-      return
-    }
-    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
-      e.preventDefault()
-      e.returnValue = ''
-    }
-    window.addEventListener('beforeunload', handleBeforeUnload)
-    onCleanup(() =>
-      window.removeEventListener('beforeunload', handleBeforeUnload),
-    )
-  })
+  createEffect(
+    () =>
+      options.isByos() &&
+      options.hasPendingChanges() &&
+      typeof window !== 'undefined',
+    (active) => {
+      if (!active) return
+      const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+        e.preventDefault()
+        e.returnValue = ''
+      }
+      window.addEventListener('beforeunload', handleBeforeUnload)
+      return () =>
+        window.removeEventListener('beforeunload', handleBeforeUnload)
+    },
+  )
 
   const runPushWithConflictHandling = async (pushOptions?: {
     forceOverwrite?: boolean
@@ -479,86 +485,90 @@ export function createByosSyncStore(options: CreateByosSyncStoreOptions) {
 
   // 同期異常状態（認証停止・一時エラー連続失敗・競合）をベル通知欄とトーストへ単一経路で同期する
   let displayedNotificationKey: ActiveIssueNotificationKey | null = null
-  createEffect(() => {
-    const nextKey = activeIssueNotificationKey()
-    if (displayedNotificationKey && displayedNotificationKey !== nextKey) {
-      options.clearNotificationByKey(displayedNotificationKey)
-    }
-    displayedNotificationKey = nextKey
-    if (!nextKey) return
-
-    const locale = options.locale?.() ?? DEFAULT_LOCALE
-    if (nextKey === S3_AUTO_SYNC_AUTH_NOTIFICATION_KEY) {
-      options.pushPersistentNotification({
-        key: S3_AUTO_SYNC_AUTH_NOTIFICATION_KEY,
-        title: getLocalizedText(locale, {
-          en: 'Auto-sync paused due to S3 authentication error',
-          ja: 'S3 の認証・権限エラーにより自動同期を停止しました',
-        }),
-        message: getLocalizedText(locale, {
-          en: 'Save Storage settings, sync manually to retry, or discard your unsynced local changes.',
-          ja: 'Storage 設定の再保存、手動同期による再試行、または未同期のローカル変更の破棄を行ってください。',
-        }),
-        variant: 'warning',
-        dismissible: false,
-        alsoToast: true,
-        actions: buildAutoSyncFailureActions(),
-      })
-      return
-    }
-
-    if (nextKey === S3_AUTO_SYNC_TRANSIENT_NOTIFICATION_KEY) {
-      options.pushPersistentNotification({
-        key: S3_AUTO_SYNC_TRANSIENT_NOTIFICATION_KEY,
-        title: getLocalizedText(locale, {
-          en: 'Auto-sync failed repeatedly',
-          ja: '自動同期が連続して失敗しました',
-        }),
-        message: getLocalizedText(locale, {
-          en: 'Unsynced local changes have not been saved to S3. Check your connection and retry sync, or discard local changes.',
-          ja: '未同期のローカル変更が S3 に保存されていません。接続状態を確認して再同期するか、ローカル変更を破棄してください。',
-        }),
-        variant: 'warning',
-        dismissible: false,
-        alsoToast: true,
-        actions: buildAutoSyncFailureActions(),
-      })
-      return
-    }
-
-    options.pushPersistentNotification({
-      key: SYNC_CONFLICT_NOTIFICATION_KEY,
-      title: getLocalizedText(locale, {
-        en: 'Data has been updated on another device or browser',
-        ja: '他の端末やブラウザでデータが更新されています',
-      }),
-      message: getLocalizedText(locale, {
-        en: 'Load the latest remote data (discarding unsynced changes) or overwrite it with your local changes.',
-        ja: '最新のデータを読み込んで未同期の変更を破棄するか、ローカルの変更で上書きするかを選択してください。',
-      }),
-      variant: 'warning',
-      dismissible: false,
-      alsoToast: true,
-      actions: [
-        {
-          label: 'Load latest (discard local)',
-          variant: 'secondary',
-          disabled: () => Boolean(options.isSyncing?.()),
-          onClick: () => {
-            void handleResolveSyncAcceptRemote()
-          },
-        },
-        {
-          label: 'Overwrite with local',
+  createEffect(
+    () => {
+      const nextKey = activeIssueNotificationKey()
+      const locale = nextKey ? (options.locale?.() ?? DEFAULT_LOCALE) : null
+      return { nextKey, locale }
+    },
+    ({ nextKey, locale }) => {
+      if (displayedNotificationKey && displayedNotificationKey !== nextKey) {
+        options.clearNotificationByKey(displayedNotificationKey)
+      }
+      displayedNotificationKey = nextKey
+      if (!nextKey || !locale) return
+      if (nextKey === S3_AUTO_SYNC_AUTH_NOTIFICATION_KEY) {
+        options.pushPersistentNotification({
+          key: S3_AUTO_SYNC_AUTH_NOTIFICATION_KEY,
+          title: getLocalizedText(locale, {
+            en: 'Auto-sync paused due to S3 authentication error',
+            ja: 'S3 の認証・権限エラーにより自動同期を停止しました',
+          }),
+          message: getLocalizedText(locale, {
+            en: 'Save Storage settings, sync manually to retry, or discard your unsynced local changes.',
+            ja: 'Storage 設定の再保存、手動同期による再試行、または未同期のローカル変更の破棄を行ってください。',
+          }),
           variant: 'warning',
-          disabled: () => Boolean(options.isSyncing?.()),
-          onClick: () => {
-            void handleResolveSyncForceOverwrite()
+          dismissible: false,
+          alsoToast: true,
+          actions: buildAutoSyncFailureActions(),
+        })
+        return
+      }
+
+      if (nextKey === S3_AUTO_SYNC_TRANSIENT_NOTIFICATION_KEY) {
+        options.pushPersistentNotification({
+          key: S3_AUTO_SYNC_TRANSIENT_NOTIFICATION_KEY,
+          title: getLocalizedText(locale, {
+            en: 'Auto-sync failed repeatedly',
+            ja: '自動同期が連続して失敗しました',
+          }),
+          message: getLocalizedText(locale, {
+            en: 'Unsynced local changes have not been saved to S3. Check your connection and retry sync, or discard local changes.',
+            ja: '未同期のローカル変更が S3 に保存されていません。接続状態を確認して再同期するか、ローカル変更を破棄してください。',
+          }),
+          variant: 'warning',
+          dismissible: false,
+          alsoToast: true,
+          actions: buildAutoSyncFailureActions(),
+        })
+        return
+      }
+
+      options.pushPersistentNotification({
+        key: SYNC_CONFLICT_NOTIFICATION_KEY,
+        title: getLocalizedText(locale, {
+          en: 'Data has been updated on another device or browser',
+          ja: '他の端末やブラウザでデータが更新されています',
+        }),
+        message: getLocalizedText(locale, {
+          en: 'Load the latest remote data (discarding unsynced changes) or overwrite it with your local changes.',
+          ja: '最新のデータを読み込んで未同期の変更を破棄するか、ローカルの変更で上書きするかを選択してください。',
+        }),
+        variant: 'warning',
+        dismissible: false,
+        alsoToast: true,
+        actions: [
+          {
+            label: 'Load latest (discard local)',
+            variant: 'secondary',
+            disabled: () => Boolean(options.isSyncing?.()),
+            onClick: () => {
+              void handleResolveSyncAcceptRemote()
+            },
           },
-        },
-      ],
-    })
-  })
+          {
+            label: 'Overwrite with local',
+            variant: 'warning',
+            disabled: () => Boolean(options.isSyncing?.()),
+            onClick: () => {
+              void handleResolveSyncForceOverwrite()
+            },
+          },
+        ],
+      })
+    },
+  )
 
   return {
     syncConflict,

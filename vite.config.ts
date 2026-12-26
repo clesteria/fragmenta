@@ -1,17 +1,18 @@
 import { execSync } from 'node:child_process'
+import path from 'node:path'
 import { loadEnv, type Plugin } from 'vite'
 import { defineConfig } from 'vitest/config'
-import solid from 'vite-plugin-solid'
+import solid from '@solidjs/vite-plugin'
 import tailwindcss from '@tailwindcss/vite'
-import { normalizeRepositoryUrl } from './src/domain/buildInfo'
+import { normalizeRepositoryUrl } from './src/domain/buildInfo.ts'
 import {
   buildFaviconAttrs,
   isDemoBuildFlag,
   replaceTitleTag,
   resolveAppTitle,
   resolveFaviconHref,
-} from './src/domain/headMeta'
-import { generateThirdPartyLicensesText } from './scripts/thirdPartyLicenses'
+} from './src/domain/headMeta.ts'
+import { generateThirdPartyLicensesText } from './scripts/thirdPartyLicenses.ts'
 
 const PRODUCTION_CSP = [
   "default-src 'self'",
@@ -153,6 +154,17 @@ export default defineConfig(({ mode }) => {
 
   return {
     base: './',
+    resolve:
+      mode === 'test'
+        ? {
+            alias: {
+              'solid-js': path.resolve(
+                process.cwd(),
+                'node_modules/solid-js/dist/solid.dev.js',
+              ),
+            },
+          }
+        : undefined,
     define: {
       __APP_COMMIT_HASH__: JSON.stringify(getCommitHash()),
       __APP_REPO_URL__: JSON.stringify(getRepositoryUrl()),
@@ -166,31 +178,24 @@ export default defineConfig(({ mode }) => {
       thirdPartyLicensesPlugin(),
     ],
     build: {
-      rollupOptions: {
+      rolldownOptions: {
         output: {
-          manualChunks(id) {
-            const normalizedId = id.replace(/\\/g, '/')
-            if (normalizedId.includes('node_modules')) {
-              if (normalizedId.includes('/solid-js/')) {
-                return 'vendor-solid'
-              }
-              if (normalizedId.includes('/lucide-solid/')) {
-                return 'vendor-icons'
-              }
-              return
-            }
-
-            // 複数の遅延ロードモーダル間で共有される軽量 UI 部品・文言群
-            if (
-              normalizedId.includes('/src/components/ui/ModalHeader.tsx') ||
-              normalizedId.includes('/src/components/ui/FieldInput.tsx') ||
-              normalizedId.includes('/src/components/ui/StatusBanner.tsx') ||
-              normalizedId.includes('/src/components/ui/ConflictBanner.tsx') ||
-              normalizedId.includes('/src/domain/disclaimer.ts') ||
-              normalizedId.includes('/src/hooks/useModalSubmitShortcut.ts')
-            ) {
-              return 'modal-shared'
-            }
+          codeSplitting: {
+            groups: [
+              {
+                name: 'vendor-solid',
+                test: /node_modules[\\/](?:solid-js|@solidjs[\\/]web)[\\/]/,
+              },
+              {
+                name: 'vendor-icons',
+                test: /node_modules[\\/]@lucide[\\/]solid[\\/]/,
+              },
+              {
+                // 複数の遅延ロードモーダル間で共有される軽量 UI 部品・文言群
+                name: 'modal-shared',
+                test: /[\\/]src[\\/](?:components[\\/]ui[\\/](?:ModalHeader|FieldInput|StatusBanner|ConflictBanner)\.tsx|domain[\\/]disclaimer\.ts|hooks[\\/]useModalSubmitShortcut\.ts)$/,
+              },
+            ],
           },
         },
       },
@@ -198,6 +203,11 @@ export default defineConfig(({ mode }) => {
     test: {
       environment: 'node',
       include: ['src/**/*.test.ts', 'scripts/**/*.test.ts'],
+      server: {
+        deps: {
+          inline: ['solid-js', '@solidjs/signals'],
+        },
+      },
       coverage: {
         provider: 'v8',
         reporter: ['text', 'html', 'json-summary'],

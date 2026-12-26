@@ -2,11 +2,11 @@ import {
   createEffect,
   createSignal,
   onCleanup,
-  onMount,
+  onSettled,
   Show,
   untrack,
 } from 'solid-js'
-import { PanelLeftClose, PanelLeftOpen } from 'lucide-solid'
+import { PanelLeftClose, PanelLeftOpen } from '@lucide/solid'
 import type { Locale } from '../../domain/i18n'
 import {
   buildSidebarFocusableItems,
@@ -114,36 +114,38 @@ export function Sidebar(props: SidebarProps) {
   let pcTimer: number | null = null
   let pcRaf: number | null = null
 
-  createEffect(() => {
-    const collapsed = props.isCollapsed
-    if (prevCollapsed === collapsed) return
-    prevCollapsed = collapsed
+  createEffect(
+    () => props.isCollapsed,
+    (collapsed) => {
+      if (prevCollapsed === collapsed) return
+      prevCollapsed = collapsed
 
-    if (pcTimer !== null) {
-      window.clearTimeout(pcTimer)
-      pcTimer = null
-    }
-    if (pcRaf !== null) {
-      window.cancelAnimationFrame(pcRaf)
-      pcRaf = null
-    }
-
-    if (collapsed) {
-      setShowMiniSidebar(false)
-      setIsPcExpandedWidth(false)
-      pcTimer = window.setTimeout(() => {
+      if (pcTimer !== null) {
+        window.clearTimeout(pcTimer)
         pcTimer = null
-        setShowMiniSidebar(true)
-      }, SIDEBAR_TRANSITION_MS)
-    } else {
-      setShowMiniSidebar(false)
-      setIsPcExpandedWidth(false)
-      pcRaf = window.requestAnimationFrame(() => {
+      }
+      if (pcRaf !== null) {
+        window.cancelAnimationFrame(pcRaf)
         pcRaf = null
-        setIsPcExpandedWidth(true)
-      })
-    }
-  })
+      }
+
+      if (collapsed) {
+        setShowMiniSidebar(false)
+        setIsPcExpandedWidth(false)
+        pcTimer = window.setTimeout(() => {
+          pcTimer = null
+          setShowMiniSidebar(true)
+        }, SIDEBAR_TRANSITION_MS)
+      } else {
+        setShowMiniSidebar(false)
+        setIsPcExpandedWidth(false)
+        pcRaf = window.requestAnimationFrame(() => {
+          pcRaf = null
+          setIsPcExpandedWidth(true)
+        })
+      }
+    },
+  )
 
   const [isMobileMounted, setIsMobileMounted] = createSignal(
     untrack(() => props.isMobileOpen ?? false),
@@ -267,7 +269,7 @@ export function Sidebar(props: SidebarProps) {
     return false
   }
 
-  onMount(() => {
+  onSettled(() => {
     props.onHandleReady?.({
       getFocusableItems,
       scrollItemIntoView,
@@ -277,35 +279,37 @@ export function Sidebar(props: SidebarProps) {
 
   useBackdropScrollLock(() => mobileBackdropEl, { enabled: isMobileActive })
 
-  createEffect(() => {
-    const open = props.isMobileOpen ?? false
-    if (prevMobileOpen === open) return
-    prevMobileOpen = open
+  createEffect(
+    () => props.isMobileOpen ?? false,
+    (open) => {
+      if (prevMobileOpen === open) return
+      prevMobileOpen = open
 
-    if (mobileTimer !== null) {
-      window.clearTimeout(mobileTimer)
-      mobileTimer = null
-    }
-    if (mobileRaf !== null) {
-      window.cancelAnimationFrame(mobileRaf)
-      mobileRaf = null
-    }
-
-    if (open) {
-      setIsMobileMounted(true)
-      setIsMobileActive(false)
-      mobileRaf = window.requestAnimationFrame(() => {
-        mobileRaf = null
-        setIsMobileActive(true)
-      })
-    } else {
-      setIsMobileActive(false)
-      mobileTimer = window.setTimeout(() => {
+      if (mobileTimer !== null) {
+        window.clearTimeout(mobileTimer)
         mobileTimer = null
-        setIsMobileMounted(false)
-      }, SIDEBAR_TRANSITION_MS)
-    }
-  })
+      }
+      if (mobileRaf !== null) {
+        window.cancelAnimationFrame(mobileRaf)
+        mobileRaf = null
+      }
+
+      if (open) {
+        setIsMobileMounted(true)
+        setIsMobileActive(false)
+        mobileRaf = window.requestAnimationFrame(() => {
+          mobileRaf = null
+          setIsMobileActive(true)
+        })
+      } else {
+        setIsMobileActive(false)
+        mobileTimer = window.setTimeout(() => {
+          mobileTimer = null
+          setIsMobileMounted(false)
+        }, SIDEBAR_TRANSITION_MS)
+      }
+    },
+  )
 
   onCleanup(() => {
     if (pcTimer !== null) window.clearTimeout(pcTimer)
@@ -333,9 +337,10 @@ export function Sidebar(props: SidebarProps) {
       <Show when={isMobileMounted()}>
         <div
           ref={mobileBackdropEl}
-          class={`fixed inset-0 z-40 touch-none bg-black/50 backdrop-blur-[1px] transition-opacity duration-200 md:hidden ${
-            isMobileActive() ? 'opacity-100' : 'pointer-events-none opacity-0'
-          }`}
+          class={[
+            'fixed inset-0 z-40 touch-none bg-black/50 backdrop-blur-[1px] transition-opacity duration-200 md:hidden',
+            isMobileActive() ? 'opacity-100' : 'pointer-events-none opacity-0',
+          ]}
           onClick={() => props.onCloseMobile?.()}
           aria-hidden="true"
         />
@@ -344,19 +349,21 @@ export function Sidebar(props: SidebarProps) {
       <aside
         ref={sidebarAsideEl}
         onPointerDown={() => props.onUserInteract?.()}
-        class={`${
+        class={[
+          'h-full shrink-0 flex-col border-r border-th-border bg-th-sidebar',
           isMobileMounted()
-            ? `fixed inset-y-0 left-0 z-50 flex w-[calc(100vw-3.5rem)] min-w-72 max-w-[min(24rem,85vw)] shadow-2xl transition-transform duration-200 ease-out ${
-                isMobileActive() ? 'translate-x-0' : '-translate-x-full'
-              }`
-            : 'hidden'
-        } ${
+            ? [
+                'fixed inset-y-0 left-0 z-50 flex w-[calc(100vw-3.5rem)] min-w-72 max-w-[min(24rem,85vw)] shadow-2xl transition-transform duration-200 ease-out',
+                isMobileActive() ? 'translate-x-0' : '-translate-x-full',
+              ]
+            : 'hidden',
           showMiniSidebar()
             ? 'md:hidden'
-            : `md:static md:flex md:min-w-0 md:max-w-none md:translate-x-0 md:overflow-hidden md:shadow-none md:transition-[width] md:duration-200 md:ease-out ${
-                isPcExpandedWidth() ? 'md:w-68' : 'md:w-14'
-              }`
-        } h-full shrink-0 flex-col border-r border-th-border bg-th-sidebar`}
+            : [
+                'md:static md:flex md:min-w-0 md:max-w-none md:translate-x-0 md:overflow-hidden md:shadow-none md:transition-[width] md:duration-200 md:ease-out',
+                isPcExpandedWidth() ? 'md:w-68' : 'md:w-14',
+              ],
+        ]}
       >
         <div class="flex h-full w-full min-w-0 flex-col md:w-68 md:shrink-0">
           <div class="flex items-center justify-between gap-1.5 border-b border-th-border px-3 py-2.5">

@@ -1,5 +1,5 @@
 import { createMemo, For, Show } from 'solid-js'
-import { ArrowLeft, ArrowRight, Plus, Search, X } from 'lucide-solid'
+import { ArrowLeft, ArrowRight, Plus, Search, X } from '@lucide/solid'
 import { getNoteSummary } from '../../domain'
 import { useSuggestionNavigation } from '../../hooks'
 import type { Note } from '../../types'
@@ -86,11 +86,12 @@ export function CardLinksSection(props: CardLinksSectionProps) {
                       ref={(el) => setItemRef(index(), el)}
                       type="button"
                       onClick={() => handleSelectCandidate(c)}
-                      class={`flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs transition-colors hover:bg-th-accent-soft ${
+                      class={[
+                        'flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs transition-colors hover:bg-th-accent-soft',
                         activeIndex() === index()
                           ? 'bg-th-accent-soft font-medium text-th-accent-text'
-                          : 'text-th-text'
-                      }`}
+                          : 'text-th-text',
+                      ]}
                     >
                       <Plus
                         class="h-3 w-3 shrink-0 text-th-accent"
@@ -116,9 +117,10 @@ export function CardLinksSection(props: CardLinksSectionProps) {
                 type="button"
                 title="Go to previous card"
                 onClick={() => props.onSelectNote(prev)}
-                class={`flex items-start gap-2 rounded-sm border p-2.5 text-left text-xs shadow-xs transition-all hover:-translate-y-0.5 hover:shadow-sm ${getCardColorClass(
-                  prev.color,
-                )}`}
+                class={[
+                  'flex items-start gap-2 rounded-sm border p-2.5 text-left text-xs shadow-xs transition-all hover:-translate-y-0.5 hover:shadow-sm',
+                  getCardColorClass(prev.color),
+                ]}
               >
                 <span class="mt-0.5 inline-flex shrink-0 items-center rounded-md bg-th-hover-tint px-1.5 py-0.5 text-3xs font-semibold text-th-text-muted">
                   <ArrowLeft class="h-3 w-3" aria-hidden="true" />
@@ -133,9 +135,10 @@ export function CardLinksSection(props: CardLinksSectionProps) {
           <For each={props.nextNotes}>
             {(next) => (
               <div
-                class={`flex items-start gap-2 rounded-sm border p-2.5 text-xs shadow-xs ${getCardColorClass(
-                  next.color,
-                )}`}
+                class={[
+                  'flex items-start gap-2 rounded-sm border p-2.5 text-xs shadow-xs',
+                  getCardColorClass(next.color),
+                ]}
               >
                 <span class="mt-0.5 inline-flex shrink-0 items-center rounded-md bg-th-warning-soft px-1.5 py-0.5 text-3xs font-semibold text-th-warning-text">
                   <ArrowRight class="h-3 w-3" aria-hidden="true" />

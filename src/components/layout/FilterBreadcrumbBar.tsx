@@ -10,7 +10,7 @@ import {
   Plus,
   Search,
   X,
-} from 'lucide-solid'
+} from '@lucide/solid'
 import type { NoteColor } from '../../types'
 import { useContextMenu } from '../../hooks'
 import { CARD_COLORS } from '../cardColors'
@@ -51,14 +51,16 @@ function SaveDeckButton(props: { onClick: () => void; label?: string }) {
       onClick={() => props.onClick()}
       title="Save current filters as deck"
       aria-label="Save current filters as deck"
-      class={`group inline-flex shrink-0 items-center justify-center rounded-full border border-th-border bg-th-surface text-th-text-muted transition-[background-color,color,transform] duration-150 hover:bg-th-sidebar hover:text-th-text active:scale-95 ${
-        props.label ? 'gap-1.5 px-2.5 py-1 text-2xs font-medium' : 'h-6 w-6'
-      }`}
+      class={[
+        'group inline-flex shrink-0 items-center justify-center rounded-full border border-th-border bg-th-surface text-th-text-muted transition-[background-color,color,transform] duration-150 hover:bg-th-sidebar hover:text-th-text active:scale-95',
+        props.label ? 'gap-1.5 px-2.5 py-1 text-2xs font-medium' : 'h-6 w-6',
+      ]}
     >
       <span
-        class={`relative inline-flex items-center justify-center ${
-          props.label ? 'h-3 w-3' : 'h-3.5 w-3.5'
-        }`}
+        class={[
+          'relative inline-flex items-center justify-center',
+          props.label ? 'h-3 w-3' : 'h-3.5 w-3.5',
+        ]}
         aria-hidden="true"
       >
         <Layers class={props.label ? 'h-3 w-3' : 'h-3.5 w-3.5'} />
@@ -125,13 +127,18 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
     }
   })
 
-  const registerChipEl = (key: string, el: HTMLButtonElement) => {
-    chipEls.set(key, el)
+  const registerChipEl = (key: string) => {
+    let currentEl: HTMLButtonElement | null = null
     onCleanup(() => {
-      if (chipEls.get(key) === el) {
+      if (currentEl && chipEls.get(key) === currentEl) {
         chipEls.delete(key)
       }
+      currentEl = null
     })
+    return (el: HTMLButtonElement) => {
+      currentEl = el
+      chipEls.set(key, el)
+    }
   }
 
   const updateScrollMasks = () => {
@@ -143,7 +150,7 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
     setCanScrollRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 2)
   }
 
-  createEffect(() => {
+  const trackFilterState = () => {
     const active = variant() === 'inline' && hasFilters()
     void props.selectedDecks
     void props.excludedDecks
@@ -159,7 +166,10 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
     void props.excludedColors
     void props.selectedTags
     void props.excludedTags
+    return active
+  }
 
+  createEffect(trackFilterState, (active) => {
     if (!active) {
       setCanScrollRight(false)
       return
@@ -174,26 +184,10 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
       updateScrollMasks()
     })
     observer.observe(el)
-    onCleanup(() => observer.disconnect())
+    return () => observer.disconnect()
   })
 
-  createEffect(() => {
-    const active = variant() === 'inline' && hasFilters()
-    void props.selectedDecks
-    void props.excludedDecks
-    void props.untaggedOnly
-    void props.excludeUntagged
-    void props.pinnedOnly
-    void props.excludePinned
-    void props.chainedOnly
-    void props.excludeChained
-    void props.mediaFilter
-    void props.excludedMediaFilter
-    void props.selectedColors
-    void props.excludedColors
-    void props.selectedTags
-    void props.excludedTags
-
+  createEffect(trackFilterState, (active) => {
     if (!active) {
       prevChipRects.clear()
       wasHasFilters = false
@@ -550,7 +544,7 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
                 <For each={props.selectedDecks}>
                   {(deck) => (
                     <button
-                      ref={(el) => registerChipEl(`deck-${deck.id}`, el)}
+                      ref={registerChipEl(`deck-${deck.id}`)}
                       type="button"
                       onClick={() => props.onRemoveDeck(deck.id)}
                       title={`Click to clear deck "${deck.name}"`}
@@ -566,7 +560,7 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
                 <For each={props.excludedDecks}>
                   {(deck) => (
                     <button
-                      ref={(el) => registerChipEl(`ex-deck-${deck.id}`, el)}
+                      ref={registerChipEl(`ex-deck-${deck.id}`)}
                       type="button"
                       onClick={() => props.onRemoveExcludedDeck(deck.id)}
                       title={`Click to clear excluded deck "${deck.name}"`}
@@ -581,7 +575,7 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
 
                 <Show when={props.untaggedOnly}>
                   <button
-                    ref={(el) => registerChipEl('untagged', el)}
+                    ref={registerChipEl('untagged')}
                     type="button"
                     onClick={() => props.onClearUntagged()}
                     title="Click to clear untagged filter"
@@ -595,7 +589,7 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
 
                 <Show when={props.excludeUntagged}>
                   <button
-                    ref={(el) => registerChipEl('ex-untagged', el)}
+                    ref={registerChipEl('ex-untagged')}
                     type="button"
                     onClick={() => props.onClearExcludeUntagged()}
                     title="Click to clear excluded untagged filter"
@@ -610,7 +604,7 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
                 <Show when={props.mediaFilter}>
                   {(mf) => (
                     <button
-                      ref={(el) => registerChipEl('media', el)}
+                      ref={registerChipEl('media')}
                       type="button"
                       onClick={() => props.onClearMediaFilter()}
                       title="Click to clear image filter"
@@ -641,7 +635,7 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
                 <Show when={props.excludedMediaFilter}>
                   {(emf) => (
                     <button
-                      ref={(el) => registerChipEl('ex-media', el)}
+                      ref={registerChipEl('ex-media')}
                       type="button"
                       onClick={() => props.onClearExcludedMediaFilter()}
                       title="Click to clear excluded image filter"
@@ -660,7 +654,7 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
 
                 <Show when={props.pinnedOnly}>
                   <button
-                    ref={(el) => registerChipEl('pinned', el)}
+                    ref={registerChipEl('pinned')}
                     type="button"
                     onClick={() => props.onClearPinned()}
                     title="Click to clear pinned filter"
@@ -674,7 +668,7 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
 
                 <Show when={props.excludePinned}>
                   <button
-                    ref={(el) => registerChipEl('ex-pinned', el)}
+                    ref={registerChipEl('ex-pinned')}
                     type="button"
                     onClick={() => props.onClearExcludePinned()}
                     title="Click to clear excluded pinned filter"
@@ -688,7 +682,7 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
 
                 <Show when={props.chainedOnly}>
                   <button
-                    ref={(el) => registerChipEl('chained', el)}
+                    ref={registerChipEl('chained')}
                     type="button"
                     onClick={() => props.onClearChained()}
                     title="Click to clear chained filter"
@@ -702,7 +696,7 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
 
                 <Show when={props.excludeChained}>
                   <button
-                    ref={(el) => registerChipEl('ex-chained', el)}
+                    ref={registerChipEl('ex-chained')}
                     type="button"
                     onClick={() => props.onClearExcludeChained()}
                     title="Click to clear excluded chained filter"
@@ -721,7 +715,7 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
                       CARD_COLORS[0]
                     return (
                       <button
-                        ref={(el) => registerChipEl(`color-${colorId}`, el)}
+                        ref={registerChipEl(`color-${colorId}`)}
                         type="button"
                         onClick={() => props.onRemoveColorFilter(colorId)}
                         title={`Click to clear ${colorOption().label} filter`}
@@ -745,7 +739,7 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
                       CARD_COLORS[0]
                     return (
                       <button
-                        ref={(el) => registerChipEl(`ex-color-${colorId}`, el)}
+                        ref={registerChipEl(`ex-color-${colorId}`)}
                         type="button"
                         onClick={() =>
                           props.onRemoveExcludedColorFilter(colorId)
@@ -768,7 +762,7 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
                 <For each={props.selectedTags}>
                   {(tag) => (
                     <button
-                      ref={(el) => registerChipEl(`tag-${tag.id}`, el)}
+                      ref={registerChipEl(`tag-${tag.id}`)}
                       type="button"
                       onClick={() => props.onRemoveTag(tag.id)}
                       title={`Click to clear "${tag.name}"`}
@@ -784,7 +778,7 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
                 <For each={props.excludedTags}>
                   {(tag) => (
                     <button
-                      ref={(el) => registerChipEl(`ex-tag-${tag.id}`, el)}
+                      ref={registerChipEl(`ex-tag-${tag.id}`)}
                       type="button"
                       onClick={() => props.onRemoveExcludedTag(tag.id)}
                       title={`Click to clear excluded "${tag.name}"`}
@@ -802,9 +796,10 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
             {/* 右端フェードマスク */}
             <div
               aria-hidden="true"
-              class={`pointer-events-none absolute top-0 right-0 bottom-0 w-6 bg-gradient-to-l from-th-header-bg to-transparent transition-opacity duration-150 ${
-                canScrollRight() ? 'opacity-100' : 'opacity-0'
-              }`}
+              class={[
+                'pointer-events-none absolute top-0 right-0 bottom-0 w-6 bg-gradient-to-l from-th-header-bg to-transparent transition-opacity duration-150',
+                canScrollRight() ? 'opacity-100' : 'opacity-0',
+              ]}
             />
           </div>
         </nav>

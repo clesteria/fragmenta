@@ -1,13 +1,12 @@
 import {
   Show,
-  Suspense,
+  Loading,
   createEffect,
   createMemo,
   createSignal,
   lazy,
-  on,
 } from 'solid-js'
-import { BookOpen, CornerDownLeft, SquarePen } from 'lucide-solid'
+import { BookOpen, CornerDownLeft, SquarePen } from '@lucide/solid'
 import type { BulkActionBarHandle } from './components/layout/BulkActionBar'
 import {
   FullscreenLoadingOverlay,
@@ -282,9 +281,12 @@ export function App() {
       isPublicWorkspaceAuthenticated: isPublicWorkspaceAuthenticated(),
     }),
   )
-  createEffect(() => {
-    setRestrictToPublicWorkspace(appMode().restrictToPublicWorkspace)
-  })
+  createEffect(
+    () => appMode().restrictToPublicWorkspace,
+    (restrict) => {
+      setRestrictToPublicWorkspace(restrict)
+    },
+  )
   const isReadOnly = () => appMode().isReadOnly
 
   const {
@@ -526,17 +528,14 @@ export function App() {
     },
   })
 
-  createEffect(
-    on(
-      activeWorkspaceId,
-      () => {
-        clearFilters()
-        setSearchQuery('')
-        setModalState(null)
-      },
-      { defer: true },
-    ),
-  )
+  let prevWorkspaceId = activeWorkspaceId()
+  createEffect(activeWorkspaceId, (nextId) => {
+    if (nextId === prevWorkspaceId) return
+    prevWorkspaceId = nextId
+    clearFilters()
+    setSearchQuery('')
+    setModalState(null)
+  })
 
   const masonryListKey = createMemo(() =>
     JSON.stringify([
@@ -944,14 +943,14 @@ export function App() {
             onOpenAbout={() => setIsAboutModalOpen(true)}
             demoBadge={
               DemoBadge ? (
-                <Suspense>
+                <Loading>
                   <DemoBadge
                     onClick={() => {
                       pushPersistentNotification(buildDemoNoticeNotification())
                       topActionBarHandle?.openNotifications()
                     }}
                   />
-                </Suspense>
+                </Loading>
               ) : undefined
             }
             onOpenStorageSettings={
@@ -1052,7 +1051,7 @@ export function App() {
             }
             handleClearSelection()
           }}
-          tabIndex={-1}
+          tabindex={-1}
           data-notes-scroll-container=""
           data-testid="notes-scroll-container"
           class="notes-scroll-container flex-1 overflow-y-auto focus:outline-none"
@@ -1118,7 +1117,7 @@ export function App() {
           {({ isExiting }) => {
             const snapshot = bulkSnapshot()
             return (
-              <Suspense>
+              <Loading>
                 <BulkActionBar
                   locale={locale()}
                   onHandleReady={(handle) => {
@@ -1147,7 +1146,7 @@ export function App() {
                   }
                   onDeleteSelected={handleBulkDeleteSelected}
                 />
-              </Suspense>
+              </Loading>
             )
           }}
         </FloatingPresence>
@@ -1156,7 +1155,7 @@ export function App() {
           isOpen={!isReadOnly() && isManagingTags() && tagFacets().length > 0}
         >
           {({ isExiting }) => (
-            <Suspense>
+            <Loading>
               <TagManageBar
                 locale={locale()}
                 selectedCount={selectedManageTagNames().length}
@@ -1169,7 +1168,7 @@ export function App() {
                 }
                 onBulkDelete={handleBulkDeleteTags}
               />
-            </Suspense>
+            </Loading>
           )}
         </FloatingPresence>
 
@@ -1189,11 +1188,13 @@ export function App() {
               onClick={() => setModalState({ mode: 'create' })}
               title="New card (n)"
               aria-label="New card"
-              class={`absolute right-6 z-30 h-12 w-12 items-center justify-center rounded-full bg-th-accent text-th-on-accent shadow-lg transition-[background-color,box-shadow,transform] duration-200 hover:scale-105 hover:bg-th-accent-hover hover:shadow-xl active:scale-95 ${mobileFabPositionClass()} ${
+              class={[
+                'absolute right-6 z-30 h-12 w-12 items-center justify-center rounded-full bg-th-accent text-th-on-accent shadow-lg transition-[background-color,box-shadow,transform] duration-200 hover:scale-105 hover:bg-th-accent-hover hover:shadow-xl active:scale-95',
+                mobileFabPositionClass(),
                 isExiting
                   ? 'animate-floating-exit pointer-events-none'
-                  : 'animate-floating-enter'
-              }`}
+                  : 'animate-floating-enter',
+              ]}
             >
               <SquarePen
                 class="h-5 w-5"
@@ -1218,11 +1219,13 @@ export function App() {
             <Show when={cursorEditFabNote()}>
               {(fabNote) => (
                 <div
-                  class={`absolute right-6 z-30 flex-col items-end gap-2 ${mobileFabPositionClass()} ${
+                  class={[
+                    'absolute right-6 z-30 flex-col items-end gap-2',
+                    mobileFabPositionClass(),
                     isExiting
                       ? 'animate-floating-exit pointer-events-none'
-                      : 'animate-floating-enter'
-                  }`}
+                      : 'animate-floating-enter',
+                  ]}
                 >
                   <SingleCardActionFabs
                     note={fabNote()}
@@ -1479,7 +1482,7 @@ export function App() {
 
       <Show when={pendingRemoteMigration()}>
         {(migration) => (
-          <Suspense fallback={<ModalLoadingFallback />}>
+          <Loading fallback={<ModalLoadingFallback />}>
             <RemoteMigrationModal
               locale={locale()}
               migration={migration()}
@@ -1493,7 +1496,7 @@ export function App() {
               onUploadLocal={() => void handleMigrationUploadLocal()}
               onUseRemote={() => void handleMigrationUseRemote()}
             />
-          </Suspense>
+          </Loading>
         )}
       </Show>
 

@@ -1,5 +1,5 @@
 import { createSignal, Show } from 'solid-js'
-import { ImageOff, ImagePlus, RotateCcw, Trash2 } from 'lucide-solid'
+import { ImageOff, ImagePlus, RotateCcw, Trash2 } from '@lucide/solid'
 
 interface CardImageSectionProps {
   imageId: string | null
@@ -70,11 +70,12 @@ export function CardImageSection(props: CardImageSectionProps) {
                 void props.onAttachFile(file)
               }
             }}
-            class={`group flex w-full cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed px-4 py-4 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-th-accent disabled:cursor-not-allowed disabled:opacity-50 ${
+            class={[
+              'group flex w-full cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed px-4 py-4 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-th-accent disabled:cursor-not-allowed disabled:opacity-50',
               isDraggingImage()
                 ? 'border-th-accent bg-th-accent/8'
-                : 'border-th-border-strong bg-th-surface/50 hover:border-th-accent/60 hover:bg-th-surface/80'
-            }`}
+                : 'border-th-border-strong bg-th-surface/50 hover:border-th-accent/60 hover:bg-th-surface/80',
+            ]}
           >
             <span class="inline-flex items-center gap-1.5 rounded-lg border border-th-border bg-th-surface px-3 py-1.5 text-xs font-medium text-th-text shadow-2xs transition-colors group-hover:bg-th-surface-hover">
               <ImagePlus class="h-3.5 w-3.5" aria-hidden="true" />

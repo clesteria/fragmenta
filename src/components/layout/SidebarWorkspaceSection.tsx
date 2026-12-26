@@ -1,5 +1,5 @@
-import { createMemo, createSignal, For, onMount, Show } from 'solid-js'
-import { Check, ChevronDown, Settings } from 'lucide-solid'
+import { createMemo, createSignal, For, onSettled, Show } from 'solid-js'
+import { Check, ChevronDown, Settings } from '@lucide/solid'
 import {
   focusInitialMenuItem,
   handleMenuArrowNavigation,
@@ -75,7 +75,7 @@ export function SidebarWorkspaceSection(props: SidebarWorkspaceSectionProps) {
     return true
   }
 
-  onMount(() => {
+  onSettled(() => {
     props.onHandleReady?.({
       toggleWorkspaceMenu,
     })
@@ -113,7 +113,7 @@ export function SidebarWorkspaceSection(props: SidebarWorkspaceSectionProps) {
             setIsOpen((prev) => !prev)
           }}
           aria-haspopup="menu"
-          aria-expanded={isOpen()}
+          aria-expanded={isOpen() ? 'true' : 'false'}
           aria-label="Switch workspace"
           class="flex w-full min-w-0 items-center gap-2.5 rounded-lg px-1.5 py-1 text-left transition-colors hover:bg-th-hover-tint"
         >
@@ -131,9 +131,11 @@ export function SidebarWorkspaceSection(props: SidebarWorkspaceSectionProps) {
             />
           </Show>
           <ChevronDown
-            class={`h-4 w-4 shrink-0 text-th-text-muted transition-transform duration-150 ${
-              isOpen() ? 'rotate-180' : ''
-            }`}
+            class={
+              isOpen()
+                ? 'h-4 w-4 shrink-0 text-th-text-muted transition-transform duration-150 rotate-180'
+                : 'h-4 w-4 shrink-0 text-th-text-muted transition-transform duration-150'
+            }
             aria-hidden="true"
           />
         </button>
@@ -142,7 +144,7 @@ export function SidebarWorkspaceSection(props: SidebarWorkspaceSectionProps) {
           <div
             ref={menuEl}
             role="menu"
-            tabIndex={-1}
+            tabindex={-1}
             aria-label="Workspace list"
             onKeyDown={(e) => {
               handleMenuArrowNavigation(e, menuEl)
@@ -158,17 +160,18 @@ export function SidebarWorkspaceSection(props: SidebarWorkspaceSectionProps) {
                     <button
                       type="button"
                       role="menuitemradio"
-                      aria-checked={isSelected()}
+                      aria-checked={isSelected() ? 'true' : 'false'}
                       onClick={() => {
                         props.onSelectWorkspace(ws.id)
                         setIsOpen(false)
                         props.onCloseMobile?.()
                       }}
-                      class={`flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition-colors ${
+                      class={[
+                        'flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition-colors',
                         isSelected()
-                          ? 'bg-th-accent-soft font-semibold text-th-accent-text '
-                          : 'text-th-text hover:bg-th-hover-tint'
-                      }`}
+                          ? 'bg-th-accent-soft font-semibold text-th-accent-text'
+                          : 'text-th-text hover:bg-th-hover-tint',
+                      ]}
                     >
                       <WorkspaceIcon
                         icon={ws.icon}

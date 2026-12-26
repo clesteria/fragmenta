@@ -1,4 +1,4 @@
-import type { JSX } from 'solid-js'
+import type { JSX } from '@solidjs/web'
 
 type DialogSize = 'sm' | 'md' | 'lg' | '2xl' | 'wide'
 type DialogSurface = 'surface' | 'bg'

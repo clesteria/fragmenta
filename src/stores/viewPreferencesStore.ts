@@ -21,8 +21,7 @@ export function createViewPreferencesStore(sortScopeKey: Accessor<string>) {
   )
   let prevScopeKey = sortScopeKey()
 
-  createEffect(() => {
-    const currentKey = sortScopeKey()
+  createEffect(sortScopeKey, (currentKey) => {
     if (prevScopeKey !== currentKey) {
       prevScopeKey = currentKey
       setSortPrefs(loadSortPrefs(currentKey))

@@ -1,5 +1,5 @@
 import { createMemo, For, Show } from 'solid-js'
-import { Ban, Filter } from 'lucide-solid'
+import { Ban, Filter } from '@lucide/solid'
 import { useContextMenu } from '../../hooks'
 import type { NoteColor } from '../../types'
 import { CARD_COLORS } from '../cardColors'
@@ -79,12 +79,14 @@ export function SidebarQuickFilters(props: SidebarQuickFiltersProps) {
                       : `${c.label} (click to include / right-click or long-press to exclude)`
                   }
                   aria-label={`Filter or exclude by ${c.ariaLabel} color`}
-                  aria-pressed={isActive()}
-                  class={`h-5 w-5 rounded-full border transition-transform ${c.swatchClass} ${
+                  aria-pressed={isActive() ? 'true' : 'false'}
+                  class={[
+                    'h-5 w-5 rounded-full border transition-transform',
+                    c.swatchClass,
                     isActive()
                       ? 'scale-110 cursor-default ring-2 ring-th-accent'
-                      : 'hover:scale-105'
-                  }`}
+                      : 'hover:scale-105',
+                  ]}
                 />
               )
             }}

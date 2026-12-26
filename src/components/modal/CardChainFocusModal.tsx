@@ -4,10 +4,9 @@ import {
   createEffect,
   createMemo,
   createSignal,
-  mergeProps,
-  on,
+  merge,
   onCleanup,
-  onMount,
+  onSettled,
 } from 'solid-js'
 import {
   BookOpen,
@@ -15,7 +14,7 @@ import {
   Image as ImageIcon,
   Waypoints,
   X,
-} from 'lucide-solid'
+} from '@lucide/solid'
 import {
   findRelatedNotes,
   formatNoteDate,
@@ -90,7 +89,7 @@ interface CardChainFocusModalProps {
  * 上下に前後の連結付箋を垂直バス配線＋縦リストで表示するフォーカスビュー。
  */
 export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
-  const props = mergeProps(
+  const props = merge(
     {
       isReadOnly: false,
       isShareDisabled: false,
@@ -183,16 +182,21 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
   const [cursorIndex, setCursorIndex] = createSignal(centerCursorIndex())
   const [isCursorVisible, setIsCursorVisible] = createSignal(false)
 
+  let prevCursorKey: string | null = null
   createEffect(
-    on(
-      () => [props.note.id, prevNotes().length] as const,
-      ([, prevLen]) => {
-        setIsCursorVisible(false)
-        setHoveredLinkedKey(null)
-        setCursorIndex(prevLen)
-      },
-      { defer: true },
-    ),
+    () => [props.note.id, prevNotes().length] as const,
+    ([noteId, prevLen]) => {
+      const nextKey = `${noteId}:${prevLen}`
+      if (prevCursorKey === null) {
+        prevCursorKey = nextKey
+        return
+      }
+      if (nextKey === prevCursorKey) return
+      prevCursorKey = nextKey
+      setIsCursorVisible(false)
+      setHoveredLinkedKey(null)
+      setCursorIndex(prevLen)
+    },
   )
 
   const activeCursorEntry = createMemo(() =>
@@ -330,7 +334,7 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
     allowInnerScroll: true,
   })
 
-  onMount(() => {
+  onSettled(() => {
     const focusRafId = requestAnimationFrame(() => {
       if (
         focusRootEl &&
@@ -340,20 +344,20 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
         focusRootEl.focus({ preventScroll: true })
       }
     })
-    onCleanup(() => cancelAnimationFrame(focusRafId))
 
     const media = window.matchMedia?.(LG_BREAKPOINT_QUERY)
+    let removeMediaListener: (() => void) | undefined
     if (media) {
       setIsDesktopThreeColumn(media.matches)
       const handleMediaChange = (e: MediaQueryListEvent) => {
         setIsDesktopThreeColumn(e.matches)
       }
       media.addEventListener('change', handleMediaChange)
-      onCleanup(() => media.removeEventListener('change', handleMediaChange))
+      removeMediaListener = () =>
+        media.removeEventListener('change', handleMediaChange)
     }
 
     const yankSequence = createDoubleKeySequence()
-    onCleanup(() => yankSequence.reset())
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (defaultModalStack.size() > 1) {
@@ -471,50 +475,51 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
     }
 
     window.addEventListener('keydown', handleKeyDown)
-    onCleanup(() => {
+    return () => {
+      cancelAnimationFrame(focusRafId)
+      removeMediaListener?.()
+      yankSequence.reset()
       window.removeEventListener('keydown', handleKeyDown)
-    })
+    }
   })
 
   // 初期表示時およびフォーカス切り替え時にメイン付箋をビューポート中央付近へ配置（縦1列時のみ）
   createEffect(
-    on(
-      () =>
-        [
-          isDesktopThreeColumn(),
-          props.note.id,
-          prevNotes().length,
-          nextNotes().length,
-        ] as const,
-      ([threeCol]) => {
-        if (threeCol) return
-        const container = scrollContainerEl
-        const center = centerCardEl
-        if (!container || !center) return
+    () =>
+      [
+        isDesktopThreeColumn(),
+        props.note.id,
+        prevNotes().length,
+        nextNotes().length,
+      ] as const,
+    ([threeCol]) => {
+      if (threeCol) return
+      const container = scrollContainerEl
+      const center = centerCardEl
+      if (!container || !center) return
 
-        const alignCenter = () => {
-          const containerRect = container.getBoundingClientRect()
-          const centerRect = center.getBoundingClientRect()
-          const containerHeight = container.clientHeight
-          const centerHeight = centerRect.height
-          const centerTopInScroll =
-            centerRect.top - containerRect.top + container.scrollTop
+      const alignCenter = () => {
+        const containerRect = container.getBoundingClientRect()
+        const centerRect = center.getBoundingClientRect()
+        const containerHeight = container.clientHeight
+        const centerHeight = centerRect.height
+        const centerTopInScroll =
+          centerRect.top - containerRect.top + container.scrollTop
 
-          const targetTop =
-            centerHeight >= containerHeight - 112
-              ? Math.max(0, centerTopInScroll - 56)
-              : Math.max(
-                  0,
-                  centerTopInScroll - (containerHeight - centerHeight) / 2,
-                )
-          container.scrollTop = targetTop
-        }
+        const targetTop =
+          centerHeight >= containerHeight - 112
+            ? Math.max(0, centerTopInScroll - 56)
+            : Math.max(
+                0,
+                centerTopInScroll - (containerHeight - centerHeight) / 2,
+              )
+        container.scrollTop = targetTop
+      }
 
-        alignCenter()
-        const rafId = requestAnimationFrame(alignCenter)
-        onCleanup(() => cancelAnimationFrame(rafId))
-      },
-    ),
+      alignCenter()
+      const rafId = requestAnimationFrame(alignCenter)
+      return () => cancelAnimationFrame(rafId)
+    },
   )
 
   const calcThreeColumnCardWidth = (columnWidth: number) =>
@@ -564,93 +569,89 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
     return null
   })
 
-  // PC 3カラム時のリサイズ監視（ResizeObserver は onCleanup で確実に解放）
+  // PC 3カラム時のリサイズ監視（cleanup で確実に解放）
   createEffect(
-    on(
-      () =>
-        [
-          isDesktopThreeColumn(),
-          props.note.id,
-          prevNotes().length,
-          nextNotes().length,
-        ] as const,
-      ([threeCol]) => {
-        if (!threeCol || typeof ResizeObserver === 'undefined') return
-        const observer = new ResizeObserver((entries) => {
-          for (const entry of entries) {
-            const { width, height } = entry.contentRect
-            if (entry.target === leftColumnEl && width > 0 && height > 0) {
-              setLeftColSize({
-                width: Math.round(width),
-                height: Math.round(height),
-              })
-            } else if (
-              entry.target === rightColumnEl &&
-              width > 0 &&
-              height > 0
-            ) {
-              setRightColSize({
-                width: Math.round(width),
-                height: Math.round(height),
-              })
-            }
+    () =>
+      [
+        isDesktopThreeColumn(),
+        props.note.id,
+        prevNotes().length,
+        nextNotes().length,
+      ] as const,
+    ([threeCol]) => {
+      if (!threeCol || typeof ResizeObserver === 'undefined') return
+      const observer = new ResizeObserver((entries) => {
+        for (const entry of entries) {
+          const { width, height } = entry.contentRect
+          if (entry.target === leftColumnEl && width > 0 && height > 0) {
+            setLeftColSize({
+              width: Math.round(width),
+              height: Math.round(height),
+            })
+          } else if (
+            entry.target === rightColumnEl &&
+            width > 0 &&
+            height > 0
+          ) {
+            setRightColSize({
+              width: Math.round(width),
+              height: Math.round(height),
+            })
           }
-          setLayoutVersion((v) => v + 1)
-        })
+        }
+        setLayoutVersion((v) => v + 1)
+      })
 
-        if (threeColumnStageEl) observer.observe(threeColumnStageEl)
-        if (leftColumnEl) observer.observe(leftColumnEl)
-        if (rightColumnEl) observer.observe(rightColumnEl)
-        if (centerCardEl) observer.observe(centerCardEl)
+      if (threeColumnStageEl) observer.observe(threeColumnStageEl)
+      if (leftColumnEl) observer.observe(leftColumnEl)
+      if (rightColumnEl) observer.observe(rightColumnEl)
+      if (centerCardEl) observer.observe(centerCardEl)
 
-        onCleanup(() => observer.disconnect())
-      },
-    ),
+      return () => observer.disconnect()
+    },
   )
 
   // 選択中またはホバー中の連結カードと中央カード間のワイヤー座標を算出
   createEffect(
-    on(
-      () =>
-        [
-          isDesktopThreeColumn(),
-          props.note.id,
-          activeWireTarget()?.key ?? null,
-          layoutVersion(),
-          prevColumnPositions(),
-          nextColumnPositions(),
-        ] as const,
-      ([threeCol, , targetKey]) => {
-        if (!threeCol || !targetKey) {
+    () =>
+      [
+        isDesktopThreeColumn(),
+        props.note.id,
+        activeWireTarget()?.key ?? null,
+        layoutVersion(),
+        prevColumnPositions(),
+        nextColumnPositions(),
+      ] as const,
+    ([threeCol, , targetKey]) => {
+      if (!threeCol || !targetKey) {
+        setWireGeometry(null)
+        return
+      }
+      const target = activeWireTarget()
+      if (!target || target.kind === 'center') {
+        setWireGeometry(null)
+        return
+      }
+      const side = target.kind
+      const rafId = requestAnimationFrame(() => {
+        const stage = threeColumnStageEl
+        const center = centerCardEl
+        const linked = entryEls.get(targetKey)
+        if (!stage || !center || !linked) {
           setWireGeometry(null)
           return
         }
-        const target = activeWireTarget()
-        if (!target || target.kind === 'center') {
-          setWireGeometry(null)
-          return
-        }
-        const side = target.kind
-        const rafId = requestAnimationFrame(() => {
-          const stage = threeColumnStageEl
-          const center = centerCardEl
-          const linked = entryEls.get(targetKey)
-          if (!stage || !center || !linked) {
-            setWireGeometry(null)
-            return
-          }
-          setWireGeometry(
-            computeWireConnection(
-              side,
-              stage.getBoundingClientRect(),
-              center.getBoundingClientRect(),
-              linked.getBoundingClientRect(),
-            ),
-          )
-        })
-        onCleanup(() => cancelAnimationFrame(rafId))
-      },
-    ),
+        setWireGeometry(
+          computeWireConnection(
+            side,
+            stage.getBoundingClientRect(),
+            center.getBoundingClientRect(),
+            linked.getBoundingClientRect(),
+          ),
+        )
+      })
+      return () => cancelAnimationFrame(rafId)
+    },
   )
 
   const LinkedRow = (rowProps: {
@@ -691,13 +692,27 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
       `${rowProps.direction}-${rowProps.index}-${rowProps.target.id}`
     const isEntryFocused = () =>
       isCursorVisible() && activeCursorEntry()?.key === rowKey()
+    let registeredKey: string | null = null
+    let registeredEl: HTMLDivElement | null = null
+    onCleanup(() => {
+      if (
+        registeredKey !== null &&
+        registeredEl !== null &&
+        entryEls.get(registeredKey) === registeredEl
+      ) {
+        entryEls.delete(registeredKey)
+      }
+    })
 
     return (
       <div class="relative flex items-center py-1 pl-9 sm:pl-10">
         {/* 垂直主幹ワイヤー */}
         <span
           aria-hidden="true"
-          class={`bus-wire-vertical-down pointer-events-none absolute left-4 w-0.5 ${trunkClass()}`}
+          class={[
+            'bus-wire-vertical-down pointer-events-none absolute left-4 w-0.5',
+            trunkClass(),
+          ]}
         />
         {/* 分岐接続点と横枝 */}
         <span
@@ -706,11 +721,12 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
         />
         <span
           aria-hidden="true"
-          class={`pointer-events-none absolute top-1/2 left-4 h-0.5 -translate-y-1/2 ${
+          class={[
+            'pointer-events-none absolute top-1/2 left-4 h-0.5 -translate-y-1/2',
             isPrev()
               ? 'bus-wire-horizontal-left w-5 sm:w-6'
-              : 'bus-wire-horizontal-right w-3.5 sm:w-4.5'
-          }`}
+              : 'bus-wire-horizontal-right w-3.5 sm:w-4.5',
+          ]}
         />
         <Show when={!isPrev()}>
           <span
@@ -722,8 +738,9 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
         <div
           ref={(el) => {
             const key = rowKey()
+            registeredKey = key
+            registeredEl = el
             entryEls.set(key, el)
-            onCleanup(() => entryEls.delete(key))
           }}
           class="relative flex min-w-0 flex-1"
         >
@@ -744,9 +761,10 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
                 ? 'Move focus to this card (upstream)'
                 : 'Move focus to this card (downstream)'
             }
-            class={`relative z-10 flex min-w-0 flex-1 items-center justify-between gap-2 rounded-sm border px-3 py-2 text-left shadow-sm transition-all hover:shadow-md hover:ring-1 hover:ring-th-accent/70 hover:brightness-[0.98] dark:hover:brightness-110 ${getCardColorClass(
-              rowProps.target.color,
-            )}`}
+            class={[
+              'relative z-10 flex min-w-0 flex-1 items-center justify-between gap-2 rounded-sm border px-3 py-2 text-left shadow-sm transition-all hover:shadow-md hover:ring-1 hover:ring-th-accent/70 hover:brightness-[0.98] dark:hover:brightness-110',
+              getCardColorClass(rowProps.target.color),
+            ]}
           >
             <p class="min-w-0 flex-1 truncate text-xs font-medium text-th-text">
               {summary() ||
@@ -760,7 +778,7 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
             </Show>
             <Show when={formattedDate()}>
               <time
-                dateTime={rowProps.target.created_at}
+                datetime={rowProps.target.created_at}
                 class="shrink-0 text-2xs font-normal text-th-text-muted tabular-nums"
               >
                 {formattedDate()}
@@ -795,13 +813,25 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
       isCursorVisible() && activeCursorEntry()?.key === rowKey()
     const isHovered = () => hoveredLinkedKey() === rowKey()
     const isHighlighted = () => isEntryFocused() || isHovered()
+    let registeredKey: string | null = null
+    let registeredEl: HTMLDivElement | null = null
+    onCleanup(() => {
+      if (
+        registeredKey !== null &&
+        registeredEl !== null &&
+        entryEls.get(registeredKey) === registeredEl
+      ) {
+        entryEls.delete(registeredKey)
+      }
+    })
 
     return (
       <div
         ref={(el) => {
           const key = rowKey()
+          registeredKey = key
+          registeredEl = el
           entryEls.set(key, el)
-          onCleanup(() => entryEls.delete(key))
         }}
         style={{
           left: `${cardProps.x}px`,
@@ -814,9 +844,10 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
             setHoveredLinkedKey(null)
           }
         }}
-        class={`absolute transition-[box-shadow,transform] duration-150 ${
-          isHighlighted() ? 'z-30' : 'z-10'
-        }`}
+        class={[
+          'absolute transition-[box-shadow,transform] duration-150',
+          isHighlighted() ? 'z-30' : 'z-10',
+        ]}
       >
         <Show when={isEntryFocused()}>
           <span
@@ -835,9 +866,10 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
               ? 'Move focus to this card (upstream)'
               : 'Move focus to this card (downstream)'
           }
-          class={`relative z-10 flex w-full flex-col gap-1.5 rounded-sm border px-3 py-2 text-left shadow-sm transition-all hover:shadow-md hover:ring-1 hover:ring-th-accent/70 hover:brightness-[0.98] dark:hover:brightness-110 ${getCardColorClass(
-            cardProps.target.color,
-          )}`}
+          class={[
+            'relative z-10 flex w-full flex-col gap-1.5 rounded-sm border px-3 py-2 text-left shadow-sm transition-all hover:shadow-md hover:ring-1 hover:ring-th-accent/70 hover:brightness-[0.98] dark:hover:brightness-110',
+            getCardColorClass(cardProps.target.color),
+          ]}
         >
           <p class="line-clamp-2 text-xs leading-relaxed font-medium text-th-text">
             {summary() ||
@@ -853,7 +885,7 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
               </Show>
               <Show when={formattedDate()}>
                 <time
-                  dateTime={cardProps.target.created_at}
+                  datetime={cardProps.target.created_at}
                   class="shrink-0 text-2xs font-normal text-th-text-muted tabular-nums"
                 >
                   {formattedDate()}
@@ -940,14 +972,15 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
         ref={(el) => {
           focusRootEl = el
         }}
-        tabIndex={-1}
+        tabindex={-1}
         class="relative h-full w-full outline-none"
       >
         {/* 上位レイヤー：右上閉じるボタン */}
         <div
-          class={`pointer-events-none absolute inset-x-0 top-0 z-30 mx-auto flex w-full justify-end px-3 pt-3 sm:px-6 ${
-            isDesktopThreeColumn() ? 'max-w-screen-2xl' : 'max-w-3xl'
-          }`}
+          class={[
+            'pointer-events-none absolute inset-x-0 top-0 z-30 mx-auto flex w-full justify-end px-3 pt-3 sm:px-6',
+            isDesktopThreeColumn() ? 'max-w-screen-2xl' : 'max-w-3xl',
+          ]}
         >
           <IconButton
             icon={<X class="h-4.5 w-4.5" aria-hidden="true" />}
@@ -982,7 +1015,7 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
                 <Show when={props.note.id} keyed>
                   {(_) => (
                     <div
-                      class={`flex w-full flex-col ${canvasAnimationClass()}`}
+                      class={['flex w-full flex-col', canvasAnimationClass()]}
                     >
                       {/* 上流：この付箋へ繋がる付箋（垂直バス配線＋縦リスト） */}
                       <Show when={prevNotes().length > 0}>
@@ -1054,7 +1087,10 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
                     ref={(el) => {
                       threeColumnStageEl = el
                     }}
-                    class={`relative mx-auto flex h-full w-full max-w-screen-2xl items-center justify-center gap-4 xl:gap-6 ${canvasAnimationClass()}`}
+                    class={[
+                      'relative mx-auto flex h-full w-full max-w-screen-2xl items-center justify-center gap-4 xl:gap-6',
+                      canvasAnimationClass(),
+                    ]}
                   >
                     {/* 選択・ホバー中連結カードと中央カードを結ぶ SVG ワイヤー */}
                     <svg
@@ -1293,17 +1329,15 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
                         }
                       : undefined
                 }
-                class={`fixed inset-0 z-40 flex items-end justify-center overscroll-contain bg-black/50 px-1.5 backdrop-blur-[1px] sm:px-6 ${
+                class={[
+                  'fixed inset-0 z-40 flex items-end justify-center overscroll-contain bg-black/50 px-1.5 backdrop-blur-[1px] sm:px-6',
                   isFlingingSheet()
-                    ? isExiting
-                      ? 'pointer-events-none'
-                      : ''
+                    ? isExiting && 'pointer-events-none'
                     : isExiting
                       ? 'animate-focus-overlay-out pointer-events-none'
-                      : shouldPlaySheetEnterAnimation
-                        ? 'animate-focus-overlay'
-                        : ''
-                }`}
+                      : shouldPlaySheetEnterAnimation &&
+                        'animate-focus-overlay',
+                ]}
               >
                 <div
                   ref={(el) => {
@@ -1332,15 +1366,14 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
                         }
                       : undefined
                   }
-                  class={`flex max-h-[90dvh] w-full max-w-3xl flex-col rounded-t-2xl border-x border-t border-th-border bg-th-bg px-3 pt-2 pb-6 shadow-2xl will-change-transform sm:max-h-[75vh] sm:px-5 ${
-                    isFlingingSheet()
-                      ? ''
-                      : isExiting
+                  class={[
+                    'flex max-h-[90dvh] w-full max-w-3xl flex-col rounded-t-2xl border-x border-t border-th-border bg-th-bg px-3 pt-2 pb-6 shadow-2xl will-change-transform sm:max-h-[75vh] sm:px-5',
+                    !isFlingingSheet() &&
+                      (isExiting
                         ? 'animate-bottom-sheet-down'
-                        : shouldPlaySheetEnterAnimation
-                          ? 'animate-bottom-sheet-up'
-                          : ''
-                  }`}
+                        : shouldPlaySheetEnterAnimation &&
+                          'animate-bottom-sheet-up'),
+                  ]}
                 >
                   <button
                     type="button"

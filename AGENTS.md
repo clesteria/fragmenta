@@ -9,17 +9,17 @@
 ## UI ランタイム・SolidJS 実装規約
 
 - **Props・JSX 規約**:
-  - コンポーネントの `props` を関数先頭で分割代入しない（`props.*` で参照するか、`mergeProps` / `splitProps` を使用する）。
-  - JSX 属性は SolidJS 仕様に従う（`class` / `for` / `stroke-width`、文字入力は `onInput`、ファイル・セレクト・チェックボックスは `onChange`、`style={{ ... }}` 内の CSS プロパティはハイフン区切りを基本とする）。
+  - コンポーネントの `props` を関数先頭で分割代入しない（`props.*` で参照するか、`merge` / `omit` を使用する）。
+  - JSX 属性は SolidJS 2.0 仕様に従う（`class` / `for` / `tabindex` / `datetime` / `stroke-width`、文字入力は `onInput`、ファイル・セレクト・チェックボックスは `onChange`、`aria-expanded` / `aria-pressed` / `aria-checked` / `aria-selected` / `aria-modal` 等の列挙属性は文字列 `'true'` / `'false'` を渡す、`style={{ ... }}` 内の CSS プロパティはハイフン区切りを基本とする）。
 - **状態管理・リソース寿命（`src/stores/`, `src/hooks/`）**:
-  - アプリケーション状態・副作用はコンポーネント外ストア（`src/stores/`）へ分離し、`createSignal` / `createMemo` / `createStore` で管理する。ストアの単体テストでは `createRoot` でリアクティブスコープを生成し、テスト終了時に `dispose` する。
+  - アプリケーション状態・副作用はコンポーネント外ストア（`src/stores/`）へ分離し、`createSignal` / `createMemo` / `createStore` で管理する。ストアの単体テストでは `createRoot` でリアクティブスコープを生成し、`createRoot` の外で setter を呼んで `flush()` を挟み、テスト終了時に `dispose` する。
   - `src/App.tsx` はストアとレイアウト・モーダル間の配線に留め、機能追加時に独立した状態・副作用・まとまったロジックを直接足して肥大化させず、最初から `src/stores/`・`src/hooks/`・`src/domain/` へ分離する。
-  - タイマー・イベントリスナー・`ResizeObserver`・`IntersectionObserver`・`URL.createObjectURL` 等のリソースは必ず `onCleanup` で解放する。
+  - `createEffect(compute, apply)` の 2 引数形式を使用し、タイマー・イベントリスナー・`ResizeObserver`・`IntersectionObserver`・`URL.createObjectURL` 等のリソースは必ず `apply` の戻り値 cleanup 関数または `onSettled` 戻り値 cleanup 関数・`onCleanup` で解放する。
   - 親から子コンポーネントの命令的ハンドルを扱う場合は `onHandleReady` コールバックで受け渡す。
 - **細粒度更新と描画性能の維持**:
   - `<For>` は配列要素の参照一致で DOM を再利用するため、ソート・配分・集計のたびに新しいオブジェクト参照が作られるデータ列（`MasonryGrid` のカラム・カード、サイドバーのタグ一覧等）では、プリミティブなキー（`string` ID）配列で `<For>` を回し、実体は `Map` / `createMemo` から解決して不要な DOM 再生成を防ぐ。
-  - `createStore` + `reconcile(..., { key: 'id' })` による UI 側の局所更新を維持しつつ、全件走査の検索・フィルタ・ファセット集計（`src/domain/` の純粋関数呼び出し）には Proxy の読み取りオーバーヘッドを避けるため生配列（`rawNotes` 等）または `unwrap` を渡す。
-  - `eslint-plugin-solid` の `solid/reactivity` 指摘に留意し、リアクティブ追跡切れや非同期コールバック内での意図しないトラッキングを残さない。
+  - `createStore` + `reconcile(next, 'id')(draft.*)` による UI 側の局所更新を維持しつつ、全件走査の検索・フィルタ・ファセット集計（`src/domain/` の純粋関数呼び出し）には Proxy の読み取りオーバーヘッドを避けるため生配列（`rawNotes` 等）または `snapshot` を渡す。
+  - `eslint-plugin-solid/configs/v2` のエラー指摘を残さない（純粋 TS 層では `solid-js` および `@solidjs/*` の import を禁止する）。
 - **UI セマンティクス・実装規約（HTML / ARIA / `data-*` / `class` / E2E テスト）**:
   - 意味（HTML/ARIA）・識別（`data-*`）・見た目（`class`）の責務分離およびテストでの意味ベース検証の規範については `docs/ui_semantics_conventions.md` に従う。
 

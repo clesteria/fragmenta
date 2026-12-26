@@ -1,4 +1,4 @@
-import { createRoot, createSignal } from 'solid-js'
+import { createRoot, createSignal, flush } from 'solid-js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Note, WorkspaceMeta } from '../types'
 import { useNotePermalink } from './useNotePermalink'
@@ -67,12 +67,12 @@ describe('useNotePermalink', () => {
 
     await createRoot(async (dispose) => {
       try {
-        const [isLoadingWorkspaces] = createSignal(false)
-        const [workspaceError] = createSignal<unknown>(null)
-        const [workspaces] = createSignal([
+        const isLoadingWorkspaces = () => false
+        const workspaceError = () => null
+        const workspaces = () => [
           createWorkspace('ws-1'),
           createWorkspace('ws-2'),
-        ])
+        ]
         const [activeWorkspaceId, setActiveWorkspaceId] = createSignal('ws-1')
         const [isLoading, setIsLoading] = createSignal(true)
         const [isCurrentRepositoryLoaded, setIsCurrentRepositoryLoaded] =
@@ -248,16 +248,19 @@ describe('useNotePermalink', () => {
 
         // pending changes 中や共有無効時はコピーしない
         setHasPendingChanges(true)
+        flush()
         await handleShareNote(createNote('note-99'))
         expect(writeText).toHaveBeenCalledTimes(1)
 
         setHasPendingChanges(false)
         setCanUseShareLink(false)
+        flush()
         await handleShareNote(createNote('note-99'))
         expect(writeText).toHaveBeenCalledTimes(1)
 
         // クリップボード失敗時はエラートースト
         setCanUseShareLink(true)
+        flush()
         writeText.mockRejectedValueOnce(new Error('denied'))
         await handleShareNote(createNote('note-99'))
         expect(showToast).toHaveBeenLastCalledWith(

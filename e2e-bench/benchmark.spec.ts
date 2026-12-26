@@ -195,36 +195,42 @@ async function runSingleIteration(
     .first()
   await targetCard.scrollIntoViewIfNeeded()
   await targetCard.click()
-  await expect(targetCard).toHaveAttribute('aria-label', 'Selected card')
-  await page.getByRole('button', { name: 'Edit card' }).click()
+  const focusDialog = page.getByRole('dialog')
+  await expect(focusDialog).toBeVisible()
+  await focusDialog.getByRole('button', { name: 'Edit card' }).click()
 
-  const editDialog = page.getByRole('dialog')
+  const editDialog = page.getByRole('dialog', { name: 'Edit card' })
   await expect(editDialog).toBeVisible()
   const updatedMarker = `BENCH_UPDATED_${iterationIndex}`
   const updatedContent = `${updatedMarker} 更新済みベンチマーク確認テキスト`
   await editDialog
-    .getByPlaceholder('Enter body in Markdown (max 256 characters)...')
+    .getByPlaceholder('Enter body in Markdown (max 256 visible characters)...')
     .fill(updatedContent)
 
   const saveBtn = editDialog.getByRole('button', { name: 'Save changes' })
   const tEditStart = performance.now()
   await saveBtn.click()
   await expect(editDialog).toBeHidden()
+  await expect(focusDialog).toBeVisible()
+  await expect(focusDialog).toContainText(updatedMarker)
+  await page.keyboard.press('Escape')
+  await expect(focusDialog).toBeHidden()
   const editedCard = page
     .getByRole('article')
     .filter({ hasText: updatedMarker })
     .first()
   await expect(editedCard).toBeVisible()
-  if ((await editedCard.getAttribute('aria-label')) !== 'Selected card') {
-    await editedCard.click()
-  }
-  await page.getByRole('button', { name: 'Pin card', exact: true }).click()
+  await editedCard
+    .getByText(updatedMarker)
+    .click({ modifiers: ['ControlOrMeta'] })
+  await expect(editedCard).toHaveAttribute('aria-label', 'Selected card')
+  await page.getByRole('button', { name: 'Pin selected cards' }).click()
   await page.waitForFunction(
     (marker) => {
-      const pinnedRegion = document.querySelector('[aria-label="Pinned cards"]')
-      if (!pinnedRegion) return false
-      return Array.from(pinnedRegion.querySelectorAll('article')).some((el) =>
-        el.textContent?.includes(marker),
+      return Array.from(document.querySelectorAll('article')).some(
+        (el) =>
+          el.textContent?.includes(marker) &&
+          el.querySelector('[aria-label="Pinned"]') !== null,
       )
     },
     updatedMarker,

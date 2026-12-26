@@ -1,4 +1,4 @@
-import { createRoot } from 'solid-js'
+import { createRoot, flush } from 'solid-js'
 import { describe, expect, it } from 'vitest'
 import { LOCALE_STORAGE_KEY } from '../domain/i18n'
 import { createLocaleStore } from './localeStore'
@@ -75,26 +75,30 @@ describe('createLocaleStore', () => {
   })
 
   it('setLocale で状態と localStorage を更新する', () => {
-    createRoot((dispose) => {
-      try {
-        const storage = createMemoryStorage()
-        const store = createLocaleStore({
-          storage,
-          envDefaultLocale: 'en',
-          navigatorLanguage: 'en-US',
-        })
-        expect(store.locale()).toBe('en')
-
-        store.setLocale('ja')
-        expect(store.locale()).toBe('ja')
-        expect(storage.getItem(LOCALE_STORAGE_KEY)).toBe('ja')
-
-        store.setLocale('en')
-        expect(store.locale()).toBe('en')
-        expect(storage.getItem(LOCALE_STORAGE_KEY)).toBe('en')
-      } finally {
-        dispose()
-      }
+    let dispose!: () => void
+    const storage = createMemoryStorage()
+    const store = createRoot((d) => {
+      dispose = d
+      return createLocaleStore({
+        storage,
+        envDefaultLocale: 'en',
+        navigatorLanguage: 'en-US',
+      })
     })
+    try {
+      expect(store.locale()).toBe('en')
+
+      store.setLocale('ja')
+      flush()
+      expect(store.locale()).toBe('ja')
+      expect(storage.getItem(LOCALE_STORAGE_KEY)).toBe('ja')
+
+      store.setLocale('en')
+      flush()
+      expect(store.locale()).toBe('en')
+      expect(storage.getItem(LOCALE_STORAGE_KEY)).toBe('en')
+    } finally {
+      dispose()
+    }
   })
 })

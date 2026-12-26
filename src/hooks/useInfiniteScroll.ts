@@ -1,4 +1,4 @@
-import { createEffect, onCleanup } from 'solid-js'
+import { createEffect } from 'solid-js'
 
 export interface UseInfiniteScrollOptions {
   /** 追加読み込み可能かどうか */
@@ -22,32 +22,36 @@ export interface UseInfiniteScrollOptions {
  * `root` を指定すると任意の内側スクロールコンテナを基準に監視できる。
  */
 export function useInfiniteScroll(options: UseInfiniteScrollOptions): void {
-  createEffect(() => {
-    const more = options.hasMore()
-    options.version?.()
-    if (!more) return
+  createEffect(
+    () => {
+      const more = options.hasMore()
+      options.version?.()
+      if (!more) return null
+      const sentinel = options.sentinel() ?? null
+      if (!sentinel) return null
+      return { sentinel, root: options.root?.() ?? null }
+    },
+    (target) => {
+      if (!target) return
 
-    const sentinel = options.sentinel()
-    if (!sentinel) return
+      if (typeof IntersectionObserver === 'undefined') {
+        options.onFallbackLoadAll?.()
+        return
+      }
 
-    if (typeof IntersectionObserver === 'undefined') {
-      options.onFallbackLoadAll?.()
-      return
-    }
-
-    const root = options.root?.() ?? null
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
-          options.onLoadMore()
-        }
-      },
-      {
-        root,
-        rootMargin: options.rootMargin ?? '800px 0px',
-      },
-    )
-    observer.observe(sentinel)
-    onCleanup(() => observer.disconnect())
-  })
+      const observer = new IntersectionObserver(
+        (entries) => {
+          if (entries.some((entry) => entry.isIntersecting)) {
+            options.onLoadMore()
+          }
+        },
+        {
+          root: target.root,
+          rootMargin: options.rootMargin ?? '800px 0px',
+        },
+      )
+      observer.observe(target.sentinel)
+      return () => observer.disconnect()
+    },
+  )
 }

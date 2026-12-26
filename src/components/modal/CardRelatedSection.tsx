@@ -4,11 +4,10 @@ import {
   createEffect,
   createMemo,
   createSignal,
-  on,
   onCleanup,
-  onMount,
+  onSettled,
 } from 'solid-js'
-import { Pin } from 'lucide-solid'
+import { Pin } from '@lucide/solid'
 import {
   isEditableTarget,
   isInteractiveElementTarget,
@@ -64,7 +63,7 @@ export function CardRelatedSection(props: CardRelatedSectionProps) {
   const [cursorId, setCursorId] = createSignal<string | null>(null)
   const itemEls = new Map<string, HTMLElement>()
 
-  onMount(() => {
+  onSettled(() => {
     const media = window.matchMedia?.(SM_BREAKPOINT_QUERY)
     if (!media) return
     setIsTwoColumn(media.matches)
@@ -72,31 +71,40 @@ export function CardRelatedSection(props: CardRelatedSectionProps) {
       setIsTwoColumn(e.matches)
     }
     media.addEventListener('change', handleChange)
-    onCleanup(() => media.removeEventListener('change', handleChange))
+    return () => media.removeEventListener('change', handleChange)
   })
 
   // フォーカス対象カードが切り替わったら表示件数・スクロール位置・カーソルを初期化
+  let hasPrevResetKey = false
+  let prevResetKey: string | undefined
   createEffect(
-    on(
-      () => props.resetKey,
-      () => {
-        setVisibleCount(RELATED_INITIAL_VISIBLE_COUNT)
-        setCursorId(null)
-        const container = scrollContainerEl()
-        if (container) {
-          container.scrollTop = 0
-        }
-      },
-      { defer: true },
-    ),
+    () => props.resetKey,
+    (nextKey) => {
+      if (!hasPrevResetKey) {
+        hasPrevResetKey = true
+        prevResetKey = nextKey
+        return
+      }
+      if (nextKey === prevResetKey) return
+      prevResetKey = nextKey
+      setVisibleCount(RELATED_INITIAL_VISIBLE_COUNT)
+      setCursorId(null)
+      const container = scrollContainerEl()
+      if (container) {
+        container.scrollTop = 0
+      }
+    },
   )
 
   // ドロワーが閉じた／非アクティブになった際や関連0件時はカーソルを初期化
-  createEffect(() => {
-    if (props.isActive === false || props.relatedNotes.length === 0) {
-      setCursorId(null)
-    }
-  })
+  createEffect(
+    () => props.isActive === false || props.relatedNotes.length === 0,
+    (shouldClear) => {
+      if (shouldClear) {
+        setCursorId(null)
+      }
+    },
+  )
 
   const columnCount = createMemo(() => (isTwoColumn() ? 2 : 1))
   const visibleItems = createMemo(() =>
@@ -168,7 +176,7 @@ export function CardRelatedSection(props: CardRelatedSectionProps) {
     }
   }
 
-  onMount(() => {
+  onSettled(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (props.isActive === false) return
       if (props.relatedNotes.length === 0) return
@@ -206,7 +214,7 @@ export function CardRelatedSection(props: CardRelatedSectionProps) {
     }
 
     window.addEventListener('keydown', handleKeyDown)
-    onCleanup(() => window.removeEventListener('keydown', handleKeyDown))
+    return () => window.removeEventListener('keydown', handleKeyDown)
   })
 
   return (
@@ -226,7 +234,6 @@ export function CardRelatedSection(props: CardRelatedSectionProps) {
             {(colIdx) => {
               const colIds = createMemo(
                 () => (columns()[colIdx] ?? []).map((c) => c[0].id),
-                undefined,
                 { equals: sameStringArray },
               )
               return (
@@ -247,11 +254,20 @@ export function CardRelatedSection(props: CardRelatedSectionProps) {
                             const isFocused = createMemo(
                               () => cursorId() === id,
                             )
+                            let registeredEl: HTMLElement | null = null
+                            onCleanup(() => {
+                              if (
+                                registeredEl !== null &&
+                                itemEls.get(id) === registeredEl
+                              ) {
+                                itemEls.delete(id)
+                              }
+                            })
                             return (
                               <div
                                 ref={(el) => {
+                                  registeredEl = el
                                   itemEls.set(id, el)
-                                  onCleanup(() => itemEls.delete(id))
                                 }}
                                 class="relative flex"
                               >
@@ -267,9 +283,10 @@ export function CardRelatedSection(props: CardRelatedSectionProps) {
                                     e.stopPropagation()
                                     props.onSelectNote(resolved().note)
                                   }}
-                                  class={`relative z-10 flex w-full flex-col items-stretch justify-start rounded-sm border p-2.5 text-left shadow-lg transition-all hover:shadow-xl hover:ring-1 hover:ring-th-accent/70 hover:brightness-[0.98] dark:hover:brightness-110 ${getCardColorClass(
-                                    resolved().note.color,
-                                  )}`}
+                                  class={[
+                                    'relative z-10 flex w-full flex-col items-stretch justify-start rounded-sm border p-2.5 text-left shadow-lg transition-all hover:shadow-xl hover:ring-1 hover:ring-th-accent/70 hover:brightness-[0.98] dark:hover:brightness-110',
+                                    getCardColorClass(resolved().note.color),
+                                  ]}
                                 >
                                   <Show
                                     when={
@@ -289,11 +306,12 @@ export function CardRelatedSection(props: CardRelatedSectionProps) {
                                       <For each={resolved().note.tags}>
                                         {(t) => (
                                           <span
-                                            class={`rounded-full border px-2 py-0.5 text-2xs ${
+                                            class={[
+                                              'rounded-full border px-2 py-0.5 text-2xs',
                                               sharedIdSet().has(t.id)
                                                 ? 'border-th-border bg-th-subbar font-medium text-th-text'
-                                                : 'border-dashed border-th-border bg-transparent font-normal text-th-text-muted'
-                                            }`}
+                                                : 'border-dashed border-th-border bg-transparent font-normal text-th-text-muted',
+                                            ]}
                                           >
                                             {t.name}
                                           </span>

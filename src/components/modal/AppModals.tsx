@@ -1,4 +1,4 @@
-import { lazy, Show, Suspense, type ComponentProps } from 'solid-js'
+import { lazy, Show, Loading, type ComponentProps } from 'solid-js'
 import type { ByosConfig } from '../../byos'
 import type { ImportedData } from '../../domain'
 import type { Locale } from '../../domain/i18n'
@@ -197,11 +197,11 @@ export interface AppModalsProps {
 }
 
 /**
- * アプリケーション全体の遅延ロードモーダル群を単一 Suspense 境界内で管理するコンテナ。
+ * アプリケーション全体の遅延ロードモーダル群を単一 Loading 境界内で管理するコンテナ。
  */
 export function AppModals(props: AppModalsProps) {
   return (
-    <Suspense fallback={<ModalLoadingFallback />}>
+    <Loading fallback={<ModalLoadingFallback />}>
       <Show when={props.isFocusModalOpen && props.activeFocusNote}>
         {(focusNote) => (
           <CardChainFocusModal
@@ -364,6 +364,6 @@ export function AppModals(props: AppModalsProps) {
           onClose={props.onCloseShortcutHelp}
         />
       </Show>
-    </Suspense>
+    </Loading>
   )
 }

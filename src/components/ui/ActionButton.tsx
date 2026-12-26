@@ -1,4 +1,5 @@
-import { splitProps, type JSX } from 'solid-js'
+import { omit } from 'solid-js'
+import type { JSX } from '@solidjs/web'
 
 export type ActionButtonVariant =
   'primary' | 'secondary' | 'danger' | 'danger-soft' | 'warning'
@@ -31,23 +32,17 @@ interface ActionButtonProps extends JSX.ButtonHTMLAttributes<HTMLButtonElement> 
  * モーダルやバナー内で共通利用するセマンティックカラーの操作ボタン。
  */
 export function ActionButton(props: ActionButtonProps) {
-  const [local, rest] = splitProps(props, [
-    'variant',
-    'size',
-    'type',
-    'class',
-    'children',
-  ])
-  const variant = () => local.variant ?? 'secondary'
-  const size = () => local.size ?? 'sm'
+  const rest = omit(props, 'variant', 'size', 'type', 'class', 'children')
+  const variant = () => props.variant ?? 'secondary'
+  const size = () => props.size ?? 'sm'
 
   return (
     <button
-      type={local.type ?? 'button'}
-      class={`inline-flex items-center justify-center gap-1.5 transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${SIZE_CLASSES[size()]} ${VARIANT_CLASSES[variant()]} ${local.class ?? ''}`.trim()}
+      type={props.type ?? 'button'}
+      class={`inline-flex items-center justify-center gap-1.5 transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${SIZE_CLASSES[size()]} ${VARIANT_CLASSES[variant()]} ${props.class ?? ''}`.trim()}
       {...rest}
     >
-      {local.children}
+      {props.children}
     </button>
   )
 }

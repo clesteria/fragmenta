@@ -1,4 +1,4 @@
-import { createRoot, createSignal } from 'solid-js'
+import { createRoot, createSignal, flush } from 'solid-js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   getByosSnapshotKey,
@@ -45,53 +45,57 @@ describe('createWorkspacesStore', () => {
     const snapshotStore = new InMemorySnapshotStore()
     const imageStore = new InMemoryImageStore()
 
-    await createRoot(async (dispose) => {
-      try {
-        const store = createWorkspacesStore({
-          snapshotStore,
-          imageStore,
-        })
+    let dispose!: () => void
+    const store = createRoot((d) => {
+      dispose = d
+      return createWorkspacesStore({
+        snapshotStore,
+        imageStore,
+      })
+    })
+    try {
+      expect(store.activeByosConfig().mode).toBe('local')
+      const initialId = store.activeWorkspaceId()
 
-        expect(store.activeByosConfig().mode).toBe('local')
-        const initialId = store.activeWorkspaceId()
-
-        const remoteWs = await store.createWorkspace({
-          id: 'wsgitlab',
-          name: 'GitLab WS',
-          byosConfig: {
-            ...getLocalDefaultByosConfig(),
-            mode: 'remote',
-            provider: 'gitlab',
-            gitlabUrl: 'https://gitlab.example.com',
-            projectId: 'group/notes',
-          },
-        })
-
-        expect(remoteWs.byosConfig?.mode).toBe('remote')
-        expect(store.activeWorkspaceId()).toBe('wsgitlab')
-        expect(store.activeByosConfig().provider).toBe('gitlab')
-        expect(store.activeByosConfig().projectId).toBe('group/notes')
-
-        store.selectWorkspace(initialId)
-        expect(store.activeByosConfig().mode).toBe('local')
-
-        store.updateWorkspaceByosConfig(initialId, {
+      const remoteWs = await store.createWorkspace({
+        id: 'wsgitlab',
+        name: 'GitLab WS',
+        byosConfig: {
           ...getLocalDefaultByosConfig(),
           mode: 'remote',
-          provider: 's3',
-          s3Endpoint: 'https://s3.example.com',
-          s3Bucket: 'my-bucket',
-          s3AccessKeyId: 'AKIA123',
-          s3SecretAccessKey: 'SEC123',
-        })
+          provider: 'gitlab',
+          gitlabUrl: 'https://gitlab.example.com',
+          projectId: 'group/notes',
+        },
+      })
 
-        expect(store.activeByosConfig().mode).toBe('remote')
-        expect(store.activeByosConfig().provider).toBe('s3')
-        expect(store.activeByosConfig().s3Bucket).toBe('my-bucket')
-      } finally {
-        dispose()
-      }
-    })
+      expect(remoteWs.byosConfig?.mode).toBe('remote')
+      flush()
+      expect(store.activeWorkspaceId()).toBe('wsgitlab')
+      expect(store.activeByosConfig().provider).toBe('gitlab')
+      expect(store.activeByosConfig().projectId).toBe('group/notes')
+
+      store.selectWorkspace(initialId)
+      flush()
+      expect(store.activeByosConfig().mode).toBe('local')
+
+      store.updateWorkspaceByosConfig(initialId, {
+        ...getLocalDefaultByosConfig(),
+        mode: 'remote',
+        provider: 's3',
+        s3Endpoint: 'https://s3.example.com',
+        s3Bucket: 'my-bucket',
+        s3AccessKeyId: 'AKIA123',
+        s3SecretAccessKey: 'SEC123',
+      })
+      flush()
+
+      expect(store.activeByosConfig().mode).toBe('remote')
+      expect(store.activeByosConfig().provider).toBe('s3')
+      expect(store.activeByosConfig().s3Bucket).toBe('my-bucket')
+    } finally {
+      dispose()
+    }
 
     // 別インスタンスで再読込しても localStorage から復元される
     createRoot((dispose) => {
@@ -204,23 +208,28 @@ describe('createWorkspacesStore', () => {
           name: 'Remote Public',
           icon: 'globe',
         })
+        flush()
         expect(store.hasResolvedRemoteMeta()).toBe(true)
         expect(store.activeWorkspace().name).toBe('Remote Public')
 
         // 認証成立により restrictToPublic が解除されると他ワークスペースも選択・作成可能になる
         // ただし解除直後は公開ワークスペースを選択したまま維持する
         setRestrictToPublic(false)
+        flush()
         expect(store.activeWorkspaceId()).toBe('pub-fixed')
         expect(store.visibleWorkspaces()).toHaveLength(2)
 
         store.selectWorkspace('other-ws')
+        flush()
         expect(store.activeWorkspaceId()).toBe('other-ws')
 
         const created = await store.createWorkspace({ name: 'New WS' })
+        flush()
         expect(store.activeWorkspaceId()).toBe(created.id)
 
         // ログアウト・失効等で再制限された場合は安全に公開ワークスペースへ戻る
         setRestrictToPublic(true)
+        flush()
         expect(store.visibleWorkspaces()).toHaveLength(1)
         expect(store.activeWorkspaceId()).toBe('pub-fixed')
         expect(localStorage.getItem('fragmenta_active_workspace_v1')).toBe(
@@ -525,36 +534,40 @@ describe('createWorkspacesStore', () => {
     const snapshotStore = new InMemorySnapshotStore()
     const imageStore = new InMemoryImageStore()
 
-    await createRoot(async (dispose) => {
-      try {
-        const store = createWorkspacesStore({
-          snapshotStore,
-          imageStore,
-        })
-
-        expect(store.workspaceStorageError()).toMatch(
-          /Failed to save workspace settings|ブラウザストレージへの Workspace 設定の保存に失敗/,
-        )
-        expect(store.workspaceError()).toBeNull()
-        // 初期化時の最初の書き込み失敗で以降をスキップするため 1 回のみ呼ばれる
-        expect(setItemMock).toHaveBeenCalledTimes(1)
-
-        // メモリ上の操作は継続でき、再書き込みは抑止される
-        const created = await store.createWorkspace({ name: 'Memory Only' })
-        expect(store.workspaces().some((w) => w.id === created.id)).toBe(true)
-        expect(store.activeWorkspaceId()).toBe(created.id)
-        expect(setItemMock).toHaveBeenCalledTimes(1)
-
-        // reloadWorkspaces でも書き込みが再発しない
-        await store.reloadWorkspaces()
-        expect(setItemMock).toHaveBeenCalledTimes(1)
-
-        // 通知 dismiss 相当でクリアできる
-        store.setWorkspaceStorageError(null)
-        expect(store.workspaceStorageError()).toBeNull()
-      } finally {
-        dispose()
-      }
+    let dispose!: () => void
+    const store = createRoot((d) => {
+      dispose = d
+      return createWorkspacesStore({
+        snapshotStore,
+        imageStore,
+      })
     })
+    try {
+      expect(store.workspaceStorageError()).toMatch(
+        /Failed to save workspace settings|ブラウザストレージへの Workspace 設定の保存に失敗/,
+      )
+      expect(store.workspaceError()).toBeNull()
+      // 初期化時の最初の書き込み失敗で以降をスキップするため 1 回のみ呼ばれる
+      expect(setItemMock).toHaveBeenCalledTimes(1)
+
+      // メモリ上の操作は継続でき、再書き込みは抑止される
+      const created = await store.createWorkspace({ name: 'Memory Only' })
+      flush()
+      expect(store.workspaces().some((w) => w.id === created.id)).toBe(true)
+      expect(store.activeWorkspaceId()).toBe(created.id)
+      expect(setItemMock).toHaveBeenCalledTimes(1)
+
+      // reloadWorkspaces でも書き込みが再発しない
+      await store.reloadWorkspaces()
+      flush()
+      expect(setItemMock).toHaveBeenCalledTimes(1)
+
+      // 通知 dismiss 相当でクリアできる
+      store.setWorkspaceStorageError(null)
+      flush()
+      expect(store.workspaceStorageError()).toBeNull()
+    } finally {
+      dispose()
+    }
   })
 })

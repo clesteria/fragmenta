@@ -2,10 +2,11 @@ import {
   createEffect,
   createMemo,
   createSignal,
-  onCleanup,
+  createStore,
+  reconcile,
+  snapshot,
   type Accessor,
 } from 'solid-js'
-import { createStore, reconcile, unwrap } from 'solid-js/store'
 import { RemoteAuthError, RemotePartialSyncError } from '../byos'
 import {
   DEFAULT_LOCALE,
@@ -84,16 +85,22 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
 
   const setNotes = (next: Note[]) => {
     setRawNotes(next)
-    setData('notes', reconcile(next, { key: 'id' }))
+    setData((d) => {
+      reconcile(next, 'id')(d.notes)
+    })
   }
   const setTags = (next: Tag[]) => {
     setRawTags(next)
-    setData('tags', reconcile(next, { key: 'id' }))
+    setData((d) => {
+      reconcile(next, 'id')(d.tags)
+    })
     filters.pruneMissingTagIds(new Set(next.map((t) => t.id)))
   }
   const setDecks = (next: Deck[]) => {
     setRawDecks(next)
-    setData('decks', reconcile(next, { key: 'id' }))
+    setData((d) => {
+      reconcile(next, 'id')(d.decks)
+    })
   }
 
   const [isLoading, setIsLoading] = createSignal(true)
@@ -130,13 +137,12 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
   }
 
   // Undo トーストの自動消滅タイマー
-  createEffect(() => {
-    const undo = deleteUndo()
+  createEffect(deleteUndo, (undo) => {
     if (!undo || typeof window === 'undefined') return
     const timer = window.setTimeout(() => {
       setDeleteUndo(null)
     }, UNDO_TIMEOUT_MS)
-    onCleanup(() => window.clearTimeout(timer))
+    return () => window.clearTimeout(timer)
   })
 
   const captureDeleteUndo = async (
@@ -144,8 +150,8 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
     targetNoteIds?: string[],
   ): Promise<DeleteUndoState> => {
     const repo = options.repository()
-    const rawNotes = unwrap(data.notes)
-    const rawDecks = unwrap(data.decks)
+    const rawNotes = snapshot(data.notes)
+    const rawDecks = snapshot(data.decks)
     const images: Array<{ id: string; blob: Blob }> = []
     const imageIds = extractTargetImageIds(rawNotes, targetNoteIds)
     if (imageIds.length > 0) {
@@ -339,8 +345,7 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
   }
 
   // リポジトリ変更時の初期ロード＋バックグラウンド同期
-  createEffect(() => {
-    const repo = options.repository()
+  createEffect(options.repository, (repo) => {
     clearNoteImageCache()
     setDeleteUndo(null)
     let cancelled = false
@@ -359,9 +364,9 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
       }
     }
     void init()
-    onCleanup(() => {
+    return () => {
       cancelled = true
-    })
+    }
   })
 
   const applyCommittedResult = (
@@ -502,8 +507,8 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
     if (!isSyncableNoteRepository(repo)) {
       return {
         status: 'committed',
-        notes: unwrap(data.notes),
-        tags: unwrap(data.tags),
+        notes: snapshot(data.notes),
+        tags: snapshot(data.tags),
         revision: null,
       }
     }
@@ -568,7 +573,7 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
         ? `Deleted tag "${tagNames[0]}"`
         : `Deleted ${tagNames.length} tags`
     const undo = await captureDeleteUndo(label)
-    const deletedIds = resolveDeletedTagIds(unwrap(data.tags), tagNames)
+    const deletedIds = resolveDeletedTagIds(snapshot(data.tags), tagNames)
 
     await repo.deleteTags(tagNames)
     const [loadedNotes, loadedTags, loadedDecks] = await Promise.all([
@@ -596,7 +601,7 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
 
     const repo = options.repository()
     const oldKey = trimmedOld.toLowerCase()
-    const oldTag = unwrap(data.tags).find(
+    const oldTag = snapshot(data.tags).find(
       (t) => t.name.trim().toLowerCase() === oldKey,
     )
 
@@ -698,7 +703,7 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
       throw new Error('Please enter a deck name')
     }
     const repo = options.repository()
-    const rawDecks = unwrap(data.decks)
+    const rawDecks = snapshot(data.decks)
     const targetId = input.id ?? crypto.randomUUID()
     validateDeckLinks(
       targetId,
@@ -742,7 +747,7 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
         includedDeckIds: filters.includedDeckIds(),
         excludedDeckIds: filters.excludedDeckIds(),
       },
-      unwrap(data.tags),
+      snapshot(data.tags),
     )
 
   const saveCurrentFiltersAsDeck = async (name: string) => {
@@ -751,7 +756,7 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
 
   const deleteDeck = async (deckId: string) => {
     const repo = options.repository()
-    const nextDecks = removeDeckReferences(unwrap(data.decks), deckId).map(
+    const nextDecks = removeDeckReferences(snapshot(data.decks), deckId).map(
       (d, idx) => ({
         ...d,
         sort_order: idx,

@@ -6,7 +6,7 @@ import {
   Show,
   untrack,
 } from 'solid-js'
-import { Check } from 'lucide-solid'
+import { Check } from '@lucide/solid'
 import {
   getLocalDefaultByosConfig,
   RemoteConflictError,
@@ -494,12 +494,13 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
                       onClick={() => setIcon(item.id)}
                       title={item.label}
                       aria-label={item.ariaLabel}
-                      aria-pressed={selected()}
-                      class={`flex h-8 w-8 items-center justify-center rounded-lg border transition-colors ${
+                      aria-pressed={selected() ? 'true' : 'false'}
+                      class={[
+                        'flex h-8 w-8 items-center justify-center rounded-lg border transition-colors',
                         selected()
                           ? 'border-th-accent bg-th-accent/12 text-th-accent'
-                          : 'border-th-border bg-th-surface text-th-text-muted hover:bg-th-surface-hover hover:text-th-text'
-                      }`}
+                          : 'border-th-border bg-th-surface text-th-text-muted hover:bg-th-surface-hover hover:text-th-text',
+                      ]}
                     >
                       <WorkspaceIcon icon={item.id} class="h-4 w-4" />
                     </button>
@@ -669,7 +670,7 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
                 onInput={(e) => setTargetId(e.currentTarget.value)}
                 placeholder="e.g. a1b2c3d4e5f6 (leave empty to create new)"
                 disabled={isSubmitting()}
-                maxLength={12}
+                maxlength={12}
                 autocapitalize="off"
                 autocomplete="off"
                 spellcheck={false}

@@ -1,4 +1,4 @@
-import { createRoot, createSignal } from 'solid-js'
+import { createRoot, createSignal, flush } from 'solid-js'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Note, NoteChain, Tag, TagFacet } from '../types'
 import { useSelectionAndTagManage } from './useSelectionAndTagManage'
@@ -47,10 +47,10 @@ describe('useSelectionAndTagManage', () => {
 
       createRoot((d) => {
         dispose = d
-        const [notes] = createSignal<Note[]>([n1, n2])
+        const notes = () => [n1, n2]
         const [chains, _setChains] = createSignal<NoteChain[]>([[n1], [n2]])
         setChains = _setChains
-        const [tagFacets] = createSignal<TagFacet[]>([])
+        const tagFacets = () => [] as TagFacet[]
         const [isReadOnly, _setIsReadOnly] = createSignal(false)
         setIsReadOnly = _setIsReadOnly
         const [activeWorkspaceId, _setActiveWorkspaceId] = createSignal('ws-1')
@@ -73,6 +73,7 @@ describe('useSelectionAndTagManage', () => {
       expect(hook.visibleNoteIds()).toEqual(['n1', 'n2'])
 
       hook.handleToggleNoteSelection('n1')
+      flush()
       expect(hook.selectedNoteIds()).toEqual(['n1'])
       expect(hook.singleSelectedNote()?.id).toBe('n1')
       expect(hook.areAllSelectedPinned()).toBe(true)
@@ -82,6 +83,7 @@ describe('useSelectionAndTagManage', () => {
       })
 
       hook.handleToggleNoteSelection('n2')
+      flush()
       expect(hook.selectedNoteIds()).toEqual(['n1', 'n2'])
       expect(hook.singleSelectedNote()).toBeNull()
       expect(hook.areAllSelectedPinned()).toBe(false)
@@ -92,25 +94,32 @@ describe('useSelectionAndTagManage', () => {
 
       // 非表示になったカード ID は自動で除外される
       setChains([[n1]])
+      flush()
       expect(hook.selectedNoteIds()).toEqual(['n1'])
 
       // Clear selection calls focus clear callback and preserves last snapshot
       hook.handleClearSelection()
+      flush()
       expect(hook.selectedNoteIds()).toEqual([])
       expect(onClearSelectionFocus).toHaveBeenCalledTimes(1)
       expect(hook.bulkSnapshot().selectedCount).toBe(1)
 
       // ReadOnly 化で選択解除
       hook.handleSelectAllNotes()
+      flush()
       expect(hook.selectedNoteIds()).toEqual(['n1'])
       setIsReadOnly(true)
+      flush()
       expect(hook.selectedNoteIds()).toEqual([])
 
       // ワークスペース切替で選択解除
       setIsReadOnly(false)
+      flush()
       hook.handleToggleNoteSelection('n1')
+      flush()
       expect(hook.selectedNoteIds()).toEqual(['n1'])
       setActiveWorkspaceId('ws-2')
+      flush()
       expect(hook.selectedNoteIds()).toEqual([])
     } finally {
       dispose?.()
@@ -132,14 +141,14 @@ describe('useSelectionAndTagManage', () => {
 
       createRoot((d) => {
         dispose = d
-        const [notes] = createSignal<Note[]>([n1])
-        const [chains] = createSignal<NoteChain[]>([[n1]])
-        const [tagFacets] = createSignal<TagFacet[]>([
+        const notes = () => [n1]
+        const chains = () => [[n1]] as NoteChain[]
+        const tagFacets = () => [
           { tag: t1, count: 1 },
           { tag: t2, count: 2 },
-        ])
-        const [isReadOnly] = createSignal(false)
-        const [activeWorkspaceId] = createSignal('ws-1')
+        ]
+        const isReadOnly = () => false
+        const activeWorkspaceId = () => 'ws-1'
 
         hook = useSelectionAndTagManage({
           notes,
@@ -152,42 +161,54 @@ describe('useSelectionAndTagManage', () => {
           renameTag,
           showToast,
         })
-
-        hook.handleToggleNoteSelection('n1')
-        expect(hook.selectedNoteIds()).toEqual(['n1'])
-
-        // タグ管理モード ON でカード選択がクリアされる
-        hook.handleToggleManageTags()
-        expect(hook.isManagingTags()).toBe(true)
-        expect(hook.selectedNoteIds()).toEqual([])
-
-        hook.handleToggleManageTagName('one')
-        expect(hook.selectedManageTagNames()).toEqual(['one'])
-
-        hook.handleToggleSelectAllManageTags()
-        expect(hook.selectedManageTagNames()).toEqual(['one', 'two'])
-
-        hook.handleToggleSelectAllManageTags()
-        expect(hook.selectedManageTagNames()).toEqual([])
-
-        hook.handleToggleManageTagName('one')
-        hook.handleToggleManageTags()
-        expect(hook.isManagingTags()).toBe(false)
-        expect(hook.selectedManageTagNames()).toEqual([])
       })
+
+      hook.handleToggleNoteSelection('n1')
+      flush()
+      expect(hook.selectedNoteIds()).toEqual(['n1'])
+
+      // タグ管理モード ON でカード選択がクリアされる
+      hook.handleToggleManageTags()
+      flush()
+      expect(hook.isManagingTags()).toBe(true)
+      expect(hook.selectedNoteIds()).toEqual([])
+
+      hook.handleToggleManageTagName('one')
+      flush()
+      expect(hook.selectedManageTagNames()).toEqual(['one'])
+
+      hook.handleToggleSelectAllManageTags()
+      flush()
+      expect(hook.selectedManageTagNames()).toEqual(['one', 'two'])
+
+      hook.handleToggleSelectAllManageTags()
+      flush()
+      expect(hook.selectedManageTagNames()).toEqual([])
+
+      hook.handleToggleManageTagName('one')
+      flush()
+      hook.handleToggleManageTags()
+      flush()
+      expect(hook.isManagingTags()).toBe(false)
+      expect(hook.selectedManageTagNames()).toEqual([])
 
       hook.handleToggleManageTagName('one')
       hook.handleToggleManageTagName('two')
+      flush()
       await hook.handleRenameTag('one', ' one-renamed ')
+      flush()
       expect(renameTag).toHaveBeenCalledWith('one', ' one-renamed ')
       expect(hook.selectedManageTagNames()).toEqual(['one-renamed', 'two'])
 
       await hook.handleBulkDeleteTags(['two'])
+      flush()
       expect(deleteTags).toHaveBeenCalledWith(['two'])
       expect(hook.selectedManageTagNames()).toEqual(['one-renamed'])
 
       hook.handleToggleNoteSelection('n1')
+      flush()
       await hook.handleBulkDeleteSelected()
+      flush()
       expect(bulkDeleteNotes).toHaveBeenCalledWith(['n1'])
       expect(hook.selectedNoteIds()).toEqual([])
 

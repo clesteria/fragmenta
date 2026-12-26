@@ -1,4 +1,5 @@
-import { Show, type JSX } from 'solid-js'
+import type { JSX } from '@solidjs/web'
+import { Show } from 'solid-js'
 import {
   Copy,
   Link2,
@@ -8,7 +9,7 @@ import {
   Plus,
   Share2,
   Trash2,
-} from 'lucide-solid'
+} from '@lucide/solid'
 import type { Note } from '../../types'
 import { KeyHintBadge } from './KeyHintBadge'
 
