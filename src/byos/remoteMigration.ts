@@ -148,6 +148,7 @@ export async function pushWorkspaceBundlesToRemote(options: {
     await snapshotStore.save(getByosSnapshotKey(config, syncFilePath), {
       notes: exportedNotes,
       decks: bundle.decks ?? [],
+      workspace: toWorkspaceRemoteMeta(bundle.meta),
       syncedImageIds,
       revision: pushed.revision,
       baseRevision: pushed.revision,

@@ -143,6 +143,10 @@ describe('remoteMigration', () => {
     expect(savedSnap?.revision).toBe('rev-new')
     expect(savedSnap?.hasPendingChanges).toBe(false)
     expect(savedSnap?.syncedImageIds).toEqual(['img-1'])
+    expect(savedSnap?.workspace).toEqual({
+      id: 'ws-new',
+      name: '新規ワークスペース',
+    })
     expect(await imageStore.get('img-1')).not.toBeNull()
   })
 
@@ -192,5 +196,67 @@ describe('remoteMigration', () => {
     expect(committedActions.map((a) => `${a.action}:${a.filePath}`)).toEqual([
       'create:ws-imported/notes.json',
     ])
+  })
+
+  it('スナップショット保存時に workspace の任意フィールドを保持し、ローカル専用フィールドを除外する', async () => {
+    const provider: RemoteStorageProvider = {
+      providerType: 's3',
+      pullRawFile: vi.fn(async () => ({
+        content: '',
+        revision: null,
+        etag: null,
+        notModified: false,
+        exists: false,
+      })),
+      pull: vi.fn(),
+      pullBinaryFile: vi.fn(),
+      commitBatch: vi.fn(async () => ({ revision: 'rev-meta', etag: 'rev-meta' })),
+    }
+
+    const snapshotStore = new InMemorySnapshotStore()
+    const imageStore = new InMemoryImageStore()
+
+    await pushWorkspaceBundlesToRemote({
+      provider,
+      token: 'tok',
+      config: byosConfig,
+      snapshotStore,
+      imageStore,
+      mode: 'upsert_single',
+      bundles: [
+        {
+          meta: {
+            id: 'ws-meta',
+            name: 'メタ検証',
+            icon: 'folder',
+            showNoteDate: true,
+            noteDateFormat: 'yyyy-MM-dd',
+            focusNoteDateFormat: 'yyyy-MM-dd HH:mm',
+            readOnlySortBy: 'updated_at_desc',
+            syncFilePath: 'ws-meta/notes.json',
+            updatedAt: '2026-11-25T00:00:00.000Z',
+            byosConfig,
+          },
+          notes: [createSampleNote('n3', 'メタ検証メモ')],
+          images: [],
+        },
+      ],
+    })
+
+    const savedSnap = await snapshotStore.load(
+      getByosSnapshotKey(byosConfig, 'ws-meta/notes.json'),
+    )
+    expect(savedSnap?.workspace).toEqual({
+      id: 'ws-meta',
+      name: 'メタ検証',
+      icon: 'folder',
+      showNoteDate: true,
+      noteDateFormat: 'yyyy-MM-dd',
+      focusNoteDateFormat: 'yyyy-MM-dd HH:mm',
+      readOnlySortBy: 'updated_at_desc',
+    })
+    expect(savedSnap?.workspace).not.toHaveProperty('byosConfig')
+    expect(savedSnap?.workspace).not.toHaveProperty('updatedAt')
+    expect(savedSnap?.workspace).not.toHaveProperty('syncFilePath')
   })
 })
