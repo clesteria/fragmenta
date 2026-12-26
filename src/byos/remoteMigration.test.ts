@@ -210,7 +210,10 @@ describe('remoteMigration', () => {
       })),
       pull: vi.fn(),
       pullBinaryFile: vi.fn(),
-      commitBatch: vi.fn(async () => ({ revision: 'rev-meta', etag: 'rev-meta' })),
+      commitBatch: vi.fn(async () => ({
+        revision: 'rev-meta',
+        etag: 'rev-meta',
+      })),
     }
 
     const snapshotStore = new InMemorySnapshotStore()
