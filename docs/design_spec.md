@@ -45,7 +45,7 @@
 ### 外部ストレージ連携・認証（`src/byos/`, `src/storage/`）
 
 - **ローカルキャッシュ**: ブラウザ標準の `IndexedDB`（`IndexedDbSnapshotStore`, `IndexedDbImageStore`）にスナップショット・リビジョン識別子・WebP 画像 Blob を保持する。
-- **プロバイダ抽象化**: ワークスペース単位の `ByosConfig`（`mode: 'local' | 'remote'`, `provider: 'gitlab' | 's3'`）と `createRemoteStorageProvider` ファクトリ経由で `RemoteStorageProvider` 実装（`GitLabStorageProvider`, `S3StorageProvider` + `s3SigV4`）を生成する。ワークスペース一覧メタデータは `localStorage` で管理し、各ワークスペース実体 `<workspace_id>/notes.json`（`WorkspaceDataFile` v3）および添付画像 `images/<ws_id>/<image_id>.webp` を扱う。
+- **プロバイダ抽象化**: ワークスペース単位の `ByosConfig`（`mode: 'local' | 'remote'`, `provider: 'gitlab' | 's3'`）と `createRemoteStorageProvider` ファクトリ経由で `RemoteStorageProvider` 実装（`GitLabStorageProvider`, `S3StorageProvider` + `s3SigV4`）を生成する。ワークスペース一覧メタデータは `localStorage` で管理し、各ワークスペース実体 `<workspace_id>/notes.json`（`WorkspaceDataFile` v3）および添付画像 `<workspace_id>/images/<image_id>.webp` を扱う。
 - **認証・認可**: `ByosAuthClient`（`createAuthClient`）経由でプロバイダごとの認証ライフサイクル（GitLab: **OAuth 2.0 PKCE フロー**〔`client_secret` 不要〕、S3: アクセスキー認証）を扱い、取得した資格情報はブラウザ内にのみ保持する（同一認証先ターゲットの資格情報はワークスペース間で再利用可能）。ローカル保存モードへ戻す際は該当資格情報をクリアする。
 
 > [!NOTE]
