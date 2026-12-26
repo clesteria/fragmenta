@@ -48,8 +48,19 @@ function readTokenMap(): Record<string, OAuthToken> {
   }
 }
 
+function createStorageWriteError(): Error {
+  return createLocalizedError({
+    en: 'Failed to save authentication data to browser storage. Check storage limits or privacy settings.',
+    ja: 'ブラウザストレージへの認証情報の保存に失敗しました。容量上限やプライバシー設定を確認してください。',
+  })
+}
+
 function writeTokenMap(map: Record<string, OAuthToken>): void {
-  localStorage.setItem(TOKEN_MAP_STORAGE_KEY, JSON.stringify(map))
+  try {
+    localStorage.setItem(TOKEN_MAP_STORAGE_KEY, JSON.stringify(map))
+  } catch {
+    throw createStorageWriteError()
+  }
 }
 
 function parseTokenRecord(rawValue: unknown): OAuthToken | null {
@@ -118,7 +129,11 @@ export function saveAuthToken(
     writeTokenMap(map)
     return
   }
-  localStorage.setItem(TOKEN_STORAGE_KEY, JSON.stringify(token))
+  try {
+    localStorage.setItem(TOKEN_STORAGE_KEY, JSON.stringify(token))
+  } catch {
+    throw createStorageWriteError()
+  }
 }
 
 export function clearAuthToken(config?: GitLabAuthScopeConfig): void {
@@ -127,12 +142,24 @@ export function clearAuthToken(config?: GitLabAuthScopeConfig): void {
     const map = readTokenMap()
     if (scopeKey in map) {
       delete map[scopeKey]
-      writeTokenMap(map)
+      try {
+        writeTokenMap(map)
+      } catch {
+        // 削除系はストレージ制限・容量超過時でも no-op とする
+      }
     }
   } else {
-    localStorage.removeItem(TOKEN_STORAGE_KEY)
+    try {
+      localStorage.removeItem(TOKEN_STORAGE_KEY)
+    } catch {
+      // 削除系は no-op とする
+    }
   }
-  sessionStorage.removeItem(PKCE_PENDING_KEY)
+  try {
+    sessionStorage.removeItem(PKCE_PENDING_KEY)
+  } catch {
+    // 削除系は no-op とする
+  }
 }
 
 /**
@@ -183,7 +210,14 @@ export async function startPkceLogin(
       ? { scopeKey: getGitLabAuthScopeKey(config) ?? undefined }
       : {}),
   }
-  sessionStorage.setItem(PKCE_PENDING_KEY, JSON.stringify(pending))
+  try {
+    sessionStorage.setItem(PKCE_PENDING_KEY, JSON.stringify(pending))
+  } catch {
+    throw createLocalizedError({
+      en: 'Failed to save authentication session to browser storage. Check storage limits or privacy settings.',
+      ja: 'ブラウザストレージへの認証セッションの保存に失敗しました。容量上限やプライバシー設定を確認してください。',
+    })
+  }
 
   const params = new URLSearchParams({
     client_id: config.clientId,
@@ -289,18 +323,27 @@ export async function handlePkceCallback(
     })
   }
 
-  const pendingRaw = sessionStorage.getItem(PKCE_PENDING_KEY)
-  sessionStorage.removeItem(PKCE_PENDING_KEY)
+  let pending: PendingPkceState | null = null
+  try {
+    const pendingRaw = sessionStorage.getItem(PKCE_PENDING_KEY)
+    sessionStorage.removeItem(PKCE_PENDING_KEY)
+    if (pendingRaw) {
+      const parsed = JSON.parse(pendingRaw) as unknown
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        pending = parsed as PendingPkceState
+      }
+    }
+  } catch {
+    pending = null
+  }
   cleanUrl()
 
-  if (!pendingRaw) {
+  if (!pending) {
     throw createLocalizedError({
       en: 'PKCE authentication session not found. Please sign in again',
       ja: 'PKCE 認証セッションが見つかりません。再度ログインしてください',
     })
   }
-
-  const pending = JSON.parse(pendingRaw) as PendingPkceState
   if (!state || state !== pending.state) {
     throw createLocalizedError({
       en: 'OAuth state mismatch (CSRF verification error)',

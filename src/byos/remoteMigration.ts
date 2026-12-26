@@ -1,50 +1,20 @@
 import {
+  blobToBase64,
   buildImageFilePath,
   createLocalizedError,
   serializeWorkspaceData,
+  toExportedNotes,
   toWorkspaceRemoteMeta,
-  type ExportedNote,
   type ImportedWorkspaceBundle,
 } from '../domain'
 import type { ImageStore } from '../storage/imageStore'
 import type { SnapshotStore } from '../storage/snapshotStore'
-import type { Note } from '../types'
 import {
   getByosSnapshotKey,
   getWorkspaceSyncFilePath,
   type ByosConfig,
 } from './config'
 import type { BatchCommitAction, RemoteStorageProvider } from './remoteStorage'
-
-async function blobToBase64(blob: Blob): Promise<string> {
-  const buffer = await blob.arrayBuffer()
-  const bytes = new Uint8Array(buffer)
-  let binary = ''
-  const chunkSize = 0x8000
-  for (let i = 0; i < bytes.length; i += chunkSize) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize))
-  }
-  return btoa(binary)
-}
-
-function toExportedNotesList(notes: Note[]): ExportedNote[] {
-  return notes.map((n) => ({
-    id: n.id,
-    user_id: n.user_id,
-    next_note_ids: n.next_note_ids,
-    content: n.content,
-    color: n.color,
-    is_pinned: n.is_pinned,
-    ...(n.sort_order !== undefined ? { sort_order: n.sort_order } : {}),
-    ...(n.pinned_sort_order !== undefined
-      ? { pinned_sort_order: n.pinned_sort_order }
-      : {}),
-    ...(n.image_id ? { image_id: n.image_id } : {}),
-    created_at: n.created_at,
-    updated_at: n.updated_at,
-    tags: n.tags.map((t) => t.name),
-  }))
-}
 
 /**
  * ワークスペースバンドル群を外部データストアおよびローカルスナップショットキャッシュへ反映する。
@@ -117,7 +87,7 @@ export async function pushWorkspaceBundlesToRemote(options: {
       }
     }
 
-    const exportedNotes = toExportedNotesList(bundle.notes)
+    const exportedNotes = toExportedNotes(bundle.notes)
 
     actions.push({
       action: remoteDataExists ? 'update' : 'create',
@@ -143,11 +113,12 @@ export async function pushWorkspaceBundlesToRemote(options: {
   const nowIso = new Date().toISOString()
   for (const bundle of bundles) {
     const syncFilePath = getWorkspaceSyncFilePath(bundle.meta)
-    const exportedNotes = toExportedNotesList(bundle.notes)
+    const exportedNotes = toExportedNotes(bundle.notes)
     const syncedImageIds = bundle.images.map((img) => img.id)
     await snapshotStore.save(getByosSnapshotKey(config, syncFilePath), {
       notes: exportedNotes,
       decks: bundle.decks ?? [],
+      workspace: toWorkspaceRemoteMeta(bundle.meta),
       syncedImageIds,
       revision: pushed.revision,
       baseRevision: pushed.revision,

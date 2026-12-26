@@ -122,4 +122,32 @@ describe('remoteConnect', () => {
       checkRemoteWorkspaceById(config, 'broken123'),
     ).rejects.toThrow()
   })
+
+  it('savePendingRemoteConnectDraft は書き込み失敗時にローカライズ済みエラーを投げ、clearPendingRemoteConnectDraft は no-op にする', () => {
+    const quotaError = () => {
+      throw new Error('QuotaExceededError')
+    }
+    vi.stubGlobal('sessionStorage', {
+      getItem: quotaError,
+      setItem: quotaError,
+      removeItem: quotaError,
+    })
+
+    const draft = {
+      targetId: 'remote123',
+      name: 'Remote Workspace',
+      byosConfig: {
+        ...getDefaultByosConfig(),
+        mode: 'remote' as const,
+        provider: 'gitlab' as const,
+        projectId: 'group/repo',
+        clientId: 'cid-1',
+      },
+    }
+
+    expect(() => savePendingRemoteConnectDraft(draft)).toThrow(
+      /Failed to save temporary connection settings|ブラウザストレージへの仮接続設定の保存に失敗/,
+    )
+    expect(() => clearPendingRemoteConnectDraft()).not.toThrow()
+  })
 })

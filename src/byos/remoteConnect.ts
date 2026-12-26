@@ -1,5 +1,6 @@
 import {
   buildWorkspaceFilePath,
+  createLocalizedError,
   parseExportedNotesJson,
   parseWorkspaceDataJson,
 } from '../domain'
@@ -38,7 +39,14 @@ export function savePendingRemoteConnectDraft(
   draft: PendingRemoteConnectDraft,
 ): void {
   if (typeof sessionStorage === 'undefined') return
-  sessionStorage.setItem(PENDING_REMOTE_CONNECT_KEY, JSON.stringify(draft))
+  try {
+    sessionStorage.setItem(PENDING_REMOTE_CONNECT_KEY, JSON.stringify(draft))
+  } catch {
+    throw createLocalizedError({
+      en: 'Failed to save temporary connection settings to browser storage. Check storage limits or privacy settings.',
+      ja: 'ブラウザストレージへの仮接続設定の保存に失敗しました。容量上限やプライバシー設定を確認してください。',
+    })
+  }
 }
 
 /**
@@ -70,7 +78,11 @@ export function getPendingRemoteConnectDraft(): PendingRemoteConnectDraft | null
  */
 export function clearPendingRemoteConnectDraft(): void {
   if (typeof sessionStorage === 'undefined') return
-  sessionStorage.removeItem(PENDING_REMOTE_CONNECT_KEY)
+  try {
+    sessionStorage.removeItem(PENDING_REMOTE_CONNECT_KEY)
+  } catch {
+    // 削除系は no-op とする
+  }
 }
 
 /**

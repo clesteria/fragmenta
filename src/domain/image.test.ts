@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  blobToBase64,
   buildImageFilePath,
   calculateResizedDimensions,
   validateImageFile,
@@ -50,5 +51,27 @@ describe('image ドメインロジック', () => {
     expect(buildImageFilePath('wsguide', 'img-1')).toBe(
       'wsguide/images/img-1.webp',
     )
+  })
+
+  it('blobToBase64 で通常・チャンク境界超過・空 Blob を変換できる', async () => {
+    // 空 Blob
+    expect(await blobToBase64(new Blob([]))).toBe('')
+
+    // 通常サイズ
+    const helloBlob = new Blob(['Hello, Fragmenta!'], { type: 'text/plain' })
+    expect(await blobToBase64(helloBlob)).toBe(btoa('Hello, Fragmenta!'))
+
+    // チャンク境界 (0x8000 = 32768) 超過サイズ
+    const size = 0x8000 + 257
+    const bytes = new Uint8Array(size)
+    for (let i = 0; i < size; i += 1) {
+      bytes[i] = i % 256
+    }
+    const base64 = await blobToBase64(new Blob([bytes]))
+    const decoded = Buffer.from(base64, 'base64')
+    expect(decoded.byteLength).toBe(size)
+    expect(decoded[0]).toBe(0)
+    expect(decoded[0x8000]).toBe(0)
+    expect(decoded[size - 1]).toBe((size - 1) % 256)
   })
 })

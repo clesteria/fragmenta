@@ -1,6 +1,8 @@
 import { IDBFactory } from 'fake-indexeddb'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { LocalizedError } from '../domain'
 import {
+  getLocalSnapshotKey,
   IndexedDbSnapshotStore,
   InMemorySnapshotStore,
   type SnapshotRecord,
@@ -73,6 +75,171 @@ describe('IndexedDbSnapshotStore', () => {
     // 削除後は null を返す
     await store.clear(key)
     expect(await store.load(key)).toBeNull()
+  })
+
+  it('getLocalSnapshotKey は local: プレフィックス付きキーを返す', () => {
+    expect(getLocalSnapshotKey('ws-1')).toBe('local:ws-1')
+    expect(getLocalSnapshotKey('')).toBe('local:')
+  })
+
+  it('空の notes 配列を持つレコードを保存・読み込みできる', async () => {
+    const store = new IndexedDbSnapshotStore()
+    const emptyRecord = createSampleRecord({
+      notes: [],
+      revision: null,
+      decks: undefined,
+      syncedImageIds: [],
+    })
+    await store.save('empty-ws', emptyRecord)
+    expect(await store.load('empty-ws')).toEqual(emptyRecord)
+  })
+
+  it('破損レコードが保存されている場合、load は null を返す', async () => {
+    const store = new IndexedDbSnapshotStore()
+    const corruptValues: unknown[] = [
+      'not-an-object',
+      123,
+      { notes: 'not-an-array' },
+      { revision: 'rev-1' },
+      null,
+    ]
+
+    for (const [index, value] of corruptValues.entries()) {
+      const key = `corrupt-${index}`
+      await new Promise<void>((resolve, reject) => {
+        const openReq = indexedDB.open('fragmenta_snapshots_v1', 1)
+        openReq.onupgradeneeded = () => {
+          const db = openReq.result
+          if (!db.objectStoreNames.contains('snapshots')) {
+            db.createObjectStore('snapshots')
+          }
+        }
+        openReq.onsuccess = () => {
+          const db = openReq.result
+          const tx = db.transaction('snapshots', 'readwrite')
+          tx.objectStore('snapshots').put(value, key)
+          tx.oncomplete = () => {
+            db.close()
+            resolve()
+          }
+          tx.onerror = () => {
+            db.close()
+            reject(tx.error)
+          }
+        }
+        openReq.onerror = () => reject(openReq.error)
+      })
+
+      expect(await store.load(key)).toBeNull()
+    }
+  })
+
+  it('openDatabase の onerror で error あり／null それぞれのエラーを reject する', async () => {
+    const store = new IndexedDbSnapshotStore()
+    const explicitError = new Error('open failed')
+
+    vi.stubGlobal('indexedDB', {
+      open: () => {
+        const req = {
+          error: explicitError,
+          result: null,
+          onupgradeneeded: null as (() => void) | null,
+          onsuccess: null as (() => void) | null,
+          onerror: null as (() => void) | null,
+        }
+        queueMicrotask(() => req.onerror?.())
+        return req
+      },
+    })
+    await expect(store.load('ws-1')).rejects.toBe(explicitError)
+
+    vi.stubGlobal('indexedDB', {
+      open: () => {
+        const req = {
+          error: null,
+          result: null,
+          onupgradeneeded: null as (() => void) | null,
+          onsuccess: null as (() => void) | null,
+          onerror: null as (() => void) | null,
+        }
+        queueMicrotask(() => req.onerror?.())
+        return req
+      },
+    })
+    await expect(store.load('ws-1')).rejects.toBeInstanceOf(LocalizedError)
+  })
+
+  it('load / save / clear の onerror で error あり／null それぞれのエラーを reject して db を閉じる', async () => {
+    const store = new IndexedDbSnapshotStore()
+    const record = createSampleRecord()
+
+    const mockOperationError = (
+      method: 'get' | 'put' | 'delete',
+      reqError: Error | null,
+    ) => {
+      const close = vi.fn()
+      const objectStore = {
+        [method]: () => {
+          const req = {
+            error: reqError,
+            result: undefined,
+            onsuccess: null as (() => void) | null,
+            onerror: null as (() => void) | null,
+          }
+          queueMicrotask(() => req.onerror?.())
+          return req
+        },
+      }
+      const db = {
+        objectStoreNames: { contains: () => true },
+        createObjectStore: vi.fn(),
+        transaction: () => ({ objectStore: () => objectStore }),
+        close,
+      }
+      vi.stubGlobal('indexedDB', {
+        open: () => {
+          const req = {
+            error: null,
+            result: db,
+            onupgradeneeded: null as (() => void) | null,
+            onsuccess: null as (() => void) | null,
+            onerror: null as (() => void) | null,
+          }
+          queueMicrotask(() => req.onsuccess?.())
+          return req
+        },
+      })
+      return close
+    }
+
+    const readErr = new Error('read failed')
+    let close = mockOperationError('get', readErr)
+    await expect(store.load('ws-1')).rejects.toBe(readErr)
+    expect(close).toHaveBeenCalledOnce()
+
+    close = mockOperationError('get', null)
+    await expect(store.load('ws-1')).rejects.toBeInstanceOf(LocalizedError)
+    expect(close).toHaveBeenCalledOnce()
+
+    const saveErr = new Error('save failed')
+    close = mockOperationError('put', saveErr)
+    await expect(store.save('ws-1', record)).rejects.toBe(saveErr)
+    expect(close).toHaveBeenCalledOnce()
+
+    close = mockOperationError('put', null)
+    await expect(store.save('ws-1', record)).rejects.toBeInstanceOf(
+      LocalizedError,
+    )
+    expect(close).toHaveBeenCalledOnce()
+
+    const deleteErr = new Error('delete failed')
+    close = mockOperationError('delete', deleteErr)
+    await expect(store.clear('ws-1')).rejects.toBe(deleteErr)
+    expect(close).toHaveBeenCalledOnce()
+
+    close = mockOperationError('delete', null)
+    await expect(store.clear('ws-1')).rejects.toBeInstanceOf(LocalizedError)
+    expect(close).toHaveBeenCalledOnce()
   })
 })
 
