@@ -20,6 +20,7 @@ import type {
   Tag,
   UpdateNoteInput,
 } from '../types'
+import { INITIAL_WORKSPACE_ID } from './initialData'
 import type { LinkedNoteCreatableRepository } from './noteRepository'
 import {
   appendUniqueWarnings,
@@ -63,7 +64,7 @@ export class LocalNoteRepository implements LinkedNoteCreatableRepository {
   private pendingRepairWarnings: string[] = []
 
   constructor(
-    workspaceId = 'wsguide',
+    workspaceId: string,
     imageStore: ImageStore = new IndexedDbImageStore(),
     options?: LocalNoteRepositoryOptions,
   ) {
@@ -95,13 +96,24 @@ export class LocalNoteRepository implements LinkedNoteCreatableRepository {
   private async loadSnapshot(): Promise<LocalSnapshotState> {
     const record = await this.snapshotStore.load(this.snapshotKey)
     if (!record) {
-      if (
-        this.workspaceId === 'wsguide' ||
-        this.workspaceId === 'wssettings' ||
-        this.workspaceId === 'wslog'
-      ) {
-        const sample = await import('./sampleData')
-        const seed = sample.getSampleSeedData(
+      if (import.meta.env.VITE_IS_DEMO === 'true') {
+        if (
+          this.workspaceId === 'wsguide' ||
+          this.workspaceId === 'wssettings' ||
+          this.workspaceId === 'wslog'
+        ) {
+          const demo = await import('./demoData')
+          const seed = demo.getDemoSeedData(
+            this.workspaceId,
+            resolveRuntimeLocale(),
+          )
+          const exported = toExportedNotes(seed.notes)
+          await this.saveSnapshot(exported, [])
+          return { notes: exported, decks: [] }
+        }
+      } else if (this.workspaceId === INITIAL_WORKSPACE_ID) {
+        const initial = await import('./initialData')
+        const seed = initial.getInitialSeedData(
           this.workspaceId,
           resolveRuntimeLocale(),
         )

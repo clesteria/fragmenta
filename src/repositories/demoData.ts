@@ -1,11 +1,11 @@
 import { resolveRuntimeLocale, type Locale } from '../domain/i18n'
 import type { Note, Tag } from '../types'
 
-export { getSampleWorkspaces } from './sampleWorkspaces'
+export { getDemoWorkspaces } from './demoWorkspaces'
 
 const LOCAL_USER_ID = 'local-user'
 
-export interface SampleSeedBundle {
+export interface DemoSeedBundle {
   tags: Tag[]
   notes: Note[]
 }
@@ -13,7 +13,7 @@ export interface SampleSeedBundle {
 function tagById(id: string, pool: Tag[]): Tag {
   const found = pool.find((t) => t.id === id)
   if (!found) {
-    throw new Error(`Sample tag not found: ${id}`)
+    throw new Error(`Demo tag not found: ${id}`)
   }
   return found
 }
@@ -22,7 +22,7 @@ function tagById(id: string, pool: Tag[]): Tag {
 // 1. 使い方・基本操作ワークスペース (wsguide)
 // ============================================================================
 
-const SAMPLE_GUIDE_TAGS_JA: Tag[] = [
+const DEMO_GUIDE_TAGS_JA: Tag[] = [
   { id: 'tag-concept', user_id: LOCAL_USER_ID, name: '基本概念' },
   { id: 'tag-filter', user_id: LOCAL_USER_ID, name: '検索・絞り込み' },
   { id: 'tag-link', user_id: LOCAL_USER_ID, name: '連結・関連' },
@@ -31,7 +31,7 @@ const SAMPLE_GUIDE_TAGS_JA: Tag[] = [
   { id: 'tag-settings', user_id: LOCAL_USER_ID, name: '設定' },
 ]
 
-const SAMPLE_GUIDE_NOTES_JA: Note[] = [
+const DEMO_GUIDE_NOTES_JA: Note[] = [
   {
     id: 'guide-schema-backup-notice',
     user_id: LOCAL_USER_ID,
@@ -42,7 +42,7 @@ const SAMPLE_GUIDE_NOTES_JA: Note[] = [
     is_pinned: true,
     created_at: '2026-12-25T09:00:00.000Z',
     updated_at: '2026-12-25T09:00:00.000Z',
-    tags: [tagById('tag-settings', SAMPLE_GUIDE_TAGS_JA)],
+    tags: [tagById('tag-settings', DEMO_GUIDE_TAGS_JA)],
   },
   {
     id: 'guide-welcome',
@@ -54,7 +54,7 @@ const SAMPLE_GUIDE_NOTES_JA: Note[] = [
     is_pinned: true,
     created_at: '2026-11-10T09:00:00.000Z',
     updated_at: '2026-12-22T09:00:00.000Z',
-    tags: [tagById('tag-concept', SAMPLE_GUIDE_TAGS_JA)],
+    tags: [tagById('tag-concept', DEMO_GUIDE_TAGS_JA)],
   },
   {
     id: 'guide-start-workspace',
@@ -67,8 +67,8 @@ const SAMPLE_GUIDE_NOTES_JA: Note[] = [
     created_at: '2026-11-10T09:15:00.000Z',
     updated_at: '2026-12-22T09:00:00.000Z',
     tags: [
-      tagById('tag-concept', SAMPLE_GUIDE_TAGS_JA),
-      tagById('tag-settings', SAMPLE_GUIDE_TAGS_JA),
+      tagById('tag-concept', DEMO_GUIDE_TAGS_JA),
+      tagById('tag-settings', DEMO_GUIDE_TAGS_JA),
     ],
   },
   {
@@ -81,7 +81,7 @@ const SAMPLE_GUIDE_NOTES_JA: Note[] = [
     is_pinned: false,
     created_at: '2026-11-10T09:30:00.000Z',
     updated_at: '2026-12-22T09:00:00.000Z',
-    tags: [tagById('tag-settings', SAMPLE_GUIDE_TAGS_JA)],
+    tags: [tagById('tag-settings', DEMO_GUIDE_TAGS_JA)],
   },
   {
     id: 'guide-microblog-example',
@@ -94,8 +94,8 @@ const SAMPLE_GUIDE_NOTES_JA: Note[] = [
     created_at: '2026-11-10T09:45:00.000Z',
     updated_at: '2026-12-22T09:00:00.000Z',
     tags: [
-      tagById('tag-concept', SAMPLE_GUIDE_TAGS_JA),
-      tagById('tag-settings', SAMPLE_GUIDE_TAGS_JA),
+      tagById('tag-concept', DEMO_GUIDE_TAGS_JA),
+      tagById('tag-settings', DEMO_GUIDE_TAGS_JA),
     ],
   },
   {
@@ -108,7 +108,7 @@ const SAMPLE_GUIDE_NOTES_JA: Note[] = [
     is_pinned: false,
     created_at: '2026-11-11T10:00:00.000Z',
     updated_at: '2026-12-22T09:00:00.000Z',
-    tags: [tagById('tag-filter', SAMPLE_GUIDE_TAGS_JA)],
+    tags: [tagById('tag-filter', DEMO_GUIDE_TAGS_JA)],
   },
   {
     id: 'guide-facet-exclude',
@@ -120,7 +120,7 @@ const SAMPLE_GUIDE_NOTES_JA: Note[] = [
     is_pinned: false,
     created_at: '2026-11-11T10:30:00.000Z',
     updated_at: '2026-12-22T09:00:00.000Z',
-    tags: [tagById('tag-filter', SAMPLE_GUIDE_TAGS_JA)],
+    tags: [tagById('tag-filter', DEMO_GUIDE_TAGS_JA)],
   },
   {
     id: 'guide-breadcrumb',
@@ -132,7 +132,7 @@ const SAMPLE_GUIDE_NOTES_JA: Note[] = [
     is_pinned: false,
     created_at: '2026-11-11T11:00:00.000Z',
     updated_at: '2026-12-22T09:00:00.000Z',
-    tags: [tagById('tag-filter', SAMPLE_GUIDE_TAGS_JA)],
+    tags: [tagById('tag-filter', DEMO_GUIDE_TAGS_JA)],
   },
   {
     id: 'guide-deck',
@@ -144,7 +144,7 @@ const SAMPLE_GUIDE_NOTES_JA: Note[] = [
     is_pinned: false,
     created_at: '2026-11-16T21:00:00.000Z',
     updated_at: '2026-12-22T09:00:00.000Z',
-    tags: [tagById('tag-filter', SAMPLE_GUIDE_TAGS_JA)],
+    tags: [tagById('tag-filter', DEMO_GUIDE_TAGS_JA)],
   },
   {
     id: 'guide-deck-compose',
@@ -156,7 +156,7 @@ const SAMPLE_GUIDE_NOTES_JA: Note[] = [
     is_pinned: false,
     created_at: '2026-11-16T21:30:00.000Z',
     updated_at: '2026-12-22T09:00:00.000Z',
-    tags: [tagById('tag-filter', SAMPLE_GUIDE_TAGS_JA)],
+    tags: [tagById('tag-filter', DEMO_GUIDE_TAGS_JA)],
   },
   {
     id: 'guide-tag-manage',
@@ -169,8 +169,8 @@ const SAMPLE_GUIDE_NOTES_JA: Note[] = [
     created_at: '2026-11-12T09:00:00.000Z',
     updated_at: '2026-12-22T09:00:00.000Z',
     tags: [
-      tagById('tag-edit', SAMPLE_GUIDE_TAGS_JA),
-      tagById('tag-filter', SAMPLE_GUIDE_TAGS_JA),
+      tagById('tag-edit', DEMO_GUIDE_TAGS_JA),
+      tagById('tag-filter', DEMO_GUIDE_TAGS_JA),
     ],
   },
   {
@@ -184,8 +184,8 @@ const SAMPLE_GUIDE_NOTES_JA: Note[] = [
     created_at: '2026-11-13T09:00:00.000Z',
     updated_at: '2026-12-22T09:00:00.000Z',
     tags: [
-      tagById('tag-link', SAMPLE_GUIDE_TAGS_JA),
-      tagById('tag-concept', SAMPLE_GUIDE_TAGS_JA),
+      tagById('tag-link', DEMO_GUIDE_TAGS_JA),
+      tagById('tag-concept', DEMO_GUIDE_TAGS_JA),
     ],
   },
   {
@@ -199,8 +199,8 @@ const SAMPLE_GUIDE_NOTES_JA: Note[] = [
     created_at: '2026-11-13T10:00:00.000Z',
     updated_at: '2026-12-22T09:00:00.000Z',
     tags: [
-      tagById('tag-link', SAMPLE_GUIDE_TAGS_JA),
-      tagById('tag-edit', SAMPLE_GUIDE_TAGS_JA),
+      tagById('tag-link', DEMO_GUIDE_TAGS_JA),
+      tagById('tag-edit', DEMO_GUIDE_TAGS_JA),
     ],
   },
   {
@@ -214,8 +214,8 @@ const SAMPLE_GUIDE_NOTES_JA: Note[] = [
     created_at: '2026-11-13T10:30:00.000Z',
     updated_at: '2026-12-22T09:00:00.000Z',
     tags: [
-      tagById('tag-link', SAMPLE_GUIDE_TAGS_JA),
-      tagById('tag-concept', SAMPLE_GUIDE_TAGS_JA),
+      tagById('tag-link', DEMO_GUIDE_TAGS_JA),
+      tagById('tag-concept', DEMO_GUIDE_TAGS_JA),
     ],
   },
   {
@@ -229,8 +229,8 @@ const SAMPLE_GUIDE_NOTES_JA: Note[] = [
     created_at: '2026-11-13T11:00:00.000Z',
     updated_at: '2026-12-22T09:00:00.000Z',
     tags: [
-      tagById('tag-link', SAMPLE_GUIDE_TAGS_JA),
-      tagById('tag-filter', SAMPLE_GUIDE_TAGS_JA),
+      tagById('tag-link', DEMO_GUIDE_TAGS_JA),
+      tagById('tag-filter', DEMO_GUIDE_TAGS_JA),
     ],
   },
   {
@@ -243,7 +243,7 @@ const SAMPLE_GUIDE_NOTES_JA: Note[] = [
     is_pinned: false,
     created_at: '2026-11-14T09:30:00.000Z',
     updated_at: '2026-12-22T09:00:00.000Z',
-    tags: [tagById('tag-edit', SAMPLE_GUIDE_TAGS_JA)],
+    tags: [tagById('tag-edit', DEMO_GUIDE_TAGS_JA)],
   },
   {
     id: 'guide-image',
@@ -256,8 +256,8 @@ const SAMPLE_GUIDE_NOTES_JA: Note[] = [
     created_at: '2026-11-14T10:00:00.000Z',
     updated_at: '2026-12-22T09:00:00.000Z',
     tags: [
-      tagById('tag-media', SAMPLE_GUIDE_TAGS_JA),
-      tagById('tag-edit', SAMPLE_GUIDE_TAGS_JA),
+      tagById('tag-media', DEMO_GUIDE_TAGS_JA),
+      tagById('tag-edit', DEMO_GUIDE_TAGS_JA),
     ],
   },
   {
@@ -270,7 +270,7 @@ const SAMPLE_GUIDE_NOTES_JA: Note[] = [
     is_pinned: false,
     created_at: '2026-11-15T09:30:00.000Z',
     updated_at: '2026-12-22T09:00:00.000Z',
-    tags: [tagById('tag-edit', SAMPLE_GUIDE_TAGS_JA)],
+    tags: [tagById('tag-edit', DEMO_GUIDE_TAGS_JA)],
   },
   {
     id: 'guide-bulk-edit',
@@ -282,7 +282,7 @@ const SAMPLE_GUIDE_NOTES_JA: Note[] = [
     is_pinned: false,
     created_at: '2026-11-15T10:00:00.000Z',
     updated_at: '2026-12-22T09:00:00.000Z',
-    tags: [tagById('tag-edit', SAMPLE_GUIDE_TAGS_JA)],
+    tags: [tagById('tag-edit', DEMO_GUIDE_TAGS_JA)],
   },
   {
     id: 'guide-delete-undo',
@@ -295,8 +295,8 @@ const SAMPLE_GUIDE_NOTES_JA: Note[] = [
     created_at: '2026-11-15T10:30:00.000Z',
     updated_at: '2026-12-22T09:00:00.000Z',
     tags: [
-      tagById('tag-edit', SAMPLE_GUIDE_TAGS_JA),
-      tagById('tag-link', SAMPLE_GUIDE_TAGS_JA),
+      tagById('tag-edit', DEMO_GUIDE_TAGS_JA),
+      tagById('tag-link', DEMO_GUIDE_TAGS_JA),
     ],
   },
   {
@@ -310,8 +310,8 @@ const SAMPLE_GUIDE_NOTES_JA: Note[] = [
     created_at: '2026-11-16T19:00:00.000Z',
     updated_at: '2026-12-22T09:00:00.000Z',
     tags: [
-      tagById('tag-link', SAMPLE_GUIDE_TAGS_JA),
-      tagById('tag-settings', SAMPLE_GUIDE_TAGS_JA),
+      tagById('tag-link', DEMO_GUIDE_TAGS_JA),
+      tagById('tag-settings', DEMO_GUIDE_TAGS_JA),
     ],
   },
   {
@@ -336,11 +336,11 @@ const SAMPLE_GUIDE_NOTES_JA: Note[] = [
     is_pinned: false,
     created_at: '2026-11-16T22:00:00.000Z',
     updated_at: '2026-12-22T09:00:00.000Z',
-    tags: [tagById('tag-edit', SAMPLE_GUIDE_TAGS_JA)],
+    tags: [tagById('tag-edit', DEMO_GUIDE_TAGS_JA)],
   },
 ]
 
-const SAMPLE_GUIDE_TAGS_EN: Tag[] = [
+const DEMO_GUIDE_TAGS_EN: Tag[] = [
   { id: 'tag-concept', user_id: LOCAL_USER_ID, name: 'Concepts' },
   { id: 'tag-filter', user_id: LOCAL_USER_ID, name: 'Filter & Search' },
   { id: 'tag-link', user_id: LOCAL_USER_ID, name: 'Chain & Related' },
@@ -349,7 +349,7 @@ const SAMPLE_GUIDE_TAGS_EN: Tag[] = [
   { id: 'tag-settings', user_id: LOCAL_USER_ID, name: 'Settings' },
 ]
 
-const SAMPLE_GUIDE_NOTES_EN: Note[] = [
+const DEMO_GUIDE_NOTES_EN: Note[] = [
   {
     id: 'guide-schema-backup-notice',
     user_id: LOCAL_USER_ID,
@@ -360,7 +360,7 @@ const SAMPLE_GUIDE_NOTES_EN: Note[] = [
     is_pinned: true,
     created_at: '2026-12-25T09:00:00.000Z',
     updated_at: '2026-12-25T09:00:00.000Z',
-    tags: [tagById('tag-settings', SAMPLE_GUIDE_TAGS_EN)],
+    tags: [tagById('tag-settings', DEMO_GUIDE_TAGS_EN)],
   },
   {
     id: 'guide-welcome',
@@ -372,7 +372,7 @@ const SAMPLE_GUIDE_NOTES_EN: Note[] = [
     is_pinned: true,
     created_at: '2026-11-10T09:00:00.000Z',
     updated_at: '2026-12-22T09:00:00.000Z',
-    tags: [tagById('tag-concept', SAMPLE_GUIDE_TAGS_EN)],
+    tags: [tagById('tag-concept', DEMO_GUIDE_TAGS_EN)],
   },
   {
     id: 'guide-start-workspace',
@@ -385,8 +385,8 @@ const SAMPLE_GUIDE_NOTES_EN: Note[] = [
     created_at: '2026-11-10T09:15:00.000Z',
     updated_at: '2026-12-22T09:00:00.000Z',
     tags: [
-      tagById('tag-concept', SAMPLE_GUIDE_TAGS_EN),
-      tagById('tag-settings', SAMPLE_GUIDE_TAGS_EN),
+      tagById('tag-concept', DEMO_GUIDE_TAGS_EN),
+      tagById('tag-settings', DEMO_GUIDE_TAGS_EN),
     ],
   },
   {
@@ -399,7 +399,7 @@ const SAMPLE_GUIDE_NOTES_EN: Note[] = [
     is_pinned: false,
     created_at: '2026-11-10T09:30:00.000Z',
     updated_at: '2026-12-22T09:00:00.000Z',
-    tags: [tagById('tag-settings', SAMPLE_GUIDE_TAGS_EN)],
+    tags: [tagById('tag-settings', DEMO_GUIDE_TAGS_EN)],
   },
   {
     id: 'guide-microblog-example',
@@ -412,8 +412,8 @@ const SAMPLE_GUIDE_NOTES_EN: Note[] = [
     created_at: '2026-11-10T09:45:00.000Z',
     updated_at: '2026-12-22T09:00:00.000Z',
     tags: [
-      tagById('tag-concept', SAMPLE_GUIDE_TAGS_EN),
-      tagById('tag-settings', SAMPLE_GUIDE_TAGS_EN),
+      tagById('tag-concept', DEMO_GUIDE_TAGS_EN),
+      tagById('tag-settings', DEMO_GUIDE_TAGS_EN),
     ],
   },
   {
@@ -426,7 +426,7 @@ const SAMPLE_GUIDE_NOTES_EN: Note[] = [
     is_pinned: false,
     created_at: '2026-11-11T10:00:00.000Z',
     updated_at: '2026-12-22T09:00:00.000Z',
-    tags: [tagById('tag-filter', SAMPLE_GUIDE_TAGS_EN)],
+    tags: [tagById('tag-filter', DEMO_GUIDE_TAGS_EN)],
   },
   {
     id: 'guide-facet-exclude',
@@ -438,7 +438,7 @@ const SAMPLE_GUIDE_NOTES_EN: Note[] = [
     is_pinned: false,
     created_at: '2026-11-11T10:30:00.000Z',
     updated_at: '2026-12-22T09:00:00.000Z',
-    tags: [tagById('tag-filter', SAMPLE_GUIDE_TAGS_EN)],
+    tags: [tagById('tag-filter', DEMO_GUIDE_TAGS_EN)],
   },
   {
     id: 'guide-breadcrumb',
@@ -450,7 +450,7 @@ const SAMPLE_GUIDE_NOTES_EN: Note[] = [
     is_pinned: false,
     created_at: '2026-11-11T11:00:00.000Z',
     updated_at: '2026-12-22T09:00:00.000Z',
-    tags: [tagById('tag-filter', SAMPLE_GUIDE_TAGS_EN)],
+    tags: [tagById('tag-filter', DEMO_GUIDE_TAGS_EN)],
   },
   {
     id: 'guide-deck',
@@ -462,7 +462,7 @@ const SAMPLE_GUIDE_NOTES_EN: Note[] = [
     is_pinned: false,
     created_at: '2026-11-16T21:00:00.000Z',
     updated_at: '2026-12-22T09:00:00.000Z',
-    tags: [tagById('tag-filter', SAMPLE_GUIDE_TAGS_EN)],
+    tags: [tagById('tag-filter', DEMO_GUIDE_TAGS_EN)],
   },
   {
     id: 'guide-deck-compose',
@@ -474,7 +474,7 @@ const SAMPLE_GUIDE_NOTES_EN: Note[] = [
     is_pinned: false,
     created_at: '2026-11-16T21:30:00.000Z',
     updated_at: '2026-12-22T09:00:00.000Z',
-    tags: [tagById('tag-filter', SAMPLE_GUIDE_TAGS_EN)],
+    tags: [tagById('tag-filter', DEMO_GUIDE_TAGS_EN)],
   },
   {
     id: 'guide-tag-manage',
@@ -487,8 +487,8 @@ const SAMPLE_GUIDE_NOTES_EN: Note[] = [
     created_at: '2026-11-12T09:00:00.000Z',
     updated_at: '2026-12-22T09:00:00.000Z',
     tags: [
-      tagById('tag-edit', SAMPLE_GUIDE_TAGS_EN),
-      tagById('tag-filter', SAMPLE_GUIDE_TAGS_EN),
+      tagById('tag-edit', DEMO_GUIDE_TAGS_EN),
+      tagById('tag-filter', DEMO_GUIDE_TAGS_EN),
     ],
   },
   {
@@ -502,8 +502,8 @@ const SAMPLE_GUIDE_NOTES_EN: Note[] = [
     created_at: '2026-11-13T09:00:00.000Z',
     updated_at: '2026-12-22T09:00:00.000Z',
     tags: [
-      tagById('tag-link', SAMPLE_GUIDE_TAGS_EN),
-      tagById('tag-concept', SAMPLE_GUIDE_TAGS_EN),
+      tagById('tag-link', DEMO_GUIDE_TAGS_EN),
+      tagById('tag-concept', DEMO_GUIDE_TAGS_EN),
     ],
   },
   {
@@ -517,8 +517,8 @@ const SAMPLE_GUIDE_NOTES_EN: Note[] = [
     created_at: '2026-11-13T10:00:00.000Z',
     updated_at: '2026-12-22T09:00:00.000Z',
     tags: [
-      tagById('tag-link', SAMPLE_GUIDE_TAGS_EN),
-      tagById('tag-edit', SAMPLE_GUIDE_TAGS_EN),
+      tagById('tag-link', DEMO_GUIDE_TAGS_EN),
+      tagById('tag-edit', DEMO_GUIDE_TAGS_EN),
     ],
   },
   {
@@ -532,8 +532,8 @@ const SAMPLE_GUIDE_NOTES_EN: Note[] = [
     created_at: '2026-11-13T10:30:00.000Z',
     updated_at: '2026-12-22T09:00:00.000Z',
     tags: [
-      tagById('tag-link', SAMPLE_GUIDE_TAGS_EN),
-      tagById('tag-concept', SAMPLE_GUIDE_TAGS_EN),
+      tagById('tag-link', DEMO_GUIDE_TAGS_EN),
+      tagById('tag-concept', DEMO_GUIDE_TAGS_EN),
     ],
   },
   {
@@ -547,8 +547,8 @@ const SAMPLE_GUIDE_NOTES_EN: Note[] = [
     created_at: '2026-11-13T11:00:00.000Z',
     updated_at: '2026-12-22T09:00:00.000Z',
     tags: [
-      tagById('tag-link', SAMPLE_GUIDE_TAGS_EN),
-      tagById('tag-filter', SAMPLE_GUIDE_TAGS_EN),
+      tagById('tag-link', DEMO_GUIDE_TAGS_EN),
+      tagById('tag-filter', DEMO_GUIDE_TAGS_EN),
     ],
   },
   {
@@ -561,7 +561,7 @@ const SAMPLE_GUIDE_NOTES_EN: Note[] = [
     is_pinned: false,
     created_at: '2026-11-14T09:30:00.000Z',
     updated_at: '2026-12-22T09:00:00.000Z',
-    tags: [tagById('tag-edit', SAMPLE_GUIDE_TAGS_EN)],
+    tags: [tagById('tag-edit', DEMO_GUIDE_TAGS_EN)],
   },
   {
     id: 'guide-image',
@@ -574,8 +574,8 @@ const SAMPLE_GUIDE_NOTES_EN: Note[] = [
     created_at: '2026-11-14T10:00:00.000Z',
     updated_at: '2026-12-22T09:00:00.000Z',
     tags: [
-      tagById('tag-media', SAMPLE_GUIDE_TAGS_EN),
-      tagById('tag-edit', SAMPLE_GUIDE_TAGS_EN),
+      tagById('tag-media', DEMO_GUIDE_TAGS_EN),
+      tagById('tag-edit', DEMO_GUIDE_TAGS_EN),
     ],
   },
   {
@@ -588,7 +588,7 @@ const SAMPLE_GUIDE_NOTES_EN: Note[] = [
     is_pinned: false,
     created_at: '2026-11-15T09:30:00.000Z',
     updated_at: '2026-12-22T09:00:00.000Z',
-    tags: [tagById('tag-edit', SAMPLE_GUIDE_TAGS_EN)],
+    tags: [tagById('tag-edit', DEMO_GUIDE_TAGS_EN)],
   },
   {
     id: 'guide-bulk-edit',
@@ -600,7 +600,7 @@ const SAMPLE_GUIDE_NOTES_EN: Note[] = [
     is_pinned: false,
     created_at: '2026-11-15T10:00:00.000Z',
     updated_at: '2026-12-22T09:00:00.000Z',
-    tags: [tagById('tag-edit', SAMPLE_GUIDE_TAGS_EN)],
+    tags: [tagById('tag-edit', DEMO_GUIDE_TAGS_EN)],
   },
   {
     id: 'guide-delete-undo',
@@ -613,8 +613,8 @@ const SAMPLE_GUIDE_NOTES_EN: Note[] = [
     created_at: '2026-11-15T10:30:00.000Z',
     updated_at: '2026-12-22T09:00:00.000Z',
     tags: [
-      tagById('tag-edit', SAMPLE_GUIDE_TAGS_EN),
-      tagById('tag-link', SAMPLE_GUIDE_TAGS_EN),
+      tagById('tag-edit', DEMO_GUIDE_TAGS_EN),
+      tagById('tag-link', DEMO_GUIDE_TAGS_EN),
     ],
   },
   {
@@ -628,8 +628,8 @@ const SAMPLE_GUIDE_NOTES_EN: Note[] = [
     created_at: '2026-11-16T19:00:00.000Z',
     updated_at: '2026-12-22T09:00:00.000Z',
     tags: [
-      tagById('tag-link', SAMPLE_GUIDE_TAGS_EN),
-      tagById('tag-settings', SAMPLE_GUIDE_TAGS_EN),
+      tagById('tag-link', DEMO_GUIDE_TAGS_EN),
+      tagById('tag-settings', DEMO_GUIDE_TAGS_EN),
     ],
   },
   {
@@ -654,7 +654,7 @@ const SAMPLE_GUIDE_NOTES_EN: Note[] = [
     is_pinned: false,
     created_at: '2026-11-16T22:00:00.000Z',
     updated_at: '2026-12-22T09:00:00.000Z',
-    tags: [tagById('tag-edit', SAMPLE_GUIDE_TAGS_EN)],
+    tags: [tagById('tag-edit', DEMO_GUIDE_TAGS_EN)],
   },
 ]
 
@@ -662,7 +662,7 @@ const SAMPLE_GUIDE_NOTES_EN: Note[] = [
 // 2. 設定詳細・連携ワークスペース (wssettings)
 // ============================================================================
 
-const SAMPLE_SETTINGS_TAGS_JA: Tag[] = [
+const DEMO_SETTINGS_TAGS_JA: Tag[] = [
   { id: 'settings-tag-storage', user_id: LOCAL_USER_ID, name: 'Storage' },
   { id: 'settings-tag-gitlab', user_id: LOCAL_USER_ID, name: 'GitLab' },
   { id: 'settings-tag-s3', user_id: LOCAL_USER_ID, name: 'S3互換' },
@@ -672,7 +672,7 @@ const SAMPLE_SETTINGS_TAGS_JA: Tag[] = [
   { id: 'settings-tag-ws', user_id: LOCAL_USER_ID, name: 'Workspace' },
 ]
 
-const SAMPLE_SETTINGS_NOTES_JA: Note[] = [
+const DEMO_SETTINGS_NOTES_JA: Note[] = [
   {
     id: 'settings-local-default',
     user_id: LOCAL_USER_ID,
@@ -684,8 +684,8 @@ const SAMPLE_SETTINGS_NOTES_JA: Note[] = [
     created_at: '2026-11-18T09:00:00.000Z',
     updated_at: '2026-11-25T09:00:00.000Z',
     tags: [
-      tagById('settings-tag-storage', SAMPLE_SETTINGS_TAGS_JA),
-      tagById('settings-tag-theme', SAMPLE_SETTINGS_TAGS_JA),
+      tagById('settings-tag-storage', DEMO_SETTINGS_TAGS_JA),
+      tagById('settings-tag-theme', DEMO_SETTINGS_TAGS_JA),
     ],
   },
   {
@@ -699,8 +699,8 @@ const SAMPLE_SETTINGS_NOTES_JA: Note[] = [
     created_at: '2026-11-18T09:30:00.000Z',
     updated_at: '2026-11-25T09:30:00.000Z',
     tags: [
-      tagById('settings-tag-storage', SAMPLE_SETTINGS_TAGS_JA),
-      tagById('settings-tag-backup', SAMPLE_SETTINGS_TAGS_JA),
+      tagById('settings-tag-storage', DEMO_SETTINGS_TAGS_JA),
+      tagById('settings-tag-backup', DEMO_SETTINGS_TAGS_JA),
     ],
   },
   {
@@ -713,7 +713,7 @@ const SAMPLE_SETTINGS_NOTES_JA: Note[] = [
     is_pinned: false,
     created_at: '2026-11-18T10:00:00.000Z',
     updated_at: '2026-11-25T10:00:00.000Z',
-    tags: [tagById('settings-tag-gitlab', SAMPLE_SETTINGS_TAGS_JA)],
+    tags: [tagById('settings-tag-gitlab', DEMO_SETTINGS_TAGS_JA)],
   },
   {
     id: 'settings-gitlab-2',
@@ -725,7 +725,7 @@ const SAMPLE_SETTINGS_NOTES_JA: Note[] = [
     is_pinned: false,
     created_at: '2026-11-18T10:30:00.000Z',
     updated_at: '2026-11-25T10:10:00.000Z',
-    tags: [tagById('settings-tag-gitlab', SAMPLE_SETTINGS_TAGS_JA)],
+    tags: [tagById('settings-tag-gitlab', DEMO_SETTINGS_TAGS_JA)],
   },
   {
     id: 'settings-gitlab-3',
@@ -737,7 +737,7 @@ const SAMPLE_SETTINGS_NOTES_JA: Note[] = [
     is_pinned: false,
     created_at: '2026-11-18T11:00:00.000Z',
     updated_at: '2026-11-25T10:20:00.000Z',
-    tags: [tagById('settings-tag-gitlab', SAMPLE_SETTINGS_TAGS_JA)],
+    tags: [tagById('settings-tag-gitlab', DEMO_SETTINGS_TAGS_JA)],
   },
   {
     id: 'settings-gitlab-4',
@@ -750,8 +750,8 @@ const SAMPLE_SETTINGS_NOTES_JA: Note[] = [
     created_at: '2026-11-18T11:30:00.000Z',
     updated_at: '2026-11-25T10:30:00.000Z',
     tags: [
-      tagById('settings-tag-gitlab', SAMPLE_SETTINGS_TAGS_JA),
-      tagById('settings-tag-public', SAMPLE_SETTINGS_TAGS_JA),
+      tagById('settings-tag-gitlab', DEMO_SETTINGS_TAGS_JA),
+      tagById('settings-tag-public', DEMO_SETTINGS_TAGS_JA),
     ],
   },
   {
@@ -764,7 +764,7 @@ const SAMPLE_SETTINGS_NOTES_JA: Note[] = [
     is_pinned: false,
     created_at: '2026-11-19T09:00:00.000Z',
     updated_at: '2026-11-25T11:00:00.000Z',
-    tags: [tagById('settings-tag-s3', SAMPLE_SETTINGS_TAGS_JA)],
+    tags: [tagById('settings-tag-s3', DEMO_SETTINGS_TAGS_JA)],
   },
   {
     id: 'settings-s3-2',
@@ -776,7 +776,7 @@ const SAMPLE_SETTINGS_NOTES_JA: Note[] = [
     is_pinned: false,
     created_at: '2026-11-19T09:30:00.000Z',
     updated_at: '2026-11-25T11:10:00.000Z',
-    tags: [tagById('settings-tag-s3', SAMPLE_SETTINGS_TAGS_JA)],
+    tags: [tagById('settings-tag-s3', DEMO_SETTINGS_TAGS_JA)],
   },
   {
     id: 'settings-s3-3',
@@ -789,8 +789,8 @@ const SAMPLE_SETTINGS_NOTES_JA: Note[] = [
     created_at: '2026-11-19T10:00:00.000Z',
     updated_at: '2026-12-22T09:00:00.000Z',
     tags: [
-      tagById('settings-tag-s3', SAMPLE_SETTINGS_TAGS_JA),
-      tagById('settings-tag-public', SAMPLE_SETTINGS_TAGS_JA),
+      tagById('settings-tag-s3', DEMO_SETTINGS_TAGS_JA),
+      tagById('settings-tag-public', DEMO_SETTINGS_TAGS_JA),
     ],
   },
   {
@@ -803,7 +803,7 @@ const SAMPLE_SETTINGS_NOTES_JA: Note[] = [
     is_pinned: false,
     created_at: '2026-11-19T10:30:00.000Z',
     updated_at: '2026-12-22T09:00:00.000Z',
-    tags: [tagById('settings-tag-s3', SAMPLE_SETTINGS_TAGS_JA)],
+    tags: [tagById('settings-tag-s3', DEMO_SETTINGS_TAGS_JA)],
   },
   {
     id: 'settings-migration',
@@ -816,8 +816,8 @@ const SAMPLE_SETTINGS_NOTES_JA: Note[] = [
     created_at: '2026-11-20T09:00:00.000Z',
     updated_at: '2026-11-25T12:00:00.000Z',
     tags: [
-      tagById('settings-tag-backup', SAMPLE_SETTINGS_TAGS_JA),
-      tagById('settings-tag-storage', SAMPLE_SETTINGS_TAGS_JA),
+      tagById('settings-tag-backup', DEMO_SETTINGS_TAGS_JA),
+      tagById('settings-tag-storage', DEMO_SETTINGS_TAGS_JA),
     ],
   },
   {
@@ -830,7 +830,7 @@ const SAMPLE_SETTINGS_NOTES_JA: Note[] = [
     is_pinned: false,
     created_at: '2026-11-20T09:30:00.000Z',
     updated_at: '2026-11-25T12:10:00.000Z',
-    tags: [tagById('settings-tag-backup', SAMPLE_SETTINGS_TAGS_JA)],
+    tags: [tagById('settings-tag-backup', DEMO_SETTINGS_TAGS_JA)],
   },
   {
     id: 'settings-import',
@@ -842,7 +842,7 @@ const SAMPLE_SETTINGS_NOTES_JA: Note[] = [
     is_pinned: false,
     created_at: '2026-11-20T10:00:00.000Z',
     updated_at: '2026-11-25T12:20:00.000Z',
-    tags: [tagById('settings-tag-backup', SAMPLE_SETTINGS_TAGS_JA)],
+    tags: [tagById('settings-tag-backup', DEMO_SETTINGS_TAGS_JA)],
   },
   {
     id: 'settings-theme',
@@ -854,7 +854,7 @@ const SAMPLE_SETTINGS_NOTES_JA: Note[] = [
     is_pinned: false,
     created_at: '2026-11-21T09:00:00.000Z',
     updated_at: '2026-12-22T09:00:00.000Z',
-    tags: [tagById('settings-tag-theme', SAMPLE_SETTINGS_TAGS_JA)],
+    tags: [tagById('settings-tag-theme', DEMO_SETTINGS_TAGS_JA)],
   },
   {
     id: 'settings-env-vars',
@@ -866,7 +866,7 @@ const SAMPLE_SETTINGS_NOTES_JA: Note[] = [
     is_pinned: false,
     created_at: '2026-11-21T11:00:00.000Z',
     updated_at: '2026-12-22T09:00:00.000Z',
-    tags: [tagById('settings-tag-public', SAMPLE_SETTINGS_TAGS_JA)],
+    tags: [tagById('settings-tag-public', DEMO_SETTINGS_TAGS_JA)],
   },
   {
     id: 'settings-env-vars-microblog',
@@ -878,7 +878,7 @@ const SAMPLE_SETTINGS_NOTES_JA: Note[] = [
     is_pinned: false,
     created_at: '2026-11-21T11:30:00.000Z',
     updated_at: '2026-12-22T09:00:00.000Z',
-    tags: [tagById('settings-tag-public', SAMPLE_SETTINGS_TAGS_JA)],
+    tags: [tagById('settings-tag-public', DEMO_SETTINGS_TAGS_JA)],
   },
   {
     id: 'settings-env-vars-display',
@@ -891,8 +891,8 @@ const SAMPLE_SETTINGS_NOTES_JA: Note[] = [
     created_at: '2026-11-21T11:45:00.000Z',
     updated_at: '2026-12-22T09:00:00.000Z',
     tags: [
-      tagById('settings-tag-public', SAMPLE_SETTINGS_TAGS_JA),
-      tagById('settings-tag-theme', SAMPLE_SETTINGS_TAGS_JA),
+      tagById('settings-tag-public', DEMO_SETTINGS_TAGS_JA),
+      tagById('settings-tag-theme', DEMO_SETTINGS_TAGS_JA),
     ],
   },
   {
@@ -905,7 +905,7 @@ const SAMPLE_SETTINGS_NOTES_JA: Note[] = [
     is_pinned: false,
     created_at: '2026-11-21T11:55:00.000Z',
     updated_at: '2026-12-22T09:00:00.000Z',
-    tags: [tagById('settings-tag-storage', SAMPLE_SETTINGS_TAGS_JA)],
+    tags: [tagById('settings-tag-storage', DEMO_SETTINGS_TAGS_JA)],
   },
   {
     id: 'settings-workspaces',
@@ -917,11 +917,11 @@ const SAMPLE_SETTINGS_NOTES_JA: Note[] = [
     is_pinned: false,
     created_at: '2026-11-21T12:00:00.000Z',
     updated_at: '2026-11-25T13:40:00.000Z',
-    tags: [tagById('settings-tag-ws', SAMPLE_SETTINGS_TAGS_JA)],
+    tags: [tagById('settings-tag-ws', DEMO_SETTINGS_TAGS_JA)],
   },
 ]
 
-const SAMPLE_SETTINGS_TAGS_EN: Tag[] = [
+const DEMO_SETTINGS_TAGS_EN: Tag[] = [
   { id: 'settings-tag-storage', user_id: LOCAL_USER_ID, name: 'Storage' },
   { id: 'settings-tag-gitlab', user_id: LOCAL_USER_ID, name: 'GitLab' },
   { id: 'settings-tag-s3', user_id: LOCAL_USER_ID, name: 'S3-compatible' },
@@ -931,7 +931,7 @@ const SAMPLE_SETTINGS_TAGS_EN: Tag[] = [
   { id: 'settings-tag-ws', user_id: LOCAL_USER_ID, name: 'Workspace' },
 ]
 
-const SAMPLE_SETTINGS_NOTES_EN: Note[] = [
+const DEMO_SETTINGS_NOTES_EN: Note[] = [
   {
     id: 'settings-local-default',
     user_id: LOCAL_USER_ID,
@@ -943,8 +943,8 @@ const SAMPLE_SETTINGS_NOTES_EN: Note[] = [
     created_at: '2026-11-18T09:00:00.000Z',
     updated_at: '2026-11-25T09:00:00.000Z',
     tags: [
-      tagById('settings-tag-storage', SAMPLE_SETTINGS_TAGS_EN),
-      tagById('settings-tag-theme', SAMPLE_SETTINGS_TAGS_EN),
+      tagById('settings-tag-storage', DEMO_SETTINGS_TAGS_EN),
+      tagById('settings-tag-theme', DEMO_SETTINGS_TAGS_EN),
     ],
   },
   {
@@ -958,8 +958,8 @@ const SAMPLE_SETTINGS_NOTES_EN: Note[] = [
     created_at: '2026-11-18T09:30:00.000Z',
     updated_at: '2026-11-25T09:30:00.000Z',
     tags: [
-      tagById('settings-tag-storage', SAMPLE_SETTINGS_TAGS_EN),
-      tagById('settings-tag-backup', SAMPLE_SETTINGS_TAGS_EN),
+      tagById('settings-tag-storage', DEMO_SETTINGS_TAGS_EN),
+      tagById('settings-tag-backup', DEMO_SETTINGS_TAGS_EN),
     ],
   },
   {
@@ -972,7 +972,7 @@ const SAMPLE_SETTINGS_NOTES_EN: Note[] = [
     is_pinned: false,
     created_at: '2026-11-18T10:00:00.000Z',
     updated_at: '2026-11-25T10:00:00.000Z',
-    tags: [tagById('settings-tag-gitlab', SAMPLE_SETTINGS_TAGS_EN)],
+    tags: [tagById('settings-tag-gitlab', DEMO_SETTINGS_TAGS_EN)],
   },
   {
     id: 'settings-gitlab-2',
@@ -984,7 +984,7 @@ const SAMPLE_SETTINGS_NOTES_EN: Note[] = [
     is_pinned: false,
     created_at: '2026-11-18T10:30:00.000Z',
     updated_at: '2026-11-25T10:10:00.000Z',
-    tags: [tagById('settings-tag-gitlab', SAMPLE_SETTINGS_TAGS_EN)],
+    tags: [tagById('settings-tag-gitlab', DEMO_SETTINGS_TAGS_EN)],
   },
   {
     id: 'settings-gitlab-3',
@@ -996,7 +996,7 @@ const SAMPLE_SETTINGS_NOTES_EN: Note[] = [
     is_pinned: false,
     created_at: '2026-11-18T11:00:00.000Z',
     updated_at: '2026-11-25T10:20:00.000Z',
-    tags: [tagById('settings-tag-gitlab', SAMPLE_SETTINGS_TAGS_EN)],
+    tags: [tagById('settings-tag-gitlab', DEMO_SETTINGS_TAGS_EN)],
   },
   {
     id: 'settings-gitlab-4',
@@ -1009,8 +1009,8 @@ const SAMPLE_SETTINGS_NOTES_EN: Note[] = [
     created_at: '2026-11-18T11:30:00.000Z',
     updated_at: '2026-11-25T10:30:00.000Z',
     tags: [
-      tagById('settings-tag-gitlab', SAMPLE_SETTINGS_TAGS_EN),
-      tagById('settings-tag-public', SAMPLE_SETTINGS_TAGS_EN),
+      tagById('settings-tag-gitlab', DEMO_SETTINGS_TAGS_EN),
+      tagById('settings-tag-public', DEMO_SETTINGS_TAGS_EN),
     ],
   },
   {
@@ -1023,7 +1023,7 @@ const SAMPLE_SETTINGS_NOTES_EN: Note[] = [
     is_pinned: false,
     created_at: '2026-11-19T09:00:00.000Z',
     updated_at: '2026-11-25T11:00:00.000Z',
-    tags: [tagById('settings-tag-s3', SAMPLE_SETTINGS_TAGS_EN)],
+    tags: [tagById('settings-tag-s3', DEMO_SETTINGS_TAGS_EN)],
   },
   {
     id: 'settings-s3-2',
@@ -1035,7 +1035,7 @@ const SAMPLE_SETTINGS_NOTES_EN: Note[] = [
     is_pinned: false,
     created_at: '2026-11-19T09:30:00.000Z',
     updated_at: '2026-11-25T11:10:00.000Z',
-    tags: [tagById('settings-tag-s3', SAMPLE_SETTINGS_TAGS_EN)],
+    tags: [tagById('settings-tag-s3', DEMO_SETTINGS_TAGS_EN)],
   },
   {
     id: 'settings-s3-3',
@@ -1048,8 +1048,8 @@ const SAMPLE_SETTINGS_NOTES_EN: Note[] = [
     created_at: '2026-11-19T10:00:00.000Z',
     updated_at: '2026-12-22T09:00:00.000Z',
     tags: [
-      tagById('settings-tag-s3', SAMPLE_SETTINGS_TAGS_EN),
-      tagById('settings-tag-public', SAMPLE_SETTINGS_TAGS_EN),
+      tagById('settings-tag-s3', DEMO_SETTINGS_TAGS_EN),
+      tagById('settings-tag-public', DEMO_SETTINGS_TAGS_EN),
     ],
   },
   {
@@ -1062,7 +1062,7 @@ const SAMPLE_SETTINGS_NOTES_EN: Note[] = [
     is_pinned: false,
     created_at: '2026-11-19T10:30:00.000Z',
     updated_at: '2026-12-22T09:00:00.000Z',
-    tags: [tagById('settings-tag-s3', SAMPLE_SETTINGS_TAGS_EN)],
+    tags: [tagById('settings-tag-s3', DEMO_SETTINGS_TAGS_EN)],
   },
   {
     id: 'settings-migration',
@@ -1075,8 +1075,8 @@ const SAMPLE_SETTINGS_NOTES_EN: Note[] = [
     created_at: '2026-11-20T09:00:00.000Z',
     updated_at: '2026-11-25T12:00:00.000Z',
     tags: [
-      tagById('settings-tag-backup', SAMPLE_SETTINGS_TAGS_EN),
-      tagById('settings-tag-storage', SAMPLE_SETTINGS_TAGS_EN),
+      tagById('settings-tag-backup', DEMO_SETTINGS_TAGS_EN),
+      tagById('settings-tag-storage', DEMO_SETTINGS_TAGS_EN),
     ],
   },
   {
@@ -1089,7 +1089,7 @@ const SAMPLE_SETTINGS_NOTES_EN: Note[] = [
     is_pinned: false,
     created_at: '2026-11-20T09:30:00.000Z',
     updated_at: '2026-11-25T12:10:00.000Z',
-    tags: [tagById('settings-tag-backup', SAMPLE_SETTINGS_TAGS_EN)],
+    tags: [tagById('settings-tag-backup', DEMO_SETTINGS_TAGS_EN)],
   },
   {
     id: 'settings-import',
@@ -1101,7 +1101,7 @@ const SAMPLE_SETTINGS_NOTES_EN: Note[] = [
     is_pinned: false,
     created_at: '2026-11-20T10:00:00.000Z',
     updated_at: '2026-11-25T12:20:00.000Z',
-    tags: [tagById('settings-tag-backup', SAMPLE_SETTINGS_TAGS_EN)],
+    tags: [tagById('settings-tag-backup', DEMO_SETTINGS_TAGS_EN)],
   },
   {
     id: 'settings-theme',
@@ -1113,7 +1113,7 @@ const SAMPLE_SETTINGS_NOTES_EN: Note[] = [
     is_pinned: false,
     created_at: '2026-11-21T09:00:00.000Z',
     updated_at: '2026-12-22T09:00:00.000Z',
-    tags: [tagById('settings-tag-theme', SAMPLE_SETTINGS_TAGS_EN)],
+    tags: [tagById('settings-tag-theme', DEMO_SETTINGS_TAGS_EN)],
   },
   {
     id: 'settings-env-vars',
@@ -1125,7 +1125,7 @@ const SAMPLE_SETTINGS_NOTES_EN: Note[] = [
     is_pinned: false,
     created_at: '2026-11-21T11:00:00.000Z',
     updated_at: '2026-12-22T09:00:00.000Z',
-    tags: [tagById('settings-tag-public', SAMPLE_SETTINGS_TAGS_EN)],
+    tags: [tagById('settings-tag-public', DEMO_SETTINGS_TAGS_EN)],
   },
   {
     id: 'settings-env-vars-microblog',
@@ -1137,7 +1137,7 @@ const SAMPLE_SETTINGS_NOTES_EN: Note[] = [
     is_pinned: false,
     created_at: '2026-11-21T11:30:00.000Z',
     updated_at: '2026-12-22T09:00:00.000Z',
-    tags: [tagById('settings-tag-public', SAMPLE_SETTINGS_TAGS_EN)],
+    tags: [tagById('settings-tag-public', DEMO_SETTINGS_TAGS_EN)],
   },
   {
     id: 'settings-env-vars-display',
@@ -1150,8 +1150,8 @@ const SAMPLE_SETTINGS_NOTES_EN: Note[] = [
     created_at: '2026-11-21T11:45:00.000Z',
     updated_at: '2026-12-22T09:00:00.000Z',
     tags: [
-      tagById('settings-tag-public', SAMPLE_SETTINGS_TAGS_EN),
-      tagById('settings-tag-theme', SAMPLE_SETTINGS_TAGS_EN),
+      tagById('settings-tag-public', DEMO_SETTINGS_TAGS_EN),
+      tagById('settings-tag-theme', DEMO_SETTINGS_TAGS_EN),
     ],
   },
   {
@@ -1164,7 +1164,7 @@ const SAMPLE_SETTINGS_NOTES_EN: Note[] = [
     is_pinned: false,
     created_at: '2026-11-21T11:55:00.000Z',
     updated_at: '2026-12-22T09:00:00.000Z',
-    tags: [tagById('settings-tag-storage', SAMPLE_SETTINGS_TAGS_EN)],
+    tags: [tagById('settings-tag-storage', DEMO_SETTINGS_TAGS_EN)],
   },
   {
     id: 'settings-workspaces',
@@ -1176,7 +1176,7 @@ const SAMPLE_SETTINGS_NOTES_EN: Note[] = [
     is_pinned: false,
     created_at: '2026-11-21T12:00:00.000Z',
     updated_at: '2026-11-25T13:40:00.000Z',
-    tags: [tagById('settings-tag-ws', SAMPLE_SETTINGS_TAGS_EN)],
+    tags: [tagById('settings-tag-ws', DEMO_SETTINGS_TAGS_EN)],
   },
 ]
 
@@ -1184,13 +1184,13 @@ const SAMPLE_SETTINGS_NOTES_EN: Note[] = [
 // 3. マイクロブログ風ワークスペース (wslog)
 // ============================================================================
 
-const SAMPLE_LOG_TAGS_JA: Tag[] = [
+const DEMO_LOG_TAGS_JA: Tag[] = [
   { id: 'log-tag-daily', user_id: LOCAL_USER_ID, name: '日常' },
   { id: 'log-tag-reading', user_id: LOCAL_USER_ID, name: '読書' },
   { id: 'log-tag-walk', user_id: LOCAL_USER_ID, name: '散歩' },
 ]
 
-const SAMPLE_LOG_NOTES_JA: Note[] = [
+const DEMO_LOG_NOTES_JA: Note[] = [
   {
     id: 'log-note-1',
     user_id: LOCAL_USER_ID,
@@ -1214,8 +1214,8 @@ const SAMPLE_LOG_NOTES_JA: Note[] = [
     created_at: '2026-11-19T08:15:00.000Z',
     updated_at: '2026-11-19T08:15:00.000Z',
     tags: [
-      tagById('log-tag-daily', SAMPLE_LOG_TAGS_JA),
-      tagById('log-tag-walk', SAMPLE_LOG_TAGS_JA),
+      tagById('log-tag-daily', DEMO_LOG_TAGS_JA),
+      tagById('log-tag-walk', DEMO_LOG_TAGS_JA),
     ],
   },
   {
@@ -1228,7 +1228,7 @@ const SAMPLE_LOG_NOTES_JA: Note[] = [
     is_pinned: false,
     created_at: '2026-11-20T18:30:00.000Z',
     updated_at: '2026-11-20T18:30:00.000Z',
-    tags: [tagById('log-tag-reading', SAMPLE_LOG_TAGS_JA)],
+    tags: [tagById('log-tag-reading', DEMO_LOG_TAGS_JA)],
   },
   {
     id: 'log-note-4',
@@ -1240,7 +1240,7 @@ const SAMPLE_LOG_NOTES_JA: Note[] = [
     is_pinned: false,
     created_at: '2026-11-20T18:45:00.000Z',
     updated_at: '2026-11-20T18:45:00.000Z',
-    tags: [tagById('log-tag-reading', SAMPLE_LOG_TAGS_JA)],
+    tags: [tagById('log-tag-reading', DEMO_LOG_TAGS_JA)],
   },
   {
     id: 'log-note-5',
@@ -1252,17 +1252,17 @@ const SAMPLE_LOG_NOTES_JA: Note[] = [
     is_pinned: false,
     created_at: '2026-11-22T21:10:00.000Z',
     updated_at: '2026-11-22T21:10:00.000Z',
-    tags: [tagById('log-tag-daily', SAMPLE_LOG_TAGS_JA)],
+    tags: [tagById('log-tag-daily', DEMO_LOG_TAGS_JA)],
   },
 ]
 
-const SAMPLE_LOG_TAGS_EN: Tag[] = [
+const DEMO_LOG_TAGS_EN: Tag[] = [
   { id: 'log-tag-daily', user_id: LOCAL_USER_ID, name: 'Daily' },
   { id: 'log-tag-reading', user_id: LOCAL_USER_ID, name: 'Reading' },
   { id: 'log-tag-walk', user_id: LOCAL_USER_ID, name: 'Walk' },
 ]
 
-const SAMPLE_LOG_NOTES_EN: Note[] = [
+const DEMO_LOG_NOTES_EN: Note[] = [
   {
     id: 'log-note-1',
     user_id: LOCAL_USER_ID,
@@ -1286,8 +1286,8 @@ const SAMPLE_LOG_NOTES_EN: Note[] = [
     created_at: '2026-11-19T08:15:00.000Z',
     updated_at: '2026-11-19T08:15:00.000Z',
     tags: [
-      tagById('log-tag-daily', SAMPLE_LOG_TAGS_EN),
-      tagById('log-tag-walk', SAMPLE_LOG_TAGS_EN),
+      tagById('log-tag-daily', DEMO_LOG_TAGS_EN),
+      tagById('log-tag-walk', DEMO_LOG_TAGS_EN),
     ],
   },
   {
@@ -1300,7 +1300,7 @@ const SAMPLE_LOG_NOTES_EN: Note[] = [
     is_pinned: false,
     created_at: '2026-11-20T18:30:00.000Z',
     updated_at: '2026-11-20T18:30:00.000Z',
-    tags: [tagById('log-tag-reading', SAMPLE_LOG_TAGS_EN)],
+    tags: [tagById('log-tag-reading', DEMO_LOG_TAGS_EN)],
   },
   {
     id: 'log-note-4',
@@ -1312,7 +1312,7 @@ const SAMPLE_LOG_NOTES_EN: Note[] = [
     is_pinned: false,
     created_at: '2026-11-20T18:45:00.000Z',
     updated_at: '2026-11-20T18:45:00.000Z',
-    tags: [tagById('log-tag-reading', SAMPLE_LOG_TAGS_EN)],
+    tags: [tagById('log-tag-reading', DEMO_LOG_TAGS_EN)],
   },
   {
     id: 'log-note-5',
@@ -1324,40 +1324,40 @@ const SAMPLE_LOG_NOTES_EN: Note[] = [
     is_pinned: false,
     created_at: '2026-11-22T21:10:00.000Z',
     updated_at: '2026-11-22T21:10:00.000Z',
-    tags: [tagById('log-tag-daily', SAMPLE_LOG_TAGS_EN)],
+    tags: [tagById('log-tag-daily', DEMO_LOG_TAGS_EN)],
   },
 ]
 
-const SAMPLE_SEED_BY_LOCALE: Record<
+const DEMO_SEED_BY_LOCALE: Record<
   Locale,
-  Record<string, SampleSeedBundle>
+  Record<string, DemoSeedBundle>
 > = {
   ja: {
-    wsguide: { tags: SAMPLE_GUIDE_TAGS_JA, notes: SAMPLE_GUIDE_NOTES_JA },
+    wsguide: { tags: DEMO_GUIDE_TAGS_JA, notes: DEMO_GUIDE_NOTES_JA },
     wssettings: {
-      tags: SAMPLE_SETTINGS_TAGS_JA,
-      notes: SAMPLE_SETTINGS_NOTES_JA,
+      tags: DEMO_SETTINGS_TAGS_JA,
+      notes: DEMO_SETTINGS_NOTES_JA,
     },
-    wslog: { tags: SAMPLE_LOG_TAGS_JA, notes: SAMPLE_LOG_NOTES_JA },
+    wslog: { tags: DEMO_LOG_TAGS_JA, notes: DEMO_LOG_NOTES_JA },
   },
   en: {
-    wsguide: { tags: SAMPLE_GUIDE_TAGS_EN, notes: SAMPLE_GUIDE_NOTES_EN },
+    wsguide: { tags: DEMO_GUIDE_TAGS_EN, notes: DEMO_GUIDE_NOTES_EN },
     wssettings: {
-      tags: SAMPLE_SETTINGS_TAGS_EN,
-      notes: SAMPLE_SETTINGS_NOTES_EN,
+      tags: DEMO_SETTINGS_TAGS_EN,
+      notes: DEMO_SETTINGS_NOTES_EN,
     },
-    wslog: { tags: SAMPLE_LOG_TAGS_EN, notes: SAMPLE_LOG_NOTES_EN },
+    wslog: { tags: DEMO_LOG_TAGS_EN, notes: DEMO_LOG_NOTES_EN },
   },
 }
 
 /**
- * 指定されたワークスペース ID とロケールに対応する初期シードデータを返す。
+ * 指定されたワークスペース ID とロケールに対応するデモビルド用サンプルデータを返す。
  */
-export function getSampleSeedData(
+export function getDemoSeedData(
   workspaceId: string,
   locale: Locale = resolveRuntimeLocale(),
-): SampleSeedBundle {
-  const seed = SAMPLE_SEED_BY_LOCALE[locale][workspaceId]
+): DemoSeedBundle {
+  const seed = DEMO_SEED_BY_LOCALE[locale][workspaceId]
   if (!seed) {
     return { tags: [], notes: [] }
   }
@@ -1372,10 +1372,10 @@ export function getSampleSeedData(
 }
 
 /**
- * 指定されたロケールの全サンプルワークスペースシードデータを返す。
+ * 指定されたロケールの全デモ用サンプルワークスペースシードデータを返す。
  */
-export function getAllSampleSeedBundles(
+export function getAllDemoSeedBundles(
   locale: Locale = resolveRuntimeLocale(),
-): Record<string, SampleSeedBundle> {
-  return SAMPLE_SEED_BY_LOCALE[locale]
+): Record<string, DemoSeedBundle> {
+  return DEMO_SEED_BY_LOCALE[locale]
 }

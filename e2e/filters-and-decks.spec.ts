@@ -1,11 +1,28 @@
 import { expect, test } from '@playwright/test'
-import { gotoApp, noteCardByText } from './helpers'
+import { createNote, gotoApp, noteCardByText } from './helpers'
 
 test.describe('フィルタ・検索・デッキ連動', () => {
   test('検索語・タグ・カラーで絞り込みでき、パンくずバーと件数が整合する', async ({
     page,
   }) => {
     await gotoApp(page)
+
+    // 初期データ 3 件に加えて、タグ・カラー・キーワード検証用カードを作成する
+    await createNote(page, {
+      content: 'パンくずバーでの解除と Deck 保存',
+      tags: ['検索・絞り込み'],
+      colorLabel: 'Amber',
+    })
+    await createNote(page, {
+      content: '絞り込み対象の青カード',
+      tags: ['検索・絞り込み'],
+      colorLabel: 'Blue',
+    })
+    await createNote(page, {
+      content: '絞り込み対象外の緑カード',
+      tags: ['その他'],
+      colorLabel: 'Green',
+    })
 
     const initialCount = await page.getByRole('article').count()
     expect(initialCount).toBeGreaterThan(5)
@@ -123,6 +140,11 @@ test.describe('フィルタ・検索・デッキ連動', () => {
     await page.setViewportSize({ width: 1280, height: 800 })
     await gotoApp(page)
 
+    // 複数カラム表示検証用に十分な件数を揃える
+    await createNote(page, { content: 'メイソンリー追加カード1' })
+    await createNote(page, { content: 'メイソンリー追加カード2' })
+    await createNote(page, { content: 'メイソンリー追加カード3' })
+
     const initialCount = await page.getByRole('article').count()
     expect(initialCount).toBeGreaterThan(5)
 
@@ -187,6 +209,9 @@ test.describe('フィルタ・検索・デッキ連動', () => {
     page,
   }) => {
     await gotoApp(page)
+
+    // 初期データ 3 件はすべて Pinned のため、非 Pinned のカードを 1 件作成して除外・差分件数を検証可能にする
+    await createNote(page, { content: '非ピン留め検証カード' })
 
     const initialCount = await page.getByRole('article').count()
     const pinnedButton = page

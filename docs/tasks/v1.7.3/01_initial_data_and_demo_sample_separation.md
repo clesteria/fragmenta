@@ -7,15 +7,15 @@
 ## 要件・仕様
 
 - **呼称とデータ分離**
-  - 通常ビルドの初回投入物を「初期データ」、デモビルド専用の 3 Workspace 構成を「サンプルデータ」としてモジュール・関数名・ドキュメントの呼称を整理する。
-  - `VITE_IS_DEMO` の判定は [headMeta.ts](../../../src/domain/headMeta.ts) 既存の `isDemoBuildFlag`（`vite.config.ts` 用）と重複・齟齬がないよう整理しつつ、フロントエンド側で非デモビルドの `sampleData.ts` 除外（Rollup の DCE）を確実に効かせるため、関数呼び出し経由ではなく `import.meta.env.VITE_IS_DEMO === 'true'` の直接評価（定数化または静的ガード）を維持する。
-  - `VITE_IS_DEMO === 'true'` 時のみ既存の `wsguide` / `wssettings` / `wslog` を投入する（[workspacesStore.ts](../../../src/stores/workspacesStore.ts)・[localNoteRepository.ts](../../../src/repositories/localNoteRepository.ts)・[sampleWorkspaces.ts](../../../src/repositories/sampleWorkspaces.ts)）。非デモビルドでは `sampleData.ts` がバンドルへ残らない静的ガード構造を維持し、ビルド成果物（`dist/assets/`）でフルサンプルデータが含まれていないことを確認する。
+  - 通常ビルドの初回投入物を「初期データ」（`initialData.ts`）、デモビルド専用の 3 Workspace 構成を「デモ用データ」（`demoData.ts` / `demoWorkspaces.ts`、従来の `sampleData.ts` / `sampleWorkspaces.ts` から改名）としてモジュール・関数名・ドキュメントの呼称を整理する。
+  - `VITE_IS_DEMO` の判定は [headMeta.ts](../../../src/domain/headMeta.ts) 既存の `isDemoBuildFlag`（`vite.config.ts` 用）と重複・齟齬がないよう整理しつつ、フロントエンド側で非デモビルドの `demoData.ts` 除外（Rollup の DCE）を確実に効かせるため、関数呼び出し経由ではなく `import.meta.env.VITE_IS_DEMO === 'true'` の直接評価（定数化または静的ガード）を維持する。
+  - `VITE_IS_DEMO === 'true'` 時のみ既存の `wsguide` / `wssettings` / `wslog` を投入する（[workspacesStore.ts](../../../src/stores/workspacesStore.ts)・[localNoteRepository.ts](../../../src/repositories/localNoteRepository.ts)・[demoWorkspaces.ts](../../../src/repositories/demoWorkspaces.ts)）。非デモビルドでは `demoData.ts` がバンドルへ残らない静的ガード構造を維持し、ビルド成果物（`dist/assets/`）でデモ用フルデータが含まれていないことを確認する。
   - [localNoteRepository.ts](../../../src/repositories/localNoteRepository.ts) の不要なデフォルト引数 `workspaceId = 'wsguide'` を削除し、必須引数とする（既存呼び出し元 8 箇所はすべて `workspaceId` を明示済み）。
 - **通常ビルドの初期データ構成**
   - 初期 Workspace は ID を `'deleteme'`、表示名を `'Tutorial'`（日英共通）とする。アイコンは既存アイコンから任意に選択する。
   - Card は連結（`next_note_ids`）を使わず、一覧で見渡せるフラットな 3 枚構成（日英対応）とする。`color`・`is_pinned`・`tags`・表示順は現行の該当 3 枚を踏襲し、デモ環境へのリンクは含めない。
     - `fragmenta` の基本概念（現行 `guide-welcome` 相当）
-    - 使い始め方（現行 `guide-start-workspace` の 1 枚目相当。本文中の「3 つの Workspace」等の記述は 1 Workspace 前提へ調整し、`guide-workspace` への連結は持たせない）
+    - 使い始め方（現行 `guide-start-workspace` の 1 枚目相当。見出しの太字部分は JA `Workspace の追加と整理` / EN `Adding & Managing Workspaces` とし、本文中の「3 つの Workspace」等の記述は 1 Workspace 前提へ調整、`guide-workspace` への連結は持たせない）
     - スキーマ変更とバックアップ（現行 `guide-schema-backup-notice` 相当。本文中の「デモ環境」言及は削り、日英ともに更新前のバックアップ案内へ整える）
 - **README スクリーンショット撮影（`npm run screenshot:readme`）への対応**
   - [captureReadmeScreenshots.ts](../../../scripts/captureReadmeScreenshots.ts) はデモビルドを撮影対象とする（初期データの 3 Card ではなくフル構成で撮影するため）。

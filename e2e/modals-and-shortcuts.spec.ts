@@ -243,7 +243,7 @@ test.describe('モーダルスタックとキーボード操作', () => {
             revision: null,
             updatedAt: now,
           },
-          'local:wsguide',
+          'local:deleteme',
         )
         tx.oncomplete = () => {
           db.close()

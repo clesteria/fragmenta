@@ -1,12 +1,17 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { LOCALE_STORAGE_KEY, validateNoteContent } from '../domain'
 import { InMemoryImageStore } from '../storage/imageStore'
 import {
   InMemorySnapshotStore,
   getLocalSnapshotKey,
 } from '../storage/snapshotStore'
+import {
+  INITIAL_WORKSPACE_ID,
+  getInitialSeedData,
+  getInitialWorkspaces,
+} from './initialData'
 import { LocalNoteRepository } from './localNoteRepository'
-import { getAllSampleSeedBundles, getSampleWorkspaces } from './sampleData'
+import { getAllDemoSeedBundles, getDemoWorkspaces } from './demoData'
 
 function createMemoryStorage(): Storage {
   const store = new Map<string, string>()
@@ -31,11 +36,16 @@ describe('LocalNoteRepository', () => {
 
   beforeEach(() => {
     vi.stubGlobal('localStorage', createMemoryStorage())
+    vi.stubEnv('VITE_IS_DEMO', '')
     snapshotStore = new InMemorySnapshotStore()
   })
 
+  afterEach(() => {
+    vi.unstubAllEnvs()
+  })
+
   function createRepo(
-    workspaceId = 'wsguide',
+    workspaceId: string = INITIAL_WORKSPACE_ID,
     imageStore: InMemoryImageStore = new InMemoryImageStore(),
     getProtectedImageIds?: () => Promise<ReadonlySet<string>>,
   ) {
@@ -126,34 +136,31 @@ describe('LocalNoteRepository', () => {
     expect(updatedParent?.next_note_ids).toEqual([child.id])
   })
 
-  it('ワークスペースIDごとに SnapshotStore のデータが分離され revision は null で保存される', async () => {
+  it('通常ビルドでは deleteme のみ初期データ 3 件が投入され、revision は null で保存される', async () => {
+    const initialRepo = createRepo(INITIAL_WORKSPACE_ID)
     const guideRepo = createRepo('wsguide')
-    const settingsRepo = createRepo('wssettings')
-    const logRepo = createRepo('wslog')
     const customRepo = createRepo('wscustom')
 
+    const initialNotes = await initialRepo.getAllNotes()
     const guideNotes = await guideRepo.getAllNotes()
-    const settingsNotes = await settingsRepo.getAllNotes()
-    const logNotes = await logRepo.getAllNotes()
     const customNotes = await customRepo.getAllNotes()
 
-    expect(guideNotes.length).toBeGreaterThan(0)
-    expect(settingsNotes.length).toBeGreaterThan(0)
-    expect(logNotes.length).toBeGreaterThan(0)
-    expect(guideNotes[0]?.id).not.toBe(settingsNotes[0]?.id)
-    expect(guideNotes[0]?.id).not.toBe(logNotes[0]?.id)
-    expect(settingsNotes[0]?.id).not.toBe(logNotes[0]?.id)
+    expect(initialNotes).toHaveLength(3)
+    expect(initialNotes.every((n) => n.next_note_ids.length === 0)).toBe(true)
+    expect(guideNotes).toEqual([])
     expect(customNotes).toEqual([])
 
-    const guideSnap = await snapshotStore.load(getLocalSnapshotKey('wsguide'))
-    expect(guideSnap?.revision).toBeNull()
+    const initialSnap = await snapshotStore.load(
+      getLocalSnapshotKey(INITIAL_WORKSPACE_ID),
+    )
+    expect(initialSnap?.revision).toBeNull()
 
     await customRepo.createNote({ content: 'カスタム専用ノート' })
     expect((await customRepo.getAllNotes()).map((n) => n.content)).toEqual([
       'カスタム専用ノート',
     ])
     expect(
-      (await guideRepo.getAllNotes()).some(
+      (await initialRepo.getAllNotes()).some(
         (n) => n.content === 'カスタム専用ノート',
       ),
     ).toBe(false)
@@ -161,10 +168,34 @@ describe('LocalNoteRepository', () => {
     expect(customSnap?.revision).toBeNull()
   })
 
-  it('解決された初期ロケールに応じたサンプル付箋が投入される', async () => {
+  it('デモビルドでは 3 つのサンプルワークスペースごとにデータが投入され分離される', async () => {
+    vi.stubEnv('VITE_IS_DEMO', 'true')
+    const guideRepo = createRepo('wsguide')
+    const settingsRepo = createRepo('wssettings')
+    const logRepo = createRepo('wslog')
+    const initialRepo = createRepo(INITIAL_WORKSPACE_ID)
+
+    const guideNotes = await guideRepo.getAllNotes()
+    const settingsNotes = await settingsRepo.getAllNotes()
+    const logNotes = await logRepo.getAllNotes()
+    const initialNotes = await initialRepo.getAllNotes()
+
+    expect(guideNotes.length).toBeGreaterThan(0)
+    expect(settingsNotes.length).toBeGreaterThan(0)
+    expect(logNotes.length).toBeGreaterThan(0)
+    expect(guideNotes[0]?.id).not.toBe(settingsNotes[0]?.id)
+    expect(guideNotes[0]?.id).not.toBe(logNotes[0]?.id)
+    expect(settingsNotes[0]?.id).not.toBe(logNotes[0]?.id)
+    expect(initialNotes).toEqual([])
+
+    const guideSnap = await snapshotStore.load(getLocalSnapshotKey('wsguide'))
+    expect(guideSnap?.revision).toBeNull()
+  })
+
+  it('解決された初期ロケールに応じた初期データ付箋が投入される', async () => {
     localStorage.setItem(LOCALE_STORAGE_KEY, 'en')
-    const enGuideRepo = createRepo('wsguide')
-    const enNotes = await enGuideRepo.getAllNotes()
+    const enRepo = createRepo(INITIAL_WORKSPACE_ID)
+    const enNotes = await enRepo.getAllNotes()
     expect(
       enNotes.some((n) => n.content.includes('fragmenta Core Concepts')),
     ).toBe(true)
@@ -172,16 +203,42 @@ describe('LocalNoteRepository', () => {
     localStorage.clear()
     snapshotStore = new InMemorySnapshotStore()
     localStorage.setItem(LOCALE_STORAGE_KEY, 'ja')
-    const jaGuideRepo = createRepo('wsguide')
-    const jaNotes = await jaGuideRepo.getAllNotes()
+    const jaRepo = createRepo(INITIAL_WORKSPACE_ID)
+    const jaNotes = await jaRepo.getAllNotes()
     expect(
       jaNotes.some((n) => n.content.includes('fragmenta の基本概念')),
     ).toBe(true)
   })
 
-  it('日英双方の3つの初期ワークスペースと全サンプル付箋が256文字制限・参照整合性を満たす', () => {
+  it('日英双方の通常ビルド用初期データが 1 Workspace・連結なし 3 件で制約を満たす', () => {
     for (const locale of ['en', 'ja'] as const) {
-      const workspaces = getSampleWorkspaces(locale)
+      const workspaces = getInitialWorkspaces(locale)
+      expect(workspaces).toHaveLength(1)
+      expect(workspaces[0]?.id).toBe('deleteme')
+      expect(workspaces[0]?.name).toBe('Tutorial')
+
+      const bundle = getInitialSeedData(INITIAL_WORKSPACE_ID, locale)
+      expect(bundle.notes.map((n) => n.id)).toEqual([
+        'guide-schema-backup-notice',
+        'guide-welcome',
+        'guide-start-workspace',
+      ])
+      for (const note of bundle.notes) {
+        expect(note.next_note_ids).toEqual([])
+        expect(() => validateNoteContent(note.content)).not.toThrow()
+        expect(note.content).not.toContain('デモ環境')
+        expect(note.content).not.toContain('demo environment')
+      }
+      expect(getInitialSeedData('wsguide', locale)).toEqual({
+        tags: [],
+        notes: [],
+      })
+    }
+  })
+
+  it('日英双方のデモ用 3 つのサンプルワークスペースと全サンプル付箋が256文字制限・参照整合性を満たす', () => {
+    for (const locale of ['en', 'ja'] as const) {
+      const workspaces = getDemoWorkspaces(locale)
       expect(workspaces.map((w) => w.id)).toEqual([
         'wsguide',
         'wssettings',
@@ -194,7 +251,7 @@ describe('LocalNoteRepository', () => {
         locale === 'en' ? '%Y-%m-%d (%a) %H:%M' : '%Y/%m/%d(%a) %H:%M',
       )
 
-      const bundles = getAllSampleSeedBundles(locale)
+      const bundles = getAllDemoSeedBundles(locale)
       for (const ws of workspaces) {
         const bundle = bundles[ws.id]
         expect(bundle).toBeDefined()

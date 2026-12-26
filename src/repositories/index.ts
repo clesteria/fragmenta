@@ -11,7 +11,12 @@ export {
   LocalNoteRepository,
   type LocalNoteRepositoryOptions,
 } from './localNoteRepository'
-export { getSampleWorkspaces } from './sampleWorkspaces'
+export {
+  INITIAL_WORKSPACE_ID,
+  getInitialSeedData,
+  getInitialWorkspaces,
+} from './initialData'
+export { getDemoWorkspaces } from './demoWorkspaces'
 export {
   ByosNoteRepository,
   type ByosNoteRepositoryOptions,
