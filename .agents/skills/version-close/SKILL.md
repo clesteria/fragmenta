@@ -24,7 +24,9 @@ description: >-
          - `git grep -n -E "#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(" -- src ':!*.test.ts' ':!*.test.tsx' ':!src/index.css'`
          - `git grep -n -E "(text|bg|border|ring|shadow|z|rounded|w|h|min-w|max-w|min-h|max-h|p|px|py|pt|pb|pl|pr|m|mx|my|mt|mb|ml|mr|gap|inset|top|left|right|bottom|translate-[xy]|backdrop-blur)-\[[^]]+\]" -- src ':!*.test.ts' ':!*.test.tsx'`
        - E2E 規約（`locator('.xxx')`、DOM 構造依存セレクタ）— `npm run lint`（警告）および `git grep -n -E "locator\(" -- e2e` で確認する
-     - **毎バージョン（PATCH 含む）— 変更差分の意味点検**: 変更差分のスタイル記述（TSX の `class` および CSS）を点検し、UI セマンティクス・重複クラス列・抽象化（`@theme` トークンや UI プリミティブ化）の妥当性を確認する。
+     - **毎バージョン（PATCH 含む）— 変更差分の意味点検**:
+       - 変更差分のスタイル記述（TSX の `class` および CSS）を点検し、UI セマンティクス・重複クラス列・抽象化（`@theme` トークンや UI プリミティブ化）の妥当性を確認する。
+       - 変更箇所が `AGENTS.md` の規約および既存モジュールと同等の責務分離・フレームワーク慣用法に沿っているか（既存の設計方針から外れた書き方が混入していないか。仕様・処理の変更により既存方針が妥当でなくなった場合を除く）を確認する。
      - **MINOR リリース時（`vX.Y.0`）— 意味的な全体監査**: 既存コード全体を対象に以下を棚卸し監査する。
        - `aria-*` / `aria-label` の適切さ、2値/3状態の使い分け
        - 重複した長大なクラス列の UI プリミティブ化要否
