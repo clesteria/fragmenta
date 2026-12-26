@@ -45,6 +45,13 @@ import type {
 const LOCAL_WORKSPACES_KEY = 'fragmenta_workspaces_v1'
 const LOCAL_ACTIVE_WORKSPACE_KEY = 'fragmenta_active_workspace_v1'
 
+function createWorkspaceStorageErrorMessage(): string {
+  return createLocalizedError({
+    en: 'Failed to save workspace settings to browser storage. Changes will only be kept in memory for this session.',
+    ja: 'ブラウザストレージへの Workspace 設定の保存に失敗しました。変更はこのセッション中のみメモリ上に保持されます。',
+  }).message
+}
+
 function createFallbackWorkspace(
   byosConfig?: ByosConfig,
   workspaceId = 'default',
@@ -61,8 +68,15 @@ function createFallbackWorkspace(
 function readLocalWorkspaces(
   publicWorkspaceConfig?: ByosConfig | null,
   publicWorkspaceId = 'default',
+  onWriteError?: () => void,
+  skipWrite = false,
 ): WorkspaceMeta[] {
-  const raw = localStorage.getItem(LOCAL_WORKSPACES_KEY)
+  let raw: string | null = null
+  try {
+    raw = localStorage.getItem(LOCAL_WORKSPACES_KEY)
+  } catch {
+    // 読み取り失敗時はフォールバックで初期化する
+  }
   if (!raw) {
     const initialWorkspaces = publicWorkspaceConfig
       ? [createFallbackWorkspace(publicWorkspaceConfig, publicWorkspaceId)]
@@ -70,10 +84,16 @@ function readLocalWorkspaces(
           ...ws,
           byosConfig: resolveWorkspaceByosConfig(ws),
         }))
-    localStorage.setItem(
-      LOCAL_WORKSPACES_KEY,
-      JSON.stringify(initialWorkspaces),
-    )
+    if (!skipWrite) {
+      try {
+        localStorage.setItem(
+          LOCAL_WORKSPACES_KEY,
+          JSON.stringify(initialWorkspaces),
+        )
+      } catch {
+        onWriteError?.()
+      }
+    }
     return initialWorkspaces
   }
   try {
@@ -93,12 +113,26 @@ function readLocalWorkspaces(
         ...ws,
         byosConfig: resolveWorkspaceByosConfig(ws),
       }))
-  localStorage.setItem(LOCAL_WORKSPACES_KEY, JSON.stringify(fallbackWorkspaces))
+  if (!skipWrite) {
+    try {
+      localStorage.setItem(
+        LOCAL_WORKSPACES_KEY,
+        JSON.stringify(fallbackWorkspaces),
+      )
+    } catch {
+      onWriteError?.()
+    }
+  }
   return fallbackWorkspaces
 }
 
-function writeLocalWorkspaces(list: WorkspaceMeta[]): void {
-  localStorage.setItem(LOCAL_WORKSPACES_KEY, JSON.stringify(list))
+function writeLocalWorkspaces(list: WorkspaceMeta[]): boolean {
+  try {
+    localStorage.setItem(LOCAL_WORKSPACES_KEY, JSON.stringify(list))
+    return true
+  } catch {
+    return false
+  }
 }
 
 /**
@@ -153,13 +187,26 @@ function findPublicWorkspace(
 function readActiveWorkspaceId(
   storageKey: string,
   list: WorkspaceMeta[],
+  onWriteError?: () => void,
+  skipWrite = false,
 ): string {
-  const saved = localStorage.getItem(storageKey)
+  let saved: string | null = null
+  try {
+    saved = localStorage.getItem(storageKey)
+  } catch {
+    // 読み取り失敗時は先頭ワークスペースへフォールバックする
+  }
   if (saved && list.some((w) => w.id === saved)) {
     return saved
   }
   const fallbackId = list[0]?.id ?? 'default'
-  localStorage.setItem(storageKey, fallbackId)
+  if (!skipWrite) {
+    try {
+      localStorage.setItem(storageKey, fallbackId)
+    } catch {
+      onWriteError?.()
+    }
+  }
   return fallbackId
 }
 
@@ -247,14 +294,42 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
     options.restrictToPublicWorkspace?.() ?? singleWorkspaceMode
   const fixedPublicId = options.publicWorkspaceId || 'default'
 
-  const resolveInitialList = (): WorkspaceMeta[] =>
+  let storageWriteDisabled = false
+  let initialStorageError: string | null = null
+
+  const handleStorageWriteFailure = () => {
+    storageWriteDisabled = true
+    const message = createWorkspaceStorageErrorMessage()
+    initialStorageError = message
+    return message
+  }
+
+  const resolveInitialList = (
+    onWriteError?: () => void,
+    skipWrite = false,
+  ): WorkspaceMeta[] =>
     ensurePublicWorkspaceInList(
-      readLocalWorkspaces(options.publicWorkspaceConfig, fixedPublicId),
+      readLocalWorkspaces(
+        options.publicWorkspaceConfig,
+        fixedPublicId,
+        onWriteError,
+        skipWrite,
+      ),
       options.publicWorkspaceConfig,
       fixedPublicId,
     )
 
-  const initialList = resolveInitialList()
+  const initialList = resolveInitialList(() => {
+    handleStorageWriteFailure()
+  })
+  const initialActiveId = readActiveWorkspaceId(
+    LOCAL_ACTIVE_WORKSPACE_KEY,
+    initialList,
+    () => {
+      handleStorageWriteFailure()
+    },
+    storageWriteDisabled,
+  )
 
   const [workspaces, setWorkspaces] = createSignal<WorkspaceMeta[]>(initialList)
   const publicWorkspace = createMemo(() =>
@@ -267,9 +342,31 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
   const visibleWorkspaces = createMemo<WorkspaceMeta[]>(() =>
     restrictToPublic() ? [publicWorkspace()] : workspaces(),
   )
-  const [rawActiveWorkspaceId, setRawActiveWorkspaceId] = createSignal<string>(
-    readActiveWorkspaceId(LOCAL_ACTIVE_WORKSPACE_KEY, initialList),
-  )
+  const [rawActiveWorkspaceId, setRawActiveWorkspaceId] =
+    createSignal<string>(initialActiveId)
+  const [workspaceStorageError, setWorkspaceStorageError] = createSignal<
+    string | null
+  >(initialStorageError)
+
+  const reportStorageWriteFailure = () => {
+    setWorkspaceStorageError(handleStorageWriteFailure())
+  }
+
+  const persistWorkspaceList = (nextList: WorkspaceMeta[]) => {
+    if (storageWriteDisabled) return
+    if (!writeLocalWorkspaces(nextList)) {
+      reportStorageWriteFailure()
+    }
+  }
+
+  const persistActiveWorkspaceId = (id: string) => {
+    if (storageWriteDisabled) return
+    try {
+      localStorage.setItem(LOCAL_ACTIVE_WORKSPACE_KEY, id)
+    } catch {
+      reportStorageWriteFailure()
+    }
+  }
 
   let prevRestrictToPublic = restrictToPublic()
   createEffect(() => {
@@ -280,7 +377,7 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
     // 未認証からのログイン直後、およびログアウト／失効による再制限時は公開ワークスペースへ揃える
     setRawActiveWorkspaceId(pubId)
     if (nextRestrict) {
-      localStorage.setItem(LOCAL_ACTIVE_WORKSPACE_KEY, pubId)
+      persistActiveWorkspaceId(pubId)
     }
   })
   const [isLoadingWorkspaces, setIsLoadingWorkspaces] =
@@ -290,21 +387,20 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
   )
   const [workspaceError, setWorkspaceError] = createSignal<string | null>(null)
 
-  const persistWorkspaceList = (nextList: WorkspaceMeta[]) => {
-    writeLocalWorkspaces(nextList)
-  }
-
   const selectWorkspace = (id: string) => {
     if (restrictToPublic()) return
     if (!workspaces().some((w) => w.id === id)) return
-    localStorage.setItem(LOCAL_ACTIVE_WORKSPACE_KEY, id)
+    persistActiveWorkspaceId(id)
     setRawActiveWorkspaceId(id)
   }
 
   const reloadWorkspaces = async () => {
     setIsLoadingWorkspaces(true)
     try {
-      const list = resolveInitialList()
+      const list = resolveInitialList(
+        storageWriteDisabled ? undefined : reportStorageWriteFailure,
+        storageWriteDisabled,
+      )
       setWorkspaces(list)
       setRawActiveWorkspaceId(
         restrictToPublic()
@@ -313,7 +409,12 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
               options.publicWorkspaceConfig,
               fixedPublicId,
             ).id
-          : readActiveWorkspaceId(LOCAL_ACTIVE_WORKSPACE_KEY, list),
+          : readActiveWorkspaceId(
+              LOCAL_ACTIVE_WORKSPACE_KEY,
+              list,
+              reportStorageWriteFailure,
+              storageWriteDisabled,
+            ),
       )
       setWorkspaceError(null)
     } catch (err) {
@@ -390,7 +491,7 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
     }
     const nextList = [...current, newMeta]
 
-    writeLocalWorkspaces(nextList)
+    persistWorkspaceList(nextList)
     setWorkspaces(nextList)
     selectWorkspace(newMeta.id)
     return newMeta
@@ -567,7 +668,7 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
       ),
     )
 
-    writeLocalWorkspaces(nextList)
+    persistWorkspaceList(nextList)
     if (candidateImageIds.length > 0) {
       const nextActiveId =
         rawActiveWorkspaceId() === id ? nextList[0].id : activeWorkspaceId()
@@ -669,6 +770,8 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
     isLoadingWorkspaces,
     hasResolvedRemoteMeta,
     workspaceError,
+    workspaceStorageError,
+    setWorkspaceStorageError,
     selectWorkspace,
     createWorkspace,
     updateWorkspace,

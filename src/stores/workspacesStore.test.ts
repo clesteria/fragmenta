@@ -511,4 +511,50 @@ describe('createWorkspacesStore', () => {
       }
     })
   })
+
+  it('localStorage 書き込み失敗時は初期化エラーを公開しつつメモリ上で継続し、再書き込みループを抑止する', async () => {
+    const setItemMock = vi.fn(() => {
+      throw new Error('QuotaExceededError')
+    })
+    vi.stubGlobal('localStorage', {
+      getItem: () => null,
+      setItem: setItemMock,
+      removeItem: vi.fn(),
+    })
+
+    const snapshotStore = new InMemorySnapshotStore()
+    const imageStore = new InMemoryImageStore()
+
+    await createRoot(async (dispose) => {
+      try {
+        const store = createWorkspacesStore({
+          snapshotStore,
+          imageStore,
+        })
+
+        expect(store.workspaceStorageError()).toMatch(
+          /Failed to save workspace settings|ブラウザストレージへの Workspace 設定の保存に失敗/,
+        )
+        expect(store.workspaceError()).toBeNull()
+        // 初期化時の最初の書き込み失敗で以降をスキップするため 1 回のみ呼ばれる
+        expect(setItemMock).toHaveBeenCalledTimes(1)
+
+        // メモリ上の操作は継続でき、再書き込みは抑止される
+        const created = await store.createWorkspace({ name: 'Memory Only' })
+        expect(store.workspaces().some((w) => w.id === created.id)).toBe(true)
+        expect(store.activeWorkspaceId()).toBe(created.id)
+        expect(setItemMock).toHaveBeenCalledTimes(1)
+
+        // reloadWorkspaces でも書き込みが再発しない
+        await store.reloadWorkspaces()
+        expect(setItemMock).toHaveBeenCalledTimes(1)
+
+        // 通知 dismiss 相当でクリアできる
+        store.setWorkspaceStorageError(null)
+        expect(store.workspaceStorageError()).toBeNull()
+      } finally {
+        dispose()
+      }
+    })
+  })
 })

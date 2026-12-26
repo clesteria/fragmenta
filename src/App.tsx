@@ -183,6 +183,8 @@ export function App() {
     isLoadingWorkspaces,
     hasResolvedRemoteMeta,
     workspaceError,
+    workspaceStorageError,
+    setWorkspaceStorageError,
     selectWorkspace,
     createWorkspace,
     updateWorkspace,
@@ -612,6 +614,11 @@ export function App() {
       onDismiss: () => setAuthError(null),
     },
     { key: 'workspace', message: workspaceError() },
+    {
+      key: 'workspace-storage',
+      message: workspaceStorageError(),
+      onDismiss: () => setWorkspaceStorageError(null),
+    },
     { key: 'sync', message: error() },
   ])
 

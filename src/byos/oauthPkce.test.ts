@@ -204,4 +204,86 @@ describe('oauthPkce URL scheme validation', () => {
     clearAuthToken(ws1Config)
     expect(getStoredAuthToken(ws2SameAuthConfig)).toBeNull()
   })
+
+  it('Web Storage の読み書き・削除失敗時は方針どおり fail-fast または no-op / フォールバックする', async () => {
+    const quotaError = () => {
+      throw new Error('QuotaExceededError')
+    }
+    vi.stubGlobal('localStorage', {
+      getItem: quotaError,
+      setItem: quotaError,
+      removeItem: quotaError,
+    })
+    vi.stubGlobal('sessionStorage', {
+      getItem: quotaError,
+      setItem: quotaError,
+      removeItem: quotaError,
+    })
+
+    const config = {
+      ...getDefaultByosConfig(),
+      mode: 'remote' as const,
+      gitlabUrl: 'https://gitlab.example.com',
+      clientId: 'client-123',
+    }
+    const token = {
+      access_token: 'tok-1',
+      token_type: 'Bearer',
+      expires_at: null,
+    }
+
+    // saveAuthToken（通常・スコープ付き）は fail-fast でローカライズ済みエラーを投げる
+    expect(() => saveAuthToken(token)).toThrow(
+      /Failed to save authentication data|ブラウザストレージへの認証情報の保存に失敗/,
+    )
+    expect(() => saveAuthToken(token, config)).toThrow(
+      /Failed to save authentication data|ブラウザストレージへの認証情報の保存に失敗/,
+    )
+
+    // clearAuthToken（通常・スコープ付き）は例外を投げず no-op とする
+    expect(() => clearAuthToken()).not.toThrow()
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) =>
+        key === 'fragmenta_byos_oauth_tokens_v1'
+          ? JSON.stringify({
+              'gitlab:https://gitlab.example.com:client-123': token,
+            })
+          : null,
+      setItem: quotaError,
+      removeItem: quotaError,
+    })
+    expect(() => clearAuthToken(config)).not.toThrow()
+
+    // startPkceLogin は sessionStorage.setItem 失敗時にリダイレクトせずエラーを投げる
+    await expect(startPkceLogin(config)).rejects.toThrow(
+      /Failed to save authentication session|ブラウザストレージへの認証セッションの保存に失敗/,
+    )
+    expect(assignMock).not.toHaveBeenCalled()
+
+    // handlePkceCallback は sessionStorage 読み取り失敗・破損 JSON をセッション未検出エラーへ倒す
+    vi.stubGlobal('window', {
+      location: {
+        origin: 'https://app.example.com',
+        pathname: '/',
+        search: '?code=auth-code-1&state=expected-state',
+        hash: '',
+        assign: assignMock,
+      },
+      history: {
+        replaceState: vi.fn(),
+      },
+    })
+    await expect(handlePkceCallback(config)).rejects.toThrow(
+      /PKCE authentication session not found|PKCE 認証セッションが見つかりません/,
+    )
+
+    vi.stubGlobal('sessionStorage', {
+      getItem: () => '{broken-json',
+      setItem: quotaError,
+      removeItem: quotaError,
+    })
+    await expect(handlePkceCallback(config)).rejects.toThrow(
+      /PKCE authentication session not found|PKCE 認証セッションが見つかりません/,
+    )
+  })
 })
