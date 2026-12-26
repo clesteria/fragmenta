@@ -2,8 +2,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { getDefaultByosConfig } from './config'
 import {
   clearAuthToken,
+  getPendingPkceWorkspaceId,
   getStoredAuthToken,
   handlePkceCallback,
+  isTokenExpired,
+  refreshAccessToken,
   saveAuthToken,
   startPkceLogin,
 } from './oauthPkce'
@@ -285,5 +288,206 @@ describe('oauthPkce URL scheme validation', () => {
     await expect(handlePkceCallback(config)).rejects.toThrow(
       /PKCE authentication session not found|PKCE 認証セッションが見つかりません/,
     )
+  })
+
+  it('startPkceLogin は clientId 未設定を拒否し、workspaceId を保存・取得できる', async () => {
+    const base = {
+      ...getDefaultByosConfig(),
+      mode: 'remote' as const,
+      gitlabUrl: 'https://gitlab.example.com',
+      clientId: '',
+    }
+
+    await expect(startPkceLogin(base)).rejects.toThrow(
+      /OAuth Client ID is not configured|OAuth Client ID が設定されていません/,
+    )
+    expect(getPendingPkceWorkspaceId()).toBeNull()
+
+    await startPkceLogin(
+      { ...base, clientId: 'client-123' },
+      { workspaceId: 'ws-origin' },
+    )
+    expect(getPendingPkceWorkspaceId()).toBe('ws-origin')
+
+    sessionStorage.setItem(
+      'fragmenta_byos_pkce_pending_v1',
+      JSON.stringify({ workspaceId: 123 }),
+    )
+    expect(getPendingPkceWorkspaceId()).toBeNull()
+
+    sessionStorage.setItem('fragmenta_byos_pkce_pending_v1', '{broken')
+    expect(getPendingPkceWorkspaceId()).toBeNull()
+  })
+
+  it('isTokenExpired は null・有効期限内・バッファ内・期限切れを判定する', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-01-01T00:00:00.000Z'))
+    try {
+      const now = Date.now()
+      expect(
+        isTokenExpired({
+          access_token: 'tok',
+          token_type: 'Bearer',
+          expires_at: null,
+        }),
+      ).toBe(false)
+      expect(
+        isTokenExpired({
+          access_token: 'tok',
+          token_type: 'Bearer',
+          expires_at: now + 120_000,
+        }),
+      ).toBe(false)
+      expect(
+        isTokenExpired({
+          access_token: 'tok',
+          token_type: 'Bearer',
+          expires_at: now + 30_000,
+        }),
+      ).toBe(true)
+      expect(
+        isTokenExpired({
+          access_token: 'tok',
+          token_type: 'Bearer',
+          expires_at: now - 1_000,
+        }),
+      ).toBe(true)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('handlePkceCallback の通常外応答・error 応答・成功時および refreshAccessToken の異常系/正常系を検証する', async () => {
+    const localMap = new Map<string, string>()
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => localMap.get(k) ?? null,
+      setItem: (k: string, v: string) => localMap.set(k, v),
+      removeItem: (k: string) => localMap.delete(k),
+    })
+
+    const replaceStateMock = vi.fn()
+    const config = {
+      ...getDefaultByosConfig(),
+      mode: 'remote' as const,
+      gitlabUrl: 'https://gitlab.example.com',
+      clientId: 'client-123',
+    }
+
+    // コールバックでない URL は null を返す
+    vi.stubGlobal('window', {
+      location: {
+        origin: 'https://app.example.com',
+        pathname: '/',
+        search: '',
+        hash: '',
+        assign: assignMock,
+      },
+      history: { replaceState: replaceStateMock },
+    })
+    await expect(handlePkceCallback(config)).resolves.toBeNull()
+
+    // error + error_description 応答
+    vi.stubGlobal('window', {
+      location: {
+        origin: 'https://app.example.com',
+        pathname: '/',
+        search: '?error=access_denied&error_description=User%20denied',
+        hash: '',
+        assign: assignMock,
+      },
+      history: { replaceState: replaceStateMock },
+    })
+    await expect(handlePkceCallback(config)).rejects.toThrow(/User denied/)
+    expect(replaceStateMock).toHaveBeenCalledTimes(1)
+
+    // error のみ応答（description なし）
+    vi.stubGlobal('window', {
+      location: {
+        origin: 'https://app.example.com',
+        pathname: '/',
+        search: '?error=server_error',
+        hash: '',
+        assign: assignMock,
+      },
+      history: { replaceState: replaceStateMock },
+    })
+    await expect(handlePkceCallback(config)).rejects.toThrow(/server_error/)
+
+    // 正常なトークン交換
+    sessionStorage.setItem(
+      'fragmenta_byos_pkce_pending_v1',
+      JSON.stringify({
+        state: 'ok-state',
+        codeVerifier: 'verifier-ok',
+        redirectUri: 'https://app.example.com/',
+      }),
+    )
+    vi.stubGlobal('window', {
+      location: {
+        origin: 'https://app.example.com',
+        pathname: '/',
+        search: '?code=auth-ok&state=ok-state',
+        hash: '#done',
+        assign: assignMock,
+      },
+      history: { replaceState: replaceStateMock },
+    })
+    const okFetch = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            access_token: 'new-access',
+            refresh_token: 'new-refresh',
+            token_type: 'Bearer',
+            expires_in: 3600,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            access_token: 'refreshed-access',
+            refresh_token: 'refreshed-refresh',
+            token_type: 'Bearer',
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        ),
+      )
+
+    const token = await handlePkceCallback(config, okFetch)
+    expect(token?.access_token).toBe('new-access')
+    expect(token?.expires_at).not.toBeNull()
+    expect(getStoredAuthToken(config)?.access_token).toBe('new-access')
+
+    // refresh_token 欠落時はエラー
+    await expect(
+      refreshAccessToken(config, {
+        access_token: 'no-refresh',
+        token_type: 'Bearer',
+        expires_at: null,
+      }),
+    ).rejects.toThrow(
+      /Refresh token not found|リフレッシュトークンが存在しません/,
+    )
+
+    // refresh_token ありの正常更新（expires_in なし）
+    const refreshed = await refreshAccessToken(config, token!, okFetch)
+    expect(refreshed.access_token).toBe('refreshed-access')
+    expect(refreshed.expires_at).toBeNull()
+
+    // 非スコープ保存と不正 JSON / 配列マップのフォールバック
+    saveAuthToken({
+      access_token: 'unscoped-tok',
+      token_type: 'Bearer',
+      expires_at: null,
+    })
+    expect(getStoredAuthToken()?.access_token).toBe('unscoped-tok')
+
+    localMap.set('fragmenta_byos_oauth_tokens_v1', '[]')
+    expect(getStoredAuthToken(config)).toBeNull()
+    localMap.set('fragmenta_byos_oauth_token_v1', '{broken')
+    expect(getStoredAuthToken()).toBeNull()
   })
 })

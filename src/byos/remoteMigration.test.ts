@@ -259,4 +259,139 @@ describe('remoteMigration', () => {
     expect(savedSnap?.workspace).not.toHaveProperty('updatedAt')
     expect(savedSnap?.workspace).not.toHaveProperty('syncFilePath')
   })
+
+  it('空バンドルの場合はローカライズ済みエラーを投げる', async () => {
+    const provider: RemoteStorageProvider = {
+      providerType: 's3',
+      pullRawFile: vi.fn(),
+      pull: vi.fn(),
+      pullBinaryFile: vi.fn(),
+      commitBatch: vi.fn(),
+    }
+
+    await expect(
+      pushWorkspaceBundlesToRemote({
+        provider,
+        token: 'tok',
+        config: byosConfig,
+        snapshotStore: new InMemorySnapshotStore(),
+        imageStore: new InMemoryImageStore(),
+        mode: 'replace_all',
+        bundles: [],
+      }),
+    ).rejects.toThrow(
+      /No workspaces available to migrate|移行対象の Workspace がありません/,
+    )
+  })
+
+  it('既存データ破損時は新規上書き扱いとし、既存画像ID一致時は update / 新規は create / 欠落は delete で送る', async () => {
+    let brokenActions: BatchCommitAction[] = []
+    const brokenProvider: RemoteStorageProvider = {
+      providerType: 's3',
+      pullRawFile: vi.fn(async () => ({
+        content: '{broken-json',
+        revision: 'rev-broken',
+        etag: 'rev-broken',
+        notModified: false,
+        exists: true,
+      })),
+      pull: vi.fn(async () => {
+        throw new Error('corrupted')
+      }),
+      pullBinaryFile: vi.fn(),
+      commitBatch: vi.fn(async ({ actions }) => {
+        brokenActions = actions
+        return { revision: 'rev-fixed', etag: 'rev-fixed' }
+      }),
+    }
+
+    await pushWorkspaceBundlesToRemote({
+      provider: brokenProvider,
+      token: 'tok',
+      config: byosConfig,
+      snapshotStore: new InMemorySnapshotStore(),
+      imageStore: new InMemoryImageStore(),
+      mode: 'upsert_single',
+      bundles: [
+        {
+          meta: {
+            id: 'ws-broken',
+            name: '破損リカバリ',
+            syncFilePath: 'ws-broken/notes.json',
+            updatedAt: '2026-11-25T00:00:00.000Z',
+          },
+          notes: [createSampleNote('n1', '上書きメモ', 'img-new')],
+          images: [{ id: 'img-new', blob: new Blob(['new']) }],
+        },
+      ],
+    })
+
+    expect(brokenActions.map((a) => `${a.action}:${a.filePath}`)).toEqual([
+      'create:ws-broken/images/img-new.webp',
+      'update:ws-broken/notes.json',
+    ])
+
+    let diffActions: BatchCommitAction[] = []
+    const diffProvider: RemoteStorageProvider = {
+      providerType: 's3',
+      pullRawFile: vi.fn(async () => ({
+        content: JSON.stringify({ version: 3, notes: [] }),
+        revision: 'rev-1',
+        etag: 'rev-1',
+        notModified: false,
+        exists: true,
+      })),
+      pull: vi.fn(async () => ({
+        notes: [
+          { ...createSampleNote('old-1', 'keep image', 'img-keep'), tags: [] },
+          {
+            ...createSampleNote('old-2', 'remove image', 'img-remove'),
+            tags: [],
+          },
+        ],
+        revision: 'rev-1',
+        etag: 'rev-1',
+        notModified: false,
+      })),
+      pullBinaryFile: vi.fn(),
+      commitBatch: vi.fn(async ({ actions }) => {
+        diffActions = actions
+        return { revision: 'rev-2', etag: 'rev-2' }
+      }),
+    }
+
+    await pushWorkspaceBundlesToRemote({
+      provider: diffProvider,
+      token: 'tok',
+      config: byosConfig,
+      snapshotStore: new InMemorySnapshotStore(),
+      imageStore: new InMemoryImageStore(),
+      mode: 'replace_all',
+      bundles: [
+        {
+          meta: {
+            id: 'ws-diff',
+            name: '差分検証',
+            syncFilePath: 'ws-diff/notes.json',
+            updatedAt: '2026-11-25T00:00:00.000Z',
+          },
+          notes: [
+            createSampleNote('n1', 'keep', 'img-keep'),
+            createSampleNote('n2', 'add', 'img-add'),
+          ],
+          images: [
+            { id: 'img-keep', blob: new Blob(['keep']) },
+            { id: 'img-add', blob: new Blob(['add']) },
+          ],
+        },
+      ],
+    })
+
+    expect(diffActions.map((a) => `${a.action}:${a.filePath}`)).toEqual([
+      'update:ws-diff/images/img-keep.webp',
+      'create:ws-diff/images/img-add.webp',
+      'delete:ws-diff/images/img-remove.webp',
+      'update:ws-diff/notes.json',
+    ])
+  })
 })
