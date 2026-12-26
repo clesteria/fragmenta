@@ -499,18 +499,23 @@ export function CardWriteModal(rawProps: CardWriteModalProps) {
     )
   })
 
-  const handleContentChange = (value: string) => {
+  const handleContentChange = (value: string, isComposing = false): string => {
+    if (isComposing) {
+      // IME 変換中は未確定文字列を保護するため切り詰めを行わずそのまま反映する
+      setContent(value)
+      return value
+    }
+
     const sliced = sliceNoteChars(value, MAX_NOTE_RAW_LENGTH)
     setContent(sliced)
 
     if (countNoteChars(value) > MAX_NOTE_RAW_LENGTH) {
       setPasteTruncatedNotice(true)
-      return
-    }
-
-    if (countNoteChars(sliced) <= MAX_NOTE_RAW_LENGTH) {
+    } else if (countNoteChars(sliced) <= MAX_NOTE_RAW_LENGTH) {
       setPasteTruncatedNotice(false)
     }
+
+    return sliced
   }
 
   const handleContentPaste = (

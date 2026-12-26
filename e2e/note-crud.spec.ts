@@ -191,4 +191,45 @@ test.describe('ノート CRUD と永続化', () => {
       page.getByRole('button', { name: 'Tags', exact: true }),
     ).toBeVisible()
   })
+
+  test('本文エディタで IME 変換中の複数ステップ入力が破棄されず確定できる（Blink のみ）', async ({
+    page,
+    browserName,
+    context,
+  }) => {
+    test.skip(browserName !== 'chromium', 'CDP Input.imeSetComposition は Blink 限定')
+
+    await gotoApp(page)
+    await page.getByRole('button', { name: 'New card' }).click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog).toBeVisible()
+
+    const textarea = dialog.getByPlaceholder(
+      'Enter body in Markdown (max 256 visible characters)...',
+    )
+    await textarea.click()
+
+    const cdp = await context.newCDPSession(page)
+    const steps = ['ｔ', 'て', 'てｓ', 'てす', 'てすｔ', 'てすと']
+    for (const text of steps) {
+      await cdp.send('Input.imeSetComposition', {
+        text,
+        selectionStart: text.length,
+        selectionEnd: text.length,
+      })
+      await expect(textarea).toHaveValue(text)
+    }
+
+    await cdp.send('Input.insertText', { text: 'てすと' })
+    await expect(textarea).toHaveValue('てすと')
+
+    const progressBar = dialog.getByRole('progressbar', {
+      name: 'Visible character count',
+    })
+    await expect(progressBar).toHaveAttribute('aria-valuenow', '3')
+
+    await dialog.getByRole('button', { name: 'Create card' }).click()
+    await expect(dialog).toBeHidden()
+    await expect(noteCardByText(page, 'てすと')).toBeVisible()
+  })
 })
