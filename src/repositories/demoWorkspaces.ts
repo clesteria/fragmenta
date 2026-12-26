@@ -1,7 +1,7 @@
 import { resolveRuntimeLocale, type Locale } from '../domain/i18n'
 import type { WorkspaceMeta } from '../types'
 
-const SAMPLE_WORKSPACES_JA: WorkspaceMeta[] = [
+const DEMO_WORKSPACES_JA: WorkspaceMeta[] = [
   {
     id: 'wsguide',
     name: '使い方・基本操作',
@@ -28,7 +28,7 @@ const SAMPLE_WORKSPACES_JA: WorkspaceMeta[] = [
   },
 ]
 
-const SAMPLE_WORKSPACES_EN: WorkspaceMeta[] = [
+const DEMO_WORKSPACES_EN: WorkspaceMeta[] = [
   {
     id: 'wsguide',
     name: 'Getting Started',
@@ -55,16 +55,16 @@ const SAMPLE_WORKSPACES_EN: WorkspaceMeta[] = [
   },
 ]
 
-const SAMPLE_WORKSPACES_BY_LOCALE: Record<Locale, WorkspaceMeta[]> = {
-  en: SAMPLE_WORKSPACES_EN,
-  ja: SAMPLE_WORKSPACES_JA,
+const DEMO_WORKSPACES_BY_LOCALE: Record<Locale, WorkspaceMeta[]> = {
+  en: DEMO_WORKSPACES_EN,
+  ja: DEMO_WORKSPACES_JA,
 }
 
 /**
- * 指定ロケールに対応する初期サンプルワークスペース定義一覧を返す。
+ * デモビルド専用のサンプルワークスペース定義一覧を返す。
  */
-export function getSampleWorkspaces(
+export function getDemoWorkspaces(
   locale: Locale = resolveRuntimeLocale(),
 ): WorkspaceMeta[] {
-  return SAMPLE_WORKSPACES_BY_LOCALE[locale].map((w) => ({ ...w }))
+  return DEMO_WORKSPACES_BY_LOCALE[locale].map((w) => ({ ...w }))
 }

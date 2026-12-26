@@ -243,7 +243,7 @@ test.describe('モーダルスタックとキーボード操作', () => {
             revision: null,
             updatedAt: now,
           },
-          'local:wsguide',
+          'local:deleteme',
         )
         tx.oncomplete = () => {
           db.close()
@@ -319,5 +319,102 @@ test.describe('モーダルスタックとキーボード操作', () => {
     await expect(relatedDialog).toBeVisible()
     const resetScrollTop = await scrollEl.evaluate((el) => el.scrollTop)
     expect(resetScrollTop).toBe(0)
+  })
+
+  test('一覧 Card は選択不可、フォーカスビュー中央 Card 本文のみ選択・コンテキストメニュー可、カード外ドラッグ終了で閉じない', async ({
+    page,
+  }) => {
+    await gotoApp(page)
+
+    const tagName = 'e2e-select-tag'
+    const cardText = 'E2E テキスト選択テスト本文'
+    await createNote(page, {
+      content: cardText,
+      tags: [tagName],
+    })
+
+    // 1. 一覧 Card の本文・タグ・日付が選択不可で、本文の contextmenu が抑止されること
+    const listCard = noteCardByText(page, cardText)
+    await expect(listCard).toBeVisible()
+    const listBody = listCard.getByText(cardText)
+    const listTag = listCard.getByRole('button', {
+      name: tagName,
+      exact: true,
+    })
+    const listTime = listCard.locator('time')
+
+    await expect(listBody).toHaveCSS('user-select', 'none')
+    await expect(listTag).toHaveCSS('user-select', 'none')
+    if ((await listTime.count()) > 0) {
+      await expect(listTime).toHaveCSS('user-select', 'none')
+    }
+    const listContextPrevented = await listBody.evaluate((el) => {
+      const event = new MouseEvent('contextmenu', {
+        bubbles: true,
+        cancelable: true,
+      })
+      el.dispatchEvent(event)
+      return event.defaultPrevented
+    })
+    expect(listContextPrevented).toBe(true)
+
+    // 2. フォーカスビューを開く
+    await listCard.getByText(cardText).click()
+    const focusDialog = page.getByRole('dialog', { name: 'Focus' })
+    await expect(focusDialog).toBeVisible()
+
+    const centerCard = focusDialog.getByRole('article').filter({
+      hasText: cardText,
+    })
+    const centerBody = centerCard.getByText(cardText)
+    const centerTag = centerCard.getByRole('button', {
+      name: tagName,
+      exact: true,
+    })
+    const centerTime = centerCard.locator('time')
+
+    // 本文のみ user-select: text、タグ・日付は user-select: none であること
+    await expect(centerBody).toHaveCSS('user-select', 'text')
+    await expect(centerTag).toHaveCSS('user-select', 'none')
+    if ((await centerTime.count()) > 0) {
+      await expect(centerTime).toHaveCSS('user-select', 'none')
+    }
+
+    // 本文の contextmenu は抑止されないこと
+    const focusContextPrevented = await centerBody.evaluate((el) => {
+      const event = new MouseEvent('contextmenu', {
+        bubbles: true,
+        cancelable: true,
+      })
+      el.dispatchEvent(event)
+      return event.defaultPrevented
+    })
+    expect(focusContextPrevented).toBe(false)
+
+    // 3. 中央 Card 本文内からカード外（背景）へドラッグして離してもモーダルが閉じないこと
+    const bodyBox = await centerBody.boundingBox()
+    expect(bodyBox).not.toBeNull()
+    const startX = bodyBox!.x + 10
+    const startY = bodyBox!.y + bodyBox!.height / 2
+    await page.mouse.move(startX, startY)
+    await page.mouse.down()
+    await page.mouse.move(20, 20, { steps: 5 })
+    await page.mouse.up()
+    await expect(focusDialog).toBeVisible()
+
+    // 4. 背景余白のクリックでは閉じること
+    await page.mouse.click(20, 20)
+    await expect(focusDialog).toBeHidden()
+
+    // 5. タグチップのクリック動作（フィルタ追加）が維持されていること
+    await listCard.getByText(cardText).click()
+    await expect(focusDialog).toBeVisible()
+    await focusDialog
+      .getByRole('button', { name: tagName, exact: true })
+      .click()
+    await expect(focusDialog).toBeHidden()
+    await expect(
+      page.getByRole('button', { name: `Clear tag filter: ${tagName}` }),
+    ).toBeVisible()
   })
 })

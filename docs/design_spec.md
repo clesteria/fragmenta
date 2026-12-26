@@ -32,7 +32,7 @@
 
 ### ハイブリッド言語方針と命名境界（`src/domain/i18n.ts`, `src/stores/localeStore.ts`）
 
-- **UI 英語統一＋重要文章バイリンガル**: 操作ラベル・メニュー・ボタン・`aria-label`・見出し等の通常 UI は英語（Sentence case）で統一する。確認ダイアログ・免責事項（`DisclaimerModal`）・注意文・エラーメッセージ（`LocalizedError` / `resolveLocalizedErrorMessage`）・初期サンプルマニュアルは日英 2 言語切り替え（`Language` メニュー）に対応する。
+- **UI 英語統一＋重要文章バイリンガル**: 操作ラベル・メニュー・ボタン・`aria-label`・見出し等の通常 UI は英語（Sentence case）で統一する。確認ダイアログ・免責事項（`DisclaimerModal`）・注意文・エラーメッセージ（`LocalizedError` / `resolveLocalizedErrorMessage`）・初期データおよびデモサンプルマニュアルは日英 2 言語切り替え（`Language` メニュー）に対応する。
 - **初期ロケール解決**: `resolveInitialLocale` / `resolveRuntimeLocale` により `localStorage` → `VITE_DEFAULT_LOCALE` → `navigator.language` → `'en'` の優先順位でロケール（`'en' | 'ja'`）を決定する。
 - **デモビルド限定表示（`VITE_IS_DEMO`）**: `VITE_IS_DEMO=true` のビルド時のみ、`import.meta.env.VITE_IS_DEMO === 'true'` の静的ガードにより以下を有効化する（未指定・`'true'` 以外の非デモビルドでは Rollup の Dead Code Elimination で除外する）。`<title>` への `[DEMO] ` プレフィックス重複なし付与（`src/domain/headMeta.ts`）、`TopActionBar.tsx` の常時 `DEMO` バッジ（クリックで注意通知を表示）、およびリロードごとの非永続常駐通知（`src/domain/demoNotice.ts` / `notificationsStore.pushPersistentNotification`、`alsoToast: true`、タイトル英語・本文日英併記）。
 - **概念命名の境界**: データモデル・ドメイン・リポジトリ・ストレージ・ストア・フック層（`src/types/`, `src/domain/`, `src/repositories/`, `src/storage/`, `src/stores/`, `src/hooks/`）では `Note` / `notes` を用い、UI コンポーネント層（`src/components/`）および画面上の表記では `Card` / `card` を用いる。
@@ -40,7 +40,7 @@
 ### データアクセス抽象化と初期データ（`src/repositories/`）
 
 - **リポジトリ抽象化**: `NoteRepository` インターフェース配下に、ブラウザ完結用の `LocalNoteRepository`（`IndexedDB` の `SnapshotStore`）と、外部ストレージ連携用の `ByosNoteRepository`（`IndexedDB` キャッシュ + リモート同期）を実装し切り替え可能とする。
-- **初期サンプルワークスペース投入**: ローカル保存モードの初回起動時（`SnapshotStore` 未保存時）は、`sampleWorkspaces.ts`（`getSampleWorkspaces(locale)`）および `sampleData.ts`（`getSampleSeedData(workspaceId, locale)` / `getAllSampleSeedBundles(locale)`）により、`resolveRuntimeLocale()` で解決された言語（`'en'` / `'ja'`）に応じた 3 つの初期サンプルワークスペース（操作ガイド `wsguide`、設定ガイド `wssettings`、マイクロブログ例 `wslog`）を投入する。
+- **初期ワークスペース・デモサンプルデータ投入**: ローカル保存モードの初回起動時（`SnapshotStore` 未保存時）は、`resolveRuntimeLocale()` で解決された言語（`'en'` / `'ja'`）に応じてビルド種別ごとに初期データを投入する。通常ビルドでは `initialData.ts`（`INITIAL_WORKSPACE_ID = 'deleteme'`、`getInitialWorkspaces(locale)` / `getInitialSeedData(workspaceId, locale)`）により単一ワークスペース `Tutorial`（連結なしの導入用 3 カード）のみを投入し、`VITE_IS_DEMO === 'true'` のデモビルドでは `demoWorkspaces.ts`（`getDemoWorkspaces(locale)`）および `demoData.ts`（`getDemoSeedData(workspaceId, locale)` / `getAllDemoSeedBundles(locale)`）により 3 つのサンプルワークスペース（操作ガイド `wsguide`、設定ガイド `wssettings`、マイクロブログ例 `wslog`）を投入する。
 
 ### 外部ストレージ連携・認証（`src/byos/`, `src/storage/`）
 
@@ -356,7 +356,8 @@ UI コンポーネントから独立した純粋関数群として実装し、�
 - **連結表示と並び順**: 連結付箋を束ねる表示（標準）と束ねず個別展開するフラット表示の切り替えに対応する。Pinned／通常のグループ分割・折りたたみは行わず、日時順では同一一覧内で Pinned を先頭へ優先配置した上で各群内を整列し、カスタム順（`custom`）では Pinned の先頭固定を行わず単一の `sort_order` 順（未設定は末尾＋更新日時降順）で整列する。なお、ピン留め切り替え（`bulkUpdatePinned`）では `updated_at` を更新せず、`sort_order` 未設定カードでもピン留め操作で位置が変動しないようにする。ソート順は `更新日時（新しい順／古い順）` / `作成日時（新しい順／古い順）` / `任意`（閲覧専用時は `readOnlySortBy` または `VITE_READONLY_SORT_BY`〔既定 `custom`〕固定、編集可能時は端末ローカル設定 `localStorage` を優先）とする。
 - **カード表現と日付表示**: テーマ標準背景＋左端 `6px` カラーボーダーで表現し、連結ヘッドには左上メタデータ行の先頭へ連結アイコンを表示する（非束ね表示時も連結関係を持つ付箋に連結アイコンを表示）。ワークスペース設定 `showNoteDate`（未指定時は `VITE_SHOW_NOTE_DATE=true`）が有効な場合はメタデータ行の上（連結付箋の前後一覧では本文直前の同行）に、一覧では `noteDateFormat`（未指定時は `VITE_NOTE_DATE_FORMAT`、既定 `%Y/%m/%d(%a)`）、フォーカスビューでは `focusDateFormat`（未指定時は `VITE_FOCUS_NOTE_DATE_FORMAT`、既定 `%Y/%m/%d(%a) %H:%M:%S`）で `created_at` を表示する。
 - **選択・ホバー・カーソル・フォーカス制御**:
-  - 一覧表示時もテキスト選択・標準コンテキストメニューを許可し、編集可能時はシングルクリックで選択／解除トグル（押下時は背面枠・画像サムネイルのみ縮小し文字は固定）、閲覧専用時はシングルクリックで連結フォーカスビューを起動する。
+  - 一覧 Card はテキスト選択および長押しコールアウトを抑止し（本文内リンクの標準コンテキストメニューのみ許可）、編集可能時はシングルクリックで選択／解除トグル（押下時は背面枠・画像サムネイルのみ縮小し文字は固定）、閲覧専用時はシングルクリックで連結フォーカスビューを起動する。フォーカスビューの中央 Card は本文領域（`.markdown-body`）のみドラッグ選択および長押しコールアウトを許可し（タグチップ・日付等は選択不可）、本文からカード外へドラッグ終了した場合はモーダルを閉じない。
+  - フォーカスビューの中央 Card は本文（`.markdown-body`）のみドラッグ選択および標準コンテキストメニュー（コピー等）を許可し、タグチップ・日付表示は選択不可とする（タグチップのクリック動作は維持）。
   - クリック時は論理カーソル起点のみその付箋へ移動し（表示は出さず次の方向キー操作の起点とする）、ホバー（浮き上がり＋下方向ドロップシャドウ）・選択（背景色＋`ring-2`）・カーソル（外周を周回する発光フェード枠）を視覚的に分離する。
   - 1 件以上付箋が選択されている状態ではカード上の添付画像サムネイルのクリック拡大・ホバー拡大を抑止し、選択／解除操作へ伝播させる。
   - 一覧カード内の補助要素（タグボタン・画像リトライボタン・添付画像拡大ボタン・本文リンク）は `tabIndex={-1}` とし、Masonry の視覚順と一致しない `Tab` 巡回から除外する（マウス操作・セマンティクスは維持）。
@@ -480,7 +481,7 @@ src/
 │   └── modal/       # 作成・編集, 連結フォーカス, 保存先・外部連携, アプリ情報, 免責, インポート確認, ワークスペース管理/編集, デッキ作成/編集, 一括タグ編集, ショートカット一覧, 起動タイムアウト, ライトボックス, 確認ダイアログ
 ├── domain/          # 純粋関数群（ファセット, デッキ, DAGチェーン, 関連抽出, 文字数, 画像, Markdown URL検証, エクスポート/インポート, データ整合・正規化, i18n, 日英エラー）
 ├── hooks/           # ショートカット・論理フォーカスフック (shortcutDefinitions, useGlobalShortcuts, useModalSubmitShortcut, logicalFocus 等)
-├── repositories/    # 永続化抽象化 (NoteRepository, LocalNoteRepository, ByosNoteRepository, noteOperations, sampleWorkspaces, sampleData)
+├── repositories/    # 永続化抽象化 (NoteRepository, LocalNoteRepository, ByosNoteRepository, noteOperations, initialData, demoWorkspaces, demoData)
 ├── storage/         # IndexedDB / インメモリ ストア (snapshotStore, imageStore)
 ├── stores/          # SolidJS アプリケーションストア (notesStore, workspacesStore, filtersStore, localeStore, themeStore, byosSyncStore 等)
 ├── types/           # TypeScript 型定義

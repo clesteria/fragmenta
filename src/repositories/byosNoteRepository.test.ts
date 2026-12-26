@@ -1634,4 +1634,259 @@ describe('ByosNoteRepository (ローカル蓄積＋まとめ同期)', () => {
     expect(finalSnap?.hasPendingChanges).toBe(false)
     expect(finalSnap?.pendingRemoteDeleteImageIds).toEqual([])
   })
+
+  it('未キャッシュ時の getAllTags / getDecks フォールバック、markPendingChanges、早期 return 群が正しく動作する', async () => {
+    const store = new InMemorySnapshotStore()
+    const remote = new MockRemoteStorageProvider(sampleExported, 'rev-1')
+    const repo = new ByosNoteRepository({
+      snapshotKey: 'fallback-early-return-test',
+      snapshotStore: store,
+      remoteProvider: remote,
+      getToken: async () => 'token-1',
+    })
+
+    // 未キャッシュで getAllTags / getDecks を呼ぶと syncFromRemote(true) が走る
+    const tags = await repo.getAllTags()
+    expect(tags.map((t) => t.name)).toContain('世界観')
+
+    const store2 = new InMemorySnapshotStore()
+    const repo2 = new ByosNoteRepository({
+      snapshotKey: 'decks-fallback-test',
+      snapshotStore: store2,
+      remoteProvider: remote,
+      getToken: async () => 'token-1',
+    })
+    const decks = await repo2.getDecks()
+    expect(decks).toEqual([])
+
+    // markPendingChanges で pending フラグが立つ
+    repo2.markPendingChanges()
+    expect(repo2.hasPendingChanges()).toBe(true)
+
+    // 対象なし deleteTags / renameTag、空配列・空白タグの bulk 系 / updateNoteOrders は早期 return する
+    await repo.deleteTags(['   '])
+    await repo.renameTag('存在しないタグ', '新名')
+    await repo.bulkAddTag([], 'tag')
+    await repo.bulkAddTag(['n1'], '   ')
+    await repo.bulkRemoveTag([], 'tag')
+    await repo.bulkRemoveTag(['n1'], '   ')
+    await repo.bulkUpdateColor([], 'red')
+    await repo.bulkUpdatePinned([], true)
+    await repo.bulkDeleteNotes([])
+    await repo.updateNoteOrders([])
+    expect(repo.hasPendingChanges()).toBe(false)
+  })
+
+  it('pushPendingChanges の未認証・未変更・初回 create・欠損画像スキップ・commitMessage 指定を処理する', async () => {
+    const store = new InMemorySnapshotStore()
+    const imageStore = new InMemoryImageStore()
+    const remote = new MockRemoteStorageProvider([], null)
+
+    // 未認証エラー
+    const unauthedRepo = new ByosNoteRepository({
+      snapshotKey: 'unauth-push-test',
+      snapshotStore: store,
+      remoteProvider: remote,
+      getToken: async () => null,
+    })
+    await expect(unauthedRepo.pushPendingChanges()).rejects.toThrow(
+      /Sign in is required/,
+    )
+
+    const repo = new ByosNoteRepository({
+      snapshotKey: 'create-push-test',
+      snapshotStore: store,
+      remoteProvider: remote,
+      getToken: async () => 'token-1',
+      workspaceId: 'ws-create',
+      imageStore,
+    })
+
+    // 未変更時（キャッシュなし）の push は syncFromRemote(true) にフォールバックする
+    const idleRes = await repo.pushPendingChanges()
+    expect(idleRes.status).toBe('committed')
+
+    // 初回 create（pulled.revision === null）+ 実体がない image_id はアップロードをスキップ
+    await repo.createNote({
+      content: '初回ノート',
+      image_id: 'missing-blob-id',
+    })
+    const commitMessages: string[] = []
+    const origCommitBatch = remote.commitBatch.bind(remote)
+    remote.commitBatch = async (opts) => {
+      if (opts.commitMessage) commitMessages.push(opts.commitMessage)
+      return origCommitBatch(opts)
+    }
+
+    const createRes = await repo.pushPendingChanges({
+      commitMessage: 'custom sync message',
+    })
+    expect(createRes.status).toBe('committed')
+    expect(commitMessages).toEqual(['custom sync message'])
+    expect(remote.lastCommitActions[0].action).toBe('create')
+    expect(
+      remote.lastCommitActions.some((a) =>
+        a.filePath.includes('missing-blob-id'),
+      ),
+    ).toBe(false)
+  })
+
+  it('pull 時の破損データ警告・304 応答・notModified 時の etag 更新を処理する', async () => {
+    const store = new InMemorySnapshotStore()
+    const remote = new MockRemoteStorageProvider(
+      [
+        {
+          id: 'broken-1',
+          user_id: 'u1',
+          content: '破損データ',
+          color: 'unknown-color' as unknown as ExportedNote['color'],
+          is_pinned: false,
+          next_note_ids: ['missing-link'],
+          tags: [],
+          created_at: 'not-a-date',
+          updated_at: '2026-01-01T00:00:00.000Z',
+        },
+      ],
+      'rev-1',
+    )
+    const repo = new ByosNoteRepository({
+      snapshotKey: 'pull-repair-test',
+      snapshotStore: store,
+      remoteProvider: remote,
+      getToken: async () => 'token-1',
+    })
+
+    const synced = await repo.syncFromRemote(false)
+    expect(synced.updated).toBe(true)
+    const warnings = repo.consumeRepairWarnings()
+    expect(warnings.length).toBeGreaterThan(0)
+    expect(repo.consumeRepairWarnings()).toEqual([])
+
+    // 同一 revision / 304 応答で updated: false
+    const notMod = await repo.syncFromRemote(false)
+    expect(notMod.updated).toBe(false)
+  })
+
+  it('RemotePartialSyncError 発生中に並行ローカル変更があっても最新スナップショットを維持する', async () => {
+    const store = new InMemorySnapshotStore()
+    const imageStore = new InMemoryImageStore()
+    const remote = new MockRemoteStorageProvider(sampleExported, 'rev-1')
+    const repo = new ByosNoteRepository({
+      snapshotKey: 'partial-concurrent-test',
+      snapshotStore: store,
+      remoteProvider: remote,
+      getToken: async () => 'token-1',
+      imageStore,
+    })
+
+    await repo.syncFromRemote(true)
+    await repo.createNote({ content: '最初の変更' })
+
+    const origCommitBatch = remote.commitBatch.bind(remote)
+    remote.commitBatch = async () => {
+      await repo.createNote({ content: '通信中の並行変更' })
+      throw new RemotePartialSyncError('partial fail', 'rev-2', 'rev-2')
+    }
+
+    await expect(repo.pushPendingChanges()).rejects.toThrow(
+      RemotePartialSyncError,
+    )
+    remote.commitBatch = origCommitBatch
+
+    const saved = await store.load('partial-concurrent-test')
+    expect(saved?.hasPendingChanges).toBe(true)
+    expect(saved?.notes.some((n) => n.content === '通信中の並行変更')).toBe(
+      true,
+    )
+  })
+
+  it('acceptRemoteSnapshot の token 取得失敗・ロールバック失敗・保護画像維持、および commitCreateLinkedNote / getImageBlob / restoreSnapshot の境界条件を処理する', async () => {
+    const store = new InMemorySnapshotStore()
+    const imageStore = new InMemoryImageStore()
+    const remote = new MockRemoteStorageProvider(sampleExported, 'rev-1')
+    let throwToken = false
+    const repo = new ByosNoteRepository({
+      snapshotKey: 'edge-cases-test',
+      snapshotStore: store,
+      remoteProvider: remote,
+      getToken: async () => {
+        if (throwToken) throw new Error('token fetch failed')
+        return 'token-1'
+      },
+      workspaceId: 'ws-edge',
+      imageStore,
+      getProtectedImageIds: async () => new Set(['img-protected']),
+    })
+
+    await repo.syncFromRemote(true)
+    await imageStore.save('img-protected', new Blob(['p']))
+
+    // 1. commitCreateLinkedNote
+    const linked = await repo.commitCreateLinkedNote('n1', {
+      content: '連結子ノート',
+      image_id: 'img-protected',
+    })
+    expect(linked.result.status).toBe('committed')
+
+    // 2. acceptRemoteSnapshot で getToken が reject しても完了し、保護画像は削除されない
+    throwToken = true
+    await repo.acceptRemoteSnapshot([], 'rev-2', [
+      {
+        id: 'd-remote',
+        name: 'Remote Deck',
+        conditions: {
+          includedTagNames: [],
+          excludedTagNames: [],
+          untaggedOnly: false,
+          searchQuery: '',
+        },
+      },
+    ])
+    throwToken = false
+    expect(await imageStore.get('img-protected')).not.toBeNull()
+    expect((await repo.getDecks())[0]?.id).toBe('d-remote')
+
+    // 3. stagedRemoteImageIds のロールバック commitBatch が失敗してもローカル破棄は継続される
+    const rec = await store.load('edge-cases-test')
+    await store.save('edge-cases-test', {
+      ...rec!,
+      stagedRemoteImageIds: ['img-staged-fail'],
+    })
+    const origCommitBatch = remote.commitBatch.bind(remote)
+    remote.commitBatch = async () => {
+      throw new Error('rollback failed')
+    }
+    await repo.acceptRemoteSnapshot([], 'rev-3')
+    remote.commitBatch = origCommitBatch
+    expect(repo.getRevision()).toBe('rev-3')
+
+    // 4. getImageBlob: リモートに存在しない場合は null
+    expect(await repo.getImageBlob('img-none')).toBeNull()
+
+    // 5. getImageBlob: evictLru が例外を投げても画像取得自体は成功する
+    remote.binaryFiles.set('ws-edge/images/img-evict-err.webp', new Blob(['x']))
+    imageStore.evictLru = async () => {
+      throw new Error('evict failed')
+    }
+    const blob = await repo.getImageBlob('img-evict-err')
+    expect(blob).not.toBeNull()
+
+    // 6. restoreSnapshot で decks を明示指定して復元
+    await repo.restoreSnapshot({
+      notes: [],
+      decks: [
+        {
+          id: 'd-restored',
+          name: 'Restored',
+          conditions: {
+            includedTagNames: [],
+            excludedTagNames: [],
+            untaggedOnly: false,
+            searchQuery: '',
+          },
+        },
+      ],
+    })
+    expect((await repo.getDecks())[0]?.id).toBe('d-restored')
+  })
 })

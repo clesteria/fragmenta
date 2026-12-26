@@ -752,6 +752,7 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
           </Show>
           <button
             type="button"
+            onPointerDown={(e) => e.stopPropagation()}
             onClick={(e) => {
               e.stopPropagation()
               handleNavigateToNote(rowProps.target, rowProps.direction)
@@ -857,6 +858,7 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
         </Show>
         <button
           type="button"
+          onPointerDown={(e) => e.stopPropagation()}
           onClick={(e) => {
             e.stopPropagation()
             handleNavigateToNote(cardProps.target, cardProps.direction)
@@ -903,6 +905,7 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
       ref={(el) => {
         centerCardEl = el
       }}
+      onPointerDown={(e) => e.stopPropagation()}
       onClick={(e) => e.stopPropagation()}
       class={`relative z-20 ${extraClass}`}
     >
@@ -919,6 +922,7 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
         isFocused={isCursorVisible() && activeCursorEntry()?.kind === 'center'}
         linkedCount={0}
         disableHoverLift
+        allowTextSelection
         showNoteDate={effectiveShowNoteDate()}
         noteDateFormat={effectiveFocusNoteDateFormat()}
       />
@@ -1222,6 +1226,7 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
 
         {/* 上位レイヤー：右下操作 FAB 群 */}
         <div
+          onPointerDown={(e) => e.stopPropagation()}
           onClick={(e) => e.stopPropagation()}
           class="animate-floating-enter absolute right-6 bottom-6 z-30 flex flex-col items-end gap-2"
         >
@@ -1313,6 +1318,7 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
                 role="dialog"
                 aria-modal="true"
                 aria-label={`Related (${relatedNotes().length})`}
+                onPointerDown={(e) => e.stopPropagation()}
                 onClick={(e) => {
                   e.stopPropagation()
                   handleCloseRelated()

@@ -85,20 +85,44 @@ test.describe('一括操作・ワークスペース', () => {
   test('ワークスペースを切り替えられる', async ({ page }) => {
     await gotoApp(page)
 
-    // 初期ワークスペース（使い方・基本操作）の付箋が表示されていること
+    // 初期ワークスペース（Tutorial）の付箋が表示されていること
     await expect(noteCardByText(page, 'fragmenta の基本概念')).toBeVisible()
-
-    // ワークスペースを切り替え（「日常ログ（マイクロブログ例）」へ）
-    await page.getByRole('button', { name: 'Switch workspace' }).click()
-    await page
-      .getByRole('menuitemradio', { name: /日常ログ（マイクロブログ例）/ })
-      .click()
-
-    // 切り替わり後のワークスペース固有の付箋が表示され、元の付箋が消えること
-    await expect(noteCardByText(page, 'fragmenta の基本概念')).toHaveCount(0)
     await expect(
       page.getByRole('button', { name: 'Switch workspace' }),
-    ).toContainText('日常ログ（マイクロブログ例）')
-    await expect(page.getByRole('article').first()).toBeVisible()
+    ).toContainText('Tutorial')
+
+    // 2 つ目のワークスペースを新規作成して切り替える
+    await page.getByRole('button', { name: 'Switch workspace' }).click()
+    await page.getByRole('menuitem', { name: 'Workspace' }).click()
+    const wsDialog = page.getByRole('dialog', { name: 'Manage workspaces' })
+    await expect(wsDialog).toBeVisible()
+    await wsDialog.getByRole('button', { name: 'Create workspace' }).click()
+    const createDialog = page.getByRole('dialog', { name: 'Create workspace' })
+    await expect(createDialog).toBeVisible()
+    await createDialog
+      .getByPlaceholder('e.g. Design notes')
+      .fill('Sub Workspace')
+    await createDialog.getByRole('button', { name: 'Create workspace' }).click()
+    await expect(createDialog).toBeHidden()
+    if (await wsDialog.isVisible()) {
+      await wsDialog.getByRole('button', { name: 'Close' }).click()
+    }
+    await expect(wsDialog).toBeHidden()
+
+    // 新規作成後のワークスペース固有の付箋を作成
+    const subNote = 'E2E サブワークスペース固有カード'
+    await createNote(page, { content: subNote })
+    await expect(noteCardByText(page, subNote)).toBeVisible()
+    await expect(noteCardByText(page, 'fragmenta の基本概念')).toHaveCount(0)
+
+    // 元の初期ワークスペース（Tutorial）へ戻す
+    await page.getByRole('button', { name: 'Switch workspace' }).click()
+    await page.getByRole('menuitemradio', { name: /Tutorial/ }).click()
+
+    await expect(noteCardByText(page, 'fragmenta の基本概念')).toBeVisible()
+    await expect(noteCardByText(page, subNote)).toHaveCount(0)
+    await expect(
+      page.getByRole('button', { name: 'Switch workspace' }),
+    ).toContainText('Tutorial')
   })
 })

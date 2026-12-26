@@ -38,6 +38,7 @@ export function DialogShell(props: DialogShellProps) {
       role="dialog"
       aria-modal="true"
       aria-label={props.ariaLabel}
+      onPointerDown={(e) => e.stopPropagation()}
       onClick={(e) => e.stopPropagation()}
       class={`w-full ${SIZE_CLASSES[size()]} ${SURFACE_CLASSES[surface()]} rounded-2xl border border-th-border shadow-2xl ${
         props.scrollable

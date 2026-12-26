@@ -10,7 +10,7 @@ interface CardBodyEditorProps {
   isOverLimit: boolean
   focusKey: string
   pasteTruncatedNotice: boolean
-  onContentChange: (value: string) => void
+  onContentChange: (value: string, isComposing?: boolean) => string
   onContentPaste: JSX.EventHandler<HTMLTextAreaElement, ClipboardEvent>
   onDismissPasteNotice: () => void
 }
@@ -102,10 +102,19 @@ export function CardBodyEditor(props: CardBodyEditorProps) {
           ref={textareaEl}
           value={props.content}
           onInput={(e) => {
-            props.onContentChange(e.currentTarget.value)
-            // SolidJS は signal 値が不変の場合に DOM の value を再代入しないため、ハードガード切り詰め時に明示的に同期する
-            if (e.currentTarget.value !== props.content) {
-              e.currentTarget.value = props.content
+            const applied = props.onContentChange(
+              e.currentTarget.value,
+              e.isComposing,
+            )
+            // IME 変換中は DOM の value を触らず、確定・通常入力で切り詰めが発生したときだけ同期する
+            if (!e.isComposing && applied !== e.currentTarget.value) {
+              e.currentTarget.value = applied
+            }
+          }}
+          onCompositionEnd={(e) => {
+            const applied = props.onContentChange(e.currentTarget.value, false)
+            if (applied !== e.currentTarget.value) {
+              e.currentTarget.value = applied
             }
           }}
           onPaste={(e) => props.onContentPaste?.(e)}

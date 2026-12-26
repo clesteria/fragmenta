@@ -50,8 +50,8 @@ test.describe('モバイルビューポート操作', () => {
     await createNote(page, { content: mobileNote })
     await expect(noteCardByText(page, mobileNote)).toBeVisible()
 
-    // 3. 連結済みサンプル付箋のフォーカスビューを開閉できること
-    const chainNote = noteCardByText(page, 'Chain と Focus')
+    // 3. 新規作成した連結付箋のフォーカスビューを開閉できること
+    const chainNote = noteCardByText(page, mobileNote)
     await chainNote.click()
 
     const focusDialog = page.getByRole('dialog', {

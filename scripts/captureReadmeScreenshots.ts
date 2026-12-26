@@ -284,6 +284,56 @@ async function applySkeletonTextOverlay(page: Page): Promise<void> {
   })
 }
 
+/**
+ * デモビルド専用の UI（DEMO バッジ・注意通知トースト・通知件数バッジおよび警告強調スタイル）を
+ * スクリーンショットへ写り込ませない。
+ */
+async function hideDemoOnlyUi(page: Page): Promise<void> {
+  // 起動直後のデモ通知トーストを閉じる
+  const closeToastButtons = page.locator(
+    'div[aria-live="polite"] button[aria-label="Close notification"]',
+  )
+  while ((await closeToastButtons.count()) > 0) {
+    await closeToastButtons.first().click()
+    await page.waitForTimeout(220)
+  }
+
+  // アクションメニュー経由で常駐通知を消去し、通知件数バッジと警告強調スタイルを通常状態へ戻す
+  const menuButton = page.getByRole('button', {
+    name: 'Display and actions menu',
+  })
+  if (await menuButton.isVisible()) {
+    await menuButton.click()
+    const notificationsButton = page.getByRole('button', {
+      name: 'Notifications',
+      exact: true,
+    })
+    if (await notificationsButton.isVisible()) {
+      await notificationsButton.click()
+      const notificationDialog = page.getByRole('dialog', {
+        name: 'Notification list',
+      })
+      const clearAllButton = notificationDialog.getByRole('button', {
+        name: 'Clear all',
+      })
+      await clearAllButton.click()
+      await page.waitForTimeout(150)
+    } else {
+      await page.keyboard.press('Escape')
+    }
+  }
+
+  // 常時表示の DEMO バッジを非表示にする
+  await page.evaluate(() => {
+    const demoBadge = document.querySelector(
+      'button[aria-label="Demo environment notice"]',
+    )
+    if (demoBadge) {
+      demoBadge.remove()
+    }
+  })
+}
+
 async function captureTheme(
   browser: Browser,
   spec: TargetSpec,
@@ -306,6 +356,7 @@ async function captureTheme(
 
     await page.goto(PREVIEW_URL, { waitUntil: 'networkidle' })
     await page.waitForSelector('article', { timeout: 15000 })
+    await hideDemoOnlyUi(page)
     // フォント・メイソンリー計算・テーマ適用を安定させる
     await page.evaluate(() => document.fonts?.ready)
     await page.waitForTimeout(350)
@@ -606,11 +657,14 @@ async function main(): Promise<void> {
       'run',
       'preview',
       '--',
+      '--outDir',
+      'dist-demo',
       '--host',
       PREVIEW_HOST,
       '--port',
       String(PREVIEW_PORT),
       '--strictPort',
+      '--bypass-lock',
     ],
     {
       stdio: 'ignore',

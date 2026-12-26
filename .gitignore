@@ -3,6 +3,7 @@ node_modules/
 
 # Build outputs
 dist/
+dist-demo/
 dist-share/
 dist-public-single/
 *.tsbuildinfo

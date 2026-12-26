@@ -53,5 +53,12 @@ export default defineConfig({
       reuseExistingServer: !process.env.CI,
       timeout: 60 * 1000,
     },
+    {
+      command:
+        'VITE_IS_DEMO=true npx vite build --outDir dist-demo && npm run preview -- --outDir dist-demo --host 127.0.0.1 --port 4176 --strictPort --bypass-lock',
+      url: 'http://127.0.0.1:4176',
+      reuseExistingServer: !process.env.CI,
+      timeout: 60 * 1000,
+    },
   ],
 })

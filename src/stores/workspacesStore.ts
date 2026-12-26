@@ -29,7 +29,11 @@ import {
   removeSortPrefs,
   resolveSortScopeKey,
 } from '../hooks/useViewPreferences'
-import { getProtectedImageIds, getSampleWorkspaces } from '../repositories'
+import {
+  getDemoWorkspaces,
+  getInitialWorkspaces,
+  getProtectedImageIds,
+} from '../repositories'
 import { IndexedDbImageStore, type ImageStore } from '../storage/imageStore'
 import {
   getLocalSnapshotKey,
@@ -78,9 +82,13 @@ function readLocalWorkspaces(
     // 読み取り失敗時はフォールバックで初期化する
   }
   if (!raw) {
+    const baseWorkspaces =
+      import.meta.env.VITE_IS_DEMO === 'true'
+        ? getDemoWorkspaces(resolveRuntimeLocale())
+        : getInitialWorkspaces(resolveRuntimeLocale())
     const initialWorkspaces = publicWorkspaceConfig
       ? [createFallbackWorkspace(publicWorkspaceConfig, publicWorkspaceId)]
-      : getSampleWorkspaces(resolveRuntimeLocale()).map((ws) => ({
+      : baseWorkspaces.map((ws) => ({
           ...ws,
           byosConfig: resolveWorkspaceByosConfig(ws),
         }))
@@ -105,11 +113,15 @@ function readLocalWorkspaces(
       }))
     }
   } catch {
-    // 破損時はサンプルデータで再初期化する
+    // 破損時は初期データ（デモビルド時はサンプルデータ）で再初期化する
   }
+  const baseFallbackWorkspaces =
+    import.meta.env.VITE_IS_DEMO === 'true'
+      ? getDemoWorkspaces(resolveRuntimeLocale())
+      : getInitialWorkspaces(resolveRuntimeLocale())
   const fallbackWorkspaces = publicWorkspaceConfig
     ? [createFallbackWorkspace(publicWorkspaceConfig, publicWorkspaceId)]
-    : getSampleWorkspaces(resolveRuntimeLocale()).map((ws) => ({
+    : baseFallbackWorkspaces.map((ws) => ({
         ...ws,
         byosConfig: resolveWorkspaceByosConfig(ws),
       }))
