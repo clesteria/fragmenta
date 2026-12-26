@@ -1,4 +1,4 @@
-import { createRoot, createSignal, flush } from 'solid-js'
+import { createRoot, flush } from 'solid-js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   getDefaultByosConfig,
@@ -106,9 +106,9 @@ describe('byosAuthStore remote workspace connect by ID', () => {
 
     await createRoot(async (dispose) => {
       try {
-        const [workspaces] = createSignal<WorkspaceMeta[]>([])
-        const [activeId] = createSignal('wsguide')
-        const [config] = createSignal<ByosConfig>(getDefaultByosConfig())
+        const workspaces = () => [] as WorkspaceMeta[]
+        const activeId = () => 'wsguide'
+        const config = () => getDefaultByosConfig()
 
         const store = createByosAuthStore({
           byosConfig: config,
@@ -172,9 +172,9 @@ describe('byosAuthStore remote workspace connect by ID', () => {
 
     await createRoot(async (dispose) => {
       try {
-        const [workspaces] = createSignal<WorkspaceMeta[]>([])
-        const [activeId] = createSignal('wsguide')
-        const [config] = createSignal<ByosConfig>(getDefaultByosConfig())
+        const workspaces = () => [] as WorkspaceMeta[]
+        const activeId = () => 'wsguide'
+        const config = () => getDefaultByosConfig()
 
         const store = createByosAuthStore({
           byosConfig: config,
@@ -262,9 +262,9 @@ describe('byosAuthStore remote workspace connect by ID', () => {
 
     await createRoot(async (dispose) => {
       try {
-        const [workspaces] = createSignal<WorkspaceMeta[]>([])
-        const [activeId] = createSignal('wsguide')
-        const [config] = createSignal<ByosConfig>(getDefaultByosConfig())
+        const workspaces = () => [] as WorkspaceMeta[]
+        const activeId = () => 'wsguide'
+        const config = () => getDefaultByosConfig()
 
         const store = createByosAuthStore({
           byosConfig: config,
@@ -325,9 +325,9 @@ describe('byosAuthStore remote workspace connect by ID', () => {
     const onCreateWorkspace = vi.fn()
     await createRoot(async (dispose) => {
       try {
-        const [workspaces] = createSignal<WorkspaceMeta[]>([])
-        const [activeId] = createSignal('wsguide')
-        const [config] = createSignal<ByosConfig>(getDefaultByosConfig())
+        const workspaces = () => [] as WorkspaceMeta[]
+        const activeId = () => 'wsguide'
+        const config = () => getDefaultByosConfig()
 
         const store = createByosAuthStore({
           byosConfig: config,

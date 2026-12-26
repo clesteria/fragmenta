@@ -1,4 +1,4 @@
-import { createRoot, createSignal, flush } from 'solid-js'
+import { createRoot, flush } from 'solid-js'
 import { describe, expect, it, vi } from 'vitest'
 import {
   ByosNoteRepository,
@@ -161,7 +161,7 @@ describe('createNotesStore', () => {
             tags: [],
           },
         ])
-        const [repoSignal] = createSignal(repo)
+        const repoSignal = () => repo
         const store = createNotesStore({ repository: repoSignal })
 
         void (async () => {
@@ -225,7 +225,7 @@ describe('createNotesStore', () => {
             tags: [{ id: 't2', name: 'keep', user_id: 'u1' }],
           },
         ])
-        const [repoSignal] = createSignal(repo)
+        const repoSignal = () => repo
         const store = createNotesStore({ repository: repoSignal })
 
         void (async () => {
@@ -291,7 +291,7 @@ describe('createNotesStore', () => {
             tags: [{ id: 't2', name: 'target', user_id: 'u1' }],
           },
         ])
-        const [repoSignal] = createSignal(repo)
+        const repoSignal = () => repo
         const store = createNotesStore({ repository: repoSignal })
 
         void (async () => {
@@ -374,7 +374,7 @@ describe('createNotesStore', () => {
           remoteProvider: remote,
           getToken: async () => 'sigv4',
         })
-        const [repoSignal] = createSignal<NoteRepository>(repo)
+        const repoSignal = () => repo
         const store = createNotesStore({ repository: repoSignal })
 
         void (async () => {
@@ -460,7 +460,7 @@ describe('createNotesStore', () => {
 
     await new Promise<void>((resolve, reject) => {
       createRoot((dispose) => {
-        const [repoSignal] = createSignal<NoteRepository>(syncableRepo)
+        const repoSignal = () => syncableRepo
         const store = createNotesStore({ repository: repoSignal })
 
         void (async () => {
@@ -525,7 +525,7 @@ describe('createNotesStore', () => {
 
     await new Promise<void>((resolve, reject) => {
       createRoot((dispose) => {
-        const [repoSignal] = createSignal<NoteRepository>(creatableRepo)
+        const repoSignal = () => creatableRepo
         const store = createNotesStore({ repository: repoSignal })
 
         void (async () => {
@@ -552,7 +552,7 @@ describe('createNotesStore', () => {
     const fallbackRepo = createMockRepository([parentNote])
     await new Promise<void>((resolve, reject) => {
       createRoot((dispose) => {
-        const [repoSignal] = createSignal<NoteRepository>(fallbackRepo)
+        const repoSignal = () => fallbackRepo
         const store = createNotesStore({ repository: repoSignal })
 
         void (async () => {

@@ -337,9 +337,10 @@ export function Sidebar(props: SidebarProps) {
       <Show when={isMobileMounted()}>
         <div
           ref={mobileBackdropEl}
-          class={`fixed inset-0 z-40 touch-none bg-black/50 backdrop-blur-[1px] transition-opacity duration-200 md:hidden ${
-            isMobileActive() ? 'opacity-100' : 'pointer-events-none opacity-0'
-          }`}
+          class={[
+            'fixed inset-0 z-40 touch-none bg-black/50 backdrop-blur-[1px] transition-opacity duration-200 md:hidden',
+            isMobileActive() ? 'opacity-100' : 'pointer-events-none opacity-0',
+          ]}
           onClick={() => props.onCloseMobile?.()}
           aria-hidden="true"
         />
@@ -348,19 +349,21 @@ export function Sidebar(props: SidebarProps) {
       <aside
         ref={sidebarAsideEl}
         onPointerDown={() => props.onUserInteract?.()}
-        class={`${
+        class={[
+          'h-full shrink-0 flex-col border-r border-th-border bg-th-sidebar',
           isMobileMounted()
-            ? `fixed inset-y-0 left-0 z-50 flex w-[calc(100vw-3.5rem)] min-w-72 max-w-[min(24rem,85vw)] shadow-2xl transition-transform duration-200 ease-out ${
-                isMobileActive() ? 'translate-x-0' : '-translate-x-full'
-              }`
-            : 'hidden'
-        } ${
+            ? [
+                'fixed inset-y-0 left-0 z-50 flex w-[calc(100vw-3.5rem)] min-w-72 max-w-[min(24rem,85vw)] shadow-2xl transition-transform duration-200 ease-out',
+                isMobileActive() ? 'translate-x-0' : '-translate-x-full',
+              ]
+            : 'hidden',
           showMiniSidebar()
             ? 'md:hidden'
-            : `md:static md:flex md:min-w-0 md:max-w-none md:translate-x-0 md:overflow-hidden md:shadow-none md:transition-[width] md:duration-200 md:ease-out ${
-                isPcExpandedWidth() ? 'md:w-68' : 'md:w-14'
-              }`
-        } h-full shrink-0 flex-col border-r border-th-border bg-th-sidebar`}
+            : [
+                'md:static md:flex md:min-w-0 md:max-w-none md:translate-x-0 md:overflow-hidden md:shadow-none md:transition-[width] md:duration-200 md:ease-out',
+                isPcExpandedWidth() ? 'md:w-68' : 'md:w-14',
+              ],
+        ]}
       >
         <div class="flex h-full w-full min-w-0 flex-col md:w-68 md:shrink-0">
           <div class="flex items-center justify-between gap-1.5 border-b border-th-border px-3 py-2.5">

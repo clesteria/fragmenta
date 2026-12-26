@@ -15,11 +15,12 @@ export function UndoToast(props: UndoToastProps) {
     <div
       role="status"
       aria-live="polite"
-      class={`pointer-events-auto flex w-max max-w-[calc(100vw-1.5rem)] items-center gap-3 rounded-xl border border-th-border bg-th-dock-bg px-3.5 py-2 text-xs text-th-dock-text shadow-2xl backdrop-blur-md md:max-w-md md:gap-3.5 md:px-4.5 md:py-2.5 md:text-sm ${
+      class={[
+        'pointer-events-auto flex w-max max-w-[calc(100vw-1.5rem)] items-center gap-3 rounded-xl border border-th-border bg-th-dock-bg px-3.5 py-2 text-xs text-th-dock-text shadow-2xl backdrop-blur-md md:max-w-md md:gap-3.5 md:px-4.5 md:py-2.5 md:text-sm',
         props.isExiting
           ? 'animate-floating-exit pointer-events-none'
-          : 'animate-floating-enter'
-      }`}
+          : 'animate-floating-enter',
+      ]}
     >
       <span class="truncate font-medium">{props.label}</span>
       <button

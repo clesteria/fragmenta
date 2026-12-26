@@ -56,11 +56,12 @@ export function CardTagEditor(props: CardTagEditorProps) {
                     ref={(el) => setItemRef(index(), el)}
                     type="button"
                     onClick={() => props.onAddTag(s.name)}
-                    class={`block w-full px-3 py-1 text-left text-xs transition-colors hover:bg-th-accent-soft ${
+                    class={[
+                      'block w-full px-3 py-1 text-left text-xs transition-colors hover:bg-th-accent-soft',
                       activeIndex() === index()
                         ? 'bg-th-accent-soft font-medium text-th-accent-text'
-                        : 'text-th-text'
-                    }`}
+                        : 'text-th-text',
+                    ]}
                   >
                     {s.name}
                   </button>

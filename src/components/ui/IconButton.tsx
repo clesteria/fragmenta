@@ -50,7 +50,13 @@ export function IconButton(props: IconButtonProps) {
       onClick={(e) => props.onClick?.(e)}
       title={props.title ?? props.label}
       aria-label={props.label}
-      aria-pressed={props.pressed ? 'true' : 'false'}
+      aria-pressed={
+        props.pressed !== undefined
+          ? props.pressed
+            ? 'true'
+            : 'false'
+          : undefined
+      }
       class={`${sizeClass()} transition-[background-color,color,transform] duration-150 enabled:active:scale-95 ${variantClass()} ${props.class ?? ''}`.trim()}
     >
       {props.icon}

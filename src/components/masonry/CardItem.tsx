@@ -221,45 +221,46 @@ export function CardItem(props: CardItemProps) {
         })
       }}
       aria-label={!isReadOnly() && isSelected() ? 'Selected card' : undefined}
-      class={`group relative z-10 select-none touch-callout-none rounded-sm py-2.5 pr-2.5 pl-4 transition-transform duration-150 ${
-        isStacked() ? 'mt-2' : ''
-      } ${
-        disableHoverLift()
-          ? ''
-          : 'cursor-pointer hover:z-30 hover:-translate-y-0.5'
-      }`}
+      class={[
+        'group relative z-10 select-none touch-callout-none rounded-sm py-2.5 pr-2.5 pl-4 transition-transform duration-150',
+        isStacked() && 'mt-2',
+        !disableHoverLift() &&
+          'cursor-pointer hover:z-30 hover:-translate-y-0.5',
+      ]}
     >
       {/* 文字を縮小歪みさせないための背面枠線・背景レイヤー */}
       <div
         aria-hidden="true"
-        class={`pointer-events-none absolute inset-0 -z-10 transition-transform duration-150 ${
-          disableHoverLift() ? '' : 'group-active:scale-[0.99]'
-        }`}
+        class={[
+          'pointer-events-none absolute inset-0 -z-10 transition-transform duration-150',
+          !disableHoverLift() && 'group-active:scale-[0.99]',
+        ]}
       >
         <Show when={isStacked()}>
           <div
-            class={`card-stack-layer-2 absolute inset-x-[17px] top-0 h-10 rounded-t-sm border border-b-0 -translate-y-2 shadow-th-card transition-transform duration-200 ease-out motion-reduce:transition-none ${
-              disableHoverLift()
-                ? ''
-                : 'group-hover:-translate-y-6 motion-reduce:group-hover:-translate-y-2'
-            }`}
+            class={[
+              'card-stack-layer-2 absolute inset-x-[17px] top-0 h-10 rounded-t-sm border border-b-0 -translate-y-2 shadow-th-card transition-transform duration-200 ease-out motion-reduce:transition-none',
+              !disableHoverLift() &&
+                'group-hover:-translate-y-6 motion-reduce:group-hover:-translate-y-2',
+            ]}
           />
           <div
-            class={`card-stack-layer-1 absolute inset-x-[10px] top-0 h-8 rounded-t-sm border border-b-0 -translate-y-1 shadow-th-card transition-transform duration-200 ease-out motion-reduce:transition-none ${
-              disableHoverLift()
-                ? ''
-                : 'group-hover:-translate-y-3 motion-reduce:group-hover:-translate-y-1'
-            }`}
+            class={[
+              'card-stack-layer-1 absolute inset-x-[10px] top-0 h-8 rounded-t-sm border border-b-0 -translate-y-1 shadow-th-card transition-transform duration-200 ease-out motion-reduce:transition-none',
+              !disableHoverLift() &&
+                'group-hover:-translate-y-3 motion-reduce:group-hover:-translate-y-1',
+            ]}
           />
         </Show>
         <div
-          class={`relative h-full w-full rounded-sm border shadow-th-card transition-[box-shadow,background-color,border-color] duration-150 ${
-            disableHoverLift() ? '' : 'group-hover:shadow-th-card-hover'
-          } ${getCardColorClass(props.note.color)} ${
-            !isReadOnly() && isSelected()
-              ? 'bg-th-selected-bg! shadow-md ring-2 ring-th-accent'
-              : ''
-          }`}
+          class={[
+            'relative h-full w-full rounded-sm border shadow-th-card transition-[box-shadow,background-color,border-color] duration-150',
+            !disableHoverLift() && 'group-hover:shadow-th-card-hover',
+            getCardColorClass(props.note.color),
+            !isReadOnly() &&
+              isSelected() &&
+              'bg-th-selected-bg! shadow-md ring-2 ring-th-accent',
+          ]}
         />
         <Show when={isFocused()}>
           <div
@@ -372,11 +373,11 @@ export function CardItem(props: CardItemProps) {
                     src={url()}
                     alt="Attachment"
                     onError={onImageError}
-                    class={`h-full w-full object-cover ${
-                      props.onImageClick
-                        ? 'transition-transform duration-200 hover:scale-[1.02]'
-                        : ''
-                    }`}
+                    class={[
+                      'h-full w-full object-cover',
+                      Boolean(props.onImageClick) &&
+                        'transition-transform duration-200 hover:scale-[1.02]',
+                    ]}
                   />
                 )
                 return (

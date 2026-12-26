@@ -182,11 +182,15 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
   const [cursorIndex, setCursorIndex] = createSignal(centerCursorIndex())
   const [isCursorVisible, setIsCursorVisible] = createSignal(false)
 
-  let prevCursorKey = `${props.note.id}:${prevNotes().length}`
+  let prevCursorKey: string | null = null
   createEffect(
     () => [props.note.id, prevNotes().length] as const,
     ([noteId, prevLen]) => {
       const nextKey = `${noteId}:${prevLen}`
+      if (prevCursorKey === null) {
+        prevCursorKey = nextKey
+        return
+      }
       if (nextKey === prevCursorKey) return
       prevCursorKey = nextKey
       setIsCursorVisible(false)
@@ -705,7 +709,10 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
         {/* 垂直主幹ワイヤー */}
         <span
           aria-hidden="true"
-          class={`bus-wire-vertical-down pointer-events-none absolute left-4 w-0.5 ${trunkClass()}`}
+          class={[
+            'bus-wire-vertical-down pointer-events-none absolute left-4 w-0.5',
+            trunkClass(),
+          ]}
         />
         {/* 分岐接続点と横枝 */}
         <span
@@ -714,11 +721,12 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
         />
         <span
           aria-hidden="true"
-          class={`pointer-events-none absolute top-1/2 left-4 h-0.5 -translate-y-1/2 ${
+          class={[
+            'pointer-events-none absolute top-1/2 left-4 h-0.5 -translate-y-1/2',
             isPrev()
               ? 'bus-wire-horizontal-left w-5 sm:w-6'
-              : 'bus-wire-horizontal-right w-3.5 sm:w-4.5'
-          }`}
+              : 'bus-wire-horizontal-right w-3.5 sm:w-4.5',
+          ]}
         />
         <Show when={!isPrev()}>
           <span
@@ -753,9 +761,10 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
                 ? 'Move focus to this card (upstream)'
                 : 'Move focus to this card (downstream)'
             }
-            class={`relative z-10 flex min-w-0 flex-1 items-center justify-between gap-2 rounded-sm border px-3 py-2 text-left shadow-sm transition-all hover:shadow-md hover:ring-1 hover:ring-th-accent/70 hover:brightness-[0.98] dark:hover:brightness-110 ${getCardColorClass(
-              rowProps.target.color,
-            )}`}
+            class={[
+              'relative z-10 flex min-w-0 flex-1 items-center justify-between gap-2 rounded-sm border px-3 py-2 text-left shadow-sm transition-all hover:shadow-md hover:ring-1 hover:ring-th-accent/70 hover:brightness-[0.98] dark:hover:brightness-110',
+              getCardColorClass(rowProps.target.color),
+            ]}
           >
             <p class="min-w-0 flex-1 truncate text-xs font-medium text-th-text">
               {summary() ||
@@ -835,9 +844,10 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
             setHoveredLinkedKey(null)
           }
         }}
-        class={`absolute transition-[box-shadow,transform] duration-150 ${
-          isHighlighted() ? 'z-30' : 'z-10'
-        }`}
+        class={[
+          'absolute transition-[box-shadow,transform] duration-150',
+          isHighlighted() ? 'z-30' : 'z-10',
+        ]}
       >
         <Show when={isEntryFocused()}>
           <span
@@ -856,9 +866,10 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
               ? 'Move focus to this card (upstream)'
               : 'Move focus to this card (downstream)'
           }
-          class={`relative z-10 flex w-full flex-col gap-1.5 rounded-sm border px-3 py-2 text-left shadow-sm transition-all hover:shadow-md hover:ring-1 hover:ring-th-accent/70 hover:brightness-[0.98] dark:hover:brightness-110 ${getCardColorClass(
-            cardProps.target.color,
-          )}`}
+          class={[
+            'relative z-10 flex w-full flex-col gap-1.5 rounded-sm border px-3 py-2 text-left shadow-sm transition-all hover:shadow-md hover:ring-1 hover:ring-th-accent/70 hover:brightness-[0.98] dark:hover:brightness-110',
+            getCardColorClass(cardProps.target.color),
+          ]}
         >
           <p class="line-clamp-2 text-xs leading-relaxed font-medium text-th-text">
             {summary() ||
@@ -966,9 +977,10 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
       >
         {/* 上位レイヤー：右上閉じるボタン */}
         <div
-          class={`pointer-events-none absolute inset-x-0 top-0 z-30 mx-auto flex w-full justify-end px-3 pt-3 sm:px-6 ${
-            isDesktopThreeColumn() ? 'max-w-screen-2xl' : 'max-w-3xl'
-          }`}
+          class={[
+            'pointer-events-none absolute inset-x-0 top-0 z-30 mx-auto flex w-full justify-end px-3 pt-3 sm:px-6',
+            isDesktopThreeColumn() ? 'max-w-screen-2xl' : 'max-w-3xl',
+          ]}
         >
           <IconButton
             icon={<X class="h-4.5 w-4.5" aria-hidden="true" />}
@@ -1003,7 +1015,7 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
                 <Show when={props.note.id} keyed>
                   {(_) => (
                     <div
-                      class={`flex w-full flex-col ${canvasAnimationClass()}`}
+                      class={['flex w-full flex-col', canvasAnimationClass()]}
                     >
                       {/* 上流：この付箋へ繋がる付箋（垂直バス配線＋縦リスト） */}
                       <Show when={prevNotes().length > 0}>
@@ -1075,7 +1087,10 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
                     ref={(el) => {
                       threeColumnStageEl = el
                     }}
-                    class={`relative mx-auto flex h-full w-full max-w-screen-2xl items-center justify-center gap-4 xl:gap-6 ${canvasAnimationClass()}`}
+                    class={[
+                      'relative mx-auto flex h-full w-full max-w-screen-2xl items-center justify-center gap-4 xl:gap-6',
+                      canvasAnimationClass(),
+                    ]}
                   >
                     {/* 選択・ホバー中連結カードと中央カードを結ぶ SVG ワイヤー */}
                     <svg
@@ -1314,17 +1329,15 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
                         }
                       : undefined
                 }
-                class={`fixed inset-0 z-40 flex items-end justify-center overscroll-contain bg-black/50 px-1.5 backdrop-blur-[1px] sm:px-6 ${
+                class={[
+                  'fixed inset-0 z-40 flex items-end justify-center overscroll-contain bg-black/50 px-1.5 backdrop-blur-[1px] sm:px-6',
                   isFlingingSheet()
-                    ? isExiting
-                      ? 'pointer-events-none'
-                      : ''
+                    ? isExiting && 'pointer-events-none'
                     : isExiting
                       ? 'animate-focus-overlay-out pointer-events-none'
-                      : shouldPlaySheetEnterAnimation
-                        ? 'animate-focus-overlay'
-                        : ''
-                }`}
+                      : shouldPlaySheetEnterAnimation &&
+                        'animate-focus-overlay',
+                ]}
               >
                 <div
                   ref={(el) => {
@@ -1353,15 +1366,14 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
                         }
                       : undefined
                   }
-                  class={`flex max-h-[90dvh] w-full max-w-3xl flex-col rounded-t-2xl border-x border-t border-th-border bg-th-bg px-3 pt-2 pb-6 shadow-2xl will-change-transform sm:max-h-[75vh] sm:px-5 ${
-                    isFlingingSheet()
-                      ? ''
-                      : isExiting
+                  class={[
+                    'flex max-h-[90dvh] w-full max-w-3xl flex-col rounded-t-2xl border-x border-t border-th-border bg-th-bg px-3 pt-2 pb-6 shadow-2xl will-change-transform sm:max-h-[75vh] sm:px-5',
+                    !isFlingingSheet() &&
+                      (isExiting
                         ? 'animate-bottom-sheet-down'
-                        : shouldPlaySheetEnterAnimation
-                          ? 'animate-bottom-sheet-up'
-                          : ''
-                  }`}
+                        : shouldPlaySheetEnterAnimation &&
+                          'animate-bottom-sheet-up'),
+                  ]}
                 >
                   <button
                     type="button"

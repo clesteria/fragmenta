@@ -165,11 +165,15 @@ export function CardWriteModal(rawProps: CardWriteModalProps) {
   } = useNoteImage(imageId, (id) => props.loadImageBlob(id))
 
   // 表示対象付箋（または新規作成モード・親ノート）が切り替わった際にフォーム状態と baseRevision を同期
-  let prevTargetKey = `${props.note?.id ?? ''}:${isCreateMode()}:${props.parentNote?.id ?? ''}`
+  let prevTargetKey: string | null = null
   createEffect(
     () => [props.note?.id, isCreateMode(), props.parentNote?.id] as const,
     ([noteId, createMode, parentId]) => {
       const nextKey = `${noteId ?? ''}:${createMode}:${parentId ?? ''}`
+      if (prevTargetKey === null) {
+        prevTargetKey = nextKey
+        return
+      }
       if (nextKey === prevTargetKey) return
       prevTargetKey = nextKey
       if (props.note) {
@@ -765,11 +769,11 @@ export function CardWriteModal(rawProps: CardWriteModalProps) {
                             onKeyDown={(e) => handleColorKeyDown(e, index())}
                             title={c.label}
                             aria-label={`Card color: ${c.ariaLabel}`}
-                            class={`h-5 w-5 rounded-full border transition-transform ${c.swatchClass} ${
-                              isSelected()
-                                ? 'scale-110 ring-2 ring-th-accent'
-                                : ''
-                            }`}
+                            class={[
+                              'h-5 w-5 rounded-full border transition-transform',
+                              c.swatchClass,
+                              isSelected() && 'scale-110 ring-2 ring-th-accent',
+                            ]}
                           />
                         )
                       }}

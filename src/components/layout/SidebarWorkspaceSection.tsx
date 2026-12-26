@@ -131,9 +131,11 @@ export function SidebarWorkspaceSection(props: SidebarWorkspaceSectionProps) {
             />
           </Show>
           <ChevronDown
-            class={`h-4 w-4 shrink-0 text-th-text-muted transition-transform duration-150 ${
-              isOpen() ? 'rotate-180' : ''
-            }`}
+            class={
+              isOpen()
+                ? 'h-4 w-4 shrink-0 text-th-text-muted transition-transform duration-150 rotate-180'
+                : 'h-4 w-4 shrink-0 text-th-text-muted transition-transform duration-150'
+            }
             aria-hidden="true"
           />
         </button>
@@ -164,11 +166,12 @@ export function SidebarWorkspaceSection(props: SidebarWorkspaceSectionProps) {
                         setIsOpen(false)
                         props.onCloseMobile?.()
                       }}
-                      class={`flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition-colors ${
+                      class={[
+                        'flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition-colors',
                         isSelected()
-                          ? 'bg-th-accent-soft font-semibold text-th-accent-text '
-                          : 'text-th-text hover:bg-th-hover-tint'
-                      }`}
+                          ? 'bg-th-accent-soft font-semibold text-th-accent-text'
+                          : 'text-th-text hover:bg-th-hover-tint',
+                      ]}
                     >
                       <WorkspaceIcon
                         icon={ws.icon}

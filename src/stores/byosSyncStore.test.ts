@@ -110,9 +110,9 @@ describe('createByosSyncStore (S3 auto sync)', () => {
 
       createRoot((dispose) => {
         disposeFn = dispose
-        const [byosConfig] = createSignal(makeS3WriteConfig())
-        const [workspaces] = createSignal<WorkspaceMeta[]>([])
-        const [activeWorkspaceId] = createSignal('ws-1')
+        const byosConfig = () => makeS3WriteConfig()
+        const workspaces = () => [] as WorkspaceMeta[]
+        const activeWorkspaceId = () => 'ws-1'
         const [hasPendingChanges, setHasPendingChanges] = createSignal(true)
 
         createByosSyncStore({

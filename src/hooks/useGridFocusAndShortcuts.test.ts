@@ -68,7 +68,7 @@ describe('useGridFocusAndShortcuts', () => {
 
       createRoot((d) => {
         dispose = d
-        const [notes] = createSignal<Note[]>([n1, n2])
+        const notes = () => [n1, n2]
         const [visibleNoteIds, _setVisibleNoteIds] = createSignal(['n1', 'n2'])
         setVisibleNoteIds = _setVisibleNoteIds
         const [activeWorkspaceId, _setActiveWorkspaceId] = createSignal('ws-1')

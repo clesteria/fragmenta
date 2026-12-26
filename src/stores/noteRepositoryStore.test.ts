@@ -37,7 +37,7 @@ describe('createNoteRepositoryMemo', () => {
     }
     const { repoMemo, setWorkspaces, setActiveWorkspace } = createRoot((d) => {
       dispose = d
-      const [byosConfig] = createSignal<ByosConfig>(createRemoteConfig())
+      const byosConfig = () => createRemoteConfig()
       const [workspaces, setWorkspaces] = createSignal<
         readonly WorkspaceMeta[]
       >([initialWorkspace])

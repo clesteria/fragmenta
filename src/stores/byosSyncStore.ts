@@ -485,85 +485,90 @@ export function createByosSyncStore(options: CreateByosSyncStoreOptions) {
 
   // 同期異常状態（認証停止・一時エラー連続失敗・競合）をベル通知欄とトーストへ単一経路で同期する
   let displayedNotificationKey: ActiveIssueNotificationKey | null = null
-  createEffect(activeIssueNotificationKey, (nextKey) => {
-    if (displayedNotificationKey && displayedNotificationKey !== nextKey) {
-      options.clearNotificationByKey(displayedNotificationKey)
-    }
-    displayedNotificationKey = nextKey
-    if (!nextKey) return
-
-    const locale = options.locale?.() ?? DEFAULT_LOCALE
-    if (nextKey === S3_AUTO_SYNC_AUTH_NOTIFICATION_KEY) {
-      options.pushPersistentNotification({
-        key: S3_AUTO_SYNC_AUTH_NOTIFICATION_KEY,
-        title: getLocalizedText(locale, {
-          en: 'Auto-sync paused due to S3 authentication error',
-          ja: 'S3 の認証・権限エラーにより自動同期を停止しました',
-        }),
-        message: getLocalizedText(locale, {
-          en: 'Save Storage settings, sync manually to retry, or discard your unsynced local changes.',
-          ja: 'Storage 設定の再保存、手動同期による再試行、または未同期のローカル変更の破棄を行ってください。',
-        }),
-        variant: 'warning',
-        dismissible: false,
-        alsoToast: true,
-        actions: buildAutoSyncFailureActions(),
-      })
-      return
-    }
-
-    if (nextKey === S3_AUTO_SYNC_TRANSIENT_NOTIFICATION_KEY) {
-      options.pushPersistentNotification({
-        key: S3_AUTO_SYNC_TRANSIENT_NOTIFICATION_KEY,
-        title: getLocalizedText(locale, {
-          en: 'Auto-sync failed repeatedly',
-          ja: '自動同期が連続して失敗しました',
-        }),
-        message: getLocalizedText(locale, {
-          en: 'Unsynced local changes have not been saved to S3. Check your connection and retry sync, or discard local changes.',
-          ja: '未同期のローカル変更が S3 に保存されていません。接続状態を確認して再同期するか、ローカル変更を破棄してください。',
-        }),
-        variant: 'warning',
-        dismissible: false,
-        alsoToast: true,
-        actions: buildAutoSyncFailureActions(),
-      })
-      return
-    }
-
-    options.pushPersistentNotification({
-      key: SYNC_CONFLICT_NOTIFICATION_KEY,
-      title: getLocalizedText(locale, {
-        en: 'Data has been updated on another device or browser',
-        ja: '他の端末やブラウザでデータが更新されています',
-      }),
-      message: getLocalizedText(locale, {
-        en: 'Load the latest remote data (discarding unsynced changes) or overwrite it with your local changes.',
-        ja: '最新のデータを読み込んで未同期の変更を破棄するか、ローカルの変更で上書きするかを選択してください。',
-      }),
-      variant: 'warning',
-      dismissible: false,
-      alsoToast: true,
-      actions: [
-        {
-          label: 'Load latest (discard local)',
-          variant: 'secondary',
-          disabled: () => Boolean(options.isSyncing?.()),
-          onClick: () => {
-            void handleResolveSyncAcceptRemote()
-          },
-        },
-        {
-          label: 'Overwrite with local',
+  createEffect(
+    () => {
+      const nextKey = activeIssueNotificationKey()
+      const locale = nextKey ? (options.locale?.() ?? DEFAULT_LOCALE) : null
+      return { nextKey, locale }
+    },
+    ({ nextKey, locale }) => {
+      if (displayedNotificationKey && displayedNotificationKey !== nextKey) {
+        options.clearNotificationByKey(displayedNotificationKey)
+      }
+      displayedNotificationKey = nextKey
+      if (!nextKey || !locale) return
+      if (nextKey === S3_AUTO_SYNC_AUTH_NOTIFICATION_KEY) {
+        options.pushPersistentNotification({
+          key: S3_AUTO_SYNC_AUTH_NOTIFICATION_KEY,
+          title: getLocalizedText(locale, {
+            en: 'Auto-sync paused due to S3 authentication error',
+            ja: 'S3 の認証・権限エラーにより自動同期を停止しました',
+          }),
+          message: getLocalizedText(locale, {
+            en: 'Save Storage settings, sync manually to retry, or discard your unsynced local changes.',
+            ja: 'Storage 設定の再保存、手動同期による再試行、または未同期のローカル変更の破棄を行ってください。',
+          }),
           variant: 'warning',
-          disabled: () => Boolean(options.isSyncing?.()),
-          onClick: () => {
-            void handleResolveSyncForceOverwrite()
+          dismissible: false,
+          alsoToast: true,
+          actions: buildAutoSyncFailureActions(),
+        })
+        return
+      }
+
+      if (nextKey === S3_AUTO_SYNC_TRANSIENT_NOTIFICATION_KEY) {
+        options.pushPersistentNotification({
+          key: S3_AUTO_SYNC_TRANSIENT_NOTIFICATION_KEY,
+          title: getLocalizedText(locale, {
+            en: 'Auto-sync failed repeatedly',
+            ja: '自動同期が連続して失敗しました',
+          }),
+          message: getLocalizedText(locale, {
+            en: 'Unsynced local changes have not been saved to S3. Check your connection and retry sync, or discard local changes.',
+            ja: '未同期のローカル変更が S3 に保存されていません。接続状態を確認して再同期するか、ローカル変更を破棄してください。',
+          }),
+          variant: 'warning',
+          dismissible: false,
+          alsoToast: true,
+          actions: buildAutoSyncFailureActions(),
+        })
+        return
+      }
+
+      options.pushPersistentNotification({
+        key: SYNC_CONFLICT_NOTIFICATION_KEY,
+        title: getLocalizedText(locale, {
+          en: 'Data has been updated on another device or browser',
+          ja: '他の端末やブラウザでデータが更新されています',
+        }),
+        message: getLocalizedText(locale, {
+          en: 'Load the latest remote data (discarding unsynced changes) or overwrite it with your local changes.',
+          ja: '最新のデータを読み込んで未同期の変更を破棄するか、ローカルの変更で上書きするかを選択してください。',
+        }),
+        variant: 'warning',
+        dismissible: false,
+        alsoToast: true,
+        actions: [
+          {
+            label: 'Load latest (discard local)',
+            variant: 'secondary',
+            disabled: () => Boolean(options.isSyncing?.()),
+            onClick: () => {
+              void handleResolveSyncAcceptRemote()
+            },
           },
-        },
-      ],
-    })
-  })
+          {
+            label: 'Overwrite with local',
+            variant: 'warning',
+            disabled: () => Boolean(options.isSyncing?.()),
+            onClick: () => {
+              void handleResolveSyncForceOverwrite()
+            },
+          },
+        ],
+      })
+    },
+  )
 
   return {
     syncConflict,

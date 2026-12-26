@@ -67,12 +67,12 @@ describe('useNotePermalink', () => {
 
     await createRoot(async (dispose) => {
       try {
-        const [isLoadingWorkspaces] = createSignal(false)
-        const [workspaceError] = createSignal<unknown>(null)
-        const [workspaces] = createSignal([
+        const isLoadingWorkspaces = () => false
+        const workspaceError = () => null
+        const workspaces = () => [
           createWorkspace('ws-1'),
           createWorkspace('ws-2'),
-        ])
+        ]
         const [activeWorkspaceId, setActiveWorkspaceId] = createSignal('ws-1')
         const [isLoading, setIsLoading] = createSignal(true)
         const [isCurrentRepositoryLoaded, setIsCurrentRepositoryLoaded] =

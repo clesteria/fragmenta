@@ -560,9 +560,10 @@ export function MasonryGrid(props: MasonryGridProps) {
       >
         <div class="px-3 pt-3 pb-24 md:px-4 md:pt-4 md:pb-24">
           <div
-            class={`grid gap-3 md:gap-4 ${
-              props.layoutMode === 'single' ? 'mx-auto max-w-3xl' : ''
-            }`}
+            class={[
+              'grid gap-3 md:gap-4',
+              props.layoutMode === 'single' && 'mx-auto max-w-3xl',
+            ]}
             style={{
               'grid-template-columns': `repeat(${columnCount()}, minmax(0, 1fr))`,
             }}

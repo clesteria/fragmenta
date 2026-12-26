@@ -42,12 +42,12 @@ describe('useWorkspaceOverlayFlows', () => {
       dispose = d
       const modal = useModalState()
       const note1 = createNote('note-1')
-      const [notes] = createSignal<Note[]>([note1])
+      const notes = () => [note1]
       const [isReadOnly, setIsReadOnly] = createSignal(false)
-      const [pendingImport] = createSignal<unknown | null>(null)
-      const [importError] = createSignal<unknown | null>(null)
-      const [pendingRemoteMigration] = createSignal<unknown | null>(null)
-      const [pendingRemoteConnectMissing] = createSignal<unknown | null>(null)
+      const pendingImport = () => null
+      const importError = () => null
+      const pendingRemoteMigration = () => null
+      const pendingRemoteConnectMissing = () => null
       const flows = useWorkspaceOverlayFlows({
         ...modal,
         notes,

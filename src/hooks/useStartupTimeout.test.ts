@@ -15,9 +15,8 @@ describe('useStartupTimeout', () => {
     let dispose!: () => void
     const { isTimedOut } = createRoot((d) => {
       dispose = d
-      const [isLoading] = createSignal(true)
       return useStartupTimeout({
-        isLoading,
+        isLoading: () => true,
         timeoutMs: 5000,
       })
     })

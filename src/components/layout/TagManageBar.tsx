@@ -48,11 +48,12 @@ export function TagManageBar(props: TagManageBarProps) {
   return (
     <>
       <div
-        class={`fixed bottom-4 left-1/2 z-50 flex w-max max-w-[calc(100vw-1.5rem)] -translate-x-1/2 items-center justify-center gap-1 rounded-2xl border border-th-accent/70 bg-th-dock-bg px-2.5 py-2 text-xs text-th-dock-text shadow-2xl ring-1 ring-th-dock-border backdrop-blur-md sm:gap-2 sm:px-3.5 md:gap-2.5 md:px-4.5 md:py-2.5 md:text-sm ${
+        class={[
+          'fixed bottom-4 left-1/2 z-50 flex w-max max-w-[calc(100vw-1.5rem)] -translate-x-1/2 items-center justify-center gap-1 rounded-2xl border border-th-accent/70 bg-th-dock-bg px-2.5 py-2 text-xs text-th-dock-text shadow-2xl ring-1 ring-th-dock-border backdrop-blur-md sm:gap-2 sm:px-3.5 md:gap-2.5 md:px-4.5 md:py-2.5 md:text-sm',
           props.isExiting
             ? 'animate-floating-exit pointer-events-none'
-            : 'animate-floating-enter'
-        }`}
+            : 'animate-floating-enter',
+        ]}
       >
         <button
           type="button"

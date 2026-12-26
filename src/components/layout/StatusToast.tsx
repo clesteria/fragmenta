@@ -133,11 +133,13 @@ export function StatusToast(props: StatusToastProps) {
             return (
               <div
                 role={entry.toast.variant === 'error' ? 'alert' : 'status'}
-                class={`flex max-w-full items-center gap-2 rounded-xl px-4 py-2 text-xs font-medium shadow-lg backdrop-blur ${VARIANT_STYLES[entry.toast.variant].container} ${
+                class={[
+                  'flex max-w-full items-center gap-2 rounded-xl px-4 py-2 text-xs font-medium shadow-lg backdrop-blur',
+                  VARIANT_STYLES[entry.toast.variant].container,
                   entry.exiting
                     ? 'animate-toast-exit pointer-events-none!'
-                    : 'animate-toast-enter'
-                }`}
+                    : 'animate-toast-enter',
+                ]}
               >
                 <ToastIcon variant={entry.toast.variant} />
                 <span class="min-w-0 break-words">{entry.toast.message}</span>

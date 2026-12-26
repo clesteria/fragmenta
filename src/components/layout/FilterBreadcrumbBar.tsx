@@ -51,14 +51,16 @@ function SaveDeckButton(props: { onClick: () => void; label?: string }) {
       onClick={() => props.onClick()}
       title="Save current filters as deck"
       aria-label="Save current filters as deck"
-      class={`group inline-flex shrink-0 items-center justify-center rounded-full border border-th-border bg-th-surface text-th-text-muted transition-[background-color,color,transform] duration-150 hover:bg-th-sidebar hover:text-th-text active:scale-95 ${
-        props.label ? 'gap-1.5 px-2.5 py-1 text-2xs font-medium' : 'h-6 w-6'
-      }`}
+      class={[
+        'group inline-flex shrink-0 items-center justify-center rounded-full border border-th-border bg-th-surface text-th-text-muted transition-[background-color,color,transform] duration-150 hover:bg-th-sidebar hover:text-th-text active:scale-95',
+        props.label ? 'gap-1.5 px-2.5 py-1 text-2xs font-medium' : 'h-6 w-6',
+      ]}
     >
       <span
-        class={`relative inline-flex items-center justify-center ${
-          props.label ? 'h-3 w-3' : 'h-3.5 w-3.5'
-        }`}
+        class={[
+          'relative inline-flex items-center justify-center',
+          props.label ? 'h-3 w-3' : 'h-3.5 w-3.5',
+        ]}
         aria-hidden="true"
       >
         <Layers class={props.label ? 'h-3 w-3' : 'h-3.5 w-3.5'} />
@@ -794,9 +796,10 @@ export function FilterBreadcrumbBar(props: FilterBreadcrumbBarProps) {
             {/* 右端フェードマスク */}
             <div
               aria-hidden="true"
-              class={`pointer-events-none absolute top-0 right-0 bottom-0 w-6 bg-gradient-to-l from-th-header-bg to-transparent transition-opacity duration-150 ${
-                canScrollRight() ? 'opacity-100' : 'opacity-0'
-              }`}
+              class={[
+                'pointer-events-none absolute top-0 right-0 bottom-0 w-6 bg-gradient-to-l from-th-header-bg to-transparent transition-opacity duration-150',
+                canScrollRight() ? 'opacity-100' : 'opacity-0',
+              ]}
             />
           </div>
         </nav>

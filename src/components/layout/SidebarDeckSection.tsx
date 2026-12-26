@@ -150,9 +150,10 @@ export function SidebarDeckSection(props: SidebarDeckSectionProps) {
                     }}
                     {...getTriggerProps(deck)}
                     title="Click to apply, right-click or long-press for menu"
-                    class={`flex w-full select-none items-center gap-2 rounded-lg px-3 py-1 text-left text-sm text-th-text-muted transition-colors hover:bg-th-hover-tint hover:text-th-text ${
-                      isCursorActive() ? 'ring-2 ring-inset ring-th-accent' : ''
-                    }`}
+                    class={[
+                      'flex w-full select-none items-center gap-2 rounded-lg px-3 py-1 text-left text-sm text-th-text-muted transition-colors hover:bg-th-hover-tint hover:text-th-text',
+                      isCursorActive() && 'ring-2 ring-inset ring-th-accent',
+                    ]}
                   >
                     <Layers class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                     <span class="truncate">{deck.name}</span>

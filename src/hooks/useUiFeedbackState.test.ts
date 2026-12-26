@@ -14,16 +14,17 @@ describe('useUiFeedbackState', () => {
         label: string
       } | null>({ label: 'Deleted 1 card' })
       const [filterUndo, setFilterUndo] = createSignal<unknown>(null)
-      const [byosConfig] = createSignal<ByosConfig>({
-        mode: 'local',
-      } as ByosConfig)
-      const [autoSync] = createSignal(false)
-      const [isAutoSyncPausedByAuthError] = createSignal(false)
+      const byosConfig = () =>
+        ({
+          mode: 'local',
+        }) as ByosConfig
+      const autoSync = () => false
+      const isAutoSyncPausedByAuthError = () => false
       const [isAuthenticated, setIsAuthenticated] = createSignal(true)
       const [hasPendingChanges, setHasPendingChanges] = createSignal(true)
       const [selectedNoteIds, setSelectedNoteIds] = createSignal<string[]>([])
-      const [isManagingTags] = createSignal(false)
-      const [tagFacets] = createSignal<TagFacet[]>([])
+      const isManagingTags = () => false
+      const tagFacets = () => [] as TagFacet[]
 
       const undoDelete = vi.fn(async () => {})
       const dismissDeleteUndo = vi.fn()

@@ -1,4 +1,4 @@
-import { createRoot, createSignal, flush } from 'solid-js'
+import { createRoot, flush } from 'solid-js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   clearNoteImageCache,
@@ -47,8 +47,7 @@ describe('useNoteImage', () => {
     const observedUrls: Array<string | null> = []
 
     const first = createRoot((dispose) => {
-      const [id] = createSignal<string | null>('img-1')
-      const result = useNoteImage(id, loadBlob)
+      const result = useNoteImage(() => 'img-1', loadBlob)
       return { result, dispose }
     })
 
@@ -60,8 +59,7 @@ describe('useNoteImage', () => {
     expect(createObjectURLSpy).toHaveBeenCalledTimes(1)
 
     const second = createRoot((dispose) => {
-      const [id] = createSignal<string | null>('img-1')
-      const result = useNoteImage(id, loadBlob)
+      const result = useNoteImage(() => 'img-1', loadBlob)
       observedUrls.push(result.imageUrl())
       return { result, dispose }
     })
@@ -90,8 +88,7 @@ describe('useNoteImage', () => {
     const loadBlob = vi.fn(async () => new Blob(['img'], { type: 'image/png' }))
 
     const first = createRoot((dispose) => {
-      const [id] = createSignal<string | null>('img-reused')
-      const result = useNoteImage(id, loadBlob)
+      const result = useNoteImage(() => 'img-reused', loadBlob)
       return { result, dispose }
     })
 
@@ -105,8 +102,7 @@ describe('useNoteImage', () => {
 
     // 解放前に再マウントするとタイマーがキャンセルされる
     const second = createRoot((dispose) => {
-      const [id] = createSignal<string | null>('img-reused')
-      const result = useNoteImage(id, loadBlob)
+      const result = useNoteImage(() => 'img-reused', loadBlob)
       return { result, dispose }
     })
 
@@ -135,14 +131,12 @@ describe('useNoteImage', () => {
     )
 
     const first = createRoot((dispose) => {
-      const [id] = createSignal<string | null>('img-concurrent')
-      const result = useNoteImage(id, loadBlob)
+      const result = useNoteImage(() => 'img-concurrent', loadBlob)
       return { result, dispose }
     })
 
     const second = createRoot((dispose) => {
-      const [id] = createSignal<string | null>('img-concurrent')
-      const result = useNoteImage(id, loadBlob)
+      const result = useNoteImage(() => 'img-concurrent', loadBlob)
       return { result, dispose }
     })
 
@@ -168,8 +162,7 @@ describe('useNoteImage', () => {
     const loadBlob = vi.fn(async () => new Blob(['img'], { type: 'image/png' }))
 
     const scope = createRoot((dispose) => {
-      const [id] = createSignal<string | null>('img-retry')
-      const result = useNoteImage(id, loadBlob)
+      const result = useNoteImage(() => 'img-retry', loadBlob)
       return { result, dispose }
     })
 
@@ -214,8 +207,7 @@ describe('useNoteImage', () => {
     )
 
     const cached = createRoot((dispose) => {
-      const [id] = createSignal<string | null>('img-cached')
-      const result = useNoteImage(id, cachedLoader)
+      const result = useNoteImage(() => 'img-cached', cachedLoader)
       return { result, dispose }
     })
 
@@ -224,8 +216,7 @@ describe('useNoteImage', () => {
     cached.dispose()
 
     const pending = createRoot((dispose) => {
-      const [id] = createSignal<string | null>('img-pending')
-      const result = useNoteImage(id, pendingLoader)
+      const result = useNoteImage(() => 'img-pending', pendingLoader)
       return { result, dispose }
     })
 
@@ -254,8 +245,7 @@ describe('useNoteImage', () => {
       .mockResolvedValueOnce(new Blob(['ok'], { type: 'image/png' }))
 
     const first = createRoot((dispose) => {
-      const [id] = createSignal<string | null>('img-missing')
-      const result = useNoteImage(id, loadBlob)
+      const result = useNoteImage(() => 'img-missing', loadBlob)
       return { result, dispose }
     })
 
@@ -265,8 +255,7 @@ describe('useNoteImage', () => {
     first.dispose()
 
     const second = createRoot((dispose) => {
-      const [id] = createSignal<string | null>('img-missing')
-      const result = useNoteImage(id, loadBlob)
+      const result = useNoteImage(() => 'img-missing', loadBlob)
       return { result, dispose }
     })
 
@@ -280,8 +269,7 @@ describe('useNoteImage', () => {
   it('imageId が空の場合は読み込みを行わず状態をクリアする', async () => {
     const loadBlob = vi.fn(async () => new Blob(['img'], { type: 'image/png' }))
     const scope = createRoot((dispose) => {
-      const [id] = createSignal<string | null>(null)
-      const result = useNoteImage(id, loadBlob)
+      const result = useNoteImage(() => null, loadBlob)
       return { result, dispose }
     })
 

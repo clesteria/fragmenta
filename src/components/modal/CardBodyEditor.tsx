@@ -59,11 +59,12 @@ export function CardBodyEditor(props: CardBodyEditorProps) {
 
       {/* 可視文字数プログレスバーインジケータ + 本文入力欄（上下一体化） */}
       <div
-        class={`overflow-hidden rounded-xl border transition-colors focus-within:ring-2 ${
+        class={[
+          'overflow-hidden rounded-xl border transition-colors focus-within:ring-2',
           props.isOverLimit
             ? 'border-th-danger-border focus-within:border-th-danger focus-within:ring-th-danger/20'
-            : 'border-th-border focus-within:border-th-accent focus-within:ring-th-accent/20'
-        }`}
+            : 'border-th-border focus-within:border-th-accent focus-within:ring-th-accent/20',
+        ]}
       >
         <div
           role="progressbar"
@@ -71,22 +72,27 @@ export function CardBodyEditor(props: CardBodyEditorProps) {
           aria-valuenow={props.charCount}
           aria-valuemin={0}
           aria-valuemax={MAX_NOTE_CONTENT_LENGTH}
-          class={`relative h-5 w-full border-b transition-colors ${
+          class={[
+            'relative h-5 w-full border-b transition-colors',
             props.isOverLimit
               ? 'border-th-danger-border bg-th-danger-soft/60'
-              : 'border-th-border bg-th-surface/70'
-          }`}
+              : 'border-th-border bg-th-surface/70',
+          ]}
         >
           <div
-            class={`absolute inset-y-0 left-0 transition-[width] duration-150 ease-out ${fillColorClass()}`}
+            class={[
+              'absolute inset-y-0 left-0 transition-[width] duration-150 ease-out',
+              fillColorClass(),
+            ]}
             style={{ width: `${progressPercent()}%` }}
           />
           <span
-            class={`relative z-10 flex h-full w-full items-center justify-center text-2xs tabular-nums ${
+            class={[
+              'relative z-10 flex h-full w-full items-center justify-center text-2xs tabular-nums',
               props.isOverLimit
                 ? 'font-semibold text-th-danger-text'
-                : 'font-medium text-th-text'
-            }`}
+                : 'font-medium text-th-text',
+            ]}
           >
             {props.charCount} / {MAX_NOTE_CONTENT_LENGTH}
           </span>

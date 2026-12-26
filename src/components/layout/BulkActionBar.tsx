@@ -232,13 +232,13 @@ export function BulkActionBar(props: BulkActionBarProps) {
     <Show when={props.selectedCount > 0}>
       <div
         ref={panelContainerEl}
-        class={`absolute right-6 z-30 flex-col items-end gap-2 transition-[bottom] duration-200 ${
-          props.hasBottomToast ? 'hidden md:flex md:bottom-6' : 'flex bottom-6'
-        } ${
+        class={[
+          'absolute right-6 z-30 flex-col items-end gap-2 transition-[bottom] duration-200',
+          props.hasBottomToast ? 'hidden md:flex md:bottom-6' : 'flex bottom-6',
           props.isExiting
             ? 'animate-floating-exit pointer-events-none'
-            : 'animate-floating-enter'
-        }`}
+            : 'animate-floating-enter',
+        ]}
       >
         {/* 一括操作（1件選択時も共通） */}
         <span class="rounded-full bg-th-accent px-2.5 py-0.5 text-2xs font-semibold text-th-on-accent shadow-md">

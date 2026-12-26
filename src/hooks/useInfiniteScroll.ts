@@ -27,17 +27,18 @@ export function useInfiniteScroll(options: UseInfiniteScrollOptions): void {
       const more = options.hasMore()
       options.version?.()
       if (!more) return null
-      return options.sentinel() ?? null
+      const sentinel = options.sentinel() ?? null
+      if (!sentinel) return null
+      return { sentinel, root: options.root?.() ?? null }
     },
-    (sentinel) => {
-      if (!sentinel) return
+    (target) => {
+      if (!target) return
 
       if (typeof IntersectionObserver === 'undefined') {
         options.onFallbackLoadAll?.()
         return
       }
 
-      const root = options.root?.() ?? null
       const observer = new IntersectionObserver(
         (entries) => {
           if (entries.some((entry) => entry.isIntersecting)) {
@@ -45,11 +46,11 @@ export function useInfiniteScroll(options: UseInfiniteScrollOptions): void {
           }
         },
         {
-          root,
+          root: target.root,
           rootMargin: options.rootMargin ?? '800px 0px',
         },
       )
-      observer.observe(sentinel)
+      observer.observe(target.sentinel)
       return () => observer.disconnect()
     },
   )

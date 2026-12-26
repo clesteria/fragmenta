@@ -47,10 +47,10 @@ describe('useSelectionAndTagManage', () => {
 
       createRoot((d) => {
         dispose = d
-        const [notes] = createSignal<Note[]>([n1, n2])
+        const notes = () => [n1, n2]
         const [chains, _setChains] = createSignal<NoteChain[]>([[n1], [n2]])
         setChains = _setChains
-        const [tagFacets] = createSignal<TagFacet[]>([])
+        const tagFacets = () => [] as TagFacet[]
         const [isReadOnly, _setIsReadOnly] = createSignal(false)
         setIsReadOnly = _setIsReadOnly
         const [activeWorkspaceId, _setActiveWorkspaceId] = createSignal('ws-1')
@@ -141,14 +141,14 @@ describe('useSelectionAndTagManage', () => {
 
       createRoot((d) => {
         dispose = d
-        const [notes] = createSignal<Note[]>([n1])
-        const [chains] = createSignal<NoteChain[]>([[n1]])
-        const [tagFacets] = createSignal<TagFacet[]>([
+        const notes = () => [n1]
+        const chains = () => [[n1]] as NoteChain[]
+        const tagFacets = () => [
           { tag: t1, count: 1 },
           { tag: t2, count: 2 },
-        ])
-        const [isReadOnly] = createSignal(false)
-        const [activeWorkspaceId] = createSignal('ws-1')
+        ]
+        const isReadOnly = () => false
+        const activeWorkspaceId = () => 'ws-1'
 
         hook = useSelectionAndTagManage({
           notes,

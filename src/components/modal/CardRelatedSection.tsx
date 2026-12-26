@@ -75,10 +75,16 @@ export function CardRelatedSection(props: CardRelatedSectionProps) {
   })
 
   // フォーカス対象カードが切り替わったら表示件数・スクロール位置・カーソルを初期化
-  let prevResetKey = props.resetKey
+  let hasPrevResetKey = false
+  let prevResetKey: string | undefined
   createEffect(
     () => props.resetKey,
     (nextKey) => {
+      if (!hasPrevResetKey) {
+        hasPrevResetKey = true
+        prevResetKey = nextKey
+        return
+      }
       if (nextKey === prevResetKey) return
       prevResetKey = nextKey
       setVisibleCount(RELATED_INITIAL_VISIBLE_COUNT)
@@ -248,10 +254,19 @@ export function CardRelatedSection(props: CardRelatedSectionProps) {
                             const isFocused = createMemo(
                               () => cursorId() === id,
                             )
-                            onCleanup(() => itemEls.delete(id))
+                            let registeredEl: HTMLElement | null = null
+                            onCleanup(() => {
+                              if (
+                                registeredEl !== null &&
+                                itemEls.get(id) === registeredEl
+                              ) {
+                                itemEls.delete(id)
+                              }
+                            })
                             return (
                               <div
                                 ref={(el) => {
+                                  registeredEl = el
                                   itemEls.set(id, el)
                                 }}
                                 class="relative flex"
@@ -268,9 +283,10 @@ export function CardRelatedSection(props: CardRelatedSectionProps) {
                                     e.stopPropagation()
                                     props.onSelectNote(resolved().note)
                                   }}
-                                  class={`relative z-10 flex w-full flex-col items-stretch justify-start rounded-sm border p-2.5 text-left shadow-lg transition-all hover:shadow-xl hover:ring-1 hover:ring-th-accent/70 hover:brightness-[0.98] dark:hover:brightness-110 ${getCardColorClass(
-                                    resolved().note.color,
-                                  )}`}
+                                  class={[
+                                    'relative z-10 flex w-full flex-col items-stretch justify-start rounded-sm border p-2.5 text-left shadow-lg transition-all hover:shadow-xl hover:ring-1 hover:ring-th-accent/70 hover:brightness-[0.98] dark:hover:brightness-110',
+                                    getCardColorClass(resolved().note.color),
+                                  ]}
                                 >
                                   <Show
                                     when={
@@ -290,11 +306,12 @@ export function CardRelatedSection(props: CardRelatedSectionProps) {
                                       <For each={resolved().note.tags}>
                                         {(t) => (
                                           <span
-                                            class={`rounded-full border px-2 py-0.5 text-2xs ${
+                                            class={[
+                                              'rounded-full border px-2 py-0.5 text-2xs',
                                               sharedIdSet().has(t.id)
                                                 ? 'border-th-border bg-th-subbar font-medium text-th-text'
-                                                : 'border-dashed border-th-border bg-transparent font-normal text-th-text-muted'
-                                            }`}
+                                                : 'border-dashed border-th-border bg-transparent font-normal text-th-text-muted',
+                                            ]}
                                           >
                                             {t.name}
                                           </span>

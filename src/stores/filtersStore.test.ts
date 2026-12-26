@@ -25,14 +25,14 @@ describe('createFiltersStore', () => {
     let dispose!: () => void
     const { store, setResetKey } = createRoot((d) => {
       dispose = d
-      const [notes] = createSignal<Note[]>([
+      const notes = () => [
         makeNote('n1', [TAG_A]),
         makeNote('n2', [TAG_A, TAG_B]),
         makeNote('n3', [TAG_B]),
         makeNote('n4', []),
-      ])
-      const [tags] = createSignal<Tag[]>([TAG_A, TAG_B])
-      const [decks] = createSignal<Deck[]>([
+      ]
+      const tags = () => [TAG_A, TAG_B]
+      const decks = () => [
         {
           id: 'd1',
           name: 'Deck A',
@@ -43,7 +43,7 @@ describe('createFiltersStore', () => {
             searchQuery: '',
           },
         },
-      ])
+      ]
       const [resetKey, setResetKey] = createSignal('ws-1')
       return {
         store: createFiltersStore({ notes, tags, decks, resetKey }),
@@ -88,13 +88,13 @@ describe('createFiltersStore', () => {
     let dispose!: () => void
     const store = createRoot((d) => {
       dispose = d
-      const [notes] = createSignal<Note[]>([
+      const notes = () => [
         makeNote('n1', [TAG_A], 'alpha'),
         makeNote('n2', [TAG_A, TAG_B], 'beta'),
-      ])
-      const [tags] = createSignal<Tag[]>([TAG_A, TAG_B])
-      const [decks] = createSignal<Deck[]>([])
-      const [resetKey] = createSignal('ws-1')
+      ]
+      const tags = () => [TAG_A, TAG_B]
+      const decks = () => [] as Deck[]
+      const resetKey = () => 'ws-1'
       return createFiltersStore({ notes, tags, decks, resetKey })
     })
     try {
@@ -132,14 +132,14 @@ describe('createFiltersStore', () => {
     let dispose!: () => void
     const store = createRoot((d) => {
       dispose = d
-      const [notes] = createSignal<Note[]>([])
-      const [tags] = createSignal<Tag[]>([
+      const notes = () => [] as Note[]
+      const tags = () => [
         { id: 't1', name: 'tag1', user_id: 'u1' },
         { id: 't2', name: 'tag2', user_id: 'u1' },
         { id: 't3', name: 'tag3', user_id: 'u1' },
-      ])
-      const [decks] = createSignal<Deck[]>([])
-      const [resetKey] = createSignal('ws-1')
+      ]
+      const decks = () => [] as Deck[]
+      const resetKey = () => 'ws-1'
       return createFiltersStore({ notes, tags, decks, resetKey })
     })
     try {
@@ -171,7 +171,7 @@ describe('createFiltersStore', () => {
     let dispose!: () => void
     const store = createRoot((d) => {
       dispose = d
-      const [notes] = createSignal<Note[]>([
+      const notes = () => [
         {
           ...makeNote('n1', [TAG_A]),
           image_id: 'img-1',
@@ -179,10 +179,10 @@ describe('createFiltersStore', () => {
         },
         makeNote('n2', [TAG_B]),
         makeNote('n3', []),
-      ])
-      const [tags] = createSignal<Tag[]>([TAG_A, TAG_B])
-      const [decks] = createSignal<Deck[]>([])
-      const [resetKey] = createSignal('ws-1')
+      ]
+      const tags = () => [TAG_A, TAG_B]
+      const decks = () => [] as Deck[]
+      const resetKey = () => 'ws-1'
       return createFiltersStore({ notes, tags, decks, resetKey })
     })
     try {
@@ -236,14 +236,14 @@ describe('createFiltersStore', () => {
     let dispose!: () => void
     const store = createRoot((d) => {
       dispose = d
-      const [notes] = createSignal<Note[]>([
+      const notes = () => [
         { ...makeNote('p1', [TAG_A]), is_pinned: true },
         { ...makeNote('n1', [TAG_B]), is_pinned: false },
         makeNote('n2', []),
-      ])
-      const [tags] = createSignal<Tag[]>([TAG_A, TAG_B])
-      const [decks] = createSignal<Deck[]>([])
-      const [resetKey] = createSignal('ws-1')
+      ]
+      const tags = () => [TAG_A, TAG_B]
+      const decks = () => [] as Deck[]
+      const resetKey = () => 'ws-1'
       return createFiltersStore({ notes, tags, decks, resetKey })
     })
     try {
