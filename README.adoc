@@ -14,7 +14,7 @@ toc::[]
 
 === Basic Features & Usability
 
-* **Short-form Cards with Images**: Titleless body only, up to 256 visible characters (excluding Markdown syntax and link/citation URLs). Minimal Markdown formatting (`**strong**`, `_em_`, strikethrough, code, `""inline quotes""` with optional `[url]`, blockquotes with optional preceding `[url | work | author]` citation, 1-level lists, and links). Up to 1 attached image (JPEG / PNG / WebP / GIF), automatically converted to lossy WebP (resized and stripped of Exif metadata).
+* **Short-form Cards with Images**: Titleless body only, up to 256 visible characters (excluding Markdown syntax and link/citation URLs). Minimal Markdown formatting (`**strong**`, `_em_`, strikethrough, code, `""inline quotes""` with optional `(url)`, blockquotes with optional following `[url | work | author]` citation, 1-level lists, and links). Up to 1 attached image (JPEG / PNG / WebP / GIF), automatically converted to lossy WebP (resized and stripped of Exif metadata).
 * **Workspace Management**: Separate and manage Workspaces when the scope differs by purpose. By default, a minimal initial Workspace (`Tutorial`) is seeded; full user manuals and sample data are included in demo builds (`VITE_IS_DEMO=true`).
 * **Facet Search**: Filter dynamically by Tags, Pinned state, label colors, image presence, and chain presence, reflecting results in the Card list immediately. Also supports narrowing down and excluding via keyword search. Conditions including keyword search can be saved as named Decks, and Decks themselves can be treated like Tags.
 * **Chaining & Related Cards**: Chain Cards together to explicitly link pieces of information. Automatically displays up to 50 related Cards sharing common Tags (2-hop links).

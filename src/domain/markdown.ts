@@ -174,7 +174,7 @@ export function parseMarkdownInlines(
       }
     }
 
-    // Markdown リンク ([label](url)) / 出典付きインライン引用 ([url]""..."")
+    // Markdown リンク ([label](url))
     if (ch === '[') {
       const closeBracket = findClosingDelimiter(input, i + 1, ']')
       if (closeBracket !== -1 && input[closeBracket + 1] === '(') {
@@ -192,27 +192,6 @@ export function parseMarkdownInlines(
               nodes.push(...children)
             }
             i = closeParen + 1
-            continue
-          }
-        }
-      } else if (
-        closeBracket !== -1 &&
-        input.startsWith('""', closeBracket + 1)
-      ) {
-        const rawUrl = input.slice(i + 1, closeBracket)
-        const quoteStart = closeBracket + 1
-        const quoteEnd = findClosingDelimiter(input, quoteStart + 2, '""')
-        if (quoteEnd > quoteStart + 2 && !rawUrl.includes('\n')) {
-          const inner = input.slice(quoteStart + 2, quoteEnd)
-          if (!inner.includes('\n')) {
-            const safeCite = sanitizeCitationUrl(rawUrl)
-            const children = parseMarkdownInlines(inner, depth + 1)
-            if (safeCite) {
-              nodes.push({ type: 'q', cite: safeCite, children })
-            } else {
-              nodes.push({ type: 'q', children })
-            }
-            i = quoteEnd + 2
             continue
           }
         }
@@ -251,11 +230,26 @@ export function parseMarkdownInlines(
         if (two === '""') {
           // 改行をまたぐ ""..."" は解釈しない（複数行引用は blockquote を使用）
           if (!inner.includes('\n')) {
-            nodes.push({
-              type: 'q',
-              children: parseMarkdownInlines(inner, depth + 1),
-            })
-            i = end + 2
+            const children = parseMarkdownInlines(inner, depth + 1)
+            let cite: string | undefined
+            let nextIndex = end + 2
+            if (input[nextIndex] === '(') {
+              const closeParen = findClosingLinkParen(input, nextIndex + 1)
+              if (closeParen !== -1) {
+                const rawUrl = input.slice(nextIndex + 1, closeParen)
+                if (!rawUrl.includes('\n')) {
+                  const safeCite = sanitizeCitationUrl(rawUrl)
+                  if (safeCite) {
+                    cite = safeCite
+                    nextIndex = closeParen + 1
+                  }
+                }
+              }
+            }
+            nodes.push(
+              cite ? { type: 'q', cite, children } : { type: 'q', children },
+            )
+            i = nextIndex
             continue
           }
         } else {
@@ -311,7 +305,7 @@ const ORDERED_LIST_RE = /^\s*\d+\.\s+(.*)$/
 type CitationMeta = { cite?: string; caption?: string }
 
 /**
- * 引用ブロック直前行の AsciiDoc 風出典メタデータ（`[url | 作品名 | 著者名]` 等）を解析する。
+ * 引用ブロック直後行の出典メタデータ（`[url | 作品名 | 著者名]` 等）を解析する。
  * 前後半角スペース 1 つ付きのパイプ（`split(' | ')`）で分割し、各要素をトリムする。
  */
 function parseCitationMetaLine(line: string): CitationMeta | null {
@@ -368,13 +362,25 @@ export function parseMarkdownBlocks(input: string): MarkdownBlockNode[] {
     })
   }
 
-  const consumeBlockquote = (meta?: CitationMeta) => {
+  const consumeBlockquote = () => {
     const quoteLines: string[] = []
     while (i < lines.length) {
       const qMatch = BLOCKQUOTE_RE.exec(lines[i])
       if (!qMatch) break
       quoteLines.push(qMatch[1])
       i += 1
+    }
+    let meta: CitationMeta | undefined
+    // 直後行が出典メタデータかつ次行が EOF または空行の場合のみ消費する
+    if (
+      i < lines.length &&
+      (i + 1 === lines.length || lines[i + 1].trim() === '')
+    ) {
+      const parsedMeta = parseCitationMetaLine(lines[i])
+      if (parsedMeta) {
+        meta = parsedMeta
+        i += 1
+      }
     }
     blocks.push({
       type: 'blockquote',
@@ -427,18 +433,7 @@ export function parseMarkdownBlocks(input: string): MarkdownBlockNode[] {
       continue
     }
 
-    // 引用直前行の出典メタデータ ([url | 作品名 | 著者名] 等)
-    if (i + 1 < lines.length && BLOCKQUOTE_RE.test(lines[i + 1])) {
-      const meta = parseCitationMetaLine(line)
-      if (meta) {
-        flushParagraph()
-        i += 1
-        consumeBlockquote(meta)
-        continue
-      }
-    }
-
-    // 引用 (> ...)
+    // 引用 (> ...) および直後行の出典メタデータ ([url | 作品名 | 著者名] 等)
     if (BLOCKQUOTE_RE.test(line)) {
       flushParagraph()
       consumeBlockquote()
