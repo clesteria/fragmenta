@@ -21,14 +21,14 @@
 
 ### 技術スタック
 
-| 領域                 | 採用技術・実装                                                                          | 備考・設計方針                                                                                                                                                                                 |
-| -------------------- | --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| フロントエンド       | SolidJS + TypeScript + Vite                                                             | `base: './'` でサブパス配置対応。SolidJS `lazy`＋`codeSplitting.groups` でチャンク分割。本番ビルド時に CSP メタタグを自動注入                                                                  |
-| スタイリング         | Tailwind CSS v4 + Lucide Solid                                                          | アイコンに Lucide Solid を使用                                                                                                                                                                 |
-| 状態管理・キャッシュ | SolidJS Stores（`src/stores/notesStore.ts`, `workspacesStore.ts`, `localeStore.ts` 等） | 個人利用の規模（数百〜数千件）を前提とし、起動時にアクティブワークスペースの付箋・タグをクライアントメモリへキャッシュ。検索・タグドリルダウン・関連抽出はクライアント側の配列演算で処理       |
-| Markdown 描画        | 自前ライト実装（`src/domain/markdown.ts`, `MarkdownRenderer.tsx`）                      | 段落・コードブロック・引用・1 段リスト・太字・斜体・取り消し線・インラインコード・リンク／自動リンクに対応。生 HTML 解釈無効・URL スキームは `http:` / `https:` / `mailto:` / 相対パスのみ許可 |
-| アーカイブ／圧縮     | Web 標準 `CompressionStream` / `DecompressionStream`（`gzip`）                          | 外部ライブラリ不要で `.json.gz` エクスポート・インポートを処理                                                                                                                                 |
-| テスト               | Vitest / Playwright                                                                     | Vitest で単体テスト、Playwright で Blink・WebKit・Gecko の 3 エンジン E2E テスト、および `e2e-bench/` で 500/1,000/2,500 件性能ベンチマーク（`npm run bench:e2e`）を実施                       |
+| 領域                 | 採用技術・実装                                                                          | 備考・設計方針                                                                                                                                                                           |
+| -------------------- | --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| フロントエンド       | SolidJS + TypeScript + Vite                                                             | `base: './'` でサブパス配置対応。SolidJS `lazy`＋`codeSplitting.groups` でチャンク分割。本番ビルド時に CSP メタタグを自動注入                                                            |
+| スタイリング         | Tailwind CSS v4 + Lucide Solid                                                          | アイコンに Lucide Solid を使用                                                                                                                                                           |
+| 状態管理・キャッシュ | SolidJS Stores（`src/stores/notesStore.ts`, `workspacesStore.ts`, `localeStore.ts` 等） | 個人利用の規模（数百〜数千件）を前提とし、起動時にアクティブワークスペースの付箋・タグをクライアントメモリへキャッシュ。検索・タグドリルダウン・関連抽出はクライアント側の配列演算で処理 |
+| Markdown 描画        | 自前ライト実装（`src/domain/markdown.ts`, `MarkdownRenderer.tsx`）                      | 段落・コードブロック・引用（直前行 `[url                                                                                                                                                 | 作品 | 著者]`による`<figure>`/`<figcaption>` 出典対応）・1 段リスト・`strong`（`**`）／`em`（`_`）マーカー強調・取り消し線・インラインコード・インライン引用（`""...""`/`[url]""...""`）・リンク／自動リンクに対応。生 HTML 解釈無効・URL スキームは `http:`/`https:`/`mailto:` / 相対パスのみ許可（`cite`属性は`http:`/`https:` のみ） |
+| アーカイブ／圧縮     | Web 標準 `CompressionStream` / `DecompressionStream`（`gzip`）                          | 外部ライブラリ不要で `.json.gz` エクスポート・インポートを処理                                                                                                                           |
+| テスト               | Vitest / Playwright                                                                     | Vitest で単体テスト、Playwright で Blink・WebKit・Gecko の 3 エンジン E2E テスト、および `e2e-bench/` で 500/1,000/2,500 件性能ベンチマーク（`npm run bench:e2e`）を実施                 |
 
 ### ハイブリッド言語方針と命名境界（`src/domain/i18n.ts`, `src/stores/localeStore.ts`）
 
@@ -199,9 +199,9 @@ UI コンポーネントから独立した純粋関数群として実装し、�
 
 ### 本文文字数制限・サマリー・Markdown URL 検証（`content.ts`, `markdown.ts`）
 
-- `extractRenderedNoteText` / `countRenderedNoteChars` により Markdown 構文記号と `[label](url)` の URL 部分を除外したレンダリング後テキストを Unicode コードポイント単位で計測し、可視文字数 256 文字（`MAX_NOTE_CONTENT_LENGTH`）を上限として検証する。
+- `extractRenderedNoteText` / `countRenderedNoteChars` により Markdown 構文記号および `[label](url)` / `[url]""...""` / 出典メタ行の URL 部分を除外したレンダリング後テキストを Unicode コードポイント単位で計測し、可視文字数 256 文字（`MAX_NOTE_CONTENT_LENGTH`）を上限として検証する。
 - 生テキストの物理長には `MAX_NOTE_RAW_LENGTH`（2,048 文字）のハードガードを設け、クライアント保護と保存時バリデーションを行う。
-- `sanitizeMarkdownUrl` により危険な URL スキームを無害化する。
+- `sanitizeMarkdownUrl` / `sanitizeCitationUrl` により危険な URL スキームおよび不正な出典 URL を無害化する。
 
 ### データエクスポート・インポートと空間分離（`export.ts`, `importData.ts`, `remoteMigration.ts`）
 
@@ -248,7 +248,7 @@ UI コンポーネントから独立した純粋関数群として実装し、�
 
 #### Markdown・DOM の XSS 防御（`MarkdownRenderer.tsx`, `src/domain/markdown.ts`, `public/theme-init.js`）
 
-- 軽量 Markdown パーサ（`src/domain/markdown.ts`）および `MarkdownRenderer.tsx` により生 HTML の解釈を無効化し、`sanitizeMarkdownUrl` でリンク先 URL スキームを `http:` / `https:` / `mailto:` / 相対パスのみに制限している。`dangerouslySetInnerHTML`、`eval`、`innerHTML`、`document.write` 等の危険な DOM 操作は使用しない。
+- 軽量 Markdown パーサ（`src/domain/markdown.ts`）および `MarkdownRenderer.tsx` により生 HTML の解釈を無効化し、`sanitizeMarkdownUrl` でリンク先 URL スキームを `http:` / `https:` / `mailto:` / 相対パスのみに、`sanitizeCitationUrl` で `cite` 属性および出典リンク URL を空白不許可・`new URL()` 検証済みの `http:` / `https:` のみに制限している。`dangerouslySetInnerHTML`、`eval`、`innerHTML`、`document.write` 等の危険な DOM 操作は使用しない。
 - `public/theme-init.js` では `localStorage` のテーマ設定値（`'system' | 'light' | 'dark'`、未設定・不正値時は `'system'`）およびアクセントカラー設定値（`'red' | 'amber' | 'green' | 'blue' | 'purple' | 'gray'`、未設定・不正値時は `'red'`）のみを参照し、初期描画時の `data-theme` / `data-accent` を同期適用する。
 
 #### BYOS 通信・認証制御（`src/byos/config.ts`, `src/byos/oauthPkce.ts`, `src/byos/s3SigV4.ts`）

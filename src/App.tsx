@@ -109,7 +109,7 @@ const DemoBadge =
       )
     : undefined
 
-export function App() {
+function App() {
   const snapshotStore = new IndexedDbSnapshotStore()
   const imageStore = new IndexedDbImageStore()
   const {

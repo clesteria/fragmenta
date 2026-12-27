@@ -26,6 +26,7 @@ function extractInlineText(nodes: MarkdownInlineNode[]): string {
         case 'em':
         case 'del':
         case 'link':
+        case 'q':
           return extractInlineText(node.children)
       }
     })
@@ -40,8 +41,11 @@ function extractBlockText(blocks: MarkdownBlockNode[]): string {
           return extractInlineText(block.inlines)
         case 'code_block':
           return block.code
-        case 'blockquote':
-          return extractBlockText(block.blocks)
+        case 'blockquote': {
+          const body = extractBlockText(block.blocks)
+          if (!block.caption) return body
+          return `${body}\n— ${block.caption}`
+        }
         case 'list':
           return block.items.map((item) => extractInlineText(item)).join('\n')
       }

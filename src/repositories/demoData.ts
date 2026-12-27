@@ -238,7 +238,7 @@ const DEMO_GUIDE_NOTES_JA: Note[] = [
     user_id: LOCAL_USER_ID,
     next_note_ids: ['guide-image'],
     content:
-      '**Markdown 記法一覧**\n\n`**太字**` / `*斜体*` / `~~打消~~` / `` `code` `` / `[label](url)` / 自動URL / `>` 引用 / `-`・`1.` 1段リスト / ` ``` ` コードブロック / `\\` エスケープに対応。見出し・表・生 HTML は非対応です。',
+      '**Markdown 記法一覧**\n\n`**強強調**` / `_強調_` / `~~打消~~` / `` `code` `` / `""引用""` / `[url]""引用""` / `[label](url)` / 自動URL / `>` 引用（直前行 `[url | 作品 | 著者]` で出典） / `-`・`1.` 1段リスト / ` ``` ` コードブロック / `\\` エスケープに対応。見出し・表・生 HTML は非対応です。',
     color: 'green',
     is_pinned: false,
     created_at: '2026-11-14T09:30:00.000Z',
@@ -556,7 +556,7 @@ const DEMO_GUIDE_NOTES_EN: Note[] = [
     user_id: LOCAL_USER_ID,
     next_note_ids: ['guide-image'],
     content:
-      '**Supported Markdown**\n\n`**bold**`, `*italic*`, `~~strike~~`, `` `code` ``, `[label](url)`, auto-URLs, `>` quotes, single-level `-`/`1.` lists, ` ``` ` code blocks, and `\\` escapes. Headings, tables, and raw HTML are not parsed.',
+      '**Supported Markdown**\n\n`**strong**`, `_em_`, `~~strike~~`, `` `code` ``, `""quote""`, `[url]""quote""`, `[label](url)`, auto-URLs, `>` quotes (`[url | work | author]` before line), `-`/`1.` lists, ` ``` ` code, `\\` escapes. No headings, tables, or HTML.',
     color: 'green',
     is_pinned: false,
     created_at: '2026-11-14T09:30:00.000Z',

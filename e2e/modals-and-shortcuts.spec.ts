@@ -326,6 +326,24 @@ test.describe('モーダルスタックとキーボード操作', () => {
   }) => {
     await gotoApp(page)
 
+    // 日付要素（<time>）も確実に検証するため、現在ワークスペースの日付表示を有効化する
+    await page.getByRole('button', { name: 'Switch workspace' }).click()
+    await page.getByRole('menuitem', { name: 'Workspace' }).click()
+    const wsDialog = page.getByRole('dialog', { name: 'Manage workspaces' })
+    await expect(wsDialog).toBeVisible()
+    await wsDialog.getByRole('button', { name: 'Edit Tutorial' }).click()
+    const editWsDialog = page.getByRole('dialog', { name: 'Edit workspace' })
+    await expect(editWsDialog).toBeVisible()
+    await editWsDialog
+      .getByLabel('Show card creation date')
+      .selectOption('show')
+    await editWsDialog.getByRole('button', { name: 'Save changes' }).click()
+    await expect(editWsDialog).toBeHidden()
+    if (await wsDialog.isVisible()) {
+      await wsDialog.getByRole('button', { name: 'Close' }).click()
+    }
+    await expect(wsDialog).toBeHidden()
+
     const tagName = 'e2e-select-tag'
     const cardText = 'E2E テキスト選択テスト本文'
     await createNote(page, {
@@ -345,9 +363,8 @@ test.describe('モーダルスタックとキーボード操作', () => {
 
     await expect(listBody).toHaveCSS('user-select', 'none')
     await expect(listTag).toHaveCSS('user-select', 'none')
-    if ((await listTime.count()) > 0) {
-      await expect(listTime).toHaveCSS('user-select', 'none')
-    }
+    await expect(listTime).toBeVisible()
+    await expect(listTime).toHaveCSS('user-select', 'none')
     const listContextPrevented = await listBody.evaluate((el) => {
       const event = new MouseEvent('contextmenu', {
         bubbles: true,
@@ -376,9 +393,8 @@ test.describe('モーダルスタックとキーボード操作', () => {
     // 本文のみ user-select: text、タグ・日付は user-select: none であること
     await expect(centerBody).toHaveCSS('user-select', 'text')
     await expect(centerTag).toHaveCSS('user-select', 'none')
-    if ((await centerTime.count()) > 0) {
-      await expect(centerTime).toHaveCSS('user-select', 'none')
-    }
+    await expect(centerTime).toBeVisible()
+    await expect(centerTime).toHaveCSS('user-select', 'none')
 
     // 本文の contextmenu は抑止されないこと
     const focusContextPrevented = await centerBody.evaluate((el) => {

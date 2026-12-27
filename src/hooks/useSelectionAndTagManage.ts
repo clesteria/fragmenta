@@ -1,5 +1,5 @@
 import { createEffect, createMemo, createSignal, type Accessor } from 'solid-js'
-import type { Note, NoteChain, NoteColor, Tag, TagFacet } from '../types'
+import type { Note, NoteChain, Tag, TagFacet } from '../types'
 
 export interface UseSelectionAndTagManageOptions {
   notes: Accessor<Note[]>
@@ -230,5 +230,3 @@ export function useSelectionAndTagManage(
     handleRenameTag,
   }
 }
-
-export type { NoteColor }

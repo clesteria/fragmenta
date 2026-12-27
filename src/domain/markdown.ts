@@ -8,15 +8,21 @@ export type MarkdownInlineNode =
   | { type: 'em'; children: MarkdownInlineNode[] }
   | { type: 'del'; children: MarkdownInlineNode[] }
   | { type: 'link'; href: string; children: MarkdownInlineNode[] }
+  | { type: 'q'; cite?: string; children: MarkdownInlineNode[] }
 
 export type MarkdownBlockNode =
   | { type: 'paragraph'; inlines: MarkdownInlineNode[] }
   | { type: 'code_block'; code: string; language?: string }
-  | { type: 'blockquote'; blocks: MarkdownBlockNode[] }
+  | {
+      type: 'blockquote'
+      blocks: MarkdownBlockNode[]
+      cite?: string
+      caption?: string
+    }
   | { type: 'list'; ordered: boolean; items: MarkdownInlineNode[][] }
 
 const MAX_INLINE_DEPTH = 8
-const ESCAPABLE_CHARS = new Set(['\\', '`', '*', '_', '[', ']', '~', '>'])
+const ESCAPABLE_CHARS = new Set(['\\', '`', '*', '_', '[', ']', '~', '>', '"'])
 const TRAILING_URL_PUNCTUATION = /[.,;:!?)'"」』）】〉》]+$/
 
 /**
@@ -46,6 +52,24 @@ export function sanitizeMarkdownUrl(rawUrl: string): string {
 
   const protocol = `${schemeMatch[1].toLowerCase()}:`
   return ALLOWED_PROTOCOLS.has(protocol) ? trimmed : ''
+}
+
+/**
+ * `cite` 属性用の URL を検証し、空白を含まない有効な `http:` / `https:` URL のみ返す。
+ */
+export function sanitizeCitationUrl(rawUrl: string): string {
+  const trimmed = rawUrl.trim()
+  if (!trimmed || /\s/.test(trimmed)) return ''
+  const safe = sanitizeMarkdownUrl(trimmed)
+  if (!safe || !/^https?:\/\//i.test(safe)) return ''
+  try {
+    const parsed = new URL(safe)
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:'
+      ? safe
+      : ''
+  } catch {
+    return ''
+  }
 }
 
 function appendText(nodes: MarkdownInlineNode[], text: string): void {
@@ -150,7 +174,7 @@ export function parseMarkdownInlines(
       }
     }
 
-    // Markdown リンク ([label](url))
+    // Markdown リンク ([label](url)) / 出典付きインライン引用 ([url]""..."")
     if (ch === '[') {
       const closeBracket = findClosingDelimiter(input, i + 1, ']')
       if (closeBracket !== -1 && input[closeBracket + 1] === '(') {
@@ -168,6 +192,27 @@ export function parseMarkdownInlines(
               nodes.push(...children)
             }
             i = closeParen + 1
+            continue
+          }
+        }
+      } else if (
+        closeBracket !== -1 &&
+        input.startsWith('""', closeBracket + 1)
+      ) {
+        const rawUrl = input.slice(i + 1, closeBracket)
+        const quoteStart = closeBracket + 1
+        const quoteEnd = findClosingDelimiter(input, quoteStart + 2, '""')
+        if (quoteEnd > quoteStart + 2 && !rawUrl.includes('\n')) {
+          const inner = input.slice(quoteStart + 2, quoteEnd)
+          if (!inner.includes('\n')) {
+            const safeCite = sanitizeCitationUrl(rawUrl)
+            const children = parseMarkdownInlines(inner, depth + 1)
+            if (safeCite) {
+              nodes.push({ type: 'q', cite: safeCite, children })
+            } else {
+              nodes.push({ type: 'q', children })
+            }
+            i = quoteEnd + 2
             continue
           }
         }
@@ -197,28 +242,46 @@ export function parseMarkdownInlines(
       }
     }
 
-    // 2文字デリミタ: 太字 (** / __) と 取り消し線 (~~)
+    // 2文字デリミタ: 強調 (**), 取り消し線 (~~), インライン引用 ("")
     const two = input.slice(i, i + 2)
-    if (two === '**' || two === '__' || two === '~~') {
+    if (two === '**' || two === '~~' || two === '""') {
       const end = findClosingDelimiter(input, i + 2, two)
       if (end > i + 2) {
         const inner = input.slice(i + 2, end)
-        const children = parseMarkdownInlines(inner, depth + 1)
-        if (two === '~~') {
-          nodes.push({ type: 'del', children })
+        if (two === '""') {
+          // 改行をまたぐ ""..."" は解釈しない（複数行引用は blockquote を使用）
+          if (!inner.includes('\n')) {
+            nodes.push({
+              type: 'q',
+              children: parseMarkdownInlines(inner, depth + 1),
+            })
+            i = end + 2
+            continue
+          }
         } else {
-          nodes.push({ type: 'strong', children })
+          const children = parseMarkdownInlines(inner, depth + 1)
+          if (two === '~~') {
+            nodes.push({ type: 'del', children })
+          } else {
+            nodes.push({ type: 'strong', children })
+          }
+          i = end + 2
+          continue
         }
-        i = end + 2
-        continue
       }
     }
 
-    // 1文字デリミタ: 斜体 (* / _)
-    if (ch === '*' || ch === '_') {
-      // 英数字の途中のアンダースコア (foo_bar) は斜体にしない
-      const isWordMiddleUnderscore =
-        ch === '_' && i > 0 && /[a-zA-Z0-9]/.test(input[i - 1])
+    // __ は strong / em のいずれとしても解釈せずテキストとして残す
+    if (two === '__') {
+      appendText(nodes, '__')
+      i += 2
+      continue
+    }
+
+    // 1文字デリミタ: em (_) のみに限定
+    if (ch === '_') {
+      // 英数字の途中のアンダースコア (foo_bar) は em にしない
+      const isWordMiddleUnderscore = i > 0 && /[a-zA-Z0-9]/.test(input[i - 1])
       if (!isWordMiddleUnderscore) {
         const end = findClosingDelimiter(input, i + 1, ch)
         if (end > i + 1 && !input.slice(i + 1, end).includes('\n')) {
@@ -245,6 +308,46 @@ const BLOCKQUOTE_RE = /^>\s?(.*)$/
 const UNORDERED_LIST_RE = /^\s*[-*+]\s+(.*)$/
 const ORDERED_LIST_RE = /^\s*\d+\.\s+(.*)$/
 
+type CitationMeta = { cite?: string; caption?: string }
+
+/**
+ * 引用ブロック直前行の AsciiDoc 風出典メタデータ（`[url | 作品名 | 著者名]` 等）を解析する。
+ * 前後半角スペース 1 つ付きのパイプ（`split(' | ')`）で分割し、各要素をトリムする。
+ */
+function parseCitationMetaLine(line: string): CitationMeta | null {
+  const trimmed = line.trim()
+  if (!trimmed.startsWith('[') || !trimmed.endsWith(']')) return null
+  const inner = trimmed.slice(1, -1)
+  if (!inner.trim()) return null
+
+  const parts = inner
+    .split(' | ')
+    .map((part) => part.trim())
+    .filter(Boolean)
+  if (parts.length === 0) return null
+
+  const first = parts[0]
+  // eslint-disable-next-line no-control-regex
+  const normalizedFirst = first.replace(/[\u0000-\u001f\u007f\s]+/g, '')
+  const hasScheme = /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(normalizedFirst)
+  const isHttpCandidate = /^https?:\/\//i.test(first)
+
+  let cite: string | undefined
+  let textParts = parts
+
+  if (isHttpCandidate) {
+    const safeUrl = sanitizeCitationUrl(first)
+    if (safeUrl) cite = safeUrl
+    textParts = parts.slice(1)
+  } else if (hasScheme) {
+    // javascript: や data: などの危険スキームも URL 候補として無害化し、テキストへ出さない
+    textParts = parts.slice(1)
+  }
+
+  const caption = textParts.length > 0 ? textParts.join(', ') : undefined
+  return { cite, caption }
+}
+
 /**
  * Markdown 文字列をブロック要素（段落・コードブロック・引用・1段リスト）配列へ変換する。
  * テーブル・タスクリスト・見出し・生 HTML・参照リンクは解釈せずプレーン段落として扱う。
@@ -262,6 +365,22 @@ export function parseMarkdownBlocks(input: string): MarkdownBlockNode[] {
     blocks.push({
       type: 'paragraph',
       inlines: parseMarkdownInlines(text),
+    })
+  }
+
+  const consumeBlockquote = (meta?: CitationMeta) => {
+    const quoteLines: string[] = []
+    while (i < lines.length) {
+      const qMatch = BLOCKQUOTE_RE.exec(lines[i])
+      if (!qMatch) break
+      quoteLines.push(qMatch[1])
+      i += 1
+    }
+    blocks.push({
+      type: 'blockquote',
+      blocks: parseMarkdownBlocks(quoteLines.join('\n')),
+      ...(meta?.cite ? { cite: meta.cite } : {}),
+      ...(meta?.caption ? { caption: meta.caption } : {}),
     })
   }
 
@@ -308,20 +427,21 @@ export function parseMarkdownBlocks(input: string): MarkdownBlockNode[] {
       continue
     }
 
+    // 引用直前行の出典メタデータ ([url | 作品名 | 著者名] 等)
+    if (i + 1 < lines.length && BLOCKQUOTE_RE.test(lines[i + 1])) {
+      const meta = parseCitationMetaLine(line)
+      if (meta) {
+        flushParagraph()
+        i += 1
+        consumeBlockquote(meta)
+        continue
+      }
+    }
+
     // 引用 (> ...)
     if (BLOCKQUOTE_RE.test(line)) {
       flushParagraph()
-      const quoteLines: string[] = []
-      while (i < lines.length) {
-        const qMatch = BLOCKQUOTE_RE.exec(lines[i])
-        if (!qMatch) break
-        quoteLines.push(qMatch[1])
-        i += 1
-      }
-      blocks.push({
-        type: 'blockquote',
-        blocks: parseMarkdownBlocks(quoteLines.join('\n')),
-      })
+      consumeBlockquote()
       continue
     }
 
