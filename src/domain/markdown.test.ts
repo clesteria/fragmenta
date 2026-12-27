@@ -122,20 +122,20 @@ describe('parseMarkdownBlocks', () => {
     ])
   })
 
-  it('出典メタ行（URL・複数項目・テキストのみ）付きの引用を解析する', () => {
+  it('後置出典メタ行（URL・複数項目・テキストのみ、空行直前・EOF 直前）付きの引用を解析する', () => {
     const md = [
-      '[https://example.com/book | 作品名 | 著者名]',
       '> 本文1',
       '> 本文2',
+      '[https://example.com/book | 作品名 | 著者名]',
       '',
-      '[https://example.com/only-url]',
       '> URLのみ',
+      '[https://example.com/only-url]',
       '',
-      '[作品名 | 著者名]',
       '> 著者と作品名のみ',
+      '[作品名 | 著者名]',
       '',
-      '[著者名のみ]',
       '> テキスト1項目',
+      '[著者名のみ]',
     ].join('\n')
 
     const blocks = parseMarkdownBlocks(md)
@@ -188,16 +188,20 @@ describe('parseMarkdownBlocks', () => {
     ])
   })
 
-  it('出典メタ行の不正 URL を無害化し、直後が引用でない場合は通常段落にする', () => {
+  it('出典メタ行の不正 URL を無害化し、直前が引用でない場合や次行が非空の場合は通常段落にする', () => {
     const md = [
-      '[javascript:alert(1) | 残るテキスト]',
       '> 不正スキームとテキスト',
+      '[javascript:alert(1) | 残るテキスト]',
       '',
-      '[javascript:alert(1)]',
       '> 不正スキームのみ',
+      '[javascript:alert(1)]',
       '',
       '[https://example.com | 出典]',
       '通常の段落',
+      '',
+      '> 引用本文',
+      '[出典候補]',
+      '次行が非空',
     ].join('\n')
 
     const blocks = parseMarkdownBlocks(md)
@@ -235,11 +239,28 @@ describe('parseMarkdownBlocks', () => {
           { type: 'text', text: '通常の段落' },
         ],
       },
+      {
+        type: 'blockquote',
+        blocks: [
+          {
+            type: 'paragraph',
+            inlines: [{ type: 'text', text: '引用本文' }],
+          },
+        ],
+      },
+      {
+        type: 'paragraph',
+        inlines: [
+          { type: 'text', text: '[出典候補]' },
+          { type: 'break' },
+          { type: 'text', text: '次行が非空' },
+        ],
+      },
     ])
   })
 
   it('出典キャプション内のインライン記法は解釈せずプレーンテキストとして扱う', () => {
-    const md = ['[_著者名_]', '> 本文'].join('\n')
+    const md = ['> 本文', '[_著者名_]'].join('\n')
     const blocks = parseMarkdownBlocks(md)
     expect(blocks).toEqual([
       {
@@ -257,14 +278,14 @@ describe('parseMarkdownBlocks', () => {
 
   it('出典メタ行は前後半角スペース付きのパイプでのみ分割し、空メタ行は通常段落として扱う', () => {
     const md = [
-      '[A|B | 著者名]',
       '> パイプを含む作品名',
+      '[A|B | 著者名]',
       '',
+      '> 空メタ行の直前',
       '[]',
-      '> 空メタ行の直後',
       '',
+      '> 空白のみメタ行の直前',
       '[   ]',
-      '> 空白のみメタ行の直後',
     ].join('\n')
 
     const blocks = parseMarkdownBlocks(md)
@@ -280,6 +301,15 @@ describe('parseMarkdownBlocks', () => {
         ],
       },
       {
+        type: 'blockquote',
+        blocks: [
+          {
+            type: 'paragraph',
+            inlines: [{ type: 'text', text: '空メタ行の直前' }],
+          },
+        ],
+      },
+      {
         type: 'paragraph',
         inlines: [{ type: 'text', text: '[]' }],
       },
@@ -288,22 +318,13 @@ describe('parseMarkdownBlocks', () => {
         blocks: [
           {
             type: 'paragraph',
-            inlines: [{ type: 'text', text: '空メタ行の直後' }],
+            inlines: [{ type: 'text', text: '空白のみメタ行の直前' }],
           },
         ],
       },
       {
         type: 'paragraph',
         inlines: [{ type: 'text', text: '[   ]' }],
-      },
-      {
-        type: 'blockquote',
-        blocks: [
-          {
-            type: 'paragraph',
-            inlines: [{ type: 'text', text: '空白のみメタ行の直後' }],
-          },
-        ],
       },
     ])
   })
@@ -327,7 +348,7 @@ describe('parseMarkdownBlocks', () => {
 describe('parseMarkdownInlines', () => {
   it('strong(**)・em(_)・取り消し線・インラインコード・インライン引用・リンク・裸 URL を解析する', () => {
     const nodes = parseMarkdownInlines(
-      '**bold** _em_ ~~del~~ `code` ""quote"" [https://example.com/q]""cited"" [link](https://example.com) 参照 https://example.org/a.',
+      '**bold** _em_ ~~del~~ `code` ""quote"" ""cited""(https://example.com/q) [link](https://example.com) 参照 https://example.org/a.',
     )
     expect(nodes).toEqual([
       { type: 'strong', children: [{ type: 'text', text: 'bold' }] },
@@ -377,13 +398,36 @@ describe('parseMarkdownInlines', () => {
     ])
   })
 
-  it('[url]""..."" の不正 URL や空白・パイプを含む URL は cite を付けず引用のみ描画する', () => {
-    expect(parseMarkdownInlines('[javascript:alert(1)]""引用""')).toEqual([
+  it('""...""(url) の括弧入り URL を解析し、非 URL や不正 URL の括弧書きは消費せず後続テキストとして残す', () => {
+    expect(
+      parseMarkdownInlines('""引用""(https://en.wikipedia.org/wiki/Foo_(bar))'),
+    ).toEqual([
+      {
+        type: 'q',
+        cite: 'https://en.wikipedia.org/wiki/Foo_(bar)',
+        children: [{ type: 'text', text: '引用' }],
+      },
+    ])
+    expect(parseMarkdownInlines('""引用""(note)')).toEqual([
       { type: 'q', children: [{ type: 'text', text: '引用' }] },
+      { type: 'text', text: '(note)' },
+    ])
+    expect(parseMarkdownInlines('""引用""(javascript:alert(1))')).toEqual([
+      { type: 'q', children: [{ type: 'text', text: '引用' }] },
+      { type: 'text', text: '(javascript:alert(1))' },
     ])
     expect(
-      parseMarkdownInlines('[https://example.com | 作品名]""引用""'),
-    ).toEqual([{ type: 'q', children: [{ type: 'text', text: '引用' }] }])
+      parseMarkdownInlines('""引用""(https://example.com | 作品名)'),
+    ).toEqual([
+      { type: 'q', children: [{ type: 'text', text: '引用' }] },
+      { type: 'text', text: '(' },
+      {
+        type: 'link',
+        href: 'https://example.com',
+        children: [{ type: 'text', text: 'https://example.com' }],
+      },
+      { type: 'text', text: ' | 作品名)' },
+    ])
   })
 
   it('javascript: スキームのリンクはリンク化せずテキストに無害化する', () => {
