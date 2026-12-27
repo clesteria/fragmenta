@@ -15,11 +15,9 @@ interface MarkdownRendererProps {
 }
 
 function renderCiteLink(
-  cite: string,
+  safeHref: string,
   disableLinkTabFocus: () => boolean,
-): JSX.Element | null {
-  const safeHref = sanitizeCitationUrl(cite)
-  if (!safeHref) return null
+): JSX.Element {
   return (
     <a
       class="markdown-cite-link"

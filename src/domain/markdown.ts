@@ -308,13 +308,13 @@ const BLOCKQUOTE_RE = /^>\s?(.*)$/
 const UNORDERED_LIST_RE = /^\s*[-*+]\s+(.*)$/
 const ORDERED_LIST_RE = /^\s*\d+\.\s+(.*)$/
 
+type CitationMeta = { cite?: string; caption?: string }
+
 /**
  * 引用ブロック直前行の AsciiDoc 風出典メタデータ（`[url | 作品名 | 著者名]` 等）を解析する。
  * 前後半角スペース 1 つ付きのパイプ（`split(' | ')`）で分割し、各要素をトリムする。
  */
-function parseCitationMetaLine(
-  line: string,
-): { cite?: string; caption?: string } | null {
+function parseCitationMetaLine(line: string): CitationMeta | null {
   const trimmed = line.trim()
   if (!trimmed.startsWith('[') || !trimmed.endsWith(']')) return null
   const inner = trimmed.slice(1, -1)
@@ -368,6 +368,22 @@ export function parseMarkdownBlocks(input: string): MarkdownBlockNode[] {
     })
   }
 
+  const consumeBlockquote = (meta?: CitationMeta) => {
+    const quoteLines: string[] = []
+    while (i < lines.length) {
+      const qMatch = BLOCKQUOTE_RE.exec(lines[i])
+      if (!qMatch) break
+      quoteLines.push(qMatch[1])
+      i += 1
+    }
+    blocks.push({
+      type: 'blockquote',
+      blocks: parseMarkdownBlocks(quoteLines.join('\n')),
+      ...(meta?.cite ? { cite: meta.cite } : {}),
+      ...(meta?.caption ? { caption: meta.caption } : {}),
+    })
+  }
+
   let i = 0
   while (i < lines.length) {
     const line = lines[i]
@@ -417,19 +433,7 @@ export function parseMarkdownBlocks(input: string): MarkdownBlockNode[] {
       if (meta) {
         flushParagraph()
         i += 1
-        const quoteLines: string[] = []
-        while (i < lines.length) {
-          const qMatch = BLOCKQUOTE_RE.exec(lines[i])
-          if (!qMatch) break
-          quoteLines.push(qMatch[1])
-          i += 1
-        }
-        blocks.push({
-          type: 'blockquote',
-          blocks: parseMarkdownBlocks(quoteLines.join('\n')),
-          ...(meta.cite ? { cite: meta.cite } : {}),
-          ...(meta.caption ? { caption: meta.caption } : {}),
-        })
+        consumeBlockquote(meta)
         continue
       }
     }
@@ -437,17 +441,7 @@ export function parseMarkdownBlocks(input: string): MarkdownBlockNode[] {
     // 引用 (> ...)
     if (BLOCKQUOTE_RE.test(line)) {
       flushParagraph()
-      const quoteLines: string[] = []
-      while (i < lines.length) {
-        const qMatch = BLOCKQUOTE_RE.exec(lines[i])
-        if (!qMatch) break
-        quoteLines.push(qMatch[1])
-        i += 1
-      }
-      blocks.push({
-        type: 'blockquote',
-        blocks: parseMarkdownBlocks(quoteLines.join('\n')),
-      })
+      consumeBlockquote()
       continue
     }
 

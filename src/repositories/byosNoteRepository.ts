@@ -55,8 +55,6 @@ import {
   rescueSnapshotNotes,
 } from './noteOperations'
 
-export type { SyncResult, TransactionResult }
-
 export interface ByosNoteRepositoryOptions {
   snapshotKey: string
   snapshotStore: SnapshotStore

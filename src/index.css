@@ -262,6 +262,10 @@
 .markdown-body figure {
   all: unset;
   display: block;
+}
+
+.markdown-body figure,
+.markdown-body blockquote {
   margin: 0.5rem 0;
   padding-left: 0.75rem;
   border-left: 3px solid var(--th-border-strong);
@@ -279,13 +283,6 @@
   margin-top: calc(0.9rem * 1.6);
   font-size: 0.85em;
   font-style: italic;
-  color: var(--th-text-muted);
-}
-
-.markdown-body blockquote {
-  margin: 0.5rem 0;
-  padding-left: 0.75rem;
-  border-left: 3px solid var(--th-border-strong);
   color: var(--th-text-muted);
 }
 

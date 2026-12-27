@@ -255,6 +255,59 @@ describe('parseMarkdownBlocks', () => {
     ])
   })
 
+  it('出典メタ行は前後半角スペース付きのパイプでのみ分割し、空メタ行は通常段落として扱う', () => {
+    const md = [
+      '[A|B | 著者名]',
+      '> パイプを含む作品名',
+      '',
+      '[]',
+      '> 空メタ行の直後',
+      '',
+      '[   ]',
+      '> 空白のみメタ行の直後',
+    ].join('\n')
+
+    const blocks = parseMarkdownBlocks(md)
+    expect(blocks).toEqual([
+      {
+        type: 'blockquote',
+        caption: 'A|B, 著者名',
+        blocks: [
+          {
+            type: 'paragraph',
+            inlines: [{ type: 'text', text: 'パイプを含む作品名' }],
+          },
+        ],
+      },
+      {
+        type: 'paragraph',
+        inlines: [{ type: 'text', text: '[]' }],
+      },
+      {
+        type: 'blockquote',
+        blocks: [
+          {
+            type: 'paragraph',
+            inlines: [{ type: 'text', text: '空メタ行の直後' }],
+          },
+        ],
+      },
+      {
+        type: 'paragraph',
+        inlines: [{ type: 'text', text: '[   ]' }],
+      },
+      {
+        type: 'blockquote',
+        blocks: [
+          {
+            type: 'paragraph',
+            inlines: [{ type: 'text', text: '空白のみメタ行の直後' }],
+          },
+        ],
+      },
+    ])
+  })
+
   it('ネストされた箇条書きも 1 段のフラットリストとして扱う', () => {
     const md = '- 親項目\n  - 子項目'
     const blocks = parseMarkdownBlocks(md)
