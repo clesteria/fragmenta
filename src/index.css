@@ -128,6 +128,10 @@
   --th-note-purple-border: #871b85;
   --th-note-gray: #8c8f99;
   --th-note-gray-border: #71747d;
+
+  /* Markdown 強調マーカー（ライトテーマ） */
+  --th-markdown-em-marker: color-mix(in srgb, #eab308 30%, transparent);
+  --th-markdown-strong-marker: color-mix(in srgb, #ef4444 30%, transparent);
 }
 
 /* 既定ダークテーマ（One Dark Pro）のセマンティックカラー変数 */
@@ -187,6 +191,10 @@
   --th-note-purple-border: #d89ce8;
   --th-note-gray: #7f848e;
   --th-note-gray-border: #9da3ad;
+
+  /* Markdown 強調マーカー（ダークテーマ） */
+  --th-markdown-em-marker: color-mix(in srgb, #e5c07b 32%, transparent);
+  --th-markdown-strong-marker: color-mix(in srgb, #e06c75 32%, transparent);
 }
 
 /* アクセントカラー切替（付箋カラー変数を参照し、派生色は color-mix で自動導出） */
@@ -251,12 +259,38 @@
   list-style-type: decimal;
 }
 
+.markdown-body figure {
+  all: unset;
+  display: block;
+  margin: 0.5rem 0;
+  padding-left: 0.75rem;
+  border-left: 3px solid var(--th-border-strong);
+  color: var(--th-text-muted);
+}
+
+.markdown-body figure blockquote {
+  margin: 0;
+  padding-left: 0;
+  border-left: none;
+  color: inherit;
+}
+
+.markdown-body figcaption {
+  margin-top: calc(0.9rem * 1.6);
+  font-size: 0.85em;
+  font-style: italic;
+  color: var(--th-text-muted);
+}
+
 .markdown-body blockquote {
   margin: 0.5rem 0;
   padding-left: 0.75rem;
   border-left: 3px solid var(--th-border-strong);
   color: var(--th-text-muted);
-  font-style: italic;
+}
+
+.markdown-body q {
+  quotes: '“' '”';
 }
 
 .markdown-body code {
@@ -285,8 +319,24 @@
   color: inherit;
 }
 
+.markdown-body em {
+  font-style: normal;
+  font-weight: normal;
+  color: inherit;
+  background-image: linear-gradient(
+    transparent 76%,
+    var(--th-markdown-em-marker) 76%
+  );
+}
+
 .markdown-body strong {
-  color: var(--th-text-strong);
+  font-style: normal;
+  font-weight: normal;
+  color: inherit;
+  background-image: linear-gradient(
+    transparent 64%,
+    var(--th-markdown-strong-marker) 64%
+  );
 }
 
 .markdown-body a {
@@ -308,6 +358,36 @@
   text-decoration-color: var(--th-accent);
   background-color: var(--th-accent-soft);
   border-radius: 0.2rem;
+}
+
+.markdown-body .markdown-cite-link {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 0.35em;
+  vertical-align: -0.15em;
+  color: inherit;
+  text-decoration: none;
+}
+
+.markdown-body figcaption > .markdown-cite-link {
+  margin-left: 0.5em;
+}
+
+.markdown-body figcaption > .markdown-cite-link:first-child {
+  margin-left: 0;
+}
+
+.markdown-body .markdown-cite-link:link,
+.markdown-body .markdown-cite-link:visited {
+  color: inherit;
+  text-decoration: none;
+}
+
+.markdown-body .markdown-cite-link:hover,
+.markdown-body .markdown-cite-link:focus-visible {
+  color: var(--th-note-blue);
+  text-decoration: none;
+  background-color: transparent;
 }
 
 /* 連結フォーカスビュー用遷移アニメーション */

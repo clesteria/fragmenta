@@ -16,9 +16,11 @@ describe('content domain', () => {
   })
 
   it('Markdown構文記号やリンクURLを除外してレンダリング後テキストを抽出しカウントする', () => {
-    expect(extractRenderedNoteText('**太字** *斜体* ~~打消~~ `code`')).toBe(
-      '太字 斜体 打消 code',
-    )
+    expect(
+      extractRenderedNoteText(
+        '**太字** _強調_ ~~打消~~ `code` ""引用"" [https://example.com/q]""出典引用""',
+      ),
+    ).toBe('太字 強調 打消 code 引用 出典引用')
     expect(
       extractRenderedNoteText(
         '[検索](https://example.com/path?q=%E3%81%82%E3%81%84)',
@@ -32,6 +34,20 @@ describe('content domain', () => {
 
     // 裸URLはそのままカウント対象に含める
     expect(countRenderedNoteChars('https://example.com/abc')).toBe(23)
+  })
+
+  it('引用メタ行の URL を除外し、可視テキスト（キャプション）のみカウントする', () => {
+    const md = [
+      '[https://example.com/book | 作品名 | 著者名]',
+      '> 本文',
+      '',
+      '[https://example.com/only-url]',
+      '> URLのみ',
+    ].join('\n')
+
+    expect(extractRenderedNoteText(md)).toBe(
+      ['本文\n— 作品名, 著者名', 'URLのみ'].join('\n'),
+    )
   })
 
   it('ブロック要素のマーカー・フェンスを除外し、ブロック間・項目間の区切りを改行としてカウントする', () => {

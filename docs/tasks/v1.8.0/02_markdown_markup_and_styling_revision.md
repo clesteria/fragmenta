@@ -11,7 +11,7 @@
   - 空の `""` はテキストとして残し（`end > i + 2`）、改行をまたぐ `""...""` は解釈しない（複数行の引用は `<blockquote>` の責務とする）。
   - `ESCAPABLE_CHARS` への `"` 追加、[content.ts](../../../src/domain/content.ts) の `extractInlineText` への `case 'q'` 追加を行う。
   - `cite` 属性として `[url]""...""` 形式（`[...]` の直後に空白なしで `""...""` が続く場合）に対応する。`parseMarkdownInlines` での `[` 分岐は、出現頻度が高く閉じ `]` 直後が `(` と `""` で排他的なため、既存の `[label](url)` を先に判定し、その後に `[url]""...""` を判定する。
-  - `http://` / `https://` で始まる URL 形式かつ `sanitizeMarkdownUrl` を通過した場合のみ `<q cite="...">` とアイコンリンクを付与する。不正 URL（`sanitizeMarkdownUrl` 失敗）時は `<a>` と同じ無害化方針で `cite` 属性・アイコンリンクを付けず、引用部分のみ `<q>` として描画する。
+  - `http://` / `https://` で始まる URL 形式かつ `sanitizeCitationUrl`（空白不許可・`new URL()` 検証・`http:`/`https:` 限定）を通過した場合のみ `<q cite="...">` とアイコンリンクを付与する。不正 URL（空白・`|` を含む場合や `sanitizeCitationUrl` 失敗）時は `<a>` と同じ無害化方針で `cite` 属性・アイコンリンクを付けず、引用部分のみ `<q>` として描画する。
   - 自動引用符は言語に依存させず CSS で `quotes: '“' '”';` を明示指定する。CSS の `::before` / `::after` による引用符は [content.ts](../../../src/domain/content.ts) の文字数カウント対象に含めない（AST 内のテキストのみカウントする）。
 
 - **`<em>` / `<strong>` のスタイル変更**
@@ -34,16 +34,16 @@
     - 複数項目（`split(' | ')` 区切り）は各要素をトリムした上で画面上では `, ` で結合し、行頭に `— `（U+2014 em dash）を付ける。
     - `[url]` 単体時は動的タイトル取得を行わず、アイコンリンクのみ表示する。
     - `<figcaption>` 内のインライン記法は解釈せずプレーンテキストとして扱う。
-    - `<figcaption>` 自体のスタイルは斜体（`font-style: italic;`）とする。
+    - `<figcaption>` 自体のスタイルは斜体（`font-style: italic;`）とし、本文との間隔は `.markdown-body` の 1 行分（`margin-top: calc(0.9rem * 1.6)`）とする。
   - `<cite>` は導入せず、著者名・作品名のいずれも `<figcaption>` のみで統一する。
   - スタイル配置: `.markdown-body figure` は `all: unset; display: block;` で UA スタイルを除去した上で、従来の引用枠スタイル（`margin: 0.5rem 0; padding-left: 0.75rem; border-left: 3px solid var(--th-border-strong); color: var(--th-text-muted);`）を `<figure>` 側へ適用し、`<figure>` 内の `<blockquote>` は枠・余白をリセットして `<figcaption>` を同じ引用枠内に収める。出典なしの単独 `<blockquote>` には同じ引用枠スタイルを適用する。
   - 文字数カウント（[content.ts](../../../src/domain/content.ts) の `extractBlockText`）は、`cite` 属性の URL 部分は除外し、画面に表示される `<figcaption>` の可視テキスト（および `<q>` 本文）のみを対象とする。`getNoteSummary` は既存の `<a>` と同様に生テキスト 1 行目ベースのまま変更しない。
 
 - **`cite` 属性の画面表示**
-  - `<blockquote>`（`<figcaption>` の末尾、出典テキストがない `[url]` のみの場合も含む）・`<q>`（`</q>` の直後）の両方で、`@lucide/solid` の `MessageSquareQuote`（`message-square-quote`）を用いた小さなアイコンリンク（`<a>`）を添えて表現を統一する。
+  - `<blockquote>`（`<figcaption>` の末尾、出典テキストがない `[url]` のみの場合も含む）・`<q>`（`quotes` の内側・本文末尾）の両方で、`@lucide/solid` の `MessageSquareQuote`（`message-square-quote`）を用いた小さなアイコンリンク（`<a>`）を添えて表現を統一する。
   - 通常の `<a>` と同様に `sanitizeMarkdownUrl` 検証、クリック時の `e.stopPropagation()`、外部リンク属性（`target="_blank" rel="noopener noreferrer"`）、`disableLinkTabFocus` 対応、および `aria-label`（例: `Open citation source`）を付与する。
-  - スタイルは専用クラス（例: `.markdown-cite-link`）で通常リンク `.markdown-body a` の下線・`:visited` 色から分離し、平時は通常色（`color: inherit`）かつ下線なし、ホバー・フォーカス時のみリンク色へ切り替える。
-  - アイコンリンクを `<q>` の外側に置くことで、引用本文内の既存リンクと `<a>` が入れ子になる問題および本文がリンク色と混同される問題を回避する。
+  - スタイルは専用クラス（例: `.markdown-cite-link`）で通常リンク `.markdown-body a` の下線・`:visited` 色から分離し、平時は通常色（`color: inherit`）かつ下線なし、ホバー・フォーカス時のみリンク色へ切り替える。本文との間には左余白（`<q>` は `margin-left: 0.35em`、斜体の `<figcaption>` は `margin-left: 0.5em`、`[url]` 単体の `<figcaption>` は `0`）を付ける。
+  - `<q>` 内でも引用本文内の既存 `<a>` とは兄弟要素として並べるため `<a>` の入れ子は発生せず、アイコンリンク側もテキストを持たない SVG のみで平時は通常色・下線なしのため本文との混同は起きない。
 
 - **変更・同期対象ファイル**
   - 実装: [markdown.ts](../../../src/domain/markdown.ts)・[content.ts](../../../src/domain/content.ts)・[MarkdownRenderer.tsx](../../../src/components/MarkdownRenderer.tsx)・[index.css](../../../src/index.css)

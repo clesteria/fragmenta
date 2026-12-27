@@ -1,7 +1,9 @@
+import { MessageSquareQuote } from '@lucide/solid'
 import type { JSX } from '@solidjs/web'
 import { createMemo, For } from 'solid-js'
 import {
   parseMarkdownBlocks,
+  sanitizeCitationUrl,
   sanitizeMarkdownUrl,
   type MarkdownBlockNode,
   type MarkdownInlineNode,
@@ -10,6 +12,27 @@ import {
 interface MarkdownRendererProps {
   content: string
   disableLinkTabFocus?: boolean
+}
+
+function renderCiteLink(
+  cite: string,
+  disableLinkTabFocus: () => boolean,
+): JSX.Element | null {
+  const safeHref = sanitizeCitationUrl(cite)
+  if (!safeHref) return null
+  return (
+    <a
+      class="markdown-cite-link"
+      href={safeHref}
+      tabindex={disableLinkTabFocus() ? -1 : undefined}
+      onClick={(e) => e.stopPropagation()}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label="Open citation source"
+    >
+      <MessageSquareQuote size={13} aria-hidden="true" />
+    </a>
+  )
 }
 
 function renderInlines(
@@ -58,6 +81,17 @@ function renderInlines(
               </a>
             )
           }
+          case 'q': {
+            const safeCite = node.cite ? sanitizeCitationUrl(node.cite) : ''
+            return (
+              <q cite={safeCite || undefined}>
+                {renderInlines(node.children, disableLinkTabFocus)}
+                {safeCite
+                  ? renderCiteLink(safeCite, disableLinkTabFocus)
+                  : null}
+              </q>
+            )
+          }
         }
       }}
     </For>
@@ -80,12 +114,28 @@ function renderBlocks(
                 <code>{block.code}</code>
               </pre>
             )
-          case 'blockquote':
-            return (
-              <blockquote>
+          case 'blockquote': {
+            const safeCite = block.cite ? sanitizeCitationUrl(block.cite) : ''
+            const quoteEl = (
+              <blockquote cite={safeCite || undefined}>
                 {renderBlocks(block.blocks, disableLinkTabFocus)}
               </blockquote>
             )
+            if (!safeCite && !block.caption) {
+              return quoteEl
+            }
+            return (
+              <figure>
+                {quoteEl}
+                <figcaption>
+                  {block.caption ? <span>{`— ${block.caption}`}</span> : null}
+                  {safeCite
+                    ? renderCiteLink(safeCite, disableLinkTabFocus)
+                    : null}
+                </figcaption>
+              </figure>
+            )
+          }
           case 'list':
             return block.ordered ? (
               <ol>

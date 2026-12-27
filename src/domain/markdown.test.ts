@@ -122,6 +122,139 @@ describe('parseMarkdownBlocks', () => {
     ])
   })
 
+  it('出典メタ行（URL・複数項目・テキストのみ）付きの引用を解析する', () => {
+    const md = [
+      '[https://example.com/book | 作品名 | 著者名]',
+      '> 本文1',
+      '> 本文2',
+      '',
+      '[https://example.com/only-url]',
+      '> URLのみ',
+      '',
+      '[作品名 | 著者名]',
+      '> 著者と作品名のみ',
+      '',
+      '[著者名のみ]',
+      '> テキスト1項目',
+    ].join('\n')
+
+    const blocks = parseMarkdownBlocks(md)
+    expect(blocks).toEqual([
+      {
+        type: 'blockquote',
+        cite: 'https://example.com/book',
+        caption: '作品名, 著者名',
+        blocks: [
+          {
+            type: 'paragraph',
+            inlines: [
+              { type: 'text', text: '本文1' },
+              { type: 'break' },
+              { type: 'text', text: '本文2' },
+            ],
+          },
+        ],
+      },
+      {
+        type: 'blockquote',
+        cite: 'https://example.com/only-url',
+        blocks: [
+          {
+            type: 'paragraph',
+            inlines: [{ type: 'text', text: 'URLのみ' }],
+          },
+        ],
+      },
+      {
+        type: 'blockquote',
+        caption: '作品名, 著者名',
+        blocks: [
+          {
+            type: 'paragraph',
+            inlines: [{ type: 'text', text: '著者と作品名のみ' }],
+          },
+        ],
+      },
+      {
+        type: 'blockquote',
+        caption: '著者名のみ',
+        blocks: [
+          {
+            type: 'paragraph',
+            inlines: [{ type: 'text', text: 'テキスト1項目' }],
+          },
+        ],
+      },
+    ])
+  })
+
+  it('出典メタ行の不正 URL を無害化し、直後が引用でない場合は通常段落にする', () => {
+    const md = [
+      '[javascript:alert(1) | 残るテキスト]',
+      '> 不正スキームとテキスト',
+      '',
+      '[javascript:alert(1)]',
+      '> 不正スキームのみ',
+      '',
+      '[https://example.com | 出典]',
+      '通常の段落',
+    ].join('\n')
+
+    const blocks = parseMarkdownBlocks(md)
+    expect(blocks).toEqual([
+      {
+        type: 'blockquote',
+        caption: '残るテキスト',
+        blocks: [
+          {
+            type: 'paragraph',
+            inlines: [{ type: 'text', text: '不正スキームとテキスト' }],
+          },
+        ],
+      },
+      {
+        type: 'blockquote',
+        blocks: [
+          {
+            type: 'paragraph',
+            inlines: [{ type: 'text', text: '不正スキームのみ' }],
+          },
+        ],
+      },
+      {
+        type: 'paragraph',
+        inlines: [
+          { type: 'text', text: '[' },
+          {
+            type: 'link',
+            href: 'https://example.com',
+            children: [{ type: 'text', text: 'https://example.com' }],
+          },
+          { type: 'text', text: ' | 出典]' },
+          { type: 'break' },
+          { type: 'text', text: '通常の段落' },
+        ],
+      },
+    ])
+  })
+
+  it('出典キャプション内のインライン記法は解釈せずプレーンテキストとして扱う', () => {
+    const md = ['[_著者名_]', '> 本文'].join('\n')
+    const blocks = parseMarkdownBlocks(md)
+    expect(blocks).toEqual([
+      {
+        type: 'blockquote',
+        caption: '_著者名_',
+        blocks: [
+          {
+            type: 'paragraph',
+            inlines: [{ type: 'text', text: '本文' }],
+          },
+        ],
+      },
+    ])
+  })
+
   it('ネストされた箇条書きも 1 段のフラットリストとして扱う', () => {
     const md = '- 親項目\n  - 子項目'
     const blocks = parseMarkdownBlocks(md)
@@ -139,9 +272,9 @@ describe('parseMarkdownBlocks', () => {
 })
 
 describe('parseMarkdownInlines', () => {
-  it('太字・斜体・取り消し線・インラインコード・リンク・裸 URL を解析する', () => {
+  it('strong(**)・em(_)・取り消し線・インラインコード・インライン引用・リンク・裸 URL を解析する', () => {
     const nodes = parseMarkdownInlines(
-      '**bold** *em* ~~del~~ `code` [link](https://example.com) 参照 https://example.org/a.',
+      '**bold** _em_ ~~del~~ `code` ""quote"" [https://example.com/q]""cited"" [link](https://example.com) 参照 https://example.org/a.',
     )
     expect(nodes).toEqual([
       { type: 'strong', children: [{ type: 'text', text: 'bold' }] },
@@ -151,6 +284,14 @@ describe('parseMarkdownInlines', () => {
       { type: 'del', children: [{ type: 'text', text: 'del' }] },
       { type: 'text', text: ' ' },
       { type: 'code', text: 'code' },
+      { type: 'text', text: ' ' },
+      { type: 'q', children: [{ type: 'text', text: 'quote' }] },
+      { type: 'text', text: ' ' },
+      {
+        type: 'q',
+        cite: 'https://example.com/q',
+        children: [{ type: 'text', text: 'cited' }],
+      },
       { type: 'text', text: ' ' },
       {
         type: 'link',
@@ -167,13 +308,40 @@ describe('parseMarkdownInlines', () => {
     ])
   })
 
+  it('* 1つと __ 2つは解釈せずプレーンテキストとして残す', () => {
+    const nodes = parseMarkdownInlines('*not em* __not strong__')
+    expect(nodes).toEqual([{ type: 'text', text: '*not em* __not strong__' }])
+  })
+
+  it('空の "" と改行をまたぐ ""..."" はインライン引用として解釈しない', () => {
+    expect(parseMarkdownInlines('""""')).toEqual([
+      { type: 'text', text: '""""' },
+    ])
+    expect(parseMarkdownInlines('""line1\nline2""')).toEqual([
+      { type: 'text', text: '""line1' },
+      { type: 'break' },
+      { type: 'text', text: 'line2""' },
+    ])
+  })
+
+  it('[url]""..."" の不正 URL や空白・パイプを含む URL は cite を付けず引用のみ描画する', () => {
+    expect(parseMarkdownInlines('[javascript:alert(1)]""引用""')).toEqual([
+      { type: 'q', children: [{ type: 'text', text: '引用' }] },
+    ])
+    expect(
+      parseMarkdownInlines('[https://example.com | 作品名]""引用""'),
+    ).toEqual([{ type: 'q', children: [{ type: 'text', text: '引用' }] }])
+  })
+
   it('javascript: スキームのリンクはリンク化せずテキストに無害化する', () => {
     const nodes = parseMarkdownInlines('[危険](javascript:alert(1))')
     expect(nodes).toEqual([{ type: 'text', text: '危険' }])
   })
 
-  it('エスケープ文字と識別子内のアンダースコアを保護する', () => {
-    const nodes = parseMarkdownInlines('\\*literal\\* foo_bar_baz')
-    expect(nodes).toEqual([{ type: 'text', text: '*literal* foo_bar_baz' }])
+  it('エスケープ文字（" を含む）と識別子内のアンダースコアを保護する', () => {
+    const nodes = parseMarkdownInlines('\\*literal\\* \\"quoted\\" foo_bar_baz')
+    expect(nodes).toEqual([
+      { type: 'text', text: '*literal* "quoted" foo_bar_baz' },
+    ])
   })
 })
