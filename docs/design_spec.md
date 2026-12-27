@@ -201,7 +201,7 @@ UI コンポーネントから独立した純粋関数群として実装し、�
 
 - `extractRenderedNoteText` / `countRenderedNoteChars` により Markdown 構文記号および `[label](url)` / `[url]""...""` / 出典メタ行の URL 部分を除外したレンダリング後テキストを Unicode コードポイント単位で計測し、可視文字数 256 文字（`MAX_NOTE_CONTENT_LENGTH`）を上限として検証する。
 - 生テキストの物理長には `MAX_NOTE_RAW_LENGTH`（2,048 文字）のハードガードを設け、クライアント保護と保存時バリデーションを行う。
-- `sanitizeMarkdownUrl` により危険な URL スキームを無害化する。
+- `sanitizeMarkdownUrl` / `sanitizeCitationUrl` により危険な URL スキームおよび不正な出典 URL を無害化する。
 
 ### データエクスポート・インポートと空間分離（`export.ts`, `importData.ts`, `remoteMigration.ts`）
 
@@ -248,7 +248,7 @@ UI コンポーネントから独立した純粋関数群として実装し、�
 
 #### Markdown・DOM の XSS 防御（`MarkdownRenderer.tsx`, `src/domain/markdown.ts`, `public/theme-init.js`）
 
-- 軽量 Markdown パーサ（`src/domain/markdown.ts`）および `MarkdownRenderer.tsx` により生 HTML の解釈を無効化し、`sanitizeMarkdownUrl` でリンク先 URL スキームを `http:` / `https:` / `mailto:` / 相対パスのみに制限している。`dangerouslySetInnerHTML`、`eval`、`innerHTML`、`document.write` 等の危険な DOM 操作は使用しない。
+- 軽量 Markdown パーサ（`src/domain/markdown.ts`）および `MarkdownRenderer.tsx` により生 HTML の解釈を無効化し、`sanitizeMarkdownUrl` でリンク先 URL スキームを `http:` / `https:` / `mailto:` / 相対パスのみに、`sanitizeCitationUrl` で `cite` 属性および出典リンク URL を空白不許可・`new URL()` 検証済みの `http:` / `https:` のみに制限している。`dangerouslySetInnerHTML`、`eval`、`innerHTML`、`document.write` 等の危険な DOM 操作は使用しない。
 - `public/theme-init.js` では `localStorage` のテーマ設定値（`'system' | 'light' | 'dark'`、未設定・不正値時は `'system'`）およびアクセントカラー設定値（`'red' | 'amber' | 'green' | 'blue' | 'purple' | 'gray'`、未設定・不正値時は `'red'`）のみを参照し、初期描画時の `data-theme` / `data-accent` を同期適用する。
 
 #### BYOS 通信・認証制御（`src/byos/config.ts`, `src/byos/oauthPkce.ts`, `src/byos/s3SigV4.ts`）
