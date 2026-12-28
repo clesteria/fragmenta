@@ -324,6 +324,29 @@ describe('GitLabStorageProvider', () => {
     })
     expect(objectNoWs.workspace).toBeUndefined()
     expect(objectNoWs.decks).toEqual([])
+
+    // 不正な image_id は配列形式・オブジェクト形式のいずれでも拒否する
+    expect(() =>
+      buildRemotePullResult({
+        content: JSON.stringify([{ ...noteItem, image_id: '../evil' }]),
+        revision: 'r5',
+        etag: 'e5',
+        notModified: false,
+        exists: true,
+      }),
+    ).toThrow(/Invalid image ID format/)
+    expect(() =>
+      buildRemotePullResult({
+        content: JSON.stringify({
+          version: 3,
+          notes: [{ ...noteItem, image_id: 'a\\b' }],
+        }),
+        revision: 'r6',
+        etag: 'e6',
+        notModified: false,
+        exists: true,
+      }),
+    ).toThrow(/Invalid image ID format/)
   })
 
   it('エラークラス・サニタイズ・buildRemoteApiError の各分岐が正しく動作する', async () => {

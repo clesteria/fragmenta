@@ -1,3 +1,4 @@
+import type { LocalizedText } from './i18n'
 import { createLocalizedError } from './localizedError'
 
 /** 添付を許可する画像 MIME タイプ（SVG は XSS 防止のため除外） */
@@ -34,6 +35,38 @@ export function validateImageFile(file: { type: string; name?: string }): void {
   }
 }
 
+function resolveContextPrefix(context?: string | LocalizedText): LocalizedText {
+  if (!context) return { en: '', ja: '' }
+  if (typeof context === 'string') {
+    return { en: `${context}: `, ja: `${context}: ` }
+  }
+  return { en: `${context.en}: `, ja: `${context.ja}: ` }
+}
+
+/**
+ * 画像 ID の形式を検証する（パストラバーサルや想定外キー参照を Fail-Close で拒否）。
+ */
+export function validateSafeImageId(
+  imageId: string,
+  context?: string | LocalizedText,
+): string {
+  const prefix = resolveContextPrefix(context)
+  const trimmed = imageId.trim()
+  if (
+    !trimmed ||
+    trimmed !== imageId ||
+    trimmed.startsWith('.') ||
+    trimmed.includes('..') ||
+    !/^[a-zA-Z0-9._-]+$/.test(trimmed)
+  ) {
+    throw createLocalizedError({
+      en: `${prefix.en}Invalid image ID format "${imageId}"`,
+      ja: `${prefix.ja}画像 ID「${imageId}」の形式が不正です`,
+    })
+  }
+  return trimmed
+}
+
 /**
  * ワークスペースごとのリモート画像ファイルパスを生成する。
  */
@@ -41,7 +74,8 @@ export function buildImageFilePath(
   workspaceId: string,
   imageId: string,
 ): string {
-  return `${workspaceId}/images/${imageId}.webp`
+  const safeImageId = validateSafeImageId(imageId)
+  return `${workspaceId}/images/${safeImageId}.webp`
 }
 
 /**

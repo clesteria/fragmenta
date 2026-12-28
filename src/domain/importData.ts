@@ -5,7 +5,7 @@ import {
   type ExportedNote,
   type WorkspaceJsonExport,
 } from './workspaceData'
-import { ALLOWED_IMAGE_MIME_TYPES } from './image'
+import { ALLOWED_IMAGE_MIME_TYPES, validateSafeImageId } from './image'
 import { validateAndNormalizeImportedNotes } from './noteIntegrity'
 import { normalizeWorkspaceDisplayPreferences } from './noteDate'
 import { createLocalizedError } from './localizedError'
@@ -72,27 +72,6 @@ export function dataUriToBlob(
   } catch {
     return null
   }
-}
-
-function validateSafeImageId(
-  imageId: string,
-  context?: string | LocalizedText,
-): string {
-  const prefix = resolveContextPrefix(context)
-  const trimmed = imageId.trim()
-  if (
-    !trimmed ||
-    trimmed !== imageId ||
-    trimmed.startsWith('.') ||
-    trimmed.includes('..') ||
-    !/^[a-zA-Z0-9._-]+$/.test(trimmed)
-  ) {
-    throw createLocalizedError({
-      en: `${prefix.en}Invalid image ID format "${imageId}"`,
-      ja: `${prefix.ja}画像 ID「${imageId}」の形式が不正です`,
-    })
-  }
-  return trimmed
 }
 
 function normalizeImportedWorkspaceMeta(

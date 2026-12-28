@@ -244,4 +244,68 @@ describe('noteIntegrity domain', () => {
     expect(result.notes[0].id).toBe('legacy-pinned')
     expect(result.notes[0].sort_order).toBe(5)
   })
+
+  it('rescueStoredNotes は不正な image_id を除去して repaired = true と日英警告を返す', () => {
+    const rawNotes = [
+      {
+        id: 'n-valid',
+        image_id: 'img-ok_1.webp',
+        created_at: '2026-12-01T00:00:00Z',
+        updated_at: '2026-12-01T00:00:00Z',
+      },
+      {
+        id: 'n-traversal',
+        image_id: '../secret',
+        created_at: '2026-12-01T00:00:00Z',
+        updated_at: '2026-12-01T00:00:00Z',
+      },
+      {
+        id: 'n-dot',
+        image_id: '.hidden',
+        created_at: '2026-12-01T00:00:00Z',
+        updated_at: '2026-12-01T00:00:00Z',
+      },
+      {
+        id: 'n-slash',
+        image_id: 'a/b',
+        created_at: '2026-12-01T00:00:00Z',
+        updated_at: '2026-12-01T00:00:00Z',
+      },
+      {
+        id: 'n-ctrl',
+        image_id: 'img\x00bad',
+        created_at: '2026-12-01T00:00:00Z',
+        updated_at: '2026-12-01T00:00:00Z',
+      },
+      {
+        id: 'n-padded',
+        image_id: ' img-1 ',
+        created_at: '2026-12-01T00:00:00Z',
+        updated_at: '2026-12-01T00:00:00Z',
+      },
+    ]
+
+    const enResult = rescueStoredNotes(rawNotes, {
+      now: '2026-12-06T12:00:00.000Z',
+      locale: 'en',
+    })
+    expect(enResult.repaired).toBe(true)
+    expect(enResult.notes[0].image_id).toBe('img-ok_1.webp')
+    expect(enResult.notes[1].image_id).toBeUndefined()
+    expect(enResult.notes[2].image_id).toBeUndefined()
+    expect(enResult.notes[3].image_id).toBeUndefined()
+    expect(enResult.notes[4].image_id).toBeUndefined()
+    expect(enResult.notes[5].image_id).toBeUndefined()
+    expect(enResult.warnings).toEqual([
+      'Removed invalid image_id on 5 card(s)',
+    ])
+
+    const jaResult = rescueStoredNotes(rawNotes, {
+      now: '2026-12-06T12:00:00.000Z',
+      locale: 'ja',
+    })
+    expect(jaResult.warnings).toEqual([
+      '不正な image_id を含む Card（5 件）の画像参照を自動除去しました',
+    ])
+  })
 })

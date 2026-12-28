@@ -8,6 +8,7 @@ import type {
   WorkspaceRemoteMeta,
 } from '../types'
 import { normalizeDecks } from './deck'
+import { validateSafeImageId } from './image'
 import { createLocalizedError } from './localizedError'
 import { normalizeNoteColor, normalizeNoteTagNames } from './noteIntegrity'
 
@@ -148,7 +149,14 @@ export function parseExportedNotesJson(rawJson: string): ExportedNote[] {
         ja: 'Card オブジェクトの形式が不正です',
       })
     }
-    return item as ExportedNote
+    const noteItem = item as ExportedNote
+    if (typeof noteItem.image_id === 'string' && noteItem.image_id.length > 0) {
+      validateSafeImageId(noteItem.image_id, {
+        en: `Card "${noteItem.id}"`,
+        ja: `Card「${noteItem.id}」`,
+      })
+    }
+    return noteItem
   })
 }
 
@@ -223,7 +231,17 @@ export function parseWorkspaceDataJson(rawJson: string): WorkspaceDataFile {
             ja: 'Card オブジェクトの形式が不正です',
           })
         }
-        return item as ExportedNote
+        const noteItem = item as ExportedNote
+        if (
+          typeof noteItem.image_id === 'string' &&
+          noteItem.image_id.length > 0
+        ) {
+          validateSafeImageId(noteItem.image_id, {
+            en: `Card "${noteItem.id}"`,
+            ja: `Card「${noteItem.id}」`,
+          })
+        }
+        return noteItem
       })
     : []
 

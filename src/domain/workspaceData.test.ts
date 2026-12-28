@@ -71,4 +71,51 @@ describe('workspaceData domain', () => {
     expect(parsed.version).toBe(3)
     expect(parsed.workspace).toEqual(remoteMeta)
   })
+
+  it('parseExportedNotesJson と parseWorkspaceDataJson は不正な image_id を拒否し、null・undefined・空文字は許容する', () => {
+    const validBase = {
+      id: 'n1',
+      user_id: 'u1',
+      content: 'ok',
+      color: null,
+      is_pinned: false,
+      next_note_ids: [],
+      tags: [],
+      created_at: '2026-12-01T00:00:00.000Z',
+      updated_at: '2026-12-01T00:00:00.000Z',
+    }
+
+    // 許容される値（有効 ID / null / undefined / 空文字）
+    const okNotes = [
+      { ...validBase, id: 'n1', image_id: '550e8400-e29b-41d4-a716-446655440000' },
+      { ...validBase, id: 'n2', image_id: null },
+      { ...validBase, id: 'n3' },
+      { ...validBase, id: 'n4', image_id: '' },
+    ]
+    expect(parseExportedNotesJson(JSON.stringify(okNotes))).toHaveLength(4)
+    expect(
+      parseWorkspaceDataJson(JSON.stringify({ version: 3, notes: okNotes }))
+        .notes,
+    ).toHaveLength(4)
+
+    // 不正な image_id は Fail-Close で拒否
+    for (const badImageId of [
+      '../secret',
+      'a/b',
+      'a\\b',
+      '.hidden',
+      'foo..bar',
+      'bad\x00id',
+      ' leading',
+      'trailing ',
+    ]) {
+      const badNotes = [{ ...validBase, image_id: badImageId }]
+      expect(() => parseExportedNotesJson(JSON.stringify(badNotes))).toThrow(
+        /Invalid image ID format/,
+      )
+      expect(() =>
+        parseWorkspaceDataJson(JSON.stringify({ version: 3, notes: badNotes })),
+      ).toThrow(/Invalid image ID format/)
+    }
+  })
 })
