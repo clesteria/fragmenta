@@ -69,7 +69,9 @@ describe('image ドメインロジック', () => {
       'img\x00id',
       'img id',
     ]) {
-      expect(() => validateSafeImageId(badId)).toThrow(/Invalid image ID format/)
+      expect(() => validateSafeImageId(badId)).toThrow(
+        /Invalid image ID format/,
+      )
       expect(() => buildImageFilePath('wsguide', badId)).toThrow(
         /Invalid image ID format/,
       )

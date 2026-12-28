@@ -87,7 +87,11 @@ describe('workspaceData domain', () => {
 
     // 許容される値（有効 ID / null / undefined / 空文字）
     const okNotes = [
-      { ...validBase, id: 'n1', image_id: '550e8400-e29b-41d4-a716-446655440000' },
+      {
+        ...validBase,
+        id: 'n1',
+        image_id: '550e8400-e29b-41d4-a716-446655440000',
+      },
       { ...validBase, id: 'n2', image_id: null },
       { ...validBase, id: 'n3' },
       { ...validBase, id: 'n4', image_id: '' },

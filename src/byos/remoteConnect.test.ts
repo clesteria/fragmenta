@@ -163,9 +163,9 @@ describe('remoteConnect', () => {
       }),
     )
 
-    await expect(
-      checkRemoteWorkspaceById(config, 'remote123'),
-    ).rejects.toThrow(/Invalid image ID format/)
+    await expect(checkRemoteWorkspaceById(config, 'remote123')).rejects.toThrow(
+      /Invalid image ID format/,
+    )
   })
 
   it('savePendingRemoteConnectDraft は書き込み失敗時にローカライズ済みエラーを投げ、clearPendingRemoteConnectDraft は no-op にする', () => {

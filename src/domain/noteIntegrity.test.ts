@@ -296,9 +296,7 @@ describe('noteIntegrity domain', () => {
     expect(enResult.notes[3].image_id).toBeUndefined()
     expect(enResult.notes[4].image_id).toBeUndefined()
     expect(enResult.notes[5].image_id).toBeUndefined()
-    expect(enResult.warnings).toEqual([
-      'Removed invalid image_id on 5 card(s)',
-    ])
+    expect(enResult.warnings).toEqual(['Removed invalid image_id on 5 card(s)'])
 
     const jaResult = rescueStoredNotes(rawNotes, {
       now: '2026-12-06T12:00:00.000Z',
