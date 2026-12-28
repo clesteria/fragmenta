@@ -12,6 +12,7 @@ import {
   resolveWorkspaceByosConfig,
   saveByosConfig,
   validateByosUrl,
+  validateS3BucketName,
 } from './config'
 import { createRemoteStorageProvider } from './providerFactory'
 import { GitLabStorageProvider } from './remoteStorage'
@@ -362,5 +363,115 @@ describe('byos config & providerFactory', () => {
     expect(getWorkspaceSyncFilePath({ syncFilePath: 'ws-2/notes.json' })).toBe(
       'ws-2/notes.json',
     )
+  })
+
+  it('validateS3BucketName は AWS S3 準拠のバケット名のみ許可し、allowEmpty と不正形式を正しく判定する', () => {
+    expect(validateS3BucketName('abc')).toBe('abc')
+    expect(validateS3BucketName('  my.bucket-123  ')).toBe('my.bucket-123')
+    expect(validateS3BucketName('a'.repeat(63))).toBe('a'.repeat(63))
+    expect(validateS3BucketName('', { allowEmpty: true })).toBe('')
+    expect(validateS3BucketName('   ', { allowEmpty: true })).toBe('')
+    expect(() => validateS3BucketName('')).toThrow(/Please enter/)
+
+    for (const badBucket of [
+      'ab', // 短すぎ
+      'a'.repeat(64), // 長すぎ
+      'My-Bucket', // 大文字
+      '-leading-hyphen',
+      'trailing-hyphen-',
+      '.leading-dot',
+      'trailing-dot.',
+      'double..dot',
+      '192.168.1.1', // IPv4
+      'bad/bucket',
+      'bad\\bucket',
+      'bad@bucket',
+      'bad:bucket',
+      'bad?bucket',
+      'bad#bucket',
+      'bad bucket',
+      'bad\x00bucket',
+    ]) {
+      expect(() => validateS3BucketName(badBucket)).toThrow(
+        /Invalid S3 bucket name format/,
+      )
+    }
+  })
+
+  it('saveByosConfig・loadByosConfig・getDefaultByosConfig・resolvePublicWorkspaceEnvConfig で s3Bucket 検証が機能する', () => {
+    const base = getDefaultByosConfig()
+
+    // s3PublicUrl のみの読み取り専用構成および GitLab 選択時の空 s3Bucket は許容
+    expect(() =>
+      saveByosConfig({
+        ...base,
+        mode: 'remote',
+        provider: 's3',
+        s3Endpoint: '',
+        s3Bucket: '',
+        s3PublicUrl: 'https://pub.example.com',
+      }),
+    ).not.toThrow()
+    expect(() =>
+      saveByosConfig({
+        ...base,
+        mode: 'remote',
+        provider: 'gitlab',
+        s3Bucket: '',
+      }),
+    ).not.toThrow()
+
+    // s3ForcePathStyle の値にかかわらず保存時に不正バケット名を拒否
+    for (const forcePathStyle of [true, false]) {
+      expect(() =>
+        saveByosConfig({
+          ...base,
+          mode: 'remote',
+          provider: 's3',
+          s3Endpoint: 'https://s3.example.com',
+          s3Bucket: 'Invalid_Bucket',
+          s3ForcePathStyle: forcePathStyle,
+        }),
+      ).toThrow(/Invalid S3 bucket name format/)
+    }
+
+    // loadByosConfig では不正な s3Bucket が既定値（空文字）へフォールバック
+    localStorage.setItem(
+      'fragmenta_byos_config_v1',
+      JSON.stringify({
+        mode: 'remote',
+        provider: 's3',
+        s3Endpoint: 'https://s3.example.com',
+        s3Bucket: 'bad..bucket',
+      }),
+    )
+    expect(loadByosConfig().s3Bucket).toBe('')
+
+    // getDefaultByosConfig では不正な VITE_S3_BUCKET が空文字へフォールバック
+    vi.stubEnv('VITE_S3_BUCKET', '192.168.0.1')
+    expect(getDefaultByosConfig().s3Bucket).toBe('')
+    vi.unstubAllEnvs()
+
+    // resolvePublicWorkspaceEnvConfig では不正な VITE_S3_BUCKET で config: null + warning
+    const invalidEnvBucket = resolvePublicWorkspaceEnvConfig({
+      VITE_STORAGE_MODE: 'remote',
+      VITE_STORAGE_PROVIDER: 's3',
+      VITE_S3_ENDPOINT: 'https://s3.example.com',
+      VITE_S3_BUCKET: 'Bad-Bucket',
+    })
+    expect(invalidEnvBucket.isConfigured).toBe(true)
+    expect(invalidEnvBucket.config).toBeNull()
+    expect(invalidEnvBucket.warning).not.toBeNull()
+    expect(invalidEnvBucket.warning?.en).toContain('VITE_S3_BUCKET')
+    expect(invalidEnvBucket.warning?.ja).toContain('VITE_S3_BUCKET')
+
+    // s3PublicUrl のみ・VITE_S3_BUCKET 空の公開設定は引き続き有効
+    const publicOnly = resolvePublicWorkspaceEnvConfig({
+      VITE_STORAGE_MODE: 'remote',
+      VITE_STORAGE_PROVIDER: 's3',
+      VITE_S3_PUBLIC_URL: 'https://pub.example.com',
+    })
+    expect(publicOnly.config).not.toBeNull()
+    expect(publicOnly.warning).toBeNull()
   })
 })

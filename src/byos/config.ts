@@ -149,6 +149,58 @@ function sanitizeLoadedByosUrl(
   }
 }
 
+const S3_BUCKET_PATTERN = /^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/
+const IPV4_PATTERN = /^(?:\d{1,3}\.){3}\d{1,3}$/
+
+/**
+ * S3 バケット名の形式を AWS S3 準拠ルールで検証し、トリム済みバケット名を返す。
+ */
+export function validateS3BucketName(
+  rawBucket: string,
+  options?: { allowEmpty?: boolean; label?: string | LocalizedText },
+): string {
+  const rawLabel = options?.label ?? {
+    en: 'S3 bucket name',
+    ja: 'S3 バケット名',
+  }
+  const label =
+    typeof rawLabel === 'string' ? { en: rawLabel, ja: rawLabel } : rawLabel
+  const trimmed = rawBucket.trim()
+  if (!trimmed) {
+    if (options?.allowEmpty) return ''
+    throw createLocalizedError({
+      en: `Please enter ${label.en}`,
+      ja: `${label.ja} を入力してください`,
+    })
+  }
+
+  if (
+    !S3_BUCKET_PATTERN.test(trimmed) ||
+    trimmed.includes('..') ||
+    IPV4_PATTERN.test(trimmed)
+  ) {
+    throw createLocalizedError({
+      en: `Invalid ${label.en} format (must be 3-63 chars, lowercase letters, numbers, hyphens, or dots; no ".." or IP address format)`,
+      ja: `${label.ja} の形式が不正です（3〜63 文字の英小文字・数字・ハイフン・ドットのみ、".." や IP アドレス形式は不可）`,
+    })
+  }
+
+  return trimmed
+}
+
+function sanitizeLoadedS3Bucket(
+  rawBucket: unknown,
+  fallback: string,
+  options?: { allowEmpty?: boolean },
+): string {
+  if (typeof rawBucket !== 'string') return fallback
+  try {
+    return validateS3BucketName(rawBucket, { allowEmpty: options?.allowEmpty })
+  } catch {
+    return fallback
+  }
+}
+
 export function getLocalDefaultByosConfig(): ByosConfig {
   return {
     mode: 'local',
@@ -184,7 +236,9 @@ export function getDefaultByosConfig(): ByosConfig {
       allowEmpty: true,
     }),
     s3Region: import.meta.env.VITE_S3_REGION || 'auto',
-    s3Bucket: import.meta.env.VITE_S3_BUCKET || '',
+    s3Bucket: sanitizeLoadedS3Bucket(import.meta.env.VITE_S3_BUCKET, '', {
+      allowEmpty: true,
+    }),
     s3AccessKeyId: '',
     s3SecretAccessKey: '',
     s3ForcePathStyle: import.meta.env.VITE_S3_FORCE_PATH_STYLE !== 'false',
@@ -227,7 +281,9 @@ function normalizeByosConfig(
       allowEmpty: true,
     }),
     s3Region: parsed.s3Region ?? defaults.s3Region,
-    s3Bucket: parsed.s3Bucket ?? defaults.s3Bucket,
+    s3Bucket: sanitizeLoadedS3Bucket(parsed.s3Bucket, defaults.s3Bucket, {
+      allowEmpty: true,
+    }),
     s3AccessKeyId: parsed.s3AccessKeyId ?? defaults.s3AccessKeyId,
     s3SecretAccessKey: parsed.s3SecretAccessKey ?? defaults.s3SecretAccessKey,
     s3ForcePathStyle:
@@ -269,6 +325,10 @@ export function sanitizeByosConfigForSave(config: ByosConfig): ByosConfig {
     allowEmpty: true,
     label: { en: 'Public read URL', ja: '公開閲覧用 URL' },
   })
+  const s3Bucket = validateS3BucketName(config.s3Bucket, {
+    allowEmpty: true,
+    label: { en: 'S3 bucket name', ja: 'S3 バケット名' },
+  })
 
   return {
     ...config,
@@ -280,7 +340,7 @@ export function sanitizeByosConfigForSave(config: ByosConfig): ByosConfig {
     clientId: config.clientId.trim(),
     s3Endpoint,
     s3Region: config.s3Region.trim() || 'auto',
-    s3Bucket: config.s3Bucket.trim(),
+    s3Bucket,
     s3AccessKeyId: config.s3AccessKeyId.trim(),
     s3SecretAccessKey: config.s3SecretAccessKey.trim(),
     s3ForcePathStyle: config.s3ForcePathStyle,
@@ -554,7 +614,28 @@ export function resolvePublicWorkspaceEnvConfig(
     }
   }
 
-  const s3Bucket = readEnvString(env, 'VITE_S3_BUCKET')
+  const rawS3Bucket = readEnvString(env, 'VITE_S3_BUCKET')
+  let s3Bucket = ''
+  if (rawS3Bucket) {
+    try {
+      s3Bucket = validateS3BucketName(rawS3Bucket, {
+        allowEmpty: true,
+        label: 'VITE_S3_BUCKET',
+      })
+    } catch {
+      return {
+        isConfigured: true,
+        config: null,
+        workspaceId,
+        workspacesEnabled: true,
+        warning: {
+          en: 'Public mode was disabled because VITE_S3_BUCKET is invalid.',
+          ja: 'VITE_S3_BUCKET の形式が不正なため、公開モードは無効化されました。',
+        },
+      }
+    }
+  }
+
   if (!s3PublicUrl && (!s3Endpoint || !s3Bucket)) {
     return {
       isConfigured: true,

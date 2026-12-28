@@ -2,6 +2,7 @@ import { createLocalizedError, resolveLocalizedErrorMessage } from '../domain'
 import {
   hasS3Credentials,
   validateByosUrl,
+  validateS3BucketName,
   type ByosConfig,
   type RemoteProviderType,
 } from './config'
@@ -98,14 +99,17 @@ export class S3StorageProvider implements RemoteStorageProvider {
     const validatedEndpoint = validateByosUrl(endpointRaw, {
       label: 'S3 Endpoint URL',
     })
+    const validatedBucket = validateS3BucketName(bucket, {
+      label: { en: 'S3 bucket name', ja: 'S3 バケット名' },
+    })
     const baseUrl = new URL(validatedEndpoint)
     if (this.config.s3ForcePathStyle) {
       const basePath = baseUrl.pathname.replace(/\/+$/, '')
-      baseUrl.pathname = `${basePath}/${encodeURIComponent(bucket)}/${encodedKey}`
+      baseUrl.pathname = `${basePath}/${encodeURIComponent(validatedBucket)}/${encodedKey}`
       return baseUrl
     }
 
-    baseUrl.hostname = `${bucket}.${baseUrl.hostname}`
+    baseUrl.hostname = `${validatedBucket}.${baseUrl.hostname}`
     const basePath = baseUrl.pathname.replace(/\/+$/, '')
     baseUrl.pathname = `${basePath}/${encodedKey}`
     return baseUrl
