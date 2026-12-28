@@ -63,6 +63,7 @@ export {
   calculateResizedDimensions,
   processImageToWebp,
   validateImageFile,
+  validateSafeImageId,
 } from './image'
 export {
   buildWorkspaceFilePath,

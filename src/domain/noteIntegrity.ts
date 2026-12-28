@@ -1,6 +1,7 @@
 import type { NoteColor } from '../types'
 import { deduplicateIds } from './chain'
 import { getLocalizedText, type Locale, type LocalizedText } from './i18n'
+import { validateSafeImageId } from './image'
 import { createLocalizedError } from './localizedError'
 
 /** 許可される付箋背景色の集合 */
@@ -374,6 +375,7 @@ export function rescueStoredNotes<
 
   let repairedDatesCount = 0
   let repairedColorCount = 0
+  let repairedImageIdCount = 0
   let droppedInvalidRecordCount = 0
   const seenIds = new Set<string>()
   const rescuedItems: T[] = []
@@ -425,7 +427,12 @@ export function rescueStoredNotes<
       base.pinned_sort_order = obj.pinned_sort_order
     }
     if (typeof obj.image_id === 'string' && obj.image_id.trim()) {
-      base.image_id = obj.image_id.trim()
+      try {
+        base.image_id = validateSafeImageId(obj.image_id)
+      } catch {
+        // 破損ローカルキャッシュによる起動不能を防ぐため、無効な image_id のみ除去する
+        repairedImageIdCount += 1
+      }
     }
 
     if (mode === 'localStored') {
@@ -461,10 +468,19 @@ export function rescueStoredNotes<
       }),
     )
   }
+  if (repairedImageIdCount > 0) {
+    warnings.push(
+      getLocalizedText(locale, {
+        en: `Removed invalid image_id on ${repairedImageIdCount} card(s)`,
+        ja: `不正な image_id を含む Card（${repairedImageIdCount} 件）の画像参照を自動除去しました`,
+      }),
+    )
+  }
 
   const repaired =
     repairedDatesCount > 0 ||
     repairedColorCount > 0 ||
+    repairedImageIdCount > 0 ||
     droppedInvalidRecordCount > 0 ||
     linkResult.removedMissingCount > 0 ||
     cycleOrSelfCount > 0

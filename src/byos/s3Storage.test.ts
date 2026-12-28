@@ -35,6 +35,41 @@ describe('S3StorageProvider', () => {
     )
   })
 
+  it('buildObjectUrl は s3ForcePathStyle にかかわらず不正な s3Bucket を拒否し、s3PublicUrl 早期 return は妨げない', () => {
+    for (const s3ForcePathStyle of [true, false]) {
+      for (const badBucket of [
+        'ab',
+        'UpperCase',
+        'double..dot',
+        '192.168.1.1',
+        'evil/path',
+        'evil@host',
+      ]) {
+        const provider = new S3StorageProvider({
+          ...s3Config,
+          s3Bucket: badBucket,
+          s3ForcePathStyle,
+        })
+        expect(() => provider.buildObjectUrl('ws-guide/notes.json')).toThrow(
+          /Invalid S3 bucket name format/,
+        )
+      }
+    }
+
+    // s3PublicUrl のみの読み取り専用構成ではバケット名が空でも URL 構築できる
+    const publicOnly = new S3StorageProvider({
+      ...s3Config,
+      s3Endpoint: '',
+      s3Bucket: '',
+      s3PublicUrl: 'https://pub-1234.r2.dev',
+    })
+    expect(
+      publicOnly
+        .buildObjectUrl('ws-guide/notes.json', { preferPublicUrl: true })
+        .toString(),
+    ).toBe('https://pub-1234.r2.dev/ws-guide/notes.json')
+  })
+
   it('未認証時は署名なしで公開閲覧 GET を送り、pull を処理する（304 応答も処理できる）', async () => {
     const fetchMock = vi
       .fn<typeof fetch>()

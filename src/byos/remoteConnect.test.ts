@@ -123,6 +123,51 @@ describe('remoteConnect', () => {
     ).rejects.toThrow()
   })
 
+  it('checkRemoteWorkspaceById は不正な image_id を含むリモートデータを拒否する', async () => {
+    const config = {
+      ...getDefaultByosConfig(),
+      mode: 'remote' as const,
+      provider: 's3' as const,
+      s3Endpoint: 'https://s3.example.com',
+      s3Region: 'auto',
+      s3Bucket: 'bucket',
+      s3AccessKeyId: 'AKIA',
+      s3SecretAccessKey: 'SECRET',
+    }
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        headers: new Headers(),
+        text: async () =>
+          JSON.stringify({
+            version: 3,
+            notes: [
+              {
+                id: 'n-1',
+                user_id: 'u1',
+                content: 'Malicious card',
+                color: null,
+                tags: [],
+                is_pinned: false,
+                image_id: '../evil-image',
+                next_note_ids: [],
+                created_at: '2026-01-01T00:00:00.000Z',
+                updated_at: '2026-01-01T00:00:00.000Z',
+              },
+            ],
+            decks: [],
+          }),
+      }),
+    )
+
+    await expect(checkRemoteWorkspaceById(config, 'remote123')).rejects.toThrow(
+      /Invalid image ID format/,
+    )
+  })
+
   it('savePendingRemoteConnectDraft は書き込み失敗時にローカライズ済みエラーを投げ、clearPendingRemoteConnectDraft は no-op にする', () => {
     const quotaError = () => {
       throw new Error('QuotaExceededError')

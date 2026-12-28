@@ -4,6 +4,7 @@ import {
   buildImageFilePath,
   calculateResizedDimensions,
   validateImageFile,
+  validateSafeImageId,
 } from './image'
 
 describe('image ドメインロジック', () => {
@@ -47,10 +48,34 @@ describe('image ドメインロジック', () => {
     })
   })
 
-  it('buildImageFilePath でワークスペース単位の WebP パスを生成する', () => {
+  it('buildImageFilePath でワークスペース単位の WebP パスを生成し、不正な imageId を拒否する', () => {
     expect(buildImageFilePath('wsguide', 'img-1')).toBe(
       'wsguide/images/img-1.webp',
     )
+    expect(buildImageFilePath('wsguide', 'a_b.c-123')).toBe(
+      'wsguide/images/a_b.c-123.webp',
+    )
+    for (const badId of [
+      '',
+      ' ',
+      ' img-1',
+      'img-1 ',
+      '.hidden',
+      '..',
+      'a..b',
+      '../escape',
+      'dir/file',
+      'dir\\file',
+      'img\x00id',
+      'img id',
+    ]) {
+      expect(() => validateSafeImageId(badId)).toThrow(
+        /Invalid image ID format/,
+      )
+      expect(() => buildImageFilePath('wsguide', badId)).toThrow(
+        /Invalid image ID format/,
+      )
+    }
   })
 
   it('blobToBase64 で通常・チャンク境界超過・空 Blob を変換できる', async () => {

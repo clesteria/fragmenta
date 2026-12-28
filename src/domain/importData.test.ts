@@ -196,28 +196,37 @@ describe('importData domain', () => {
     )
 
     // 不正な image_id（ノート参照）
-    const badNoteImageJson = JSON.stringify({
-      version: 3,
-      workspace: ws1,
-      notes: [
-        {
-          id: 'note-1',
-          user_id: 'u1',
-          next_note_ids: [],
-          content: 'test',
-          color: 'default',
-          is_pinned: false,
-          image_id: '../evil-img',
-          created_at: '2026-11-17T20:00:00Z',
-          updated_at: '2026-11-17T20:00:00Z',
-          tags: [],
-        },
-      ],
-      images: {},
-    })
-    expect(() => parseImportedWorkspaceJson(badNoteImageJson)).toThrow(
-      /\.\.\/evil-img/,
-    )
+    for (const badNoteImageId of [
+      '../evil-img',
+      'dir\\evil',
+      '.hidden',
+      'a..b',
+      'img\x00id',
+      ' img-1 ',
+    ]) {
+      const badNoteImageJson = JSON.stringify({
+        version: 3,
+        workspace: ws1,
+        notes: [
+          {
+            id: 'note-1',
+            user_id: 'u1',
+            next_note_ids: [],
+            content: 'test',
+            color: 'default',
+            is_pinned: false,
+            image_id: badNoteImageId,
+            created_at: '2026-11-17T20:00:00Z',
+            updated_at: '2026-11-17T20:00:00Z',
+            tags: [],
+          },
+        ],
+        images: {},
+      })
+      expect(() => parseImportedWorkspaceJson(badNoteImageJson)).toThrow(
+        /Invalid image ID format/,
+      )
+    }
   })
 
   it('非許可 MIME タイプ（SVG / HTML 等）の Data URI を拒否する', () => {
