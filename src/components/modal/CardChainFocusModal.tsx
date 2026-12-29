@@ -38,7 +38,10 @@ import { FloatingPresence } from '../ui/FloatingPresence'
 import { IconButton } from '../ui/IconButton'
 import { KeyHintBadge } from '../ui/KeyHintBadge'
 import { ModalOverlay } from '../ui/ModalOverlay'
-import { SUB_FAB_CLASS, SingleCardActionFabs } from '../ui/SingleCardActionFabs'
+import {
+  INLINE_ACTION_BTN_CLASS,
+  SingleCardActionFabs,
+} from '../ui/SingleCardActionFabs'
 import { CardRelatedSection } from './CardRelatedSection'
 import {
   buildFocusCursorEntries,
@@ -936,7 +939,7 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
         ? 'animate-focus-from-next'
         : 'animate-focus-enter'
 
-  const relatedFabEl = () => {
+  const relatedActionBtnEl = () => {
     const relatedCount = relatedNotes().length
     const hasRelated = relatedCount > 0
     return (
@@ -952,7 +955,7 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
         aria-label={
           hasRelated ? `Related cards (${relatedCount})` : 'No related cards'
         }
-        class={SUB_FAB_CLASS}
+        class={INLINE_ACTION_BTN_CLASS}
       >
         <Waypoints class="h-4 w-4" aria-hidden="true" />
         <Show when={hasRelated}>
@@ -964,6 +967,98 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
       </button>
     )
   }
+
+  /**
+   * メインカード直下に配置する横並び・右寄せの操作バーを描画する。
+   * モバイル縦1列で下流カードがある場合は左端の垂直主幹ワイヤーと共存させる。
+   */
+  const renderActionBar = (hasDownstreamWire: boolean) => (
+    <div
+      onPointerDown={(e) => e.stopPropagation()}
+      onClick={(e) => e.stopPropagation()}
+      class={[
+        'relative z-20 flex w-full items-center justify-end gap-2.5 pt-3 pb-2',
+        hasDownstreamWire ? 'pl-9 sm:pl-10' : '',
+      ]}
+    >
+      <Show when={hasDownstreamWire}>
+        {/* メインカード下端から下流リストまで途切れず繋ぐ接続起点と垂直主幹ワイヤー */}
+        <span
+          aria-hidden="true"
+          class="pointer-events-none absolute top-0 left-[17px] z-30 h-1.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-th-accent"
+        />
+        <span
+          aria-hidden="true"
+          class="bus-wire-vertical-down pointer-events-none absolute inset-y-0 left-4 w-0.5"
+        />
+      </Show>
+
+      <Show
+        when={
+          isLinkedCursorActive() && activeCursorEntry()
+            ? activeCursorEntry()
+            : null
+        }
+        fallback={
+          <Show
+            when={!props.isReadOnly}
+            fallback={
+              <Show when={props.onShareNote} fallback={relatedActionBtnEl()}>
+                <SingleCardActionFabs
+                  note={props.note}
+                  layout="inline"
+                  isShareDisabled={props.isShareDisabled}
+                  topSlot={relatedActionBtnEl()}
+                  hints={{ share: 's' }}
+                  onShareNote={props.onShareNote}
+                />
+              </Show>
+            }
+          >
+            <SingleCardActionFabs
+              note={props.note}
+              layout="inline"
+              isShareDisabled={props.isShareDisabled}
+              topSlot={relatedActionBtnEl()}
+              hints={{
+                share: props.onShareNote ? 's' : undefined,
+                link: props.onCreateLinkedNote ? 'c' : undefined,
+                copy: props.onCopyNote ? 'yy' : undefined,
+                edit: props.onEditNote ? 'e' : undefined,
+              }}
+              onShareNote={props.onShareNote}
+              onCreateLinkedNote={props.onCreateLinkedNote}
+              onCopyNote={props.onCopyNote}
+              onEditNote={props.onEditNote}
+            />
+          </Show>
+        }
+      >
+        {(entry) => (
+          <button
+            type="button"
+            onClick={() =>
+              handleNavigateToNote(entry().note, entry().kind as 'prev' | 'next')
+            }
+            title="Go to this card (Enter)"
+            aria-label="Go to this card"
+            class={INLINE_ACTION_BTN_CLASS}
+          >
+            <BookOpen class="h-4 w-4" aria-hidden="true" />
+            <KeyHintBadge
+              label={
+                <CornerDownLeft
+                  class="h-2.5 w-2.5"
+                  stroke-width={2.5}
+                  aria-hidden="true"
+                />
+              }
+            />
+          </button>
+        )}
+      </Show>
+    </div>
+  )
 
   return (
     <ModalOverlay
@@ -1013,7 +1108,7 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
                 '-webkit-mask-image':
                   'linear-gradient(to bottom, transparent 0px, black 28px, black calc(100% - 28px), transparent 100%)',
               }}
-              class="relative h-full w-full overflow-y-auto overscroll-contain px-3 pt-14 pb-24 sm:px-6"
+              class="relative h-full w-full overflow-y-auto overscroll-contain px-3 pt-14 pb-10 sm:px-6"
             >
               <div class="mx-auto flex min-h-full w-full max-w-3xl flex-col items-center justify-center">
                 <Show when={props.note.id} keyed>
@@ -1047,14 +1142,12 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
                       {/* 中央：アクティブ付箋（シングルカラム幅・一覧カードそのままの見た目） */}
                       {renderCenterCard('w-full max-w-3xl')}
 
+                      {/* カード直下の横並び操作バー（下流カードがある場合は左端配線と共存） */}
+                      {renderActionBar(nextNotes().length > 0)}
+
                       {/* 下流：この付箋から繋がる付箋（垂直バス配線＋縦リスト） */}
                       <Show when={nextNotes().length > 0}>
-                        <div class="relative w-full pt-5">
-                          {/* メイン付箋下端から下流主幹（同一 X 座標）への接続起点 */}
-                          <span
-                            aria-hidden="true"
-                            class="pointer-events-none absolute top-0 left-[17px] z-30 h-1.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-th-accent"
-                          />
+                        <div class="relative w-full pt-2">
                           <div class="flex flex-col">
                             <For each={nextNotes()}>
                               {(next, idx) => (
@@ -1079,7 +1172,7 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
           {/* PC 3カラム左右展開レイアウト（スクロールなし） */}
           <div
             data-focus-layout="three-column"
-            class="relative flex h-full w-full items-center justify-center overflow-hidden px-4 pt-14 pb-16 xl:px-6"
+            class="relative flex h-full w-full items-center justify-center overflow-hidden px-4 pt-14 pb-6 xl:px-6"
           >
             <Show when={props.note.id} keyed>
               {(_) => {
@@ -1174,9 +1267,10 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
                     >
                       <div
                         data-focus-scroll="center"
-                        class="max-h-[calc(100vh-8rem)] overflow-y-auto p-1.5"
+                        class="max-h-[calc(100vh-6rem)] overflow-y-auto p-2"
                       >
                         {renderCenterCard('w-full')}
+                        {renderActionBar(false)}
                       </div>
                     </div>
 
@@ -1223,79 +1317,6 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
             </Show>
           </div>
         </Show>
-
-        {/* 上位レイヤー：右下操作 FAB 群 */}
-        <div
-          onPointerDown={(e) => e.stopPropagation()}
-          onClick={(e) => e.stopPropagation()}
-          class="animate-floating-enter absolute right-6 bottom-6 z-30 flex flex-col items-end gap-2"
-        >
-          <Show
-            when={
-              isLinkedCursorActive() && activeCursorEntry()
-                ? activeCursorEntry()
-                : null
-            }
-            fallback={
-              <Show
-                when={!props.isReadOnly}
-                fallback={
-                  <Show when={props.onShareNote} fallback={relatedFabEl()}>
-                    <SingleCardActionFabs
-                      note={props.note}
-                      isShareDisabled={props.isShareDisabled}
-                      topSlot={relatedFabEl()}
-                      hints={{ share: 's' }}
-                      onShareNote={props.onShareNote}
-                    />
-                  </Show>
-                }
-              >
-                <SingleCardActionFabs
-                  note={props.note}
-                  isShareDisabled={props.isShareDisabled}
-                  topSlot={relatedFabEl()}
-                  hints={{
-                    share: props.onShareNote ? 's' : undefined,
-                    link: props.onCreateLinkedNote ? 'c' : undefined,
-                    copy: props.onCopyNote ? 'yy' : undefined,
-                    edit: props.onEditNote ? 'e' : undefined,
-                  }}
-                  onShareNote={props.onShareNote}
-                  onCreateLinkedNote={props.onCreateLinkedNote}
-                  onCopyNote={props.onCopyNote}
-                  onEditNote={props.onEditNote}
-                />
-              </Show>
-            }
-          >
-            {(entry) => (
-              <button
-                type="button"
-                onClick={() =>
-                  handleNavigateToNote(
-                    entry().note,
-                    entry().kind as 'prev' | 'next',
-                  )
-                }
-                title="Go to this card (Enter)"
-                aria-label="Go to this card"
-                class={SUB_FAB_CLASS}
-              >
-                <BookOpen class="h-4 w-4" aria-hidden="true" />
-                <KeyHintBadge
-                  label={
-                    <CornerDownLeft
-                      class="h-2.5 w-2.5"
-                      stroke-width={2.5}
-                      aria-hidden="true"
-                    />
-                  }
-                />
-              </button>
-            )}
-          </Show>
-        </div>
 
         {/* 関連の引き出しモーダル（ボトムシート） */}
         <FloatingPresence

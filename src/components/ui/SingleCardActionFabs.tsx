@@ -19,6 +19,12 @@ export const SUB_FAB_CLASS =
 const EDIT_FAB_CLASS =
   'relative mt-0.5 flex h-12 w-12 items-center justify-center rounded-full border-2 border-th-accent bg-th-surface text-th-accent-text shadow-lg transition-[background-color,box-shadow,transform] duration-150 hover:scale-105 hover:bg-th-accent-soft hover:shadow-xl active:scale-95 disabled:cursor-not-allowed disabled:opacity-45'
 
+export const INLINE_ACTION_BTN_CLASS =
+  'group relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-th-border-strong bg-th-surface text-th-text shadow-sm transition-[background-color,color,border-color,transform] duration-150 hover:bg-th-surface-hover hover:text-th-text-strong active:scale-95 disabled:cursor-not-allowed disabled:opacity-45'
+
+const INLINE_EDIT_ACTION_BTN_CLASS =
+  'relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-th-accent bg-th-surface text-th-accent-text shadow-sm transition-[background-color,box-shadow,transform] duration-150 hover:bg-th-accent-soft active:scale-95 disabled:cursor-not-allowed disabled:opacity-45'
+
 function LinkCreateIcon() {
   return (
     <span
@@ -48,6 +54,7 @@ export interface SingleCardActionHints {
 
 interface SingleCardActionFabsProps {
   note: Note
+  layout?: 'fab' | 'inline'
   isSubmitting?: boolean
   isShareDisabled?: boolean
   shareDisabledReason?: string
@@ -63,9 +70,15 @@ interface SingleCardActionFabsProps {
 }
 
 /**
- * 単体付箋向けの右下 FAB 群（先頭スロット＋連結先作成・本文コピー・ピン留め／解除・削除・編集）を描画する。
+ * 単体付箋向けの操作ボタン群（先頭スロット＋連結先作成・本文コピー・ピン留め／解除・削除・編集）を描画する。
+ * `layout="inline"` ではカード直下の横並びバー向けに全ボタンを同一サイズで描画する。
  */
 export function SingleCardActionFabs(props: SingleCardActionFabsProps) {
+  const isInline = () => props.layout === 'inline'
+  const subBtnClass = () => (isInline() ? INLINE_ACTION_BTN_CLASS : SUB_FAB_CLASS)
+  const editBtnClass = () =>
+    isInline() ? INLINE_EDIT_ACTION_BTN_CLASS : EDIT_FAB_CLASS
+  const editIconClass = () => (isInline() ? 'h-4 w-4' : 'h-5 w-5')
   const isSubmitting = () => props.isSubmitting ?? false
   const isShareDisabled = () => props.isShareDisabled ?? false
   const shareDisabledReason = () =>
@@ -108,7 +121,7 @@ export function SingleCardActionFabs(props: SingleCardActionFabsProps) {
           }}
           title={shareTitle()}
           aria-label="Copy share link"
-          class={SUB_FAB_CLASS}
+          class={subBtnClass()}
         >
           <Share2 class="h-4 w-4" aria-hidden="true" />
           <Show when={!isShareDisabled() && props.hints?.share}>
@@ -127,7 +140,7 @@ export function SingleCardActionFabs(props: SingleCardActionFabsProps) {
           }}
           title={linkTitle()}
           aria-label="Create chained card"
-          class={SUB_FAB_CLASS}
+          class={subBtnClass()}
         >
           <LinkCreateIcon />
           <Show when={props.hints?.link}>
@@ -147,7 +160,7 @@ export function SingleCardActionFabs(props: SingleCardActionFabsProps) {
           }}
           title={copyTitle()}
           aria-label="Copy card content"
-          class={SUB_FAB_CLASS}
+          class={subBtnClass()}
         >
           <Copy class="h-4 w-4" aria-hidden="true" />
           <Show when={props.hints?.copy}>
@@ -166,7 +179,7 @@ export function SingleCardActionFabs(props: SingleCardActionFabsProps) {
           }}
           title={pinTitle()}
           aria-label={pinLabel()}
-          class={SUB_FAB_CLASS}
+          class={subBtnClass()}
         >
           {props.note.is_pinned ? (
             <PinOff class="h-4 w-4" aria-hidden="true" />
@@ -189,7 +202,10 @@ export function SingleCardActionFabs(props: SingleCardActionFabsProps) {
           }}
           title={deleteTitle()}
           aria-label="Delete card"
-          class={`${SUB_FAB_CLASS} text-th-danger! hover:border-th-danger hover:bg-th-danger-soft!`}
+          class={[
+            subBtnClass(),
+            'text-th-danger! hover:border-th-danger hover:bg-th-danger-soft!',
+          ]}
         >
           <Trash2 class="h-4 w-4" aria-hidden="true" />
           <Show when={props.hints?.delete}>
@@ -208,9 +224,13 @@ export function SingleCardActionFabs(props: SingleCardActionFabsProps) {
           }}
           title={editTitle()}
           aria-label="Edit card"
-          class={EDIT_FAB_CLASS}
+          class={editBtnClass()}
         >
-          <Pencil class="h-5 w-5" stroke-width={2.25} aria-hidden="true" />
+          <Pencil
+            class={editIconClass()}
+            stroke-width={2.25}
+            aria-hidden="true"
+          />
           <Show when={props.hints?.edit}>
             <KeyHintBadge label={props.hints!.edit} />
           </Show>
