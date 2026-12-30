@@ -29,7 +29,7 @@
 | Markdown 描画        | 自前ライト実装（`src/domain/markdown.ts`, `MarkdownRenderer.tsx`）                      | 段落・コードブロック・引用（直後行 `[url \| 作品 \| 著者]` による `<figure>` / `<figcaption>` 出典対応）・1 段リスト・`strong`（`**`）／`em`（`_`）マーカー強調・取り消し線・インラインコード・インライン引用（`""...""`/`""...""(url)`）・リンク／自動リンクに対応。生 HTML 解釈無効・URL スキームは `http:`/`https:`/`mailto:` / 相対パスのみ許可（`cite`属性は`http:`/`https:` のみ） |
 | アーカイブ／圧縮     | Web 標準 `CompressionStream` / `DecompressionStream`（`gzip`）                          | 外部ライブラリ不要で `.json.gz` エクスポート・インポートを処理                                                                                                                                                                                                                                                                                                                           |
 | テスト               | Vitest / Playwright                                                                     | Vitest で単体テスト、Playwright で Blink・WebKit・Gecko の 3 エンジン E2E テスト、および `e2e-bench/` で 500/1,000/2,500 件性能ベンチマーク（`npm run bench:e2e`）を実施                                                                                                                                                                                                                 |
-| デスクトップ基盤     | Tauri 2 / Rust（`reqwest`, `tauri-plugin-dialog`, `tauri-plugin-opener`, `url`）        | オフライン起動・ローカルファイル永続化・ネイティブ HTTP 通信・システムブラウザ OAuth PKCE ループバック・保存ダイアログ経由エクスポートを提供（`1.9.0` 時点では macOS `.app` で機能確認済み、Linux / Windows 実機確認は `1.9.1` 以降）                                                                                                                                                    |
+| デスクトップ基盤     | Tauri 2 / Rust（`reqwest`, `tauri-plugin-dialog`, `tauri-plugin-opener`, `url`）        | オフライン起動・ローカルファイル永続化・ネイティブ HTTP 通信・システムブラウザ OAuth PKCE ループバック・保存ダイアログ経由エクスポートを提供。ビルド時定数 `VITE_TAURI === 'true'` で Web 版から分岐（`1.9.1` 時点では macOS `.app` で機能確認済み、Linux / Windows 実機確認は未実施）                                                                                                   |
 
 ### ハイブリッド言語方針と命名境界（`src/domain/i18n.ts`, `src/stores/localeStore.ts`）
 
@@ -105,7 +105,7 @@
 #### 未認証時（閲覧専用モード）
 
 - **GitLab**: 公開リポジトリ API（Public リポジトリ＋`projectId` 指定）からデータを読み取って閲覧のみ許可する。リポジトリが非公開または見つからない場合はプロジェクト可視性を確認し、Private リポジトリ向けのログイン案内メッセージを表示する。
-- **S3 互換**: `s3PublicUrl`（公開アクセス用ベース URL）が設定されている場合のみ、署名なし GET による閲覧専用表示を許可する。
+- **S3 互換**: Web ビルドでは `s3PublicUrl`（公開アクセス用ベース URL）が設定されている場合のみ、署名なし GET による閲覧専用表示を許可する。Tauri ビルド（`VITE_TAURI === 'true'`）では公開閲覧モード（`s3PublicUrl`）を無効化し、アクセスキー（`Access Key ID` / `Secret Access Key`）の設定を必須とする（`assertTauriS3CredentialsForSave`）。
 - **操作制限**: 新規作成・一括選択・ワークスペース管理・付箋編集・削除・インポート・エクスポートなどの変更／構造系・データ系操作を無効化し、一覧カードクリック時のフォーカスビュー起動のみ許可する。
 
 #### 認証済み時（編集可能モード）
