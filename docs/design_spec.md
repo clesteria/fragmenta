@@ -255,7 +255,7 @@ UI コンポーネントから独立した純粋関数群として実装し、�
 
 - `validateByosUrl` により `gitlabUrl` / `s3Endpoint` / `s3PublicUrl` のスキームを原則 `https:` のみに強制し（ローカル開発用途の `localhost` / `127.0.0.1` / `[::1]` に限り `http:` を許可）、設定保存・読込・OAuth PKCE リダイレクト直前・各 API リクエスト発行前に検証する。
 - `validateS3BucketName` により `s3Bucket` を AWS S3 準拠（3〜63 文字、小文字英数字・`.`・`-` のみ、先頭末尾は英数字、`..` 禁止、IPv4 形式禁止、`allowEmpty` 対応）で検証する。設定保存時（`sanitizeByosConfigForSave`）および URL 構築時（`S3StorageProvider.buildObjectUrl`）は `s3ForcePathStyle` にかかわらず検証し、読込時（`getDefaultByosConfig` / `normalizeByosConfig`）は `sanitizeLoadedS3Bucket` で不正値を空文字へフォールバックする。`resolvePublicWorkspaceEnvConfig` では `VITE_S3_BUCKET` が非空かつ不正な場合に公開モードを無効化して警告を返す。
-- GitLab 連携は Web Crypto API（`crypto.getRandomValues`, `SHA-256`）を用いた OAuth 2.0 PKCE（`S256`）と `state` 検証を実装し、コールバック処理後に `history.replaceState` で URL から `code` / `state` を除去する。S3 互換ストレージは Web Crypto API による SigV4 署名を使用する。
+- GitLab 連携は Web Crypto API（`crypto.getRandomValues`, `SHA-256`）を用いた OAuth 2.0 PKCE（`S256`）と `state` 検証を実装し、Web 版ではコールバック処理後に `history.replaceState` で URL から `code` / `state` を除去する。Tauri デスクトップ版では `127.0.0.1` のループバック一時サーバーとシステムブラウザ起動で認可コードを受け取り、トークン交換・リフレッシュは Rust 経由 HTTP トランスポートで行う。GitLab 側の OAuth Application に登録する Redirect URI は、Web 版が配信 URL（`origin + pathname`）、Tauri デスクトップ版が固定ポートの **`http://127.0.0.1:49371/callback`** となる（ループバック内のためルーターのポート開放は不要）。S3 互換ストレージは Web Crypto API による SigV4 署名を使用する。
 - `VITE_*` 環境変数にはビルド時バンドル埋め込みを前提として API シークレット等の機密値を含めない。
 
 #### インポートデータ検証・DoS 耐性（`src/domain/importData.ts`, `src/domain/image.ts`）

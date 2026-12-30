@@ -67,7 +67,7 @@ export interface ByosAuthClient {
   startLogin(
     config: ByosConfig,
     options?: { workspaceId?: string },
-  ): Promise<void>
+  ): Promise<OAuthToken | void>
   resolveValidToken(
     config: ByosConfig,
     current: OAuthToken | null,

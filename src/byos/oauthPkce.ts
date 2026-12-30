@@ -1,5 +1,6 @@
 import { createLocalizedError } from '../domain'
 import { kvStore } from '../storage/kvStore'
+import { invokeTauri, isTauriRuntime } from '../storage/runtime'
 import { validateByosUrl, type ByosConfig } from './config'
 import { getByosFetch } from './httpTransport'
 import { buildRemoteApiError, sanitizeErrorTextFragment } from './remoteStorage'
@@ -22,6 +23,17 @@ interface PendingPkceState {
 const TOKEN_STORAGE_KEY = 'fragmenta_byos_oauth_token_v1'
 const TOKEN_MAP_STORAGE_KEY = 'fragmenta_byos_oauth_tokens_v1'
 const PKCE_PENDING_KEY = 'fragmenta_byos_pkce_pending_v1'
+
+export const TAURI_OAUTH_LOOPBACK_PORT = 49371
+export const TAURI_OAUTH_CALLBACK_PATH = '/callback'
+export const TAURI_OAUTH_REDIRECT_URI = `http://127.0.0.1:${TAURI_OAUTH_LOOPBACK_PORT}${TAURI_OAUTH_CALLBACK_PATH}`
+
+export interface OAuthCallbackPayload {
+  code?: string | null
+  state?: string | null
+  error?: string | null
+  errorDescription?: string | null
+}
 
 export type GitLabAuthScopeConfig = Pick<ByosConfig, 'gitlabUrl' | 'clientId'>
 
@@ -98,6 +110,9 @@ async function computeCodeChallenge(verifier: string): Promise<string> {
 }
 
 export function getRedirectUri(): string {
+  if (isTauriRuntime()) {
+    return TAURI_OAUTH_REDIRECT_URI
+  }
   return `${window.location.origin}${window.location.pathname}`
 }
 
@@ -183,13 +198,10 @@ export function isTokenExpired(token: OAuthToken, bufferSeconds = 60): boolean {
   return Date.now() >= token.expires_at - bufferSeconds * 1000
 }
 
-/**
- * GitLab OAuth 2.0 PKCE 認可画面へリダイレクトする。
- */
-export async function startPkceLogin(
+async function buildPkceAuthorization(
   config: ByosConfig,
   options?: { workspaceId?: string },
-): Promise<void> {
+): Promise<{ pending: PendingPkceState; authorizeUrl: string }> {
   if (!config.clientId) {
     throw createLocalizedError({
       en: 'OAuth Client ID is not configured',
@@ -212,14 +224,6 @@ export async function startPkceLogin(
       ? { scopeKey: getGitLabAuthScopeKey(config) ?? undefined }
       : {}),
   }
-  try {
-    sessionStorage.setItem(PKCE_PENDING_KEY, JSON.stringify(pending))
-  } catch {
-    throw createLocalizedError({
-      en: 'Failed to save authentication session to browser storage. Check storage limits or privacy settings.',
-      ja: 'ブラウザストレージへの認証セッションの保存に失敗しました。容量上限やプライバシー設定を確認してください。',
-    })
-  }
 
   const params = new URLSearchParams({
     client_id: config.clientId,
@@ -235,6 +239,130 @@ export async function startPkceLogin(
   validateByosUrl(authorizeUrl, {
     label: { en: 'OAuth authorization URL', ja: 'OAuth 認可 URL' },
   })
+  return { pending, authorizeUrl }
+}
+
+function mapTauriLoopbackError(error: unknown): Error {
+  const message =
+    error instanceof Error
+      ? error.message
+      : typeof error === 'string'
+        ? error
+        : ''
+  if (message.includes('OAUTH_CANCELLED')) {
+    return createLocalizedError({
+      en: 'OAuth sign-in was cancelled',
+      ja: 'OAuth ログインをキャンセルしました',
+    })
+  }
+  if (message.includes('OAUTH_TIMEOUT')) {
+    return createLocalizedError({
+      en: 'OAuth sign-in timed out. Please try again',
+      ja: 'OAuth ログインがタイムアウトしました。再度お試しください',
+    })
+  }
+  return error instanceof Error ? error : new Error(message || 'OAuth error')
+}
+
+async function exchangeOAuthCallback(
+  config: ByosConfig,
+  pending: PendingPkceState | null,
+  callback: OAuthCallbackPayload,
+  fetchFn?: typeof fetch,
+): Promise<OAuthToken> {
+  const error = callback.error ?? null
+  const errorDescription = callback.errorDescription ?? null
+  const code = callback.code ?? null
+  const state = callback.state ?? null
+
+  if (error) {
+    const safeDesc = errorDescription
+      ? sanitizeErrorTextFragment(errorDescription)
+      : null
+    const safeError = sanitizeErrorTextFragment(error) ?? 'unknown_error'
+    throw createLocalizedError({
+      en: safeDesc || `OAuth authentication error: ${safeError}`,
+      ja: safeDesc || `OAuth 認証エラー: ${safeError}`,
+    })
+  }
+
+  if (!pending) {
+    throw createLocalizedError({
+      en: 'PKCE authentication session not found. Please sign in again',
+      ja: 'PKCE 認証セッションが見つかりません。再度ログインしてください',
+    })
+  }
+  if (!state || state !== pending.state) {
+    throw createLocalizedError({
+      en: 'OAuth state mismatch (CSRF verification error)',
+      ja: 'OAuth state が一致しません（CSRF 検証エラー）',
+    })
+  }
+  if (!code) {
+    throw createLocalizedError({
+      en: 'Authorization code not found',
+      ja: '認可コードが見つかりません',
+    })
+  }
+
+  const body = new URLSearchParams({
+    client_id: config.clientId,
+    code,
+    grant_type: 'authorization_code',
+    redirect_uri: pending.redirectUri,
+    code_verifier: pending.codeVerifier,
+  })
+
+  return requestToken(config, body, fetchFn)
+}
+
+/**
+ * Tauri 実行時に進行中の OAuth ループバック待ち受けをキャンセルする。
+ */
+export async function cancelTauriPkceLogin(): Promise<void> {
+  if (!isTauriRuntime()) return
+  await invokeTauri<void>('oauth_cancel_loopback')
+}
+
+/**
+ * GitLab OAuth 2.0 PKCE 認可を開始する。
+ * Web 版は認可画面へリダイレクトし（void）、Tauri 版はループバック待ち受け＋システムブラウザ起動で完了まで待機しトークンを返す。
+ */
+export async function startPkceLogin(
+  config: ByosConfig,
+  options?: { workspaceId?: string },
+  fetchFn?: typeof fetch,
+): Promise<OAuthToken | void> {
+  const { pending, authorizeUrl } = await buildPkceAuthorization(
+    config,
+    options,
+  )
+
+  if (isTauriRuntime()) {
+    let callback: OAuthCallbackPayload
+    try {
+      callback = await invokeTauri<OAuthCallbackPayload>(
+        'oauth_start_loopback_login',
+        {
+          authorizeUrl,
+          port: TAURI_OAUTH_LOOPBACK_PORT,
+          expectedPath: TAURI_OAUTH_CALLBACK_PATH,
+        },
+      )
+    } catch (error) {
+      throw mapTauriLoopbackError(error)
+    }
+    return exchangeOAuthCallback(config, pending, callback, fetchFn)
+  }
+
+  try {
+    sessionStorage.setItem(PKCE_PENDING_KEY, JSON.stringify(pending))
+  } catch {
+    throw createLocalizedError({
+      en: 'Failed to save authentication session to browser storage. Check storage limits or privacy settings.',
+      ja: 'ブラウザストレージへの認証セッションの保存に失敗しました。容量上限やプライバシー設定を確認してください。',
+    })
+  }
   window.location.assign(authorizeUrl)
 }
 
@@ -294,6 +422,9 @@ export async function handlePkceCallback(
   config: ByosConfig,
   fetchFn?: typeof fetch,
 ): Promise<OAuthToken | null> {
+  if (isTauriRuntime()) {
+    return null
+  }
   const params = new URLSearchParams(window.location.search)
   const error = params.get('error')
   const errorDescription = params.get('error_description')
@@ -316,14 +447,12 @@ export async function handlePkceCallback(
 
   if (error) {
     cleanUrl()
-    const safeDesc = errorDescription
-      ? sanitizeErrorTextFragment(errorDescription)
-      : null
-    const safeError = sanitizeErrorTextFragment(error) ?? 'unknown_error'
-    throw createLocalizedError({
-      en: safeDesc || `OAuth authentication error: ${safeError}`,
-      ja: safeDesc || `OAuth 認証エラー: ${safeError}`,
-    })
+    return exchangeOAuthCallback(
+      config,
+      null,
+      { error, errorDescription, code, state },
+      fetchFn,
+    )
   }
 
   let pending: PendingPkceState | null = null
@@ -341,34 +470,12 @@ export async function handlePkceCallback(
   }
   cleanUrl()
 
-  if (!pending) {
-    throw createLocalizedError({
-      en: 'PKCE authentication session not found. Please sign in again',
-      ja: 'PKCE 認証セッションが見つかりません。再度ログインしてください',
-    })
-  }
-  if (!state || state !== pending.state) {
-    throw createLocalizedError({
-      en: 'OAuth state mismatch (CSRF verification error)',
-      ja: 'OAuth state が一致しません（CSRF 検証エラー）',
-    })
-  }
-  if (!code) {
-    throw createLocalizedError({
-      en: 'Authorization code not found',
-      ja: '認可コードが見つかりません',
-    })
-  }
-
-  const body = new URLSearchParams({
-    client_id: config.clientId,
-    code,
-    grant_type: 'authorization_code',
-    redirect_uri: pending.redirectUri,
-    code_verifier: pending.codeVerifier,
-  })
-
-  return requestToken(config, body, fetchFn)
+  return exchangeOAuthCallback(
+    config,
+    pending,
+    { error, errorDescription, code, state },
+    fetchFn,
+  )
 }
 
 /**

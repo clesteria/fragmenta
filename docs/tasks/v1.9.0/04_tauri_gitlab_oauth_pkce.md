@@ -20,7 +20,7 @@ Tauri デスクトップ版でも GitLab BYOS 連携を利用できるよう、�
   - Web 版の同一オリジンリダイレクト前提の OAuth フローを壊さないよう、認証トリガー／コールバック取得部分のみ環境別に差し替える。
 - **設定・ドキュメントの同期**
   - GitLab 側 OAuth アプリケーションの Redirect URI 登録要件（`http://127.0.0.1:49371/callback`）を [docs/design_spec.md](../../../docs/design_spec.md) 等に明記する。
-  - macOS / Linux / Windows の未署名ビルドで、外部ブラウザ起動およびループバック受け取りに OS 固有の支障がないことを確認する。
+  - 1.9.0 では macOS の未署名ビルド（`.app`）で外部ブラウザ起動およびループバック受け取りの機能確認を行う。Linux / Windows の実機動作確認は 1.9.1 以降に分離し、1.9.0 時点では 3 OS のリリースビルドを CI（`.github/workflows/desktop-release.yml`）で生成できる状態までを目標とする。
 
 ## 完了条件
 

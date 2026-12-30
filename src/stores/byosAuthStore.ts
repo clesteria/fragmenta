@@ -40,6 +40,7 @@ import {
 } from '../hooks/useByosAuth'
 import { LocalNoteRepository } from '../repositories'
 import { kvStore } from '../storage/kvStore'
+import { isTauriRuntime } from '../storage/runtime'
 import type { ImageStore } from '../storage/imageStore'
 import type { SnapshotStore } from '../storage/snapshotStore'
 import type { NoteSortBy, WorkspaceIconKey, WorkspaceMeta } from '../types'
@@ -162,8 +163,38 @@ export function createByosAuthStore(options: CreateByosAuthStoreOptions) {
     return created
   }
 
-  // 初回マウント時の OAuth 2.0 PKCE 等の認証リダイレクトコールバック処理
+  const checkMigrationIfSnapshotMissing = async (
+    targetConfig: ByosConfig,
+    token: string,
+    workspaceId: string,
+    isActive: () => boolean = () => true,
+  ) => {
+    if (targetConfig.mode !== 'remote') return
+    const syncFilePath = getWorkspaceSyncFilePath({ id: workspaceId })
+    const snapKey = getByosSnapshotKey(targetConfig, syncFilePath)
+    const existingSnap = await options.snapshotStore.load(snapKey)
+    if (!existingSnap) {
+      const provider = createRemoteStorageProvider(targetConfig)
+      const res = await provider.pullRawFile({
+        filePath: syncFilePath,
+        token,
+      })
+      if (isActive()) {
+        setPendingRemoteMigration({
+          config: targetConfig,
+          token,
+          remoteExists: res.exists,
+          confirmingOverwrite: false,
+        })
+      }
+    }
+  }
+
+  // 初回マウント時の OAuth 2.0 PKCE 等の認証リダイレクトコールバック処理（Web 版のみ）
   onSettled(() => {
+    if (isTauriRuntime()) {
+      return
+    }
     let active = true
     const processCallback = async () => {
       const pendingConnect = getPendingRemoteConnectDraft()
@@ -216,28 +247,12 @@ export function createByosAuthStore(options: CreateByosAuthStoreOptions) {
           tokenResolver().invalidate()
           setAuthToken(token)
           setAuthError(null)
-          if (targetConfig.mode === 'remote') {
-            const syncFilePath = getWorkspaceSyncFilePath({
-              id: targetWorkspace?.id ?? options.activeWorkspaceId(),
-            })
-            const snapKey = getByosSnapshotKey(targetConfig, syncFilePath)
-            const existingSnap = await options.snapshotStore.load(snapKey)
-            if (!existingSnap) {
-              const provider = createRemoteStorageProvider(targetConfig)
-              const res = await provider.pullRawFile({
-                filePath: syncFilePath,
-                token: token.access_token,
-              })
-              if (active) {
-                setPendingRemoteMigration({
-                  config: targetConfig,
-                  token: token.access_token,
-                  remoteExists: res.exists,
-                  confirmingOverwrite: false,
-                })
-              }
-            }
-          }
+          await checkMigrationIfSnapshotMissing(
+            targetConfig,
+            token.access_token,
+            targetWorkspace?.id ?? options.activeWorkspaceId(),
+            () => active,
+          )
         }
       } catch (e) {
         if (pendingConnect) {
@@ -452,8 +467,21 @@ export function createByosAuthStore(options: CreateByosAuthStoreOptions) {
       options.onRequireSettings()
       return
     }
+    const targetWorkspaceId = options.activeWorkspaceId()
     void createAuthClient(latestConfig.provider)
-      .startLogin(latestConfig, { workspaceId: options.activeWorkspaceId() })
+      .startLogin(latestConfig, { workspaceId: targetWorkspaceId })
+      .then(async (token) => {
+        if (!token) return
+        tokenResolver().invalidate()
+        setAuthToken(token)
+        setAuthError(null)
+        await checkMigrationIfSnapshotMissing(
+          latestConfig,
+          token.access_token,
+          targetWorkspaceId,
+        )
+        options.onSessionChanged?.()
+      })
       .catch((e) => {
         setAuthError(
           resolveLocalizedErrorMessage(
@@ -516,6 +544,30 @@ export function createByosAuthStore(options: CreateByosAuthStoreOptions) {
       config.clientId.trim().length > 0 &&
       (optionsConnect?.forceOAuthRedirect || !token)
     ) {
+      if (isTauriRuntime()) {
+        const loggedInToken = await client.startLogin(config)
+        if (!loggedInToken) {
+          return 'redirecting'
+        }
+        clearPendingRemoteConnectDraft()
+        tokenResolver().invalidate()
+        setAuthToken(loggedInToken)
+        setAuthError(null)
+        const res = await checkRemoteWorkspaceById(
+          config,
+          draft.targetId,
+          loggedInToken.access_token,
+        )
+        if (res.exists) {
+          await finalizeExistingRemoteConnect(draft, res)
+          return 'connected'
+        }
+        setPendingRemoteConnectMissing({
+          draft,
+          token: loggedInToken.access_token,
+        })
+        return 'missing'
+      }
       savePendingRemoteConnectDraft(draft)
       await client.startLogin(config)
       return 'redirecting'

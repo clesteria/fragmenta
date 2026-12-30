@@ -1,8 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { getDefaultByosConfig } from './config'
 import {
+  TAURI_OAUTH_CALLBACK_PATH,
+  TAURI_OAUTH_LOOPBACK_PORT,
+  TAURI_OAUTH_REDIRECT_URI,
+  cancelTauriPkceLogin,
   clearAuthToken,
   getPendingPkceWorkspaceId,
+  getRedirectUri,
   getStoredAuthToken,
   handlePkceCallback,
   isTokenExpired,
@@ -489,5 +494,162 @@ describe('oauthPkce URL scheme validation', () => {
     expect(getStoredAuthToken(config)).toBeNull()
     localMap.set('fragmenta_byos_oauth_token_v1', '{broken')
     expect(getStoredAuthToken()).toBeNull()
+  })
+})
+
+describe('oauthPkce Tauri loopback flow', () => {
+  const localMap = new Map<string, string>()
+
+  beforeEach(() => {
+    localMap.clear()
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => localMap.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        localMap.set(key, value)
+      },
+      removeItem: (key: string) => {
+        localMap.delete(key)
+      },
+      clear: () => {
+        localMap.clear()
+      },
+    })
+  })
+
+  it('Tauri 実行時は固定ポートの redirect_uri を使い、ループバック結果をトークン交換・更新できる', async () => {
+    const invokeMock = vi.fn(
+      async (cmd: string, args?: Record<string, unknown>) => {
+        if (cmd === 'oauth_start_loopback_login') {
+          const authUrl = new URL(String(args?.authorizeUrl))
+          expect(args?.port).toBe(TAURI_OAUTH_LOOPBACK_PORT)
+          expect(args?.expectedPath).toBe(TAURI_OAUTH_CALLBACK_PATH)
+          expect(authUrl.searchParams.get('redirect_uri')).toBe(
+            TAURI_OAUTH_REDIRECT_URI,
+          )
+          return {
+            code: 'tauri-code-1',
+            state: authUrl.searchParams.get('state'),
+            error: null,
+            errorDescription: null,
+          }
+        }
+        return undefined
+      },
+    )
+    vi.stubGlobal('window', {
+      location: {
+        origin: 'http://tauri.localhost',
+        pathname: '/',
+        search: '',
+        hash: '',
+        assign: vi.fn(),
+      },
+      history: {
+        replaceState: vi.fn(),
+      },
+      __TAURI_INTERNALS__: {
+        invoke: invokeMock,
+      },
+    })
+
+    const config = {
+      ...getDefaultByosConfig(),
+      mode: 'remote' as const,
+      provider: 'gitlab' as const,
+      gitlabUrl: 'https://gitlab.example.com',
+      clientId: 'cid-tauri',
+    }
+
+    expect(getRedirectUri()).toBe(TAURI_OAUTH_REDIRECT_URI)
+
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            access_token: 'tauri-access',
+            refresh_token: 'tauri-refresh',
+            token_type: 'Bearer',
+            expires_in: 3600,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            access_token: 'tauri-access-2',
+            refresh_token: 'tauri-refresh-2',
+            token_type: 'Bearer',
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        ),
+      )
+
+    const token = await startPkceLogin(config, undefined, fetchMock)
+    expect(token?.access_token).toBe('tauri-access')
+    expect(getStoredAuthToken(config)?.access_token).toBe('tauri-access')
+
+    const tokenReqBody = new URLSearchParams(
+      String(fetchMock.mock.calls[0]?.[1]?.body ?? ''),
+    )
+    expect(tokenReqBody.get('redirect_uri')).toBe(TAURI_OAUTH_REDIRECT_URI)
+
+    const refreshed = await refreshAccessToken(config, token!, fetchMock)
+    expect(refreshed.access_token).toBe('tauri-access-2')
+    const refreshReqBody = new URLSearchParams(
+      String(fetchMock.mock.calls[1]?.[1]?.body ?? ''),
+    )
+    expect(refreshReqBody.get('redirect_uri')).toBe(TAURI_OAUTH_REDIRECT_URI)
+
+    await expect(handlePkceCallback(config, fetchMock)).resolves.toBeNull()
+
+    await cancelTauriPkceLogin()
+    expect(invokeMock).toHaveBeenCalledWith('oauth_cancel_loopback', undefined)
+  })
+
+  it('Tauri 実行時の state 不一致・キャンセル・タイムアウトを拒否する', async () => {
+    const config = {
+      ...getDefaultByosConfig(),
+      mode: 'remote' as const,
+      provider: 'gitlab' as const,
+      gitlabUrl: 'https://gitlab.example.com',
+      clientId: 'cid-tauri',
+    }
+    const fetchMock = vi.fn<typeof fetch>()
+
+    vi.stubGlobal('window', {
+      location: { origin: 'http://tauri.localhost', pathname: '/' },
+      __TAURI_INTERNALS__: {
+        invoke: vi.fn().mockResolvedValueOnce({
+          code: 'code-1',
+          state: 'wrong-state',
+        }),
+      },
+    })
+    await expect(startPkceLogin(config, undefined, fetchMock)).rejects.toThrow(
+      /state mismatch|state が一致しません/,
+    )
+    expect(fetchMock).not.toHaveBeenCalled()
+
+    vi.stubGlobal('window', {
+      location: { origin: 'http://tauri.localhost', pathname: '/' },
+      __TAURI_INTERNALS__: {
+        invoke: vi.fn().mockRejectedValueOnce('OAUTH_CANCELLED'),
+      },
+    })
+    await expect(startPkceLogin(config, undefined, fetchMock)).rejects.toThrow(
+      /cancelled|キャンセル/,
+    )
+
+    vi.stubGlobal('window', {
+      location: { origin: 'http://tauri.localhost', pathname: '/' },
+      __TAURI_INTERNALS__: {
+        invoke: vi.fn().mockRejectedValueOnce('OAUTH_TIMEOUT'),
+      },
+    })
+    await expect(startPkceLogin(config, undefined, fetchMock)).rejects.toThrow(
+      /timed out|タイムアウト/,
+    )
   })
 })

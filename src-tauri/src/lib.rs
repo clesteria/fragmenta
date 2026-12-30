@@ -1,5 +1,6 @@
 mod export;
 mod http;
+mod oauth;
 mod storage;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -7,6 +8,7 @@ pub fn run() {
     tauri::Builder::default()
         .manage(storage::StorageState::default())
         .manage(http::HttpState::default())
+        .manage(oauth::OAuthState::default())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .invoke_handler(tauri::generate_handler![
@@ -25,6 +27,8 @@ pub fn run() {
             export::export_write_files_to_dir,
             export::open_external_url,
             http::http_request,
+            oauth::oauth_start_loopback_login,
+            oauth::oauth_cancel_loopback,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
