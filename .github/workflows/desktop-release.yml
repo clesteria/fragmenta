@@ -1,10 +1,8 @@
 name: Desktop Release
 
 on:
+  workflow_call:
   workflow_dispatch:
-  push:
-    tags:
-      - 'v*'
 
 permissions:
   contents: write
@@ -16,13 +14,24 @@ jobs:
       matrix:
         include:
           - platform: macos-latest
-            args: ''
+            artifact_name: desktop-macos
+            bundle_paths: |
+              src-tauri/target/release/bundle/dmg/*.dmg
           - platform: ubuntu-22.04
-            args: ''
+            artifact_name: desktop-linux
+            bundle_paths: |
+              src-tauri/target/release/bundle/deb/*.deb
+              src-tauri/target/release/bundle/rpm/*.rpm
+              src-tauri/target/release/bundle/appimage/*.AppImage
           - platform: windows-latest
-            args: ''
+            artifact_name: desktop-windows
+            bundle_paths: |
+              src-tauri/target/release/bundle/msi/*.msi
+              src-tauri/target/release/bundle/nsis/*-setup.exe
 
     runs-on: ${{ matrix.platform }}
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v7
 
@@ -58,15 +67,91 @@ jobs:
           fi
 
       - name: Build Tauri application (unsigned)
-        uses: tauri-apps/tauri-action@v0
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VITE_TAURI: 'true'
           FRAGMENTA_RUST_LICENSES_FILE: src-tauri/target/THIRD-PARTY-RUST-LICENSES.txt
+        run: npm run tauri:build
+
+      - name: Upload bundle artifacts
+        uses: actions/upload-artifact@v7
         with:
-          tagName: v__VERSION__
-          releaseName: 'fragmenta v__VERSION__'
-          releaseBody: 'Unsigned desktop builds for macOS, Linux, and Windows. See README for first-launch instructions.'
-          releaseDraft: true
-          prerelease: false
-          args: ${{ matrix.args }}
+          name: ${{ matrix.artifact_name }}
+          path: ${{ matrix.bundle_paths }}
+          if-no-files-found: error
+          retention-days: 7
+
+  publish-release:
+    needs: build-tauri
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+
+      - name: Check version consistency across package manifests
+        id: version
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const pkg = JSON.parse(fs.readFileSync("package.json", "utf8")).version;
+            const tauri = JSON.parse(fs.readFileSync("src-tauri/tauri.conf.json", "utf8")).version;
+            const cargoRaw = fs.readFileSync("src-tauri/Cargo.toml", "utf8");
+            const pkgSection = cargoRaw.match(/\[package\][\s\S]*?(?=\n\[|$)/)?.[0] ?? "";
+            const cargo = pkgSection.match(/^version\s*=\s*"([^"]+)"/m)?.[1];
+            if (!pkg || !tauri || !cargo) {
+              console.error("Failed to read version:", { pkg, tauri, cargo });
+              process.exit(1);
+            }
+            if (pkg !== tauri || pkg !== cargo) {
+              console.error("Version mismatch:", { packageJson: pkg, tauriConf: tauri, cargoToml: cargo });
+              process.exit(1);
+            }
+            console.log("Version check passed:", pkg);
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, `version=${pkg}\ntag=v${pkg}\n`);
+          '
+
+      - name: Download bundle artifacts
+        uses: actions/download-artifact@v7
+        with:
+          pattern: desktop-*
+          path: release-artifacts
+          merge-multiple: true
+
+      - name: Verify downloaded artifacts are non-empty
+        run: |
+          set -euo pipefail
+          if [ ! -d release-artifacts ]; then
+            echo "Artifact directory release-artifacts does not exist."
+            exit 1
+          fi
+          FILES=$(find release-artifacts -type f | sort)
+          if [ -z "$FILES" ]; then
+            echo "No release artifacts found."
+            exit 1
+          fi
+          echo "Artifacts to publish:"
+          echo "$FILES"
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          set -euo pipefail
+          EXISTING_TAG=$(git ls-remote --tags origin "refs/tags/${TAG}")
+          if [ -n "$EXISTING_TAG" ]; then
+            echo "Tag ${TAG} already exists on remote; refusing to overwrite."
+            exit 1
+          fi
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release ${TAG} already exists; refusing to overwrite."
+            exit 1
+          fi
+          gh release create "$TAG" release-artifacts/* \
+            --target "${{ github.sha }}" \
+            --title "fragmenta ${TAG}" \
+            --notes ""
