@@ -54,6 +54,7 @@ export {
   type OAuthToken,
 } from './oauthPkce'
 export {
+  assertTauriS3CredentialsForSave,
   clearReusableS3Credentials,
   resolveReusableS3Credentials,
   saveReusableS3Credentials,

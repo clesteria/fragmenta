@@ -7,6 +7,7 @@ import {
   type Accessor,
 } from 'solid-js'
 import {
+  assertTauriS3CredentialsForSave,
   checkRemoteWorkspaceById,
   clearPendingRemoteConnectDraft,
   createAuthClient,
@@ -403,19 +404,24 @@ export function createByosAuthStore(options: CreateByosAuthStoreOptions) {
   }
 
   const handleSaveByosConfig = (nextConfig: ByosConfig) => {
+    assertTauriS3CredentialsForSave(nextConfig)
+    const normalizedNext: ByosConfig =
+      import.meta.env.VITE_TAURI === 'true' && nextConfig.provider === 's3'
+        ? { ...nextConfig, s3PublicUrl: '' }
+        : nextConfig
     const current = byosConfig()
     const syncFilePath = getWorkspaceSyncFilePath({
       id: options.activeWorkspaceId(),
     })
     const prevKey = getByosSnapshotKey(current, syncFilePath)
-    const nextKey = getByosSnapshotKey(nextConfig, syncFilePath)
+    const nextKey = getByosSnapshotKey(normalizedNext, syncFilePath)
     const shouldCheckMigration =
-      nextConfig.mode === 'remote' &&
+      normalizedNext.mode === 'remote' &&
       (current.mode !== 'remote' || prevKey !== nextKey)
 
     const saved = options.onSaveWorkspaceByosConfig(
       options.activeWorkspaceId(),
-      nextConfig,
+      normalizedNext,
     )
     tokenResolver().invalidate()
     const session = createAuthClient(saved.provider).loadSession(saved)
@@ -514,6 +520,9 @@ export function createByosAuthStore(options: CreateByosAuthStoreOptions) {
     if (config.provider === 's3') {
       options.onSaveWorkspaceByosConfig(options.activeWorkspaceId(), {
         ...config,
+        ...(import.meta.env.VITE_TAURI === 'true'
+          ? { mode: 'local' as const }
+          : {}),
         s3AccessKeyId: '',
         s3SecretAccessKey: '',
       })

@@ -8,6 +8,7 @@ import {
 } from 'solid-js'
 import { Check } from '@lucide/solid'
 import {
+  assertTauriS3CredentialsForSave,
   getLocalDefaultByosConfig,
   RemoteConflictError,
   resolveWorkspaceByosConfig,
@@ -265,6 +266,7 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
 
     try {
       validateByosConfigUrls(byosDraft)
+      assertTauriS3CredentialsForSave(byosDraft)
     } catch (err) {
       setFormError(
         resolveLocalizedErrorMessage(err, locale(), {
@@ -274,6 +276,11 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
       )
       return null
     }
+
+    const normalizedByosConfig: ByosConfig =
+      import.meta.env.VITE_TAURI === 'true' && byosDraft.provider === 's3'
+        ? { ...byosDraft, s3PublicUrl: '' }
+        : byosDraft
 
     return {
       name: trimmedName,
@@ -288,7 +295,7 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
       noteDateFormat: trimmedDateFormat || undefined,
       focusNoteDateFormat: trimmedFocusDateFormat || undefined,
       readOnlySortBy: readOnlySortBy() || undefined,
-      byosConfig: byosDraft,
+      byosConfig: normalizedByosConfig,
     }
   }
 
@@ -641,10 +648,19 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
             onLogout={
               props.onLogout
                 ? () => {
-                    updateDraftByosConfig({
-                      s3AccessKeyId: '',
-                      s3SecretAccessKey: '',
-                    })
+                    updateDraftByosConfig(
+                      import.meta.env.VITE_TAURI === 'true' &&
+                        draftByosConfig().provider === 's3'
+                        ? {
+                            mode: 'local',
+                            s3AccessKeyId: '',
+                            s3SecretAccessKey: '',
+                          }
+                        : {
+                            s3AccessKeyId: '',
+                            s3SecretAccessKey: '',
+                          },
+                    )
                     props.onLogout?.()
                   }
                 : undefined

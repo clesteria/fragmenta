@@ -4,6 +4,7 @@ import {
   getDefaultByosConfig,
   getPendingRemoteConnectDraft,
   savePendingRemoteConnectDraft,
+  saveReusableS3Credentials,
   type ByosConfig,
 } from '../byos'
 import { InMemorySnapshotStore } from '../storage/snapshotStore'
@@ -582,5 +583,222 @@ describe('byosAuthStore remote workspace connect by ID', () => {
         dispose()
       }
     })
+  })
+})
+
+function mountAuthStore(
+  options: Omit<
+    Parameters<typeof createByosAuthStore>[0],
+    'snapshotStore' | 'imageStore' | 'onRequireSettings'
+  >,
+) {
+  let store!: ReturnType<typeof createByosAuthStore>
+  let dispose!: () => void
+  createRoot((d) => {
+    dispose = d
+    store = createByosAuthStore({
+      ...options,
+      snapshotStore: new InMemorySnapshotStore(),
+      imageStore: new InMemoryImageStore(),
+      onRequireSettings: () => {},
+    })
+  })
+  return { store, dispose }
+}
+
+describe('byosAuthStore Tauri S3 公開閲覧廃止・キー必須化', () => {
+  beforeEach(() => {
+    vi.unstubAllGlobals()
+    installMockWebStorages()
+  })
+
+  afterEach(() => {
+    vi.unstubAllEnvs()
+  })
+
+  it('Tauri ビルド時の handleLogout は S3 でキーをクリアしつつ mode を local に切り替える', () => {
+    vi.stubEnv('VITE_TAURI', 'true')
+    const s3Config: ByosConfig = {
+      ...createS3Config(),
+      s3PublicUrl: 'https://pub.example.com',
+    }
+    const onSaveWorkspaceByosConfig = vi.fn(
+      (_id: string, next: ByosConfig) => next,
+    )
+    const onSessionChanged = vi.fn()
+    const { store, dispose } = mountAuthStore({
+      byosConfig: () => s3Config,
+      activeWorkspaceId: () => 'ws-s3',
+      workspaces: () => [] as WorkspaceMeta[],
+      onSaveWorkspaceByosConfig,
+      onSessionChanged,
+    })
+
+    try {
+      store.handleLogout()
+      flush()
+
+      expect(onSaveWorkspaceByosConfig).toHaveBeenCalledWith('ws-s3', {
+        ...s3Config,
+        mode: 'local',
+        s3AccessKeyId: '',
+        s3SecretAccessKey: '',
+      })
+      expect(onSessionChanged).toHaveBeenCalledTimes(1)
+    } finally {
+      dispose()
+    }
+  })
+
+  it('Tauri ビルド時の handleLogout は GitLab には影響しない', () => {
+    vi.stubEnv('VITE_TAURI', 'true')
+    const gitlabConfig: ByosConfig = {
+      ...getDefaultByosConfig(),
+      mode: 'remote',
+      provider: 'gitlab',
+      gitlabUrl: 'https://gitlab.example.com',
+      projectId: 'group/repo',
+      branch: 'main',
+      clientId: 'cid-1',
+    }
+    const onSaveWorkspaceByosConfig = vi.fn(
+      (_id: string, next: ByosConfig) => next,
+    )
+    const { store, dispose } = mountAuthStore({
+      byosConfig: () => gitlabConfig,
+      activeWorkspaceId: () => 'ws-gl',
+      workspaces: () => [] as WorkspaceMeta[],
+      onSaveWorkspaceByosConfig,
+    })
+
+    try {
+      store.handleLogout()
+      flush()
+
+      expect(onSaveWorkspaceByosConfig).not.toHaveBeenCalled()
+    } finally {
+      dispose()
+    }
+  })
+
+  it('Web ビルド時の handleLogout は S3 で mode を remote のままキーだけクリアする', () => {
+    const s3Config = createS3Config()
+    const onSaveWorkspaceByosConfig = vi.fn(
+      (_id: string, next: ByosConfig) => next,
+    )
+    const { store, dispose } = mountAuthStore({
+      byosConfig: () => s3Config,
+      activeWorkspaceId: () => 'ws-s3-web',
+      workspaces: () => [] as WorkspaceMeta[],
+      onSaveWorkspaceByosConfig,
+    })
+
+    try {
+      store.handleLogout()
+      flush()
+
+      expect(onSaveWorkspaceByosConfig).toHaveBeenCalledWith('ws-s3-web', {
+        ...s3Config,
+        mode: 'remote',
+        s3AccessKeyId: '',
+        s3SecretAccessKey: '',
+      })
+    } finally {
+      dispose()
+    }
+  })
+
+  it('Tauri ビルド時の handleSaveByosConfig は有効な S3 キーがない場合に保存をブロックする', () => {
+    vi.stubEnv('VITE_TAURI', 'true')
+    const onSaveWorkspaceByosConfig = vi.fn(
+      (_id: string, next: ByosConfig) => next,
+    )
+    const { store, dispose } = mountAuthStore({
+      byosConfig: () => getDefaultByosConfig(),
+      activeWorkspaceId: () => 'ws-s3',
+      workspaces: () => [] as WorkspaceMeta[],
+      onSaveWorkspaceByosConfig,
+    })
+
+    try {
+      expect(() =>
+        store.handleSaveByosConfig({
+          ...createS3Config(),
+          s3AccessKeyId: '',
+          s3SecretAccessKey: '',
+          s3PublicUrl: 'https://pub.example.com',
+        }),
+      ).toThrow('Access Key ID and Secret Access Key are required')
+      expect(onSaveWorkspaceByosConfig).not.toHaveBeenCalled()
+    } finally {
+      dispose()
+    }
+  })
+
+  it('Tauri ビルド時の handleSaveByosConfig は S3 保存時に s3PublicUrl を空文字へクリアする', () => {
+    vi.stubEnv('VITE_TAURI', 'true')
+    const onSaveWorkspaceByosConfig = vi.fn(
+      (_id: string, next: ByosConfig) => next,
+    )
+    const { store, dispose } = mountAuthStore({
+      byosConfig: () => getDefaultByosConfig(),
+      activeWorkspaceId: () => 'ws-s3',
+      workspaces: () => [] as WorkspaceMeta[],
+      onSaveWorkspaceByosConfig,
+    })
+
+    try {
+      store.handleSaveByosConfig({
+        ...createS3Config(),
+        s3PublicUrl: 'https://pub.example.com',
+      })
+      flush()
+
+      expect(onSaveWorkspaceByosConfig).toHaveBeenCalledWith(
+        'ws-s3',
+        expect.objectContaining({
+          mode: 'remote',
+          provider: 's3',
+          s3PublicUrl: '',
+        }),
+      )
+    } finally {
+      dispose()
+    }
+  })
+
+  it('Tauri ビルド時の handleSaveByosConfig は再利用可能な保存済みキーがあれば空欄でも保存でき s3PublicUrl をクリアする', () => {
+    vi.stubEnv('VITE_TAURI', 'true')
+    saveReusableS3Credentials(createS3Config())
+    const onSaveWorkspaceByosConfig = vi.fn(
+      (_id: string, next: ByosConfig) => next,
+    )
+    const { store, dispose } = mountAuthStore({
+      byosConfig: () => getDefaultByosConfig(),
+      activeWorkspaceId: () => 'ws-s3',
+      workspaces: () => [] as WorkspaceMeta[],
+      onSaveWorkspaceByosConfig,
+    })
+
+    try {
+      store.handleSaveByosConfig({
+        ...createS3Config(),
+        s3AccessKeyId: '',
+        s3SecretAccessKey: '',
+        s3PublicUrl: 'https://pub.example.com',
+      })
+      flush()
+
+      expect(onSaveWorkspaceByosConfig).toHaveBeenCalledWith(
+        'ws-s3',
+        expect.objectContaining({
+          mode: 'remote',
+          provider: 's3',
+          s3PublicUrl: '',
+        }),
+      )
+    } finally {
+      dispose()
+    }
   })
 })

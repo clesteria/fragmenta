@@ -1,3 +1,4 @@
+import { createLocalizedError } from '../domain'
 import { kvStore } from '../storage/kvStore'
 import { hasS3Credentials, type ByosConfig } from './config'
 
@@ -115,6 +116,26 @@ export function resolveReusableS3Credentials(config: ByosConfig): ByosConfig {
   }
 
   return config
+}
+
+/**
+ * Tauri ビルド時の S3 互換リモート保存で、有効なアクセスキー（新規入力値または保存済みキー）が
+ * 存在するか検証する。キーがない場合はローカライズ済みエラーを送出する。
+ */
+export function assertTauriS3CredentialsForSave(config: ByosConfig): void {
+  if (
+    import.meta.env.VITE_TAURI !== 'true' ||
+    config.mode !== 'remote' ||
+    config.provider !== 's3'
+  ) {
+    return
+  }
+  if (!hasS3Credentials(resolveReusableS3Credentials(config))) {
+    throw createLocalizedError({
+      en: 'Access Key ID and Secret Access Key are required for S3-compatible storage',
+      ja: 'S3 互換ストレージでは Access Key ID と Secret Access Key の設定が必要です',
+    })
+  }
 }
 
 /**
