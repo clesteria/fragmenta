@@ -115,17 +115,29 @@ function resolvePackageDir(
   return null
 }
 
+export interface CollectRuntimeDependenciesOptions {
+  /** 除外するパッケージ名プレフィックス（Web ビルド時の '@tauri-apps/' 等） */
+  excludePrefixes?: readonly string[]
+}
+
 /**
  * ルート package.json の dependencies（ランタイム依存のみ）を起点に、
  * node_modules 内の推移的依存を収集してライセンス情報を返す。
  */
 export function collectRuntimeDependencies(
   rootDir: string,
+  options: CollectRuntimeDependenciesOptions = {},
 ): ThirdPartyPackageInfo[] {
+  const excludePrefixes = options.excludePrefixes ?? []
+  const isExcluded = (name: string) =>
+    excludePrefixes.some((prefix) => name.startsWith(prefix))
+
   const rootPkg = readJsonFile(path.join(rootDir, 'package.json'))
   if (!rootPkg) return []
 
-  const initialDeps = Object.keys(rootPkg.dependencies ?? {})
+  const initialDeps = Object.keys(rootPkg.dependencies ?? {}).filter(
+    (name) => !isExcluded(name),
+  )
   const queue: Array<{ pkgName: string; fromDir: string }> = initialDeps.map(
     (pkgName) => ({ pkgName, fromDir: rootDir }),
   )
@@ -164,7 +176,7 @@ export function collectRuntimeDependencies(
     const childDeps = [
       ...Object.keys(pkgJson.dependencies ?? {}),
       ...Object.keys(pkgJson.optionalDependencies ?? {}),
-    ]
+    ].filter((childName) => !isExcluded(childName))
     for (const childName of childDeps) {
       queue.push({ pkgName: childName, fromDir: pkgDir })
     }
@@ -207,9 +219,38 @@ export function formatThirdPartyLicenses(
   return [...header, ...sections].join('\n')
 }
 
+export interface GenerateThirdPartyLicensesOptions extends CollectRuntimeDependenciesOptions {
+  /** デスクトップビルド時に追記する Rust クレートライセンス一覧ファイルパス */
+  rustLicensesFilePath?: string
+}
+
 /**
  * 指定ルートディレクトリのランタイム依存ライセンス一覧テキストを生成する。
  */
-export function generateThirdPartyLicensesText(rootDir: string): string {
-  return formatThirdPartyLicenses(collectRuntimeDependencies(rootDir))
+export function generateThirdPartyLicensesText(
+  rootDir: string,
+  options: GenerateThirdPartyLicensesOptions = {},
+): string {
+  const npmText = formatThirdPartyLicenses(
+    collectRuntimeDependencies(rootDir, options),
+  )
+  if (!options.rustLicensesFilePath) {
+    return npmText
+  }
+  try {
+    const rustText = fs
+      .readFileSync(options.rustLicensesFilePath, 'utf8')
+      .trim()
+    if (!rustText) return npmText
+    return [
+      npmText.trimEnd(),
+      '',
+      '# Rust Crate Licenses (Desktop Build)',
+      '',
+      rustText,
+      '',
+    ].join('\n')
+  } catch {
+    return npmText
+  }
 }

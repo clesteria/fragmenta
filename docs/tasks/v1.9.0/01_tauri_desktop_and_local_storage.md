@@ -8,7 +8,7 @@ PC での完全オフライン起動とブラウザキャッシュ消去に依�
 
 - **Tauri 2 ビルド基盤と対象 OS**
   - 既存の完全静的 SPA（`base: './'`、`vite build` 成果物）をバンドルに同梱する Tauri 2 プロジェクト構成（`src-tauri/`）を同一リポジトリ内に追加する。
-  - 対象 OS は macOS / Linux / Windows とする。コード署名・公証はスコープ外（未署名ビルド前提）とし、初回起動時の警告（Gatekeeper / SmartScreen）と回避手順をドキュメントへ明記する。
+  - 対象 OS は macOS / Linux / Windows とする。コード署名・公証はスコープ外（未署名ビルド前提）とし、初回起動時の警告（Gatekeeper / SmartScreen）と回避手順のドキュメント反映（`README.adoc` / `README_ja.adoc`）およびローカル永続化仕様の反映（`docs/design_spec.md`）は、Task 01〜04 完了後の `version-close` でまとめて実施する。
   - Web 版のビルド・動作・テスト（`npm run build`, `npm test`, E2E）を壊さないよう、Tauri 固有のコードは実行環境判定・アダプタ層で分離する。
   - **バンドル・Lint / Format 分離**:
     - [eslint.config.js](../../../eslint.config.js) の `ignores` と [.prettierignore](../../../.prettierignore) に `src-tauri` を追加する。
@@ -26,7 +26,7 @@ PC での完全オフライン起動とブラウザキャッシュ消去に依�
   - 書き込み中のクラッシュ等によるファイル破損を防ぐため、すべてのファイル書き込みは一時ファイルへ書き出してからアトミックに置換（リネーム）する。
   - SQLite 化・全件メモリ読み込みからの脱却は本タスクのスコープ外とし、現行の `SnapshotStore` / `ImageStore` 契約を維持する。
 - **Tauri WebView 固有の UI 挙動・文言整合**
-  - **外部リンク（`target="_blank"`）**: [src/components/MarkdownRenderer.tsx](../../../src/components/MarkdownRenderer.tsx) や [src/components/modal/AboutModal.tsx](../../../src/components/modal/AboutModal.tsx) の外部リンク（`http:` / `https:` URL に限定）をシステムブラウザで開く共通仕組みを導入する（Task 03 の OAuth 認可ページ起動でも再利用する）。
+  - **外部リンク（`target="_blank"`）**: [src/components/MarkdownRenderer.tsx](../../../src/components/MarkdownRenderer.tsx) や [src/components/modal/AboutModal.tsx](../../../src/components/modal/AboutModal.tsx) の外部リンク（`http:` / `https:` URL に限定）をシステムブラウザで開く共通仕組みを導入する（Task 04 の OAuth 認可ページ起動でも再利用する）。
   - **サードパーティライセンス表示（`./THIRD-PARTY-LICENSES.txt`）**: [src/components/modal/AboutModal.tsx](../../../src/components/modal/AboutModal.tsx) の `target="_blank"` リンクを廃止し、Web・Tauri 共通で黒透過背景・枠無しの全画面スクロールビュー（テキスト取得して `<pre>` 等でプレーンテキスト描画）に統一する。`THIRD-PARTY-LICENSES.txt` はリポジトリへコミットせずビルド時に出し分ける構成とし、Web ビルドは従来通り npm ランタイム依存のみを生成（`@tauri-apps/*` が `dependencies` に入る場合は除外）、Tauri ビルド時は npm 分に加えて Rust クレート分（`cargo-about` 等で生成）を追記して同梱する。
   - **エクスポート（`<a download>`）**: Web 版は従来の `<a download>` を維持し、Tauri 実行時は単体エクスポートをファイル保存ダイアログ＋Rust 側ファイル書き込み、全ワークスペース一括エクスポート（[src/stores/dataTransferStore.ts](../../../src/stores/dataTransferStore.ts)）をフォルダ選択ダイアログ 1 回での一括書き出しへ切り替える。
   - **免責文言**: [src/domain/disclaimer.ts](../../../src/domain/disclaimer.ts) のデータ保存先に関する説明を Web 版（`localStorage` / `IndexedDB`）と Tauri 版（ローカルのアプリデータ領域）で出し分ける。
@@ -40,10 +40,9 @@ PC での完全オフライン起動とブラウザキャッシュ消去に依�
 
 ## 完了条件
 
-- Tauri 開発モードおよびデスクトップビルドでアプリがオフライン状態から起動できること。
-- Local ワークスペース一覧・表示設定・Card・画像添付・再起動後のデータ保持が、WebView キャッシュ（`localStorage` / IndexedDB）ではなくローカル JSON ファイル＋画像ディレクトリ経由で動作すること。
-- Tauri 上で外部リンク（システムブラウザ起動）およびエクスポート保存が動作し、免責文言が環境に応じて適切に表示されること。
+- `src-tauri/` 構成およびローカル永続化コマンド・最小権限 Capabilities・アイコン一式が整備され、`cargo test --offline --manifest-path src-tauri/Cargo.toml` が警告・エラーなしでパスすること。
+- Tauri 実行時のローカル永続化・外部リンク起動・エクスポート保存・環境別免責文言・ライセンス表示ビューが実装され、モックを用いた単体テストで検証されていること。
 - Web 版のビルド・初期バンドル・既存機能が維持されていること。
-- `npm run format:check`, `npm run lint`, `npm test`, `npm run build` がパスすること。
+- `npm run format:check`, `npm run lint`, `npm test`, `npm run build` および `--project=blink` E2E がパスすること。
 - GitHub Actions でデスクトップリリースビルドが実行できる構成になっていること。
-- Tauri ストアの追加に伴い、ストア層・リポジトリ層の結合面へ影響がある場合は対象範囲の `--project=blink` E2E がパスすること。
+- Tauri CLI を用いる実機確認（`tauri dev` / `tauri build` によるオフライン起動・再起動後の保持・外部リンク起動・エクスポート保存）は、CLI を導入する [02_tauri_cli_and_verification.md](./02_tauri_cli_and_verification.md) で実施する。

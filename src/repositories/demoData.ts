@@ -816,7 +816,7 @@ const DEMO_SETTINGS_NOTES_JA: Note[] = [
     user_id: LOCAL_USER_ID,
     next_note_ids: ['settings-gitlab-3'],
     content:
-      '**GitLab 連携 2/4：OAuth App 登録**\n\nGitLab の Preferences > Applications で新規登録します。Redirect URI に本アプリ URL（末尾 `/` 含む）を入れ、Confidential はオフ、Scopes は `api` を選択します。',
+      '**GitLab 連携 2/4：OAuth App 登録**\n\nGitLab の Preferences > Applications で新規登録します。Redirect URI に本アプリ URL（末尾 `/` 含む、デスクトップ版は `http://127.0.0.1:49371/callback`）を入れ、Confidential はオフ、Scopes は `api` を選択します。',
     color: 'amber',
     is_pinned: false,
     created_at: '2026-11-18T10:30:00.000Z',
@@ -1075,7 +1075,7 @@ const DEMO_SETTINGS_NOTES_EN: Note[] = [
     user_id: LOCAL_USER_ID,
     next_note_ids: ['settings-gitlab-3'],
     content:
-      '**GitLab Sync 2/4: Register OAuth App**\n\nIn GitLab Preferences > Applications, add an app. Set Redirect URI to this app URL (with trailing `/`), uncheck Confidential, and select the `api` scope.',
+      '**GitLab Sync 2/4: Register OAuth App**\n\nIn GitLab Preferences > Applications, add an app. Set Redirect URI to this app URL (with trailing `/`, or `http://127.0.0.1:49371/callback` for desktop), uncheck Confidential, and select the `api` scope.',
     color: 'amber',
     is_pinned: false,
     created_at: '2026-11-18T10:30:00.000Z',

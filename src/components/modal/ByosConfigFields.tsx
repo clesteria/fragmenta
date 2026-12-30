@@ -10,9 +10,10 @@ import {
   type ByosConfig,
 } from '../../byos'
 import {
-  STORAGE_LOCAL_NOTICES,
+  getStorageLocalNotices,
   STORAGE_REMOTE_NOTICES,
 } from '../../domain/disclaimer'
+import { isTauriRuntime } from '../../storage/runtime'
 import {
   getLocalizedText,
   type Locale,
@@ -118,7 +119,7 @@ export function ByosConfigSection(props: ByosConfigSectionProps) {
         fallback={
           <StorageNoticeBox
             locale={props.locale}
-            notices={STORAGE_LOCAL_NOTICES}
+            notices={getStorageLocalNotices(isTauriRuntime())}
           />
         }
       >

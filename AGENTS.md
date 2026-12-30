@@ -39,4 +39,4 @@
 
 ## テスト実行環境
 
-- `npx playwright test`（E2E / ベンチ等、`127.0.0.1` へ接続する Playwright 実行）は標準 sandbox の loopback 制限（`connect EPERM`）で必ずタイムアウトするため、sandbox 内での事前試行を省略し、初回から `BypassSandbox: true` で実行する。
+- `npx playwright test`（E2E / ベンチ等、`127.0.0.1` へ接続する Playwright 実行）および `cargo test --manifest-path src-tauri/Cargo.toml`（`src-tauri/src/oauth.rs` の `127.0.0.1` へのループバック接続テストを含む Rust 単体テスト）は標準 sandbox の loopback 制限（`connect EPERM` / `PermissionDenied`）で必ず失敗・タイムアウトするため、sandbox 内での事前試行を省略し、初回から `BypassSandbox: true` で実行する。

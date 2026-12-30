@@ -6,6 +6,8 @@ dist/
 dist-demo/
 dist-share/
 dist-public-single/
+src-tauri/target/
+src-tauri/gen/
 *.tsbuildinfo
 
 # Environment variables

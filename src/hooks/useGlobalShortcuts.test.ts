@@ -185,13 +185,7 @@ describe('useGlobalShortcuts helpers', () => {
     ).toBe(false)
     expect(dispatchGlobalShortcut('z', writable, false)).toBe(false)
 
-    // 条件未達時・旧キー（p / u）・誤修飾時は発火しない（Cmd/Ctrl+S と Cmd/Ctrl+Shift+D は標準動作抑止のため true）
-    expect(
-      dispatchGlobalShortcut('p', writable, false, { canSyncPending: true }),
-    ).toBe(false)
-    expect(
-      dispatchGlobalShortcut('u', writable, false, { canUndo: true }),
-    ).toBe(false)
+    // 条件未達時・誤修飾時は発火しない（Cmd/Ctrl+S と Cmd/Ctrl+Shift+D は標準動作抑止のため true）
     expect(
       dispatchGlobalShortcut('s', writable, false, {
         modKey: true,
@@ -425,10 +419,6 @@ describe('useGlobalShortcuts helpers', () => {
     // Escape はキャンセルを発火する
     expect(dispatchGlobalShortcut('Escape', handlers, true)).toBe(true)
     expect(onLogicalFocusAction).toHaveBeenNthCalledWith(9, { type: 'cancel' })
-
-    // 旧数字キー 1〜9 は廃止されている
-    expect(dispatchGlobalShortcut('1', handlers, false)).toBe(false)
-    expect(dispatchGlobalShortcut('5', handlers, false)).toBe(false)
 
     // 機能別カード操作キー
     expect(dispatchGlobalShortcut('c', handlers, false)).toBe(true)

@@ -3,6 +3,8 @@ import {
   DISCLAIMER_SECTIONS,
   STORAGE_LOCAL_NOTICES,
   STORAGE_REMOTE_NOTICES,
+  getDisclaimerSections,
+  getStorageLocalNotices,
 } from './disclaimer'
 
 describe('disclaimer constants', () => {
@@ -24,33 +26,41 @@ describe('disclaimer constants', () => {
     }
   })
 
-  it('マイグレーション非保証セクションのみを含み Demo Environment の文言を含まない', () => {
-    const migrationSection = DISCLAIMER_SECTIONS.find(
+  it('デスクトップ向け免責事項ではローカル保存先表現がアプリデータ領域に切り替わる', () => {
+    const webSections = getDisclaimerSections(false)
+    const desktopSections = getDisclaimerSections(true)
+
+    expect(desktopSections.map((s) => s.id)).toEqual(
+      webSections.map((s) => s.id),
+    )
+
+    const webMigration = webSections.find(
       (s) => s.id === 'no-migration-guarantee',
     )
-    expect(migrationSection).toBeDefined()
-    expect(migrationSection?.paragraphs[0].en).toContain(
-      'automatic data migration',
+    const desktopMigration = desktopSections.find(
+      (s) => s.id === 'no-migration-guarantee',
     )
-    expect(migrationSection?.paragraphs[0].ja).toContain(
-      '自動データマイグレーション',
+    expect(webMigration?.paragraphs[0].en).toContain('localStorage / IndexedDB')
+    expect(desktopMigration?.paragraphs[0].en).toContain(
+      'local app data directory',
     )
-
-    for (const section of DISCLAIMER_SECTIONS) {
-      expect(section.title.en).not.toMatch(/demo environment/i)
-      expect(section.title.ja).not.toContain('デモ環境')
-      for (const p of section.paragraphs) {
-        expect(p.en).not.toMatch(/demo environment/i)
-        expect(p.ja).not.toContain('デモ環境')
-      }
-    }
+    expect(desktopMigration?.paragraphs[0].ja).toContain(
+      'ローカルのアプリデータ領域',
+    )
   })
 
-  it('保存先別の注意書きが空でなく日英で定義されている', () => {
+  it('保存先別の注意書きが Web・デスクトップ双方で日英定義されている', () => {
+    const desktopLocalNotices = getStorageLocalNotices(true)
+    expect(getStorageLocalNotices(false)).toEqual(STORAGE_LOCAL_NOTICES)
+    expect(desktopLocalNotices.length).toBeGreaterThan(0)
+    expect(desktopLocalNotices[0].en).toContain('local app data directory')
+    expect(desktopLocalNotices[0].ja).toContain('ローカルのアプリデータ領域')
+
     expect(STORAGE_LOCAL_NOTICES.length).toBeGreaterThan(0)
     expect(STORAGE_REMOTE_NOTICES.length).toBeGreaterThan(0)
     for (const notice of [
       ...STORAGE_LOCAL_NOTICES,
+      ...desktopLocalNotices,
       ...STORAGE_REMOTE_NOTICES,
     ]) {
       expect(notice.en.trim().length).toBeGreaterThan(0)

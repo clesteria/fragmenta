@@ -1,5 +1,6 @@
 import type { ByosConfig } from '../byos'
 import { isValidNoteSortBy } from '../domain'
+import { kvStore } from '../storage/kvStore'
 import type { LayoutMode, NoteSortBy } from '../types'
 
 const BUNDLE_CHAINS_STORAGE_KEY = 'fragmenta_bundle_chains_v1'
@@ -33,7 +34,7 @@ function getSortPrefsStorageKey(scopeKey: string): string {
 
 export function loadSortPrefs(scopeKey: string): SortPrefs {
   try {
-    const raw = localStorage.getItem(getSortPrefsStorageKey(scopeKey))
+    const raw = kvStore.getItem(getSortPrefsStorageKey(scopeKey))
     if (!raw) return { ...DEFAULT_SORT_PREFS }
     const parsed: unknown = JSON.parse(raw)
     if (!parsed || typeof parsed !== 'object') {
@@ -52,10 +53,7 @@ export function loadSortPrefs(scopeKey: string): SortPrefs {
 
 export function saveSortPrefs(scopeKey: string, prefs: SortPrefs): void {
   try {
-    localStorage.setItem(
-      getSortPrefsStorageKey(scopeKey),
-      JSON.stringify(prefs),
-    )
+    kvStore.setItem(getSortPrefsStorageKey(scopeKey), JSON.stringify(prefs))
   } catch {
     // ストレージ書き込み不可時は状態のみ保持する
   }
@@ -63,7 +61,7 @@ export function saveSortPrefs(scopeKey: string, prefs: SortPrefs): void {
 
 export function removeSortPrefs(scopeKey: string): void {
   try {
-    localStorage.removeItem(getSortPrefsStorageKey(scopeKey))
+    kvStore.removeItem(getSortPrefsStorageKey(scopeKey))
   } catch {
     // ストレージ削除不可時は無視する
   }
@@ -71,7 +69,7 @@ export function removeSortPrefs(scopeKey: string): void {
 
 export function loadBundleChainsPref(): boolean {
   try {
-    const raw = localStorage.getItem(BUNDLE_CHAINS_STORAGE_KEY)
+    const raw = kvStore.getItem(BUNDLE_CHAINS_STORAGE_KEY)
     if (raw === 'false') return false
     return true
   } catch {
@@ -81,7 +79,7 @@ export function loadBundleChainsPref(): boolean {
 
 export function saveBundleChainsPref(bundleChains: boolean): void {
   try {
-    localStorage.setItem(BUNDLE_CHAINS_STORAGE_KEY, String(bundleChains))
+    kvStore.setItem(BUNDLE_CHAINS_STORAGE_KEY, String(bundleChains))
   } catch {
     // ストレージ書き込み不可時は状態のみ保持する
   }
@@ -89,7 +87,7 @@ export function saveBundleChainsPref(bundleChains: boolean): void {
 
 export function loadLayoutModePref(): LayoutMode {
   try {
-    const saved = localStorage.getItem(LAYOUT_STORAGE_KEY)
+    const saved = kvStore.getItem(LAYOUT_STORAGE_KEY)
     return saved === 'single' ? 'single' : 'masonry'
   } catch {
     return 'masonry'
@@ -98,7 +96,7 @@ export function loadLayoutModePref(): LayoutMode {
 
 export function saveLayoutModePref(mode: LayoutMode): void {
   try {
-    localStorage.setItem(LAYOUT_STORAGE_KEY, mode)
+    kvStore.setItem(LAYOUT_STORAGE_KEY, mode)
   } catch {
     // ストレージ書き込み不可時は状態のみ保持する
   }
@@ -106,7 +104,7 @@ export function saveLayoutModePref(mode: LayoutMode): void {
 
 export function loadAutoSyncPref(): boolean {
   try {
-    const raw = localStorage.getItem(AUTO_SYNC_STORAGE_KEY)
+    const raw = kvStore.getItem(AUTO_SYNC_STORAGE_KEY)
     if (raw === 'false') return false
     return true
   } catch {
@@ -116,7 +114,7 @@ export function loadAutoSyncPref(): boolean {
 
 export function saveAutoSyncPref(enabled: boolean): void {
   try {
-    localStorage.setItem(AUTO_SYNC_STORAGE_KEY, String(enabled))
+    kvStore.setItem(AUTO_SYNC_STORAGE_KEY, String(enabled))
   } catch {
     // ストレージ書き込み不可時は状態のみ保持する
   }

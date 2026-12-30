@@ -352,4 +352,229 @@ describe('byosAuthStore remote workspace connect by ID', () => {
       }
     })
   })
+
+  it('Tauri 実行時は ID 指定 GitLab 接続がリダイレクトせず非同期に認証・存在確認・本登録まで完了する', async () => {
+    const gitlabConfig: ByosConfig = {
+      ...getDefaultByosConfig(),
+      mode: 'remote',
+      provider: 'gitlab',
+      gitlabUrl: 'https://gitlab.example.com',
+      projectId: 'group/repo',
+      branch: 'main',
+      clientId: 'cid-tauri',
+    }
+    const snapshotStore = new InMemorySnapshotStore()
+    const imageStore = new InMemoryImageStore()
+    const createdWorkspaces: Array<{ id?: string; name: string }> = []
+
+    const invokeMock = vi.fn(
+      async (cmd: string, args?: Record<string, unknown>) => {
+        if (cmd === 'oauth_start_loopback_login') {
+          const authUrl = new URL(String(args?.authorizeUrl))
+          return {
+            code: 'gl-code-tauri',
+            state: authUrl.searchParams.get('state'),
+          }
+        }
+        return undefined
+      },
+    )
+    vi.stubGlobal('window', {
+      location: {
+        origin: 'http://tauri.localhost',
+        pathname: '/',
+        href: 'http://tauri.localhost/',
+        search: '',
+        assign: vi.fn(),
+      },
+      history: {
+        replaceState: vi.fn(),
+      },
+      __TAURI_INTERNALS__: {
+        invoke: invokeMock,
+      },
+    })
+
+    const encodedContent = btoa(
+      JSON.stringify({
+        version: 3,
+        notes: [
+          {
+            id: 'n-gl-tauri',
+            user_id: 'u1',
+            content: 'GitLab Tauri card',
+            color: null,
+            tags: [],
+            is_pinned: false,
+            next_note_ids: [],
+            created_at: '2026-01-01T00:00:00.000Z',
+            updated_at: '2026-01-01T00:00:00.000Z',
+          },
+        ],
+        decks: [],
+      }),
+    )
+
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce(
+          new Response(
+            JSON.stringify({
+              access_token: 'gl-access-tauri',
+              refresh_token: 'gl-refresh-tauri',
+              token_type: 'Bearer',
+              expires_in: 3600,
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          ),
+        )
+        .mockResolvedValueOnce(
+          new Response(
+            JSON.stringify({
+              last_commit_id: 'commit-tauri-1',
+              encoding: 'base64',
+              content: encodedContent,
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          ),
+        ),
+    )
+
+    await createRoot(async (dispose) => {
+      try {
+        const store = createByosAuthStore({
+          byosConfig: () => getDefaultByosConfig(),
+          activeWorkspaceId: () => 'wsguide',
+          workspaces: () => [] as WorkspaceMeta[],
+          onSaveWorkspaceByosConfig: (_id, next) => next,
+          onCreateWorkspace: async (input) => {
+            createdWorkspaces.push({ id: input.id, name: input.name })
+            return {
+              id: input.id ?? 'random',
+              name: input.name,
+              syncFilePath: `${input.id ?? 'random'}/notes.json`,
+              updatedAt: '2026-01-01T00:00:00.000Z',
+              byosConfig: input.byosConfig,
+            }
+          },
+          snapshotStore,
+          imageStore,
+          onRequireSettings: () => {},
+        })
+
+        const result = await store.connectRemoteWorkspaceById({
+          targetId: 'gltauri1',
+          name: 'GitLab Tauri WS',
+          byosConfig: gitlabConfig,
+        })
+
+        expect(result).toBe('connected')
+        expect(createdWorkspaces).toEqual([
+          { id: 'gltauri1', name: 'GitLab Tauri WS' },
+        ])
+        expect(store.authToken()?.access_token).toBe('gl-access-tauri')
+        expect(getPendingRemoteConnectDraft()).toBeNull()
+      } finally {
+        dispose()
+      }
+    })
+  })
+
+  it('Tauri 実行時の handleLogin 待機中に別 Workspace へ切り替えた場合、現在の認証状態を上書きしない', async () => {
+    const gitlabConfig: ByosConfig = {
+      ...getDefaultByosConfig(),
+      mode: 'remote',
+      provider: 'gitlab',
+      gitlabUrl: 'https://gitlab.example.com',
+      projectId: 'group/repo',
+      branch: 'main',
+      clientId: 'cid-switch',
+    }
+    let resolveLoopback!: (value: {
+      code: string
+      state: string | null
+    }) => void
+    const loopbackPromise = new Promise<{ code: string; state: string | null }>(
+      (resolve) => {
+        resolveLoopback = resolve
+      },
+    )
+    let capturedState: string | null = null
+
+    vi.stubGlobal('window', {
+      location: {
+        origin: 'http://tauri.localhost',
+        pathname: '/',
+        href: 'http://tauri.localhost/',
+        search: '',
+        assign: vi.fn(),
+      },
+      history: {
+        replaceState: vi.fn(),
+      },
+      __TAURI_INTERNALS__: {
+        invoke: vi.fn(async (cmd: string, args?: Record<string, unknown>) => {
+          if (cmd === 'oauth_start_loopback_login') {
+            const authUrl = new URL(String(args?.authorizeUrl))
+            capturedState = authUrl.searchParams.get('state')
+            return loopbackPromise
+          }
+          return undefined
+        }),
+      },
+    })
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            access_token: 'gl-switched-token',
+            refresh_token: 'gl-switched-refresh',
+            token_type: 'Bearer',
+            expires_in: 3600,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        ),
+      ),
+    )
+
+    const onSessionChanged = vi.fn()
+    let activeId = 'ws-gitlab'
+
+    await createRoot(async (dispose) => {
+      try {
+        const store = createByosAuthStore({
+          byosConfig: () => gitlabConfig,
+          activeWorkspaceId: () => activeId,
+          workspaces: () => [] as WorkspaceMeta[],
+          onSaveWorkspaceByosConfig: (_id, next) => next,
+          onCreateWorkspace: async () => {
+            throw new Error('unexpected')
+          },
+          snapshotStore: new InMemorySnapshotStore(),
+          imageStore: new InMemoryImageStore(),
+          onRequireSettings: () => {},
+          onSessionChanged,
+        })
+
+        store.handleLogin()
+        await vi.waitFor(() => {
+          expect(capturedState).not.toBeNull()
+        })
+
+        // OAuth 完了前に別 Workspace へ切り替え
+        activeId = 'ws-other'
+        resolveLoopback({ code: 'gl-code-switch', state: capturedState })
+        await new Promise((r) => setTimeout(r, 20))
+
+        expect(store.authToken()).toBeNull()
+        expect(onSessionChanged).not.toHaveBeenCalled()
+      } finally {
+        dispose()
+      }
+    })
+  })
 })

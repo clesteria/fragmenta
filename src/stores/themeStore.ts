@@ -10,14 +10,16 @@ import {
   type ThemePreference,
 } from '../hooks/useTheme'
 
+import { kvStore } from '../storage/kvStore'
+
 function readStoredPreference(): ThemePreference {
   try {
-    const raw = localStorage.getItem(THEME_STORAGE_KEY)
+    const raw = kvStore.getItem(THEME_STORAGE_KEY)
     if (raw === 'light' || raw === 'dark' || raw === 'system') {
       return raw
     }
   } catch {
-    // localStorage が利用できない環境では system を返す
+    // ストレージが利用できない環境では system を返す
   }
   return 'system'
 }
@@ -69,7 +71,7 @@ export function createThemeStore() {
   const setPreference = (next: ThemePreference) => {
     setPreferenceState(next)
     try {
-      localStorage.setItem(THEME_STORAGE_KEY, next)
+      kvStore.setItem(THEME_STORAGE_KEY, next)
     } catch {
       // ストレージ書き込み不可時は状態のみ更新する
     }
@@ -78,7 +80,7 @@ export function createThemeStore() {
   const setAccentColor = (next: AccentColor) => {
     setAccentColorState(next)
     try {
-      localStorage.setItem(ACCENT_STORAGE_KEY, next)
+      kvStore.setItem(ACCENT_STORAGE_KEY, next)
     } catch {
       // ストレージ書き込み不可時は状態のみ更新する
     }

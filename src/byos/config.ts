@@ -3,6 +3,7 @@ import {
   validateWorkspaceId,
   type LocalizedText,
 } from '../domain'
+import { kvStore } from '../storage/kvStore'
 
 export type StorageMode = 'local' | 'remote'
 export type RemoteProviderType = 'gitlab' | 's3'
@@ -301,7 +302,7 @@ function normalizeByosConfig(
 export function loadByosConfig(): ByosConfig {
   const defaults = getDefaultByosConfig()
   try {
-    const raw = localStorage.getItem(BYOS_CONFIG_STORAGE_KEY)
+    const raw = kvStore.getItem(BYOS_CONFIG_STORAGE_KEY)
     if (!raw) return defaults
     return normalizeByosConfig(JSON.parse(raw), defaults)
   } catch {
@@ -351,7 +352,7 @@ export function sanitizeByosConfigForSave(config: ByosConfig): ByosConfig {
 export function saveByosConfig(config: ByosConfig): ByosConfig {
   const normalized = sanitizeByosConfigForSave(config)
   try {
-    localStorage.setItem(BYOS_CONFIG_STORAGE_KEY, JSON.stringify(normalized))
+    kvStore.setItem(BYOS_CONFIG_STORAGE_KEY, JSON.stringify(normalized))
   } catch {
     // ignore
   }

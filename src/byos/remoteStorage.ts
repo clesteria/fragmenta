@@ -16,6 +16,7 @@ import {
   type ByosConfig,
   type RemoteProviderType,
 } from './config'
+import { getByosFetch } from './httpTransport'
 
 export interface RemotePullResult {
   workspace?: WorkspaceRemoteMeta
@@ -419,10 +420,10 @@ export class GitLabStorageProvider implements RemoteStorageProvider {
   private readonly config: ByosConfig
   private readonly fetchFn: typeof fetch
 
-  constructor(config: ByosConfig, fetchFn: typeof fetch = fetch) {
+  constructor(config: ByosConfig, fetchFn?: typeof fetch) {
     this.config = config
     // window.fetch をクラスプロパティから直接呼ぶと Illegal invocation になるためラップする
-    this.fetchFn = (...args) => fetchFn(...args)
+    this.fetchFn = (...args) => (fetchFn ?? getByosFetch())(...args)
   }
 
   private getBaseUrl(): string {

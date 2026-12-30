@@ -1,8 +1,13 @@
-import { Show } from 'solid-js'
+import { createSignal, Show } from 'solid-js'
 import { ExternalLink } from '@lucide/solid'
 import { buildCommitUrl } from '../../domain'
 import { useModalEscape } from '../../hooks'
+import { handleExternalLinkClick } from '../../storage/externalLink'
 import { DialogShell } from '../ui/DialogShell'
+import {
+  FullScreenTextDialog,
+  FullScreenTextPre,
+} from '../ui/FullScreenTextDialog'
 import { ModalHeader } from '../ui/ModalHeader'
 import { ModalOverlay } from '../ui/ModalOverlay'
 
@@ -17,96 +22,160 @@ interface AboutModalProps {
  * 「このアプリについて」モーダル。
  */
 export function AboutModal(props: AboutModalProps) {
-  useModalEscape({ onEscape: () => props.onClose() })
+  const [isLicensesOpen, setIsLicensesOpen] = createSignal(false)
+  const [licensesText, setLicensesText] = createSignal<string | null>(null)
+  const [licensesError, setLicensesError] = createSignal<string | null>(null)
+  const [isLoadingLicenses, setIsLoadingLicenses] = createSignal(false)
+
+  useModalEscape({
+    onEscape: () => {
+      if (isLicensesOpen()) {
+        setIsLicensesOpen(false)
+        return
+      }
+      props.onClose()
+    },
+  })
 
   const repoUrl = __APP_REPO_URL__ || DEFAULT_REPO_URL
   const commitUrl = buildCommitUrl(__APP_REPO_URL__, __APP_COMMIT_HASH__)
 
+  const handleOpenLicenses = async () => {
+    setIsLicensesOpen(true)
+    if (licensesText() !== null || isLoadingLicenses()) return
+    setIsLoadingLicenses(true)
+    setLicensesError(null)
+    try {
+      const res = await fetch(
+        `${import.meta.env.BASE_URL}THIRD-PARTY-LICENSES.txt`,
+      )
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`)
+      }
+      setLicensesText(await res.text())
+    } catch {
+      setLicensesError('Failed to load third-party licenses.')
+    } finally {
+      setIsLoadingLicenses(false)
+    }
+  }
+
   return (
-    <ModalOverlay onClose={() => props.onClose()}>
-      <DialogShell ariaLabel="About" size="md" scrollable>
-        <ModalHeader title="About" onClose={() => props.onClose()} />
+    <>
+      <ModalOverlay onClose={() => props.onClose()}>
+        <DialogShell ariaLabel="About" size="md" scrollable>
+          <ModalHeader title="About" onClose={() => props.onClose()} />
 
-        <div class="flex flex-col items-center overflow-y-auto px-6 pt-8 pb-7 text-center text-xs">
-          <div class="flex flex-col items-center">
-            <img
-              src={`${import.meta.env.BASE_URL}favicon.svg`}
-              alt="fragmenta logo"
-              class="h-18 w-18 shrink-0 rounded-2xl"
-            />
-            <div class="mt-3 mb-2 text-2xl font-bold tracking-tight text-th-text">
-              fragmenta
+          <div class="flex flex-col items-center overflow-y-auto px-6 pt-8 pb-7 text-center text-xs">
+            <div class="flex flex-col items-center">
+              <img
+                src={`${import.meta.env.BASE_URL}favicon.svg`}
+                alt="fragmenta logo"
+                class="h-18 w-18 shrink-0 rounded-2xl"
+              />
+              <div class="mt-3 mb-2 text-2xl font-bold tracking-tight text-th-text">
+                fragmenta
+              </div>
+              <div class="text-2xs text-th-text-muted">
+                Copyright (c) 2026 clesteria
+              </div>
             </div>
-            <div class="text-2xs text-th-text-muted">
-              Copyright (c) 2026 clesteria
+
+            <div class="mt-6 w-full space-y-1.5 text-2xs">
+              <div>
+                <a
+                  href={repoUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={(e) => handleExternalLinkClick(e, repoUrl)}
+                  class="inline-flex items-center justify-center gap-1 break-all text-th-text transition-colors hover:text-th-accent-text hover:underline"
+                >
+                  <span>{repoUrl}</span>
+                  <ExternalLink class="h-3 w-3 shrink-0" aria-hidden="true" />
+                </a>
+              </div>
+
+              <div>
+                <Show
+                  when={commitUrl}
+                  fallback={
+                    <div
+                      title={__APP_COMMIT_HASH__}
+                      class="truncate font-mono text-th-text"
+                    >
+                      Build: {__APP_COMMIT_HASH__}
+                    </div>
+                  }
+                >
+                  {(url) => (
+                    <a
+                      href={url()}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={(e) => handleExternalLinkClick(e, url())}
+                      title={__APP_COMMIT_HASH__}
+                      class="inline-flex max-w-full items-center justify-center gap-1 font-mono text-th-text transition-colors hover:text-th-accent-text hover:underline"
+                    >
+                      <span class="truncate">Build: {__APP_COMMIT_HASH__}</span>
+                      <ExternalLink
+                        class="h-3 w-3 shrink-0"
+                        aria-hidden="true"
+                      />
+                    </a>
+                  )}
+                </Show>
+              </div>
+            </div>
+
+            <div class="mt-6 pb-1 text-2xs text-th-text-muted">
+              GNU Affero General Public License v3.0 (AGPL-3.0)
             </div>
           </div>
 
-          <div class="mt-6 w-full space-y-1.5 text-2xs">
-            <div>
-              <a
-                href={repoUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                class="inline-flex items-center justify-center gap-1 break-all text-th-text transition-colors hover:text-th-accent-text hover:underline"
-              >
-                <span>{repoUrl}</span>
-                <ExternalLink class="h-3 w-3 shrink-0" aria-hidden="true" />
-              </a>
-            </div>
-
-            <div>
-              <Show
-                when={commitUrl}
-                fallback={
-                  <div
-                    title={__APP_COMMIT_HASH__}
-                    class="truncate font-mono text-th-text"
-                  >
-                    Build: {__APP_COMMIT_HASH__}
-                  </div>
-                }
-              >
-                {(url) => (
-                  <a
-                    href={url()}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    title={__APP_COMMIT_HASH__}
-                    class="inline-flex max-w-full items-center justify-center gap-1 font-mono text-th-text transition-colors hover:text-th-accent-text hover:underline"
-                  >
-                    <span class="truncate">Build: {__APP_COMMIT_HASH__}</span>
-                    <ExternalLink class="h-3 w-3 shrink-0" aria-hidden="true" />
-                  </a>
-                )}
-              </Show>
-            </div>
+          <div class="flex items-center justify-end gap-4 whitespace-nowrap border-t border-th-border px-5 py-3 text-2xs">
+            <button
+              type="button"
+              onClick={() => props.onOpenDisclaimer()}
+              class="text-th-text-muted transition-colors hover:text-th-text hover:underline"
+            >
+              Disclaimer
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleOpenLicenses()}
+              class="text-th-text-muted transition-colors hover:text-th-text hover:underline"
+            >
+              Third-party licenses
+            </button>
           </div>
+        </DialogShell>
+      </ModalOverlay>
 
-          <div class="mt-6 pb-1 text-2xs text-th-text-muted">
-            GNU Affero General Public License v3.0 (AGPL-3.0)
-          </div>
-        </div>
-
-        <div class="flex items-center justify-end gap-4 whitespace-nowrap border-t border-th-border px-5 py-3 text-2xs">
-          <button
-            type="button"
-            onClick={() => props.onOpenDisclaimer()}
-            class="text-th-text-muted transition-colors hover:text-th-text hover:underline"
+      <Show when={isLicensesOpen()}>
+        <FullScreenTextDialog
+          ariaLabel="Third-party licenses"
+          closeAriaLabel="Close third-party licenses"
+          onClose={() => setIsLicensesOpen(false)}
+        >
+          <Show
+            when={!isLoadingLicenses()}
+            fallback={
+              <p class="mx-auto max-w-4xl text-xs text-white/70">Loading...</p>
+            }
           >
-            Disclaimer
-          </button>
-          <a
-            href="./THIRD-PARTY-LICENSES.txt"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="inline-flex items-center gap-1 text-th-text-muted transition-colors hover:text-th-text hover:underline"
-          >
-            <span>Third-party licenses</span>
-            <ExternalLink class="h-3 w-3 shrink-0" aria-hidden="true" />
-          </a>
-        </div>
-      </DialogShell>
-    </ModalOverlay>
+            <Show
+              when={!licensesError()}
+              fallback={
+                <p class="mx-auto max-w-4xl text-xs text-red-300">
+                  {licensesError()}
+                </p>
+              }
+            >
+              <FullScreenTextPre text={licensesText() ?? ''} />
+            </Show>
+          </Show>
+        </FullScreenTextDialog>
+      </Show>
+    </>
   )
 }

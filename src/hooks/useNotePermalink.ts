@@ -103,7 +103,7 @@ export function useNotePermalink(options: UseNotePermalinkOptions) {
         }
       } else if (workspaceError || !permalink.noteId) {
         return {
-          kind: 'missingCard' as const,
+          kind: 'missingNote' as const,
           permalink,
         }
       }
@@ -142,7 +142,7 @@ export function useNotePermalink(options: UseNotePermalinkOptions) {
         return
       }
 
-      if (action.kind === 'missingCard') {
+      if (action.kind === 'missingNote') {
         clearUrlQuery()
         options.showToast(
           'Card for the specified share link was not found',

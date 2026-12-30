@@ -1,3 +1,5 @@
+import { kvStore } from '../storage/kvStore'
+
 export type ThemePreference = 'system' | 'light' | 'dark'
 export type ResolvedTheme = 'light' | 'dark'
 export type AccentColor = 'red' | 'amber' | 'green' | 'blue' | 'purple' | 'gray'
@@ -54,10 +56,7 @@ export function isValidAccentColor(value: unknown): value is AccentColor {
 }
 
 export function readStoredAccentColor(
-  storage: Pick<Storage, 'getItem'> | undefined = typeof localStorage !==
-  'undefined'
-    ? localStorage
-    : undefined,
+  storage: Pick<Storage, 'getItem'> | undefined = kvStore,
 ): AccentColor {
   try {
     const raw = storage?.getItem(ACCENT_STORAGE_KEY)

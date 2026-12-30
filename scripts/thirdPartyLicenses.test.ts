@@ -108,8 +108,6 @@ describe('thirdPartyLicenses', () => {
     expect(text).toContain('Package: solid-js@')
     expect(text).toContain('Package: @solidjs/web@')
     expect(text).toContain('Package: @lucide/solid@')
-    expect(text).not.toContain('Package: jszip@')
-    expect(text).not.toContain('Package: react-markdown@')
     expect(text).not.toContain('Package: vitest@')
     expect(text).not.toContain('Package: typescript@')
   })

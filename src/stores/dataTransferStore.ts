@@ -7,20 +7,10 @@ import {
   type Locale,
 } from '../domain'
 import { collectOrphanedImages } from '../repositories/protectedImages'
+import { saveExportFile, saveExportFilesBatch } from '../storage/fileExport'
 import type { ImageStore } from '../storage/imageStore'
 import type { SnapshotStore } from '../storage/snapshotStore'
 import type { Deck, Note, WorkspaceMeta } from '../types'
-
-function triggerDownload(blob: Blob, filename: string): void {
-  const url = URL.createObjectURL(blob)
-  const link = document.createElement('a')
-  link.href = url
-  link.download = filename
-  document.body.appendChild(link)
-  link.click()
-  document.body.removeChild(link)
-  URL.revokeObjectURL(url)
-}
 
 function getDateStamp(): string {
   return new Date().toISOString().slice(0, 10).replace(/-/g, '')
@@ -67,7 +57,7 @@ export function createDataTransferStore(
       decks: options.decks(),
       getImageBlob: options.getImageBlob,
     })
-    triggerDownload(blob, `fragmenta-${ws.id}-${getDateStamp()}.json.gz`)
+    await saveExportFile(blob, `fragmenta-${ws.id}-${getDateStamp()}.json.gz`)
   }
 
   const handleExportAllWorkspacesJsonGz = async () => {
@@ -87,16 +77,7 @@ export function createDataTransferStore(
       getValidToken: options.getValidToken,
     })
     const dateStamp = getDateStamp()
-    for (let i = 0; i < files.length; i++) {
-      const file = files[i]
-      triggerDownload(
-        file.blob,
-        `fragmenta-${file.workspaceId}-${dateStamp}.json.gz`,
-      )
-      if (i < files.length - 1) {
-        await new Promise((resolve) => setTimeout(resolve, 250))
-      }
-    }
+    await saveExportFilesBatch(files, dateStamp)
   }
 
   const handleSelectImportFile = async (file: File) => {

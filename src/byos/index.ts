@@ -22,6 +22,7 @@ export {
   type StorageProviderMeta,
 } from './config'
 export { createAuthClient, type ByosAuthClient } from './authClient'
+export { getByosFetch, resetByosFetch, setByosFetch } from './httpTransport'
 export { createRemoteStorageProvider } from './providerFactory'
 export { pushWorkspaceBundlesToRemote } from './remoteMigration'
 export {
@@ -35,6 +36,10 @@ export {
 export { S3StorageProvider } from './s3Storage'
 export { sha256Hex, signS3Request, type SignS3RequestOptions } from './s3SigV4'
 export {
+  TAURI_OAUTH_CALLBACK_PATH,
+  TAURI_OAUTH_LOOPBACK_PORT,
+  TAURI_OAUTH_REDIRECT_URI,
+  cancelTauriPkceLogin,
   clearAuthToken,
   getPendingPkceWorkspaceId,
   getRedirectUri,
@@ -45,6 +50,7 @@ export {
   saveAuthToken,
   startPkceLogin,
   type GitLabAuthScopeConfig,
+  type OAuthCallbackPayload,
   type OAuthToken,
 } from './oauthPkce'
 export {

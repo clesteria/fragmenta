@@ -55,6 +55,36 @@ export const DISCLAIMER_SECTIONS: readonly DisclaimerSection[] = [
   },
 ] as const
 
+const DESKTOP_MIGRATION_SECTION: DisclaimerSection = {
+  id: 'no-migration-guarantee',
+  title: {
+    en: 'Schema changes and no migration guarantee',
+    ja: 'スキーマ変更とマイグレーション非保証',
+  },
+  paragraphs: [
+    {
+      en: 'This application does not guarantee automatic data migration across versions. Breaking schema changes may be introduced to both local data (local app data directory) and remote data (BYOS). Always back up your Workspaces using the Export menu before upgrading to a newer version.',
+      ja: '本アプリはバージョン間の自動データマイグレーションを保証しない。ローカルデータ（ローカルのアプリデータ領域）およびリモートデータ（BYOS）の双方に破壊的スキーマ変更が入る可能性がある。新バージョンへの更新前に、必ずエクスポート機能で Workspace をバックアップすること。',
+    },
+  ],
+}
+
+/**
+ * 実行環境に応じた免責事項セクション一覧を返す。
+ */
+export function getDisclaimerSections(
+  isDesktop = false,
+): readonly DisclaimerSection[] {
+  if (!isDesktop) {
+    return DISCLAIMER_SECTIONS
+  }
+  return DISCLAIMER_SECTIONS.map((section) =>
+    section.id === 'no-migration-guarantee'
+      ? DESKTOP_MIGRATION_SECTION
+      : section,
+  )
+}
+
 /**
  * 保存先・外部連携モーダル（ローカル選択時）で表示する箇条書き注意書き
  */
@@ -68,6 +98,26 @@ export const STORAGE_LOCAL_NOTICES: readonly LocalizedText[] = [
     ja: 'ブラウザデータの消去、端末変更、不具合等に起因するデータの消失・破損について責任を負わないため、重要なデータはエクスポート機能により定期的にバックアップすること。',
   },
 ] as const
+
+const DESKTOP_STORAGE_LOCAL_NOTICES: readonly LocalizedText[] = [
+  {
+    en: 'Card and Workspace data are stored in the local app data directory on your device.',
+    ja: 'Card・Workspace データは端末内のローカルのアプリデータ領域に保存される。',
+  },
+  {
+    en: 'Because the developer is not responsible for data loss or corruption caused by deleting app data, changing devices, or software issues, back up important data regularly using the export feature.',
+    ja: 'アプリデータの削除、端末変更、不具合等に起因するデータの消失・破損について責任を負わないため、重要なデータはエクスポート機能により定期的にバックアップすること。',
+  },
+] as const
+
+/**
+ * 実行環境に応じたローカル保存先の注意書き一覧を返す。
+ */
+export function getStorageLocalNotices(
+  isDesktop = false,
+): readonly LocalizedText[] {
+  return isDesktop ? DESKTOP_STORAGE_LOCAL_NOTICES : STORAGE_LOCAL_NOTICES
+}
 
 /**
  * 保存先・外部連携モーダル（外部ストレージ選択時）で表示する箇条書き注意書き
