@@ -1,10 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import { uint8ArrayToBase64 } from './runtime'
-import {
-  createTauriFetch,
-  type TauriHttpInvoker,
-  type TauriHttpResponse,
-} from './tauriHttp'
+import { uint8ArrayToBase64, type TauriInvoker } from './runtime'
+import { createTauriFetch, type TauriHttpResponse } from './tauriHttp'
 
 describe('storage/tauriHttp', () => {
   it('テキスト・ヘッダ・メソッドを http_request へ渡しレスポンスヘッダと本文を復元する', async () => {
@@ -22,7 +18,7 @@ describe('storage/tauriHttp', () => {
       return payload
     })
 
-    const fetchFn = createTauriFetch(invoker as unknown as TauriHttpInvoker)
+    const fetchFn = createTauriFetch(invoker as unknown as TauriInvoker)
     const res = await fetchFn('https://gitlab.example.com/api/v4/test', {
       method: 'post',
       headers: {
@@ -65,7 +61,7 @@ describe('storage/tauriHttp', () => {
       },
     )
 
-    const fetchFn = createTauriFetch(invoker as unknown as TauriHttpInvoker)
+    const fetchFn = createTauriFetch(invoker as unknown as TauriInvoker)
     const res = await fetchFn('https://s3.example.com/bucket/img.bin', {
       method: 'PUT',
       body: raw,
@@ -87,7 +83,7 @@ describe('storage/tauriHttp', () => {
         return payload
       })
 
-      const fetchFn = createTauriFetch(invoker as unknown as TauriHttpInvoker)
+      const fetchFn = createTauriFetch(invoker as unknown as TauriInvoker)
       const res = await fetchFn('https://example.com/item')
 
       expect(res.status).toBe(status)
@@ -98,7 +94,7 @@ describe('storage/tauriHttp', () => {
 
   it('AbortSignal が事前または実行中に中断された場合 AbortError で reject する', async () => {
     const invoker = vi.fn(() => new Promise<TauriHttpResponse>(() => undefined))
-    const fetchFn = createTauriFetch(invoker as unknown as TauriHttpInvoker)
+    const fetchFn = createTauriFetch(invoker as unknown as TauriInvoker)
 
     const aborted = new AbortController()
     aborted.abort()

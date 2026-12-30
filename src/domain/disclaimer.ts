@@ -99,7 +99,7 @@ export const STORAGE_LOCAL_NOTICES: readonly LocalizedText[] = [
   },
 ] as const
 
-export const DESKTOP_STORAGE_LOCAL_NOTICES: readonly LocalizedText[] = [
+const DESKTOP_STORAGE_LOCAL_NOTICES: readonly LocalizedText[] = [
   {
     en: 'Card and Workspace data are stored in the local app data directory on your device.',
     ja: 'Card・Workspace データは端末内のローカルのアプリデータ領域に保存される。',

@@ -8,16 +8,7 @@ import {
   type MarkdownBlockNode,
   type MarkdownInlineNode,
 } from '../domain/markdown'
-import { openExternalUrl } from '../storage/externalLink'
-import { isTauriRuntime } from '../storage/runtime'
-
-function handleExternalLinkClick(e: MouseEvent, href: string): void {
-  e.stopPropagation()
-  if (isTauriRuntime()) {
-    e.preventDefault()
-    void openExternalUrl(href)
-  }
-}
+import { handleExternalLinkClick } from '../storage/externalLink'
 
 interface MarkdownRendererProps {
   content: string
@@ -33,7 +24,9 @@ function renderCiteLink(
       class="markdown-cite-link"
       href={safeHref}
       tabindex={disableLinkTabFocus() ? -1 : undefined}
-      onClick={(e) => handleExternalLinkClick(e, safeHref)}
+      onClick={(e) =>
+        handleExternalLinkClick(e, safeHref, { stopPropagation: true })
+      }
       target="_blank"
       rel="noopener noreferrer"
       aria-label="Open citation source"

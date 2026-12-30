@@ -3,11 +3,9 @@ import { isAllowedExternalHttpUrl } from './externalLink'
 import { IndexedDbImageStore } from './imageStore'
 import { IndexedDbSnapshotStore, type SnapshotRecord } from './snapshotStore'
 import { createAppStores } from './storeFactory'
-import { TauriImageStore, type TauriImageInvoker } from './tauriImageStore'
-import {
-  TauriSnapshotStore,
-  type TauriSnapshotInvoker,
-} from './tauriSnapshotStore'
+import type { TauriInvoker } from './runtime'
+import { TauriImageStore } from './tauriImageStore'
+import { TauriSnapshotStore } from './tauriSnapshotStore'
 
 function createSampleSnapshot(): SnapshotRecord {
   return {
@@ -39,9 +37,7 @@ describe('TauriSnapshotStore', () => {
       },
     )
 
-    const store = new TauriSnapshotStore(
-      invoker as unknown as TauriSnapshotInvoker,
-    )
+    const store = new TauriSnapshotStore(invoker as unknown as TauriInvoker)
     const snap = createSampleSnapshot()
     await store.save('local:ws-1', snap)
     expect(await store.load('local:ws-1')).toEqual(snap)
@@ -51,9 +47,7 @@ describe('TauriSnapshotStore', () => {
 
   it('パストラバーサルを含むキーを拒否する', async () => {
     const invoker = vi.fn(async <T>() => null as T)
-    const store = new TauriSnapshotStore(
-      invoker as unknown as TauriSnapshotInvoker,
-    )
+    const store = new TauriSnapshotStore(invoker as unknown as TauriInvoker)
     await expect(store.load('local:../secret')).rejects.toThrow()
     await expect(
       store.save('local:a/b', createSampleSnapshot()),
@@ -105,7 +99,7 @@ describe('TauriImageStore', () => {
       },
     )
 
-    const store = new TauriImageStore(invoker as unknown as TauriImageInvoker)
+    const store = new TauriImageStore(invoker as unknown as TauriInvoker)
     const blob = new Blob([new Uint8Array([1, 2, 3, 4])], {
       type: 'image/webp',
     })
@@ -128,7 +122,7 @@ describe('TauriImageStore', () => {
 
   it('不正な imageId を拒否する', async () => {
     const invoker = vi.fn(async <T>() => null as T)
-    const store = new TauriImageStore(invoker as unknown as TauriImageInvoker)
+    const store = new TauriImageStore(invoker as unknown as TauriInvoker)
     await expect(store.get('../evil')).rejects.toThrow()
     await expect(store.delete('a/b')).rejects.toThrow()
     expect(invoker).not.toHaveBeenCalled()

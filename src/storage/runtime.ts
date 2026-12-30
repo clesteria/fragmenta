@@ -1,9 +1,14 @@
+export type TauriInvoker = <T = unknown>(
+  cmd: string,
+  args?: Record<string, unknown>,
+) => Promise<T>
+
 /**
  * Tauri 2 ランタイムが WebView に注入する最小内部 IPC インターフェース。
  * `@tauri-apps/api` を静的依存に含めないことで、Web 版初期バンドルへの混入を防ぐ。
  */
 export interface TauriInternals {
-  invoke<T = unknown>(cmd: string, args?: Record<string, unknown>): Promise<T>
+  invoke: TauriInvoker
 }
 
 interface TauriWindow extends Window {

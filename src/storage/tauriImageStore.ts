@@ -4,13 +4,18 @@ import {
   type ImageCacheEvictionOptions,
   type ImageStore,
 } from './imageStore'
-import { base64ToUint8Array, invokeTauri, uint8ArrayToBase64 } from './runtime'
+import {
+  base64ToUint8Array,
+  invokeTauri,
+  uint8ArrayToBase64,
+  type TauriInvoker,
+} from './runtime'
 
 /**
  * Tauri デスクトップ版 ImageStore の既定キャッシュ上限。
  * Web 版（IndexedDB 50MB 上限）に影響させず、ローカルディスクでは自動退避を緩和する。
  */
-export const DEFAULT_TAURI_IMAGE_CACHE_MAX_BYTES = Number.POSITIVE_INFINITY
+const DEFAULT_TAURI_IMAGE_CACHE_MAX_BYTES = Number.POSITIVE_INFINITY
 
 interface ImageGetPayload {
   dataBase64: string
@@ -36,17 +41,13 @@ function validateImageId(imageId: string): void {
   }
 }
 
-export interface TauriImageInvoker {
-  <T = unknown>(cmd: string, args?: Record<string, unknown>): Promise<T>
-}
-
 /**
  * Tauri デスクトップ向けのローカル画像ディレクトリベース ImageStore 実装。
  */
 export class TauriImageStore implements ImageStore {
-  private readonly invoke: TauriImageInvoker
+  private readonly invoke: TauriInvoker
 
-  constructor(invoke: TauriImageInvoker = invokeTauri) {
+  constructor(invoke: TauriInvoker = invokeTauri) {
     this.invoke = invoke
   }
 

@@ -79,16 +79,27 @@ pub fn atomic_write(path: &Path, bytes: &[u8], secret: bool) -> Result<(), Strin
     let tmp_path = parent.join(format!(".{file_name}.{pid}.{seq}.tmp"));
 
     let write_res = (|| -> Result<(), String> {
-        let mut file =
-            File::create(&tmp_path).map_err(|e| format!("Failed to create temp file: {e}"))?;
-
-        #[cfg(unix)]
-        if secret {
-            use std::os::unix::fs::PermissionsExt;
-            let perms = fs::Permissions::from_mode(0o600);
-            fs::set_permissions(&tmp_path, perms)
-                .map_err(|e| format!("Failed to set temp file permissions: {e}"))?;
-        }
+        let mut file = {
+            #[cfg(unix)]
+            if secret {
+                use std::os::unix::fs::OpenOptionsExt;
+                fs::OpenOptions::new()
+                    .write(true)
+                    .create_new(true)
+                    .mode(0o600)
+                    .open(&tmp_path)
+                    .map_err(|e| format!("Failed to create temp file: {e}"))?
+            } else {
+                File::create(&tmp_path)
+                    .map_err(|e| format!("Failed to create temp file: {e}"))?
+            }
+            #[cfg(not(unix))]
+            {
+                let _ = secret;
+                File::create(&tmp_path)
+                    .map_err(|e| format!("Failed to create temp file: {e}"))?
+            }
+        };
 
         file.write_all(bytes)
             .map_err(|e| format!("Failed to write temp file: {e}"))?;

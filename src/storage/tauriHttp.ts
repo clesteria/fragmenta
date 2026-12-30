@@ -1,14 +1,15 @@
-import { base64ToUint8Array, invokeTauri, uint8ArrayToBase64 } from './runtime'
+import {
+  base64ToUint8Array,
+  invokeTauri,
+  uint8ArrayToBase64,
+  type TauriInvoker,
+} from './runtime'
 
 export interface TauriHttpResponse {
   status: number
   statusText: string
   headers: [string, string][]
   bodyBase64: string
-}
-
-export interface TauriHttpInvoker {
-  <T = unknown>(cmd: string, args?: Record<string, unknown>): Promise<T>
 }
 
 const NULL_BODY_STATUSES = new Set([101, 204, 205, 304])
@@ -89,7 +90,7 @@ function resolveRequestMethod(
  * Tauri 独自 Rust コマンド（`http_request`）を `fetch` 互換インタフェースへ変換するアダプタを生成する。
  */
 export function createTauriFetch(
-  invoke: TauriHttpInvoker = invokeTauri,
+  invoke: TauriInvoker = invokeTauri,
 ): typeof fetch {
   return async (input, init) => {
     const signal =

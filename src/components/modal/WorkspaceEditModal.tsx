@@ -34,6 +34,7 @@ import { FIELD_INPUT_CLASS, FieldInput } from '../ui/FieldInput'
 import { IconButton } from '../ui/IconButton'
 import { ModalHeader } from '../ui/ModalHeader'
 import { ModalOverlay } from '../ui/ModalOverlay'
+import { StatusBanner } from '../ui/StatusBanner'
 import { WORKSPACE_ICONS } from '../workspaceIconOptions'
 import { WorkspaceIcon } from '../workspaceIcons'
 import {
@@ -455,9 +456,9 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
           class="max-h-[75vh] space-y-4 overflow-y-auto p-5"
         >
           <Show when={formError()}>
-            <div class="rounded-lg border border-th-danger-border bg-th-danger-soft px-3 py-2 text-xs text-th-danger-text">
+            <StatusBanner variant="danger" role="alert">
               {formError()}
-            </div>
+            </StatusBanner>
           </Show>
 
           <div>
@@ -467,7 +468,7 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
             >
               Workspace name <span class="text-th-danger">*</span>
             </label>
-            <input
+            <FieldInput
               id={nameInputId}
               type="text"
               value={name()}
@@ -475,7 +476,6 @@ export function WorkspaceEditModal(props: WorkspaceEditModalProps) {
               placeholder="e.g. Design notes"
               autofocus
               disabled={isSubmitting()}
-              class="w-full rounded-lg border border-th-border bg-th-surface px-3 py-1.5 text-base text-th-text placeholder:text-th-text-subtle focus:border-th-accent focus:outline-none md:text-sm"
             />
           </div>
 

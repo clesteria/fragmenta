@@ -2,8 +2,7 @@ import { createSignal, Show } from 'solid-js'
 import { ExternalLink } from '@lucide/solid'
 import { buildCommitUrl } from '../../domain'
 import { useModalEscape } from '../../hooks'
-import { openExternalUrl } from '../../storage/externalLink'
-import { isTauriRuntime } from '../../storage/runtime'
+import { handleExternalLinkClick } from '../../storage/externalLink'
 import { DialogShell } from '../ui/DialogShell'
 import {
   FullScreenTextDialog,
@@ -40,13 +39,6 @@ export function AboutModal(props: AboutModalProps) {
 
   const repoUrl = __APP_REPO_URL__ || DEFAULT_REPO_URL
   const commitUrl = buildCommitUrl(__APP_REPO_URL__, __APP_COMMIT_HASH__)
-
-  const handleExternalClick = (e: MouseEvent, href: string) => {
-    if (isTauriRuntime()) {
-      e.preventDefault()
-      void openExternalUrl(href)
-    }
-  }
 
   const handleOpenLicenses = async () => {
     setIsLicensesOpen(true)
@@ -95,7 +87,7 @@ export function AboutModal(props: AboutModalProps) {
                   href={repoUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  onClick={(e) => handleExternalClick(e, repoUrl)}
+                  onClick={(e) => handleExternalLinkClick(e, repoUrl)}
                   class="inline-flex items-center justify-center gap-1 break-all text-th-text transition-colors hover:text-th-accent-text hover:underline"
                 >
                   <span>{repoUrl}</span>
@@ -120,7 +112,7 @@ export function AboutModal(props: AboutModalProps) {
                       href={url()}
                       target="_blank"
                       rel="noopener noreferrer"
-                      onClick={(e) => handleExternalClick(e, url())}
+                      onClick={(e) => handleExternalLinkClick(e, url())}
                       title={__APP_COMMIT_HASH__}
                       class="inline-flex max-w-full items-center justify-center gap-1 font-mono text-th-text transition-colors hover:text-th-accent-text hover:underline"
                     >

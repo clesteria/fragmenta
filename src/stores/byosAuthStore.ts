@@ -472,6 +472,9 @@ export function createByosAuthStore(options: CreateByosAuthStoreOptions) {
       .startLogin(latestConfig, { workspaceId: targetWorkspaceId })
       .then(async (token) => {
         if (!token) return
+        if (targetWorkspaceId !== options.activeWorkspaceId()) {
+          return
+        }
         tokenResolver().invalidate()
         setAuthToken(token)
         setAuthError(null)
@@ -479,8 +482,11 @@ export function createByosAuthStore(options: CreateByosAuthStoreOptions) {
           latestConfig,
           token.access_token,
           targetWorkspaceId,
+          () => targetWorkspaceId === options.activeWorkspaceId(),
         )
-        options.onSessionChanged?.()
+        if (targetWorkspaceId === options.activeWorkspaceId()) {
+          options.onSessionChanged?.()
+        }
       })
       .catch((e) => {
         setAuthError(

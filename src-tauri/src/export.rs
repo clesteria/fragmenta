@@ -4,6 +4,7 @@ use serde::Deserialize;
 use std::path::PathBuf;
 use tauri::AppHandle;
 use tauri_plugin_opener::OpenerExt;
+use url::Url;
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -57,14 +58,49 @@ pub fn export_write_files_to_dir(
     Ok(())
 }
 
+fn validate_external_http_url(raw_url: &str) -> Result<Url, String> {
+    let trimmed = raw_url.trim();
+    let parsed = Url::parse(trimmed).map_err(|_| "Invalid external URL".to_string())?;
+    match parsed.scheme() {
+        "http" | "https" => Ok(parsed),
+        _ => Err("Only http:// and https:// URLs are allowed".to_string()),
+    }
+}
+
 /// http: / https: スキームの外部 URL のみシステムブラウザで開く。
 #[tauri::command]
 pub fn open_external_url(app: AppHandle, url: String) -> Result<(), String> {
-    let trimmed = url.trim();
-    if !(trimmed.starts_with("https://") || trimmed.starts_with("http://")) {
-        return Err("Only http:// and https:// URLs are allowed".to_string());
-    }
+    let parsed = validate_external_http_url(&url)?;
     app.opener()
-        .open_url(trimmed, None::<&str>)
+        .open_url(parsed.as_str(), None::<&str>)
         .map_err(|e| format!("Failed to open external URL: {e}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::validate_external_http_url;
+
+    #[test]
+    fn allows_http_and_https_case_insensitively() {
+        assert_eq!(
+            validate_external_http_url("https://example.com/path")
+                .unwrap()
+                .as_str(),
+            "https://example.com/path"
+        );
+        assert_eq!(
+            validate_external_http_url("  HTTP://EXAMPLE.COM/test ")
+                .unwrap()
+                .as_str(),
+            "http://example.com/test"
+        );
+    }
+
+    #[test]
+    fn rejects_disallowed_schemes_and_invalid_urls() {
+        assert!(validate_external_http_url("javascript:alert(1)").is_err());
+        assert!(validate_external_http_url("file:///etc/passwd").is_err());
+        assert!(validate_external_http_url("https://").is_err());
+        assert!(validate_external_http_url("not a url").is_err());
+    }
 }

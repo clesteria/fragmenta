@@ -1,4 +1,4 @@
-import { invokeTauri } from './runtime'
+import { invokeTauri, type TauriInvoker } from './runtime'
 import type { SnapshotRecord, SnapshotStore } from './snapshotStore'
 
 function validateSnapshotKey(key: string): void {
@@ -23,17 +23,13 @@ function validateSnapshotKey(key: string): void {
   }
 }
 
-export interface TauriSnapshotInvoker {
-  <T = unknown>(cmd: string, args?: Record<string, unknown>): Promise<T>
-}
-
 /**
  * Tauri デスクトップ向けのローカル JSON ファイルベース SnapshotStore 実装。
  */
 export class TauriSnapshotStore implements SnapshotStore {
-  private readonly invoke: TauriSnapshotInvoker
+  private readonly invoke: TauriInvoker
 
-  constructor(invoke: TauriSnapshotInvoker = invokeTauri) {
+  constructor(invoke: TauriInvoker = invokeTauri) {
     this.invoke = invoke
   }
 

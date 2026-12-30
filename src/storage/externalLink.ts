@@ -30,3 +30,20 @@ export async function openExternalUrl(rawUrl: string): Promise<boolean> {
   }
   return false
 }
+
+/**
+ * 外部リンクのクリックイベントを処理し、Tauri 実行時のみシステムブラウザ起動へ切り替える。
+ */
+export function handleExternalLinkClick(
+  e: MouseEvent,
+  href: string,
+  options?: { stopPropagation?: boolean },
+): void {
+  if (options?.stopPropagation) {
+    e.stopPropagation()
+  }
+  if (isTauriRuntime()) {
+    e.preventDefault()
+    void openExternalUrl(href)
+  }
+}
