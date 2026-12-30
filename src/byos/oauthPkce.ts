@@ -1,6 +1,6 @@
 import { createLocalizedError } from '../domain'
 import { kvStore } from '../storage/kvStore'
-import { invokeTauri, isTauriRuntime } from '../storage/runtime'
+import { invokeTauri } from '../storage/runtime'
 import { validateByosUrl, type ByosConfig } from './config'
 import { getByosFetch } from './httpTransport'
 import { buildRemoteApiError, sanitizeErrorTextFragment } from './remoteStorage'
@@ -110,7 +110,7 @@ async function computeCodeChallenge(verifier: string): Promise<string> {
 }
 
 export function getRedirectUri(): string {
-  if (isTauriRuntime()) {
+  if (import.meta.env.VITE_TAURI === 'true') {
     return TAURI_OAUTH_REDIRECT_URI
   }
   return `${window.location.origin}${window.location.pathname}`
@@ -320,7 +320,7 @@ async function exchangeOAuthCallback(
  * Tauri 実行時に進行中の OAuth ループバック待ち受けをキャンセルする。
  */
 export async function cancelTauriPkceLogin(): Promise<void> {
-  if (!isTauriRuntime()) return
+  if (import.meta.env.VITE_TAURI !== 'true') return
   await invokeTauri<void>('oauth_cancel_loopback')
 }
 
@@ -338,7 +338,7 @@ export async function startPkceLogin(
     options,
   )
 
-  if (isTauriRuntime()) {
+  if (import.meta.env.VITE_TAURI === 'true') {
     let callback: OAuthCallbackPayload
     try {
       callback = await invokeTauri<OAuthCallbackPayload>(
@@ -422,7 +422,7 @@ export async function handlePkceCallback(
   config: ByosConfig,
   fetchFn?: typeof fetch,
 ): Promise<OAuthToken | null> {
-  if (isTauriRuntime()) {
+  if (import.meta.env.VITE_TAURI === 'true') {
     return null
   }
   const params = new URLSearchParams(window.location.search)

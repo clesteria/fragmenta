@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getDefaultByosConfig } from './config'
 import {
   TAURI_OAUTH_CALLBACK_PATH,
@@ -501,6 +501,7 @@ describe('oauthPkce Tauri loopback flow', () => {
   const localMap = new Map<string, string>()
 
   beforeEach(() => {
+    vi.stubEnv('VITE_TAURI', 'true')
     localMap.clear()
     vi.stubGlobal('localStorage', {
       getItem: (key: string) => localMap.get(key) ?? null,
@@ -514,6 +515,10 @@ describe('oauthPkce Tauri loopback flow', () => {
         localMap.clear()
       },
     })
+  })
+
+  afterEach(() => {
+    vi.unstubAllEnvs()
   })
 
   it('Tauri 実行時は固定ポートの redirect_uri を使い、ループバック結果をトークン交換・更新できる', async () => {

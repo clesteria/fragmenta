@@ -6,7 +6,6 @@ import {
   type Locale,
 } from '../../domain/i18n'
 import { useModalEscape } from '../../hooks'
-import { isTauriRuntime } from '../../storage/runtime'
 import { FullScreenTextDialog } from '../ui/FullScreenTextDialog'
 
 interface DisclaimerModalProps {
@@ -21,7 +20,7 @@ interface DisclaimerModalProps {
 export function DisclaimerModal(props: DisclaimerModalProps) {
   useModalEscape({ onEscape: () => props.onClose() })
   const locale = () => props.locale ?? DEFAULT_LOCALE
-  const sections = getDisclaimerSections(isTauriRuntime())
+  const sections = getDisclaimerSections()
 
   return (
     <FullScreenTextDialog

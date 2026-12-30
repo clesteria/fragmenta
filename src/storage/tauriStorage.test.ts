@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { isAllowedExternalHttpUrl } from './externalLink'
 import { IndexedDbImageStore } from './imageStore'
 import { IndexedDbSnapshotStore, type SnapshotRecord } from './snapshotStore'
@@ -130,12 +130,17 @@ describe('TauriImageStore', () => {
 })
 
 describe('createAppStores and externalLink', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs()
+  })
+
   it('実行環境フラグに応じてストア実装を切り替える', () => {
-    const web = createAppStores(false)
+    const web = createAppStores()
     expect(web.snapshotStore).toBeInstanceOf(IndexedDbSnapshotStore)
     expect(web.imageStore).toBeInstanceOf(IndexedDbImageStore)
 
-    const tauri = createAppStores(true)
+    vi.stubEnv('VITE_TAURI', 'true')
+    const tauri = createAppStores()
     expect(tauri.snapshotStore).toBeInstanceOf(TauriSnapshotStore)
     expect(tauri.imageStore).toBeInstanceOf(TauriImageStore)
   })

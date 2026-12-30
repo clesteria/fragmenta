@@ -1,4 +1,4 @@
-import { invokeTauri, isTauriRuntime } from './runtime'
+import { invokeTauri } from './runtime'
 
 export interface KvBackend {
   loadAll(): Promise<{ settings: string; credentials: string }>
@@ -348,7 +348,7 @@ function schedulePersistForKey(key: string): void {
  * Web 実行時は何もしない。
  */
 export async function hydrateKvStore(customBackend?: KvBackend): Promise<void> {
-  if (!customBackend && !isTauriRuntime()) {
+  if (import.meta.env.VITE_TAURI !== 'true') {
     tauriMode = false
     hydrated = true
     return
@@ -406,7 +406,7 @@ export function isKvStoreTauriMode(): boolean {
  */
 export const kvStore: KvStorageLike = {
   getItem(key: string): string | null {
-    if (tauriMode) {
+    if (import.meta.env.VITE_TAURI === 'true' && tauriMode) {
       return memoryMap.get(key) ?? null
     }
     try {
@@ -417,7 +417,7 @@ export const kvStore: KvStorageLike = {
     }
   },
   setItem(key: string, value: string): void {
-    if (tauriMode) {
+    if (import.meta.env.VITE_TAURI === 'true' && tauriMode) {
       memoryMap.set(key, value)
       mirrorThemeKeyToLocalStorage(key, value)
       schedulePersistForKey(key)
@@ -427,7 +427,7 @@ export const kvStore: KvStorageLike = {
     localStorage.setItem(key, value)
   },
   removeItem(key: string): void {
-    if (tauriMode) {
+    if (import.meta.env.VITE_TAURI === 'true' && tauriMode) {
       memoryMap.delete(key)
       mirrorThemeKeyToLocalStorage(key, null)
       schedulePersistForKey(key)

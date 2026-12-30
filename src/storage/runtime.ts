@@ -16,15 +16,6 @@ interface TauriWindow extends Window {
 }
 
 /**
- * 現在の実行環境が Tauri 2 デスクトップ WebView かどうかを判定する。
- */
-export function isTauriRuntime(): boolean {
-  if (typeof window === 'undefined') return false
-  const win = window as TauriWindow
-  return typeof win.__TAURI_INTERNALS__?.invoke === 'function'
-}
-
-/**
  * Tauri コマンドを実行する。非 Tauri 環境で呼ばれた場合は例外を投げる。
  */
 export async function invokeTauri<T = unknown>(

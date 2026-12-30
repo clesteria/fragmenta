@@ -7,6 +7,7 @@ import {
   type Accessor,
 } from 'solid-js'
 import {
+  assertTauriS3CredentialsForSave,
   checkRemoteWorkspaceById,
   clearPendingRemoteConnectDraft,
   createAuthClient,
@@ -40,7 +41,6 @@ import {
 } from '../hooks/useByosAuth'
 import { LocalNoteRepository } from '../repositories'
 import { kvStore } from '../storage/kvStore'
-import { isTauriRuntime } from '../storage/runtime'
 import type { ImageStore } from '../storage/imageStore'
 import type { SnapshotStore } from '../storage/snapshotStore'
 import type { NoteSortBy, WorkspaceIconKey, WorkspaceMeta } from '../types'
@@ -192,7 +192,7 @@ export function createByosAuthStore(options: CreateByosAuthStoreOptions) {
 
   // 初回マウント時の OAuth 2.0 PKCE 等の認証リダイレクトコールバック処理（Web 版のみ）
   onSettled(() => {
-    if (isTauriRuntime()) {
+    if (import.meta.env.VITE_TAURI === 'true') {
       return
     }
     let active = true
@@ -404,19 +404,24 @@ export function createByosAuthStore(options: CreateByosAuthStoreOptions) {
   }
 
   const handleSaveByosConfig = (nextConfig: ByosConfig) => {
+    assertTauriS3CredentialsForSave(nextConfig)
+    const normalizedNext: ByosConfig =
+      import.meta.env.VITE_TAURI === 'true' && nextConfig.provider === 's3'
+        ? { ...nextConfig, s3PublicUrl: '' }
+        : nextConfig
     const current = byosConfig()
     const syncFilePath = getWorkspaceSyncFilePath({
       id: options.activeWorkspaceId(),
     })
     const prevKey = getByosSnapshotKey(current, syncFilePath)
-    const nextKey = getByosSnapshotKey(nextConfig, syncFilePath)
+    const nextKey = getByosSnapshotKey(normalizedNext, syncFilePath)
     const shouldCheckMigration =
-      nextConfig.mode === 'remote' &&
+      normalizedNext.mode === 'remote' &&
       (current.mode !== 'remote' || prevKey !== nextKey)
 
     const saved = options.onSaveWorkspaceByosConfig(
       options.activeWorkspaceId(),
-      nextConfig,
+      normalizedNext,
     )
     tokenResolver().invalidate()
     const session = createAuthClient(saved.provider).loadSession(saved)
@@ -515,6 +520,9 @@ export function createByosAuthStore(options: CreateByosAuthStoreOptions) {
     if (config.provider === 's3') {
       options.onSaveWorkspaceByosConfig(options.activeWorkspaceId(), {
         ...config,
+        ...(import.meta.env.VITE_TAURI === 'true'
+          ? { mode: 'local' as const }
+          : {}),
         s3AccessKeyId: '',
         s3SecretAccessKey: '',
       })
@@ -550,7 +558,7 @@ export function createByosAuthStore(options: CreateByosAuthStoreOptions) {
       config.clientId.trim().length > 0 &&
       (optionsConnect?.forceOAuthRedirect || !token)
     ) {
-      if (isTauriRuntime()) {
+      if (import.meta.env.VITE_TAURI === 'true') {
         const loggedInToken = await client.startLogin(config)
         if (!loggedInToken) {
           return 'redirecting'

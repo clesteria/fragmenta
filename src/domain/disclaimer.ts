@@ -72,10 +72,8 @@ const DESKTOP_MIGRATION_SECTION: DisclaimerSection = {
 /**
  * 実行環境に応じた免責事項セクション一覧を返す。
  */
-export function getDisclaimerSections(
-  isDesktop = false,
-): readonly DisclaimerSection[] {
-  if (!isDesktop) {
+export function getDisclaimerSections(): readonly DisclaimerSection[] {
+  if (import.meta.env.VITE_TAURI !== 'true') {
     return DISCLAIMER_SECTIONS
   }
   return DISCLAIMER_SECTIONS.map((section) =>
@@ -113,10 +111,10 @@ const DESKTOP_STORAGE_LOCAL_NOTICES: readonly LocalizedText[] = [
 /**
  * 実行環境に応じたローカル保存先の注意書き一覧を返す。
  */
-export function getStorageLocalNotices(
-  isDesktop = false,
-): readonly LocalizedText[] {
-  return isDesktop ? DESKTOP_STORAGE_LOCAL_NOTICES : STORAGE_LOCAL_NOTICES
+export function getStorageLocalNotices(): readonly LocalizedText[] {
+  return import.meta.env.VITE_TAURI === 'true'
+    ? DESKTOP_STORAGE_LOCAL_NOTICES
+    : STORAGE_LOCAL_NOTICES
 }
 
 /**

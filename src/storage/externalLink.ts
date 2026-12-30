@@ -1,4 +1,4 @@
-import { invokeTauri, isTauriRuntime } from './runtime'
+import { invokeTauri } from './runtime'
 
 /**
  * 外部起動を許可する HTTP/HTTPS URL かどうかを判定する。
@@ -20,7 +20,7 @@ export async function openExternalUrl(rawUrl: string): Promise<boolean> {
     return false
   }
   const normalized = rawUrl.trim()
-  if (isTauriRuntime()) {
+  if (import.meta.env.VITE_TAURI === 'true') {
     await invokeTauri<void>('open_external_url', { url: normalized })
     return true
   }
@@ -42,7 +42,7 @@ export function handleExternalLinkClick(
   if (options?.stopPropagation) {
     e.stopPropagation()
   }
-  if (isTauriRuntime()) {
+  if (import.meta.env.VITE_TAURI === 'true') {
     e.preventDefault()
     void openExternalUrl(href)
   }

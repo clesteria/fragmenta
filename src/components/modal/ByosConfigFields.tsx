@@ -13,7 +13,6 @@ import {
   getStorageLocalNotices,
   STORAGE_REMOTE_NOTICES,
 } from '../../domain/disclaimer'
-import { isTauriRuntime } from '../../storage/runtime'
 import {
   getLocalizedText,
   type Locale,
@@ -54,10 +53,12 @@ export function validateByosConfigUrls(draft: ByosConfig): void {
     allowEmpty: true,
     label: 'S3 Endpoint URL',
   })
-  validateByosUrl(draft.s3PublicUrl, {
-    allowEmpty: true,
-    label: { en: 'Public read URL', ja: '公開閲覧用 URL' },
-  })
+  if (import.meta.env.VITE_TAURI !== 'true') {
+    validateByosUrl(draft.s3PublicUrl, {
+      allowEmpty: true,
+      label: { en: 'Public read URL', ja: '公開閲覧用 URL' },
+    })
+  }
 }
 
 export interface ByosConfigSectionProps {
@@ -119,7 +120,7 @@ export function ByosConfigSection(props: ByosConfigSectionProps) {
         fallback={
           <StorageNoticeBox
             locale={props.locale}
-            notices={getStorageLocalNotices(isTauriRuntime())}
+            notices={getStorageLocalNotices()}
           />
         }
       >
@@ -184,6 +185,7 @@ export function S3NoticeConfirmDialog(props: {
   onConfirm: () => void
   onCancel: () => void
 }) {
+  const isTauri = import.meta.env.VITE_TAURI === 'true'
   useModalEscape({ onEscape: () => props.onCancel() })
 
   return (
@@ -219,11 +221,13 @@ export function S3NoticeConfirmDialog(props: {
                   issuing a least-privilege policy restricted to the target
                   bucket and prefix.
                 </li>
-                <li>
-                  When using Public Read access, restrict it to a dedicated
-                  bucket/prefix and do not allow <code>s3:ListBucket</code>{' '}
-                  (also keep data transfer charges in mind).
-                </li>
+                <Show when={!isTauri}>
+                  <li>
+                    When using Public Read access, restrict it to a dedicated
+                    bucket/prefix and do not allow <code>s3:ListBucket</code>{' '}
+                    (also keep data transfer charges in mind).
+                  </li>
+                </Show>
               </>
             }
           >
@@ -237,12 +241,14 @@ export function S3NoticeConfirmDialog(props: {
             <li>
               キーはブラウザ内に保持されるため、対象バケット／プレフィックスのみに絞った最小権限ポリシーの発行を推奨する。
             </li>
-            <li>
-              公開閲覧（Public
-              Read）を使う場合は専用バケット／プレフィックス限定とし、
-              <code>s3:ListBucket</code>{' '}
-              は許可しないこと（転送料課金にも留意）。
-            </li>
+            <Show when={!isTauri}>
+              <li>
+                公開閲覧（Public
+                Read）を使う場合は専用バケット／プレフィックス限定とし、
+                <code>s3:ListBucket</code>{' '}
+                は許可しないこと（転送料課金にも留意）。
+              </li>
+            </Show>
           </Show>
         </ul>
 
@@ -308,7 +314,7 @@ function GitLabStorageFields(props: {
             onInput={(e) =>
               props.onUpdateDraft({ projectId: e.currentTarget.value })
             }
-            placeholder="username/my-notes"
+            placeholder="e.g. username/my-notes"
             class={FIELD_INPUT_CLASS}
           />
         </div>
@@ -399,6 +405,7 @@ function S3StorageFields(props: {
   onUpdateDraft: (patch: Partial<ByosConfig>) => void
   onLogout?: () => void
 }) {
+  const isTauri = import.meta.env.VITE_TAURI === 'true'
   const hasPendingS3Keys = () =>
     props.draftConfig.s3AccessKeyId.trim().length > 0 &&
     props.draftConfig.s3SecretAccessKey.trim().length > 0
@@ -427,7 +434,7 @@ function S3StorageFields(props: {
             onInput={(e) =>
               props.onUpdateDraft({ s3Endpoint: e.currentTarget.value })
             }
-            placeholder="https://<account>.r2.cloudflarestorage.com"
+            placeholder="e.g. https://<account>.r2.cloudflarestorage.com"
             class={FIELD_INPUT_CLASS}
           />
         </div>
@@ -465,7 +472,7 @@ function S3StorageFields(props: {
           onInput={(e) =>
             props.onUpdateDraft({ s3Bucket: e.currentTarget.value })
           }
-          placeholder="my-fragmenta-bucket"
+          placeholder="e.g. my-fragmenta-bucket"
           class={FIELD_INPUT_CLASS}
         />
       </div>
@@ -482,28 +489,30 @@ function S3StorageFields(props: {
         <span>Use path-style URL (recommended for R2 / MinIO)</span>
       </label>
 
-      <div>
-        <label
-          for={publicUrlInputId}
-          class="mb-1 block font-medium text-th-text-muted"
-        >
-          Public read URL (optional, for R2.dev / CDN)
-        </label>
-        <input
-          id={publicUrlInputId}
-          type="url"
-          value={props.draftConfig.s3PublicUrl}
-          onInput={(e) =>
-            props.onUpdateDraft({ s3PublicUrl: e.currentTarget.value })
-          }
-          placeholder="https://pub-xxxx.r2.dev"
-          class={FIELD_INPUT_CLASS}
-        />
-        <p class="mt-1 text-2xs text-th-text-muted">
-          When set, read-only access without keys uses this URL (without bucket
-          name).
-        </p>
-      </div>
+      <Show when={!isTauri}>
+        <div>
+          <label
+            for={publicUrlInputId}
+            class="mb-1 block font-medium text-th-text-muted"
+          >
+            Public read URL (optional, for R2.dev / CDN)
+          </label>
+          <input
+            id={publicUrlInputId}
+            type="url"
+            value={props.draftConfig.s3PublicUrl}
+            onInput={(e) =>
+              props.onUpdateDraft({ s3PublicUrl: e.currentTarget.value })
+            }
+            placeholder="e.g. https://pub-xxxx.r2.dev"
+            class={FIELD_INPUT_CLASS}
+          />
+          <p class="mt-1 text-2xs text-th-text-muted">
+            When set, read-only access without keys uses this URL (without
+            bucket name).
+          </p>
+        </div>
+      </Show>
 
       <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div>
@@ -511,7 +520,7 @@ function S3StorageFields(props: {
             for={accessKeyInputId}
             class="mb-1 block font-medium text-th-text-muted"
           >
-            Access Key ID (edit only)
+            {isTauri ? 'Access Key ID' : 'Access Key ID (edit only)'}
           </label>
           <input
             id={accessKeyInputId}
@@ -520,7 +529,9 @@ function S3StorageFields(props: {
             onInput={(e) =>
               props.onUpdateDraft({ s3AccessKeyId: e.currentTarget.value })
             }
-            placeholder="Leave empty for public read-only"
+            placeholder={
+              isTauri ? 'Access Key ID' : 'Leave empty for public read-only'
+            }
             class={FIELD_INPUT_CLASS}
           />
         </div>
@@ -529,7 +540,7 @@ function S3StorageFields(props: {
             for={secretKeyInputId}
             class="mb-1 block font-medium text-th-text-muted"
           >
-            Secret Access Key (edit only)
+            {isTauri ? 'Secret Access Key' : 'Secret Access Key (edit only)'}
           </label>
           <input
             id={secretKeyInputId}
@@ -553,7 +564,9 @@ function S3StorageFields(props: {
             ? 'Keys configured (editable)'
             : hasPendingS3Keys()
               ? 'Unsaved (editable after saving)'
-              : 'Not set (public read-only)'}
+              : isTauri
+                ? 'Not set (keys required)'
+                : 'Not set (public read-only)'}
         </span>
         <Show when={props.isSelectedProviderAuthenticated && props.onLogout}>
           <button

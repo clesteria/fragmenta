@@ -314,6 +314,7 @@ export function loadByosConfig(): ByosConfig {
  * ユーザー入力された ByosConfig を URL 検証付きで正規化して返す。
  */
 export function sanitizeByosConfigForSave(config: ByosConfig): ByosConfig {
+  const provider = normalizeProvider(config.provider)
   const gitlabRaw = config.gitlabUrl.trim().replace(/\/+$/, '')
   const gitlabUrl = gitlabRaw
     ? validateByosUrl(gitlabRaw, { label: 'GitLab URL' })
@@ -322,10 +323,13 @@ export function sanitizeByosConfigForSave(config: ByosConfig): ByosConfig {
     allowEmpty: true,
     label: 'S3 Endpoint URL',
   })
-  const s3PublicUrl = validateByosUrl(config.s3PublicUrl, {
-    allowEmpty: true,
-    label: { en: 'Public read URL', ja: '公開閲覧用 URL' },
-  })
+  const s3PublicUrl =
+    import.meta.env.VITE_TAURI === 'true' && provider === 's3'
+      ? ''
+      : validateByosUrl(config.s3PublicUrl, {
+          allowEmpty: true,
+          label: { en: 'Public read URL', ja: '公開閲覧用 URL' },
+        })
   const s3Bucket = validateS3BucketName(config.s3Bucket, {
     allowEmpty: true,
     label: { en: 'S3 bucket name', ja: 'S3 バケット名' },
@@ -334,7 +338,7 @@ export function sanitizeByosConfigForSave(config: ByosConfig): ByosConfig {
   return {
     ...config,
     mode: config.mode === 'remote' ? 'remote' : 'local',
-    provider: normalizeProvider(config.provider),
+    provider,
     gitlabUrl,
     projectId: config.projectId.trim(),
     branch: config.branch.trim() || 'main',
