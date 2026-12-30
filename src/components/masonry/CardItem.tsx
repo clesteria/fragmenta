@@ -333,7 +333,7 @@ export function CardItem(props: CardItemProps) {
       <Show when={props.note.content}>
         <div
           class={[
-            'markdown-body line-clamp-12 px-1 py-0.5 text-th-text',
+            'markdown-body px-1 py-0.5 text-th-text',
             allowTextSelection() && 'select-text touch-callout-default',
           ]}
         >

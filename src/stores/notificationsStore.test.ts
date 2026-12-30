@@ -1,4 +1,4 @@
-import { createRoot, flush } from 'solid-js'
+import { createRoot, flush, onSettled } from 'solid-js'
 import { describe, expect, it, vi } from 'vitest'
 import { createNotificationsStore } from './notificationsStore'
 
@@ -93,6 +93,43 @@ describe('createNotificationsStore', () => {
       store.clearNotificationByKey('sync-conflict')
       flush()
       expect(store.notifications()).toEqual([])
+    } finally {
+      disposeFn?.()
+    }
+  })
+
+  it('createRoot 内の onSettled から pushPersistentNotification を呼んでも owned scope 書き込みエラーにならず通知・トーストへ反映される', () => {
+    let disposeFn = () => {}
+    try {
+      const store = createRoot((dispose) => {
+        disposeFn = dispose
+        const created = createNotificationsStore()
+        onSettled(() => {
+          created.pushPersistentNotification({
+            key: 'demo-environment',
+            title: 'This is a demo environment',
+            message: 'Demo notice message',
+            variant: 'warning',
+            alsoToast: true,
+            dismissible: true,
+          })
+        })
+        return created
+      })
+      flush()
+
+      expect(store.notifications()).toHaveLength(1)
+      expect(store.notifications()[0]).toMatchObject({
+        key: 'demo-environment',
+        title: 'This is a demo environment',
+        message: 'Demo notice message',
+        variant: 'warning',
+      })
+      expect(store.toasts()).toHaveLength(1)
+      expect(store.toasts()[0]).toMatchObject({
+        message: 'This is a demo environment',
+        variant: 'warning',
+      })
     } finally {
       disposeFn?.()
     }

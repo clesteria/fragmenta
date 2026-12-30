@@ -5,6 +5,7 @@ import {
   createMemo,
   createSignal,
   lazy,
+  onSettled,
 } from 'solid-js'
 import { BookOpen, CornerDownLeft, SquarePen } from '@lucide/solid'
 import type { BulkActionBarHandle } from './components/layout/BulkActionBar'
@@ -161,7 +162,9 @@ function App() {
   } = createNotificationsStore()
 
   if (import.meta.env.VITE_IS_DEMO === 'true') {
-    pushPersistentNotification(buildDemoNoticeNotification())
+    onSettled(() => {
+      pushPersistentNotification(buildDemoNoticeNotification())
+    })
   }
 
   const { locale, setLocale } = createLocaleStore()
