@@ -45,4 +45,4 @@ PC での完全オフライン起動とブラウザキャッシュ消去に依�
 - Web 版のビルド・初期バンドル・既存機能が維持されていること。
 - `npm run format:check`, `npm run lint`, `npm test`, `npm run build` および `--project=blink` E2E がパスすること。
 - GitHub Actions でデスクトップリリースビルドが実行できる構成になっていること。
-- Tauri CLI を用いる実機確認（`tauri dev` / `tauri build` によるオフライン起動・再起動後の保持・外部リンク起動・エクスポート保存）は、CLI を導入する [02_pnpm_and_tauri_cli.md](./02_pnpm_and_tauri_cli.md) で実施する。
+- Tauri CLI を用いる実機確認（`tauri dev` / `tauri build` によるオフライン起動・再起動後の保持・外部リンク起動・エクスポート保存）は、CLI を導入する [02_tauri_cli_and_verification.md](./02_tauri_cli_and_verification.md) で実施する。
