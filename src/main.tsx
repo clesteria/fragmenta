@@ -3,7 +3,6 @@ import App from './App.tsx'
 import { setByosFetch } from './byos/httpTransport.ts'
 import { ErrorBoundary } from './components/ErrorBoundary.tsx'
 import { hydrateKvStore } from './storage/kvStore.ts'
-import { isTauriRuntime } from './storage/runtime.ts'
 import { tauriFetch } from './storage/tauriHttp.ts'
 
 function mountApp() {
@@ -21,7 +20,7 @@ function mountApp() {
   )
 }
 
-if (isTauriRuntime()) {
+if (import.meta.env.VITE_TAURI === 'true') {
   setByosFetch(tauriFetch)
   void hydrateKvStore().finally(mountApp)
 } else {

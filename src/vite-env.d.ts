@@ -7,6 +7,7 @@ interface ImportMetaEnv {
   readonly VITE_APP_TITLE?: string
   readonly VITE_FAVICON_URL?: string
   readonly VITE_IS_DEMO?: string
+  readonly VITE_TAURI?: string
   readonly VITE_STORAGE_MODE?: string
   readonly VITE_STORAGE_PROVIDER?: string
   readonly VITE_ENABLE_WORKSPACES?: string

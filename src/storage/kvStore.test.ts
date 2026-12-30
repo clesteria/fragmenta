@@ -36,6 +36,7 @@ describe('kvStore', () => {
   afterEach(() => {
     resetKvStoreForTest()
     vi.unstubAllGlobals()
+    vi.unstubAllEnvs()
   })
 
   it('Web モードでは localStorage に直接委譲する', () => {
@@ -48,6 +49,7 @@ describe('kvStore', () => {
   })
 
   it('Tauri モードでは settings / credentials を分離保存し、再ハイドレートで再結合する', async () => {
+    vi.stubEnv('VITE_TAURI', 'true')
     let savedSettings = '{}'
     let savedCredentials = '{}'
     const backend: KvBackend = {
@@ -127,6 +129,7 @@ describe('kvStore', () => {
   })
 
   it('連続更新時は最新スナップショットが保存される', async () => {
+    vi.stubEnv('VITE_TAURI', 'true')
     const writes: string[] = []
     const backend: KvBackend = {
       loadAll: async () => ({ settings: '{}', credentials: '{}' }),

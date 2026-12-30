@@ -193,6 +193,11 @@ export default defineConfig(({ mode }) => {
     define: {
       __APP_COMMIT_HASH__: JSON.stringify(getCommitHash()),
       __APP_REPO_URL__: JSON.stringify(getRepositoryUrl()),
+      ...(mode !== 'test'
+        ? {
+            'import.meta.env.VITE_TAURI': JSON.stringify(isTauri ? 'true' : ''),
+          }
+        : {}),
     },
     plugins: [
       solid(),

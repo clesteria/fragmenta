@@ -40,7 +40,6 @@ import {
 } from '../hooks/useByosAuth'
 import { LocalNoteRepository } from '../repositories'
 import { kvStore } from '../storage/kvStore'
-import { isTauriRuntime } from '../storage/runtime'
 import type { ImageStore } from '../storage/imageStore'
 import type { SnapshotStore } from '../storage/snapshotStore'
 import type { NoteSortBy, WorkspaceIconKey, WorkspaceMeta } from '../types'
@@ -192,7 +191,7 @@ export function createByosAuthStore(options: CreateByosAuthStoreOptions) {
 
   // 初回マウント時の OAuth 2.0 PKCE 等の認証リダイレクトコールバック処理（Web 版のみ）
   onSettled(() => {
-    if (isTauriRuntime()) {
+    if (import.meta.env.VITE_TAURI === 'true') {
       return
     }
     let active = true
@@ -550,7 +549,7 @@ export function createByosAuthStore(options: CreateByosAuthStoreOptions) {
       config.clientId.trim().length > 0 &&
       (optionsConnect?.forceOAuthRedirect || !token)
     ) {
-      if (isTauriRuntime()) {
+      if (import.meta.env.VITE_TAURI === 'true') {
         const loggedInToken = await client.startLogin(config)
         if (!loggedInToken) {
           return 'redirecting'

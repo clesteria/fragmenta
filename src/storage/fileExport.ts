@@ -1,4 +1,4 @@
-import { invokeTauri, isTauriRuntime, uint8ArrayToBase64 } from './runtime'
+import { invokeTauri, uint8ArrayToBase64 } from './runtime'
 
 function triggerBrowserDownload(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob)
@@ -19,7 +19,7 @@ export async function saveExportFile(
   blob: Blob,
   filename: string,
 ): Promise<boolean> {
-  if (!isTauriRuntime()) {
+  if (import.meta.env.VITE_TAURI !== 'true') {
     triggerBrowserDownload(blob, filename)
     return true
   }
@@ -48,7 +48,7 @@ export async function saveExportFilesBatch(
   files: Array<{ workspaceId: string; blob: Blob }>,
   dateStamp: string,
 ): Promise<boolean> {
-  if (!isTauriRuntime()) {
+  if (import.meta.env.VITE_TAURI !== 'true') {
     for (let i = 0; i < files.length; i += 1) {
       const file = files[i]
       triggerBrowserDownload(

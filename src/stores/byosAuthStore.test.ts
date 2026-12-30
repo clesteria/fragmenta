@@ -1,5 +1,5 @@
 import { createRoot, flush } from 'solid-js'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   getDefaultByosConfig,
   getPendingRemoteConnectDraft,
@@ -69,6 +69,10 @@ describe('byosAuthStore remote workspace connect by ID', () => {
   beforeEach(() => {
     vi.unstubAllGlobals()
     installMockWebStorages()
+  })
+
+  afterEach(() => {
+    vi.unstubAllEnvs()
   })
 
   it('既存リモートデータが存在する場合はスナップショット保存後に指定 ID で本登録し、移行ダイアログを出さない', async () => {
@@ -354,6 +358,7 @@ describe('byosAuthStore remote workspace connect by ID', () => {
   })
 
   it('Tauri 実行時は ID 指定 GitLab 接続がリダイレクトせず非同期に認証・存在確認・本登録まで完了する', async () => {
+    vi.stubEnv('VITE_TAURI', 'true')
     const gitlabConfig: ByosConfig = {
       ...getDefaultByosConfig(),
       mode: 'remote',
@@ -483,6 +488,7 @@ describe('byosAuthStore remote workspace connect by ID', () => {
   })
 
   it('Tauri 実行時の handleLogin 待機中に別 Workspace へ切り替えた場合、現在の認証状態を上書きしない', async () => {
+    vi.stubEnv('VITE_TAURI', 'true')
     const gitlabConfig: ByosConfig = {
       ...getDefaultByosConfig(),
       mode: 'remote',

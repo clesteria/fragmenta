@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   DISCLAIMER_SECTIONS,
   STORAGE_LOCAL_NOTICES,
@@ -8,6 +8,9 @@ import {
 } from './disclaimer'
 
 describe('disclaimer constants', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs()
+  })
   it('必要な免責事項セクションが重複ない ID と日英本文付きで定義されている', () => {
     expect(DISCLAIMER_SECTIONS.map((s) => s.id)).toEqual([
       'data-and-as-is',
@@ -27,8 +30,9 @@ describe('disclaimer constants', () => {
   })
 
   it('デスクトップ向け免責事項ではローカル保存先表現がアプリデータ領域に切り替わる', () => {
-    const webSections = getDisclaimerSections(false)
-    const desktopSections = getDisclaimerSections(true)
+    const webSections = getDisclaimerSections()
+    vi.stubEnv('VITE_TAURI', 'true')
+    const desktopSections = getDisclaimerSections()
 
     expect(desktopSections.map((s) => s.id)).toEqual(
       webSections.map((s) => s.id),
@@ -50,8 +54,9 @@ describe('disclaimer constants', () => {
   })
 
   it('保存先別の注意書きが Web・デスクトップ双方で日英定義されている', () => {
-    const desktopLocalNotices = getStorageLocalNotices(true)
-    expect(getStorageLocalNotices(false)).toEqual(STORAGE_LOCAL_NOTICES)
+    expect(getStorageLocalNotices()).toEqual(STORAGE_LOCAL_NOTICES)
+    vi.stubEnv('VITE_TAURI', 'true')
+    const desktopLocalNotices = getStorageLocalNotices()
     expect(desktopLocalNotices.length).toBeGreaterThan(0)
     expect(desktopLocalNotices[0].en).toContain('local app data directory')
     expect(desktopLocalNotices[0].ja).toContain('ローカルのアプリデータ領域')
