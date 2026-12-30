@@ -6,6 +6,7 @@ dist/
 dist-demo/
 dist-share/
 dist-public-single/
+dist-tauri/
 src-tauri/target/
 src-tauri/gen/
 *.tsbuildinfo

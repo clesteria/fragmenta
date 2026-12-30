@@ -60,5 +60,12 @@ export default defineConfig({
       reuseExistingServer: !process.env.CI,
       timeout: 60 * 1000,
     },
+    {
+      command:
+        'VITE_TAURI=true npx vite build --outDir dist-tauri && npm run preview -- --outDir dist-tauri --host 127.0.0.1 --port 4177 --strictPort --bypass-lock',
+      url: 'http://127.0.0.1:4177',
+      reuseExistingServer: !process.env.CI,
+      timeout: 60 * 1000,
+    },
   ],
 })
