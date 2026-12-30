@@ -22,6 +22,7 @@ export {
   type StorageProviderMeta,
 } from './config'
 export { createAuthClient, type ByosAuthClient } from './authClient'
+export { getByosFetch, resetByosFetch, setByosFetch } from './httpTransport'
 export { createRemoteStorageProvider } from './providerFactory'
 export { pushWorkspaceBundlesToRemote } from './remoteMigration'
 export {

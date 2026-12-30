@@ -1,6 +1,7 @@
 import { createLocalizedError } from '../domain'
 import { kvStore } from '../storage/kvStore'
 import { validateByosUrl, type ByosConfig } from './config'
+import { getByosFetch } from './httpTransport'
 import { buildRemoteApiError, sanitizeErrorTextFragment } from './remoteStorage'
 
 export interface OAuthToken {
@@ -240,10 +241,11 @@ export async function startPkceLogin(
 async function requestToken(
   config: GitLabAuthScopeConfig,
   body: URLSearchParams,
-  fetchFn: typeof fetch = fetch,
+  fetchFn?: typeof fetch,
 ): Promise<OAuthToken> {
   const baseUrl = validateByosUrl(config.gitlabUrl, { label: 'GitLab URL' })
-  const response = await fetchFn(`${baseUrl}/oauth/token`, {
+  const effectiveFetch = fetchFn ?? getByosFetch()
+  const response = await effectiveFetch(`${baseUrl}/oauth/token`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/x-www-form-urlencoded',
@@ -290,7 +292,7 @@ async function requestToken(
  */
 export async function handlePkceCallback(
   config: ByosConfig,
-  fetchFn: typeof fetch = fetch,
+  fetchFn?: typeof fetch,
 ): Promise<OAuthToken | null> {
   const params = new URLSearchParams(window.location.search)
   const error = params.get('error')
@@ -375,7 +377,7 @@ export async function handlePkceCallback(
 export async function refreshAccessToken(
   config: ByosConfig,
   token: OAuthToken,
-  fetchFn: typeof fetch = fetch,
+  fetchFn?: typeof fetch,
 ): Promise<OAuthToken> {
   if (!token.refresh_token) {
     throw createLocalizedError({

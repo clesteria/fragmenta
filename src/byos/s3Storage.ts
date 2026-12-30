@@ -6,6 +6,7 @@ import {
   type ByosConfig,
   type RemoteProviderType,
 } from './config'
+import { getByosFetch } from './httpTransport'
 import {
   RemoteAuthError,
   RemoteConflictError,
@@ -51,12 +52,9 @@ export class S3StorageProvider implements RemoteStorageProvider {
   private readonly config: ByosConfig
   private readonly fetchFn: typeof fetch
 
-  constructor(
-    config: ByosConfig,
-    fetchFn: typeof fetch = fetch.bind(globalThis),
-  ) {
+  constructor(config: ByosConfig, fetchFn?: typeof fetch) {
     this.config = config
-    this.fetchFn = fetchFn
+    this.fetchFn = (...args) => (fetchFn ?? getByosFetch())(...args)
   }
 
   buildObjectUrl(
