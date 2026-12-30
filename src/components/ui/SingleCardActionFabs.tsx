@@ -75,7 +75,8 @@ interface SingleCardActionFabsProps {
  */
 export function SingleCardActionFabs(props: SingleCardActionFabsProps) {
   const isInline = () => props.layout === 'inline'
-  const subBtnClass = () => (isInline() ? INLINE_ACTION_BTN_CLASS : SUB_FAB_CLASS)
+  const subBtnClass = () =>
+    isInline() ? INLINE_ACTION_BTN_CLASS : SUB_FAB_CLASS
   const editBtnClass = () =>
     isInline() ? INLINE_EDIT_ACTION_BTN_CLASS : EDIT_FAB_CLASS
   const editIconClass = () => (isInline() ? 'h-4 w-4' : 'h-5 w-5')

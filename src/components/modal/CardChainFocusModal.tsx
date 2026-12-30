@@ -1038,7 +1038,10 @@ export function CardChainFocusModal(rawProps: CardChainFocusModalProps) {
           <button
             type="button"
             onClick={() =>
-              handleNavigateToNote(entry().note, entry().kind as 'prev' | 'next')
+              handleNavigateToNote(
+                entry().note,
+                entry().kind as 'prev' | 'next',
+              )
             }
             title="Go to this card (Enter)"
             aria-label="Go to this card"

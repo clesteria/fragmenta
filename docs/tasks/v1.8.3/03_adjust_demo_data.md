@@ -7,8 +7,8 @@
 ## 要件・仕様
 
 - **フェンスコードブロックでの記述**
-  - [src/repositories/demoData.ts](../../../src/repositories/demoData.ts) の日英双方の Markdown 記法カード本文を 4 文字以上のフェンス（`~~~~` または ````` ```` `````）で囲み、各記法例を等幅テキストとしてそのまま表示する。
-  - [src/domain/markdown.ts](../../../src/domain/markdown.ts) の `FENCE_RE` 判定は CommonMark 準拠（同一文字種・開始フェンス長以上・行頭のみ）のため、内側で ```` ``` ```` や `~~~` を記述してもコードブロックが途中で切れず、バックスラッシュエスケープも解釈されない。
+  - [src/repositories/demoData.ts](../../../src/repositories/demoData.ts) の日英双方の Markdown 記法カード本文を 4 文字以上のフェンス（`~~~~` または ` ```` `）で囲み、各記法例を等幅テキストとしてそのまま表示する。
+  - [src/domain/markdown.ts](../../../src/domain/markdown.ts) の `FENCE_RE` 判定は CommonMark 準拠（同一文字種・開始フェンス長以上・行頭のみ）のため、内側で ` ``` ` や `~~~` を記述してもコードブロックが途中で切れず、バックスラッシュエスケープも解釈されない。
 - **複数枚への分割と日英の粒度・メタデータ統一**
   - 1 枚で全記法を書き切る必要はなく、256 文字制限と可読性に合わせてテーマごとの 5 枚構成（`guide-markdown`（装飾）→ `guide-markdown-links`（リンク）→ `guide-markdown-lists`（リスト）→ `guide-markdown-quotes`（引用）→ `guide-markdown-code`（コードブロック））へ分割する。
   - 各記法は個別のコードブロックで囲み、バックスラッシュエスケープ・リストが 1 段のみであること・非対応事項はコードブロック外の本文で説明する。
