@@ -308,7 +308,7 @@ function GitLabStorageFields(props: {
             onInput={(e) =>
               props.onUpdateDraft({ projectId: e.currentTarget.value })
             }
-            placeholder="username/my-notes"
+            placeholder="e.g. username/my-notes"
             class={FIELD_INPUT_CLASS}
           />
         </div>
@@ -427,7 +427,7 @@ function S3StorageFields(props: {
             onInput={(e) =>
               props.onUpdateDraft({ s3Endpoint: e.currentTarget.value })
             }
-            placeholder="https://<account>.r2.cloudflarestorage.com"
+            placeholder="e.g. https://<account>.r2.cloudflarestorage.com"
             class={FIELD_INPUT_CLASS}
           />
         </div>
@@ -465,7 +465,7 @@ function S3StorageFields(props: {
           onInput={(e) =>
             props.onUpdateDraft({ s3Bucket: e.currentTarget.value })
           }
-          placeholder="my-fragmenta-bucket"
+          placeholder="e.g. my-fragmenta-bucket"
           class={FIELD_INPUT_CLASS}
         />
       </div>
@@ -496,7 +496,7 @@ function S3StorageFields(props: {
           onInput={(e) =>
             props.onUpdateDraft({ s3PublicUrl: e.currentTarget.value })
           }
-          placeholder="https://pub-xxxx.r2.dev"
+          placeholder="e.g. https://pub-xxxx.r2.dev"
           class={FIELD_INPUT_CLASS}
         />
         <p class="mt-1 text-2xs text-th-text-muted">

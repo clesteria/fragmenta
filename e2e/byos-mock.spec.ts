@@ -80,20 +80,20 @@ test.describe('BYOS（S3 / GitLab）モック検証', () => {
 
     // 2. 不正 URL（https 以外）のバリデーションエラーを確認
     await settingsDialog
-      .getByPlaceholder('https://<account>.r2.cloudflarestorage.com')
+      .getByPlaceholder('e.g. https://<account>.r2.cloudflarestorage.com')
       .fill('http://insecure.example.com')
     await settingsDialog.getByRole('button', { name: 'Save changes' }).click()
     await expect(settingsDialog).toContainText('https://')
 
     // 3. 正常な S3 互換設定を入力して保存
     await settingsDialog
-      .getByPlaceholder('https://<account>.r2.cloudflarestorage.com')
+      .getByPlaceholder('e.g. https://<account>.r2.cloudflarestorage.com')
       .fill('https://s3.mock.local')
     await settingsDialog
       .getByPlaceholder('auto / ap-northeast-1')
       .fill('ap-northeast-1')
     await settingsDialog
-      .getByPlaceholder('my-fragmenta-bucket')
+      .getByPlaceholder('e.g. my-fragmenta-bucket')
       .fill('test-bucket')
     await settingsDialog
       .getByPlaceholder('Leave empty for public read-only')
@@ -266,7 +266,7 @@ test.describe('BYOS（S3 / GitLab）モック検証', () => {
       .getByPlaceholder('https://gitlab.com')
       .fill('https://gitlab.mock.local')
     await settingsDialog
-      .getByPlaceholder('username/my-notes')
+      .getByPlaceholder('e.g. username/my-notes')
       .fill('user/notes')
     await settingsDialog.getByRole('button', { name: 'Save changes' }).click()
     await expect(settingsDialog).toBeHidden()
