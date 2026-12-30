@@ -163,12 +163,22 @@ function headMetaPlugin(appTitle: string, faviconHref: string): Plugin {
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
   const isDemo = isDemoBuildFlag(env.VITE_IS_DEMO)
-  const isTauri = env.VITE_TAURI === 'true' || process.env.VITE_TAURI === 'true'
+  const isTauri =
+    env.VITE_TAURI === 'true' ||
+    process.env.VITE_TAURI === 'true' ||
+    Boolean(process.env.TAURI_ENV_PLATFORM) ||
+    mode === 'tauri'
   const appTitle = resolveAppTitle(env.VITE_APP_TITLE, isDemo)
   const faviconHref = resolveFaviconHref(env.VITE_FAVICON_URL)
 
   return {
     base: './',
+    server: isTauri
+      ? {
+          port: 5173,
+          strictPort: true,
+        }
+      : undefined,
     resolve:
       mode === 'test'
         ? {

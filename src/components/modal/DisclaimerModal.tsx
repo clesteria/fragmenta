@@ -1,15 +1,13 @@
 import { For } from 'solid-js'
 import { getDisclaimerSections } from '../../domain/disclaimer'
-import { isTauriRuntime } from '../../storage/runtime'
 import {
   DEFAULT_LOCALE,
   getLocalizedText,
   type Locale,
 } from '../../domain/i18n'
 import { useModalEscape } from '../../hooks'
-import { DialogShell } from '../ui/DialogShell'
-import { ModalHeader } from '../ui/ModalHeader'
-import { ModalOverlay } from '../ui/ModalOverlay'
+import { isTauriRuntime } from '../../storage/runtime'
+import { FullScreenTextDialog } from '../ui/FullScreenTextDialog'
 
 interface DisclaimerModalProps {
   locale?: Locale
@@ -17,38 +15,38 @@ interface DisclaimerModalProps {
 }
 
 /**
- * アプリ全般の免責事項を表示する独立モーダル。
+ * アプリ全般の免責事項を Third-party licenses と同じ全画面オーバーレイ上で
+ * 読みやすい見出し・段落マークアップにより表示する。
  */
 export function DisclaimerModal(props: DisclaimerModalProps) {
   useModalEscape({ onEscape: () => props.onClose() })
   const locale = () => props.locale ?? DEFAULT_LOCALE
-
   const sections = getDisclaimerSections(isTauriRuntime())
 
   return (
-    <ModalOverlay zIndexClassName="z-[60]" onClose={() => props.onClose()}>
-      <DialogShell ariaLabel="Disclaimer" size="lg" scrollable>
-        <ModalHeader title="Disclaimer" onClose={() => props.onClose()} />
-
-        <div class="space-y-3 overflow-y-auto p-5 text-xs">
-          <For each={sections}>
-            {(section) => (
-              <section class="rounded-xl border border-th-border bg-th-bg p-3.5">
-                <h3 class="mb-1.5 font-semibold text-th-text">
-                  {getLocalizedText(locale(), section.title)}
-                </h3>
-                <div class="space-y-1.5 leading-relaxed text-th-text-muted">
-                  <For each={section.paragraphs}>
-                    {(paragraph) => (
-                      <p>{getLocalizedText(locale(), paragraph)}</p>
-                    )}
-                  </For>
-                </div>
-              </section>
-            )}
-          </For>
-        </div>
-      </DialogShell>
-    </ModalOverlay>
+    <FullScreenTextDialog
+      ariaLabel="Disclaimer"
+      closeAriaLabel="Close disclaimer"
+      onClose={() => props.onClose()}
+    >
+      <div class="mx-auto max-w-2xl space-y-6 text-sm leading-relaxed text-white/90">
+        <For each={sections}>
+          {(section) => (
+            <section class="space-y-2">
+              <h2 class="text-base font-semibold text-white">
+                {getLocalizedText(locale(), section.title)}
+              </h2>
+              <div class="space-y-2 text-white/85">
+                <For each={section.paragraphs}>
+                  {(paragraph) => (
+                    <p>{getLocalizedText(locale(), paragraph)}</p>
+                  )}
+                </For>
+              </div>
+            </section>
+          )}
+        </For>
+      </div>
+    </FullScreenTextDialog>
   )
 }

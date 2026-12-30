@@ -1,10 +1,14 @@
 import { createSignal, Show } from 'solid-js'
-import { ExternalLink, X } from '@lucide/solid'
+import { ExternalLink } from '@lucide/solid'
 import { buildCommitUrl } from '../../domain'
 import { useModalEscape } from '../../hooks'
 import { openExternalUrl } from '../../storage/externalLink'
 import { isTauriRuntime } from '../../storage/runtime'
 import { DialogShell } from '../ui/DialogShell'
+import {
+  FullScreenTextDialog,
+  FullScreenTextPre,
+} from '../ui/FullScreenTextDialog'
 import { ModalHeader } from '../ui/ModalHeader'
 import { ModalOverlay } from '../ui/ModalOverlay'
 
@@ -156,46 +160,29 @@ export function AboutModal(props: AboutModalProps) {
       </ModalOverlay>
 
       <Show when={isLicensesOpen()}>
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Third-party licenses"
-          class="fixed inset-0 z-[70] flex flex-col bg-black/85 text-white backdrop-blur-sm"
+        <FullScreenTextDialog
+          ariaLabel="Third-party licenses"
+          closeAriaLabel="Close third-party licenses"
+          onClose={() => setIsLicensesOpen(false)}
         >
-          <div class="flex items-center justify-end px-5 py-3">
-            <button
-              type="button"
-              aria-label="Close third-party licenses"
-              onClick={() => setIsLicensesOpen(false)}
-              class="rounded-full p-2 text-white/80 transition-colors hover:bg-white/10 hover:text-white"
-            >
-              <X class="h-5 w-5" aria-hidden="true" />
-            </button>
-          </div>
-          <div class="flex-1 overflow-y-auto px-6 pb-10">
+          <Show
+            when={!isLoadingLicenses()}
+            fallback={
+              <p class="mx-auto max-w-4xl text-xs text-white/70">Loading...</p>
+            }
+          >
             <Show
-              when={!isLoadingLicenses()}
+              when={!licensesError()}
               fallback={
-                <p class="mx-auto max-w-4xl text-xs text-white/70">
-                  Loading...
+                <p class="mx-auto max-w-4xl text-xs text-red-300">
+                  {licensesError()}
                 </p>
               }
             >
-              <Show
-                when={!licensesError()}
-                fallback={
-                  <p class="mx-auto max-w-4xl text-xs text-red-300">
-                    {licensesError()}
-                  </p>
-                }
-              >
-                <pre class="mx-auto max-w-4xl font-mono text-2xs leading-relaxed whitespace-pre-wrap break-words text-white/90">
-                  {licensesText() ?? ''}
-                </pre>
-              </Show>
+              <FullScreenTextPre text={licensesText() ?? ''} />
             </Show>
-          </div>
-        </div>
+          </Show>
+        </FullScreenTextDialog>
       </Show>
     </>
   )

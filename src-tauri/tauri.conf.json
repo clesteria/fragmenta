@@ -4,9 +4,9 @@
   "version": "1.8.3",
   "identifier": "com.clesteria.fragmenta",
   "build": {
-    "beforeDevCommand": "VITE_TAURI=true npm run dev",
+    "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:5173",
-    "beforeBuildCommand": "VITE_TAURI=true npm run build",
+    "beforeBuildCommand": "npm run build",
     "frontendDist": "../dist"
   },
   "app": {

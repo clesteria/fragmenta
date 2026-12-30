@@ -18,7 +18,9 @@
     "test:e2e": "vite build && playwright test",
     "bench:e2e": "vite build && playwright test --config=playwright.bench.config.ts",
     "bench:unit": "vitest bench --run",
-    "screenshot:readme": "VITE_IS_DEMO=true npx vite build --outDir dist-demo && node scripts/captureReadmeScreenshots.ts"
+    "screenshot:readme": "VITE_IS_DEMO=true npx vite build --outDir dist-demo && node scripts/captureReadmeScreenshots.ts",
+    "tauri:dev": "tauri dev",
+    "tauri:build": "tauri build"
   },
   "dependencies": {
     "@lucide/solid": "^1.96.0",
@@ -30,6 +32,7 @@
     "@playwright/test": "^1.66.1",
     "@solidjs/vite-plugin": "^3.0.1",
     "@tailwindcss/vite": "^4.1.7",
+    "@tauri-apps/cli": "^2.13.1",
     "@types/node": "^26.6.12",
     "@vitest/coverage-v8": "^5.1.2",
     "eslint": "^10.17.0",
