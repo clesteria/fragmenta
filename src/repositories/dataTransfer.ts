@@ -14,6 +14,7 @@ import {
   parseImportedWorkspaceJson,
   parseImportedWorkspaceJsonGz,
 } from '../domain/importData'
+import { kvStore, type KvStorageLike } from '../storage/kvStore'
 import type { ImageStore } from '../storage/imageStore'
 import type { SnapshotStore } from '../storage/snapshotStore'
 import type { Deck, Note, WorkspaceMeta } from '../types'
@@ -54,7 +55,7 @@ export interface RestoreImportedDataToLocalOptions {
   data: ImportedData
   snapshotStore: SnapshotStore
   imageStore: ImageStore
-  storage?: Storage
+  storage?: KvStorageLike
 }
 
 export interface PushImportedDataToRemoteOptions {
@@ -63,7 +64,7 @@ export interface PushImportedDataToRemoteOptions {
   snapshotStore: SnapshotStore
   imageStore: ImageStore
   getValidToken: () => Promise<string | null>
-  storage?: Storage
+  storage?: KvStorageLike
 }
 
 function createWorkspaceRepository(
@@ -141,7 +142,7 @@ export async function exportAllWorkspacesJsonGz({
   return results
 }
 
-function readStoredLocalWorkspaces(storage: Storage): WorkspaceMeta[] {
+function readStoredLocalWorkspaces(storage: KvStorageLike): WorkspaceMeta[] {
   try {
     const raw = storage.getItem(LOCAL_WORKSPACES_KEY)
     const parsed: unknown = raw ? JSON.parse(raw) : null
@@ -155,7 +156,7 @@ function readStoredLocalWorkspaces(storage: Storage): WorkspaceMeta[] {
 }
 
 function upsertWorkspaceMetaToStorage(
-  storage: Storage,
+  storage: KvStorageLike,
   meta: WorkspaceMeta,
 ): void {
   const existingList = readStoredLocalWorkspaces(storage)
@@ -176,7 +177,7 @@ export async function restoreImportedDataToLocal({
   data,
   snapshotStore,
   imageStore,
-  storage = localStorage,
+  storage = kvStore,
 }: RestoreImportedDataToLocalOptions): Promise<void> {
   upsertWorkspaceMetaToStorage(storage, data.workspace.meta)
 
@@ -199,7 +200,7 @@ export async function pushImportedDataToRemote({
   snapshotStore,
   imageStore,
   getValidToken,
-  storage = localStorage,
+  storage = kvStore,
 }: PushImportedDataToRemoteOptions): Promise<string> {
   const token = await getValidToken()
   if (!token) {

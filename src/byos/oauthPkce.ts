@@ -1,4 +1,5 @@
 import { createLocalizedError } from '../domain'
+import { kvStore } from '../storage/kvStore'
 import { validateByosUrl, type ByosConfig } from './config'
 import { buildRemoteApiError, sanitizeErrorTextFragment } from './remoteStorage'
 
@@ -36,7 +37,7 @@ function getGitLabAuthScopeKey(config?: GitLabAuthScopeConfig): string | null {
 
 function readTokenMap(): Record<string, OAuthToken> {
   try {
-    const raw = localStorage.getItem(TOKEN_MAP_STORAGE_KEY)
+    const raw = kvStore.getItem(TOKEN_MAP_STORAGE_KEY)
     if (!raw) return {}
     const parsed = JSON.parse(raw) as unknown
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
@@ -57,7 +58,7 @@ function createStorageWriteError(): Error {
 
 function writeTokenMap(map: Record<string, OAuthToken>): void {
   try {
-    localStorage.setItem(TOKEN_MAP_STORAGE_KEY, JSON.stringify(map))
+    kvStore.setItem(TOKEN_MAP_STORAGE_KEY, JSON.stringify(map))
   } catch {
     throw createStorageWriteError()
   }
@@ -110,7 +111,7 @@ export function getStoredAuthToken(
       if (scoped) return scoped
       return null
     }
-    const raw = localStorage.getItem(TOKEN_STORAGE_KEY)
+    const raw = kvStore.getItem(TOKEN_STORAGE_KEY)
     if (!raw) return null
     return parseTokenRecord(JSON.parse(raw))
   } catch {
@@ -130,7 +131,7 @@ export function saveAuthToken(
     return
   }
   try {
-    localStorage.setItem(TOKEN_STORAGE_KEY, JSON.stringify(token))
+    kvStore.setItem(TOKEN_STORAGE_KEY, JSON.stringify(token))
   } catch {
     throw createStorageWriteError()
   }
@@ -150,7 +151,7 @@ export function clearAuthToken(config?: GitLabAuthScopeConfig): void {
     }
   } else {
     try {
-      localStorage.removeItem(TOKEN_STORAGE_KEY)
+      kvStore.removeItem(TOKEN_STORAGE_KEY)
     } catch {
       // 削除系は no-op とする
     }

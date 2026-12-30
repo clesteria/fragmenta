@@ -35,6 +35,7 @@ import {
   getProtectedImageIds,
 } from '../repositories'
 import { IndexedDbImageStore, type ImageStore } from '../storage/imageStore'
+import { kvStore } from '../storage/kvStore'
 import {
   getLocalSnapshotKey,
   type SnapshotStore,
@@ -77,7 +78,7 @@ function readLocalWorkspaces(
 ): WorkspaceMeta[] {
   let raw: string | null = null
   try {
-    raw = localStorage.getItem(LOCAL_WORKSPACES_KEY)
+    raw = kvStore.getItem(LOCAL_WORKSPACES_KEY)
   } catch {
     // 読み取り失敗時はフォールバックで初期化する
   }
@@ -94,10 +95,7 @@ function readLocalWorkspaces(
         }))
     if (!skipWrite) {
       try {
-        localStorage.setItem(
-          LOCAL_WORKSPACES_KEY,
-          JSON.stringify(initialWorkspaces),
-        )
+        kvStore.setItem(LOCAL_WORKSPACES_KEY, JSON.stringify(initialWorkspaces))
       } catch {
         onWriteError?.()
       }
@@ -127,10 +125,7 @@ function readLocalWorkspaces(
       }))
   if (!skipWrite) {
     try {
-      localStorage.setItem(
-        LOCAL_WORKSPACES_KEY,
-        JSON.stringify(fallbackWorkspaces),
-      )
+      kvStore.setItem(LOCAL_WORKSPACES_KEY, JSON.stringify(fallbackWorkspaces))
     } catch {
       onWriteError?.()
     }
@@ -140,7 +135,7 @@ function readLocalWorkspaces(
 
 function writeLocalWorkspaces(list: WorkspaceMeta[]): boolean {
   try {
-    localStorage.setItem(LOCAL_WORKSPACES_KEY, JSON.stringify(list))
+    kvStore.setItem(LOCAL_WORKSPACES_KEY, JSON.stringify(list))
     return true
   } catch {
     return false
@@ -204,7 +199,7 @@ function readActiveWorkspaceId(
 ): string {
   let saved: string | null = null
   try {
-    saved = localStorage.getItem(storageKey)
+    saved = kvStore.getItem(storageKey)
   } catch {
     // 読み取り失敗時は先頭ワークスペースへフォールバックする
   }
@@ -214,7 +209,7 @@ function readActiveWorkspaceId(
   const fallbackId = list[0]?.id ?? 'default'
   if (!skipWrite) {
     try {
-      localStorage.setItem(storageKey, fallbackId)
+      kvStore.setItem(storageKey, fallbackId)
     } catch {
       onWriteError?.()
     }
@@ -374,7 +369,7 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
   const persistActiveWorkspaceId = (id: string) => {
     if (storageWriteDisabled) return
     try {
-      localStorage.setItem(LOCAL_ACTIVE_WORKSPACE_KEY, id)
+      kvStore.setItem(LOCAL_ACTIVE_WORKSPACE_KEY, id)
     } catch {
       reportStorageWriteFailure()
     }

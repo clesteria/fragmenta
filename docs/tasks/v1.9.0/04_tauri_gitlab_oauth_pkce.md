@@ -1,4 +1,4 @@
-# Task 03: Tauri デスクトップ向け GitLab OAuth PKCE 認証フロー対応
+# Task 04: Tauri デスクトップ向け GitLab OAuth PKCE 認証フロー対応
 
 ## 目的
 
@@ -14,7 +14,7 @@ Tauri デスクトップ版でも GitLab BYOS 連携を利用できるよう、�
   - タイムアウトやユーザーキャンセル時にも待ち受けソケットを確実に解放し、ポートの残留を防ぐ。待ち受け中に再度ログインが開始された場合も、既存の待ち受けソケットを解放してから再起動する。
   - ブラウザ側へ返すコールバック完了画面にはシンプルな案内 HTML（認証完了／失敗とウィンドウを閉じてよい旨）のみを表示し、トークンや認可コードを含めない。
 - **トークン交換・リフレッシュ・非同期完了フローの連携**
-  - Task 02 で導入した Rust 経由 HTTP トランスポートを利用し、[src/byos/oauthPkce.ts](../../../src/byos/oauthPkce.ts) および [src/byos/authClient.ts](../../../src/byos/authClient.ts) の契約に沿ってトークン交換・リフレッシュを行う。
+  - Task 03 で導入した Rust 経由 HTTP トランスポートを利用し、[src/byos/oauthPkce.ts](../../../src/byos/oauthPkce.ts) および [src/byos/authClient.ts](../../../src/byos/authClient.ts) の契約に沿ってトークン交換・リフレッシュを行う。
   - [src/byos/oauthPkce.ts](../../../src/byos/oauthPkce.ts) の `getRedirectUri()` を実行環境に応じて差し替え（Web 版は `window.location.origin + pathname`、Tauri 版は `http://127.0.0.1:49371/callback`）、[src/components/modal/ByosConfigFields.tsx](../../../src/components/modal/ByosConfigFields.tsx) の登録用 URL 表示・`startPkceLogin`・`refreshAccessToken()` が一貫して同じ `redirect_uri` を参照する構成にする。
   - Web 版のページ遷移＋再読込後のコールバック処理と異なり、Tauri 版はアプリウィンドウを遷移させずに非同期で完了するため、[src/stores/byosAuthStore.ts](../../../src/stores/byosAuthStore.ts) の通常ログイン（`handleLogin`）と ID 指定接続（`connectRemoteWorkspaceById`）双方の完了経路を接続する。
   - Web 版の同一オリジンリダイレクト前提の OAuth フローを壊さないよう、認証トリガー／コールバック取得部分のみ環境別に差し替える。

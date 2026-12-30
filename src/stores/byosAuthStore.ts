@@ -39,6 +39,7 @@ import {
   type PendingRemoteMigration,
 } from '../hooks/useByosAuth'
 import { LocalNoteRepository } from '../repositories'
+import { kvStore } from '../storage/kvStore'
 import type { ImageStore } from '../storage/imageStore'
 import type { SnapshotStore } from '../storage/snapshotStore'
 import type { NoteSortBy, WorkspaceIconKey, WorkspaceMeta } from '../types'
@@ -611,7 +612,7 @@ export function hasStoredPublicWorkspaceSession(
   if (!publicConfig) return false
   let storedWorkspaces: WorkspaceMeta[] = []
   try {
-    const raw = localStorage.getItem('fragmenta_workspaces_v1')
+    const raw = kvStore.getItem('fragmenta_workspaces_v1')
     const parsed: unknown = raw ? JSON.parse(raw) : null
     if (Array.isArray(parsed)) {
       storedWorkspaces = parsed as WorkspaceMeta[]

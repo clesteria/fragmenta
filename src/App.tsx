@@ -63,8 +63,7 @@ import {
   type NoteMoveTarget,
 } from './hooks/noteStateUtils'
 import { resolveSortScopeKey } from './hooks/useViewPreferences'
-import { IndexedDbImageStore } from './storage/imageStore'
-import { IndexedDbSnapshotStore } from './storage/snapshotStore'
+import { createAppStores } from './storage/storeFactory'
 import {
   createByosAuthStore,
   createByosSyncStore,
@@ -111,8 +110,7 @@ const DemoBadge =
     : undefined
 
 function App() {
-  const snapshotStore = new IndexedDbSnapshotStore()
-  const imageStore = new IndexedDbImageStore()
+  const { snapshotStore, imageStore } = createAppStores()
   const {
     isPublicAuthOpen,
     setIsPublicAuthOpen,

@@ -5,6 +5,8 @@ import {
   type Locale,
 } from '../domain/i18n'
 
+import { kvStore } from '../storage/kvStore'
+
 export interface CreateLocaleStoreOptions {
   storage?: Pick<Storage, 'getItem' | 'setItem'>
   envDefaultLocale?: unknown
@@ -12,7 +14,7 @@ export interface CreateLocaleStoreOptions {
 }
 
 function getDefaultStorage(): Pick<Storage, 'getItem' | 'setItem'> | undefined {
-  return typeof localStorage !== 'undefined' ? localStorage : undefined
+  return kvStore
 }
 
 /**

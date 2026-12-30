@@ -51,7 +51,7 @@ jobs:
           PUSH_PROD="false"
           while IFS= read -r file; do
             case "$file" in
-              docs/*|.agents/*|README*.adoc|*.md|.prettierignore|.prettierrc)
+              docs/*|.agents/*|README*.adoc|*.md|.prettierignore|.prettierrc|src-tauri/*)
                 ;;
               .github/*)
                 RUN_BUILD="true"

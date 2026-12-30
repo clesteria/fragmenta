@@ -1,4 +1,4 @@
-# Task 02: Tauri 実行時の BYOS 通信（S3 / GitLab）の Rust 経由 HTTP 化
+# Task 03: Tauri 実行時の BYOS 通信（S3 / GitLab）の Rust 経由 HTTP 化
 
 ## 目的
 

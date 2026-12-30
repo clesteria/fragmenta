@@ -44,12 +44,26 @@ function cspMetaPlugin(): Plugin {
   }
 }
 
-function thirdPartyLicensesPlugin(): Plugin {
+function thirdPartyLicensesPlugin(isTauri: boolean): Plugin {
   const fileName = 'THIRD-PARTY-LICENSES.txt'
   let cachedText: string | null = null
   const getText = () => {
     if (cachedText === null) {
-      cachedText = generateThirdPartyLicensesText(process.cwd())
+      cachedText = generateThirdPartyLicensesText(
+        process.cwd(),
+        isTauri
+          ? {
+              rustLicensesFilePath:
+                process.env.FRAGMENTA_RUST_LICENSES_FILE ||
+                path.resolve(
+                  process.cwd(),
+                  'src-tauri/target/THIRD-PARTY-RUST-LICENSES.txt',
+                ),
+            }
+          : {
+              excludePrefixes: ['@tauri-apps/'],
+            },
+      )
     }
     return cachedText
   }
@@ -149,6 +163,7 @@ function headMetaPlugin(appTitle: string, faviconHref: string): Plugin {
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
   const isDemo = isDemoBuildFlag(env.VITE_IS_DEMO)
+  const isTauri = env.VITE_TAURI === 'true' || process.env.VITE_TAURI === 'true'
   const appTitle = resolveAppTitle(env.VITE_APP_TITLE, isDemo)
   const faviconHref = resolveFaviconHref(env.VITE_FAVICON_URL)
 
@@ -172,10 +187,10 @@ export default defineConfig(({ mode }) => {
     plugins: [
       solid(),
       tailwindcss(),
-      cspMetaPlugin(),
+      ...(isTauri ? [] : [cspMetaPlugin()]),
       headMetaPlugin(appTitle, faviconHref),
       themeInitScriptPlugin(),
-      thirdPartyLicensesPlugin(),
+      thirdPartyLicensesPlugin(isTauri),
     ],
     build: {
       rolldownOptions: {

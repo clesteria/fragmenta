@@ -1,3 +1,4 @@
+import { kvStore } from '../storage/kvStore'
 import { hasS3Credentials, type ByosConfig } from './config'
 
 interface StoredS3Credential {
@@ -29,8 +30,7 @@ function buildEndpointBucketScope(endpoint: string, bucket: string): string {
 
 function readCredentialsMap(): Record<string, StoredS3Credential> {
   try {
-    if (typeof localStorage === 'undefined') return {}
-    const raw = localStorage.getItem(S3_CREDENTIALS_MAP_KEY)
+    const raw = kvStore.getItem(S3_CREDENTIALS_MAP_KEY)
     if (!raw) return {}
     const parsed = JSON.parse(raw) as unknown
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
@@ -44,8 +44,7 @@ function readCredentialsMap(): Record<string, StoredS3Credential> {
 
 function writeCredentialsMap(map: Record<string, StoredS3Credential>): void {
   try {
-    if (typeof localStorage === 'undefined') return
-    localStorage.setItem(S3_CREDENTIALS_MAP_KEY, JSON.stringify(map))
+    kvStore.setItem(S3_CREDENTIALS_MAP_KEY, JSON.stringify(map))
   } catch {
     // ignore
   }

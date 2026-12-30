@@ -1,0 +1,37 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "fragmenta",
+  "version": "1.8.3",
+  "identifier": "com.clesteria.fragmenta",
+  "build": {
+    "beforeDevCommand": "VITE_TAURI=true npm run dev",
+    "devUrl": "http://localhost:5173",
+    "beforeBuildCommand": "VITE_TAURI=true npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "fragmenta",
+        "width": 1280,
+        "height": 840,
+        "minWidth": 640,
+        "minHeight": 480
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self' ipc: http://ipc.localhost; script-src 'self'; style-src 'self'; img-src 'self' blob: data: https: asset: http://asset.localhost; connect-src 'self' https: ipc: http://ipc.localhost; object-src 'none'; base-uri 'self'; form-action 'self'"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ]
+  }
+}

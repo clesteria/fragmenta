@@ -1,5 +1,6 @@
 import { For } from 'solid-js'
-import { DISCLAIMER_SECTIONS } from '../../domain/disclaimer'
+import { getDisclaimerSections } from '../../domain/disclaimer'
+import { isTauriRuntime } from '../../storage/runtime'
 import {
   DEFAULT_LOCALE,
   getLocalizedText,
@@ -22,13 +23,15 @@ export function DisclaimerModal(props: DisclaimerModalProps) {
   useModalEscape({ onEscape: () => props.onClose() })
   const locale = () => props.locale ?? DEFAULT_LOCALE
 
+  const sections = getDisclaimerSections(isTauriRuntime())
+
   return (
     <ModalOverlay zIndexClassName="z-[60]" onClose={() => props.onClose()}>
       <DialogShell ariaLabel="Disclaimer" size="lg" scrollable>
         <ModalHeader title="Disclaimer" onClose={() => props.onClose()} />
 
         <div class="space-y-3 overflow-y-auto p-5 text-xs">
-          <For each={DISCLAIMER_SECTIONS}>
+          <For each={sections}>
             {(section) => (
               <section class="rounded-xl border border-th-border bg-th-bg p-3.5">
                 <h3 class="mb-1.5 font-semibold text-th-text">

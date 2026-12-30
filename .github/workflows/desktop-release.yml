@@ -1,0 +1,72 @@
+name: Desktop Release
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-tauri:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: macos-latest
+            args: ''
+          - platform: ubuntu-22.04
+            args: ''
+          - platform: windows-latest
+            args: ''
+
+    runs-on: ${{ matrix.platform }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Install Linux dependencies
+        if: matrix.platform == 'ubuntu-22.04'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            libappindicator3-dev \
+            librsvg2-dev \
+            patchelf
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Install cargo-about
+        run: cargo install --locked cargo-about || true
+
+      - name: Generate Rust third-party licenses
+        shell: bash
+        run: |
+          mkdir -p src-tauri/target
+          if command -v cargo-about >/dev/null 2>&1; then
+            cargo about generate --manifest-path src-tauri/Cargo.toml > src-tauri/target/THIRD-PARTY-RUST-LICENSES.txt || true
+          fi
+
+      - name: Build Tauri application (unsigned)
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VITE_TAURI: 'true'
+          FRAGMENTA_RUST_LICENSES_FILE: src-tauri/target/THIRD-PARTY-RUST-LICENSES.txt
+        with:
+          tagName: v__VERSION__
+          releaseName: 'fragmenta v__VERSION__'
+          releaseBody: 'Unsigned desktop builds for macOS, Linux, and Windows. See README for first-launch instructions.'
+          releaseDraft: true
+          prerelease: false
+          args: ${{ matrix.args }}

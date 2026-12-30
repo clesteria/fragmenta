@@ -1,3 +1,5 @@
+import { kvStore } from '../storage/kvStore'
+
 export type Locale = 'en' | 'ja'
 
 export type LocalizedText = Record<Locale, string>
@@ -42,10 +44,7 @@ export function resolveNavigatorLocale(
  * ストレージに保存されたロケールを読み取る。
  */
 export function readStoredLocale(
-  storage: Pick<Storage, 'getItem'> | undefined = typeof localStorage !==
-  'undefined'
-    ? localStorage
-    : undefined,
+  storage: Pick<Storage, 'getItem'> | undefined = kvStore,
 ): Locale | null {
   try {
     return parseLocale(storage?.getItem(LOCALE_STORAGE_KEY))
@@ -77,9 +76,7 @@ export function resolveRuntimeLocale(
     storage?: Pick<Storage, 'getItem'>
   } = {},
 ): Locale {
-  const storage =
-    options.storage ??
-    (typeof localStorage !== 'undefined' ? localStorage : undefined)
+  const storage = options.storage ?? kvStore
   const storedLocale =
     options.storedLocale !== undefined
       ? options.storedLocale
