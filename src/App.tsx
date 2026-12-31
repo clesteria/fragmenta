@@ -68,9 +68,11 @@ import {
   onSettingsCorruption,
   reloadSettingsFromDisk,
   setSettingsConflictResolver,
-  type SettingsConflictChoice,
-  type SettingsWorkspaceConflict,
 } from './storage/kvStore'
+import type {
+  SettingsConflictChoice,
+  SettingsWorkspaceConflict,
+} from './storage/settingsMerge'
 import { createAppStores } from './storage/storeFactory'
 import {
   createByosAuthStore,

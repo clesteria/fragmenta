@@ -11,9 +11,9 @@ import {
   reloadSettingsFromDisk,
   resetKvStoreForTest,
   setSettingsConflictResolver,
-  type ExternalSettingsAppliedEvent,
   type KvBackend,
 } from './kvStore'
+import type { ExternalSettingsAppliedEvent } from './settingsMerge'
 
 function createMemoryLocalStorage(): Storage {
   const map = new Map<string, string>()

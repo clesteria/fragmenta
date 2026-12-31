@@ -3,7 +3,7 @@ import { useModalEscape } from '../../hooks'
 import type {
   SettingsConflictChoice,
   SettingsWorkspaceConflict,
-} from '../../storage/kvStore'
+} from '../../storage/settingsMerge'
 import { ActionButton } from '../ui/ActionButton'
 import { DialogShell } from '../ui/DialogShell'
 import { ModalOverlay } from '../ui/ModalOverlay'
