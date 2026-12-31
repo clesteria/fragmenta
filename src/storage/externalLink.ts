@@ -15,7 +15,7 @@ export function isAllowedExternalHttpUrl(rawUrl: string): boolean {
 /**
  * 外部 URL を開く。Tauri 実行時はシステムブラウザで起動し、Web 版では新規タブで開く。
  */
-export async function openExternalUrl(rawUrl: string): Promise<boolean> {
+async function openExternalUrl(rawUrl: string): Promise<boolean> {
   if (!isAllowedExternalHttpUrl(rawUrl)) {
     return false
   }

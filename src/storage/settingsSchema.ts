@@ -23,9 +23,9 @@ export const WORKSPACE_DEF_FIELDS = [
 ] as const
 
 export const SHARED_PREF_FIELDS = ['bundleChains', 'layoutMode'] as const
-export const LOCAL_PREF_FIELDS = ['sortBy', 'autoSync'] as const
+const LOCAL_PREF_FIELDS = ['sortBy', 'autoSync'] as const
 
-export const GITLAB_PUBLIC_CONFIG_FIELDS = [
+const GITLAB_PUBLIC_CONFIG_FIELDS = [
   'mode',
   'provider',
   'gitlabUrl',
@@ -34,7 +34,7 @@ export const GITLAB_PUBLIC_CONFIG_FIELDS = [
   'clientId',
 ] as const
 
-export const S3_PUBLIC_CONFIG_FIELDS = [
+const S3_PUBLIC_CONFIG_FIELDS = [
   'mode',
   'provider',
   's3Endpoint',
@@ -169,7 +169,7 @@ export function parseWorkspacePrefsKey(key: string): string | null {
   return id ? id : null
 }
 
-export function buildDefaultSyncFilePath(workspaceId: string): string {
+function buildDefaultSyncFilePath(workspaceId: string): string {
   return `${workspaceId}/notes.json`
 }
 
@@ -215,7 +215,7 @@ export function extractSharedPreferences(
   return Object.keys(out).length > 0 ? out : undefined
 }
 
-export function orderWorkspaceEntry(
+function orderWorkspaceEntry(
   entry: StructuredWorkspaceEntry,
 ): Record<string, unknown> {
   const ordered: Record<string, unknown> = {

@@ -159,7 +159,7 @@ export function applyDiskWorkspaceToMemory(
   }
 }
 
-export async function applyInitialSettingsAfterBootCorruption(
+async function applyInitialSettingsAfterBootCorruption(
   ctx: SettingsMergeContext,
   diskRaw: string,
   diskObj: Record<string, unknown>,
