@@ -39,6 +39,8 @@ import {
 } from './components/ui/SingleCardActionFabs'
 import {
   collectLinkedNoteIds,
+  DEFAULT_ACCENT_COLOR,
+  isValidAccentColor,
   resolveAppMode,
   resolveWorkspaceDisplayPreferences,
 } from './domain'
@@ -54,16 +56,11 @@ import {
   useUiFeedbackState,
   useWorkspaceOverlayFlows,
 } from './hooks'
-import {
-  isS3AutoSyncEligible,
-  isShareLinkEnabled,
-  resolvePublicWorkspaceEnvConfig,
-} from './byos'
+import { isShareLinkEnabled, resolvePublicWorkspaceEnvConfig } from './byos'
 import {
   buildReorderedHeadIds,
   type NoteMoveTarget,
 } from './hooks/noteStateUtils'
-import { resolveSortScopeKey } from './hooks/useViewPreferences'
 import { createAppStores } from './storage/storeFactory'
 import {
   createByosAuthStore,
@@ -190,6 +187,7 @@ function App() {
     createWorkspace,
     updateWorkspace,
     updateWorkspaceByosConfig,
+    updateWorkspaceAccent,
     applyRemoteWorkspaceMeta,
     deleteWorkspace,
     reloadWorkspaces,
@@ -202,6 +200,8 @@ function App() {
     restrictToPublicWorkspace,
   })
 
+  let setWorkspaceAutoSyncRef:
+    ((workspaceId: string, enabled: boolean) => void) | undefined
   const {
     byosConfig,
     providerMeta,
@@ -228,6 +228,9 @@ function App() {
     workspaces,
     onSaveWorkspaceByosConfig: updateWorkspaceByosConfig,
     onCreateWorkspace: createWorkspace,
+    onSaveWorkspaceAutoSync: (workspaceId, enabled) => {
+      setWorkspaceAutoSyncRef?.(workspaceId, enabled)
+    },
     onSelectWorkspace: selectWorkspace,
     publicEnvResolution,
     snapshotStore,
@@ -256,9 +259,6 @@ function App() {
     onRemoteWorkspaceMeta: applyRemoteWorkspaceMeta,
   })
 
-  const sortScopeKey = createMemo(() =>
-    resolveSortScopeKey(byosConfig().mode, activeWorkspace()),
-  )
   const {
     sortPrefs,
     updateSortPrefs,
@@ -268,8 +268,20 @@ function App() {
     changeLayoutMode,
     toggleLayoutMode,
     autoSync,
-    toggleAutoSync,
-  } = createViewPreferencesStore(sortScopeKey)
+    getWorkspaceAutoSync,
+    setWorkspaceAutoSync,
+  } = createViewPreferencesStore(activeWorkspaceId)
+  setWorkspaceAutoSyncRef = setWorkspaceAutoSync
+
+  const accentColor = createMemo(() => {
+    const raw = activeWorkspace().accent
+    return isValidAccentColor(raw) ? raw : DEFAULT_ACCENT_COLOR
+  })
+  const setAccentColor = (
+    next: Parameters<typeof updateWorkspaceAccent>[1],
+  ) => {
+    void updateWorkspaceAccent(activeWorkspaceId(), next)
+  }
 
   const isAuthenticated = () => authToken() !== null
   const appMode = createMemo(() =>
@@ -290,13 +302,9 @@ function App() {
   )
   const isReadOnly = () => appMode().isReadOnly
 
-  const {
-    preference,
-    resolvedTheme,
+  const { preference, resolvedTheme, setPreference } = createThemeStore({
     accentColor,
-    setPreference,
-    setAccentColor,
-  } = createThemeStore()
+  })
 
   const displayPrefs = createMemo(() =>
     resolveWorkspaceDisplayPreferences(activeWorkspace(), {
@@ -935,9 +943,6 @@ function App() {
             onLocaleChange={setLocale}
             storageMode={byosConfig().mode}
             storageProviderLabel={providerMeta().label}
-            canAutoSync={isS3AutoSyncEligible(byosConfig())}
-            autoSyncEnabled={autoSync()}
-            onToggleAutoSync={toggleAutoSync}
             isAuthenticated={isAuthenticated()}
             isSyncing={isSyncing()}
             hasPendingChanges={hasPendingChanges()}
@@ -1377,6 +1382,8 @@ function App() {
         onDeleteWorkspace={deleteWorkspace}
         onAfterSaveByosConfig={handleAfterSaveWorkspaceByosConfig}
         onExportAllWorkspaces={handleExportAllWorkspacesJsonGz}
+        getWorkspaceAutoSync={getWorkspaceAutoSync}
+        onSaveWorkspaceAutoSync={setWorkspaceAutoSync}
         onCloseWorkspaceModal={() => {
           setIsWorkspaceModalOpen(false)
           setWorkspaceModalInitialEditId(null)

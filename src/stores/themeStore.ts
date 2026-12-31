@@ -1,9 +1,14 @@
-import { createEffect, createMemo, createSignal, onCleanup } from 'solid-js'
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  onCleanup,
+  type Accessor,
+} from 'solid-js'
 import {
   ACCENT_STORAGE_KEY,
   applyThemeToDocument,
   DEFAULT_ACCENT_COLOR,
-  readStoredAccentColor,
   THEME_STORAGE_KEY,
   type AccentColor,
   type ResolvedTheme,
@@ -35,16 +40,18 @@ function getSystemTheme(): ResolvedTheme {
 
 /**
  * One Light / One Dark Pro 既定テーマの切替を管理するストア。
+ * アクセントカラーはワークスペース単位設定から受け取り、DOM 反映と FOUC 防止ミラー同期のみ行う。
  */
-export function createThemeStore() {
+export function createThemeStore(options?: {
+  accentColor?: Accessor<AccentColor>
+}) {
   const [preference, setPreferenceState] = createSignal<ThemePreference>(
     readStoredPreference(),
   )
   const [systemTheme, setSystemTheme] =
     createSignal<ResolvedTheme>(getSystemTheme())
-  const [accentColor, setAccentColorState] = createSignal<AccentColor>(
-    readStoredAccentColor() ?? DEFAULT_ACCENT_COLOR,
-  )
+
+  const accentColor = () => options?.accentColor?.() ?? DEFAULT_ACCENT_COLOR
 
   if (typeof window !== 'undefined' && window.matchMedia) {
     const media = window.matchMedia('(prefers-color-scheme: dark)')
@@ -63,8 +70,15 @@ export function createThemeStore() {
   createEffect(
     () => ({ theme: resolvedTheme(), accent: accentColor() }),
     ({ theme, accent }) => {
-      if (typeof document === 'undefined') return
-      applyThemeToDocument(document.documentElement, theme, accent)
+      if (typeof document !== 'undefined') {
+        applyThemeToDocument(document.documentElement, theme, accent)
+      }
+      // public/theme-init.js が次回起動時に同期参照するための書き込み専用ミラー
+      try {
+        kvStore.setItem(ACCENT_STORAGE_KEY, accent)
+      } catch {
+        // ストレージ書き込み不可時は無視する
+      }
     },
   )
 
@@ -72,15 +86,6 @@ export function createThemeStore() {
     setPreferenceState(next)
     try {
       kvStore.setItem(THEME_STORAGE_KEY, next)
-    } catch {
-      // ストレージ書き込み不可時は状態のみ更新する
-    }
-  }
-
-  const setAccentColor = (next: AccentColor) => {
-    setAccentColorState(next)
-    try {
-      kvStore.setItem(ACCENT_STORAGE_KEY, next)
     } catch {
       // ストレージ書き込み不可時は状態のみ更新する
     }
@@ -97,7 +102,6 @@ export function createThemeStore() {
     resolvedTheme,
     accentColor,
     setPreference,
-    setAccentColor,
     cycleTheme,
   }
 }

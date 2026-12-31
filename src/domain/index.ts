@@ -71,7 +71,9 @@ export {
   validateWorkspaceId,
 } from './workspace'
 export {
+  DEFAULT_ACCENT_COLOR,
   hydrateExportedNotes,
+  isValidAccentColor,
   parseExportedNotesJson,
   parseWorkspaceDataJson,
   serializeWorkspaceData,

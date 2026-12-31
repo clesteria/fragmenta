@@ -41,7 +41,11 @@ interface WorkspaceRemoteModalProps {
   mode: 'connect' | 'edit'
   workspace?: WorkspaceMeta
   existingWorkspaces?: readonly WorkspaceMeta[]
-  onSaveRemoteConfig?: (byosConfig: ByosConfig) => Promise<void>
+  initialAutoSync?: boolean
+  onSaveRemoteConfig?: (
+    byosConfig: ByosConfig,
+    autoSync: boolean,
+  ) => Promise<void>
   onConnectRemoteById?: (
     input: PendingRemoteConnectDraft,
     options?: { forceOAuthRedirect?: boolean },
@@ -69,26 +73,38 @@ export function WorkspaceRemoteModal(props: WorkspaceRemoteModalProps) {
     }
   })
 
+  const initialAutoSync = untrack(() => props.initialAutoSync ?? true)
+
   const [targetId, setTargetId] = createSignal('')
   const [draftByosConfig, setDraftByosConfig] =
     createSignal<ByosConfig>(initialByosConfig)
+  const [draftAutoSync, setDraftAutoSync] =
+    createSignal<boolean>(initialAutoSync)
   const [formError, setFormError] = createSignal<string | null>(null)
   const [isSubmitting, setIsSubmitting] = createSignal(false)
   const [isConfirmingDiscard, setIsConfirmingDiscard] = createSignal(false)
   const [pendingS3Config, setPendingS3Config] = createSignal<{
     targetId: string
     byosConfig: ByosConfig
+    autoSync: boolean
   } | null>(null)
 
   const updateDraftByosConfig = (patch: Partial<ByosConfig>) => {
     setDraftByosConfig((prev) => ({ ...prev, ...patch }))
   }
 
+  const isAutoSyncDirty = () =>
+    draftByosConfig().mode === 'remote' &&
+    draftByosConfig().provider === 's3' &&
+    draftAutoSync() !== initialAutoSync
+
   const isDirty = createMemo(() =>
     props.mode === 'connect'
       ? targetId().trim().length > 0 ||
-        !isByosConfigEqual(draftByosConfig(), initialByosConfig)
-      : !isByosConfigEqual(draftByosConfig(), initialByosConfig),
+        !isByosConfigEqual(draftByosConfig(), initialByosConfig) ||
+        isAutoSyncDirty()
+      : !isByosConfigEqual(draftByosConfig(), initialByosConfig) ||
+        isAutoSyncDirty(),
   )
 
   const canSubmit = () => {
@@ -173,12 +189,14 @@ export function WorkspaceRemoteModal(props: WorkspaceRemoteModalProps) {
     return {
       targetId: trimmedTargetId,
       byosConfig: normalizedByosConfig,
+      autoSync: draftAutoSync(),
     }
   }
 
   const executeSubmit = async (payload: {
     targetId: string
     byosConfig: ByosConfig
+    autoSync: boolean
   }) => {
     setIsSubmitting(true)
     try {
@@ -189,6 +207,7 @@ export function WorkspaceRemoteModal(props: WorkspaceRemoteModalProps) {
         const result = await props.onConnectRemoteById({
           targetId: payload.targetId,
           byosConfig: payload.byosConfig,
+          autoSync: payload.autoSync,
         })
         if (result !== 'redirecting') {
           props.onClose()
@@ -198,7 +217,7 @@ export function WorkspaceRemoteModal(props: WorkspaceRemoteModalProps) {
       if (!props.onSaveRemoteConfig) {
         throw new Error('onSaveRemoteConfig is not configured')
       }
-      await props.onSaveRemoteConfig(payload.byosConfig)
+      await props.onSaveRemoteConfig(payload.byosConfig, payload.autoSync)
       props.onClose()
     } catch (err) {
       if (err instanceof RemoteConflictError) {
@@ -255,6 +274,7 @@ export function WorkspaceRemoteModal(props: WorkspaceRemoteModalProps) {
           {
             targetId: payload.targetId,
             byosConfig: payload.byosConfig,
+            autoSync: payload.autoSync,
           },
           { forceOAuthRedirect: true },
         )
@@ -322,6 +342,8 @@ export function WorkspaceRemoteModal(props: WorkspaceRemoteModalProps) {
             locale={locale()}
             draftConfig={draftByosConfig()}
             allowLocal={props.mode === 'edit'}
+            autoSync={draftAutoSync()}
+            onAutoSyncChange={setDraftAutoSync}
             onUpdateDraft={updateDraftByosConfig}
             onSaveAndLoginGitLab={
               (props.mode === 'connect' && props.onConnectRemoteById) ||

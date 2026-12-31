@@ -172,6 +172,12 @@ export interface AppModalsProps {
     typeof WorkspaceModalType
   >['onAfterSaveByosConfig']
   onExportAllWorkspaces?: () => Promise<void>
+  getWorkspaceAutoSync?: ComponentProps<
+    typeof WorkspaceModalType
+  >['getWorkspaceAutoSync']
+  onSaveWorkspaceAutoSync?: ComponentProps<
+    typeof WorkspaceModalType
+  >['onSaveWorkspaceAutoSync']
   onCloseWorkspaceModal: () => void
 
   isWorkspaceMenuConfirmOpen: boolean
@@ -308,6 +314,8 @@ export function AppModals(props: AppModalsProps) {
           onLogin={props.onLogin}
           onLogout={props.onLogout}
           onExportAllWorkspaces={props.onExportAllWorkspaces}
+          getWorkspaceAutoSync={props.getWorkspaceAutoSync}
+          onSaveWorkspaceAutoSync={props.onSaveWorkspaceAutoSync}
           onClose={props.onCloseWorkspaceModal}
         />
       </Show>

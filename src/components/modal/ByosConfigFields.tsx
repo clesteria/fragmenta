@@ -69,6 +69,9 @@ export interface ByosConfigSectionProps {
   onLogout?: () => void
   /** Local 選択肢を表示するか（既定: true） */
   allowLocal?: boolean
+  /** S3 自動同期設定（リモート設定モーダル用） */
+  autoSync?: boolean
+  onAutoSyncChange?: (enabled: boolean) => void
 }
 
 /**
@@ -140,6 +143,8 @@ export function ByosConfigSection(props: ByosConfigSectionProps) {
                 isSelectedProviderAuthenticated={isAuthenticatedForDraft()}
                 onUpdateDraft={props.onUpdateDraft}
                 onLogout={props.onLogout}
+                autoSync={props.autoSync}
+                onAutoSyncChange={props.onAutoSyncChange}
               />
             }
           >
@@ -438,6 +443,8 @@ function S3StorageFields(props: {
   isSelectedProviderAuthenticated: boolean
   onUpdateDraft: (patch: Partial<ByosConfig>) => void
   onLogout?: () => void
+  autoSync?: boolean
+  onAutoSyncChange?: (enabled: boolean) => void
 }) {
   const isTauri = import.meta.env.VITE_TAURI === 'true'
   const hasPendingS3Keys = () =>
@@ -522,6 +529,18 @@ function S3StorageFields(props: {
         />
         <span>Use path-style URL (recommended for R2 / MinIO)</span>
       </label>
+
+      <Show when={props.onAutoSyncChange}>
+        <label class="flex cursor-pointer items-center gap-2 text-2xs text-th-text-muted">
+          <input
+            type="checkbox"
+            checked={props.autoSync ?? true}
+            onChange={(e) => props.onAutoSyncChange?.(e.currentTarget.checked)}
+            class="rounded border-th-border"
+          />
+          <span>Auto sync</span>
+        </label>
+      </Show>
 
       <Show when={!isTauri}>
         <div>

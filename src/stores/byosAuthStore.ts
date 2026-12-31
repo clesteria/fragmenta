@@ -44,12 +44,18 @@ import { LocalNoteRepository } from '../repositories'
 import { kvStore } from '../storage/kvStore'
 import type { ImageStore } from '../storage/imageStore'
 import type { SnapshotStore } from '../storage/snapshotStore'
-import type { NoteSortBy, WorkspaceIconKey, WorkspaceMeta } from '../types'
+import type {
+  AccentColor,
+  NoteSortBy,
+  WorkspaceIconKey,
+  WorkspaceMeta,
+} from '../types'
 
 export interface CreateWorkspaceInput {
   name: string
   id?: string
   icon?: WorkspaceIconKey
+  accent?: AccentColor
   showNoteDate?: boolean
   noteDateFormat?: string
   focusNoteDateFormat?: string
@@ -66,6 +72,7 @@ export interface CreateByosAuthStoreOptions {
     config: ByosConfig,
   ) => ByosConfig
   onCreateWorkspace?: (input: CreateWorkspaceInput) => Promise<WorkspaceMeta>
+  onSaveWorkspaceAutoSync?: (workspaceId: string, enabled: boolean) => void
   onSelectWorkspace?: (workspaceId: string) => void
   publicEnvResolution?: PublicEnvConfigResolution
   snapshotStore: SnapshotStore
@@ -152,12 +159,16 @@ export function createByosAuthStore(options: CreateByosAuthStoreOptions) {
       name: resolvedName,
       id: draft.targetId,
       icon: remoteMeta?.icon as WorkspaceIconKey | undefined,
+      accent: remoteMeta?.accent,
       showNoteDate: remoteMeta?.showNoteDate,
       noteDateFormat: remoteMeta?.noteDateFormat,
       focusNoteDateFormat: remoteMeta?.focusNoteDateFormat,
       readOnlySortBy: remoteMeta?.readOnlySortBy,
       byosConfig: draft.byosConfig,
     })
+    if (typeof draft.autoSync === 'boolean') {
+      options.onSaveWorkspaceAutoSync?.(created.id, draft.autoSync)
+    }
     tokenResolver().invalidate()
     const savedConfig = resolveWorkspaceByosConfig(created)
     const session = createAuthClient(savedConfig.provider).loadSession(

@@ -1,4 +1,5 @@
 export type {
+  AccentColor,
   WorkspaceDataFile,
   WorkspaceIconKey,
   WorkspaceMeta,

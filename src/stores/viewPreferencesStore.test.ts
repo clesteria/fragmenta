@@ -1,0 +1,110 @@
+import { createRoot, createSignal, flush } from 'solid-js'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  loadWorkspacePrefs,
+  saveWorkspacePrefs,
+} from '../hooks/useViewPreferences'
+import { createViewPreferencesStore } from './viewPreferencesStore'
+
+function createMemoryStorage(): Storage {
+  const store = new Map<string, string>()
+  return {
+    get length() {
+      return store.size
+    },
+    clear() {
+      store.clear()
+    },
+    getItem(key: string) {
+      return store.get(key) ?? null
+    },
+    key(index: number) {
+      return Array.from(store.keys())[index] ?? null
+    },
+    removeItem(key: string) {
+      store.delete(key)
+    },
+    setItem(key: string, value: string) {
+      store.set(key, value)
+    },
+  }
+}
+
+describe('createViewPreferencesStore', () => {
+  beforeEach(() => {
+    vi.stubGlobal('localStorage', createMemoryStorage())
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('ワークスペース切替で全表示・同期設定が再読み込みされる', () => {
+    saveWorkspacePrefs('ws-a', {
+      sortBy: 'created_at_asc',
+      bundleChains: false,
+      layoutMode: 'single',
+      autoSync: false,
+    })
+    saveWorkspacePrefs('ws-b', {
+      sortBy: 'custom',
+      bundleChains: true,
+      layoutMode: 'masonry',
+      autoSync: true,
+    })
+
+    const [activeId, setActiveId] = createSignal('ws-a')
+    let dispose!: () => void
+    const store = createRoot((d) => {
+      dispose = d
+      return createViewPreferencesStore(activeId)
+    })
+
+    try {
+      expect(store.sortPrefs()).toEqual({ sortBy: 'created_at_asc' })
+      expect(store.bundleChains()).toBe(false)
+      expect(store.layoutMode()).toBe('single')
+      expect(store.autoSync()).toBe(false)
+
+      setActiveId('ws-b')
+      flush()
+
+      expect(store.sortPrefs()).toEqual({ sortBy: 'custom' })
+      expect(store.bundleChains()).toBe(true)
+      expect(store.layoutMode()).toBe('masonry')
+      expect(store.autoSync()).toBe(true)
+    } finally {
+      dispose()
+    }
+  })
+
+  it('非アクティブ WS の autoSync 更新はアクティブ WS の状態に影響しない', () => {
+    const [activeId] = createSignal('ws-a')
+    let dispose!: () => void
+    const store = createRoot((d) => {
+      dispose = d
+      return createViewPreferencesStore(activeId)
+    })
+
+    try {
+      expect(store.autoSync()).toBe(true)
+      expect(store.getWorkspaceAutoSync('ws-b')).toBe(true)
+
+      store.setWorkspaceAutoSync('ws-b', false)
+      flush()
+
+      expect(store.autoSync()).toBe(true)
+      expect(store.getWorkspaceAutoSync('ws-b')).toBe(false)
+      expect(loadWorkspacePrefs('ws-b').autoSync).toBe(false)
+      expect(loadWorkspacePrefs('ws-a').autoSync).toBe(true)
+
+      store.setWorkspaceAutoSync('ws-a', false)
+      flush()
+
+      expect(store.autoSync()).toBe(false)
+      expect(loadWorkspacePrefs('ws-a').autoSync).toBe(false)
+    } finally {
+      dispose()
+    }
+  })
+})

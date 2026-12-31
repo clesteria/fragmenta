@@ -47,6 +47,7 @@ import {
   WorkspaceBasicModal,
   type WorkspaceBasicSubmitInput,
 } from './WorkspaceBasicModal'
+import { isByosConfigEqual } from './ByosConfigFields'
 import { WorkspaceRemoteModal } from './WorkspaceRemoteModal'
 
 interface WorkspaceModalProps {
@@ -92,6 +93,8 @@ interface WorkspaceModalProps {
   initialEditWorkspaceId?: string | null
   directEditOnly?: boolean
   onExportAllWorkspaces?: () => Promise<void>
+  getWorkspaceAutoSync?: (workspaceId: string) => boolean
+  onSaveWorkspaceAutoSync?: (workspaceId: string, enabled: boolean) => void
   onClose: () => void
 }
 
@@ -302,9 +305,17 @@ export function WorkspaceModal(props: WorkspaceModalProps) {
   const handleRemoteSave = async (
     workspace: WorkspaceMeta,
     byosConfig: ByosConfig,
-    options?: { skipAfterSaveCheck?: boolean },
+    options?: { skipAfterSaveCheck?: boolean; autoSync?: boolean },
   ) => {
     const prevConfig = resolveWorkspaceByosConfig(workspace)
+    if (
+      !options?.skipAfterSaveCheck &&
+      typeof options?.autoSync === 'boolean' &&
+      isByosConfigEqual(prevConfig, byosConfig)
+    ) {
+      props.onSaveWorkspaceAutoSync?.(workspace.id, options.autoSync)
+      return workspace
+    }
     const updated = await props.onUpdateWorkspace(workspace.id, {
       name: workspace.name,
       id: workspace.id,
@@ -315,6 +326,9 @@ export function WorkspaceModal(props: WorkspaceModalProps) {
       readOnlySortBy: workspace.readOnlySortBy,
       byosConfig,
     })
+    if (typeof options?.autoSync === 'boolean') {
+      props.onSaveWorkspaceAutoSync?.(updated.id, options.autoSync)
+    }
     if (!options?.skipAfterSaveCheck) {
       props.onAfterSaveByosConfig?.(
         updated.id,
@@ -433,7 +447,10 @@ export function WorkspaceModal(props: WorkspaceModalProps) {
                             class="min-w-0 flex-1 text-left"
                           >
                             <div class="flex items-center gap-2">
-                              <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-th-accent text-th-on-accent">
+                              <span
+                                data-accent={ws.accent}
+                                class="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-th-accent text-th-on-accent"
+                              >
                                 <WorkspaceIcon
                                   icon={ws.icon}
                                   class="h-3.5 w-3.5"
@@ -663,12 +680,17 @@ export function WorkspaceModal(props: WorkspaceModalProps) {
               workspace={
                 current.kind === 'remote-edit' ? current.workspace : undefined
               }
+              initialAutoSync={
+                current.kind === 'remote-edit'
+                  ? (props.getWorkspaceAutoSync?.(current.workspace.id) ?? true)
+                  : true
+              }
               onSaveRemoteConfig={
                 current.kind === 'remote-edit'
-                  ? (cfg) =>
-                      handleRemoteSave(current.workspace, cfg).then(
-                        () => undefined,
-                      )
+                  ? (cfg, autoSync) =>
+                      handleRemoteSave(current.workspace, cfg, {
+                        autoSync,
+                      }).then(() => undefined)
                   : undefined
               }
               onConnectRemoteById={props.onConnectRemoteById}

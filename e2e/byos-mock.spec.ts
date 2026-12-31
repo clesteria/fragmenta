@@ -133,15 +133,31 @@ test.describe('BYOS（S3 / GitLab）モック検証', () => {
     await wsDialog.getByRole('button', { name: 'Close' }).click()
     await expect(wsDialog).toBeHidden()
 
-    // 5. 自動同期を OFF にしてリモートモードで付箋を作成し、未同期トーストから S3 へ保存できること
-    await page.getByRole('button', { name: 'Display and actions menu' }).click()
-    const autoSyncBtn = page.getByRole('button', { name: 'Auto sync: On' })
-    await expect(autoSyncBtn).toBeVisible()
-    await autoSyncBtn.click()
-    await expect(
-      page.getByRole('button', { name: 'Auto sync: Off' }),
-    ).toBeVisible()
-    await page.keyboard.press('Escape')
+    // 5. リモート設定モーダルから自動同期を OFF にして付箋を作成し、未同期トーストから S3 へ保存できること
+    await page.getByRole('button', { name: 'Switch workspace' }).click()
+    await page.getByRole('menuitem', { name: 'Workspace' }).click()
+    const wsDialogForSync = page.getByRole('dialog', {
+      name: 'Manage workspaces',
+    })
+    await expect(wsDialogForSync).toBeVisible()
+    await wsDialogForSync
+      .getByRole('button', { name: /^Actions for / })
+      .first()
+      .click()
+    await page.getByRole('menuitem', { name: 'Remote settings' }).click()
+    const syncSettingsDialog = page.getByRole('dialog', {
+      name: 'Remote settings',
+    })
+    await expect(syncSettingsDialog).toBeVisible()
+    const autoSyncCheckbox = syncSettingsDialog.getByLabel('Auto sync')
+    await expect(autoSyncCheckbox).toBeChecked()
+    await autoSyncCheckbox.uncheck()
+    await syncSettingsDialog
+      .getByRole('button', { name: 'Save changes' })
+      .click()
+    await expect(syncSettingsDialog).toBeHidden()
+    await wsDialogForSync.getByRole('button', { name: 'Close' }).click()
+    await expect(wsDialogForSync).toBeHidden()
 
     const remoteNote = 'E2E S3 同期テスト付箋'
     await createNote(page, { content: remoteNote })

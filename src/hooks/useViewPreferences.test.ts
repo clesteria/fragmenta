@@ -1,16 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  DEFAULT_WORKSPACE_PREFS,
+  getWorkspacePrefsStorageKey,
   isNoteSortBy,
-  loadAutoSyncPref,
-  loadBundleChainsPref,
-  loadLayoutModePref,
-  loadSortPrefs,
-  removeSortPrefs,
-  resolveSortScopeKey,
-  saveAutoSyncPref,
-  saveBundleChainsPref,
-  saveLayoutModePref,
-  saveSortPrefs,
+  loadWorkspacePrefs,
+  migrateWorkspacePrefs,
+  removeWorkspacePrefs,
+  saveWorkspacePrefs,
+  updateWorkspacePrefs,
 } from './useViewPreferences'
 
 function createMemoryStorage(): Storage {
@@ -59,77 +56,71 @@ describe('useViewPreferences helpers', () => {
     })
   })
 
-  describe('resolveSortScopeKey', () => {
-    it('local / remote モードに応じてスコープキーを切り替える', () => {
-      const workspace = { id: 'ws-1', syncFilePath: 'data/ws-1.json' }
-      expect(resolveSortScopeKey('local', workspace)).toBe('local_ws-1')
-      expect(resolveSortScopeKey('remote', workspace)).toBe(
-        'byos_data/ws-1.json',
-      )
-    })
-  })
-
-  describe('sortPrefs persistence', () => {
-    it('未保存時はデフォルトのソート設定へフォールバックする', () => {
-      expect(loadSortPrefs('local_default')).toEqual({
-        sortBy: 'updated_at_desc',
-      })
+  describe('workspacePrefs persistence', () => {
+    it('未保存時はデフォルトのワークスペース設定へフォールバックする', () => {
+      expect(loadWorkspacePrefs('ws-default')).toEqual(DEFAULT_WORKSPACE_PREFS)
     })
 
-    it('破損 JSON や不正な値、旧 { pinned, normal } 形式はデフォルトへフォールバックする', () => {
-      localStorage.setItem('fragmenta_sort_prefs_local_default_v1', '{broken')
-      expect(loadSortPrefs('local_default')).toEqual({
-        sortBy: 'updated_at_desc',
-      })
+    it('破損 JSON や不正なフィールドは項目単位でデフォルトへフォールバックする', () => {
+      const key = getWorkspacePrefsStorageKey('ws-default')
 
-      localStorage.setItem('fragmenta_sort_prefs_local_default_v1', 'null')
-      expect(loadSortPrefs('local_default')).toEqual({
-        sortBy: 'updated_at_desc',
-      })
+      localStorage.setItem(key, '{broken')
+      expect(loadWorkspacePrefs('ws-default')).toEqual(DEFAULT_WORKSPACE_PREFS)
+
+      localStorage.setItem(key, 'null')
+      expect(loadWorkspacePrefs('ws-default')).toEqual(DEFAULT_WORKSPACE_PREFS)
 
       localStorage.setItem(
-        'fragmenta_sort_prefs_local_default_v1',
-        JSON.stringify({ pinned: 'custom', normal: 'created_at_asc' }),
+        key,
+        JSON.stringify({
+          sortBy: 'unknown_sort',
+          bundleChains: 'invalid',
+          layoutMode: 'grid',
+          autoSync: 'off',
+        }),
       )
-      expect(loadSortPrefs('local_default')).toEqual({
-        sortBy: 'updated_at_desc',
-      })
+      expect(loadWorkspacePrefs('ws-default')).toEqual(DEFAULT_WORKSPACE_PREFS)
 
       localStorage.setItem(
-        'fragmenta_sort_prefs_local_default_v1',
-        JSON.stringify({ sortBy: 'unknown_sort' }),
+        key,
+        JSON.stringify({
+          sortBy: 'created_at_asc',
+          bundleChains: 'invalid',
+          layoutMode: 'single',
+          autoSync: false,
+        }),
       )
-      expect(loadSortPrefs('local_default')).toEqual({
-        sortBy: 'updated_at_desc',
+      expect(loadWorkspacePrefs('ws-default')).toEqual({
+        sortBy: 'created_at_asc',
+        bundleChains: true,
+        layoutMode: 'single',
+        autoSync: false,
       })
     })
 
-    it('ワークスペース切替時にスコープごとの設定を独立して保持する', () => {
-      const scopeA = resolveSortScopeKey('local', {
-        id: 'ws-a',
-        syncFilePath: 'data/a.json',
-      })
-      const scopeB = resolveSortScopeKey('local', {
-        id: 'ws-b',
-        syncFilePath: 'data/b.json',
-      })
-
-      saveSortPrefs(scopeA, { sortBy: 'created_at_asc' })
-      expect(loadSortPrefs(scopeA)).toEqual({
+    it('ワークスペース ID ごとに設定を独立して保持し、部分更新できる', () => {
+      saveWorkspacePrefs('ws-a', {
         sortBy: 'created_at_asc',
+        bundleChains: false,
+        layoutMode: 'single',
+        autoSync: false,
       })
-      // 別ワークスペースへ切り替えた際は未保存ならデフォルト値になる
-      expect(loadSortPrefs(scopeB)).toEqual({
-        sortBy: 'updated_at_desc',
-      })
-
-      saveSortPrefs(scopeB, { sortBy: 'custom' })
-      expect(loadSortPrefs(scopeA)).toEqual({
+      expect(loadWorkspacePrefs('ws-a')).toEqual({
         sortBy: 'created_at_asc',
+        bundleChains: false,
+        layoutMode: 'single',
+        autoSync: false,
       })
-      expect(loadSortPrefs(scopeB)).toEqual({
-        sortBy: 'custom',
+      expect(loadWorkspacePrefs('ws-b')).toEqual(DEFAULT_WORKSPACE_PREFS)
+
+      const updated = updateWorkspacePrefs('ws-a', { layoutMode: 'masonry' })
+      expect(updated).toEqual({
+        sortBy: 'created_at_asc',
+        bundleChains: false,
+        layoutMode: 'masonry',
+        autoSync: false,
       })
+      expect(loadWorkspacePrefs('ws-a')).toEqual(updated)
     })
 
     it('localStorage が例外を投げる環境でも安全にフォールバックする', () => {
@@ -140,70 +131,48 @@ describe('useViewPreferences helpers', () => {
         setItem() {
           throw new Error('storage disabled')
         },
+        removeItem() {
+          throw new Error('storage disabled')
+        },
       })
 
-      expect(loadSortPrefs('local_default')).toEqual({
-        sortBy: 'updated_at_desc',
-      })
+      expect(loadWorkspacePrefs('ws-default')).toEqual(DEFAULT_WORKSPACE_PREFS)
       expect(() =>
-        saveSortPrefs('local_default', { sortBy: 'custom' }),
+        saveWorkspacePrefs('ws-default', DEFAULT_WORKSPACE_PREFS),
       ).not.toThrow()
+      expect(() => removeWorkspacePrefs('ws-default')).not.toThrow()
+      expect(() => migrateWorkspacePrefs('ws-old', 'ws-new')).not.toThrow()
     })
   })
 
-  describe('bundleChains persistence', () => {
-    it('未保存・不正値時は true へフォールバックし、false 保存時は false を返す', () => {
-      expect(loadBundleChainsPref()).toBe(true)
+  describe('removeWorkspacePrefs / migrateWorkspacePrefs', () => {
+    it('removeWorkspacePrefs は指定 ID の設定を削除する', () => {
+      saveWorkspacePrefs('ws-del', {
+        ...DEFAULT_WORKSPACE_PREFS,
+        sortBy: 'created_at_asc',
+      })
+      const key = getWorkspacePrefsStorageKey('ws-del')
+      expect(localStorage.getItem(key)).not.toBeNull()
 
-      localStorage.setItem('fragmenta_bundle_chains_v1', 'invalid')
-      expect(loadBundleChainsPref()).toBe(true)
-
-      saveBundleChainsPref(false)
-      expect(loadBundleChainsPref()).toBe(false)
-
-      saveBundleChainsPref(true)
-      expect(loadBundleChainsPref()).toBe(true)
+      removeWorkspacePrefs('ws-del')
+      expect(localStorage.getItem(key)).toBeNull()
     })
-  })
 
-  describe('layoutMode persistence', () => {
-    it('未保存・不正値時は masonry へフォールバックし、single 保存時は single を返す', () => {
-      expect(loadLayoutModePref()).toBe('masonry')
+    it('migrateWorkspacePrefs は旧 ID キーの内容を新 ID キーへ移動し旧キーを削除する', () => {
+      const customPrefs = {
+        sortBy: 'custom' as const,
+        bundleChains: false,
+        layoutMode: 'single' as const,
+        autoSync: false,
+      }
+      saveWorkspacePrefs('ws-old', customPrefs)
 
-      localStorage.setItem('fragmenta_layout_v1', 'unknown')
-      expect(loadLayoutModePref()).toBe('masonry')
+      migrateWorkspacePrefs('ws-old', 'ws-new')
 
-      saveLayoutModePref('single')
-      expect(loadLayoutModePref()).toBe('single')
-
-      saveLayoutModePref('masonry')
-      expect(loadLayoutModePref()).toBe('masonry')
-    })
-  })
-
-  describe('removeSortPrefs', () => {
-    it('指定スコープのソート設定を localStorage から削除する', () => {
-      saveSortPrefs('local_ws_del', { sortBy: 'created_at_asc' })
-      expect(
-        localStorage.getItem('fragmenta_sort_prefs_local_ws_del_v1'),
-      ).not.toBeNull()
-
-      removeSortPrefs('local_ws_del')
-      expect(
-        localStorage.getItem('fragmenta_sort_prefs_local_ws_del_v1'),
-      ).toBeNull()
-    })
-  })
-
-  describe('autoSync persistence', () => {
-    it('未保存時はデフォルト ON（true）となり、OFF/ON を永続化できる', () => {
-      expect(loadAutoSyncPref()).toBe(true)
-
-      saveAutoSyncPref(false)
-      expect(loadAutoSyncPref()).toBe(false)
-
-      saveAutoSyncPref(true)
-      expect(loadAutoSyncPref()).toBe(true)
+      expect(localStorage.getItem(getWorkspacePrefsStorageKey('ws-old'))).toBe(
+        null,
+      )
+      expect(loadWorkspacePrefs('ws-new')).toEqual(customPrefs)
     })
   })
 })

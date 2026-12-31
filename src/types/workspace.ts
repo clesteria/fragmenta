@@ -17,6 +17,9 @@ export type WorkspaceIconKey =
   | 'music'
   | 'home'
 
+/** ワークスペース用アクセントカラー識別子 */
+export type AccentColor = 'red' | 'amber' | 'green' | 'blue' | 'purple' | 'gray'
+
 /** ワークスペース定義メタデータ */
 export interface WorkspaceMeta {
   id: string
@@ -25,6 +28,8 @@ export interface WorkspaceMeta {
   updatedAt: string
   /** 未設定時はデフォルトの sticky-note アイコンを使用 */
   icon?: WorkspaceIconKey | string
+  /** 未設定時はデフォルトの red アクセントを使用 */
+  accent?: AccentColor
   /** ワークスペース単位の付箋作成日時表示フラグ（未指定時は VITE_SHOW_NOTE_DATE にフォールバック） */
   showNoteDate?: boolean
   /** ワークスペース単位の日付フォーマット（未指定時は VITE_NOTE_DATE_FORMAT にフォールバック） */
@@ -44,6 +49,7 @@ export interface WorkspaceRemoteMeta {
   id: string
   name: string
   icon?: WorkspaceIconKey | string
+  accent?: AccentColor
   showNoteDate?: boolean
   noteDateFormat?: string
   focusNoteDateFormat?: string

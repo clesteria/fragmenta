@@ -55,14 +55,24 @@ function createInitialWorkspaceData(
 
 test.describe('BYOS 同期競合・認証復旧・画像同期', () => {
   const disableAutoSync = async (page: import('@playwright/test').Page) => {
-    await page.getByRole('button', { name: 'Display and actions menu' }).click()
-    const autoSyncBtn = page.getByRole('button', { name: 'Auto sync: On' })
-    await expect(autoSyncBtn).toBeVisible()
-    await autoSyncBtn.click()
-    await expect(
-      page.getByRole('button', { name: 'Auto sync: Off' }),
-    ).toBeVisible()
-    await page.keyboard.press('Escape')
+    await page.getByRole('button', { name: 'Switch workspace' }).click()
+    await page.getByRole('menuitem', { name: 'Workspace' }).click()
+    const wsDialog = page.getByRole('dialog', { name: 'Manage workspaces' })
+    await expect(wsDialog).toBeVisible()
+    await wsDialog
+      .getByRole('button', { name: /^Actions for / })
+      .first()
+      .click()
+    await page.getByRole('menuitem', { name: 'Remote settings' }).click()
+    const settingsDialog = page.getByRole('dialog', { name: 'Remote settings' })
+    await expect(settingsDialog).toBeVisible()
+    const autoSyncCheckbox = settingsDialog.getByLabel('Auto sync')
+    await expect(autoSyncCheckbox).toBeChecked()
+    await autoSyncCheckbox.uncheck()
+    await settingsDialog.getByRole('button', { name: 'Save changes' }).click()
+    await expect(settingsDialog).toBeHidden()
+    await wsDialog.getByRole('button', { name: 'Close' }).click()
+    await expect(wsDialog).toBeHidden()
   }
 
   test('BYOS 同期競合でリモート優先（未同期画像 Blob 破棄）とローカル優先の収束を検証できる', async ({

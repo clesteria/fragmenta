@@ -1,121 +1,114 @@
-import type { ByosConfig } from '../byos'
 import { isValidNoteSortBy } from '../domain'
 import { kvStore } from '../storage/kvStore'
 import type { LayoutMode, NoteSortBy } from '../types'
 
-const BUNDLE_CHAINS_STORAGE_KEY = 'fragmenta_bundle_chains_v1'
-const LAYOUT_STORAGE_KEY = 'fragmenta_layout_v1'
-const AUTO_SYNC_STORAGE_KEY = 'fragmenta_s3_auto_sync_v1'
-const SORT_PREFS_STORAGE_KEY_PREFIX = 'fragmenta_sort_prefs_'
-const SORT_PREFS_STORAGE_KEY_SUFFIX = '_v1'
+const WORKSPACE_PREFS_STORAGE_KEY_PREFIX = 'fragmenta_workspace_prefs_'
+const WORKSPACE_PREFS_STORAGE_KEY_SUFFIX = '_v1'
 
 export interface SortPrefs {
   sortBy: NoteSortBy
 }
 
-const DEFAULT_SORT_PREFS: SortPrefs = {
+export interface WorkspacePrefs {
+  sortBy: NoteSortBy
+  bundleChains: boolean
+  layoutMode: LayoutMode
+  autoSync: boolean
+}
+
+export const DEFAULT_WORKSPACE_PREFS: WorkspacePrefs = {
   sortBy: 'updated_at_desc',
+  bundleChains: true,
+  layoutMode: 'masonry',
+  autoSync: true,
 }
 
 export const isNoteSortBy = isValidNoteSortBy
 
-export function resolveSortScopeKey(
-  byosMode: ByosConfig['mode'],
-  workspace: { id: string; syncFilePath: string },
-): string {
-  return byosMode === 'remote'
-    ? `byos_${workspace.syncFilePath}`
-    : `local_${workspace.id}`
+export function getWorkspacePrefsStorageKey(workspaceId: string): string {
+  return `${WORKSPACE_PREFS_STORAGE_KEY_PREFIX}${workspaceId}${WORKSPACE_PREFS_STORAGE_KEY_SUFFIX}`
 }
 
-function getSortPrefsStorageKey(scopeKey: string): string {
-  return `${SORT_PREFS_STORAGE_KEY_PREFIX}${scopeKey}${SORT_PREFS_STORAGE_KEY_SUFFIX}`
-}
-
-export function loadSortPrefs(scopeKey: string): SortPrefs {
+export function loadWorkspacePrefs(workspaceId: string): WorkspacePrefs {
   try {
-    const raw = kvStore.getItem(getSortPrefsStorageKey(scopeKey))
-    if (!raw) return { ...DEFAULT_SORT_PREFS }
+    const raw = kvStore.getItem(getWorkspacePrefsStorageKey(workspaceId))
+    if (!raw) return { ...DEFAULT_WORKSPACE_PREFS }
     const parsed: unknown = JSON.parse(raw)
     if (!parsed || typeof parsed !== 'object') {
-      return { ...DEFAULT_SORT_PREFS }
+      return { ...DEFAULT_WORKSPACE_PREFS }
     }
-    const record = parsed as Partial<SortPrefs>
+    const record = parsed as Partial<WorkspacePrefs>
     return {
       sortBy: isNoteSortBy(record.sortBy)
         ? record.sortBy
-        : DEFAULT_SORT_PREFS.sortBy,
+        : DEFAULT_WORKSPACE_PREFS.sortBy,
+      bundleChains:
+        typeof record.bundleChains === 'boolean'
+          ? record.bundleChains
+          : DEFAULT_WORKSPACE_PREFS.bundleChains,
+      layoutMode:
+        record.layoutMode === 'single' || record.layoutMode === 'masonry'
+          ? record.layoutMode
+          : DEFAULT_WORKSPACE_PREFS.layoutMode,
+      autoSync:
+        typeof record.autoSync === 'boolean'
+          ? record.autoSync
+          : DEFAULT_WORKSPACE_PREFS.autoSync,
     }
   } catch {
-    return { ...DEFAULT_SORT_PREFS }
+    return { ...DEFAULT_WORKSPACE_PREFS }
   }
 }
 
-export function saveSortPrefs(scopeKey: string, prefs: SortPrefs): void {
+export function saveWorkspacePrefs(
+  workspaceId: string,
+  prefs: WorkspacePrefs,
+): void {
   try {
-    kvStore.setItem(getSortPrefsStorageKey(scopeKey), JSON.stringify(prefs))
+    kvStore.setItem(
+      getWorkspacePrefsStorageKey(workspaceId),
+      JSON.stringify(prefs),
+    )
   } catch {
     // ストレージ書き込み不可時は状態のみ保持する
   }
 }
 
-export function removeSortPrefs(scopeKey: string): void {
+export function updateWorkspacePrefs(
+  workspaceId: string,
+  patch: Partial<WorkspacePrefs>,
+): WorkspacePrefs {
+  const next: WorkspacePrefs = {
+    ...loadWorkspacePrefs(workspaceId),
+    ...patch,
+  }
+  saveWorkspacePrefs(workspaceId, next)
+  return next
+}
+
+export function removeWorkspacePrefs(workspaceId: string): void {
   try {
-    kvStore.removeItem(getSortPrefsStorageKey(scopeKey))
+    kvStore.removeItem(getWorkspacePrefsStorageKey(workspaceId))
   } catch {
     // ストレージ削除不可時は無視する
   }
 }
 
-export function loadBundleChainsPref(): boolean {
-  try {
-    const raw = kvStore.getItem(BUNDLE_CHAINS_STORAGE_KEY)
-    if (raw === 'false') return false
-    return true
-  } catch {
-    return true
+export function migrateWorkspacePrefs(
+  oldWorkspaceId: string,
+  newWorkspaceId: string,
+): void {
+  if (!oldWorkspaceId || !newWorkspaceId || oldWorkspaceId === newWorkspaceId) {
+    return
   }
-}
-
-export function saveBundleChainsPref(bundleChains: boolean): void {
   try {
-    kvStore.setItem(BUNDLE_CHAINS_STORAGE_KEY, String(bundleChains))
+    const oldKey = getWorkspacePrefsStorageKey(oldWorkspaceId)
+    const raw = kvStore.getItem(oldKey)
+    if (raw !== null) {
+      kvStore.setItem(getWorkspacePrefsStorageKey(newWorkspaceId), raw)
+      kvStore.removeItem(oldKey)
+    }
   } catch {
-    // ストレージ書き込み不可時は状態のみ保持する
-  }
-}
-
-export function loadLayoutModePref(): LayoutMode {
-  try {
-    const saved = kvStore.getItem(LAYOUT_STORAGE_KEY)
-    return saved === 'single' ? 'single' : 'masonry'
-  } catch {
-    return 'masonry'
-  }
-}
-
-export function saveLayoutModePref(mode: LayoutMode): void {
-  try {
-    kvStore.setItem(LAYOUT_STORAGE_KEY, mode)
-  } catch {
-    // ストレージ書き込み不可時は状態のみ保持する
-  }
-}
-
-export function loadAutoSyncPref(): boolean {
-  try {
-    const raw = kvStore.getItem(AUTO_SYNC_STORAGE_KEY)
-    if (raw === 'false') return false
-    return true
-  } catch {
-    return true
-  }
-}
-
-export function saveAutoSyncPref(enabled: boolean): void {
-  try {
-    kvStore.setItem(AUTO_SYNC_STORAGE_KEY, String(enabled))
-  } catch {
-    // ストレージ書き込み不可時は状態のみ保持する
+    // ストレージ操作不可時は無視する
   }
 }

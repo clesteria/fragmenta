@@ -13,6 +13,7 @@ const PENDING_REMOTE_CONNECT_KEY = 'fragmenta_pending_remote_connect_v1'
 export interface PendingRemoteConnectDraft {
   targetId: string
   byosConfig: ByosConfig
+  autoSync?: boolean
 }
 
 export type RemoteWorkspaceCheckResult =
@@ -64,6 +65,9 @@ export function getPendingRemoteConnectDraft(): PendingRemoteConnectDraft | null
     return {
       targetId: parsed.targetId,
       byosConfig: parsed.byosConfig,
+      ...(typeof parsed.autoSync === 'boolean'
+        ? { autoSync: parsed.autoSync }
+        : {}),
     }
   } catch {
     return null

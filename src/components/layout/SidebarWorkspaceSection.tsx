@@ -117,7 +117,10 @@ export function SidebarWorkspaceSection(props: SidebarWorkspaceSectionProps) {
           aria-label="Switch workspace"
           class="flex w-full min-w-0 items-center gap-2.5 rounded-lg px-1.5 py-1 text-left transition-colors hover:bg-th-hover-tint"
         >
-          <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-th-accent text-th-on-accent shadow-xs">
+          <div
+            data-accent={activeWorkspace()?.accent}
+            class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-th-accent text-th-on-accent shadow-xs"
+          >
             <WorkspaceIcon icon={activeWorkspace()?.icon} class="h-4.5 w-4.5" />
           </div>
           <span class="min-w-0 flex-1 truncate text-sm font-bold tracking-tight text-th-text">
@@ -173,10 +176,12 @@ export function SidebarWorkspaceSection(props: SidebarWorkspaceSectionProps) {
                           : 'text-th-text hover:bg-th-hover-tint',
                       ]}
                     >
-                      <WorkspaceIcon
-                        icon={ws.icon}
-                        class="h-3.5 w-3.5 shrink-0 opacity-75"
-                      />
+                      <span
+                        data-accent={ws.accent}
+                        class="flex h-5 w-5 shrink-0 items-center justify-center rounded bg-th-accent text-th-on-accent"
+                      >
+                        <WorkspaceIcon icon={ws.icon} class="h-3 w-3" />
+                      </span>
                       <span class="min-w-0 flex-1 truncate">{ws.name}</span>
                       <Show when={isPending()}>
                         <span

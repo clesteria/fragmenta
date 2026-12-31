@@ -26,14 +26,14 @@
     - `fragmenta_s3_auto_sync_v1`（移行）: `Auto sync` トグルは右上メニュー（`src/components/layout/TopActionBar.tsx`）からリモート設定モーダル（`src/components/modal/WorkspaceRemoteModal.tsx` / `ByosConfigFields.tsx`）へ移動し、`edit` / `connect` 両モードで `mode === 'remote' && provider === 's3'` のときに表示（既定 ON）する。モーダル内の他項目と同じく **Save 時反映** とし、`edit` モードで非アクティブなワークスペースを保存した場合も対象ワークスペースの `autoSync` へ書き込み、アクティブワークスペース保存時はストア状態にも即時反映する。`connect` モードでは `PendingRemoteConnectDraft` / `onConnectRemoteById` 経由で `autoSync` を引き継ぎ、接続完了後に作成された `workspaceId` の設定へ保存する。また、`edit` モードで `autoSync` のみを変更した場合は `isDirty` 扱いとして保存可能にしつつ、`S3NoticeConfirmDialog` は再表示しない（接続先・認証情報の変更時および `connect` 時のみ表示）。
     - `fragmenta_bundle_chains_v1`（移行）
     - `fragmenta_layout_v1`（移行）
-    - `fragmenta_accent_v1`（移行）: 一覧（`WorkspaceModal.tsx` / `SidebarWorkspaceSection.tsx`）のアイコンにも各ワークスペースのアクセントカラーを反映する（アクティブワークスペースのアクセント変更時にも一覧側が即時追従するようストアと連動させる）。`src/index.css` の `[data-accent='...']` セレクタを `:root` 限定から外し、子孫要素で親（`:root`）のアクセント（`amber` の `--th-on-accent` を含む）を上書きできるよう `[data-accent='red']` 既定値および各アクセントの `--th-on-accent`（ライト時・ダーク時 `[data-theme='dark'] [data-accent='...']`）も明示定義する。FOUC 防止のためアクティブ WS の値を `localStorage` の `fragmenta_accent_v1` へ書き込み専用ミラーとして同期し（アプリ本体からは読み取らない）、`public/theme-init.js` は変更しない。
+    - `fragmenta_accent_v1`（移行）: `icon` と同じくワークスペースの識別属性であるため、`WorkspaceMeta.accent` / `WorkspaceRemoteMeta.accent` へ一本化し、BYOS リモート同期（`notes.json`）およびエクスポート（`toWorkspaceRemoteMeta` 経由）の対象とする。一覧（`WorkspaceModal.tsx` / `SidebarWorkspaceSection.tsx`）のアイコンにも各ワークスペースの `ws.accent` を直接反映する。`src/index.css` の `[data-accent='...']` セレクタを `:root` 限定から外し、子孫要素で親（`:root`）のアクセント（`amber` の `--th-on-accent` を含む）を上書きできるよう `[data-accent='red']` 既定値および各アクセントの `--th-on-accent`（ライト時・ダーク時 `[data-theme='dark'] [data-accent='...']`）も明示定義する。`AccentColor` 型は純粋 TS 層（`src/domain/`）からの逆依存を避けるため `src/types/workspace.ts` へ配置する。FOUC 防止のためアクティブ WS の値を `localStorage` の `fragmenta_accent_v1` へ書き込み専用ミラーとして同期し（アプリ本体からは読み取らない）、`public/theme-init.js` は変更しない。
   - **アプリ全体**:
     - `fragmenta_theme_v1`（継続）
     - `fragmenta_locale_v1`（継続）
 - **マイグレーション方針（確定）**
   - 旧全体キーからのフォールバック引き継ぎコードは残さず、未設定のワークスペースは既定値から開始する（案B）。
 - **ワークスペース単位設定のキー構造**
-  - 既存の `fragmenta_sort_prefs_<scopeKey>_v1` 形式を廃止・統合し、ワークスペース ID ベースの 1 つの JSON オブジェクト（`fragmenta_workspace_prefs_<workspaceId>_v1`）に `sortBy`・`bundleChains`・`layoutMode`・`autoSync`・`accent` を集約する。
+  - 既存の `fragmenta_sort_prefs_<scopeKey>_v1` 形式を廃止・統合し、ワークスペース ID ベースの 1 つの JSON オブジェクト（`fragmenta_workspace_prefs_<workspaceId>_v1`）に `sortBy`・`bundleChains`・`layoutMode`・`autoSync` を集約する（`accent` は `WorkspaceMeta.accent` へ一本化するため `fragmenta_workspace_prefs_<workspaceId>_v1` には含めない）。
   - 従来の `local_<id>` / `byos_<syncFilePath>` ではなく `workspaceId` ベースとすることで、ローカル ↔ リモート切替時（`updateWorkspaceByosConfig`）に設定が失われるのを防ぎ、Task 03 の `settings.json`（`workspaces[]`）/ `state.json` との 1 対 1 対応を保つ。
 - **スコープ変更時の共通方針**
   - ワークスペース単位のスコープキー解決関数（現行 `resolveSortScopeKey`）は、`workspaceId` を受ける複数設定共用の名称・責務へ整理する。

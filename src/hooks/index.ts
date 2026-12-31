@@ -111,5 +111,15 @@ export {
   type ResolvedTheme,
   type ThemePreference,
 } from './useTheme'
-export { resolveSortScopeKey, type SortPrefs } from './useViewPreferences'
+export {
+  DEFAULT_WORKSPACE_PREFS,
+  getWorkspacePrefsStorageKey,
+  loadWorkspacePrefs,
+  migrateWorkspacePrefs,
+  removeWorkspacePrefs,
+  saveWorkspacePrefs,
+  updateWorkspacePrefs,
+  type SortPrefs,
+  type WorkspacePrefs,
+} from './useViewPreferences'
 export { collectPendingWorkspaceIds } from './useWorkspaces'

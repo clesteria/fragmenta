@@ -60,6 +60,7 @@ describe('workspaceData domain', () => {
       syncFilePath: 'ws-remote-1/notes.json',
       updatedAt: '2026-12-01T00:00:00.000Z',
       icon: 'code',
+      accent: 'blue',
       showNoteDate: true,
       noteDateFormat: '%Y-%m-%d',
       focusNoteDateFormat: '%Y-%m-%d %H:%M:%S',
