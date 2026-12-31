@@ -509,6 +509,7 @@ export function WorkspaceModal(props: WorkspaceModalProps) {
                   rowMenuPanelEl = el
                 }}
                 role="menu"
+                tabindex={-1}
                 aria-label={`Actions for ${ws().name}`}
                 style={{
                   left: `${rowMenuPos().x}px`,
