@@ -32,7 +32,6 @@ export interface UseWorkspaceOverlayFlowsOptions {
   pendingImport: Accessor<unknown | null>
   importError: Accessor<unknown | null>
   pendingRemoteMigration: Accessor<unknown | null>
-  pendingRemoteConnectMissing: Accessor<unknown | null>
   executeMigrationUploadLocal: (
     onCompleted: (nextActiveId: string) => Promise<void>,
   ) => Promise<void>
@@ -81,8 +80,7 @@ export function useWorkspaceOverlayFlows(
     options.isWorkspaceModalOpen() ||
     options.pendingWorkspaceMenuAction() !== null ||
     options.lightboxImageId() !== null ||
-    options.pendingRemoteMigration() !== null ||
-    options.pendingRemoteConnectMissing() !== null
+    options.pendingRemoteMigration() !== null
 
   const activeNote = createMemo(() => {
     const current = options.modalState()

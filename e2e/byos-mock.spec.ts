@@ -65,12 +65,13 @@ test.describe('BYOS（S3 / GitLab）モック検証', () => {
     const wsDialog = page.getByRole('dialog', { name: 'Manage workspaces' })
     await expect(wsDialog).toBeVisible()
     await wsDialog
-      .getByRole('button', { name: /^Edit / })
+      .getByRole('button', { name: /^Actions for / })
       .first()
       .click()
+    await page.getByRole('menuitem', { name: 'Remote settings' }).click()
 
     const settingsDialog = page.getByRole('dialog', {
-      name: 'Edit workspace',
+      name: 'Remote settings',
     })
     await expect(settingsDialog).toBeVisible()
 
@@ -241,12 +242,13 @@ test.describe('BYOS（S3 / GitLab）モック検証', () => {
     const wsDialog = page.getByRole('dialog', { name: 'Manage workspaces' })
     await expect(wsDialog).toBeVisible()
     await wsDialog
-      .getByRole('button', { name: /^Edit / })
+      .getByRole('button', { name: /^Actions for / })
       .first()
       .click()
+    await page.getByRole('menuitem', { name: 'Remote settings' }).click()
 
     const settingsDialog = page.getByRole('dialog', {
-      name: 'Edit workspace',
+      name: 'Remote settings',
     })
     await expect(settingsDialog).toBeVisible()
 

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { gotoTauriApp, installTauriMock } from './tauriMock'
+import { TAURI_BASE_URL, gotoTauriApp, installTauriMock } from './tauriMock'
 
 test.describe('Tauri ビルド S3 設定（公開閲覧廃止・キー必須化）', () => {
   test('Public read URL 非表示・文言変更・キーなし保存ブロック・Remove keys 時の local 切替', async ({
@@ -16,17 +16,18 @@ test.describe('Tauri ビルド S3 設定（公開閲覧廃止・キー必須化�
     })
     await gotoTauriApp(page)
 
-    // ワークスペース編集モーダルを開く
+    // ワークスペース一覧の行メニューから Remote settings モーダルを開く
     await page.getByRole('button', { name: 'Switch workspace' }).click()
     await page.getByRole('menuitem', { name: 'Workspace' }).click()
     const wsDialog = page.getByRole('dialog', { name: 'Manage workspaces' })
     await expect(wsDialog).toBeVisible()
     await wsDialog
-      .getByRole('button', { name: /^Edit / })
+      .getByRole('button', { name: /^Actions for / })
       .first()
       .click()
+    await page.getByRole('menuitem', { name: 'Remote settings' }).click()
 
-    const editDialog = page.getByRole('dialog', { name: 'Edit workspace' })
+    const editDialog = page.getByRole('dialog', { name: 'Remote settings' })
     await expect(editDialog).toBeVisible()
 
     // Storage を S3-compatible に切り替え
@@ -58,7 +59,7 @@ test.describe('Tauri ビルド S3 設定（公開閲覧廃止・キー必須化�
     await editDialog.getByRole('button', { name: 'Save changes' }).click()
     await expect(editDialog.getByRole('alert')).toContainText('Access Key ID')
 
-    // キーを入力して保存すると S3 注意確認ダイアログが開き、Public Read 項目が非表示であること
+    // キーを入力して保存すると S3 注意確認ダイアログが開き、CORS / Public Read 項目が非表示で credentials.json 保存の文言になっていること
     await accessKeyInput.fill('AKIA_TEST_KEY')
     await secretKeyInput.fill('SECRET_TEST_KEY')
     await editDialog.getByRole('button', { name: 'Save changes' }).click()
@@ -67,19 +68,84 @@ test.describe('Tauri ビルド S3 設定（公開閲覧廃止・キー必須化�
       name: 'Confirm S3-compatible storage notes',
     })
     await expect(confirmDialog).toBeVisible()
+    await expect(confirmDialog).not.toContainText('CORS')
     await expect(confirmDialog).not.toContainText('Public Read')
     await expect(confirmDialog).not.toContainText('s3:ListBucket')
+    await expect(confirmDialog).toContainText('credentials.json')
     await confirmDialog.getByRole('button', { name: 'Confirm' }).click()
     await expect(editDialog).toBeHidden()
 
-    // 再度 Edit workspace を開き、Remove keys を押すと Storage が Local に切り替わること
+    // 再度 Remote settings を開き、Remove keys を押すと Storage が Local に切り替わること
     await wsDialog
-      .getByRole('button', { name: /^Edit / })
+      .getByRole('button', { name: /^Actions for / })
       .first()
       .click()
+    await page.getByRole('menuitem', { name: 'Remote settings' }).click()
     await expect(editDialog).toBeVisible()
     await expect(editDialog.getByLabel('Storage')).toHaveValue('s3')
     await editDialog.getByRole('button', { name: 'Remove keys' }).click()
     await expect(editDialog.getByLabel('Storage')).toHaveValue('local')
+  })
+
+  test('未認証リモート Workspace 時は PublicAuthModal を経由せず Remote settings モーダルへ直結する', async ({
+    page,
+  }) => {
+    const initialWorkspaces = [
+      {
+        id: 'wsremote1',
+        name: 'Unauth Remote',
+        syncFilePath: 'wsremote1/notes.json',
+        updatedAt: '2026-01-01T00:00:00.000Z',
+        byosConfig: {
+          mode: 'remote',
+          provider: 'gitlab',
+          gitlabUrl: 'https://gitlab.example.com',
+          projectId: 'group/repo',
+          branch: 'main',
+          clientId: 'cid-tauri',
+          s3Endpoint: '',
+          s3Region: 'auto',
+          s3Bucket: '',
+          s3AccessKeyId: '',
+          s3SecretAccessKey: '',
+          s3ForcePathStyle: true,
+          s3PublicUrl: '',
+        },
+      },
+    ]
+
+    await installTauriMock(page, {
+      initialKv: {
+        settings: JSON.stringify({
+          fragmenta_workspaces_v1: JSON.stringify(initialWorkspaces),
+          fragmenta_active_workspace_v1: 'wsremote1',
+        }),
+      },
+      customHandlers: {
+        http_request: () => ({
+          status: 404,
+          headers: {},
+          bodyBase64: '',
+        }),
+      },
+    })
+    await page.goto(TAURI_BASE_URL)
+    await expect(
+      page.getByRole('button', { name: 'Display and actions menu' }),
+    ).toBeVisible()
+
+    // TopActionBar の認証・設定導線から PublicAuthModal を経由せず Remote settings が直接開くこと
+    await page.getByRole('button', { name: 'Display and actions menu' }).click()
+    await page.getByRole('button', { name: 'Unlock editing' }).click()
+
+    await expect(
+      page.getByRole('dialog', { name: 'Authenticate for editing' }),
+    ).toHaveCount(0)
+    await expect(
+      page.getByRole('dialog', { name: 'Manage workspaces' }),
+    ).toHaveCount(0)
+    const remoteDialog = page.getByRole('dialog', { name: 'Remote settings' })
+    await expect(remoteDialog).toBeVisible()
+    await expect(remoteDialog.getByLabel('Storage')).toHaveValue('gitlab')
   })
 })

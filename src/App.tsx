@@ -212,13 +212,10 @@ function App() {
     pendingRemoteMigration,
     setPendingRemoteMigration,
     isMigratingRemote,
-    pendingRemoteConnectMissing,
     getValidToken,
     executeMigrationUploadLocal,
     executeMigrationUseRemote,
     connectRemoteWorkspaceById,
-    cancelMissingRemoteConnect,
-    createNewOnMissingRemoteConnect,
     handleSaveByosConfig,
     handleAfterSaveWorkspaceByosConfig,
     handleLogin,
@@ -599,7 +596,6 @@ function App() {
     pendingImport,
     importError,
     pendingRemoteMigration,
-    pendingRemoteConnectMissing,
     executeMigrationUploadLocal,
     executeMigrationUseRemote,
     selectWorkspace,
@@ -1467,25 +1463,6 @@ function App() {
         />
       </Show>
 
-      <Show when={pendingRemoteConnectMissing()}>
-        {(missing) => (
-          <ConfirmDialog
-            title={getLocalizedText(locale(), {
-              en: 'Remote workspace not found',
-              ja: '指定されたリモート Workspace が見つかりません',
-            })}
-            description={getLocalizedText(locale(), {
-              en: `Workspace data was not found for ID "${missing().draft.targetId}". Do you want to create a new workspace with a newly generated ID instead?`,
-              ja: `指定された ID「${missing().draft.targetId}」のリモートデータが見つかりませんでした。入力した ID を破棄し、新しく採番した ID で Workspace を作成しますか？`,
-            })}
-            confirmLabel="Create new workspace"
-            cancelLabel="Cancel"
-            onConfirm={() => void createNewOnMissingRemoteConnect()}
-            onCancel={cancelMissingRemoteConnect}
-          />
-        )}
-      </Show>
-
       <Show when={pendingRemoteMigration()}>
         {(migration) => (
           <Loading fallback={<ModalLoadingFallback />}>
@@ -1518,8 +1495,7 @@ function App() {
           isStartupTimedOut() &&
           !isPublicAuthOpen() &&
           !isWorkspaceModalOpen() &&
-          !pendingRemoteMigration() &&
-          !pendingRemoteConnectMissing()
+          !pendingRemoteMigration()
         }
       >
         <StartupTimeoutModal

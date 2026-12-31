@@ -17,11 +17,12 @@ test.describe('Tauri ビルド E2E モック検証', () => {
     const wsDialog = page.getByRole('dialog', { name: 'Manage workspaces' })
     await expect(wsDialog).toBeVisible()
     await wsDialog
-      .getByRole('button', { name: /^Edit / })
+      .getByRole('button', { name: /^Actions for / })
       .first()
       .click()
+    await page.getByRole('menuitem', { name: 'Remote settings' }).click()
 
-    const settingsDialog = page.getByRole('dialog', { name: 'Edit workspace' })
+    const settingsDialog = page.getByRole('dialog', { name: 'Remote settings' })
     await expect(settingsDialog).toBeVisible()
     await expect(settingsDialog).toContainText(
       'ローカルのアプリデータ領域に保存される',

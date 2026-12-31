@@ -47,7 +47,6 @@ describe('useWorkspaceOverlayFlows', () => {
       const pendingImport = () => null
       const importError = () => null
       const pendingRemoteMigration = () => null
-      const pendingRemoteConnectMissing = () => null
       const flows = useWorkspaceOverlayFlows({
         ...modal,
         notes,
@@ -57,7 +56,6 @@ describe('useWorkspaceOverlayFlows', () => {
         pendingImport,
         importError,
         pendingRemoteMigration,
-        pendingRemoteConnectMissing,
         executeMigrationUploadLocal: vi.fn(async () => {}),
         executeMigrationUseRemote: vi.fn(async () => {}),
         selectWorkspace: vi.fn(),
@@ -145,7 +143,6 @@ describe('useWorkspaceOverlayFlows', () => {
           pendingImport: () => null,
           importError: () => null,
           pendingRemoteMigration: () => null,
-          pendingRemoteConnectMissing: () => null,
           executeMigrationUploadLocal,
           executeMigrationUseRemote,
           selectWorkspace,
@@ -241,7 +238,6 @@ describe('useWorkspaceOverlayFlows', () => {
           pendingImport: () => null,
           importError: () => null,
           pendingRemoteMigration: () => null,
-          pendingRemoteConnectMissing: () => null,
           executeMigrationUploadLocal: vi.fn(async () => {}),
           executeMigrationUseRemote: vi.fn(async () => {}),
           selectWorkspace: vi.fn(),

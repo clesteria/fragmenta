@@ -135,7 +135,7 @@ export interface AppModalsProps {
   isAuthenticated: boolean
   onSaveByosConfig: (config: ByosConfig) => void
   onLogin: () => void
-  onLogout: () => void
+  onLogout: (workspaceId?: string) => void
   onClosePublicAuth: () => void
 
   isAboutModalOpen: boolean
@@ -256,7 +256,7 @@ export function AppModals(props: AppModalsProps) {
           isAuthenticated={props.isAuthenticated}
           onSaveByosConfig={props.onSaveByosConfig}
           onLogin={props.onLogin}
-          onLogout={props.onLogout}
+          onLogout={() => props.onLogout()}
           onClose={props.onClosePublicAuth}
         />
       </Show>
