@@ -333,4 +333,38 @@ test.describe('Tauri ビルド E2E モック検証', () => {
     await aboutDialog.getByRole('button', { name: 'Close' }).click()
     await expect(aboutDialog).toBeHidden()
   })
+
+  test('OS メニュー zoom-in で window_set_zoom と state.json 保存が行われリロード後に復元される', async ({
+    page,
+  }) => {
+    const zoomCalls: number[] = []
+    const mock = await installTauriMock(page, {
+      customHandlers: {
+        window_set_zoom: (args) => {
+          zoomCalls.push(Number(args?.scaleFactor))
+          return undefined
+        },
+      },
+    })
+    await gotoTauriApp(page)
+
+    await expect
+      .poll(() => mock.invokedCommands.includes('plugin:event|listen'))
+      .toBe(true)
+
+    await mock.emitEvent('fragmenta://menu-action', 'zoom-in')
+    await expect.poll(() => zoomCalls.includes(1.1)).toBe(true)
+    await expect
+      .poll(() => {
+        const parsed = JSON.parse(mock.getKv().state) as {
+          extraKeys?: Record<string, string>
+        }
+        return parsed.extraKeys?.fragmenta_tauri_zoom_v1
+      })
+      .toBe('1.1')
+
+    zoomCalls.length = 0
+    await page.reload()
+    await expect.poll(() => zoomCalls.includes(1.1)).toBe(true)
+  })
 })

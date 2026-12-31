@@ -16,6 +16,8 @@ export const FORBIDDEN_WEB_BUNDLE_TOKENS: readonly string[] = [
   'plugin:event|listen',
   'plugin:event|unlisten',
   'import_pick_and_read_file',
+  'window_set_zoom',
+  'fragmenta_tauri_zoom_v1',
 ]
 
 export interface BundleViolation {

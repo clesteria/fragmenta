@@ -154,6 +154,7 @@ export async function installTauriMock(
         }))
       case 'plugin:event|listen':
       case 'plugin:event|unlisten':
+      case 'window_set_zoom':
         return undefined
       default:
         throw new Error(`Unmocked Tauri command: ${cmd}`)

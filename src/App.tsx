@@ -34,6 +34,7 @@ import { ConfirmDialog } from './components/modal/ConfirmDialog'
 import { StartupTimeoutModal } from './components/modal/StartupTimeoutModal'
 import { TauriSettingsBridge } from './components/modal/TauriSettingsBridge'
 import { useTauriMenuActions } from './hooks/useTauriMenuActions'
+import { useTauriZoom } from './hooks/useTauriZoom'
 import { FloatingPresence } from './components/ui/FloatingPresence'
 import { KeyHintBadge } from './components/ui/KeyHintBadge'
 import {
@@ -887,6 +888,7 @@ function App() {
       onExportAllWorkspaces: handleExportAllWorkspacesJsonGz,
       showToast,
     })
+    useTauriZoom()
   }
 
   const handleCopyFocusNote = (target: Note) => {
