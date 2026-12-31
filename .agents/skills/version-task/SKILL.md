@@ -29,22 +29,43 @@ description: >-
 
 <解決したい課題と達成目標を 1〜3 文で記述>
 
+## 不変条件
+
+- <絶対に破ってはいけない条件を 3〜5 件程度に絞って記述（例: 破損ファイルは自動上書きしない、機密値を設定ファイルに出力しない）>
+
+## 非対象・決定済みトレードオフ
+
+- <今回意図的にやらないこと、および却下した案とその理由（再レビュー時の蒸し返し防止）>
+
 ## 要件・仕様
 
 - **<項目名>**
   - <具体的な仕様・変更対象ファイル・実装方針>
 
+<!-- 状態・入力の組み合わせで挙動が変わる場合は散文ではなく表（マトリクス）で定義する -->
+
+| 条件 A | 条件 B | 期待挙動 |
+| ------ | ------ | -------- |
+| <例>   | <例>   | <例>     |
+
 ## 完了条件
 
 - <検証可能な受け入れ条件>
-- `npm run format:check`、`npm run lint`（または `npx eslint <変更対象>`）、`npm test`、および `npm run build` がパスすること。
+- 完了報告時に、要件・マトリクス行と実装箇所・テストケースの対応表を提示すること（未配線・未検証の抜け漏れ検出用）。
+- `npm run verify`（`format:check` / `lint` / `test` / `build` / `check:web-bundle`）がパスすること。
 - E2E テストを追加・変更した場合、またはストア層・リポジトリ層等の結合面を変更した場合は、対象範囲の `--project=blink` E2E がパスすること。
 ```
 
 ## 進行・同期ルール
 
 1. **依存順と整合性の優先**: バージョン振り分けやタスク順序を決める際は、`AGENTS.md` の「設計・実装判断の方針」に従い、仕様が先に固まっている項目を前倒しするのではなく、土台（保存基盤・データ構造・共通規約）→ 依存する機能の順で配置する。
-2. **バックログの整理**: `docs/backlog/` から昇格させてタスク化した項目は、重複管理を防ぐため元の `docs/backlog/<name>.md` を削除する。
-3. **仕様先行と実装分離**: 新規機能やまとまった改修では、タスク定義の追加（`docs/tasks/vX.Y.Z/`）と実装コミットを分けて管理するのを基本とする。
-4. **ドキュメント同期との役割分担**: `docs/design_spec.md`・`README.adoc`・`README_ja.adoc`・`docs/assets/readme-hero.webp`・`src/repositories/sampleData.ts` の反映は原則として各タスクでは行わず、[version-close](../version-close/SKILL.md) でまとめて実施する（後続タスクの前提になる等、途中で更新が必要な場合のみ例外）。
-5. **完了検証**: 実装完了時は `npm run format:check`（整形差分がある場合は対象ファイルを整形して解消する）、`npm run lint`（または変更対象に対する `npx eslint <変更対象>`。検出されたエラー・警告はそのタスク内で解消し、後続や `version-close` へ先送りしない）、`npm test`（ドメイン／リポジトリ単体テスト）、および `npm run build`（型チェック・CSP 注入・`THIRD-PARTY-LICENSES.txt` 生成・チャンク分割ビルド）が通ることを確認する。当該タスクで E2E テスト（`e2e/*.spec.ts`）を追加・変更した場合は、`npm run build` 後に `npx playwright test <対象spec> --project=blink` を実行し、対象 spec がパスすることも確認する。また、E2E を変更しないタスクであっても、`src/stores/`・`src/repositories/`・`src/byos/`・`src/storage/`・`src/hooks/`・`src/App.tsx` のランタイム分岐・状態遷移・永続化・同期・レイヤ間契約を変更し、単体テストだけでは結合影響を網羅できない場合は、`npm run build` 後に `npx playwright test --project=blink`（影響範囲が明確に絞れる場合は `<対象spec>`）を実行する。純粋関数・型定義のみ・コメント修正はこの対象外とする。E2E フルスイート・`audit` 等の総合検証は [version-close](../version-close/SKILL.md) で実施する（`npm run lint` は各タスクで実施済みでも `version-close` で再度全体実行する）。
+2. **タスク粒度と肥大化防止**: 1 タスク = 1 責務（状態軸 1 つ・変更対象 5〜10 ファイル目安）に分割する。複数の独立機能や大規模な状態組み合わせを 1 タスクに詰め込まず、散文ではなくマトリクス表で仕様を定義する。既存の大規模ファイル（目安 800〜900 行超）へまとまった機能を追加する場合は、先に責務分割タスクを切る。
+3. **バックログの整理**: `docs/backlog/` から昇格させてタスク化した項目は、重複管理を防ぐため元の `docs/backlog/<name>.md` を削除する。
+4. **仕様先行と実装分離**: 新規機能やまとまった改修では、タスク定義の追加（`docs/tasks/vX.Y.Z/`）と実装コミットを分けて管理するのを基本とする。
+5. **設計レビューの収束基準**: 文脈リセット後の評価・レビューを行う場合は、タスク仕様書の「不変条件」「非対象・決定済みトレードオフ」を前提として既決事項の再提起を禁止し、指摘を重要度で分類する。
+   - **P0（必須修正）**: データ破損・セキュリティ・不変条件違反・明確な仕様不整合・ビルド/実行破綻
+   - **P1（修正対象）**: 未定義エッジケースの不具合・テスト欠落・規約違反
+   - **P2（見送り可）**: 別設計案・将来の拡張性・スタイル上の好み
+   - 2 周目の評価で P0 が 0 件・新規 P1 が 0 件であれば設計確定とする。
+6. **ドキュメント同期との役割分担**: `docs/design_spec.md`・`README.adoc`・`README_ja.adoc`・`docs/assets/readme-hero.webp`・`src/repositories/sampleData.ts` の反映は原則として各タスクでは行わず、[version-close](../version-close/SKILL.md) でまとめて実施する（後続タスクの前提になる等、途中で更新が必要な場合のみ例外）。
+7. **完了検証**: 実装完了時は `npm run verify`（`npm run format:check`・`npm run lint`・`npm test`・`npm run build`・`npm run check:web-bundle` を一括実行。整形差分・ESLint エラー／警告・混入検出はそのタスク内で解消し、後続や `version-close` へ先送りしない）が通ることを確認する。当該タスクで E2E テスト（`e2e/*.spec.ts`）を追加・変更した場合は、`npm run build` 後に `npx playwright test <対象spec> --project=blink` を実行し、対象 spec がパスすることも確認する。また、E2E を変更しないタスクであっても、`src/stores/`・`src/repositories/`・`src/byos/`・`src/storage/`・`src/hooks/`・`src/App.tsx` のランタイム分岐・状態遷移・永続化・同期・レイヤ間契約を変更し、単体テストだけでは結合影響を網羅できない場合は、`npm run build` 後に `npx playwright test --project=blink`（影響範囲が明確に絞れる場合は `<対象spec>`）を実行する。純粋関数・型定義のみ・コメント修正はこの対象外とする。E2E フルスイート・`audit` 等の総合検証は [version-close](../version-close/SKILL.md) で実施する（`npm run verify` は各タスクで実施済みでも `version-close` で再度全体実行する）。

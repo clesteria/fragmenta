@@ -38,10 +38,8 @@ description: >-
      - MINOR リリース時（`vX.Y.0`）: 既存を含む全テストファイル（`src/**/*.test.ts`, `scripts/**/*.test.ts`, `e2e/*.spec.ts`）を対象に同様の棚卸し監査を実施する（UI 文言変更や仕様変更に追従できていない既存テストの検出を目的とする）。
 2. **ビルド・テスト・lint・フォーマット・脆弱性チェックの実行（1 回目）**
    - 以下をすべて実行し、エラーおよび既知脆弱性がないことを確認する。
-     - `npm run format:check`（整形差分がある場合は `npx prettier --write .` で整形する）
-     - `npm test`
-     - `npm run lint`（各タスクで `npx eslint` 等を実施済みでも、全体確認として必ず実行する）
-     - `npm run build`
+     - `npm run verify`（`npm run format:check`・`npm run lint`・`npm test`・`npm run build`・`npm run check:web-bundle` を一括実行。各タスクで実施済みでも、全体確認として必ず実行する。整形差分がある場合は `npx prettier --write .` で整形する）
+     - `npm run check:tauri-bundle`（Tauri ビルドを `dist-tauri/` へ出力し、Web 専用コード・文言の混入がないことを確認する。手順 5 では通常不要）
      - `npx playwright test --project=blink`（`npm run build` 後の `dist/` に対して E2E フルスイートを実行し、CI と同条件で回帰を確認する）
      - `npm audit`（脆弱性が検出された場合は `npm audit --omit=dev` で配布物への影響有無を切り分け、対応可否を確認する。即時対応しないものはバックログ化する）
      - `npm outdated`（**MINOR リリース時（`vX.Y.0`）のみ**実行し、更新状況を確認する。アップデートするかどうかは結果を見て都度判断し、必要なら別タスクまたはバックログ化する）
@@ -57,10 +55,7 @@ description: >-
        - **MINOR リリース時（`vX.Y.0`）**: 差分反映にとどめず、マニュアル全体としてカード構成・Chain の通し方・Pinned の役割・中核機能の網羅性・他 UI（`?` モーダル等）との二重管理に歪みがないか評価し、構成レベルの見直しが必要と判断した場合はその場で更新する。
 5. **ビルド・テスト・lint・フォーマットの実行（2 回目）**
    - 手順 4 の更新（特にサンプルデータの変更等）を含めて問題がないか確認するため、以下をすべて再実行する。
-     - `npm run format:check`
-     - `npm test`
-     - `npm run lint`（各タスクで `npx eslint` 等を実施済みでも、全体確認として必ず実行する）
-     - `npm run build`
+     - `npm run verify`（`npm run format:check`・`npm run lint`・`npm test`・`npm run build`・`npm run check:web-bundle` を一括実行）
      - 手順 4 で `src/` 配下（`sampleData.ts` 等）を変更した場合は `npx playwright test --project=blink` も再実行する
 6. **ドキュメント更新のコミット作成**
    - 手順 4 で変更が発生した場合のみ、関連変更をステージしてコミットを作成する（変更がなければスキップする）。

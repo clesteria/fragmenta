@@ -9,6 +9,9 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "check:web-bundle": "node scripts/checkWebBundle.ts",
+    "check:tauri-bundle": "vite build --mode tauri --outDir dist-tauri && node scripts/checkTauriBundle.ts",
+    "verify": "npm run format:check && npm run lint && npm test && npm run build && npm run check:web-bundle",
     "lint": "eslint .",
     "format:check": "prettier --check .",
     "preview": "vite preview",
