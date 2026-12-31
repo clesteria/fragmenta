@@ -32,9 +32,9 @@ Tauri デスクトップ版の保存先を Linux / macOS で XDG ベースディ
       - **アプリで新規作成された ID**（ベースラインになくアプリのみ存在）: そのまま `settings.json` へ書き込む。
       - **アプリで削除・ローカル化・ID 変更された旧 ID**（ベースラインにありアプリから欠落・ディスクには残存）: ディスク側で同時に編集されていた場合も含め、アプリ側の明示操作を優先して `settings.json` から旧 ID を除去する。
       - **外部で削除された ID**（ベースラインにありディスクから欠落）: 案A（アプリ側優先で復元）とし、メモリ上の定義を `settings.json` へ書き戻す。
-      - **同一 ID で設定が変化していた場合**: ワークスペース定義本体（`name` / `icon` / `showNoteDate` / `noteDateFormat` / `focusNoteDateFormat` / `readOnlySortBy` / `byosConfig`）と `preferences`（`bundleChains` / `layoutMode` / `accent`）を分けて比較する。
-        - `preferences` はトップレベル表示設定（`theme` / `locale`）と同じく常にキー単位の後勝ちで自動マージし、警告ダイアログの対象にはしない（定義本体と同時に外部変更されていた場合も同様）。ディスク側で変化があった項目は `workspacesStore` 経由の通知コールバック等で `viewPreferencesStore` / `themeStore` へ反映する。
-        - 定義本体が変化していた場合のみ、1 件ずつ直列キューで警告ダイアログを表示し、`Keep app`（アプリ側優先） / `Use file`（ファイル側優先）を選ばせる。`Keep app` 時は他ワークスペース・他キー・未知フィールドおよび後勝ちマージ済みの `preferences` を保持したまま該当ワークスペースの定義本体のみメモリ値で書き込む。`Use file` 時は `workspacesStore` にも即時反映する。キャンセル／閉じた場合は上書きを中止して残りの確認も中断する。アプリは強制終了しない。
+      - **同一 ID で設定が変化していた場合**: ワークスペース定義本体（`name` / `icon` / `accent` / `showNoteDate` / `noteDateFormat` / `focusNoteDateFormat` / `readOnlySortBy` / `byosConfig`）と `preferences`（`bundleChains` / `layoutMode`）を分けて比較する。
+        - `preferences` はトップレベル表示設定（`theme` / `locale`）と同じく常にキー単位の後勝ちで自動マージし、警告ダイアログの対象にはしない（定義本体と同時に外部変更されていた場合も同様）。ディスク側で変化があった項目は `workspacesStore` 経由の通知コールバック等で `viewPreferencesStore` へ反映する。
+        - 定義本体（`accent` を含む）が変化していた場合のみ、1 件ずつ直列キューで警告ダイアログを表示し、`Keep app`（アプリ側優先） / `Use file`（ファイル側優先）を選ばせる。`Keep app` 時は他ワークスペース・他キー・未知フィールドおよび後勝ちマージ済みの `preferences` を保持したまま該当ワークスペースの定義本体のみメモリ値で書き込む。`Use file` 時は `workspacesStore` にも即時反映する。キャンセル／閉じた場合は上書きを中止して残りの確認も中断する。アプリは強制終了しない。
       - `src/storage/` は純粋 TypeScript 層を維持するため、`kvStore.ts` 側にイベント／コールバック登録口を設け、UI 側（`App.tsx` 等）でダイアログ表示とストア反映を行う。
   - **data 側（dotfiles 非対象）**:
     - 既存の `settings.json` からランタイム状態・UI 内部状態を分離して機能に合ったファイル名（`state.json`）へ改名する。
@@ -51,7 +51,7 @@ Tauri デスクトップ版の保存先を Linux / macOS で XDG ベースディ
   - `import.meta.env.VITE_TAURI === 'true'` 時のみの保存先・永続化構造の変更とし、Web 版（`localStorage`）の動作・初期バンドルに影響させない。
 - **ファイル仕分け・スキーマ（確定分）**
   - **`settings.json`（dotfiles 対象・`schemaVersion: 1` の構造化 JSON）**:
-    - `workspaces`（`mode: 'remote'` のワークスペースのみ。`toWorkspaceRemoteMeta` を土台とし、使用中プロバイダの非機密リモート接続情報（`s3AccessKeyId` / `s3SecretAccessKey` 除外）、および共有表示設定 `preferences: { bundleChains, layoutMode, accent }` を各要素内に統合する。BYOS リモート同期用の `WorkspaceRemoteMeta` には `preferences` を含めない）
+    - `workspaces`（`mode: 'remote'` のワークスペースのみ。`toWorkspaceRemoteMeta` を土台とし、`accent` を含む定義本体、使用中プロバイダの非機密リモート接続情報（`s3AccessKeyId` / `s3SecretAccessKey` 除外）、および共有表示設定 `preferences: { bundleChains, layoutMode }` を各要素内に統合する。BYOS リモート同期用の `WorkspaceRemoteMeta` には `preferences` を含めない）
     - アプリ全体設定（`theme`, `locale`）
     - `v1.9.4` の表示フォント設定（`fonts` 受け入れ余地）
   - **`state.json`（dotfiles 非対象・`schemaVersion: 1` の端末ローカル状態）**:
