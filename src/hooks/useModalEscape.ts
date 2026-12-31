@@ -10,10 +10,13 @@ export function handleModalEscapeKeyDown(
   e: Pick<
     KeyboardEvent,
     'key' | 'preventDefault' | 'stopPropagation' | 'stopImmediatePropagation'
-  >,
+  > &
+    Partial<Pick<KeyboardEvent, 'isComposing' | 'keyCode'>>,
   stack = defaultModalStack,
 ): boolean {
-  if (e.key !== 'Escape') return false
+  if (e.key !== 'Escape' || e.isComposing === true || e.keyCode === 229) {
+    return false
+  }
   if (stack.triggerTopEscape()) {
     e.preventDefault()
     e.stopPropagation()
