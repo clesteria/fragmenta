@@ -4,7 +4,7 @@ import {
   parseExportedNotesJson,
   parseWorkspaceDataJson,
 } from '../domain'
-import type { NoteSortBy, WorkspaceDataFile, WorkspaceIconKey } from '../types'
+import type { WorkspaceDataFile } from '../types'
 import type { ByosConfig } from './config'
 import { createRemoteStorageProvider } from './providerFactory'
 
@@ -12,12 +12,6 @@ const PENDING_REMOTE_CONNECT_KEY = 'fragmenta_pending_remote_connect_v1'
 
 export interface PendingRemoteConnectDraft {
   targetId: string
-  name: string
-  icon?: WorkspaceIconKey
-  showNoteDate?: boolean
-  noteDateFormat?: string
-  focusNoteDateFormat?: string
-  readOnlySortBy?: NoteSortBy
   byosConfig: ByosConfig
 }
 
@@ -61,13 +55,16 @@ export function getPendingRemoteConnectDraft(): PendingRemoteConnectDraft | null
     if (
       !parsed ||
       typeof parsed.targetId !== 'string' ||
-      typeof parsed.name !== 'string' ||
+      parsed.targetId.trim().length === 0 ||
       !parsed.byosConfig ||
       typeof parsed.byosConfig !== 'object'
     ) {
       return null
     }
-    return parsed as PendingRemoteConnectDraft
+    return {
+      targetId: parsed.targetId,
+      byosConfig: parsed.byosConfig,
+    }
   } catch {
     return null
   }

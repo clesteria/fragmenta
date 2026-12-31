@@ -331,8 +331,11 @@ test.describe('モーダルスタックとキーボード操作', () => {
     await page.getByRole('menuitem', { name: 'Workspace' }).click()
     const wsDialog = page.getByRole('dialog', { name: 'Manage workspaces' })
     await expect(wsDialog).toBeVisible()
-    await wsDialog.getByRole('button', { name: 'Edit Tutorial' }).click()
-    const editWsDialog = page.getByRole('dialog', { name: 'Edit workspace' })
+    await wsDialog.getByRole('button', { name: 'Actions for Tutorial' }).click()
+    await page.getByRole('menuitem', { name: 'Basic settings' }).click()
+    const editWsDialog = page.getByRole('dialog', {
+      name: 'Workspace settings',
+    })
     await expect(editWsDialog).toBeVisible()
     await editWsDialog
       .getByLabel('Show card creation date')

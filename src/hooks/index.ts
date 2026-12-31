@@ -92,6 +92,7 @@ export {
   type UseInfiniteScrollOptions,
 } from './useInfiniteScroll'
 export {
+  openStorageOrAuthSettings,
   useWorkspaceOverlayFlows,
   type UseWorkspaceOverlayFlowsOptions,
 } from './useWorkspaceOverlayFlows'

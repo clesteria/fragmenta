@@ -69,6 +69,7 @@ interface SidebarProps {
   workspaces: WorkspaceMeta[]
   activeWorkspaceId: string
   workspacesEnabled?: boolean
+  canManageWorkspaces?: boolean
   pendingWorkspaceIds?: string[]
   hasPendingChanges?: boolean
   onSelectWorkspace: (id: string) => void
@@ -372,9 +373,9 @@ export function Sidebar(props: SidebarProps) {
               workspaces={props.workspaces}
               activeWorkspaceId={props.activeWorkspaceId}
               workspacesEnabled={props.workspacesEnabled}
+              canManageWorkspaces={props.canManageWorkspaces}
               pendingWorkspaceIds={props.pendingWorkspaceIds}
               hasPendingChanges={props.hasPendingChanges}
-              isReadOnly={props.isReadOnly}
               onSelectWorkspace={props.onSelectWorkspace}
               onOpenWorkspaceModal={props.onOpenWorkspaceModal}
               onRequireSyncDecision={props.onRequireSyncDecision}

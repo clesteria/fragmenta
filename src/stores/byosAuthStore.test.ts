@@ -76,11 +76,19 @@ describe('byosAuthStore remote workspace connect by ID', () => {
     vi.unstubAllEnvs()
   })
 
-  it('既存リモートデータが存在する場合はスナップショット保存後に指定 ID で本登録し、移行ダイアログを出さない', async () => {
+  it('既存リモートデータが存在する場合はリモート側 workspace メタデータを優先採用してスナップショット保存後に指定 ID で本登録する', async () => {
     const s3Config = createS3Config()
     const snapshotStore = new InMemorySnapshotStore()
     const imageStore = new InMemoryImageStore()
-    const createdWorkspaces: Array<{ id?: string; name: string }> = []
+    const createdWorkspaces: Array<{
+      id?: string
+      name: string
+      icon?: string
+      showNoteDate?: boolean
+      noteDateFormat?: string
+      focusNoteDateFormat?: string
+      readOnlySortBy?: string
+    }> = []
 
     vi.stubGlobal(
       'fetch',
@@ -91,6 +99,15 @@ describe('byosAuthStore remote workspace connect by ID', () => {
         text: async () =>
           JSON.stringify({
             version: 3,
+            workspace: {
+              id: 'remote123',
+              name: 'Remote Meta Name',
+              icon: 'code',
+              showNoteDate: true,
+              noteDateFormat: 'YYYY/MM/DD',
+              focusNoteDateFormat: 'YYYY/MM/DD HH:mm',
+              readOnlySortBy: 'created_at_desc',
+            },
             notes: [
               {
                 id: 'n-existing',
@@ -121,7 +138,15 @@ describe('byosAuthStore remote workspace connect by ID', () => {
           workspaces,
           onSaveWorkspaceByosConfig: (_id, next) => next,
           onCreateWorkspace: async (input) => {
-            createdWorkspaces.push({ id: input.id, name: input.name })
+            createdWorkspaces.push({
+              id: input.id,
+              name: input.name,
+              icon: input.icon,
+              showNoteDate: input.showNoteDate,
+              noteDateFormat: input.noteDateFormat,
+              focusNoteDateFormat: input.focusNoteDateFormat,
+              readOnlySortBy: input.readOnlySortBy,
+            })
             return {
               id: input.id ?? 'random123456',
               name: input.name,
@@ -137,16 +162,22 @@ describe('byosAuthStore remote workspace connect by ID', () => {
 
         const result = await store.connectRemoteWorkspaceById({
           targetId: 'remote123',
-          name: 'Connected Remote',
           byosConfig: s3Config,
         })
 
         expect(result).toBe('connected')
         expect(createdWorkspaces).toEqual([
-          { id: 'remote123', name: 'Connected Remote' },
+          {
+            id: 'remote123',
+            name: 'Remote Meta Name',
+            icon: 'code',
+            showNoteDate: true,
+            noteDateFormat: 'YYYY/MM/DD',
+            focusNoteDateFormat: 'YYYY/MM/DD HH:mm',
+            readOnlySortBy: 'created_at_desc',
+          },
         ])
         expect(store.pendingRemoteMigration()).toBeNull()
-        expect(store.pendingRemoteConnectMissing()).toBeNull()
         const savedSnap = await snapshotStore.load(
           's3:https://s3.example.com:bucket:remote123/notes.json',
         )
@@ -159,11 +190,69 @@ describe('byosAuthStore remote workspace connect by ID', () => {
     })
   })
 
-  it('リモートデータが存在しない場合は本登録せず確認状態にし、キャンセルまたはランダム ID 新規作成＋初期データ確認へ進める', async () => {
+  it('既存リモートデータに workspace メタデータがない場合は Target Workspace ID を仮名として登録する', async () => {
     const s3Config = createS3Config()
     const snapshotStore = new InMemorySnapshotStore()
     const imageStore = new InMemoryImageStore()
-    const createdInputs: Array<{ id?: string; name: string }> = []
+    const createdWorkspaces: Array<{ id?: string; name: string }> = []
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        headers: new Headers({ ETag: '"etag-nometa"' }),
+        text: async () =>
+          JSON.stringify({
+            version: 3,
+            notes: [],
+            decks: [],
+          }),
+      }),
+    )
+
+    await createRoot(async (dispose) => {
+      try {
+        const store = createByosAuthStore({
+          byosConfig: () => getDefaultByosConfig(),
+          activeWorkspaceId: () => 'wsguide',
+          workspaces: () => [] as WorkspaceMeta[],
+          onSaveWorkspaceByosConfig: (_id, next) => next,
+          onCreateWorkspace: async (input) => {
+            createdWorkspaces.push({ id: input.id, name: input.name })
+            return {
+              id: input.id ?? 'random123456',
+              name: input.name,
+              syncFilePath: `${input.id ?? 'random123456'}/notes.json`,
+              updatedAt: '2026-01-01T00:00:00.000Z',
+              byosConfig: input.byosConfig,
+            }
+          },
+          snapshotStore,
+          imageStore,
+          onRequireSettings: () => {},
+        })
+
+        const result = await store.connectRemoteWorkspaceById({
+          targetId: 'nometa123',
+          byosConfig: s3Config,
+        })
+
+        expect(result).toBe('connected')
+        expect(createdWorkspaces).toEqual([
+          { id: 'nometa123', name: 'nometa123' },
+        ])
+      } finally {
+        dispose()
+      }
+    })
+  })
+
+  it('リモートデータが存在しない場合はエラーを throw して中断し、ローカル Workspace を作成しない', async () => {
+    const s3Config = createS3Config()
+    const snapshotStore = new InMemorySnapshotStore()
+    const imageStore = new InMemoryImageStore()
+    const onCreateWorkspace = vi.fn()
 
     vi.stubGlobal(
       'fetch',
@@ -177,62 +266,26 @@ describe('byosAuthStore remote workspace connect by ID', () => {
 
     await createRoot(async (dispose) => {
       try {
-        const workspaces = () => [] as WorkspaceMeta[]
-        const activeId = () => 'wsguide'
-        const config = () => getDefaultByosConfig()
-
         const store = createByosAuthStore({
-          byosConfig: config,
-          activeWorkspaceId: activeId,
-          workspaces,
+          byosConfig: () => getDefaultByosConfig(),
+          activeWorkspaceId: () => 'wsguide',
+          workspaces: () => [] as WorkspaceMeta[],
           onSaveWorkspaceByosConfig: (_id, next) => next,
-          onCreateWorkspace: async (input) => {
-            createdInputs.push({ id: input.id, name: input.name })
-            return {
-              id: input.id ?? 'rand99998888',
-              name: input.name,
-              syncFilePath: `${input.id ?? 'rand99998888'}/notes.json`,
-              updatedAt: '2026-01-01T00:00:00.000Z',
-              byosConfig: input.byosConfig,
-            }
-          },
+          onCreateWorkspace,
           snapshotStore,
           imageStore,
           onRequireSettings: () => {},
         })
 
-        const result = await store.connectRemoteWorkspaceById({
-          targetId: 'missing123',
-          name: 'Missing Target',
-          byosConfig: s3Config,
-        })
+        await expect(
+          store.connectRemoteWorkspaceById({
+            targetId: 'missing123',
+            byosConfig: s3Config,
+          }),
+        ).rejects.toThrow(/missing123/)
 
-        expect(result).toBe('missing')
-        expect(createdInputs).toEqual([])
-        expect(store.pendingRemoteConnectMissing()?.draft.targetId).toBe(
-          'missing123',
-        )
-
-        // キャンセル時は作成せずに閉じる
-        store.cancelMissingRemoteConnect()
-        flush()
-        expect(store.pendingRemoteConnectMissing()).toBeNull()
-        expect(createdInputs).toEqual([])
-
-        // 再試行して「新しい Workspace として作成」を選ぶと入力 ID を破棄してランダム採番＋初期データ確認へ遷移
-        await store.connectRemoteWorkspaceById({
-          targetId: 'missing123',
-          name: 'Missing Target',
-          byosConfig: s3Config,
-        })
-        flush()
-        await store.createNewOnMissingRemoteConnect()
-        flush()
-        expect(createdInputs).toEqual([
-          { id: undefined, name: 'Missing Target' },
-        ])
-        expect(store.pendingRemoteConnectMissing()).toBeNull()
-        expect(store.pendingRemoteMigration()?.remoteExists).toBe(false)
+        expect(onCreateWorkspace).not.toHaveBeenCalled()
+        expect(store.pendingRemoteMigration()).toBeNull()
       } finally {
         dispose()
       }
@@ -286,7 +339,6 @@ describe('byosAuthStore remote workspace connect by ID', () => {
 
         const result = await store.connectRemoteWorkspaceById({
           targetId: 'glremote1',
-          name: 'GitLab Remote',
           byosConfig: gitlabConfig,
         })
 
@@ -311,7 +363,6 @@ describe('byosAuthStore remote workspace connect by ID', () => {
     }
     savePendingRemoteConnectDraft({
       targetId: 'glremote1',
-      name: 'GitLab Remote',
       byosConfig: gitlabConfig,
     })
     vi.stubGlobal('window', {
@@ -472,13 +523,12 @@ describe('byosAuthStore remote workspace connect by ID', () => {
 
         const result = await store.connectRemoteWorkspaceById({
           targetId: 'gltauri1',
-          name: 'GitLab Tauri WS',
           byosConfig: gitlabConfig,
         })
 
         expect(result).toBe('connected')
         expect(createdWorkspaces).toEqual([
-          { id: 'gltauri1', name: 'GitLab Tauri WS' },
+          { id: 'gltauri1', name: 'gltauri1' },
         ])
         expect(store.authToken()?.access_token).toBe('gl-access-tauri')
         expect(getPendingRemoteConnectDraft()).toBeNull()
@@ -797,6 +847,57 @@ describe('byosAuthStore Tauri S3 公開閲覧廃止・キー必須化', () => {
           s3PublicUrl: '',
         }),
       )
+    } finally {
+      dispose()
+    }
+  })
+
+  it('handleLogout は非アクティブ Workspace を指定されたとき対象 Workspace の S3 キーのみをクリアし、アクティブ Workspace へ影響しない', () => {
+    const activeS3Config: ByosConfig = {
+      ...createS3Config(),
+      s3Bucket: 'active-bucket',
+    }
+    const inactiveS3Config: ByosConfig = {
+      ...createS3Config(),
+      s3Bucket: 'inactive-bucket',
+    }
+    const onSaveWorkspaceByosConfig = vi.fn(
+      (_id: string, next: ByosConfig) => next,
+    )
+    const onSessionChanged = vi.fn()
+    const { store, dispose } = mountAuthStore({
+      byosConfig: () => activeS3Config,
+      activeWorkspaceId: () => 'ws-active',
+      workspaces: () => [
+        {
+          id: 'ws-active',
+          name: 'Active',
+          syncFilePath: 'ws-active/notes.json',
+          updatedAt: '2026-01-01T00:00:00.000Z',
+          byosConfig: activeS3Config,
+        },
+        {
+          id: 'ws-inactive',
+          name: 'Inactive',
+          syncFilePath: 'ws-inactive/notes.json',
+          updatedAt: '2026-01-01T00:00:00.000Z',
+          byosConfig: inactiveS3Config,
+        },
+      ],
+      onSaveWorkspaceByosConfig,
+      onSessionChanged,
+    })
+
+    try {
+      store.handleLogout('ws-inactive')
+      flush()
+
+      expect(onSaveWorkspaceByosConfig).toHaveBeenCalledWith('ws-inactive', {
+        ...inactiveS3Config,
+        s3AccessKeyId: '',
+        s3SecretAccessKey: '',
+      })
+      expect(onSessionChanged).not.toHaveBeenCalled()
     } finally {
       dispose()
     }

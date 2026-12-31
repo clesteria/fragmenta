@@ -67,6 +67,8 @@ export interface ByosConfigSectionProps {
   onUpdateDraft: (patch: Partial<ByosConfig>) => void
   onSaveAndLoginGitLab?: () => void
   onLogout?: () => void
+  /** Local 選択肢を表示するか（既定: true） */
+  allowLocal?: boolean
 }
 
 /**
@@ -74,8 +76,11 @@ export interface ByosConfigSectionProps {
  */
 export function ByosConfigSection(props: ByosConfigSectionProps) {
   const selectId = createUniqueId()
+  const allowLocal = () => props.allowLocal ?? true
   const selectedTarget = (): StorageTargetValue =>
-    props.draftConfig.mode === 'local' ? 'local' : props.draftConfig.provider
+    allowLocal() && props.draftConfig.mode === 'local'
+      ? 'local'
+      : props.draftConfig.provider
   const providerMeta = () => getStorageProviderMeta(props.draftConfig.provider)
 
   const isAuthenticatedForDraft = () => {
@@ -109,7 +114,9 @@ export function ByosConfigSection(props: ByosConfigSectionProps) {
           }}
           class={FIELD_INPUT_CLASS}
         >
-          <option value="local">Local</option>
+          <Show when={allowLocal()}>
+            <option value="local">Local</option>
+          </Show>
           <option value="gitlab">GitLab</option>
           <option value="s3">S3-compatible</option>
         </select>
@@ -207,20 +214,34 @@ export function S3NoticeConfirmDialog(props: {
             when={props.locale === 'ja'}
             fallback={
               <>
-                <li>
-                  Bucket CORS configuration is required (methods:{' '}
-                  <code>GET, PUT, DELETE, HEAD</code>; allowed headers:{' '}
-                  <code>
-                    Authorization, Content-Type, If-Match, If-None-Match,
-                    x-amz-*
-                  </code>
-                  ; exposed header: <code>ETag</code>).
-                </li>
-                <li>
-                  Because credentials are kept in your browser, we recommend
-                  issuing a least-privilege policy restricted to the target
-                  bucket and prefix.
-                </li>
+                <Show when={!isTauri}>
+                  <li>
+                    Bucket CORS configuration is required (methods:{' '}
+                    <code>GET, PUT, DELETE, HEAD</code>; allowed headers:{' '}
+                    <code>
+                      Authorization, Content-Type, If-Match, If-None-Match,
+                      x-amz-*
+                    </code>
+                    ; exposed header: <code>ETag</code>).
+                  </li>
+                </Show>
+                <Show
+                  when={isTauri}
+                  fallback={
+                    <li>
+                      Because credentials are kept in your browser, we recommend
+                      issuing a least-privilege policy restricted to the target
+                      bucket and prefix.
+                    </li>
+                  }
+                >
+                  <li>
+                    Because credentials are saved locally in your app data
+                    directory (<code>credentials.json</code>), we recommend
+                    issuing a least-privilege policy restricted to the target
+                    bucket and prefix.
+                  </li>
+                </Show>
                 <Show when={!isTauri}>
                   <li>
                     When using Public Read access, restrict it to a dedicated
@@ -231,16 +252,29 @@ export function S3NoticeConfirmDialog(props: {
               </>
             }
           >
-            <li>
-              バケット側で CORS（<code>GET, PUT, DELETE, HEAD</code>、ヘッダ{' '}
-              <code>
-                Authorization, Content-Type, If-Match, If-None-Match, x-amz-*
-              </code>
-              、公開ヘッダ <code>ETag</code>）の設定が必要。
-            </li>
-            <li>
-              キーはブラウザ内に保持されるため、対象バケット／プレフィックスのみに絞った最小権限ポリシーの発行を推奨する。
-            </li>
+            <Show when={!isTauri}>
+              <li>
+                バケット側で CORS（<code>GET, PUT, DELETE, HEAD</code>、ヘッダ{' '}
+                <code>
+                  Authorization, Content-Type, If-Match, If-None-Match, x-amz-*
+                </code>
+                、公開ヘッダ <code>ETag</code>）の設定が必要。
+              </li>
+            </Show>
+            <Show
+              when={isTauri}
+              fallback={
+                <li>
+                  キーはブラウザ内に保持されるため、対象バケット／プレフィックスのみに絞った最小権限ポリシーの発行を推奨する。
+                </li>
+              }
+            >
+              <li>
+                キーはローカルのアプリデータ領域（
+                <code>credentials.json</code>
+                ）に保存されるため、対象バケット／プレフィックスのみに絞った最小権限ポリシーの発行を推奨する。
+              </li>
+            </Show>
             <Show when={!isTauri}>
               <li>
                 公開閲覧（Public

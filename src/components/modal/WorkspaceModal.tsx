@@ -1,5 +1,22 @@
-import { createSignal, For, onCleanup, Show, untrack } from 'solid-js'
-import { Check, Copy, Download, Pencil, Plus, Trash2 } from '@lucide/solid'
+import {
+  createEffect,
+  createSignal,
+  For,
+  onCleanup,
+  Show,
+  untrack,
+} from 'solid-js'
+import { Portal } from '@solidjs/web'
+import {
+  Check,
+  Cloud,
+  Copy,
+  Download,
+  MoreVertical,
+  Plus,
+  Settings2,
+  Trash2,
+} from '@lucide/solid'
 import {
   getLocalDefaultByosConfig,
   getStorageProviderMeta,
@@ -10,16 +27,26 @@ import {
 } from '../../byos'
 import { resolveLocalizedErrorMessage } from '../../domain'
 import { DEFAULT_LOCALE, type Locale } from '../../domain/i18n'
-import { useModalEscape } from '../../hooks'
+import {
+  handleMenuArrowNavigation,
+  useDismissableLayer,
+  useModalEscape,
+} from '../../hooks'
+import { clampMenuPosition, type Point } from '../../hooks/menuUtils'
 import type { NoteSortBy, WorkspaceIconKey, WorkspaceMeta } from '../../types'
 import { ActionButton } from '../ui/ActionButton'
+import { MENU_SURFACE_CLASS, MenuItem } from '../ui/ContextMenu'
 import { DialogShell } from '../ui/DialogShell'
 import { IconButton } from '../ui/IconButton'
 import { ModalHeader } from '../ui/ModalHeader'
 import { ModalOverlay } from '../ui/ModalOverlay'
 import { StatusBanner } from '../ui/StatusBanner'
 import { WorkspaceIcon } from '../workspaceIcons'
-import { WorkspaceEditModal } from './WorkspaceEditModal'
+import {
+  WorkspaceBasicModal,
+  type WorkspaceBasicSubmitInput,
+} from './WorkspaceBasicModal'
+import { WorkspaceRemoteModal } from './WorkspaceRemoteModal'
 
 interface WorkspaceModalProps {
   locale?: Locale
@@ -39,7 +66,7 @@ interface WorkspaceModalProps {
   onConnectRemoteById?: (
     input: PendingRemoteConnectDraft,
     options?: { forceOAuthRedirect?: boolean },
-  ) => Promise<'connected' | 'missing' | 'redirecting'>
+  ) => Promise<'connected' | 'redirecting'>
   onUpdateWorkspace: (
     oldId: string,
     input: {
@@ -60,11 +87,25 @@ interface WorkspaceModalProps {
     nextConfig: ByosConfig,
   ) => void
   onLogin?: () => void
-  onLogout?: () => void
+  onLogout?: (workspaceId?: string) => void
   initialEditWorkspaceId?: string | null
   directEditOnly?: boolean
   onExportAllWorkspaces?: () => Promise<void>
   onClose: () => void
+}
+
+type ModalSubView =
+  | { kind: 'basic-create' }
+  | { kind: 'basic-edit'; workspace: WorkspaceMeta }
+  | { kind: 'remote-connect' }
+  | { kind: 'remote-edit'; workspace: WorkspaceMeta }
+  | null
+
+interface RowMenuState {
+  workspace: WorkspaceMeta
+  anchorEl: HTMLElement
+  x: number
+  y: number
 }
 
 /**
@@ -77,9 +118,17 @@ export function WorkspaceModal(props: WorkspaceModalProps) {
       ? props.workspaces.find((w) => w.id === props.initialEditWorkspaceId)
       : undefined,
   )
-  const [editModalState, setEditModalState] = createSignal<
-    { mode: 'create' } | { mode: 'edit'; workspace: WorkspaceMeta } | null
-  >(initialEditTarget ? { mode: 'edit', workspace: initialEditTarget } : null)
+  const [subView, setSubView] = createSignal<ModalSubView>(
+    initialEditTarget
+      ? { kind: 'remote-edit', workspace: initialEditTarget }
+      : null,
+  )
+  const [rowMenuState, setRowMenuState] = createSignal<RowMenuState | null>(
+    null,
+  )
+  let rowMenuPanelEl: HTMLDivElement | undefined
+  const [rowMenuPos, setRowMenuPos] = createSignal<Point>({ x: 0, y: 0 })
+
   const [confirmDeleteId, setConfirmDeleteId] = createSignal<string | null>(
     null,
   )
@@ -89,6 +138,52 @@ export function WorkspaceModal(props: WorkspaceModalProps) {
   const [formError, setFormError] = createSignal<string | null>(null)
   const [isSubmitting, setIsSubmitting] = createSignal(false)
   const [isExportingAll, setIsExportingAll] = createSignal(false)
+
+  useDismissableLayer({
+    isOpen: () => rowMenuState() !== null,
+    onDismiss: () => setRowMenuState(null),
+    containerRef: () => rowMenuPanelEl,
+    ignoreRefs: () => [rowMenuState()?.anchorEl],
+  })
+
+  createEffect(rowMenuState, (state) => {
+    if (!state || !rowMenuPanelEl) return
+    const rect = rowMenuPanelEl.getBoundingClientRect()
+    const pos = clampMenuPosition(
+      state.x - rect.width,
+      state.y,
+      rect.width,
+      rect.height,
+      window.innerWidth,
+      window.innerHeight,
+    )
+    setRowMenuPos(pos)
+  })
+
+  const openRowMenu = (ws: WorkspaceMeta, anchorEl: HTMLElement) => {
+    const current = rowMenuState()
+    if (current?.workspace.id === ws.id) {
+      setRowMenuState(null)
+      return
+    }
+    const rect = anchorEl.getBoundingClientRect()
+    setRowMenuPos(
+      clampMenuPosition(
+        rect.right - 176,
+        rect.bottom + 4,
+        176,
+        160,
+        window.innerWidth,
+        window.innerHeight,
+      ),
+    )
+    setRowMenuState({
+      workspace: ws,
+      anchorEl,
+      x: rect.right,
+      y: rect.bottom + 4,
+    })
+  }
 
   const handleExportAll = async () => {
     if (!props.onExportAllWorkspaces || isExportingAll()) return
@@ -154,59 +249,66 @@ export function WorkspaceModal(props: WorkspaceModalProps) {
     }
   }
 
-  const handleEditSubmit = async (
-    current: { mode: 'create' } | { mode: 'edit'; workspace: WorkspaceMeta },
-    input: {
-      name: string
-      id: string
-      icon?: WorkspaceIconKey
-      showNoteDate?: boolean
-      noteDateFormat?: string
-      focusNoteDateFormat?: string
-      readOnlySortBy?: NoteSortBy
-      byosConfig?: ByosConfig
-    },
+  const handleBasicSubmit = async (
+    current:
+      | { kind: 'basic-create' }
+      | { kind: 'basic-edit'; workspace: WorkspaceMeta },
+    input: WorkspaceBasicSubmitInput,
+  ) => {
+    if (current.kind === 'basic-create') {
+      await props.onCreateWorkspace({
+        name: input.name,
+        icon: input.icon,
+        showNoteDate: input.showNoteDate,
+        noteDateFormat: input.noteDateFormat,
+        focusNoteDateFormat: input.focusNoteDateFormat,
+        readOnlySortBy: input.readOnlySortBy,
+        byosConfig: getLocalDefaultByosConfig(),
+      })
+      return
+    }
+    await props.onUpdateWorkspace(current.workspace.id, {
+      name: input.name,
+      id: current.workspace.id,
+      icon: input.icon,
+      showNoteDate: input.showNoteDate,
+      noteDateFormat: input.noteDateFormat,
+      focusNoteDateFormat: input.focusNoteDateFormat,
+      readOnlySortBy: input.readOnlySortBy,
+      byosConfig: current.workspace.byosConfig,
+    })
+  }
+
+  const handleRemoteSave = async (
+    workspace: WorkspaceMeta,
+    byosConfig: ByosConfig,
     options?: { skipAfterSaveCheck?: boolean },
   ) => {
-    if (current.mode === 'create') {
-      const created = await props.onCreateWorkspace({
-        name: input.name,
-        id: input.id || undefined,
-        icon: input.icon,
-        showNoteDate: input.showNoteDate,
-        noteDateFormat: input.noteDateFormat,
-        focusNoteDateFormat: input.focusNoteDateFormat,
-        readOnlySortBy: input.readOnlySortBy,
-        byosConfig: input.byosConfig,
-      })
-      if (!options?.skipAfterSaveCheck) {
-        props.onAfterSaveByosConfig?.(
-          created.id,
-          getLocalDefaultByosConfig(),
-          resolveWorkspaceByosConfig(created),
-        )
-      }
-      return created
-    } else {
-      const prevConfig = resolveWorkspaceByosConfig(current.workspace)
-      const updated = await props.onUpdateWorkspace(current.workspace.id, {
-        name: input.name,
-        id: input.id,
-        icon: input.icon,
-        showNoteDate: input.showNoteDate,
-        noteDateFormat: input.noteDateFormat,
-        focusNoteDateFormat: input.focusNoteDateFormat,
-        readOnlySortBy: input.readOnlySortBy,
-        byosConfig: input.byosConfig,
-      })
-      if (!options?.skipAfterSaveCheck) {
-        props.onAfterSaveByosConfig?.(
-          updated.id,
-          prevConfig,
-          resolveWorkspaceByosConfig(updated),
-        )
-      }
-      return updated
+    const prevConfig = resolveWorkspaceByosConfig(workspace)
+    const updated = await props.onUpdateWorkspace(workspace.id, {
+      name: workspace.name,
+      id: workspace.id,
+      icon: workspace.icon as WorkspaceIconKey | undefined,
+      showNoteDate: workspace.showNoteDate,
+      noteDateFormat: workspace.noteDateFormat,
+      focusNoteDateFormat: workspace.focusNoteDateFormat,
+      readOnlySortBy: workspace.readOnlySortBy,
+      byosConfig,
+    })
+    if (!options?.skipAfterSaveCheck) {
+      props.onAfterSaveByosConfig?.(
+        updated.id,
+        prevConfig,
+        resolveWorkspaceByosConfig(updated),
+      )
+    }
+    return updated
+  }
+
+  const closeSubView = () => {
+    setSubView(null)
+    if (props.directEditOnly) {
+      props.onClose()
     }
   }
 
@@ -223,19 +325,36 @@ export function WorkspaceModal(props: WorkspaceModalProps) {
             <ModalHeader
               title="Workspace"
               actions={
-                <IconButton
-                  variant="primary"
-                  disabled={isSubmitting()}
-                  active={!isSubmitting()}
-                  onClick={() => {
-                    setFormError(null)
-                    setConfirmDeleteId(null)
-                    setEditModalState({ mode: 'create' })
-                  }}
-                  title="Create workspace"
-                  label="Create workspace"
-                  icon={<Plus class="h-4.5 w-4.5" aria-hidden="true" />}
-                />
+                <div class="flex items-center gap-1.5">
+                  <ActionButton
+                    variant="secondary"
+                    size="xs"
+                    disabled={isSubmitting()}
+                    onClick={() => {
+                      setFormError(null)
+                      setConfirmDeleteId(null)
+                      setRowMenuState(null)
+                      setSubView({ kind: 'remote-connect' })
+                    }}
+                  >
+                    <Cloud class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>Connect remote</span>
+                  </ActionButton>
+                  <IconButton
+                    variant="primary"
+                    disabled={isSubmitting()}
+                    active={!isSubmitting()}
+                    onClick={() => {
+                      setFormError(null)
+                      setConfirmDeleteId(null)
+                      setRowMenuState(null)
+                      setSubView({ kind: 'basic-create' })
+                    }}
+                    title="Create workspace"
+                    label="Create workspace"
+                    icon={<Plus class="h-4.5 w-4.5" aria-hidden="true" />}
+                  />
+                </div>
               }
               onClose={() => props.onClose()}
             />
@@ -250,6 +369,8 @@ export function WorkspaceModal(props: WorkspaceModalProps) {
                   {(ws) => {
                     const isActive = () => ws.id === props.activeWorkspaceId
                     const isConfirmingDelete = () => confirmDeleteId() === ws.id
+                    const isMenuOpen = () =>
+                      rowMenuState()?.workspace.id === ws.id
 
                     return (
                       <div
@@ -303,73 +424,30 @@ export function WorkspaceModal(props: WorkspaceModalProps) {
                             <Show
                               when={isConfirmingDelete()}
                               fallback={
-                                <>
-                                  <IconButton
-                                    disabled={isSubmitting()}
-                                    onClick={() =>
-                                      void handleCopyWorkspaceId(ws.id)
+                                <IconButton
+                                  disabled={isSubmitting()}
+                                  active={isMenuOpen()}
+                                  aria-haspopup="menu"
+                                  aria-expanded={
+                                    isMenuOpen() ? 'true' : 'false'
+                                  }
+                                  onClick={(e) => {
+                                    e.stopPropagation()
+                                    if (
+                                      e.currentTarget instanceof HTMLElement
+                                    ) {
+                                      openRowMenu(ws, e.currentTarget)
                                     }
-                                    title={
-                                      copiedWorkspaceId() === ws.id
-                                        ? 'Copied workspace ID'
-                                        : 'Copy workspace ID'
-                                    }
-                                    label={`Copy ID for ${ws.name}`}
-                                    icon={
-                                      copiedWorkspaceId() === ws.id ? (
-                                        <Check
-                                          class="h-3.5 w-3.5 text-th-accent"
-                                          aria-hidden="true"
-                                        />
-                                      ) : (
-                                        <Copy
-                                          class="h-3.5 w-3.5"
-                                          aria-hidden="true"
-                                        />
-                                      )
-                                    }
-                                  />
-                                  <IconButton
-                                    disabled={isSubmitting()}
-                                    onClick={() => {
-                                      setFormError(null)
-                                      setConfirmDeleteId(null)
-                                      setEditModalState({
-                                        mode: 'edit',
-                                        workspace: ws,
-                                      })
-                                    }}
-                                    title="Edit workspace"
-                                    label={`Edit ${ws.name}`}
-                                    icon={
-                                      <Pencil
-                                        class="h-3.5 w-3.5"
-                                        aria-hidden="true"
-                                      />
-                                    }
-                                  />
-                                  <IconButton
-                                    variant="danger"
-                                    disabled={
-                                      isSubmitting() ||
-                                      props.workspaces.length <= 1
-                                    }
-                                    onClick={() => setConfirmDeleteId(ws.id)}
-                                    title={
-                                      props.workspaces.length <= 1
-                                        ? 'Cannot delete the last workspace'
-                                        : 'Delete workspace'
-                                    }
-                                    label={`Delete ${ws.name}`}
-                                    class="disabled:cursor-not-allowed"
-                                    icon={
-                                      <Trash2
-                                        class="h-3.5 w-3.5"
-                                        aria-hidden="true"
-                                      />
-                                    }
-                                  />
-                                </>
+                                  }}
+                                  title="Workspace actions"
+                                  label={`Actions for ${ws.name}`}
+                                  icon={
+                                    <MoreVertical
+                                      class="h-4 w-4"
+                                      aria-hidden="true"
+                                    />
+                                  }
+                                />
                               }
                             >
                               <ActionButton
@@ -418,50 +496,178 @@ export function WorkspaceModal(props: WorkspaceModalProps) {
         </ModalOverlay>
       </Show>
 
-      <Show when={editModalState()}>
-        {(state) => (
-          <WorkspaceEditModal
-            locale={locale()}
-            mode={state().mode}
-            existingWorkspaces={props.workspaces}
-            workspace={
-              state().mode === 'edit'
-                ? (
-                    state() as {
-                      mode: 'edit'
-                      workspace: WorkspaceMeta
-                    }
-                  ).workspace
-                : undefined
-            }
-            onSubmit={(input) => {
-              const current = state()
-              return handleEditSubmit(current, input).then(() => undefined)
-            }}
-            onConnectRemoteById={props.onConnectRemoteById}
-            onLoginAfterSave={
-              props.onLogin
-                ? async (input) => {
-                    const current = state()
-                    const saved = await handleEditSubmit(current, input, {
-                      skipAfterSaveCheck: true,
-                    })
-                    if (saved.id !== props.activeWorkspaceId) {
-                      props.onSelectWorkspace(saved.id)
-                    }
-                    props.onLogin?.()
+      <Show when={rowMenuState()}>
+        {(menu) => {
+          const ws = () => menu().workspace
+          const isCopied = () => copiedWorkspaceId() === ws().id
+          const isDeleteDisabled = () =>
+            isSubmitting() || props.workspaces.length <= 1
+          return (
+            <Portal mount={document.body}>
+              <div
+                ref={(el) => {
+                  rowMenuPanelEl = el
+                }}
+                role="menu"
+                tabindex={-1}
+                aria-label={`Actions for ${ws().name}`}
+                style={{
+                  left: `${rowMenuPos().x}px`,
+                  top: `${rowMenuPos().y}px`,
+                }}
+                onKeyDown={(e) => handleMenuArrowNavigation(e, rowMenuPanelEl)}
+                class={`fixed z-[71] min-w-44 select-none ${MENU_SURFACE_CLASS}`}
+              >
+                <MenuItem
+                  icon={
+                    <Settings2
+                      class="h-3.5 w-3.5 shrink-0 text-th-text-muted"
+                      aria-hidden="true"
+                    />
                   }
-                : undefined
-            }
-            onLogout={props.onLogout}
-            onClose={() => {
-              setEditModalState(null)
-              if (props.directEditOnly) {
-                props.onClose()
+                  onClick={() => {
+                    const target = ws()
+                    setRowMenuState(null)
+                    setFormError(null)
+                    setConfirmDeleteId(null)
+                    setSubView({ kind: 'basic-edit', workspace: target })
+                  }}
+                >
+                  Basic settings
+                </MenuItem>
+                <MenuItem
+                  icon={
+                    <Cloud
+                      class="h-3.5 w-3.5 shrink-0 text-th-text-muted"
+                      aria-hidden="true"
+                    />
+                  }
+                  onClick={() => {
+                    const target = ws()
+                    setRowMenuState(null)
+                    setFormError(null)
+                    setConfirmDeleteId(null)
+                    setSubView({ kind: 'remote-edit', workspace: target })
+                  }}
+                >
+                  Remote settings
+                </MenuItem>
+                <MenuItem
+                  icon={
+                    isCopied() ? (
+                      <Check
+                        class="h-3.5 w-3.5 shrink-0 text-th-accent"
+                        aria-hidden="true"
+                      />
+                    ) : (
+                      <Copy
+                        class="h-3.5 w-3.5 shrink-0 text-th-text-muted"
+                        aria-hidden="true"
+                      />
+                    )
+                  }
+                  onClick={() => {
+                    const targetId = ws().id
+                    setRowMenuState(null)
+                    void handleCopyWorkspaceId(targetId)
+                  }}
+                >
+                  {isCopied() ? 'Copied ID' : 'Copy ID'}
+                </MenuItem>
+                <MenuItem
+                  variant="danger"
+                  disabled={isDeleteDisabled()}
+                  icon={
+                    <Trash2 class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  }
+                  onClick={() => {
+                    const targetId = ws().id
+                    setRowMenuState(null)
+                    setConfirmDeleteId(targetId)
+                  }}
+                >
+                  Delete
+                </MenuItem>
+              </div>
+            </Portal>
+          )
+        }}
+      </Show>
+
+      <Show
+        when={
+          subView()?.kind === 'basic-create' || subView()?.kind === 'basic-edit'
+        }
+      >
+        {(() => {
+          const current = subView() as
+            | { kind: 'basic-create' }
+            | { kind: 'basic-edit'; workspace: WorkspaceMeta }
+          return (
+            <WorkspaceBasicModal
+              locale={locale()}
+              mode={current.kind === 'basic-create' ? 'create' : 'edit'}
+              workspace={
+                current.kind === 'basic-edit' ? current.workspace : undefined
               }
-            }}
-          />
-        )}
+              onSubmit={(input) => handleBasicSubmit(current, input)}
+              onClose={closeSubView}
+            />
+          )
+        })()}
+      </Show>
+
+      <Show
+        when={
+          subView()?.kind === 'remote-connect' ||
+          subView()?.kind === 'remote-edit'
+        }
+      >
+        {(() => {
+          const current = subView() as
+            | { kind: 'remote-connect' }
+            | { kind: 'remote-edit'; workspace: WorkspaceMeta }
+          return (
+            <WorkspaceRemoteModal
+              locale={locale()}
+              mode={current.kind === 'remote-connect' ? 'connect' : 'edit'}
+              existingWorkspaces={props.workspaces}
+              workspace={
+                current.kind === 'remote-edit' ? current.workspace : undefined
+              }
+              onSaveRemoteConfig={
+                current.kind === 'remote-edit'
+                  ? (cfg) =>
+                      handleRemoteSave(current.workspace, cfg).then(
+                        () => undefined,
+                      )
+                  : undefined
+              }
+              onConnectRemoteById={props.onConnectRemoteById}
+              onLoginAfterSave={
+                current.kind === 'remote-edit' && props.onLogin
+                  ? async (cfg) => {
+                      const saved = await handleRemoteSave(
+                        current.workspace,
+                        cfg,
+                        { skipAfterSaveCheck: true },
+                      )
+                      if (saved.id !== props.activeWorkspaceId) {
+                        props.onSelectWorkspace(saved.id)
+                      }
+                      props.onLogin?.()
+                    }
+                  : undefined
+              }
+              onLogout={
+                current.kind === 'remote-edit' && props.onLogout
+                  ? () => props.onLogout?.(current.workspace.id)
+                  : undefined
+              }
+              onClose={closeSubView}
+            />
+          )
+        })()}
       </Show>
     </>
   )

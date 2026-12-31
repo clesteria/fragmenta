@@ -47,7 +47,6 @@ describe('useWorkspaceOverlayFlows', () => {
       const pendingImport = () => null
       const importError = () => null
       const pendingRemoteMigration = () => null
-      const pendingRemoteConnectMissing = () => null
       const flows = useWorkspaceOverlayFlows({
         ...modal,
         notes,
@@ -57,7 +56,6 @@ describe('useWorkspaceOverlayFlows', () => {
         pendingImport,
         importError,
         pendingRemoteMigration,
-        pendingRemoteConnectMissing,
         executeMigrationUploadLocal: vi.fn(async () => {}),
         executeMigrationUseRemote: vi.fn(async () => {}),
         selectWorkspace: vi.fn(),
@@ -145,7 +143,6 @@ describe('useWorkspaceOverlayFlows', () => {
           pendingImport: () => null,
           importError: () => null,
           pendingRemoteMigration: () => null,
-          pendingRemoteConnectMissing: () => null,
           executeMigrationUploadLocal,
           executeMigrationUseRemote,
           selectWorkspace,
@@ -218,6 +215,56 @@ describe('useWorkspaceOverlayFlows', () => {
       await flows.handleMigrationUseRemote()
       expect(reloadWorkspaces).toHaveBeenCalledTimes(2)
       expect(reload).toHaveBeenCalledTimes(2)
+    } finally {
+      dispose()
+    }
+  })
+
+  it('Tauri 版では isReadOnly でも PublicAuthModal を経由せずリモート設定モーダルを直接開く', () => {
+    let dispose!: () => void
+    const { modal, flows, setIsReadOnly, setCanManageWorkspaces } = createRoot(
+      (d) => {
+        dispose = d
+        const modal = useModalState()
+        const [isReadOnly, setIsReadOnly] = createSignal(true)
+        const [canManageWorkspaces, setCanManageWorkspaces] = createSignal(true)
+        const flows = useWorkspaceOverlayFlows({
+          ...modal,
+          notes: () => [],
+          isReadOnly,
+          canManageWorkspaces,
+          isTauri: () => true,
+          activeWorkspaceId: () => 'ws-remote',
+          pendingImport: () => null,
+          importError: () => null,
+          pendingRemoteMigration: () => null,
+          executeMigrationUploadLocal: vi.fn(async () => {}),
+          executeMigrationUseRemote: vi.fn(async () => {}),
+          selectWorkspace: vi.fn(),
+          reloadWorkspaces: vi.fn(async () => {}),
+          reload: vi.fn(async () => {}),
+          discardPendingChanges: vi.fn(async () => {}),
+          pushPendingChanges: vi.fn(async () => ({ status: 'committed' })),
+          getMainScrollContainerEl: () => undefined,
+        })
+        return { modal, flows, setIsReadOnly, setCanManageWorkspaces }
+      },
+    )
+    try {
+      flows.handleOpenStorageOrAuthSettings()
+      flush()
+      expect(modal.isPublicAuthOpen()).toBe(false)
+      expect(modal.workspaceModalInitialEditId()).toBe('ws-remote')
+      expect(modal.isWorkspaceModalOpen()).toBe(true)
+
+      modal.setIsWorkspaceModalOpen(false)
+      setIsReadOnly(true)
+      setCanManageWorkspaces(false)
+      flush()
+      flows.handleOpenStorageOrAuthSettings()
+      flush()
+      expect(modal.isPublicAuthOpen()).toBe(false)
+      expect(modal.isWorkspaceModalOpen()).toBe(false)
     } finally {
       dispose()
     }

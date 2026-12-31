@@ -49,7 +49,7 @@ export function resolveAppMode(input: ResolveAppModeInput): AppModeState {
     !input.isPublicWorkspaceAuthenticated
   const canSwitchWorkspaces =
     input.workspacesEnabled || input.isPublicWorkspaceAuthenticated
-  const canManageWorkspaces = canWrite && canSwitchWorkspaces
+  const canManageWorkspaces = canSwitchWorkspaces
 
   return {
     isPublicMode,

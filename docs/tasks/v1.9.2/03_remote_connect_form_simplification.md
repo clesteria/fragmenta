@@ -45,6 +45,9 @@
 - **テスト・E2E 追従**
   - `src/stores/byosAuthStore.test.ts` に、既存リモート接続時にリモート側メタデータが採用される検証、メタデータ未存在時に `Target Workspace ID` が仮名になる検証、および `missing` 時にエラー中断される検証を追加・更新する。
   - 一覧行のメニュー化・モーダル分離に伴い、既存 E2E テスト（`e2e/byos-mock.spec.ts`、`e2e/tauri-s3.spec.ts`、`e2e/tauri-smoke.spec.ts`、`e2e/modals-and-shortcuts.spec.ts` 等）の操作手順・ロケータを更新する。
+  - Tauri ビルド向け E2E（`e2e/tauri-s3.spec.ts`）では、`VITE_TAURI=true` ビルド上で以下を網羅する（Rust 側コード変更がない限り `cargo test` やネイティブバイナリビルドは対象外とする）:
+    - 未認証リモート Workspace 時に `PublicAuthModal` を経由せず `Remote settings` モーダルへ直結すること（Task 02 の結合検証）。
+    - `S3NoticeConfirmDialog` で CORS 項目が非表示になり、認証情報保存先の文言が `credentials.json` ベースになっていること。
 
 ## 完了条件
 
@@ -54,6 +57,7 @@
 - 一覧行の操作がプルダウンメニュー化され、Esc キー競合やスクロール領域でのクリッピングが起きないこと。
 - `directEditOnly` の全呼び出し経路がリモートモーダルに直結されていること。
 - 既存リモート接続時にリモート側 `workspace` メタデータが優先採用され、未存在時は `Target Workspace ID` が仮名になり、`missing` 時はエラー中断されること（単体テスト含む）。
-- `S3NoticeConfirmDialog` の文言が Web / Tauri それぞれの実態に合っていること。
+- `S3NoticeConfirmDialog` の文言が Web / Tauri それぞれの実態に合っていること（`e2e/tauri-s3.spec.ts` での検証を含む）。
+- Tauri 版で未認証リモート Workspace 時に `PublicAuthModal` を経由せず `Remote settings` モーダルへ直結することが `e2e/tauri-s3.spec.ts` で検証されていること。
 - `npm run format:check`・`npm test`・`npm run build` がパスすること。
-- ストア層・モーダル結合面に影響するため、対象範囲の `npx playwright test --project=blink` がパスすること。
+- ストア層・モーダル結合面に影響するため、対象範囲の `npx playwright test --project=blink`（Web ビルドおよび `VITE_TAURI=true` ビルドの `e2e/tauri-smoke.spec.ts`・`e2e/tauri-s3.spec.ts`）がパスすること。

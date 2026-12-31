@@ -6,6 +6,7 @@ import {
   type Accessor,
 } from 'solid-js'
 import {
+  createAuthClient,
   getByosSnapshotKey,
   getLocalDefaultByosConfig,
   getWorkspaceSyncFilePath,
@@ -287,6 +288,8 @@ export interface CreateWorkspacesStoreOptions {
   workspacesEnabled?: boolean
   /** 公開単一ワークスペースへ表示・操作を絞り込むか（未指定時は singleWorkspaceMode に従う） */
   restrictToPublicWorkspace?: Accessor<boolean>
+  /** リモートワークスペースの認証セッションが成立しているか（未指定時は loadSession で判定） */
+  isRemoteWorkspaceAuthenticated?: (workspace: WorkspaceMeta) => boolean
 }
 
 /**
@@ -582,7 +585,24 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
       }
     }
 
-    if (shouldMarkWorkspaceRemoteMetaPending(target, updatedMeta)) {
+    const isRemoteAuthenticated = options.isRemoteWorkspaceAuthenticated
+      ? options.isRemoteWorkspaceAuthenticated(updatedMeta)
+      : (() => {
+          const resolvedConfig = resolveReusableS3Credentials(
+            resolveWorkspaceByosConfig(updatedMeta),
+          )
+          if (resolvedConfig.mode !== 'remote') return false
+          return (
+            createAuthClient(resolvedConfig.provider).loadSession(
+              resolvedConfig,
+            ) !== null
+          )
+        })()
+
+    if (
+      shouldMarkWorkspaceRemoteMetaPending(target, updatedMeta) &&
+      isRemoteAuthenticated
+    ) {
       const snapKey = getByosSnapshotKey(
         nextByosConfig,
         getWorkspaceSyncFilePath(updatedMeta),

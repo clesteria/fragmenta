@@ -34,7 +34,6 @@ describe('remoteConnect', () => {
 
     const draft = {
       targetId: 'remote123',
-      name: 'Remote Workspace',
       byosConfig: {
         ...getDefaultByosConfig(),
         mode: 'remote' as const,
@@ -45,6 +44,13 @@ describe('remoteConnect', () => {
     }
     savePendingRemoteConnectDraft(draft)
     expect(getPendingRemoteConnectDraft()).toEqual(draft)
+
+    // 空の targetId や欠損データは null を返す
+    sessionStorage.setItem(
+      'fragmenta_pending_remote_connect_v1',
+      JSON.stringify({ targetId: '   ', byosConfig: draft.byosConfig }),
+    )
+    expect(getPendingRemoteConnectDraft()).toBeNull()
 
     clearPendingRemoteConnectDraft()
     expect(getPendingRemoteConnectDraft()).toBeNull()
@@ -180,7 +186,6 @@ describe('remoteConnect', () => {
 
     const draft = {
       targetId: 'remote123',
-      name: 'Remote Workspace',
       byosConfig: {
         ...getDefaultByosConfig(),
         mode: 'remote' as const,
