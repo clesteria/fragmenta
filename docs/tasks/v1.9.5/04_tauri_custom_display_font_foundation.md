@@ -45,14 +45,14 @@ Tauri デスクトップ版限定の表示フォント変更機能の土台と�
 
 - **設定値・適用マトリクス**
 
-| 区分                                  | CSS カスタムプロパティ | 設定値あり（例: `Inter`）                            | 未設定 / `System default` / 空文字                         |
-| ------------------------------------- | ---------------------- | ---------------------------------------------------- | ---------------------------------------------------------- |
-| `ui`                                  | `--app-font-ui`        | `"'Inter', var(--app-font-ui-default)"` を `setProperty` | `removeProperty('--app-font-ui')`                          |
-| `body`                                | `--app-font-body`      | `"'Inter', var(--app-font-ui)"` を `setProperty`     | `removeProperty('--app-font-body')`（`--app-font-ui` 継承） |
-| `mono`                                | `--app-font-mono`      | `"'Inter', var(--app-font-mono-default)"` を `setProperty` | `removeProperty('--app-font-mono')`                        |
-| `ui` のみ設定・`body` 未設定          | `--app-font-body`      | —                                                    | `--app-font-ui` を継承し本文も `ui` のフォントで描画される |
-| 破損 JSON / 未知型                    | —                      | 既定値へフォールバックし例外を出さない               | —                                                          |
-| Web ビルド（`VITE_TAURI !== 'true'`） | —                      | フォント適用・列挙処理を実行しない                   | —                                                          |
+| 区分                                  | CSS カスタムプロパティ | 設定値あり（例: `Inter`）                                  | 未設定 / `System default` / 空文字                          |
+| ------------------------------------- | ---------------------- | ---------------------------------------------------------- | ----------------------------------------------------------- |
+| `ui`                                  | `--app-font-ui`        | `"'Inter', var(--app-font-ui-default)"` を `setProperty`   | `removeProperty('--app-font-ui')`                           |
+| `body`                                | `--app-font-body`      | `"'Inter', var(--app-font-ui)"` を `setProperty`           | `removeProperty('--app-font-body')`（`--app-font-ui` 継承） |
+| `mono`                                | `--app-font-mono`      | `"'Inter', var(--app-font-mono-default)"` を `setProperty` | `removeProperty('--app-font-mono')`                         |
+| `ui` のみ設定・`body` 未設定          | `--app-font-body`      | —                                                          | `--app-font-ui` を継承し本文も `ui` のフォントで描画される  |
+| 破損 JSON / 未知型                    | —                      | 既定値へフォールバックし例外を出さない                     | —                                                           |
+| Web ビルド（`VITE_TAURI !== 'true'`） | —                      | フォント適用・列挙処理を実行しない                         | —                                                           |
 
 - **5. 単体テスト**
   - フロントエンド側: 正規化・クォート/エスケープ・フォールバック連結・パース/シリアライズ・`setProperty` / `removeProperty` 適用の単体テスト。
