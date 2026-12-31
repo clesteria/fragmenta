@@ -7,6 +7,7 @@ import {
   lazy,
   onSettled,
 } from 'solid-js'
+import type { JSX } from '@solidjs/web'
 import { BookOpen, CornerDownLeft, SquarePen } from '@lucide/solid'
 import type { BulkActionBarHandle } from './components/layout/BulkActionBar'
 import {
@@ -295,7 +296,20 @@ function App() {
   const setAccentColor = (
     next: Parameters<typeof updateWorkspaceAccent>[1],
   ) => {
-    void updateWorkspaceAccent(activeWorkspaceId(), next)
+    void (async () => {
+      const prevId = activeWorkspaceId()
+      const prev = workspaces().find((w) => w.id === prevId)
+      const updated = await updateWorkspaceAccent(prevId, next)
+      if (
+        prev &&
+        updated &&
+        updated.id === activeWorkspaceId() &&
+        isAuthenticated() &&
+        shouldMarkWorkspaceRemoteMetaPending(prev, updated)
+      ) {
+        markPendingChanges()
+      }
+    })()
   }
 
   const isAuthenticated = () => authToken() !== null
@@ -830,12 +844,21 @@ function App() {
     getSidebarHandle: () => sidebarHandle,
   })
 
-  const [pendingSettingsConflict, setPendingSettingsConflict] = createSignal<{
-    conflict: SettingsWorkspaceConflict
-    resolve: (choice: SettingsConflictChoice) => void
-  } | null>(null)
+  let settingsConflictElement: JSX.Element = null
 
   if (import.meta.env.VITE_TAURI === 'true') {
+    const [pendingSettingsConflict, setPendingSettingsConflict] = createSignal<{
+      conflict: SettingsWorkspaceConflict
+      resolve: (choice: SettingsConflictChoice) => void
+    } | null>(null)
+
+    const handleChooseSettingsConflict = (choice: SettingsConflictChoice) => {
+      const current = pendingSettingsConflict()
+      if (!current) return
+      setPendingSettingsConflict(null)
+      current.resolve(choice)
+    }
+
     onSettled(() => {
       const disposeCorruption = onSettingsCorruption((corrupted) => {
         if (corrupted) {
@@ -889,13 +912,20 @@ function App() {
         setSettingsConflictResolver(null)
       }
     })
-  }
 
-  const handleChooseSettingsConflict = (choice: SettingsConflictChoice) => {
-    const current = pendingSettingsConflict()
-    if (!current) return
-    setPendingSettingsConflict(null)
-    current.resolve(choice)
+    // Solid コンパイラが JSX 三項演算子を createMemo に包むと Web ビルドで除去されないため、
+    // 定数 if ブロック内で要素を組み立てる
+    settingsConflictElement = (
+      <Show when={pendingSettingsConflict()}>
+        {(pending) => (
+          <SettingsConflictDialog
+            locale={locale()}
+            conflict={pending().conflict}
+            onChoose={handleChooseSettingsConflict}
+          />
+        )}
+      </Show>
+    )
   }
 
   const handleCopyFocusNote = (target: Note) => {
@@ -1558,15 +1588,7 @@ function App() {
         />
       </Show>
 
-      <Show when={pendingSettingsConflict()}>
-        {(pending) => (
-          <SettingsConflictDialog
-            locale={locale()}
-            conflict={pending().conflict}
-            onChoose={handleChooseSettingsConflict}
-          />
-        )}
-      </Show>
+      {settingsConflictElement}
 
       <Show when={pendingRemoteMigration()}>
         {(migration) => (

@@ -353,13 +353,23 @@ test.describe('モーダルスタックとキーボード操作', () => {
     await expect(editWsDialog).toBeVisible()
     await expect(dateModeCombo).toHaveAttribute('aria-expanded', 'false')
     await expect(dateModeCombo).toBeFocused()
+    // 外側クリックでモーダル本体を閉じずにポップアップのみ閉じること
+    await dateModeCombo.click()
+    await expect(page.getByRole('listbox')).toBeVisible()
+    await editWsDialog
+      .getByRole('heading', { name: 'Workspace settings' })
+      .click()
+    await expect(page.getByRole('listbox')).toBeHidden()
+    await expect(editWsDialog).toBeVisible()
+    await expect(dateModeCombo).toHaveAttribute('aria-expanded', 'false')
     // Tab キーでポップアップを閉じて次要素へ移動できること
+    await dateModeCombo.focus()
     await page.keyboard.press('Space')
     await expect(page.getByRole('listbox')).toBeVisible()
     await page.keyboard.press('Tab')
     await expect(page.getByRole('listbox')).toBeHidden()
     await expect(editWsDialog).toBeVisible()
-    // キーボード（ArrowDown / End / Home / Enter）で候補移動し Show を確定できる
+    // キーボード（ArrowDown / ArrowUp / End / Home / Enter）で候補移動し Show を確定できる
     await dateModeCombo.focus()
     await page.keyboard.press('ArrowDown')
     await expect(page.getByRole('listbox')).toBeVisible()
@@ -367,6 +377,11 @@ test.describe('モーダルスタックとキーボード操作', () => {
     await expect(dateModeCombo).toHaveAttribute(
       'aria-activedescendant',
       /-opt-2$/,
+    )
+    await page.keyboard.press('ArrowUp')
+    await expect(dateModeCombo).toHaveAttribute(
+      'aria-activedescendant',
+      /-opt-1$/,
     )
     await page.keyboard.press('Home')
     await expect(dateModeCombo).toHaveAttribute(

@@ -125,4 +125,72 @@ test.describe('一括操作・ワークスペース', () => {
       page.getByRole('button', { name: 'Switch workspace' }),
     ).toContainText('Tutorial')
   })
+
+  test('ワークスペースごとに bundleChains・layoutMode・accent が独立して切り替わる', async ({
+    page,
+  }) => {
+    await gotoApp(page)
+
+    const menuButton = page.getByRole('button', {
+      name: 'Display and actions menu',
+    })
+
+    // 1. 初期 WS（Tutorial）で bundleChains=off / layoutMode=single / accent=blue に変更
+    await menuButton.click()
+    const bundleSwitch = page.getByRole('switch', {
+      name: 'Bundle chained cards',
+    })
+    await expect(bundleSwitch).toHaveAttribute('aria-checked', 'true')
+    await bundleSwitch.click()
+    await expect(bundleSwitch).toHaveAttribute('aria-checked', 'false')
+
+    await page.getByRole('button', { name: 'List layout' }).click()
+    await expect(
+      page.getByRole('button', { name: 'List layout' }),
+    ).toHaveAttribute('aria-pressed', 'true')
+
+    await page
+      .getByRole('button', { name: /Change accent color \(current: red\)/ })
+      .click()
+    await page.getByRole('option', { name: 'Select blue accent color' }).click()
+    await expect(page.locator('html')).toHaveAttribute('data-accent', 'blue')
+    await menuButton.click()
+
+    // 2. 新規 WS を作成すると既定値（true / masonry / red）になること
+    await page.getByRole('button', { name: 'Switch workspace' }).click()
+    await page.getByRole('menuitem', { name: 'Workspace' }).click()
+    const wsDialog = page.getByRole('dialog', { name: 'Manage workspaces' })
+    await expect(wsDialog).toBeVisible()
+    await wsDialog.getByRole('button', { name: 'Create workspace' }).click()
+    const createDialog = page.getByRole('dialog', { name: 'Create workspace' })
+    await expect(createDialog).toBeVisible()
+    await createDialog
+      .getByPlaceholder('e.g. Design notes')
+      .fill('Prefs Isolated WS')
+    await createDialog.getByRole('button', { name: 'Create workspace' }).click()
+    await expect(createDialog).toBeHidden()
+    if (await wsDialog.isVisible()) {
+      await wsDialog.getByRole('button', { name: 'Close' }).click()
+    }
+    await expect(wsDialog).toBeHidden()
+
+    await expect(page.locator('html')).toHaveAttribute('data-accent', 'red')
+    await menuButton.click()
+    await expect(bundleSwitch).toHaveAttribute('aria-checked', 'true')
+    await expect(
+      page.getByRole('button', { name: 'Grid layout' }),
+    ).toHaveAttribute('aria-pressed', 'true')
+    await menuButton.click()
+
+    // 3. Tutorial へ戻すと変更した設定が復元されること
+    await page.getByRole('button', { name: 'Switch workspace' }).click()
+    await page.getByRole('menuitemradio', { name: /Tutorial/ }).click()
+
+    await expect(page.locator('html')).toHaveAttribute('data-accent', 'blue')
+    await menuButton.click()
+    await expect(bundleSwitch).toHaveAttribute('aria-checked', 'false')
+    await expect(
+      page.getByRole('button', { name: 'List layout' }),
+    ).toHaveAttribute('aria-pressed', 'true')
+  })
 })

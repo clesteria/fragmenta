@@ -145,7 +145,6 @@ describe('kvStore', () => {
       JSON.stringify({ a: { access_token: 'tok' } }),
     )
     kvStore.setItem('fragmenta_theme_v1', 'dark')
-    kvStore.setItem('fragmenta_accent_v1', 'blue')
     kvStore.setItem('fragmenta_locale_v1', 'ja')
 
     await flushKvStore()
@@ -210,10 +209,11 @@ describe('kvStore', () => {
     })
     expect(parsedCreds.keys.fragmenta_byos_oauth_tokens_v1).toBeTruthy()
 
-    // 非機密のテーマ 2 キーのみ localStorage にミラーされること
+    // 非機密のテーマキーのみ localStorage にミラーされること（accent は themeStore が直接管理）
     expect(localStorage.getItem('fragmenta_theme_v1')).toBe('dark')
-    expect(localStorage.getItem('fragmenta_accent_v1')).toBe('blue')
+    expect(localStorage.getItem('fragmenta_accent_v1')).toBeNull()
     expect(localStorage.getItem('fragmenta_locale_v1')).toBeNull()
+    expect(files.state).not.toContain('fragmenta_accent_v1')
 
     // 再ハイドレート後に結合・復元されること
     resetKvStoreForTest()
@@ -1119,5 +1119,201 @@ describe('kvStore', () => {
       locale: 'ja',
       workspaces: [],
     })
+  })
+
+  it('hydrateKvStore は既存の localStorage fragmenta_accent_v1 を誤消去しない', async () => {
+    vi.stubEnv('VITE_TAURI', 'true')
+    localStorage.setItem('fragmenta_accent_v1', 'amber')
+    const { files, backend } = createMemoryBackend({
+      settings: `${JSON.stringify({ schemaVersion: 1, theme: 'dark', workspaces: [] }, null, 2)}\n`,
+    })
+    await hydrateKvStore(backend)
+    expect(localStorage.getItem('fragmenta_theme_v1')).toBe('dark')
+    expect(localStorage.getItem('fragmenta_accent_v1')).toBe('amber')
+    await flushKvStore()
+    expect(files.state).not.toContain('fragmenta_accent_v1')
+  })
+
+  it('use-file 適用時に既存 S3 シークレットを保持する', async () => {
+    vi.stubEnv('VITE_TAURI', 'true')
+    const initialSettings = {
+      schemaVersion: 1,
+      workspaces: [
+        {
+          id: 'ws_s3',
+          name: 'Original S3',
+          byosConfig: {
+            mode: 'remote',
+            provider: 's3',
+            s3Endpoint: 'https://example.r2.cloudflarestorage.com',
+            s3Region: 'auto',
+            s3Bucket: 'bucket-a',
+            s3ForcePathStyle: true,
+          },
+        },
+      ],
+    }
+    const { files, backend } = createMemoryBackend({
+      settings: `${JSON.stringify(initialSettings, null, 2)}\n`,
+      credentials: JSON.stringify({
+        workspaceSecrets: {
+          ws_s3: {
+            s3AccessKeyId: 'AKIA-KEEP',
+            s3SecretAccessKey: 'SECRET-KEEP',
+          },
+        },
+      }),
+    })
+    await hydrateKvStore(backend)
+
+    // アプリ側で名前を変更しつつ、ディスク側では別名と別バケットに変更する
+    const wsList = JSON.parse(
+      kvStore.getItem('fragmenta_workspaces_v1') ?? '[]',
+    ) as Array<{ id: string; name: string }>
+    kvStore.setItem(
+      'fragmenta_workspaces_v1',
+      JSON.stringify(
+        wsList.map((w) => (w.id === 'ws_s3' ? { ...w, name: 'App Edit' } : w)),
+      ),
+    )
+
+    files.settings = `${JSON.stringify(
+      {
+        schemaVersion: 1,
+        workspaces: [
+          {
+            ...initialSettings.workspaces[0],
+            name: 'Disk Edit',
+            byosConfig: {
+              ...initialSettings.workspaces[0].byosConfig,
+              s3Bucket: 'bucket-b',
+            },
+          },
+        ],
+      },
+      null,
+      2,
+    )}\n`
+
+    setSettingsConflictResolver(async () => 'use-file')
+    await flushKvStore()
+
+    const afterWs = JSON.parse(
+      kvStore.getItem('fragmenta_workspaces_v1') ?? '[]',
+    ) as Array<{
+      id: string
+      name: string
+      byosConfig?: {
+        s3Bucket?: string
+        s3AccessKeyId?: string
+        s3SecretAccessKey?: string
+      }
+    }>
+    expect(afterWs[0].name).toBe('Disk Edit')
+    expect(afterWs[0].byosConfig?.s3Bucket).toBe('bucket-b')
+    expect(afterWs[0].byosConfig?.s3AccessKeyId).toBe('AKIA-KEEP')
+    expect(afterWs[0].byosConfig?.s3SecretAccessKey).toBe('SECRET-KEEP')
+  })
+
+  it('起動時破損からの自動復帰で既存リモート WS 除去と theme/locale 削除を反映する', async () => {
+    vi.stubEnv('VITE_TAURI', 'true')
+    const { files, backend } = createMemoryBackend({
+      settings: '{ broken',
+      state: JSON.stringify({
+        schemaVersion: 1,
+        localWorkspaces: [{ id: 'ws_local', name: 'Local WS' }],
+      }),
+      credentials: '{}',
+    })
+    await hydrateKvStore(backend)
+    expect(isSettingsFileCorrupted()).toBe(true)
+
+    // 破損中にメモリ上へリモート WS と theme/locale が入った状態を再現
+    kvStore.setItem('fragmenta_theme_v1', 'dark')
+    kvStore.setItem('fragmenta_locale_v1', 'ja')
+    kvStore.setItem(
+      'fragmenta_workspaces_v1',
+      JSON.stringify([
+        { id: 'ws_local', name: 'Local WS' },
+        {
+          id: 'ws_stale_remote',
+          name: 'Stale Remote',
+          byosConfig: {
+            mode: 'remote',
+            provider: 'gitlab',
+            gitlabUrl: 'https://gitlab.com',
+            projectId: 'org/stale',
+            branch: 'main',
+          },
+        },
+      ]),
+    )
+    expect(localStorage.getItem('fragmenta_theme_v1')).toBe('dark')
+
+    const events: ExternalSettingsAppliedEvent[] = []
+    onExternalSettingsApplied((e) => events.push(e))
+
+    // 復帰した settings.json には ws_stale_remote・theme・locale が存在しない
+    files.settings = `${JSON.stringify({ schemaVersion: 1, workspaces: [] }, null, 2)}\n`
+    await reloadSettingsFromDisk()
+
+    expect(isSettingsFileCorrupted()).toBe(false)
+    expect(kvStore.getItem('fragmenta_theme_v1')).toBeNull()
+    expect(localStorage.getItem('fragmenta_theme_v1')).toBeNull()
+    expect(kvStore.getItem('fragmenta_locale_v1')).toBeNull()
+    const afterWs = JSON.parse(
+      kvStore.getItem('fragmenta_workspaces_v1') ?? '[]',
+    ) as Array<{ id: string }>
+    expect(afterWs.map((w) => w.id)).toEqual(['ws_local'])
+    expect(events).toHaveLength(1)
+    expect(events[0].workspacesChanged).toBe(true)
+    expect('theme' in events[0]).toBe(true)
+    expect(events[0].theme).toBeUndefined()
+    expect('locale' in events[0]).toBe(true)
+    expect(events[0].locale).toBeUndefined()
+  })
+
+  it('kvStore.removeItem は Tauri 経路と Web 経路の両方で動作する', async () => {
+    // Web 経路
+    vi.stubEnv('VITE_TAURI', 'false')
+    localStorage.setItem('fragmenta_theme_v1', 'dark')
+    kvStore.removeItem('fragmenta_theme_v1')
+    expect(localStorage.getItem('fragmenta_theme_v1')).toBeNull()
+
+    // Tauri 経路
+    vi.stubEnv('VITE_TAURI', 'true')
+    const { files, backend } = createMemoryBackend({
+      settings: `${JSON.stringify({ schemaVersion: 1, theme: 'dark', workspaces: [] }, null, 2)}\n`,
+    })
+    await hydrateKvStore(backend)
+    expect(kvStore.getItem('fragmenta_theme_v1')).toBe('dark')
+    expect(localStorage.getItem('fragmenta_theme_v1')).toBe('dark')
+
+    kvStore.removeItem('fragmenta_theme_v1')
+    await flushKvStore()
+
+    expect(kvStore.getItem('fragmenta_theme_v1')).toBeNull()
+    expect(localStorage.getItem('fragmenta_theme_v1')).toBeNull()
+    expect(JSON.parse(files.settings)).toEqual({
+      schemaVersion: 1,
+      workspaces: [],
+    })
+  })
+
+  it('hydrateKvStore は loadAll 例外時に空のメモリ状態へフォールバックする', async () => {
+    vi.stubEnv('VITE_TAURI', 'true')
+    const backend: KvBackend = {
+      loadAll: async () => {
+        throw new Error('disk failure')
+      },
+      readSettings: async () => '{}',
+      saveSettings: async () => undefined,
+      saveState: async () => undefined,
+      saveCredentials: async () => undefined,
+    }
+    await hydrateKvStore(backend)
+    expect(kvStore.getItem('fragmenta_theme_v1')).toBeNull()
+    expect(kvStore.getItem('fragmenta_workspaces_v1')).toBeNull()
+    expect(isSettingsFileCorrupted()).toBe(false)
   })
 })

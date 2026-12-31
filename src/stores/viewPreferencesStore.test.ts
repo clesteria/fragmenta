@@ -146,4 +146,50 @@ describe('createViewPreferencesStore', () => {
       dispose()
     }
   })
+
+  it('toggleBundleChains / changeLayoutMode / toggleLayoutMode / toggleAutoSync がアクティブ WS を更新して永続化する', () => {
+    const activeId = () => 'ws-ops'
+    let dispose!: () => void
+    const store = createRoot((d) => {
+      dispose = d
+      return createViewPreferencesStore(activeId)
+    })
+
+    try {
+      expect(store.bundleChains()).toBe(true)
+      expect(store.layoutMode()).toBe('masonry')
+      expect(store.autoSync()).toBe(true)
+      expect(store.getWorkspaceAutoSync('ws-ops')).toBe(true)
+
+      store.toggleBundleChains()
+      flush()
+      expect(store.bundleChains()).toBe(false)
+      expect(loadWorkspacePrefs('ws-ops').bundleChains).toBe(false)
+
+      store.changeLayoutMode('single')
+      flush()
+      expect(store.layoutMode()).toBe('single')
+      expect(loadWorkspacePrefs('ws-ops').layoutMode).toBe('single')
+
+      store.toggleLayoutMode()
+      flush()
+      expect(store.layoutMode()).toBe('masonry')
+      store.toggleLayoutMode()
+      flush()
+      expect(store.layoutMode()).toBe('single')
+
+      store.toggleAutoSync()
+      flush()
+      expect(store.autoSync()).toBe(false)
+      expect(store.getWorkspaceAutoSync('ws-ops')).toBe(false)
+      expect(loadWorkspacePrefs('ws-ops').autoSync).toBe(false)
+
+      store.updateSortPrefs({ sortBy: 'custom' })
+      flush()
+      expect(store.sortPrefs()).toEqual({ sortBy: 'custom' })
+      expect(loadWorkspacePrefs('ws-ops').sortBy).toBe('custom')
+    } finally {
+      dispose()
+    }
+  })
 })

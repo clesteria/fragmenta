@@ -2,7 +2,6 @@ import {
   DEFAULT_ACCENT_COLOR,
   isValidAccentColor,
 } from '../domain/workspaceData'
-import { kvStore } from '../storage/kvStore'
 import type { AccentColor } from '../types'
 
 export type ThemePreference = 'system' | 'light' | 'dark'
@@ -50,20 +49,6 @@ export const ACCENT_COLOR_OPTIONS: AccentColorOption[] = [
 
 export const THEME_STORAGE_KEY = 'fragmenta_theme_v1'
 export const ACCENT_STORAGE_KEY = 'fragmenta_accent_v1'
-
-export function readStoredAccentColor(
-  storage: Pick<Storage, 'getItem'> | undefined = kvStore,
-): AccentColor {
-  try {
-    const raw = storage?.getItem(ACCENT_STORAGE_KEY)
-    if (isValidAccentColor(raw)) {
-      return raw
-    }
-  } catch {
-    // localStorage が利用できない環境では既定色を返す
-  }
-  return DEFAULT_ACCENT_COLOR
-}
 
 export function applyThemeToDocument(
   root: HTMLElement,

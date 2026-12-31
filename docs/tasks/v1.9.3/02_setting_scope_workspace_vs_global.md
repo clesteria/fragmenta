@@ -41,11 +41,15 @@
   - ワークスペース削除時（`deleteWorkspace`）のクリーンアップおよびワークスペース ID 変更時（`updateWorkspace`、`src/stores/workspacesStore.ts`）の旧 ID キーから新 ID キーへの移行処理を必ず対応させる。
   - Web 版（`localStorage`）と Tauri 版（`kvStore`）でキー構造・読み書き契約を一致させる。
 - **テスト**
-  - 変更対象のフック・ストア（`src/hooks/useViewPreferences.test.ts`・`src/stores/workspacesStore.test.ts`・`src/stores/viewPreferencesStore.test.ts` 等）に、スコープ分離・ワークスペース切替・ID 変更時移行／削除時クリーンアップの単体テストを追加する。
+  - 変更対象のフック・ストア（`src/hooks/useViewPreferences.test.ts`・`src/stores/workspacesStore.test.ts`・`src/stores/viewPreferencesStore.test.ts`・`src/stores/themeStore.test.ts`・`src/stores/localeStore.test.ts` 等）に、スコープ分離・ワークスペース切替・ID 変更時移行／削除時クリーンアップおよび各操作分岐の単体テストを追加する。
   - 右上メニューの `Auto sync: On` を操作している既存 E2E テスト（`e2e/byos-mock.spec.ts`、`e2e/byos-recovery-and-images.spec.ts`）をリモート設定モーダル経由の操作へ更新しパスすることを確認する。
+  - 追加検証 E2E として、`connect` モード時の `autoSync` 引き継ぎ、`edit` モードで `autoSync` のみ変更時の `S3NoticeConfirmDialog` 非表示、ワークスペースごとの `bundleChains` / `layoutMode` / `accent` 分離（WS 切替で各設定が切り替わること）をカバーする。
+- **追加対応（監査反映）**
+  - **アクティブなリモート WS の `accent` 変更時の未同期反映**: `src/stores/workspacesStore.ts` の `updateWorkspaceAccent` の戻り値を更新後の `WorkspaceMeta | null`（変更なし時は `null`）へ変更し、`src/App.tsx` の `setAccentColor` を `async` 化して `prev`・`updated`・`updated.id === activeWorkspaceId()`・`isAuthenticated()`・`shouldMarkWorkspaceRemoteMetaPending(prev, updated)` を判定したうえで `markPendingChanges()` を呼ぶ。
+  - **未使用関数の削除**: `src/hooks/useTheme.ts` の未参照関数 `readStoredAccentColor` と未使用になる `kvStore` import、および `src/hooks/useTheme.test.ts` の対応テストを削除する。
 
 ## 完了条件
 
 - 対象設定項目が確定したスコープ通りに保存・復元・切替・削除時クリーンアップされること。
-- `npm run format:check`、`npm test`、および `npm run build` がパスすること。
+- `npm run format:check`、`npm run lint`（または `npx eslint <変更対象>`）、`npm test`、および `npm run build` がパスすること。
 - ストア層・フック層の永続化・状態遷移を変更するため、`npm run build` 後に影響範囲の `--project=blink` E2E がパスすること。

@@ -751,4 +751,75 @@ describe('createWorkspacesStore', () => {
       dispose()
     }
   })
+
+  it('createWorkspace / updateWorkspace で accent を指定・維持し、認証済みリモート WS の updateWorkspaceAccent でスナップショットに hasPendingChanges を記録する', async () => {
+    const snapshotStore = new InMemorySnapshotStore()
+    const imageStore = new InMemoryImageStore()
+
+    let dispose!: () => void
+    const store = createRoot((d) => {
+      dispose = d
+      return createWorkspacesStore({
+        snapshotStore,
+        imageStore,
+        isRemoteWorkspaceAuthenticated: () => true,
+      })
+    })
+    try {
+      const remoteConfig: ByosConfig = {
+        ...getLocalDefaultByosConfig(),
+        mode: 'remote',
+        provider: 's3',
+        s3Endpoint: 'https://s3.mock.local',
+        s3Region: 'ap-northeast-1',
+        s3Bucket: 'test-bucket',
+        s3AccessKeyId: 'AKIA',
+        s3SecretAccessKey: 'SECRET',
+      }
+      const ws = await store.createWorkspace({
+        id: 'wsrem1',
+        name: 'Remote Accent WS',
+        accent: 'green',
+        byosConfig: remoteConfig,
+      })
+      flush()
+      expect(ws.accent).toBe('green')
+
+      // updateWorkspace で accent を省略した場合は既存値を維持する
+      const renamed = await store.updateWorkspace(ws.id, {
+        id: ws.id,
+        name: 'Remote Accent Renamed',
+      })
+      flush()
+      expect(renamed.accent).toBe('green')
+
+      const snapKey = getByosSnapshotKey(
+        remoteConfig,
+        getWorkspaceSyncFilePath(renamed),
+      )
+      await snapshotStore.save(snapKey, {
+        revision: 'etag-1',
+        hasPendingChanges: false,
+        updatedAt: '2026-12-01T00:00:00.000Z',
+        workspace: { id: renamed.id, name: renamed.name, accent: 'green' },
+        notes: [],
+        decks: [],
+      })
+
+      // 変更なし・存在しない ID は null を返す
+      expect(await store.updateWorkspaceAccent(ws.id, 'green')).toBeNull()
+      expect(await store.updateWorkspaceAccent('missing-ws', 'blue')).toBeNull()
+
+      const updated = await store.updateWorkspaceAccent(ws.id, 'amber')
+      flush()
+      expect(updated?.accent).toBe('amber')
+
+      const savedSnap = await snapshotStore.load(snapKey)
+      expect(savedSnap?.hasPendingChanges).toBe(true)
+      expect(savedSnap?.baseRevision).toBe('etag-1')
+      expect(savedSnap?.workspace?.accent).toBe('amber')
+    } finally {
+      dispose()
+    }
+  })
 })

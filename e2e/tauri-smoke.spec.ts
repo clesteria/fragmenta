@@ -155,4 +155,165 @@ test.describe('Tauri ビルド E2E モック検証', () => {
       )
       .toBe('dark')
   })
+
+  test('フォーカス復帰時の競合ダイアログで Keep app と Cancel が正しく動作する', async ({
+    page,
+  }) => {
+    const initialSettings = {
+      schemaVersion: 1,
+      theme: 'light',
+      locale: 'en',
+      workspaces: [
+        {
+          id: 'ws_remote',
+          name: 'App Workspace Name',
+          byosConfig: {
+            mode: 'remote',
+            provider: 'gitlab',
+            gitlabUrl: 'https://gitlab.com',
+            projectId: 'org/repo',
+            branch: 'main',
+          },
+        },
+      ],
+    }
+    const mock = await installTauriMock(page, {
+      initialKv: {
+        settings: `${JSON.stringify(initialSettings, null, 2)}\n`,
+        state: JSON.stringify({
+          schemaVersion: 1,
+          activeWorkspaceId: 'ws_remote',
+        }),
+      },
+    })
+    await page.goto('http://127.0.0.1:4177')
+    const switchBtn = page.getByRole('button', { name: 'Switch workspace' })
+    await expect(switchBtn).toContainText('App Workspace Name')
+
+    // 1. Cancel を選択するとアプリ側・ディスク側のどちらも上書きされない
+    mock.setSettings(
+      `${JSON.stringify(
+        {
+          ...initialSettings,
+          workspaces: [
+            {
+              ...initialSettings.workspaces[0],
+              name: 'External Workspace Name',
+            },
+          ],
+        },
+        null,
+        2,
+      )}\n`,
+    )
+    await page.evaluate(() => {
+      window.dispatchEvent(new Event('focus'))
+    })
+
+    const dialog = page.getByRole('dialog', { name: 'Settings conflict' })
+    await expect(dialog).toBeVisible()
+    await dialog.getByRole('button', { name: 'Cancel' }).click()
+    await expect(dialog).toBeHidden()
+    await expect(switchBtn).toContainText('App Workspace Name')
+    expect(mock.getKv().settings).toContain('External Workspace Name')
+
+    // 2. 再度フォーカス復帰で Keep app を選択するとアプリ側の定義でディスクが上書きされる
+    await page.evaluate(() => {
+      window.dispatchEvent(new Event('focus'))
+    })
+    await expect(dialog).toBeVisible()
+    await dialog.getByRole('button', { name: 'Keep app' }).click()
+    await expect(dialog).toBeHidden()
+    await expect(switchBtn).toContainText('App Workspace Name')
+    await expect
+      .poll(() => mock.getKv().settings)
+      .toContain('App Workspace Name')
+  })
+
+  test('外部で preferences のみ変更した場合はダイアログを出さず UI へ即時反映される', async ({
+    page,
+  }) => {
+    const initialSettings = {
+      schemaVersion: 1,
+      theme: 'light',
+      locale: 'en',
+      workspaces: [
+        {
+          id: 'ws_remote',
+          name: 'Prefs Remote',
+          byosConfig: {
+            mode: 'remote',
+            provider: 'gitlab',
+            gitlabUrl: 'https://gitlab.com',
+            projectId: 'org/repo',
+            branch: 'main',
+          },
+          preferences: {
+            bundleChains: true,
+            layoutMode: 'masonry',
+          },
+        },
+      ],
+    }
+    const mock = await installTauriMock(page, {
+      initialKv: {
+        settings: `${JSON.stringify(initialSettings, null, 2)}\n`,
+        state: JSON.stringify({
+          schemaVersion: 1,
+          activeWorkspaceId: 'ws_remote',
+        }),
+      },
+    })
+    await page.goto('http://127.0.0.1:4177')
+    await expect(
+      page.getByRole('button', { name: 'Switch workspace' }),
+    ).toBeVisible()
+
+    // 初期状態（bundleChains: true, layoutMode: grid）
+    await page.getByRole('button', { name: 'Display and actions menu' }).click()
+    const bundleSwitch = page.getByRole('switch', {
+      name: 'Bundle chained cards',
+    })
+    await expect(bundleSwitch).toHaveAttribute('aria-checked', 'true')
+    await expect(
+      page.getByRole('button', { name: 'Grid layout' }),
+    ).toHaveAttribute('aria-pressed', 'true')
+    await page.keyboard.press('Escape')
+
+    // 外部で preferences のみ変更
+    mock.setSettings(
+      `${JSON.stringify(
+        {
+          ...initialSettings,
+          workspaces: [
+            {
+              ...initialSettings.workspaces[0],
+              preferences: {
+                bundleChains: false,
+                layoutMode: 'single',
+              },
+            },
+          ],
+        },
+        null,
+        2,
+      )}\n`,
+    )
+    await page.evaluate(() => {
+      window.dispatchEvent(new Event('focus'))
+    })
+
+    // 競合ダイアログは出ないこと
+    await expect(
+      page.getByRole('dialog', { name: 'Settings conflict' }),
+    ).toBeHidden()
+
+    await page.getByRole('button', { name: 'Display and actions menu' }).click()
+    await expect(
+      page.getByRole('switch', { name: 'Bundle chained cards' }),
+    ).toHaveAttribute('aria-checked', 'false')
+    await expect(
+      page.getByRole('button', { name: 'List layout' }),
+    ).toHaveAttribute('aria-pressed', 'true')
+  })
 })

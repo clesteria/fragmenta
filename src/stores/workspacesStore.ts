@@ -664,20 +664,21 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
 
   /**
    * 指定ワークスペースのアクセントカラーを更新し、リモート同期対象なら未同期変更としてマークする。
+   * 対象が存在しないか変更がない場合は null を返す。
    */
   const updateWorkspaceAccent = async (
     workspaceId: string,
     accent: AccentColor,
-  ): Promise<void> => {
+  ): Promise<WorkspaceMeta | null> => {
     const current = workspaces()
     const target = current.find((w) => w.id === workspaceId)
-    if (!target) return
+    if (!target) return null
 
     const nextAccent =
       isValidAccentColor(accent) && accent !== DEFAULT_ACCENT_COLOR
         ? accent
         : undefined
-    if (target.accent === nextAccent) return
+    if (target.accent === nextAccent) return null
 
     const updatedMeta: WorkspaceMeta = {
       ...target,
@@ -729,6 +730,7 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
     )
     persistWorkspaceList(nextList)
     setWorkspaces(nextList)
+    return updatedMeta
   }
 
   const deleteWorkspace = async (id: string): Promise<void> => {

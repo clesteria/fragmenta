@@ -52,10 +52,7 @@ const CREDENTIAL_KEYS = new Set<string>([
  * public/theme-init.js が同期参照するため、Tauri 版でも localStorage へ
  * ベストエフォートでミラー同期する非機密テーマ関連キー。
  */
-const THEME_MIRROR_KEYS = new Set<string>([
-  'fragmenta_theme_v1',
-  'fragmenta_accent_v1',
-])
+const THEME_MIRROR_KEYS = new Set<string>(['fragmenta_theme_v1'])
 
 const WORKSPACE_DEF_FIELDS = [
   'name',

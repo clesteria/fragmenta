@@ -278,7 +278,9 @@ export function SelectField<T extends string = string>(
                     aria-selected={isSelected() ? 'true' : 'false'}
                     disabled={opt.disabled ?? false}
                     tabindex={-1}
-                    onMouseEnter={() => setHighlightedIndex(index())}
+                    onMouseEnter={() => {
+                      if (!opt.disabled) setHighlightedIndex(index())
+                    }}
                     onMouseDown={(e) => {
                       e.preventDefault()
                     }}

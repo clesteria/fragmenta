@@ -49,6 +49,8 @@ Tauri デスクトップ版の保存先を Linux / macOS で XDG ベースディ
   - `snapshots/`・`images/`・`credentials.json`（Unix `0600` 維持）は新 data 側へ安全にコピー移行し、旧 1 行フラット `settings.json` は起動時の読み込みで自動解釈した直後に新スキーマの `settings.json`・`state.json`・`credentials.json`（`s3AccessKeyId` 分離済み）へ書き出して移行を完了させる。
 - **Web 版との境界**
   - `import.meta.env.VITE_TAURI === 'true'` 時のみの保存先・永続化構造の変更とし、Web 版（`localStorage`）の動作・初期バンドルに影響させない。
+  - `src/App.tsx` の `SettingsConflictDialog` 表示は JSX 側を `{import.meta.env.VITE_TAURI === 'true' ? (<Show when={pendingSettingsConflict()}>...</Show>) : null}` で囲み、`vite build` 出力から `SettingsConflictDialog` と関連文言が除去されることを保証する。
+  - FOUC 防止ミラー `fragmenta_accent_v1` は `src/stores/themeStore.ts` から `localStorage` へ直接ベストエフォート書き込み（`typeof localStorage !== 'undefined'` ガード＋`try/catch`）し、`src/storage/kvStore.ts` の `THEME_MIRROR_KEYS` から除外する。Tauri 版で `state.json` の `extraKeys.fragmenta_accent_v1` へ書き出されること、および `hydrateKvStore` で誤消去されることを防ぐ。
 - **ファイル仕分け・スキーマ（確定分）**
   - **`settings.json`（dotfiles 対象・`schemaVersion: 1` の構造化 JSON）**:
     - `workspaces`（`mode: 'remote'` のワークスペースのみ。`toWorkspaceRemoteMeta` を土台とし、`accent` を含む定義本体、使用中プロバイダの非機密リモート接続情報（`s3AccessKeyId` / `s3SecretAccessKey` 除外）、および共有表示設定 `preferences: { bundleChains, layoutMode }` を各要素内に統合する。BYOS リモート同期用の `WorkspaceRemoteMeta` には `preferences` を含めない）
@@ -63,14 +65,16 @@ Tauri デスクトップ版の保存先を Linux / macOS で XDG ベースディ
   - 既存の `fragmenta_*_v1` キーと構造化 `settings.json` の相互変換は Tauri 実行時のみ `src/storage/kvStore.ts` 内で行い、Web 版（`localStorage`）には影響させない。
 - **テスト**
   - Rust 側（`src-tauri/src/storage.rs` のパス解決・XDG 環境変数フォールバック（空文字・相対パス含む）・移行処理・既存ファイル非上書き・シークレット権限）に単体テストを追加する。
-  - フロントエンド側（`src/storage/kvStore.ts` の整形・分離・再結合・旧形式マイグレーション・破損 JSON 保護と自動復帰・シークレット非混入・未知フィールド非保持・保存時およびフォーカス復帰時の再読込マージ・in-flight 重複実行抑止・無差分スキップ・`keep-app` / `use-file` / `cancel` 時のロールバック・外部削除復元／アプリ削除除去・`preferences` / `theme` / `locale` キー削除反映、および `src/stores/viewPreferencesStore.ts`・`src/stores/themeStore.ts`・`src/stores/localeStore.ts` の非書き込み再同期）に単体テストを追加する。
-  - Tauri E2E モック（`e2e/tauriMock.ts`）の `kv_load_all` 戻り値へ `state` を追加し、`kv_save_state` / `kv_read_settings` のモックハンドラを追加して、`e2e/tauri-smoke.spec.ts`（フォーカス復帰時の競合ダイアログ・英語固定ボタン・起動時破損からの自動復帰・通知解除を含む）・`e2e/tauri-s3.spec.ts` 等がパスすることを確認する。
+  - フロントエンド側（`src/storage/kvStore.ts` の整形・分離・再結合・旧形式マイグレーション・破損 JSON 保護と自動復帰・シークレット非混入・未知フィールド非保持・保存時およびフォーカス復帰時の再読込マージ・in-flight 重複実行抑止・無差分スキップ・`keep-app` / `use-file` / `cancel` 時のロールバック・`use-file` 適用時の既存 S3 シークレット保持・起動時破損復帰での既存リモート WS 除去と `theme`/`locale` 削除反映・`kvStore.removeItem` の Tauri/Web 経路・`hydrateKvStore` の `loadAll()` 例外フォールバック・`fragmenta_accent_v1` が `state.json` へ書き出されないこと・外部削除復元／アプリ削除除去・`preferences` / `theme` / `locale` キー削除反映、および `src/stores/viewPreferencesStore.ts`・`src/stores/themeStore.ts`・`src/stores/localeStore.ts` の非書き込み再同期）に単体テストを追加する。
+  - Tauri E2E モック（`e2e/tauriMock.ts`）の `kv_load_all` 戻り値へ `state` を追加し、`kv_save_state` / `kv_read_settings` のモックハンドラを追加して、`e2e/tauri-smoke.spec.ts`（フォーカス復帰時の競合ダイアログ・英語固定ボタン・`Keep app` / `Cancel` / `Use file`・外部 `preferences` 変更のダイアログなし即時反映・起動時破損からの自動復帰・通知解除を含む）・`e2e/tauri-s3.spec.ts` 等がパスすることを確認する。
 
 ## 完了条件
 
 - Linux / macOS で `$XDG_CONFIG_HOME/fragmenta/settings.json`（整形済み）と `$XDG_DATA_HOME/fragmenta/` 配下のデータ・状態ファイルが分離して読み書きされること。
 - 機密情報（S3 シークレット・OAuth トークン等）が `settings.json` に含まれないこと。
+- `fragmenta_accent_v1` が `state.json` の `extraKeys` へ書き出されないこと。
+- Web ビルド（`vite build`）の出力に `SettingsConflictDialog` と関連文言が含まれないこと。
 - 従来の `com.clesteria.fragmenta/` からの移行がデータ欠損なく動作すること。
 - Web 版の保存・動作に影響がないこと。
-- `npm run format:check`、`npm test`、`npm run build`、および `cargo test --manifest-path src-tauri/Cargo.toml` がパスすること。
+- `npm run format:check`、`npm run lint`（または `npx eslint <変更対象>`）、`npm test`、`npm run build`、および `cargo test --manifest-path src-tauri/Cargo.toml` がパスすること。
 - `src/storage/` の永続化契約を変更するため、`npm run build` 後に影響範囲の `--project=blink` E2E がパスすること。

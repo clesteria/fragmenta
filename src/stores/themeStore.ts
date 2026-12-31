@@ -74,8 +74,11 @@ export function createThemeStore(options?: {
         applyThemeToDocument(document.documentElement, theme, accent)
       }
       // public/theme-init.js が次回起動時に同期参照するための書き込み専用ミラー
+      // Tauri 版で state.json の extraKeys へ書き出されないよう localStorage へ直接書く
       try {
-        kvStore.setItem(ACCENT_STORAGE_KEY, accent)
+        if (typeof localStorage !== 'undefined') {
+          localStorage.setItem(ACCENT_STORAGE_KEY, accent)
+        }
       } catch {
         // ストレージ書き込み不可時は無視する
       }
