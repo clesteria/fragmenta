@@ -9,6 +9,7 @@ export type TauriMockHandler = (
 export interface TauriMockOptions {
   initialKv?: {
     settings?: string
+    state?: string
     credentials?: string
   }
   /**
@@ -27,7 +28,8 @@ interface StoredImageEntry {
 
 export interface TauriMockController {
   invokedCommands: string[]
-  getKv: () => { settings: string; credentials: string }
+  getKv: () => { settings: string; state: string; credentials: string }
+  setSettings: (content: string) => void
   getSnapshot: (key: string) => string | null
   clearSnapshots: () => void
 }
@@ -60,6 +62,7 @@ export async function installTauriMock(
 ): Promise<TauriMockController> {
   const kv = {
     settings: options.initialKv?.settings ?? '{}',
+    state: options.initialKv?.state ?? '{}',
     credentials: options.initialKv?.credentials ?? '{}',
   }
   const snapshots = new Map<string, string>()
@@ -79,9 +82,18 @@ export async function installTauriMock(
 
     switch (cmd) {
       case 'kv_load_all':
-        return { settings: kv.settings, credentials: kv.credentials }
+        return {
+          settings: kv.settings,
+          state: kv.state,
+          credentials: kv.credentials,
+        }
+      case 'kv_read_settings':
+        return kv.settings
       case 'kv_save_settings':
         kv.settings = String(args?.content ?? '{}')
+        return undefined
+      case 'kv_save_state':
+        kv.state = String(args?.content ?? '{}')
         return undefined
       case 'kv_save_credentials':
         kv.credentials = String(args?.content ?? '{}')
@@ -153,7 +165,14 @@ export async function installTauriMock(
 
   return {
     invokedCommands,
-    getKv: () => ({ settings: kv.settings, credentials: kv.credentials }),
+    getKv: () => ({
+      settings: kv.settings,
+      state: kv.state,
+      credentials: kv.credentials,
+    }),
+    setSettings: (content: string) => {
+      kv.settings = content
+    },
     getSnapshot: (key: string) => snapshots.get(key) ?? null,
     clearSnapshots: () => snapshots.clear(),
   }

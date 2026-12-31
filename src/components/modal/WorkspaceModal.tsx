@@ -6,8 +6,9 @@ import {
   Show,
   untrack,
 } from 'solid-js'
-import { Portal } from '@solidjs/web'
+import { Portal, type JSX } from '@solidjs/web'
 import {
+  BookOpen,
   Check,
   Cloud,
   Copy,
@@ -46,6 +47,7 @@ import {
   WorkspaceBasicModal,
   type WorkspaceBasicSubmitInput,
 } from './WorkspaceBasicModal'
+import { isByosConfigEqual } from './ByosConfigFields'
 import { WorkspaceRemoteModal } from './WorkspaceRemoteModal'
 
 interface WorkspaceModalProps {
@@ -91,6 +93,8 @@ interface WorkspaceModalProps {
   initialEditWorkspaceId?: string | null
   directEditOnly?: boolean
   onExportAllWorkspaces?: () => Promise<void>
+  getWorkspaceAutoSync?: (workspaceId: string) => boolean
+  onSaveWorkspaceAutoSync?: (workspaceId: string, enabled: boolean) => void
   onClose: () => void
 }
 
@@ -106,6 +110,25 @@ interface RowMenuState {
   anchorEl: HTMLElement
   x: number
   y: number
+}
+
+/**
+ * 右下に小さな `+` バッジを重ねたアイコンラッパー。
+ */
+function PlusBadgeIcon(props: { children: JSX.Element; badgeClass: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      class="relative flex h-4.5 w-4.5 items-center justify-center"
+    >
+      {props.children}
+      <span
+        class={`absolute -right-1 -bottom-1 inline-flex h-2.5 w-2.5 items-center justify-center rounded-full ${props.badgeClass}`}
+      >
+        <Plus class="h-2 w-2" stroke-width={3} aria-hidden="true" />
+      </span>
+    </span>
+  )
 }
 
 /**
@@ -282,9 +305,17 @@ export function WorkspaceModal(props: WorkspaceModalProps) {
   const handleRemoteSave = async (
     workspace: WorkspaceMeta,
     byosConfig: ByosConfig,
-    options?: { skipAfterSaveCheck?: boolean },
+    options?: { skipAfterSaveCheck?: boolean; autoSync?: boolean },
   ) => {
     const prevConfig = resolveWorkspaceByosConfig(workspace)
+    if (
+      !options?.skipAfterSaveCheck &&
+      typeof options?.autoSync === 'boolean' &&
+      isByosConfigEqual(prevConfig, byosConfig)
+    ) {
+      props.onSaveWorkspaceAutoSync?.(workspace.id, options.autoSync)
+      return workspace
+    }
     const updated = await props.onUpdateWorkspace(workspace.id, {
       name: workspace.name,
       id: workspace.id,
@@ -295,6 +326,9 @@ export function WorkspaceModal(props: WorkspaceModalProps) {
       readOnlySortBy: workspace.readOnlySortBy,
       byosConfig,
     })
+    if (typeof options?.autoSync === 'boolean') {
+      props.onSaveWorkspaceAutoSync?.(updated.id, options.autoSync)
+    }
     if (!options?.skipAfterSaveCheck) {
       props.onAfterSaveByosConfig?.(
         updated.id,
@@ -326,9 +360,26 @@ export function WorkspaceModal(props: WorkspaceModalProps) {
               title="Workspace"
               actions={
                 <div class="flex items-center gap-1.5">
-                  <ActionButton
-                    variant="secondary"
-                    size="xs"
+                  <Show when={props.onExportAllWorkspaces}>
+                    <IconButton
+                      variant="default"
+                      disabled={isSubmitting() || isExportingAll()}
+                      onClick={() => void handleExportAll()}
+                      title={
+                        isExportingAll()
+                          ? 'Exporting...'
+                          : 'Export all workspaces (.json.gz)'
+                      }
+                      label={
+                        isExportingAll()
+                          ? 'Exporting...'
+                          : 'Export all workspaces (.json.gz)'
+                      }
+                      icon={<Download class="h-4.5 w-4.5" aria-hidden="true" />}
+                    />
+                  </Show>
+                  <IconButton
+                    variant="default"
                     disabled={isSubmitting()}
                     onClick={() => {
                       setFormError(null)
@@ -336,10 +387,14 @@ export function WorkspaceModal(props: WorkspaceModalProps) {
                       setRowMenuState(null)
                       setSubView({ kind: 'remote-connect' })
                     }}
-                  >
-                    <Cloud class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    <span>Connect remote</span>
-                  </ActionButton>
+                    title="Connect remote"
+                    label="Connect remote"
+                    icon={
+                      <PlusBadgeIcon badgeClass="bg-th-bg text-current">
+                        <Cloud class="h-4.5 w-4.5" aria-hidden="true" />
+                      </PlusBadgeIcon>
+                    }
+                  />
                   <IconButton
                     variant="primary"
                     disabled={isSubmitting()}
@@ -352,7 +407,11 @@ export function WorkspaceModal(props: WorkspaceModalProps) {
                     }}
                     title="Create workspace"
                     label="Create workspace"
-                    icon={<Plus class="h-4.5 w-4.5" aria-hidden="true" />}
+                    icon={
+                      <PlusBadgeIcon badgeClass="bg-th-accent text-th-on-accent">
+                        <BookOpen class="h-4.5 w-4.5" aria-hidden="true" />
+                      </PlusBadgeIcon>
+                    }
                   />
                 </div>
               }
@@ -388,7 +447,10 @@ export function WorkspaceModal(props: WorkspaceModalProps) {
                             class="min-w-0 flex-1 text-left"
                           >
                             <div class="flex items-center gap-2">
-                              <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-th-accent text-th-on-accent">
+                              <span
+                                data-accent={ws.accent}
+                                class="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-th-accent text-th-on-accent"
+                              >
                                 <WorkspaceIcon
                                   icon={ws.icon}
                                   class="h-3.5 w-3.5"
@@ -474,23 +536,6 @@ export function WorkspaceModal(props: WorkspaceModalProps) {
                   }}
                 </For>
               </div>
-
-              <Show when={props.onExportAllWorkspaces}>
-                <div class="flex justify-end border-t border-th-border pt-3">
-                  <ActionButton
-                    variant="secondary"
-                    disabled={isSubmitting() || isExportingAll()}
-                    onClick={() => void handleExportAll()}
-                  >
-                    <Download class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    <span>
-                      {isExportingAll()
-                        ? 'Exporting...'
-                        : 'Export all workspaces (.json.gz)'}
-                    </span>
-                  </ActionButton>
-                </div>
-              </Show>
             </div>
           </DialogShell>
         </ModalOverlay>
@@ -635,12 +680,17 @@ export function WorkspaceModal(props: WorkspaceModalProps) {
               workspace={
                 current.kind === 'remote-edit' ? current.workspace : undefined
               }
+              initialAutoSync={
+                current.kind === 'remote-edit'
+                  ? (props.getWorkspaceAutoSync?.(current.workspace.id) ?? true)
+                  : true
+              }
               onSaveRemoteConfig={
                 current.kind === 'remote-edit'
-                  ? (cfg) =>
-                      handleRemoteSave(current.workspace, cfg).then(
-                        () => undefined,
-                      )
+                  ? (cfg, autoSync) =>
+                      handleRemoteSave(current.workspace, cfg, {
+                        autoSync,
+                      }).then(() => undefined)
                   : undefined
               }
               onConnectRemoteById={props.onConnectRemoteById}

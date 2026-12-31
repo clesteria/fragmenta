@@ -7,6 +7,7 @@ import {
   lazy,
   onSettled,
 } from 'solid-js'
+import type { JSX } from '@solidjs/web'
 import { BookOpen, CornerDownLeft, SquarePen } from '@lucide/solid'
 import type { BulkActionBarHandle } from './components/layout/BulkActionBar'
 import {
@@ -30,6 +31,7 @@ import {
 } from './components/masonry/MasonryGrid'
 import { AppModals } from './components/modal/AppModals'
 import { ConfirmDialog } from './components/modal/ConfirmDialog'
+import { SettingsConflictDialog } from './components/modal/SettingsConflictDialog'
 import { StartupTimeoutModal } from './components/modal/StartupTimeoutModal'
 import { FloatingPresence } from './components/ui/FloatingPresence'
 import { KeyHintBadge } from './components/ui/KeyHintBadge'
@@ -39,6 +41,8 @@ import {
 } from './components/ui/SingleCardActionFabs'
 import {
   collectLinkedNoteIds,
+  DEFAULT_ACCENT_COLOR,
+  isValidAccentColor,
   resolveAppMode,
   resolveWorkspaceDisplayPreferences,
 } from './domain'
@@ -54,16 +58,21 @@ import {
   useUiFeedbackState,
   useWorkspaceOverlayFlows,
 } from './hooks'
-import {
-  isS3AutoSyncEligible,
-  isShareLinkEnabled,
-  resolvePublicWorkspaceEnvConfig,
-} from './byos'
+import { isShareLinkEnabled, resolvePublicWorkspaceEnvConfig } from './byos'
 import {
   buildReorderedHeadIds,
   type NoteMoveTarget,
 } from './hooks/noteStateUtils'
-import { resolveSortScopeKey } from './hooks/useViewPreferences'
+import {
+  onExternalSettingsApplied,
+  onSettingsCorruption,
+  reloadSettingsFromDisk,
+  setSettingsConflictResolver,
+} from './storage/kvStore'
+import type {
+  SettingsConflictChoice,
+  SettingsWorkspaceConflict,
+} from './storage/settingsMerge'
 import { createAppStores } from './storage/storeFactory'
 import {
   createByosAuthStore,
@@ -166,7 +175,11 @@ function App() {
     })
   }
 
-  const { locale, setLocale } = createLocaleStore()
+  const {
+    locale,
+    setLocale,
+    syncFromStorage: syncLocaleFromStorage,
+  } = createLocaleStore()
 
   const [restrictToPublicWorkspace, setRestrictToPublicWorkspace] =
     createSignal(
@@ -190,6 +203,7 @@ function App() {
     createWorkspace,
     updateWorkspace,
     updateWorkspaceByosConfig,
+    updateWorkspaceAccent,
     applyRemoteWorkspaceMeta,
     deleteWorkspace,
     reloadWorkspaces,
@@ -202,6 +216,9 @@ function App() {
     restrictToPublicWorkspace,
   })
 
+  const setWorkspaceAutoSyncRef: {
+    current?: (workspaceId: string, enabled: boolean) => void
+  } = {}
   const {
     byosConfig,
     providerMeta,
@@ -228,6 +245,9 @@ function App() {
     workspaces,
     onSaveWorkspaceByosConfig: updateWorkspaceByosConfig,
     onCreateWorkspace: createWorkspace,
+    onSaveWorkspaceAutoSync: (workspaceId, enabled) => {
+      setWorkspaceAutoSyncRef.current?.(workspaceId, enabled)
+    },
     onSelectWorkspace: selectWorkspace,
     publicEnvResolution,
     snapshotStore,
@@ -256,9 +276,6 @@ function App() {
     onRemoteWorkspaceMeta: applyRemoteWorkspaceMeta,
   })
 
-  const sortScopeKey = createMemo(() =>
-    resolveSortScopeKey(byosConfig().mode, activeWorkspace()),
-  )
   const {
     sortPrefs,
     updateSortPrefs,
@@ -268,8 +285,34 @@ function App() {
     changeLayoutMode,
     toggleLayoutMode,
     autoSync,
-    toggleAutoSync,
-  } = createViewPreferencesStore(sortScopeKey)
+    getWorkspaceAutoSync,
+    setWorkspaceAutoSync,
+    reloadFromStorage: reloadViewPrefsFromStorage,
+  } = createViewPreferencesStore(activeWorkspaceId)
+  setWorkspaceAutoSyncRef.current = setWorkspaceAutoSync
+
+  const accentColor = createMemo(() => {
+    const raw = activeWorkspace().accent
+    return isValidAccentColor(raw) ? raw : DEFAULT_ACCENT_COLOR
+  })
+  const setAccentColor = (
+    next: Parameters<typeof updateWorkspaceAccent>[1],
+  ) => {
+    void (async () => {
+      const prevId = activeWorkspaceId()
+      const prev = workspaces().find((w) => w.id === prevId)
+      const updated = await updateWorkspaceAccent(prevId, next)
+      if (
+        prev &&
+        updated &&
+        updated.id === activeWorkspaceId() &&
+        isAuthenticated() &&
+        shouldMarkWorkspaceRemoteMetaPending(prev, updated)
+      ) {
+        markPendingChanges()
+      }
+    })()
+  }
 
   const isAuthenticated = () => authToken() !== null
   const appMode = createMemo(() =>
@@ -293,10 +336,11 @@ function App() {
   const {
     preference,
     resolvedTheme,
-    accentColor,
     setPreference,
-    setAccentColor,
-  } = createThemeStore()
+    syncFromStorage: syncThemeFromStorage,
+  } = createThemeStore({
+    accentColor,
+  })
 
   const displayPrefs = createMemo(() =>
     resolveWorkspaceDisplayPreferences(activeWorkspace(), {
@@ -802,6 +846,90 @@ function App() {
     getSidebarHandle: () => sidebarHandle,
   })
 
+  let settingsConflictElement: JSX.Element = null
+
+  if (import.meta.env.VITE_TAURI === 'true') {
+    const [pendingSettingsConflict, setPendingSettingsConflict] = createSignal<{
+      conflict: SettingsWorkspaceConflict
+      resolve: (choice: SettingsConflictChoice) => void
+    } | null>(null)
+
+    const handleChooseSettingsConflict = (choice: SettingsConflictChoice) => {
+      const current = pendingSettingsConflict()
+      if (!current) return
+      setPendingSettingsConflict(null)
+      current.resolve(choice)
+    }
+
+    onSettled(() => {
+      const disposeCorruption = onSettingsCorruption((corrupted) => {
+        if (corrupted) {
+          pushPersistentNotification({
+            key: 'settings-json-corrupted',
+            variant: 'error',
+            message: getLocalizedText(locale(), {
+              en: 'settings.json contains a syntax error. Automatic overwriting is paused until it is fixed.',
+              ja: 'settings.json に構文エラーがあるため、修正されるまで自動上書きを停止しています。',
+            }),
+          })
+        } else {
+          clearNotificationByKey('settings-json-corrupted')
+        }
+      })
+      const disposeExternal = onExternalSettingsApplied((event) => {
+        if ('theme' in event) {
+          syncThemeFromStorage()
+        }
+        if ('locale' in event) {
+          syncLocaleFromStorage()
+        }
+        if (event.workspacesChanged) {
+          void reloadWorkspaces()
+        }
+        if (event.changedPrefsWorkspaceIds.includes(activeWorkspaceId())) {
+          reloadViewPrefsFromStorage()
+        }
+      })
+      const handleWindowFocus = () => {
+        void reloadSettingsFromDisk()
+      }
+      const handleVisibilityChange = () => {
+        if (document.visibilityState === 'visible') {
+          void reloadSettingsFromDisk()
+        }
+      }
+      window.addEventListener('focus', handleWindowFocus)
+      document.addEventListener('visibilitychange', handleVisibilityChange)
+      setSettingsConflictResolver(
+        (conflict) =>
+          new Promise<SettingsConflictChoice>((resolve) => {
+            setPendingSettingsConflict({ conflict, resolve })
+          }),
+      )
+      return () => {
+        disposeCorruption()
+        disposeExternal()
+        window.removeEventListener('focus', handleWindowFocus)
+        document.removeEventListener('visibilitychange', handleVisibilityChange)
+        setSettingsConflictResolver(null)
+      }
+    })
+
+    // Solid コンパイラが JSX 三項演算子を createMemo に包むと Web ビルドで除去されないため、
+    // 定数 if ブロック内で要素を組み立てる
+    settingsConflictElement = (
+      <Show when={pendingSettingsConflict()}>
+        {(pending) => (
+          <SettingsConflictDialog
+            locale={locale()}
+            conflict={pending().conflict}
+            onChoose={handleChooseSettingsConflict}
+          />
+        )}
+      </Show>
+    )
+  }
+
   const handleCopyFocusNote = (target: Note) => {
     void handleCopyNoteContent(target)
   }
@@ -935,9 +1063,6 @@ function App() {
             onLocaleChange={setLocale}
             storageMode={byosConfig().mode}
             storageProviderLabel={providerMeta().label}
-            canAutoSync={isS3AutoSyncEligible(byosConfig())}
-            autoSyncEnabled={autoSync()}
-            onToggleAutoSync={toggleAutoSync}
             isAuthenticated={isAuthenticated()}
             isSyncing={isSyncing()}
             hasPendingChanges={hasPendingChanges()}
@@ -1377,6 +1502,8 @@ function App() {
         onDeleteWorkspace={deleteWorkspace}
         onAfterSaveByosConfig={handleAfterSaveWorkspaceByosConfig}
         onExportAllWorkspaces={handleExportAllWorkspacesJsonGz}
+        getWorkspaceAutoSync={getWorkspaceAutoSync}
+        onSaveWorkspaceAutoSync={setWorkspaceAutoSync}
         onCloseWorkspaceModal={() => {
           setIsWorkspaceModalOpen(false)
           setWorkspaceModalInitialEditId(null)
@@ -1462,6 +1589,8 @@ function App() {
           onCancel={() => setIsConfirmingDiscard(false)}
         />
       </Show>
+
+      {settingsConflictElement}
 
       <Show when={pendingRemoteMigration()}>
         {(migration) => (

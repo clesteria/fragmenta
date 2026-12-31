@@ -45,7 +45,7 @@
 
 ### 外部ストレージ連携・認証（`src/byos/`, `src/storage/`）
 
-- **ローカルキャッシュ・永続化**: Web 版はブラウザ標準の `IndexedDB`（`IndexedDbSnapshotStore`, `IndexedDbImageStore`）と `localStorage` を使用する。Tauri デスクトップ版は `src/storage/storeFactory.ts` でストア実装を切り替え、OS アプリデータ領域に `TauriSnapshotStore`（`<workspaceId>__<sha256短縮ハッシュ>.json`）と `TauriImageStore`（画像ディレクトリ＋メタ情報）を保存する。設定・メタデータは同期ラッパー `src/storage/kvStore.ts` を介して起動時にハイドレートし、機密情報（OAuth トークン・S3 シークレットキー）を `credentials.json`（Unix 系では作成時から `0o600`）へ分離、非機密設定を `settings.json` へ直列化してアトミック書き出しする（`public/theme-init.js` による FOUC 防止のため `fragmenta_theme_v1` / `fragmenta_accent_v1` のみ `localStorage` へベストエフォートでミラー同期）。パストラバーサル（`..`・区切り文字等）は TS/Rust 双方で拒否する。
+- **ローカルキャッシュ・永続化**: Web 版はブラウザ標準の `IndexedDB`（`IndexedDbSnapshotStore`, `IndexedDbImageStore`）と `localStorage` を使用する。Tauri デスクトップ版は `src/storage/storeFactory.ts` でストア実装を切り替え、OS アプリデータ領域に `TauriSnapshotStore`（`<workspaceId>__<sha256短縮ハッシュ>.json`）と `TauriImageStore`（画像ディレクトリ＋メタ情報）を保存する。設定・メタデータは同期ラッパー `src/storage/kvStore.ts` を介して起動時にハイドレートし、機密情報（OAuth トークン・S3 シークレットキー）を `credentials.json`（Unix 系では作成時から `0o600`）、端末固有状態（`activeWorkspaceId` / `workspaceOrder` / `localWorkspaces` / `sortBy` / `autoSync` 等）を `state.json`（XDG data/state 領域）、dotfiles 管理可能な非機密設定（テーマ・言語・リモートワークスペース定義・共有表示設定）を `settings.json`（XDG config 領域）へ分離してアトミック書き出しする（`public/theme-init.js` による FOUC 防止のため `fragmenta_theme_v1` / `fragmenta_accent_v1` のみ `localStorage` へベストエフォートでミラー同期）。フォーカス復帰時は `settings.json` の外部変更を再読込し、スキーマ解釈（`src/storage/settingsSchema.ts`）と 3-way マージ（`src/storage/settingsMerge.ts`）により競合時は `SettingsConflictDialog` で確認する。パストラバーサル（`..`・区切り文字等）は TS/Rust 双方で拒否する。
 - **プロバイダ抽象化と通信トランスポート**: ワークスペース単位の `ByosConfig`（`mode: 'local' | 'remote'`, `provider: 'gitlab' | 's3'`）と `createRemoteStorageProvider` ファクトリ経由で `RemoteStorageProvider` 実装（`GitLabStorageProvider`, `S3StorageProvider` + `s3SigV4`）を生成する。外部 HTTP 通信は `src/byos/httpTransport.ts` で抽象化し、Web 版は `fetch`、Tauri 版は Rust `reqwest`（`src/storage/tauriHttp.ts` / `src-tauri/src/http.rs`）経由で実行して CORS 制約を回避する。各ワークスペース実体 `<workspace_id>/notes.json`（`WorkspaceDataFile` v3）および添付画像 `<workspace_id>/images/<image_id>.webp` を扱う。
 - **認証・認可**: `ByosAuthClient`（`createAuthClient`）経由でプロバイダごとの認証ライフサイクル（GitLab: **OAuth 2.0 PKCE フロー**〔`client_secret` 不要〕、S3: アクセスキー認証）を扱い、取得した資格情報はクライアント内にのみ保持する（同一認証先ターゲットの資格情報はワークスペース間で再利用可能）。ローカル保存モードへ戻す際は該当資格情報をクリアする。
 
@@ -348,7 +348,7 @@ UI コンポーネントから独立した純粋関数群として実装し、�
 - **表示・操作メニュー（`Menu` アイコン）**:
   - 最上部に `About`、2 番目に `Notifications`（継続的なエラー／警告が 0 件時は `disabled`、1 件以上時はメニューボタンに件数バッジを表示しボタン付き通知を含む場合はメニューボタンを `danger` 色で強調）を配置する。
   - 連結カードの束ね表示トグルスイッチ、PC 時レイアウト切替、`Language` 切替（`EN / JA`）、カラーテーマ切替（`System / Light / Dark`）、アクセントカラー選択（現在色ボタンから 6 色丸スウォッチサブポップオーバー展開、既定 `red`）を提供する。
-  - エクスポート（`.json.gz`）・インポート（いずれも閲覧専用時は非表示）、保存先状態表示、S3 書き込み設定時の `Auto sync` トグル、手動同期ボタン、公開モード時のログイン（`PublicAuthModal`）または編集可能・リモート設定時の現在ワークスペース設定ショートカットアイコンを配置する。
+  - エクスポート（`.json.gz`）・インポート（いずれも閲覧専用時は非表示）、保存先状態表示、手動同期ボタン、公開モード時のログイン（`PublicAuthModal`）または編集可能・リモート設定時の現在ワークスペース設定ショートカットアイコンを配置する（S3 書き込み設定時の `Auto sync` 切替はリモート設定モーダル内に配置）。
 
 #### パンくずバー（`FilterBreadcrumbBar.tsx`）
 

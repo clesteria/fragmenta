@@ -3,7 +3,6 @@ import {
   validateWorkspaceId,
   type LocalizedText,
 } from '../domain'
-import { kvStore } from '../storage/kvStore'
 
 export type StorageMode = 'local' | 'remote'
 export type RemoteProviderType = 'gitlab' | 's3'
@@ -68,8 +67,6 @@ export interface ByosConfig {
   /** S3 公開閲覧用ベース URL（任意・R2.dev / CDN 経由の匿名 GET 用、バケット名なし） */
   s3PublicUrl: string
 }
-
-const BYOS_CONFIG_STORAGE_KEY = 'fragmenta_byos_config_v1'
 
 function isSupportedProvider(value: unknown): value is RemoteProviderType {
   return value === 's3' || value === 'gitlab'
@@ -299,17 +296,6 @@ function normalizeByosConfig(
   }
 }
 
-export function loadByosConfig(): ByosConfig {
-  const defaults = getDefaultByosConfig()
-  try {
-    const raw = kvStore.getItem(BYOS_CONFIG_STORAGE_KEY)
-    if (!raw) return defaults
-    return normalizeByosConfig(JSON.parse(raw), defaults)
-  } catch {
-    return defaults
-  }
-}
-
 /**
  * ユーザー入力された ByosConfig を URL 検証付きで正規化して返す。
  */
@@ -351,16 +337,6 @@ export function sanitizeByosConfigForSave(config: ByosConfig): ByosConfig {
     s3ForcePathStyle: config.s3ForcePathStyle,
     s3PublicUrl,
   }
-}
-
-export function saveByosConfig(config: ByosConfig): ByosConfig {
-  const normalized = sanitizeByosConfigForSave(config)
-  try {
-    kvStore.setItem(BYOS_CONFIG_STORAGE_KEY, JSON.stringify(normalized))
-  } catch {
-    // ignore
-  }
-  return normalized
 }
 
 /**

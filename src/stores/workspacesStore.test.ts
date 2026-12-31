@@ -6,6 +6,11 @@ import {
   getWorkspaceSyncFilePath,
   type ByosConfig,
 } from '../byos'
+import {
+  getWorkspacePrefsStorageKey,
+  loadWorkspacePrefs,
+  saveWorkspacePrefs,
+} from '../hooks/useViewPreferences'
 import { InMemoryImageStore } from '../storage/imageStore'
 import {
   InMemorySnapshotStore,
@@ -645,6 +650,174 @@ describe('createWorkspacesStore', () => {
       store.setWorkspaceStorageError(null)
       flush()
       expect(store.workspaceStorageError()).toBeNull()
+    } finally {
+      dispose()
+    }
+  })
+
+  it('updateWorkspace での ID 変更時に workspacePrefs を新 ID へ移行し、deleteWorkspace 時に削除する', async () => {
+    const snapshotStore = new InMemorySnapshotStore()
+    const imageStore = new InMemoryImageStore()
+
+    let dispose!: () => void
+    const store = createRoot((d) => {
+      dispose = d
+      return createWorkspacesStore({
+        snapshotStore,
+        imageStore,
+      })
+    })
+    try {
+      const ws = await store.createWorkspace({
+        id: 'wsold1',
+        name: 'Old WS',
+      })
+      flush()
+
+      saveWorkspacePrefs(ws.id, {
+        sortBy: 'created_at_asc',
+        bundleChains: false,
+        layoutMode: 'single',
+        autoSync: false,
+      })
+
+      await store.updateWorkspace(ws.id, {
+        id: 'wsnew1',
+        name: 'New WS',
+      })
+      flush()
+
+      expect(localStorage.getItem(getWorkspacePrefsStorageKey('wsold1'))).toBe(
+        null,
+      )
+      expect(loadWorkspacePrefs('wsnew1')).toEqual({
+        sortBy: 'created_at_asc',
+        bundleChains: false,
+        layoutMode: 'single',
+        autoSync: false,
+      })
+
+      await store.deleteWorkspace('wsnew1')
+      flush()
+
+      expect(localStorage.getItem(getWorkspacePrefsStorageKey('wsnew1'))).toBe(
+        null,
+      )
+    } finally {
+      dispose()
+    }
+  })
+
+  it('updateWorkspaceAccent と applyRemoteWorkspaceMeta で accent を更新・同期できる', async () => {
+    const snapshotStore = new InMemorySnapshotStore()
+    const imageStore = new InMemoryImageStore()
+
+    let dispose!: () => void
+    const store = createRoot((d) => {
+      dispose = d
+      return createWorkspacesStore({
+        snapshotStore,
+        imageStore,
+      })
+    })
+    try {
+      const ws = await store.createWorkspace({
+        id: 'wsacc1',
+        name: 'Accent WS',
+      })
+      flush()
+
+      await store.updateWorkspaceAccent(ws.id, 'purple')
+      flush()
+      expect(store.activeWorkspace().accent).toBe('purple')
+
+      // 既定色 red に戻すと accent プロパティは削除される
+      await store.updateWorkspaceAccent(ws.id, 'red')
+      flush()
+      expect(store.activeWorkspace().accent).toBeUndefined()
+
+      // リモートメタ適用で accent が反映される
+      store.applyRemoteWorkspaceMeta(ws.id, {
+        id: ws.id,
+        name: ws.name,
+        accent: 'blue',
+      })
+      flush()
+      expect(store.activeWorkspace().accent).toBe('blue')
+      expect(hasWorkspaceRemoteMetaChanged(ws, store.activeWorkspace())).toBe(
+        true,
+      )
+    } finally {
+      dispose()
+    }
+  })
+
+  it('createWorkspace / updateWorkspace で accent を指定・維持し、認証済みリモート WS の updateWorkspaceAccent でスナップショットに hasPendingChanges を記録する', async () => {
+    const snapshotStore = new InMemorySnapshotStore()
+    const imageStore = new InMemoryImageStore()
+
+    let dispose!: () => void
+    const store = createRoot((d) => {
+      dispose = d
+      return createWorkspacesStore({
+        snapshotStore,
+        imageStore,
+        isRemoteWorkspaceAuthenticated: () => true,
+      })
+    })
+    try {
+      const remoteConfig: ByosConfig = {
+        ...getLocalDefaultByosConfig(),
+        mode: 'remote',
+        provider: 's3',
+        s3Endpoint: 'https://s3.mock.local',
+        s3Region: 'ap-northeast-1',
+        s3Bucket: 'test-bucket',
+        s3AccessKeyId: 'AKIA',
+        s3SecretAccessKey: 'SECRET',
+      }
+      const ws = await store.createWorkspace({
+        id: 'wsrem1',
+        name: 'Remote Accent WS',
+        accent: 'green',
+        byosConfig: remoteConfig,
+      })
+      flush()
+      expect(ws.accent).toBe('green')
+
+      // updateWorkspace で accent を省略した場合は既存値を維持する
+      const renamed = await store.updateWorkspace(ws.id, {
+        id: ws.id,
+        name: 'Remote Accent Renamed',
+      })
+      flush()
+      expect(renamed.accent).toBe('green')
+
+      const snapKey = getByosSnapshotKey(
+        remoteConfig,
+        getWorkspaceSyncFilePath(renamed),
+      )
+      await snapshotStore.save(snapKey, {
+        revision: 'etag-1',
+        hasPendingChanges: false,
+        updatedAt: '2026-12-01T00:00:00.000Z',
+        workspace: { id: renamed.id, name: renamed.name, accent: 'green' },
+        notes: [],
+        decks: [],
+      })
+
+      // 変更なし・存在しない ID は null を返す
+      expect(await store.updateWorkspaceAccent(ws.id, 'green')).toBeNull()
+      expect(await store.updateWorkspaceAccent('missing-ws', 'blue')).toBeNull()
+
+      const updated = await store.updateWorkspaceAccent(ws.id, 'amber')
+      flush()
+      expect(updated?.accent).toBe('amber')
+
+      const savedSnap = await snapshotStore.load(snapKey)
+      expect(savedSnap?.hasPendingChanges).toBe(true)
+      expect(savedSnap?.baseRevision).toBe('etag-1')
+      expect(savedSnap?.workspace?.accent).toBe('amber')
     } finally {
       dispose()
     }

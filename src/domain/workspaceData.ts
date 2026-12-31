@@ -1,4 +1,5 @@
 import type {
+  AccentColor,
   Deck,
   Note,
   NoteColor,
@@ -160,6 +161,21 @@ export function parseExportedNotesJson(rawJson: string): ExportedNote[] {
   })
 }
 
+export const DEFAULT_ACCENT_COLOR: AccentColor = 'red'
+
+const VALID_ACCENT_COLORS = new Set<string>([
+  'red',
+  'amber',
+  'green',
+  'blue',
+  'purple',
+  'gray',
+])
+
+export function isValidAccentColor(value: unknown): value is AccentColor {
+  return typeof value === 'string' && VALID_ACCENT_COLORS.has(value)
+}
+
 function normalizeWorkspaceRemoteMeta(
   raw: unknown,
 ): WorkspaceRemoteMeta | undefined {
@@ -171,6 +187,7 @@ function normalizeWorkspaceRemoteMeta(
     id: obj.id.trim(),
     name: obj.name.trim(),
     ...(typeof obj.icon === 'string' && obj.icon ? { icon: obj.icon } : {}),
+    ...(isValidAccentColor(obj.accent) ? { accent: obj.accent } : {}),
     ...(typeof obj.showNoteDate === 'boolean'
       ? { showNoteDate: obj.showNoteDate }
       : {}),
@@ -196,6 +213,7 @@ export function toWorkspaceRemoteMeta(
     id: meta.id,
     name: meta.name,
     ...(meta.icon ? { icon: meta.icon } : {}),
+    ...(isValidAccentColor(meta.accent) ? { accent: meta.accent } : {}),
     ...(meta.showNoteDate !== undefined
       ? { showNoteDate: meta.showNoteDate }
       : {}),

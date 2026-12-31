@@ -40,7 +40,7 @@ description: >-
    - 以下をすべて実行し、エラーおよび既知脆弱性がないことを確認する。
      - `npm run format:check`（整形差分がある場合は `npx prettier --write .` で整形する）
      - `npm test`
-     - `npm run lint`
+     - `npm run lint`（各タスクで `npx eslint` 等を実施済みでも、全体確認として必ず実行する）
      - `npm run build`
      - `npx playwright test --project=blink`（`npm run build` 後の `dist/` に対して E2E フルスイートを実行し、CI と同条件で回帰を確認する）
      - `npm audit`（脆弱性が検出された場合は `npm audit --omit=dev` で配布物への影響有無を切り分け、対応可否を確認する。即時対応しないものはバックログ化する）
@@ -48,7 +48,7 @@ description: >-
 3. **コード確認・整備のコミット作成**
    - 手順 1 で変更が発生した場合のみ、関連変更をステージしてコミットを作成する（変更がなければスキップする）。
 4. **ドキュメント・サンプルデータの反映**
-   - 各タスクで個別更新しなかった分を含め、当該バージョン全体の追加・更新内容から反映すべき事項を一括確認し、必要に応じて以下を更新する（リリース時は `package.json` のバージョン整合も確認する）。
+   - 各タスクで個別更新しなかった分を含め、当該バージョン全体の追加・更新内容から反映すべき事項を一括確認し、必要に応じて以下を更新する。リリース時は `package.json`・`src-tauri/tauri.conf.json`・`src-tauri/Cargo.toml`・`src-tauri/Cargo.lock` の 4 ファイルのバージョン整合を必須作業として確認・更新する（`src-tauri/Cargo.lock` は `cargo update --workspace --manifest-path src-tauri/Cargo.toml` 等で同期させる）。
      - `README.adoc` / `README_ja.adoc`
      - `docs/assets/readme-hero.webp`（UI 表現が変わっている更新があった場合、`npm run screenshot:readme` を実行して再作成する。`npm run build` 後の `dist/` を `vite preview` で配信して撮影・合成するため、生成後は画像を表示確認し、テキスト抽象化バー・`/` 境界・アイコン色・折り返しに加え、デバイス枠・ベゼル・シャドウ・オーバーラップ位置・透過背景が崩れていないか点検する）
      - `docs/design_spec.md`
@@ -59,7 +59,7 @@ description: >-
    - 手順 4 の更新（特にサンプルデータの変更等）を含めて問題がないか確認するため、以下をすべて再実行する。
      - `npm run format:check`
      - `npm test`
-     - `npm run lint`
+     - `npm run lint`（各タスクで `npx eslint` 等を実施済みでも、全体確認として必ず実行する）
      - `npm run build`
      - 手順 4 で `src/` 配下（`sampleData.ts` 等）を変更した場合は `npx playwright test --project=blink` も再実行する
 6. **ドキュメント更新のコミット作成**

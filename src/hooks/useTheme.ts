@@ -1,8 +1,12 @@
-import { kvStore } from '../storage/kvStore'
+import {
+  DEFAULT_ACCENT_COLOR,
+  isValidAccentColor,
+} from '../domain/workspaceData'
+import type { AccentColor } from '../types'
 
 export type ThemePreference = 'system' | 'light' | 'dark'
 export type ResolvedTheme = 'light' | 'dark'
-export type AccentColor = 'red' | 'amber' | 'green' | 'blue' | 'purple' | 'gray'
+export { DEFAULT_ACCENT_COLOR, isValidAccentColor, type AccentColor }
 
 export interface AccentColorOption {
   id: AccentColor
@@ -45,29 +49,6 @@ export const ACCENT_COLOR_OPTIONS: AccentColorOption[] = [
 
 export const THEME_STORAGE_KEY = 'fragmenta_theme_v1'
 export const ACCENT_STORAGE_KEY = 'fragmenta_accent_v1'
-export const DEFAULT_ACCENT_COLOR: AccentColor = 'red'
-
-const VALID_ACCENT_COLORS = new Set<string>(
-  ACCENT_COLOR_OPTIONS.map((option) => option.id),
-)
-
-export function isValidAccentColor(value: unknown): value is AccentColor {
-  return typeof value === 'string' && VALID_ACCENT_COLORS.has(value)
-}
-
-export function readStoredAccentColor(
-  storage: Pick<Storage, 'getItem'> | undefined = kvStore,
-): AccentColor {
-  try {
-    const raw = storage?.getItem(ACCENT_STORAGE_KEY)
-    if (isValidAccentColor(raw)) {
-      return raw
-    }
-  } catch {
-    // localStorage が利用できない環境では既定色を返す
-  }
-  return DEFAULT_ACCENT_COLOR
-}
 
 export function applyThemeToDocument(
   root: HTMLElement,

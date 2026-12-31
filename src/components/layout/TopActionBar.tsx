@@ -18,7 +18,6 @@ import {
   Sun,
   Upload,
   X,
-  Zap,
 } from '@lucide/solid'
 import type { StorageMode } from '../../byos'
 import { DEFAULT_LOCALE, type Locale } from '../../domain/i18n'
@@ -113,9 +112,6 @@ interface TopActionBarProps {
   onLocaleChange?: (locale: Locale) => void
   storageMode?: StorageMode
   storageProviderLabel?: string
-  canAutoSync?: boolean
-  autoSyncEnabled?: boolean
-  onToggleAutoSync?: () => void
   isAuthenticated?: boolean
   isSyncing?: boolean
   hasPendingChanges?: boolean
@@ -567,9 +563,9 @@ export function TopActionBar(props: TopActionBarProps) {
                 onKeyDown={(e) => {
                   handleMenuArrowNavigation(e, sortMenuPanelEl)
                 }}
-                class={`absolute top-full right-0 z-50 mt-2 w-52 ${MENU_SURFACE_CLASS} p-1.5`}
+                class={`absolute top-full right-0 z-50 mt-2 w-52 ${MENU_SURFACE_CLASS}`}
               >
-                <div class="space-y-0.5">
+                <div>
                   <For each={SORT_OPTIONS}>
                     {(opt) => {
                       const isSelected = () => opt.value === props.sortBy
@@ -583,7 +579,7 @@ export function TopActionBar(props: TopActionBarProps) {
                             setIsSortMenuOpen(false)
                           }}
                           class={[
-                            'flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition-colors',
+                            'flex w-full items-center justify-between gap-2.5 px-3.5 py-2 text-left text-13 transition-colors',
                             isSelected()
                               ? 'bg-th-accent-soft font-semibold text-th-accent-text'
                               : 'text-th-text hover:bg-th-surface-hover',
@@ -1110,33 +1106,6 @@ export function TopActionBar(props: TopActionBarProps) {
                 <div class="flex items-center justify-between gap-2 px-3 py-1.5 text-2xs text-th-text-muted">
                   <span class="truncate">{storageStatusLabel()}</span>
                   <div class="flex shrink-0 items-center gap-0.5">
-                    <Show when={props.canAutoSync && props.onToggleAutoSync}>
-                      <button
-                        type="button"
-                        onClick={() => props.onToggleAutoSync?.()}
-                        aria-pressed={
-                          (props.autoSyncEnabled ?? true) ? 'true' : 'false'
-                        }
-                        title={
-                          (props.autoSyncEnabled ?? true)
-                            ? 'Auto sync: On (click to turn off)'
-                            : 'Auto sync: Off (click to turn on)'
-                        }
-                        aria-label={
-                          (props.autoSyncEnabled ?? true)
-                            ? 'Auto sync: On'
-                            : 'Auto sync: Off'
-                        }
-                        class={[
-                          'rounded p-1 transition-colors hover:bg-th-hover-tint',
-                          (props.autoSyncEnabled ?? true)
-                            ? 'text-th-accent-text'
-                            : 'text-th-text-subtle opacity-60 hover:text-th-text',
-                        ]}
-                      >
-                        <Zap class="h-3.5 w-3.5" aria-hidden="true" />
-                      </button>
-                    </Show>
                     <Show when={storageMode() === 'remote' && props.onSyncNow}>
                       <button
                         type="button"

@@ -1,78 +1,102 @@
-import { createEffect, createSignal, type Accessor } from 'solid-js'
+import { createEffect, createMemo, createSignal, type Accessor } from 'solid-js'
 import {
-  loadAutoSyncPref,
-  loadBundleChainsPref,
-  loadLayoutModePref,
-  loadSortPrefs,
-  saveAutoSyncPref,
-  saveBundleChainsPref,
-  saveLayoutModePref,
-  saveSortPrefs,
+  loadWorkspacePrefs,
+  saveWorkspacePrefs,
+  updateWorkspacePrefs,
   type SortPrefs,
+  type WorkspacePrefs,
 } from '../hooks/useViewPreferences'
 import type { LayoutMode } from '../types'
 
 /**
- * ワークスペース別のソート設定・連結表示設定・レイアウトモードの永続化を管理するストア。
+ * ワークスペース単位のソート・連結表示・レイアウト・自動同期の永続化を管理するストア。
  */
-export function createViewPreferencesStore(sortScopeKey: Accessor<string>) {
-  const [sortPrefs, setSortPrefs] = createSignal<SortPrefs>(
-    loadSortPrefs(sortScopeKey()),
+export function createViewPreferencesStore(workspaceId: Accessor<string>) {
+  const [prefs, setPrefs] = createSignal<WorkspacePrefs>(
+    loadWorkspacePrefs(workspaceId()),
   )
-  let prevScopeKey = sortScopeKey()
+  const [prefsRevision, setPrefsRevision] = createSignal(0)
+  let prevWorkspaceId = workspaceId()
 
-  createEffect(sortScopeKey, (currentKey) => {
-    if (prevScopeKey !== currentKey) {
-      prevScopeKey = currentKey
-      setSortPrefs(loadSortPrefs(currentKey))
+  createEffect(workspaceId, (currentId) => {
+    if (prevWorkspaceId !== currentId) {
+      prevWorkspaceId = currentId
+      setPrefs(loadWorkspacePrefs(currentId))
     }
   })
 
-  const [bundleChains, setBundleChains] = createSignal<boolean>(
-    loadBundleChainsPref(),
-  )
-  const [layoutMode, setLayoutMode] =
-    createSignal<LayoutMode>(loadLayoutModePref())
-  const [autoSync, setAutoSync] = createSignal<boolean>(loadAutoSyncPref())
+  const bumpRevision = () => setPrefsRevision((rev) => rev + 1)
 
-  const updateSortPrefs = (patch: Partial<SortPrefs>) => {
-    setSortPrefs((prev) => {
+  const sortPrefs = createMemo<SortPrefs>(() => ({
+    sortBy: prefs().sortBy,
+  }))
+  const bundleChains = () => prefs().bundleChains
+  const layoutMode = () => prefs().layoutMode
+  const autoSync = () => prefs().autoSync
+
+  const updateActivePrefs = (patch: Partial<WorkspacePrefs>) => {
+    const activeId = workspaceId()
+    setPrefs((prev) => {
       const next = { ...prev, ...patch }
-      saveSortPrefs(sortScopeKey(), next)
+      saveWorkspacePrefs(activeId, next)
       return next
     })
+    bumpRevision()
+  }
+
+  const updateSortPrefs = (patch: Partial<SortPrefs>) => {
+    updateActivePrefs(patch)
   }
 
   const toggleBundleChains = () => {
-    setBundleChains((prev) => {
-      const next = !prev
-      saveBundleChainsPref(next)
-      return next
-    })
+    updateActivePrefs({ bundleChains: !prefs().bundleChains })
   }
 
   const changeLayoutMode = (mode: LayoutMode) => {
-    setLayoutMode(mode)
-    saveLayoutModePref(mode)
+    updateActivePrefs({ layoutMode: mode })
   }
 
   const toggleLayoutMode = () => {
-    setLayoutMode((prev) => {
-      const next = prev === 'masonry' ? 'single' : 'masonry'
-      saveLayoutModePref(next)
-      return next
+    updateActivePrefs({
+      layoutMode: prefs().layoutMode === 'masonry' ? 'single' : 'masonry',
     })
+  }
+
+  const setAutoSync = (enabled: boolean) => {
+    updateActivePrefs({ autoSync: enabled })
   }
 
   const toggleAutoSync = () => {
-    setAutoSync((prev) => {
-      const next = !prev
-      saveAutoSyncPref(next)
-      return next
-    })
+    updateActivePrefs({ autoSync: !prefs().autoSync })
+  }
+
+  const getWorkspaceAutoSync = (targetWorkspaceId: string): boolean => {
+    prefsRevision()
+    if (targetWorkspaceId === workspaceId()) {
+      return prefs().autoSync
+    }
+    return loadWorkspacePrefs(targetWorkspaceId).autoSync
+  }
+
+  const setWorkspaceAutoSync = (
+    targetWorkspaceId: string,
+    enabled: boolean,
+  ) => {
+    if (targetWorkspaceId === workspaceId()) {
+      setAutoSync(enabled)
+      return
+    }
+    updateWorkspacePrefs(targetWorkspaceId, { autoSync: enabled })
+    bumpRevision()
+  }
+
+  const reloadFromStorage = () => {
+    setPrefs(loadWorkspacePrefs(workspaceId()))
+    bumpRevision()
   }
 
   return {
+    prefs,
     sortPrefs,
     bundleChains,
     layoutMode,
@@ -81,7 +105,11 @@ export function createViewPreferencesStore(sortScopeKey: Accessor<string>) {
     toggleBundleChains,
     changeLayoutMode,
     toggleLayoutMode,
+    setAutoSync,
     toggleAutoSync,
+    getWorkspaceAutoSync,
+    setWorkspaceAutoSync,
+    reloadFromStorage,
   }
 }
 

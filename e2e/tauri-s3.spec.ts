@@ -31,7 +31,10 @@ test.describe('Tauri ビルド S3 設定（公開閲覧廃止・キー必須化�
     await expect(editDialog).toBeVisible()
 
     // Storage を S3-compatible に切り替え
-    await editDialog.getByLabel('Storage').selectOption('s3')
+    await editDialog.getByRole('combobox', { name: 'Storage' }).click()
+    await page
+      .getByRole('option', { name: 'S3-compatible', exact: true })
+      .click()
 
     // Public read URL 欄が非表示であること
     await expect(
@@ -82,9 +85,13 @@ test.describe('Tauri ビルド S3 設定（公開閲覧廃止・キー必須化�
       .click()
     await page.getByRole('menuitem', { name: 'Remote settings' }).click()
     await expect(editDialog).toBeVisible()
-    await expect(editDialog.getByLabel('Storage')).toHaveValue('s3')
+    await expect(
+      editDialog.getByRole('combobox', { name: 'Storage' }),
+    ).toContainText('S3-compatible')
     await editDialog.getByRole('button', { name: 'Remove keys' }).click()
-    await expect(editDialog.getByLabel('Storage')).toHaveValue('local')
+    await expect(
+      editDialog.getByRole('combobox', { name: 'Storage' }),
+    ).toContainText('Local')
   })
 
   test('未認証リモート Workspace 時は PublicAuthModal を経由せず Remote settings モーダルへ直結する', async ({
@@ -146,6 +153,8 @@ test.describe('Tauri ビルド S3 設定（公開閲覧廃止・キー必須化�
     ).toHaveCount(0)
     const remoteDialog = page.getByRole('dialog', { name: 'Remote settings' })
     await expect(remoteDialog).toBeVisible()
-    await expect(remoteDialog.getByLabel('Storage')).toHaveValue('gitlab')
+    await expect(
+      remoteDialog.getByRole('combobox', { name: 'Storage' }),
+    ).toContainText('GitLab')
   })
 })

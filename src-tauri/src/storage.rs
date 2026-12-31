@@ -10,10 +10,12 @@ use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Manager, State};
 
+const APP_DIR_NAME: &str = "fragmenta";
 const SNAPSHOTS_DIR_NAME: &str = "snapshots";
 const IMAGES_DIR_NAME: &str = "images";
 const IMAGES_META_FILE_NAME: &str = "_meta.json";
 const SETTINGS_FILE_NAME: &str = "settings.json";
+const STATE_FILE_NAME: &str = "state.json";
 const CREDENTIALS_FILE_NAME: &str = "credentials.json";
 
 static TEMP_FILE_SEQ: AtomicU64 = AtomicU64::new(0);
@@ -44,6 +46,7 @@ pub struct ImageGetPayload {
 #[serde(rename_all = "camelCase")]
 pub struct KvLoadPayload {
     pub settings: String,
+    pub state: String,
     pub credentials: String,
 }
 
@@ -54,13 +57,145 @@ fn now_millis() -> u64 {
         .unwrap_or(0)
 }
 
+/// XDG 仕様に従い、非空かつ絶対パスの環境変数が指定されている場合のみ採用する。
+fn resolve_xdg_base_dir(
+    xdg_value: Option<&str>,
+    home_value: Option<&str>,
+    fallback_suffix: &[&str],
+    label: &str,
+) -> Result<PathBuf, String> {
+    if let Some(raw) = xdg_value {
+        if !raw.is_empty() {
+            let candidate = Path::new(raw);
+            if candidate.is_absolute() {
+                return Ok(candidate.join(APP_DIR_NAME));
+            }
+        }
+    }
+    let home = home_value
+        .filter(|v| !v.is_empty())
+        .ok_or_else(|| format!("Failed to resolve {label}: HOME is not set"))?;
+    let mut path = PathBuf::from(home);
+    for segment in fallback_suffix {
+        path.push(segment);
+    }
+    path.push(APP_DIR_NAME);
+    Ok(path)
+}
+
+pub fn resolve_unix_config_dir(
+    xdg_config_home: Option<&str>,
+    home: Option<&str>,
+) -> Result<PathBuf, String> {
+    resolve_xdg_base_dir(xdg_config_home, home, &[".config"], "config dir")
+}
+
+pub fn resolve_unix_data_dir(
+    xdg_data_home: Option<&str>,
+    home: Option<&str>,
+) -> Result<PathBuf, String> {
+    resolve_xdg_base_dir(xdg_data_home, home, &[".local", "share"], "data dir")
+}
+
+fn app_config_dir(app: &AppHandle) -> Result<PathBuf, String> {
+    #[cfg(windows)]
+    let dir = std::env::var_os("APPDATA")
+        .filter(|v| !v.is_empty())
+        .map(|v| PathBuf::from(v).join(APP_DIR_NAME))
+        .or_else(|| app.path().app_config_dir().ok())
+        .ok_or_else(|| "Failed to resolve app config dir".to_string())?;
+
+    #[cfg(not(windows))]
+    let dir = {
+        let _ = app;
+        let xdg = std::env::var("XDG_CONFIG_HOME").ok();
+        let home = std::env::var("HOME").ok();
+        resolve_unix_config_dir(xdg.as_deref(), home.as_deref())?
+    };
+
+    fs::create_dir_all(&dir).map_err(|e| format!("Failed to create app config dir: {e}"))?;
+    Ok(dir)
+}
+
 fn app_data_dir(app: &AppHandle) -> Result<PathBuf, String> {
-    let dir = app
-        .path()
-        .app_data_dir()
-        .map_err(|e| format!("Failed to resolve app data dir: {e}"))?;
+    #[cfg(windows)]
+    let dir = std::env::var_os("LOCALAPPDATA")
+        .filter(|v| !v.is_empty())
+        .map(|v| PathBuf::from(v).join(APP_DIR_NAME))
+        .or_else(|| app.path().app_data_dir().ok())
+        .ok_or_else(|| "Failed to resolve app data dir".to_string())?;
+
+    #[cfg(not(windows))]
+    let dir = {
+        let _ = app;
+        let xdg = std::env::var("XDG_DATA_HOME").ok();
+        let home = std::env::var("HOME").ok();
+        resolve_unix_data_dir(xdg.as_deref(), home.as_deref())?
+    };
+
     fs::create_dir_all(&dir).map_err(|e| format!("Failed to create app data dir: {e}"))?;
     Ok(dir)
+}
+
+fn copy_file_if_missing(src: &Path, dst: &Path, secret: bool) -> Result<(), String> {
+    if !src.is_file() || dst.exists() {
+        return Ok(());
+    }
+    let bytes = fs::read(src).map_err(|e| format!("Failed to read legacy file: {e}"))?;
+    atomic_write(dst, &bytes, secret)
+}
+
+fn copy_dir_files_if_missing(src_dir: &Path, dst_dir: &Path) -> Result<(), String> {
+    if !src_dir.is_dir() {
+        return Ok(());
+    }
+    fs::create_dir_all(dst_dir).map_err(|e| format!("Failed to create target dir: {e}"))?;
+    let entries =
+        fs::read_dir(src_dir).map_err(|e| format!("Failed to read legacy dir: {e}"))?;
+    for entry in entries.flatten() {
+        let src_path = entry.path();
+        if !src_path.is_file() {
+            continue;
+        }
+        let dst_path = dst_dir.join(entry.file_name());
+        let _ = copy_file_if_missing(&src_path, &dst_path, false);
+    }
+    Ok(())
+}
+
+/// 従来の `com.clesteria.fragmenta/` 配下にデータが存在する場合、
+/// 新パス側に未作成のファイルのみ非上書きでコピー移行する。
+pub fn migrate_legacy_dir_if_needed(
+    legacy_dir: &Path,
+    new_config_dir: &Path,
+    new_data_dir: &Path,
+) -> Result<(), String> {
+    if !legacy_dir.exists() || legacy_dir == new_data_dir {
+        return Ok(());
+    }
+
+    let legacy_settings = legacy_dir.join(SETTINGS_FILE_NAME);
+    let new_settings = new_config_dir.join(SETTINGS_FILE_NAME);
+    let new_state = new_data_dir.join(STATE_FILE_NAME);
+    if legacy_settings.is_file() && !new_settings.exists() && !new_state.exists() {
+        copy_file_if_missing(&legacy_settings, &new_settings, false)?;
+    }
+
+    copy_file_if_missing(
+        &legacy_dir.join(CREDENTIALS_FILE_NAME),
+        &new_data_dir.join(CREDENTIALS_FILE_NAME),
+        true,
+    )?;
+    copy_dir_files_if_missing(
+        &legacy_dir.join(SNAPSHOTS_DIR_NAME),
+        &new_data_dir.join(SNAPSHOTS_DIR_NAME),
+    )?;
+    copy_dir_files_if_missing(
+        &legacy_dir.join(IMAGES_DIR_NAME),
+        &new_data_dir.join(IMAGES_DIR_NAME),
+    )?;
+
+    Ok(())
 }
 
 /// 同一ディレクトリ内の一時ファイルへ書き出して fsync 後にアトミックに置換する。
@@ -378,6 +513,14 @@ pub fn image_get_meta(
     Ok(meta.into_values().collect())
 }
 
+fn read_json_or_empty_if_not_found(path: &Path) -> Result<String, String> {
+    match fs::read_to_string(path) {
+        Ok(content) => Ok(content),
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok("{}".to_string()),
+        Err(err) => Err(format!("Failed to read {}: {err}", path.display())),
+    }
+}
+
 #[tauri::command]
 pub fn kv_load_all(
     app: AppHandle,
@@ -387,14 +530,32 @@ pub fn kv_load_all(
         .kv_lock
         .lock()
         .map_err(|_| "KV store lock poisoned".to_string())?;
-    let dir = app_data_dir(&app)?;
-    let settings = fs::read_to_string(dir.join(SETTINGS_FILE_NAME)).unwrap_or_else(|_| "{}".to_string());
-    let credentials =
-        fs::read_to_string(dir.join(CREDENTIALS_FILE_NAME)).unwrap_or_else(|_| "{}".to_string());
+    let config_dir = app_config_dir(&app)?;
+    let data_dir = app_data_dir(&app)?;
+    if let Ok(legacy_dir) = app.path().app_data_dir() {
+        let _ = migrate_legacy_dir_if_needed(&legacy_dir, &config_dir, &data_dir);
+    }
+    let settings = read_json_or_empty_if_not_found(&config_dir.join(SETTINGS_FILE_NAME))?;
+    let state_json = read_json_or_empty_if_not_found(&data_dir.join(STATE_FILE_NAME))?;
+    let credentials = read_json_or_empty_if_not_found(&data_dir.join(CREDENTIALS_FILE_NAME))?;
     Ok(KvLoadPayload {
         settings,
+        state: state_json,
         credentials,
     })
+}
+
+#[tauri::command]
+pub fn kv_read_settings(
+    app: AppHandle,
+    state: State<'_, StorageState>,
+) -> Result<String, String> {
+    let _guard = state
+        .kv_lock
+        .lock()
+        .map_err(|_| "KV store lock poisoned".to_string())?;
+    let path = app_config_dir(&app)?.join(SETTINGS_FILE_NAME);
+    read_json_or_empty_if_not_found(&path)
 }
 
 #[tauri::command]
@@ -407,7 +568,21 @@ pub fn kv_save_settings(
         .kv_lock
         .lock()
         .map_err(|_| "KV store lock poisoned".to_string())?;
-    let path = app_data_dir(&app)?.join(SETTINGS_FILE_NAME);
+    let path = app_config_dir(&app)?.join(SETTINGS_FILE_NAME);
+    atomic_write(&path, content.as_bytes(), false)
+}
+
+#[tauri::command]
+pub fn kv_save_state(
+    app: AppHandle,
+    state: State<'_, StorageState>,
+    content: String,
+) -> Result<(), String> {
+    let _guard = state
+        .kv_lock
+        .lock()
+        .map_err(|_| "KV store lock poisoned".to_string())?;
+    let path = app_data_dir(&app)?.join(STATE_FILE_NAME);
     atomic_write(&path, content.as_bytes(), false)
 }
 
@@ -429,6 +604,18 @@ pub fn kv_save_credentials(
 mod tests {
     use super::*;
 
+    fn unique_temp_dir(prefix: &str) -> PathBuf {
+        let seq = TEMP_FILE_SEQ.fetch_add(1, Ordering::Relaxed);
+        let dir = std::env::temp_dir().join(format!(
+            "fragmenta_storage_test_{prefix}_{}_{}",
+            std::process::id(),
+            seq
+        ));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
     #[test]
     fn snapshot_file_name_sanitizes_and_rejects_traversal() {
         let ok = snapshot_file_name("local:ws-01").unwrap();
@@ -440,9 +627,128 @@ mod tests {
 
     #[test]
     fn image_file_name_rejects_traversal() {
-        assert_eq!(image_file_name("img_123-abc.webp").unwrap(), "img_123-abc.webp.bin");
+        assert_eq!(
+            image_file_name("img_123-abc.webp").unwrap(),
+            "img_123-abc.webp.bin"
+        );
         assert!(image_file_name("../secret").is_err());
         assert!(image_file_name("sub/img").is_err());
         assert!(image_file_name("sub\\img").is_err());
+    }
+
+    #[test]
+    fn xdg_dir_resolution_handles_valid_empty_and_relative_values() {
+        assert_eq!(
+            resolve_unix_config_dir(Some("/custom/cfg"), Some("/home/u")).unwrap(),
+            PathBuf::from("/custom/cfg/fragmenta")
+        );
+        assert_eq!(
+            resolve_unix_config_dir(Some(""), Some("/home/u")).unwrap(),
+            PathBuf::from("/home/u/.config/fragmenta")
+        );
+        assert_eq!(
+            resolve_unix_config_dir(Some("relative/cfg"), Some("/home/u")).unwrap(),
+            PathBuf::from("/home/u/.config/fragmenta")
+        );
+        assert_eq!(
+            resolve_unix_config_dir(None, Some("/home/u")).unwrap(),
+            PathBuf::from("/home/u/.config/fragmenta")
+        );
+
+        assert_eq!(
+            resolve_unix_data_dir(Some("/custom/data"), Some("/home/u")).unwrap(),
+            PathBuf::from("/custom/data/fragmenta")
+        );
+        assert_eq!(
+            resolve_unix_data_dir(Some(""), Some("/home/u")).unwrap(),
+            PathBuf::from("/home/u/.local/share/fragmenta")
+        );
+        assert_eq!(
+            resolve_unix_data_dir(Some("rel/data"), Some("/home/u")).unwrap(),
+            PathBuf::from("/home/u/.local/share/fragmenta")
+        );
+        assert!(resolve_unix_config_dir(None, None).is_err());
+        assert!(resolve_unix_data_dir(None, Some("")).is_err());
+    }
+
+    #[test]
+    fn migrate_legacy_dir_copies_missing_files_without_overwriting() {
+        let root = unique_temp_dir("migrate");
+        let legacy = root.join("com.clesteria.fragmenta");
+        let new_cfg = root.join("config").join("fragmenta");
+        let new_data = root.join("data").join("fragmenta");
+        fs::create_dir_all(legacy.join("snapshots")).unwrap();
+        fs::create_dir_all(legacy.join("images")).unwrap();
+        fs::write(legacy.join("settings.json"), "{\"legacy\":true}").unwrap();
+        fs::write(legacy.join("credentials.json"), "{\"keys\":{}}").unwrap();
+        fs::write(legacy.join("snapshots/ws.json"), "{\"notes\":[]}").unwrap();
+        fs::write(legacy.join("images/img.bin"), b"imgbytes").unwrap();
+
+        migrate_legacy_dir_if_needed(&legacy, &new_cfg, &new_data).unwrap();
+        assert_eq!(
+            fs::read_to_string(new_cfg.join("settings.json")).unwrap(),
+            "{\"legacy\":true}"
+        );
+        assert_eq!(
+            fs::read_to_string(new_data.join("credentials.json")).unwrap(),
+            "{\"keys\":{}}"
+        );
+        assert_eq!(
+            fs::read_to_string(new_data.join("snapshots/ws.json")).unwrap(),
+            "{\"notes\":[]}"
+        );
+        assert_eq!(fs::read(new_data.join("images/img.bin")).unwrap(), b"imgbytes");
+
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = fs::metadata(new_data.join("credentials.json"))
+                .unwrap()
+                .permissions()
+                .mode()
+                & 0o777;
+            assert_eq!(mode, 0o600);
+        }
+
+        // 既存ファイルは上書きしない
+        fs::write(new_cfg.join("settings.json"), "{\"dotfiles\":true}").unwrap();
+        fs::write(legacy.join("settings.json"), "{\"legacy\":\"changed\"}").unwrap();
+        migrate_legacy_dir_if_needed(&legacy, &new_cfg, &new_data).unwrap();
+        assert_eq!(
+            fs::read_to_string(new_cfg.join("settings.json")).unwrap(),
+            "{\"dotfiles\":true}"
+        );
+
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn migrate_legacy_dir_skips_settings_when_state_already_exists() {
+        let root = unique_temp_dir("skip_settings");
+        let legacy = root.join("legacy");
+        let new_cfg = root.join("config");
+        let new_data = root.join("data");
+        fs::create_dir_all(&legacy).unwrap();
+        fs::create_dir_all(&new_data).unwrap();
+        fs::write(legacy.join("settings.json"), "{\"legacy\":true}").unwrap();
+        fs::write(new_data.join("state.json"), "{\"schemaVersion\":1}").unwrap();
+
+        migrate_legacy_dir_if_needed(&legacy, &new_cfg, &new_data).unwrap();
+        assert!(!new_cfg.join("settings.json").exists());
+
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn read_json_or_empty_if_not_found_propagates_non_not_found_errors() {
+        let root = unique_temp_dir("read_json");
+        let missing = root.join("missing.json");
+        assert_eq!(read_json_or_empty_if_not_found(&missing).unwrap(), "{}");
+
+        let dir_path = root.join("as_dir");
+        fs::create_dir_all(&dir_path).unwrap();
+        assert!(read_json_or_empty_if_not_found(&dir_path).is_err());
+
+        let _ = fs::remove_dir_all(&root);
     }
 }

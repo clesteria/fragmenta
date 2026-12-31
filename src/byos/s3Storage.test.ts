@@ -239,6 +239,50 @@ describe('S3StorageProvider', () => {
     )
   })
 
+  it('未認証の公開データアクセス失敗時のエラー文言は VITE_TAURI で CORS 表記を出し分ける', async () => {
+    const publicOnlyConfig: ByosConfig = {
+      ...s3Config,
+      s3Endpoint: '',
+      s3Bucket: '',
+      s3AccessKeyId: '',
+      s3SecretAccessKey: '',
+      s3PublicUrl: 'https://pub-1234.r2.dev',
+    }
+    const failingFetch = vi.fn<typeof fetch>(async () => {
+      throw new TypeError('network error')
+    })
+    const provider = new S3StorageProvider(publicOnlyConfig, failingFetch)
+
+    await expect(
+      provider.pullRawFile({ filePath: 'data/ws-guide.json' }),
+    ).rejects.toThrow(/CORS/)
+    await expect(
+      provider.pullBinaryFile({ filePath: 'ws-guide/images/a.webp' }),
+    ).rejects.toThrow(/CORS/)
+
+    vi.stubEnv('VITE_TAURI', 'true')
+    try {
+      await expect(
+        provider.pullRawFile({ filePath: 'data/ws-guide.json' }),
+      ).rejects.toSatisfy(
+        (err: unknown) =>
+          err instanceof Error &&
+          err.message.includes('Public Read') &&
+          !err.message.includes('CORS'),
+      )
+      await expect(
+        provider.pullBinaryFile({ filePath: 'ws-guide/images/a.webp' }),
+      ).rejects.toSatisfy(
+        (err: unknown) =>
+          err instanceof Error &&
+          err.message.includes('Public Read') &&
+          !err.message.includes('CORS'),
+      )
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
+
   it('JSON PUT 成功後に不要画像 DELETE が失敗した場合は RemotePartialSyncError で更新済みリビジョンを通知する', async () => {
     const fetchMock = vi
       .fn<typeof fetch>()

@@ -198,29 +198,50 @@
 }
 
 /* アクセントカラー切替（付箋カラー変数を参照し、派生色は color-mix で自動導出） */
-:root[data-accent='amber'] {
+/* 子孫要素で個別のアクセントを適用できるよう :root 限定から外し、--th-on-accent も各アクセントで明示定義する */
+[data-accent='red'] {
+  --th-accent: var(--th-note-red);
+  --th-on-accent: #ffffff;
+}
+
+[data-accent='amber'] {
   --th-accent: var(--th-note-amber);
   --th-on-accent: #1f2127;
 }
 
-[data-theme='dark'][data-accent='amber'] {
-  --th-on-accent: #21252b;
-}
-
-:root[data-accent='green'] {
+[data-accent='green'] {
   --th-accent: var(--th-note-green);
+  --th-on-accent: #ffffff;
 }
 
-:root[data-accent='blue'] {
+[data-accent='blue'] {
   --th-accent: var(--th-note-blue);
+  --th-on-accent: #ffffff;
 }
 
-:root[data-accent='purple'] {
+[data-accent='purple'] {
   --th-accent: var(--th-note-purple);
+  --th-on-accent: #ffffff;
 }
 
-:root[data-accent='gray'] {
+[data-accent='gray'] {
   --th-accent: var(--th-note-gray);
+  --th-on-accent: #ffffff;
+}
+
+[data-theme='dark'][data-accent='red'],
+[data-theme='dark'] [data-accent='red'],
+[data-theme='dark'][data-accent='amber'],
+[data-theme='dark'] [data-accent='amber'],
+[data-theme='dark'][data-accent='green'],
+[data-theme='dark'] [data-accent='green'],
+[data-theme='dark'][data-accent='blue'],
+[data-theme='dark'] [data-accent='blue'],
+[data-theme='dark'][data-accent='purple'],
+[data-theme='dark'] [data-accent='purple'],
+[data-theme='dark'][data-accent='gray'],
+[data-theme='dark'] [data-accent='gray'] {
+  --th-on-accent: #21252b;
 }
 
 @layer base {

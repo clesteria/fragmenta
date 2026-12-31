@@ -1,10 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   ACCENT_COLOR_OPTIONS,
-  DEFAULT_ACCENT_COLOR,
   applyThemeToDocument,
   isValidAccentColor,
-  readStoredAccentColor,
 } from './useTheme'
 
 describe('useTheme accent color helpers', () => {
@@ -22,26 +20,6 @@ describe('useTheme accent color helpers', () => {
     expect(isValidAccentColor('default')).toBe(false)
     expect(isValidAccentColor('invalid')).toBe(false)
     expect(isValidAccentColor(null)).toBe(false)
-  })
-
-  it('readStoredAccentColor は保存済みカラーを読み込み、不正値・例外時は既定値 red を返す', () => {
-    expect(readStoredAccentColor({ getItem: () => 'green' })).toBe('green')
-    expect(readStoredAccentColor({ getItem: () => 'default' })).toBe(
-      DEFAULT_ACCENT_COLOR,
-    )
-    expect(readStoredAccentColor({ getItem: () => 'unknown' })).toBe(
-      DEFAULT_ACCENT_COLOR,
-    )
-    expect(readStoredAccentColor({ getItem: () => null })).toBe(
-      DEFAULT_ACCENT_COLOR,
-    )
-    expect(
-      readStoredAccentColor({
-        getItem: () => {
-          throw new Error('storage disabled')
-        },
-      }),
-    ).toBe(DEFAULT_ACCENT_COLOR)
   })
 
   it('applyThemeToDocument は data-theme・data-accent を DOM へ反映する', () => {

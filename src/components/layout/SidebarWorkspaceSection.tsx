@@ -117,7 +117,10 @@ export function SidebarWorkspaceSection(props: SidebarWorkspaceSectionProps) {
           aria-label="Switch workspace"
           class="flex w-full min-w-0 items-center gap-2.5 rounded-lg px-1.5 py-1 text-left transition-colors hover:bg-th-hover-tint"
         >
-          <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-th-accent text-th-on-accent shadow-xs">
+          <div
+            data-accent={activeWorkspace()?.accent}
+            class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-th-accent text-th-on-accent shadow-xs"
+          >
             <WorkspaceIcon icon={activeWorkspace()?.icon} class="h-4.5 w-4.5" />
           </div>
           <span class="min-w-0 flex-1 truncate text-sm font-bold tracking-tight text-th-text">
@@ -149,9 +152,9 @@ export function SidebarWorkspaceSection(props: SidebarWorkspaceSectionProps) {
             onKeyDown={(e) => {
               handleMenuArrowNavigation(e, menuEl)
             }}
-            class={`absolute top-full left-0 z-30 mt-1.5 w-60 max-w-[calc(100vw-2rem)] ${MENU_SURFACE_CLASS} p-1.5`}
+            class={`absolute top-full left-0 z-30 mt-1.5 w-60 max-w-[calc(100vw-2rem)] ${MENU_SURFACE_CLASS}`}
           >
-            <div class="max-h-60 space-y-0.5 overflow-y-auto">
+            <div class="max-h-60 overflow-y-auto">
               <For each={props.workspaces}>
                 {(ws) => {
                   const isSelected = () => ws.id === props.activeWorkspaceId
@@ -167,16 +170,18 @@ export function SidebarWorkspaceSection(props: SidebarWorkspaceSectionProps) {
                         props.onCloseMobile?.()
                       }}
                       class={[
-                        'flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition-colors',
+                        'flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-13 transition-colors',
                         isSelected()
                           ? 'bg-th-accent-soft font-semibold text-th-accent-text'
                           : 'text-th-text hover:bg-th-hover-tint',
                       ]}
                     >
-                      <WorkspaceIcon
-                        icon={ws.icon}
-                        class="h-3.5 w-3.5 shrink-0 opacity-75"
-                      />
+                      <span
+                        data-accent={ws.accent}
+                        class="flex h-5 w-5 shrink-0 items-center justify-center rounded bg-th-accent text-th-on-accent"
+                      >
+                        <WorkspaceIcon icon={ws.icon} class="h-3 w-3" />
+                      </span>
                       <span class="min-w-0 flex-1 truncate">{ws.name}</span>
                       <Show when={isPending()}>
                         <span
@@ -207,7 +212,7 @@ export function SidebarWorkspaceSection(props: SidebarWorkspaceSectionProps) {
                   props.onOpenWorkspaceModal()
                   props.onCloseMobile?.()
                 }}
-                class="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-th-text-muted transition-colors hover:bg-th-hover-tint hover:text-th-text"
+                class="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-13 font-medium text-th-text-muted transition-colors hover:bg-th-hover-tint hover:text-th-text"
               >
                 <Settings class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 <span>Workspace</span>

@@ -7,6 +7,7 @@ import {
   type SyncableNoteRepository,
 } from '../repositories'
 import type { RemoteStorageProvider } from '../byos'
+import { InMemoryImageStore } from '../storage/imageStore'
 import { InMemorySnapshotStore } from '../storage/snapshotStore'
 import type {
   CreateNoteInput,
@@ -371,6 +372,7 @@ describe('createNotesStore', () => {
         const repo = new ByosNoteRepository({
           snapshotKey: 'notes-store-dedup-test',
           snapshotStore,
+          imageStore: new InMemoryImageStore(),
           remoteProvider: remote,
           getToken: async () => 'sigv4',
         })

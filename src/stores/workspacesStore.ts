@@ -20,28 +20,31 @@ import {
 import {
   buildWorkspaceFilePath,
   createLocalizedError,
+  DEFAULT_ACCENT_COLOR,
   generateWorkspaceId,
+  isValidAccentColor,
   normalizeWorkspaceDisplayPreferences,
   resolveRuntimeLocale,
   toWorkspaceRemoteMeta,
   validateWorkspaceId,
 } from '../domain'
 import {
-  removeSortPrefs,
-  resolveSortScopeKey,
+  migrateWorkspacePrefs,
+  removeWorkspacePrefs,
 } from '../hooks/useViewPreferences'
 import {
   getDemoWorkspaces,
   getInitialWorkspaces,
   getProtectedImageIds,
 } from '../repositories'
-import { IndexedDbImageStore, type ImageStore } from '../storage/imageStore'
+import type { ImageStore } from '../storage/imageStore'
 import { kvStore } from '../storage/kvStore'
 import {
   getLocalSnapshotKey,
   type SnapshotStore,
 } from '../storage/snapshotStore'
 import type {
+  AccentColor,
   NoteSortBy,
   WorkspaceIconKey,
   WorkspaceMeta,
@@ -228,6 +231,7 @@ export function hasWorkspaceRemoteMetaChanged(
   return (
     prev.name !== next.name ||
     prev.icon !== next.icon ||
+    prev.accent !== next.accent ||
     prev.showNoteDate !== next.showNoteDate ||
     prev.noteDateFormat !== next.noteDateFormat ||
     prev.focusNoteDateFormat !== next.focusNoteDateFormat ||
@@ -281,7 +285,7 @@ export async function collectPendingWorkspaceIds(
 
 export interface CreateWorkspacesStoreOptions {
   snapshotStore: SnapshotStore
-  imageStore?: ImageStore
+  imageStore: ImageStore
   publicWorkspaceConfig?: ByosConfig | null
   publicWorkspaceId?: string
   /** ワークスペース機能が有効か（false かつ公開設定ありのとき単一ワークスペース固定） */
@@ -296,7 +300,7 @@ export interface CreateWorkspacesStoreOptions {
  * ワークスペース一覧・選択・CRUD・ワークスペース別 BYOS 接続設定を localStorage 完結で管理するストア。
  */
 export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
-  const imageStore = options.imageStore ?? new IndexedDbImageStore()
+  const imageStore = options.imageStore
   const singleWorkspaceMode =
     options.workspacesEnabled === false &&
     Boolean(options.publicWorkspaceConfig)
@@ -450,6 +454,7 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
     name: string
     id?: string
     icon?: WorkspaceIconKey
+    accent?: AccentColor
     showNoteDate?: boolean
     noteDateFormat?: string
     focusNoteDateFormat?: string
@@ -499,6 +504,10 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
       ...(input.icon && input.icon !== 'sticky-note'
         ? { icon: input.icon }
         : {}),
+      ...(isValidAccentColor(input.accent) &&
+      input.accent !== DEFAULT_ACCENT_COLOR
+        ? { accent: input.accent }
+        : {}),
       ...displayPrefs,
       byosConfig,
     }
@@ -516,6 +525,7 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
       name: string
       id: string
       icon?: WorkspaceIconKey
+      accent?: AccentColor
       showNoteDate?: boolean
       noteDateFormat?: string
       focusNoteDateFormat?: string
@@ -554,6 +564,7 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
       : resolveWorkspaceByosConfig(target)
     const newPath = buildWorkspaceFilePath(newId)
     const nextIcon = input.icon !== undefined ? input.icon : target.icon
+    const nextAccent = input.accent !== undefined ? input.accent : target.accent
     const displayPrefs = normalizeWorkspaceDisplayPreferences(input)
     const updatedMeta: WorkspaceMeta = {
       id: newId,
@@ -562,6 +573,9 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
       updatedAt: new Date().toISOString(),
       ...(target.remoteMetaSynced ? { remoteMetaSynced: true } : {}),
       ...(nextIcon && nextIcon !== 'sticky-note' ? { icon: nextIcon } : {}),
+      ...(isValidAccentColor(nextAccent) && nextAccent !== DEFAULT_ACCENT_COLOR
+        ? { accent: nextAccent }
+        : {}),
       ...displayPrefs,
       byosConfig: nextByosConfig,
     }
@@ -577,12 +591,8 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
           await options.snapshotStore.save(newKey, oldSnap)
         }
         await options.snapshotStore.clear(oldKey)
-        removeSortPrefs(
-          resolveSortScopeKey('local', { id: oldId, syncFilePath: oldId }),
-        )
-      } else {
-        removeSortPrefs(resolveSortScopeKey('remote', target))
       }
+      migrateWorkspacePrefs(oldId, newId)
     }
 
     const isRemoteAuthenticated = options.isRemoteWorkspaceAuthenticated
@@ -652,6 +662,77 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
     return normalized
   }
 
+  /**
+   * 指定ワークスペースのアクセントカラーを更新し、リモート同期対象なら未同期変更としてマークする。
+   * 対象が存在しないか変更がない場合は null を返す。
+   */
+  const updateWorkspaceAccent = async (
+    workspaceId: string,
+    accent: AccentColor,
+  ): Promise<WorkspaceMeta | null> => {
+    const current = workspaces()
+    const target = current.find((w) => w.id === workspaceId)
+    if (!target) return null
+
+    const nextAccent =
+      isValidAccentColor(accent) && accent !== DEFAULT_ACCENT_COLOR
+        ? accent
+        : undefined
+    if (target.accent === nextAccent) return null
+
+    const updatedMeta: WorkspaceMeta = {
+      ...target,
+      updatedAt: new Date().toISOString(),
+    }
+    if (nextAccent) {
+      updatedMeta.accent = nextAccent
+    } else {
+      delete updatedMeta.accent
+    }
+
+    const nextConfig = resolveWorkspaceByosConfig(updatedMeta)
+    const isRemoteAuthenticated = options.isRemoteWorkspaceAuthenticated
+      ? options.isRemoteWorkspaceAuthenticated(updatedMeta)
+      : (() => {
+          const resolvedConfig = resolveReusableS3Credentials(nextConfig)
+          if (resolvedConfig.mode !== 'remote') return false
+          return (
+            createAuthClient(resolvedConfig.provider).loadSession(
+              resolvedConfig,
+            ) !== null
+          )
+        })()
+
+    if (
+      shouldMarkWorkspaceRemoteMetaPending(target, updatedMeta) &&
+      isRemoteAuthenticated
+    ) {
+      const snapKey = getByosSnapshotKey(
+        nextConfig,
+        getWorkspaceSyncFilePath(updatedMeta),
+      )
+      const existingSnapshot = await options.snapshotStore.load(snapKey)
+      if (existingSnapshot) {
+        await options.snapshotStore.save(snapKey, {
+          ...existingSnapshot,
+          workspace: toWorkspaceRemoteMeta(updatedMeta),
+          hasPendingChanges: true,
+          baseRevision: existingSnapshot.hasPendingChanges
+            ? (existingSnapshot.baseRevision ?? existingSnapshot.revision)
+            : existingSnapshot.revision,
+          updatedAt: new Date().toISOString(),
+        })
+      }
+    }
+
+    const nextList = current.map((w) =>
+      w.id === workspaceId ? updatedMeta : w,
+    )
+    persistWorkspaceList(nextList)
+    setWorkspaces(nextList)
+    return updatedMeta
+  }
+
   const deleteWorkspace = async (id: string): Promise<void> => {
     if (restrictToPublic()) {
       throw createLocalizedError({
@@ -691,12 +772,7 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
       }
     }
     await options.snapshotStore.clear(snapKey)
-    removeSortPrefs(
-      resolveSortScopeKey(
-        targetConfig.mode === 'local' ? 'local' : 'remote',
-        target,
-      ),
-    )
+    removeWorkspacePrefs(id)
 
     persistWorkspaceList(nextList)
     if (candidateImageIds.length > 0) {
@@ -733,15 +809,24 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
 
     const displayPrefs = normalizeWorkspaceDisplayPreferences(remoteMeta)
     const nextIcon = remoteMeta.icon
+    const nextAccent =
+      isValidAccentColor(remoteMeta.accent) &&
+      remoteMeta.accent !== DEFAULT_ACCENT_COLOR
+        ? remoteMeta.accent
+        : undefined
     const updated: WorkspaceMeta = {
       ...target,
       name: remoteMeta.name || target.name,
       remoteMetaSynced: true,
       ...(nextIcon && nextIcon !== 'sticky-note' ? { icon: nextIcon } : {}),
+      ...(nextAccent ? { accent: nextAccent } : {}),
       ...displayPrefs,
     }
     if (!nextIcon || nextIcon === 'sticky-note') {
       delete updated.icon
+    }
+    if (!nextAccent) {
+      delete updated.accent
     }
     if (displayPrefs.showNoteDate === undefined) {
       delete updated.showNoteDate
@@ -760,6 +845,7 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
       target.remoteMetaSynced === true &&
       target.name === updated.name &&
       target.icon === updated.icon &&
+      target.accent === updated.accent &&
       target.showNoteDate === updated.showNoteDate &&
       target.noteDateFormat === updated.noteDateFormat &&
       target.focusNoteDateFormat === updated.focusNoteDateFormat &&
@@ -806,6 +892,7 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
     createWorkspace,
     updateWorkspace,
     updateWorkspaceByosConfig,
+    updateWorkspaceAccent,
     applyRemoteWorkspaceMeta,
     deleteWorkspace,
     reloadWorkspaces,

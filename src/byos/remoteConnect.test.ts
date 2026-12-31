@@ -59,6 +59,39 @@ describe('remoteConnect', () => {
     expect(getPendingRemoteConnectDraft()).toBeNull()
   })
 
+  it('VITE_TAURI=true のときは sessionStorage の仮接続入力を保存・取得・削除しない', () => {
+    vi.stubEnv('VITE_TAURI', 'true')
+    try {
+      const draft = {
+        targetId: 'tauri-ws',
+        byosConfig: {
+          ...getDefaultByosConfig(),
+          mode: 'remote' as const,
+          provider: 'gitlab' as const,
+          projectId: 'group/repo',
+          clientId: 'cid-1',
+        },
+      }
+      savePendingRemoteConnectDraft(draft)
+      expect(
+        sessionStorage.getItem('fragmenta_pending_remote_connect_v1'),
+      ).toBeNull()
+
+      sessionStorage.setItem(
+        'fragmenta_pending_remote_connect_v1',
+        JSON.stringify(draft),
+      )
+      expect(getPendingRemoteConnectDraft()).toBeNull()
+
+      clearPendingRemoteConnectDraft()
+      expect(
+        sessionStorage.getItem('fragmenta_pending_remote_connect_v1'),
+      ).not.toBeNull()
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
+
   it('checkRemoteWorkspaceById は存在時にスキーマ検証済みデータを返し、未存在時は exists: false を返す', async () => {
     const config = {
       ...getDefaultByosConfig(),

@@ -1,8 +1,41 @@
 import { invokeTauri } from './runtime'
+import {
+  mergeAndPersistSettings,
+  type ExternalSettingsAppliedEvent,
+  type SettingsConflictChoice,
+  type SettingsWorkspaceConflict,
+} from './settingsMerge'
+import {
+  ACTIVE_WORKSPACE_KEY,
+  CREDENTIAL_KEYS,
+  deepClone,
+  formatSettingsJson,
+  formatStateJson,
+  hydrateLegacyFlatState,
+  hydrateStructuredState,
+  isLegacyFlatSettings,
+  isPlainObject,
+  LOCALE_KEY,
+  parseWorkspacePrefsKey,
+  safeParseJsonObject,
+  splitForPersistence,
+  THEME_KEY,
+  tryParseJson,
+  WORKSPACES_KEY,
+  type StructuredSettingsFile,
+} from './settingsSchema'
+
+export interface KvLoadPayload {
+  settings: string
+  state: string
+  credentials: string
+}
 
 export interface KvBackend {
-  loadAll(): Promise<{ settings: string; credentials: string }>
+  loadAll(): Promise<KvLoadPayload>
+  readSettings(): Promise<string>
   saveSettings(content: string): Promise<void>
+  saveState(content: string): Promise<void>
   saveCredentials(content: string): Promise<void>
 }
 
@@ -12,41 +45,17 @@ export interface KvStorageLike {
   removeItem(key: string): void
 }
 
-const WORKSPACES_KEY = 'fragmenta_workspaces_v1'
-const BYOS_CONFIG_KEY = 'fragmenta_byos_config_v1'
-
-const CREDENTIAL_KEYS = new Set<string>([
-  'fragmenta_byos_s3_credentials_v1',
-  'fragmenta_byos_oauth_tokens_v1',
-  'fragmenta_byos_oauth_token_v1',
-])
-
 /**
  * public/theme-init.js が同期参照するため、Tauri 版でも localStorage へ
  * ベストエフォートでミラー同期する非機密テーマ関連キー。
  */
-const THEME_MIRROR_KEYS = new Set<string>([
-  'fragmenta_theme_v1',
-  'fragmenta_accent_v1',
-])
-
-interface CredentialsEnvelope {
-  keys?: Record<string, string>
-  workspaceSecrets?: Record<string, string>
-  byosConfigSecret?: string
-}
-
-interface ParsedSettingsState {
-  settingsMap: Map<string, string>
-  credentialsMap: Map<string, string>
-  workspaceSecrets: Record<string, string>
-  byosConfigSecret: string | null
-}
+const THEME_MIRROR_KEYS = new Set<string>(['fragmenta_theme_v1'])
 
 const defaultTauriBackend: KvBackend = {
-  loadAll: () =>
-    invokeTauri<{ settings: string; credentials: string }>('kv_load_all'),
+  loadAll: () => invokeTauri<KvLoadPayload>('kv_load_all'),
+  readSettings: () => invokeTauri<string>('kv_read_settings'),
   saveSettings: (content) => invokeTauri<void>('kv_save_settings', { content }),
+  saveState: (content) => invokeTauri<void>('kv_save_state', { content }),
   saveCredentials: (content) =>
     invokeTauri<void>('kv_save_credentials', { content }),
 }
@@ -56,24 +65,26 @@ let hydrated = false
 let backend: KvBackend = defaultTauriBackend
 let memoryMap = new Map<string, string>()
 
+let baselineSettings: StructuredSettingsFile | null = null
+let settingsCorrupted = false
+let conflictResolver:
+  | ((conflict: SettingsWorkspaceConflict) => Promise<SettingsConflictChoice>)
+  | null = null
+const corruptionListeners = new Set<(corrupted: boolean) => void>()
+const externalAppliedListeners = new Set<
+  (event: ExternalSettingsAppliedEvent) => void
+>()
+
 let settingsWriteChain: Promise<void> = Promise.resolve()
+let stateWriteChain: Promise<void> = Promise.resolve()
 let credentialsWriteChain: Promise<void> = Promise.resolve()
 let settingsDirty = false
+let stateDirty = false
 let credentialsDirty = false
 let settingsFlushScheduled = false
+let stateFlushScheduled = false
 let credentialsFlushScheduled = false
-
-function safeParseJsonObject(raw: string): Record<string, unknown> {
-  try {
-    const parsed: unknown = JSON.parse(raw)
-    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-      return parsed as Record<string, unknown>
-    }
-  } catch {
-    // 破損 JSON は空オブジェクトとして扱う
-  }
-  return {}
-}
+let reloadInFlight: Promise<void> | null = null
 
 function mirrorThemeKeyToLocalStorage(key: string, value: string | null): void {
   if (!THEME_MIRROR_KEYS.has(key)) return
@@ -89,213 +100,40 @@ function mirrorThemeKeyToLocalStorage(key: string, value: string | null): void {
   }
 }
 
-function splitForPersistence(map: Map<string, string>): {
-  settingsJson: string
-  credentialsJson: string
-} {
-  const settingsObj: Record<string, string> = {}
-  const credentialsKeys: Record<string, string> = {}
-  const workspaceSecrets: Record<string, string> = {}
-  let byosConfigSecret: string | undefined
-
-  for (const [key, value] of map.entries()) {
-    if (CREDENTIAL_KEYS.has(key)) {
-      credentialsKeys[key] = value
-      continue
-    }
-
-    if (key === WORKSPACES_KEY) {
-      try {
-        const parsed: unknown = JSON.parse(value)
-        if (Array.isArray(parsed)) {
-          const sanitized = parsed.map((item) => {
-            if (!item || typeof item !== 'object') return item
-            const ws = item as {
-              id?: unknown
-              byosConfig?: Record<string, unknown>
-            }
-            const secret =
-              ws.byosConfig &&
-              typeof ws.byosConfig.s3SecretAccessKey === 'string'
-                ? ws.byosConfig.s3SecretAccessKey
-                : ''
-            if (typeof ws.id === 'string' && ws.id && secret) {
-              workspaceSecrets[ws.id] = secret
-            }
-            if (!ws.byosConfig || typeof ws.byosConfig !== 'object') {
-              return ws
-            }
-            return {
-              ...ws,
-              byosConfig: {
-                ...ws.byosConfig,
-                s3SecretAccessKey: '',
-              },
-            }
-          })
-          settingsObj[key] = JSON.stringify(sanitized)
-          continue
-        }
-      } catch {
-        // JSON パース失敗時はそのまま保存
-      }
-    }
-
-    if (key === BYOS_CONFIG_KEY) {
-      try {
-        const parsed: unknown = JSON.parse(value)
-        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-          const cfg = parsed as Record<string, unknown>
-          if (
-            typeof cfg.s3SecretAccessKey === 'string' &&
-            cfg.s3SecretAccessKey
-          ) {
-            byosConfigSecret = cfg.s3SecretAccessKey
-          }
-          settingsObj[key] = JSON.stringify({
-            ...cfg,
-            s3SecretAccessKey: '',
-          })
-          continue
-        }
-      } catch {
-        // JSON パース失敗時はそのまま保存
-      }
-    }
-
-    settingsObj[key] = value
-  }
-
-  const credentialsEnvelope: CredentialsEnvelope = {
-    keys: credentialsKeys,
-    ...(Object.keys(workspaceSecrets).length > 0 ? { workspaceSecrets } : {}),
-    ...(byosConfigSecret ? { byosConfigSecret } : {}),
-  }
-
-  return {
-    settingsJson: JSON.stringify(settingsObj),
-    credentialsJson: JSON.stringify(credentialsEnvelope),
+function setSettingsCorrupted(next: boolean): void {
+  if (settingsCorrupted === next) return
+  settingsCorrupted = next
+  for (const listener of corruptionListeners) {
+    listener(next)
   }
 }
 
-function mergeHydratedState(
-  settingsRaw: string,
-  credentialsRaw: string,
-): Map<string, string> {
-  const settingsObj = safeParseJsonObject(settingsRaw)
-  const credentialsObj = safeParseJsonObject(credentialsRaw)
-  const parsedState: ParsedSettingsState = {
-    settingsMap: new Map(),
-    credentialsMap: new Map(),
-    workspaceSecrets: {},
-    byosConfigSecret: null,
+function emitExternalApplied(event: ExternalSettingsAppliedEvent): void {
+  for (const listener of externalAppliedListeners) {
+    listener(event)
   }
+}
 
-  for (const [k, v] of Object.entries(settingsObj)) {
-    if (typeof v === 'string') {
-      parsedState.settingsMap.set(k, v)
-    }
-  }
-
-  const rawCredKeys = credentialsObj.keys
-  if (
-    rawCredKeys &&
-    typeof rawCredKeys === 'object' &&
-    !Array.isArray(rawCredKeys)
-  ) {
-    for (const [k, v] of Object.entries(
-      rawCredKeys as Record<string, unknown>,
-    )) {
-      if (typeof v === 'string') {
-        parsedState.credentialsMap.set(k, v)
-      }
-    }
-  }
-
-  const rawWsSecrets = credentialsObj.workspaceSecrets
-  if (
-    rawWsSecrets &&
-    typeof rawWsSecrets === 'object' &&
-    !Array.isArray(rawWsSecrets)
-  ) {
-    for (const [wsId, secret] of Object.entries(
-      rawWsSecrets as Record<string, unknown>,
-    )) {
-      if (typeof secret === 'string' && secret) {
-        parsedState.workspaceSecrets[wsId] = secret
-      }
-    }
-  }
-
-  if (
-    typeof credentialsObj.byosConfigSecret === 'string' &&
-    credentialsObj.byosConfigSecret
-  ) {
-    parsedState.byosConfigSecret = credentialsObj.byosConfigSecret
-  }
-
-  const merged = new Map<string, string>(parsedState.settingsMap)
-  for (const [k, v] of parsedState.credentialsMap.entries()) {
-    merged.set(k, v)
-  }
-
-  const wsRaw = merged.get(WORKSPACES_KEY)
-  if (wsRaw && Object.keys(parsedState.workspaceSecrets).length > 0) {
-    try {
-      const parsed: unknown = JSON.parse(wsRaw)
-      if (Array.isArray(parsed)) {
-        const rehydrated = parsed.map((item) => {
-          if (!item || typeof item !== 'object') return item
-          const ws = item as {
-            id?: unknown
-            byosConfig?: Record<string, unknown>
-          }
-          if (typeof ws.id !== 'string') return ws
-          const secret = parsedState.workspaceSecrets[ws.id]
-          if (!secret || !ws.byosConfig || typeof ws.byosConfig !== 'object') {
-            return ws
-          }
-          return {
-            ...ws,
-            byosConfig: {
-              ...ws.byosConfig,
-              s3SecretAccessKey:
-                typeof ws.byosConfig.s3SecretAccessKey === 'string' &&
-                ws.byosConfig.s3SecretAccessKey
-                  ? ws.byosConfig.s3SecretAccessKey
-                  : secret,
-            },
-          }
-        })
-        merged.set(WORKSPACES_KEY, JSON.stringify(rehydrated))
-      }
-    } catch {
-      // 破損時はそのまま残す
-    }
-  }
-
-  const cfgRaw = merged.get(BYOS_CONFIG_KEY)
-  if (cfgRaw && parsedState.byosConfigSecret) {
-    try {
-      const parsed: unknown = JSON.parse(cfgRaw)
-      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-        const cfg = parsed as Record<string, unknown>
-        if (!cfg.s3SecretAccessKey) {
-          merged.set(
-            BYOS_CONFIG_KEY,
-            JSON.stringify({
-              ...cfg,
-              s3SecretAccessKey: parsedState.byosConfigSecret,
-            }),
-          )
-        }
-      }
-    } catch {
-      // 破損時はそのまま残す
-    }
-  }
-
-  return merged
+function runMergeAndPersistSettings(options?: {
+  mode?: 'save' | 'reload'
+}): Promise<void> {
+  return mergeAndPersistSettings(
+    {
+      memoryMap,
+      baselineSettings,
+      setBaselineSettings: (next) => {
+        baselineSettings = next
+      },
+      settingsCorrupted,
+      setSettingsCorrupted,
+      conflictResolver,
+      readSettings: () => backend.readSettings(),
+      saveSettings: (content) => backend.saveSettings(content),
+      mirrorThemeKeyToLocalStorage,
+      emitExternalApplied,
+    },
+    options,
+  )
 }
 
 function scheduleSettingsFlush(): void {
@@ -306,9 +144,26 @@ function scheduleSettingsFlush(): void {
     settingsFlushScheduled = false
     if (!settingsDirty) return
     settingsDirty = false
-    const { settingsJson } = splitForPersistence(memoryMap)
     settingsWriteChain = settingsWriteChain
-      .then(() => backend.saveSettings(settingsJson))
+      .then(() => runMergeAndPersistSettings())
+      .catch(() => {
+        // 永続化失敗時はインメモリ値を保持し、次回の書き込みで再試行する
+      })
+  })
+}
+
+function scheduleStateFlush(): void {
+  stateDirty = true
+  if (stateFlushScheduled) return
+  stateFlushScheduled = true
+  queueMicrotask(() => {
+    stateFlushScheduled = false
+    if (!stateDirty) return
+    stateDirty = false
+    const { state } = splitForPersistence(memoryMap)
+    const content = formatStateJson(state)
+    stateWriteChain = stateWriteChain
+      .then(() => backend.saveState(content))
       .catch(() => {
         // 永続化失敗時はインメモリ値を保持し、次回の書き込みで再試行する
       })
@@ -323,9 +178,10 @@ function scheduleCredentialsFlush(): void {
     credentialsFlushScheduled = false
     if (!credentialsDirty) return
     credentialsDirty = false
-    const { credentialsJson } = splitForPersistence(memoryMap)
+    const { credentials } = splitForPersistence(memoryMap)
+    const content = JSON.stringify(credentials)
     credentialsWriteChain = credentialsWriteChain
-      .then(() => backend.saveCredentials(credentialsJson))
+      .then(() => backend.saveCredentials(content))
       .catch(() => {
         // 永続化失敗時はインメモリ値を保持し、次回の書き込みで再試行する
       })
@@ -337,14 +193,99 @@ function schedulePersistForKey(key: string): void {
     scheduleCredentialsFlush()
     return
   }
-  scheduleSettingsFlush()
-  if (key === WORKSPACES_KEY || key === BYOS_CONFIG_KEY) {
+  if (key === THEME_KEY || key === LOCALE_KEY) {
+    scheduleSettingsFlush()
+    return
+  }
+  if (key === ACTIVE_WORKSPACE_KEY) {
+    scheduleStateFlush()
+    return
+  }
+  if (key === WORKSPACES_KEY) {
+    scheduleSettingsFlush()
+    scheduleStateFlush()
     scheduleCredentialsFlush()
+    return
+  }
+  if (parseWorkspacePrefsKey(key)) {
+    scheduleSettingsFlush()
+    scheduleStateFlush()
+    return
+  }
+  scheduleStateFlush()
+}
+
+/**
+ * 外部変更競合時のユーザー確認リゾルバを登録する。
+ */
+export function setSettingsConflictResolver(
+  resolver:
+    | ((conflict: SettingsWorkspaceConflict) => Promise<SettingsConflictChoice>)
+    | null,
+): void {
+  conflictResolver = resolver
+}
+
+/**
+ * settings.json 破損状態の通知リスナーを登録する。
+ * 登録時に既に破損している場合は即座に通知する。
+ */
+export function onSettingsCorruption(
+  listener: (corrupted: boolean) => void,
+): () => void {
+  corruptionListeners.add(listener)
+  if (settingsCorrupted) {
+    listener(true)
+  }
+  return () => {
+    corruptionListeners.delete(listener)
   }
 }
 
 /**
- * Tauri 起動時に settings.json / credentials.json をインメモリ Map へハイドレートする。
+ * 保存時再読込によってディスク側の設定がアプリへ反映された際のリスナーを登録する。
+ */
+export function onExternalSettingsApplied(
+  listener: (event: ExternalSettingsAppliedEvent) => void,
+): () => void {
+  externalAppliedListeners.add(listener)
+  return () => {
+    externalAppliedListeners.delete(listener)
+  }
+}
+
+export function isSettingsFileCorrupted(): boolean {
+  return settingsCorrupted
+}
+
+/**
+ * ウィンドウフォーカス復帰時にディスク上の settings.json を再読込し、
+ * 3-way マージと破損状態の自動復帰を行う。
+ */
+export function reloadSettingsFromDisk(): Promise<void> {
+  if (import.meta.env.VITE_TAURI !== 'true' || !tauriMode || !hydrated) {
+    return Promise.resolve()
+  }
+  if (reloadInFlight) {
+    return reloadInFlight
+  }
+  const task = settingsWriteChain
+    .then(() => runMergeAndPersistSettings({ mode: 'reload' }))
+    .catch(() => {
+      // 読み込み失敗時は既存状態を維持し、次回の復帰・保存で再試行する
+    })
+    .finally(() => {
+      if (reloadInFlight === task) {
+        reloadInFlight = null
+      }
+    })
+  reloadInFlight = task
+  settingsWriteChain = task
+  return task
+}
+
+/**
+ * Tauri 起動時に settings.json / state.json / credentials.json をインメモリ Map へハイドレートする。
  * Web 実行時は何もしない。
  */
 export async function hydrateKvStore(customBackend?: KvBackend): Promise<void> {
@@ -355,12 +296,46 @@ export async function hydrateKvStore(customBackend?: KvBackend): Promise<void> {
   }
   backend = customBackend ?? defaultTauriBackend
   tauriMode = true
+  settingsCorrupted = false
+  baselineSettings = null
+
   try {
     const payload = await backend.loadAll()
-    memoryMap = mergeHydratedState(payload.settings, payload.credentials)
+    const settingsParsed = tryParseJson(payload.settings)
+    if (!settingsParsed.ok || !isPlainObject(settingsParsed.value)) {
+      setSettingsCorrupted(true)
+      const stateObj = safeParseJsonObject(payload.state)
+      const credentialsObj = safeParseJsonObject(payload.credentials)
+      memoryMap = hydrateStructuredState({}, stateObj, credentialsObj).map
+    } else {
+      const settingsObj = settingsParsed.value
+      const stateObj = safeParseJsonObject(payload.state)
+      const credentialsObj = safeParseJsonObject(payload.credentials)
+
+      if (isLegacyFlatSettings(settingsObj)) {
+        memoryMap = hydrateLegacyFlatState(settingsObj, credentialsObj)
+        const next = splitForPersistence(memoryMap)
+        await Promise.all([
+          backend.saveSettings(formatSettingsJson(next.settings)),
+          backend.saveState(formatStateJson(next.state)),
+          backend.saveCredentials(JSON.stringify(next.credentials)),
+        ])
+        baselineSettings = deepClone(next.settings)
+      } else {
+        const result = hydrateStructuredState(
+          settingsObj,
+          stateObj,
+          credentialsObj,
+        )
+        memoryMap = result.map
+        baselineSettings = result.baseline
+      }
+    }
   } catch {
     memoryMap = new Map()
+    baselineSettings = { schemaVersion: 1 }
   }
+
   hydrated = true
   for (const key of THEME_MIRROR_KEYS) {
     mirrorThemeKeyToLocalStorage(key, memoryMap.get(key) ?? null)
@@ -372,7 +347,11 @@ export async function hydrateKvStore(customBackend?: KvBackend): Promise<void> {
  */
 export async function flushKvStore(): Promise<void> {
   await Promise.resolve()
-  await Promise.all([settingsWriteChain, credentialsWriteChain])
+  await Promise.all([
+    settingsWriteChain,
+    stateWriteChain,
+    credentialsWriteChain,
+  ])
 }
 
 /**
@@ -383,12 +362,21 @@ export function resetKvStoreForTest(): void {
   hydrated = false
   backend = defaultTauriBackend
   memoryMap = new Map()
+  baselineSettings = null
+  settingsCorrupted = false
+  conflictResolver = null
+  corruptionListeners.clear()
+  externalAppliedListeners.clear()
   settingsWriteChain = Promise.resolve()
+  stateWriteChain = Promise.resolve()
   credentialsWriteChain = Promise.resolve()
   settingsDirty = false
+  stateDirty = false
   credentialsDirty = false
   settingsFlushScheduled = false
+  stateFlushScheduled = false
   credentialsFlushScheduled = false
+  reloadInFlight = null
 }
 
 export function isKvStoreHydrated(): boolean {

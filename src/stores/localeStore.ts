@@ -44,8 +44,19 @@ export function createLocaleStore(options: CreateLocaleStoreOptions = {}) {
     }
   }
 
+  const syncFromStorage = () => {
+    setLocaleState(
+      resolveRuntimeLocale({
+        storage,
+        envDefaultLocale: options.envDefaultLocale,
+        navigatorLanguage: options.navigatorLanguage,
+      }),
+    )
+  }
+
   return {
     locale,
     setLocale,
+    syncFromStorage,
   }
 }

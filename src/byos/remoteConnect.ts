@@ -13,6 +13,7 @@ const PENDING_REMOTE_CONNECT_KEY = 'fragmenta_pending_remote_connect_v1'
 export interface PendingRemoteConnectDraft {
   targetId: string
   byosConfig: ByosConfig
+  autoSync?: boolean
 }
 
 export type RemoteWorkspaceCheckResult =
@@ -32,6 +33,7 @@ export type RemoteWorkspaceCheckResult =
 export function savePendingRemoteConnectDraft(
   draft: PendingRemoteConnectDraft,
 ): void {
+  if (import.meta.env.VITE_TAURI === 'true') return
   if (typeof sessionStorage === 'undefined') return
   try {
     sessionStorage.setItem(PENDING_REMOTE_CONNECT_KEY, JSON.stringify(draft))
@@ -47,6 +49,7 @@ export function savePendingRemoteConnectDraft(
  * sessionStorage に保存された ID 指定接続用の仮接続入力を取得する。
  */
 export function getPendingRemoteConnectDraft(): PendingRemoteConnectDraft | null {
+  if (import.meta.env.VITE_TAURI === 'true') return null
   if (typeof sessionStorage === 'undefined') return null
   try {
     const raw = sessionStorage.getItem(PENDING_REMOTE_CONNECT_KEY)
@@ -64,6 +67,9 @@ export function getPendingRemoteConnectDraft(): PendingRemoteConnectDraft | null
     return {
       targetId: parsed.targetId,
       byosConfig: parsed.byosConfig,
+      ...(typeof parsed.autoSync === 'boolean'
+        ? { autoSync: parsed.autoSync }
+        : {}),
     }
   } catch {
     return null
@@ -74,6 +80,7 @@ export function getPendingRemoteConnectDraft(): PendingRemoteConnectDraft | null
  * sessionStorage の ID 指定接続用仮接続入力を削除する。
  */
 export function clearPendingRemoteConnectDraft(): void {
+  if (import.meta.env.VITE_TAURI === 'true') return
   if (typeof sessionStorage === 'undefined') return
   try {
     sessionStorage.removeItem(PENDING_REMOTE_CONNECT_KEY)

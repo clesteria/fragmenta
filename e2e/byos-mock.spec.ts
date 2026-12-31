@@ -76,8 +76,11 @@ test.describe('BYOS（S3 / GitLab）モック検証', () => {
     await expect(settingsDialog).toBeVisible()
 
     await settingsDialog
-      .getByLabel('Storage', { exact: true })
-      .selectOption('s3')
+      .getByRole('combobox', { name: 'Storage', exact: true })
+      .click()
+    await page
+      .getByRole('option', { name: 'S3-compatible', exact: true })
+      .click()
 
     // 2. 不正 URL（https 以外）のバリデーションエラーを確認
     await settingsDialog
@@ -133,15 +136,34 @@ test.describe('BYOS（S3 / GitLab）モック検証', () => {
     await wsDialog.getByRole('button', { name: 'Close' }).click()
     await expect(wsDialog).toBeHidden()
 
-    // 5. 自動同期を OFF にしてリモートモードで付箋を作成し、未同期トーストから S3 へ保存できること
-    await page.getByRole('button', { name: 'Display and actions menu' }).click()
-    const autoSyncBtn = page.getByRole('button', { name: 'Auto sync: On' })
-    await expect(autoSyncBtn).toBeVisible()
-    await autoSyncBtn.click()
+    // 5. リモート設定モーダルから自動同期を OFF にして付箋を作成し、未同期トーストから S3 へ保存できること
+    await page.getByRole('button', { name: 'Switch workspace' }).click()
+    await page.getByRole('menuitem', { name: 'Workspace' }).click()
+    const wsDialogForSync = page.getByRole('dialog', {
+      name: 'Manage workspaces',
+    })
+    await expect(wsDialogForSync).toBeVisible()
+    await wsDialogForSync
+      .getByRole('button', { name: /^Actions for / })
+      .first()
+      .click()
+    await page.getByRole('menuitem', { name: 'Remote settings' }).click()
+    const syncSettingsDialog = page.getByRole('dialog', {
+      name: 'Remote settings',
+    })
+    await expect(syncSettingsDialog).toBeVisible()
+    const autoSyncCheckbox = syncSettingsDialog.getByLabel('Auto sync')
+    await expect(autoSyncCheckbox).toBeChecked()
+    await autoSyncCheckbox.uncheck()
+    await syncSettingsDialog
+      .getByRole('button', { name: 'Save changes' })
+      .click()
     await expect(
-      page.getByRole('button', { name: 'Auto sync: Off' }),
-    ).toBeVisible()
-    await page.keyboard.press('Escape')
+      page.getByRole('dialog', { name: 'Confirm S3-compatible storage notes' }),
+    ).toHaveCount(0)
+    await expect(syncSettingsDialog).toBeHidden()
+    await wsDialogForSync.getByRole('button', { name: 'Close' }).click()
+    await expect(wsDialogForSync).toBeHidden()
 
     const remoteNote = 'E2E S3 同期テスト付箋'
     await createNote(page, { content: remoteNote })
@@ -163,6 +185,117 @@ test.describe('BYOS（S3 / GitLab）モック検証', () => {
 
     await expect(page.getByRole('alert').first()).toBeVisible()
     await expect(syncButton).toBeVisible()
+  })
+
+  test('Connect remote モードで指定した autoSync 設定が接続後ワークスペースへ引き継がれる', async ({
+    page,
+  }) => {
+    const remoteNote = 'E2E S3 接続引き継ぎテスト付箋'
+    const notesPayload = {
+      version: 3,
+      workspace: {
+        id: 'wsconnsync01',
+        name: 'Connected Sync WS',
+        icon: 'cloud',
+      },
+      notes: [
+        {
+          id: 'conn-note-1',
+          user_id: 's3-user',
+          next_note_ids: [],
+          content: remoteNote,
+          color: 'default',
+          is_pinned: false,
+          created_at: '2026-12-01T00:00:00.000Z',
+          updated_at: '2026-12-01T00:00:00.000Z',
+          tags: [],
+        },
+      ],
+      decks: [],
+    }
+
+    await page.route('https://s3-connect.mock.local/**', async (route) => {
+      const request = route.request()
+      const method = request.method().toUpperCase()
+      if (method === 'GET') {
+        await route.fulfill({
+          status: 200,
+          headers: {
+            'Content-Type': 'application/json',
+            ETag: '"etag-connect-1"',
+          },
+          body: JSON.stringify(notesPayload),
+        })
+        return
+      }
+      await route.fulfill({ status: 200, body: '' })
+    })
+
+    await gotoApp(page)
+
+    await page.getByRole('button', { name: 'Switch workspace' }).click()
+    await page.getByRole('menuitem', { name: 'Workspace' }).click()
+    const wsDialog = page.getByRole('dialog', { name: 'Manage workspaces' })
+    await expect(wsDialog).toBeVisible()
+
+    await wsDialog.getByRole('button', { name: 'Connect remote' }).click()
+    const connectDialog = page.getByRole('dialog', {
+      name: 'Connect remote workspace',
+    })
+    await expect(connectDialog).toBeVisible()
+
+    await connectDialog
+      .getByPlaceholder('e.g. a1b2c3d4e5f6')
+      .fill('wsconnsync01')
+    await connectDialog
+      .getByRole('combobox', { name: 'Storage', exact: true })
+      .click()
+    await page
+      .getByRole('option', { name: 'S3-compatible', exact: true })
+      .click()
+
+    await connectDialog
+      .getByPlaceholder('e.g. https://<account>.r2.cloudflarestorage.com')
+      .fill('https://s3-connect.mock.local')
+    await connectDialog
+      .getByPlaceholder('auto / ap-northeast-1')
+      .fill('ap-northeast-1')
+    await connectDialog
+      .getByPlaceholder('e.g. my-fragmenta-bucket')
+      .fill('test-bucket')
+    await connectDialog
+      .getByPlaceholder('Leave empty for public read-only')
+      .fill('AKIA_CONN')
+    await connectDialog.getByPlaceholder('••••••••').fill('SECRET_CONN')
+
+    const autoSyncCheckbox = connectDialog.getByLabel('Auto sync')
+    await expect(autoSyncCheckbox).toBeChecked()
+    await autoSyncCheckbox.uncheck()
+
+    await connectDialog
+      .getByRole('button', { name: 'Connect remote workspace' })
+      .click()
+    const s3NoticeDialog = page.getByRole('dialog', {
+      name: 'Confirm S3-compatible storage notes',
+    })
+    await expect(s3NoticeDialog).toBeVisible()
+    await s3NoticeDialog.getByRole('button', { name: 'Confirm' }).click()
+    await expect(s3NoticeDialog).toBeHidden()
+    await expect(connectDialog).toBeHidden()
+
+    await expect(noteCardByText(page, remoteNote)).toBeVisible()
+
+    // 接続後のワークスペースの Remote settings で Auto sync が OFF になっていること
+    await expect(wsDialog).toBeVisible()
+    await wsDialog
+      .getByRole('button', { name: 'Actions for Connected Sync WS' })
+      .click()
+    await page.getByRole('menuitem', { name: 'Remote settings' }).click()
+    const settingsDialog = page.getByRole('dialog', {
+      name: 'Remote settings',
+    })
+    await expect(settingsDialog).toBeVisible()
+    await expect(settingsDialog.getByLabel('Auto sync')).not.toBeChecked()
   })
 
   test('GitLab 連携のバリデーション・公開データ取得モック・エラー通知を検証できる', async ({
@@ -253,8 +386,9 @@ test.describe('BYOS（S3 / GitLab）モック検証', () => {
     await expect(settingsDialog).toBeVisible()
 
     await settingsDialog
-      .getByLabel('Storage', { exact: true })
-      .selectOption('gitlab')
+      .getByRole('combobox', { name: 'Storage', exact: true })
+      .click()
+    await page.getByRole('option', { name: 'GitLab', exact: true }).click()
 
     // 2. 不正 URL のバリデーションエラーを確認
     await settingsDialog
