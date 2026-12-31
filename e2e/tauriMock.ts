@@ -28,6 +28,7 @@ interface StoredImageEntry {
 
 export interface TauriMockController {
   invokedCommands: string[]
+  listenedEvents: string[]
   getKv: () => { settings: string; state: string; credentials: string }
   setSettings: (content: string) => void
   getSnapshot: (key: string) => string | null
@@ -75,6 +76,7 @@ export async function installTauriMock(
   const snapshots = new Map<string, string>()
   const images = new Map<string, StoredImageEntry>()
   const invokedCommands: string[] = []
+  const listenedEvents: string[] = []
   const customHandlers = options.customHandlers ?? {}
 
   const dispatch = async (
@@ -153,6 +155,10 @@ export async function installTauriMock(
           lastAccessedAt: entry.lastAccessedAt,
         }))
       case 'plugin:event|listen':
+        if (typeof args?.event === 'string') {
+          listenedEvents.push(args.event)
+        }
+        return undefined
       case 'plugin:event|unlisten':
       case 'window_set_zoom':
         return undefined
@@ -222,6 +228,7 @@ export async function installTauriMock(
 
   return {
     invokedCommands,
+    listenedEvents,
     getKv: () => ({
       settings: kv.settings,
       state: kv.state,

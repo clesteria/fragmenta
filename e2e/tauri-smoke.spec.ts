@@ -324,7 +324,7 @@ test.describe('Tauri ビルド E2E モック検証', () => {
     await gotoTauriApp(page)
 
     await expect
-      .poll(() => mock.invokedCommands.includes('plugin:event|listen'))
+      .poll(() => mock.listenedEvents.includes('fragmenta://menu-action'))
       .toBe(true)
 
     await mock.emitEvent('fragmenta://menu-action', 'about')
@@ -349,7 +349,7 @@ test.describe('Tauri ビルド E2E モック検証', () => {
     await gotoTauriApp(page)
 
     await expect
-      .poll(() => mock.invokedCommands.includes('plugin:event|listen'))
+      .poll(() => mock.listenedEvents.includes('fragmenta://menu-action'))
       .toBe(true)
 
     await mock.emitEvent('fragmenta://menu-action', 'zoom-in')
@@ -468,7 +468,7 @@ test.describe('Tauri ビルド E2E モック検証', () => {
     await gotoTauriApp(page)
 
     await expect
-      .poll(() => mock.invokedCommands.includes('plugin:event|listen'))
+      .poll(() => mock.listenedEvents.includes('fragmenta://menu-action'))
       .toBe(true)
 
     // 1. 起動と二重モーダル抑止
@@ -678,7 +678,7 @@ test.describe('Tauri ビルド E2E モック検証', () => {
     await gotoTauriApp(page)
 
     await expect
-      .poll(() => mock.invokedCommands.includes('plugin:event|listen'))
+      .poll(() => mock.listenedEvents.includes('fragmenta://menu-action'))
       .toBe(true)
 
     // 1. 取得中ローディング状態でも System default 選択が可能
@@ -744,7 +744,7 @@ test.describe('Tauri ビルド E2E モック検証', () => {
       page.getByRole('button', { name: 'Switch workspace' }),
     ).toBeVisible()
     await expect
-      .poll(() => mock.invokedCommands.includes('plugin:event|listen'))
+      .poll(() => mock.listenedEvents.includes('fragmenta://menu-action'))
       .toBe(true)
 
     await mock.emitEvent('fragmenta://menu-action', 'font-settings')
@@ -790,7 +790,7 @@ test.describe('Tauri ビルド E2E モック検証', () => {
     })
     await gotoTauriApp(page)
     await expect
-      .poll(() => mock.invokedCommands.includes('plugin:event|listen'))
+      .poll(() => mock.listenedEvents.includes('fragmenta://menu-action'))
       .toBe(true)
 
     const dialog = page.getByRole('dialog', { name: 'Font settings' })
