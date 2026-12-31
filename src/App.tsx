@@ -31,8 +31,8 @@ import {
 } from './components/masonry/MasonryGrid'
 import { AppModals } from './components/modal/AppModals'
 import { ConfirmDialog } from './components/modal/ConfirmDialog'
-import { SettingsConflictDialog } from './components/modal/SettingsConflictDialog'
 import { StartupTimeoutModal } from './components/modal/StartupTimeoutModal'
+import { TauriSettingsBridge } from './components/modal/TauriSettingsBridge'
 import { FloatingPresence } from './components/ui/FloatingPresence'
 import { KeyHintBadge } from './components/ui/KeyHintBadge'
 import {
@@ -63,16 +63,6 @@ import {
   buildReorderedHeadIds,
   type NoteMoveTarget,
 } from './hooks/noteStateUtils'
-import {
-  onExternalSettingsApplied,
-  onSettingsCorruption,
-  reloadSettingsFromDisk,
-  setSettingsConflictResolver,
-} from './storage/kvStore'
-import type {
-  SettingsConflictChoice,
-  SettingsWorkspaceConflict,
-} from './storage/settingsMerge'
 import { createAppStores } from './storage/storeFactory'
 import {
   createByosAuthStore,
@@ -849,84 +839,19 @@ function App() {
   let settingsConflictElement: JSX.Element = null
 
   if (import.meta.env.VITE_TAURI === 'true') {
-    const [pendingSettingsConflict, setPendingSettingsConflict] = createSignal<{
-      conflict: SettingsWorkspaceConflict
-      resolve: (choice: SettingsConflictChoice) => void
-    } | null>(null)
-
-    const handleChooseSettingsConflict = (choice: SettingsConflictChoice) => {
-      const current = pendingSettingsConflict()
-      if (!current) return
-      setPendingSettingsConflict(null)
-      current.resolve(choice)
-    }
-
-    onSettled(() => {
-      const disposeCorruption = onSettingsCorruption((corrupted) => {
-        if (corrupted) {
-          pushPersistentNotification({
-            key: 'settings-json-corrupted',
-            variant: 'error',
-            message: getLocalizedText(locale(), {
-              en: 'settings.json contains a syntax error. Automatic overwriting is paused until it is fixed.',
-              ja: 'settings.json に構文エラーがあるため、修正されるまで自動上書きを停止しています。',
-            }),
-          })
-        } else {
-          clearNotificationByKey('settings-json-corrupted')
-        }
-      })
-      const disposeExternal = onExternalSettingsApplied((event) => {
-        if ('theme' in event) {
-          syncThemeFromStorage()
-        }
-        if ('locale' in event) {
-          syncLocaleFromStorage()
-        }
-        if (event.workspacesChanged) {
-          void reloadWorkspaces()
-        }
-        if (event.changedPrefsWorkspaceIds.includes(activeWorkspaceId())) {
-          reloadViewPrefsFromStorage()
-        }
-      })
-      const handleWindowFocus = () => {
-        void reloadSettingsFromDisk()
-      }
-      const handleVisibilityChange = () => {
-        if (document.visibilityState === 'visible') {
-          void reloadSettingsFromDisk()
-        }
-      }
-      window.addEventListener('focus', handleWindowFocus)
-      document.addEventListener('visibilitychange', handleVisibilityChange)
-      setSettingsConflictResolver(
-        (conflict) =>
-          new Promise<SettingsConflictChoice>((resolve) => {
-            setPendingSettingsConflict({ conflict, resolve })
-          }),
-      )
-      return () => {
-        disposeCorruption()
-        disposeExternal()
-        window.removeEventListener('focus', handleWindowFocus)
-        document.removeEventListener('visibilitychange', handleVisibilityChange)
-        setSettingsConflictResolver(null)
-      }
-    })
-
     // Solid コンパイラが JSX 三項演算子を createMemo に包むと Web ビルドで除去されないため、
     // 定数 if ブロック内で要素を組み立てる
     settingsConflictElement = (
-      <Show when={pendingSettingsConflict()}>
-        {(pending) => (
-          <SettingsConflictDialog
-            locale={locale()}
-            conflict={pending().conflict}
-            onChoose={handleChooseSettingsConflict}
-          />
-        )}
-      </Show>
+      <TauriSettingsBridge
+        locale={locale()}
+        activeWorkspaceId={activeWorkspaceId()}
+        pushPersistentNotification={pushPersistentNotification}
+        clearNotificationByKey={clearNotificationByKey}
+        syncThemeFromStorage={syncThemeFromStorage}
+        syncLocaleFromStorage={syncLocaleFromStorage}
+        reloadWorkspaces={reloadWorkspaces}
+        reloadViewPrefsFromStorage={reloadViewPrefsFromStorage}
+      />
     )
   }
 
