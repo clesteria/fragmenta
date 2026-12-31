@@ -121,7 +121,7 @@ export function CardBodyEditor(props: CardBodyEditorProps) {
           rows={6}
           autofocus
           placeholder={`Enter body in Markdown (max ${MAX_NOTE_CONTENT_LENGTH} visible characters)...`}
-          class="block w-full resize-y border-0 bg-th-surface/90 p-3 text-base leading-relaxed text-th-text placeholder:text-th-text-subtle focus:ring-0 focus:outline-none md:text-sm"
+          class="block w-full resize-y border-0 bg-th-surface/90 p-3 font-(family-name:--app-font-body) text-base leading-relaxed text-th-text placeholder:text-th-text-subtle focus:ring-0 focus:outline-none md:text-sm"
         />
       </div>
       <Show when={props.pasteTruncatedNotice}>

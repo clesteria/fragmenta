@@ -33,6 +33,8 @@ import { AppModals } from './components/modal/AppModals'
 import { ConfirmDialog } from './components/modal/ConfirmDialog'
 import { StartupTimeoutModal } from './components/modal/StartupTimeoutModal'
 import { TauriSettingsBridge } from './components/modal/TauriSettingsBridge'
+import { useTauriMenuActions } from './hooks/useTauriMenuActions'
+import { useTauriZoom } from './hooks/useTauriZoom'
 import { FloatingPresence } from './components/ui/FloatingPresence'
 import { KeyHintBadge } from './components/ui/KeyHintBadge'
 import {
@@ -108,6 +110,14 @@ const DemoBadge =
         })),
       )
     : undefined
+const FontSettingsModal =
+  import.meta.env.VITE_TAURI === 'true'
+    ? lazy(() =>
+        import('./components/modal/FontSettingsModal').then((m) => ({
+          default: m.FontSettingsModal,
+        })),
+      )
+    : undefined
 
 function App() {
   const { snapshotStore, imageStore } = createAppStores()
@@ -118,6 +128,8 @@ function App() {
     setIsAboutModalOpen,
     isDisclaimerModalOpen,
     setIsDisclaimerModalOpen,
+    isFontSettingsOpen,
+    setIsFontSettingsOpen,
     modalState,
     setModalState,
     deckModalState,
@@ -534,6 +546,7 @@ function App() {
   const {
     pendingImport,
     isImporting,
+    isExporting,
     importError,
     handleExportWorkspaceJsonGz,
     handleExportAllWorkspacesJsonGz,
@@ -541,6 +554,7 @@ function App() {
     handleConfirmImport,
     cancelPendingImport,
     clearImportError,
+    reportImportError,
   } = createDataTransferStore({
     workspaces,
     activeWorkspace,
@@ -613,6 +627,7 @@ function App() {
     setIsPublicAuthOpen,
     isAboutModalOpen,
     isDisclaimerModalOpen,
+    isFontSettingsOpen,
     deckModalState,
     lightboxImageId,
     isWorkspaceModalOpen,
@@ -836,7 +851,21 @@ function App() {
     getSidebarHandle: () => sidebarHandle,
   })
 
+  const handleOpenWorkspaceModal = () => {
+    if (!appMode().canManageWorkspaces) return
+    const open = () => {
+      setWorkspaceModalInitialEditId(null)
+      setIsWorkspaceModalOpen(true)
+    }
+    if (hasPendingChanges()) {
+      setPendingWorkspaceMenuAction(() => open)
+      return
+    }
+    open()
+  }
+
   let settingsConflictElement: JSX.Element = null
+  let fontSettingsModalElement: JSX.Element = null
 
   if (import.meta.env.VITE_TAURI === 'true') {
     // Solid コンパイラが JSX 三項演算子を createMemo に包むと Web ビルドで除去されないため、
@@ -853,6 +882,39 @@ function App() {
         reloadViewPrefsFromStorage={reloadViewPrefsFromStorage}
       />
     )
+    if (FontSettingsModal) {
+      const TauriFontSettingsModal = FontSettingsModal
+      fontSettingsModalElement = (
+        <Show when={isFontSettingsOpen()}>
+          <Loading fallback={<ModalLoadingFallback />}>
+            <TauriFontSettingsModal
+              locale={locale()}
+              onClose={() => setIsFontSettingsOpen(false)}
+            />
+          </Loading>
+        </Show>
+      )
+    }
+    useTauriMenuActions({
+      locale,
+      isStartupLoading,
+      isStartupTimedOut,
+      isOverlayOpen,
+      canManageWorkspaces: () => appMode().canManageWorkspaces,
+      isReadOnly,
+      notesCount: () => notes().length,
+      isExporting,
+      isImporting,
+      onOpenAbout: () => setIsAboutModalOpen(true),
+      onOpenWorkspaceModal: handleOpenWorkspaceModal,
+      onOpenFontSettings: () => setIsFontSettingsOpen(true),
+      onImportFile: handleSelectImportFile,
+      onReportImportError: reportImportError,
+      onExportWorkspace: handleExportWorkspaceJsonGz,
+      onExportAllWorkspaces: handleExportAllWorkspacesJsonGz,
+      showToast,
+    })
+    useTauriZoom()
   }
 
   const handleCopyFocusNote = (target: Note) => {
@@ -920,11 +982,7 @@ function App() {
         pendingWorkspaceIds={pendingWorkspaceIds()}
         hasPendingChanges={hasPendingChanges()}
         onSelectWorkspace={selectWorkspace}
-        onOpenWorkspaceModal={() => {
-          if (!appMode().canManageWorkspaces) return
-          setWorkspaceModalInitialEditId(null)
-          setIsWorkspaceModalOpen(true)
-        }}
+        onOpenWorkspaceModal={handleOpenWorkspaceModal}
         onRequireSyncDecision={(onResolved) =>
           setPendingWorkspaceMenuAction(() => onResolved)
         }
@@ -1036,6 +1094,7 @@ function App() {
             onExportWorkspaceJsonGz={
               isReadOnly() ? undefined : handleExportWorkspaceJsonGz
             }
+            isExporting={isExporting()}
             onSelectImportFile={
               isReadOnly() ? undefined : handleSelectImportFile
             }
@@ -1427,6 +1486,7 @@ function App() {
         onDeleteWorkspace={deleteWorkspace}
         onAfterSaveByosConfig={handleAfterSaveWorkspaceByosConfig}
         onExportAllWorkspaces={handleExportAllWorkspacesJsonGz}
+        isExporting={isExporting()}
         getWorkspaceAutoSync={getWorkspaceAutoSync}
         onSaveWorkspaceAutoSync={setWorkspaceAutoSync}
         onCloseWorkspaceModal={() => {
@@ -1516,6 +1576,7 @@ function App() {
       </Show>
 
       {settingsConflictElement}
+      {fontSettingsModalElement}
 
       <Show when={pendingRemoteMigration()}>
         {(migration) => (

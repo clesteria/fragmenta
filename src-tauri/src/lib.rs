@@ -1,5 +1,8 @@
 mod export;
+mod fonts;
 mod http;
+mod import;
+mod menu;
 mod oauth;
 mod storage;
 
@@ -9,8 +12,13 @@ pub fn run() {
         .manage(storage::StorageState::default())
         .manage(http::HttpState::default())
         .manage(oauth::OAuthState::default())
+        .manage(menu::ZoomMenuState::<tauri::Wry>::default())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
+        .setup(|app| {
+            menu::setup_app_menu(app.handle())?;
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             storage::snapshot_load,
             storage::snapshot_save,
@@ -28,6 +36,9 @@ pub fn run() {
             export::export_write_file,
             export::export_write_files_to_dir,
             export::open_external_url,
+            import::import_pick_and_read_file,
+            fonts::fonts_list_families,
+            menu::window_set_zoom,
             http::http_request,
             oauth::oauth_start_loopback_login,
             oauth::oauth_cancel_loopback,

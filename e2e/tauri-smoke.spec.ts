@@ -316,4 +316,526 @@ test.describe('Tauri ビルド E2E モック検証', () => {
       page.getByRole('button', { name: 'List layout' }),
     ).toHaveAttribute('aria-pressed', 'true')
   })
+
+  test('OS メニューイベント fragmenta://menu-action の about 受信で AboutModal が開く', async ({
+    page,
+  }) => {
+    const mock = await installTauriMock(page)
+    await gotoTauriApp(page)
+
+    await expect
+      .poll(() => mock.listenedEvents.includes('fragmenta://menu-action'))
+      .toBe(true)
+
+    await mock.emitEvent('fragmenta://menu-action', 'about')
+    const aboutDialog = page.getByRole('dialog', { name: 'About' })
+    await expect(aboutDialog).toBeVisible()
+    await aboutDialog.getByRole('button', { name: 'Close' }).click()
+    await expect(aboutDialog).toBeHidden()
+  })
+
+  test('OS メニュー zoom-in で window_set_zoom と state.json 保存が行われリロード後に復元される', async ({
+    page,
+  }) => {
+    const zoomCalls: number[] = []
+    const mock = await installTauriMock(page, {
+      customHandlers: {
+        window_set_zoom: (args) => {
+          zoomCalls.push(Number(args?.scaleFactor))
+          return undefined
+        },
+      },
+    })
+    await gotoTauriApp(page)
+
+    await expect
+      .poll(() => mock.listenedEvents.includes('fragmenta://menu-action'))
+      .toBe(true)
+
+    await mock.emitEvent('fragmenta://menu-action', 'zoom-in')
+    await expect.poll(() => zoomCalls.includes(1.1)).toBe(true)
+    await expect
+      .poll(() => {
+        const parsed = JSON.parse(mock.getKv().state) as {
+          extraKeys?: Record<string, string>
+        }
+        return parsed.extraKeys?.fragmenta_tauri_zoom_v1
+      })
+      .toBe('1.1')
+
+    zoomCalls.length = 0
+    await page.reload()
+    await expect.poll(() => zoomCalls.includes(1.1)).toBe(true)
+  })
+
+  test('起動時の mountApp() 実行開始時点で state.json の表示フォント設定がルート要素の CSS 変数へ適用済みである', async ({
+    page,
+  }) => {
+    await installTauriMock(page, {
+      initialKv: {
+        state: JSON.stringify({
+          schemaVersion: 1,
+          extraKeys: {
+            fragmenta_display_fonts_v1: JSON.stringify({
+              ui: 'Inter',
+              body: null,
+              mono: 'JetBrains Mono',
+            }),
+          },
+        }),
+      },
+    })
+    await page.addInitScript(() => {
+      interface FontSnapshot {
+        ui: string
+        body: string
+        mono: string
+        computedBody: string
+      }
+      const win = window as Window & { __fontVarsAtFirstMount?: FontSnapshot }
+      const originalReplaceChildren = Element.prototype.replaceChildren
+      // MutationObserver は microtask 遅延により同一同期ターン内の後続代入をすり抜けるため、
+      // mountApp() 先頭の rootEl.replaceChildren() 呼び出し瞬間に同期で記録する
+      Element.prototype.replaceChildren = function (
+        ...nodes: (Node | string)[]
+      ) {
+        if (this.id === 'root' && !win.__fontVarsAtFirstMount) {
+          win.__fontVarsAtFirstMount = {
+            ui: document.documentElement.style.getPropertyValue(
+              '--app-font-ui',
+            ),
+            body: document.documentElement.style.getPropertyValue(
+              '--app-font-body',
+            ),
+            mono: document.documentElement.style.getPropertyValue(
+              '--app-font-mono',
+            ),
+            computedBody: getComputedStyle(
+              document.documentElement,
+            ).getPropertyValue('--app-font-body'),
+          }
+        }
+        return originalReplaceChildren.apply(this, nodes)
+      }
+    })
+    await gotoTauriApp(page)
+
+    const snapshot = await page.evaluate(() => {
+      const win = window as Window & {
+        __fontVarsAtFirstMount?: {
+          ui: string
+          body: string
+          mono: string
+          computedBody: string
+        }
+      }
+      return win.__fontVarsAtFirstMount ?? null
+    })
+
+    expect(snapshot).not.toBeNull()
+    expect(snapshot?.ui).toBe("'Inter', var(--app-font-ui-default)")
+    expect(snapshot?.body).toBe('')
+    expect(snapshot?.mono).toBe(
+      "'JetBrains Mono', var(--app-font-mono-default)",
+    )
+    expect(snapshot?.computedBody).toContain('Inter')
+  })
+
+  test('フォント設定モーダルでタブ切替・検索高さ固定・0件ARIA・仮プレビュー非発火・確定保存・閉鎖破棄が動作する', async ({
+    page,
+  }) => {
+    const manyFonts = Array.from(
+      { length: 24 },
+      (_, i) => `Custom Font ${String(i + 1).padStart(2, '0')}`,
+    )
+    const fontFamilies = [
+      'Arial',
+      ...manyFonts,
+      'Inter',
+      'JetBrains Mono',
+      'Zed Mono',
+    ]
+    let listCallCount = 0
+
+    const mock = await installTauriMock(page, {
+      customHandlers: {
+        fonts_list_families: () => {
+          listCallCount += 1
+          return fontFamilies
+        },
+      },
+    })
+    await gotoTauriApp(page)
+
+    await expect
+      .poll(() => mock.listenedEvents.includes('fragmenta://menu-action'))
+      .toBe(true)
+
+    // 1. 起動と二重モーダル抑止
+    await mock.emitEvent('fragmenta://menu-action', 'font-settings')
+    const dialog = page.getByRole('dialog', { name: 'Font settings' })
+    await expect(dialog).toBeVisible()
+    await expect.poll(() => listCallCount).toBe(1)
+
+    // 表示中に別の OS メニューイベントを送っても二重モーダルを開かない
+    await mock.emitEvent('fragmenta://menu-action', 'about')
+    await expect(page.getByRole('dialog', { name: 'About' })).toBeHidden()
+    await expect(page.getByRole('dialog')).toHaveCount(1)
+
+    const searchInput = dialog.getByRole('combobox', { name: 'Search UI font' })
+    await expect(searchInput).toBeFocused()
+    await expect(dialog.getByRole('option', { name: 'Zed Mono' })).toBeVisible()
+
+    // 2. 検索絞り込みでモーダル縦幅が変化しないこと & 0 件時の ARIA と no-op
+    const initialBox = await dialog.boundingBox()
+    expect(initialBox).not.toBeNull()
+
+    await searchInput.fill('zzzz-not-found')
+    await expect(dialog.getByText('No matching fonts')).toBeVisible()
+    await expect(searchInput).toHaveAttribute('aria-expanded', 'false')
+    expect(await searchInput.getAttribute('aria-controls')).toBeNull()
+    expect(await searchInput.getAttribute('aria-activedescendant')).toBeNull()
+
+    const emptyBox = await dialog.boundingBox()
+    expect(emptyBox?.height).toBeCloseTo(initialBox!.height, 0)
+
+    await searchInput.press('ArrowDown')
+    await searchInput.press('ArrowUp')
+    await searchInput.press('Enter')
+    await expect(dialog).toBeVisible()
+
+    // 3. 検索復帰と仮プレビュー（本体 CSS 変数と state.json は不変）
+    await searchInput.fill('')
+    const filteredBox = await dialog.boundingBox()
+    expect(filteredBox?.height).toBeCloseTo(initialBox!.height, 0)
+    await expect(searchInput).toHaveAttribute('aria-expanded', 'true')
+
+    const initialStateKv = mock.getKv().state
+    await searchInput.press('ArrowDown') // Arial
+    await expect
+      .poll(() =>
+        page.evaluate(() =>
+          document.documentElement.style.getPropertyValue('--app-font-preview'),
+        ),
+      )
+      .toBe("'Arial', var(--app-font-ui-default)")
+    expect(
+      await page.evaluate(() =>
+        document.documentElement.style.getPropertyValue('--app-font-ui'),
+      ),
+    ).toBe('')
+    expect(mock.getKv().state).toBe(initialStateKv)
+
+    // ホバーでの仮プレビュー更新（本体不変）
+    await dialog.getByRole('option', { name: 'Custom Font 01' }).hover()
+    await expect
+      .poll(() =>
+        page.evaluate(() =>
+          document.documentElement.style.getPropertyValue('--app-font-preview'),
+        ),
+      )
+      .toBe("'Custom Font 01', var(--app-font-ui-default)")
+    expect(
+      await page.evaluate(() =>
+        document.documentElement.style.getPropertyValue('--app-font-ui'),
+      ),
+    ).toBe('')
+    expect(mock.getKv().state).toBe(initialStateKv)
+
+    // 4. Enter 確定で即時反映・保存（モーダルは閉じない・クエリ維持）
+    await searchInput.fill('Inter')
+    await searchInput.press('Enter')
+    await expect(dialog).toBeVisible()
+    await expect(searchInput).toHaveValue('Inter')
+    await expect(dialog.getByRole('option', { name: 'Inter' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    )
+    expect(
+      await page.evaluate(() =>
+        document.documentElement.style.getPropertyValue('--app-font-ui'),
+      ),
+    ).toBe("'Inter', var(--app-font-ui-default)")
+    await expect
+      .poll(() => {
+        const parsed = JSON.parse(mock.getKv().state) as {
+          extraKeys?: Record<string, string>
+        }
+        return parsed.extraKeys?.fragmenta_display_fonts_v1
+      })
+      .toBe(JSON.stringify({ ui: 'Inter', body: null, mono: null }))
+
+    // 5. タブ切替（ロービング tabindex・← / → ループ・Tab で検索欄移動・クエリリセット）
+    const uiTab = dialog.getByRole('tab', { name: 'UI font' })
+    const bodyTab = dialog.getByRole('tab', { name: 'Card body font' })
+    const monoTab = dialog.getByRole('tab', { name: 'Monospace font' })
+
+    await expect(uiTab).toHaveAttribute('tabindex', '0')
+    await expect(bodyTab).toHaveAttribute('tabindex', '-1')
+    await expect(monoTab).toHaveAttribute('tabindex', '-1')
+
+    await uiTab.click()
+    await expect(uiTab).toBeFocused()
+    await page.keyboard.press('ArrowLeft')
+    await expect(monoTab).toBeFocused()
+    await expect(monoTab).toHaveAttribute('aria-selected', 'true')
+    await expect(monoTab).toHaveAttribute('tabindex', '0')
+    await expect(uiTab).toHaveAttribute('tabindex', '-1')
+
+    const monoSearch = dialog.getByRole('combobox', {
+      name: 'Search Monospace font',
+    })
+    await expect(monoSearch).toHaveValue('')
+    await page.keyboard.press('Tab')
+    await expect(monoSearch).toBeFocused()
+
+    // 6. クリック確定（Zed Mono）と再タブ切替時のスクロール追従
+    await dialog.getByRole('option', { name: 'Zed Mono' }).click()
+    expect(
+      await page.evaluate(() =>
+        document.documentElement.style.getPropertyValue('--app-font-mono'),
+      ),
+    ).toBe("'Zed Mono', var(--app-font-mono-default)")
+
+    await uiTab.click()
+    await monoTab.click()
+    const zedOption = dialog.getByRole('option', { name: 'Zed Mono' })
+    await expect(zedOption).toHaveAttribute('aria-selected', 'true')
+    await expect(zedOption).toBeInViewport()
+
+    // 7. System default によるリセット
+    await uiTab.click()
+    await dialog.getByRole('option', { name: 'System default' }).click()
+    expect(
+      await page.evaluate(() =>
+        document.documentElement.style.getPropertyValue('--app-font-ui'),
+      ),
+    ).toBe('')
+
+    // 8. Esc 閉鎖で --app-font-preview 破棄・メイン領域へフォーカス復帰
+    await page.keyboard.press('Escape')
+    await expect(dialog).toBeHidden()
+    expect(
+      await page.evaluate(() =>
+        document.documentElement.style.getPropertyValue('--app-font-preview'),
+      ),
+    ).toBe('')
+    expect(
+      await page.evaluate(() => document.activeElement?.tagName ?? null),
+    ).not.toBe('BODY')
+
+    // 9. 再オープンで IPC が再取得されること（非キャッシュ）& Close ボタン閉鎖
+    await mock.emitEvent('fragmenta://menu-action', 'font-settings')
+    await expect(dialog).toBeVisible()
+    await expect.poll(() => listCallCount).toBe(2)
+    await dialog.getByRole('button', { name: 'Close' }).click()
+    await expect(dialog).toBeHidden()
+
+    // 10. 背景クリック閉鎖
+    await mock.emitEvent('fragmenta://menu-action', 'font-settings')
+    await expect(dialog).toBeVisible()
+    await expect.poll(() => listCallCount).toBe(3)
+    await page.mouse.click(10, 10)
+    await expect(dialog).toBeHidden()
+  })
+
+  test('フォント設定モーダルで取得中ローディングと取得失敗（日本語）中も System default を選択できる', async ({
+    page,
+  }) => {
+    let resolvePending: ((fonts: string[]) => void) | undefined
+    let mode: 'pending' | 'reject' = 'pending'
+
+    const mock = await installTauriMock(page, {
+      initialKv: {
+        settings: JSON.stringify({
+          schemaVersion: 1,
+          theme: 'light',
+          locale: 'ja',
+          workspaces: [],
+        }),
+        state: JSON.stringify({
+          schemaVersion: 1,
+          extraKeys: {
+            fragmenta_display_fonts_v1: JSON.stringify({
+              ui: 'Inter',
+              body: null,
+              mono: null,
+            }),
+          },
+        }),
+      },
+      customHandlers: {
+        fonts_list_families: () => {
+          if (mode === 'pending') {
+            return new Promise<string[]>((resolve) => {
+              resolvePending = resolve
+            })
+          }
+          return Promise.reject(new Error('fontdb scan failed'))
+        },
+      },
+    })
+    await gotoTauriApp(page)
+
+    await expect
+      .poll(() => mock.listenedEvents.includes('fragmenta://menu-action'))
+      .toBe(true)
+
+    // 1. 取得中ローディング状態でも System default 選択が可能
+    await mock.emitEvent('fragmenta://menu-action', 'font-settings')
+    const dialog = page.getByRole('dialog', { name: 'Font settings' })
+    await expect(dialog).toBeVisible()
+    await expect(dialog.getByText('Loading system fonts...')).toBeVisible()
+
+    await dialog.getByRole('option', { name: 'System default' }).click()
+    expect(
+      await page.evaluate(() =>
+        document.documentElement.style.getPropertyValue('--app-font-ui'),
+      ),
+    ).toBe('')
+
+    resolvePending?.(['Arial', 'Inter'])
+    await expect(dialog.getByText('Loading system fonts...')).toBeHidden()
+    await dialog.getByRole('button', { name: 'Close' }).click()
+    await expect(dialog).toBeHidden()
+
+    // 2. 取得失敗時に日本語エラーが表示され、System default 選択が可能
+    mode = 'reject'
+    await mock.emitEvent('fragmenta://menu-action', 'font-settings')
+    await expect(dialog).toBeVisible()
+    await expect(dialog.getByRole('alert')).toContainText(
+      'システムフォント一覧の取得に失敗しました',
+    )
+    await expect(
+      dialog.getByRole('option', { name: 'System default' }),
+    ).toBeVisible()
+    await dialog.getByRole('option', { name: 'System default' }).click()
+  })
+
+  test('フォント設定モーダルで取得失敗時に英語エラーが表示され System default を選択できる', async ({
+    page,
+  }) => {
+    const mock = await installTauriMock(page, {
+      initialKv: {
+        settings: JSON.stringify({
+          schemaVersion: 1,
+          theme: 'light',
+          locale: 'en',
+          workspaces: [],
+        }),
+        state: JSON.stringify({
+          schemaVersion: 1,
+          extraKeys: {
+            fragmenta_display_fonts_v1: JSON.stringify({
+              ui: 'Inter',
+              body: null,
+              mono: null,
+            }),
+          },
+        }),
+      },
+      customHandlers: {
+        fonts_list_families: () =>
+          Promise.reject(new Error('fontdb scan failed')),
+      },
+    })
+    await page.goto('http://127.0.0.1:4177')
+    await expect(
+      page.getByRole('button', { name: 'Switch workspace' }),
+    ).toBeVisible()
+    await expect
+      .poll(() => mock.listenedEvents.includes('fragmenta://menu-action'))
+      .toBe(true)
+
+    await mock.emitEvent('fragmenta://menu-action', 'font-settings')
+    const dialog = page.getByRole('dialog', { name: 'Font settings' })
+    await expect(dialog).toBeVisible()
+    await expect(dialog.getByRole('alert')).toContainText(
+      'Failed to load system fonts. You can still reset to System default.',
+    )
+    await expect(
+      dialog.getByRole('option', { name: 'System default' }),
+    ).toBeVisible()
+    await dialog.getByRole('option', { name: 'System default' }).click()
+    expect(
+      await page.evaluate(() =>
+        document.documentElement.style.getPropertyValue('--app-font-ui'),
+      ),
+    ).toBe('')
+  })
+
+  test('フォント設定モーダルでロード完了再同期は未操作時のみ行われ、開閉連打後の古い IPC 応答は破棄される', async ({
+    page,
+  }) => {
+    const resolvers: Array<(fonts: string[]) => void> = []
+    const mock = await installTauriMock(page, {
+      initialKv: {
+        state: JSON.stringify({
+          schemaVersion: 1,
+          extraKeys: {
+            fragmenta_display_fonts_v1: JSON.stringify({
+              ui: 'Target Font',
+              body: null,
+              mono: null,
+            }),
+          },
+        }),
+      },
+      customHandlers: {
+        fonts_list_families: () =>
+          new Promise<string[]>((resolve) => {
+            resolvers.push(resolve)
+          }),
+      },
+    })
+    await gotoTauriApp(page)
+    await expect
+      .poll(() => mock.listenedEvents.includes('fragmenta://menu-action'))
+      .toBe(true)
+
+    const dialog = page.getByRole('dialog', { name: 'Font settings' })
+
+    // 1. 未操作のままロード完了すると現在設定値（Target Font）へハイライト再同期される
+    await mock.emitEvent('fragmenta://menu-action', 'font-settings')
+    await expect(dialog).toBeVisible()
+    await expect.poll(() => resolvers.length).toBe(1)
+
+    resolvers[0](['Arial', 'Inter', 'Target Font'])
+    await expect(
+      dialog.getByRole('option', { name: 'Target Font' }),
+    ).toHaveAttribute('data-active', 'true')
+
+    // 2. 閉じてすぐ開き直し、2 回目の新しい応答の後に 1 回目（閉鎖後）の古い応答が返っても上書きされない
+    await page.keyboard.press('Escape')
+    await expect(dialog).toBeHidden()
+
+    await mock.emitEvent('fragmenta://menu-action', 'font-settings')
+    await expect(dialog).toBeVisible()
+    await expect.poll(() => resolvers.length).toBe(2)
+
+    await page.keyboard.press('Escape')
+    await expect(dialog).toBeHidden()
+
+    await mock.emitEvent('fragmenta://menu-action', 'font-settings')
+    await expect(dialog).toBeVisible()
+    await expect.poll(() => resolvers.length).toBe(3)
+
+    // 操作済みにしてから 3 回目を解決 → 検索クエリとハイライトは上書きされない
+    const searchInput = dialog.getByRole('combobox', { name: 'Search UI font' })
+    await searchInput.fill('New')
+    resolvers[2](['New Font', 'Target Font'])
+    await expect(dialog.getByRole('option', { name: 'New Font' })).toBeVisible()
+    await expect(searchInput).toHaveValue('New')
+    await expect(
+      dialog.getByRole('option', { name: 'New Font' }),
+    ).toHaveAttribute('data-active', 'true')
+
+    // 閉鎖済み 2 回目の古い応答を後から解決しても UI に混入しない
+    resolvers[1](['Stale Font', 'New Stale Font'])
+    await searchInput.fill('')
+    await expect(dialog.getByRole('option', { name: 'New Font' })).toBeVisible()
+    await expect(
+      dialog.getByRole('option', { name: 'Stale Font' }),
+    ).toBeHidden()
+  })
 })

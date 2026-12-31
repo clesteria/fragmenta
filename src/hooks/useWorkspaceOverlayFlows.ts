@@ -15,6 +15,7 @@ export interface UseWorkspaceOverlayFlowsOptions {
   setIsPublicAuthOpen: Setter<boolean>
   isAboutModalOpen: Accessor<boolean>
   isDisclaimerModalOpen: Accessor<boolean>
+  isFontSettingsOpen?: Accessor<boolean>
   deckModalState: Accessor<DeckModalState>
   lightboxImageId: Accessor<string | null>
   isWorkspaceModalOpen: Accessor<boolean>
@@ -76,6 +77,7 @@ export function useWorkspaceOverlayFlows(
     options.isPublicAuthOpen() ||
     options.isAboutModalOpen() ||
     options.isDisclaimerModalOpen() ||
+    (options.isFontSettingsOpen?.() ?? false) ||
     options.pendingImport() !== null ||
     options.importError() !== null ||
     options.isWorkspaceModalOpen() ||

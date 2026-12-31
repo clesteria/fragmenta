@@ -12,6 +12,16 @@ export const FORBIDDEN_WEB_BUNDLE_TOKENS: readonly string[] = [
   'kv_save_state',
   'kv_save_settings',
   'kv_read_settings',
+  'fragmenta://menu-action',
+  'plugin:event|listen',
+  'plugin:event|unlisten',
+  'import_pick_and_read_file',
+  'window_set_zoom',
+  'fragmenta_tauri_zoom_v1',
+  'fonts_list_families',
+  'fragmenta_display_fonts_v1',
+  'Font settings',
+  'No matching fonts',
 ]
 
 export interface BundleViolation {

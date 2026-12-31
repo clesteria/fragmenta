@@ -28,10 +28,12 @@ interface StoredImageEntry {
 
 export interface TauriMockController {
   invokedCommands: string[]
+  listenedEvents: string[]
   getKv: () => { settings: string; state: string; credentials: string }
   setSettings: (content: string) => void
   getSnapshot: (key: string) => string | null
   clearSnapshots: () => void
+  emitEvent: (event: string, payload?: unknown) => Promise<void>
 }
 
 interface TauriMockBridgeWindow extends Window {
@@ -39,8 +41,14 @@ interface TauriMockBridgeWindow extends Window {
     cmd: string,
     args?: Record<string, unknown>,
   ) => Promise<unknown>
+  __fragmentaTauriMockEmitEvent?: (event: string, payload?: unknown) => void
   __TAURI_INTERNALS__?: {
     invoke: (cmd: string, args?: Record<string, unknown>) => Promise<unknown>
+    transformCallback?: (
+      callback?: (response: unknown) => void,
+      once?: boolean,
+    ) => number
+    unregisterCallback?: (id: number) => void
   }
 }
 
@@ -68,6 +76,7 @@ export async function installTauriMock(
   const snapshots = new Map<string, string>()
   const images = new Map<string, StoredImageEntry>()
   const invokedCommands: string[] = []
+  const listenedEvents: string[] = []
   const customHandlers = options.customHandlers ?? {}
 
   const dispatch = async (
@@ -145,6 +154,16 @@ export async function installTauriMock(
           sizeBytes: entry.sizeBytes,
           lastAccessedAt: entry.lastAccessedAt,
         }))
+      case 'plugin:event|listen':
+        if (typeof args?.event === 'string') {
+          listenedEvents.push(args.event)
+        }
+        return undefined
+      case 'plugin:event|unlisten':
+      case 'window_set_zoom':
+        return undefined
+      case 'fonts_list_families':
+        return ['Arial', 'Inter', 'JetBrains Mono']
       default:
         throw new Error(`Unmocked Tauri command: ${cmd}`)
     }
@@ -153,18 +172,63 @@ export async function installTauriMock(
   await page.exposeFunction('__fragmentaTauriMockInvoke', dispatch)
   await page.addInitScript(() => {
     const win = window as TauriMockBridgeWindow
+    let nextCallbackId = 1
+    let nextEventId = 1
+    const callbacks = new Map<number, (response: unknown) => void>()
+    const listeners = new Map<number, { event: string; callbackId: number }>()
+
+    win.__fragmentaTauriMockEmitEvent = (event: string, payload?: unknown) => {
+      for (const [id, entry] of listeners.entries()) {
+        if (entry.event !== event) continue
+        callbacks.get(entry.callbackId)?.({ event, id, payload })
+      }
+    }
+
     win.__TAURI_INTERNALS__ = {
       invoke: (cmd: string, args?: Record<string, unknown>) => {
+        if (cmd === 'plugin:event|listen') {
+          const event = String(args?.event ?? '')
+          const callbackId = Number(args?.handler ?? 0)
+          const id = nextEventId++
+          listeners.set(id, { event, callbackId })
+          if (typeof win.__fragmentaTauriMockInvoke === 'function') {
+            void win
+              .__fragmentaTauriMockInvoke(cmd, args)
+              .catch(() => undefined)
+          }
+          return Promise.resolve(id)
+        }
+        if (cmd === 'plugin:event|unlisten') {
+          const eventId = Number(args?.eventId ?? 0)
+          listeners.delete(eventId)
+          if (typeof win.__fragmentaTauriMockInvoke === 'function') {
+            void win
+              .__fragmentaTauriMockInvoke(cmd, args)
+              .catch(() => undefined)
+          }
+          return Promise.resolve(undefined)
+        }
         if (typeof win.__fragmentaTauriMockInvoke !== 'function') {
           return Promise.reject(new Error('Tauri mock bridge is not ready'))
         }
         return win.__fragmentaTauriMockInvoke(cmd, args)
+      },
+      transformCallback: (callback?: (response: unknown) => void) => {
+        const id = nextCallbackId++
+        if (callback) {
+          callbacks.set(id, callback)
+        }
+        return id
+      },
+      unregisterCallback: (id: number) => {
+        callbacks.delete(id)
       },
     }
   })
 
   return {
     invokedCommands,
+    listenedEvents,
     getKv: () => ({
       settings: kv.settings,
       state: kv.state,
@@ -175,6 +239,15 @@ export async function installTauriMock(
     },
     getSnapshot: (key: string) => snapshots.get(key) ?? null,
     clearSnapshots: () => snapshots.clear(),
+    emitEvent: async (event: string, payload?: unknown) => {
+      await page.evaluate(
+        ([eventName, eventPayload]) => {
+          const bridge = window as TauriMockBridgeWindow
+          bridge.__fragmentaTauriMockEmitEvent?.(eventName, eventPayload)
+        },
+        [event, payload] as const,
+      )
+    },
   }
 }
 

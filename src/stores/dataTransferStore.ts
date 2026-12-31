@@ -45,39 +45,66 @@ export function createDataTransferStore(
     null,
   )
   const [isImporting, setIsImporting] = createSignal(false)
+  const [isExporting, setIsExporting] = createSignal(false)
   const [importError, setImportError] = createSignal<string | null>(null)
+  let exportInFlight = false
 
   const handleExportWorkspaceJsonGz = async () => {
-    const ws = options.activeWorkspace()
-    const { buildWorkspaceJsonGzExport } =
-      await import('../repositories/dataTransfer')
-    const blob = await buildWorkspaceJsonGzExport({
-      workspace: ws,
-      notes: options.notes(),
-      decks: options.decks(),
-      getImageBlob: options.getImageBlob,
-    })
-    await saveExportFile(blob, `fragmenta-${ws.id}-${getDateStamp()}.json.gz`)
+    if (exportInFlight || isExporting()) return
+    exportInFlight = true
+    setIsExporting(true)
+    try {
+      const ws = options.activeWorkspace()
+      const { buildWorkspaceJsonGzExport } =
+        await import('../repositories/dataTransfer')
+      const blob = await buildWorkspaceJsonGzExport({
+        workspace: ws,
+        notes: options.notes(),
+        decks: options.decks(),
+        getImageBlob: options.getImageBlob,
+      })
+      await saveExportFile(blob, `fragmenta-${ws.id}-${getDateStamp()}.json.gz`)
+    } finally {
+      exportInFlight = false
+      setIsExporting(false)
+    }
   }
 
   const handleExportAllWorkspacesJsonGz = async () => {
-    const { exportAllWorkspacesJsonGz } =
-      await import('../repositories/dataTransfer')
-    const files = await exportAllWorkspacesJsonGz({
-      workspaces: options.workspaces(),
-      activeWorkspaceId: options.activeWorkspaceId(),
-      activeData: {
-        notes: options.notes(),
-        decks: options.decks(),
-      },
-      getActiveImageBlob: options.getImageBlob,
-      byosConfig: options.byosConfig(),
-      snapshotStore: options.snapshotStore,
-      imageStore: options.imageStore,
-      getValidToken: options.getValidToken,
-    })
-    const dateStamp = getDateStamp()
-    await saveExportFilesBatch(files, dateStamp)
+    if (exportInFlight || isExporting()) return
+    exportInFlight = true
+    setIsExporting(true)
+    try {
+      const { exportAllWorkspacesJsonGz } =
+        await import('../repositories/dataTransfer')
+      const files = await exportAllWorkspacesJsonGz({
+        workspaces: options.workspaces(),
+        activeWorkspaceId: options.activeWorkspaceId(),
+        activeData: {
+          notes: options.notes(),
+          decks: options.decks(),
+        },
+        getActiveImageBlob: options.getImageBlob,
+        byosConfig: options.byosConfig(),
+        snapshotStore: options.snapshotStore,
+        imageStore: options.imageStore,
+        getValidToken: options.getValidToken,
+      })
+      const dateStamp = getDateStamp()
+      await saveExportFilesBatch(files, dateStamp)
+    } finally {
+      exportInFlight = false
+      setIsExporting(false)
+    }
+  }
+
+  const reportImportError = (err: unknown) => {
+    setImportError(
+      resolveLocalizedErrorMessage(err, options.locale?.() ?? DEFAULT_LOCALE, {
+        en: 'Failed to read import file',
+        ja: 'インポートファイルの読み込みに失敗しました',
+      }),
+    )
   }
 
   const handleSelectImportFile = async (file: File) => {
@@ -98,16 +125,7 @@ export function createDataTransferStore(
         setPendingImport(parsed)
       }
     } catch (err) {
-      setImportError(
-        resolveLocalizedErrorMessage(
-          err,
-          options.locale?.() ?? DEFAULT_LOCALE,
-          {
-            en: 'Failed to read import file',
-            ja: 'インポートファイルの読み込みに失敗しました',
-          },
-        ),
-      )
+      reportImportError(err)
     }
   }
 
@@ -205,6 +223,7 @@ export function createDataTransferStore(
   return {
     pendingImport,
     isImporting,
+    isExporting,
     importError,
     handleExportWorkspaceJsonGz,
     handleExportAllWorkspacesJsonGz,
@@ -213,6 +232,7 @@ export function createDataTransferStore(
     handleImportData,
     cancelPendingImport,
     clearImportError,
+    reportImportError,
   }
 }
 

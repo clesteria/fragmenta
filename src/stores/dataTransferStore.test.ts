@@ -1,7 +1,7 @@
-import { createRoot } from 'solid-js'
+import { createRoot, flush } from 'solid-js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { getDefaultByosConfig, type ByosConfig } from '../byos'
-import type { ImportedData } from '../domain'
+import { createLocalizedError, type ImportedData } from '../domain'
 import { InMemoryImageStore } from '../storage/imageStore'
 import { InMemorySnapshotStore } from '../storage/snapshotStore'
 import type { WorkspaceMeta } from '../types'
@@ -11,16 +11,30 @@ const {
   mockRestoreImportedDataToLocal,
   mockPushImportedDataToRemote,
   mockCollectOrphanedImages,
+  mockBuildWorkspaceJsonGzExport,
+  mockExportAllWorkspacesJsonGz,
+  mockSaveExportFile,
+  mockSaveExportFilesBatch,
 } = vi.hoisted(() => ({
   mockRestoreImportedDataToLocal: vi.fn().mockResolvedValue(undefined),
   mockPushImportedDataToRemote: vi.fn(),
   mockCollectOrphanedImages: vi.fn().mockResolvedValue(undefined),
+  mockBuildWorkspaceJsonGzExport: vi.fn(),
+  mockExportAllWorkspacesJsonGz: vi.fn().mockResolvedValue([]),
+  mockSaveExportFile: vi.fn().mockResolvedValue(undefined),
+  mockSaveExportFilesBatch: vi.fn().mockResolvedValue(undefined),
 }))
 
 vi.mock('../repositories/dataTransfer', () => ({
   restoreImportedDataToLocal: mockRestoreImportedDataToLocal,
   pushImportedDataToRemote: mockPushImportedDataToRemote,
-  exportAllWorkspacesJsonGz: vi.fn().mockResolvedValue([]),
+  buildWorkspaceJsonGzExport: mockBuildWorkspaceJsonGzExport,
+  exportAllWorkspacesJsonGz: mockExportAllWorkspacesJsonGz,
+}))
+
+vi.mock('../storage/fileExport', () => ({
+  saveExportFile: mockSaveExportFile,
+  saveExportFilesBatch: mockSaveExportFilesBatch,
 }))
 
 vi.mock('../repositories/protectedImages', () => ({
@@ -206,5 +220,149 @@ describe('createDataTransferStore', () => {
         dispose()
       }
     })
+  })
+
+  it('単体エクスポートと全件エクスポートで isExporting を共有し排他制御する', async () => {
+    let resolveSingle!: (blob: Blob) => void
+    mockBuildWorkspaceJsonGzExport.mockImplementation(
+      () =>
+        new Promise<Blob>((resolve) => {
+          resolveSingle = resolve
+        }),
+    )
+    mockExportAllWorkspacesJsonGz.mockResolvedValue([])
+
+    let store!: ReturnType<typeof createDataTransferStore>
+    let dispose!: () => void
+    createRoot((d) => {
+      dispose = d
+      store = createDataTransferStore({
+        activeWorkspaceId: () => 'ws-a',
+        activeWorkspace: () => wsA,
+        workspaces: () => [wsA, wsB],
+        notes: () => [],
+        decks: () => [],
+        getImageBlob: async () => null,
+        byosConfig: () => getDefaultByosConfig(),
+        snapshotStore: new InMemorySnapshotStore(),
+        imageStore: new InMemoryImageStore(),
+        getValidToken: async () => null,
+        switchToLocalMode: vi.fn(),
+        selectWorkspace: vi.fn(),
+        reloadWorkspaces: vi.fn(async () => undefined),
+        reload: vi.fn(async () => undefined),
+        onImportCompleted: vi.fn(),
+      })
+    })
+
+    try {
+      expect(store.isExporting()).toBe(false)
+      const singlePromise = store.handleExportWorkspaceJsonGz()
+      // flush 前でも同期フラグで二重実行を抑止できること
+      await store.handleExportAllWorkspacesJsonGz()
+      await store.handleExportWorkspaceJsonGz()
+      flush()
+      expect(store.isExporting()).toBe(true)
+      expect(mockExportAllWorkspacesJsonGz).not.toHaveBeenCalled()
+      await vi.waitFor(() => {
+        expect(mockBuildWorkspaceJsonGzExport).toHaveBeenCalledTimes(1)
+      })
+
+      resolveSingle(new Blob(['ok']))
+      await singlePromise
+      flush()
+      expect(store.isExporting()).toBe(false)
+      expect(mockSaveExportFile).toHaveBeenCalledTimes(1)
+    } finally {
+      dispose()
+    }
+  })
+
+  it('エクスポート失敗時はエラーを再 throw しつつ isExporting を false へ戻す', async () => {
+    const boom = new Error('export boom')
+    mockExportAllWorkspacesJsonGz.mockRejectedValueOnce(boom)
+
+    let store!: ReturnType<typeof createDataTransferStore>
+    let dispose!: () => void
+    createRoot((d) => {
+      dispose = d
+      store = createDataTransferStore({
+        activeWorkspaceId: () => 'ws-a',
+        activeWorkspace: () => wsA,
+        workspaces: () => [wsA],
+        notes: () => [],
+        decks: () => [],
+        getImageBlob: async () => null,
+        byosConfig: () => getDefaultByosConfig(),
+        snapshotStore: new InMemorySnapshotStore(),
+        imageStore: new InMemoryImageStore(),
+        getValidToken: async () => null,
+        switchToLocalMode: vi.fn(),
+        selectWorkspace: vi.fn(),
+        reloadWorkspaces: vi.fn(async () => undefined),
+        reload: vi.fn(async () => undefined),
+        onImportCompleted: vi.fn(),
+      })
+    })
+
+    try {
+      await expect(store.handleExportAllWorkspacesJsonGz()).rejects.toThrow(
+        'export boom',
+      )
+      expect(store.isExporting()).toBe(false)
+    } finally {
+      dispose()
+    }
+  })
+
+  it('reportImportError はロケールに応じて importError を設定し、未知例外はフォールバックする', () => {
+    let store!: ReturnType<typeof createDataTransferStore>
+    let dispose!: () => void
+    createRoot((d) => {
+      dispose = d
+      store = createDataTransferStore({
+        activeWorkspaceId: () => 'ws-a',
+        activeWorkspace: () => wsA,
+        workspaces: () => [wsA],
+        notes: () => [],
+        decks: () => [],
+        getImageBlob: async () => null,
+        byosConfig: () => getDefaultByosConfig(),
+        snapshotStore: new InMemorySnapshotStore(),
+        imageStore: new InMemoryImageStore(),
+        locale: () => 'ja',
+        getValidToken: async () => null,
+        switchToLocalMode: vi.fn(),
+        selectWorkspace: vi.fn(),
+        reloadWorkspaces: vi.fn(async () => undefined),
+        reload: vi.fn(async () => undefined),
+        onImportCompleted: vi.fn(),
+      })
+    })
+
+    try {
+      store.reportImportError(
+        createLocalizedError({
+          en: 'Import file exceeds the 100 MB limit',
+          ja: 'インポートファイルがサイズ上限（100 MB）を超えています',
+        }),
+      )
+      flush()
+      expect(store.importError()).toBe(
+        'インポートファイルがサイズ上限（100 MB）を超えています',
+      )
+
+      store.reportImportError('UNKNOWN_CODE')
+      flush()
+      expect(store.importError()).toBe(
+        'インポートファイルの読み込みに失敗しました',
+      )
+
+      store.clearImportError()
+      flush()
+      expect(store.importError()).toBeNull()
+    } finally {
+      dispose()
+    }
   })
 })

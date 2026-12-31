@@ -125,6 +125,7 @@ interface TopActionBarProps {
   onSortByChange?: (sort: NoteSortBy) => void
   onSaveCurrentAsDeck?: () => void
   onExportWorkspaceJsonGz?: () => Promise<void>
+  isExporting?: boolean
   onSelectImportFile?: (file: File) => Promise<void>
   isImporting?: boolean
   notifications?: PersistentNotification[]
@@ -152,7 +153,6 @@ export function TopActionBar(props: TopActionBarProps) {
   const [isActionMenuOpen, setIsActionMenuOpen] = createSignal(false)
   const [isSortMenuOpen, setIsSortMenuOpen] = createSignal(false)
   const [isAccentPopoverOpen, setIsAccentPopoverOpen] = createSignal(false)
-  const [isExporting, setIsExporting] = createSignal(false)
 
   let searchTriggerEl: HTMLButtonElement | undefined
   let searchPanelEl: HTMLDivElement | undefined
@@ -1059,12 +1059,11 @@ export function TopActionBar(props: TopActionBarProps) {
                       </span>
                       <button
                         type="button"
-                        disabled={totalNotesCount() === 0 || isExporting()}
+                        disabled={
+                          totalNotesCount() === 0 || Boolean(props.isExporting)
+                        }
                         onClick={() => {
-                          setIsExporting(true)
-                          void props
-                            .onExportWorkspaceJsonGz?.()
-                            .finally(() => setIsExporting(false))
+                          void props.onExportWorkspaceJsonGz?.()
                         }}
                         title="Export workspace (.json.gz)"
                         aria-label="Export workspace (.json.gz)"

@@ -25,13 +25,13 @@
 
 - **入力・状態マトリクス**
 
-| `e.key`   | `e.isComposing` | `e.keyCode` | スタック状態 | 期待挙動                                                             |
-| --------- | --------------- | ----------- | ------------ | -------------------------------------------------------------------- |
-| `Escape`  | `true`          | 任意        | 登録あり     | `false` を返し、`onEscape`・`preventDefault`・伝播抑止を呼ばない     |
-| `Escape`  | `false` / 未指定 | `229`      | 登録あり     | `false` を返し、`onEscape`・`preventDefault`・伝播抑止を呼ばない     |
-| `Escape`  | `false` / 未指定 | `229` 以外 / 未指定 | 登録あり | 最前面 `onEscape` を実行し、`preventDefault`・伝播抑止を行い `true` |
-| `Escape`  | `false` / 未指定 | 任意      | 空           | `false` を返し、既定動作を抑止しない                                 |
-| `Enter` 等 | 任意           | 任意        | 登録あり     | `false` を返し、`onEscape`・既定動作を抑止しない                     |
+| `e.key`    | `e.isComposing`  | `e.keyCode`         | スタック状態 | 期待挙動                                                            |
+| ---------- | ---------------- | ------------------- | ------------ | ------------------------------------------------------------------- |
+| `Escape`   | `true`           | 任意                | 登録あり     | `false` を返し、`onEscape`・`preventDefault`・伝播抑止を呼ばない    |
+| `Escape`   | `false` / 未指定 | `229`               | 登録あり     | `false` を返し、`onEscape`・`preventDefault`・伝播抑止を呼ばない    |
+| `Escape`   | `false` / 未指定 | `229` 以外 / 未指定 | 登録あり     | 最前面 `onEscape` を実行し、`preventDefault`・伝播抑止を行い `true` |
+| `Escape`   | `false` / 未指定 | 任意                | 空           | `false` を返し、既定動作を抑止しない                                |
+| `Enter` 等 | 任意             | 任意                | 登録あり     | `false` を返し、`onEscape`・既定動作を抑止しない                    |
 
 - **2. 単体テスト（`src/hooks/useModalEscape.test.ts`）**
   - `isComposing: true` 時の `Escape` で `onEscape` が呼ばれず、`preventDefault` / `stopPropagation` / `stopImmediatePropagation` も呼ばれないことを確認する。
