@@ -64,8 +64,8 @@ description: >-
 4. **仕様先行と実装分離**: 新規機能やまとまった改修では、タスク定義の追加（`docs/tasks/vX.Y.Z/`）と実装コミットを分けて管理するのを基本とする。
 5. **設計レビューの収束基準**: 文脈リセット後の評価・レビューを行う場合は、タスク仕様書の「不変条件」「非対象・決定済みトレードオフ」を前提として既決事項の再提起を禁止し、指摘を重要度で分類する。
    - **P0（必須修正）**: データ破損・セキュリティ・不変条件違反・明確な仕様不整合・ビルド/実行破綻
-   - **P1（修正対象）**: 未定義エッジケースの不具合・テスト欠落・規約違反
-   - **P2（見送り可）**: 別設計案・将来の拡張性・スタイル上の好み
+   - **P1（修正対象）**: 挙動未定義・状態不整合・ユーザー操作で踏み得るエッジケースの不具合・必須テスト欠落・既存規約違反（`AGENTS.md`・`docs/ui_semantics_conventions.md`・Web/Tauri 分離等）
+   - **P2（見送り可）**: 別設計案・将来の拡張性・スタイル上の好み（今回の不変条件にも動作にも影響しない提案のみ。迷う指摘は P2 へ逃がさず P1 以上へ分類する）
    - 2 周目の評価で P0 が 0 件・新規 P1 が 0 件であれば設計確定とする。
 6. **ドキュメント同期との役割分担**: `docs/design_spec.md`・`README.adoc`・`README_ja.adoc`・`docs/assets/readme-hero.webp`・`src/repositories/sampleData.ts` の反映は原則として各タスクでは行わず、[version-close](../version-close/SKILL.md) でまとめて実施する（後続タスクの前提になる等、途中で更新が必要な場合のみ例外）。
 7. **完了検証**: 実装完了時は `npm run verify`（`npm run format:check`・`npm run lint`・`npm test`・`npm run build`・`npm run check:web-bundle` を一括実行。整形差分・ESLint エラー／警告・混入検出はそのタスク内で解消し、後続や `version-close` へ先送りしない）が通ることを確認する。当該タスクで E2E テスト（`e2e/*.spec.ts`）を追加・変更した場合は、`npm run build` 後に `npx playwright test <対象spec> --project=blink` を実行し、対象 spec がパスすることも確認する。また、E2E を変更しないタスクであっても、`src/stores/`・`src/repositories/`・`src/byos/`・`src/storage/`・`src/hooks/`・`src/App.tsx` のランタイム分岐・状態遷移・永続化・同期・レイヤ間契約を変更し、単体テストだけでは結合影響を網羅できない場合は、`npm run build` 後に `npx playwright test --project=blink`（影響範囲が明確に絞れる場合は `<対象spec>`）を実行する。純粋関数・型定義のみ・コメント修正はこの対象外とする。E2E フルスイート・`audit` 等の総合検証は [version-close](../version-close/SKILL.md) で実施する（`npm run verify` は各タスクで実施済みでも `version-close` で再度全体実行する）。
