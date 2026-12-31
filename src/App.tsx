@@ -45,6 +45,7 @@ import {
 import { buildDemoNoticeNotification } from './domain/demoNotice'
 import { getLocalizedText } from './domain/i18n'
 import {
+  openStorageOrAuthSettings,
   useAppLifecycle,
   useGridFocusAndShortcuts,
   useModalState,
@@ -236,12 +237,14 @@ function App() {
     imageStore,
     locale,
     onRequireSettings: () => {
-      if (isReadOnly()) {
-        setIsPublicAuthOpen(true)
-      } else if (appMode().canManageWorkspaces) {
-        setWorkspaceModalInitialEditId(activeWorkspaceId())
-        setIsWorkspaceModalOpen(true)
-      }
+      openStorageOrAuthSettings({
+        isReadOnly: isReadOnly(),
+        canManageWorkspaces: appMode().canManageWorkspaces,
+        activeWorkspaceId: activeWorkspaceId(),
+        setIsPublicAuthOpen,
+        setWorkspaceModalInitialEditId,
+        setIsWorkspaceModalOpen,
+      })
     },
     onSessionChanged: () => setModalState(null),
   })
@@ -816,6 +819,7 @@ function App() {
     if (
       prev &&
       updated.id === activeWorkspaceId() &&
+      isAuthenticated() &&
       shouldMarkWorkspaceRemoteMetaPending(prev, updated)
     ) {
       markPendingChanges()
@@ -863,6 +867,7 @@ function App() {
         workspaces={visibleWorkspaces()}
         activeWorkspaceId={activeWorkspaceId()}
         workspacesEnabled={appMode().canSwitchWorkspaces}
+        canManageWorkspaces={appMode().canManageWorkspaces}
         pendingWorkspaceIds={pendingWorkspaceIds()}
         hasPendingChanges={hasPendingChanges()}
         onSelectWorkspace={selectWorkspace}
@@ -955,7 +960,7 @@ function App() {
               ) : undefined
             }
             onOpenStorageSettings={
-              isReadOnly() ? () => setIsPublicAuthOpen(true) : undefined
+              isReadOnly() ? handleOpenStorageOrAuthSettings : undefined
             }
             totalNotesCount={notes().length}
             cardsCount={

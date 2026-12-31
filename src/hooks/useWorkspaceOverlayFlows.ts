@@ -27,6 +27,7 @@ export interface UseWorkspaceOverlayFlowsOptions {
   notes: Accessor<Note[]>
   isReadOnly: Accessor<boolean>
   canManageWorkspaces: Accessor<boolean>
+  isTauri?: Accessor<boolean>
   activeWorkspaceId: Accessor<string>
   pendingImport: Accessor<unknown | null>
   importError: Accessor<unknown | null>
@@ -42,6 +43,25 @@ export interface UseWorkspaceOverlayFlowsOptions {
   discardPendingChanges: () => Promise<void>
   pushPendingChanges: () => Promise<{ status: string }>
   getMainScrollContainerEl: () => HTMLDivElement | undefined
+}
+
+export function openStorageOrAuthSettings(params: {
+  isReadOnly: boolean
+  canManageWorkspaces: boolean
+  activeWorkspaceId: string
+  isTauri?: boolean
+  setIsPublicAuthOpen: Setter<boolean>
+  setWorkspaceModalInitialEditId: Setter<string | null>
+  setIsWorkspaceModalOpen: Setter<boolean>
+}): void {
+  const isTauriBuild = params.isTauri ?? import.meta.env.VITE_TAURI === 'true'
+  if (!isTauriBuild && params.isReadOnly) {
+    params.setIsPublicAuthOpen(true)
+    return
+  }
+  if (!params.canManageWorkspaces) return
+  params.setWorkspaceModalInitialEditId(params.activeWorkspaceId)
+  params.setIsWorkspaceModalOpen(true)
 }
 
 /**
@@ -139,13 +159,15 @@ export function useWorkspaceOverlayFlows(
   }
 
   const handleOpenStorageOrAuthSettings = () => {
-    if (options.isReadOnly()) {
-      options.setIsPublicAuthOpen(true)
-      return
-    }
-    if (!options.canManageWorkspaces()) return
-    options.setWorkspaceModalInitialEditId(options.activeWorkspaceId())
-    options.setIsWorkspaceModalOpen(true)
+    openStorageOrAuthSettings({
+      isReadOnly: options.isReadOnly(),
+      canManageWorkspaces: options.canManageWorkspaces(),
+      activeWorkspaceId: options.activeWorkspaceId(),
+      isTauri: options.isTauri?.(),
+      setIsPublicAuthOpen: options.setIsPublicAuthOpen,
+      setWorkspaceModalInitialEditId: options.setWorkspaceModalInitialEditId,
+      setIsWorkspaceModalOpen: options.setIsWorkspaceModalOpen,
+    })
   }
 
   const handleDiscardAndContinueWorkspaceMenu = async () => {

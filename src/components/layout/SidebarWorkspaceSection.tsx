@@ -17,9 +17,9 @@ interface SidebarWorkspaceSectionProps {
   workspaces: WorkspaceMeta[]
   activeWorkspaceId: string
   workspacesEnabled?: boolean
+  canManageWorkspaces?: boolean
   pendingWorkspaceIds?: string[]
   hasPendingChanges?: boolean
-  isReadOnly: boolean
   onSelectWorkspace: (id: string) => void
   onOpenWorkspaceModal: () => void
   onRequireSyncDecision?: (onResolved: () => void) => void
@@ -197,7 +197,7 @@ export function SidebarWorkspaceSection(props: SidebarWorkspaceSectionProps) {
               </For>
             </div>
 
-            <Show when={!props.isReadOnly}>
+            <Show when={props.canManageWorkspaces ?? isWorkspacesEnabled()}>
               <div class="my-1 border-t border-th-border" />
               <button
                 type="button"

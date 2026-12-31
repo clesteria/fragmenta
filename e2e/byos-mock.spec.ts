@@ -270,6 +270,8 @@ test.describe('BYOS（S3 / GitLab）モック検証', () => {
       .fill('user/notes')
     await settingsDialog.getByRole('button', { name: 'Save changes' }).click()
     await expect(settingsDialog).toBeHidden()
+    await expect(wsDialog).toBeVisible()
+    await wsDialog.getByRole('button', { name: 'Close' }).click()
     await expect(wsDialog).toBeHidden()
 
     // 4. GitLab モックから読み込まれた公開ワークスペースへ切り替わり、公開付箋が表示されること

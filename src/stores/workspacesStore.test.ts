@@ -369,6 +369,7 @@ describe('createWorkspacesStore', () => {
         const store = createWorkspacesStore({
           snapshotStore,
           imageStore,
+          isRemoteWorkspaceAuthenticated: () => true,
         })
 
         const updated = await store.updateWorkspace('pubws01', {
@@ -391,6 +392,84 @@ describe('createWorkspacesStore', () => {
         dispose()
       }
     })
+  })
+
+  it('未認証リモートワークスペースの基本設定を変更してもスナップショットに未同期変更を立てない', async () => {
+    const snapshotStore = new InMemorySnapshotStore()
+    const imageStore = new InMemoryImageStore()
+    const remoteConfig = {
+      ...getLocalDefaultByosConfig(),
+      mode: 'remote' as const,
+      provider: 's3' as const,
+      s3PublicUrl: 'https://cdn.example.com',
+      s3Endpoint: 'https://s3.example.com',
+      s3Bucket: 'my-bucket',
+    }
+    const ws: WorkspaceMeta = {
+      id: 'unauth01',
+      name: 'Unauth Remote',
+      syncFilePath: 'unauth01/notes.json',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+      remoteMetaSynced: true,
+      showNoteDate: true,
+      byosConfig: remoteConfig,
+    }
+    localStorage.setItem('fragmenta_workspaces_v1', JSON.stringify([ws]))
+    localStorage.setItem('fragmenta_active_workspace_v1', 'unauth01')
+
+    const snapKey = getByosSnapshotKey(
+      remoteConfig,
+      getWorkspaceSyncFilePath(ws),
+    )
+    await snapshotStore.save(snapKey, {
+      notes: [],
+      decks: [],
+      revision: 'rev-1',
+      baseRevision: 'rev-1',
+      hasPendingChanges: false,
+      workspace: {
+        id: 'unauth01',
+        name: 'Unauth Remote',
+        showNoteDate: true,
+      },
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    })
+
+    let dispose!: () => void
+    const store = createRoot((d) => {
+      dispose = d
+      return createWorkspacesStore({
+        snapshotStore,
+        imageStore,
+      })
+    })
+    try {
+      const updated = await store.updateWorkspace('unauth01', {
+        id: 'unauth01',
+        name: 'Local Renamed',
+        showNoteDate: false,
+        byosConfig: remoteConfig,
+      })
+      flush()
+
+      expect(updated.name).toBe('Local Renamed')
+      const savedSnap = await snapshotStore.load(snapKey)
+      expect(savedSnap?.hasPendingChanges).toBe(false)
+      expect(savedSnap?.workspace?.name).toBe('Unauth Remote')
+      expect(savedSnap?.workspace?.showNoteDate).toBe(true)
+
+      // 認証・同期後はリモート側メタデータで上書きされる
+      store.applyRemoteWorkspaceMeta('unauth01', {
+        id: 'unauth01',
+        name: 'Unauth Remote',
+        showNoteDate: true,
+      })
+      flush()
+      expect(store.activeWorkspace().name).toBe('Unauth Remote')
+      expect(store.activeWorkspace().showNoteDate).toBe(true)
+    } finally {
+      dispose()
+    }
   })
 
   it('ローカルからリモートへの切り替えや接続先変更時は pending 化対象外となる', () => {

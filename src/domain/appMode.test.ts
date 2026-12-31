@@ -37,7 +37,7 @@ describe('appMode domain', () => {
     expect(unauth.isReadOnly).toBe(true)
     expect(unauth.canWrite).toBe(false)
     expect(unauth.canSwitchWorkspaces).toBe(true)
-    expect(unauth.canManageWorkspaces).toBe(false)
+    expect(unauth.canManageWorkspaces).toBe(true)
     expect(unauth.canUseShareLink).toBe(true)
 
     const auth = resolveAppMode({

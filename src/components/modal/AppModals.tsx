@@ -291,11 +291,7 @@ export function AppModals(props: AppModalsProps) {
       </Show>
 
       <Show
-        when={
-          !props.isReadOnly &&
-          props.workspacesEnabled !== false &&
-          props.isWorkspaceModalOpen
-        }
+        when={props.workspacesEnabled !== false && props.isWorkspaceModalOpen}
       >
         <WorkspaceModal
           locale={props.locale}
