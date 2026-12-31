@@ -79,7 +79,7 @@ describe('createViewPreferencesStore', () => {
   })
 
   it('非アクティブ WS の autoSync 更新はアクティブ WS の状態に影響しない', () => {
-    const [activeId] = createSignal('ws-a')
+    const activeId = () => 'ws-a'
     let dispose!: () => void
     const store = createRoot((d) => {
       dispose = d
@@ -103,6 +103,45 @@ describe('createViewPreferencesStore', () => {
 
       expect(store.autoSync()).toBe(false)
       expect(loadWorkspacePrefs('ws-a').autoSync).toBe(false)
+    } finally {
+      dispose()
+    }
+  })
+
+  it('reloadFromStorage で外部変更された表示設定を書き戻しなしで再読込する', () => {
+    saveWorkspacePrefs('ws-a', {
+      sortBy: 'created_at_asc',
+      bundleChains: true,
+      layoutMode: 'masonry',
+      autoSync: true,
+    })
+
+    const activeId = () => 'ws-a'
+    let dispose!: () => void
+    const store = createRoot((d) => {
+      dispose = d
+      return createViewPreferencesStore(activeId)
+    })
+
+    try {
+      const setItemSpy = vi.spyOn(localStorage, 'setItem')
+      localStorage.setItem(
+        'fragmenta_workspace_prefs_ws-a_v1',
+        JSON.stringify({
+          sortBy: 'created_at_asc',
+          bundleChains: false,
+          layoutMode: 'single',
+          autoSync: true,
+        }),
+      )
+      setItemSpy.mockClear()
+
+      store.reloadFromStorage()
+      flush()
+
+      expect(store.bundleChains()).toBe(false)
+      expect(store.layoutMode()).toBe('single')
+      expect(setItemSpy).not.toHaveBeenCalled()
     } finally {
       dispose()
     }

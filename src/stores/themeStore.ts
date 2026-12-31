@@ -91,6 +91,10 @@ export function createThemeStore(options?: {
     }
   }
 
+  const syncFromStorage = () => {
+    setPreferenceState(readStoredPreference())
+  }
+
   const cycleTheme = () => {
     const order: ThemePreference[] = ['system', 'light', 'dark']
     const next = order[(order.indexOf(preference()) + 1) % order.length]
@@ -102,6 +106,7 @@ export function createThemeStore(options?: {
     resolvedTheme,
     accentColor,
     setPreference,
+    syncFromStorage,
     cycleTheme,
   }
 }

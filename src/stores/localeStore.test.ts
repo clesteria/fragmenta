@@ -101,4 +101,42 @@ describe('createLocaleStore', () => {
       dispose()
     }
   })
+
+  it('syncFromStorage で書き込みを伴わずに状態を再同期し、削除時はフォールバック解決する', () => {
+    const data = new Map<string, string>()
+    let setCalls = 0
+    const storage = {
+      getItem: (key: string) => data.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        setCalls += 1
+        data.set(key, value)
+      },
+    }
+    let dispose!: () => void
+    const store = createRoot((d) => {
+      dispose = d
+      return createLocaleStore({
+        storage,
+        envDefaultLocale: 'en',
+        navigatorLanguage: 'en-US',
+      })
+    })
+    try {
+      expect(store.locale()).toBe('en')
+
+      data.set(LOCALE_STORAGE_KEY, 'ja')
+      store.syncFromStorage()
+      flush()
+      expect(store.locale()).toBe('ja')
+      expect(setCalls).toBe(0)
+
+      data.delete(LOCALE_STORAGE_KEY)
+      store.syncFromStorage()
+      flush()
+      expect(store.locale()).toBe('en')
+      expect(setCalls).toBe(0)
+    } finally {
+      dispose()
+    }
+  })
 })

@@ -65,6 +65,7 @@ import {
 import {
   onExternalSettingsApplied,
   onSettingsCorruption,
+  reloadSettingsFromDisk,
   setSettingsConflictResolver,
   type SettingsConflictChoice,
   type SettingsWorkspaceConflict,
@@ -171,7 +172,11 @@ function App() {
     })
   }
 
-  const { locale, setLocale } = createLocaleStore()
+  const {
+    locale,
+    setLocale,
+    syncFromStorage: syncLocaleFromStorage,
+  } = createLocaleStore()
 
   const [restrictToPublicWorkspace, setRestrictToPublicWorkspace] =
     createSignal(
@@ -208,8 +213,9 @@ function App() {
     restrictToPublicWorkspace,
   })
 
-  let setWorkspaceAutoSyncRef:
-    ((workspaceId: string, enabled: boolean) => void) | undefined
+  const setWorkspaceAutoSyncRef: {
+    current?: (workspaceId: string, enabled: boolean) => void
+  } = {}
   const {
     byosConfig,
     providerMeta,
@@ -237,7 +243,7 @@ function App() {
     onSaveWorkspaceByosConfig: updateWorkspaceByosConfig,
     onCreateWorkspace: createWorkspace,
     onSaveWorkspaceAutoSync: (workspaceId, enabled) => {
-      setWorkspaceAutoSyncRef?.(workspaceId, enabled)
+      setWorkspaceAutoSyncRef.current?.(workspaceId, enabled)
     },
     onSelectWorkspace: selectWorkspace,
     publicEnvResolution,
@@ -278,8 +284,9 @@ function App() {
     autoSync,
     getWorkspaceAutoSync,
     setWorkspaceAutoSync,
+    reloadFromStorage: reloadViewPrefsFromStorage,
   } = createViewPreferencesStore(activeWorkspaceId)
-  setWorkspaceAutoSyncRef = setWorkspaceAutoSync
+  setWorkspaceAutoSyncRef.current = setWorkspaceAutoSync
 
   const accentColor = createMemo(() => {
     const raw = activeWorkspace().accent
@@ -310,7 +317,12 @@ function App() {
   )
   const isReadOnly = () => appMode().isReadOnly
 
-  const { preference, resolvedTheme, setPreference } = createThemeStore({
+  const {
+    preference,
+    resolvedTheme,
+    setPreference,
+    syncFromStorage: syncThemeFromStorage,
+  } = createThemeStore({
     accentColor,
   })
 
@@ -825,31 +837,44 @@ function App() {
 
   if (import.meta.env.VITE_TAURI === 'true') {
     onSettled(() => {
-      const disposeCorruption = onSettingsCorruption(() => {
-        pushPersistentNotification({
-          key: 'settings-json-corrupted',
-          variant: 'error',
-          message: getLocalizedText(locale(), {
-            en: 'settings.json contains a syntax error. Automatic overwriting is paused until it is fixed.',
-            ja: 'settings.json に構文エラーがあるため、修正されるまで自動上書きを停止しています。',
-          }),
-        })
+      const disposeCorruption = onSettingsCorruption((corrupted) => {
+        if (corrupted) {
+          pushPersistentNotification({
+            key: 'settings-json-corrupted',
+            variant: 'error',
+            message: getLocalizedText(locale(), {
+              en: 'settings.json contains a syntax error. Automatic overwriting is paused until it is fixed.',
+              ja: 'settings.json に構文エラーがあるため、修正されるまで自動上書きを停止しています。',
+            }),
+          })
+        } else {
+          clearNotificationByKey('settings-json-corrupted')
+        }
       })
       const disposeExternal = onExternalSettingsApplied((event) => {
-        if (
-          event.theme === 'light' ||
-          event.theme === 'dark' ||
-          event.theme === 'system'
-        ) {
-          setPreference(event.theme)
+        if ('theme' in event) {
+          syncThemeFromStorage()
         }
-        if (event.locale === 'en' || event.locale === 'ja') {
-          setLocale(event.locale)
+        if ('locale' in event) {
+          syncLocaleFromStorage()
         }
         if (event.workspacesChanged) {
           void reloadWorkspaces()
         }
+        if (event.changedPrefsWorkspaceIds.includes(activeWorkspaceId())) {
+          reloadViewPrefsFromStorage()
+        }
       })
+      const handleWindowFocus = () => {
+        void reloadSettingsFromDisk()
+      }
+      const handleVisibilityChange = () => {
+        if (document.visibilityState === 'visible') {
+          void reloadSettingsFromDisk()
+        }
+      }
+      window.addEventListener('focus', handleWindowFocus)
+      document.addEventListener('visibilitychange', handleVisibilityChange)
       setSettingsConflictResolver(
         (conflict) =>
           new Promise<SettingsConflictChoice>((resolve) => {
@@ -859,6 +884,8 @@ function App() {
       return () => {
         disposeCorruption()
         disposeExternal()
+        window.removeEventListener('focus', handleWindowFocus)
+        document.removeEventListener('visibilitychange', handleVisibilityChange)
         setSettingsConflictResolver(null)
       }
     })

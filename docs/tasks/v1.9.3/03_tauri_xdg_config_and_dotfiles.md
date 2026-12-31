@@ -63,8 +63,8 @@ Tauri デスクトップ版の保存先を Linux / macOS で XDG ベースディ
   - 既存の `fragmenta_*_v1` キーと構造化 `settings.json` の相互変換は Tauri 実行時のみ `src/storage/kvStore.ts` 内で行い、Web 版（`localStorage`）には影響させない。
 - **テスト**
   - Rust 側（`src-tauri/src/storage.rs` のパス解決・XDG 環境変数フォールバック（空文字・相対パス含む）・移行処理・既存ファイル非上書き・シークレット権限）に単体テストを追加する。
-  - フロントエンド側（`src/storage/kvStore.ts` の整形・分離・再結合・旧形式マイグレーション・破損 JSON 保護と自動復帰・シークレット非混入・未知フィールド非保持・保存時およびフォーカス復帰時の再読込マージ・無差分スキップ・キャンセル時のロールバック・`preferences` キー削除反映、および `src/stores/viewPreferencesStore.ts` の外部変更再読込）に単体テストを追加する。
-  - Tauri E2E モック（`e2e/tauriMock.ts`）の `kv_load_all` 戻り値へ `state` を追加し、`kv_save_state` / `kv_read_settings` のモックハンドラを追加して、`e2e/tauri-smoke.spec.ts`・`e2e/tauri-s3.spec.ts` 等がパスすることを確認する。
+  - フロントエンド側（`src/storage/kvStore.ts` の整形・分離・再結合・旧形式マイグレーション・破損 JSON 保護と自動復帰・シークレット非混入・未知フィールド非保持・保存時およびフォーカス復帰時の再読込マージ・in-flight 重複実行抑止・無差分スキップ・`keep-app` / `use-file` / `cancel` 時のロールバック・外部削除復元／アプリ削除除去・`preferences` / `theme` / `locale` キー削除反映、および `src/stores/viewPreferencesStore.ts`・`src/stores/themeStore.ts`・`src/stores/localeStore.ts` の非書き込み再同期）に単体テストを追加する。
+  - Tauri E2E モック（`e2e/tauriMock.ts`）の `kv_load_all` 戻り値へ `state` を追加し、`kv_save_state` / `kv_read_settings` のモックハンドラを追加して、`e2e/tauri-smoke.spec.ts`（フォーカス復帰時の競合ダイアログ・英語固定ボタン・起動時破損からの自動復帰・通知解除を含む）・`e2e/tauri-s3.spec.ts` 等がパスすることを確認する。
 
 ## 完了条件
 

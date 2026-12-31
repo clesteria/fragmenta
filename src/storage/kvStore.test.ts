@@ -8,6 +8,7 @@ import {
   kvStore,
   onExternalSettingsApplied,
   onSettingsCorruption,
+  reloadSettingsFromDisk,
   resetKvStoreForTest,
   setSettingsConflictResolver,
   type ExternalSettingsAppliedEvent,
@@ -298,7 +299,7 @@ describe('kvStore', () => {
     expect(files.settings).toBe('{ invalid json')
   })
 
-  it('保存時再読込で未知フィールド・外部追加 WS・preferences 後勝ちをマージし、定義競合を確認できる', async () => {
+  it('保存時再読込で未知フィールドを破棄し、外部追加 WS・preferences 後勝ちをマージし、定義競合を確認できる', async () => {
     vi.stubEnv('VITE_TAURI', 'true')
     const initialSettings = {
       schemaVersion: 1,
@@ -310,6 +311,7 @@ describe('kvStore', () => {
           id: 'ws_1',
           name: 'Original',
           accent: 'blue',
+          unknownField: 'should-be-dropped',
           byosConfig: {
             mode: 'remote',
             provider: 'gitlab',
@@ -337,10 +339,12 @@ describe('kvStore', () => {
       {
         ...initialSettings,
         locale: 'ja',
+        extraTop: true,
         workspaces: [
           {
             ...initialSettings.workspaces[0],
             name: 'From File',
+            extraWs: 'drop-me',
             preferences: {
               bundleChains: true,
               layoutMode: 'grid',
@@ -349,12 +353,14 @@ describe('kvStore', () => {
           {
             id: 'ws_ext',
             name: 'External Added',
+            extraExt: 123,
             byosConfig: {
               mode: 'remote',
               provider: 'gitlab',
               gitlabUrl: 'https://gitlab.com',
               projectId: 'org/ext',
               branch: 'main',
+              s3SecretAccessKey: 'must-not-persist',
             },
           },
         ],
@@ -371,26 +377,722 @@ describe('kvStore', () => {
     await flushKvStore()
 
     expect(resolver).toHaveBeenCalledTimes(1)
-    const saved = JSON.parse(files.settings) as {
+    const saved = JSON.parse(files.settings) as Record<string, unknown> & {
       theme: string
       locale: string
-      fonts: { ui: string }
-      workspaces: Array<{
-        id: string
-        name: string
-        preferences?: { bundleChains?: boolean }
-      }>
+      workspaces: Array<
+        Record<string, unknown> & {
+          id: string
+          name: string
+          preferences?: { bundleChains?: boolean }
+        }
+      >
     }
     expect(saved.theme).toBe('dark')
     expect(saved.locale).toBe('ja')
-    expect(saved.fonts).toEqual({ ui: 'Inter' })
+    expect('fonts' in saved).toBe(false)
+    expect('extraTop' in saved).toBe(false)
     expect(saved.workspaces.map((w) => w.id)).toEqual(['ws_1', 'ws_ext'])
     expect(saved.workspaces[0].name).toBe('From File')
     expect(saved.workspaces[0].preferences?.bundleChains).toBe(true)
+    expect('unknownField' in saved.workspaces[0]).toBe(false)
+    expect('extraWs' in saved.workspaces[0]).toBe(false)
+    expect('extraExt' in saved.workspaces[1]).toBe(false)
+    expect(files.settings).not.toContain('must-not-persist')
     expect(events).toHaveLength(1)
     expect(events[0].locale).toBe('ja')
     expect(events[0].workspacesChanged).toBe(true)
     expect(events[0].changedPrefsWorkspaceIds).toEqual(['ws_1'])
+  })
+
+  it('フォーカス復帰時の再読込は無差分なら保存をスキップし、preferences キー削除を反映する', async () => {
+    vi.stubEnv('VITE_TAURI', 'true')
+    const initialSettings = {
+      schemaVersion: 1,
+      theme: 'light',
+      locale: 'en',
+      workspaces: [
+        {
+          id: 'ws_1',
+          name: 'WS 1',
+          byosConfig: {
+            mode: 'remote',
+            provider: 'gitlab',
+            gitlabUrl: 'https://gitlab.com',
+            projectId: 'org/repo',
+            branch: 'main',
+          },
+          preferences: {
+            bundleChains: false,
+            layoutMode: 'single',
+          },
+        },
+      ],
+    }
+    const raw = `${JSON.stringify(initialSettings, null, 2)}\n`
+    const saveSettings = vi.fn(async (content: string) => {
+      files.settings = content
+    })
+    const files = {
+      settings: raw,
+      state: '{}',
+      credentials: '{}',
+    }
+    const backend: KvBackend = {
+      loadAll: async () => ({ ...files }),
+      readSettings: async () => files.settings,
+      saveSettings,
+      saveState: async (content) => {
+        files.state = content
+      },
+      saveCredentials: async (content) => {
+        files.credentials = content
+      },
+    }
+
+    await hydrateKvStore(backend)
+
+    // 無差分時は saveSettings を呼ばない
+    await reloadSettingsFromDisk()
+    expect(saveSettings).not.toHaveBeenCalled()
+
+    // ディスク側で preferences.bundleChains を削除
+    const events: ExternalSettingsAppliedEvent[] = []
+    onExternalSettingsApplied((e) => events.push(e))
+    files.settings = `${JSON.stringify(
+      {
+        ...initialSettings,
+        workspaces: [
+          {
+            ...initialSettings.workspaces[0],
+            preferences: {
+              layoutMode: 'single',
+            },
+          },
+        ],
+      },
+      null,
+      2,
+    )}\n`
+
+    await reloadSettingsFromDisk()
+    expect(saveSettings).not.toHaveBeenCalled()
+    expect(
+      JSON.parse(kvStore.getItem('fragmenta_workspace_prefs_ws_1_v1') ?? '{}'),
+    ).toEqual({
+      layoutMode: 'single',
+    })
+    expect(events).toHaveLength(1)
+    expect(events[0].changedPrefsWorkspaceIds).toEqual(['ws_1'])
+  })
+
+  it('競合確認で cancel した場合は途中結果をメモリ・ストア・ディスクのいずれにも残さない', async () => {
+    vi.stubEnv('VITE_TAURI', 'true')
+    const initialSettings = {
+      schemaVersion: 1,
+      theme: 'light',
+      locale: 'en',
+      workspaces: [
+        {
+          id: 'ws_1',
+          name: 'First',
+          byosConfig: {
+            mode: 'remote',
+            provider: 'gitlab',
+            gitlabUrl: 'https://gitlab.com',
+            projectId: 'org/1',
+            branch: 'main',
+          },
+          preferences: {
+            bundleChains: true,
+          },
+        },
+        {
+          id: 'ws_2',
+          name: 'Second',
+          byosConfig: {
+            mode: 'remote',
+            provider: 'gitlab',
+            gitlabUrl: 'https://gitlab.com',
+            projectId: 'org/2',
+            branch: 'main',
+          },
+        },
+      ],
+    }
+    const { files, backend } = createMemoryBackend({
+      settings: `${JSON.stringify(initialSettings, null, 2)}\n`,
+    })
+    await hydrateKvStore(backend)
+
+    const diskUpdated = `${JSON.stringify(
+      {
+        ...initialSettings,
+        locale: 'ja',
+        workspaces: [
+          {
+            ...initialSettings.workspaces[0],
+            name: 'First From Disk',
+            preferences: {
+              bundleChains: false,
+            },
+          },
+          {
+            ...initialSettings.workspaces[1],
+            name: 'Second From Disk',
+          },
+        ],
+      },
+      null,
+      2,
+    )}\n`
+    files.settings = diskUpdated
+
+    const events: ExternalSettingsAppliedEvent[] = []
+    onExternalSettingsApplied((e) => events.push(e))
+
+    setSettingsConflictResolver(async (conflict) => {
+      if (conflict.workspaceId === 'ws_1') return 'use-file'
+      return 'cancel'
+    })
+
+    await reloadSettingsFromDisk()
+
+    // メモリ・通知・ディスクがいずれも途中適用されていないこと
+    expect(kvStore.getItem('fragmenta_locale_v1')).toBe('en')
+    const memWs = JSON.parse(
+      kvStore.getItem('fragmenta_workspaces_v1') ?? '[]',
+    ) as Array<{ id: string; name: string }>
+    expect(memWs.find((w) => w.id === 'ws_1')?.name).toBe('First')
+    expect(
+      JSON.parse(kvStore.getItem('fragmenta_workspace_prefs_ws_1_v1') ?? '{}'),
+    ).toEqual({ bundleChains: true })
+    expect(files.settings).toBe(diskUpdated)
+    expect(events).toHaveLength(0)
+  })
+
+  it('起動時破損からフォーカス復帰で正常 JSON へ自動復帰する（案A）', async () => {
+    vi.stubEnv('VITE_TAURI', 'true')
+    const saveSettings = vi.fn(async (content: string) => {
+      files.settings = content
+    })
+    const files = {
+      settings: '{ broken',
+      state: JSON.stringify({
+        schemaVersion: 1,
+        localWorkspaces: [
+          {
+            id: 'ws_local',
+            name: 'Local Keep',
+          },
+        ],
+      }),
+      credentials: '{}',
+    }
+    const backend: KvBackend = {
+      loadAll: async () => ({ ...files }),
+      readSettings: async () => files.settings,
+      saveSettings,
+      saveState: async (content) => {
+        files.state = content
+      },
+      saveCredentials: async (content) => {
+        files.credentials = content
+      },
+    }
+
+    await hydrateKvStore(backend)
+    expect(isSettingsFileCorrupted()).toBe(true)
+
+    const corruptionEvents: boolean[] = []
+    onSettingsCorruption((c) => corruptionEvents.push(c))
+    const appliedEvents: ExternalSettingsAppliedEvent[] = []
+    onExternalSettingsApplied((e) => appliedEvents.push(e))
+
+    const recoveredSettings = `${JSON.stringify(
+      {
+        schemaVersion: 1,
+        theme: 'dark',
+        locale: 'ja',
+        workspaces: [
+          {
+            id: 'ws_remote',
+            name: 'Recovered Remote',
+            byosConfig: {
+              mode: 'remote',
+              provider: 'gitlab',
+              gitlabUrl: 'https://gitlab.com',
+              projectId: 'org/repo',
+              branch: 'main',
+            },
+            preferences: {
+              bundleChains: false,
+            },
+          },
+        ],
+      },
+      null,
+      2,
+    )}\n`
+    files.settings = recoveredSettings
+
+    await reloadSettingsFromDisk()
+
+    expect(isSettingsFileCorrupted()).toBe(false)
+    expect(corruptionEvents).toEqual([true, false])
+    expect(saveSettings).not.toHaveBeenCalled()
+    expect(kvStore.getItem('fragmenta_theme_v1')).toBe('dark')
+    expect(kvStore.getItem('fragmenta_locale_v1')).toBe('ja')
+    const memWs = JSON.parse(
+      kvStore.getItem('fragmenta_workspaces_v1') ?? '[]',
+    ) as Array<{ id: string }>
+    expect(memWs.map((w) => w.id)).toEqual(['ws_local', 'ws_remote'])
+    expect(appliedEvents).toHaveLength(1)
+    expect(appliedEvents[0].theme).toBe('dark')
+    expect(appliedEvents[0].locale).toBe('ja')
+    expect(appliedEvents[0].workspacesChanged).toBe(true)
+    expect(appliedEvents[0].changedPrefsWorkspaceIds).toEqual(['ws_remote'])
+  })
+
+  it('実行中破損からフォーカス復帰で正常 JSON を読むとベースラインで 3-way マージ復帰する', async () => {
+    vi.stubEnv('VITE_TAURI', 'true')
+    const initialSettings = {
+      schemaVersion: 1,
+      theme: 'light',
+      locale: 'en',
+      workspaces: [],
+    }
+    const { files, backend } = createMemoryBackend({
+      settings: `${JSON.stringify(initialSettings, null, 2)}\n`,
+    })
+    await hydrateKvStore(backend)
+
+    const corruptionEvents: boolean[] = []
+    onSettingsCorruption((c) => corruptionEvents.push(c))
+
+    // 実行中に破損し、アプリ側で theme を変更（上書きされない）
+    files.settings = '{ broken runtime'
+    kvStore.setItem('fragmenta_theme_v1', 'dark')
+    await flushKvStore()
+    expect(isSettingsFileCorrupted()).toBe(true)
+    expect(files.settings).toBe('{ broken runtime')
+
+    // ディスク側が修正され、locale だけ ja に変更
+    files.settings = `${JSON.stringify(
+      {
+        schemaVersion: 1,
+        theme: 'light',
+        locale: 'ja',
+        workspaces: [],
+      },
+      null,
+      2,
+    )}\n`
+
+    await reloadSettingsFromDisk()
+    expect(isSettingsFileCorrupted()).toBe(false)
+    expect(corruptionEvents).toEqual([true, false])
+    const saved = JSON.parse(files.settings) as {
+      theme: string
+      locale: string
+    }
+    expect(saved.theme).toBe('dark')
+    expect(saved.locale).toBe('ja')
+    expect(kvStore.getItem('fragmenta_locale_v1')).toBe('ja')
+  })
+
+  it('reloadSettingsFromDisk の連続呼び出し・ダイアログ待機中は二重実行されない', async () => {
+    vi.stubEnv('VITE_TAURI', 'true')
+    const initialSettings = {
+      schemaVersion: 1,
+      workspaces: [
+        {
+          id: 'ws_1',
+          name: 'Original',
+          byosConfig: {
+            mode: 'remote',
+            provider: 'gitlab',
+            gitlabUrl: 'https://gitlab.com',
+            projectId: 'org/1',
+            branch: 'main',
+          },
+        },
+      ],
+    }
+    const readSettings = vi.fn(async () => files.settings)
+    const files = {
+      settings: `${JSON.stringify(initialSettings, null, 2)}\n`,
+      state: '{}',
+      credentials: '{}',
+    }
+    const backend: KvBackend = {
+      loadAll: async () => ({ ...files }),
+      readSettings,
+      saveSettings: async (content) => {
+        files.settings = content
+      },
+      saveState: async (content) => {
+        files.state = content
+      },
+      saveCredentials: async (content) => {
+        files.credentials = content
+      },
+    }
+    await hydrateKvStore(backend)
+
+    files.settings = `${JSON.stringify(
+      {
+        ...initialSettings,
+        workspaces: [{ ...initialSettings.workspaces[0], name: 'From Disk' }],
+      },
+      null,
+      2,
+    )}\n`
+
+    let resolveDialog!: (choice: 'use-file' | 'keep-app' | 'cancel') => void
+    const resolver = vi.fn(
+      () =>
+        new Promise<'use-file' | 'keep-app' | 'cancel'>((resolve) => {
+          resolveDialog = resolve
+        }),
+    )
+    setSettingsConflictResolver(resolver)
+
+    const p1 = reloadSettingsFromDisk()
+    const p2 = reloadSettingsFromDisk()
+    await Promise.resolve()
+    await Promise.resolve()
+
+    expect(p1).toBe(p2)
+    expect(readSettings).toHaveBeenCalledTimes(1)
+    expect(resolver).toHaveBeenCalledTimes(1)
+
+    resolveDialog('use-file')
+    await p1
+  })
+
+  it('競合確認で keep-app を選ぶと定義本体のみ維持し、他 WS と preferences 後勝ち結果を保持する', async () => {
+    vi.stubEnv('VITE_TAURI', 'true')
+    const initialSettings = {
+      schemaVersion: 1,
+      workspaces: [
+        {
+          id: 'ws_1',
+          name: 'Original 1',
+          accent: 'blue',
+          byosConfig: {
+            mode: 'remote',
+            provider: 'gitlab',
+            gitlabUrl: 'https://gitlab.com',
+            projectId: 'org/1',
+            branch: 'main',
+          },
+          preferences: {
+            bundleChains: true,
+            layoutMode: 'masonry',
+          },
+        },
+        {
+          id: 'ws_2',
+          name: 'Original 2',
+          byosConfig: {
+            mode: 'remote',
+            provider: 'gitlab',
+            gitlabUrl: 'https://gitlab.com',
+            projectId: 'org/2',
+            branch: 'main',
+          },
+        },
+      ],
+    }
+    const { files, backend } = createMemoryBackend({
+      settings: `${JSON.stringify(initialSettings, null, 2)}\n`,
+    })
+    await hydrateKvStore(backend)
+
+    // アプリ側は ws_1.name を変更
+    const appWs = JSON.parse(
+      kvStore.getItem('fragmenta_workspaces_v1') ?? '[]',
+    ) as Array<{ id: string; name: string }>
+    appWs[0].name = 'App Name'
+    kvStore.setItem('fragmenta_workspaces_v1', JSON.stringify(appWs))
+
+    // ディスク側は ws_1.name と ws_1.preferences を変更、さらに ws_ext を追加
+    files.settings = `${JSON.stringify(
+      {
+        schemaVersion: 1,
+        workspaces: [
+          {
+            ...initialSettings.workspaces[0],
+            name: 'Disk Name',
+            preferences: {
+              bundleChains: false,
+              layoutMode: 'masonry',
+            },
+          },
+          initialSettings.workspaces[1],
+          {
+            id: 'ws_ext',
+            name: 'External WS',
+            byosConfig: {
+              mode: 'remote',
+              provider: 'gitlab',
+              gitlabUrl: 'https://gitlab.com',
+              projectId: 'org/ext',
+              branch: 'main',
+            },
+          },
+        ],
+      },
+      null,
+      2,
+    )}\n`
+
+    setSettingsConflictResolver(async () => 'keep-app')
+    await flushKvStore()
+
+    const saved = JSON.parse(files.settings) as {
+      workspaces: Array<{
+        id: string
+        name: string
+        preferences?: { bundleChains?: boolean; layoutMode?: string }
+      }>
+    }
+    expect(saved.workspaces.map((w) => w.id)).toEqual([
+      'ws_1',
+      'ws_2',
+      'ws_ext',
+    ])
+    expect(saved.workspaces[0].name).toBe('App Name')
+    expect(saved.workspaces[0].preferences).toEqual({
+      bundleChains: false,
+      layoutMode: 'masonry',
+    })
+  })
+
+  it('外部削除された ID はアプリ側優先で復元し、アプリ側で削除した ID はディスクに同時編集があっても除去する', async () => {
+    vi.stubEnv('VITE_TAURI', 'true')
+    const initialSettings = {
+      schemaVersion: 1,
+      workspaces: [
+        {
+          id: 'ws_keep',
+          name: 'Keep Me',
+          byosConfig: {
+            mode: 'remote',
+            provider: 'gitlab',
+            gitlabUrl: 'https://gitlab.com',
+            projectId: 'org/keep',
+            branch: 'main',
+          },
+        },
+        {
+          id: 'ws_deleted_in_app',
+          name: 'Delete In App',
+          byosConfig: {
+            mode: 'remote',
+            provider: 'gitlab',
+            gitlabUrl: 'https://gitlab.com',
+            projectId: 'org/del',
+            branch: 'main',
+          },
+        },
+      ],
+    }
+    const { files, backend } = createMemoryBackend({
+      settings: `${JSON.stringify(initialSettings, null, 2)}\n`,
+    })
+    await hydrateKvStore(backend)
+
+    // アプリ側で ws_deleted_in_app を削除
+    const currentWs = JSON.parse(
+      kvStore.getItem('fragmenta_workspaces_v1') ?? '[]',
+    ) as Array<{ id: string }>
+    kvStore.setItem(
+      'fragmenta_workspaces_v1',
+      JSON.stringify(currentWs.filter((w) => w.id !== 'ws_deleted_in_app')),
+    )
+
+    // ディスク側では ws_keep が削除され、ws_deleted_in_app は同時編集されている
+    files.settings = `${JSON.stringify(
+      {
+        schemaVersion: 1,
+        workspaces: [
+          {
+            ...initialSettings.workspaces[1],
+            name: 'Edited On Disk',
+          },
+        ],
+      },
+      null,
+      2,
+    )}\n`
+
+    await flushKvStore()
+
+    const saved = JSON.parse(files.settings) as {
+      workspaces: Array<{ id: string; name: string }>
+    }
+    expect(saved.workspaces.map((w) => w.id)).toEqual(['ws_keep'])
+    expect(saved.workspaces[0].name).toBe('Keep Me')
+  })
+
+  it('preferences の全キー削除時にエントリ自体を除去し、theme/locale 削除も通知・反映する', async () => {
+    vi.stubEnv('VITE_TAURI', 'true')
+    const initialSettings = {
+      schemaVersion: 1,
+      theme: 'dark',
+      locale: 'ja',
+      workspaces: [
+        {
+          id: 'ws_1',
+          name: 'WS 1',
+          byosConfig: {
+            mode: 'remote',
+            provider: 'gitlab',
+            gitlabUrl: 'https://gitlab.com',
+            projectId: 'org/1',
+            branch: 'main',
+          },
+          preferences: {
+            bundleChains: false,
+            layoutMode: 'single',
+          },
+        },
+      ],
+    }
+    const { files, backend } = createMemoryBackend({
+      settings: `${JSON.stringify(initialSettings, null, 2)}\n`,
+    })
+    await hydrateKvStore(backend)
+    expect(localStorage.getItem('fragmenta_theme_v1')).toBe('dark')
+
+    const events: ExternalSettingsAppliedEvent[] = []
+    onExternalSettingsApplied((e) => events.push(e))
+
+    files.settings = `${JSON.stringify(
+      {
+        schemaVersion: 1,
+        workspaces: [
+          {
+            id: 'ws_1',
+            name: 'WS 1',
+            byosConfig: {
+              mode: 'remote',
+              provider: 'gitlab',
+              gitlabUrl: 'https://gitlab.com',
+              projectId: 'org/1',
+              branch: 'main',
+            },
+          },
+        ],
+      },
+      null,
+      2,
+    )}\n`
+
+    await reloadSettingsFromDisk()
+
+    expect(kvStore.getItem('fragmenta_theme_v1')).toBeNull()
+    expect(localStorage.getItem('fragmenta_theme_v1')).toBeNull()
+    expect(kvStore.getItem('fragmenta_locale_v1')).toBeNull()
+    expect(kvStore.getItem('fragmenta_workspace_prefs_ws_1_v1')).toBeNull()
+    expect(events).toHaveLength(1)
+    expect('theme' in events[0]).toBe(true)
+    expect(events[0].theme).toBeUndefined()
+    expect('locale' in events[0]).toBe(true)
+    expect(events[0].locale).toBeUndefined()
+    expect(events[0].changedPrefsWorkspaceIds).toEqual(['ws_1'])
+  })
+
+  it('起動時破損からの自動復帰で正規化差分がある場合は整形済みで書き戻す', async () => {
+    vi.stubEnv('VITE_TAURI', 'true')
+    const saveSettings = vi.fn(async (content: string) => {
+      files.settings = content
+    })
+    const files = {
+      settings: '{ broken',
+      state: '{}',
+      credentials: '{}',
+    }
+    const backend: KvBackend = {
+      loadAll: async () => ({ ...files }),
+      readSettings: async () => files.settings,
+      saveSettings,
+      saveState: async (content) => {
+        files.state = content
+      },
+      saveCredentials: async (content) => {
+        files.credentials = content
+      },
+    }
+
+    await hydrateKvStore(backend)
+    expect(isSettingsFileCorrupted()).toBe(true)
+
+    files.settings = JSON.stringify({
+      schemaVersion: 1,
+      theme: 'light',
+      unknownTop: 'drop',
+      workspaces: [],
+    })
+
+    await reloadSettingsFromDisk()
+
+    expect(isSettingsFileCorrupted()).toBe(false)
+    expect(saveSettings).toHaveBeenCalledTimes(1)
+    expect(files.settings).not.toContain('unknownTop')
+    expect(files.settings.endsWith('\n')).toBe(true)
+    expect(JSON.parse(files.settings)).toEqual({
+      schemaVersion: 1,
+      theme: 'light',
+      workspaces: [],
+    })
+  })
+
+  it('conflictResolver 未登録時はアプリ側未変更・ディスク側のみ変更の定義を自動採用する', async () => {
+    vi.stubEnv('VITE_TAURI', 'true')
+    const initialSettings = {
+      schemaVersion: 1,
+      workspaces: [
+        {
+          id: 'ws_1',
+          name: 'Original',
+          byosConfig: {
+            mode: 'remote',
+            provider: 'gitlab',
+            gitlabUrl: 'https://gitlab.com',
+            projectId: 'org/1',
+            branch: 'main',
+          },
+        },
+      ],
+    }
+    const { files, backend } = createMemoryBackend({
+      settings: `${JSON.stringify(initialSettings, null, 2)}\n`,
+    })
+    await hydrateKvStore(backend)
+
+    const events: ExternalSettingsAppliedEvent[] = []
+    onExternalSettingsApplied((e) => events.push(e))
+
+    files.settings = `${JSON.stringify(
+      {
+        ...initialSettings,
+        workspaces: [{ ...initialSettings.workspaces[0], name: 'Disk Auto' }],
+      },
+      null,
+      2,
+    )}\n`
+
+    await reloadSettingsFromDisk()
+
+    const memWs = JSON.parse(
+      kvStore.getItem('fragmenta_workspaces_v1') ?? '[]',
+    ) as Array<{ id: string; name: string }>
+    expect(memWs[0].name).toBe('Disk Auto')
+    expect(events).toHaveLength(1)
+    expect(events[0].workspacesChanged).toBe(true)
   })
 
   it('連続更新時は最新スナップショットが保存される', async () => {

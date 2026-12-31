@@ -29,6 +29,7 @@ interface StoredImageEntry {
 export interface TauriMockController {
   invokedCommands: string[]
   getKv: () => { settings: string; state: string; credentials: string }
+  setSettings: (content: string) => void
   getSnapshot: (key: string) => string | null
   clearSnapshots: () => void
 }
@@ -169,6 +170,9 @@ export async function installTauriMock(
       state: kv.state,
       credentials: kv.credentials,
     }),
+    setSettings: (content: string) => {
+      kv.settings = content
+    },
     getSnapshot: (key: string) => snapshots.get(key) ?? null,
     clearSnapshots: () => snapshots.clear(),
   }

@@ -513,6 +513,14 @@ pub fn image_get_meta(
     Ok(meta.into_values().collect())
 }
 
+fn read_json_or_empty_if_not_found(path: &Path) -> Result<String, String> {
+    match fs::read_to_string(path) {
+        Ok(content) => Ok(content),
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok("{}".to_string()),
+        Err(err) => Err(format!("Failed to read {}: {err}", path.display())),
+    }
+}
+
 #[tauri::command]
 pub fn kv_load_all(
     app: AppHandle,
@@ -527,12 +535,9 @@ pub fn kv_load_all(
     if let Ok(legacy_dir) = app.path().app_data_dir() {
         let _ = migrate_legacy_dir_if_needed(&legacy_dir, &config_dir, &data_dir);
     }
-    let settings =
-        fs::read_to_string(config_dir.join(SETTINGS_FILE_NAME)).unwrap_or_else(|_| "{}".to_string());
-    let state_json =
-        fs::read_to_string(data_dir.join(STATE_FILE_NAME)).unwrap_or_else(|_| "{}".to_string());
-    let credentials = fs::read_to_string(data_dir.join(CREDENTIALS_FILE_NAME))
-        .unwrap_or_else(|_| "{}".to_string());
+    let settings = read_json_or_empty_if_not_found(&config_dir.join(SETTINGS_FILE_NAME))?;
+    let state_json = read_json_or_empty_if_not_found(&data_dir.join(STATE_FILE_NAME))?;
+    let credentials = read_json_or_empty_if_not_found(&data_dir.join(CREDENTIALS_FILE_NAME))?;
     Ok(KvLoadPayload {
         settings,
         state: state_json,
@@ -550,7 +555,7 @@ pub fn kv_read_settings(
         .lock()
         .map_err(|_| "KV store lock poisoned".to_string())?;
     let path = app_config_dir(&app)?.join(SETTINGS_FILE_NAME);
-    Ok(fs::read_to_string(path).unwrap_or_else(|_| "{}".to_string()))
+    read_json_or_empty_if_not_found(&path)
 }
 
 #[tauri::command]
@@ -730,6 +735,19 @@ mod tests {
 
         migrate_legacy_dir_if_needed(&legacy, &new_cfg, &new_data).unwrap();
         assert!(!new_cfg.join("settings.json").exists());
+
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn read_json_or_empty_if_not_found_propagates_non_not_found_errors() {
+        let root = unique_temp_dir("read_json");
+        let missing = root.join("missing.json");
+        assert_eq!(read_json_or_empty_if_not_found(&missing).unwrap(), "{}");
+
+        let dir_path = root.join("as_dir");
+        fs::create_dir_all(&dir_path).unwrap();
+        assert!(read_json_or_empty_if_not_found(&dir_path).is_err());
 
         let _ = fs::remove_dir_all(&root);
     }

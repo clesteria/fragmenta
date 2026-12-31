@@ -44,4 +44,115 @@ test.describe('Tauri ビルド E2E モック検証', () => {
     await page.reload()
     await expect(noteCardByText(page, noteText)).toBeVisible()
   })
+
+  test('フォーカス復帰時の settings.json 外部変更で競合ダイアログの英語固定ボタンが表示され Use file が反映される', async ({
+    page,
+  }) => {
+    const initialSettings = {
+      schemaVersion: 1,
+      theme: 'light',
+      locale: 'ja',
+      workspaces: [
+        {
+          id: 'ws_remote',
+          name: 'Before External Edit',
+          byosConfig: {
+            mode: 'remote',
+            provider: 'gitlab',
+            gitlabUrl: 'https://gitlab.com',
+            projectId: 'org/repo',
+            branch: 'main',
+          },
+        },
+      ],
+    }
+    const mock = await installTauriMock(page, {
+      initialKv: {
+        settings: `${JSON.stringify(initialSettings, null, 2)}\n`,
+        state: JSON.stringify({
+          schemaVersion: 1,
+          activeWorkspaceId: 'ws_remote',
+        }),
+      },
+    })
+    await page.goto('http://127.0.0.1:4177')
+    await expect(
+      page.getByRole('button', { name: 'Switch workspace' }),
+    ).toBeVisible()
+
+    mock.setSettings(
+      `${JSON.stringify(
+        {
+          ...initialSettings,
+          workspaces: [
+            {
+              ...initialSettings.workspaces[0],
+              name: 'After External Edit',
+            },
+          ],
+        },
+        null,
+        2,
+      )}\n`,
+    )
+    await page.evaluate(() => {
+      window.dispatchEvent(new Event('focus'))
+    })
+
+    const dialog = page.getByRole('dialog', { name: 'Settings conflict' })
+    await expect(dialog).toBeVisible()
+    await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeVisible()
+    await expect(dialog.getByRole('button', { name: 'Use file' })).toBeVisible()
+    await expect(dialog.getByRole('button', { name: 'Keep app' })).toBeVisible()
+
+    await dialog.getByRole('button', { name: 'Use file' }).click()
+    await expect(dialog).toBeHidden()
+    await expect(
+      page.getByRole('button', { name: 'Switch workspace' }),
+    ).toContainText('After External Edit')
+  })
+
+  test('起動時破損 settings.json の永続通知が正常 JSON への修正・フォーカス復帰で自動解除される', async ({
+    page,
+  }) => {
+    const mock = await installTauriMock(page, {
+      initialKv: {
+        settings: '{ broken json',
+      },
+    })
+    await gotoTauriApp(page)
+
+    // 通知メニューに破損通知が入っていること
+    await page.getByRole('button', { name: 'Display and actions menu' }).click()
+    await page.getByRole('button', { name: /Notifications/ }).click()
+    const notificationDialog = page.getByRole('dialog', {
+      name: 'Notification list',
+    })
+    await expect(notificationDialog.getByText(/settings\.json/)).toBeVisible()
+
+    mock.setSettings(
+      `${JSON.stringify(
+        {
+          schemaVersion: 1,
+          theme: 'dark',
+          locale: 'en',
+          workspaces: [],
+        },
+        null,
+        2,
+      )}\n`,
+    )
+    await page.evaluate(() => {
+      window.dispatchEvent(new Event('focus'))
+    })
+
+    await expect(notificationDialog.getByText(/settings\.json/)).toBeHidden()
+    await expect
+      .poll(() =>
+        page.evaluate(() =>
+          document.documentElement.getAttribute('data-theme'),
+        ),
+      )
+      .toBe('dark')
+  })
 })

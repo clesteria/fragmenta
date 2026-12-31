@@ -47,28 +47,19 @@ export function SettingsConflictDialog(props: SettingsConflictDialogProps) {
             variant="secondary"
             onClick={() => props.onChoose('cancel')}
           >
-            {getLocalizedText(props.locale, {
-              en: 'Cancel',
-              ja: 'キャンセル',
-            })}
+            Cancel
           </ActionButton>
           <ActionButton
             variant="secondary"
             onClick={() => props.onChoose('use-file')}
           >
-            {getLocalizedText(props.locale, {
-              en: 'Use file',
-              ja: 'ファイル側を使う',
-            })}
+            Use file
           </ActionButton>
           <ActionButton
             variant="primary"
             onClick={() => props.onChoose('keep-app')}
           >
-            {getLocalizedText(props.locale, {
-              en: 'Keep app',
-              ja: 'アプリ側を維持',
-            })}
+            Keep app
           </ActionButton>
         </div>
       </DialogShell>

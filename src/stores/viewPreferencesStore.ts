@@ -90,6 +90,11 @@ export function createViewPreferencesStore(workspaceId: Accessor<string>) {
     bumpRevision()
   }
 
+  const reloadFromStorage = () => {
+    setPrefs(loadWorkspacePrefs(workspaceId()))
+    bumpRevision()
+  }
+
   return {
     prefs,
     sortPrefs,
@@ -104,6 +109,7 @@ export function createViewPreferencesStore(workspaceId: Accessor<string>) {
     toggleAutoSync,
     getWorkspaceAutoSync,
     setWorkspaceAutoSync,
+    reloadFromStorage,
   }
 }
 

@@ -116,7 +116,6 @@ interface StructuredWorkspaceEntry {
   readOnlySortBy?: string
   byosConfig?: Record<string, unknown>
   preferences?: SharedPreferences
-  [extraKey: string]: unknown
 }
 
 interface StructuredSettingsFile {
@@ -124,7 +123,6 @@ interface StructuredSettingsFile {
   theme?: string
   locale?: string
   workspaces?: StructuredWorkspaceEntry[]
-  [extraKey: string]: unknown
 }
 
 interface WorkspaceLocalState {
@@ -176,6 +174,7 @@ let credentialsDirty = false
 let settingsFlushScheduled = false
 let stateFlushScheduled = false
 let credentialsFlushScheduled = false
+let reloadInFlight: Promise<void> | null = null
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -223,17 +222,6 @@ function formatSettingsJson(obj: StructuredSettingsFile): string {
   if (typeof obj.locale === 'string') ordered.locale = obj.locale
   if (Array.isArray(obj.workspaces)) {
     ordered.workspaces = obj.workspaces.map(orderWorkspaceEntry)
-  }
-  for (const key of Object.keys(obj)) {
-    if (
-      key === 'schemaVersion' ||
-      key === 'theme' ||
-      key === 'locale' ||
-      key === 'workspaces'
-    ) {
-      continue
-    }
-    ordered[key] = obj[key]
   }
   return `${JSON.stringify(ordered, null, 2)}\n`
 }
@@ -330,16 +318,6 @@ function orderWorkspaceEntry(
       ordered.preferences = prefs
     }
   }
-  for (const key of Object.keys(entry)) {
-    if (
-      key === 'id' ||
-      key === 'preferences' ||
-      (WORKSPACE_DEF_FIELDS as readonly string[]).includes(key)
-    ) {
-      continue
-    }
-    ordered[key] = entry[key]
-  }
   return ordered
 }
 
@@ -400,13 +378,37 @@ function mirrorThemeKeyToLocalStorage(key: string, value: string | null): void {
   }
 }
 
+function normalizeWorkspaceEntry(
+  raw: unknown,
+): StructuredWorkspaceEntry | null {
+  if (!isPlainObject(raw)) return null
+  return buildWorkspaceEntry(raw, raw.preferences)
+}
+
+function normalizeSettingsObject(
+  raw: Record<string, unknown>,
+): StructuredSettingsFile {
+  const normalized: StructuredSettingsFile = { schemaVersion: 1 }
+  if (typeof raw.theme === 'string') normalized.theme = raw.theme
+  if (typeof raw.locale === 'string') normalized.locale = raw.locale
+  if (Array.isArray(raw.workspaces)) {
+    const workspaces: StructuredWorkspaceEntry[] = []
+    for (const item of raw.workspaces) {
+      const entry = normalizeWorkspaceEntry(item)
+      if (entry) {
+        workspaces.push(entry)
+      }
+    }
+    normalized.workspaces = workspaces
+  }
+  return normalized
+}
+
 function setSettingsCorrupted(next: boolean): void {
   if (settingsCorrupted === next) return
   settingsCorrupted = next
-  if (next) {
-    for (const listener of corruptionListeners) {
-      listener(true)
-    }
+  for (const listener of corruptionListeners) {
+    listener(next)
   }
 }
 
@@ -707,30 +709,19 @@ function hydrateStructuredState(
     ? settingsObj.workspaces
     : []
   for (const item of remoteList) {
-    if (
-      !isPlainObject(item) ||
-      typeof item.id !== 'string' ||
-      !item.id.trim()
-    ) {
-      continue
-    }
-    entryById.set(item.id.trim(), item as StructuredWorkspaceEntry)
+    const entry = normalizeWorkspaceEntry(item)
+    if (!entry) continue
+    entryById.set(entry.id, entry)
   }
 
   const localList = Array.isArray(stateObj.localWorkspaces)
     ? stateObj.localWorkspaces
     : []
   for (const item of localList) {
-    if (
-      !isPlainObject(item) ||
-      typeof item.id !== 'string' ||
-      !item.id.trim()
-    ) {
-      continue
-    }
-    const id = item.id.trim()
-    if (!entryById.has(id)) {
-      entryById.set(id, item as StructuredWorkspaceEntry)
+    const entry = normalizeWorkspaceEntry(item)
+    if (!entry) continue
+    if (!entryById.has(entry.id)) {
+      entryById.set(entry.id, entry)
     }
   }
 
@@ -784,10 +775,7 @@ function hydrateStructuredState(
     merged.set(WORKSPACES_KEY, JSON.stringify(runtimeWorkspaces))
   }
 
-  const baseline: StructuredSettingsFile = {
-    schemaVersion: 1,
-    ...(deepClone(settingsObj) as Record<string, unknown>),
-  }
+  const baseline: StructuredSettingsFile = normalizeSettingsObject(settingsObj)
   return { map: merged, baseline }
 }
 
@@ -810,8 +798,9 @@ function indexWorkspacesById(
   const map = new Map<string, StructuredWorkspaceEntry>()
   if (!Array.isArray(list)) return map
   for (const item of list) {
-    if (isPlainObject(item) && typeof item.id === 'string' && item.id.trim()) {
-      map.set(item.id.trim(), item as StructuredWorkspaceEntry)
+    const entry = normalizeWorkspaceEntry(item)
+    if (entry) {
+      map.set(entry.id, entry)
     }
   }
   return map
@@ -872,22 +861,106 @@ function applyDiskWorkspaceToMemory(
     memoryMap.set(WORKSPACES_KEY, JSON.stringify(list))
   }
 
-  if (applyPrefs && isPlainObject(diskEntry.preferences)) {
+  if (applyPrefs) {
     const key = workspacePrefsKey(wsId)
     const currentPrefs = safeParseJsonObject(memoryMap.get(key) ?? '{}')
+    const nextPrefs = isPlainObject(diskEntry.preferences)
+      ? diskEntry.preferences
+      : undefined
     for (const field of SHARED_PREF_FIELDS) {
-      if (diskEntry.preferences[field] !== undefined) {
-        currentPrefs[field] = diskEntry.preferences[field]
+      if (nextPrefs && nextPrefs[field] !== undefined) {
+        currentPrefs[field] = nextPrefs[field]
+      } else {
+        delete currentPrefs[field]
       }
     }
-    memoryMap.set(key, JSON.stringify(currentPrefs))
+    if (Object.keys(currentPrefs).length > 0) {
+      memoryMap.set(key, JSON.stringify(currentPrefs))
+    } else {
+      memoryMap.delete(key)
+    }
   }
 }
 
-async function mergeAndPersistSettings(): Promise<void> {
-  if (settingsCorrupted) return
+async function applyInitialSettingsAfterBootCorruption(
+  diskRaw: string,
+  diskObj: Record<string, unknown>,
+): Promise<void> {
+  const normalizedDisk = normalizeSettingsObject(diskObj)
+  const externalEvent: ExternalSettingsAppliedEvent = {
+    workspacesChanged: false,
+    changedPrefsWorkspaceIds: [],
+  }
 
-  const { settings: appSettings } = splitForPersistence(memoryMap)
+  for (const key of ['theme', 'locale'] as const) {
+    const storeKey = key === 'theme' ? THEME_KEY : LOCALE_KEY
+    const prevVal = memoryMap.get(storeKey)
+    const nextVal = normalizedDisk[key]
+    if (!deepEqual(prevVal, nextVal)) {
+      if (nextVal !== undefined) {
+        memoryMap.set(storeKey, nextVal)
+        mirrorThemeKeyToLocalStorage(storeKey, nextVal)
+      } else {
+        memoryMap.delete(storeKey)
+        mirrorThemeKeyToLocalStorage(storeKey, null)
+      }
+      externalEvent[key] = nextVal
+    }
+  }
+
+  const diskWorkspaces = normalizedDisk.workspaces ?? []
+  const diskIds = new Set(diskWorkspaces.map((ws) => ws.id))
+  const wsRaw = memoryMap.get(WORKSPACES_KEY)
+  const parsedWs = wsRaw ? tryParseJson(wsRaw) : { ok: true, value: [] }
+  const currentList =
+    parsedWs.ok && Array.isArray(parsedWs.value)
+      ? (parsedWs.value as Record<string, unknown>[])
+      : []
+
+  const filteredList = currentList.filter((item) => {
+    if (!isPlainObject(item) || typeof item.id !== 'string') return false
+    if (!isRemoteWorkspace(item)) return true
+    return diskIds.has(item.id)
+  })
+  if (filteredList.length !== currentList.length) {
+    memoryMap.set(WORKSPACES_KEY, JSON.stringify(filteredList))
+    externalEvent.workspacesChanged = true
+  }
+
+  for (const entry of diskWorkspaces) {
+    const prevPrefs = extractSharedPreferences(
+      safeParseJsonObject(memoryMap.get(workspacePrefsKey(entry.id)) ?? '{}'),
+    )
+    const nextPrefs = extractSharedPreferences(entry.preferences)
+    if (!deepEqual(prevPrefs, nextPrefs)) {
+      externalEvent.changedPrefsWorkspaceIds.push(entry.id)
+    }
+    applyDiskWorkspaceToMemory(entry.id, entry, true, true)
+    externalEvent.workspacesChanged = true
+  }
+
+  const formatted = formatSettingsJson(normalizedDisk)
+  if (formatted !== diskRaw) {
+    await backend.saveSettings(formatted)
+  }
+  baselineSettings = deepClone(normalizedDisk)
+
+  if (
+    'theme' in externalEvent ||
+    'locale' in externalEvent ||
+    externalEvent.workspacesChanged ||
+    externalEvent.changedPrefsWorkspaceIds.length > 0
+  ) {
+    emitExternalApplied(externalEvent)
+  }
+}
+
+async function mergeAndPersistSettings(options?: {
+  mode?: 'save' | 'reload'
+}): Promise<void> {
+  const mode = options?.mode ?? 'save'
+  if (mode === 'save' && settingsCorrupted) return
+
   const diskRaw = await backend.readSettings()
   const diskParsed = tryParseJson(diskRaw)
   if (!diskParsed.ok || !isPlainObject(diskParsed.value)) {
@@ -896,6 +969,16 @@ async function mergeAndPersistSettings(): Promise<void> {
   }
 
   const diskObj = diskParsed.value
+  const wasCorrupted = settingsCorrupted
+  if (wasCorrupted) {
+    setSettingsCorrupted(false)
+    if (baselineSettings === null) {
+      await applyInitialSettingsAfterBootCorruption(diskRaw, diskObj)
+      return
+    }
+  }
+
+  const { settings: appSettings } = splitForPersistence(memoryMap)
   const diskIsEmpty = Object.keys(diskObj).length === 0
   if (diskIsEmpty || isLegacyFlatSettings(diskObj)) {
     const formatted = formatSettingsJson(appSettings)
@@ -905,30 +988,27 @@ async function mergeAndPersistSettings(): Promise<void> {
   }
 
   const base = baselineSettings ?? { schemaVersion: 1 as const }
+  const normalizedDisk = normalizeSettingsObject(diskObj)
   const merged: StructuredSettingsFile = { schemaVersion: 1 }
   const externalEvent: ExternalSettingsAppliedEvent = {
     workspacesChanged: false,
     changedPrefsWorkspaceIds: [],
   }
-
-  // 未知のトップレベルフィールドをディスクから保持
-  for (const [k, v] of Object.entries(diskObj)) {
-    if (
-      k === 'schemaVersion' ||
-      k === 'theme' ||
-      k === 'locale' ||
-      k === 'workspaces'
-    ) {
-      continue
-    }
-    merged[k] = v
-  }
+  const pendingTopLevel: Partial<
+    Record<'theme' | 'locale', string | undefined>
+  > = {}
+  const pendingDiskApplies: Array<{
+    wsId: string
+    diskEntry: StructuredWorkspaceEntry
+    applyDef: boolean
+    applyPrefs: boolean
+  }> = []
 
   // トップレベル設定 (theme / locale) の 3-way キー単位マージ
   for (const key of ['theme', 'locale'] as const) {
     const baseVal = base[key]
     const appVal = appSettings[key]
-    const diskVal = typeof diskObj[key] === 'string' ? diskObj[key] : undefined
+    const diskVal = normalizedDisk[key]
     const appChanged = !deepEqual(appVal, baseVal)
     const diskChanged = !deepEqual(diskVal, baseVal)
 
@@ -937,14 +1017,7 @@ async function mergeAndPersistSettings(): Promise<void> {
       chosen = appVal
     } else if (diskChanged) {
       chosen = diskVal
-      const storeKey = key === 'theme' ? THEME_KEY : LOCALE_KEY
-      if (chosen !== undefined) {
-        memoryMap.set(storeKey, chosen)
-        mirrorThemeKeyToLocalStorage(storeKey, chosen)
-      } else {
-        memoryMap.delete(storeKey)
-        mirrorThemeKeyToLocalStorage(storeKey, null)
-      }
+      pendingTopLevel[key] = chosen
       externalEvent[key] = chosen
     } else {
       chosen = appVal ?? diskVal
@@ -957,19 +1030,12 @@ async function mergeAndPersistSettings(): Promise<void> {
   // workspaces の ID 単位マージと外部変更検知
   const baseWsMap = indexWorkspacesById(base.workspaces)
   const appWsMap = indexWorkspacesById(appSettings.workspaces)
-  const diskWsMap = indexWorkspacesById(diskObj.workspaces)
+  const diskWsMap = indexWorkspacesById(normalizedDisk.workspaces)
 
   const resultWorkspaces: StructuredWorkspaceEntry[] = []
   const seenIds = new Set<string>()
   const appOrder = (appSettings.workspaces ?? []).map((ws) => ws.id)
-  const diskOrder = Array.isArray(diskObj.workspaces)
-    ? diskObj.workspaces
-        .filter(
-          (ws): ws is StructuredWorkspaceEntry =>
-            isPlainObject(ws) && typeof ws.id === 'string' && !!ws.id.trim(),
-        )
-        .map((ws) => ws.id.trim())
-    : []
+  const diskOrder = (normalizedDisk.workspaces ?? []).map((ws) => ws.id)
 
   let cancelled = false
 
@@ -984,19 +1050,6 @@ async function mergeAndPersistSettings(): Promise<void> {
     if (!diskEntry) {
       resultWorkspaces.push(appEntry)
       continue
-    }
-
-    // ディスク側の未知フィールドを保持
-    const extraFields: Record<string, unknown> = {}
-    for (const [k, v] of Object.entries(diskEntry)) {
-      if (
-        k === 'id' ||
-        k === 'preferences' ||
-        (WORKSPACE_DEF_FIELDS as readonly string[]).includes(k)
-      ) {
-        continue
-      }
-      extraFields[k] = v
     }
 
     // preferences の自動後勝ちマージ（警告ダイアログ対象外）
@@ -1026,12 +1079,12 @@ async function mergeAndPersistSettings(): Promise<void> {
     }
 
     if (prefsChangedFromDisk) {
-      applyDiskWorkspaceToMemory(
+      pendingDiskApplies.push({
         wsId,
-        { ...diskEntry, preferences: mergedPrefs },
-        false,
-        true,
-      )
+        diskEntry: { ...diskEntry, preferences: mergedPrefs },
+        applyDef: false,
+        applyPrefs: true,
+      })
       externalEvent.changedPrefsWorkspaceIds.push(wsId)
     }
 
@@ -1059,18 +1112,27 @@ async function mergeAndPersistSettings(): Promise<void> {
         }
         if (choice === 'use-file') {
           chosenDef = diskEntry
-          applyDiskWorkspaceToMemory(wsId, diskEntry, true, false)
+          pendingDiskApplies.push({
+            wsId,
+            diskEntry,
+            applyDef: true,
+            applyPrefs: false,
+          })
           externalEvent.workspacesChanged = true
         }
       } else if (!defAppChanged) {
         chosenDef = diskEntry
-        applyDiskWorkspaceToMemory(wsId, diskEntry, true, false)
+        pendingDiskApplies.push({
+          wsId,
+          diskEntry,
+          applyDef: true,
+          applyPrefs: false,
+        })
         externalEvent.workspacesChanged = true
       }
     }
 
     const combined: StructuredWorkspaceEntry = {
-      ...extraFields,
       ...chosenDef,
       ...(Object.keys(mergedPrefs).length > 0
         ? { preferences: mergedPrefs }
@@ -1096,17 +1158,49 @@ async function mergeAndPersistSettings(): Promise<void> {
     }
     const diskEntry = diskWsMap.get(wsId)!
     resultWorkspaces.push(diskEntry)
-    applyDiskWorkspaceToMemory(wsId, diskEntry, true, true)
+    pendingDiskApplies.push({
+      wsId,
+      diskEntry,
+      applyDef: true,
+      applyPrefs: true,
+    })
     externalEvent.workspacesChanged = true
   }
 
   merged.workspaces = resultWorkspaces
-  await backend.saveSettings(formatSettingsJson(merged))
+
+  // 全件確認完了後にメモリへ一括適用する
+  for (const key of ['theme', 'locale'] as const) {
+    if (!(key in pendingTopLevel)) continue
+    const chosen = pendingTopLevel[key]
+    const storeKey = key === 'theme' ? THEME_KEY : LOCALE_KEY
+    if (chosen !== undefined) {
+      memoryMap.set(storeKey, chosen)
+      mirrorThemeKeyToLocalStorage(storeKey, chosen)
+    } else {
+      memoryMap.delete(storeKey)
+      mirrorThemeKeyToLocalStorage(storeKey, null)
+    }
+  }
+  for (const pending of pendingDiskApplies) {
+    applyDiskWorkspaceToMemory(
+      pending.wsId,
+      pending.diskEntry,
+      pending.applyDef,
+      pending.applyPrefs,
+    )
+  }
+
+  const formattedMerged = formatSettingsJson(merged)
+  const appHasChanges = !deepEqual(appSettings, base)
+  if (formattedMerged !== diskRaw || appHasChanges) {
+    await backend.saveSettings(formattedMerged)
+  }
   baselineSettings = deepClone(merged)
 
   if (
-    externalEvent.theme !== undefined ||
-    externalEvent.locale !== undefined ||
+    'theme' in externalEvent ||
+    'locale' in externalEvent ||
     externalEvent.workspacesChanged ||
     externalEvent.changedPrefsWorkspaceIds.length > 0
   ) {
@@ -1237,6 +1331,32 @@ export function isSettingsFileCorrupted(): boolean {
 }
 
 /**
+ * ウィンドウフォーカス復帰時にディスク上の settings.json を再読込し、
+ * 3-way マージと破損状態の自動復帰を行う。
+ */
+export function reloadSettingsFromDisk(): Promise<void> {
+  if (import.meta.env.VITE_TAURI !== 'true' || !tauriMode || !hydrated) {
+    return Promise.resolve()
+  }
+  if (reloadInFlight) {
+    return reloadInFlight
+  }
+  const task = settingsWriteChain
+    .then(() => mergeAndPersistSettings({ mode: 'reload' }))
+    .catch(() => {
+      // 読み込み失敗時は既存状態を維持し、次回の復帰・保存で再試行する
+    })
+    .finally(() => {
+      if (reloadInFlight === task) {
+        reloadInFlight = null
+      }
+    })
+  reloadInFlight = task
+  settingsWriteChain = task
+  return task
+}
+
+/**
  * Tauri 起動時に settings.json / state.json / credentials.json をインメモリ Map へハイドレートする。
  * Web 実行時は何もしない。
  */
@@ -1328,6 +1448,7 @@ export function resetKvStoreForTest(): void {
   settingsFlushScheduled = false
   stateFlushScheduled = false
   credentialsFlushScheduled = false
+  reloadInFlight = null
 }
 
 export function isKvStoreHydrated(): boolean {
