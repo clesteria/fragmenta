@@ -12,6 +12,9 @@ export const FORBIDDEN_WEB_BUNDLE_TOKENS: readonly string[] = [
   'kv_save_state',
   'kv_save_settings',
   'kv_read_settings',
+  'fragmenta://menu-action',
+  'plugin:event|listen',
+  'plugin:event|unlisten',
 ]
 
 export interface BundleViolation {

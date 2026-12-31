@@ -93,6 +93,7 @@ interface WorkspaceModalProps {
   initialEditWorkspaceId?: string | null
   directEditOnly?: boolean
   onExportAllWorkspaces?: () => Promise<void>
+  isExporting?: boolean
   getWorkspaceAutoSync?: (workspaceId: string) => boolean
   onSaveWorkspaceAutoSync?: (workspaceId: string, enabled: boolean) => void
   onClose: () => void
@@ -160,7 +161,6 @@ export function WorkspaceModal(props: WorkspaceModalProps) {
   )
   const [formError, setFormError] = createSignal<string | null>(null)
   const [isSubmitting, setIsSubmitting] = createSignal(false)
-  const [isExportingAll, setIsExportingAll] = createSignal(false)
 
   useDismissableLayer({
     isOpen: () => rowMenuState() !== null,
@@ -209,9 +209,8 @@ export function WorkspaceModal(props: WorkspaceModalProps) {
   }
 
   const handleExportAll = async () => {
-    if (!props.onExportAllWorkspaces || isExportingAll()) return
+    if (!props.onExportAllWorkspaces || props.isExporting) return
     setFormError(null)
-    setIsExportingAll(true)
     try {
       await props.onExportAllWorkspaces()
     } catch (err) {
@@ -221,8 +220,6 @@ export function WorkspaceModal(props: WorkspaceModalProps) {
           ja: '全 Workspace のエクスポートに失敗しました',
         }),
       )
-    } finally {
-      setIsExportingAll(false)
     }
   }
 
@@ -363,15 +360,15 @@ export function WorkspaceModal(props: WorkspaceModalProps) {
                   <Show when={props.onExportAllWorkspaces}>
                     <IconButton
                       variant="default"
-                      disabled={isSubmitting() || isExportingAll()}
+                      disabled={isSubmitting() || Boolean(props.isExporting)}
                       onClick={() => void handleExportAll()}
                       title={
-                        isExportingAll()
+                        props.isExporting
                           ? 'Exporting...'
                           : 'Export all workspaces (.json.gz)'
                       }
                       label={
-                        isExportingAll()
+                        props.isExporting
                           ? 'Exporting...'
                           : 'Export all workspaces (.json.gz)'
                       }

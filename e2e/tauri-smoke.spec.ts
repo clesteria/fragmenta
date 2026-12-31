@@ -316,4 +316,21 @@ test.describe('Tauri ビルド E2E モック検証', () => {
       page.getByRole('button', { name: 'List layout' }),
     ).toHaveAttribute('aria-pressed', 'true')
   })
+
+  test('OS メニューイベント fragmenta://menu-action の about 受信で AboutModal が開く', async ({
+    page,
+  }) => {
+    const mock = await installTauriMock(page)
+    await gotoTauriApp(page)
+
+    await expect
+      .poll(() => mock.invokedCommands.includes('plugin:event|listen'))
+      .toBe(true)
+
+    await mock.emitEvent('fragmenta://menu-action', 'about')
+    const aboutDialog = page.getByRole('dialog', { name: 'About' })
+    await expect(aboutDialog).toBeVisible()
+    await aboutDialog.getByRole('button', { name: 'Close' }).click()
+    await expect(aboutDialog).toBeHidden()
+  })
 })

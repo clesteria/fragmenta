@@ -3,16 +3,99 @@ export type TauriInvoker = <T = unknown>(
   args?: Record<string, unknown>,
 ) => Promise<T>
 
+export interface TauriEventEnvelope<T = unknown> {
+  event: string
+  id: number
+  payload: T
+}
+
 /**
  * Tauri 2 ランタイムが WebView に注入する最小内部 IPC インターフェース。
  * `@tauri-apps/api` を静的依存に含めないことで、Web 版初期バンドルへの混入を防ぐ。
  */
 export interface TauriInternals {
   invoke: TauriInvoker
+  transformCallback?: <T = unknown>(
+    callback?: (response: T) => void,
+    once?: boolean,
+  ) => number
+  unregisterCallback?: (id: number) => void
 }
 
 interface TauriWindow extends Window {
   __TAURI_INTERNALS__?: TauriInternals
+}
+
+/**
+ * Tauri イベントを購読し、同期の解除関数を返す。
+ * 非 Tauri 環境や必要な内部 API が揃っていない場合は例外を投げず no-op の解除関数を返す。
+ * 非同期登録の完了前に解除関数が呼ばれた場合も、登録完了後に自動で unlisten / コールバック解放を行う。
+ */
+export function listenTauriEvent<T = unknown>(
+  event: string,
+  handler: (payload: T) => void,
+): () => void {
+  if (typeof window === 'undefined') {
+    return () => undefined
+  }
+  const internals = (window as TauriWindow).__TAURI_INTERNALS__
+  if (
+    typeof internals?.invoke !== 'function' ||
+    typeof internals?.transformCallback !== 'function'
+  ) {
+    return () => undefined
+  }
+
+  let disposed = false
+  let eventId: number | null = null
+
+  const callbackId = internals.transformCallback<TauriEventEnvelope<T>>(
+    (message) => {
+      if (disposed) return
+      handler(message.payload)
+    },
+  )
+
+  const cleanupCallback = () => {
+    internals.unregisterCallback?.(callbackId)
+  }
+
+  const unlistenById = (id: number) => {
+    void Promise.resolve(
+      internals.invoke('plugin:event|unlisten', { event, eventId: id }),
+    ).catch(() => undefined)
+  }
+
+  void Promise.resolve(
+    internals.invoke<number>('plugin:event|listen', {
+      event,
+      target: { kind: 'Any' },
+      handler: callbackId,
+    }),
+  )
+    .then((id) => {
+      if (disposed) {
+        unlistenById(id)
+        cleanupCallback()
+        return
+      }
+      eventId = id
+    })
+    .catch(() => {
+      // unhandled rejection を防ぎ、登録済みコールバックのみ解放する
+      cleanupCallback()
+    })
+
+  return () => {
+    if (disposed) return
+    disposed = true
+    if (eventId !== null) {
+      const id = eventId
+      eventId = null
+      unlistenById(id)
+      cleanupCallback()
+    }
+  }
 }
 
 /**

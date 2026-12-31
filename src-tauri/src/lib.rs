@@ -1,5 +1,6 @@
 mod export;
 mod http;
+mod menu;
 mod oauth;
 mod storage;
 
@@ -11,6 +12,10 @@ pub fn run() {
         .manage(oauth::OAuthState::default())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
+        .setup(|app| {
+            menu::setup_app_menu(app.handle())?;
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             storage::snapshot_load,
             storage::snapshot_save,

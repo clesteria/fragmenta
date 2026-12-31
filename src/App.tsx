@@ -33,6 +33,7 @@ import { AppModals } from './components/modal/AppModals'
 import { ConfirmDialog } from './components/modal/ConfirmDialog'
 import { StartupTimeoutModal } from './components/modal/StartupTimeoutModal'
 import { TauriSettingsBridge } from './components/modal/TauriSettingsBridge'
+import { useTauriMenuActions } from './hooks/useTauriMenuActions'
 import { FloatingPresence } from './components/ui/FloatingPresence'
 import { KeyHintBadge } from './components/ui/KeyHintBadge'
 import {
@@ -534,6 +535,7 @@ function App() {
   const {
     pendingImport,
     isImporting,
+    isExporting,
     importError,
     handleExportWorkspaceJsonGz,
     handleExportAllWorkspacesJsonGz,
@@ -836,6 +838,19 @@ function App() {
     getSidebarHandle: () => sidebarHandle,
   })
 
+  const handleOpenWorkspaceModal = () => {
+    if (!appMode().canManageWorkspaces) return
+    const open = () => {
+      setWorkspaceModalInitialEditId(null)
+      setIsWorkspaceModalOpen(true)
+    }
+    if (hasPendingChanges()) {
+      setPendingWorkspaceMenuAction(() => open)
+      return
+    }
+    open()
+  }
+
   let settingsConflictElement: JSX.Element = null
 
   if (import.meta.env.VITE_TAURI === 'true') {
@@ -853,6 +868,21 @@ function App() {
         reloadViewPrefsFromStorage={reloadViewPrefsFromStorage}
       />
     )
+    useTauriMenuActions({
+      locale,
+      isStartupLoading,
+      isStartupTimedOut,
+      isOverlayOpen,
+      canManageWorkspaces: () => appMode().canManageWorkspaces,
+      isReadOnly,
+      notesCount: () => notes().length,
+      isExporting,
+      onOpenAbout: () => setIsAboutModalOpen(true),
+      onOpenWorkspaceModal: handleOpenWorkspaceModal,
+      onExportWorkspace: handleExportWorkspaceJsonGz,
+      onExportAllWorkspaces: handleExportAllWorkspacesJsonGz,
+      showToast,
+    })
   }
 
   const handleCopyFocusNote = (target: Note) => {
@@ -920,11 +950,7 @@ function App() {
         pendingWorkspaceIds={pendingWorkspaceIds()}
         hasPendingChanges={hasPendingChanges()}
         onSelectWorkspace={selectWorkspace}
-        onOpenWorkspaceModal={() => {
-          if (!appMode().canManageWorkspaces) return
-          setWorkspaceModalInitialEditId(null)
-          setIsWorkspaceModalOpen(true)
-        }}
+        onOpenWorkspaceModal={handleOpenWorkspaceModal}
         onRequireSyncDecision={(onResolved) =>
           setPendingWorkspaceMenuAction(() => onResolved)
         }
@@ -1036,6 +1062,7 @@ function App() {
             onExportWorkspaceJsonGz={
               isReadOnly() ? undefined : handleExportWorkspaceJsonGz
             }
+            isExporting={isExporting()}
             onSelectImportFile={
               isReadOnly() ? undefined : handleSelectImportFile
             }
@@ -1427,6 +1454,7 @@ function App() {
         onDeleteWorkspace={deleteWorkspace}
         onAfterSaveByosConfig={handleAfterSaveWorkspaceByosConfig}
         onExportAllWorkspaces={handleExportAllWorkspacesJsonGz}
+        isExporting={isExporting()}
         getWorkspaceAutoSync={getWorkspaceAutoSync}
         onSaveWorkspaceAutoSync={setWorkspaceAutoSync}
         onCloseWorkspaceModal={() => {
