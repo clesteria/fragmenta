@@ -1,8 +1,16 @@
 import { invokeTauri } from './runtime'
 
+export interface KvLoadPayload {
+  settings: string
+  state: string
+  credentials: string
+}
+
 export interface KvBackend {
-  loadAll(): Promise<{ settings: string; credentials: string }>
+  loadAll(): Promise<KvLoadPayload>
+  readSettings(): Promise<string>
   saveSettings(content: string): Promise<void>
+  saveState(content: string): Promise<void>
   saveCredentials(content: string): Promise<void>
 }
 
@@ -12,8 +20,27 @@ export interface KvStorageLike {
   removeItem(key: string): void
 }
 
+export type SettingsConflictChoice = 'keep-app' | 'use-file' | 'cancel'
+
+export interface SettingsWorkspaceConflict {
+  workspaceId: string
+  workspaceName: string
+  changedFields: string[]
+}
+
+export interface ExternalSettingsAppliedEvent {
+  theme?: string
+  locale?: string
+  workspacesChanged: boolean
+  changedPrefsWorkspaceIds: string[]
+}
+
 const WORKSPACES_KEY = 'fragmenta_workspaces_v1'
-const BYOS_CONFIG_KEY = 'fragmenta_byos_config_v1'
+const ACTIVE_WORKSPACE_KEY = 'fragmenta_active_workspace_v1'
+const THEME_KEY = 'fragmenta_theme_v1'
+const LOCALE_KEY = 'fragmenta_locale_v1'
+const WORKSPACE_PREFS_PREFIX = 'fragmenta_workspace_prefs_'
+const WORKSPACE_PREFS_SUFFIX = '_v1'
 
 const CREDENTIAL_KEYS = new Set<string>([
   'fragmenta_byos_s3_credentials_v1',
@@ -30,23 +57,97 @@ const THEME_MIRROR_KEYS = new Set<string>([
   'fragmenta_accent_v1',
 ])
 
-interface CredentialsEnvelope {
-  keys?: Record<string, string>
-  workspaceSecrets?: Record<string, string>
-  byosConfigSecret?: string
+const WORKSPACE_DEF_FIELDS = [
+  'name',
+  'icon',
+  'accent',
+  'showNoteDate',
+  'noteDateFormat',
+  'focusNoteDateFormat',
+  'readOnlySortBy',
+  'byosConfig',
+] as const
+
+const SHARED_PREF_FIELDS = ['bundleChains', 'layoutMode'] as const
+const LOCAL_PREF_FIELDS = ['sortBy', 'autoSync'] as const
+
+const GITLAB_PUBLIC_CONFIG_FIELDS = [
+  'mode',
+  'provider',
+  'gitlabUrl',
+  'projectId',
+  'branch',
+  'clientId',
+] as const
+
+const S3_PUBLIC_CONFIG_FIELDS = [
+  'mode',
+  'provider',
+  's3Endpoint',
+  's3Region',
+  's3Bucket',
+  's3ForcePathStyle',
+  's3PublicUrl',
+] as const
+
+interface WorkspaceCredentialSecrets {
+  s3AccessKeyId?: string
+  s3SecretAccessKey?: string
 }
 
-interface ParsedSettingsState {
-  settingsMap: Map<string, string>
-  credentialsMap: Map<string, string>
-  workspaceSecrets: Record<string, string>
-  byosConfigSecret: string | null
+interface CredentialsEnvelope {
+  keys?: Record<string, string>
+  workspaceSecrets?: Record<string, WorkspaceCredentialSecrets>
+}
+
+interface SharedPreferences {
+  bundleChains?: boolean
+  layoutMode?: string
+}
+
+interface StructuredWorkspaceEntry {
+  id: string
+  name: string
+  icon?: string
+  accent?: string
+  showNoteDate?: boolean
+  noteDateFormat?: string
+  focusNoteDateFormat?: string
+  readOnlySortBy?: string
+  byosConfig?: Record<string, unknown>
+  preferences?: SharedPreferences
+  [extraKey: string]: unknown
+}
+
+interface StructuredSettingsFile {
+  schemaVersion: 1
+  theme?: string
+  locale?: string
+  workspaces?: StructuredWorkspaceEntry[]
+  [extraKey: string]: unknown
+}
+
+interface WorkspaceLocalState {
+  sortBy?: string
+  autoSync?: boolean
+  remoteMetaSynced?: boolean
+  updatedAt?: string
+}
+
+interface StructuredStateFile {
+  schemaVersion: 1
+  activeWorkspaceId?: string
+  workspaceOrder?: string[]
+  localWorkspaces?: StructuredWorkspaceEntry[]
+  workspaceStates?: Record<string, WorkspaceLocalState>
+  extraKeys?: Record<string, string>
 }
 
 const defaultTauriBackend: KvBackend = {
-  loadAll: () =>
-    invokeTauri<{ settings: string; credentials: string }>('kv_load_all'),
+  loadAll: () => invokeTauri<KvLoadPayload>('kv_load_all'),
+  readSettings: () => invokeTauri<string>('kv_read_settings'),
   saveSettings: (content) => invokeTauri<void>('kv_save_settings', { content }),
+  saveState: (content) => invokeTauri<void>('kv_save_state', { content }),
   saveCredentials: (content) =>
     invokeTauri<void>('kv_save_credentials', { content }),
 }
@@ -56,23 +157,233 @@ let hydrated = false
 let backend: KvBackend = defaultTauriBackend
 let memoryMap = new Map<string, string>()
 
+let baselineSettings: StructuredSettingsFile | null = null
+let settingsCorrupted = false
+let conflictResolver:
+  | ((conflict: SettingsWorkspaceConflict) => Promise<SettingsConflictChoice>)
+  | null = null
+const corruptionListeners = new Set<(corrupted: boolean) => void>()
+const externalAppliedListeners = new Set<
+  (event: ExternalSettingsAppliedEvent) => void
+>()
+
 let settingsWriteChain: Promise<void> = Promise.resolve()
+let stateWriteChain: Promise<void> = Promise.resolve()
 let credentialsWriteChain: Promise<void> = Promise.resolve()
 let settingsDirty = false
+let stateDirty = false
 let credentialsDirty = false
 let settingsFlushScheduled = false
+let stateFlushScheduled = false
 let credentialsFlushScheduled = false
 
-function safeParseJsonObject(raw: string): Record<string, unknown> {
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function tryParseJson(
+  raw: string,
+): { ok: true; value: unknown } | { ok: false } {
   try {
-    const parsed: unknown = JSON.parse(raw)
-    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-      return parsed as Record<string, unknown>
-    }
+    return { ok: true, value: JSON.parse(raw) }
   } catch {
-    // 破損 JSON は空オブジェクトとして扱う
+    return { ok: false }
   }
-  return {}
+}
+
+function safeParseJsonObject(raw: string): Record<string, unknown> {
+  const res = tryParseJson(raw)
+  return res.ok && isPlainObject(res.value) ? res.value : {}
+}
+
+function deepClone<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value)) as T
+}
+
+function stableStringify(value: unknown): string {
+  if (Array.isArray(value)) {
+    return `[${value.map(stableStringify).join(',')}]`
+  }
+  if (isPlainObject(value)) {
+    const keys = Object.keys(value).sort()
+    return `{${keys
+      .map((k) => `${JSON.stringify(k)}:${stableStringify(value[k])}`)
+      .join(',')}}`
+  }
+  return JSON.stringify(value)
+}
+
+function deepEqual(a: unknown, b: unknown): boolean {
+  return stableStringify(a) === stableStringify(b)
+}
+
+function formatSettingsJson(obj: StructuredSettingsFile): string {
+  const ordered: Record<string, unknown> = { schemaVersion: 1 }
+  if (typeof obj.theme === 'string') ordered.theme = obj.theme
+  if (typeof obj.locale === 'string') ordered.locale = obj.locale
+  if (Array.isArray(obj.workspaces)) {
+    ordered.workspaces = obj.workspaces.map(orderWorkspaceEntry)
+  }
+  for (const key of Object.keys(obj)) {
+    if (
+      key === 'schemaVersion' ||
+      key === 'theme' ||
+      key === 'locale' ||
+      key === 'workspaces'
+    ) {
+      continue
+    }
+    ordered[key] = obj[key]
+  }
+  return `${JSON.stringify(ordered, null, 2)}\n`
+}
+
+function formatStateJson(obj: StructuredStateFile): string {
+  return `${JSON.stringify(obj, null, 2)}\n`
+}
+
+function workspacePrefsKey(workspaceId: string): string {
+  return `${WORKSPACE_PREFS_PREFIX}${workspaceId}${WORKSPACE_PREFS_SUFFIX}`
+}
+
+function parseWorkspacePrefsKey(key: string): string | null {
+  if (
+    !key.startsWith(WORKSPACE_PREFS_PREFIX) ||
+    !key.endsWith(WORKSPACE_PREFS_SUFFIX)
+  ) {
+    return null
+  }
+  const id = key.slice(
+    WORKSPACE_PREFS_PREFIX.length,
+    key.length - WORKSPACE_PREFS_SUFFIX.length,
+  )
+  return id ? id : null
+}
+
+function buildDefaultSyncFilePath(workspaceId: string): string {
+  return `${workspaceId}/notes.json`
+}
+
+function sanitizePublicByosConfig(
+  rawConfig: unknown,
+): Record<string, unknown> | undefined {
+  if (!isPlainObject(rawConfig)) return undefined
+  if (rawConfig.mode !== 'remote') return undefined
+  const provider = rawConfig.provider === 's3' ? 's3' : 'gitlab'
+  const fields =
+    provider === 's3' ? S3_PUBLIC_CONFIG_FIELDS : GITLAB_PUBLIC_CONFIG_FIELDS
+  const out: Record<string, unknown> = {}
+  for (const field of fields) {
+    if (field === 'mode') {
+      out.mode = 'remote'
+      continue
+    }
+    if (field === 'provider') {
+      out.provider = provider
+      continue
+    }
+    const val = rawConfig[field]
+    if (val !== undefined && val !== '') {
+      out[field] = val
+    } else if (field === 's3ForcePathStyle' && typeof val === 'boolean') {
+      out[field] = val
+    }
+  }
+  return out
+}
+
+function extractSharedPreferences(
+  rawPrefs: unknown,
+): SharedPreferences | undefined {
+  if (!isPlainObject(rawPrefs)) return undefined
+  const out: SharedPreferences = {}
+  if (typeof rawPrefs.bundleChains === 'boolean') {
+    out.bundleChains = rawPrefs.bundleChains
+  }
+  if (typeof rawPrefs.layoutMode === 'string' && rawPrefs.layoutMode) {
+    out.layoutMode = rawPrefs.layoutMode
+  }
+  return Object.keys(out).length > 0 ? out : undefined
+}
+
+function orderWorkspaceEntry(
+  entry: StructuredWorkspaceEntry,
+): Record<string, unknown> {
+  const ordered: Record<string, unknown> = {
+    id: entry.id,
+    name: entry.name,
+  }
+  for (const field of WORKSPACE_DEF_FIELDS) {
+    if (field === 'name') continue
+    if (entry[field] !== undefined) {
+      ordered[field] = entry[field]
+    }
+  }
+  if (entry.preferences && Object.keys(entry.preferences).length > 0) {
+    const prefs: Record<string, unknown> = {}
+    for (const p of SHARED_PREF_FIELDS) {
+      if (entry.preferences[p] !== undefined) {
+        prefs[p] = entry.preferences[p]
+      }
+    }
+    if (Object.keys(prefs).length > 0) {
+      ordered.preferences = prefs
+    }
+  }
+  for (const key of Object.keys(entry)) {
+    if (
+      key === 'id' ||
+      key === 'preferences' ||
+      (WORKSPACE_DEF_FIELDS as readonly string[]).includes(key)
+    ) {
+      continue
+    }
+    ordered[key] = entry[key]
+  }
+  return ordered
+}
+
+function buildWorkspaceEntry(
+  rawWs: Record<string, unknown>,
+  rawPrefs: unknown,
+): StructuredWorkspaceEntry | null {
+  if (typeof rawWs.id !== 'string' || !rawWs.id.trim()) return null
+  if (typeof rawWs.name !== 'string' || !rawWs.name.trim()) return null
+  const entry: StructuredWorkspaceEntry = {
+    id: rawWs.id.trim(),
+    name: rawWs.name.trim(),
+  }
+  if (typeof rawWs.icon === 'string' && rawWs.icon) entry.icon = rawWs.icon
+  if (typeof rawWs.accent === 'string' && rawWs.accent)
+    entry.accent = rawWs.accent
+  if (typeof rawWs.showNoteDate === 'boolean') {
+    entry.showNoteDate = rawWs.showNoteDate
+  }
+  if (typeof rawWs.noteDateFormat === 'string' && rawWs.noteDateFormat) {
+    entry.noteDateFormat = rawWs.noteDateFormat
+  }
+  if (
+    typeof rawWs.focusNoteDateFormat === 'string' &&
+    rawWs.focusNoteDateFormat
+  ) {
+    entry.focusNoteDateFormat = rawWs.focusNoteDateFormat
+  }
+  if (typeof rawWs.readOnlySortBy === 'string' && rawWs.readOnlySortBy) {
+    entry.readOnlySortBy = rawWs.readOnlySortBy
+  }
+  const publicConfig = sanitizePublicByosConfig(rawWs.byosConfig)
+  if (publicConfig) {
+    entry.byosConfig = publicConfig
+  }
+  const prefs = extractSharedPreferences(rawPrefs)
+  if (prefs) {
+    entry.preferences = prefs
+  }
+  return entry
+}
+
+function isRemoteWorkspace(rawWs: Record<string, unknown>): boolean {
+  return isPlainObject(rawWs.byosConfig) && rawWs.byosConfig.mode === 'remote'
 }
 
 function mirrorThemeKeyToLocalStorage(key: string, value: string | null): void {
@@ -89,213 +400,718 @@ function mirrorThemeKeyToLocalStorage(key: string, value: string | null): void {
   }
 }
 
-function splitForPersistence(map: Map<string, string>): {
-  settingsJson: string
-  credentialsJson: string
-} {
-  const settingsObj: Record<string, string> = {}
-  const credentialsKeys: Record<string, string> = {}
-  const workspaceSecrets: Record<string, string> = {}
-  let byosConfigSecret: string | undefined
+function setSettingsCorrupted(next: boolean): void {
+  if (settingsCorrupted === next) return
+  settingsCorrupted = next
+  if (next) {
+    for (const listener of corruptionListeners) {
+      listener(true)
+    }
+  }
+}
 
+function emitExternalApplied(event: ExternalSettingsAppliedEvent): void {
+  for (const listener of externalAppliedListeners) {
+    listener(event)
+  }
+}
+
+function isLegacyFlatSettings(obj: Record<string, unknown>): boolean {
+  if (obj.schemaVersion === 1) return false
+  return Object.keys(obj).some((k) => k.startsWith('fragmenta_'))
+}
+
+function splitForPersistence(map: Map<string, string>): {
+  settings: StructuredSettingsFile
+  state: StructuredStateFile
+  credentials: CredentialsEnvelope
+} {
+  const settings: StructuredSettingsFile = { schemaVersion: 1 }
+  const theme = map.get(THEME_KEY)
+  if (theme) settings.theme = theme
+  const locale = map.get(LOCALE_KEY)
+  if (locale) settings.locale = locale
+
+  const state: StructuredStateFile = { schemaVersion: 1 }
+  const activeWorkspaceId = map.get(ACTIVE_WORKSPACE_KEY)
+  if (activeWorkspaceId) state.activeWorkspaceId = activeWorkspaceId
+
+  const credentialsKeys: Record<string, string> = {}
+  const workspaceSecrets: Record<string, WorkspaceCredentialSecrets> = {}
+  const workspaceStates: Record<string, WorkspaceLocalState> = {}
+  const extraKeys: Record<string, string> = {}
+
+  const rawPrefsById = new Map<string, Record<string, unknown>>()
   for (const [key, value] of map.entries()) {
     if (CREDENTIAL_KEYS.has(key)) {
       credentialsKeys[key] = value
       continue
     }
-
-    if (key === WORKSPACES_KEY) {
-      try {
-        const parsed: unknown = JSON.parse(value)
-        if (Array.isArray(parsed)) {
-          const sanitized = parsed.map((item) => {
-            if (!item || typeof item !== 'object') return item
-            const ws = item as {
-              id?: unknown
-              byosConfig?: Record<string, unknown>
-            }
-            const secret =
-              ws.byosConfig &&
-              typeof ws.byosConfig.s3SecretAccessKey === 'string'
-                ? ws.byosConfig.s3SecretAccessKey
-                : ''
-            if (typeof ws.id === 'string' && ws.id && secret) {
-              workspaceSecrets[ws.id] = secret
-            }
-            if (!ws.byosConfig || typeof ws.byosConfig !== 'object') {
-              return ws
-            }
-            return {
-              ...ws,
-              byosConfig: {
-                ...ws.byosConfig,
-                s3SecretAccessKey: '',
-              },
-            }
-          })
-          settingsObj[key] = JSON.stringify(sanitized)
-          continue
-        }
-      } catch {
-        // JSON パース失敗時はそのまま保存
-      }
+    if (
+      key === THEME_KEY ||
+      key === LOCALE_KEY ||
+      key === ACTIVE_WORKSPACE_KEY ||
+      key === WORKSPACES_KEY
+    ) {
+      continue
     }
-
-    if (key === BYOS_CONFIG_KEY) {
-      try {
-        const parsed: unknown = JSON.parse(value)
-        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-          const cfg = parsed as Record<string, unknown>
-          if (
-            typeof cfg.s3SecretAccessKey === 'string' &&
-            cfg.s3SecretAccessKey
-          ) {
-            byosConfigSecret = cfg.s3SecretAccessKey
-          }
-          settingsObj[key] = JSON.stringify({
-            ...cfg,
-            s3SecretAccessKey: '',
-          })
-          continue
-        }
-      } catch {
-        // JSON パース失敗時はそのまま保存
+    const wsIdFromPrefs = parseWorkspacePrefsKey(key)
+    if (wsIdFromPrefs) {
+      const parsedPrefs = safeParseJsonObject(value)
+      rawPrefsById.set(wsIdFromPrefs, parsedPrefs)
+      const localState = workspaceStates[wsIdFromPrefs] ?? {}
+      if (typeof parsedPrefs.sortBy === 'string' && parsedPrefs.sortBy) {
+        localState.sortBy = parsedPrefs.sortBy
       }
+      if (typeof parsedPrefs.autoSync === 'boolean') {
+        localState.autoSync = parsedPrefs.autoSync
+      }
+      if (Object.keys(localState).length > 0) {
+        workspaceStates[wsIdFromPrefs] = localState
+      }
+      continue
     }
-
-    settingsObj[key] = value
+    extraKeys[key] = value
   }
 
-  const credentialsEnvelope: CredentialsEnvelope = {
+  const remoteWorkspaces: StructuredWorkspaceEntry[] = []
+  const localWorkspaces: StructuredWorkspaceEntry[] = []
+  const workspaceOrder: string[] = []
+
+  const wsRaw = map.get(WORKSPACES_KEY)
+  if (wsRaw) {
+    const parsedWs = tryParseJson(wsRaw)
+    if (parsedWs.ok && Array.isArray(parsedWs.value)) {
+      for (const item of parsedWs.value) {
+        if (!isPlainObject(item)) continue
+        const wsId = typeof item.id === 'string' ? item.id.trim() : ''
+        if (!wsId) continue
+        workspaceOrder.push(wsId)
+
+        if (isPlainObject(item.byosConfig)) {
+          const accessKeyId =
+            typeof item.byosConfig.s3AccessKeyId === 'string'
+              ? item.byosConfig.s3AccessKeyId
+              : ''
+          const secretAccessKey =
+            typeof item.byosConfig.s3SecretAccessKey === 'string'
+              ? item.byosConfig.s3SecretAccessKey
+              : ''
+          if (accessKeyId || secretAccessKey) {
+            workspaceSecrets[wsId] = {
+              ...(accessKeyId ? { s3AccessKeyId: accessKeyId } : {}),
+              ...(secretAccessKey
+                ? { s3SecretAccessKey: secretAccessKey }
+                : {}),
+            }
+          }
+        }
+
+        const localState = workspaceStates[wsId] ?? {}
+        if (typeof item.remoteMetaSynced === 'boolean') {
+          localState.remoteMetaSynced = item.remoteMetaSynced
+        }
+        if (typeof item.updatedAt === 'string' && item.updatedAt) {
+          localState.updatedAt = item.updatedAt
+        }
+        if (Object.keys(localState).length > 0) {
+          workspaceStates[wsId] = localState
+        }
+
+        const entry = buildWorkspaceEntry(item, rawPrefsById.get(wsId))
+        if (!entry) continue
+        if (isRemoteWorkspace(item)) {
+          remoteWorkspaces.push(entry)
+        } else {
+          localWorkspaces.push(entry)
+        }
+      }
+    }
+  }
+
+  settings.workspaces = remoteWorkspaces
+  if (workspaceOrder.length > 0) state.workspaceOrder = workspaceOrder
+  if (localWorkspaces.length > 0) state.localWorkspaces = localWorkspaces
+  if (Object.keys(workspaceStates).length > 0) {
+    state.workspaceStates = workspaceStates
+  }
+  if (Object.keys(extraKeys).length > 0) {
+    state.extraKeys = extraKeys
+  }
+
+  const credentials: CredentialsEnvelope = {
     keys: credentialsKeys,
     ...(Object.keys(workspaceSecrets).length > 0 ? { workspaceSecrets } : {}),
-    ...(byosConfigSecret ? { byosConfigSecret } : {}),
   }
 
-  return {
-    settingsJson: JSON.stringify(settingsObj),
-    credentialsJson: JSON.stringify(credentialsEnvelope),
-  }
+  return { settings, state, credentials }
 }
 
-function mergeHydratedState(
-  settingsRaw: string,
-  credentialsRaw: string,
-): Map<string, string> {
-  const settingsObj = safeParseJsonObject(settingsRaw)
-  const credentialsObj = safeParseJsonObject(credentialsRaw)
-  const parsedState: ParsedSettingsState = {
-    settingsMap: new Map(),
-    credentialsMap: new Map(),
-    workspaceSecrets: {},
-    byosConfigSecret: null,
-  }
-
-  for (const [k, v] of Object.entries(settingsObj)) {
-    if (typeof v === 'string') {
-      parsedState.settingsMap.set(k, v)
-    }
-  }
-
-  const rawCredKeys = credentialsObj.keys
-  if (
-    rawCredKeys &&
-    typeof rawCredKeys === 'object' &&
-    !Array.isArray(rawCredKeys)
-  ) {
-    for (const [k, v] of Object.entries(
-      rawCredKeys as Record<string, unknown>,
-    )) {
-      if (typeof v === 'string') {
-        parsedState.credentialsMap.set(k, v)
-      }
-    }
-  }
-
-  const rawWsSecrets = credentialsObj.workspaceSecrets
-  if (
-    rawWsSecrets &&
-    typeof rawWsSecrets === 'object' &&
-    !Array.isArray(rawWsSecrets)
-  ) {
-    for (const [wsId, secret] of Object.entries(
-      rawWsSecrets as Record<string, unknown>,
-    )) {
-      if (typeof secret === 'string' && secret) {
-        parsedState.workspaceSecrets[wsId] = secret
-      }
-    }
-  }
-
-  if (
-    typeof credentialsObj.byosConfigSecret === 'string' &&
-    credentialsObj.byosConfigSecret
-  ) {
-    parsedState.byosConfigSecret = credentialsObj.byosConfigSecret
-  }
-
-  const merged = new Map<string, string>(parsedState.settingsMap)
-  for (const [k, v] of parsedState.credentialsMap.entries()) {
-    merged.set(k, v)
-  }
-
-  const wsRaw = merged.get(WORKSPACES_KEY)
-  if (wsRaw && Object.keys(parsedState.workspaceSecrets).length > 0) {
-    try {
-      const parsed: unknown = JSON.parse(wsRaw)
-      if (Array.isArray(parsed)) {
-        const rehydrated = parsed.map((item) => {
-          if (!item || typeof item !== 'object') return item
-          const ws = item as {
-            id?: unknown
-            byosConfig?: Record<string, unknown>
-          }
-          if (typeof ws.id !== 'string') return ws
-          const secret = parsedState.workspaceSecrets[ws.id]
-          if (!secret || !ws.byosConfig || typeof ws.byosConfig !== 'object') {
-            return ws
-          }
-          return {
-            ...ws,
-            byosConfig: {
-              ...ws.byosConfig,
-              s3SecretAccessKey:
-                typeof ws.byosConfig.s3SecretAccessKey === 'string' &&
-                ws.byosConfig.s3SecretAccessKey
-                  ? ws.byosConfig.s3SecretAccessKey
-                  : secret,
-            },
-          }
-        })
-        merged.set(WORKSPACES_KEY, JSON.stringify(rehydrated))
-      }
-    } catch {
-      // 破損時はそのまま残す
-    }
-  }
-
-  const cfgRaw = merged.get(BYOS_CONFIG_KEY)
-  if (cfgRaw && parsedState.byosConfigSecret) {
-    try {
-      const parsed: unknown = JSON.parse(cfgRaw)
-      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-        const cfg = parsed as Record<string, unknown>
-        if (!cfg.s3SecretAccessKey) {
-          merged.set(
-            BYOS_CONFIG_KEY,
-            JSON.stringify({
-              ...cfg,
-              s3SecretAccessKey: parsedState.byosConfigSecret,
-            }),
-          )
+function parseWorkspaceSecrets(
+  rawWsSecrets: unknown,
+): Record<string, WorkspaceCredentialSecrets> {
+  const result: Record<string, WorkspaceCredentialSecrets> = {}
+  if (!isPlainObject(rawWsSecrets)) return result
+  for (const [wsId, value] of Object.entries(rawWsSecrets)) {
+    if (typeof value === 'string' && value) {
+      // 旧形式（s3SecretAccessKey のみ文字列で保存されていた場合）
+      result[wsId] = { s3SecretAccessKey: value }
+    } else if (isPlainObject(value)) {
+      const accessKeyId =
+        typeof value.s3AccessKeyId === 'string' && value.s3AccessKeyId
+          ? value.s3AccessKeyId
+          : undefined
+      const secretAccessKey =
+        typeof value.s3SecretAccessKey === 'string' && value.s3SecretAccessKey
+          ? value.s3SecretAccessKey
+          : undefined
+      if (accessKeyId || secretAccessKey) {
+        result[wsId] = {
+          ...(accessKeyId ? { s3AccessKeyId: accessKeyId } : {}),
+          ...(secretAccessKey ? { s3SecretAccessKey: secretAccessKey } : {}),
         }
       }
-    } catch {
-      // 破損時はそのまま残す
+    }
+  }
+  return result
+}
+
+function hydrateStructuredWorkspaceToRuntime(
+  entry: StructuredWorkspaceEntry,
+  localState: WorkspaceLocalState | undefined,
+  secrets: WorkspaceCredentialSecrets | undefined,
+): Record<string, unknown> {
+  const ws: Record<string, unknown> = {
+    id: entry.id,
+    name: entry.name,
+    syncFilePath: buildDefaultSyncFilePath(entry.id),
+    updatedAt: localState?.updatedAt ?? new Date(0).toISOString(),
+  }
+  if (entry.icon !== undefined) ws.icon = entry.icon
+  if (entry.accent !== undefined) ws.accent = entry.accent
+  if (entry.showNoteDate !== undefined) ws.showNoteDate = entry.showNoteDate
+  if (entry.noteDateFormat !== undefined) {
+    ws.noteDateFormat = entry.noteDateFormat
+  }
+  if (entry.focusNoteDateFormat !== undefined) {
+    ws.focusNoteDateFormat = entry.focusNoteDateFormat
+  }
+  if (entry.readOnlySortBy !== undefined) {
+    ws.readOnlySortBy = entry.readOnlySortBy
+  }
+  if (localState?.remoteMetaSynced !== undefined) {
+    ws.remoteMetaSynced = localState.remoteMetaSynced
+  }
+  if (isPlainObject(entry.byosConfig)) {
+    ws.byosConfig = {
+      ...entry.byosConfig,
+      ...(secrets?.s3AccessKeyId
+        ? { s3AccessKeyId: secrets.s3AccessKeyId }
+        : {}),
+      ...(secrets?.s3SecretAccessKey
+        ? { s3SecretAccessKey: secrets.s3SecretAccessKey }
+        : {}),
+    }
+  }
+  return ws
+}
+
+function hydrateLegacyFlatState(
+  settingsObj: Record<string, unknown>,
+  credentialsObj: Record<string, unknown>,
+): Map<string, string> {
+  const merged = new Map<string, string>()
+  for (const [k, v] of Object.entries(settingsObj)) {
+    if (typeof v === 'string') {
+      merged.set(k, v)
+    }
+  }
+
+  if (isPlainObject(credentialsObj.keys)) {
+    for (const [k, v] of Object.entries(credentialsObj.keys)) {
+      if (typeof v === 'string') {
+        merged.set(k, v)
+      }
+    }
+  }
+
+  const wsSecrets = parseWorkspaceSecrets(credentialsObj.workspaceSecrets)
+  const wsRaw = merged.get(WORKSPACES_KEY)
+  if (wsRaw && Object.keys(wsSecrets).length > 0) {
+    const parsed = tryParseJson(wsRaw)
+    if (parsed.ok && Array.isArray(parsed.value)) {
+      const rehydrated = parsed.value.map((item) => {
+        if (!isPlainObject(item) || typeof item.id !== 'string') return item
+        const secret = wsSecrets[item.id]
+        if (!secret || !isPlainObject(item.byosConfig)) return item
+        return {
+          ...item,
+          byosConfig: {
+            ...item.byosConfig,
+            ...(secret.s3AccessKeyId && !item.byosConfig.s3AccessKeyId
+              ? { s3AccessKeyId: secret.s3AccessKeyId }
+              : {}),
+            ...(secret.s3SecretAccessKey && !item.byosConfig.s3SecretAccessKey
+              ? { s3SecretAccessKey: secret.s3SecretAccessKey }
+              : {}),
+          },
+        }
+      })
+      merged.set(WORKSPACES_KEY, JSON.stringify(rehydrated))
     }
   }
 
   return merged
+}
+
+function hydrateStructuredState(
+  settingsObj: Record<string, unknown>,
+  stateObj: Record<string, unknown>,
+  credentialsObj: Record<string, unknown>,
+): { map: Map<string, string>; baseline: StructuredSettingsFile } {
+  const merged = new Map<string, string>()
+
+  if (typeof settingsObj.theme === 'string') {
+    merged.set(THEME_KEY, settingsObj.theme)
+  }
+  if (typeof settingsObj.locale === 'string') {
+    merged.set(LOCALE_KEY, settingsObj.locale)
+  }
+  if (typeof stateObj.activeWorkspaceId === 'string') {
+    merged.set(ACTIVE_WORKSPACE_KEY, stateObj.activeWorkspaceId)
+  }
+
+  if (isPlainObject(stateObj.extraKeys)) {
+    for (const [k, v] of Object.entries(stateObj.extraKeys)) {
+      if (typeof v === 'string') {
+        merged.set(k, v)
+      }
+    }
+  }
+
+  if (isPlainObject(credentialsObj.keys)) {
+    for (const [k, v] of Object.entries(credentialsObj.keys)) {
+      if (typeof v === 'string') {
+        merged.set(k, v)
+      }
+    }
+  }
+
+  const wsSecrets = parseWorkspaceSecrets(credentialsObj.workspaceSecrets)
+  const wsStates = isPlainObject(stateObj.workspaceStates)
+    ? (stateObj.workspaceStates as Record<string, WorkspaceLocalState>)
+    : {}
+
+  const entryById = new Map<string, StructuredWorkspaceEntry>()
+  const remoteList = Array.isArray(settingsObj.workspaces)
+    ? settingsObj.workspaces
+    : []
+  for (const item of remoteList) {
+    if (
+      !isPlainObject(item) ||
+      typeof item.id !== 'string' ||
+      !item.id.trim()
+    ) {
+      continue
+    }
+    entryById.set(item.id.trim(), item as StructuredWorkspaceEntry)
+  }
+
+  const localList = Array.isArray(stateObj.localWorkspaces)
+    ? stateObj.localWorkspaces
+    : []
+  for (const item of localList) {
+    if (
+      !isPlainObject(item) ||
+      typeof item.id !== 'string' ||
+      !item.id.trim()
+    ) {
+      continue
+    }
+    const id = item.id.trim()
+    if (!entryById.has(id)) {
+      entryById.set(id, item as StructuredWorkspaceEntry)
+    }
+  }
+
+  const orderedIds: string[] = []
+  const seen = new Set<string>()
+  const rawOrder = Array.isArray(stateObj.workspaceOrder)
+    ? stateObj.workspaceOrder
+    : []
+  for (const id of rawOrder) {
+    if (typeof id === 'string' && entryById.has(id) && !seen.has(id)) {
+      orderedIds.push(id)
+      seen.add(id)
+    }
+  }
+  for (const id of entryById.keys()) {
+    if (!seen.has(id)) {
+      orderedIds.push(id)
+      seen.add(id)
+    }
+  }
+
+  const runtimeWorkspaces: Record<string, unknown>[] = []
+  for (const id of orderedIds) {
+    const entry = entryById.get(id)!
+    const localState = wsStates[id]
+    runtimeWorkspaces.push(
+      hydrateStructuredWorkspaceToRuntime(entry, localState, wsSecrets[id]),
+    )
+
+    const prefsObj: Record<string, unknown> = {}
+    if (isPlainObject(entry.preferences)) {
+      for (const field of SHARED_PREF_FIELDS) {
+        if (entry.preferences[field] !== undefined) {
+          prefsObj[field] = entry.preferences[field]
+        }
+      }
+    }
+    if (localState) {
+      for (const field of LOCAL_PREF_FIELDS) {
+        if (localState[field] !== undefined) {
+          prefsObj[field] = localState[field]
+        }
+      }
+    }
+    if (Object.keys(prefsObj).length > 0) {
+      merged.set(workspacePrefsKey(id), JSON.stringify(prefsObj))
+    }
+  }
+
+  if (runtimeWorkspaces.length > 0) {
+    merged.set(WORKSPACES_KEY, JSON.stringify(runtimeWorkspaces))
+  }
+
+  const baseline: StructuredSettingsFile = {
+    schemaVersion: 1,
+    ...(deepClone(settingsObj) as Record<string, unknown>),
+  }
+  return { map: merged, baseline }
+}
+
+function getWorkspaceDefChangedFields(
+  a: StructuredWorkspaceEntry,
+  b: StructuredWorkspaceEntry,
+): string[] {
+  const changed: string[] = []
+  for (const field of WORKSPACE_DEF_FIELDS) {
+    if (!deepEqual(a[field], b[field])) {
+      changed.push(field)
+    }
+  }
+  return changed
+}
+
+function indexWorkspacesById(
+  list: unknown,
+): Map<string, StructuredWorkspaceEntry> {
+  const map = new Map<string, StructuredWorkspaceEntry>()
+  if (!Array.isArray(list)) return map
+  for (const item of list) {
+    if (isPlainObject(item) && typeof item.id === 'string' && item.id.trim()) {
+      map.set(item.id.trim(), item as StructuredWorkspaceEntry)
+    }
+  }
+  return map
+}
+
+function applyDiskWorkspaceToMemory(
+  wsId: string,
+  diskEntry: StructuredWorkspaceEntry,
+  applyDef: boolean,
+  applyPrefs: boolean,
+): void {
+  if (applyDef) {
+    const wsRaw = memoryMap.get(WORKSPACES_KEY)
+    const parsed = wsRaw ? tryParseJson(wsRaw) : { ok: true, value: [] }
+    const list =
+      parsed.ok && Array.isArray(parsed.value)
+        ? ([...parsed.value] as Record<string, unknown>[])
+        : []
+    const existingIndex = list.findIndex(
+      (item) => isPlainObject(item) && item.id === wsId,
+    )
+    const existing = existingIndex >= 0 ? list[existingIndex] : undefined
+    const existingSecrets: WorkspaceCredentialSecrets | undefined =
+      existing && isPlainObject(existing.byosConfig)
+        ? {
+            s3AccessKeyId:
+              typeof existing.byosConfig.s3AccessKeyId === 'string'
+                ? existing.byosConfig.s3AccessKeyId
+                : undefined,
+            s3SecretAccessKey:
+              typeof existing.byosConfig.s3SecretAccessKey === 'string'
+                ? existing.byosConfig.s3SecretAccessKey
+                : undefined,
+          }
+        : undefined
+    const localState: WorkspaceLocalState | undefined = existing
+      ? {
+          remoteMetaSynced:
+            typeof existing.remoteMetaSynced === 'boolean'
+              ? existing.remoteMetaSynced
+              : undefined,
+          updatedAt:
+            typeof existing.updatedAt === 'string'
+              ? existing.updatedAt
+              : undefined,
+        }
+      : undefined
+    const nextRuntime = hydrateStructuredWorkspaceToRuntime(
+      diskEntry,
+      localState,
+      existingSecrets,
+    )
+    if (existingIndex >= 0) {
+      list[existingIndex] = nextRuntime
+    } else {
+      list.push(nextRuntime)
+    }
+    memoryMap.set(WORKSPACES_KEY, JSON.stringify(list))
+  }
+
+  if (applyPrefs && isPlainObject(diskEntry.preferences)) {
+    const key = workspacePrefsKey(wsId)
+    const currentPrefs = safeParseJsonObject(memoryMap.get(key) ?? '{}')
+    for (const field of SHARED_PREF_FIELDS) {
+      if (diskEntry.preferences[field] !== undefined) {
+        currentPrefs[field] = diskEntry.preferences[field]
+      }
+    }
+    memoryMap.set(key, JSON.stringify(currentPrefs))
+  }
+}
+
+async function mergeAndPersistSettings(): Promise<void> {
+  if (settingsCorrupted) return
+
+  const { settings: appSettings } = splitForPersistence(memoryMap)
+  const diskRaw = await backend.readSettings()
+  const diskParsed = tryParseJson(diskRaw)
+  if (!diskParsed.ok || !isPlainObject(diskParsed.value)) {
+    setSettingsCorrupted(true)
+    return
+  }
+
+  const diskObj = diskParsed.value
+  const diskIsEmpty = Object.keys(diskObj).length === 0
+  if (diskIsEmpty || isLegacyFlatSettings(diskObj)) {
+    const formatted = formatSettingsJson(appSettings)
+    await backend.saveSettings(formatted)
+    baselineSettings = deepClone(appSettings)
+    return
+  }
+
+  const base = baselineSettings ?? { schemaVersion: 1 as const }
+  const merged: StructuredSettingsFile = { schemaVersion: 1 }
+  const externalEvent: ExternalSettingsAppliedEvent = {
+    workspacesChanged: false,
+    changedPrefsWorkspaceIds: [],
+  }
+
+  // 未知のトップレベルフィールドをディスクから保持
+  for (const [k, v] of Object.entries(diskObj)) {
+    if (
+      k === 'schemaVersion' ||
+      k === 'theme' ||
+      k === 'locale' ||
+      k === 'workspaces'
+    ) {
+      continue
+    }
+    merged[k] = v
+  }
+
+  // トップレベル設定 (theme / locale) の 3-way キー単位マージ
+  for (const key of ['theme', 'locale'] as const) {
+    const baseVal = base[key]
+    const appVal = appSettings[key]
+    const diskVal = typeof diskObj[key] === 'string' ? diskObj[key] : undefined
+    const appChanged = !deepEqual(appVal, baseVal)
+    const diskChanged = !deepEqual(diskVal, baseVal)
+
+    let chosen: string | undefined
+    if (appChanged) {
+      chosen = appVal
+    } else if (diskChanged) {
+      chosen = diskVal
+      const storeKey = key === 'theme' ? THEME_KEY : LOCALE_KEY
+      if (chosen !== undefined) {
+        memoryMap.set(storeKey, chosen)
+        mirrorThemeKeyToLocalStorage(storeKey, chosen)
+      } else {
+        memoryMap.delete(storeKey)
+        mirrorThemeKeyToLocalStorage(storeKey, null)
+      }
+      externalEvent[key] = chosen
+    } else {
+      chosen = appVal ?? diskVal
+    }
+    if (chosen !== undefined) {
+      merged[key] = chosen
+    }
+  }
+
+  // workspaces の ID 単位マージと外部変更検知
+  const baseWsMap = indexWorkspacesById(base.workspaces)
+  const appWsMap = indexWorkspacesById(appSettings.workspaces)
+  const diskWsMap = indexWorkspacesById(diskObj.workspaces)
+
+  const resultWorkspaces: StructuredWorkspaceEntry[] = []
+  const seenIds = new Set<string>()
+  const appOrder = (appSettings.workspaces ?? []).map((ws) => ws.id)
+  const diskOrder = Array.isArray(diskObj.workspaces)
+    ? diskObj.workspaces
+        .filter(
+          (ws): ws is StructuredWorkspaceEntry =>
+            isPlainObject(ws) && typeof ws.id === 'string' && !!ws.id.trim(),
+        )
+        .map((ws) => ws.id.trim())
+    : []
+
+  let cancelled = false
+
+  for (const wsId of appOrder) {
+    if (seenIds.has(wsId)) continue
+    seenIds.add(wsId)
+    const baseEntry = baseWsMap.get(wsId)
+    const appEntry = appWsMap.get(wsId)!
+    const diskEntry = diskWsMap.get(wsId)
+
+    // アプリで新規作成、または外部で削除（案A: アプリ優先で復元）
+    if (!diskEntry) {
+      resultWorkspaces.push(appEntry)
+      continue
+    }
+
+    // ディスク側の未知フィールドを保持
+    const extraFields: Record<string, unknown> = {}
+    for (const [k, v] of Object.entries(diskEntry)) {
+      if (
+        k === 'id' ||
+        k === 'preferences' ||
+        (WORKSPACE_DEF_FIELDS as readonly string[]).includes(k)
+      ) {
+        continue
+      }
+      extraFields[k] = v
+    }
+
+    // preferences の自動後勝ちマージ（警告ダイアログ対象外）
+    const basePrefs = extractSharedPreferences(baseEntry?.preferences) ?? {}
+    const appPrefs = extractSharedPreferences(appEntry.preferences) ?? {}
+    const diskPrefs = extractSharedPreferences(diskEntry.preferences) ?? {}
+    const mergedPrefs: SharedPreferences = {}
+    let prefsChangedFromDisk = false
+
+    for (const field of SHARED_PREF_FIELDS) {
+      const appChanged = !deepEqual(appPrefs[field], basePrefs[field])
+      const diskChanged = !deepEqual(diskPrefs[field], basePrefs[field])
+      let chosen: boolean | string | undefined
+      if (appChanged) {
+        chosen = appPrefs[field]
+      } else if (diskChanged) {
+        chosen = diskPrefs[field]
+        prefsChangedFromDisk = true
+      } else {
+        chosen = appPrefs[field] ?? diskPrefs[field]
+      }
+      if (field === 'bundleChains' && typeof chosen === 'boolean') {
+        mergedPrefs.bundleChains = chosen
+      } else if (field === 'layoutMode' && typeof chosen === 'string') {
+        mergedPrefs.layoutMode = chosen
+      }
+    }
+
+    if (prefsChangedFromDisk) {
+      applyDiskWorkspaceToMemory(
+        wsId,
+        { ...diskEntry, preferences: mergedPrefs },
+        false,
+        true,
+      )
+      externalEvent.changedPrefsWorkspaceIds.push(wsId)
+    }
+
+    // 定義本体の比較（accent を含む）
+    const defAppChanged = baseEntry
+      ? getWorkspaceDefChangedFields(appEntry, baseEntry).length > 0
+      : true
+    const defDiskChanged = baseEntry
+      ? getWorkspaceDefChangedFields(diskEntry, baseEntry).length > 0
+      : false
+    const appDiffersDisk =
+      getWorkspaceDefChangedFields(appEntry, diskEntry).length > 0
+
+    let chosenDef: StructuredWorkspaceEntry = appEntry
+    if (appDiffersDisk && defDiskChanged && !cancelled) {
+      if (conflictResolver) {
+        const choice = await conflictResolver({
+          workspaceId: wsId,
+          workspaceName: appEntry.name,
+          changedFields: getWorkspaceDefChangedFields(appEntry, diskEntry),
+        })
+        if (choice === 'cancel') {
+          cancelled = true
+          break
+        }
+        if (choice === 'use-file') {
+          chosenDef = diskEntry
+          applyDiskWorkspaceToMemory(wsId, diskEntry, true, false)
+          externalEvent.workspacesChanged = true
+        }
+      } else if (!defAppChanged) {
+        chosenDef = diskEntry
+        applyDiskWorkspaceToMemory(wsId, diskEntry, true, false)
+        externalEvent.workspacesChanged = true
+      }
+    }
+
+    const combined: StructuredWorkspaceEntry = {
+      ...extraFields,
+      ...chosenDef,
+      ...(Object.keys(mergedPrefs).length > 0
+        ? { preferences: mergedPrefs }
+        : {}),
+    }
+    if (Object.keys(mergedPrefs).length === 0) {
+      delete combined.preferences
+    }
+    resultWorkspaces.push(combined)
+  }
+
+  if (cancelled) {
+    return
+  }
+
+  // 外部で新規追加された ID（ベースラインになくディスクのみ存在）
+  for (const wsId of diskOrder) {
+    if (seenIds.has(wsId)) continue
+    const baseEntry = baseWsMap.get(wsId)
+    if (baseEntry) {
+      // ベースラインにありアプリから欠落している → アプリ側の削除・ローカル化・ID変更を優先して除去
+      continue
+    }
+    const diskEntry = diskWsMap.get(wsId)!
+    resultWorkspaces.push(diskEntry)
+    applyDiskWorkspaceToMemory(wsId, diskEntry, true, true)
+    externalEvent.workspacesChanged = true
+  }
+
+  merged.workspaces = resultWorkspaces
+  await backend.saveSettings(formatSettingsJson(merged))
+  baselineSettings = deepClone(merged)
+
+  if (
+    externalEvent.theme !== undefined ||
+    externalEvent.locale !== undefined ||
+    externalEvent.workspacesChanged ||
+    externalEvent.changedPrefsWorkspaceIds.length > 0
+  ) {
+    emitExternalApplied(externalEvent)
+  }
 }
 
 function scheduleSettingsFlush(): void {
@@ -306,9 +1122,26 @@ function scheduleSettingsFlush(): void {
     settingsFlushScheduled = false
     if (!settingsDirty) return
     settingsDirty = false
-    const { settingsJson } = splitForPersistence(memoryMap)
     settingsWriteChain = settingsWriteChain
-      .then(() => backend.saveSettings(settingsJson))
+      .then(() => mergeAndPersistSettings())
+      .catch(() => {
+        // 永続化失敗時はインメモリ値を保持し、次回の書き込みで再試行する
+      })
+  })
+}
+
+function scheduleStateFlush(): void {
+  stateDirty = true
+  if (stateFlushScheduled) return
+  stateFlushScheduled = true
+  queueMicrotask(() => {
+    stateFlushScheduled = false
+    if (!stateDirty) return
+    stateDirty = false
+    const { state } = splitForPersistence(memoryMap)
+    const content = formatStateJson(state)
+    stateWriteChain = stateWriteChain
+      .then(() => backend.saveState(content))
       .catch(() => {
         // 永続化失敗時はインメモリ値を保持し、次回の書き込みで再試行する
       })
@@ -323,9 +1156,10 @@ function scheduleCredentialsFlush(): void {
     credentialsFlushScheduled = false
     if (!credentialsDirty) return
     credentialsDirty = false
-    const { credentialsJson } = splitForPersistence(memoryMap)
+    const { credentials } = splitForPersistence(memoryMap)
+    const content = JSON.stringify(credentials)
     credentialsWriteChain = credentialsWriteChain
-      .then(() => backend.saveCredentials(credentialsJson))
+      .then(() => backend.saveCredentials(content))
       .catch(() => {
         // 永続化失敗時はインメモリ値を保持し、次回の書き込みで再試行する
       })
@@ -337,14 +1171,73 @@ function schedulePersistForKey(key: string): void {
     scheduleCredentialsFlush()
     return
   }
-  scheduleSettingsFlush()
-  if (key === WORKSPACES_KEY || key === BYOS_CONFIG_KEY) {
+  if (key === THEME_KEY || key === LOCALE_KEY) {
+    scheduleSettingsFlush()
+    return
+  }
+  if (key === ACTIVE_WORKSPACE_KEY) {
+    scheduleStateFlush()
+    return
+  }
+  if (key === WORKSPACES_KEY) {
+    scheduleSettingsFlush()
+    scheduleStateFlush()
     scheduleCredentialsFlush()
+    return
+  }
+  if (parseWorkspacePrefsKey(key)) {
+    scheduleSettingsFlush()
+    scheduleStateFlush()
+    return
+  }
+  scheduleStateFlush()
+}
+
+/**
+ * 外部変更競合時のユーザー確認リゾルバを登録する。
+ */
+export function setSettingsConflictResolver(
+  resolver:
+    | ((conflict: SettingsWorkspaceConflict) => Promise<SettingsConflictChoice>)
+    | null,
+): void {
+  conflictResolver = resolver
+}
+
+/**
+ * settings.json 破損状態の通知リスナーを登録する。
+ * 登録時に既に破損している場合は即座に通知する。
+ */
+export function onSettingsCorruption(
+  listener: (corrupted: boolean) => void,
+): () => void {
+  corruptionListeners.add(listener)
+  if (settingsCorrupted) {
+    listener(true)
+  }
+  return () => {
+    corruptionListeners.delete(listener)
   }
 }
 
 /**
- * Tauri 起動時に settings.json / credentials.json をインメモリ Map へハイドレートする。
+ * 保存時再読込によってディスク側の設定がアプリへ反映された際のリスナーを登録する。
+ */
+export function onExternalSettingsApplied(
+  listener: (event: ExternalSettingsAppliedEvent) => void,
+): () => void {
+  externalAppliedListeners.add(listener)
+  return () => {
+    externalAppliedListeners.delete(listener)
+  }
+}
+
+export function isSettingsFileCorrupted(): boolean {
+  return settingsCorrupted
+}
+
+/**
+ * Tauri 起動時に settings.json / state.json / credentials.json をインメモリ Map へハイドレートする。
  * Web 実行時は何もしない。
  */
 export async function hydrateKvStore(customBackend?: KvBackend): Promise<void> {
@@ -355,12 +1248,46 @@ export async function hydrateKvStore(customBackend?: KvBackend): Promise<void> {
   }
   backend = customBackend ?? defaultTauriBackend
   tauriMode = true
+  settingsCorrupted = false
+  baselineSettings = null
+
   try {
     const payload = await backend.loadAll()
-    memoryMap = mergeHydratedState(payload.settings, payload.credentials)
+    const settingsParsed = tryParseJson(payload.settings)
+    if (!settingsParsed.ok || !isPlainObject(settingsParsed.value)) {
+      setSettingsCorrupted(true)
+      const stateObj = safeParseJsonObject(payload.state)
+      const credentialsObj = safeParseJsonObject(payload.credentials)
+      memoryMap = hydrateStructuredState({}, stateObj, credentialsObj).map
+    } else {
+      const settingsObj = settingsParsed.value
+      const stateObj = safeParseJsonObject(payload.state)
+      const credentialsObj = safeParseJsonObject(payload.credentials)
+
+      if (isLegacyFlatSettings(settingsObj)) {
+        memoryMap = hydrateLegacyFlatState(settingsObj, credentialsObj)
+        const next = splitForPersistence(memoryMap)
+        await Promise.all([
+          backend.saveSettings(formatSettingsJson(next.settings)),
+          backend.saveState(formatStateJson(next.state)),
+          backend.saveCredentials(JSON.stringify(next.credentials)),
+        ])
+        baselineSettings = deepClone(next.settings)
+      } else {
+        const result = hydrateStructuredState(
+          settingsObj,
+          stateObj,
+          credentialsObj,
+        )
+        memoryMap = result.map
+        baselineSettings = result.baseline
+      }
+    }
   } catch {
     memoryMap = new Map()
+    baselineSettings = { schemaVersion: 1 }
   }
+
   hydrated = true
   for (const key of THEME_MIRROR_KEYS) {
     mirrorThemeKeyToLocalStorage(key, memoryMap.get(key) ?? null)
@@ -372,7 +1299,11 @@ export async function hydrateKvStore(customBackend?: KvBackend): Promise<void> {
  */
 export async function flushKvStore(): Promise<void> {
   await Promise.resolve()
-  await Promise.all([settingsWriteChain, credentialsWriteChain])
+  await Promise.all([
+    settingsWriteChain,
+    stateWriteChain,
+    credentialsWriteChain,
+  ])
 }
 
 /**
@@ -383,11 +1314,19 @@ export function resetKvStoreForTest(): void {
   hydrated = false
   backend = defaultTauriBackend
   memoryMap = new Map()
+  baselineSettings = null
+  settingsCorrupted = false
+  conflictResolver = null
+  corruptionListeners.clear()
+  externalAppliedListeners.clear()
   settingsWriteChain = Promise.resolve()
+  stateWriteChain = Promise.resolve()
   credentialsWriteChain = Promise.resolve()
   settingsDirty = false
+  stateDirty = false
   credentialsDirty = false
   settingsFlushScheduled = false
+  stateFlushScheduled = false
   credentialsFlushScheduled = false
 }
 

@@ -1,8 +1,6 @@
 import { createLocalizedError } from '../domain'
 import {
   hasS3Credentials,
-  loadByosConfig,
-  saveByosConfig,
   type AuthMethod,
   type ByosConfig,
   type RemoteProviderType,
@@ -61,8 +59,8 @@ function isAuthRevocationError(
  */
 export interface ByosAuthClient {
   readonly method: AuthMethod
-  loadSession(config?: ByosConfig): OAuthToken | null
-  clearSession(config?: ByosConfig): void
+  loadSession(config: ByosConfig): OAuthToken | null
+  clearSession(config: ByosConfig): void
   completeRedirectCallback(config: ByosConfig): Promise<OAuthToken | null>
   startLogin(
     config: ByosConfig,
@@ -147,9 +145,7 @@ const gitlabPkceAuthClient: ByosAuthClient = {
 const s3SigV4AuthClient: ByosAuthClient = {
   method: 'sigv4',
   loadSession(config) {
-    const resolved = config
-      ? resolveReusableS3Credentials(config)
-      : loadByosConfig()
+    const resolved = resolveReusableS3Credentials(config)
     if (!hasS3Credentials(resolved)) {
       return null
     }
@@ -160,17 +156,7 @@ const s3SigV4AuthClient: ByosAuthClient = {
     }
   },
   clearSession(config) {
-    if (config) {
-      clearReusableS3Credentials(config)
-      return
-    }
-    const legacyConfig = loadByosConfig()
-    clearReusableS3Credentials(legacyConfig)
-    saveByosConfig({
-      ...legacyConfig,
-      s3AccessKeyId: '',
-      s3SecretAccessKey: '',
-    })
+    clearReusableS3Credentials(config)
   },
   async completeRedirectCallback() {
     return null

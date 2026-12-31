@@ -3,14 +3,12 @@ import { createAuthClient } from './authClient'
 import {
   getByosSnapshotKey,
   getDefaultByosConfig,
-  getStorageProviderMeta,
   getWorkspaceSyncFilePath,
   isS3AutoSyncEligible,
   isShareLinkEnabled,
-  loadByosConfig,
   resolvePublicWorkspaceEnvConfig,
   resolveWorkspaceByosConfig,
-  saveByosConfig,
+  sanitizeByosConfigForSave,
   validateByosUrl,
   validateS3BucketName,
 } from './config'
@@ -40,34 +38,8 @@ describe('byos config & providerFactory', () => {
     installMockLocalStorage()
   })
 
-  it('旧形式（provider なし・mode="byos"）の localStorage 設定を gitlab / remote へフォールバック移行できる', () => {
-    localStorage.setItem(
-      'fragmenta_byos_config_v1',
-      JSON.stringify({
-        mode: 'byos',
-        gitlabUrl: 'https://gitlab.example.com/',
-        projectId: 'user/notes',
-        branch: 'main',
-        filePath: 'notes.json',
-        clientId: 'cid-1',
-      }),
-    )
-
-    const loaded = loadByosConfig()
-    expect(loaded.mode).toBe('remote')
-    expect(loaded.provider).toBe('gitlab')
-    expect(loaded.gitlabUrl).toBe('https://gitlab.example.com')
-    expect(getByosSnapshotKey(loaded)).toBe(
-      'gitlab:https://gitlab.example.com:user/notes:main:notes.json',
-    )
-
-    const provider = createRemoteStorageProvider(loaded)
-    expect(provider.providerType).toBe('gitlab')
-    expect(getStorageProviderMeta(loaded.provider).label).toBe('GitLab')
-  })
-
   it('S3 互換設定の正規化・スナップショットキー・認証セッションが動作する', () => {
-    const saved = saveByosConfig({
+    const saved = sanitizeByosConfigForSave({
       ...getDefaultByosConfig(),
       mode: 'remote',
       provider: 's3',
@@ -90,25 +62,7 @@ describe('byos config & providerFactory', () => {
 
     const authClient = createAuthClient('s3')
     expect(authClient.method).toBe('sigv4')
-    expect(authClient.loadSession()?.access_token).toBe('s3-sigv4')
-
-    authClient.clearSession()
-    expect(authClient.loadSession()).toBeNull()
-  })
-
-  it('旧設定に廃止済み・未対応の provider が残っている場合は local モードと gitlab へ安全にフォールバックする', () => {
-    for (const unsupported of ['webdav', 'unknown-provider']) {
-      localStorage.setItem(
-        'fragmenta_byos_config_v1',
-        JSON.stringify({
-          mode: 'remote',
-          provider: unsupported,
-        }),
-      )
-      const loaded = loadByosConfig()
-      expect(loaded.mode).toBe('local')
-      expect(loaded.provider).toBe('gitlab')
-    }
+    expect(authClient.loadSession(saved)?.access_token).toBe('s3-sigv4')
   })
 
   it('新環境変数名 (VITE_STORAGE_* / VITE_GITLAB_* / VITE_S3_*) から初期値を読み込める', () => {
@@ -160,33 +114,36 @@ describe('byos config & providerFactory', () => {
     expect(() => validateByosUrl('not a url')).toThrow()
   })
 
-  it('saveByosConfig は不正な URL スキームを拒否して localStorage へ保存しない', () => {
+  it('sanitizeByosConfigForSave は不正な URL スキームを拒否する', () => {
     const base = getDefaultByosConfig()
     expect(() =>
-      saveByosConfig({ ...base, gitlabUrl: 'javascript:alert(1)' }),
+      sanitizeByosConfigForSave({ ...base, gitlabUrl: 'javascript:alert(1)' }),
     ).toThrow()
     expect(() =>
-      saveByosConfig({ ...base, s3Endpoint: 'http://s3.example.com' }),
+      sanitizeByosConfigForSave({
+        ...base,
+        s3Endpoint: 'http://s3.example.com',
+      }),
     ).toThrow()
     expect(() =>
-      saveByosConfig({ ...base, s3PublicUrl: 'http://192.168.0.5:8080' }),
+      sanitizeByosConfigForSave({
+        ...base,
+        s3PublicUrl: 'http://192.168.0.5:8080',
+      }),
     ).toThrow()
-    expect(localStorage.getItem('fragmenta_byos_config_v1')).toBeNull()
   })
 
-  it('loadByosConfig は localStorage に改ざんされた不正 URL があっても安全な既定値へフォールバックする', () => {
-    localStorage.setItem(
-      'fragmenta_byos_config_v1',
-      JSON.stringify({
+  it('resolveWorkspaceByosConfig は不正 URL があっても安全な既定値へフォールバックする', () => {
+    const loaded = resolveWorkspaceByosConfig({
+      byosConfig: {
+        ...getDefaultByosConfig(),
         mode: 'remote',
         provider: 's3',
         gitlabUrl: 'javascript:alert(1)',
         s3Endpoint: 'http://evil.example.com',
         s3PublicUrl: 'data:text/plain,evil',
-      }),
-    )
-
-    const loaded = loadByosConfig()
+      },
+    })
     expect(loaded.gitlabUrl).toBe('https://gitlab.com')
     expect(loaded.s3Endpoint).toBe('')
     expect(loaded.s3PublicUrl).toBe('')
@@ -398,12 +355,12 @@ describe('byos config & providerFactory', () => {
     }
   })
 
-  it('saveByosConfig・loadByosConfig・getDefaultByosConfig・resolvePublicWorkspaceEnvConfig で s3Bucket 検証が機能する', () => {
+  it('sanitizeByosConfigForSave・resolveWorkspaceByosConfig・getDefaultByosConfig・resolvePublicWorkspaceEnvConfig で s3Bucket 検証が機能する', () => {
     const base = getDefaultByosConfig()
 
     // s3PublicUrl のみの読み取り専用構成および GitLab 選択時の空 s3Bucket は許容
     expect(() =>
-      saveByosConfig({
+      sanitizeByosConfigForSave({
         ...base,
         mode: 'remote',
         provider: 's3',
@@ -413,7 +370,7 @@ describe('byos config & providerFactory', () => {
       }),
     ).not.toThrow()
     expect(() =>
-      saveByosConfig({
+      sanitizeByosConfigForSave({
         ...base,
         mode: 'remote',
         provider: 'gitlab',
@@ -424,7 +381,7 @@ describe('byos config & providerFactory', () => {
     // s3ForcePathStyle の値にかかわらず保存時に不正バケット名を拒否
     for (const forcePathStyle of [true, false]) {
       expect(() =>
-        saveByosConfig({
+        sanitizeByosConfigForSave({
           ...base,
           mode: 'remote',
           provider: 's3',
@@ -435,17 +392,18 @@ describe('byos config & providerFactory', () => {
       ).toThrow(/Invalid S3 bucket name format/)
     }
 
-    // loadByosConfig では不正な s3Bucket が既定値（空文字）へフォールバック
-    localStorage.setItem(
-      'fragmenta_byos_config_v1',
-      JSON.stringify({
-        mode: 'remote',
-        provider: 's3',
-        s3Endpoint: 'https://s3.example.com',
-        s3Bucket: 'bad..bucket',
-      }),
-    )
-    expect(loadByosConfig().s3Bucket).toBe('')
+    // resolveWorkspaceByosConfig では不正な s3Bucket が既定値（空文字）へフォールバック
+    expect(
+      resolveWorkspaceByosConfig({
+        byosConfig: {
+          ...base,
+          mode: 'remote',
+          provider: 's3',
+          s3Endpoint: 'https://s3.example.com',
+          s3Bucket: 'bad..bucket',
+        },
+      }).s3Bucket,
+    ).toBe('')
 
     // getDefaultByosConfig では不正な VITE_S3_BUCKET が空文字へフォールバック
     vi.stubEnv('VITE_S3_BUCKET', '192.168.0.1')

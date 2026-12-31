@@ -30,6 +30,7 @@ import {
 } from './components/masonry/MasonryGrid'
 import { AppModals } from './components/modal/AppModals'
 import { ConfirmDialog } from './components/modal/ConfirmDialog'
+import { SettingsConflictDialog } from './components/modal/SettingsConflictDialog'
 import { StartupTimeoutModal } from './components/modal/StartupTimeoutModal'
 import { FloatingPresence } from './components/ui/FloatingPresence'
 import { KeyHintBadge } from './components/ui/KeyHintBadge'
@@ -61,6 +62,13 @@ import {
   buildReorderedHeadIds,
   type NoteMoveTarget,
 } from './hooks/noteStateUtils'
+import {
+  onExternalSettingsApplied,
+  onSettingsCorruption,
+  setSettingsConflictResolver,
+  type SettingsConflictChoice,
+  type SettingsWorkspaceConflict,
+} from './storage/kvStore'
 import { createAppStores } from './storage/storeFactory'
 import {
   createByosAuthStore,
@@ -810,6 +818,59 @@ function App() {
     getSidebarHandle: () => sidebarHandle,
   })
 
+  const [pendingSettingsConflict, setPendingSettingsConflict] = createSignal<{
+    conflict: SettingsWorkspaceConflict
+    resolve: (choice: SettingsConflictChoice) => void
+  } | null>(null)
+
+  if (import.meta.env.VITE_TAURI === 'true') {
+    onSettled(() => {
+      const disposeCorruption = onSettingsCorruption(() => {
+        pushPersistentNotification({
+          key: 'settings-json-corrupted',
+          variant: 'error',
+          message: getLocalizedText(locale(), {
+            en: 'settings.json contains a syntax error. Automatic overwriting is paused until it is fixed.',
+            ja: 'settings.json に構文エラーがあるため、修正されるまで自動上書きを停止しています。',
+          }),
+        })
+      })
+      const disposeExternal = onExternalSettingsApplied((event) => {
+        if (
+          event.theme === 'light' ||
+          event.theme === 'dark' ||
+          event.theme === 'system'
+        ) {
+          setPreference(event.theme)
+        }
+        if (event.locale === 'en' || event.locale === 'ja') {
+          setLocale(event.locale)
+        }
+        if (event.workspacesChanged) {
+          void reloadWorkspaces()
+        }
+      })
+      setSettingsConflictResolver(
+        (conflict) =>
+          new Promise<SettingsConflictChoice>((resolve) => {
+            setPendingSettingsConflict({ conflict, resolve })
+          }),
+      )
+      return () => {
+        disposeCorruption()
+        disposeExternal()
+        setSettingsConflictResolver(null)
+      }
+    })
+  }
+
+  const handleChooseSettingsConflict = (choice: SettingsConflictChoice) => {
+    const current = pendingSettingsConflict()
+    if (!current) return
+    setPendingSettingsConflict(null)
+    current.resolve(choice)
+  }
+
   const handleCopyFocusNote = (target: Note) => {
     void handleCopyNoteContent(target)
   }
@@ -1468,6 +1529,16 @@ function App() {
           onConfirm={handleConfirmDiscardPendingChanges}
           onCancel={() => setIsConfirmingDiscard(false)}
         />
+      </Show>
+
+      <Show when={pendingSettingsConflict()}>
+        {(pending) => (
+          <SettingsConflictDialog
+            locale={locale()}
+            conflict={pending().conflict}
+            onChoose={handleChooseSettingsConflict}
+          />
+        )}
       </Show>
 
       <Show when={pendingRemoteMigration()}>
