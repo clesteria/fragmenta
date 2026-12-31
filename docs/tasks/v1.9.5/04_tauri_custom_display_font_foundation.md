@@ -26,12 +26,12 @@ Tauri デスクトップ版限定の表示フォント変更機能の土台と�
     - `--app-font-ui-default`: `-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Hiragino Sans', 'Noto Sans JP', sans-serif`
     - `--app-font-mono-default`: Tailwind v4 既定の `ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace`
   - 3 区分のカスタムプロパティを定義し、`--app-font-ui` の既定値は `var(--app-font-ui-default)`、`--app-font-body` の既定値は `var(--app-font-ui)`（`ui` 設定を継承）、`--app-font-mono` の既定値は `var(--app-font-mono-default)` とする。
-  - `--app-font-ui` は `body`（UI 全体）、`--app-font-body` は `.markdown-body` および `CardBodyEditor.tsx` の本文 `<textarea>` 等、`--app-font-mono` は Tailwind v4 の `@theme inline` の `--font-mono` および `.markdown-body code` / `.markdown-body pre`（`font-family: var(--app-font-mono);` 明示）へ適用する。
+  - `--app-font-ui` は `body`（UI 全体）、`--app-font-body` は `.markdown-body` および `CardBodyEditor.tsx` の本文 `<textarea>`、`--app-font-mono` は Tailwind v4 の `@theme inline` の `--font-mono` および `.markdown-body code` / `.markdown-body pre`（`font-family: var(--app-font-mono);` 明示）へ適用する。
 
 - **2. Rust 側 OS フォント一覧取得コマンド（`src-tauri/Cargo.toml`・`src-tauri/src/fonts.rs` 新設・`src-tauri/src/lib.rs` 登録）**
   - pure Rust クレート（`fontdb` 等）を追加し、OS インストール済みフォントのファミリー名一覧を返す非同期 Tauri コマンド `fonts_list_families` を実装する。
   - フォントスキャンは UI / IPC スレッドをブロックしないよう `tauri::async_runtime::spawn_blocking` でバックグラウンド実行する。
-  - 空文字および先頭 `.` の OS 内部フォント（macOS の `.SF NS` 等）を除外し、重複除去のうえ大文字・小文字を区別しないソート済み配列を返す。
+  - 空文字および先頭 `.` の OS 内部フォント（macOS の `.SF NS` 等）を除外し、重複除去（大文字・小文字違いの同一キーは辞書順最小の表記を採用）のうえ大文字・小文字を区別しないソート済み配列を返す。
 
 - **3. フォント設定の純粋ドメインロジック（`src/domain/` 新設モジュール）**
   - 3 区分（`ui` / `body` / `mono`）の設定型・既定値・正規化（空白トリム・空文字は未設定扱い・制御文字除去等）。
@@ -39,9 +39,9 @@ Tauri デスクトップ版限定の表示フォント変更機能の土台と�
   - 設定 JSON のパース／シリアライズ（不正 JSON や未知キーは安全にフォールバック）。
 
 - **4. 永続化・適用・FOUC 対策・バンドル分離（`src/storage/tauriDisplayFonts.ts` 新設・`src/main.tsx`・`scripts/checkWebBundle.ts`）**
-  - `solid-js` 非依存の Tauri 専用モジュール `src/storage/tauriDisplayFonts.ts` を新設し（Web 共用バレルから再エクスポートしない）、`kvStore` キー `fragmenta_display_fonts_v1`（`state.json` の `extraKeys` 経由で端末ローカル保存）での読み書き、即時適用（`document.documentElement.style.setProperty` / `removeProperty`）、および `fonts_list_families` の `invokeTauri` ラッパーを提供する。
+  - `solid-js` 非依存の Tauri 専用モジュール `src/storage/tauriDisplayFonts.ts` を新設し（Web 共用バレルから再エクスポートしない）、`kvStore` キー `fragmenta_display_fonts_v1`（`state.json` の `extraKeys` 経由で端末ローカル保存。全区分が未設定の場合はキーを `removeItem` で削除）での読み書き、即時適用（`document.documentElement.style.setProperty` / `removeProperty`）、および `fonts_list_families` の `invokeTauri` ラッパーを提供する。
   - `src/main.tsx` の `VITE_TAURI === 'true'` 分岐で `hydrateKvStore().finally(...)` 内、`mountApp()` の直前に保存済みフォント設定を適用する（適用処理で例外が発生しても `mountApp()` の実行を阻害しないよう例外を外へ漏らさない）。
-  - `scripts/checkWebBundle.ts` の `FORBIDDEN_WEB_BUNDLE_TOKENS` に `fonts_list_families` を追加し、Web ビルド非混入を機械検証する。
+  - `scripts/checkWebBundle.ts` の `FORBIDDEN_WEB_BUNDLE_TOKENS` に `fonts_list_families` および `fragmenta_display_fonts_v1` を追加し、Web ビルド非混入を機械検証する。
 
 - **設定値・適用マトリクス**
 
@@ -54,16 +54,16 @@ Tauri デスクトップ版限定の表示フォント変更機能の土台と�
 | 破損 JSON / 未知型                    | —                      | 既定値へフォールバックし例外を出さない                     | —                                                           |
 | Web ビルド（`VITE_TAURI !== 'true'`） | —                      | フォント適用・列挙処理を実行しない                         | —                                                           |
 
-- **5. 単体テスト**
+- **5. 単体テスト・E2E 検証**
   - フロントエンド側: 正規化・クォート/エスケープ・フォールバック連結・パース/シリアライズ・`setProperty` / `removeProperty` 適用の単体テスト。
   - Rust 側（`src-tauri/src/fonts.rs`）: フォント一覧取得・空文字および先頭 `.` 除外・重複除去・大文字小文字無視ソートの単体テスト。
+  - E2E（`e2e/tauri-smoke.spec.ts`）: `state.json` の `extraKeys.fragmenta_display_fonts_v1` に保存済みフォント設定を入れた状態で起動し、`#root` が最初に書き換えられる（`mountApp()` 実行開始）時点を `MutationObserver` 等で捉えて、その瞬間にルート要素へ `--app-font-ui` / `--app-font-body` / `--app-font-mono` が適用済みであること（適用順序制約そのもの）および未設定の `body` が `--app-font-ui` を継承することを検証する。
 
 ## 完了条件
 
-- 3 区分の CSS カスタムプロパティが定義され、カスタム値適用・解除が既定フォントスタックを壊さずに切り替わること。
-- Tauri 起動時、`mountApp()` 前に保存済みフォント設定が適用されること。
+- 上記「要件・仕様」およびマトリクスの全項目が、対応する検証手段（単体テスト / E2E / ビルド検査）で確認済みであること（特に `mountApp()` 前のフォント適用順序は最終状態だけでなく順序制約自体をアサートする）。
 - BYOS 同期データおよび Web 版のバンドル・UI に影響がないこと。
-- 完了報告時に、要件・マトリクス行と実装箇所・テストケースの対応表を提示すること。
+- 完了報告時に、要件・マトリクス行と実装箇所・検証手段（実際にアサートしている制約）の対応表を提示すること。
 - `npm run verify`（`format:check` / `lint` / `test` / `build` / `check:web-bundle`）がパスすること。
 - `npm run check:tauri-bundle` および `cargo test --manifest-path src-tauri/Cargo.toml` がパスすること。
 - `src/main.tsx` および `src/storage/` の結合面を変更するため、`npm run build` 後に `npx playwright test e2e/tauri-smoke.spec.ts --project=blink` がパスすること。
