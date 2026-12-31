@@ -49,5 +49,5 @@ Merge branch '<branch>'
 ```
 
 - **例**:
-  - `Merge branch 'v.1.0.1'`
+  - `Merge branch 'v1.0.1'`
   - `Merge branch 'phase31'`
