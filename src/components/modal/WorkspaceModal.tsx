@@ -6,8 +6,9 @@ import {
   Show,
   untrack,
 } from 'solid-js'
-import { Portal } from '@solidjs/web'
+import { Portal, type JSX } from '@solidjs/web'
 import {
+  BookOpen,
   Check,
   Cloud,
   Copy,
@@ -106,6 +107,25 @@ interface RowMenuState {
   anchorEl: HTMLElement
   x: number
   y: number
+}
+
+/**
+ * 右下に小さな `+` バッジを重ねたアイコンラッパー。
+ */
+function PlusBadgeIcon(props: { children: JSX.Element; badgeClass: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      class="relative flex h-4.5 w-4.5 items-center justify-center"
+    >
+      {props.children}
+      <span
+        class={`absolute -right-1 -bottom-1 inline-flex h-2.5 w-2.5 items-center justify-center rounded-full ${props.badgeClass}`}
+      >
+        <Plus class="h-2 w-2" stroke-width={3} aria-hidden="true" />
+      </span>
+    </span>
+  )
 }
 
 /**
@@ -326,9 +346,26 @@ export function WorkspaceModal(props: WorkspaceModalProps) {
               title="Workspace"
               actions={
                 <div class="flex items-center gap-1.5">
-                  <ActionButton
-                    variant="secondary"
-                    size="xs"
+                  <Show when={props.onExportAllWorkspaces}>
+                    <IconButton
+                      variant="default"
+                      disabled={isSubmitting() || isExportingAll()}
+                      onClick={() => void handleExportAll()}
+                      title={
+                        isExportingAll()
+                          ? 'Exporting...'
+                          : 'Export all workspaces (.json.gz)'
+                      }
+                      label={
+                        isExportingAll()
+                          ? 'Exporting...'
+                          : 'Export all workspaces (.json.gz)'
+                      }
+                      icon={<Download class="h-4.5 w-4.5" aria-hidden="true" />}
+                    />
+                  </Show>
+                  <IconButton
+                    variant="default"
                     disabled={isSubmitting()}
                     onClick={() => {
                       setFormError(null)
@@ -336,10 +373,14 @@ export function WorkspaceModal(props: WorkspaceModalProps) {
                       setRowMenuState(null)
                       setSubView({ kind: 'remote-connect' })
                     }}
-                  >
-                    <Cloud class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    <span>Connect remote</span>
-                  </ActionButton>
+                    title="Connect remote"
+                    label="Connect remote"
+                    icon={
+                      <PlusBadgeIcon badgeClass="bg-th-bg text-current">
+                        <Cloud class="h-4.5 w-4.5" aria-hidden="true" />
+                      </PlusBadgeIcon>
+                    }
+                  />
                   <IconButton
                     variant="primary"
                     disabled={isSubmitting()}
@@ -352,7 +393,11 @@ export function WorkspaceModal(props: WorkspaceModalProps) {
                     }}
                     title="Create workspace"
                     label="Create workspace"
-                    icon={<Plus class="h-4.5 w-4.5" aria-hidden="true" />}
+                    icon={
+                      <PlusBadgeIcon badgeClass="bg-th-accent text-th-on-accent">
+                        <BookOpen class="h-4.5 w-4.5" aria-hidden="true" />
+                      </PlusBadgeIcon>
+                    }
                   />
                 </div>
               }
@@ -474,23 +519,6 @@ export function WorkspaceModal(props: WorkspaceModalProps) {
                   }}
                 </For>
               </div>
-
-              <Show when={props.onExportAllWorkspaces}>
-                <div class="flex justify-end border-t border-th-border pt-3">
-                  <ActionButton
-                    variant="secondary"
-                    disabled={isSubmitting() || isExportingAll()}
-                    onClick={() => void handleExportAll()}
-                  >
-                    <Download class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    <span>
-                      {isExportingAll()
-                        ? 'Exporting...'
-                        : 'Export all workspaces (.json.gz)'}
-                    </span>
-                  </ActionButton>
-                </div>
-              </Show>
             </div>
           </DialogShell>
         </ModalOverlay>
