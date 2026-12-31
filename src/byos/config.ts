@@ -3,6 +3,7 @@ import {
   validateWorkspaceId,
   type LocalizedText,
 } from '../domain'
+import { supportsS3PublicUrl } from './platformPolicy'
 
 export type StorageMode = 'local' | 'remote'
 export type RemoteProviderType = 'gitlab' | 's3'
@@ -310,7 +311,7 @@ export function sanitizeByosConfigForSave(config: ByosConfig): ByosConfig {
     label: 'S3 Endpoint URL',
   })
   const s3PublicUrl =
-    import.meta.env.VITE_TAURI === 'true' && provider === 's3'
+    !supportsS3PublicUrl() && provider === 's3'
       ? ''
       : validateByosUrl(config.s3PublicUrl, {
           allowEmpty: true,

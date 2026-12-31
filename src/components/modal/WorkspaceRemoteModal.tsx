@@ -8,7 +8,9 @@ import {
 import { Check } from '@lucide/solid'
 import {
   assertTauriS3CredentialsForSave,
+  buildS3LogoutConfigPatch,
   getDefaultByosConfig,
+  normalizeS3ConfigForPlatform,
   RemoteConflictError,
   resolveWorkspaceByosConfig,
   type ByosConfig,
@@ -181,10 +183,7 @@ export function WorkspaceRemoteModal(props: WorkspaceRemoteModalProps) {
       return null
     }
 
-    const normalizedByosConfig: ByosConfig =
-      import.meta.env.VITE_TAURI === 'true' && byosDraft.provider === 's3'
-        ? { ...byosDraft, s3PublicUrl: '' }
-        : byosDraft
+    const normalizedByosConfig = normalizeS3ConfigForPlatform(byosDraft)
 
     return {
       targetId: trimmedTargetId,
@@ -355,17 +354,7 @@ export function WorkspaceRemoteModal(props: WorkspaceRemoteModalProps) {
               props.mode === 'edit' && props.onLogout
                 ? () => {
                     updateDraftByosConfig(
-                      import.meta.env.VITE_TAURI === 'true' &&
-                        draftByosConfig().provider === 's3'
-                        ? {
-                            mode: 'local',
-                            s3AccessKeyId: '',
-                            s3SecretAccessKey: '',
-                          }
-                        : {
-                            s3AccessKeyId: '',
-                            s3SecretAccessKey: '',
-                          },
+                      buildS3LogoutConfigPatch(draftByosConfig().provider),
                     )
                     props.onLogout?.()
                   }

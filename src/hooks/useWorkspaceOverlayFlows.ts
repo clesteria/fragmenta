@@ -5,6 +5,7 @@ import {
   type Accessor,
   type Setter,
 } from 'solid-js'
+import { supportsPublicReadOnlyAuthModal } from '../byos'
 import type { DeckModalState, ModalState } from '../components/modal/AppModals'
 import type { Note } from '../types'
 
@@ -53,7 +54,7 @@ export function openStorageOrAuthSettings(params: {
   setWorkspaceModalInitialEditId: Setter<string | null>
   setIsWorkspaceModalOpen: Setter<boolean>
 }): void {
-  const isTauriBuild = params.isTauri ?? import.meta.env.VITE_TAURI === 'true'
+  const isTauriBuild = params.isTauri ?? !supportsPublicReadOnlyAuthModal()
   if (!isTauriBuild && params.isReadOnly) {
     params.setIsPublicAuthOpen(true)
     return
