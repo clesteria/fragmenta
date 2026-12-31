@@ -324,6 +324,23 @@ describe('oauthPkce URL scheme validation', () => {
     expect(getPendingPkceWorkspaceId()).toBeNull()
   })
 
+  it('VITE_TAURI=true のときは PKCE pending sessionStorage を参照・削除しない', () => {
+    sessionStorage.setItem(
+      'fragmenta_byos_pkce_pending_v1',
+      JSON.stringify({ workspaceId: 'ws-origin' }),
+    )
+    vi.stubEnv('VITE_TAURI', 'true')
+    try {
+      expect(getPendingPkceWorkspaceId()).toBeNull()
+      clearAuthToken()
+      expect(
+        sessionStorage.getItem('fragmenta_byos_pkce_pending_v1'),
+      ).not.toBeNull()
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
+
   it('isTokenExpired は null・有効期限内・バッファ内・期限切れを判定する', () => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date('2026-01-01T00:00:00.000Z'))

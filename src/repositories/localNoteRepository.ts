@@ -6,9 +6,8 @@ import {
   toExportedNotes,
   type ExportedNote,
 } from '../domain'
-import { IndexedDbImageStore, type ImageStore } from '../storage/imageStore'
+import type { ImageStore } from '../storage/imageStore'
 import {
-  IndexedDbSnapshotStore,
   getLocalSnapshotKey,
   type SnapshotStore,
 } from '../storage/snapshotStore'
@@ -43,7 +42,7 @@ import {
 const LOCAL_USER_ID = 'local-user'
 
 export interface LocalNoteRepositoryOptions {
-  snapshotStore?: SnapshotStore
+  snapshotStore: SnapshotStore
   getProtectedImageIds?: () => Promise<ReadonlySet<string>>
 }
 
@@ -65,13 +64,13 @@ export class LocalNoteRepository implements LinkedNoteCreatableRepository {
 
   constructor(
     workspaceId: string,
-    imageStore: ImageStore = new IndexedDbImageStore(),
-    options?: LocalNoteRepositoryOptions,
+    imageStore: ImageStore,
+    options: LocalNoteRepositoryOptions,
   ) {
     this.workspaceId = workspaceId
     this.imageStore = imageStore
-    this.snapshotStore = options?.snapshotStore ?? new IndexedDbSnapshotStore()
-    this.getProtectedImageIds = options?.getProtectedImageIds
+    this.snapshotStore = options.snapshotStore
+    this.getProtectedImageIds = options.getProtectedImageIds
     this.snapshotKey = getLocalSnapshotKey(workspaceId)
   }
 

@@ -172,10 +172,12 @@ export function clearAuthToken(config?: GitLabAuthScopeConfig): void {
       // 削除系は no-op とする
     }
   }
-  try {
-    sessionStorage.removeItem(PKCE_PENDING_KEY)
-  } catch {
-    // 削除系は no-op とする
+  if (import.meta.env.VITE_TAURI !== 'true') {
+    try {
+      sessionStorage.removeItem(PKCE_PENDING_KEY)
+    } catch {
+      // 削除系は no-op とする
+    }
   }
 }
 
@@ -183,6 +185,9 @@ export function clearAuthToken(config?: GitLabAuthScopeConfig): void {
  * OAuth リダイレクト前に保存した PKCE セッションの送信元ワークスペース ID を取得する。
  */
 export function getPendingPkceWorkspaceId(): string | null {
+  if (import.meta.env.VITE_TAURI === 'true') {
+    return null
+  }
   try {
     const raw = sessionStorage.getItem(PKCE_PENDING_KEY)
     if (!raw) return null

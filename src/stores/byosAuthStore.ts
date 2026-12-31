@@ -597,7 +597,6 @@ export function createByosAuthStore(options: CreateByosAuthStoreOptions) {
         if (!loggedInToken) {
           return 'redirecting'
         }
-        clearPendingRemoteConnectDraft()
         tokenResolver().invalidate()
         setAuthToken(loggedInToken)
         setAuthError(null)

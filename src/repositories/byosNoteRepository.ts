@@ -18,7 +18,6 @@ import {
 } from '../byos'
 import {
   DEFAULT_IMAGE_CACHE_MAX_BYTES,
-  IndexedDbImageStore,
   type ImageStore,
 } from '../storage/imageStore'
 import type { SnapshotStore } from '../storage/snapshotStore'
@@ -62,7 +61,7 @@ export interface ByosNoteRepositoryOptions {
   getToken: () => Promise<string | null>
   filePath?: string
   workspaceId?: string
-  imageStore?: ImageStore
+  imageStore: ImageStore
   userId?: string
   maxCacheBytes?: number
   getProtectedImageIds?: () => Promise<ReadonlySet<string>>
@@ -115,7 +114,7 @@ export class ByosNoteRepository implements SyncableNoteRepository {
     this.getToken = options.getToken
     this.filePath = options.filePath ?? 'notes.json'
     this.workspaceId = options.workspaceId ?? 'default'
-    this.imageStore = options.imageStore ?? new IndexedDbImageStore()
+    this.imageStore = options.imageStore
     this.userId = options.userId ?? 'byos-user'
     this.maxCacheBytes = options.maxCacheBytes ?? DEFAULT_IMAGE_CACHE_MAX_BYTES
     this.getProtectedImageIds = options.getProtectedImageIds

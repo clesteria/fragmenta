@@ -152,6 +152,7 @@ describe('ByosNoteRepository (ローカル蓄積＋まとめ同期)', () => {
     const store = new InMemorySnapshotStore()
     const remote = new MockRemoteStorageProvider(sampleExported, 'rev-1')
     const repo = new ByosNoteRepository({
+      imageStore: new InMemoryImageStore(),
       snapshotKey: 'test',
       snapshotStore: store,
       remoteProvider: remote,
@@ -172,6 +173,7 @@ describe('ByosNoteRepository (ローカル蓄積＋まとめ同期)', () => {
     const store = new InMemorySnapshotStore()
     const remote = new MockRemoteStorageProvider(sampleExported, 'rev-1')
     const repo = new ByosNoteRepository({
+      imageStore: new InMemoryImageStore(),
       snapshotKey: 'test',
       snapshotStore: store,
       remoteProvider: remote,
@@ -207,6 +209,7 @@ describe('ByosNoteRepository (ローカル蓄積＋まとめ同期)', () => {
     const store = new InMemorySnapshotStore()
     const remote = new MockRemoteStorageProvider(sampleExported, 'rev-1')
     const repo = new ByosNoteRepository({
+      imageStore: new InMemoryImageStore(),
       snapshotKey: 'test',
       snapshotStore: store,
       remoteProvider: remote,
@@ -233,6 +236,7 @@ describe('ByosNoteRepository (ローカル蓄積＋まとめ同期)', () => {
     const store = new InMemorySnapshotStore()
     const remote = new MockRemoteStorageProvider(sampleExported, 'rev-1')
     const repo = new ByosNoteRepository({
+      imageStore: new InMemoryImageStore(),
       snapshotKey: 'test',
       snapshotStore: store,
       remoteProvider: remote,
@@ -259,6 +263,7 @@ describe('ByosNoteRepository (ローカル蓄積＋まとめ同期)', () => {
     const store = new InMemorySnapshotStore()
     const remote = new MockRemoteStorageProvider(sampleExported, 'rev-1')
     const repo = new ByosNoteRepository({
+      imageStore: new InMemoryImageStore(),
       snapshotKey: 'test',
       snapshotStore: store,
       remoteProvider: remote,
@@ -285,6 +290,7 @@ describe('ByosNoteRepository (ローカル蓄積＋まとめ同期)', () => {
     const store = new InMemorySnapshotStore()
     const remote = new MockRemoteStorageProvider(sampleExported, 'rev-1')
     const repo = new ByosNoteRepository({
+      imageStore: new InMemoryImageStore(),
       snapshotKey: 'test',
       snapshotStore: store,
       remoteProvider: remote,
@@ -307,6 +313,7 @@ describe('ByosNoteRepository (ローカル蓄積＋まとめ同期)', () => {
     const store = new InMemorySnapshotStore()
     const remote = new MockRemoteStorageProvider(sampleExported, 'rev-1')
     const repo = new ByosNoteRepository({
+      imageStore: new InMemoryImageStore(),
       snapshotKey: 'test',
       snapshotStore: store,
       remoteProvider: remote,
@@ -329,6 +336,7 @@ describe('ByosNoteRepository (ローカル蓄積＋まとめ同期)', () => {
     const store = new InMemorySnapshotStore()
     const remote = new MockRemoteStorageProvider(sampleExported, 'rev-1')
     const repo = new ByosNoteRepository({
+      imageStore: new InMemoryImageStore(),
       snapshotKey: 'test',
       snapshotStore: store,
       remoteProvider: remote,
@@ -350,6 +358,7 @@ describe('ByosNoteRepository (ローカル蓄積＋まとめ同期)', () => {
     const store = new InMemorySnapshotStore()
     const remote = new MockRemoteStorageProvider(sampleExported, 'rev-1')
     const repo = new ByosNoteRepository({
+      imageStore: new InMemoryImageStore(),
       snapshotKey: 'test',
       snapshotStore: store,
       remoteProvider: remote,
@@ -394,6 +403,7 @@ describe('ByosNoteRepository (ローカル蓄積＋まとめ同期)', () => {
     const store = new InMemorySnapshotStore()
     const remote = new MockRemoteStorageProvider(sampleExported, 'rev-1')
     const repo = new ByosNoteRepository({
+      imageStore: new InMemoryImageStore(),
       snapshotKey: 'test',
       snapshotStore: store,
       remoteProvider: remote,
@@ -436,6 +446,7 @@ describe('ByosNoteRepository (ローカル蓄積＋まとめ同期)', () => {
     const store = new InMemorySnapshotStore()
     const remote = new MockRemoteStorageProvider(sampleExported, 'rev-1')
     const repo = new ByosNoteRepository({
+      imageStore: new InMemoryImageStore(),
       snapshotKey: 'test',
       snapshotStore: store,
       remoteProvider: remote,
@@ -527,6 +538,7 @@ describe('ByosNoteRepository (ローカル蓄積＋まとめ同期)', () => {
     )
 
     const repo = new ByosNoteRepository({
+      imageStore: new InMemoryImageStore(),
       snapshotKey: 'discard-test',
       snapshotStore: store,
       remoteProvider: remote,
@@ -981,6 +993,7 @@ describe('ByosNoteRepository (ローカル蓄積＋まとめ同期)', () => {
     })
 
     const repo = new ByosNoteRepository({
+      imageStore: new InMemoryImageStore(),
       snapshotKey: 'rescue-snapshot-test',
       snapshotStore: store,
       remoteProvider: remote,
@@ -1004,6 +1017,7 @@ describe('ByosNoteRepository (ローカル蓄積＋まとめ同期)', () => {
     const store = new InMemorySnapshotStore()
     const remote = new MockRemoteStorageProvider([], 'rev-1')
     const repo = new ByosNoteRepository({
+      imageStore: new InMemoryImageStore(),
       snapshotKey: 'partial-sync-test',
       snapshotStore: store,
       remoteProvider: remote,
@@ -1104,6 +1118,7 @@ describe('ByosNoteRepository (ローカル蓄積＋まとめ同期)', () => {
     const store = new InMemorySnapshotStore()
     const remote = new MockRemoteStorageProvider([], 'rev-1')
     const repo = new ByosNoteRepository({
+      imageStore: new InMemoryImageStore(),
       snapshotKey: 'auth-error-preserve-test',
       snapshotStore: store,
       remoteProvider: remote,
@@ -1131,6 +1146,7 @@ describe('ByosNoteRepository (ローカル蓄積＋まとめ同期)', () => {
     const store = new InMemorySnapshotStore()
     const remote = new MockRemoteStorageProvider([], 'rev-1')
     const repo = new ByosNoteRepository({
+      imageStore: new InMemoryImageStore(),
       snapshotKey: 'concurrent-local-mutation-test',
       snapshotStore: store,
       remoteProvider: remote,
@@ -1190,6 +1206,7 @@ describe('ByosNoteRepository (ローカル蓄積＋まとめ同期)', () => {
     const store = new InMemorySnapshotStore()
     const remote = new MockRemoteStorageProvider([], 'rev-1')
     const repo = new ByosNoteRepository({
+      imageStore: new InMemoryImageStore(),
       snapshotKey: 'push-serialize-test',
       snapshotStore: store,
       remoteProvider: remote,
@@ -1218,6 +1235,7 @@ describe('ByosNoteRepository (ローカル蓄積＋まとめ同期)', () => {
     remote.etag = 'W/"etag-1"'
 
     const repo = new ByosNoteRepository({
+      imageStore: new InMemoryImageStore(),
       snapshotKey: 's3-etag-conflict-test',
       snapshotStore: store,
       remoteProvider: remote,
@@ -1254,6 +1272,7 @@ describe('ByosNoteRepository (ローカル蓄積＋まとめ同期)', () => {
     const onRemoteWorkspaceMeta = vi.fn()
 
     const repo = new ByosNoteRepository({
+      imageStore: new InMemoryImageStore(),
       snapshotKey: 'workspace-meta-sync-test',
       snapshotStore: store,
       remoteProvider: remote,
@@ -1333,6 +1352,7 @@ describe('ByosNoteRepository (ローカル蓄積＋まとめ同期)', () => {
 
     const onMeta1 = vi.fn()
     const repo1 = new ByosNoteRepository({
+      imageStore: new InMemoryImageStore(),
       snapshotKey: 'ws-persist-key',
       snapshotStore: store,
       remoteProvider: remote,
@@ -1351,6 +1371,7 @@ describe('ByosNoteRepository (ローカル蓄積＋まとめ同期)', () => {
     // 新しいインスタンスで loadFromLocalCache すると保存された workspace が通知される
     const onMeta2 = vi.fn()
     const repo2 = new ByosNoteRepository({
+      imageStore: new InMemoryImageStore(),
       snapshotKey: 'ws-persist-key',
       snapshotStore: store,
       remoteProvider: remote,
@@ -1437,6 +1458,7 @@ describe('ByosNoteRepository (ローカル蓄積＋まとめ同期)', () => {
 
     const onRemoteWorkspaceMeta = vi.fn()
     const repo = new ByosNoteRepository({
+      imageStore: new InMemoryImageStore(),
       snapshotKey: 'ws-meta-pending-key',
       snapshotStore: store,
       remoteProvider: remote,
@@ -1489,6 +1511,7 @@ describe('ByosNoteRepository (ローカル蓄積＋まとめ同期)', () => {
       { id: 'deck-remote', name: 'Remote deck', conditions: emptyConditions },
     ]
     const repo = new ByosNoteRepository({
+      imageStore: new InMemoryImageStore(),
       snapshotKey: 'conflict-decks-test',
       snapshotStore: store,
       remoteProvider: remote,
@@ -1639,6 +1662,7 @@ describe('ByosNoteRepository (ローカル蓄積＋まとめ同期)', () => {
     const store = new InMemorySnapshotStore()
     const remote = new MockRemoteStorageProvider(sampleExported, 'rev-1')
     const repo = new ByosNoteRepository({
+      imageStore: new InMemoryImageStore(),
       snapshotKey: 'fallback-early-return-test',
       snapshotStore: store,
       remoteProvider: remote,
@@ -1651,6 +1675,7 @@ describe('ByosNoteRepository (ローカル蓄積＋まとめ同期)', () => {
 
     const store2 = new InMemorySnapshotStore()
     const repo2 = new ByosNoteRepository({
+      imageStore: new InMemoryImageStore(),
       snapshotKey: 'decks-fallback-test',
       snapshotStore: store2,
       remoteProvider: remote,
@@ -1684,6 +1709,7 @@ describe('ByosNoteRepository (ローカル蓄積＋まとめ同期)', () => {
 
     // 未認証エラー
     const unauthedRepo = new ByosNoteRepository({
+      imageStore: new InMemoryImageStore(),
       snapshotKey: 'unauth-push-test',
       snapshotStore: store,
       remoteProvider: remote,
@@ -1750,6 +1776,7 @@ describe('ByosNoteRepository (ローカル蓄積＋まとめ同期)', () => {
       'rev-1',
     )
     const repo = new ByosNoteRepository({
+      imageStore: new InMemoryImageStore(),
       snapshotKey: 'pull-repair-test',
       snapshotStore: store,
       remoteProvider: remote,

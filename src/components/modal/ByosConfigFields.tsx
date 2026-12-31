@@ -1,4 +1,5 @@
 import { createMemo, createUniqueId, For, Show } from 'solid-js'
+import type { JSX } from '@solidjs/web'
 import { Info, KeyRound } from '@lucide/solid'
 import {
   createAuthClient,
@@ -199,8 +200,75 @@ export function S3NoticeConfirmDialog(props: {
   onConfirm: () => void
   onCancel: () => void
 }) {
-  const isTauri = import.meta.env.VITE_TAURI === 'true'
   useModalEscape({ onEscape: () => props.onCancel() })
+
+  // SolidJS 2.0 コンパイラは JSX 三項演算子をメモ化して dead code elimination を阻害するため、
+  // ビルド時定数分岐は JS 側の if ブロックで要素を組み立てる
+  let noticeItems: JSX.Element
+  if (import.meta.env.VITE_TAURI === 'true') {
+    noticeItems = (
+      <Show
+        when={props.locale === 'ja'}
+        fallback={
+          <li>
+            Because credentials are saved locally in your app data directory (
+            <code>credentials.json</code>), we recommend issuing a
+            least-privilege policy restricted to the target bucket and prefix.
+          </li>
+        }
+      >
+        <li>
+          キーはローカルのアプリデータ領域（
+          <code>credentials.json</code>
+          ）に保存されるため、対象バケット／プレフィックスのみに絞った最小権限ポリシーの発行を推奨する。
+        </li>
+      </Show>
+    )
+  } else {
+    noticeItems = (
+      <Show
+        when={props.locale === 'ja'}
+        fallback={
+          <>
+            <li>
+              Bucket CORS configuration is required (methods:{' '}
+              <code>GET, PUT, DELETE, HEAD</code>; allowed headers:{' '}
+              <code>
+                Authorization, Content-Type, If-Match, If-None-Match, x-amz-*
+              </code>
+              ; exposed header: <code>ETag</code>).
+            </li>
+            <li>
+              Because credentials are kept in your browser, we recommend issuing
+              a least-privilege policy restricted to the target bucket and
+              prefix.
+            </li>
+            <li>
+              When using Public Read access, restrict it to a dedicated
+              bucket/prefix and do not allow <code>s3:ListBucket</code> (also
+              keep data transfer charges in mind).
+            </li>
+          </>
+        }
+      >
+        <li>
+          バケット側で CORS（<code>GET, PUT, DELETE, HEAD</code>、ヘッダ{' '}
+          <code>
+            Authorization, Content-Type, If-Match, If-None-Match, x-amz-*
+          </code>
+          、公開ヘッダ <code>ETag</code>）の設定が必要。
+        </li>
+        <li>
+          キーはブラウザ内に保持されるため、対象バケット／プレフィックスのみに絞った最小権限ポリシーの発行を推奨する。
+        </li>
+        <li>
+          公開閲覧（Public
+          Read）を使う場合は専用バケット／プレフィックス限定とし、
+          <code>s3:ListBucket</code> は許可しないこと（転送料課金にも留意）。
+        </li>
+      </Show>
+    )
+  }
 
   return (
     <ModalOverlay onClose={() => props.onCancel()}>
@@ -217,80 +285,7 @@ export function S3NoticeConfirmDialog(props: {
           })}
         </h3>
         <ul class="mt-2 list-disc space-y-1.5 pl-4 text-xs leading-relaxed text-th-text-muted">
-          <Show
-            when={props.locale === 'ja'}
-            fallback={
-              <>
-                <Show when={!isTauri}>
-                  <li>
-                    Bucket CORS configuration is required (methods:{' '}
-                    <code>GET, PUT, DELETE, HEAD</code>; allowed headers:{' '}
-                    <code>
-                      Authorization, Content-Type, If-Match, If-None-Match,
-                      x-amz-*
-                    </code>
-                    ; exposed header: <code>ETag</code>).
-                  </li>
-                </Show>
-                <Show
-                  when={isTauri}
-                  fallback={
-                    <li>
-                      Because credentials are kept in your browser, we recommend
-                      issuing a least-privilege policy restricted to the target
-                      bucket and prefix.
-                    </li>
-                  }
-                >
-                  <li>
-                    Because credentials are saved locally in your app data
-                    directory (<code>credentials.json</code>), we recommend
-                    issuing a least-privilege policy restricted to the target
-                    bucket and prefix.
-                  </li>
-                </Show>
-                <Show when={!isTauri}>
-                  <li>
-                    When using Public Read access, restrict it to a dedicated
-                    bucket/prefix and do not allow <code>s3:ListBucket</code>{' '}
-                    (also keep data transfer charges in mind).
-                  </li>
-                </Show>
-              </>
-            }
-          >
-            <Show when={!isTauri}>
-              <li>
-                バケット側で CORS（<code>GET, PUT, DELETE, HEAD</code>、ヘッダ{' '}
-                <code>
-                  Authorization, Content-Type, If-Match, If-None-Match, x-amz-*
-                </code>
-                、公開ヘッダ <code>ETag</code>）の設定が必要。
-              </li>
-            </Show>
-            <Show
-              when={isTauri}
-              fallback={
-                <li>
-                  キーはブラウザ内に保持されるため、対象バケット／プレフィックスのみに絞った最小権限ポリシーの発行を推奨する。
-                </li>
-              }
-            >
-              <li>
-                キーはローカルのアプリデータ領域（
-                <code>credentials.json</code>
-                ）に保存されるため、対象バケット／プレフィックスのみに絞った最小権限ポリシーの発行を推奨する。
-              </li>
-            </Show>
-            <Show when={!isTauri}>
-              <li>
-                公開閲覧（Public
-                Read）を使う場合は専用バケット／プレフィックス限定とし、
-                <code>s3:ListBucket</code>{' '}
-                は許可しないこと（転送料課金にも留意）。
-              </li>
-            </Show>
-          </Show>
+          {noticeItems}
         </ul>
 
         <div class="mt-4 flex flex-col gap-2 sm:flex-row sm:justify-end">
@@ -448,7 +443,6 @@ function S3StorageFields(props: {
   autoSync?: boolean
   onAutoSyncChange?: (enabled: boolean) => void
 }) {
-  const isTauri = import.meta.env.VITE_TAURI === 'true'
   const hasPendingS3Keys = () =>
     props.draftConfig.s3AccessKeyId.trim().length > 0 &&
     props.draftConfig.s3SecretAccessKey.trim().length > 0
@@ -459,6 +453,48 @@ function S3StorageFields(props: {
   const publicUrlInputId = createUniqueId()
   const accessKeyInputId = createUniqueId()
   const secretKeyInputId = createUniqueId()
+
+  let publicReadUrlField: JSX.Element = null
+  let accessKeyLabel: string
+  let accessKeyPlaceholder: string
+  let secretKeyLabel: string
+  let unsetAuthStatusLabel: string
+
+  if (import.meta.env.VITE_TAURI === 'true') {
+    accessKeyLabel = 'Access Key ID'
+    accessKeyPlaceholder = 'Access Key ID'
+    secretKeyLabel = 'Secret Access Key'
+    unsetAuthStatusLabel = 'Not set (keys required)'
+  } else {
+    accessKeyLabel = 'Access Key ID (edit only)'
+    accessKeyPlaceholder = 'Leave empty for public read-only'
+    secretKeyLabel = 'Secret Access Key (edit only)'
+    unsetAuthStatusLabel = 'Not set (public read-only)'
+    publicReadUrlField = (
+      <div>
+        <label
+          for={publicUrlInputId}
+          class="mb-1 block font-medium text-th-text-muted"
+        >
+          Public read URL (optional, for R2.dev / CDN)
+        </label>
+        <input
+          id={publicUrlInputId}
+          type="url"
+          value={props.draftConfig.s3PublicUrl}
+          onInput={(e) =>
+            props.onUpdateDraft({ s3PublicUrl: e.currentTarget.value })
+          }
+          placeholder="e.g. https://pub-xxxx.r2.dev"
+          class={FIELD_INPUT_CLASS}
+        />
+        <p class="mt-1 text-2xs text-th-text-muted">
+          When set, read-only access without keys uses this URL (without bucket
+          name).
+        </p>
+      </div>
+    )
+  }
 
   return (
     <>
@@ -544,30 +580,7 @@ function S3StorageFields(props: {
         </label>
       </Show>
 
-      <Show when={!isTauri}>
-        <div>
-          <label
-            for={publicUrlInputId}
-            class="mb-1 block font-medium text-th-text-muted"
-          >
-            Public read URL (optional, for R2.dev / CDN)
-          </label>
-          <input
-            id={publicUrlInputId}
-            type="url"
-            value={props.draftConfig.s3PublicUrl}
-            onInput={(e) =>
-              props.onUpdateDraft({ s3PublicUrl: e.currentTarget.value })
-            }
-            placeholder="e.g. https://pub-xxxx.r2.dev"
-            class={FIELD_INPUT_CLASS}
-          />
-          <p class="mt-1 text-2xs text-th-text-muted">
-            When set, read-only access without keys uses this URL (without
-            bucket name).
-          </p>
-        </div>
-      </Show>
+      {publicReadUrlField}
 
       <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div>
@@ -575,7 +588,7 @@ function S3StorageFields(props: {
             for={accessKeyInputId}
             class="mb-1 block font-medium text-th-text-muted"
           >
-            {isTauri ? 'Access Key ID' : 'Access Key ID (edit only)'}
+            {accessKeyLabel}
           </label>
           <input
             id={accessKeyInputId}
@@ -584,9 +597,7 @@ function S3StorageFields(props: {
             onInput={(e) =>
               props.onUpdateDraft({ s3AccessKeyId: e.currentTarget.value })
             }
-            placeholder={
-              isTauri ? 'Access Key ID' : 'Leave empty for public read-only'
-            }
+            placeholder={accessKeyPlaceholder}
             class={FIELD_INPUT_CLASS}
           />
         </div>
@@ -595,7 +606,7 @@ function S3StorageFields(props: {
             for={secretKeyInputId}
             class="mb-1 block font-medium text-th-text-muted"
           >
-            {isTauri ? 'Secret Access Key' : 'Secret Access Key (edit only)'}
+            {secretKeyLabel}
           </label>
           <input
             id={secretKeyInputId}
@@ -619,9 +630,7 @@ function S3StorageFields(props: {
             ? 'Keys configured (editable)'
             : hasPendingS3Keys()
               ? 'Unsaved (editable after saving)'
-              : isTauri
-                ? 'Not set (keys required)'
-                : 'Not set (public read-only)'}
+              : unsetAuthStatusLabel}
         </span>
         <Show when={props.isSelectedProviderAuthenticated && props.onLogout}>
           <button

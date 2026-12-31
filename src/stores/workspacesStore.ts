@@ -37,7 +37,7 @@ import {
   getInitialWorkspaces,
   getProtectedImageIds,
 } from '../repositories'
-import { IndexedDbImageStore, type ImageStore } from '../storage/imageStore'
+import type { ImageStore } from '../storage/imageStore'
 import { kvStore } from '../storage/kvStore'
 import {
   getLocalSnapshotKey,
@@ -285,7 +285,7 @@ export async function collectPendingWorkspaceIds(
 
 export interface CreateWorkspacesStoreOptions {
   snapshotStore: SnapshotStore
-  imageStore?: ImageStore
+  imageStore: ImageStore
   publicWorkspaceConfig?: ByosConfig | null
   publicWorkspaceId?: string
   /** ワークスペース機能が有効か（false かつ公開設定ありのとき単一ワークスペース固定） */
@@ -300,7 +300,7 @@ export interface CreateWorkspacesStoreOptions {
  * ワークスペース一覧・選択・CRUD・ワークスペース別 BYOS 接続設定を localStorage 完結で管理するストア。
  */
 export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
-  const imageStore = options.imageStore ?? new IndexedDbImageStore()
+  const imageStore = options.imageStore
   const singleWorkspaceMode =
     options.workspacesEnabled === false &&
     Boolean(options.publicWorkspaceConfig)

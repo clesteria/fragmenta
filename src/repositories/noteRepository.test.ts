@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { RemoteStorageProvider } from '../byos'
+import { InMemoryImageStore } from '../storage/imageStore'
 import { InMemorySnapshotStore } from '../storage/snapshotStore'
 import { ByosNoteRepository } from './byosNoteRepository'
 import { LocalNoteRepository } from './localNoteRepository'
@@ -92,6 +93,7 @@ describe('NoteRepository capability type guards', () => {
     const repo = new ByosNoteRepository({
       snapshotKey: 'capability-guard-test',
       snapshotStore: new InMemorySnapshotStore(),
+      imageStore: new InMemoryImageStore(),
       remoteProvider: remote,
       getToken: async () => 'token',
     })
@@ -101,7 +103,11 @@ describe('NoteRepository capability type guards', () => {
   })
 
   it('LocalNoteRepository は isSyncableNoteRepository が false、hasCreateLinkedNote が true になる', () => {
-    const repo = new LocalNoteRepository('capability-guard-test')
+    const repo = new LocalNoteRepository(
+      'capability-guard-test',
+      new InMemoryImageStore(),
+      { snapshotStore: new InMemorySnapshotStore() },
+    )
 
     expect(isSyncableNoteRepository(repo)).toBe(false)
     expect(hasCreateLinkedNote(repo)).toBe(true)
