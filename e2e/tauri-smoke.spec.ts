@@ -367,4 +367,77 @@ test.describe('Tauri ビルド E2E モック検証', () => {
     await page.reload()
     await expect.poll(() => zoomCalls.includes(1.1)).toBe(true)
   })
+
+  test('起動時の mountApp() 実行開始時点で state.json の表示フォント設定がルート要素の CSS 変数へ適用済みである', async ({
+    page,
+  }) => {
+    await installTauriMock(page, {
+      initialKv: {
+        state: JSON.stringify({
+          schemaVersion: 1,
+          extraKeys: {
+            fragmenta_display_fonts_v1: JSON.stringify({
+              ui: 'Inter',
+              body: null,
+              mono: 'JetBrains Mono',
+            }),
+          },
+        }),
+      },
+    })
+    await page.addInitScript(() => {
+      interface FontSnapshot {
+        ui: string
+        body: string
+        mono: string
+        computedBody: string
+      }
+      const win = window as Window & { __fontVarsAtFirstMount?: FontSnapshot }
+      const originalReplaceChildren = Element.prototype.replaceChildren
+      // MutationObserver は microtask 遅延により同一同期ターン内の後続代入をすり抜けるため、
+      // mountApp() 先頭の rootEl.replaceChildren() 呼び出し瞬間に同期で記録する
+      Element.prototype.replaceChildren = function (
+        ...nodes: (Node | string)[]
+      ) {
+        if (this.id === 'root' && !win.__fontVarsAtFirstMount) {
+          win.__fontVarsAtFirstMount = {
+            ui: document.documentElement.style.getPropertyValue(
+              '--app-font-ui',
+            ),
+            body: document.documentElement.style.getPropertyValue(
+              '--app-font-body',
+            ),
+            mono: document.documentElement.style.getPropertyValue(
+              '--app-font-mono',
+            ),
+            computedBody: getComputedStyle(
+              document.documentElement,
+            ).getPropertyValue('--app-font-body'),
+          }
+        }
+        return originalReplaceChildren.apply(this, nodes)
+      }
+    })
+    await gotoTauriApp(page)
+
+    const snapshot = await page.evaluate(() => {
+      const win = window as Window & {
+        __fontVarsAtFirstMount?: {
+          ui: string
+          body: string
+          mono: string
+          computedBody: string
+        }
+      }
+      return win.__fontVarsAtFirstMount ?? null
+    })
+
+    expect(snapshot).not.toBeNull()
+    expect(snapshot?.ui).toBe("'Inter', var(--app-font-ui-default)")
+    expect(snapshot?.body).toBe('')
+    expect(snapshot?.mono).toBe(
+      "'JetBrains Mono', var(--app-font-mono-default)",
+    )
+    expect(snapshot?.computedBody).toContain('Inter')
+  })
 })

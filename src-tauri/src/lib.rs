@@ -1,4 +1,5 @@
 mod export;
+mod fonts;
 mod http;
 mod import;
 mod menu;
@@ -36,6 +37,7 @@ pub fn run() {
             export::export_write_files_to_dir,
             export::open_external_url,
             import::import_pick_and_read_file,
+            fonts::fonts_list_families,
             menu::window_set_zoom,
             http::http_request,
             oauth::oauth_start_loopback_login,

@@ -156,6 +156,8 @@ export async function installTauriMock(
       case 'plugin:event|unlisten':
       case 'window_set_zoom':
         return undefined
+      case 'fonts_list_families':
+        return ['Arial', 'Inter', 'JetBrains Mono']
       default:
         throw new Error(`Unmocked Tauri command: ${cmd}`)
     }

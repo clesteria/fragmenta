@@ -18,6 +18,8 @@ export const FORBIDDEN_WEB_BUNDLE_TOKENS: readonly string[] = [
   'import_pick_and_read_file',
   'window_set_zoom',
   'fragmenta_tauri_zoom_v1',
+  'fonts_list_families',
+  'fragmenta_display_fonts_v1',
 ]
 
 export interface BundleViolation {
