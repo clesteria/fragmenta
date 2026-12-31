@@ -19,6 +19,7 @@ pub const MENU_ID_ZOOM_STATUS: &str = "zoom-status";
 pub const MENU_ID_ZOOM_IN: &str = "zoom-in";
 pub const MENU_ID_ZOOM_OUT: &str = "zoom-out";
 pub const MENU_ID_ZOOM_RESET: &str = "zoom-reset";
+pub const MENU_ID_FONT_SETTINGS: &str = "font-settings";
 
 /// `View` メニュー内の現在倍率表示項目を保持する共有状態。
 pub struct ZoomMenuState<R: Runtime = tauri::Wry>(Mutex<Option<MenuItem<R>>>);
@@ -60,6 +61,7 @@ pub fn menu_id_to_action(id: &str) -> Option<&'static str> {
         MENU_ID_ZOOM_IN => Some(MENU_ID_ZOOM_IN),
         MENU_ID_ZOOM_OUT => Some(MENU_ID_ZOOM_OUT),
         MENU_ID_ZOOM_RESET => Some(MENU_ID_ZOOM_RESET),
+        MENU_ID_FONT_SETTINGS => Some(MENU_ID_FONT_SETTINGS),
         _ => None,
     }
 }
@@ -188,6 +190,13 @@ pub fn build_app_menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<(Menu<R>,
         true,
         Some("CmdOrCtrl+0"),
     )?;
+    let font_settings = MenuItem::with_id(
+        app,
+        MENU_ID_FONT_SETTINGS,
+        "Font Settings...",
+        true,
+        None::<&str>,
+    )?;
 
     #[cfg(target_os = "macos")]
     let view_submenu = {
@@ -202,6 +211,8 @@ pub fn build_app_menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<(Menu<R>,
                 &zoom_in,
                 &zoom_out,
                 &zoom_reset,
+                &PredefinedMenuItem::separator(app)?,
+                &font_settings,
                 &PredefinedMenuItem::separator(app)?,
                 &fullscreen,
             ],
@@ -219,6 +230,8 @@ pub fn build_app_menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<(Menu<R>,
             &zoom_in,
             &zoom_out,
             &zoom_reset,
+            &PredefinedMenuItem::separator(app)?,
+            &font_settings,
         ],
     )?;
     menu.append(&view_submenu)?;
@@ -304,6 +317,10 @@ mod tests {
         assert_eq!(menu_id_to_action(MENU_ID_ZOOM_IN), Some("zoom-in"));
         assert_eq!(menu_id_to_action(MENU_ID_ZOOM_OUT), Some("zoom-out"));
         assert_eq!(menu_id_to_action(MENU_ID_ZOOM_RESET), Some("zoom-reset"));
+        assert_eq!(
+            menu_id_to_action(MENU_ID_FONT_SETTINGS),
+            Some("font-settings")
+        );
     }
 
     #[test]

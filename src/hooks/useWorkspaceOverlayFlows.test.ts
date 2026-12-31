@@ -100,11 +100,24 @@ describe('useWorkspaceOverlayFlows', () => {
       expect(flows.isAnyModalOpen()).toBe(false)
       expect(flows.isOverlayOpen()).toBe(true)
 
+      modal.setIsShortcutHelpOpen(false)
+      modal.setIsFontSettingsOpen(true)
+      flush()
+      expect(flows.isAnyModalOpen()).toBe(true)
+      expect(flows.isOverlayOpen()).toBe(true)
+
+      modal.setIsFontSettingsOpen(false)
+      flush()
+      expect(flows.isAnyModalOpen()).toBe(false)
+      expect(flows.isOverlayOpen()).toBe(false)
+
       // 他要素にフォーカスがある場合はフォーカスを奪わない
       mockDocument.activeElement = {}
+      modal.setIsShortcutHelpOpen(true)
+      flush()
       modal.setIsShortcutHelpOpen(false)
       flush()
-      expect(focusMock).toHaveBeenCalledTimes(2)
+      expect(focusMock).toHaveBeenCalledTimes(3)
     } finally {
       dispose()
     }

@@ -7,7 +7,12 @@ import { defaultModalStack, type ModalStack } from './modalStack'
 export const TAURI_MENU_ACTION_EVENT = 'fragmenta://menu-action'
 
 export type TauriMenuAction =
-  'about' | 'manage-workspaces' | 'import' | 'export' | 'export-all-workspaces'
+  | 'about'
+  | 'manage-workspaces'
+  | 'import'
+  | 'export'
+  | 'export-all-workspaces'
+  | 'font-settings'
 
 export interface UseTauriMenuActionsOptions {
   locale: Accessor<Locale>
@@ -21,6 +26,7 @@ export interface UseTauriMenuActionsOptions {
   isImporting: Accessor<boolean>
   onOpenAbout: () => void
   onOpenWorkspaceModal: () => void
+  onOpenFontSettings?: () => void
   onImportFile: (file: File) => Promise<void>
   onReportImportError: (err: unknown) => void
   onExportWorkspace: () => Promise<void>
@@ -111,6 +117,9 @@ export function useTauriMenuActions(options: UseTauriMenuActionsOptions): void {
             'error',
           )
         })
+        return
+      case 'font-settings':
+        options.onOpenFontSettings?.()
         return
       default:
         // 未知のアクション ID は no-op

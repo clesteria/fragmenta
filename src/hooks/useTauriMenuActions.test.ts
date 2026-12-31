@@ -101,6 +101,7 @@ describe('useTauriMenuActions', () => {
 
     const onOpenAbout = vi.fn()
     const onOpenWorkspaceModal = vi.fn()
+    const onOpenFontSettings = vi.fn()
     const onImportFile =
       overrides?.onImportFile ?? vi.fn().mockResolvedValue(undefined)
     const onReportImportError = overrides?.onReportImportError ?? vi.fn()
@@ -128,6 +129,7 @@ describe('useTauriMenuActions', () => {
         isImporting,
         onOpenAbout,
         onOpenWorkspaceModal,
+        onOpenFontSettings,
         onImportFile,
         onReportImportError,
         onExportWorkspace,
@@ -150,6 +152,7 @@ describe('useTauriMenuActions', () => {
       setIsImporting,
       onOpenAbout,
       onOpenWorkspaceModal,
+      onOpenFontSettings,
       onImportFile,
       onReportImportError,
       pickImportFile,
@@ -167,6 +170,7 @@ describe('useTauriMenuActions', () => {
       await flushAsync()
       bus.emit('about')
       bus.emit('manage-workspaces')
+      bus.emit('font-settings')
       bus.emit('export')
       bus.emit('export-all-workspaces')
       bus.emit('unknown-action')
@@ -174,6 +178,7 @@ describe('useTauriMenuActions', () => {
 
       expect(ctx.onOpenAbout).toHaveBeenCalledTimes(1)
       expect(ctx.onOpenWorkspaceModal).toHaveBeenCalledTimes(1)
+      expect(ctx.onOpenFontSettings).toHaveBeenCalledTimes(1)
       expect(ctx.onExportWorkspace).toHaveBeenCalledTimes(1)
       expect(ctx.onExportAllWorkspaces).toHaveBeenCalledTimes(1)
     } finally {
@@ -189,16 +194,19 @@ describe('useTauriMenuActions', () => {
       ctx.setIsStartupLoading(true)
       flush()
       bus.emit('about')
+      bus.emit('font-settings')
 
       ctx.setIsStartupLoading(false)
       ctx.setIsStartupTimedOut(true)
       flush()
       bus.emit('manage-workspaces')
+      bus.emit('font-settings')
 
       ctx.setIsStartupTimedOut(false)
       ctx.setIsOverlayOpen(true)
       flush()
       bus.emit('export')
+      bus.emit('font-settings')
 
       ctx.setIsOverlayOpen(false)
       const dialogId = Symbol('confirm-dialog')
@@ -206,15 +214,19 @@ describe('useTauriMenuActions', () => {
       flush()
       bus.emit('export-all-workspaces')
       bus.emit('about')
+      bus.emit('font-settings')
 
       expect(ctx.onOpenAbout).not.toHaveBeenCalled()
       expect(ctx.onOpenWorkspaceModal).not.toHaveBeenCalled()
+      expect(ctx.onOpenFontSettings).not.toHaveBeenCalled()
       expect(ctx.onExportWorkspace).not.toHaveBeenCalled()
       expect(ctx.onExportAllWorkspaces).not.toHaveBeenCalled()
 
       ctx.modalStack.remove(dialogId)
       bus.emit('about')
+      bus.emit('font-settings')
       expect(ctx.onOpenAbout).toHaveBeenCalledTimes(1)
+      expect(ctx.onOpenFontSettings).toHaveBeenCalledTimes(1)
     } finally {
       ctx.dispose()
     }

@@ -265,6 +265,11 @@
   }
 }
 
+/* フォント設定モーダル内プレビュー（CSP 準拠のため CSS 変数をクラスで参照） */
+.font-preview {
+  font-family: var(--app-font-preview);
+}
+
 /* 付箋カード内・モーダル内のMarkdown表示用スタイル */
 .markdown-body {
   font-family: var(--app-font-body);

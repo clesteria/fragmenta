@@ -110,6 +110,14 @@ const DemoBadge =
         })),
       )
     : undefined
+const FontSettingsModal =
+  import.meta.env.VITE_TAURI === 'true'
+    ? lazy(() =>
+        import('./components/modal/FontSettingsModal').then((m) => ({
+          default: m.FontSettingsModal,
+        })),
+      )
+    : undefined
 
 function App() {
   const { snapshotStore, imageStore } = createAppStores()
@@ -120,6 +128,8 @@ function App() {
     setIsAboutModalOpen,
     isDisclaimerModalOpen,
     setIsDisclaimerModalOpen,
+    isFontSettingsOpen,
+    setIsFontSettingsOpen,
     modalState,
     setModalState,
     deckModalState,
@@ -617,6 +627,7 @@ function App() {
     setIsPublicAuthOpen,
     isAboutModalOpen,
     isDisclaimerModalOpen,
+    isFontSettingsOpen,
     deckModalState,
     lightboxImageId,
     isWorkspaceModalOpen,
@@ -854,6 +865,7 @@ function App() {
   }
 
   let settingsConflictElement: JSX.Element = null
+  let fontSettingsModalElement: JSX.Element = null
 
   if (import.meta.env.VITE_TAURI === 'true') {
     // Solid コンパイラが JSX 三項演算子を createMemo に包むと Web ビルドで除去されないため、
@@ -870,6 +882,19 @@ function App() {
         reloadViewPrefsFromStorage={reloadViewPrefsFromStorage}
       />
     )
+    if (FontSettingsModal) {
+      const TauriFontSettingsModal = FontSettingsModal
+      fontSettingsModalElement = (
+        <Show when={isFontSettingsOpen()}>
+          <Loading fallback={<ModalLoadingFallback />}>
+            <TauriFontSettingsModal
+              locale={locale()}
+              onClose={() => setIsFontSettingsOpen(false)}
+            />
+          </Loading>
+        </Show>
+      )
+    }
     useTauriMenuActions({
       locale,
       isStartupLoading,
@@ -882,6 +907,7 @@ function App() {
       isImporting,
       onOpenAbout: () => setIsAboutModalOpen(true),
       onOpenWorkspaceModal: handleOpenWorkspaceModal,
+      onOpenFontSettings: () => setIsFontSettingsOpen(true),
       onImportFile: handleSelectImportFile,
       onReportImportError: reportImportError,
       onExportWorkspace: handleExportWorkspaceJsonGz,
@@ -1550,6 +1576,7 @@ function App() {
       </Show>
 
       {settingsConflictElement}
+      {fontSettingsModalElement}
 
       <Show when={pendingRemoteMigration()}>
         {(migration) => (
