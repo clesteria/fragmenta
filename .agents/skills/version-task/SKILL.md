@@ -43,6 +43,7 @@ description: >-
   - <具体的な仕様・変更対象ファイル・実装方針>
 
 <!-- 状態・入力の組み合わせで挙動が変わる場合は散文ではなく表（マトリクス）で定義する -->
+<!-- 順序・非発火・境界値等の制約がある場合は、テスト要件にその制約自体の検証方法も明記する -->
 
 | 条件 A | 条件 B | 期待挙動 |
 | ------ | ------ | -------- |
@@ -50,8 +51,8 @@ description: >-
 
 ## 完了条件
 
-- <検証可能な受け入れ条件>
-- 完了報告時に、要件・マトリクス行と実装箇所・テストケースの対応表を提示すること（未配線・未検証の抜け漏れ検出用）。
+- 上記「要件・仕様」およびマトリクスの全項目が、対応する検証手段（単体テスト / E2E / ビルド検査 / 必要な実機確認）で確認済みであること（要件と完了条件を別表現で二重管理せず、順序・非発火等の制約は最終状態だけでなくその制約自体をアサートする）。
+- 完了報告時に、要件・マトリクス行と実装箇所・検証手段（実際にアサートしている制約）の対応表を提示すること（未配線・未検証の抜け漏れ検出用）。
 - `npm run verify`（`format:check` / `lint` / `test` / `build` / `check:web-bundle`）がパスすること。
 - E2E テストを追加・変更した場合、またはストア層・リポジトリ層等の結合面を変更した場合は、対象範囲の `--project=blink` E2E がパスすること。
 ```
@@ -68,4 +69,4 @@ description: >-
    - **P2（見送り可）**: 別設計案・将来の拡張性・スタイル上の好み（今回の不変条件にも動作にも影響しない提案のみ。迷う指摘は P2 へ逃がさず P1 以上へ分類する）
    - 2 周目の評価で P0 が 0 件・新規 P1 が 0 件であれば設計確定とする。
 6. **ドキュメント同期との役割分担**: `docs/design_spec.md`・`README.adoc`・`README_ja.adoc`・`docs/assets/readme-hero.webp`・`src/repositories/sampleData.ts` の反映は原則として各タスクでは行わず、[version-close](../version-close/SKILL.md) でまとめて実施する（後続タスクの前提になる等、途中で更新が必要な場合のみ例外）。
-7. **完了検証**: 実装完了時は `npm run verify`（`npm run format:check`・`npm run lint`・`npm test`・`npm run build`・`npm run check:web-bundle` を一括実行。整形差分・ESLint エラー／警告・混入検出はそのタスク内で解消し、後続や `version-close` へ先送りしない）が通ることを確認する。当該タスクで E2E テスト（`e2e/*.spec.ts`）を追加・変更した場合は、`npm run build` 後に `npx playwright test <対象spec> --project=blink` を実行し、対象 spec がパスすることも確認する。また、E2E を変更しないタスクであっても、`src/stores/`・`src/repositories/`・`src/byos/`・`src/storage/`・`src/hooks/`・`src/App.tsx` のランタイム分岐・状態遷移・永続化・同期・レイヤ間契約を変更し、単体テストだけでは結合影響を網羅できない場合は、`npm run build` 後に `npx playwright test --project=blink`（影響範囲が明確に絞れる場合は `<対象spec>`）を実行する。純粋関数・型定義のみ・コメント修正はこの対象外とする。E2E フルスイート・`audit` 等の総合検証は [version-close](../version-close/SKILL.md) で実施する（`npm run verify` は各タスクで実施済みでも `version-close` で再度全体実行する）。
+7. **完了検証**: 実装完了時は `npm run verify`（`npm run format:check`・`npm run lint`・`npm test`・`npm run build`・`npm run check:web-bundle` を一括実行。整形差分・ESLint エラー／警告・混入検出はそのタスク内で解消し、後続や `version-close` へ先送りしない）が通ることを確認する。また、対応するテストが存在するだけでなく、要件で指定された制約（実行順序・非発火・エラー種別等）自体をアサートしていることを確認する。当該タスクで E2E テスト（`e2e/*.spec.ts`）を追加・変更した場合は、`npm run build` 後に `npx playwright test <対象spec> --project=blink` を実行し、対象 spec がパスすることも確認する。また、E2E を変更しないタスクであっても、`src/stores/`・`src/repositories/`・`src/byos/`・`src/storage/`・`src/hooks/`・`src/App.tsx` のランタイム分岐・状態遷移・永続化・同期・レイヤ間契約を変更し、単体テストだけでは結合影響を網羅できない場合は、`npm run build` 後に `npx playwright test --project=blink`（影響範囲が明確に絞れる場合は `<対象spec>`）を実行する。純粋関数・型定義のみ・コメント修正はこの対象外とする。E2E フルスイート・`audit` 等の総合検証は [version-close](../version-close/SKILL.md) で実施する（`npm run verify` は各タスクで実施済みでも `version-close` で再度全体実行する）。
