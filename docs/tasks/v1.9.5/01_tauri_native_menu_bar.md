@@ -15,7 +15,7 @@ Tauri デスクトップ実行時に、WebView 内の既存メニュー（右上
 ## 非対象・決定済みトレードオフ
 
 - `File` メニューの `Import...`（Tauri ファイル選択ダイアログ + Rust 読み込みコマンド）は状態軸が異なるため、[02_tauri_menu_import.md](./02_tauri_menu_import.md) に分離する。
-- `View` メニューの新設・ズーム制御は [03_tauri_zoom_control.md](./03_tauri_zoom_control.md) で、表示フォント設定は [04_tauri_custom_display_font_foundation.md](./04_tauri_custom_display_font_foundation.md) / [06_tauri_custom_display_font_modal.md](./06_tauri_custom_display_font_modal.md) で扱う。
+- `View` メニューの新設（ズーム制御・フルスクリーン切り替え）は [03_tauri_view_menu_and_zoom.md](./03_tauri_view_menu_and_zoom.md) で、表示フォント設定は [04_tauri_custom_display_font_foundation.md](./04_tauri_custom_display_font_foundation.md) / [06_tauri_custom_display_font_modal.md](./06_tauri_custom_display_font_modal.md) で扱う。
 - 状態依存が強い項目やアプリ内 UI で十分な項目（`New Card` / `Sync Now` / `Keyboard Shortcuts`）は OS メニューに含めない。
 - macOS App メニューの `About fragmenta` は既存 `AboutModal` を表示するカスタム `MenuItem` とし、`PredefinedMenuItem::about` は使用しない。
 - 単一ウィンドウ前提のため、Rust 側からのイベント配信は `tauri::Emitter::emit` を用い、`emit_to` による送信先ウィンドウの限定は行わない。
