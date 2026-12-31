@@ -58,6 +58,16 @@ export {
   saveReusableS3Credentials,
 } from './s3Credentials'
 export {
+  buildS3LogoutConfigPatch,
+  buildS3PublicAccessError,
+  getS3FieldPresentation,
+  normalizeS3ConfigForPlatform,
+  shouldHandleRedirectAuthCallback,
+  supportsPublicReadOnlyAuthModal,
+  supportsS3PublicUrl,
+  type S3FieldPresentation,
+} from './platformPolicy'
+export {
   GitLabStorageProvider,
   RemoteAuthError,
   RemoteConflictError,

@@ -4,9 +4,11 @@ import { Info, KeyRound } from '@lucide/solid'
 import {
   createAuthClient,
   getRedirectUri,
+  getS3FieldPresentation,
   getStorageProviderMeta,
   hasS3Credentials,
   resolveReusableS3Credentials,
+  supportsS3PublicUrl,
   validateByosUrl,
   type ByosConfig,
 } from '../../byos'
@@ -55,7 +57,7 @@ export function validateByosConfigUrls(draft: ByosConfig): void {
     allowEmpty: true,
     label: 'S3 Endpoint URL',
   })
-  if (import.meta.env.VITE_TAURI !== 'true') {
+  if (supportsS3PublicUrl()) {
     validateByosUrl(draft.s3PublicUrl, {
       allowEmpty: true,
       label: { en: 'Public read URL', ja: '公開閲覧用 URL' },
@@ -454,47 +456,7 @@ function S3StorageFields(props: {
   const accessKeyInputId = createUniqueId()
   const secretKeyInputId = createUniqueId()
 
-  let publicReadUrlField: JSX.Element = null
-  let accessKeyLabel: string
-  let accessKeyPlaceholder: string
-  let secretKeyLabel: string
-  let unsetAuthStatusLabel: string
-
-  if (import.meta.env.VITE_TAURI === 'true') {
-    accessKeyLabel = 'Access Key ID'
-    accessKeyPlaceholder = 'Access Key ID'
-    secretKeyLabel = 'Secret Access Key'
-    unsetAuthStatusLabel = 'Not set (keys required)'
-  } else {
-    accessKeyLabel = 'Access Key ID (edit only)'
-    accessKeyPlaceholder = 'Leave empty for public read-only'
-    secretKeyLabel = 'Secret Access Key (edit only)'
-    unsetAuthStatusLabel = 'Not set (public read-only)'
-    publicReadUrlField = (
-      <div>
-        <label
-          for={publicUrlInputId}
-          class="mb-1 block font-medium text-th-text-muted"
-        >
-          Public read URL (optional, for R2.dev / CDN)
-        </label>
-        <input
-          id={publicUrlInputId}
-          type="url"
-          value={props.draftConfig.s3PublicUrl}
-          onInput={(e) =>
-            props.onUpdateDraft({ s3PublicUrl: e.currentTarget.value })
-          }
-          placeholder="e.g. https://pub-xxxx.r2.dev"
-          class={FIELD_INPUT_CLASS}
-        />
-        <p class="mt-1 text-2xs text-th-text-muted">
-          When set, read-only access without keys uses this URL (without bucket
-          name).
-        </p>
-      </div>
-    )
-  }
+  const presentation = () => getS3FieldPresentation()
 
   return (
     <>
@@ -580,7 +542,30 @@ function S3StorageFields(props: {
         </label>
       </Show>
 
-      {publicReadUrlField}
+      <Show when={presentation().showPublicReadUrl}>
+        <div>
+          <label
+            for={publicUrlInputId}
+            class="mb-1 block font-medium text-th-text-muted"
+          >
+            Public read URL (optional, for R2.dev / CDN)
+          </label>
+          <input
+            id={publicUrlInputId}
+            type="url"
+            value={props.draftConfig.s3PublicUrl}
+            onInput={(e) =>
+              props.onUpdateDraft({ s3PublicUrl: e.currentTarget.value })
+            }
+            placeholder="e.g. https://pub-xxxx.r2.dev"
+            class={FIELD_INPUT_CLASS}
+          />
+          <p class="mt-1 text-2xs text-th-text-muted">
+            When set, read-only access without keys uses this URL (without
+            bucket name).
+          </p>
+        </div>
+      </Show>
 
       <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div>
@@ -588,7 +573,7 @@ function S3StorageFields(props: {
             for={accessKeyInputId}
             class="mb-1 block font-medium text-th-text-muted"
           >
-            {accessKeyLabel}
+            {presentation().accessKeyLabel}
           </label>
           <input
             id={accessKeyInputId}
@@ -597,7 +582,7 @@ function S3StorageFields(props: {
             onInput={(e) =>
               props.onUpdateDraft({ s3AccessKeyId: e.currentTarget.value })
             }
-            placeholder={accessKeyPlaceholder}
+            placeholder={presentation().accessKeyPlaceholder}
             class={FIELD_INPUT_CLASS}
           />
         </div>
@@ -606,7 +591,7 @@ function S3StorageFields(props: {
             for={secretKeyInputId}
             class="mb-1 block font-medium text-th-text-muted"
           >
-            {secretKeyLabel}
+            {presentation().secretKeyLabel}
           </label>
           <input
             id={secretKeyInputId}
@@ -630,7 +615,7 @@ function S3StorageFields(props: {
             ? 'Keys configured (editable)'
             : hasPendingS3Keys()
               ? 'Unsaved (editable after saving)'
-              : unsetAuthStatusLabel}
+              : presentation().unsetAuthStatusLabel}
         </span>
         <Show when={props.isSelectedProviderAuthenticated && props.onLogout}>
           <button

@@ -8,6 +8,7 @@ import {
 } from 'solid-js'
 import {
   assertTauriS3CredentialsForSave,
+  buildS3LogoutConfigPatch,
   checkRemoteWorkspaceById,
   clearPendingRemoteConnectDraft,
   createAuthClient,
@@ -18,8 +19,10 @@ import {
   getStorageProviderMeta,
   getWorkspaceSyncFilePath,
   isSameByosRemoteTarget,
+  normalizeS3ConfigForPlatform,
   resolveWorkspaceByosConfig,
   savePendingRemoteConnectDraft,
+  shouldHandleRedirectAuthCallback,
   type ByosConfig,
   type OAuthToken,
   type PendingRemoteConnectDraft,
@@ -208,7 +211,7 @@ export function createByosAuthStore(options: CreateByosAuthStoreOptions) {
 
   // 初回マウント時の OAuth 2.0 PKCE 等の認証リダイレクトコールバック処理（Web 版のみ）
   onSettled(() => {
-    if (import.meta.env.VITE_TAURI === 'true') {
+    if (!shouldHandleRedirectAuthCallback()) {
       return
     }
     let active = true
@@ -418,10 +421,7 @@ export function createByosAuthStore(options: CreateByosAuthStoreOptions) {
 
   const handleSaveByosConfig = (nextConfig: ByosConfig) => {
     assertTauriS3CredentialsForSave(nextConfig)
-    const normalizedNext: ByosConfig =
-      import.meta.env.VITE_TAURI === 'true' && nextConfig.provider === 's3'
-        ? { ...nextConfig, s3PublicUrl: '' }
-        : nextConfig
+    const normalizedNext = normalizeS3ConfigForPlatform(nextConfig)
     const current = byosConfig()
     const syncFilePath = getWorkspaceSyncFilePath({
       id: options.activeWorkspaceId(),
@@ -549,11 +549,7 @@ export function createByosAuthStore(options: CreateByosAuthStoreOptions) {
     if (config.provider === 's3') {
       options.onSaveWorkspaceByosConfig(resolvedTargetId, {
         ...config,
-        ...(import.meta.env.VITE_TAURI === 'true'
-          ? { mode: 'local' as const }
-          : {}),
-        s3AccessKeyId: '',
-        s3SecretAccessKey: '',
+        ...buildS3LogoutConfigPatch(config.provider),
       })
     }
     if (
@@ -592,28 +588,26 @@ export function createByosAuthStore(options: CreateByosAuthStoreOptions) {
       config.clientId.trim().length > 0 &&
       (optionsConnect?.forceOAuthRedirect || !token)
     ) {
-      if (import.meta.env.VITE_TAURI === 'true') {
-        const loggedInToken = await client.startLogin(config)
-        if (!loggedInToken) {
-          return 'redirecting'
-        }
-        tokenResolver().invalidate()
-        setAuthToken(loggedInToken)
-        setAuthError(null)
-        const res = await checkRemoteWorkspaceById(
-          config,
-          draft.targetId,
-          loggedInToken.access_token,
-        )
-        if (res.exists) {
-          await finalizeExistingRemoteConnect(draft, res)
-          return 'connected'
-        }
-        throw createRemoteWorkspaceMissingError(draft.targetId)
-      }
+      // Tauri ビルドでは savePendingRemoteConnectDraft は no-op になり、
+      // startLogin がループバック完了後の OAuthToken を返す（Web はリダイレクトのため undefined）。
       savePendingRemoteConnectDraft(draft)
-      await client.startLogin(config)
-      return 'redirecting'
+      const loggedInToken = await client.startLogin(config)
+      if (!loggedInToken) {
+        return 'redirecting'
+      }
+      tokenResolver().invalidate()
+      setAuthToken(loggedInToken)
+      setAuthError(null)
+      const res = await checkRemoteWorkspaceById(
+        config,
+        draft.targetId,
+        loggedInToken.access_token,
+      )
+      if (res.exists) {
+        await finalizeExistingRemoteConnect(draft, res)
+        return 'connected'
+      }
+      throw createRemoteWorkspaceMissingError(draft.targetId)
     }
 
     const res = await checkRemoteWorkspaceById(config, draft.targetId, token)

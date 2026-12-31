@@ -7,6 +7,7 @@ import {
   type RemoteProviderType,
 } from './config'
 import { getByosFetch } from './httpTransport'
+import { buildS3PublicAccessError } from './platformPolicy'
 import {
   RemoteAuthError,
   RemoteConflictError,
@@ -185,22 +186,7 @@ export class S3StorageProvider implements RemoteStorageProvider {
       })
     } catch (err) {
       if (!hasS3Credentials(this.config)) {
-        if (import.meta.env.VITE_TAURI === 'true') {
-          throw createLocalizedError(
-            {
-              en: 'Failed to access public data (check bucket Public Read settings or endpoint anonymous access support)',
-              ja: '公開データへのアクセスに失敗しました（バケットの Public Read 設定、またはエンドポイントが匿名アクセスに対応しているか確認してください）',
-            },
-            { cause: err },
-          )
-        }
-        throw createLocalizedError(
-          {
-            en: 'Failed to access public data (check bucket Public Read / CORS settings or endpoint anonymous access support)',
-            ja: '公開データへのアクセスに失敗しました（バケットの Public Read / CORS 設定、またはエンドポイントが匿名アクセスに対応しているか確認してください）',
-          },
-          { cause: err },
-        )
+        throw buildS3PublicAccessError(err)
       }
       throw err
     }
@@ -287,22 +273,7 @@ export class S3StorageProvider implements RemoteStorageProvider {
       })
     } catch (err) {
       if (!hasS3Credentials(this.config)) {
-        if (import.meta.env.VITE_TAURI === 'true') {
-          throw createLocalizedError(
-            {
-              en: 'Failed to access public data (check bucket Public Read settings or endpoint anonymous access support)',
-              ja: '公開データへのアクセスに失敗しました（バケットの Public Read 設定、またはエンドポイントが匿名アクセスに対応しているか確認してください）',
-            },
-            { cause: err },
-          )
-        }
-        throw createLocalizedError(
-          {
-            en: 'Failed to access public data (check bucket Public Read / CORS settings or endpoint anonymous access support)',
-            ja: '公開データへのアクセスに失敗しました（バケットの Public Read / CORS 設定、またはエンドポイントが匿名アクセスに対応しているか確認してください）',
-          },
-          { cause: err },
-        )
+        throw buildS3PublicAccessError(err)
       }
       throw err
     }

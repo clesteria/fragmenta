@@ -45,7 +45,7 @@
 
 ### 外部ストレージ連携・認証（`src/byos/`, `src/storage/`）
 
-- **ローカルキャッシュ・永続化**: Web 版はブラウザ標準の `IndexedDB`（`IndexedDbSnapshotStore`, `IndexedDbImageStore`）と `localStorage` を使用する。Tauri デスクトップ版は `src/storage/storeFactory.ts` でストア実装を切り替え、OS アプリデータ領域に `TauriSnapshotStore`（`<workspaceId>__<sha256短縮ハッシュ>.json`）と `TauriImageStore`（画像ディレクトリ＋メタ情報）を保存する。設定・メタデータは同期ラッパー `src/storage/kvStore.ts` を介して起動時にハイドレートし、機密情報（OAuth トークン・S3 シークレットキー）を `credentials.json`（Unix 系では作成時から `0o600`）、端末固有状態（`activeWorkspaceId` / `workspaceOrder` / `localWorkspaces` / `sortBy` / `autoSync` 等）を `state.json`（XDG data/state 領域）、dotfiles 管理可能な非機密設定（テーマ・言語・リモートワークスペース定義・共有表示設定）を `settings.json`（XDG config 領域）へ分離してアトミック書き出しする（`public/theme-init.js` による FOUC 防止のため `fragmenta_theme_v1` / `fragmenta_accent_v1` のみ `localStorage` へベストエフォートでミラー同期）。フォーカス復帰時は `settings.json` の外部変更を再読込し、スキーマ解釈（`src/storage/settingsSchema.ts`）と 3-way マージ（`src/storage/settingsMerge.ts`）により競合時は `SettingsConflictDialog` で確認する。パストラバーサル（`..`・区切り文字等）は TS/Rust 双方で拒否する。
+- **ローカルキャッシュ・永続化**: Web 版はブラウザ標準の `IndexedDB`（`IndexedDbSnapshotStore`, `IndexedDbImageStore`）と `localStorage` を使用する。Tauri デスクトップ版は `src/storage/storeFactory.ts` でストア実装を切り替え、OS アプリデータ領域に `TauriSnapshotStore`（`<workspaceId>__<sha256短縮ハッシュ>.json`）と `TauriImageStore`（画像ディレクトリ＋メタ情報）を保存する。設定・メタデータは同期ラッパー `src/storage/kvStore.ts` を介して起動時にハイドレートし、機密情報（OAuth トークン・S3 シークレットキー）を `credentials.json`（Unix 系では作成時から `0o600`）、端末固有状態（`activeWorkspaceId` / `workspaceOrder` / `localWorkspaces` / `sortBy` / `autoSync` 等）を `state.json`（XDG data/state 領域）、dotfiles 管理可能な非機密設定（テーマ・言語・リモートワークスペース定義・共有表示設定）を `settings.json`（XDG config 領域）へ分離してアトミック書き出しする（`public/theme-init.js` による FOUC 防止のため `fragmenta_theme_v1` / `fragmenta_accent_v1` のみ `localStorage` へベストエフォートでミラー同期）。フォーカス復帰時は `settings.json` の外部変更を再読込し、スキーマ解釈（`src/storage/settingsSchema.ts`）と 3-way マージ（`src/storage/settingsMerge.ts`）により競合時は `SettingsConflictDialog` で確認する（購読・再読込・競合解決の配線は `src/hooks/useTauriSettingsSync.ts` および `src/components/modal/TauriSettingsBridge.tsx` に分離し、Web ビルドでは除去する）。パストラバーサル（`..`・区切り文字等）は TS/Rust 双方で拒否する。
 - **プロバイダ抽象化と通信トランスポート**: ワークスペース単位の `ByosConfig`（`mode: 'local' | 'remote'`, `provider: 'gitlab' | 's3'`）と `createRemoteStorageProvider` ファクトリ経由で `RemoteStorageProvider` 実装（`GitLabStorageProvider`, `S3StorageProvider` + `s3SigV4`）を生成する。外部 HTTP 通信は `src/byos/httpTransport.ts` で抽象化し、Web 版は `fetch`、Tauri 版は Rust `reqwest`（`src/storage/tauriHttp.ts` / `src-tauri/src/http.rs`）経由で実行して CORS 制約を回避する。各ワークスペース実体 `<workspace_id>/notes.json`（`WorkspaceDataFile` v3）および添付画像 `<workspace_id>/images/<image_id>.webp` を扱う。
 - **認証・認可**: `ByosAuthClient`（`createAuthClient`）経由でプロバイダごとの認証ライフサイクル（GitLab: **OAuth 2.0 PKCE フロー**〔`client_secret` 不要〕、S3: アクセスキー認証）を扱い、取得した資格情報はクライアント内にのみ保持する（同一認証先ターゲットの資格情報はワークスペース間で再利用可能）。ローカル保存モードへ戻す際は該当資格情報をクリアする。
 
@@ -481,13 +481,13 @@ public/
 ├── loading.webp     # 初期ローディング用 32×32 ピクセルアートアニメーション
 └── theme-init.js    # 初期描画時のテーマ適用スクリプト（FOUC 防止・CSP 'self' 対応）
 src/
-├── byos/            # BYOS設定管理, プロバイダファクトリ, 認証クライアント, OAuth PKCE, GitLab/S3(SigV4) Provider, ローカル→外部移行
+├── byos/            # BYOS設定管理, プラットフォームポリシー (platformPolicy), プロバイダファクトリ, 認証クライアント, OAuth PKCE, GitLab/S3(SigV4) Provider, ローカル→外部移行
 ├── components/
 │   ├── layout/      # サイドバー, ワークスペース選択, 上部アクションバー, パンくずバー, 一括操作バー, タグ整理バー, Undo/通知トースト
 │   ├── masonry/     # メイソンリーグリッド, カード, 連結ユニット
-│   └── modal/       # 作成・編集, 連結フォーカス, 保存先・外部連携, アプリ情報, 免責, インポート確認, ワークスペース管理/編集, デッキ作成/編集, 一括タグ編集, ショートカット一覧, 起動タイムアウト, ライトボックス, 確認ダイアログ
+│   └── modal/       # 作成・編集, 連結フォーカス, 保存先・外部連携, アプリ情報, 免責, インポート確認, ワークスペース管理/編集, デッキ作成/編集, 一括タグ編集, ショートカット一覧, 起動タイムアウト, ライトボックス, 確認ダイアログ, Tauri 設定競合ブリッジ (TauriSettingsBridge)
 ├── domain/          # 純粋関数群（ファセット, デッキ, DAGチェーン, 関連抽出, 文字数, 画像, Markdown URL検証, エクスポート/インポート, データ整合・正規化, i18n, 日英エラー）
-├── hooks/           # ショートカット・論理フォーカスフック (shortcutDefinitions, useGlobalShortcuts, useModalSubmitShortcut, logicalFocus 等)
+├── hooks/           # ショートカット・論理フォーカス・Tauri 設定同期フック (shortcutDefinitions, useGlobalShortcuts, useModalSubmitShortcut, logicalFocus, useTauriSettingsSync 等)
 ├── repositories/    # 永続化抽象化 (NoteRepository, LocalNoteRepository, ByosNoteRepository, noteOperations, initialData, demoWorkspaces, demoData)
 ├── storage/         # 永続化・ランタイム境界 (IndexedDB / Tauri ファイルストア, kvStore, storeFactory, fileExport, externalLink, tauriHttp, runtime)
 ├── stores/          # SolidJS アプリケーションストア (notesStore, workspacesStore, filtersStore, localeStore, themeStore, byosSyncStore 等)

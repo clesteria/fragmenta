@@ -10,6 +10,9 @@
 
 - `src/domain/`, `src/repositories/`, `src/byos/`, `src/storage/` は UI ランタイム（SolidJS）に依存しない純粋な TypeScript 層として維持する。`solid-js` の API や UI コンポーネント・ストアをこれらのディレクトリから import しない。
 - **概念命名の境界**: データモデル・永続化・ストア層（`src/types/`, `src/domain/`, `src/repositories/`, `src/storage/`, `src/stores/`, `src/hooks/`）では `Note` / `notes` を用い、UI コンポーネント層（`src/components/`）および画面上の表記では `Card` / `card` を用いる。
+- **Web / Tauri プラットフォーム境界**:
+  - 新しい Tauri 固有処理・副作用は `src/App.tsx` や汎用ストアへ直書きせず、`useTauri*` / `Tauri*Bridge` / `src/byos/platformPolicy.ts`（または既存の単一境界モジュール `src/storage/*` 等）に分離し、Web 側バレル（`index.ts` 等）から不要に再エクスポートしない。
+  - バンドラの dead-code elimination（`check:web-bundle` / `check:tauri-bundle`）と Vitest の `vi.stubEnv('VITE_TAURI', 'true')` を維持するため、汎用 `isTauriPlatform()` ヘルパーやモジュールトップレベルの定数化（`const IS_TAURI = ...`）を行わず、禁止トークンを含む JSX 分岐は JS 側の `if (import.meta.env.VITE_TAURI === 'true')` ブロックで維持する。
 - ドメインロジックや外部ストレージ実装を追加・変更した場合は、対応する単体テスト（`src/**/*.test.ts`）を整備する。
   - 単体テストは現行仕様および起こりうる誤爆の検証を対象とし、バージョン変更で廃止した旧仕様が動作しないことだけを確認するテストは原則残さない。
 
