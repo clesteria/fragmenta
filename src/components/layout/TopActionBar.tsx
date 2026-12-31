@@ -563,9 +563,9 @@ export function TopActionBar(props: TopActionBarProps) {
                 onKeyDown={(e) => {
                   handleMenuArrowNavigation(e, sortMenuPanelEl)
                 }}
-                class={`absolute top-full right-0 z-50 mt-2 w-52 ${MENU_SURFACE_CLASS} p-1.5`}
+                class={`absolute top-full right-0 z-50 mt-2 w-52 ${MENU_SURFACE_CLASS}`}
               >
-                <div class="space-y-0.5">
+                <div>
                   <For each={SORT_OPTIONS}>
                     {(opt) => {
                       const isSelected = () => opt.value === props.sortBy
@@ -579,7 +579,7 @@ export function TopActionBar(props: TopActionBarProps) {
                             setIsSortMenuOpen(false)
                           }}
                           class={[
-                            'flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition-colors',
+                            'flex w-full items-center justify-between gap-2.5 px-3.5 py-2 text-left text-13 transition-colors',
                             isSelected()
                               ? 'bg-th-accent-soft font-semibold text-th-accent-text'
                               : 'text-th-text hover:bg-th-surface-hover',

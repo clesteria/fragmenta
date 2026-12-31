@@ -152,9 +152,9 @@ export function SidebarWorkspaceSection(props: SidebarWorkspaceSectionProps) {
             onKeyDown={(e) => {
               handleMenuArrowNavigation(e, menuEl)
             }}
-            class={`absolute top-full left-0 z-30 mt-1.5 w-60 max-w-[calc(100vw-2rem)] ${MENU_SURFACE_CLASS} p-1.5`}
+            class={`absolute top-full left-0 z-30 mt-1.5 w-60 max-w-[calc(100vw-2rem)] ${MENU_SURFACE_CLASS}`}
           >
-            <div class="max-h-60 space-y-0.5 overflow-y-auto">
+            <div class="max-h-60 overflow-y-auto">
               <For each={props.workspaces}>
                 {(ws) => {
                   const isSelected = () => ws.id === props.activeWorkspaceId
@@ -170,7 +170,7 @@ export function SidebarWorkspaceSection(props: SidebarWorkspaceSectionProps) {
                         props.onCloseMobile?.()
                       }}
                       class={[
-                        'flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition-colors',
+                        'flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-13 transition-colors',
                         isSelected()
                           ? 'bg-th-accent-soft font-semibold text-th-accent-text'
                           : 'text-th-text hover:bg-th-hover-tint',
@@ -212,7 +212,7 @@ export function SidebarWorkspaceSection(props: SidebarWorkspaceSectionProps) {
                   props.onOpenWorkspaceModal()
                   props.onCloseMobile?.()
                 }}
-                class="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-th-text-muted transition-colors hover:bg-th-hover-tint hover:text-th-text"
+                class="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-13 font-medium text-th-text-muted transition-colors hover:bg-th-hover-tint hover:text-th-text"
               >
                 <Settings class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 <span>Workspace</span>

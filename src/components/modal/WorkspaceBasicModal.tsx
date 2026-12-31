@@ -23,10 +23,11 @@ import {
 import { useModalEscape, useModalSubmitShortcut } from '../../hooks'
 import type { NoteSortBy, WorkspaceIconKey, WorkspaceMeta } from '../../types'
 import { DialogShell } from '../ui/DialogShell'
-import { FIELD_INPUT_CLASS, FieldInput } from '../ui/FieldInput'
+import { FieldInput } from '../ui/FieldInput'
 import { IconButton } from '../ui/IconButton'
 import { ModalHeader } from '../ui/ModalHeader'
 import { ModalOverlay } from '../ui/ModalOverlay'
+import { SelectField, type SelectFieldOption } from '../ui/SelectField'
 import { StatusBanner } from '../ui/StatusBanner'
 import { WORKSPACE_ICONS } from '../workspaceIconOptions'
 import { WorkspaceIcon } from '../workspaceIcons'
@@ -51,15 +52,20 @@ interface WorkspaceBasicModalProps {
 
 type DateDisplayChoice = 'default' | 'show' | 'hide'
 
-const READONLY_SORT_OPTIONS: Array<{ value: NoteSortBy | ''; label: string }> =
-  [
-    { value: '', label: 'Follow preferences (default)' },
-    { value: 'custom', label: 'Custom' },
-    { value: 'updated_at_desc', label: 'Updated (newest)' },
-    { value: 'updated_at_asc', label: 'Updated (oldest)' },
-    { value: 'created_at_desc', label: 'Created (newest)' },
-    { value: 'created_at_asc', label: 'Created (oldest)' },
-  ]
+const DATE_DISPLAY_OPTIONS: readonly SelectFieldOption<DateDisplayChoice>[] = [
+  { value: 'default', label: 'Follow preferences (default)' },
+  { value: 'show', label: 'Show' },
+  { value: 'hide', label: 'Hide' },
+]
+
+const READONLY_SORT_OPTIONS: readonly SelectFieldOption<NoteSortBy | ''>[] = [
+  { value: '', label: 'Follow preferences (default)' },
+  { value: 'custom', label: 'Custom' },
+  { value: 'updated_at_desc', label: 'Updated (newest)' },
+  { value: 'updated_at_asc', label: 'Updated (oldest)' },
+  { value: 'created_at_desc', label: 'Created (newest)' },
+  { value: 'created_at_asc', label: 'Created (oldest)' },
+]
 
 /**
  * ワークスペースの基本情報（作成・名前・アイコン・表示／閲覧専用設定）用モーダル。
@@ -321,25 +327,13 @@ export function WorkspaceBasicModal(props: WorkspaceBasicModalProps) {
               >
                 Show card creation date
               </label>
-              <select
+              <SelectField
                 id={dateModeSelectId}
                 value={dateMode()}
-                onChange={(e) =>
-                  setDateMode(e.currentTarget.value as DateDisplayChoice)
-                }
+                options={DATE_DISPLAY_OPTIONS}
+                onChange={(next) => setDateMode(next)}
                 disabled={isSubmitting()}
-                class={FIELD_INPUT_CLASS}
-              >
-                <option value="default" selected={dateMode() === 'default'}>
-                  Follow preferences (default)
-                </option>
-                <option value="show" selected={dateMode() === 'show'}>
-                  Show
-                </option>
-                <option value="hide" selected={dateMode() === 'hide'}>
-                  Hide
-                </option>
-              </select>
+              />
             </div>
 
             <div>
@@ -405,26 +399,13 @@ export function WorkspaceBasicModal(props: WorkspaceBasicModalProps) {
               >
                 Default sort order (read-only)
               </label>
-              <select
+              <SelectField
                 id={readOnlySortSelectId}
                 value={readOnlySortBy()}
-                onChange={(e) =>
-                  setReadOnlySortBy(e.currentTarget.value as NoteSortBy | '')
-                }
+                options={READONLY_SORT_OPTIONS}
+                onChange={(next) => setReadOnlySortBy(next)}
                 disabled={isSubmitting()}
-                class={FIELD_INPUT_CLASS}
-              >
-                <For each={READONLY_SORT_OPTIONS}>
-                  {(opt) => (
-                    <option
-                      value={opt.value}
-                      selected={readOnlySortBy() === opt.value}
-                    >
-                      {opt.label}
-                    </option>
-                  )}
-                </For>
-              </select>
+              />
             </div>
           </div>
         </form>

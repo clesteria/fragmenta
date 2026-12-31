@@ -76,8 +76,11 @@ test.describe('BYOS（S3 / GitLab）モック検証', () => {
     await expect(settingsDialog).toBeVisible()
 
     await settingsDialog
-      .getByLabel('Storage', { exact: true })
-      .selectOption('s3')
+      .getByRole('combobox', { name: 'Storage', exact: true })
+      .click()
+    await page
+      .getByRole('option', { name: 'S3-compatible', exact: true })
+      .click()
 
     // 2. 不正 URL（https 以外）のバリデーションエラーを確認
     await settingsDialog
@@ -269,8 +272,9 @@ test.describe('BYOS（S3 / GitLab）モック検証', () => {
     await expect(settingsDialog).toBeVisible()
 
     await settingsDialog
-      .getByLabel('Storage', { exact: true })
-      .selectOption('gitlab')
+      .getByRole('combobox', { name: 'Storage', exact: true })
+      .click()
+    await page.getByRole('option', { name: 'GitLab', exact: true }).click()
 
     // 2. 不正 URL のバリデーションエラーを確認
     await settingsDialog

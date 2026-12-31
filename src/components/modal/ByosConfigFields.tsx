@@ -1,4 +1,4 @@
-import { createUniqueId, For, Show } from 'solid-js'
+import { createMemo, createUniqueId, For, Show } from 'solid-js'
 import { Info, KeyRound } from '@lucide/solid'
 import {
   createAuthClient,
@@ -23,6 +23,7 @@ import { ActionButton } from '../ui/ActionButton'
 import { DialogShell } from '../ui/DialogShell'
 import { FIELD_INPUT_CLASS } from '../ui/FieldInput'
 import { ModalOverlay } from '../ui/ModalOverlay'
+import { SelectField, type SelectFieldOption } from '../ui/SelectField'
 
 export type StorageTargetValue = 'local' | ByosConfig['provider']
 
@@ -84,6 +85,14 @@ export function ByosConfigSection(props: ByosConfigSectionProps) {
     allowLocal() && props.draftConfig.mode === 'local'
       ? 'local'
       : props.draftConfig.provider
+  const storageOptions = createMemo<
+    readonly SelectFieldOption<StorageTargetValue>[]
+  >(() => [
+    ...(allowLocal() ? [{ value: 'local' as const, label: 'Local' }] : []),
+    { value: 'gitlab' as const, label: 'GitLab' },
+    { value: 's3' as const, label: 'S3-compatible' },
+  ])
+
   const providerMeta = () => getStorageProviderMeta(props.draftConfig.provider)
 
   const isAuthenticatedForDraft = () => {
@@ -104,25 +113,18 @@ export function ByosConfigSection(props: ByosConfigSectionProps) {
         >
           Storage
         </label>
-        <select
+        <SelectField
           id={selectId}
           value={selectedTarget()}
-          onChange={(e) => {
-            const next = e.currentTarget.value as StorageTargetValue
+          options={storageOptions()}
+          onChange={(next) => {
             if (next === 'local') {
               props.onUpdateDraft({ mode: 'local' })
             } else {
               props.onUpdateDraft({ mode: 'remote', provider: next })
             }
           }}
-          class={FIELD_INPUT_CLASS}
-        >
-          <Show when={allowLocal()}>
-            <option value="local">Local</option>
-          </Show>
-          <option value="gitlab">GitLab</option>
-          <option value="s3">S3-compatible</option>
-        </select>
+        />
       </div>
 
       <Show

@@ -10,7 +10,7 @@
   - ネイティブ `<select>` 利用箇所（3 箇所すべて置換）:
     - `src/components/modal/WorkspaceBasicModal.tsx`（324 行目・408 行目付近）
     - `src/components/modal/ByosConfigFields.tsx`（104 行目付近）
-  - 既存メニューの項目スタイル不統一箇所（本タスクで `MenuItem` 基準 `px-3.5 py-2 text-13` へ統一する）:
+  - 既存メニューの項目スタイル不統一箇所（本タスクで `MenuItem` 基準 `px-3.5 py-2 text-13`・左右余白なし・角丸なし・アイコン間隔 `gap-2.5` へ統一する）:
     - `src/components/layout/SidebarWorkspaceSection.tsx`（ワークスペース選択プルダウンの各行および下部 `Workspace` ボタン、`px-2.5 py-1.5 text-xs`）
     - `src/components/layout/TopActionBar.tsx`（ソートメニュー、`px-2.5 py-1.5 text-xs`）
     - 基準となる `ContextMenu.tsx` / `WorkspaceModal.tsx` 行メニューの `MenuItem` は `px-3.5 py-2 text-13`。
@@ -22,7 +22,7 @@
     - トリガー `<button>`: `role="combobox"`, `aria-haspopup="listbox"`, `aria-expanded`（`'true'` / `'false'`）, `aria-controls`, 既存の `<label for={id}>` と紐付く `id` を付与し、`getByLabel` / `getByRole('combobox')` の双方で一意に取得可能にする。
     - 候補リスト: `role="listbox"`, 各候補ボタンに `role="option"` と `aria-selected`（`'true'` / `'false'`）。
   - モーダル内のスクロール領域（`DialogShell`）でポップアップが見切れないよう、`Portal`（`document.body` 直下）＋トリガー矩形計測による位置配置（下端ではみ出す場合は上側へ反転）を採用する。
-  - キーボード操作・フォーカス管理: `ArrowDown` / `ArrowUp` / `Home` / `End` で候補移動、`Enter` / `Space` で開閉・確定、`Escape` でモーダル本体を閉じずにポップアップのみ閉じてトリガーへフォーカス復帰、`Tab` / 外側クリックで閉じる。外側クリックと `Escape` 閉じには既存の `useDismissableLayer`（キャプチャフェーズで `Escape` を消費し `useModalEscape` への伝播を抑止、`ignoreRefs` でトリガー要素を除外）を利用する。
+  - キーボード操作・フォーカス管理: `ArrowDown` / `ArrowUp` / `Home` / `End` で非 `disabled` 候補を移動（`disabled` 候補はスキップ）、`Enter` / `Space` で開閉・確定、`Escape` でモーダル本体を閉じずにポップアップのみ閉じてトリガーへフォーカス復帰、`Tab` / 外側クリックで閉じる。外側クリックと `Escape` 閉じには既存の `useDismissableLayer`（キャプチャフェーズで `Escape` を消費し `useModalEscape` への伝播を抑止、`ignoreRefs` でトリガー要素を除外）を利用する。
   - 見た目は既存の `MENU_SURFACE_CLASS`（`src/components/ui/ContextMenu.tsx`）・`FIELD_INPUT_CLASS`・テーマ変数（`th-*`）・`Check` / `ChevronDown` アイコン（`aria-hidden="true"`）に揃える。
   - SolidJS 2.0 規約（props を分割代入しない、`createEffect(compute, apply)` でのリスナー・Observer cleanup 等）に従う。
 - **テスト**

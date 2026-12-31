@@ -337,9 +337,46 @@ test.describe('モーダルスタックとキーボード操作', () => {
       name: 'Workspace settings',
     })
     await expect(editWsDialog).toBeVisible()
-    await editWsDialog
-      .getByLabel('Show card creation date')
-      .selectOption('show')
+    const dateModeCombo = editWsDialog.getByRole('combobox', {
+      name: 'Show card creation date',
+    })
+    await expect(
+      editWsDialog.getByLabel('Show card creation date'),
+    ).toHaveAttribute('role', 'combobox')
+    await expect(dateModeCombo).toHaveAttribute('aria-expanded', 'false')
+    // 1 回開いて Esc を押すとモーダル本体を閉じずにポップアップのみ閉じ、トリガーへフォーカス復帰する
+    await dateModeCombo.click()
+    await expect(dateModeCombo).toHaveAttribute('aria-expanded', 'true')
+    await expect(page.getByRole('listbox')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('listbox')).toBeHidden()
+    await expect(editWsDialog).toBeVisible()
+    await expect(dateModeCombo).toHaveAttribute('aria-expanded', 'false')
+    await expect(dateModeCombo).toBeFocused()
+    // Tab キーでポップアップを閉じて次要素へ移動できること
+    await page.keyboard.press('Space')
+    await expect(page.getByRole('listbox')).toBeVisible()
+    await page.keyboard.press('Tab')
+    await expect(page.getByRole('listbox')).toBeHidden()
+    await expect(editWsDialog).toBeVisible()
+    // キーボード（ArrowDown / End / Home / Enter）で候補移動し Show を確定できる
+    await dateModeCombo.focus()
+    await page.keyboard.press('ArrowDown')
+    await expect(page.getByRole('listbox')).toBeVisible()
+    await page.keyboard.press('End')
+    await expect(dateModeCombo).toHaveAttribute(
+      'aria-activedescendant',
+      /-opt-2$/,
+    )
+    await page.keyboard.press('Home')
+    await expect(dateModeCombo).toHaveAttribute(
+      'aria-activedescendant',
+      /-opt-0$/,
+    )
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('listbox')).toBeHidden()
+    await expect(dateModeCombo).toContainText('Show')
     await editWsDialog.getByRole('button', { name: 'Save changes' }).click()
     await expect(editWsDialog).toBeHidden()
     if (await wsDialog.isVisible()) {
