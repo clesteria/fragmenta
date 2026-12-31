@@ -40,7 +40,7 @@ description: >-
    - 以下をすべて実行し、エラーおよび既知脆弱性がないことを確認する。
      - `npm run format:check`（整形差分がある場合は `npx prettier --write .` で整形する）
      - `npm test`
-     - `npm run lint`
+     - `npm run lint`（各タスクで `npx eslint` 等を実施済みでも、全体確認として必ず実行する）
      - `npm run build`
      - `npx playwright test --project=blink`（`npm run build` 後の `dist/` に対して E2E フルスイートを実行し、CI と同条件で回帰を確認する）
      - `npm audit`（脆弱性が検出された場合は `npm audit --omit=dev` で配布物への影響有無を切り分け、対応可否を確認する。即時対応しないものはバックログ化する）
@@ -59,7 +59,7 @@ description: >-
    - 手順 4 の更新（特にサンプルデータの変更等）を含めて問題がないか確認するため、以下をすべて再実行する。
      - `npm run format:check`
      - `npm test`
-     - `npm run lint`
+     - `npm run lint`（各タスクで `npx eslint` 等を実施済みでも、全体確認として必ず実行する）
      - `npm run build`
      - 手順 4 で `src/` 配下（`sampleData.ts` 等）を変更した場合は `npx playwright test --project=blink` も再実行する
 6. **ドキュメント更新のコミット作成**
