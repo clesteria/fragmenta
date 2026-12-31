@@ -1,7 +1,7 @@
 import { createRoot, flush } from 'solid-js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { getDefaultByosConfig, type ByosConfig } from '../byos'
-import type { ImportedData } from '../domain'
+import { createLocalizedError, type ImportedData } from '../domain'
 import { InMemoryImageStore } from '../storage/imageStore'
 import { InMemorySnapshotStore } from '../storage/snapshotStore'
 import type { WorkspaceMeta } from '../types'
@@ -310,6 +310,57 @@ describe('createDataTransferStore', () => {
         'export boom',
       )
       expect(store.isExporting()).toBe(false)
+    } finally {
+      dispose()
+    }
+  })
+
+  it('reportImportError はロケールに応じて importError を設定し、未知例外はフォールバックする', () => {
+    let store!: ReturnType<typeof createDataTransferStore>
+    let dispose!: () => void
+    createRoot((d) => {
+      dispose = d
+      store = createDataTransferStore({
+        activeWorkspaceId: () => 'ws-a',
+        activeWorkspace: () => wsA,
+        workspaces: () => [wsA],
+        notes: () => [],
+        decks: () => [],
+        getImageBlob: async () => null,
+        byosConfig: () => getDefaultByosConfig(),
+        snapshotStore: new InMemorySnapshotStore(),
+        imageStore: new InMemoryImageStore(),
+        locale: () => 'ja',
+        getValidToken: async () => null,
+        switchToLocalMode: vi.fn(),
+        selectWorkspace: vi.fn(),
+        reloadWorkspaces: vi.fn(async () => undefined),
+        reload: vi.fn(async () => undefined),
+        onImportCompleted: vi.fn(),
+      })
+    })
+
+    try {
+      store.reportImportError(
+        createLocalizedError({
+          en: 'Import file exceeds the 100 MB limit',
+          ja: 'インポートファイルがサイズ上限（100 MB）を超えています',
+        }),
+      )
+      flush()
+      expect(store.importError()).toBe(
+        'インポートファイルがサイズ上限（100 MB）を超えています',
+      )
+
+      store.reportImportError('UNKNOWN_CODE')
+      flush()
+      expect(store.importError()).toBe(
+        'インポートファイルの読み込みに失敗しました',
+      )
+
+      store.clearImportError()
+      flush()
+      expect(store.importError()).toBeNull()
     } finally {
       dispose()
     }

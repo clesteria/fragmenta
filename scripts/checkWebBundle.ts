@@ -15,6 +15,7 @@ export const FORBIDDEN_WEB_BUNDLE_TOKENS: readonly string[] = [
   'fragmenta://menu-action',
   'plugin:event|listen',
   'plugin:event|unlisten',
+  'import_pick_and_read_file',
 ]
 
 export interface BundleViolation {

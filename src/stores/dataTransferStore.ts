@@ -98,6 +98,15 @@ export function createDataTransferStore(
     }
   }
 
+  const reportImportError = (err: unknown) => {
+    setImportError(
+      resolveLocalizedErrorMessage(err, options.locale?.() ?? DEFAULT_LOCALE, {
+        en: 'Failed to read import file',
+        ja: 'インポートファイルの読み込みに失敗しました',
+      }),
+    )
+  }
+
   const handleSelectImportFile = async (file: File) => {
     setImportError(null)
     try {
@@ -116,16 +125,7 @@ export function createDataTransferStore(
         setPendingImport(parsed)
       }
     } catch (err) {
-      setImportError(
-        resolveLocalizedErrorMessage(
-          err,
-          options.locale?.() ?? DEFAULT_LOCALE,
-          {
-            en: 'Failed to read import file',
-            ja: 'インポートファイルの読み込みに失敗しました',
-          },
-        ),
-      )
+      reportImportError(err)
     }
   }
 
@@ -232,6 +232,7 @@ export function createDataTransferStore(
     handleImportData,
     cancelPendingImport,
     clearImportError,
+    reportImportError,
   }
 }
 

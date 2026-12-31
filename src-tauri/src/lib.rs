@@ -1,5 +1,6 @@
 mod export;
 mod http;
+mod import;
 mod menu;
 mod oauth;
 mod storage;
@@ -33,6 +34,7 @@ pub fn run() {
             export::export_write_file,
             export::export_write_files_to_dir,
             export::open_external_url,
+            import::import_pick_and_read_file,
             http::http_request,
             oauth::oauth_start_loopback_login,
             oauth::oauth_cancel_loopback,

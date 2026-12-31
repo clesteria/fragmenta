@@ -1,12 +1,13 @@
 import { onSettled, type Accessor } from 'solid-js'
 import { resolveLocalizedErrorMessage, type Locale } from '../domain'
+import { pickAndReadImportFile } from '../storage/fileImport'
 import { listenTauriEvent } from '../storage/runtime'
 import { defaultModalStack, type ModalStack } from './modalStack'
 
 export const TAURI_MENU_ACTION_EVENT = 'fragmenta://menu-action'
 
 export type TauriMenuAction =
-  'about' | 'manage-workspaces' | 'export' | 'export-all-workspaces'
+  'about' | 'manage-workspaces' | 'import' | 'export' | 'export-all-workspaces'
 
 export interface UseTauriMenuActionsOptions {
   locale: Accessor<Locale>
@@ -17,11 +18,16 @@ export interface UseTauriMenuActionsOptions {
   isReadOnly: Accessor<boolean>
   notesCount: Accessor<number>
   isExporting: Accessor<boolean>
+  isImporting: Accessor<boolean>
   onOpenAbout: () => void
   onOpenWorkspaceModal: () => void
+  onImportFile: (file: File) => Promise<void>
+  onReportImportError: (err: unknown) => void
   onExportWorkspace: () => Promise<void>
   onExportAllWorkspaces: () => Promise<void>
   showToast: (message: string, variant?: 'error') => void
+  /** テスト差し替え用のファイル選択・読み込み関数（省略時は `pickAndReadImportFile`） */
+  pickImportFile?: () => Promise<File | null>
   /** テスト差し替え用のモーダルスタック（省略時は `defaultModalStack`） */
   modalStack?: ModalStack
 }
@@ -33,6 +39,7 @@ export interface UseTauriMenuActionsOptions {
  */
 export function useTauriMenuActions(options: UseTauriMenuActionsOptions): void {
   const modalStack = options.modalStack ?? defaultModalStack
+  let importPickInFlight = false
 
   const isSuppressed = (): boolean =>
     options.isStartupLoading() ||
@@ -51,6 +58,29 @@ export function useTauriMenuActions(options: UseTauriMenuActionsOptions): void {
       case 'manage-workspaces':
         if (!options.canManageWorkspaces()) return
         options.onOpenWorkspaceModal()
+        return
+      case 'import':
+        if (
+          options.isReadOnly() ||
+          options.isImporting() ||
+          importPickInFlight
+        ) {
+          return
+        }
+        importPickInFlight = true
+        void (async () => {
+          try {
+            const file = await (
+              options.pickImportFile ?? pickAndReadImportFile
+            )()
+            if (!file) return
+            await options.onImportFile(file)
+          } catch (err) {
+            options.onReportImportError(err)
+          } finally {
+            importPickInFlight = false
+          }
+        })()
         return
       case 'export':
         if (

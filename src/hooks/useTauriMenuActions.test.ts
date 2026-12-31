@@ -68,7 +68,11 @@ describe('useTauriMenuActions', () => {
     isReadOnly?: boolean
     notesCount?: number
     isExporting?: boolean
+    isImporting?: boolean
     modalStack?: ModalStack
+    onImportFile?: (file: File) => Promise<void>
+    onReportImportError?: (err: unknown) => void
+    pickImportFile?: () => Promise<File | null>
     onExportWorkspace?: () => Promise<void>
     onExportAllWorkspaces?: () => Promise<void>
   }) {
@@ -91,9 +95,17 @@ describe('useTauriMenuActions', () => {
     const [isExporting, setIsExporting] = createSignal(
       overrides?.isExporting ?? false,
     )
+    const [isImporting, setIsImporting] = createSignal(
+      overrides?.isImporting ?? false,
+    )
 
     const onOpenAbout = vi.fn()
     const onOpenWorkspaceModal = vi.fn()
+    const onImportFile =
+      overrides?.onImportFile ?? vi.fn().mockResolvedValue(undefined)
+    const onReportImportError = overrides?.onReportImportError ?? vi.fn()
+    const pickImportFile =
+      overrides?.pickImportFile ?? vi.fn().mockResolvedValue(null)
     const onExportWorkspace =
       overrides?.onExportWorkspace ?? vi.fn().mockResolvedValue(undefined)
     const onExportAllWorkspaces =
@@ -113,11 +125,15 @@ describe('useTauriMenuActions', () => {
         isReadOnly,
         notesCount,
         isExporting,
+        isImporting,
         onOpenAbout,
         onOpenWorkspaceModal,
+        onImportFile,
+        onReportImportError,
         onExportWorkspace,
         onExportAllWorkspaces,
         showToast,
+        pickImportFile,
         modalStack,
       })
     })
@@ -131,8 +147,12 @@ describe('useTauriMenuActions', () => {
       setIsReadOnly,
       setNotesCount,
       setIsExporting,
+      setIsImporting,
       onOpenAbout,
       onOpenWorkspaceModal,
+      onImportFile,
+      onReportImportError,
+      pickImportFile,
       onExportWorkspace,
       onExportAllWorkspaces,
       showToast,
@@ -278,5 +298,110 @@ describe('useTauriMenuActions', () => {
       eventId: 1,
     })
     expect(bus.unregisterCallback).toHaveBeenCalledWith(1)
+  })
+
+  it('import アクションはガード条件（起動中・タイムアウト・オーバーレイ・ModalStack・isReadOnly・isImporting）で抑止する', async () => {
+    const ctx = setup()
+    try {
+      await flushAsync()
+
+      ctx.setIsStartupLoading(true)
+      flush()
+      bus.emit('import')
+
+      ctx.setIsStartupLoading(false)
+      ctx.setIsStartupTimedOut(true)
+      flush()
+      bus.emit('import')
+
+      ctx.setIsStartupTimedOut(false)
+      ctx.setIsOverlayOpen(true)
+      flush()
+      bus.emit('import')
+
+      ctx.setIsOverlayOpen(false)
+      const dialogId = Symbol('confirm-dialog')
+      ctx.modalStack.push(dialogId, () => undefined)
+      flush()
+      bus.emit('import')
+
+      ctx.modalStack.remove(dialogId)
+      ctx.setIsReadOnly(true)
+      flush()
+      bus.emit('import')
+
+      ctx.setIsReadOnly(false)
+      ctx.setIsImporting(true)
+      flush()
+      bus.emit('import')
+
+      await flushAsync()
+      expect(ctx.pickImportFile).not.toHaveBeenCalled()
+      expect(ctx.onImportFile).not.toHaveBeenCalled()
+    } finally {
+      ctx.dispose()
+    }
+  })
+
+  it('import アクションはダイアログ表示・読み込み中の再入を抑止し、キャンセル時は no-op にする', async () => {
+    let resolvePick!: (file: File | null) => void
+    const pickImportFile = vi.fn(
+      () =>
+        new Promise<File | null>((resolve) => {
+          resolvePick = resolve
+        }),
+    )
+    const ctx = setup({ pickImportFile })
+    try {
+      await flushAsync()
+
+      bus.emit('import')
+      bus.emit('import')
+      expect(pickImportFile).toHaveBeenCalledTimes(1)
+
+      resolvePick(null)
+      await flushAsync()
+      expect(ctx.onImportFile).not.toHaveBeenCalled()
+      expect(ctx.onReportImportError).not.toHaveBeenCalled()
+
+      // 完了後は再度起動できること
+      bus.emit('import')
+      expect(pickImportFile).toHaveBeenCalledTimes(2)
+      resolvePick(null)
+      await flushAsync()
+    } finally {
+      ctx.dispose()
+    }
+  })
+
+  it('import アクションは .json.gz / .json 成功時に onImportFile を呼び、失敗時は onReportImportError へ連携する', async () => {
+    const gzFile = new File([new Uint8Array([0x1f, 0x8b])], 'backup.json.gz')
+    const jsonFile = new File(['{}'], 'workspace.json')
+    const boom = new Error('import boom')
+    const pickImportFile = vi
+      .fn<() => Promise<File | null>>()
+      .mockResolvedValueOnce(gzFile)
+      .mockResolvedValueOnce(jsonFile)
+      .mockRejectedValueOnce(boom)
+
+    const ctx = setup({ pickImportFile })
+    try {
+      await flushAsync()
+
+      bus.emit('import')
+      await flushAsync()
+      expect(ctx.onImportFile).toHaveBeenNthCalledWith(1, gzFile)
+
+      bus.emit('import')
+      await flushAsync()
+      expect(ctx.onImportFile).toHaveBeenNthCalledWith(2, jsonFile)
+
+      bus.emit('import')
+      await flushAsync()
+      expect(ctx.onReportImportError).toHaveBeenCalledWith(boom)
+      expect(ctx.showToast).not.toHaveBeenCalled()
+    } finally {
+      ctx.dispose()
+    }
   })
 })

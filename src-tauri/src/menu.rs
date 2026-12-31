@@ -7,6 +7,7 @@ pub const MENU_ACTION_EVENT: &str = "fragmenta://menu-action";
 /// OS メニューバーのカスタム項目 ID。
 pub const MENU_ID_ABOUT: &str = "about";
 pub const MENU_ID_MANAGE_WORKSPACES: &str = "manage-workspaces";
+pub const MENU_ID_IMPORT: &str = "import";
 pub const MENU_ID_EXPORT: &str = "export";
 pub const MENU_ID_EXPORT_ALL_WORKSPACES: &str = "export-all-workspaces";
 
@@ -16,6 +17,7 @@ pub fn menu_id_to_action(id: &str) -> Option<&'static str> {
     match id {
         MENU_ID_ABOUT => Some(MENU_ID_ABOUT),
         MENU_ID_MANAGE_WORKSPACES => Some(MENU_ID_MANAGE_WORKSPACES),
+        MENU_ID_IMPORT => Some(MENU_ID_IMPORT),
         MENU_ID_EXPORT => Some(MENU_ID_EXPORT),
         MENU_ID_EXPORT_ALL_WORKSPACES => Some(MENU_ID_EXPORT_ALL_WORKSPACES),
         _ => None,
@@ -62,6 +64,7 @@ pub fn build_app_menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> 
         true,
         None::<&str>,
     )?;
+    let import_item = MenuItem::with_id(app, MENU_ID_IMPORT, "Import...", true, None::<&str>)?;
     let export_item = MenuItem::with_id(app, MENU_ID_EXPORT, "Export...", true, None::<&str>)?;
     let export_all_item = MenuItem::with_id(
         app,
@@ -79,6 +82,7 @@ pub fn build_app_menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> 
         &[
             &manage_workspaces,
             &PredefinedMenuItem::separator(app)?,
+            &import_item,
             &export_item,
             &export_all_item,
         ],
@@ -94,6 +98,7 @@ pub fn build_app_menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> 
             &[
                 &manage_workspaces,
                 &PredefinedMenuItem::separator(app)?,
+                &import_item,
                 &export_item,
                 &export_all_item,
                 &PredefinedMenuItem::separator(app)?,
@@ -173,6 +178,7 @@ mod tests {
             menu_id_to_action(MENU_ID_MANAGE_WORKSPACES),
             Some("manage-workspaces")
         );
+        assert_eq!(menu_id_to_action(MENU_ID_IMPORT), Some("import"));
         assert_eq!(menu_id_to_action(MENU_ID_EXPORT), Some("export"));
         assert_eq!(
             menu_id_to_action(MENU_ID_EXPORT_ALL_WORKSPACES),
