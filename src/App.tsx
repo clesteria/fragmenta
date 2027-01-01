@@ -1426,7 +1426,6 @@ function App() {
         }
         selectedTags={selectedTags()}
         tags={tags()}
-        revision={revision()}
         imageStore={imageStore}
         getImageBlob={getImageBlob}
         onCloseModalState={() =>
@@ -1453,7 +1452,6 @@ function App() {
         onCommitCreateLinkedNote={commitCreateLinkedNote}
         onCommitUpdateNote={commitUpdateNote}
         onCommitDeleteNote={commitDeleteNote}
-        onAcceptRemoteConflict={acceptRemoteConflict}
         isPublicAuthOpen={isPublicAuthOpen()}
         byosConfig={byosConfig()}
         isAuthenticated={isAuthenticated()}

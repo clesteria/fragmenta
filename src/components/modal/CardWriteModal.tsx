@@ -21,7 +21,7 @@ import {
   useModalSubmitShortcut,
   useNoteImage,
 } from '../../hooks'
-import type { TransactionResult } from '../../repositories'
+import type { CommittedTransactionResult } from '../../repositories'
 import type { ImageStore } from '../../storage/imageStore'
 import {
   DEFAULT_LOCALE,
@@ -32,7 +32,6 @@ import {
   MAX_NOTE_CONTENT_LENGTH,
   MAX_NOTE_RAW_LENGTH,
   type CreateNoteInput,
-  type Deck,
   type Note,
   type NoteColor,
   type Tag,
@@ -55,14 +54,6 @@ type PendingAction = { type: 'create' } | { type: 'save' } | { type: 'delete' }
 
 type DiscardAction = { type: 'close' } | { type: 'select'; note: Note }
 
-interface ConflictState {
-  remoteNotes: Note[]
-  remoteTags: Tag[]
-  remoteDecks?: Deck[]
-  remoteRevision: string | null
-  pendingAction: PendingAction
-}
-
 interface CardWriteModalProps {
   locale?: Locale
   /** null の場合は新規作成モード、Note が渡された場合は編集モード */
@@ -72,39 +63,22 @@ interface CardWriteModalProps {
   defaultTags?: Tag[]
   allNotes: Note[]
   allTags: Tag[]
-  currentRevision: string | null
   imageStore: ImageStore
   loadImageBlob: (imageId: string) => Promise<Blob | null>
   onClose: () => void
   onSelectNote: (note: Note) => void
   onCommitCreate: (
     input: CreateNoteInput,
-    baseRevision: string | null,
-    options?: { forceOverwrite?: boolean },
-  ) => Promise<TransactionResult>
+  ) => Promise<CommittedTransactionResult>
   onCommitCreateLinked: (
     parentId: string,
     input: CreateNoteInput,
-    baseRevision: string | null,
-    options?: { forceOverwrite?: boolean },
-  ) => Promise<TransactionResult>
+  ) => Promise<CommittedTransactionResult>
   onCommitUpdate: (
     id: string,
     input: UpdateNoteInput,
-    baseRevision: string | null,
-    options?: { forceOverwrite?: boolean },
-  ) => Promise<TransactionResult>
-  onCommitDelete: (
-    id: string,
-    baseRevision: string | null,
-    options?: { forceOverwrite?: boolean },
-  ) => Promise<TransactionResult>
-  onAcceptRemoteConflict: (
-    remoteNotes: Note[],
-    remoteTags: Tag[],
-    remoteRevision: string | null,
-    remoteDecks?: Deck[],
-  ) => Promise<void>
+  ) => Promise<CommittedTransactionResult>
+  onCommitDelete: (id: string) => Promise<CommittedTransactionResult>
 }
 
 export function CardWriteModal(rawProps: CardWriteModalProps) {
@@ -140,9 +114,6 @@ export function CardWriteModal(rawProps: CardWriteModalProps) {
   const [imageId, setImageId] = createSignal<string | null>(
     untrack(() => props.note?.image_id ?? null),
   )
-  const [baseRevision, setBaseRevision] = createSignal<string | null>(
-    untrack(() => props.currentRevision),
-  )
 
   const [tagInput, setTagInput] = createSignal('')
   const [nextSearch, setNextSearch] = createSignal('')
@@ -151,9 +122,6 @@ export function CardWriteModal(rawProps: CardWriteModalProps) {
   const [imageError, setImageError] = createSignal<string | null>(null)
   const [txError, setTxError] = createSignal<string | null>(null)
   const [pasteTruncatedNotice, setPasteTruncatedNotice] = createSignal(false)
-  const [conflictState, setConflictState] = createSignal<ConflictState | null>(
-    null,
-  )
   const [pendingDiscardAction, setPendingDiscardAction] =
     createSignal<DiscardAction | null>(null)
 
@@ -164,7 +132,7 @@ export function CardWriteModal(rawProps: CardWriteModalProps) {
     onImageError: onPreviewImageError,
   } = useNoteImage(imageId, (id) => props.loadImageBlob(id))
 
-  // 表示対象付箋（または新規作成モード・親ノート）が切り替わった際にフォーム状態と baseRevision を同期
+  // 表示対象付箋（または新規作成モード・親ノート）が切り替わった際にフォーム状態を同期
   let prevTargetKey: string | null = null
   createEffect(
     () => [props.note?.id, isCreateMode(), props.parentNote?.id] as const,
@@ -193,13 +161,11 @@ export function CardWriteModal(rawProps: CardWriteModalProps) {
         )
         setImageId(null)
       }
-      setBaseRevision(props.currentRevision)
       setTagInput('')
       setNextSearch('')
       setImageError(null)
       setTxError(null)
       setPasteTruncatedNotice(false)
-      setConflictState(null)
       setPendingDiscardAction(null)
     },
   )
@@ -255,12 +221,8 @@ export function CardWriteModal(rawProps: CardWriteModalProps) {
         (content().trim().length > 0 || imageId() !== null)
       : !isSaving() && !isOverLimit() && isDirty()
 
-  const runPendingAction = async (
-    action: PendingAction,
-    forceOverwrite = false,
-  ) => {
+  const runPendingAction = async (action: PendingAction) => {
     setTxError(null)
-    setConflictState(null)
 
     if (action.type === 'create') {
       const trimmed = content().trim()
@@ -297,26 +259,10 @@ export function CardWriteModal(rawProps: CardWriteModalProps) {
           tagNames: tagNames(),
           ...(currentImageId ? { image_id: currentImageId } : {}),
         }
-        const result = props.parentNote
-          ? await props.onCommitCreateLinked(
-              props.parentNote.id,
-              input,
-              baseRevision(),
-              { forceOverwrite },
-            )
-          : await props.onCommitCreate(input, baseRevision(), {
-              forceOverwrite,
-            })
-
-        if (result.status === 'conflict') {
-          setConflictState({
-            remoteNotes: result.remoteNotes,
-            remoteTags: result.remoteTags,
-            remoteDecks: result.remoteDecks,
-            remoteRevision: result.remoteRevision,
-            pendingAction: action,
-          })
-          return
+        if (props.parentNote) {
+          await props.onCommitCreateLinked(props.parentNote.id, input)
+        } else {
+          await props.onCommitCreate(input)
         }
         props.onClose()
       } catch (e) {
@@ -336,21 +282,7 @@ export function CardWriteModal(rawProps: CardWriteModalProps) {
       if (!props.note) return
       setIsSaving(true)
       try {
-        const result = await props.onCommitDelete(
-          props.note.id,
-          baseRevision(),
-          { forceOverwrite },
-        )
-        if (result.status === 'conflict') {
-          setConflictState({
-            remoteNotes: result.remoteNotes,
-            remoteTags: result.remoteTags,
-            remoteDecks: result.remoteDecks,
-            remoteRevision: result.remoteRevision,
-            pendingAction: action,
-          })
-          return
-        }
+        await props.onCommitDelete(props.note.id)
         props.onClose()
       } catch (e) {
         setTxError(
@@ -388,29 +320,14 @@ export function CardWriteModal(rawProps: CardWriteModalProps) {
       }
       setIsSaving(true)
       try {
-        const result = await props.onCommitUpdate(
-          props.note.id,
-          {
-            content: currentContent,
-            color: color(),
-            is_pinned: props.note.is_pinned,
-            next_note_ids: nextNoteIds(),
-            tagNames: tagNames(),
-            image_id: imageId(),
-          },
-          baseRevision(),
-          { forceOverwrite },
-        )
-        if (result.status === 'conflict') {
-          setConflictState({
-            remoteNotes: result.remoteNotes,
-            remoteTags: result.remoteTags,
-            remoteDecks: result.remoteDecks,
-            remoteRevision: result.remoteRevision,
-            pendingAction: action,
-          })
-          return
-        }
+        await props.onCommitUpdate(props.note.id, {
+          content: currentContent,
+          color: color(),
+          is_pinned: props.note.is_pinned,
+          next_note_ids: nextNoteIds(),
+          tagNames: tagNames(),
+          image_id: imageId(),
+        })
       } catch (e) {
         setTxError(
           resolveLocalizedErrorMessage(e, locale(), {
@@ -628,10 +545,7 @@ export function CardWriteModal(rawProps: CardWriteModalProps) {
   }
 
   useModalSubmitShortcut({
-    enabled: () =>
-      canSubmit() &&
-      pendingDiscardAction() === null &&
-      conflictState() === null,
+    enabled: () => canSubmit() && pendingDiscardAction() === null,
     onSubmit: () =>
       isCreateMode() ? handleCreateSubmit() : handleSaveSubmit(),
   })
@@ -639,52 +553,6 @@ export function CardWriteModal(rawProps: CardWriteModalProps) {
   const handleDelete = () => {
     if (!props.note || isSaving()) return
     void runPendingAction({ type: 'delete' })
-  }
-
-  const handleResolveAcceptRemote = async () => {
-    const currentConflict = conflictState()
-    if (!currentConflict) return
-    setIsSaving(true)
-    setTxError(null)
-    try {
-      const { remoteNotes, remoteTags, remoteDecks, remoteRevision } =
-        currentConflict
-      await props.onAcceptRemoteConflict(
-        remoteNotes,
-        remoteTags,
-        remoteRevision,
-        remoteDecks,
-      )
-      setConflictState(null)
-      setBaseRevision(remoteRevision)
-
-      if (props.note) {
-        const refreshed = remoteNotes.find((n) => n.id === props.note!.id)
-        if (!refreshed) {
-          props.onClose()
-          return
-        }
-        setContent(refreshed.content)
-        setColor(refreshed.color ?? 'default')
-        setNextNoteIds(refreshed.next_note_ids)
-        setTagNames(refreshed.tags.map((t) => t.name))
-      }
-    } catch (e) {
-      setTxError(
-        resolveLocalizedErrorMessage(e, locale(), {
-          en: 'Failed to apply latest data',
-          ja: '最新データの反映に失敗しました',
-        }),
-      )
-    } finally {
-      setIsSaving(false)
-    }
-  }
-
-  const handleResolveForceOverwrite = () => {
-    const currentConflict = conflictState()
-    if (!currentConflict || isSaving()) return
-    void runPendingAction(currentConflict.pendingAction, true)
   }
 
   const createdAtLabel = createMemo(() =>
@@ -718,14 +586,9 @@ export function CardWriteModal(rawProps: CardWriteModalProps) {
             />
 
             <CardWriteBanners
-              locale={locale()}
               isCreateMode={isCreateMode()}
               parentNote={props.parentNote}
-              hasConflict={Boolean(conflictState())}
-              isSaving={isSaving()}
               txError={txError()}
-              onAcceptRemoteConflict={() => void handleResolveAcceptRemote()}
-              onForceOverwriteConflict={handleResolveForceOverwrite}
               onDismissTxError={() => setTxError(null)}
             />
 

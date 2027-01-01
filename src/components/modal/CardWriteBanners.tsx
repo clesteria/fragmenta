@@ -1,31 +1,19 @@
 import { Show } from 'solid-js'
 import { getNoteSummary } from '../../domain'
-import {
-  DEFAULT_LOCALE,
-  getLocalizedText,
-  type Locale,
-} from '../../domain/i18n'
 import type { Note } from '../../types'
-import { ConflictBanner } from '../ui/ConflictBanner'
 import { StatusBanner } from '../ui/StatusBanner'
 
 interface CardWriteBannersProps {
-  locale?: Locale
   isCreateMode: boolean
   parentNote?: Note | null
-  hasConflict: boolean
-  isSaving: boolean
   txError: string | null
-  onAcceptRemoteConflict: () => void
-  onForceOverwriteConflict: () => void
   onDismissTxError: () => void
 }
 
 /**
- * 付箋作成・編集モーダルの案内・競合通知・トランザクションエラーバナー群。
+ * 付箋作成・編集モーダルの案内・トランザクションエラーバナー群。
  */
 export function CardWriteBanners(props: CardWriteBannersProps) {
-  const locale = () => props.locale ?? DEFAULT_LOCALE
   return (
     <>
       <Show when={props.isCreateMode && props.parentNote}>
@@ -35,25 +23,6 @@ export function CardWriteBanners(props: CardWriteBannersProps) {
             <span>"{getNoteSummary(parent().content, 30) || parent().id}"</span>
           </div>
         )}
-      </Show>
-
-      <Show when={props.hasConflict}>
-        <ConflictBanner
-          title={getLocalizedText(locale(), {
-            en: 'Data has been updated on another device or browser',
-            ja: '他の端末やブラウザでデータが更新されています',
-          })}
-          description={getLocalizedText(locale(), {
-            en: 'Load the latest data (discarding your edits) or overwrite it with your edits.',
-            ja: '最新のデータを読み込んで編集内容を破棄するか、この編集内容で上書きするかを選択してください。',
-          })}
-          acceptLabel="Load latest (discard edits)"
-          overwriteLabel="Overwrite with these edits"
-          disabled={props.isSaving}
-          onAcceptRemote={props.onAcceptRemoteConflict}
-          onForceOverwrite={props.onForceOverwriteConflict}
-          class="border-0 border-b px-4 py-3 sm:px-6"
-        />
       </Show>
 
       <Show when={props.txError}>

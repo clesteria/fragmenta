@@ -24,6 +24,12 @@ export type TransactionResult =
       remoteRevision: string | null
     }
 
+/** ローカル確定済みのトランザクション結果 */
+export type CommittedTransactionResult = Extract<
+  TransactionResult,
+  { status: 'committed' }
+>
+
 /** リモート同期・破棄取得の結果 */
 export interface SyncResult {
   updated: boolean
@@ -125,26 +131,16 @@ export interface SyncableNoteRepository extends NoteRepository {
   ): Promise<void>
   commitCreateNote(
     input: CreateNoteInput,
-    baseRevision?: string | null,
-    options?: { forceOverwrite?: boolean },
-  ): Promise<{ result: TransactionResult; createdId: string }>
+  ): Promise<{ result: CommittedTransactionResult; createdId: string }>
   commitCreateLinkedNote(
     parentId: string,
     input: CreateNoteInput,
-    baseRevision?: string | null,
-    options?: { forceOverwrite?: boolean },
-  ): Promise<{ result: TransactionResult; createdId: string }>
+  ): Promise<{ result: CommittedTransactionResult; createdId: string }>
   commitUpdateNote(
     id: string,
     input: UpdateNoteInput,
-    baseRevision?: string | null,
-    options?: { forceOverwrite?: boolean },
-  ): Promise<TransactionResult>
-  commitDeleteNote(
-    id: string,
-    baseRevision?: string | null,
-    options?: { forceOverwrite?: boolean },
-  ): Promise<TransactionResult>
+  ): Promise<CommittedTransactionResult>
+  commitDeleteNote(id: string): Promise<CommittedTransactionResult>
 }
 
 /**

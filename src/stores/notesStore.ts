@@ -28,6 +28,7 @@ import {
 import {
   hasCreateLinkedNote,
   isSyncableNoteRepository,
+  type CommittedTransactionResult,
   type NoteRepository,
   type SyncableNoteRepository,
   type TransactionResult,
@@ -371,7 +372,7 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
 
   const applyCommittedResult = (
     repo: NoteRepository,
-    result: Extract<TransactionResult, { status: 'committed' }>,
+    result: CommittedTransactionResult,
   ) => {
     setNotes(result.notes)
     setTags(result.tags)
@@ -392,16 +393,16 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
   }
 
   const runNoteTransaction = async (
-    byosAction: (repo: SyncableNoteRepository) => Promise<TransactionResult>,
+    byosAction: (
+      repo: SyncableNoteRepository,
+    ) => Promise<CommittedTransactionResult>,
     localAction: (repo: NoteRepository) => Promise<void>,
-  ): Promise<TransactionResult> => {
+  ): Promise<CommittedTransactionResult> => {
     const repo = options.repository()
     setDeleteUndo(null)
     if (isSyncableNoteRepository(repo)) {
       const result = await byosAction(repo)
-      if (result.status === 'committed') {
-        applyCommittedResult(repo, result)
-      }
+      applyCommittedResult(repo, result)
       return result
     }
 
@@ -422,16 +423,10 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
 
   const commitCreateNote = (
     input: CreateNoteInput,
-    baseRevision: string | null,
-    txOptions?: { forceOverwrite?: boolean },
-  ): Promise<TransactionResult> =>
+  ): Promise<CommittedTransactionResult> =>
     runNoteTransaction(
       async (repo) => {
-        const { result } = await repo.commitCreateNote(
-          input,
-          baseRevision,
-          txOptions,
-        )
+        const { result } = await repo.commitCreateNote(input)
         return result
       },
       async (repo) => {
@@ -442,17 +437,10 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
   const commitCreateLinkedNote = (
     parentId: string,
     input: CreateNoteInput,
-    baseRevision: string | null,
-    txOptions?: { forceOverwrite?: boolean },
-  ): Promise<TransactionResult> =>
+  ): Promise<CommittedTransactionResult> =>
     runNoteTransaction(
       async (repo) => {
-        const { result } = await repo.commitCreateLinkedNote(
-          parentId,
-          input,
-          baseRevision,
-          txOptions,
-        )
+        const { result } = await repo.commitCreateLinkedNote(parentId, input)
         return result
       },
       async (repo) => {
@@ -474,11 +462,9 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
   const commitUpdateNote = (
     id: string,
     input: UpdateNoteInput,
-    baseRevision: string | null,
-    txOptions?: { forceOverwrite?: boolean },
-  ): Promise<TransactionResult> =>
+  ): Promise<CommittedTransactionResult> =>
     runNoteTransaction(
-      (repo) => repo.commitUpdateNote(id, input, baseRevision, txOptions),
+      (repo) => repo.commitUpdateNote(id, input),
       async (repo) => {
         await repo.updateNote(id, input)
       },
@@ -486,17 +472,13 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
 
   const commitDeleteNote = async (
     id: string,
-    baseRevision: string | null,
-    txOptions?: { forceOverwrite?: boolean },
-  ): Promise<TransactionResult> => {
+  ): Promise<CommittedTransactionResult> => {
     const undo = await captureDeleteUndo('Card deleted', [id])
     const res = await runNoteTransaction(
-      (repo) => repo.commitDeleteNote(id, baseRevision, txOptions),
+      (repo) => repo.commitDeleteNote(id),
       (repo) => repo.deleteNote(id),
     )
-    if (res.status === 'committed') {
-      setDeleteUndo(undo)
-    }
+    setDeleteUndo(undo)
     return res
   }
 

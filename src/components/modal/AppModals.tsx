@@ -97,7 +97,6 @@ export interface AppModalsProps {
   modalAllNotes: Note[]
   selectedTags: Tag[]
   tags: Tag[]
-  revision: string | null
   imageStore: ImageStore
   getImageBlob: (imageId: string) => Promise<Blob | null>
   onCloseModalState: () => void
@@ -123,12 +122,6 @@ export interface AppModalsProps {
   onCommitDeleteNote: ComponentProps<
     typeof CardWriteModalType
   >['onCommitDelete']
-  onAcceptRemoteConflict: (
-    remoteNotes: Note[],
-    remoteTags: Tag[],
-    remoteRevision: string | null,
-    remoteDecks?: Deck[],
-  ) => Promise<void>
 
   isPublicAuthOpen: boolean
   byosConfig: ByosConfig
@@ -243,7 +236,6 @@ export function AppModals(props: AppModalsProps) {
           defaultTags={props.selectedTags}
           allNotes={props.modalAllNotes}
           allTags={props.tags}
-          currentRevision={props.revision}
           imageStore={props.imageStore}
           loadImageBlob={props.getImageBlob}
           onClose={props.onCloseModalState}
@@ -252,7 +244,6 @@ export function AppModals(props: AppModalsProps) {
           onCommitCreateLinked={props.onCommitCreateLinkedNote}
           onCommitUpdate={props.onCommitUpdateNote}
           onCommitDelete={props.onCommitDeleteNote}
-          onAcceptRemoteConflict={props.onAcceptRemoteConflict}
         />
       </Show>
 

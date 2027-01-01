@@ -1,6 +1,7 @@
 export {
   hasCreateLinkedNote,
   isSyncableNoteRepository,
+  type CommittedTransactionResult,
   type LinkedNoteCreatableRepository,
   type NoteRepository,
   type SyncableNoteRepository,

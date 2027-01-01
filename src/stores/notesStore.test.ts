@@ -171,17 +171,16 @@ describe('createNotesStore', () => {
             expect(store.notes().map((n) => n.id)).toEqual(['n1', 'n2'])
             const n2RefBefore = store.notes()[1]
 
-            await store.commitUpdateNote(
-              'n1',
-              { content: 'updated 1', is_pinned: true },
-              null,
-            )
+            await store.commitUpdateNote('n1', {
+              content: 'updated 1',
+              is_pinned: true,
+            })
             expect(store.notes()[0].content).toBe('updated 1')
             expect(store.notes()[0].is_pinned).toBe(true)
             // reconcile({ key: 'id' }) により未変更ノートは同一 Proxy 参照が保たれる
             expect(store.notes()[1]).toBe(n2RefBefore)
 
-            await store.commitDeleteNote('n1', null)
+            await store.commitDeleteNote('n1')
             expect(store.notes().map((n) => n.id)).toEqual(['n2'])
             expect(store.deleteUndo()).not.toBeNull()
 
@@ -472,7 +471,7 @@ describe('createNotesStore', () => {
             expect(store.revision()).toBe('rev-1')
             expect(store.hasPendingChanges()).toBe(true)
 
-            const res = await store.commitCreateNote({ content: 'hello' }, null)
+            const res = await store.commitCreateNote({ content: 'hello' })
             expect(res.status).toBe('committed')
             expect(commitCreateNote).toHaveBeenCalledTimes(1)
             expect(store.notes().map((n) => n.id)).toEqual(['sync-created-1'])
@@ -533,11 +532,9 @@ describe('createNotesStore', () => {
         void (async () => {
           try {
             await store.reload()
-            await store.commitCreateLinkedNote(
-              'parent-1',
-              { content: 'child via createLinkedNote' },
-              null,
-            )
+            await store.commitCreateLinkedNote('parent-1', {
+              content: 'child via createLinkedNote',
+            })
             expect(createLinkedNote).toHaveBeenCalledTimes(1)
             expect(baseWithLinked.createNote).not.toHaveBeenCalled()
             dispose()
@@ -560,11 +557,9 @@ describe('createNotesStore', () => {
         void (async () => {
           try {
             await store.reload()
-            await store.commitCreateLinkedNote(
-              'parent-1',
-              { content: 'child via fallback' },
-              null,
-            )
+            await store.commitCreateLinkedNote('parent-1', {
+              content: 'child via fallback',
+            })
             expect(fallbackRepo.createNote).toHaveBeenCalledTimes(1)
             expect(fallbackRepo.updateNote).toHaveBeenCalledWith('parent-1', {
               next_note_ids: ['created-1'],
