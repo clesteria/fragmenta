@@ -70,16 +70,17 @@
 
 ### `executePullAndOverwriteSnapshot` 分岐マトリクス
 
-| 分岐条件 | `cached` | `hasPending` | `allowWorkspaceMetaOverwrite` | `pulled.workspace` | `onRemoteWorkspaceMeta` | `snapshotStore.save` | 状態更新・戻り値 |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| `notModified` または (`!force` かつ同一非 `null` rev) | あり | 任意 | 任意 | なし | `record.workspace` あり時のみ 1 回 | 呼ばない | `etag` は `pulled.etag` が truthy 時のみ更新。検知リセットなし。`updated: false`、`revision: cached.revision` |
-| `notModified` または (`!force` かつ同一非 `null` rev) | あり | `false` または `true` | `allow=true` または `!hasPending` | あり | `pulled.workspace` を 1 回 | `record.workspace` と不一致時のみ更新 | 同上 |
-| `notModified` または (`!force` かつ同一非 `null` rev) | あり | `true` | `false` | あり | `record.workspace` あり時のみ 1 回 | 呼ばない | 同上 |
-| `notModified` または (`!force` かつ同一非 `null` rev) | `null` | — | — | — | 新規上書き分岐へフォールスルー | 新規上書き分岐へフォールスルー | 新規上書き分岐へフォールスルー |
-| 新規上書き | — | `false` | 任意 | あり | `save` より前に `pulled.workspace` を 1 回 | 保存（`workspace` は `pulled ?? prev`） | `revision` / `etag` / `pendingChanges: false` / 検知リセット。`updated: rev変更 \|\| force` |
-| 新規上書き | — | `true` | `true` | あり | `save` より前に `pulled.workspace` を 1 回 | 保存（`workspace` は `pulled ?? prev`） | 同上 |
-| 新規上書き | — | `true` | `false` | あり | 非発火 | 保存（`workspace` は `prev ?? pulled`） | 同上 |
-| 新規上書き | — | 任意 | 任意 | なし | 非発火 | 保存（`workspace` は `prev`） | 同上 |
+| 分岐条件                                              | `cached` | `hasPending`          | `allowWorkspaceMetaOverwrite`     | `pulled.workspace` | `onRemoteWorkspaceMeta`                    | `snapshotStore.save`                    | 状態更新・戻り値                                                                                              |
+| ----------------------------------------------------- | -------- | --------------------- | --------------------------------- | ------------------ | ------------------------------------------ | --------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `notModified` または (`!force` かつ同一非 `null` rev) | あり     | 任意                  | 任意                              | なし               | `record.workspace` あり時のみ 1 回         | 呼ばない                                | `etag` は `pulled.etag` が truthy 時のみ更新。検知リセットなし。`updated: false`、`revision: cached.revision` |
+| `notModified` または (`!force` かつ同一非 `null` rev) | あり     | `false` または `true` | `allow=true` または `!hasPending` | あり               | `pulled.workspace` を 1 回                 | `record.workspace` と不一致時のみ更新   | 同上                                                                                                          |
+| `notModified` または (`!force` かつ同一非 `null` rev) | あり     | `true`                | `false`                           | あり               | `record.workspace` あり時のみ 1 回         | 呼ばない                                | 同上                                                                                                          |
+| `notModified` または (`!force` かつ同一非 `null` rev) | `null`   | —                     | —                                 | —                  | 新規上書き分岐へフォールスルー             | 新規上書き分岐へフォールスルー          | 新規上書き分岐へフォールスルー                                                                                |
+| 新規上書き                                            | —        | `false`               | 任意                              | あり               | `save` より前に `pulled.workspace` を 1 回 | 保存（`workspace` は `pulled ?? prev`） | `revision` / `etag` / `pendingChanges: false` / 検知リセット。`updated: rev変更 \|\| force`                   |
+| 新規上書き                                            | —        | `true`                | `true`                            | あり               | `save` より前に `pulled.workspace` を 1 回 | 保存（`workspace` は `pulled ?? prev`） | 同上                                                                                                          |
+| 新規上書き                                            | —        | `true`                | `false`                           | あり               | 非発火                                     | 保存（`workspace` は `prev ?? pulled`） | 同上                                                                                                          |
+| 新規上書き                                            | —        | 任意                  | 任意                              | なし               | 非発火                                     | 保存（`workspace` は `prev`）           | 同上                                                                                                          |
+
 - **挙動変更禁止**
   - リモート通信回数・アクション順序・スナップショット保存タイミング・エラー型・`onRemoteWorkspaceMeta` 通知回数および順序を同一に保つ。
 
