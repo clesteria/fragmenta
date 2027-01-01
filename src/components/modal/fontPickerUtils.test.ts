@@ -4,9 +4,7 @@ import {
   getInitialFontPickerIndex,
   getNextFontPickerIndex,
   isImeComposingKeyEvent,
-  isStaleFontRequest,
   resolveFontPreviewValue,
-  shouldResyncFontPickerHighlight,
   SYSTEM_DEFAULT_FONT_LABEL,
 } from './fontPickerUtils'
 
@@ -143,26 +141,6 @@ describe('fontPickerUtils', () => {
       expect(resolveFontPreviewValue('mono', undefined)).toBe(
         'var(--app-font-mono)',
       )
-    })
-  })
-
-  describe('shouldResyncFontPickerHighlight', () => {
-    it('ロード完了時かつ未操作のときのみ true を返す', () => {
-      expect(shouldResyncFontPickerHighlight(true, false, false)).toBe(true)
-      expect(shouldResyncFontPickerHighlight(true, false, true)).toBe(false)
-      expect(shouldResyncFontPickerHighlight(false, false, false)).toBe(false)
-      expect(shouldResyncFontPickerHighlight(true, true, false)).toBe(false)
-      expect(shouldResyncFontPickerHighlight(undefined, false, false)).toBe(
-        false,
-      )
-    })
-  })
-
-  describe('isStaleFontRequest', () => {
-    it('キャンセル済みまたは古い requestId のとき true を返す', () => {
-      expect(isStaleFontRequest(true, 2, 2)).toBe(true)
-      expect(isStaleFontRequest(false, 1, 2)).toBe(true)
-      expect(isStaleFontRequest(false, 2, 2)).toBe(false)
     })
   })
 })

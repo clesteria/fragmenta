@@ -11,11 +11,9 @@ import {
   type DisplayFontSettings,
   type DisplayFontSlot,
 } from '../../domain/displayFonts'
-import { getLocalizedText, type Locale } from '../../domain/i18n'
 import { useModalEscape } from '../../hooks'
 import {
   applyDisplayFontSettings,
-  listSystemFontFamilies,
   loadDisplayFontSettings,
   saveDisplayFontSettings,
 } from '../../storage/tauriDisplayFonts'
@@ -23,7 +21,7 @@ import { DialogShell } from '../ui/DialogShell'
 import { ModalHeader } from '../ui/ModalHeader'
 import { ModalOverlay } from '../ui/ModalOverlay'
 import { FontPicker } from './FontPicker'
-import { isStaleFontRequest, resolveFontPreviewValue } from './fontPickerUtils'
+import { resolveFontPreviewValue } from './fontPickerUtils'
 
 const PREVIEW_CSS_VAR = '--app-font-preview'
 
@@ -62,7 +60,7 @@ const FONT_SLOT_META_MAP: Readonly<Record<DisplayFontSlot, FontSlotMeta>> = {
 }
 
 export interface FontSettingsModalProps {
-  locale: Locale
+  families: readonly string[]
   onClose: () => void
 }
 
@@ -80,16 +78,12 @@ export function FontSettingsModal(props: FontSettingsModalProps) {
   const initialSettings = loadDisplayFontSettings()
   const [settings, setSettings] =
     createSignal<DisplayFontSettings>(initialSettings)
-  const [families, setFamilies] = createSignal<string[]>([])
-  const [isLoadingFonts, setIsLoadingFonts] = createSignal(true)
-  const [fontsError, setFontsError] = createSignal<string | null>(null)
   const [activeSlot, setActiveSlot] = createSignal<DisplayFontSlot>('ui')
   const [highlightedValue, setHighlightedValue] = createSignal<
     string | null | undefined
   >(initialSettings.ui)
 
   const tabRefs: Partial<Record<DisplayFontSlot, HTMLButtonElement>> = {}
-  let latestRequestId = 0
 
   const activeMeta = createMemo(() => FONT_SLOT_META_MAP[activeSlot()])
 
@@ -97,34 +91,8 @@ export function FontSettingsModal(props: FontSettingsModalProps) {
     onEscape: () => props.onClose(),
   })
 
-  // モーダルを開くたびに OS フォント一覧を IPC 再取得する（セッション内キャッシュなし）
   onSettled(() => {
-    const requestId = ++latestRequestId
-    let cancelled = false
-    setIsLoadingFonts(true)
-    setFontsError(null)
-
-    void listSystemFontFamilies()
-      .then((list) => {
-        if (isStaleFontRequest(cancelled, requestId, latestRequestId)) return
-        setFamilies(list)
-      })
-      .catch(() => {
-        if (isStaleFontRequest(cancelled, requestId, latestRequestId)) return
-        setFontsError(
-          getLocalizedText(props.locale, {
-            en: 'Failed to load system fonts. You can still reset to System default.',
-            ja: 'システムフォント一覧の取得に失敗しました。System default へのリセットは可能です。',
-          }),
-        )
-      })
-      .finally(() => {
-        if (isStaleFontRequest(cancelled, requestId, latestRequestId)) return
-        setIsLoadingFonts(false)
-      })
-
     return () => {
-      cancelled = true
       document.documentElement.style.removeProperty(PREVIEW_CSS_VAR)
     }
   })
@@ -218,10 +186,8 @@ export function FontSettingsModal(props: FontSettingsModalProps) {
             <FontPicker
               slot={activeSlot()}
               slotLabel={activeMeta().label}
-              families={families()}
+              families={props.families}
               selectedValue={settings()[activeSlot()]}
-              isLoading={isLoadingFonts()}
-              loadError={fontsError()}
               onSelect={handleSelectFont}
               onHighlightChange={setHighlightedValue}
             />

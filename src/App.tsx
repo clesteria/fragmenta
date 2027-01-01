@@ -33,6 +33,7 @@ import { AppModals } from './components/modal/AppModals'
 import { ConfirmDialog } from './components/modal/ConfirmDialog'
 import { StartupTimeoutModal } from './components/modal/StartupTimeoutModal'
 import { TauriSettingsBridge } from './components/modal/TauriSettingsBridge'
+import { useTauriFontSettings } from './hooks/useTauriFontSettings'
 import { useTauriMenuActions } from './hooks/useTauriMenuActions'
 import { useTauriZoom } from './hooks/useTauriZoom'
 import { FloatingPresence } from './components/ui/FloatingPresence'
@@ -184,6 +185,22 @@ function App() {
     setLocale,
     syncFromStorage: syncLocaleFromStorage,
   } = createLocaleStore()
+
+  let tauriFontSettings: ReturnType<typeof useTauriFontSettings> | undefined
+  let isFontSettingsOverlayOpen: () => boolean = isFontSettingsOpen
+  if (import.meta.env.VITE_TAURI === 'true') {
+    tauriFontSettings = useTauriFontSettings({
+      locale,
+      isFontSettingsOpen,
+      setIsFontSettingsOpen,
+      pushPersistentNotification,
+      clearNotificationByKey,
+    })
+    const activeTauriFontSettings = tauriFontSettings
+    isFontSettingsOverlayOpen = () =>
+      isFontSettingsOpen() ||
+      activeTauriFontSettings.isFontLoadErrorDialogOpen()
+  }
 
   const [restrictToPublicWorkspace, setRestrictToPublicWorkspace] =
     createSignal(
@@ -635,7 +652,7 @@ function App() {
     setIsPublicAuthOpen,
     isAboutModalOpen,
     isDisclaimerModalOpen,
-    isFontSettingsOpen,
+    isFontSettingsOpen: isFontSettingsOverlayOpen,
     deckModalState,
     lightboxImageId,
     isWorkspaceModalOpen,
@@ -889,17 +906,38 @@ function App() {
         reloadViewPrefsFromStorage={reloadViewPrefsFromStorage}
       />
     )
-    if (FontSettingsModal) {
+    if (FontSettingsModal && tauriFontSettings) {
       const TauriFontSettingsModal = FontSettingsModal
+      const activeTauriFontSettings = tauriFontSettings
       fontSettingsModalElement = (
-        <Show when={isFontSettingsOpen()}>
-          <Loading fallback={<ModalLoadingFallback />}>
-            <TauriFontSettingsModal
-              locale={locale()}
-              onClose={() => setIsFontSettingsOpen(false)}
+        <>
+          <Show
+            when={
+              isFontSettingsOpen() &&
+              activeTauriFontSettings.fontFamilies() !== null
+            }
+          >
+            <Loading fallback={<ModalLoadingFallback />}>
+              <TauriFontSettingsModal
+                families={activeTauriFontSettings.fontFamilies() ?? []}
+                onClose={activeTauriFontSettings.closeFontSettings}
+              />
+            </Loading>
+          </Show>
+          <Show when={activeTauriFontSettings.isFontLoadErrorDialogOpen()}>
+            <ConfirmDialog
+              title="Failed to load system fonts"
+              description={getLocalizedText(locale(), {
+                en: 'Unable to load the list of system fonts. You can keep your current settings or reset all font slots to System default.',
+                ja: 'システムフォント一覧を取得できませんでした。現在の設定を維持するか、すべてのフォント設定を System default にリセットできます。',
+              })}
+              cancelLabel="Cancel"
+              confirmLabel="Reset to System default"
+              onCancel={activeTauriFontSettings.cancelFontLoadErrorDialog}
+              onConfirm={activeTauriFontSettings.resetFontsToSystemDefault}
             />
-          </Loading>
-        </Show>
+          </Show>
+        </>
       )
     }
     useTauriMenuActions({
@@ -914,7 +952,9 @@ function App() {
       isImporting,
       onOpenAbout: () => setIsAboutModalOpen(true),
       onOpenWorkspaceModal: handleOpenWorkspaceModal,
-      onOpenFontSettings: () => setIsFontSettingsOpen(true),
+      onOpenFontSettings: () => {
+        void tauriFontSettings?.openFontSettings()
+      },
       onImportFile: handleSelectImportFile,
       onReportImportError: reportImportError,
       onExportWorkspace: handleExportWorkspaceJsonGz,

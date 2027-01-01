@@ -20,6 +20,9 @@ export const FORBIDDEN_WEB_BUNDLE_TOKENS: readonly string[] = [
   'fragmenta_tauri_zoom_v1',
   'fonts_list_families',
   'fragmenta_display_fonts_v1',
+  'font-list-load-error',
+  'Failed to load system fonts',
+  'Reset to System default',
   'Font settings',
   'No matching fonts',
 ]

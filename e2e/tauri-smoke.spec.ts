@@ -639,12 +639,9 @@ test.describe('Tauri ビルド E2E モック検証', () => {
     await expect(dialog).toBeHidden()
   })
 
-  test('フォント設定モーダルで取得中ローディングと取得失敗（日本語）中も System default を選択できる', async ({
+  test('フォント設定の取得失敗時にカスタム設定ありの場合は 2 択確認ダイアログを表示し、Cancel で維持・Reset で初期化できる', async ({
     page,
   }) => {
-    let resolvePending: ((fonts: string[]) => void) | undefined
-    let mode: 'pending' | 'reject' = 'pending'
-
     const mock = await installTauriMock(page, {
       initialKv: {
         settings: JSON.stringify({
@@ -659,20 +656,14 @@ test.describe('Tauri ビルド E2E モック検証', () => {
             fragmenta_display_fonts_v1: JSON.stringify({
               ui: 'Inter',
               body: null,
-              mono: null,
+              mono: 'JetBrains Mono',
             }),
           },
         }),
       },
       customHandlers: {
-        fonts_list_families: () => {
-          if (mode === 'pending') {
-            return new Promise<string[]>((resolve) => {
-              resolvePending = resolve
-            })
-          }
-          return Promise.reject(new Error('fontdb scan failed'))
-        },
+        fonts_list_families: () =>
+          Promise.reject(new Error('fontdb scan failed')),
       },
     })
     await gotoTauriApp(page)
@@ -681,40 +672,64 @@ test.describe('Tauri ビルド E2E モック検証', () => {
       .poll(() => mock.listenedEvents.includes('fragmenta://menu-action'))
       .toBe(true)
 
-    // 1. 取得中ローディング状態でも System default 選択が可能
     await mock.emitEvent('fragmenta://menu-action', 'font-settings')
-    const dialog = page.getByRole('dialog', { name: 'Font settings' })
-    await expect(dialog).toBeVisible()
-    await expect(dialog.getByText('Loading system fonts...')).toBeVisible()
+    const confirmDialog = page.getByRole('dialog', { name: 'Confirm' })
+    await expect(confirmDialog).toBeVisible()
+    await expect(
+      confirmDialog.getByRole('heading', {
+        name: 'Failed to load system fonts',
+      }),
+    ).toBeVisible()
+    await expect(confirmDialog).toContainText(
+      'システムフォント一覧を取得できませんでした。',
+    )
+    await expect(
+      page.getByRole('dialog', { name: 'Font settings' }),
+    ).toBeHidden()
+    await expect(page.getByRole('alert')).toHaveCount(0)
 
-    await dialog.getByRole('option', { name: 'System default' }).click()
+    // Cancel で現在のフォント設定を維持する
+    await confirmDialog.getByRole('button', { name: 'Cancel' }).click()
+    await expect(confirmDialog).toBeHidden()
+    expect(
+      await page.evaluate(() =>
+        document.documentElement.style.getPropertyValue('--app-font-ui'),
+      ),
+    ).toContain('Inter')
+    expect(
+      await page.evaluate(() =>
+        document.documentElement.style.getPropertyValue('--app-font-mono'),
+      ),
+    ).toContain('JetBrains Mono')
+
+    // 再度失敗 → Reset to System default で全スロットの CSS 変数がクリアされる
+    await mock.emitEvent('fragmenta://menu-action', 'font-settings')
+    await expect(confirmDialog).toBeVisible()
+    await confirmDialog
+      .getByRole('button', { name: 'Reset to System default' })
+      .click()
+    await expect(confirmDialog).toBeHidden()
     expect(
       await page.evaluate(() =>
         document.documentElement.style.getPropertyValue('--app-font-ui'),
       ),
     ).toBe('')
-
-    resolvePending?.(['Arial', 'Inter'])
-    await expect(dialog.getByText('Loading system fonts...')).toBeHidden()
-    await dialog.getByRole('button', { name: 'Close' }).click()
-    await expect(dialog).toBeHidden()
-
-    // 2. 取得失敗時に日本語エラーが表示され、System default 選択が可能
-    mode = 'reject'
-    await mock.emitEvent('fragmenta://menu-action', 'font-settings')
-    await expect(dialog).toBeVisible()
-    await expect(dialog.getByRole('alert')).toContainText(
-      'システムフォント一覧の取得に失敗しました',
-    )
-    await expect(
-      dialog.getByRole('option', { name: 'System default' }),
-    ).toBeVisible()
-    await dialog.getByRole('option', { name: 'System default' }).click()
+    expect(
+      await page.evaluate(() =>
+        document.documentElement.style.getPropertyValue('--app-font-body'),
+      ),
+    ).toBe('')
+    expect(
+      await page.evaluate(() =>
+        document.documentElement.style.getPropertyValue('--app-font-mono'),
+      ),
+    ).toBe('')
   })
 
-  test('フォント設定モーダルで取得失敗時に英語エラーが表示され System default を選択できる', async ({
+  test('フォント設定の取得失敗時に全スロット System default の場合はエラー通知のみ表示し、再成功時にクリアされる', async ({
     page,
   }) => {
+    let shouldFail = true
     const mock = await installTauriMock(page, {
       initialKv: {
         settings: JSON.stringify({
@@ -723,20 +738,12 @@ test.describe('Tauri ビルド E2E モック検証', () => {
           locale: 'en',
           workspaces: [],
         }),
-        state: JSON.stringify({
-          schemaVersion: 1,
-          extraKeys: {
-            fragmenta_display_fonts_v1: JSON.stringify({
-              ui: 'Inter',
-              body: null,
-              mono: null,
-            }),
-          },
-        }),
       },
       customHandlers: {
         fonts_list_families: () =>
-          Promise.reject(new Error('fontdb scan failed')),
+          shouldFail
+            ? Promise.reject(new Error('fontdb scan failed'))
+            : Promise.resolve(['Arial', 'Inter']),
       },
     })
     await page.goto('http://127.0.0.1:4177')
@@ -748,23 +755,41 @@ test.describe('Tauri ビルド E2E モック検証', () => {
       .toBe(true)
 
     await mock.emitEvent('fragmenta://menu-action', 'font-settings')
+    await expect(
+      page.getByRole('dialog', { name: 'Font settings' }),
+    ).toBeHidden()
+    await expect(page.getByRole('dialog', { name: 'Confirm' })).toBeHidden()
+
+    const alertToast = page.getByRole('alert')
+    await expect(alertToast).toBeVisible()
+    await expect(alertToast).toContainText('Failed to load system fonts.')
+
+    // トーストを閉じ、通知一覧に常駐エラーが登録されていることを確認
+    await alertToast.getByRole('button', { name: 'Close notification' }).click()
+    await expect(alertToast).toHaveCount(0)
+    await page.getByRole('button', { name: 'Display and actions menu' }).click()
+    await page.getByRole('button', { name: 'Notifications' }).click()
+    const notifDialog = page.getByRole('dialog', { name: 'Notification list' })
+    await expect(notifDialog).toContainText('Failed to load system fonts.')
+    await page.keyboard.press('Escape')
+    await expect(notifDialog).toBeHidden()
+
+    // 再取得が成功すると通知がクリアされ、モーダルが開く
+    shouldFail = false
+    await mock.emitEvent('fragmenta://menu-action', 'font-settings')
     const dialog = page.getByRole('dialog', { name: 'Font settings' })
     await expect(dialog).toBeVisible()
-    await expect(dialog.getByRole('alert')).toContainText(
-      'Failed to load system fonts. You can still reset to System default.',
-    )
+    await expect(dialog.getByRole('option', { name: 'Inter' })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(dialog).toBeHidden()
+
+    await page.getByRole('button', { name: 'Display and actions menu' }).click()
     await expect(
-      dialog.getByRole('option', { name: 'System default' }),
-    ).toBeVisible()
-    await dialog.getByRole('option', { name: 'System default' }).click()
-    expect(
-      await page.evaluate(() =>
-        document.documentElement.style.getPropertyValue('--app-font-ui'),
-      ),
-    ).toBe('')
+      page.getByRole('button', { name: 'Notifications' }),
+    ).toBeDisabled()
   })
 
-  test('フォント設定モーダルでロード完了再同期は未操作時のみ行われ、開閉連打後の古い IPC 応答は破棄される', async ({
+  test('フォント設定の取得中は二重要求を抑止し、成功時のみ取得済み一覧でモーダルをマウントする', async ({
     page,
   }) => {
     const resolvers: Array<(fonts: string[]) => void> = []
@@ -788,54 +813,27 @@ test.describe('Tauri ビルド E2E モック検証', () => {
           }),
       },
     })
-    await gotoTauriApp(page)
+    await page.goto('http://127.0.0.1:4177')
+    await expect(
+      page.getByRole('button', { name: 'Switch workspace' }),
+    ).toBeVisible()
     await expect
       .poll(() => mock.listenedEvents.includes('fragmenta://menu-action'))
       .toBe(true)
 
     const dialog = page.getByRole('dialog', { name: 'Font settings' })
 
-    // 1. 未操作のままロード完了すると現在設定値（Target Font）へハイライト再同期される
+    // 取得中に連続要求しても IPC 呼び出しは 1 回に抑止され、解決前はモーダルが出ない
     await mock.emitEvent('fragmenta://menu-action', 'font-settings')
-    await expect(dialog).toBeVisible()
+    await mock.emitEvent('fragmenta://menu-action', 'font-settings')
     await expect.poll(() => resolvers.length).toBe(1)
+    await expect(dialog).toBeHidden()
 
+    // 解決後に取得済み一覧と現在設定値（Target Font）ハイライト同期でマウントされる
     resolvers[0](['Arial', 'Inter', 'Target Font'])
+    await expect(dialog).toBeVisible()
     await expect(
       dialog.getByRole('option', { name: 'Target Font' }),
     ).toHaveAttribute('data-active', 'true')
-
-    // 2. 閉じてすぐ開き直し、2 回目の新しい応答の後に 1 回目（閉鎖後）の古い応答が返っても上書きされない
-    await page.keyboard.press('Escape')
-    await expect(dialog).toBeHidden()
-
-    await mock.emitEvent('fragmenta://menu-action', 'font-settings')
-    await expect(dialog).toBeVisible()
-    await expect.poll(() => resolvers.length).toBe(2)
-
-    await page.keyboard.press('Escape')
-    await expect(dialog).toBeHidden()
-
-    await mock.emitEvent('fragmenta://menu-action', 'font-settings')
-    await expect(dialog).toBeVisible()
-    await expect.poll(() => resolvers.length).toBe(3)
-
-    // 操作済みにしてから 3 回目を解決 → 検索クエリとハイライトは上書きされない
-    const searchInput = dialog.getByRole('combobox', { name: 'Search UI font' })
-    await searchInput.fill('New')
-    resolvers[2](['New Font', 'Target Font'])
-    await expect(dialog.getByRole('option', { name: 'New Font' })).toBeVisible()
-    await expect(searchInput).toHaveValue('New')
-    await expect(
-      dialog.getByRole('option', { name: 'New Font' }),
-    ).toHaveAttribute('data-active', 'true')
-
-    // 閉鎖済み 2 回目の古い応答を後から解決しても UI に混入しない
-    resolvers[1](['Stale Font', 'New Stale Font'])
-    await searchInput.fill('')
-    await expect(dialog.getByRole('option', { name: 'New Font' })).toBeVisible()
-    await expect(
-      dialog.getByRole('option', { name: 'Stale Font' }),
-    ).toBeHidden()
   })
 })
