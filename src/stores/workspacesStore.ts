@@ -55,6 +55,24 @@ export {
   shouldMarkWorkspaceRemoteMetaPending,
 } from './workspacesMeta'
 
+function isSameByosConfig(a: ByosConfig, b: ByosConfig): boolean {
+  return (
+    a.mode === b.mode &&
+    a.provider === b.provider &&
+    a.gitlabUrl === b.gitlabUrl &&
+    a.projectId === b.projectId &&
+    a.branch === b.branch &&
+    a.clientId === b.clientId &&
+    a.s3Endpoint === b.s3Endpoint &&
+    a.s3Region === b.s3Region &&
+    a.s3Bucket === b.s3Bucket &&
+    a.s3AccessKeyId === b.s3AccessKeyId &&
+    a.s3SecretAccessKey === b.s3SecretAccessKey &&
+    a.s3ForcePathStyle === b.s3ForcePathStyle &&
+    a.s3PublicUrl === b.s3PublicUrl
+  )
+}
+
 export interface CreateWorkspacesStoreOptions {
   snapshotStore: SnapshotStore
   imageStore: ImageStore
@@ -443,8 +461,12 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
 
   const activeWorkspaceId = () => activeWorkspace().id
 
-  const activeByosConfig = createMemo<ByosConfig>(() =>
-    resolveReusableS3Credentials(resolveWorkspaceByosConfig(activeWorkspace())),
+  const activeByosConfig = createMemo<ByosConfig>(
+    () =>
+      resolveReusableS3Credentials(
+        resolveWorkspaceByosConfig(activeWorkspace()),
+      ),
+    { equals: isSameByosConfig },
   )
 
   return {

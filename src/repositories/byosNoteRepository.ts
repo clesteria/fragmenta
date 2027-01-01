@@ -54,6 +54,23 @@ import {
   rescueSnapshotNotes,
 } from './noteOperations'
 
+function isSameWorkspaceRemoteMeta(
+  a: WorkspaceRemoteMeta | undefined,
+  b: WorkspaceRemoteMeta,
+): boolean {
+  if (!a) return false
+  return (
+    a.id === b.id &&
+    a.name === b.name &&
+    a.icon === b.icon &&
+    a.accent === b.accent &&
+    a.showNoteDate === b.showNoteDate &&
+    a.noteDateFormat === b.noteDateFormat &&
+    a.focusNoteDateFormat === b.focusNoteDateFormat &&
+    a.readOnlySortBy === b.readOnlySortBy
+  )
+}
+
 export interface ByosNoteRepositoryOptions {
   snapshotKey: string
   snapshotStore: SnapshotStore
@@ -139,7 +156,9 @@ export class ByosNoteRepository implements SyncableNoteRepository {
     this.pendingChanges = true
   }
 
-  async loadFromLocalCache(): Promise<{
+  async loadFromLocalCache(options?: {
+    notifyWorkspaceMeta?: boolean
+  }): Promise<{
     notes: Note[]
     tags: Tag[]
     revision: string | null
@@ -149,7 +168,7 @@ export class ByosNoteRepository implements SyncableNoteRepository {
     if (!record) return null
     this.currentRevision = record.revision
     this.pendingChanges = Boolean(record.hasPendingChanges)
-    if (record.workspace) {
+    if (options?.notifyWorkspaceMeta !== false && record.workspace) {
       this.onRemoteWorkspaceMeta?.(record.workspace)
     }
     const rescued = rescueSnapshotNotes(record.notes, {
@@ -250,18 +269,31 @@ export class ByosNoteRepository implements SyncableNoteRepository {
         pulled.revision !== null &&
         pulled.revision === this.currentRevision)
     ) {
-      const cached = await this.loadFromLocalCache()
+      const cached = await this.loadFromLocalCache({
+        notifyWorkspaceMeta: false,
+      })
       if (cached) {
         if (pulled.etag) {
           this.currentEtag = pulled.etag
         }
         const record = await this.snapshotStore.load(this.snapshotKey)
         const hasPending = Boolean(record?.hasPendingChanges)
-        if (
-          pulled.workspace &&
-          (options?.allowWorkspaceMetaOverwrite || !hasPending)
-        ) {
+        const shouldUseRemoteMeta =
+          Boolean(pulled.workspace) &&
+          (Boolean(options?.allowWorkspaceMetaOverwrite) || !hasPending)
+        if (shouldUseRemoteMeta && pulled.workspace) {
+          if (
+            record &&
+            !isSameWorkspaceRemoteMeta(record.workspace, pulled.workspace)
+          ) {
+            await this.snapshotStore.save(this.snapshotKey, {
+              ...record,
+              workspace: pulled.workspace,
+            })
+          }
           this.onRemoteWorkspaceMeta?.(pulled.workspace)
+        } else if (record?.workspace) {
+          this.onRemoteWorkspaceMeta?.(record.workspace)
         }
         return {
           updated: false,

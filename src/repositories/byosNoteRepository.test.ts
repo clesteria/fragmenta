@@ -1495,6 +1495,198 @@ describe('ByosNoteRepository (ローカル蓄積＋まとめ同期)', () => {
     expect(afterDiscard?.hasPendingChanges).toBe(false)
   })
 
+  it.each([
+    {
+      label: 'hasPending=false, pulled あり, record あり (diff)',
+      hasPending: false,
+      allowOverwrite: false,
+      trigger: 'revisionMatch' as const,
+      recordMeta: { id: 'ws-m', name: 'Local', accent: 'red' as const },
+      pulledMeta: { id: 'ws-m', name: 'Remote', accent: 'blue' as const },
+      expectedCalls: [{ id: 'ws-m', name: 'Remote', accent: 'blue' as const }],
+      expectedSavedMeta: {
+        id: 'ws-m',
+        name: 'Remote',
+        accent: 'blue' as const,
+      },
+      expectSaveCalled: true,
+    },
+    {
+      label: 'hasPending=false, pulled あり, record あり (same)',
+      hasPending: false,
+      allowOverwrite: false,
+      trigger: 'notModified' as const,
+      recordMeta: { id: 'ws-m', name: 'Same', accent: 'blue' as const },
+      pulledMeta: { id: 'ws-m', name: 'Same', accent: 'blue' as const },
+      expectedCalls: [{ id: 'ws-m', name: 'Same', accent: 'blue' as const }],
+      expectedSavedMeta: { id: 'ws-m', name: 'Same', accent: 'blue' as const },
+      expectSaveCalled: false,
+    },
+    {
+      label: 'hasPending=false, pulled あり, record なし',
+      hasPending: false,
+      allowOverwrite: false,
+      trigger: 'notModified' as const,
+      recordMeta: undefined,
+      pulledMeta: { id: 'ws-m', name: 'Remote', accent: 'blue' as const },
+      expectedCalls: [{ id: 'ws-m', name: 'Remote', accent: 'blue' as const }],
+      expectedSavedMeta: {
+        id: 'ws-m',
+        name: 'Remote',
+        accent: 'blue' as const,
+      },
+      expectSaveCalled: true,
+    },
+    {
+      label: 'hasPending=false, pulled なし, record あり',
+      hasPending: false,
+      allowOverwrite: false,
+      trigger: 'notModified' as const,
+      recordMeta: { id: 'ws-m', name: 'Local', accent: 'red' as const },
+      pulledMeta: undefined,
+      expectedCalls: [{ id: 'ws-m', name: 'Local', accent: 'red' as const }],
+      expectedSavedMeta: { id: 'ws-m', name: 'Local', accent: 'red' as const },
+      expectSaveCalled: false,
+    },
+    {
+      label: 'hasPending=false, pulled なし, record なし',
+      hasPending: false,
+      allowOverwrite: false,
+      trigger: 'notModified' as const,
+      recordMeta: undefined,
+      pulledMeta: undefined,
+      expectedCalls: [],
+      expectedSavedMeta: undefined,
+      expectSaveCalled: false,
+    },
+    {
+      label: 'hasPending=true, allowOverwrite=true, pulled あり, record あり',
+      hasPending: true,
+      allowOverwrite: true,
+      trigger: 'notModified' as const,
+      recordMeta: { id: 'ws-m', name: 'Local', accent: 'red' as const },
+      pulledMeta: { id: 'ws-m', name: 'Remote', accent: 'blue' as const },
+      expectedCalls: [{ id: 'ws-m', name: 'Remote', accent: 'blue' as const }],
+      expectedSavedMeta: {
+        id: 'ws-m',
+        name: 'Remote',
+        accent: 'blue' as const,
+      },
+      expectSaveCalled: true,
+    },
+    {
+      label: 'hasPending=true, allowOverwrite=true, pulled なし, record あり',
+      hasPending: true,
+      allowOverwrite: true,
+      trigger: 'notModified' as const,
+      recordMeta: { id: 'ws-m', name: 'Local', accent: 'red' as const },
+      pulledMeta: undefined,
+      expectedCalls: [{ id: 'ws-m', name: 'Local', accent: 'red' as const }],
+      expectedSavedMeta: { id: 'ws-m', name: 'Local', accent: 'red' as const },
+      expectSaveCalled: false,
+    },
+    {
+      label: 'hasPending=true, allowOverwrite=true, pulled なし, record なし',
+      hasPending: true,
+      allowOverwrite: true,
+      trigger: 'notModified' as const,
+      recordMeta: undefined,
+      pulledMeta: undefined,
+      expectedCalls: [],
+      expectedSavedMeta: undefined,
+      expectSaveCalled: false,
+    },
+    {
+      label: 'hasPending=true, allowOverwrite=false, pulled あり, record あり',
+      hasPending: true,
+      allowOverwrite: false,
+      trigger: 'revisionMatch' as const,
+      recordMeta: { id: 'ws-m', name: 'Local', accent: 'red' as const },
+      pulledMeta: { id: 'ws-m', name: 'Remote', accent: 'blue' as const },
+      expectedCalls: [{ id: 'ws-m', name: 'Local', accent: 'red' as const }],
+      expectedSavedMeta: { id: 'ws-m', name: 'Local', accent: 'red' as const },
+      expectSaveCalled: false,
+    },
+    {
+      label: 'hasPending=true, allowOverwrite=false, pulled あり, record なし',
+      hasPending: true,
+      allowOverwrite: false,
+      trigger: 'notModified' as const,
+      recordMeta: undefined,
+      pulledMeta: { id: 'ws-m', name: 'Remote', accent: 'blue' as const },
+      expectedCalls: [],
+      expectedSavedMeta: undefined,
+      expectSaveCalled: false,
+    },
+  ])(
+    'pullAndOverwriteSnapshot のリビジョン一致 / notModified 分岐マトリクス: $label',
+    async ({
+      hasPending,
+      allowOverwrite,
+      trigger,
+      recordMeta,
+      pulledMeta,
+      expectedCalls,
+      expectedSavedMeta,
+      expectSaveCalled,
+    }) => {
+      const store = new InMemorySnapshotStore()
+      const remote = new MockRemoteStorageProvider([], 'rev-1')
+      await store.save('ws-matrix-key', {
+        notes: [],
+        decks: [],
+        revision: 'rev-1',
+        baseRevision: 'rev-1',
+        hasPendingChanges: hasPending,
+        workspace: recordMeta,
+        updatedAt: '2026-01-01T00:00:00.000Z',
+      })
+
+      remote.pull = async () => ({
+        notModified: trigger === 'notModified',
+        notes: [],
+        decks: [],
+        revision: 'rev-1',
+        etag: 'etag-1',
+        workspace: pulledMeta,
+      })
+
+      const saveSpy = vi.spyOn(store, 'save')
+      const onRemoteWorkspaceMeta = vi.fn()
+      const repo = new ByosNoteRepository({
+        imageStore: new InMemoryImageStore(),
+        snapshotKey: 'ws-matrix-key',
+        snapshotStore: store,
+        remoteProvider: remote,
+        getToken: async () => 'token-1',
+        filePath: 'ws-m/notes.json',
+        workspaceId: 'ws-m',
+        onRemoteWorkspaceMeta,
+      })
+
+      // revisionMatch ケースでは事前に currentRevision を rev-1 に合わせる
+      if (trigger === 'revisionMatch') {
+        await repo.loadFromLocalCache()
+        onRemoteWorkspaceMeta.mockClear()
+        // メモリ上の pendingChanges を false に戻し、pullAndOverwriteSnapshot 内の分岐を直接検証する
+        ;(repo as unknown as { pendingChanges: boolean }).pendingChanges = false
+      }
+
+      if (allowOverwrite) {
+        await repo.discardPendingChanges()
+      } else {
+        await repo.syncFromRemote(false)
+      }
+
+      expect(onRemoteWorkspaceMeta.mock.calls.map(([arg]) => arg)).toEqual(
+        expectedCalls,
+      )
+      expect(saveSpy).toHaveBeenCalledTimes(expectSaveCalled ? 1 : 0)
+      const saved = await store.load('ws-matrix-key')
+      expect(saved?.workspace).toEqual(expectedSavedMeta)
+    },
+  )
+
   it('競合検知時および RemoteConflictError 捕捉時に remoteDecks を返し、acceptRemoteSnapshot でリモート decks を保存する', async () => {
     const store = new InMemorySnapshotStore()
     const remote = new MockRemoteStorageProvider([], 'rev-1')
