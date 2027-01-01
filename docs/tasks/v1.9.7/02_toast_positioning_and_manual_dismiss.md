@@ -30,14 +30,14 @@
 
 - **2. 閉じるボタン・`pointer-events`・自動消去の挙動マトリクス（`StatusToast.tsx` / `notificationsStore.ts`）**
 
-| `variant` | `autoDismiss` | 自動消去タイマー | 閉じるボタン（×） | `pointer-events` | `role` |
-| --- | --- | --- | --- | --- | --- |
-| `success` | 省略 / `true` | 2200ms で消去 | 非表示 | 透過（親の `pointer-events-none` 継承） | `status` |
-| `success` | `false` | 登録しない | 表示（手動閉じ可能） | `pointer-events-auto` | `status` |
-| `warning` | 省略 / `true` | 5500ms で消去 | 表示 | `pointer-events-auto` | `status` |
-| `warning` | `false` | 登録しない | 表示 | `pointer-events-auto` | `status` |
-| `error` | 省略 / `true` | 5500ms で消去 | 表示 | `pointer-events-auto` | `alert` |
-| `error` | `false` | 登録しない | 表示 | `pointer-events-auto` | `alert` |
+| `variant` | `autoDismiss` | 自動消去タイマー | 閉じるボタン（×）    | `pointer-events`                        | `role`   |
+| --------- | ------------- | ---------------- | -------------------- | --------------------------------------- | -------- |
+| `success` | 省略 / `true` | 2200ms で消去    | 非表示               | 透過（親の `pointer-events-none` 継承） | `status` |
+| `success` | `false`       | 登録しない       | 表示（手動閉じ可能） | `pointer-events-auto`                   | `status` |
+| `warning` | 省略 / `true` | 5500ms で消去    | 表示                 | `pointer-events-auto`                   | `status` |
+| `warning` | `false`       | 登録しない       | 表示                 | `pointer-events-auto`                   | `status` |
+| `error`   | 省略 / `true` | 5500ms で消去    | 表示                 | `pointer-events-auto`                   | `alert`  |
+| `error`   | `false`       | 登録しない       | 表示                 | `pointer-events-auto`                   | `alert`  |
 
 - **3. 表示位置の統一（`src/components/layout/StatusToast.tsx`）**
   - デスクトップ幅・モバイル幅とも、トップバー・サイドバーを無視した画面上部中央固定（`fixed top-4 left-1/2 z-[70] -translate-x-1/2 flex-col items-center`）とする（現行の `StatusToast.tsx` と同位置を維持）。

@@ -20,11 +20,11 @@ Tauri デスクトップ版の `FontSettingsModal` において、OS フォン�
 
 - **1. 取得失敗時の分岐マトリクス**
 
-| `listSystemFontFamilies()` 結果 | カスタムフォント設定（`ui` / `body` / `mono` のいずれかが非 `null`） | 表示 UI | ユーザー操作後の挙動 |
-| --- | --- | --- | --- |
-| 成功 | あり / なし | `FontSettingsModal` を表示（`clearNotificationByKey('font-list-load-error')` を実行） | 従来通りフォント変更可能 |
-| 失敗 | 1 スロット以上あり | `FontSettingsModal` は表示せず、`ConfirmDialog`（2 択）のみを表示（`pushPersistentNotification` は発行しない） | `Cancel`: 変更なし / `Reset to System default`: 3 スロットすべて `null` にして保存・適用 |
-| 失敗 | なし（全スロット `System default`） | `FontSettingsModal` もダイアログも表示しない | `pushPersistentNotification`（`key: 'font-list-load-error'`、`variant: 'error'`、`dismissible: true`、`repeatToastOnUnchanged: true`）のみ表示 |
+| `listSystemFontFamilies()` 結果 | カスタムフォント設定（`ui` / `body` / `mono` のいずれかが非 `null`） | 表示 UI                                                                                                        | ユーザー操作後の挙動                                                                                                                           |
+| ------------------------------- | -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| 成功                            | あり / なし                                                          | `FontSettingsModal` を表示（`clearNotificationByKey('font-list-load-error')` を実行）                          | 従来通りフォント変更可能                                                                                                                       |
+| 失敗                            | 1 スロット以上あり                                                   | `FontSettingsModal` は表示せず、`ConfirmDialog`（2 択）のみを表示（`pushPersistentNotification` は発行しない） | `Cancel`: 変更なし / `Reset to System default`: 3 スロットすべて `null` にして保存・適用                                                       |
+| 失敗                            | なし（全スロット `System default`）                                  | `FontSettingsModal` もダイアログも表示しない                                                                   | `pushPersistentNotification`（`key: 'font-list-load-error'`、`variant: 'error'`、`dismissible: true`、`repeatToastOnUnchanged: true`）のみ表示 |
 
 - **2. 取得タイミングと状態管理**
   - メニュー等からフォント設定を開く要求を受けたタイミングで `listSystemFontFamilies()` を取得し、成功時のみ `clearNotificationByKey('font-list-load-error')` を呼んだうえで取得済み `families` を props で渡して `FontSettingsModal` をマウントする（失敗時に一瞬モーダルがちらつくのを防ぐ）。

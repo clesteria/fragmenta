@@ -44,14 +44,14 @@
 
 - **3. 契約の維持範囲（マトリクス）**
 
-| 経路 | 対象シンボル | 扱い |
-| --- | --- | --- |
-| `CardWriteModal` → `commit*` | `baseRevision` / `options.forceOverwrite` / `ConflictState` / `conflictState` / `handleResolveForceOverwrite` / `ConflictBanner` | 削除 |
-| `CardWriteModal` → `CardWriteBanners` | `hasConflict` / `onAcceptRemoteConflict` / `onForceOverwriteConflict` / `isSaving` / `locale` | 削除 |
-| `CardWriteModal` → `AppModals` → `App.tsx` | `onAcceptRemoteConflict` / `currentRevision` / `revision` prop 配線 | 削除 |
-| `vite.config.ts`（`modal-shared` チャンク定義） | `test` 正規表現内の `ConflictBanner` | 削除 |
+| 経路                                                                                 | 対象シンボル                                                                                                                                                                                                                                        | 扱い       |
+| ------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| `CardWriteModal` → `commit*`                                                         | `baseRevision` / `options.forceOverwrite` / `ConflictState` / `conflictState` / `handleResolveForceOverwrite` / `ConflictBanner`                                                                                                                    | 削除       |
+| `CardWriteModal` → `CardWriteBanners`                                                | `hasConflict` / `onAcceptRemoteConflict` / `onForceOverwriteConflict` / `isSaving` / `locale`                                                                                                                                                       | 削除       |
+| `CardWriteModal` → `AppModals` → `App.tsx`                                           | `onAcceptRemoteConflict` / `currentRevision` / `revision` prop 配線                                                                                                                                                                                 | 削除       |
+| `vite.config.ts`（`modal-shared` チャンク定義）                                      | `test` 正規表現内の `ConflictBanner`                                                                                                                                                                                                                | 削除       |
 | `SyncableNoteRepository` → `ByosNoteRepository` → `notesStore.ts` → `CardWriteModal` | `commit*Note` の戻り値型（`CommittedTransactionResult` へ縮小）・`createNote`/`updateNote`/`deleteNote` の到達不能 `conflict` 分岐と未使用 `RemoteConflictError` import・`runNoteTransaction`/`commitDeleteNote` の `status === 'committed'` ガード | 縮小・削除 |
-| `byosSyncStore.ts` → `byosNoteRepository.pushPendingChanges` | `TransactionResult` / `forceOverwrite` / `acceptRemoteConflict` / `revision` | 維持 |
+| `byosSyncStore.ts` → `byosNoteRepository.pushPendingChanges`                         | `TransactionResult` / `forceOverwrite` / `acceptRemoteConflict` / `revision`                                                                                                                                                                        | 維持       |
 
 - **4. 単体テストの整理**
   - `src/stores/notesStore.test.ts` の `commitUpdateNote` / `commitDeleteNote` / `commitCreateNote` / `commitCreateLinkedNote` 呼び出しから旧引数（`baseRevision: null`）を削除する。

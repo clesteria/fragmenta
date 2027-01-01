@@ -22,13 +22,13 @@
 
 - **1. 表示・自動解除マトリクス**
 
-| 認証状態 | `hasPendingChanges()` | `isS3AutoSyncActive()` | 同期異常通知（`sync-conflict` / `s3-auto-sync-auth-error` / `s3-auto-sync-transient-error`） | ベル常駐通知（`key: 'pending-sync'`） |
-| --- | --- | --- | --- | --- |
-| 未認証 | 任意 | 任意 | 任意 | 非表示（存在すれば `clearNotificationByKey`） |
-| 認証済 | `false` | 任意 | 任意 | 非表示（存在すれば `clearNotificationByKey`） |
-| 認証済 | `true` | `true` | 任意 | 非表示（自動同期に委ねる／存在すれば `clearNotificationByKey`） |
-| 認証済 | `true` | `false` | 表示中 | 非表示（二重表示・操作競合を防ぐため異常通知を優先し、`pending-sync` は `clearNotificationByKey`） |
-| 認証済 | `true` | `false` | 非表示 | 表示（`variant: 'warning'`、`dismissible: false`、`alsoToast: false`） |
+| 認証状態 | `hasPendingChanges()` | `isS3AutoSyncActive()` | 同期異常通知（`sync-conflict` / `s3-auto-sync-auth-error` / `s3-auto-sync-transient-error`） | ベル常駐通知（`key: 'pending-sync'`）                                                              |
+| -------- | --------------------- | ---------------------- | -------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| 未認証   | 任意                  | 任意                   | 任意                                                                                         | 非表示（存在すれば `clearNotificationByKey`）                                                      |
+| 認証済   | `false`               | 任意                   | 任意                                                                                         | 非表示（存在すれば `clearNotificationByKey`）                                                      |
+| 認証済   | `true`                | `true`                 | 任意                                                                                         | 非表示（自動同期に委ねる／存在すれば `clearNotificationByKey`）                                    |
+| 認証済   | `true`                | `false`                | 表示中                                                                                       | 非表示（二重表示・操作競合を防ぐため異常通知を優先し、`pending-sync` は `clearNotificationByKey`） |
+| 認証済   | `true`                | `false`                | 非表示                                                                                       | 表示（`variant: 'warning'`、`dismissible: false`、`alsoToast: false`）                             |
 
 - **2. 通知定義・アクション配線**
   - `key`: `'pending-sync'`（`SYNC_CONFLICT_NOTIFICATION_KEY` と同様に `PENDING_SYNC_NOTIFICATION_KEY` として定数化する）。

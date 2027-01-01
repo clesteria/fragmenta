@@ -20,23 +20,23 @@
 
 - **1. 通知表示ルートの基準**
 
-| 事象の種類 | 表示ルート |
-| --- | --- |
-| その場で判断・選択を強制する必要があるもの（競合確認・起動タイムアウト復旧・破壊的操作確認等） | モーダル |
-| 時間経過で消えると困るもの（継続中の異常、自動修復の事実、原因詳細を読み直したい失敗） | `pushPersistentNotification`（`dismissible: true`） |
-| モーダル・フォーム内操作に閉じたエラー（修正中に読み続ける必要があるもの） | `showToast(..., { autoDismiss: false })`（Task 05 / 06 で移行） |
-| 単発操作の即時フィードバックで消えても問題ないもの（コピー失敗、共有リンク先不在等） | `showToast`（既定の自動消去） |
+| 事象の種類                                                                                     | 表示ルート                                                      |
+| ---------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| その場で判断・選択を強制する必要があるもの（競合確認・起動タイムアウト復旧・破壊的操作確認等） | モーダル                                                        |
+| 時間経過で消えると困るもの（継続中の異常、自動修復の事実、原因詳細を読み直したい失敗）         | `pushPersistentNotification`（`dismissible: true`）             |
+| モーダル・フォーム内操作に閉じたエラー（修正中に読み続ける必要があるもの）                     | `showToast(..., { autoDismiss: false })`（Task 05 / 06 で移行） |
+| 単発操作の即時フィードバックで消えても問題ないもの（コピー失敗、共有リンク先不在等）           | `showToast`（既定の自動消去）                                   |
 
 - **2. 移行対象の通知仕様マトリクス**
 
-| 対象事象 | 発生経路 | `key` | `variant` | `dismissible` | 同一内容再発時 | 後続成功時 | 主な検証箇所 |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| インポート読込失敗 | `dataTransferStore.reportImportError` | `import-error` | `error` | `true` | ベル通知は 1 件のままトーストを再表示 | `clearNotificationByKey('import-error')` | `dataTransferStore.test.ts` / `e2e/import-export.spec.ts` |
-| インポート実行失敗 | `dataTransferStore.handleConfirmImport`（`catch`） | `import-error` | `error` | `true` | ベル通知は 1 件のままトーストを再表示 | `clearNotificationByKey('import-error')` | `dataTransferStore.test.ts` |
-| データ修復警告 | `notesStore.flushRepairWarnings` → `onWarning` | 内容ベースハッシュキー（`notificationUtils.ts` 純粋関数） | `warning` | `true` | 同一メッセージは重複排除（異なる警告は全件保持） | 手動 Dismiss | `notesStore.test.ts` / `notificationUtils.test.ts` |
-| 単体エクスポート失敗（Web / Tauri TopActionBar） | `TopActionBar` 呼び出し配線（`App.tsx`） | `export-error` | `error` | `true` | ベル通知は 1 件のままトーストを再表示 | `clearNotificationByKey('export-error')` | `dataTransferStore.test.ts`（reject 契約維持） / 配線確認 |
-| 単体エクスポート失敗（Tauri メニュー） | `useTauriMenuActions`（`export`） | `export-error` | `error` | `true` | ベル通知は 1 件のままトーストを再表示 | `clearNotificationByKey('export-error')` | `useTauriMenuActions.test.ts` |
-| 全件エクスポート失敗（Tauri メニュー） | `useTauriMenuActions`（`export-all-workspaces`） | `export-error` | `error` | `true` | ベル通知は 1 件のままトーストを再表示 | `clearNotificationByKey('export-error')` | `useTauriMenuActions.test.ts` |
+| 対象事象                                         | 発生経路                                           | `key`                                                     | `variant` | `dismissible` | 同一内容再発時                                   | 後続成功時                               | 主な検証箇所                                              |
+| ------------------------------------------------ | -------------------------------------------------- | --------------------------------------------------------- | --------- | ------------- | ------------------------------------------------ | ---------------------------------------- | --------------------------------------------------------- |
+| インポート読込失敗                               | `dataTransferStore.reportImportError`              | `import-error`                                            | `error`   | `true`        | ベル通知は 1 件のままトーストを再表示            | `clearNotificationByKey('import-error')` | `dataTransferStore.test.ts` / `e2e/import-export.spec.ts` |
+| インポート実行失敗                               | `dataTransferStore.handleConfirmImport`（`catch`） | `import-error`                                            | `error`   | `true`        | ベル通知は 1 件のままトーストを再表示            | `clearNotificationByKey('import-error')` | `dataTransferStore.test.ts`                               |
+| データ修復警告                                   | `notesStore.flushRepairWarnings` → `onWarning`     | 内容ベースハッシュキー（`notificationUtils.ts` 純粋関数） | `warning` | `true`        | 同一メッセージは重複排除（異なる警告は全件保持） | 手動 Dismiss                             | `notesStore.test.ts` / `notificationUtils.test.ts`        |
+| 単体エクスポート失敗（Web / Tauri TopActionBar） | `TopActionBar` 呼び出し配線（`App.tsx`）           | `export-error`                                            | `error`   | `true`        | ベル通知は 1 件のままトーストを再表示            | `clearNotificationByKey('export-error')` | `dataTransferStore.test.ts`（reject 契約維持） / 配線確認 |
+| 単体エクスポート失敗（Tauri メニュー）           | `useTauriMenuActions`（`export`）                  | `export-error`                                            | `error`   | `true`        | ベル通知は 1 件のままトーストを再表示            | `clearNotificationByKey('export-error')` | `useTauriMenuActions.test.ts`                             |
+| 全件エクスポート失敗（Tauri メニュー）           | `useTauriMenuActions`（`export-all-workspaces`）   | `export-error`                                            | `error`   | `true`        | ベル通知は 1 件のままトーストを再表示            | `clearNotificationByKey('export-error')` | `useTauriMenuActions.test.ts`                             |
 
 - **3. 常駐通知ストアの同一内容再発時トースト再表示**
   - `src/stores/notificationsStore.ts` の `PushPersistentNotificationOptions` に、同一キー・同一内容で `changed === false` となった場合でも `alsoToast` が有効ならトーストを再表示するオプション（例: `repeatToastOnUnchanged?: boolean`）を追加する。
