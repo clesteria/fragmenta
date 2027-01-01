@@ -7,7 +7,7 @@
 900 行超に達している中核ファイル群について、LLM や開発者が 1 回の変更で全契約を保持しやすくするため、次にまとまった改修が入るタイミングで対象ファイルごとに単独の分割タスクを切って整理する。
 
 > [!NOTE]
-> `src/storage/kvStore.ts`（分割前 1,503 行）は `v1.9.3` Task 06 で `settingsSchema.ts`・`settingsMerge.ts`・`kvStore.ts` に分割済み。`src/App.tsx` のオーケストレーション責務の過分割については [app_tsx_responsibility_split.md](./rejected/app_tsx_responsibility_split.md) を参照。
+> `src/storage/kvStore.ts`（分割前 1,503 行）は `v1.9.3` Task 06 で `settingsSchema.ts`・`settingsMerge.ts`・`kvStore.ts` に分割済み。`src/stores/workspacesStore.ts` と `src/repositories/byosNoteRepository.ts` は `v1.9.6` の Task 01・02 へ切り出し済み。`src/App.tsx` のオーケストレーション責務の過分割については [app_tsx_responsibility_split.md](./rejected/app_tsx_responsibility_split.md) を参照。
 
 ## 現状と課題
 
@@ -15,9 +15,7 @@
 
 - `src/components/modal/CardChainFocusModal.tsx`（1,453 行）
 - `src/components/layout/TopActionBar.tsx`（1,159 行）
-- `src/repositories/byosNoteRepository.ts`（949 行）
 - `src/stores/notesStore.ts`（905 行）
-- `src/stores/workspacesStore.ts`（902 行）
 
 ## 対応方針
 
