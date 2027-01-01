@@ -1,5 +1,6 @@
 import { createRoot, flush, onSettled } from 'solid-js'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { TOAST_DURATION_MS } from '../hooks/notificationUtils'
 import { createNotificationsStore } from './notificationsStore'
 
 describe('createNotificationsStore', () => {
@@ -133,5 +134,142 @@ describe('createNotificationsStore', () => {
     } finally {
       disposeFn?.()
     }
+  })
+
+  describe('showToast の自動消去・手動閉じ・上限押し出し', () => {
+    let setTimeoutSpy: ReturnType<typeof vi.fn>
+    let clearTimeoutSpy: ReturnType<typeof vi.fn>
+
+    beforeEach(() => {
+      vi.useFakeTimers()
+      setTimeoutSpy = vi.fn((cb: () => void, ms?: number) =>
+        globalThis.setTimeout(cb, ms),
+      )
+      clearTimeoutSpy = vi.fn((id: number) => globalThis.clearTimeout(id))
+      vi.stubGlobal('window', {
+        setTimeout: setTimeoutSpy,
+        clearTimeout: clearTimeoutSpy,
+      })
+    })
+
+    afterEach(() => {
+      vi.unstubAllGlobals()
+      vi.useRealTimers()
+    })
+
+    it.each(['success', 'warning', 'error'] as const)(
+      'autoDismiss: false (%s) は setTimeout を登録せず時間経過でも消えないが、dismissToastById で即座に消える',
+      (variant) => {
+        let disposeFn = () => {}
+        try {
+          const store = createRoot((dispose) => {
+            disposeFn = dispose
+            return createNotificationsStore()
+          })
+
+          store.showToast('手動閉じトースト', variant, { autoDismiss: false })
+          flush()
+
+          expect(setTimeoutSpy).not.toHaveBeenCalled()
+          expect(store.toasts()).toHaveLength(1)
+          expect(store.toasts()[0]).toMatchObject({
+            message: '手動閉じトースト',
+            variant,
+            autoDismiss: false,
+          })
+
+          vi.advanceTimersByTime(TOAST_DURATION_MS[variant] + 1000)
+          flush()
+          expect(store.toasts()).toHaveLength(1)
+
+          store.dismissToastById(store.toasts()[0].id)
+          flush()
+          expect(store.toasts()).toEqual([])
+        } finally {
+          disposeFn?.()
+        }
+      },
+    )
+
+    it('autoDismiss 省略のトーストは従来通り TOAST_DURATION_MS 経過で消える', () => {
+      let disposeFn = () => {}
+      try {
+        const store = createRoot((dispose) => {
+          disposeFn = dispose
+          return createNotificationsStore()
+        })
+
+        store.showToast('成功通知', 'success')
+        flush()
+
+        expect(setTimeoutSpy).toHaveBeenCalledTimes(1)
+        expect(setTimeoutSpy).toHaveBeenCalledWith(
+          expect.any(Function),
+          TOAST_DURATION_MS.success,
+        )
+        expect(store.toasts()).toHaveLength(1)
+
+        vi.advanceTimersByTime(TOAST_DURATION_MS.success - 1)
+        flush()
+        expect(store.toasts()).toHaveLength(1)
+
+        vi.advanceTimersByTime(1)
+        flush()
+        expect(store.toasts()).toEqual([])
+      } finally {
+        disposeFn?.()
+      }
+    })
+
+    it('上限（3 件）超過時は古いトーストから押し出され、押し出された自動消去トーストのタイマーがクリアされる', () => {
+      let disposeFn = () => {}
+      try {
+        const store = createRoot((dispose) => {
+          disposeFn = dispose
+          return createNotificationsStore()
+        })
+
+        store.showToast('1件目(自動)', 'warning')
+        store.showToast('2件目(手動)', 'error', { autoDismiss: false })
+        store.showToast('3件目(自動)', 'success')
+        flush()
+
+        expect(setTimeoutSpy).toHaveBeenCalledTimes(2)
+        const firstTimerId = setTimeoutSpy.mock.results[0].value
+
+        // 4 件目で 1 件目（自動消去）が押し出され、タイマーがクリアされる
+        store.showToast('4件目(手動)', 'success', { autoDismiss: false })
+        flush()
+
+        expect(store.toasts().map((t) => t.message)).toEqual([
+          '2件目(手動)',
+          '3件目(自動)',
+          '4件目(手動)',
+        ])
+        expect(clearTimeoutSpy).toHaveBeenCalledWith(firstTimerId)
+
+        // 5 件目で 2 件目（手動閉じ・タイマーなし）が押し出される
+        clearTimeoutSpy.mockClear()
+        store.showToast('5件目(手動)', 'warning', { autoDismiss: false })
+        flush()
+
+        expect(store.toasts().map((t) => t.message)).toEqual([
+          '3件目(自動)',
+          '4件目(手動)',
+          '5件目(手動)',
+        ])
+        expect(clearTimeoutSpy).not.toHaveBeenCalled()
+
+        // 残っている 3 件目（自動）はタイマー経過で消え、手動閉じの 2 件は残る
+        vi.advanceTimersByTime(TOAST_DURATION_MS.success)
+        flush()
+        expect(store.toasts().map((t) => t.message)).toEqual([
+          '4件目(手動)',
+          '5件目(手動)',
+        ])
+      } finally {
+        disposeFn?.()
+      }
+    })
   })
 })

@@ -3,11 +3,13 @@ import {
   clearDismissibleNotifications,
   dismissToast,
   enqueueToast,
+  getToastPresentation,
   removeNotificationById,
   removeNotificationByKey,
   upsertNotification,
   type PersistentNotification,
   type ToastItem,
+  type ToastVariant,
 } from './notificationUtils'
 
 describe('notificationUtils', () => {
@@ -38,6 +40,115 @@ describe('notificationUtils', () => {
 
       expect(dismissToast([t1, t2], '1')).toEqual([t2])
     })
+  })
+
+  describe('getToastPresentation', () => {
+    it.each<{
+      variant: ToastVariant
+      autoDismiss: boolean | undefined
+      expected: {
+        autoDismiss: boolean
+        dismissible: boolean
+        pointerEventsAuto: boolean
+        role: 'alert' | 'status'
+      }
+    }>([
+      {
+        variant: 'success',
+        autoDismiss: undefined,
+        expected: {
+          autoDismiss: true,
+          dismissible: false,
+          pointerEventsAuto: false,
+          role: 'status',
+        },
+      },
+      {
+        variant: 'success',
+        autoDismiss: true,
+        expected: {
+          autoDismiss: true,
+          dismissible: false,
+          pointerEventsAuto: false,
+          role: 'status',
+        },
+      },
+      {
+        variant: 'success',
+        autoDismiss: false,
+        expected: {
+          autoDismiss: false,
+          dismissible: true,
+          pointerEventsAuto: true,
+          role: 'status',
+        },
+      },
+      {
+        variant: 'warning',
+        autoDismiss: undefined,
+        expected: {
+          autoDismiss: true,
+          dismissible: true,
+          pointerEventsAuto: true,
+          role: 'status',
+        },
+      },
+      {
+        variant: 'warning',
+        autoDismiss: true,
+        expected: {
+          autoDismiss: true,
+          dismissible: true,
+          pointerEventsAuto: true,
+          role: 'status',
+        },
+      },
+      {
+        variant: 'warning',
+        autoDismiss: false,
+        expected: {
+          autoDismiss: false,
+          dismissible: true,
+          pointerEventsAuto: true,
+          role: 'status',
+        },
+      },
+      {
+        variant: 'error',
+        autoDismiss: undefined,
+        expected: {
+          autoDismiss: true,
+          dismissible: true,
+          pointerEventsAuto: true,
+          role: 'alert',
+        },
+      },
+      {
+        variant: 'error',
+        autoDismiss: true,
+        expected: {
+          autoDismiss: true,
+          dismissible: true,
+          pointerEventsAuto: true,
+          role: 'alert',
+        },
+      },
+      {
+        variant: 'error',
+        autoDismiss: false,
+        expected: {
+          autoDismiss: false,
+          dismissible: true,
+          pointerEventsAuto: true,
+          role: 'alert',
+        },
+      },
+    ])(
+      'variant=$variant, autoDismiss=$autoDismiss の表示・操作仕様を正しく導出する',
+      ({ variant, autoDismiss, expected }) => {
+        expect(getToastPresentation({ variant, autoDismiss })).toEqual(expected)
+      },
+    )
   })
 
   describe('upsertNotification', () => {

@@ -4,6 +4,40 @@ export interface ToastItem {
   id: string
   message: string
   variant: ToastVariant
+  /** false の場合は自動消去タイマーを登録せず、手動閉じまたは上限押し出しまで残す（既定: true） */
+  autoDismiss?: boolean
+}
+
+export interface ShowToastOptions {
+  /** false の場合は自動消去せず、閉じるボタン押下まで表示する（既定: true） */
+  autoDismiss?: boolean
+}
+
+export interface ToastPresentation {
+  /** 自動消去タイマーを登録するか */
+  autoDismiss: boolean
+  /** 閉じるボタン（×）を表示し手動閉じを許可するか */
+  dismissible: boolean
+  /** 本体へ pointer-events-auto を付与するか */
+  pointerEventsAuto: boolean
+  /** 支援技術へ通知する ARIA role */
+  role: 'alert' | 'status'
+}
+
+/**
+ * トーストの種別と autoDismiss 指定から表示・操作仕様を導出する。
+ */
+export function getToastPresentation(
+  toast: Pick<ToastItem, 'variant' | 'autoDismiss'>,
+): ToastPresentation {
+  const autoDismiss = toast.autoDismiss !== false
+  const dismissible = toast.variant !== 'success' || !autoDismiss
+  return {
+    autoDismiss,
+    dismissible,
+    pointerEventsAuto: dismissible,
+    role: toast.variant === 'error' ? 'alert' : 'status',
+  }
 }
 
 export type PersistentNotificationVariant = 'warning' | 'error'

@@ -39,8 +39,10 @@
 | `error`   | 省略 / `true` | 5500ms で消去    | 表示                 | `pointer-events-auto`                   | `alert`  |
 | `error`   | `false`       | 登録しない       | 表示                 | `pointer-events-auto`                   | `alert`  |
 
-- **3. 表示位置の統一（`src/components/layout/StatusToast.tsx`）**
+- **3. 表示位置・文字サイズ・最大幅の統一（`src/components/layout/StatusToast.tsx`）**
   - デスクトップ幅・モバイル幅とも、トップバー・サイドバーを無視した画面上部中央固定（`fixed top-4 left-1/2 z-[70] -translate-x-1/2 flex-col items-center`）とする（現行の `StatusToast.tsx` と同位置を維持）。
+  - コンテナの最大幅はモバイル `max-w-md`（`w-[calc(100vw-2rem)]`）、PC（`md:` 以上）は `md:text-sm` 化と後続タスクのエラー文言移行に合わせて 1 文が折り返しにくい `md:max-w-xl`（576px）へ広げる（短いメッセージは引き続きコンテンツ幅で表示）。
+  - フォントサイズは既存のトースト系 UI（`UndoToast.tsx` / `PendingSyncToast.tsx` / `TagManageBar.tsx`）に合わせ、モバイルは `text-xs`、PC（`md:` 以上）は一段階上げた `md:text-sm` とする。
   - アニメーションは既存の `.animate-toast-enter`（`toast-enter-down`）/ `.animate-toast-exit`（`toast-exit-up`）をそのまま維持する。
   - `z-[70]` 以上の重なり順と親コンテナの `pointer-events-none` を維持し、手動閉じ可能なトースト本体（上記マトリクスの `pointer-events-auto` 対象）のみクリック可能にする。自動消去の `success` トーストは背面のモーダル・ボタン操作を妨げない。
 
