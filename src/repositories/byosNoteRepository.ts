@@ -30,6 +30,10 @@ import {
   fetchImageBlobWithCache,
   rollbackStagedRemoteImages,
 } from './byosImageSync'
+import {
+  executeAcceptRemoteSnapshot,
+  executePullAndOverwriteSnapshot,
+} from './byosPullSync'
 import { executePushPendingChanges } from './byosPushSync'
 import type {
   SyncResult,
@@ -50,26 +54,8 @@ import {
   applyRenameTag,
   applyUpdateNote,
   applyUpdateNoteOrders,
-  collectReferencedImageIds,
   rescueSnapshotNotes,
 } from './noteOperations'
-
-function isSameWorkspaceRemoteMeta(
-  a: WorkspaceRemoteMeta | undefined,
-  b: WorkspaceRemoteMeta,
-): boolean {
-  if (!a) return false
-  return (
-    a.id === b.id &&
-    a.name === b.name &&
-    a.icon === b.icon &&
-    a.accent === b.accent &&
-    a.showNoteDate === b.showNoteDate &&
-    a.noteDateFormat === b.noteDateFormat &&
-    a.focusNoteDateFormat === b.focusNoteDateFormat &&
-    a.readOnlySortBy === b.readOnlySortBy
-  )
-}
 
 export interface ByosNoteRepositoryOptions {
   snapshotKey: string
@@ -256,115 +242,61 @@ export class ByosNoteRepository implements SyncableNoteRepository {
     force: boolean,
     options?: { allowWorkspaceMetaOverwrite?: boolean },
   ): Promise<SyncResult> {
-    const token = await this.getToken()
-    const pulled = await this.remoteProvider.pull({
+    const outcome = await executePullAndOverwriteSnapshot({
+      snapshotKey: this.snapshotKey,
+      snapshotStore: this.snapshotStore,
+      remoteProvider: this.remoteProvider,
+      getToken: this.getToken,
       filePath: this.filePath,
-      token,
-      ifNoneMatch: force ? null : this.currentEtag,
+      userId: this.userId,
+      currentRevision: this.currentRevision,
+      currentEtag: this.currentEtag,
+      force,
+      allowWorkspaceMetaOverwrite: options?.allowWorkspaceMetaOverwrite,
+      loadFromLocalCache: (cacheOptions) =>
+        this.loadFromLocalCache(cacheOptions),
+      onRemoteWorkspaceMeta: this.onRemoteWorkspaceMeta,
     })
 
-    if (
-      pulled.notModified ||
-      (!force &&
-        pulled.revision !== null &&
-        pulled.revision === this.currentRevision)
-    ) {
-      const cached = await this.loadFromLocalCache({
-        notifyWorkspaceMeta: false,
-      })
-      if (cached) {
-        if (pulled.etag) {
-          this.currentEtag = pulled.etag
-        }
-        const record = await this.snapshotStore.load(this.snapshotKey)
-        const hasPending = Boolean(record?.hasPendingChanges)
-        const shouldUseRemoteMeta =
-          Boolean(pulled.workspace) &&
-          (Boolean(options?.allowWorkspaceMetaOverwrite) || !hasPending)
-        if (shouldUseRemoteMeta && pulled.workspace) {
-          if (
-            record &&
-            !isSameWorkspaceRemoteMeta(record.workspace, pulled.workspace)
-          ) {
-            await this.snapshotStore.save(this.snapshotKey, {
-              ...record,
-              workspace: pulled.workspace,
-            })
-          }
-          this.onRemoteWorkspaceMeta?.(pulled.workspace)
-        } else if (record?.workspace) {
-          this.onRemoteWorkspaceMeta?.(record.workspace)
-        }
-        return {
-          updated: false,
-          notes: cached.notes,
-          tags: cached.tags,
-          decks: normalizeDecks(record?.decks ?? []),
-          revision: this.currentRevision,
-          hasPendingChanges: hasPending,
-        }
+    if (outcome.repairWarnings.length > 0) {
+      appendUniqueWarnings(this.pendingRepairWarnings, outcome.repairWarnings)
+    }
+
+    if (outcome.stateUpdate) {
+      if ('revision' in outcome.stateUpdate) {
+        this.currentRevision = outcome.stateUpdate.revision ?? null
+      }
+      if ('etag' in outcome.stateUpdate) {
+        this.currentEtag = outcome.stateUpdate.etag ?? null
+      }
+      if (
+        'pendingChanges' in outcome.stateUpdate &&
+        outcome.stateUpdate.pendingChanges !== undefined
+      ) {
+        this.pendingChanges = outcome.stateUpdate.pendingChanges
+      }
+      if (outcome.stateUpdate.resetRemoteUpdateDetection) {
+        this.resetRemoteUpdateDetection()
       }
     }
 
-    const previousRecord = await this.snapshotStore.load(this.snapshotKey)
-    const rescued = rescueSnapshotNotes(pulled.notes, {
-      defaultUserId: this.userId,
-    })
-    if (rescued.warnings.length > 0) {
-      appendUniqueWarnings(this.pendingRepairWarnings, rescued.warnings)
+    if (outcome.cleanupContext) {
+      await rollbackStagedRemoteImages({
+        remoteProvider: this.remoteProvider,
+        workspaceId: this.workspaceId,
+        previousRecord: outcome.cleanupContext.previousRecord,
+        nextNotes: outcome.cleanupContext.nextNotes,
+        token: outcome.cleanupContext.token,
+      })
+      await cleanupOrphanedLocalImages({
+        imageStore: this.imageStore,
+        previousNotes: outcome.cleanupContext.previousRecord?.notes ?? [],
+        nextNotes: outcome.cleanupContext.nextNotes,
+        getProtectedImageIds: this.getProtectedImageIds,
+      })
     }
-    const hydrated = hydrateExportedNotes(rescued.notes)
-    const normalizedDecks = normalizeDecks(pulled.decks ?? [])
-    const shouldOverwriteMeta =
-      Boolean(options?.allowWorkspaceMetaOverwrite) ||
-      !previousRecord?.hasPendingChanges
-    const workspaceMeta = shouldOverwriteMeta
-      ? (pulled.workspace ?? previousRecord?.workspace)
-      : (previousRecord?.workspace ?? pulled.workspace)
-    if (pulled.workspace && shouldOverwriteMeta) {
-      this.onRemoteWorkspaceMeta?.(pulled.workspace)
-    }
-    const isRevisionChanged = pulled.revision !== this.currentRevision
-    this.currentRevision = pulled.revision
-    this.currentEtag = pulled.etag
-    this.pendingChanges = false
-    this.resetRemoteUpdateDetection()
 
-    await this.snapshotStore.save(this.snapshotKey, {
-      notes: rescued.notes,
-      decks: normalizedDecks,
-      syncedImageIds: collectReferencedImageIds(rescued.notes),
-      stagedRemoteImageIds: [],
-      pendingRemoteDeleteImageIds: [],
-      revision: pulled.revision,
-      baseRevision: pulled.revision,
-      hasPendingChanges: false,
-      workspace: workspaceMeta,
-      updatedAt: new Date().toISOString(),
-    })
-
-    await rollbackStagedRemoteImages({
-      remoteProvider: this.remoteProvider,
-      workspaceId: this.workspaceId,
-      previousRecord,
-      nextNotes: rescued.notes,
-      token,
-    })
-    await cleanupOrphanedLocalImages({
-      imageStore: this.imageStore,
-      previousNotes: previousRecord?.notes ?? [],
-      nextNotes: rescued.notes,
-      getProtectedImageIds: this.getProtectedImageIds,
-    })
-
-    return {
-      updated: isRevisionChanged || force,
-      notes: hydrated.notes,
-      tags: hydrated.tags,
-      decks: normalizedDecks,
-      revision: pulled.revision,
-      hasPendingChanges: false,
-    }
+    return outcome.result
   }
 
   async getAllNotes(): Promise<Note[]> {
@@ -545,38 +477,34 @@ export class ByosNoteRepository implements SyncableNoteRepository {
     remoteRevision: string | null,
     remoteDecks?: Deck[],
   ): Promise<void> {
-    const previousRecord = await this.snapshotStore.load(this.snapshotKey)
-    const exported = toExportedNotes(remoteNotes)
     this.localMutationGeneration += 1
-    this.currentRevision = remoteRevision
-    this.currentEtag = remoteRevision
-    this.pendingChanges = false
-    this.resetRemoteUpdateDetection()
-    await this.snapshotStore.save(this.snapshotKey, {
-      notes: exported,
-      decks: normalizeDecks(remoteDecks ?? []),
-      syncedImageIds: collectReferencedImageIds(exported),
-      stagedRemoteImageIds: [],
-      pendingRemoteDeleteImageIds: [],
-      revision: remoteRevision,
-      baseRevision: remoteRevision,
-      hasPendingChanges: false,
-      workspace: previousRecord?.workspace,
-      updatedAt: new Date().toISOString(),
+    const outcome = await executeAcceptRemoteSnapshot({
+      snapshotKey: this.snapshotKey,
+      snapshotStore: this.snapshotStore,
+      remoteNotes,
+      remoteRevision,
+      remoteDecks,
     })
+
+    this.currentRevision = outcome.stateUpdate.revision
+    this.currentEtag = outcome.stateUpdate.etag
+    this.pendingChanges = outcome.stateUpdate.pendingChanges
+    if (outcome.stateUpdate.resetRemoteUpdateDetection) {
+      this.resetRemoteUpdateDetection()
+    }
 
     const token = await this.getToken().catch(() => null)
     await rollbackStagedRemoteImages({
       remoteProvider: this.remoteProvider,
       workspaceId: this.workspaceId,
-      previousRecord,
-      nextNotes: exported,
+      previousRecord: outcome.cleanupContext.previousRecord,
+      nextNotes: outcome.cleanupContext.nextNotes,
       token,
     })
     await cleanupOrphanedLocalImages({
       imageStore: this.imageStore,
-      previousNotes: previousRecord?.notes ?? [],
-      nextNotes: exported,
+      previousNotes: outcome.cleanupContext.previousRecord?.notes ?? [],
+      nextNotes: outcome.cleanupContext.nextNotes,
       getProtectedImageIds: this.getProtectedImageIds,
     })
   }
