@@ -1,6 +1,12 @@
 # リモート接続情報（非機密）込みのエクスポート／インポート対応
 
-- **想定区分（目安）**: MINOR
+- **想定区分（目安）**: PATCH
+
+> [!NOTE]
+> タスク化時は 1 タスクにまとめず、依存の向きに沿って次の 2 タスクへ分割するのが相応。
+>
+> 1. **データ形式・非機密 `byosConfig` 抽出ヘルパー・復元ロジック**: `src/storage/settingsSchema.ts` 等にある非機密 `byosConfig` 抽出処理の共通化、`src/domain/export.ts` / `src/domain/importData.ts` / `src/repositories/dataTransfer.ts` / `src/stores/dataTransferStore.ts` の拡張、およびインポート時の未認証 `mode: 'remote'` 復元・同一リモート既存 Workspace との重複・競合仕様の確定と単体テスト。
+> 2. **Export / Import UI・テスト・設計書更新**: Export 時のオプトイン UI、`src/components/modal/ImportConfirmModal.tsx` での接続情報有無・復元内容の表示、E2E テスト、`docs/design_spec.md` の更新。
 
 ## 概要
 
