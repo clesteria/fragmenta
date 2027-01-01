@@ -136,6 +136,66 @@ describe('createNotificationsStore', () => {
     }
   })
 
+  it('repeatToastOnUnchanged: true の場合は同一キー・同一内容の再通知でベル通知を増やさずトーストのみ再表示し、既定(false)では再表示しない', () => {
+    let disposeFn = () => {}
+    try {
+      const store = createRoot((dispose) => {
+        disposeFn = dispose
+        return createNotificationsStore()
+      })
+
+      // 既定（repeatToastOnUnchanged: false）
+      store.pushPersistentNotification({
+        key: 'sync-error',
+        message: '同期失敗',
+        variant: 'error',
+      })
+      flush()
+      expect(store.notifications()).toHaveLength(1)
+      expect(store.toasts()).toHaveLength(1)
+
+      store.dismissToastById(store.toasts()[0].id)
+      store.pushPersistentNotification({
+        key: 'sync-error',
+        message: '同期失敗',
+        variant: 'error',
+      })
+      flush()
+      expect(store.notifications()).toHaveLength(1)
+      expect(store.toasts()).toHaveLength(0)
+
+      // repeatToastOnUnchanged: true
+      store.pushPersistentNotification({
+        key: 'import-error',
+        message: 'インポート失敗',
+        variant: 'error',
+        dismissible: true,
+        repeatToastOnUnchanged: true,
+      })
+      flush()
+      expect(store.notifications()).toHaveLength(2)
+      expect(store.toasts()).toHaveLength(1)
+
+      store.dismissToastById(store.toasts()[0].id)
+      store.pushPersistentNotification({
+        key: 'import-error',
+        message: 'インポート失敗',
+        variant: 'error',
+        dismissible: true,
+        repeatToastOnUnchanged: true,
+      })
+      flush()
+      expect(store.notifications()).toHaveLength(2)
+      expect(store.toasts()).toHaveLength(1)
+      expect(store.toasts()[0]).toMatchObject({
+        message: 'インポート失敗',
+        variant: 'error',
+      })
+    } finally {
+      disposeFn?.()
+    }
+  })
+
   describe('showToast の自動消去・手動閉じ・上限押し出し', () => {
     let setTimeoutSpy: ReturnType<typeof vi.fn>
     let clearTimeoutSpy: ReturnType<typeof vi.fn>

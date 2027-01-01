@@ -45,7 +45,6 @@ describe('useWorkspaceOverlayFlows', () => {
       const notes = () => [note1]
       const [isReadOnly, setIsReadOnly] = createSignal(false)
       const pendingImport = () => null
-      const importError = () => null
       const pendingRemoteMigration = () => null
       const flows = useWorkspaceOverlayFlows({
         ...modal,
@@ -54,7 +53,6 @@ describe('useWorkspaceOverlayFlows', () => {
         canManageWorkspaces: () => true,
         activeWorkspaceId: () => 'ws-1',
         pendingImport,
-        importError,
         pendingRemoteMigration,
         executeMigrationUploadLocal: vi.fn(async () => {}),
         executeMigrationUseRemote: vi.fn(async () => {}),
@@ -154,7 +152,6 @@ describe('useWorkspaceOverlayFlows', () => {
           canManageWorkspaces,
           activeWorkspaceId: () => 'ws-active',
           pendingImport: () => null,
-          importError: () => null,
           pendingRemoteMigration: () => null,
           executeMigrationUploadLocal,
           executeMigrationUseRemote,
@@ -249,7 +246,6 @@ describe('useWorkspaceOverlayFlows', () => {
           isTauri: () => true,
           activeWorkspaceId: () => 'ws-remote',
           pendingImport: () => null,
-          importError: () => null,
           pendingRemoteMigration: () => null,
           executeMigrationUploadLocal: vi.fn(async () => {}),
           executeMigrationUseRemote: vi.fn(async () => {}),

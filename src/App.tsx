@@ -46,6 +46,7 @@ import {
   DEFAULT_ACCENT_COLOR,
   isValidAccentColor,
   resolveAppMode,
+  resolveLocalizedErrorMessage,
   resolveWorkspaceDisplayPreferences,
 } from './domain'
 import { buildDemoNoticeNotification } from './domain/demoNotice'
@@ -65,6 +66,7 @@ import {
   buildReorderedHeadIds,
   type NoteMoveTarget,
 } from './hooks/noteStateUtils'
+import { buildRepairWarningNotificationKey } from './hooks/notificationUtils'
 import { createAppStores } from './storage/storeFactory'
 import {
   createByosAuthStore,
@@ -459,7 +461,13 @@ function App() {
         isReadOnly() ? displayPrefs().readOnlySortBy : sortPrefs().sortBy,
       bundleChains,
     },
-    onWarning: (msg) => showToast(msg, 'warning'),
+    onWarning: (msg) =>
+      pushPersistentNotification({
+        key: buildRepairWarningNotificationKey(msg),
+        message: msg,
+        variant: 'warning',
+        dismissible: true,
+      }),
     onAuthExpired: invalidateAuthSession,
   })
 
@@ -547,13 +555,11 @@ function App() {
     pendingImport,
     isImporting,
     isExporting,
-    importError,
     handleExportWorkspaceJsonGz,
     handleExportAllWorkspacesJsonGz,
     handleSelectImportFile,
     handleConfirmImport,
     cancelPendingImport,
-    clearImportError,
     reportImportError,
   } = createDataTransferStore({
     workspaces,
@@ -575,6 +581,8 @@ function App() {
       setModalState(null)
       clearSelectedNoteIds()
     },
+    pushPersistentNotification,
+    clearNotificationByKey,
   })
 
   let prevWorkspaceId = activeWorkspaceId()
@@ -643,7 +651,6 @@ function App() {
     canManageWorkspaces: () => appMode().canManageWorkspaces,
     activeWorkspaceId,
     pendingImport,
-    importError,
     pendingRemoteMigration,
     executeMigrationUploadLocal,
     executeMigrationUseRemote,
@@ -912,7 +919,8 @@ function App() {
       onReportImportError: reportImportError,
       onExportWorkspace: handleExportWorkspaceJsonGz,
       onExportAllWorkspaces: handleExportAllWorkspacesJsonGz,
-      showToast,
+      pushPersistentNotification,
+      clearNotificationByKey,
     })
     useTauriZoom()
   }
@@ -1092,7 +1100,25 @@ function App() {
                     })
             }
             onExportWorkspaceJsonGz={
-              isReadOnly() ? undefined : handleExportWorkspaceJsonGz
+              isReadOnly()
+                ? undefined
+                : async () => {
+                    try {
+                      await handleExportWorkspaceJsonGz()
+                      clearNotificationByKey('export-error')
+                    } catch (err) {
+                      pushPersistentNotification({
+                        key: 'export-error',
+                        message: resolveLocalizedErrorMessage(err, locale(), {
+                          en: 'Failed to export workspace',
+                          ja: 'Workspace のエクスポートに失敗しました',
+                        }),
+                        variant: 'error',
+                        dismissible: true,
+                        repeatToastOnUnchanged: true,
+                      })
+                    }
+                  }
             }
             isExporting={isExporting()}
             onSelectImportFile={
@@ -1465,11 +1491,9 @@ function App() {
         isDisclaimerModalOpen={isDisclaimerModalOpen()}
         onCloseDisclaimerModal={() => setIsDisclaimerModalOpen(false)}
         pendingImport={pendingImport()}
-        importError={importError()}
         isImporting={isImporting()}
         onConfirmImport={(target) => void handleConfirmImport(target)}
         onCancelPendingImport={cancelPendingImport}
-        onClearImportError={clearImportError}
         workspacesEnabled={appMode().canManageWorkspaces}
         isWorkspaceModalOpen={
           appMode().canManageWorkspaces && isWorkspaceModalOpen()

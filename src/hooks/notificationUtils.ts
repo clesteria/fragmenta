@@ -72,6 +72,20 @@ export const TOAST_DURATION_MS: Record<ToastVariant, number> = {
 }
 
 /**
+ * データ修復警告メッセージから内容ベースの決定論的な通知キーを生成する。
+ * 同一メッセージは同一キーで重複排除し、異なるメッセージは別件として保持する。
+ */
+export function buildRepairWarningNotificationKey(message: string): string {
+  // FNV-1a 32bit ハッシュで同期・依存なし・決定論的な識別子を生成する
+  let hash = 0x811c9dc5
+  for (let i = 0; i < message.length; i += 1) {
+    hash ^= message.charCodeAt(i)
+    hash = Math.imul(hash, 0x01000193)
+  }
+  return `repair-warning:${(hash >>> 0).toString(16).padStart(8, '0')}`
+}
+
+/**
  * 新しいトーストを末尾に追加し、同時表示上限を超える場合は古いものから取り除く。
  */
 export function enqueueToast(

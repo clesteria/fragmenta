@@ -574,4 +574,37 @@ describe('createNotesStore', () => {
       })
     })
   })
+
+  it('consumeRepairWarnings が複数件返る場合、全件が onWarning へ順番に通知される', async () => {
+    const repo = createMockRepository([])
+    const warnings = [
+      '修復警告 1: 破損カードを復旧しました',
+      '修復警告 2: 孤立リンクを解除しました',
+    ]
+    repo.consumeRepairWarnings = vi.fn().mockReturnValueOnce(warnings)
+    const onWarning = vi.fn()
+
+    await new Promise<void>((resolve, reject) => {
+      createRoot((dispose) => {
+        const store = createNotesStore({
+          repository: () => repo,
+          onWarning,
+        })
+
+        void (async () => {
+          try {
+            await store.reload()
+            expect(onWarning).toHaveBeenCalledTimes(2)
+            expect(onWarning).toHaveBeenNthCalledWith(1, warnings[0])
+            expect(onWarning).toHaveBeenNthCalledWith(2, warnings[1])
+            dispose()
+            resolve()
+          } catch (err) {
+            dispose()
+            reject(err)
+          }
+        })()
+      })
+    })
+  })
 })

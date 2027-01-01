@@ -27,6 +27,8 @@ export interface PushPersistentNotificationOptions {
   alsoToast?: boolean
   /** トーストに表示する短い文面（省略時は title ?? message） */
   toastMessage?: string
+  /** 同一キー・同一内容の再通知（changed === false）でもトーストを再表示するか（既定: false） */
+  repeatToastOnUnchanged?: boolean
   /** false の場合は個別 Dismiss および Clear all で消去不可（既定: true） */
   dismissible?: boolean
   /** ベル通知欄内に表示する解決アクションボタン */
@@ -109,6 +111,7 @@ export function createNotificationsStore() {
     variant,
     alsoToast = true,
     toastMessage,
+    repeatToastOnUnchanged = false,
     dismissible = true,
     actions,
   }: PushPersistentNotificationOptions) => {
@@ -132,7 +135,7 @@ export function createNotificationsStore() {
       didChange = true
       return next
     })
-    if (didChange && alsoToast) {
+    if ((didChange || repeatToastOnUnchanged) && alsoToast) {
       showToast(toastMessage ?? title ?? message, variant)
     }
   }

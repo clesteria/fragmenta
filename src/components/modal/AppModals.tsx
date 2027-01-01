@@ -139,11 +139,9 @@ export interface AppModalsProps {
   onCloseDisclaimerModal: () => void
 
   pendingImport: ImportedData | null
-  importError: string | null
   isImporting: boolean
   onConfirmImport: (target: 'local' | 'remote') => void
   onCancelPendingImport: () => void
-  onClearImportError: () => void
 
   workspacesEnabled?: boolean
   isWorkspaceModalOpen: boolean
@@ -273,18 +271,16 @@ export function AppModals(props: AppModalsProps) {
         />
       </Show>
 
-      <Show when={props.pendingImport !== null || props.importError !== null}>
+      <Show when={props.pendingImport !== null}>
         <ImportConfirmModal
           locale={props.locale}
           pendingImport={props.pendingImport}
-          importError={props.importError}
           config={props.byosConfig}
           activeWorkspaceId={props.activeWorkspaceId}
           isAuthenticated={props.isAuthenticated}
           isImporting={props.isImporting}
           onConfirmImport={props.onConfirmImport}
           onCancelPendingImport={props.onCancelPendingImport}
-          onClearImportError={props.onClearImportError}
         />
       </Show>
 
