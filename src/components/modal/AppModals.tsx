@@ -2,6 +2,10 @@ import { lazy, Show, Loading, type ComponentProps } from 'solid-js'
 import type { ByosConfig } from '../../byos'
 import type { ImportedData } from '../../domain'
 import type { Locale } from '../../domain/i18n'
+import type {
+  ShowToastOptions,
+  ToastVariant,
+} from '../../hooks/notificationUtils'
 import type { ImageStore } from '../../storage/imageStore'
 import type {
   Deck,
@@ -89,6 +93,11 @@ export type DeckModalState =
 export interface AppModalsProps {
   locale?: Locale
   isReadOnly: boolean
+  onShowToast: (
+    message: string,
+    variant?: ToastVariant,
+    options?: ShowToastOptions,
+  ) => void
   modalState: ModalState
   isFocusModalOpen: boolean
   activeFocusNote: Note | null
@@ -225,6 +234,7 @@ export function AppModals(props: AppModalsProps) {
       <Show when={props.isModalOpen}>
         <CardWriteModal
           locale={props.locale}
+          onShowToast={props.onShowToast}
           note={props.modalState?.mode === 'edit' ? props.activeNote : null}
           parentNote={
             props.modalState?.mode === 'create'

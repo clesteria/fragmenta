@@ -1,22 +1,16 @@
-import type { JSX } from '@solidjs/web'
 import { createEffect, Show } from 'solid-js'
-import { AlertTriangle, X } from '@lucide/solid'
-import { MAX_NOTE_CONTENT_LENGTH, MAX_NOTE_RAW_LENGTH } from '../../types'
-import { StatusBanner } from '../ui/StatusBanner'
+import { MAX_NOTE_CONTENT_LENGTH } from '../../types'
 
 interface CardBodyEditorProps {
   content: string
   charCount: number
   isOverLimit: boolean
   focusKey: string
-  pasteTruncatedNotice: boolean
   onContentChange: (value: string, isComposing?: boolean) => string
-  onContentPaste: JSX.EventHandler<HTMLTextAreaElement, ClipboardEvent>
-  onDismissPasteNotice: () => void
 }
 
 /**
- * 付箋詳細モーダルの本文エディタ（文字数カウント・ペースト切り捨て通知付き）。
+ * 付箋詳細モーダルの本文エディタ（文字数カウント付き）。
  */
 export function CardBodyEditor(props: CardBodyEditorProps) {
   let textareaEl: HTMLTextAreaElement | undefined
@@ -117,39 +111,12 @@ export function CardBodyEditor(props: CardBodyEditorProps) {
               e.currentTarget.value = applied
             }
           }}
-          onPaste={(e) => props.onContentPaste?.(e)}
           rows={6}
           autofocus
           placeholder={`Enter body in Markdown (max ${MAX_NOTE_CONTENT_LENGTH} visible characters)...`}
           class="block w-full resize-y border-0 bg-th-surface/90 p-3 font-(family-name:--app-font-body) text-base leading-relaxed text-th-text placeholder:text-th-text-subtle focus:ring-0 focus:outline-none md:text-sm"
         />
       </div>
-      <Show when={props.pasteTruncatedNotice}>
-        <StatusBanner
-          variant="warning"
-          role="status"
-          class="mt-2 flex items-start justify-between gap-2"
-        >
-          <div class="flex items-start gap-2">
-            <AlertTriangle
-              class="mt-0.5 h-3.5 w-3.5 shrink-0"
-              aria-hidden="true"
-            />
-            <span>
-              Truncated after exceeding the {MAX_NOTE_RAW_LENGTH}-character raw
-              limit
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={() => props.onDismissPasteNotice()}
-            aria-label="Close notification"
-            class="shrink-0 rounded p-0.5 hover:bg-th-hover-tint"
-          >
-            <X class="h-3.5 w-3.5" aria-hidden="true" />
-          </button>
-        </StatusBanner>
-      </Show>
     </div>
   )
 }

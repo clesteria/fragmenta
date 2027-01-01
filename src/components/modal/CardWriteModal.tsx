@@ -21,6 +21,10 @@ import {
   useModalSubmitShortcut,
   useNoteImage,
 } from '../../hooks'
+import type {
+  ShowToastOptions,
+  ToastVariant,
+} from '../../hooks/notificationUtils'
 import type { CommittedTransactionResult } from '../../repositories'
 import type { ImageStore } from '../../storage/imageStore'
 import {
@@ -56,6 +60,11 @@ type DiscardAction = { type: 'close' } | { type: 'select'; note: Note }
 
 interface CardWriteModalProps {
   locale?: Locale
+  onShowToast: (
+    message: string,
+    variant?: ToastVariant,
+    options?: ShowToastOptions,
+  ) => void
   /** null の場合は新規作成モード、Note が渡された場合は編集モード */
   note: Note | null
   /** 「次のノートを作成する」から遷移した場合の親ノート */
@@ -119,11 +128,9 @@ export function CardWriteModal(rawProps: CardWriteModalProps) {
   const [nextSearch, setNextSearch] = createSignal('')
   const [isSaving, setIsSaving] = createSignal(false)
   const [isProcessingImage, setIsProcessingImage] = createSignal(false)
-  const [imageError, setImageError] = createSignal<string | null>(null)
-  const [txError, setTxError] = createSignal<string | null>(null)
-  const [pasteTruncatedNotice, setPasteTruncatedNotice] = createSignal(false)
   const [pendingDiscardAction, setPendingDiscardAction] =
     createSignal<DiscardAction | null>(null)
+  let hasShownRawLimitToast = false
 
   const {
     imageUrl: previewUrl,
@@ -163,9 +170,7 @@ export function CardWriteModal(rawProps: CardWriteModalProps) {
       }
       setTagInput('')
       setNextSearch('')
-      setImageError(null)
-      setTxError(null)
-      setPasteTruncatedNotice(false)
+      hasShownRawLimitToast = false
       setPendingDiscardAction(null)
     },
   )
@@ -222,8 +227,6 @@ export function CardWriteModal(rawProps: CardWriteModalProps) {
       : !isSaving() && !isOverLimit() && isDirty()
 
   const runPendingAction = async (action: PendingAction) => {
-    setTxError(null)
-
     if (action.type === 'create') {
       const trimmed = content().trim()
       const currentImageId = imageId()
@@ -232,20 +235,24 @@ export function CardWriteModal(rawProps: CardWriteModalProps) {
         return
       }
       if (countNoteChars(trimmed) > MAX_NOTE_RAW_LENGTH) {
-        setTxError(
+        props.onShowToast(
           getLocalizedText(locale(), {
             en: `Raw body must be ${MAX_NOTE_RAW_LENGTH} characters or less`,
             ja: `生テキストは ${MAX_NOTE_RAW_LENGTH} 文字以内で入力してください`,
           }),
+          'error',
+          { autoDismiss: false },
         )
         return
       }
       if (countRenderedNoteChars(trimmed) > MAX_NOTE_CONTENT_LENGTH) {
-        setTxError(
+        props.onShowToast(
           getLocalizedText(locale(), {
             en: `Body must be ${MAX_NOTE_CONTENT_LENGTH} characters or less`,
             ja: `本文は ${MAX_NOTE_CONTENT_LENGTH} 文字以内で入力してください`,
           }),
+          'error',
+          { autoDismiss: false },
         )
         return
       }
@@ -266,11 +273,13 @@ export function CardWriteModal(rawProps: CardWriteModalProps) {
         }
         props.onClose()
       } catch (e) {
-        setTxError(
+        props.onShowToast(
           resolveLocalizedErrorMessage(e, locale(), {
             en: 'Failed to create card',
             ja: 'Card の作成に失敗しました',
           }),
+          'error',
+          { autoDismiss: false },
         )
       } finally {
         setIsSaving(false)
@@ -285,11 +294,13 @@ export function CardWriteModal(rawProps: CardWriteModalProps) {
         await props.onCommitDelete(props.note.id)
         props.onClose()
       } catch (e) {
-        setTxError(
+        props.onShowToast(
           resolveLocalizedErrorMessage(e, locale(), {
             en: 'Failed to delete card',
             ja: 'Card の削除に失敗しました',
           }),
+          'error',
+          { autoDismiss: false },
         )
       } finally {
         setIsSaving(false)
@@ -301,20 +312,24 @@ export function CardWriteModal(rawProps: CardWriteModalProps) {
     if (props.note && isDirty()) {
       const currentContent = content()
       if (countNoteChars(currentContent) > MAX_NOTE_RAW_LENGTH) {
-        setTxError(
+        props.onShowToast(
           getLocalizedText(locale(), {
             en: `Raw body must be ${MAX_NOTE_RAW_LENGTH} characters or less`,
             ja: `生テキストは ${MAX_NOTE_RAW_LENGTH} 文字以内で入力してください`,
           }),
+          'error',
+          { autoDismiss: false },
         )
         return
       }
       if (countRenderedNoteChars(currentContent) > MAX_NOTE_CONTENT_LENGTH) {
-        setTxError(
+        props.onShowToast(
           getLocalizedText(locale(), {
             en: `Body must be ${MAX_NOTE_CONTENT_LENGTH} characters or less`,
             ja: `本文は ${MAX_NOTE_CONTENT_LENGTH} 文字以内で入力してください`,
           }),
+          'error',
+          { autoDismiss: false },
         )
         return
       }
@@ -329,11 +344,13 @@ export function CardWriteModal(rawProps: CardWriteModalProps) {
           image_id: imageId(),
         })
       } catch (e) {
-        setTxError(
+        props.onShowToast(
           resolveLocalizedErrorMessage(e, locale(), {
             en: 'Failed to save changes',
             ja: '変更の保存に失敗しました',
           }),
+          'error',
+          { autoDismiss: false },
         )
         return
       } finally {
@@ -427,34 +444,18 @@ export function CardWriteModal(rawProps: CardWriteModalProps) {
     setContent(sliced)
 
     if (countNoteChars(value) > MAX_NOTE_RAW_LENGTH) {
-      setPasteTruncatedNotice(true)
-    } else if (countNoteChars(sliced) <= MAX_NOTE_RAW_LENGTH) {
-      setPasteTruncatedNotice(false)
+      if (!hasShownRawLimitToast) {
+        hasShownRawLimitToast = true
+        props.onShowToast(
+          `Truncated after exceeding the ${MAX_NOTE_RAW_LENGTH}-character raw limit`,
+          'warning',
+        )
+      }
+    } else if (countNoteChars(sliced) < MAX_NOTE_RAW_LENGTH) {
+      hasShownRawLimitToast = false
     }
 
     return sliced
-  }
-
-  const handleContentPaste = (
-    e: ClipboardEvent & { currentTarget: HTMLTextAreaElement },
-  ) => {
-    const pastedText = e.clipboardData?.getData('text/plain')
-    if (pastedText === undefined) return
-
-    const { selectionStart, selectionEnd } = e.currentTarget
-    const currentContent = content()
-    const before = currentContent.slice(
-      0,
-      selectionStart ?? currentContent.length,
-    )
-    const after = currentContent.slice(selectionEnd ?? currentContent.length)
-    const nextRaw = `${before}${pastedText}${after}`
-
-    if (countNoteChars(nextRaw) > MAX_NOTE_RAW_LENGTH) {
-      setPasteTruncatedNotice(true)
-    } else if (countNoteChars(nextRaw) <= MAX_NOTE_RAW_LENGTH) {
-      setPasteTruncatedNotice(false)
-    }
   }
 
   const handleColorChange = (newColor: NoteColor) => {
@@ -492,7 +493,6 @@ export function CardWriteModal(rawProps: CardWriteModalProps) {
 
   const handleAttachImageFile = async (file: File) => {
     if (isProcessingImage()) return
-    setImageError(null)
     setIsProcessingImage(true)
     try {
       const webpBlob = await processImageToWebp(file)
@@ -500,11 +500,13 @@ export function CardWriteModal(rawProps: CardWriteModalProps) {
       await props.imageStore.save(newId, webpBlob)
       setImageId(newId)
     } catch (e) {
-      setImageError(
+      props.onShowToast(
         resolveLocalizedErrorMessage(e, locale(), {
           en: 'Failed to attach image',
           ja: '画像の添付に失敗しました',
         }),
+        'error',
+        { autoDismiss: false },
       )
     } finally {
       setIsProcessingImage(false)
@@ -588,8 +590,6 @@ export function CardWriteModal(rawProps: CardWriteModalProps) {
             <CardWriteBanners
               isCreateMode={isCreateMode()}
               parentNote={props.parentNote}
-              txError={txError()}
-              onDismissTxError={() => setTxError(null)}
             />
 
             {/* ボディ＋メタデータ */}
@@ -603,10 +603,7 @@ export function CardWriteModal(rawProps: CardWriteModalProps) {
                     ? `create:${props.parentNote?.id ?? ''}`
                     : `edit:${props.note?.id ?? ''}`
                 }
-                pasteTruncatedNotice={pasteTruncatedNotice()}
                 onContentChange={handleContentChange}
-                onContentPaste={handleContentPaste}
-                onDismissPasteNotice={() => setPasteTruncatedNotice(false)}
               />
 
               {/* メタデータ設定領域 */}
@@ -667,7 +664,6 @@ export function CardWriteModal(rawProps: CardWriteModalProps) {
                   onPreviewImageError={onPreviewImageError}
                   isProcessingImage={isProcessingImage()}
                   isSaving={isSaving()}
-                  imageError={imageError()}
                   onAttachFile={handleAttachImageFile}
                   onRemoveImage={() => setImageId(null)}
                 />

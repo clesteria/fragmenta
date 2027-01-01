@@ -1482,6 +1482,7 @@ function App() {
       <AppModals
         locale={locale()}
         isReadOnly={isReadOnly()}
+        onShowToast={showToast}
         modalState={modalState()}
         isFocusModalOpen={isFocusModalOpen()}
         activeFocusNote={activeFocusNote()}
