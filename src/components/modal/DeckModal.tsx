@@ -28,13 +28,16 @@ import {
   type Locale,
 } from '../../domain/i18n'
 import { useModalEscape, useModalSubmitShortcut } from '../../hooks'
+import type {
+  ShowToastOptions,
+  ToastVariant,
+} from '../../hooks/notificationUtils'
 import type { Deck, DeckConditions, NoteColor, Tag } from '../../types'
 import { DialogShell } from '../ui/DialogShell'
 import { FieldInput } from '../ui/FieldInput'
 import { IconButton } from '../ui/IconButton'
 import { ModalHeader } from '../ui/ModalHeader'
 import { ModalOverlay } from '../ui/ModalOverlay'
-import { StatusBanner } from '../ui/StatusBanner'
 import { TriStateChip, type TriStateChipMode } from '../ui/TriStateChip'
 import { CARD_COLORS } from '../cardColors'
 import { ConfirmDialog } from './ConfirmDialog'
@@ -50,6 +53,11 @@ function resolveTriStateMode(
 
 interface DeckModalProps {
   locale?: Locale
+  onShowToast: (
+    message: string,
+    variant?: ToastVariant,
+    options?: ShowToastOptions,
+  ) => void
   mode: 'create' | 'edit'
   deck?: Deck
   initialConditions?: DeckConditions
@@ -134,7 +142,6 @@ export function DeckModal(props: DeckModalProps) {
   const [name, setName] = createSignal(initialName)
   const [conditions, setConditions] =
     createSignal<DeckConditions>(initialConditions)
-  const [formError, setFormError] = createSignal<string | null>(null)
   const [isSubmitting, setIsSubmitting] = createSignal(false)
   const [isConfirmingDiscard, setIsConfirmingDiscard] = createSignal(false)
   const [isConfirmingDelete, setIsConfirmingDelete] = createSignal(false)
@@ -378,14 +385,15 @@ export function DeckModal(props: DeckModalProps) {
   const handleSubmit = async (e?: SubmitEvent) => {
     e?.preventDefault()
     if (!canSubmit()) return
-    setFormError(null)
     const trimmedName = name().trim()
     if (!trimmedName) {
-      setFormError(
+      props.onShowToast(
         getLocalizedText(locale(), {
           en: 'Please enter a deck name',
           ja: 'Deck 名を入力してください',
         }),
+        'error',
+        { autoDismiss: false },
       )
       return
     }
@@ -399,11 +407,13 @@ export function DeckModal(props: DeckModalProps) {
         props.allDecks,
       )
     } catch (err) {
-      setFormError(
+      props.onShowToast(
         resolveLocalizedErrorMessage(err, locale(), {
           en: 'Invalid deck reference',
           ja: 'Deck の参照設定が不正です',
         }),
+        'error',
+        { autoDismiss: false },
       )
       return
     }
@@ -451,11 +461,13 @@ export function DeckModal(props: DeckModalProps) {
       })
       props.onClose()
     } catch (err) {
-      setFormError(
+      props.onShowToast(
         resolveLocalizedErrorMessage(err, locale(), {
           en: 'Failed to save deck',
           ja: 'Deck の保存に失敗しました',
         }),
+        'error',
+        { autoDismiss: false },
       )
     } finally {
       setIsSubmitting(false)
@@ -528,10 +540,6 @@ export function DeckModal(props: DeckModalProps) {
           onSubmit={(e) => void handleSubmit(e)}
           class="flex-1 space-y-4 overflow-y-auto p-5"
         >
-          <Show when={formError()}>
-            {(err) => <StatusBanner variant="danger">{err()}</StatusBanner>}
-          </Show>
-
           <div>
             <label
               for={nameInputId}

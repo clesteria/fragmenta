@@ -57,10 +57,22 @@ test.describe('Tauri ビルド S3 設定（公開閲覧廃止・キー必須化�
     )
 
     // Endpoint / Bucket のみ入力し、キー未設定のまま保存するとブロックされること
-    await editDialog.getByLabel('Endpoint URL').fill('https://s3.example.com')
-    await editDialog.getByLabel('Bucket name').fill('my-fragmenta-bucket')
+    const endpointInput = editDialog.getByLabel('Endpoint URL')
+    const bucketInput = editDialog.getByLabel('Bucket name')
+    await endpointInput.fill('https://s3.example.com')
+    await bucketInput.fill('my-fragmenta-bucket')
     await editDialog.getByRole('button', { name: 'Save changes' }).click()
-    await expect(editDialog.getByRole('alert')).toContainText('Access Key ID')
+    await expect(editDialog.getByRole('alert')).toHaveCount(0)
+    const alertToast = page.getByRole('alert')
+    await expect(alertToast).toBeVisible()
+    await expect(alertToast).toContainText('Access Key ID')
+    await expect(editDialog).toBeVisible()
+    await expect(endpointInput).toHaveValue('https://s3.example.com')
+    await expect(bucketInput).toHaveValue('my-fragmenta-bucket')
+    await page.waitForTimeout(3800)
+    await expect(alertToast).toBeVisible()
+    await alertToast.getByRole('button', { name: 'Close notification' }).click()
+    await expect(alertToast).toHaveCount(0)
 
     // キーを入力して保存すると S3 注意確認ダイアログが開き、CORS / Public Read 項目が非表示で credentials.json 保存の文言になっていること
     await accessKeyInput.fill('AKIA_TEST_KEY')

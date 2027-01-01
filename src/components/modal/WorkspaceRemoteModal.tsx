@@ -23,13 +23,16 @@ import {
   type Locale,
 } from '../../domain/i18n'
 import { useModalEscape, useModalSubmitShortcut } from '../../hooks'
+import type {
+  ShowToastOptions,
+  ToastVariant,
+} from '../../hooks/notificationUtils'
 import type { WorkspaceMeta } from '../../types'
 import { DialogShell } from '../ui/DialogShell'
 import { FieldInput } from '../ui/FieldInput'
 import { IconButton } from '../ui/IconButton'
 import { ModalHeader } from '../ui/ModalHeader'
 import { ModalOverlay } from '../ui/ModalOverlay'
-import { StatusBanner } from '../ui/StatusBanner'
 import {
   ByosConfigSection,
   isByosConfigEqual,
@@ -40,6 +43,11 @@ import { ConfirmDialog } from './ConfirmDialog'
 
 interface WorkspaceRemoteModalProps {
   locale?: Locale
+  onShowToast: (
+    message: string,
+    variant?: ToastVariant,
+    options?: ShowToastOptions,
+  ) => void
   mode: 'connect' | 'edit'
   workspace?: WorkspaceMeta
   existingWorkspaces?: readonly WorkspaceMeta[]
@@ -82,7 +90,6 @@ export function WorkspaceRemoteModal(props: WorkspaceRemoteModalProps) {
     createSignal<ByosConfig>(initialByosConfig)
   const [draftAutoSync, setDraftAutoSync] =
     createSignal<boolean>(initialAutoSync)
-  const [formError, setFormError] = createSignal<string | null>(null)
   const [isSubmitting, setIsSubmitting] = createSignal(false)
   const [isConfirmingDiscard, setIsConfirmingDiscard] = createSignal(false)
   const [pendingS3Config, setPendingS3Config] = createSignal<{
@@ -129,7 +136,6 @@ export function WorkspaceRemoteModal(props: WorkspaceRemoteModalProps) {
   useModalEscape({ onEscape: attemptClose })
 
   const buildValidatedPayload = () => {
-    setFormError(null)
     const byosDraft: ByosConfig =
       props.mode === 'connect'
         ? { ...draftByosConfig(), mode: 'remote' }
@@ -138,11 +144,13 @@ export function WorkspaceRemoteModal(props: WorkspaceRemoteModalProps) {
     const trimmedTargetId = targetId().trim()
     if (props.mode === 'connect') {
       if (!trimmedTargetId) {
-        setFormError(
+        props.onShowToast(
           getLocalizedText(locale(), {
             en: 'Please enter a Target Workspace ID.',
             ja: 'Target Workspace ID を入力してください。',
           }),
+          'error',
+          { autoDismiss: false },
         )
         return null
       }
@@ -150,11 +158,13 @@ export function WorkspaceRemoteModal(props: WorkspaceRemoteModalProps) {
         (w) => w.id === trimmedTargetId,
       )
       if (duplicate) {
-        setFormError(
+        props.onShowToast(
           getLocalizedText(locale(), {
             en: `Workspace "${duplicate.name}" already uses this ID. Delete or switch to it from the Workspaces list.`,
             ja: `この ID はすでに Workspace「${duplicate.name}」で使用されています。Workspaces 一覧から削除または切り替えてください。`,
           }),
+          'error',
+          { autoDismiss: false },
         )
         return null
       }
@@ -165,7 +175,7 @@ export function WorkspaceRemoteModal(props: WorkspaceRemoteModalProps) {
         locale(),
       )
       if (idErr) {
-        setFormError(idErr)
+        props.onShowToast(idErr, 'error', { autoDismiss: false })
         return null
       }
     }
@@ -174,11 +184,13 @@ export function WorkspaceRemoteModal(props: WorkspaceRemoteModalProps) {
       validateByosConfigUrls(byosDraft)
       assertTauriS3CredentialsForSave(byosDraft)
     } catch (err) {
-      setFormError(
+      props.onShowToast(
         resolveLocalizedErrorMessage(err, locale(), {
           en: 'Failed to validate storage settings',
           ja: 'ストレージ設定の検証に失敗しました',
         }),
+        'error',
+        { autoDismiss: false },
       )
       return null
     }
@@ -223,7 +235,7 @@ export function WorkspaceRemoteModal(props: WorkspaceRemoteModalProps) {
         props.onClose()
         return
       }
-      setFormError(
+      props.onShowToast(
         resolveLocalizedErrorMessage(
           err,
           locale(),
@@ -237,6 +249,8 @@ export function WorkspaceRemoteModal(props: WorkspaceRemoteModalProps) {
                 ja: 'リモート設定の更新に失敗しました',
               },
         ),
+        'error',
+        { autoDismiss: false },
       )
     } finally {
       setIsSubmitting(false)
@@ -284,11 +298,13 @@ export function WorkspaceRemoteModal(props: WorkspaceRemoteModalProps) {
       }
       await props.onLoginAfterSave!(payload.byosConfig)
     } catch (err) {
-      setFormError(
+      props.onShowToast(
         resolveLocalizedErrorMessage(err, locale(), {
           en: 'Failed to save workspace before sign-in',
           ja: 'ログイン前の Workspace 保存に失敗しました',
         }),
+        'error',
+        { autoDismiss: false },
       )
     } finally {
       setIsSubmitting(false)
@@ -331,12 +347,6 @@ export function WorkspaceRemoteModal(props: WorkspaceRemoteModalProps) {
           onSubmit={(e) => void handleSubmit(e)}
           class="max-h-[75vh] space-y-4 overflow-y-auto p-5"
         >
-          <Show when={formError()}>
-            <StatusBanner variant="danger" role="alert">
-              {formError()}
-            </StatusBanner>
-          </Show>
-
           <ByosConfigSection
             locale={locale()}
             draftConfig={draftByosConfig()}

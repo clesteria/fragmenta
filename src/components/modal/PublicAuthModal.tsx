@@ -7,15 +7,23 @@ import {
   type Locale,
 } from '../../domain/i18n'
 import { useModalEscape } from '../../hooks'
+import type {
+  ShowToastOptions,
+  ToastVariant,
+} from '../../hooks/notificationUtils'
 import { ActionButton } from '../ui/ActionButton'
 import { DialogShell } from '../ui/DialogShell'
 import { FIELD_INPUT_CLASS } from '../ui/FieldInput'
 import { ModalHeader } from '../ui/ModalHeader'
 import { ModalOverlay } from '../ui/ModalOverlay'
-import { StatusBanner } from '../ui/StatusBanner'
 
 export interface PublicAuthModalProps {
   locale?: Locale
+  onShowToast: (
+    message: string,
+    variant?: ToastVariant,
+    options?: ShowToastOptions,
+  ) => void
   config: ByosConfig
   isAuthenticated: boolean
   onSaveByosConfig: (nextConfig: ByosConfig) => void
@@ -38,7 +46,6 @@ export function PublicAuthModal(props: PublicAuthModalProps) {
   const [clientId, setClientId] = createSignal(
     untrack(() => props.config.clientId),
   )
-  const [error, setError] = createSignal<string | null>(null)
 
   const accessKeyInputId = createUniqueId()
   const secretKeyInputId = createUniqueId()
@@ -53,15 +60,16 @@ export function PublicAuthModal(props: PublicAuthModalProps) {
     const ak = accessKeyId().trim()
     const sk = secretAccessKey().trim()
     if (!ak || !sk) {
-      setError(
+      props.onShowToast(
         getLocalizedText(locale(), {
           en: 'Please enter both Access Key ID and Secret Access Key',
           ja: 'Access Key ID と Secret Access Key の両方を入力してください',
         }),
+        'error',
+        { autoDismiss: false },
       )
       return
     }
-    setError(null)
     props.onSaveByosConfig({
       ...props.config,
       s3AccessKeyId: ak,
@@ -73,15 +81,16 @@ export function PublicAuthModal(props: PublicAuthModalProps) {
   const handleLoginGitLab = () => {
     const cid = clientId().trim()
     if (!cid) {
-      setError(
+      props.onShowToast(
         getLocalizedText(locale(), {
           en: 'Please enter an OAuth Client ID',
           ja: 'OAuth Client ID を入力してください',
         }),
+        'error',
+        { autoDismiss: false },
       )
       return
     }
-    setError(null)
     if (cid !== props.config.clientId) {
       props.onSaveByosConfig({
         ...props.config,
@@ -125,14 +134,6 @@ export function PublicAuthModal(props: PublicAuthModalProps) {
               </div>
             </Show>
           </div>
-
-          <Show when={error()}>
-            {(err) => (
-              <StatusBanner variant="danger" class="text-2xs">
-                {err()}
-              </StatusBanner>
-            )}
-          </Show>
 
           <Show
             when={props.config.provider === 's3'}

@@ -258,6 +258,7 @@ export function AppModals(props: AppModalsProps) {
       <Show when={props.isPublicAuthOpen}>
         <PublicAuthModal
           locale={props.locale}
+          onShowToast={props.onShowToast}
           config={props.byosConfig}
           isAuthenticated={props.isAuthenticated}
           onSaveByosConfig={props.onSaveByosConfig}
@@ -299,6 +300,7 @@ export function AppModals(props: AppModalsProps) {
       >
         <WorkspaceModal
           locale={props.locale}
+          onShowToast={props.onShowToast}
           workspaces={props.workspaces}
           activeWorkspaceId={props.activeWorkspaceId}
           initialEditWorkspaceId={props.initialEditWorkspaceId}
@@ -322,6 +324,7 @@ export function AppModals(props: AppModalsProps) {
       <Show when={props.isWorkspaceMenuConfirmOpen}>
         <WorkspaceSwitchConfirmModal
           locale={props.locale}
+          onShowToast={props.onShowToast}
           canSync={props.canSyncBeforeSwitch}
           onDiscardAndSwitch={props.onDiscardAndContinueWorkspaceMenu}
           onSyncAndSwitch={props.onSyncAndContinueWorkspaceMenu}
@@ -343,6 +346,7 @@ export function AppModals(props: AppModalsProps) {
         {(dmState) => (
           <DeckModal
             locale={props.locale}
+            onShowToast={props.onShowToast}
             mode={dmState.mode}
             deck={
               dmState.mode === 'edit'
