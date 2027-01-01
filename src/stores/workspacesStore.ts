@@ -6,282 +6,54 @@ import {
   type Accessor,
 } from 'solid-js'
 import {
-  createAuthClient,
   getByosSnapshotKey,
-  getLocalDefaultByosConfig,
   getWorkspaceSyncFilePath,
-  isSameByosRemoteTarget,
   resolveReusableS3Credentials,
   resolveWorkspaceByosConfig,
-  sanitizeByosConfigForSave,
-  saveReusableS3Credentials,
   type ByosConfig,
 } from '../byos'
 import {
   buildWorkspaceFilePath,
   createLocalizedError,
   DEFAULT_ACCENT_COLOR,
-  generateWorkspaceId,
   isValidAccentColor,
-  normalizeWorkspaceDisplayPreferences,
-  resolveRuntimeLocale,
-  toWorkspaceRemoteMeta,
-  validateWorkspaceId,
 } from '../domain'
 import {
   migrateWorkspacePrefs,
   removeWorkspacePrefs,
 } from '../hooks/useViewPreferences'
-import {
-  getDemoWorkspaces,
-  getInitialWorkspaces,
-  getProtectedImageIds,
-} from '../repositories'
+import { getProtectedImageIds } from '../repositories'
 import type { ImageStore } from '../storage/imageStore'
 import { kvStore } from '../storage/kvStore'
 import {
   getLocalSnapshotKey,
   type SnapshotStore,
 } from '../storage/snapshotStore'
-import type {
-  AccentColor,
-  NoteSortBy,
-  WorkspaceIconKey,
-  WorkspaceMeta,
-  WorkspaceRemoteMeta,
-} from '../types'
+import type { AccentColor, WorkspaceMeta, WorkspaceRemoteMeta } from '../types'
+import {
+  buildCreatedWorkspaceMeta,
+  buildUpdatedWorkspaceMeta,
+  markWorkspaceSnapshotPendingIfNeeded,
+  mergeRemoteWorkspaceMeta,
+  normalizeAndCacheByosConfig,
+  type CreateWorkspaceInput,
+  type UpdateWorkspaceInput,
+} from './workspacesMeta'
+import {
+  createWorkspaceStorageErrorMessage,
+  ensurePublicWorkspaceInList,
+  findPublicWorkspace,
+  LOCAL_ACTIVE_WORKSPACE_KEY,
+  readActiveWorkspaceId,
+  readLocalWorkspaces,
+  writeLocalWorkspaces,
+} from './workspacesStorage'
 
-const LOCAL_WORKSPACES_KEY = 'fragmenta_workspaces_v1'
-const LOCAL_ACTIVE_WORKSPACE_KEY = 'fragmenta_active_workspace_v1'
-
-function createWorkspaceStorageErrorMessage(): string {
-  return createLocalizedError({
-    en: 'Failed to save workspace settings to browser storage. Changes will only be kept in memory for this session.',
-    ja: 'ブラウザストレージへの Workspace 設定の保存に失敗しました。変更はこのセッション中のみメモリ上に保持されます。',
-  }).message
-}
-
-function createFallbackWorkspace(
-  byosConfig?: ByosConfig,
-  workspaceId = 'default',
-): WorkspaceMeta {
-  return {
-    id: workspaceId,
-    name: 'Default',
-    syncFilePath: buildWorkspaceFilePath(workspaceId),
-    updatedAt: new Date().toISOString(),
-    byosConfig: byosConfig ?? getLocalDefaultByosConfig(),
-  }
-}
-
-function readLocalWorkspaces(
-  publicWorkspaceConfig?: ByosConfig | null,
-  publicWorkspaceId = 'default',
-  onWriteError?: () => void,
-  skipWrite = false,
-): WorkspaceMeta[] {
-  let raw: string | null = null
-  try {
-    raw = kvStore.getItem(LOCAL_WORKSPACES_KEY)
-  } catch {
-    // 読み取り失敗時はフォールバックで初期化する
-  }
-  if (!raw) {
-    const baseWorkspaces =
-      import.meta.env.VITE_IS_DEMO === 'true'
-        ? getDemoWorkspaces(resolveRuntimeLocale())
-        : getInitialWorkspaces(resolveRuntimeLocale())
-    const initialWorkspaces = publicWorkspaceConfig
-      ? [createFallbackWorkspace(publicWorkspaceConfig, publicWorkspaceId)]
-      : baseWorkspaces.map((ws) => ({
-          ...ws,
-          byosConfig: resolveWorkspaceByosConfig(ws),
-        }))
-    if (!skipWrite) {
-      try {
-        kvStore.setItem(LOCAL_WORKSPACES_KEY, JSON.stringify(initialWorkspaces))
-      } catch {
-        onWriteError?.()
-      }
-    }
-    return initialWorkspaces
-  }
-  try {
-    const parsed = JSON.parse(raw) as unknown
-    if (Array.isArray(parsed) && parsed.length > 0) {
-      return (parsed as WorkspaceMeta[]).map((ws) => ({
-        ...ws,
-        byosConfig: resolveWorkspaceByosConfig(ws),
-      }))
-    }
-  } catch {
-    // 破損時は初期データ（デモビルド時はサンプルデータ）で再初期化する
-  }
-  const baseFallbackWorkspaces =
-    import.meta.env.VITE_IS_DEMO === 'true'
-      ? getDemoWorkspaces(resolveRuntimeLocale())
-      : getInitialWorkspaces(resolveRuntimeLocale())
-  const fallbackWorkspaces = publicWorkspaceConfig
-    ? [createFallbackWorkspace(publicWorkspaceConfig, publicWorkspaceId)]
-    : baseFallbackWorkspaces.map((ws) => ({
-        ...ws,
-        byosConfig: resolveWorkspaceByosConfig(ws),
-      }))
-  if (!skipWrite) {
-    try {
-      kvStore.setItem(LOCAL_WORKSPACES_KEY, JSON.stringify(fallbackWorkspaces))
-    } catch {
-      onWriteError?.()
-    }
-  }
-  return fallbackWorkspaces
-}
-
-function writeLocalWorkspaces(list: WorkspaceMeta[]): boolean {
-  try {
-    kvStore.setItem(LOCAL_WORKSPACES_KEY, JSON.stringify(list))
-    return true
-  } catch {
-    return false
-  }
-}
-
-/**
- * 公開環境設定がある場合、一覧に公開ワークスペースが含まれていなければ先頭へ補完する。
- */
-function ensurePublicWorkspaceInList(
-  list: WorkspaceMeta[],
-  publicWorkspaceConfig?: ByosConfig | null,
-  publicWorkspaceId = 'default',
-): WorkspaceMeta[] {
-  if (!publicWorkspaceConfig) return list
-  const hasPublic = list.some(
-    (ws) =>
-      ws.id === publicWorkspaceId ||
-      isSameByosRemoteTarget(
-        resolveWorkspaceByosConfig(ws),
-        publicWorkspaceConfig,
-      ),
-  )
-  if (hasPublic) return list
-  return [
-    createFallbackWorkspace(publicWorkspaceConfig, publicWorkspaceId),
-    ...list,
-  ]
-}
-
-function findPublicWorkspace(
-  list: WorkspaceMeta[],
-  publicWorkspaceConfig?: ByosConfig | null,
-  publicWorkspaceId = 'default',
-): WorkspaceMeta {
-  if (publicWorkspaceConfig) {
-    const matched =
-      list.find((ws) =>
-        isSameByosRemoteTarget(
-          resolveWorkspaceByosConfig(ws),
-          publicWorkspaceConfig,
-        ),
-      ) ?? list.find((ws) => ws.id === publicWorkspaceId)
-    if (matched) return matched
-  }
-  return (
-    list.find((ws) => ws.id === publicWorkspaceId) ??
-    list[0] ??
-    createFallbackWorkspace(
-      publicWorkspaceConfig ?? undefined,
-      publicWorkspaceId,
-    )
-  )
-}
-
-function readActiveWorkspaceId(
-  storageKey: string,
-  list: WorkspaceMeta[],
-  onWriteError?: () => void,
-  skipWrite = false,
-): string {
-  let saved: string | null = null
-  try {
-    saved = kvStore.getItem(storageKey)
-  } catch {
-    // 読み取り失敗時は先頭ワークスペースへフォールバックする
-  }
-  if (saved && list.some((w) => w.id === saved)) {
-    return saved
-  }
-  const fallbackId = list[0]?.id ?? 'default'
-  if (!skipWrite) {
-    try {
-      kvStore.setItem(storageKey, fallbackId)
-    } catch {
-      onWriteError?.()
-    }
-  }
-  return fallbackId
-}
-
-/**
- * リモート同期対象のワークスペースメタ情報に変更があるかを判定する。
- */
-export function hasWorkspaceRemoteMetaChanged(
-  prev: WorkspaceMeta,
-  next: WorkspaceMeta,
-): boolean {
-  return (
-    prev.name !== next.name ||
-    prev.icon !== next.icon ||
-    prev.accent !== next.accent ||
-    prev.showNoteDate !== next.showNoteDate ||
-    prev.noteDateFormat !== next.noteDateFormat ||
-    prev.focusNoteDateFormat !== next.focusNoteDateFormat ||
-    prev.readOnlySortBy !== next.readOnlySortBy
-  )
-}
-
-/**
- * 同一リモート接続先を保持したまま同期対象メタ情報のみが変更されたかを判定する。
- * ローカル→リモート切り替えや接続先変更時は初回 pull を妨げないよう false を返す。
- */
-export function shouldMarkWorkspaceRemoteMetaPending(
-  prev: WorkspaceMeta,
-  next: WorkspaceMeta,
-): boolean {
-  const prevConfig = resolveWorkspaceByosConfig(prev)
-  const nextConfig = resolveWorkspaceByosConfig(next)
-  if (prevConfig.mode !== 'remote' || nextConfig.mode !== 'remote') {
-    return false
-  }
-  const prevKey = getByosSnapshotKey(prevConfig, getWorkspaceSyncFilePath(prev))
-  const nextKey = getByosSnapshotKey(nextConfig, getWorkspaceSyncFilePath(next))
-  return prevKey === nextKey && hasWorkspaceRemoteMetaChanged(prev, next)
-}
-
-/**
- * 各ワークスペース自身の BYOS 設定を参照し、未同期変更を持つワークスペース ID 一覧を収集する。
- */
-export async function collectPendingWorkspaceIds(
-  workspaces: WorkspaceMeta[],
-  snapshotStore: SnapshotStore,
-): Promise<string[]> {
-  if (workspaces.length === 0) {
-    return []
-  }
-
-  const results = await Promise.all(
-    workspaces.map(async (ws) => {
-      const wsConfig = resolveWorkspaceByosConfig(ws)
-      if (wsConfig.mode !== 'remote') {
-        return null
-      }
-      const key = getByosSnapshotKey(wsConfig, getWorkspaceSyncFilePath(ws))
-      const record = await snapshotStore.load(key)
-      return record?.hasPendingChanges ? ws.id : null
-    }),
-  )
-
-  return results.filter((id): id is string => id !== null)
-}
+export {
+  collectPendingWorkspaceIds,
+  hasWorkspaceRemoteMetaChanged,
+  shouldMarkWorkspaceRemoteMetaPending,
+} from './workspacesMeta'
 
 export interface CreateWorkspacesStoreOptions {
   snapshotStore: SnapshotStore
@@ -443,74 +215,17 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
     }
   }
 
-  const normalizeAndCacheByosConfig = (config: ByosConfig): ByosConfig => {
-    const sanitized = sanitizeByosConfigForSave(config)
-    const resolved = resolveReusableS3Credentials(sanitized)
-    saveReusableS3Credentials(resolved)
-    return resolved
-  }
-
-  const createWorkspace = async (input: {
-    name: string
-    id?: string
-    icon?: WorkspaceIconKey
-    accent?: AccentColor
-    showNoteDate?: boolean
-    noteDateFormat?: string
-    focusNoteDateFormat?: string
-    readOnlySortBy?: NoteSortBy
-    byosConfig?: ByosConfig
-  }): Promise<WorkspaceMeta> => {
+  const createWorkspace = async (
+    input: CreateWorkspaceInput,
+  ): Promise<WorkspaceMeta> => {
     if (restrictToPublic()) {
       throw createLocalizedError({
         en: 'Workspaces are disabled in this build',
         ja: 'このビルドでは Workspace 機能が制限されています',
       })
     }
-    const name = input.name.trim()
-    if (!name) {
-      throw createLocalizedError({
-        en: 'Please enter a workspace name',
-        ja: 'Workspace 名を入力してください',
-      })
-    }
-
     const current = workspaces()
-    const id = input.id?.trim() || generateWorkspaceId()
-    const duplicate = current.find((w) => w.id === id)
-    if (duplicate) {
-      throw createLocalizedError({
-        en: `Workspace "${duplicate.name}" already uses this ID. Delete or switch to it from the Workspaces list.`,
-        ja: `この ID はすでに Workspace「${duplicate.name}」で使用されています。Workspaces 一覧から削除または切り替えてください。`,
-      })
-    }
-    const existingIds = current.map((w) => w.id)
-    const idErrorEn = validateWorkspaceId(id, existingIds, undefined, 'en')
-    if (idErrorEn) {
-      const idErrorJa =
-        validateWorkspaceId(id, existingIds, undefined, 'ja') ?? idErrorEn
-      throw createLocalizedError({ en: idErrorEn, ja: idErrorJa })
-    }
-
-    const displayPrefs = normalizeWorkspaceDisplayPreferences(input)
-    const byosConfig = input.byosConfig
-      ? normalizeAndCacheByosConfig(input.byosConfig)
-      : getLocalDefaultByosConfig()
-    const newMeta: WorkspaceMeta = {
-      id,
-      name,
-      syncFilePath: buildWorkspaceFilePath(id),
-      updatedAt: new Date().toISOString(),
-      ...(input.icon && input.icon !== 'sticky-note'
-        ? { icon: input.icon }
-        : {}),
-      ...(isValidAccentColor(input.accent) &&
-      input.accent !== DEFAULT_ACCENT_COLOR
-        ? { accent: input.accent }
-        : {}),
-      ...displayPrefs,
-      byosConfig,
-    }
+    const newMeta = buildCreatedWorkspaceMeta(input, current)
     const nextList = [...current, newMeta]
 
     persistWorkspaceList(nextList)
@@ -521,17 +236,7 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
 
   const updateWorkspace = async (
     oldId: string,
-    input: {
-      name: string
-      id: string
-      icon?: WorkspaceIconKey
-      accent?: AccentColor
-      showNoteDate?: boolean
-      noteDateFormat?: string
-      focusNoteDateFormat?: string
-      readOnlySortBy?: NoteSortBy
-      byosConfig?: ByosConfig
-    },
+    input: UpdateWorkspaceInput,
   ): Promise<WorkspaceMeta> => {
     const current = workspaces()
     const target = current.find((w) => w.id === oldId)
@@ -542,43 +247,9 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
       })
     }
 
-    const name = input.name.trim()
-    if (!name) {
-      throw createLocalizedError({
-        en: 'Please enter a workspace name',
-        ja: 'Workspace 名を入力してください',
-      })
-    }
-
-    const newId = input.id.trim()
-    const existingIds = current.map((w) => w.id)
-    const idErrorEn = validateWorkspaceId(newId, existingIds, oldId, 'en')
-    if (idErrorEn) {
-      const idErrorJa =
-        validateWorkspaceId(newId, existingIds, oldId, 'ja') ?? idErrorEn
-      throw createLocalizedError({ en: idErrorEn, ja: idErrorJa })
-    }
-
-    const nextByosConfig = input.byosConfig
-      ? normalizeAndCacheByosConfig(input.byosConfig)
-      : resolveWorkspaceByosConfig(target)
-    const newPath = buildWorkspaceFilePath(newId)
-    const nextIcon = input.icon !== undefined ? input.icon : target.icon
-    const nextAccent = input.accent !== undefined ? input.accent : target.accent
-    const displayPrefs = normalizeWorkspaceDisplayPreferences(input)
-    const updatedMeta: WorkspaceMeta = {
-      id: newId,
-      name,
-      syncFilePath: newPath,
-      updatedAt: new Date().toISOString(),
-      ...(target.remoteMetaSynced ? { remoteMetaSynced: true } : {}),
-      ...(nextIcon && nextIcon !== 'sticky-note' ? { icon: nextIcon } : {}),
-      ...(isValidAccentColor(nextAccent) && nextAccent !== DEFAULT_ACCENT_COLOR
-        ? { accent: nextAccent }
-        : {}),
-      ...displayPrefs,
-      byosConfig: nextByosConfig,
-    }
+    const updatedMeta = buildUpdatedWorkspaceMeta(target, input, current)
+    const newId = updatedMeta.id
+    const nextByosConfig = resolveWorkspaceByosConfig(updatedMeta)
     const nextList = current.map((w) => (w.id === oldId ? updatedMeta : w))
     const idChanged = oldId !== newId
 
@@ -595,41 +266,12 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
       migrateWorkspacePrefs(oldId, newId)
     }
 
-    const isRemoteAuthenticated = options.isRemoteWorkspaceAuthenticated
-      ? options.isRemoteWorkspaceAuthenticated(updatedMeta)
-      : (() => {
-          const resolvedConfig = resolveReusableS3Credentials(
-            resolveWorkspaceByosConfig(updatedMeta),
-          )
-          if (resolvedConfig.mode !== 'remote') return false
-          return (
-            createAuthClient(resolvedConfig.provider).loadSession(
-              resolvedConfig,
-            ) !== null
-          )
-        })()
-
-    if (
-      shouldMarkWorkspaceRemoteMetaPending(target, updatedMeta) &&
-      isRemoteAuthenticated
-    ) {
-      const snapKey = getByosSnapshotKey(
-        nextByosConfig,
-        getWorkspaceSyncFilePath(updatedMeta),
-      )
-      const existingSnapshot = await options.snapshotStore.load(snapKey)
-      if (existingSnapshot) {
-        await options.snapshotStore.save(snapKey, {
-          ...existingSnapshot,
-          workspace: toWorkspaceRemoteMeta(updatedMeta),
-          hasPendingChanges: true,
-          baseRevision: existingSnapshot.hasPendingChanges
-            ? (existingSnapshot.baseRevision ?? existingSnapshot.revision)
-            : existingSnapshot.revision,
-          updatedAt: new Date().toISOString(),
-        })
-      }
-    }
+    await markWorkspaceSnapshotPendingIfNeeded({
+      prev: target,
+      next: updatedMeta,
+      snapshotStore: options.snapshotStore,
+      isRemoteWorkspaceAuthenticated: options.isRemoteWorkspaceAuthenticated,
+    })
 
     persistWorkspaceList(nextList)
     setWorkspaces(nextList)
@@ -690,40 +332,12 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
       delete updatedMeta.accent
     }
 
-    const nextConfig = resolveWorkspaceByosConfig(updatedMeta)
-    const isRemoteAuthenticated = options.isRemoteWorkspaceAuthenticated
-      ? options.isRemoteWorkspaceAuthenticated(updatedMeta)
-      : (() => {
-          const resolvedConfig = resolveReusableS3Credentials(nextConfig)
-          if (resolvedConfig.mode !== 'remote') return false
-          return (
-            createAuthClient(resolvedConfig.provider).loadSession(
-              resolvedConfig,
-            ) !== null
-          )
-        })()
-
-    if (
-      shouldMarkWorkspaceRemoteMetaPending(target, updatedMeta) &&
-      isRemoteAuthenticated
-    ) {
-      const snapKey = getByosSnapshotKey(
-        nextConfig,
-        getWorkspaceSyncFilePath(updatedMeta),
-      )
-      const existingSnapshot = await options.snapshotStore.load(snapKey)
-      if (existingSnapshot) {
-        await options.snapshotStore.save(snapKey, {
-          ...existingSnapshot,
-          workspace: toWorkspaceRemoteMeta(updatedMeta),
-          hasPendingChanges: true,
-          baseRevision: existingSnapshot.hasPendingChanges
-            ? (existingSnapshot.baseRevision ?? existingSnapshot.revision)
-            : existingSnapshot.revision,
-          updatedAt: new Date().toISOString(),
-        })
-      }
-    }
+    await markWorkspaceSnapshotPendingIfNeeded({
+      prev: target,
+      next: updatedMeta,
+      snapshotStore: options.snapshotStore,
+      isRemoteWorkspaceAuthenticated: options.isRemoteWorkspaceAuthenticated,
+    })
 
     const nextList = current.map((w) =>
       w.id === workspaceId ? updatedMeta : w,
@@ -807,52 +421,8 @@ export function createWorkspacesStore(options: CreateWorkspacesStoreOptions) {
     const target = current.find((w) => w.id === workspaceId)
     if (!target) return
 
-    const displayPrefs = normalizeWorkspaceDisplayPreferences(remoteMeta)
-    const nextIcon = remoteMeta.icon
-    const nextAccent =
-      isValidAccentColor(remoteMeta.accent) &&
-      remoteMeta.accent !== DEFAULT_ACCENT_COLOR
-        ? remoteMeta.accent
-        : undefined
-    const updated: WorkspaceMeta = {
-      ...target,
-      name: remoteMeta.name || target.name,
-      remoteMetaSynced: true,
-      ...(nextIcon && nextIcon !== 'sticky-note' ? { icon: nextIcon } : {}),
-      ...(nextAccent ? { accent: nextAccent } : {}),
-      ...displayPrefs,
-    }
-    if (!nextIcon || nextIcon === 'sticky-note') {
-      delete updated.icon
-    }
-    if (!nextAccent) {
-      delete updated.accent
-    }
-    if (displayPrefs.showNoteDate === undefined) {
-      delete updated.showNoteDate
-    }
-    if (displayPrefs.noteDateFormat === undefined) {
-      delete updated.noteDateFormat
-    }
-    if (displayPrefs.focusNoteDateFormat === undefined) {
-      delete updated.focusNoteDateFormat
-    }
-    if (displayPrefs.readOnlySortBy === undefined) {
-      delete updated.readOnlySortBy
-    }
-
-    if (
-      target.remoteMetaSynced === true &&
-      target.name === updated.name &&
-      target.icon === updated.icon &&
-      target.accent === updated.accent &&
-      target.showNoteDate === updated.showNoteDate &&
-      target.noteDateFormat === updated.noteDateFormat &&
-      target.focusNoteDateFormat === updated.focusNoteDateFormat &&
-      target.readOnlySortBy === updated.readOnlySortBy
-    ) {
-      return
-    }
+    const updated = mergeRemoteWorkspaceMeta(target, remoteMeta)
+    if (!updated) return
 
     const nextList = current.map((w) => (w.id === workspaceId ? updated : w))
     persistWorkspaceList(nextList)
