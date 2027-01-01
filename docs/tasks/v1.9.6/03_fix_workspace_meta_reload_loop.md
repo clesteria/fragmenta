@@ -23,16 +23,16 @@ Workspace のアクセントカラー等の表示メタ情報が変わるたび�
 - **2. `pullAndOverwriteSnapshot()` の二重 `onRemoteWorkspaceMeta` 通知の解消とスナップショット同期**
   - `src/repositories/byosNoteRepository.ts` の `pullAndOverwriteSnapshot()` におけるリビジョン一致・`notModified` 分岐で、以下のマトリクスに従って `onRemoteWorkspaceMeta` を最大 1 回だけ通知する（または不要なら通知しない）。
 
-| `hasPending` | `allowWorkspaceMetaOverwrite` | `pulled.workspace` | `record.workspace` | `onRemoteWorkspaceMeta` への通知 | `snapshotStore` の `workspace` 更新 |
-| ------------ | ----------------------------- | ------------------ | ------------------ | -------------------------------- | ----------------------------------- |
+| `hasPending` | `allowWorkspaceMetaOverwrite` | `pulled.workspace` | `record.workspace` | `onRemoteWorkspaceMeta` への通知 | `snapshotStore` の `workspace` 更新         |
+| ------------ | ----------------------------- | ------------------ | ------------------ | -------------------------------- | ------------------------------------------- |
 | `false`      | 任意                          | あり               | あり / なし        | `pulled.workspace` のみ（1 回）  | `pulled.workspace` と異なる・未保存なら更新 |
-| `false`      | 任意                          | なし               | あり               | `record.workspace`（1 回）       | 更新なし                            |
-| `false`      | 任意                          | なし               | なし               | なし（0 回）                     | 更新なし                            |
+| `false`      | 任意                          | なし               | あり               | `record.workspace`（1 回）       | 更新なし                                    |
+| `false`      | 任意                          | なし               | なし               | なし（0 回）                     | 更新なし                                    |
 | `true`       | `true`                        | あり               | あり / なし        | `pulled.workspace` のみ（1 回）  | `pulled.workspace` と異なる・未保存なら更新 |
-| `true`       | `true`                        | なし               | あり               | `record.workspace`（1 回）       | 更新なし                            |
-| `true`       | `true`                        | なし               | なし               | なし（0 回）                     | 更新なし                            |
-| `true`       | `false`                       | あり / なし        | あり               | `record.workspace`（1 回）       | 更新なし                            |
-| `true`       | `false`                       | あり / なし        | なし               | なし（0 回）                     | 更新なし                            |
+| `true`       | `true`                        | なし               | あり               | `record.workspace`（1 回）       | 更新なし                                    |
+| `true`       | `true`                        | なし               | なし               | なし（0 回）                     | 更新なし                                    |
+| `true`       | `false`                       | あり / なし        | あり               | `record.workspace`（1 回）       | 更新なし                                    |
+| `true`       | `false`                       | あり / なし        | なし               | なし（0 回）                     | 更新なし                                    |
 
 - リビジョン一致・`notModified` 分岐で `pulled.workspace` を採用し、かつ `record.workspace` と内容が異なる（または未保存の）場合は、`snapshotStore` 側の `workspace` も `pulled.workspace` で更新する。未更新のままにすると次回の `loadFromLocalCache()` で古い `record.workspace` が再び通知されて巻き戻るため。
 - `loadFromLocalCache()` 自体に直接通知抑制オプションを渡すなど、既存呼び出し箇所への影響が最小で読みやすい形を採用する。
