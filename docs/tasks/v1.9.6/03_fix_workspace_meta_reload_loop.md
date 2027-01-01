@@ -12,7 +12,7 @@ Workspace のアクセントカラー等の表示メタ情報が変わるたび�
 
 ## 非対象・決定済みトレードオフ
 
-- `ByosConfig` の `mode` / `provider` 統合やタグ付きユニオン化（[unify_byos_mode_and_provider.md](../../backlog/pending/unify_byos_mode_and_provider.md)）は本タスクに含めない。
+- `ByosConfig` の `mode` / `provider` 統合やタグ付きユニオン化（[unify_byos_mode_and_provider.md](../../backlog/unify_byos_mode_and_provider.md)）は本タスクに含めない。
 - `notesStore.ts` の `createEffect(options.repository, ...)` の構造変更やローディング UI 自体のデザイン変更は行わない。
 
 ## 要件・仕様
