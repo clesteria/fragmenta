@@ -77,16 +77,16 @@ export function FontSettingsModal(props: FontSettingsModalProps) {
   const panelId = `${tabsBaseId}-panel`
   const tabId = (slot: DisplayFontSlot) => `${tabsBaseId}-tab-${slot}`
 
-  const [settings, setSettings] = createSignal<DisplayFontSettings>(
-    loadDisplayFontSettings(),
-  )
+  const initialSettings = loadDisplayFontSettings()
+  const [settings, setSettings] =
+    createSignal<DisplayFontSettings>(initialSettings)
   const [families, setFamilies] = createSignal<string[]>([])
   const [isLoadingFonts, setIsLoadingFonts] = createSignal(true)
   const [fontsError, setFontsError] = createSignal<string | null>(null)
   const [activeSlot, setActiveSlot] = createSignal<DisplayFontSlot>('ui')
   const [highlightedValue, setHighlightedValue] = createSignal<
     string | null | undefined
-  >(settings().ui)
+  >(initialSettings.ui)
 
   const tabRefs: Partial<Record<DisplayFontSlot, HTMLButtonElement>> = {}
   let latestRequestId = 0

@@ -1,11 +1,12 @@
 import { createRoot, createSignal, flush } from 'solid-js'
-import { describe, expect, it } from 'vitest'
-import type { ByosConfig } from '../byos'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { getLocalDefaultByosConfig, type ByosConfig } from '../byos'
 import { ByosNoteRepository } from '../repositories'
 import { InMemoryImageStore } from '../storage/imageStore'
 import { InMemorySnapshotStore } from '../storage/snapshotStore'
 import type { WorkspaceMeta } from '../types'
 import { createNoteRepositoryMemo } from './noteRepositoryStore'
+import { createWorkspacesStore } from './workspacesStore'
 
 function createRemoteConfig(): ByosConfig {
   return {
@@ -88,5 +89,98 @@ describe('createNoteRepositoryMemo', () => {
     } finally {
       dispose()
     }
+  })
+
+  describe('workspacesStore 連携時の参照安定化', () => {
+    beforeEach(() => {
+      const store = new Map<string, string>()
+      vi.stubGlobal('localStorage', {
+        getItem: (key: string) => store.get(key) ?? null,
+        setItem: (key: string, value: string) => {
+          store.set(key, value)
+        },
+        removeItem: (key: string) => {
+          store.delete(key)
+        },
+      })
+    })
+
+    afterEach(() => {
+      vi.unstubAllGlobals()
+    })
+
+    it('同一接続先のまま accent / name 等の表示メタ情報のみを更新しても NoteRepository インスタンスを維持し、接続設定変更時は再生成する', async () => {
+      const snapshotStore = new InMemorySnapshotStore()
+      const imageStore = new InMemoryImageStore()
+      let dispose!: () => void
+      const { workspacesStore, repoMemo } = createRoot((d) => {
+        dispose = d
+        const workspacesStore = createWorkspacesStore({
+          snapshotStore,
+          imageStore,
+          isRemoteWorkspaceAuthenticated: () => true,
+        })
+        const repoMemo = createNoteRepositoryMemo({
+          byosConfig: workspacesStore.activeByosConfig,
+          workspaces: workspacesStore.workspaces,
+          activeWorkspace: workspacesStore.activeWorkspace,
+          snapshotStore,
+          imageStore,
+          getValidToken: async () => 'token-1',
+        })
+        return { workspacesStore, repoMemo }
+      })
+      try {
+        const remoteConfig: ByosConfig = {
+          ...getLocalDefaultByosConfig(),
+          mode: 'remote',
+          provider: 'gitlab',
+          gitlabUrl: 'https://gitlab.example.com',
+          projectId: 'group/notes',
+          branch: 'main',
+          clientId: 'client-1',
+        }
+        const ws = await workspacesStore.createWorkspace({
+          id: 'wsrepo1',
+          name: 'Repo WS',
+          byosConfig: remoteConfig,
+        })
+        flush()
+
+        const firstRepo = repoMemo()
+        expect(firstRepo).toBeInstanceOf(ByosNoteRepository)
+
+        await workspacesStore.updateWorkspaceAccent(ws.id, 'blue')
+        flush()
+        expect(repoMemo()).toBe(firstRepo)
+
+        await workspacesStore.updateWorkspace(ws.id, {
+          id: ws.id,
+          name: 'Repo WS Renamed',
+          icon: 'code',
+          accent: 'blue',
+          showNoteDate: true,
+        })
+        flush()
+        expect(repoMemo()).toBe(firstRepo)
+
+        workspacesStore.applyRemoteWorkspaceMeta(ws.id, {
+          id: ws.id,
+          name: 'Repo WS Remote',
+          accent: 'purple',
+        })
+        flush()
+        expect(repoMemo()).toBe(firstRepo)
+
+        workspacesStore.updateWorkspaceByosConfig(ws.id, {
+          ...remoteConfig,
+          projectId: 'group/other-notes',
+        })
+        flush()
+        expect(repoMemo()).not.toBe(firstRepo)
+      } finally {
+        dispose()
+      }
+    })
   })
 })

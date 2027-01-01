@@ -822,4 +822,79 @@ describe('createWorkspacesStore', () => {
       dispose()
     }
   })
+
+  it('表示メタ情報のみの更新では activeByosConfig の参照を維持し、接続設定変更時は別参照へ切り替わる', async () => {
+    const snapshotStore = new InMemorySnapshotStore()
+    const imageStore = new InMemoryImageStore()
+
+    let dispose!: () => void
+    const store = createRoot((d) => {
+      dispose = d
+      return createWorkspacesStore({
+        snapshotStore,
+        imageStore,
+        isRemoteWorkspaceAuthenticated: () => true,
+      })
+    })
+    try {
+      const remoteConfig: ByosConfig = {
+        ...getLocalDefaultByosConfig(),
+        mode: 'remote',
+        provider: 'gitlab',
+        gitlabUrl: 'https://gitlab.example.com',
+        projectId: 'group/notes',
+        branch: 'main',
+        clientId: 'client-1',
+      }
+      const ws = await store.createWorkspace({
+        id: 'wsstable1',
+        name: 'Stable WS',
+        byosConfig: remoteConfig,
+      })
+      flush()
+      const initialConfigRef = store.activeByosConfig()
+
+      // accent のみ更新
+      await store.updateWorkspaceAccent(ws.id, 'blue')
+      flush()
+      expect(store.activeByosConfig()).toBe(initialConfigRef)
+
+      // name / icon / 表示設定のみ更新
+      await store.updateWorkspace(ws.id, {
+        id: ws.id,
+        name: 'Stable WS Renamed',
+        icon: 'code',
+        accent: 'blue',
+        showNoteDate: true,
+        noteDateFormat: 'yyyy-MM-dd',
+        focusNoteDateFormat: 'yyyy-MM-dd HH:mm',
+        readOnlySortBy: 'created_at_asc',
+      })
+      flush()
+      expect(store.activeByosConfig()).toBe(initialConfigRef)
+
+      // applyRemoteWorkspaceMeta でリモートメタ情報のみ更新
+      store.applyRemoteWorkspaceMeta(ws.id, {
+        id: ws.id,
+        name: 'Stable WS Remote',
+        icon: 'globe',
+        accent: 'purple',
+        showNoteDate: false,
+      })
+      flush()
+      expect(store.activeByosConfig()).toBe(initialConfigRef)
+
+      // 接続設定が変わった場合は新しい参照へ切り替わる
+      store.updateWorkspaceByosConfig(ws.id, {
+        ...remoteConfig,
+        branch: 'develop',
+      })
+      flush()
+      const nextConfigRef = store.activeByosConfig()
+      expect(nextConfigRef).not.toBe(initialConfigRef)
+      expect(nextConfigRef.branch).toBe('develop')
+    } finally {
+      dispose()
+    }
+  })
 })

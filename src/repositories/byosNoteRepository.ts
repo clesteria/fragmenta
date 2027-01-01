@@ -1,19 +1,14 @@
 import {
-  blobToBase64,
-  buildImageFilePath,
   createLocalizedError,
-  deduplicateIds,
   getNoteSummary,
   hydrateExportedNotes,
   normalizeDecks,
-  serializeWorkspaceData,
   toExportedNotes,
   type ExportedNote,
 } from '../domain'
 import {
   RemoteConflictError,
   RemotePartialSyncError,
-  type BatchCommitAction,
   type RemoteStorageProvider,
 } from '../byos'
 import {
@@ -30,6 +25,16 @@ import type {
   UpdateNoteInput,
   WorkspaceRemoteMeta,
 } from '../types'
+import {
+  cleanupOrphanedLocalImages,
+  fetchImageBlobWithCache,
+  rollbackStagedRemoteImages,
+} from './byosImageSync'
+import {
+  executeAcceptRemoteSnapshot,
+  executePullAndOverwriteSnapshot,
+} from './byosPullSync'
+import { executePushPendingChanges } from './byosPushSync'
 import type {
   SyncResult,
   SyncableNoteRepository,
@@ -49,8 +54,6 @@ import {
   applyRenameTag,
   applyUpdateNote,
   applyUpdateNoteOrders,
-  collectReferencedImageIds,
-  findOrphanedImageIds,
   rescueSnapshotNotes,
 } from './noteOperations'
 
@@ -139,7 +142,9 @@ export class ByosNoteRepository implements SyncableNoteRepository {
     this.pendingChanges = true
   }
 
-  async loadFromLocalCache(): Promise<{
+  async loadFromLocalCache(options?: {
+    notifyWorkspaceMeta?: boolean
+  }): Promise<{
     notes: Note[]
     tags: Tag[]
     revision: string | null
@@ -149,7 +154,7 @@ export class ByosNoteRepository implements SyncableNoteRepository {
     if (!record) return null
     this.currentRevision = record.revision
     this.pendingChanges = Boolean(record.hasPendingChanges)
-    if (record.workspace) {
+    if (options?.notifyWorkspaceMeta !== false && record.workspace) {
       this.onRemoteWorkspaceMeta?.(record.workspace)
     }
     const rescued = rescueSnapshotNotes(record.notes, {
@@ -237,94 +242,61 @@ export class ByosNoteRepository implements SyncableNoteRepository {
     force: boolean,
     options?: { allowWorkspaceMetaOverwrite?: boolean },
   ): Promise<SyncResult> {
-    const token = await this.getToken()
-    const pulled = await this.remoteProvider.pull({
+    const outcome = await executePullAndOverwriteSnapshot({
+      snapshotKey: this.snapshotKey,
+      snapshotStore: this.snapshotStore,
+      remoteProvider: this.remoteProvider,
+      getToken: this.getToken,
       filePath: this.filePath,
-      token,
-      ifNoneMatch: force ? null : this.currentEtag,
+      userId: this.userId,
+      currentRevision: this.currentRevision,
+      currentEtag: this.currentEtag,
+      force,
+      allowWorkspaceMetaOverwrite: options?.allowWorkspaceMetaOverwrite,
+      loadFromLocalCache: (cacheOptions) =>
+        this.loadFromLocalCache(cacheOptions),
+      onRemoteWorkspaceMeta: this.onRemoteWorkspaceMeta,
     })
 
-    if (
-      pulled.notModified ||
-      (!force &&
-        pulled.revision !== null &&
-        pulled.revision === this.currentRevision)
-    ) {
-      const cached = await this.loadFromLocalCache()
-      if (cached) {
-        if (pulled.etag) {
-          this.currentEtag = pulled.etag
-        }
-        const record = await this.snapshotStore.load(this.snapshotKey)
-        const hasPending = Boolean(record?.hasPendingChanges)
-        if (
-          pulled.workspace &&
-          (options?.allowWorkspaceMetaOverwrite || !hasPending)
-        ) {
-          this.onRemoteWorkspaceMeta?.(pulled.workspace)
-        }
-        return {
-          updated: false,
-          notes: cached.notes,
-          tags: cached.tags,
-          decks: normalizeDecks(record?.decks ?? []),
-          revision: this.currentRevision,
-          hasPendingChanges: hasPending,
-        }
+    if (outcome.repairWarnings.length > 0) {
+      appendUniqueWarnings(this.pendingRepairWarnings, outcome.repairWarnings)
+    }
+
+    if (outcome.stateUpdate) {
+      if ('revision' in outcome.stateUpdate) {
+        this.currentRevision = outcome.stateUpdate.revision ?? null
+      }
+      if ('etag' in outcome.stateUpdate) {
+        this.currentEtag = outcome.stateUpdate.etag ?? null
+      }
+      if (
+        'pendingChanges' in outcome.stateUpdate &&
+        outcome.stateUpdate.pendingChanges !== undefined
+      ) {
+        this.pendingChanges = outcome.stateUpdate.pendingChanges
+      }
+      if (outcome.stateUpdate.resetRemoteUpdateDetection) {
+        this.resetRemoteUpdateDetection()
       }
     }
 
-    const previousRecord = await this.snapshotStore.load(this.snapshotKey)
-    const rescued = rescueSnapshotNotes(pulled.notes, {
-      defaultUserId: this.userId,
-    })
-    if (rescued.warnings.length > 0) {
-      appendUniqueWarnings(this.pendingRepairWarnings, rescued.warnings)
+    if (outcome.cleanupContext) {
+      await rollbackStagedRemoteImages({
+        remoteProvider: this.remoteProvider,
+        workspaceId: this.workspaceId,
+        previousRecord: outcome.cleanupContext.previousRecord,
+        nextNotes: outcome.cleanupContext.nextNotes,
+        token: outcome.cleanupContext.token,
+      })
+      await cleanupOrphanedLocalImages({
+        imageStore: this.imageStore,
+        previousNotes: outcome.cleanupContext.previousRecord?.notes ?? [],
+        nextNotes: outcome.cleanupContext.nextNotes,
+        getProtectedImageIds: this.getProtectedImageIds,
+      })
     }
-    const hydrated = hydrateExportedNotes(rescued.notes)
-    const normalizedDecks = normalizeDecks(pulled.decks ?? [])
-    const shouldOverwriteMeta =
-      Boolean(options?.allowWorkspaceMetaOverwrite) ||
-      !previousRecord?.hasPendingChanges
-    const workspaceMeta = shouldOverwriteMeta
-      ? (pulled.workspace ?? previousRecord?.workspace)
-      : (previousRecord?.workspace ?? pulled.workspace)
-    if (pulled.workspace && shouldOverwriteMeta) {
-      this.onRemoteWorkspaceMeta?.(pulled.workspace)
-    }
-    const isRevisionChanged = pulled.revision !== this.currentRevision
-    this.currentRevision = pulled.revision
-    this.currentEtag = pulled.etag
-    this.pendingChanges = false
-    this.resetRemoteUpdateDetection()
 
-    await this.snapshotStore.save(this.snapshotKey, {
-      notes: rescued.notes,
-      decks: normalizedDecks,
-      syncedImageIds: collectReferencedImageIds(rescued.notes),
-      stagedRemoteImageIds: [],
-      pendingRemoteDeleteImageIds: [],
-      revision: pulled.revision,
-      baseRevision: pulled.revision,
-      hasPendingChanges: false,
-      workspace: workspaceMeta,
-      updatedAt: new Date().toISOString(),
-    })
-
-    await this.rollbackStagedRemoteImages(previousRecord, rescued.notes, token)
-    await this.cleanupOrphanedLocalImages(
-      previousRecord?.notes ?? [],
-      rescued.notes,
-    )
-
-    return {
-      updated: isRevisionChanged || force,
-      notes: hydrated.notes,
-      tags: hydrated.tags,
-      decks: normalizedDecks,
-      revision: pulled.revision,
-      hasPendingChanges: false,
-    }
+    return outcome.result
   }
 
   async getAllNotes(): Promise<Note[]> {
@@ -424,7 +396,12 @@ export class ByosNoteRepository implements SyncableNoteRepository {
     const nextHydrated = hydrateExportedNotes(nextExported)
 
     await this.savePendingSnapshot(record, nextExported)
-    await this.cleanupOrphanedLocalImages(currentExported, nextExported)
+    await cleanupOrphanedLocalImages({
+      imageStore: this.imageStore,
+      previousNotes: currentExported,
+      nextNotes: nextExported,
+      getProtectedImageIds: this.getProtectedImageIds,
+    })
 
     return {
       status: 'committed',
@@ -459,188 +436,34 @@ export class ByosNoteRepository implements SyncableNoteRepository {
     forceOverwrite?: boolean
     commitMessage?: string
   }): Promise<TransactionResult> {
-    const token = await this.getToken()
-    if (!token) {
-      throw createLocalizedError({
-        en: 'Sign in is required to sync',
-        ja: '同期を行うにはログインが必要です',
-      })
-    }
-
-    const pushGeneration = this.localMutationGeneration
-    const record = await this.snapshotStore.load(this.snapshotKey)
-    if (!record || !record.hasPendingChanges) {
-      const synced = await this.syncFromRemote(true)
-      return {
-        status: 'committed',
-        notes: synced.notes,
-        tags: synced.tags,
-        revision: synced.revision,
-      }
-    }
-
-    const expectedBase =
-      record.baseRevision !== undefined ? record.baseRevision : record.revision
-    const pulled = await this.remoteProvider.pull({
-      filePath: this.filePath,
-      token,
-    })
-    const remoteHydrated = hydrateExportedNotes(pulled.notes)
-
-    if (!options?.forceOverwrite && expectedBase !== pulled.revision) {
-      return {
-        status: 'conflict',
-        remoteNotes: remoteHydrated.notes,
-        remoteTags: remoteHydrated.tags,
-        remoteDecks: normalizeDecks(pulled.decks ?? []),
-        remoteRevision: pulled.revision,
-      }
-    }
-
-    const workspaceMeta = this.getWorkspaceMeta?.()
-    let deleteCandidateImageIds: string[] = []
     try {
-      const actionType = pulled.revision === null ? 'create' : 'update'
-      const actions: BatchCommitAction[] = [
-        {
-          action: actionType,
-          filePath: this.filePath,
-          content: serializeWorkspaceData(
-            record.notes,
-            record.decks ?? [],
-            workspaceMeta,
-          ),
-          lastCommitId:
-            this.remoteProvider.providerType === 's3'
-              ? pulled.etag
-              : pulled.revision,
-        },
-      ]
-
-      const localImageIds = collectReferencedImageIds(record.notes)
-      const localImageSet = new Set(localImageIds)
-      const remoteImageSet = new Set(
-        pulled.revision !== null
-          ? collectReferencedImageIds(pulled.notes)
-          : (record.syncedImageIds ?? []),
-      )
-
-      const uploadCandidateImageIds: string[] = []
-      for (const imageId of localImageIds) {
-        if (remoteImageSet.has(imageId)) continue
-        const blob = await this.imageStore.get(imageId)
-        if (!blob) continue
-        uploadCandidateImageIds.push(imageId)
-        const base64 = await blobToBase64(blob)
-        actions.push({
-          action: 'create',
-          filePath: buildImageFilePath(this.workspaceId, imageId),
-          content: base64,
-          encoding: 'base64',
-        })
-      }
-
-      if (uploadCandidateImageIds.length > 0) {
-        const latestForStage =
-          (await this.snapshotStore.load(this.snapshotKey)) ?? record
-        await this.snapshotStore.save(this.snapshotKey, {
-          ...latestForStage,
-          stagedRemoteImageIds: deduplicateIds([
-            ...(latestForStage.stagedRemoteImageIds ?? []),
-            ...uploadCandidateImageIds,
-          ]),
-        })
-      }
-
-      deleteCandidateImageIds = deduplicateIds([
-        ...Array.from(remoteImageSet).filter((id) => !localImageSet.has(id)),
-        ...(record.pendingRemoteDeleteImageIds ?? []).filter(
-          (id) => !localImageSet.has(id) && !remoteImageSet.has(id),
-        ),
-      ])
-      for (const remoteId of deleteCandidateImageIds) {
-        actions.push({
-          action: 'delete',
-          filePath: buildImageFilePath(this.workspaceId, remoteId),
-        })
-      }
-
-      const pushed = await this.remoteProvider.commitBatch({
-        token,
-        actions,
-        commitMessage:
-          options?.commitMessage ??
-          `fragmenta: sync notes (${new Date().toISOString()})`,
+      const outcome = await executePushPendingChanges({
+        snapshotKey: this.snapshotKey,
+        snapshotStore: this.snapshotStore,
+        remoteProvider: this.remoteProvider,
+        getToken: this.getToken,
+        filePath: this.filePath,
+        workspaceId: this.workspaceId,
+        imageStore: this.imageStore,
+        getWorkspaceMeta: this.getWorkspaceMeta,
+        getLocalMutationGeneration: () => this.localMutationGeneration,
+        syncFromRemote: (force) => this.syncFromRemote(force),
+        options,
       })
-
-      const hasConcurrentLocalMutation =
-        this.localMutationGeneration !== pushGeneration
-      const latestRecord = hasConcurrentLocalMutation
-        ? ((await this.snapshotStore.load(this.snapshotKey)) ?? record)
-        : record
-
-      this.currentRevision = pushed.revision
-      this.currentEtag = pushed.etag
-      this.pendingChanges = hasConcurrentLocalMutation
-      this.resetRemoteUpdateDetection()
-
-      await this.snapshotStore.save(this.snapshotKey, {
-        notes: latestRecord.notes,
-        decks: latestRecord.decks ?? [],
-        syncedImageIds: localImageIds,
-        stagedRemoteImageIds: [],
-        pendingRemoteDeleteImageIds: [],
-        revision: pushed.revision,
-        baseRevision: pushed.revision,
-        hasPendingChanges: hasConcurrentLocalMutation,
-        workspace: workspaceMeta ?? latestRecord.workspace,
-        updatedAt: new Date().toISOString(),
-      })
-
-      const hydrated = hydrateExportedNotes(latestRecord.notes)
-      return {
-        status: 'committed',
-        notes: hydrated.notes,
-        tags: hydrated.tags,
-        revision: pushed.revision,
+      if (outcome.stateUpdate) {
+        this.currentRevision = outcome.stateUpdate.revision
+        this.currentEtag = outcome.stateUpdate.etag
+        this.pendingChanges = outcome.stateUpdate.pendingChanges
+        if (outcome.stateUpdate.resetRemoteUpdateDetection) {
+          this.resetRemoteUpdateDetection()
+        }
       }
+      return outcome.result
     } catch (error) {
       if (error instanceof RemotePartialSyncError) {
-        const hasConcurrentLocalMutation =
-          this.localMutationGeneration !== pushGeneration
-        const latestRecord = hasConcurrentLocalMutation
-          ? ((await this.snapshotStore.load(this.snapshotKey)) ?? record)
-          : record
         this.currentRevision = error.updatedRevision
         this.currentEtag = error.updatedEtag
         this.pendingChanges = true
-        await this.snapshotStore.save(this.snapshotKey, {
-          notes: latestRecord.notes,
-          decks: latestRecord.decks ?? [],
-          syncedImageIds: latestRecord.syncedImageIds,
-          stagedRemoteImageIds: [],
-          pendingRemoteDeleteImageIds: deduplicateIds([
-            ...(latestRecord.pendingRemoteDeleteImageIds ?? []),
-            ...deleteCandidateImageIds,
-          ]),
-          revision: error.updatedRevision,
-          baseRevision: error.updatedRevision,
-          hasPendingChanges: true,
-          workspace: latestRecord.workspace,
-          updatedAt: new Date().toISOString(),
-        })
-        throw error
-      }
-      if (error instanceof RemoteConflictError) {
-        const latest = await this.remoteProvider.pull({ token })
-        const latestHydrated = hydrateExportedNotes(latest.notes)
-        return {
-          status: 'conflict',
-          remoteNotes: latestHydrated.notes,
-          remoteTags: latestHydrated.tags,
-          remoteDecks: normalizeDecks(latest.decks ?? []),
-          remoteRevision: latest.revision,
-        }
       }
       throw error
     }
@@ -654,82 +477,36 @@ export class ByosNoteRepository implements SyncableNoteRepository {
     remoteRevision: string | null,
     remoteDecks?: Deck[],
   ): Promise<void> {
-    const previousRecord = await this.snapshotStore.load(this.snapshotKey)
-    const exported = toExportedNotes(remoteNotes)
     this.localMutationGeneration += 1
-    this.currentRevision = remoteRevision
-    this.currentEtag = remoteRevision
-    this.pendingChanges = false
-    this.resetRemoteUpdateDetection()
-    await this.snapshotStore.save(this.snapshotKey, {
-      notes: exported,
-      decks: normalizeDecks(remoteDecks ?? []),
-      syncedImageIds: collectReferencedImageIds(exported),
-      stagedRemoteImageIds: [],
-      pendingRemoteDeleteImageIds: [],
-      revision: remoteRevision,
-      baseRevision: remoteRevision,
-      hasPendingChanges: false,
-      workspace: previousRecord?.workspace,
-      updatedAt: new Date().toISOString(),
+    const outcome = await executeAcceptRemoteSnapshot({
+      snapshotKey: this.snapshotKey,
+      snapshotStore: this.snapshotStore,
+      remoteNotes,
+      remoteRevision,
+      remoteDecks,
     })
 
+    this.currentRevision = outcome.stateUpdate.revision
+    this.currentEtag = outcome.stateUpdate.etag
+    this.pendingChanges = outcome.stateUpdate.pendingChanges
+    if (outcome.stateUpdate.resetRemoteUpdateDetection) {
+      this.resetRemoteUpdateDetection()
+    }
+
     const token = await this.getToken().catch(() => null)
-    await this.rollbackStagedRemoteImages(previousRecord, exported, token)
-    await this.cleanupOrphanedLocalImages(previousRecord?.notes ?? [], exported)
-  }
-
-  /**
-   * 競合・部分失敗時にリモートへ先行アップロードされた未確定画像のうち、
-   * 確定後のリモートデータから参照されていない画像をロールバック削除する（ベストエフォート）。
-   */
-  private async rollbackStagedRemoteImages(
-    previousRecord: Awaited<ReturnType<SnapshotStore['load']>>,
-    nextNotes: ExportedNote[],
-    token: string | null,
-  ): Promise<void> {
-    const stagedIds = previousRecord?.stagedRemoteImageIds ?? []
-    if (stagedIds.length === 0 || !token) return
-
-    const referencedInNext = new Set(collectReferencedImageIds(nextNotes))
-    const rollbackActions: BatchCommitAction[] = stagedIds
-      .filter((id) => !referencedInNext.has(id))
-      .map((id) => ({
-        action: 'delete',
-        filePath: buildImageFilePath(this.workspaceId, id),
-      }))
-    if (rollbackActions.length === 0) return
-
-    try {
-      await this.remoteProvider.commitBatch({
-        token,
-        actions: rollbackActions,
-        commitMessage: 'fragmenta: rollback staged images on conflict/discard',
-      })
-    } catch {
-      // リモートロールバック失敗時はローカル破棄・リモート優先解消を継続する
-    }
-  }
-
-  /**
-   * 上書き前のこのワークスペースのローカルスナップショットが参照していた画像のうち、
-   * 上書き後のデータで参照されなくなった画像を ImageStore から削除する。
-   */
-  private async cleanupOrphanedLocalImages(
-    previousNotes: ExportedNote[],
-    nextNotes: ExportedNote[],
-  ): Promise<void> {
-    const orphanedIds = findOrphanedImageIds(previousNotes, nextNotes)
-    if (orphanedIds.length === 0) return
-
-    const protectedIds = this.getProtectedImageIds
-      ? await this.getProtectedImageIds()
-      : undefined
-    for (const prevId of orphanedIds) {
-      if (!protectedIds?.has(prevId)) {
-        await this.imageStore.delete(prevId)
-      }
-    }
+    await rollbackStagedRemoteImages({
+      remoteProvider: this.remoteProvider,
+      workspaceId: this.workspaceId,
+      previousRecord: outcome.cleanupContext.previousRecord,
+      nextNotes: outcome.cleanupContext.nextNotes,
+      token,
+    })
+    await cleanupOrphanedLocalImages({
+      imageStore: this.imageStore,
+      previousNotes: outcome.cleanupContext.previousRecord?.notes ?? [],
+      nextNotes: outcome.cleanupContext.nextNotes,
+      getProtectedImageIds: this.getProtectedImageIds,
+    })
   }
 
   async commitCreateNote(
@@ -897,34 +674,15 @@ export class ByosNoteRepository implements SyncableNoteRepository {
   }
 
   async getImageBlob(imageId: string): Promise<Blob | null> {
-    const localBlob = await this.imageStore.get(imageId)
-    if (localBlob) {
-      return localBlob
-    }
-
-    const token = await this.getToken()
-    const remoteBlob = await this.remoteProvider.pullBinaryFile({
-      filePath: buildImageFilePath(this.workspaceId, imageId),
-      token,
+    return fetchImageBlobWithCache({
+      imageId,
+      imageStore: this.imageStore,
+      remoteProvider: this.remoteProvider,
+      getToken: this.getToken,
+      workspaceId: this.workspaceId,
+      maxCacheBytes: this.maxCacheBytes,
+      getProtectedImageIds: this.getProtectedImageIds,
     })
-    if (remoteBlob) {
-      await this.imageStore.save(imageId, remoteBlob)
-      if (this.imageStore.evictLru) {
-        try {
-          const protectedIds = new Set(
-            this.getProtectedImageIds ? await this.getProtectedImageIds() : [],
-          )
-          protectedIds.add(imageId)
-          await this.imageStore.evictLru({
-            maxBytes: this.maxCacheBytes,
-            protectedImageIds: protectedIds,
-          })
-        } catch {
-          // キャッシュ退避失敗は画像取得自体を失敗させない
-        }
-      }
-    }
-    return remoteBlob
   }
 
   async restoreSnapshot(snapshot: {
