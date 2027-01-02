@@ -1,11 +1,10 @@
 import { createRoot, createSignal, flush } from 'solid-js'
 import { describe, expect, it, vi } from 'vitest'
 import type { ByosConfig } from '../byos'
-import type { TagFacet } from '../types'
 import { useUiFeedbackState } from './useUiFeedbackState'
 
 describe('useUiFeedbackState', () => {
-  it('computes activeUndo, pending sync toast, and mobile FAB position class', () => {
+  it('computes activeUndo and mobile FAB position class without PendingSyncToast', () => {
     let dispose!: () => void
     const ctx = createRoot((d) => {
       dispose = d
@@ -20,11 +19,6 @@ describe('useUiFeedbackState', () => {
         }) as ByosConfig
       const autoSync = () => false
       const isAutoSyncPausedByAuthError = () => false
-      const [isAuthenticated, setIsAuthenticated] = createSignal(true)
-      const [hasPendingChanges, setHasPendingChanges] = createSignal(true)
-      const [selectedNoteIds, setSelectedNoteIds] = createSignal<string[]>([])
-      const isManagingTags = () => false
-      const tagFacets = () => [] as TagFacet[]
 
       const undoDelete = vi.fn(async () => {})
       const dismissDeleteUndo = vi.fn()
@@ -42,11 +36,6 @@ describe('useUiFeedbackState', () => {
         byosConfig,
         autoSync,
         isAutoSyncPausedByAuthError,
-        isAuthenticated,
-        hasPendingChanges,
-        selectedNoteIds,
-        isManagingTags,
-        tagFacets,
       })
 
       return {
@@ -54,9 +43,6 @@ describe('useUiFeedbackState', () => {
         setIsReadOnly,
         setDeleteUndo,
         setFilterUndo,
-        setIsAuthenticated,
-        setHasPendingChanges,
-        setSelectedNoteIds,
         undoDelete,
         undoClearFilters,
       }
@@ -67,9 +53,6 @@ describe('useUiFeedbackState', () => {
         setIsReadOnly,
         setDeleteUndo,
         setFilterUndo,
-        setIsAuthenticated,
-        setHasPendingChanges,
-        setSelectedNoteIds,
         undoDelete,
         undoClearFilters,
       } = ctx
@@ -91,30 +74,17 @@ describe('useUiFeedbackState', () => {
       hook.activeUndo()?.onUndo()
       expect(undoClearFilters).toHaveBeenCalledTimes(1)
 
-      // Undo が消えても直前のラベルが維持される
+      // Undo が消えても直前のラベルが維持され、FAB は通常位置に戻る
       setDeleteUndo(null)
       setFilterUndo(null)
       flush()
       expect(hook.showUndoToast()).toBe(false)
       expect(hook.currentUndoLabel()).toBe('Cleared filters')
-
-      // 未同期トースト表示中は FAB が上にずれる
-      setIsReadOnly(false)
-      flush()
-      expect(hook.showPendingSyncToast()).toBe(true)
-      expect(hook.mobileFabPositionClass()).toBe('flex bottom-20 md:bottom-6')
-
-      // 選択中は未同期トーストが非表示になる
-      setSelectedNoteIds(['n1'])
-      flush()
-      expect(hook.showPendingSyncToast()).toBe(false)
       expect(hook.mobileFabPositionClass()).toBe('flex bottom-6')
 
-      setSelectedNoteIds([])
-      setHasPendingChanges(false)
-      setIsAuthenticated(false)
+      setIsReadOnly(false)
       flush()
-      expect(hook.showPendingSyncToast()).toBe(false)
+      expect(hook.mobileFabPositionClass()).toBe('flex bottom-6')
     } finally {
       dispose?.()
     }

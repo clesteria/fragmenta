@@ -750,7 +750,10 @@ export function TopActionBar(props: TopActionBarProps) {
                                         variant={variant()}
                                         size="xs"
                                         disabled={isDisabled()}
-                                        onClick={() => action.onClick()}
+                                        onClick={() => {
+                                          setIsNotificationsOpen(false)
+                                          action.onClick()
+                                        }}
                                         class={
                                           variant() === 'secondary' &&
                                           isWarning()

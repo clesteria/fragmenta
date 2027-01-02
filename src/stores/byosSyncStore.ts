@@ -19,6 +19,7 @@ export const S3_AUTO_SYNC_AUTH_NOTIFICATION_KEY = 's3-auto-sync-auth-error'
 export const S3_AUTO_SYNC_TRANSIENT_NOTIFICATION_KEY =
   's3-auto-sync-transient-error'
 export const SYNC_CONFLICT_NOTIFICATION_KEY = 'sync-conflict'
+export const PENDING_SYNC_NOTIFICATION_KEY = 'pending-sync'
 const AUTO_PUSH_TRANSIENT_NOTIFY_THRESHOLD = 2
 
 export interface SyncConflictState {
@@ -40,6 +41,7 @@ type ActiveIssueNotificationKey =
   | typeof SYNC_CONFLICT_NOTIFICATION_KEY
   | typeof S3_AUTO_SYNC_AUTH_NOTIFICATION_KEY
   | typeof S3_AUTO_SYNC_TRANSIENT_NOTIFICATION_KEY
+  | typeof PENDING_SYNC_NOTIFICATION_KEY
 
 export interface CreateByosSyncStoreOptions {
   byosConfig: Accessor<ByosConfig>
@@ -64,6 +66,7 @@ export interface CreateByosSyncStoreOptions {
     forceOverwrite?: boolean
   }) => Promise<TransactionResult>
   discardPendingChanges?: () => Promise<void>
+  onRequestDiscardPendingChanges?: () => void
   acceptRemoteConflict: (
     remoteNotes: Note[],
     remoteTags: Tag[],
@@ -466,6 +469,13 @@ export function createByosSyncStore(options: CreateByosSyncStoreOptions) {
     return actions
   }
 
+  const isS3AutoSyncActive = createMemo(
+    () =>
+      isS3AutoSyncEligible(options.byosConfig()) &&
+      (options.autoSyncEnabled?.() ?? true) &&
+      !isAutoSyncPausedByAuthError(),
+  )
+
   const activeIssueNotificationKey =
     createMemo<ActiveIssueNotificationKey | null>(() => {
       const issue = syncIssue()
@@ -475,15 +485,24 @@ export function createByosSyncStore(options: CreateByosSyncStoreOptions) {
         case 'pausedAuth':
           return S3_AUTO_SYNC_AUTH_NOTIFICATION_KEY
         case 'transientFailure':
-          return issue.count >= AUTO_PUSH_TRANSIENT_NOTIFY_THRESHOLD
-            ? S3_AUTO_SYNC_TRANSIENT_NOTIFICATION_KEY
-            : null
+          if (issue.count >= AUTO_PUSH_TRANSIENT_NOTIFY_THRESHOLD) {
+            return S3_AUTO_SYNC_TRANSIENT_NOTIFICATION_KEY
+          }
+          break
         case 'idle':
-          return null
+          break
       }
+      if (
+        options.isAuthenticated() &&
+        options.hasPendingChanges() &&
+        !isS3AutoSyncActive()
+      ) {
+        return PENDING_SYNC_NOTIFICATION_KEY
+      }
+      return null
     })
 
-  // 同期異常状態（認証停止・一時エラー連続失敗・競合）をベル通知欄とトーストへ単一経路で同期する
+  // 同期異常状態（認証停止・一時エラー連続失敗・競合）および未同期変更をベル通知欄へ単一経路で同期する
   let displayedNotificationKey: ActiveIssueNotificationKey | null = null
   createEffect(
     () => {
@@ -497,6 +516,42 @@ export function createByosSyncStore(options: CreateByosSyncStoreOptions) {
       }
       displayedNotificationKey = nextKey
       if (!nextKey || !locale) return
+      if (nextKey === PENDING_SYNC_NOTIFICATION_KEY) {
+        options.pushPersistentNotification({
+          key: PENDING_SYNC_NOTIFICATION_KEY,
+          title: getLocalizedText(locale, {
+            en: 'Unsynced changes',
+            ja: '未同期の変更があります',
+          }),
+          message: getLocalizedText(locale, {
+            en: 'Save your changes to remote storage or discard them.',
+            ja: '変更をリモートストレージへ保存するか、破棄してください。',
+          }),
+          variant: 'warning',
+          dismissible: false,
+          alsoToast: false,
+          actions: [
+            {
+              label: 'Save',
+              variant: 'secondary',
+              disabled: () => Boolean(options.isSyncing?.()),
+              onClick: () => {
+                void handleSyncNow()
+              },
+            },
+            {
+              label: 'Discard',
+              variant: 'warning',
+              disabled: () => Boolean(options.isSyncing?.()),
+              onClick: () => {
+                options.onRequestDiscardPendingChanges?.()
+              },
+            },
+          ],
+        })
+        return
+      }
+
       if (nextKey === S3_AUTO_SYNC_AUTH_NOTIFICATION_KEY) {
         options.pushPersistentNotification({
           key: S3_AUTO_SYNC_AUTH_NOTIFICATION_KEY,

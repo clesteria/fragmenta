@@ -87,7 +87,8 @@ test.describe('BYOS（S3 / GitLab）モック検証', () => {
       .getByPlaceholder('e.g. https://<account>.r2.cloudflarestorage.com')
       .fill('http://insecure.example.com')
     await settingsDialog.getByRole('button', { name: 'Save changes' }).click()
-    await expect(settingsDialog).toContainText('https://')
+    await expect(page.getByRole('alert')).toContainText('https://')
+    await page.getByRole('button', { name: 'Close notification' }).click()
 
     // 3. 正常な S3 互換設定を入力して保存
     await settingsDialog
@@ -169,22 +170,46 @@ test.describe('BYOS（S3 / GitLab）モック検証', () => {
     await createNote(page, { content: remoteNote })
     await expect(noteCardByText(page, remoteNote)).toBeVisible()
 
-    const syncButton = page.getByRole('button', {
-      name: /Save unsynced changes to S3-compatible/,
+    const actionMenuBtn = page.getByRole('button', {
+      name: 'Display and actions menu',
     })
-    await expect(syncButton).toBeVisible()
-    await syncButton.click()
-    await expect(syncButton).toBeHidden()
+    const actionMenu = page.getByRole('dialog', {
+      name: 'Display and actions menu',
+    })
+    const notificationsItem = actionMenu.getByRole('button', {
+      name: 'Notifications',
+    })
+    const notificationList = page.getByRole('dialog', {
+      name: 'Notification list',
+    })
+    const clickSaveFromNotifications = async () => {
+      await actionMenuBtn.click()
+      await expect(notificationsItem).toBeEnabled()
+      await notificationsItem.click()
+      await expect(notificationList).toBeVisible()
+      await notificationList.getByRole('button', { name: 'Save' }).click()
+      await expect(notificationList).toBeHidden()
+    }
+
+    await clickSaveFromNotifications()
+    // 同期完了後は通知 0 件のため Notifications が disabled に戻る
+    await actionMenuBtn.click()
+    await expect(notificationsItem).toBeDisabled()
+    await page.keyboard.press('Escape')
 
     // 6. PUT 失敗（500）時にエラー通知が表示され、未同期状態が維持されること
     forceNextPutError = true
     const errorNote = 'E2E S3 エラー検証付箋'
     await createNote(page, { content: errorNote })
-    await expect(syncButton).toBeVisible()
-    await syncButton.click()
+    await clickSaveFromNotifications()
 
     await expect(page.getByRole('alert').first()).toBeVisible()
-    await expect(syncButton).toBeVisible()
+    await actionMenuBtn.click()
+    await expect(notificationsItem).toBeEnabled()
+    await notificationsItem.click()
+    await expect(
+      notificationList.getByRole('button', { name: 'Save' }),
+    ).toBeVisible()
   })
 
   test('Connect remote モードで指定した autoSync 設定が接続後ワークスペースへ引き継がれる', async ({
@@ -395,7 +420,8 @@ test.describe('BYOS（S3 / GitLab）モック検証', () => {
       .getByPlaceholder('https://gitlab.com')
       .fill('http://invalid-gitlab.example')
     await settingsDialog.getByRole('button', { name: 'Save changes' }).click()
-    await expect(settingsDialog).toContainText('https://')
+    await expect(page.getByRole('alert')).toContainText('https://')
+    await page.getByRole('button', { name: 'Close notification' }).click()
 
     // 3. 公開閲覧用（Client ID 未入力）のモック GitLab 設定を保存
     await settingsDialog

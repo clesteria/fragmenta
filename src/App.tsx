@@ -15,7 +15,6 @@ import {
   ModalLoadingFallback,
 } from './components/layout/LoadingStates'
 import { shouldShowNotesLoading } from './components/layout/loadingStateUtils'
-import { PendingSyncToast } from './components/layout/PendingSyncToast'
 import { Sidebar, type SidebarHandle } from './components/layout/Sidebar'
 import type { SidebarTagListHandle } from './components/layout/SidebarTagList'
 import type { SidebarWorkspaceSectionHandle } from './components/layout/SidebarWorkspaceSection'
@@ -727,6 +726,7 @@ function App() {
       checkRemoteUpdate,
       pushPendingChanges,
       discardPendingChanges,
+      onRequestDiscardPendingChanges: () => setIsConfirmingDiscard(true),
       acceptRemoteConflict,
       pushPersistentNotification,
       clearNotificationByKey,
@@ -741,7 +741,6 @@ function App() {
   const {
     activeUndo,
     showUndoToast,
-    showPendingSyncToast,
     mobileFabPositionClass,
     currentUndoLabel,
   } = useUiFeedbackState({
@@ -755,11 +754,6 @@ function App() {
     byosConfig,
     autoSync,
     isAutoSyncPausedByAuthError,
-    isAuthenticated,
-    hasPendingChanges,
-    selectedNoteIds,
-    isManagingTags,
-    tagFacets,
   })
 
   const [pendingDeleteCursorNote, setPendingDeleteCursorNote] =
@@ -1574,20 +1568,8 @@ function App() {
         onCloseShortcutHelp={() => setIsShortcutHelpOpen(false)}
       />
 
-      {/* 下部アクション UI（PendingSyncToast の上に UndoToast をスタック表示） */}
+      {/* 下部アクション UI（UndoToast を表示） */}
       <div class="pointer-events-none fixed inset-x-0 bottom-5 z-40 flex flex-col-reverse items-center gap-2 px-3">
-        <FloatingPresence isOpen={showPendingSyncToast()}>
-          {({ isExiting }) => (
-            <PendingSyncToast
-              storageProviderLabel={providerMeta().label}
-              isSyncing={isSyncing()}
-              isExiting={isExiting}
-              onSave={() => void handleSyncNow()}
-              onDiscard={() => setIsConfirmingDiscard(true)}
-            />
-          )}
-        </FloatingPresence>
-
         <FloatingPresence isOpen={showUndoToast()}>
           {({ isExiting }) => (
             <UndoToast
