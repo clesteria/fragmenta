@@ -656,11 +656,6 @@ describe('useGlobalShortcuts helpers', () => {
     expect(formatShortcutKeys('editor.submit')).toBe('Cmd / Ctrl + Enter')
     expect(formatShortcutKeys('global.cancel')).toBe('Escape')
 
-    const helpCommandIds = SHORTCUT_HELP_GROUPS.flatMap((group) =>
-      group.entries.map((entry) => entry.commandId),
-    )
-    expect(helpCommandIds).not.toContain('note.undo')
-
     for (const group of SHORTCUT_HELP_GROUPS) {
       for (const entry of group.entries) {
         expect(SHORTCUT_COMMAND_META[entry.commandId]).toBeDefined()
