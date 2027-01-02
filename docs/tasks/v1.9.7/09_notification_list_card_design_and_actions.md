@@ -47,7 +47,13 @@
 | `s3-auto-sync-transient-error` | `Save to remote`         | `primary`    | `handleSyncNow`                   | `Discard local`（`discardPendingChanges` 有効時のみ） | `danger-soft` | `handleDiscardPendingFromNotification` |
 | `sync-conflict`                | `Save to remote`         | `primary`    | `handleResolveSyncForceOverwrite` | `Discard local`                                       | `danger-soft` | `handleResolveSyncAcceptRemote`        |
 
-- **4. テスト・差分検証**
+- **4. スタッキング階層の整理（`src/App.tsx` / `src/components/masonry/CardItem.tsx`）**
+  - `Notification list` 表示中に裏のカードをホバーすると、ホバー中のカードが `Notification list` より前面に出てしまう不具合を解消する。
+  - `src/App.tsx` の `TopActionBar` を包むラッパーを `relative z-20` から `relative z-[35]` へ変更する（`Notification list` / `Display and actions menu` / `Cards sort order` / 検索バーの外側スタッキングコンテキスト。既存の任意値表記 `z-[60]` 等に合わせて `z-[35]` を使用する）。
+  - `src/components/masonry/CardItem.tsx` のホバー時クラスを `hover:z-30` から `hover:z-20` へ変更する（ヘッダーだけ上げても `z-30` 同士だと DOM 順でカードが勝つため両方変更し、カードホバーが右下 FAB とも干渉しないよう整理する）。
+  - これにより、`通常カード（z-10） < カードホバー（z-20） < 右下 FAB・BulkActionBar（z-30） < ヘッダー・Notification list・メニュー・検索バー（z-[35]） < モバイル Sidebar backdrop（z-40） < モーダル・TagManageBar（z-50） < StatusToast（z-[70]）` の順を維持する。
+
+- **5. テスト・差分検証**
   - `src/stores/byosSyncStore.test.ts`:
     - 4 通知すべてで `actions` の並び順（左 = ローカル保持、右 = ローカル破棄）、`label`、`variant`（左 `'primary'` / 右 `'danger-soft'`）、`onClick` 実行先、`disabled()` 連動をアサートする（特に `sync-conflict` の配列順反転に注意）。
     - `s3-auto-sync-auth-error` / `s3-auto-sync-transient-error` で `discardPendingChanges` 未指定時に `actions` が左ボタン 1 件のみになることもアサートする。
@@ -55,14 +61,20 @@
     - `pending-sync` の `Save` 参照（5 箇所）を `Save to remote`、`sync-conflict` の `Load latest (discard local)` を `Discard local`、`Overwrite with local` を `Save to remote` に更新する（`sync-conflict` の 2 箇所は他箇所と揃えて `notificationList.getByRole(...)` へスコープを絞る）。
   - `e2e/byos-mock.spec.ts`:
     - `pending-sync` の `Save` 参照（2 箇所）を `Save to remote` に更新する。
+    - `Notification list` 表示中のカードホバー貫通防止を、以下の 3 条件を満たして検証する。
+      1. `Notification list` の矩形と交差し、かつ `Notification list` の外に露出部分を持つカードを対象に選ぶ。
+      2. 対象カードの露出部分へ `hover()` する。
+      3. `Notification list` と対象カードの交差領域内の座標で `document.elementFromPoint(x, y)` が `Notification list` 内に留まることをアサートする。
   - **視覚確認（ブラウザ目視）**:
     - ダーク・ライト双方（および accent カラー）で `Notification list` 項目が通常背景＋左ボーダー、かつテキスト・ボタン・Dismiss ボタンの視認性が保たれていること。
     - `StatusToast` が全面ティント配色（`bg-th-warning-soft` / `bg-th-danger-soft`）であること。
+    - `Notification list` 表示中に裏のカードをホバーしても前面に出ないこと、およびモバイル幅で `Sidebar` を開いた際にヘッダーが backdrop より下に収まること。
 
 ## 完了条件
 
 - 上記「要件・仕様」およびマトリクスの全項目が、単体テスト / E2E / ビルド検査で確認済みであること。
 - `Notification list` 項目がダーク・ライト双方（および accent カラー）で通常背景＋左ボーダーとして表示され、`StatusToast` が全面ティント配色（`bg-th-warning-soft` / `bg-th-danger-soft`）であること。
+- `Notification list` 表示中に背後のカードをホバーしても `Notification list` が前面に維持されることが E2E で確認済みであること。
 - 完了報告時に、マトリクス行と実装箇所・検証手段の対応表を提示すること。
 - `npm run verify`（`format:check` / `lint` / `test` / `build` / `check:web-bundle`）がパスすること。
 - `npm run build` 後に `npx playwright test e2e/byos-mock.spec.ts e2e/byos-recovery-and-images.spec.ts --project=blink` がパスすること。
