@@ -193,4 +193,66 @@ test.describe('一括操作・ワークスペース', () => {
       page.getByRole('button', { name: 'List layout' }),
     ).toHaveAttribute('aria-pressed', 'true')
   })
+
+  test('WorkspaceBasicModal と WorkspaceRemoteModal のバリデーションエラーが手動閉じトーストで表示される', async ({
+    page,
+  }) => {
+    await gotoApp(page)
+
+    await page.getByRole('button', { name: 'Switch workspace' }).click()
+    await page.getByRole('menuitem', { name: 'Workspace' }).click()
+    const wsDialog = page.getByRole('dialog', { name: 'Manage workspaces' })
+    await expect(wsDialog).toBeVisible()
+
+    // 1. WorkspaceBasicModal の日付フォーマット検証エラー
+    await wsDialog.getByRole('button', { name: 'Create workspace' }).click()
+    const basicDialog = page.getByRole('dialog', { name: 'Create workspace' })
+    await expect(basicDialog).toBeVisible()
+
+    const nameInput = basicDialog.getByPlaceholder('e.g. Design notes')
+    const dateFormatInput = basicDialog.getByLabel(
+      'Date format (leave empty to follow preferences)',
+      { exact: true },
+    )
+    await nameInput.fill('Validation Test WS')
+    await dateFormatInput.fill('invalid-format')
+    await basicDialog.getByRole('button', { name: 'Create workspace' }).click()
+
+    await expect(basicDialog.getByRole('alert')).toHaveCount(0)
+    const alertToast = page.getByRole('alert')
+    await expect(alertToast).toBeVisible()
+    await expect(basicDialog).toBeVisible()
+    await expect(nameInput).toHaveValue('Validation Test WS')
+    await expect(dateFormatInput).toHaveValue('invalid-format')
+    await alertToast.getByRole('button', { name: 'Close notification' }).click()
+    await expect(alertToast).toHaveCount(0)
+
+    await basicDialog.getByRole('button', { name: 'Close' }).click()
+    const discardDialog = page.getByRole('dialog', { name: 'Confirm' })
+    await expect(discardDialog).toBeVisible()
+    await discardDialog
+      .getByRole('button', { name: 'Discard and close' })
+      .click()
+    await expect(basicDialog).toBeHidden()
+
+    // 2. WorkspaceRemoteModal の Target Workspace ID 不正形式エラー
+    await wsDialog.getByRole('button', { name: 'Connect remote' }).click()
+    const remoteDialog = page.getByRole('dialog', {
+      name: 'Connect remote workspace',
+    })
+    await expect(remoteDialog).toBeVisible()
+
+    const targetIdInput = remoteDialog.getByLabel(/Target Workspace ID/)
+    await targetIdInput.fill('INVALID!')
+    await remoteDialog
+      .getByRole('button', { name: 'Connect remote workspace' })
+      .click()
+
+    await expect(remoteDialog.getByRole('alert')).toHaveCount(0)
+    await expect(alertToast).toBeVisible()
+    await expect(remoteDialog).toBeVisible()
+    await expect(targetIdInput).toHaveValue('INVALID!')
+    await alertToast.getByRole('button', { name: 'Close notification' }).click()
+    await expect(alertToast).toHaveCount(0)
+  })
 })

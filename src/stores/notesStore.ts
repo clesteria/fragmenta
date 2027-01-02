@@ -22,12 +22,12 @@ import {
   buildNextDecksAfterSave,
   buildNoteOrderUpdates,
   buildReorderedDecks,
-  extractTargetImageIds,
   resolveDeletedTagIds,
 } from '../hooks/noteStateUtils'
 import {
   hasCreateLinkedNote,
   isSyncableNoteRepository,
+  type CommittedTransactionResult,
   type NoteRepository,
   type SyncableNoteRepository,
   type TransactionResult,
@@ -43,15 +43,6 @@ import type {
   UpdateNoteInput,
 } from '../types'
 import { createFiltersStore } from './filtersStore'
-
-export interface DeleteUndoState {
-  label: string
-  notes: Note[]
-  decks?: Deck[]
-  images: Array<{ id: string; blob: Blob }>
-}
-
-const UNDO_TIMEOUT_MS = 6000
 
 export interface CreateNotesStoreOptions {
   repository: Accessor<NoteRepository>
@@ -111,7 +102,6 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
   const [lastSyncedAt, setLastSyncedAt] = createSignal<string | null>(null)
   const [revision, setRevision] = createSignal<string | null>(null)
   const [error, setError] = createSignal<string | null>(null)
-  const [deleteUndo, setDeleteUndo] = createSignal<DeleteUndoState | null>(null)
 
   const isByos = createMemo(() =>
     isSyncableNoteRepository(options.repository()),
@@ -134,47 +124,6 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
     for (const msg of warnings) {
       options.onWarning?.(msg)
     }
-  }
-
-  // Undo トーストの自動消滅タイマー
-  createEffect(deleteUndo, (undo) => {
-    if (!undo || typeof window === 'undefined') return
-    const timer = window.setTimeout(() => {
-      setDeleteUndo(null)
-    }, UNDO_TIMEOUT_MS)
-    return () => window.clearTimeout(timer)
-  })
-
-  const captureDeleteUndo = async (
-    label: string,
-    targetNoteIds?: string[],
-  ): Promise<DeleteUndoState> => {
-    const repo = options.repository()
-    const rawNotes = snapshot(data.notes)
-    const rawDecks = snapshot(data.decks)
-    const images: Array<{ id: string; blob: Blob }> = []
-    const imageIds = extractTargetImageIds(rawNotes, targetNoteIds)
-    if (imageIds.length > 0) {
-      const fetched = await Promise.all(
-        imageIds.map(async (id) => {
-          const blob = await repo.getImageBlob(id)
-          return blob ? { id, blob } : null
-        }),
-      )
-      for (const item of fetched) {
-        if (item) images.push(item)
-      }
-    }
-    return {
-      label,
-      notes: structuredClone(rawNotes),
-      decks: structuredClone(rawDecks),
-      images,
-    }
-  }
-
-  const dismissDeleteUndo = () => {
-    setDeleteUndo(null)
   }
 
   const reload = async (targetRepo = options.repository()) => {
@@ -210,19 +159,6 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
         setIsLoading(false)
       }
     }
-  }
-
-  const undoDelete = async () => {
-    const target = deleteUndo()
-    if (!target) return
-    const repo = options.repository()
-    setDeleteUndo(null)
-    await repo.restoreSnapshot({
-      notes: target.notes,
-      decks: target.decks,
-      images: target.images,
-    })
-    await reload(repo)
   }
 
   let inFlightSync: {
@@ -347,7 +283,6 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
   // リポジトリ変更時の初期ロード＋バックグラウンド同期
   createEffect(options.repository, (repo) => {
     clearNoteImageCache()
-    setDeleteUndo(null)
     let cancelled = false
     const init = async () => {
       setIsLoading(true)
@@ -371,7 +306,7 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
 
   const applyCommittedResult = (
     repo: NoteRepository,
-    result: Extract<TransactionResult, { status: 'committed' }>,
+    result: CommittedTransactionResult,
   ) => {
     setNotes(result.notes)
     setTags(result.tags)
@@ -392,16 +327,15 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
   }
 
   const runNoteTransaction = async (
-    byosAction: (repo: SyncableNoteRepository) => Promise<TransactionResult>,
+    byosAction: (
+      repo: SyncableNoteRepository,
+    ) => Promise<CommittedTransactionResult>,
     localAction: (repo: NoteRepository) => Promise<void>,
-  ): Promise<TransactionResult> => {
+  ): Promise<CommittedTransactionResult> => {
     const repo = options.repository()
-    setDeleteUndo(null)
     if (isSyncableNoteRepository(repo)) {
       const result = await byosAction(repo)
-      if (result.status === 'committed') {
-        applyCommittedResult(repo, result)
-      }
+      applyCommittedResult(repo, result)
       return result
     }
 
@@ -422,16 +356,10 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
 
   const commitCreateNote = (
     input: CreateNoteInput,
-    baseRevision: string | null,
-    txOptions?: { forceOverwrite?: boolean },
-  ): Promise<TransactionResult> =>
+  ): Promise<CommittedTransactionResult> =>
     runNoteTransaction(
       async (repo) => {
-        const { result } = await repo.commitCreateNote(
-          input,
-          baseRevision,
-          txOptions,
-        )
+        const { result } = await repo.commitCreateNote(input)
         return result
       },
       async (repo) => {
@@ -442,17 +370,10 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
   const commitCreateLinkedNote = (
     parentId: string,
     input: CreateNoteInput,
-    baseRevision: string | null,
-    txOptions?: { forceOverwrite?: boolean },
-  ): Promise<TransactionResult> =>
+  ): Promise<CommittedTransactionResult> =>
     runNoteTransaction(
       async (repo) => {
-        const { result } = await repo.commitCreateLinkedNote(
-          parentId,
-          input,
-          baseRevision,
-          txOptions,
-        )
+        const { result } = await repo.commitCreateLinkedNote(parentId, input)
         return result
       },
       async (repo) => {
@@ -474,31 +395,19 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
   const commitUpdateNote = (
     id: string,
     input: UpdateNoteInput,
-    baseRevision: string | null,
-    txOptions?: { forceOverwrite?: boolean },
-  ): Promise<TransactionResult> =>
+  ): Promise<CommittedTransactionResult> =>
     runNoteTransaction(
-      (repo) => repo.commitUpdateNote(id, input, baseRevision, txOptions),
+      (repo) => repo.commitUpdateNote(id, input),
       async (repo) => {
         await repo.updateNote(id, input)
       },
     )
 
-  const commitDeleteNote = async (
-    id: string,
-    baseRevision: string | null,
-    txOptions?: { forceOverwrite?: boolean },
-  ): Promise<TransactionResult> => {
-    const undo = await captureDeleteUndo('Card deleted', [id])
-    const res = await runNoteTransaction(
-      (repo) => repo.commitDeleteNote(id, baseRevision, txOptions),
+  const commitDeleteNote = (id: string): Promise<CommittedTransactionResult> =>
+    runNoteTransaction(
+      (repo) => repo.commitDeleteNote(id),
       (repo) => repo.deleteNote(id),
     )
-    if (res.status === 'committed') {
-      setDeleteUndo(undo)
-    }
-    return res
-  }
 
   const pushPendingChanges = async (pushOptions?: {
     forceOverwrite?: boolean
@@ -568,11 +477,6 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
 
   const deleteTags = async (tagNames: string[]) => {
     const repo = options.repository()
-    const label =
-      tagNames.length === 1
-        ? `Deleted tag "${tagNames[0]}"`
-        : `Deleted ${tagNames.length} tags`
-    const undo = await captureDeleteUndo(label)
     const deletedIds = resolveDeletedTagIds(snapshot(data.tags), tagNames)
 
     await repo.deleteTags(tagNames)
@@ -591,7 +495,6 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
       setHasPendingChanges(repo.hasPendingChanges())
     }
     setError(null)
-    setDeleteUndo(undo)
   }
 
   const renameTag = async (oldName: string, newName: string) => {
@@ -625,7 +528,6 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
       filters.replaceTagIdInSelection(oldTag.id, targetTag.id)
     }
     filters.pruneMissingTagIds(new Set(loadedTags.map((t) => t.id)))
-    setDeleteUndo(null)
 
     if (isSyncableNoteRepository(repo)) {
       setHasPendingChanges(repo.hasPendingChanges())
@@ -634,7 +536,6 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
   }
 
   const refreshAfterBulkMutation = async (repo: NoteRepository) => {
-    setDeleteUndo(null)
     const [loadedNotes, loadedTags] = await Promise.all([
       repo.getAllNotes(),
       repo.getAllTags(),
@@ -674,13 +575,8 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
   const bulkDeleteNotes = async (noteIds: string[]) => {
     if (noteIds.length === 0) return
     const repo = options.repository()
-    const undo = await captureDeleteUndo(
-      `${noteIds.length} cards deleted`,
-      noteIds,
-    )
     await repo.bulkDeleteNotes(noteIds)
     await refreshAfterBulkMutation(repo)
-    setDeleteUndo(undo)
   }
 
   const updateNoteOrders = async (orderedHeadIds: string[]) => {
@@ -836,9 +732,6 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
     revision,
     lastSyncedAt,
     error,
-    deleteUndo,
-    undoDelete,
-    dismissDeleteUndo,
     setSearchQuery: filters.setSearchQuery,
     reload,
     selectTag: filters.selectTag,
@@ -867,9 +760,6 @@ export function createNotesStore(options: CreateNotesStoreOptions) {
     removeColorFilter: filters.removeColorFilter,
     removeExcludedColorFilter: filters.removeExcludedColorFilter,
     clearFilters: filters.clearFilters,
-    filterUndo: filters.filterUndo,
-    undoClearFilters: filters.undoClearFilters,
-    dismissFilterUndo: filters.dismissFilterUndo,
     toggleDeck: filters.toggleDeck,
     selectDeck: filters.selectDeck,
     removeDeck: filters.removeDeck,

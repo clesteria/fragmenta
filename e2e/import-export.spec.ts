@@ -27,7 +27,8 @@ test.describe('データエクスポート・インポート', () => {
     await download.saveAs(gzPath)
     await page.keyboard.press('Escape')
 
-    // 2. 破損ファイル（インライン Buffer）をインポートするとエラーダイアログが出て既存データは残ること
+    // 2. 破損ファイル（インライン Buffer）をインポートするとエラーモーダルは出ず、
+    //    StatusToast(role="alert") と Notifications ベル常駐通知に表示されて個別 Dismiss できること
     await page.getByRole('button', { name: 'Display and actions menu' }).click()
     const [brokenChooser] = await Promise.all([
       page.waitForEvent('filechooser'),
@@ -39,10 +40,28 @@ test.describe('データエクスポート・インポート', () => {
       buffer: Buffer.from('not-valid-gzip', 'utf-8'),
     })
 
-    const errorDialog = page.getByRole('dialog', { name: 'Import error' })
-    await expect(errorDialog).toBeVisible()
-    await errorDialog.getByRole('button', { name: 'Close' }).click()
-    await expect(errorDialog).toBeHidden()
+    await expect(
+      page.getByRole('dialog', { name: 'Import error' }),
+    ).toHaveCount(0)
+    const alertToast = page.getByRole('alert')
+    await expect(alertToast).toBeVisible()
+    await alertToast.getByRole('button', { name: 'Close notification' }).click()
+    await expect(alertToast).toBeHidden()
+
+    await page.getByRole('button', { name: 'Display and actions menu' }).click()
+    await page.getByRole('button', { name: 'Notifications' }).click()
+    const notificationDialog = page.getByRole('dialog', {
+      name: 'Notification list',
+    })
+    await expect(notificationDialog).toBeVisible()
+    await expect(notificationDialog).toContainText(
+      /Failed to read gzip file|gzip ファイルの読み込みに失敗しました/,
+    )
+    await notificationDialog
+      .getByRole('button', { name: 'Dismiss notification' })
+      .first()
+      .click()
+    await expect(notificationDialog).toBeHidden()
     await expect(noteCardByText(page, uniqueNote)).toBeVisible()
 
     // 3. 付箋を削除してから正常 .json.gz をインポートして復元

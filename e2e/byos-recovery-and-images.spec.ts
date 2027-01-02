@@ -299,7 +299,7 @@ test.describe('BYOS 同期競合・認証復旧・画像同期', () => {
       ),
     )
 
-    // 通知0件時は右上メニューの2番目に Notifications が常時存在し disabled であること
+    // 未同期変更がある状態では pending-sync 通知が入るため Notifications は enabled であること
     const actionMenuBtn = page.getByRole('button', {
       name: 'Display and actions menu',
     })
@@ -309,40 +309,48 @@ test.describe('BYOS 同期競合・認証復旧・画像同期', () => {
     const notificationsItem = actionMenu.getByRole('button', {
       name: 'Notifications',
     })
+    const notificationList = page.getByRole('dialog', {
+      name: 'Notification list',
+    })
     await actionMenuBtn.click()
     await expect(actionMenu.getByRole('button').nth(1)).toHaveText(
       'Notifications',
     )
-    await expect(notificationsItem).toBeDisabled()
-    await page.keyboard.press('Escape')
+    await expect(notificationsItem).toBeEnabled()
+    await notificationsItem.click()
+    await expect(actionMenu).toBeHidden()
+    await expect(notificationList).toBeVisible()
 
-    // 同期実行 → 競合通知登録 → 右上メニューの Notifications から通知一覧を開く
-    const syncButton = page.getByRole('button', {
-      name: /Save unsynced changes to S3-compatible/,
-    })
-    await syncButton.click()
+    // 通知一覧内の Save to remote で同期実行 → パネルが閉じ、競合通知が登録される
+    await notificationList
+      .getByRole('button', { name: 'Save to remote' })
+      .click()
+    await expect(notificationList).toBeHidden()
 
     await actionMenuBtn.click()
     await expect(notificationsItem).toBeEnabled()
     await notificationsItem.click()
     await expect(actionMenu).toBeHidden()
-    await expect(
-      page.getByRole('dialog', { name: 'Notification list' }),
-    ).toBeVisible()
+    await expect(notificationList).toBeVisible()
 
-    const acceptRemoteBtn = page.getByRole('button', {
-      name: 'Load latest (discard local)',
+    const acceptRemoteBtn = notificationList.getByRole('button', {
+      name: 'Discard local',
     })
     await expect(acceptRemoteBtn).toBeVisible()
 
-    // 3. リモート優先を選択 → リモートメモ表示・ローカル画像 Blob 破棄
+    // 3. リモート優先を選択 → パネル閉鎖・リモートメモ表示・ローカル画像 Blob 破棄
     await acceptRemoteBtn.click()
+    await expect(notificationList).toBeHidden()
     await expect(noteCardByText(page, 'リモート更新メモ')).toBeVisible()
     await expect(
       noteCardByText(page, '競合で破棄されるローカル画像メモ'),
     ).toHaveCount(0)
-    await expect(syncButton).toBeHidden()
     await expect.poll(countImagesInIdb).toBe(0)
+
+    // 同期完了後（通知 0 件時）は右上メニューの Notifications が disabled であること
+    await actionMenuBtn.click()
+    await expect(notificationsItem).toBeDisabled()
+    await page.keyboard.press('Escape')
 
     // 4. 再度ローカルで変更し、リモート更新後にローカル優先で上書き収束
     await createNote(page, { content: 'ローカル優先で勝つメモ' })
@@ -356,19 +364,26 @@ test.describe('BYOS 同期競合・認証復旧・画像同期', () => {
       ),
     )
 
-    await syncButton.click()
     await actionMenuBtn.click()
     await expect(notificationsItem).toBeEnabled()
     await notificationsItem.click()
-    const overwriteBtn = page.getByRole('button', {
-      name: 'Overwrite with local',
+    await notificationList
+      .getByRole('button', { name: 'Save to remote' })
+      .click()
+    await expect(notificationList).toBeHidden()
+
+    await actionMenuBtn.click()
+    await expect(notificationsItem).toBeEnabled()
+    await notificationsItem.click()
+    const overwriteBtn = notificationList.getByRole('button', {
+      name: 'Save to remote',
     })
     await expect(overwriteBtn).toBeVisible()
     await overwriteBtn.click()
+    await expect(notificationList).toBeHidden()
 
-    await expect(syncButton).toBeHidden()
     await expect(noteCardByText(page, 'ローカル優先で勝つメモ')).toBeVisible()
-    expect(sawForceOverwritePayload).toBe(true)
+    await expect.poll(() => sawForceOverwritePayload).toBe(true)
   })
 
   test('OAuth トークン失効（401）時も未同期変更を保持し、PKCE コールバック復帰後に再同期できる', async ({
@@ -537,14 +552,31 @@ test.describe('BYOS 同期競合・認証復旧・画像同期', () => {
     // 1. ローカルで未同期メモを作成
     const pendingNote = '401 失効中も保持されるメモ'
     await createNote(page, { content: pendingNote })
-    const syncButton = page.getByRole('button', {
-      name: /Save unsynced changes to GitLab/,
+    const actionMenuBtn = page.getByRole('button', {
+      name: 'Display and actions menu',
+    })
+    const actionMenu = page.getByRole('dialog', {
+      name: 'Display and actions menu',
+    })
+    const notificationsItem = actionMenu.getByRole('button', {
+      name: 'Notifications',
+    })
+    const notificationList = page.getByRole('dialog', {
+      name: 'Notification list',
+    })
+    await actionMenuBtn.click()
+    await expect(notificationsItem).toBeEnabled()
+    await notificationsItem.click()
+    await expect(notificationList).toBeVisible()
+    const syncButton = notificationList.getByRole('button', {
+      name: 'Save to remote',
     })
     await expect(syncButton).toBeVisible()
 
     // 2. 401 トークン失効を発生させて同期を試みる
     tokenExpired = true
     await syncButton.click()
+    await expect(notificationList).toBeHidden()
     await expect(page.getByRole('alert').first()).toBeVisible()
 
     // 未同期変更が消えずにローカルに保持されていること
@@ -574,10 +606,15 @@ test.describe('BYOS 同期競合・認証復旧・画像同期', () => {
     expect(page.url()).not.toContain('state=')
 
     // 4. 再認証後に未同期変更をそのまま同期完了できること
-    await expect(syncButton).toBeVisible()
-    await syncButton.click()
-    await expect(syncButton).toBeHidden()
-    expect(commitTokenHeader).toBe('Bearer recovered-token-2')
+    await actionMenuBtn.click()
+    await expect(notificationsItem).toBeEnabled()
+    await notificationsItem.click()
+    await expect(notificationList).toBeVisible()
+    await notificationList
+      .getByRole('button', { name: 'Save to remote' })
+      .click()
+    await expect(notificationList).toBeHidden()
+    await expect.poll(() => commitTokenHeader).toBe('Bearer recovered-token-2')
   })
 
   test('画像添付を含むデータの BYOS 同期と再読込後のリモート画像取得・描画を検証できる', async ({
@@ -718,12 +755,27 @@ test.describe('BYOS 同期競合・認証復旧・画像同期', () => {
     await createDialog.getByRole('button', { name: 'Create card' }).click()
     await expect(createDialog).toBeHidden()
 
-    const syncButton = page.getByRole('button', {
-      name: /Save unsynced changes to S3-compatible/,
+    const actionMenuBtn = page.getByRole('button', {
+      name: 'Display and actions menu',
     })
-    await syncButton.click()
-    await expect(syncButton).toBeHidden()
-    expect(uploadedImageKey).not.toBeNull()
+    const actionMenu = page.getByRole('dialog', {
+      name: 'Display and actions menu',
+    })
+    const notificationsItem = actionMenu.getByRole('button', {
+      name: 'Notifications',
+    })
+    const notificationList = page.getByRole('dialog', {
+      name: 'Notification list',
+    })
+    await actionMenuBtn.click()
+    await expect(notificationsItem).toBeEnabled()
+    await notificationsItem.click()
+    await expect(notificationList).toBeVisible()
+    await notificationList
+      .getByRole('button', { name: 'Save to remote' })
+      .click()
+    await expect(notificationList).toBeHidden()
+    await expect.poll(() => uploadedImageKey).not.toBeNull()
 
     // 2. ローカルの画像キャッシュをクリアしてリロードし、S3 から画像を取得して描画できること
     await page.evaluate(

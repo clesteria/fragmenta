@@ -40,7 +40,6 @@ interface BulkActionBarProps {
   allTags: Tag[]
   selectedNotesTags: Tag[]
   canMove?: boolean
-  hasBottomToast?: boolean
   isExiting?: boolean
   onClearSelection: () => void
   onAddTag: (tagName: string) => Promise<void>
@@ -233,8 +232,7 @@ export function BulkActionBar(props: BulkActionBarProps) {
       <div
         ref={panelContainerEl}
         class={[
-          'absolute right-6 z-30 flex-col items-end gap-2 transition-[bottom] duration-200',
-          props.hasBottomToast ? 'hidden md:flex md:bottom-6' : 'flex bottom-6',
+          'absolute right-6 bottom-6 z-30 flex flex-col items-end gap-2',
           props.isExiting
             ? 'animate-floating-exit pointer-events-none'
             : 'animate-floating-enter',

@@ -34,6 +34,10 @@ import {
   useModalEscape,
 } from '../../hooks'
 import { clampMenuPosition, type Point } from '../../hooks/menuUtils'
+import type {
+  ShowToastOptions,
+  ToastVariant,
+} from '../../hooks/notificationUtils'
 import type { NoteSortBy, WorkspaceIconKey, WorkspaceMeta } from '../../types'
 import { ActionButton } from '../ui/ActionButton'
 import { MENU_SURFACE_CLASS, MenuItem } from '../ui/ContextMenu'
@@ -41,7 +45,6 @@ import { DialogShell } from '../ui/DialogShell'
 import { IconButton } from '../ui/IconButton'
 import { ModalHeader } from '../ui/ModalHeader'
 import { ModalOverlay } from '../ui/ModalOverlay'
-import { StatusBanner } from '../ui/StatusBanner'
 import { WorkspaceIcon } from '../workspaceIcons'
 import {
   WorkspaceBasicModal,
@@ -52,6 +55,11 @@ import { WorkspaceRemoteModal } from './WorkspaceRemoteModal'
 
 interface WorkspaceModalProps {
   locale?: Locale
+  onShowToast: (
+    message: string,
+    variant?: ToastVariant,
+    options?: ShowToastOptions,
+  ) => void
   workspaces: WorkspaceMeta[]
   activeWorkspaceId: string
   onSelectWorkspace: (id: string) => void
@@ -159,7 +167,6 @@ export function WorkspaceModal(props: WorkspaceModalProps) {
   const [copiedWorkspaceId, setCopiedWorkspaceId] = createSignal<string | null>(
     null,
   )
-  const [formError, setFormError] = createSignal<string | null>(null)
   const [isSubmitting, setIsSubmitting] = createSignal(false)
 
   useDismissableLayer({
@@ -210,15 +217,16 @@ export function WorkspaceModal(props: WorkspaceModalProps) {
 
   const handleExportAll = async () => {
     if (!props.onExportAllWorkspaces || props.isExporting) return
-    setFormError(null)
     try {
       await props.onExportAllWorkspaces()
     } catch (err) {
-      setFormError(
+      props.onShowToast(
         resolveLocalizedErrorMessage(err, locale(), {
           en: 'Failed to export all workspaces',
           ja: '全 Workspace のエクスポートに失敗しました',
         }),
+        'error',
+        { autoDismiss: false },
       )
     }
   }
@@ -248,7 +256,6 @@ export function WorkspaceModal(props: WorkspaceModalProps) {
   useModalEscape({ onEscape: () => props.onClose() })
 
   const handleDelete = async (id: string) => {
-    setFormError(null)
     setIsSubmitting(true)
     try {
       await props.onDeleteWorkspace(id)
@@ -258,11 +265,13 @@ export function WorkspaceModal(props: WorkspaceModalProps) {
         setConfirmDeleteId(null)
         return
       }
-      setFormError(
+      props.onShowToast(
         resolveLocalizedErrorMessage(err, locale(), {
           en: 'Failed to delete workspace',
           ja: 'Workspace の削除に失敗しました',
         }),
+        'error',
+        { autoDismiss: false },
       )
     } finally {
       setIsSubmitting(false)
@@ -379,7 +388,6 @@ export function WorkspaceModal(props: WorkspaceModalProps) {
                     variant="default"
                     disabled={isSubmitting()}
                     onClick={() => {
-                      setFormError(null)
                       setConfirmDeleteId(null)
                       setRowMenuState(null)
                       setSubView({ kind: 'remote-connect' })
@@ -397,7 +405,6 @@ export function WorkspaceModal(props: WorkspaceModalProps) {
                     disabled={isSubmitting()}
                     active={!isSubmitting()}
                     onClick={() => {
-                      setFormError(null)
                       setConfirmDeleteId(null)
                       setRowMenuState(null)
                       setSubView({ kind: 'basic-create' })
@@ -416,10 +423,6 @@ export function WorkspaceModal(props: WorkspaceModalProps) {
             />
 
             <div class="space-y-4 overflow-y-auto p-5">
-              <Show when={formError()}>
-                {(err) => <StatusBanner variant="danger">{err()}</StatusBanner>}
-              </Show>
-
               <div class="space-y-2">
                 <For each={props.workspaces}>
                   {(ws) => {
@@ -570,7 +573,6 @@ export function WorkspaceModal(props: WorkspaceModalProps) {
                   onClick={() => {
                     const target = ws()
                     setRowMenuState(null)
-                    setFormError(null)
                     setConfirmDeleteId(null)
                     setSubView({ kind: 'basic-edit', workspace: target })
                   }}
@@ -587,7 +589,6 @@ export function WorkspaceModal(props: WorkspaceModalProps) {
                   onClick={() => {
                     const target = ws()
                     setRowMenuState(null)
-                    setFormError(null)
                     setConfirmDeleteId(null)
                     setSubView({ kind: 'remote-edit', workspace: target })
                   }}
@@ -648,6 +649,7 @@ export function WorkspaceModal(props: WorkspaceModalProps) {
           return (
             <WorkspaceBasicModal
               locale={locale()}
+              onShowToast={props.onShowToast}
               mode={current.kind === 'basic-create' ? 'create' : 'edit'}
               workspace={
                 current.kind === 'basic-edit' ? current.workspace : undefined
@@ -672,6 +674,7 @@ export function WorkspaceModal(props: WorkspaceModalProps) {
           return (
             <WorkspaceRemoteModal
               locale={locale()}
+              onShowToast={props.onShowToast}
               mode={current.kind === 'remote-connect' ? 'connect' : 'edit'}
               existingWorkspaces={props.workspaces}
               workspace={

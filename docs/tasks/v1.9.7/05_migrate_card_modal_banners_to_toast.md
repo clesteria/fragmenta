@@ -20,11 +20,11 @@ Card 作成・編集モーダル配下にある 3 箇所のインライン `Stat
 
 - **1. 対象 3 箇所の移行マトリクス**
 
-| 対象ファイル | 対象事象 | 移行前の表示 | 移行後の表示 |
-| --- | --- | --- | --- |
-| `src/components/modal/CardWriteBanners.tsx`（呼び出し元: `CardWriteModal.tsx`） | `txError`: Card 保存・作成・削除エラーおよび送信時文字数バリデーションガード | `StatusBanner`（`variant="danger"`） | `onShowToast(err, 'error', { autoDismiss: false })` |
-| `src/components/modal/CardImageSection.tsx`（呼び出し元: `CardWriteModal.tsx`） | `imageError`: 画像添付・WebP 変換・保存エラー（`previewError` は対象外） | `StatusBanner`（`variant="danger"`） | `onShowToast(err, 'error', { autoDismiss: false })` |
-| `src/components/modal/CardBodyEditor.tsx` | 生テキスト上限（`MAX_NOTE_RAW_LENGTH`）切り詰め通知（ペースト・通常入力・IME 確定） | `StatusBanner`（`variant="warning"`） | `onShowToast(msg, 'warning')`（既定の自動消去） |
+| 対象ファイル                                                                    | 対象事象                                                                            | 移行前の表示                          | 移行後の表示                                        |
+| ------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- | ------------------------------------- | --------------------------------------------------- |
+| `src/components/modal/CardWriteBanners.tsx`（呼び出し元: `CardWriteModal.tsx`） | `txError`: Card 保存・作成・削除エラーおよび送信時文字数バリデーションガード        | `StatusBanner`（`variant="danger"`）  | `onShowToast(err, 'error', { autoDismiss: false })` |
+| `src/components/modal/CardImageSection.tsx`（呼び出し元: `CardWriteModal.tsx`） | `imageError`: 画像添付・WebP 変換・保存エラー（`previewError` は対象外）            | `StatusBanner`（`variant="danger"`）  | `onShowToast(err, 'error', { autoDismiss: false })` |
+| `src/components/modal/CardBodyEditor.tsx`                                       | 生テキスト上限（`MAX_NOTE_RAW_LENGTH`）切り詰め通知（ペースト・通常入力・IME 確定） | `StatusBanner`（`variant="warning"`） | `onShowToast(msg, 'warning')`（既定の自動消去）     |
 
 - **2. 配線・実装方針**
   - **トースト呼び出し配線（Task 06 と共通の契約）**:
@@ -43,11 +43,11 @@ Card 作成・編集モーダル配下にある 3 箇所のインライン `Stat
 
 - **3. テスト更新・追加**
 
-| 検証対象 | 対象テストファイル | アサート内容 |
-| --- | --- | --- |
-| 生テキスト上限切り詰め通知（重複・連続発火抑止含む） | `e2e/note-crud.spec.ts` | 既存 `dialog.getByText('Truncated after exceeding the 2048-character raw limit')` を `page.getByRole('status')` ベースへ更新する。モーダル内に旧バナーが出ないこと、追加入力（`pressSequentially('XYZ')`）で同一トーストが連打・重複しないこと、および `Exceeds 256-character visible limit` が維持されることを検証する。 |
-| `txError`（保存・作成・削除失敗時の手動閉じトースト） | `e2e/note-crud.spec.ts` | エラー発生時に `role="alert"` のトーストが表示され、モーダルが閉じずに入力内容を保持したまま、手動閉じ（×）まで消えないこと。 |
-| `imageError`（画像添付エラー時の手動閉じトースト） | `e2e/note-crud.spec.ts` | 不正画像や添付失敗時に `role="alert"` のトーストが表示され、モーダルが閉じず、手動閉じ（×）まで消えないこと。あわせて `previewError` のインライン `Failed to load image` + `Retry` 表示が維持されること。 |
+| 検証対象                                              | 対象テストファイル      | アサート内容                                                                                                                                                                                                                                                                                                              |
+| ----------------------------------------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 生テキスト上限切り詰め通知（重複・連続発火抑止含む）  | `e2e/note-crud.spec.ts` | 既存 `dialog.getByText('Truncated after exceeding the 2048-character raw limit')` を `page.getByRole('status')` ベースへ更新する。モーダル内に旧バナーが出ないこと、追加入力（`pressSequentially('XYZ')`）で同一トーストが連打・重複しないこと、および `Exceeds 256-character visible limit` が維持されることを検証する。 |
+| `txError`（保存・作成・削除失敗時の手動閉じトースト） | `e2e/note-crud.spec.ts` | エラー発生時に `role="alert"` のトーストが表示され、モーダルが閉じずに入力内容を保持したまま、手動閉じ（×）まで消えないこと。                                                                                                                                                                                             |
+| `imageError`（画像添付エラー時の手動閉じトースト）    | `e2e/note-crud.spec.ts` | 不正画像や添付失敗時に `role="alert"` のトーストが表示され、モーダルが閉じず、手動閉じ（×）まで消えないこと。あわせて `previewError` のインライン `Failed to load image` + `Retry` 表示が維持されること。                                                                                                                 |
 
 ## 完了条件
 

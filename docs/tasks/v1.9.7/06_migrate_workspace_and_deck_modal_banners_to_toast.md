@@ -20,14 +20,14 @@ Workspace・Deck・PublicAuth 各モーダル配下にある 6 箇所のイン�
 
 - **1. 対象 6 箇所の移行マトリクス**
 
-| 対象ファイル | 削除するローカル state | 対象事象（実コードのエラー経路） | 移行後の表示 |
-| --- | --- | --- | --- |
-| `src/components/modal/PublicAuthModal.tsx` | `error` | S3 認証情報未入力（`handleSubmitS3`）・GitLab OAuth Client ID 未入力（`handleLoginGitLab`） | `onShowToast(err, 'error', { autoDismiss: false })` |
-| `src/components/modal/WorkspaceSwitchConfirmModal.tsx` | `errorMessage` | 未同期変更の破棄失敗（`handleDiscard`）・切替前同期失敗（`handleSync`） | `onShowToast(err, 'error', { autoDismiss: false })` |
-| `src/components/modal/WorkspaceBasicModal.tsx` | `formError` | Workspace 名未入力・日付フォーマット検証失敗・作成/更新失敗（`handleSubmit`、`RemoteConflictError` は非発火） | `onShowToast(err, 'error', { autoDismiss: false })` |
-| `src/components/modal/WorkspaceRemoteModal.tsx` | `formError` | Target Workspace ID 未入力/重複/不正形式・URL/認証設定検証失敗（`buildValidatedPayload`）、接続/保存失敗（`executeSubmit`、`RemoteConflictError` は非発火）、ログイン前保存失敗（`handleSaveAndLoginGitLab`） | `onShowToast(err, 'error', { autoDismiss: false })` |
-| `src/components/modal/WorkspaceModal.tsx` | `formError` | 全 Workspace エクスポート失敗（`handleExportAll`）・Workspace 削除失敗（`handleDelete`、`RemoteConflictError` は非発火） | `onShowToast(err, 'error', { autoDismiss: false })` |
-| `src/components/modal/DeckModal.tsx` | `formError` | Deck 名未入力・Deck 参照バリデーション失敗（`validateDeckLinks`）・保存失敗（`handleSubmit`） | `onShowToast(err, 'error', { autoDismiss: false })` |
+| 対象ファイル                                           | 削除するローカル state | 対象事象（実コードのエラー経路）                                                                                                                                                                              | 移行後の表示                                        |
+| ------------------------------------------------------ | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| `src/components/modal/PublicAuthModal.tsx`             | `error`                | S3 認証情報未入力（`handleSubmitS3`）・GitLab OAuth Client ID 未入力（`handleLoginGitLab`）                                                                                                                   | `onShowToast(err, 'error', { autoDismiss: false })` |
+| `src/components/modal/WorkspaceSwitchConfirmModal.tsx` | `errorMessage`         | 未同期変更の破棄失敗（`handleDiscard`）・切替前同期失敗（`handleSync`）                                                                                                                                       | `onShowToast(err, 'error', { autoDismiss: false })` |
+| `src/components/modal/WorkspaceBasicModal.tsx`         | `formError`            | Workspace 名未入力・日付フォーマット検証失敗・作成/更新失敗（`handleSubmit`、`RemoteConflictError` は非発火）                                                                                                 | `onShowToast(err, 'error', { autoDismiss: false })` |
+| `src/components/modal/WorkspaceRemoteModal.tsx`        | `formError`            | Target Workspace ID 未入力/重複/不正形式・URL/認証設定検証失敗（`buildValidatedPayload`）、接続/保存失敗（`executeSubmit`、`RemoteConflictError` は非発火）、ログイン前保存失敗（`handleSaveAndLoginGitLab`） | `onShowToast(err, 'error', { autoDismiss: false })` |
+| `src/components/modal/WorkspaceModal.tsx`              | `formError`            | 全 Workspace エクスポート失敗（`handleExportAll`）・Workspace 削除失敗（`handleDelete`、`RemoteConflictError` は非発火）                                                                                      | `onShowToast(err, 'error', { autoDismiss: false })` |
+| `src/components/modal/DeckModal.tsx`                   | `formError`            | Deck 名未入力・Deck 参照バリデーション失敗（`validateDeckLinks`）・保存失敗（`handleSubmit`）                                                                                                                 | `onShowToast(err, 'error', { autoDismiss: false })` |
 
 - **2. 配線・実装方針**
   - **トースト呼び出し配線（Task 05 と共通の契約）**:
@@ -44,11 +44,11 @@ Workspace・Deck・PublicAuth 各モーダル配下にある 6 箇所のイン�
 
 - **3. テスト更新・追加**
 
-| 検証対象 | 対象テストファイル | アサート内容 |
-| --- | --- | --- |
-| `WorkspaceRemoteModal` のキー未入力エラー（既存破壊箇所） | `e2e/tauri-s3.spec.ts` | 既存 `editDialog.getByRole('alert')` を `page.getByRole('alert')` ベースへ更新する。モーダル内に旧バナーが出ないこと、モーダルが閉じず入力値を保持すること、および手動閉じ（`Close notification`）までトーストが消えないことを検証する。 |
-| Web 版モーダルのバリデーション／操作エラー | 対象 E2E spec（`e2e/filters-and-decks.spec.ts` / `e2e/bulk-and-workspaces.spec.ts` 等） | 移行対象モーダルでエラー発生時に `page.getByRole('alert')` でトーストが表示され、モーダルが閉じずに入力内容を保持し、手動閉じボタン（`Close notification`）で消去できることを検証する。 |
-| `RemoteConflictError` 時の非発火 | 対象 E2E spec またはコンポーネント／結合確認 | `RemoteConflictError` 発生時に `onShowToast` が呼ばれず、既存のクローズ／競合解決フローへ委譲されることを確認する。 |
+| 検証対象                                                  | 対象テストファイル                                                                      | アサート内容                                                                                                                                                                                                                             |
+| --------------------------------------------------------- | --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `WorkspaceRemoteModal` のキー未入力エラー（既存破壊箇所） | `e2e/tauri-s3.spec.ts`                                                                  | 既存 `editDialog.getByRole('alert')` を `page.getByRole('alert')` ベースへ更新する。モーダル内に旧バナーが出ないこと、モーダルが閉じず入力値を保持すること、および手動閉じ（`Close notification`）までトーストが消えないことを検証する。 |
+| Web 版モーダルのバリデーション／操作エラー                | 対象 E2E spec（`e2e/filters-and-decks.spec.ts` / `e2e/bulk-and-workspaces.spec.ts` 等） | 移行対象モーダルでエラー発生時に `page.getByRole('alert')` でトーストが表示され、モーダルが閉じずに入力内容を保持し、手動閉じボタン（`Close notification`）で消去できることを検証する。                                                  |
+| `RemoteConflictError` 時の非発火                          | 対象 E2E spec またはコンポーネント／結合確認                                            | `RemoteConflictError` 発生時に `onShowToast` が呼ばれず、既存のクローズ／競合解決フローへ委譲されることを確認する。                                                                                                                      |
 
 ## 完了条件
 

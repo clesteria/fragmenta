@@ -668,7 +668,7 @@ export function TopActionBar(props: TopActionBarProps) {
                 onKeyDown={(e) => {
                   handleMenuArrowNavigation(e, notificationPanelEl)
                 }}
-                class="absolute top-full right-0 z-50 mt-2 w-80 max-w-[calc(100vw-1.5rem)] rounded-xl border border-th-border bg-th-surface p-2 shadow-xl focus:outline-none sm:w-96"
+                class="absolute top-full right-0 z-50 mt-2 w-80 max-w-[calc(100vw-1.5rem)] rounded-xl border border-th-border bg-th-bg p-2 shadow-xl focus:outline-none sm:w-96"
               >
                 <div class="mb-1.5 flex items-center justify-between px-2 py-1">
                   <span class="text-xs font-semibold text-th-text-strong">
@@ -705,10 +705,10 @@ export function TopActionBar(props: TopActionBarProps) {
                       return (
                         <li
                           class={[
-                            'flex items-start gap-2 rounded-lg border px-2.5 py-2 text-xs',
+                            'flex items-start gap-2 rounded-lg border border-th-border border-l-4 bg-th-surface px-2.5 py-2 text-xs text-th-text',
                             isWarning()
-                              ? 'border-th-warning-border bg-th-warning-soft text-th-warning-text'
-                              : 'border-th-danger-border bg-th-danger-soft text-th-danger-text',
+                              ? 'border-l-th-warning'
+                              : 'border-l-th-danger',
                           ]}
                         >
                           {isWarning() ? (
@@ -724,7 +724,7 @@ export function TopActionBar(props: TopActionBarProps) {
                           )}
                           <div class="min-w-0 flex-1">
                             <Show when={item.title}>
-                              <p class="font-semibold break-words">
+                              <p class="font-semibold break-words text-th-text-strong">
                                 {item.title}
                               </p>
                             </Show>
@@ -750,13 +750,10 @@ export function TopActionBar(props: TopActionBarProps) {
                                         variant={variant()}
                                         size="xs"
                                         disabled={isDisabled()}
-                                        onClick={() => action.onClick()}
-                                        class={
-                                          variant() === 'secondary' &&
-                                          isWarning()
-                                            ? 'border-th-warning-border bg-th-surface text-th-warning-text hover:bg-th-warning-soft'
-                                            : undefined
-                                        }
+                                        onClick={() => {
+                                          setIsNotificationsOpen(false)
+                                          action.onClick()
+                                        }}
                                       >
                                         {action.label}
                                       </ActionButton>
@@ -778,7 +775,7 @@ export function TopActionBar(props: TopActionBarProps) {
                                 props.onDismissNotification?.(item.id)
                               }
                               aria-label="Dismiss notification"
-                              class="shrink-0 rounded p-0.5 transition-colors hover:bg-th-hover-tint"
+                              class="shrink-0 rounded p-0.5 text-th-text-muted transition-colors hover:bg-th-hover-tint hover:text-th-text"
                             >
                               <X class="h-3.5 w-3.5" aria-hidden="true" />
                             </button>

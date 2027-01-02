@@ -1,22 +1,4 @@
-import type { Deck, DeckConditions, Note, Tag } from '../types'
-
-/**
- * 削除 Undo スナップショット用に、指定された付箋群が参照している一意な画像 ID を抽出する。
- */
-export function extractTargetImageIds(
-  notes: Note[],
-  targetNoteIds?: string[],
-): string[] {
-  if (!targetNoteIds || targetNoteIds.length === 0) return []
-  const targetSet = new Set(targetNoteIds)
-  return Array.from(
-    new Set(
-      notes
-        .filter((n) => targetSet.has(n.id) && Boolean(n.image_id))
-        .map((n) => n.image_id as string),
-    ),
-  )
-}
+import type { Deck, DeckConditions, Tag } from '../types'
 
 /**
  * デッキ一覧を sort_order 昇順・名前昇順でソートする。

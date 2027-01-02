@@ -15,7 +15,6 @@ import {
   ModalLoadingFallback,
 } from './components/layout/LoadingStates'
 import { shouldShowNotesLoading } from './components/layout/loadingStateUtils'
-import { PendingSyncToast } from './components/layout/PendingSyncToast'
 import { Sidebar, type SidebarHandle } from './components/layout/Sidebar'
 import type { SidebarTagListHandle } from './components/layout/SidebarTagList'
 import type { SidebarWorkspaceSectionHandle } from './components/layout/SidebarWorkspaceSection'
@@ -24,7 +23,6 @@ import {
   TopActionBar,
   type TopActionBarHandle,
 } from './components/layout/TopActionBar'
-import { UndoToast } from './components/layout/UndoToast'
 import {
   MasonryGrid,
   type MasonryGridHandle,
@@ -33,6 +31,7 @@ import { AppModals } from './components/modal/AppModals'
 import { ConfirmDialog } from './components/modal/ConfirmDialog'
 import { StartupTimeoutModal } from './components/modal/StartupTimeoutModal'
 import { TauriSettingsBridge } from './components/modal/TauriSettingsBridge'
+import { useTauriFontSettings } from './hooks/useTauriFontSettings'
 import { useTauriMenuActions } from './hooks/useTauriMenuActions'
 import { useTauriZoom } from './hooks/useTauriZoom'
 import { FloatingPresence } from './components/ui/FloatingPresence'
@@ -46,6 +45,7 @@ import {
   DEFAULT_ACCENT_COLOR,
   isValidAccentColor,
   resolveAppMode,
+  resolveLocalizedErrorMessage,
   resolveWorkspaceDisplayPreferences,
 } from './domain'
 import { buildDemoNoticeNotification } from './domain/demoNotice'
@@ -57,7 +57,6 @@ import {
   useModalState,
   useNotePermalink,
   useSelectionAndTagManage,
-  useUiFeedbackState,
   useWorkspaceOverlayFlows,
 } from './hooks'
 import { isShareLinkEnabled, resolvePublicWorkspaceEnvConfig } from './byos'
@@ -65,6 +64,7 @@ import {
   buildReorderedHeadIds,
   type NoteMoveTarget,
 } from './hooks/noteStateUtils'
+import { buildRepairWarningNotificationKey } from './hooks/notificationUtils'
 import { createAppStores } from './storage/storeFactory'
 import {
   createByosAuthStore,
@@ -182,6 +182,22 @@ function App() {
     setLocale,
     syncFromStorage: syncLocaleFromStorage,
   } = createLocaleStore()
+
+  let tauriFontSettings: ReturnType<typeof useTauriFontSettings> | undefined
+  let isFontSettingsOverlayOpen: () => boolean = isFontSettingsOpen
+  if (import.meta.env.VITE_TAURI === 'true') {
+    tauriFontSettings = useTauriFontSettings({
+      locale,
+      isFontSettingsOpen,
+      setIsFontSettingsOpen,
+      pushPersistentNotification,
+      clearNotificationByKey,
+    })
+    const activeTauriFontSettings = tauriFontSettings
+    isFontSettingsOverlayOpen = () =>
+      isFontSettingsOpen() ||
+      activeTauriFontSettings.isFontLoadErrorDialogOpen()
+  }
 
   const [restrictToPublicWorkspace, setRestrictToPublicWorkspace] =
     createSignal(
@@ -390,12 +406,6 @@ function App() {
     isByos,
     revision,
     error,
-    deleteUndo,
-    undoDelete,
-    dismissDeleteUndo,
-    filterUndo,
-    undoClearFilters,
-    dismissFilterUndo,
     setSearchQuery,
     reload,
     selectTag,
@@ -459,7 +469,13 @@ function App() {
         isReadOnly() ? displayPrefs().readOnlySortBy : sortPrefs().sortBy,
       bundleChains,
     },
-    onWarning: (msg) => showToast(msg, 'warning'),
+    onWarning: (msg) =>
+      pushPersistentNotification({
+        key: buildRepairWarningNotificationKey(msg),
+        message: msg,
+        variant: 'warning',
+        dismissible: true,
+      }),
     onAuthExpired: invalidateAuthSession,
   })
 
@@ -547,13 +563,11 @@ function App() {
     pendingImport,
     isImporting,
     isExporting,
-    importError,
     handleExportWorkspaceJsonGz,
     handleExportAllWorkspacesJsonGz,
     handleSelectImportFile,
     handleConfirmImport,
     cancelPendingImport,
-    clearImportError,
     reportImportError,
   } = createDataTransferStore({
     workspaces,
@@ -575,6 +589,8 @@ function App() {
       setModalState(null)
       clearSelectedNoteIds()
     },
+    pushPersistentNotification,
+    clearNotificationByKey,
   })
 
   let prevWorkspaceId = activeWorkspaceId()
@@ -627,7 +643,7 @@ function App() {
     setIsPublicAuthOpen,
     isAboutModalOpen,
     isDisclaimerModalOpen,
-    isFontSettingsOpen,
+    isFontSettingsOpen: isFontSettingsOverlayOpen,
     deckModalState,
     lightboxImageId,
     isWorkspaceModalOpen,
@@ -643,7 +659,6 @@ function App() {
     canManageWorkspaces: () => appMode().canManageWorkspaces,
     activeWorkspaceId,
     pendingImport,
-    importError,
     pendingRemoteMigration,
     executeMigrationUploadLocal,
     executeMigrationUseRemote,
@@ -684,59 +699,34 @@ function App() {
     clearAllNotifications,
   })
 
-  const { pendingWorkspaceIds, isAutoSyncPausedByAuthError, handleSyncNow } =
-    createByosSyncStore({
-      byosConfig,
-      workspaces,
-      activeWorkspaceId,
-      snapshotStore,
-      isByos,
-      isAuthenticated,
-      isAnyModalOpen,
-      isSyncing,
-      isDeleteUndoActive: () => deleteUndo() !== null,
-      autoSyncEnabled: autoSync,
-      hasPendingChanges,
-      revision,
-      locale,
-      syncFromRemote,
-      checkRemoteUpdate,
-      pushPendingChanges,
-      discardPendingChanges,
-      acceptRemoteConflict,
-      pushPersistentNotification,
-      clearNotificationByKey,
-      isNotificationDismissed,
-      resetDismissedNotification,
-    })
+  const { pendingWorkspaceIds, handleSyncNow } = createByosSyncStore({
+    byosConfig,
+    workspaces,
+    activeWorkspaceId,
+    snapshotStore,
+    isByos,
+    isAuthenticated,
+    isAnyModalOpen,
+    isSyncing,
+    autoSyncEnabled: autoSync,
+    hasPendingChanges,
+    revision,
+    locale,
+    syncFromRemote,
+    checkRemoteUpdate,
+    pushPendingChanges,
+    discardPendingChanges,
+    onRequestDiscardPendingChanges: () => setIsConfirmingDiscard(true),
+    acceptRemoteConflict,
+    pushPersistentNotification,
+    clearNotificationByKey,
+    isNotificationDismissed,
+    resetDismissedNotification,
+  })
 
   const linkedNoteIds = createMemo(() =>
     bundleChains() ? undefined : collectLinkedNoteIds(notes()),
   )
-
-  const {
-    activeUndo,
-    showUndoToast,
-    showPendingSyncToast,
-    mobileFabPositionClass,
-    currentUndoLabel,
-  } = useUiFeedbackState({
-    isReadOnly,
-    deleteUndo,
-    undoDelete,
-    dismissDeleteUndo,
-    filterUndo,
-    undoClearFilters,
-    dismissFilterUndo,
-    byosConfig,
-    autoSync,
-    isAutoSyncPausedByAuthError,
-    isAuthenticated,
-    hasPendingChanges,
-    selectedNoteIds,
-    isManagingTags,
-    tagFacets,
-  })
 
   const [pendingDeleteCursorNote, setPendingDeleteCursorNote] =
     createSignal<Note | null>(null)
@@ -801,7 +791,6 @@ function App() {
     isManagingTags,
     selectedNoteIds,
     singleSelectedNote,
-    activeUndo,
     isByos,
     hasPendingChanges,
     isSyncing,
@@ -882,17 +871,38 @@ function App() {
         reloadViewPrefsFromStorage={reloadViewPrefsFromStorage}
       />
     )
-    if (FontSettingsModal) {
+    if (FontSettingsModal && tauriFontSettings) {
       const TauriFontSettingsModal = FontSettingsModal
+      const activeTauriFontSettings = tauriFontSettings
       fontSettingsModalElement = (
-        <Show when={isFontSettingsOpen()}>
-          <Loading fallback={<ModalLoadingFallback />}>
-            <TauriFontSettingsModal
-              locale={locale()}
-              onClose={() => setIsFontSettingsOpen(false)}
+        <>
+          <Show
+            when={
+              isFontSettingsOpen() &&
+              activeTauriFontSettings.fontFamilies() !== null
+            }
+          >
+            <Loading fallback={<ModalLoadingFallback />}>
+              <TauriFontSettingsModal
+                families={activeTauriFontSettings.fontFamilies() ?? []}
+                onClose={activeTauriFontSettings.closeFontSettings}
+              />
+            </Loading>
+          </Show>
+          <Show when={activeTauriFontSettings.isFontLoadErrorDialogOpen()}>
+            <ConfirmDialog
+              title="Failed to load system fonts"
+              description={getLocalizedText(locale(), {
+                en: 'Unable to load the list of system fonts. You can keep your current settings or reset all font slots to System default.',
+                ja: 'システムフォント一覧を取得できませんでした。現在の設定を維持するか、すべてのフォント設定を System default にリセットできます。',
+              })}
+              cancelLabel="Cancel"
+              confirmLabel="Reset to System default"
+              onCancel={activeTauriFontSettings.cancelFontLoadErrorDialog}
+              onConfirm={activeTauriFontSettings.resetFontsToSystemDefault}
             />
-          </Loading>
-        </Show>
+          </Show>
+        </>
       )
     }
     useTauriMenuActions({
@@ -907,12 +917,15 @@ function App() {
       isImporting,
       onOpenAbout: () => setIsAboutModalOpen(true),
       onOpenWorkspaceModal: handleOpenWorkspaceModal,
-      onOpenFontSettings: () => setIsFontSettingsOpen(true),
+      onOpenFontSettings: () => {
+        void tauriFontSettings?.openFontSettings()
+      },
       onImportFile: handleSelectImportFile,
       onReportImportError: reportImportError,
       onExportWorkspace: handleExportWorkspaceJsonGz,
       onExportAllWorkspaces: handleExportAllWorkspacesJsonGz,
-      showToast,
+      pushPersistentNotification,
+      clearNotificationByKey,
     })
     useTauriZoom()
   }
@@ -1027,7 +1040,7 @@ function App() {
 
       {/* 右メインエリア */}
       <main class="relative flex min-w-0 flex-1 flex-col overflow-hidden">
-        <div class="relative z-20 shrink-0 bg-th-header-bg">
+        <div class="relative z-30 shrink-0 bg-th-header-bg">
           <TopActionBar
             onHandleReady={(handle) => {
               topActionBarHandle = handle
@@ -1092,7 +1105,25 @@ function App() {
                     })
             }
             onExportWorkspaceJsonGz={
-              isReadOnly() ? undefined : handleExportWorkspaceJsonGz
+              isReadOnly()
+                ? undefined
+                : async () => {
+                    try {
+                      await handleExportWorkspaceJsonGz()
+                      clearNotificationByKey('export-error')
+                    } catch (err) {
+                      pushPersistentNotification({
+                        key: 'export-error',
+                        message: resolveLocalizedErrorMessage(err, locale(), {
+                          en: 'Failed to export workspace',
+                          ja: 'Workspace のエクスポートに失敗しました',
+                        }),
+                        variant: 'error',
+                        dismissible: true,
+                        repeatToastOnUnchanged: true,
+                      })
+                    }
+                  }
             }
             isExporting={isExporting()}
             onSelectImportFile={
@@ -1135,8 +1166,7 @@ function App() {
               onClearExcludedMediaFilter: clearExcludedMediaFilter,
               onRemoveColorFilter: removeColorFilter,
               onRemoveExcludedColorFilter: removeExcludedColorFilter,
-              onClearAll: () =>
-                clearFilters({ includeSearch: true, recordUndo: true }),
+              onClearAll: () => clearFilters({ includeSearch: true }),
             }}
           />
           <div
@@ -1239,7 +1269,6 @@ function App() {
                   allTags={tags()}
                   selectedNotesTags={snapshot.selectedNotesTags}
                   canMove={canReorder()}
-                  hasBottomToast={showUndoToast()}
                   isExiting={isExiting}
                   onClearSelection={handleClearSelection}
                   onAddTag={(tagName) => bulkAddTag(selectedNoteIds(), tagName)}
@@ -1300,8 +1329,7 @@ function App() {
               title="New card (n)"
               aria-label="New card"
               class={[
-                'absolute right-6 z-30 h-12 w-12 items-center justify-center rounded-full bg-th-accent text-th-on-accent shadow-lg transition-[background-color,box-shadow,transform] duration-200 hover:scale-105 hover:bg-th-accent-hover hover:shadow-xl active:scale-95',
-                mobileFabPositionClass(),
+                'absolute right-6 bottom-6 z-30 flex h-12 w-12 items-center justify-center rounded-full bg-th-accent text-th-on-accent shadow-lg transition-[background-color,box-shadow,transform] duration-200 hover:scale-105 hover:bg-th-accent-hover hover:shadow-xl active:scale-95',
                 isExiting
                   ? 'animate-floating-exit pointer-events-none'
                   : 'animate-floating-enter',
@@ -1331,8 +1359,7 @@ function App() {
               {(fabNote) => (
                 <div
                   class={[
-                    'absolute right-6 z-30 flex-col items-end gap-2',
-                    mobileFabPositionClass(),
+                    'absolute right-6 bottom-6 z-30 flex flex-col items-end gap-2',
                     isExiting
                       ? 'animate-floating-exit pointer-events-none'
                       : 'animate-floating-enter',
@@ -1416,6 +1443,7 @@ function App() {
       <AppModals
         locale={locale()}
         isReadOnly={isReadOnly()}
+        onShowToast={showToast}
         modalState={modalState()}
         isFocusModalOpen={isFocusModalOpen()}
         activeFocusNote={activeFocusNote()}
@@ -1426,7 +1454,6 @@ function App() {
         }
         selectedTags={selectedTags()}
         tags={tags()}
-        revision={revision()}
         imageStore={imageStore}
         getImageBlob={getImageBlob}
         onCloseModalState={() =>
@@ -1453,7 +1480,6 @@ function App() {
         onCommitCreateLinkedNote={commitCreateLinkedNote}
         onCommitUpdateNote={commitUpdateNote}
         onCommitDeleteNote={commitDeleteNote}
-        onAcceptRemoteConflict={acceptRemoteConflict}
         isPublicAuthOpen={isPublicAuthOpen()}
         byosConfig={byosConfig()}
         isAuthenticated={isAuthenticated()}
@@ -1467,11 +1493,9 @@ function App() {
         isDisclaimerModalOpen={isDisclaimerModalOpen()}
         onCloseDisclaimerModal={() => setIsDisclaimerModalOpen(false)}
         pendingImport={pendingImport()}
-        importError={importError()}
         isImporting={isImporting()}
         onConfirmImport={(target) => void handleConfirmImport(target)}
         onCancelPendingImport={cancelPendingImport}
-        onClearImportError={clearImportError}
         workspacesEnabled={appMode().canManageWorkspaces}
         isWorkspaceModalOpen={
           appMode().canManageWorkspaces && isWorkspaceModalOpen()
@@ -1510,32 +1534,6 @@ function App() {
         isShortcutHelpOpen={isShortcutHelpOpen()}
         onCloseShortcutHelp={() => setIsShortcutHelpOpen(false)}
       />
-
-      {/* 下部アクション UI（PendingSyncToast の上に UndoToast をスタック表示） */}
-      <div class="pointer-events-none fixed inset-x-0 bottom-5 z-40 flex flex-col-reverse items-center gap-2 px-3">
-        <FloatingPresence isOpen={showPendingSyncToast()}>
-          {({ isExiting }) => (
-            <PendingSyncToast
-              storageProviderLabel={providerMeta().label}
-              isSyncing={isSyncing()}
-              isExiting={isExiting}
-              onSave={() => void handleSyncNow()}
-              onDiscard={() => setIsConfirmingDiscard(true)}
-            />
-          )}
-        </FloatingPresence>
-
-        <FloatingPresence isOpen={showUndoToast()}>
-          {({ isExiting }) => (
-            <UndoToast
-              label={currentUndoLabel()}
-              isExiting={isExiting}
-              onUndo={() => activeUndo()?.onUndo()}
-              onDismiss={() => activeUndo()?.onDismiss()}
-            />
-          )}
-        </FloatingPresence>
-      </div>
 
       {/* 操作完了・警告・エラーのトースト */}
       <StatusToast toasts={toasts()} onDismiss={dismissToastById} />

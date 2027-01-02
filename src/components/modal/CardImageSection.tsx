@@ -1,6 +1,5 @@
 import { createSignal, Show } from 'solid-js'
 import { ImageOff, ImagePlus, RotateCcw, Trash2 } from '@lucide/solid'
-import { StatusBanner } from '../ui/StatusBanner'
 
 interface CardImageSectionProps {
   imageId: string | null
@@ -10,7 +9,6 @@ interface CardImageSectionProps {
   onPreviewImageError?: () => void
   isProcessingImage: boolean
   isSaving: boolean
-  imageError: string | null
   onAttachFile: (file: File) => Promise<void>
   onRemoveImage: () => void
 }
@@ -42,14 +40,6 @@ export function CardImageSection(props: CardImageSectionProps) {
           }}
         />
       </div>
-
-      <Show when={props.imageError}>
-        {(err) => (
-          <StatusBanner variant="danger" role="alert" class="mb-2 py-1.5">
-            {err()}
-          </StatusBanner>
-        )}
-      </Show>
 
       <Show
         when={props.imageId}

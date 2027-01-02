@@ -5,13 +5,21 @@ import {
   type Locale,
 } from '../../domain/i18n'
 import { useModalEscape } from '../../hooks'
+import type {
+  ShowToastOptions,
+  ToastVariant,
+} from '../../hooks/notificationUtils'
 import { ActionButton } from '../ui/ActionButton'
 import { DialogShell } from '../ui/DialogShell'
 import { ModalOverlay } from '../ui/ModalOverlay'
-import { StatusBanner } from '../ui/StatusBanner'
 
 export interface WorkspaceSwitchConfirmModalProps {
   locale?: Locale
+  onShowToast: (
+    message: string,
+    variant?: ToastVariant,
+    options?: ShowToastOptions,
+  ) => void
   targetWorkspaceName?: string
   canSync: boolean
   onDiscardAndSwitch: () => Promise<void>
@@ -27,7 +35,6 @@ export function WorkspaceSwitchConfirmModal(
 ) {
   const locale = () => props.locale ?? DEFAULT_LOCALE
   const [isProcessing, setIsProcessing] = createSignal(false)
-  const [errorMessage, setErrorMessage] = createSignal<string | null>(null)
 
   useModalEscape({
     onEscape: () => {
@@ -38,17 +45,18 @@ export function WorkspaceSwitchConfirmModal(
   const handleDiscard = async () => {
     if (isProcessing()) return
     setIsProcessing(true)
-    setErrorMessage(null)
     try {
       await props.onDiscardAndSwitch()
     } catch (err) {
-      setErrorMessage(
+      props.onShowToast(
         err instanceof Error
           ? err.message
           : getLocalizedText(locale(), {
               en: 'Failed to discard unsynced changes',
               ja: '未同期変更の破棄に失敗しました',
             }),
+        'error',
+        { autoDismiss: false },
       )
     } finally {
       setIsProcessing(false)
@@ -58,17 +66,18 @@ export function WorkspaceSwitchConfirmModal(
   const handleSync = async () => {
     if (isProcessing() || !props.canSync) return
     setIsProcessing(true)
-    setErrorMessage(null)
     try {
       await props.onSyncAndSwitch()
     } catch (err) {
-      setErrorMessage(
+      props.onShowToast(
         err instanceof Error
           ? err.message
           : getLocalizedText(locale(), {
               en: 'Failed to sync changes before switching',
               ja: '切替前の同期に失敗しました',
             }),
+        'error',
+        { autoDismiss: false },
       )
     } finally {
       setIsProcessing(false)
@@ -104,12 +113,6 @@ export function WorkspaceSwitchConfirmModal(
                 ja: '現在の Workspace に未同期の変更があります。Workspace メニューを開く前に、変更を同期するか破棄するかを選択してください。',
               })}
         </p>
-
-        {errorMessage() && (
-          <StatusBanner variant="danger" class="mt-3 text-2xs">
-            {errorMessage()}
-          </StatusBanner>
-        )}
 
         <div class="mt-4 flex flex-col gap-2 sm:flex-row sm:justify-end">
           <ActionButton

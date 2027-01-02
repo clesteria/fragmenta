@@ -4,13 +4,47 @@ export interface ToastItem {
   id: string
   message: string
   variant: ToastVariant
+  /** false の場合は自動消去タイマーを登録せず、手動閉じまたは上限押し出しまで残す（既定: true） */
+  autoDismiss?: boolean
+}
+
+export interface ShowToastOptions {
+  /** false の場合は自動消去せず、閉じるボタン押下まで表示する（既定: true） */
+  autoDismiss?: boolean
+}
+
+export interface ToastPresentation {
+  /** 自動消去タイマーを登録するか */
+  autoDismiss: boolean
+  /** 閉じるボタン（×）を表示し手動閉じを許可するか */
+  dismissible: boolean
+  /** 本体へ pointer-events-auto を付与するか */
+  pointerEventsAuto: boolean
+  /** 支援技術へ通知する ARIA role */
+  role: 'alert' | 'status'
+}
+
+/**
+ * トーストの種別と autoDismiss 指定から表示・操作仕様を導出する。
+ */
+export function getToastPresentation(
+  toast: Pick<ToastItem, 'variant' | 'autoDismiss'>,
+): ToastPresentation {
+  const autoDismiss = toast.autoDismiss !== false
+  const dismissible = toast.variant !== 'success' || !autoDismiss
+  return {
+    autoDismiss,
+    dismissible,
+    pointerEventsAuto: dismissible,
+    role: toast.variant === 'error' ? 'alert' : 'status',
+  }
 }
 
 export type PersistentNotificationVariant = 'warning' | 'error'
 
 export interface NotificationAction {
   label: string
-  variant?: 'secondary' | 'warning'
+  variant?: 'primary' | 'secondary' | 'danger-soft' | 'warning'
   disabled?: boolean | (() => boolean)
   onClick: () => void
 }
@@ -35,6 +69,20 @@ export const TOAST_DURATION_MS: Record<ToastVariant, number> = {
   success: 2200,
   warning: 5500,
   error: 5500,
+}
+
+/**
+ * データ修復警告メッセージから内容ベースの決定論的な通知キーを生成する。
+ * 同一メッセージは同一キーで重複排除し、異なるメッセージは別件として保持する。
+ */
+export function buildRepairWarningNotificationKey(message: string): string {
+  // FNV-1a 32bit ハッシュで同期・依存なし・決定論的な識別子を生成する
+  let hash = 0x811c9dc5
+  for (let i = 0; i < message.length; i += 1) {
+    hash ^= message.charCodeAt(i)
+    hash = Math.imul(hash, 0x01000193)
+  }
+  return `repair-warning:${(hash >>> 0).toString(16).padStart(8, '0')}`
 }
 
 /**

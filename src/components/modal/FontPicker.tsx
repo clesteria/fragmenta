@@ -15,7 +15,6 @@ import {
   getInitialFontPickerIndex,
   getNextFontPickerIndex,
   isImeComposingKeyEvent,
-  shouldResyncFontPickerHighlight,
 } from './fontPickerUtils'
 
 export interface FontPickerProps {
@@ -23,8 +22,6 @@ export interface FontPickerProps {
   slotLabel: string
   families: readonly string[]
   selectedValue: string | null
-  isLoading?: boolean
-  loadError?: string | null
   onSelect: (value: string | null) => void
   onHighlightChange?: (value: string | null | undefined) => void
 }
@@ -41,9 +38,7 @@ export function FontPicker(props: FontPickerProps) {
 
   let inputEl: HTMLInputElement | undefined
   let listboxEl: HTMLDivElement | undefined
-  let hasUserInteracted = false
   let prevSlot: DisplayFontSlot | undefined
-  let prevIsLoading: boolean | undefined
 
   const candidates = createMemo(() =>
     buildFontPickerCandidates(props.families, query()),
@@ -81,18 +76,16 @@ export function FontPicker(props: FontPickerProps) {
 
   onSettled(() => {
     prevSlot = props.slot
-    prevIsLoading = props.isLoading
     syncHighlightToSelected()
     inputEl?.focus()
   })
 
-  // タブ切替時は検索クエリと操作済みフラグをリセットし、切替先区分の現在設定値へ追従する
+  // タブ切替時は検索クエリをリセットし、切替先区分の現在設定値へ追従する
   createEffect(
     () => props.slot,
     (slot) => {
       if (prevSlot === undefined || prevSlot === slot) return
       prevSlot = slot
-      hasUserInteracted = false
       setQuery('')
       const nextCandidates = buildFontPickerCandidates(props.families, '')
       const nextIdx = getInitialFontPickerIndex(
@@ -103,24 +96,6 @@ export function FontPicker(props: FontPickerProps) {
       queueMicrotask(() => {
         scrollHighlightedIntoView(nextIdx)
       })
-    },
-  )
-
-  // OS フォント一覧の非同期ロード完了時点で未操作なら、現在設定値へハイライトとスクロールを再同期する
-  createEffect(
-    () => ({ isLoading: props.isLoading, families: props.families }),
-    ({ isLoading }) => {
-      const wasLoading = prevIsLoading
-      prevIsLoading = isLoading
-      if (
-        shouldResyncFontPickerHighlight(
-          wasLoading,
-          isLoading,
-          hasUserInteracted,
-        )
-      ) {
-        syncHighlightToSelected()
-      }
     },
   )
 
@@ -157,7 +132,6 @@ export function FontPicker(props: FontPickerProps) {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       if (list.length === 0) return
       e.preventDefault()
-      hasUserInteracted = true
       const nextIdx = getNextFontPickerIndex(
         highlightedIndex(),
         list.length,
@@ -200,7 +174,6 @@ export function FontPicker(props: FontPickerProps) {
             placeholder="Search fonts..."
             value={query()}
             onInput={(e) => {
-              hasUserInteracted = true
               const nextQuery = e.currentTarget.value
               setQuery(nextQuery)
               const nextCandidates = buildFontPickerCandidates(
@@ -213,18 +186,6 @@ export function FontPicker(props: FontPickerProps) {
             class="pl-8"
           />
         </div>
-        <Show when={props.isLoading}>
-          <p class="mt-2 text-2xs text-th-text-muted">
-            Loading system fonts...
-          </p>
-        </Show>
-        <Show when={!props.isLoading && props.loadError}>
-          {(errorMessage) => (
-            <p role="alert" class="mt-2 text-2xs text-th-danger-text">
-              {errorMessage()}
-            </p>
-          )}
-        </Show>
       </div>
 
       {/* 検索件数（0 件〜全件）でモーダル縦幅が変わらないよう、スクロール窓の高さを固定する */}
@@ -258,7 +219,6 @@ export function FontPicker(props: FontPickerProps) {
                   data-active={isActive() ? 'true' : 'false'}
                   tabindex={-1}
                   onMouseEnter={() => {
-                    hasUserInteracted = true
                     setHighlightedIndex(index())
                   }}
                   onMouseDown={(e) => {

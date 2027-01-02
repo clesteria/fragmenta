@@ -29,7 +29,6 @@ export type ShortcutCommandId =
   | 'note.edit'
   | 'note.share'
   | 'note.selectAll'
-  | 'note.undo'
   // 表示・レイアウト
   | 'display.toggleBundleChains'
   | 'display.toggleLayout'
@@ -147,14 +146,6 @@ export const GLOBAL_SHORTCUT_BINDINGS: readonly GlobalShortcutBinding[] = [
     shiftKey: true,
     allowReadOnly: false,
     consumeWhenDisabled: true,
-  },
-  {
-    commandId: 'note.undo',
-    scope: 'global',
-    key: 'z',
-    modKey: true,
-    shiftKey: false,
-    allowReadOnly: true,
   },
 
   // ナビゲーション・決定・選択・削除
@@ -534,10 +525,6 @@ export const SHORTCUT_COMMAND_META: Readonly<
     note: '(Public / cursor or focus)',
   },
   'note.selectAll': { description: 'Select all visible cards' },
-  'note.undo': {
-    description: 'Undo last delete',
-    note: '(When toast shown)',
-  },
   'display.toggleBundleChains': {
     description: 'Toggle bundling chained cards',
   },
@@ -696,7 +683,6 @@ export const SHORTCUT_HELP_GROUPS: readonly ShortcutHelpGroupDef[] = [
       { commandId: 'note.edit' },
       { commandId: 'note.share' },
       { commandId: 'note.selectAll' },
-      { commandId: 'note.undo' },
     ],
   },
   {

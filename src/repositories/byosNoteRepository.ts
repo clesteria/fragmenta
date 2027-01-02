@@ -6,11 +6,7 @@ import {
   toExportedNotes,
   type ExportedNote,
 } from '../domain'
-import {
-  RemoteConflictError,
-  RemotePartialSyncError,
-  type RemoteStorageProvider,
-} from '../byos'
+import { RemotePartialSyncError, type RemoteStorageProvider } from '../byos'
 import {
   DEFAULT_IMAGE_CACHE_MAX_BYTES,
   type ImageStore,
@@ -36,6 +32,7 @@ import {
 } from './byosPullSync'
 import { executePushPendingChanges } from './byosPushSync'
 import type {
+  CommittedTransactionResult,
   SyncResult,
   SyncableNoteRepository,
   TransactionResult,
@@ -386,7 +383,7 @@ export class ByosNoteRepository implements SyncableNoteRepository {
    */
   private async applyLocalMutation(
     mutate: (currentNotes: Note[], currentTags: Tag[]) => Note[],
-  ): Promise<Extract<TransactionResult, { status: 'committed' }>> {
+  ): Promise<CommittedTransactionResult> {
     const record = await this.snapshotStore.load(this.snapshotKey)
     const currentExported = record?.notes ?? []
     const currentHydrated = hydrateExportedNotes(currentExported)
@@ -511,9 +508,7 @@ export class ByosNoteRepository implements SyncableNoteRepository {
 
   async commitCreateNote(
     input: CreateNoteInput,
-    _baseRevision?: string | null,
-    _options?: { forceOverwrite?: boolean },
-  ): Promise<{ result: TransactionResult; createdId: string }> {
+  ): Promise<{ result: CommittedTransactionResult; createdId: string }> {
     const now = new Date().toISOString()
     const createdId = crypto.randomUUID()
 
@@ -532,9 +527,7 @@ export class ByosNoteRepository implements SyncableNoteRepository {
   async commitCreateLinkedNote(
     parentId: string,
     input: CreateNoteInput,
-    _baseRevision?: string | null,
-    _options?: { forceOverwrite?: boolean },
-  ): Promise<{ result: TransactionResult; createdId: string }> {
+  ): Promise<{ result: CommittedTransactionResult; createdId: string }> {
     const now = new Date().toISOString()
     const createdId = crypto.randomUUID()
 
@@ -552,9 +545,7 @@ export class ByosNoteRepository implements SyncableNoteRepository {
   async commitUpdateNote(
     id: string,
     input: UpdateNoteInput,
-    _baseRevision?: string | null,
-    _options?: { forceOverwrite?: boolean },
-  ): Promise<TransactionResult> {
+  ): Promise<CommittedTransactionResult> {
     const now = new Date().toISOString()
 
     return this.applyLocalMutation((currentNotes, currentTags) =>
@@ -566,11 +557,7 @@ export class ByosNoteRepository implements SyncableNoteRepository {
     )
   }
 
-  async commitDeleteNote(
-    id: string,
-    _baseRevision?: string | null,
-    _options?: { forceOverwrite?: boolean },
-  ): Promise<TransactionResult> {
+  async commitDeleteNote(id: string): Promise<CommittedTransactionResult> {
     const now = new Date().toISOString()
     return this.applyLocalMutation((currentNotes) =>
       applyDeleteNote(currentNotes, id, now),
@@ -579,9 +566,6 @@ export class ByosNoteRepository implements SyncableNoteRepository {
 
   async createNote(input: CreateNoteInput): Promise<Note> {
     const { result, createdId } = await this.commitCreateNote(input)
-    if (result.status === 'conflict') {
-      throw new RemoteConflictError()
-    }
     const created = result.notes.find((n) => n.id === createdId)
     if (!created) {
       throw createLocalizedError({
@@ -594,9 +578,6 @@ export class ByosNoteRepository implements SyncableNoteRepository {
 
   async updateNote(id: string, input: UpdateNoteInput): Promise<Note> {
     const result = await this.commitUpdateNote(id, input)
-    if (result.status === 'conflict') {
-      throw new RemoteConflictError()
-    }
     const updated = result.notes.find((n) => n.id === id)
     if (!updated) {
       throw createLocalizedError({
@@ -608,10 +589,7 @@ export class ByosNoteRepository implements SyncableNoteRepository {
   }
 
   async deleteNote(id: string): Promise<void> {
-    const result = await this.commitDeleteNote(id)
-    if (result.status === 'conflict') {
-      throw new RemoteConflictError()
-    }
+    await this.commitDeleteNote(id)
   }
 
   async bulkAddTag(noteIds: string[], tagName: string): Promise<void> {

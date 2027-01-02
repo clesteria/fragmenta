@@ -223,7 +223,7 @@ export default defineConfig(({ mode }) => {
               {
                 // 複数の遅延ロードモーダル間で共有される軽量 UI 部品・文言群
                 name: 'modal-shared',
-                test: /[\\/]src[\\/](?:components[\\/]ui[\\/](?:ModalHeader|FieldInput|StatusBanner|ConflictBanner)\.tsx|domain[\\/]disclaimer\.ts|hooks[\\/]useModalSubmitShortcut\.ts)$/,
+                test: /[\\/]src[\\/](?:components[\\/]ui[\\/](?:ModalHeader|FieldInput|StatusBanner)\.tsx|domain[\\/]disclaimer\.ts|hooks[\\/]useModalSubmitShortcut\.ts)$/,
               },
             ],
           },

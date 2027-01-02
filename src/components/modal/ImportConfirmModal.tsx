@@ -10,24 +10,21 @@ import { useModalEscape } from '../../hooks'
 import { ActionButton } from '../ui/ActionButton'
 import { DialogShell } from '../ui/DialogShell'
 import { ModalOverlay } from '../ui/ModalOverlay'
-import { StatusBanner } from '../ui/StatusBanner'
 import { ConfirmDialog } from './ConfirmDialog'
 
 interface ImportConfirmModalProps {
   locale?: Locale
   pendingImport: ImportedData | null
-  importError: string | null
   config: ByosConfig
   activeWorkspaceId: string
   isAuthenticated: boolean
   isImporting: boolean
   onConfirmImport: (target: 'local' | 'remote') => void
   onCancelPendingImport: () => void
-  onClearImportError: () => void
 }
 
 /**
- * インポート時の反映先確認（ローカル／リモート）およびエラー表示を行う独立ダイアログ。
+ * インポート時の反映先確認（ローカル／リモート）を行う独立ダイアログ。
  */
 export function ImportConfirmModal(props: ImportConfirmModalProps) {
   const locale = () => props.locale ?? DEFAULT_LOCALE
@@ -46,51 +43,11 @@ export function ImportConfirmModal(props: ImportConfirmModalProps) {
     },
   })
 
-  useModalEscape({
-    enabled: () => !props.pendingImport && props.importError !== null,
-    onEscape: () => props.onClearImportError(),
-  })
-
   return (
     <Show
       when={isThreeChoiceOpen() && props.pendingImport}
       fallback={
-        <Show
-          when={props.pendingImport}
-          fallback={
-            <Show when={props.importError}>
-              {(err) => (
-                <ModalOverlay
-                  zIndexClassName="z-[60]"
-                  onClose={() => props.onClearImportError()}
-                >
-                  <DialogShell
-                    ariaLabel="Import error"
-                    size="md"
-                    surface="surface"
-                    padding
-                  >
-                    <h3 class="text-sm font-bold text-th-text">
-                      Failed to import data
-                    </h3>
-                    <StatusBanner variant="danger" class="mt-2 leading-relaxed">
-                      {err()}
-                    </StatusBanner>
-                    <div class="mt-4 flex justify-end">
-                      <ActionButton
-                        variant="primary"
-                        onClick={() => props.onClearImportError()}
-                        class="px-3.5"
-                      >
-                        Close
-                      </ActionButton>
-                    </div>
-                  </DialogShell>
-                </ModalOverlay>
-              )}
-            </Show>
-          }
-        >
+        <Show when={props.pendingImport}>
           {(imp) => (
             <ConfirmDialog
               title={

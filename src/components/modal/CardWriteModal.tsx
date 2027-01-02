@@ -21,7 +21,11 @@ import {
   useModalSubmitShortcut,
   useNoteImage,
 } from '../../hooks'
-import type { TransactionResult } from '../../repositories'
+import type {
+  ShowToastOptions,
+  ToastVariant,
+} from '../../hooks/notificationUtils'
+import type { CommittedTransactionResult } from '../../repositories'
 import type { ImageStore } from '../../storage/imageStore'
 import {
   DEFAULT_LOCALE,
@@ -32,7 +36,6 @@ import {
   MAX_NOTE_CONTENT_LENGTH,
   MAX_NOTE_RAW_LENGTH,
   type CreateNoteInput,
-  type Deck,
   type Note,
   type NoteColor,
   type Tag,
@@ -55,16 +58,13 @@ type PendingAction = { type: 'create' } | { type: 'save' } | { type: 'delete' }
 
 type DiscardAction = { type: 'close' } | { type: 'select'; note: Note }
 
-interface ConflictState {
-  remoteNotes: Note[]
-  remoteTags: Tag[]
-  remoteDecks?: Deck[]
-  remoteRevision: string | null
-  pendingAction: PendingAction
-}
-
 interface CardWriteModalProps {
   locale?: Locale
+  onShowToast: (
+    message: string,
+    variant?: ToastVariant,
+    options?: ShowToastOptions,
+  ) => void
   /** null の場合は新規作成モード、Note が渡された場合は編集モード */
   note: Note | null
   /** 「次のノートを作成する」から遷移した場合の親ノート */
@@ -72,39 +72,22 @@ interface CardWriteModalProps {
   defaultTags?: Tag[]
   allNotes: Note[]
   allTags: Tag[]
-  currentRevision: string | null
   imageStore: ImageStore
   loadImageBlob: (imageId: string) => Promise<Blob | null>
   onClose: () => void
   onSelectNote: (note: Note) => void
   onCommitCreate: (
     input: CreateNoteInput,
-    baseRevision: string | null,
-    options?: { forceOverwrite?: boolean },
-  ) => Promise<TransactionResult>
+  ) => Promise<CommittedTransactionResult>
   onCommitCreateLinked: (
     parentId: string,
     input: CreateNoteInput,
-    baseRevision: string | null,
-    options?: { forceOverwrite?: boolean },
-  ) => Promise<TransactionResult>
+  ) => Promise<CommittedTransactionResult>
   onCommitUpdate: (
     id: string,
     input: UpdateNoteInput,
-    baseRevision: string | null,
-    options?: { forceOverwrite?: boolean },
-  ) => Promise<TransactionResult>
-  onCommitDelete: (
-    id: string,
-    baseRevision: string | null,
-    options?: { forceOverwrite?: boolean },
-  ) => Promise<TransactionResult>
-  onAcceptRemoteConflict: (
-    remoteNotes: Note[],
-    remoteTags: Tag[],
-    remoteRevision: string | null,
-    remoteDecks?: Deck[],
-  ) => Promise<void>
+  ) => Promise<CommittedTransactionResult>
+  onCommitDelete: (id: string) => Promise<CommittedTransactionResult>
 }
 
 export function CardWriteModal(rawProps: CardWriteModalProps) {
@@ -140,22 +123,14 @@ export function CardWriteModal(rawProps: CardWriteModalProps) {
   const [imageId, setImageId] = createSignal<string | null>(
     untrack(() => props.note?.image_id ?? null),
   )
-  const [baseRevision, setBaseRevision] = createSignal<string | null>(
-    untrack(() => props.currentRevision),
-  )
 
   const [tagInput, setTagInput] = createSignal('')
   const [nextSearch, setNextSearch] = createSignal('')
   const [isSaving, setIsSaving] = createSignal(false)
   const [isProcessingImage, setIsProcessingImage] = createSignal(false)
-  const [imageError, setImageError] = createSignal<string | null>(null)
-  const [txError, setTxError] = createSignal<string | null>(null)
-  const [pasteTruncatedNotice, setPasteTruncatedNotice] = createSignal(false)
-  const [conflictState, setConflictState] = createSignal<ConflictState | null>(
-    null,
-  )
   const [pendingDiscardAction, setPendingDiscardAction] =
     createSignal<DiscardAction | null>(null)
+  let hasShownRawLimitToast = false
 
   const {
     imageUrl: previewUrl,
@@ -164,7 +139,7 @@ export function CardWriteModal(rawProps: CardWriteModalProps) {
     onImageError: onPreviewImageError,
   } = useNoteImage(imageId, (id) => props.loadImageBlob(id))
 
-  // 表示対象付箋（または新規作成モード・親ノート）が切り替わった際にフォーム状態と baseRevision を同期
+  // 表示対象付箋（または新規作成モード・親ノート）が切り替わった際にフォーム状態を同期
   let prevTargetKey: string | null = null
   createEffect(
     () => [props.note?.id, isCreateMode(), props.parentNote?.id] as const,
@@ -193,13 +168,9 @@ export function CardWriteModal(rawProps: CardWriteModalProps) {
         )
         setImageId(null)
       }
-      setBaseRevision(props.currentRevision)
       setTagInput('')
       setNextSearch('')
-      setImageError(null)
-      setTxError(null)
-      setPasteTruncatedNotice(false)
-      setConflictState(null)
+      hasShownRawLimitToast = false
       setPendingDiscardAction(null)
     },
   )
@@ -255,13 +226,7 @@ export function CardWriteModal(rawProps: CardWriteModalProps) {
         (content().trim().length > 0 || imageId() !== null)
       : !isSaving() && !isOverLimit() && isDirty()
 
-  const runPendingAction = async (
-    action: PendingAction,
-    forceOverwrite = false,
-  ) => {
-    setTxError(null)
-    setConflictState(null)
-
+  const runPendingAction = async (action: PendingAction) => {
     if (action.type === 'create') {
       const trimmed = content().trim()
       const currentImageId = imageId()
@@ -270,20 +235,24 @@ export function CardWriteModal(rawProps: CardWriteModalProps) {
         return
       }
       if (countNoteChars(trimmed) > MAX_NOTE_RAW_LENGTH) {
-        setTxError(
+        props.onShowToast(
           getLocalizedText(locale(), {
             en: `Raw body must be ${MAX_NOTE_RAW_LENGTH} characters or less`,
             ja: `生テキストは ${MAX_NOTE_RAW_LENGTH} 文字以内で入力してください`,
           }),
+          'error',
+          { autoDismiss: false },
         )
         return
       }
       if (countRenderedNoteChars(trimmed) > MAX_NOTE_CONTENT_LENGTH) {
-        setTxError(
+        props.onShowToast(
           getLocalizedText(locale(), {
             en: `Body must be ${MAX_NOTE_CONTENT_LENGTH} characters or less`,
             ja: `本文は ${MAX_NOTE_CONTENT_LENGTH} 文字以内で入力してください`,
           }),
+          'error',
+          { autoDismiss: false },
         )
         return
       }
@@ -297,34 +266,20 @@ export function CardWriteModal(rawProps: CardWriteModalProps) {
           tagNames: tagNames(),
           ...(currentImageId ? { image_id: currentImageId } : {}),
         }
-        const result = props.parentNote
-          ? await props.onCommitCreateLinked(
-              props.parentNote.id,
-              input,
-              baseRevision(),
-              { forceOverwrite },
-            )
-          : await props.onCommitCreate(input, baseRevision(), {
-              forceOverwrite,
-            })
-
-        if (result.status === 'conflict') {
-          setConflictState({
-            remoteNotes: result.remoteNotes,
-            remoteTags: result.remoteTags,
-            remoteDecks: result.remoteDecks,
-            remoteRevision: result.remoteRevision,
-            pendingAction: action,
-          })
-          return
+        if (props.parentNote) {
+          await props.onCommitCreateLinked(props.parentNote.id, input)
+        } else {
+          await props.onCommitCreate(input)
         }
         props.onClose()
       } catch (e) {
-        setTxError(
+        props.onShowToast(
           resolveLocalizedErrorMessage(e, locale(), {
             en: 'Failed to create card',
             ja: 'Card の作成に失敗しました',
           }),
+          'error',
+          { autoDismiss: false },
         )
       } finally {
         setIsSaving(false)
@@ -336,28 +291,16 @@ export function CardWriteModal(rawProps: CardWriteModalProps) {
       if (!props.note) return
       setIsSaving(true)
       try {
-        const result = await props.onCommitDelete(
-          props.note.id,
-          baseRevision(),
-          { forceOverwrite },
-        )
-        if (result.status === 'conflict') {
-          setConflictState({
-            remoteNotes: result.remoteNotes,
-            remoteTags: result.remoteTags,
-            remoteDecks: result.remoteDecks,
-            remoteRevision: result.remoteRevision,
-            pendingAction: action,
-          })
-          return
-        }
+        await props.onCommitDelete(props.note.id)
         props.onClose()
       } catch (e) {
-        setTxError(
+        props.onShowToast(
           resolveLocalizedErrorMessage(e, locale(), {
             en: 'Failed to delete card',
             ja: 'Card の削除に失敗しました',
           }),
+          'error',
+          { autoDismiss: false },
         )
       } finally {
         setIsSaving(false)
@@ -369,54 +312,45 @@ export function CardWriteModal(rawProps: CardWriteModalProps) {
     if (props.note && isDirty()) {
       const currentContent = content()
       if (countNoteChars(currentContent) > MAX_NOTE_RAW_LENGTH) {
-        setTxError(
+        props.onShowToast(
           getLocalizedText(locale(), {
             en: `Raw body must be ${MAX_NOTE_RAW_LENGTH} characters or less`,
             ja: `生テキストは ${MAX_NOTE_RAW_LENGTH} 文字以内で入力してください`,
           }),
+          'error',
+          { autoDismiss: false },
         )
         return
       }
       if (countRenderedNoteChars(currentContent) > MAX_NOTE_CONTENT_LENGTH) {
-        setTxError(
+        props.onShowToast(
           getLocalizedText(locale(), {
             en: `Body must be ${MAX_NOTE_CONTENT_LENGTH} characters or less`,
             ja: `本文は ${MAX_NOTE_CONTENT_LENGTH} 文字以内で入力してください`,
           }),
+          'error',
+          { autoDismiss: false },
         )
         return
       }
       setIsSaving(true)
       try {
-        const result = await props.onCommitUpdate(
-          props.note.id,
-          {
-            content: currentContent,
-            color: color(),
-            is_pinned: props.note.is_pinned,
-            next_note_ids: nextNoteIds(),
-            tagNames: tagNames(),
-            image_id: imageId(),
-          },
-          baseRevision(),
-          { forceOverwrite },
-        )
-        if (result.status === 'conflict') {
-          setConflictState({
-            remoteNotes: result.remoteNotes,
-            remoteTags: result.remoteTags,
-            remoteDecks: result.remoteDecks,
-            remoteRevision: result.remoteRevision,
-            pendingAction: action,
-          })
-          return
-        }
+        await props.onCommitUpdate(props.note.id, {
+          content: currentContent,
+          color: color(),
+          is_pinned: props.note.is_pinned,
+          next_note_ids: nextNoteIds(),
+          tagNames: tagNames(),
+          image_id: imageId(),
+        })
       } catch (e) {
-        setTxError(
+        props.onShowToast(
           resolveLocalizedErrorMessage(e, locale(), {
             en: 'Failed to save changes',
             ja: '変更の保存に失敗しました',
           }),
+          'error',
+          { autoDismiss: false },
         )
         return
       } finally {
@@ -510,34 +444,18 @@ export function CardWriteModal(rawProps: CardWriteModalProps) {
     setContent(sliced)
 
     if (countNoteChars(value) > MAX_NOTE_RAW_LENGTH) {
-      setPasteTruncatedNotice(true)
-    } else if (countNoteChars(sliced) <= MAX_NOTE_RAW_LENGTH) {
-      setPasteTruncatedNotice(false)
+      if (!hasShownRawLimitToast) {
+        hasShownRawLimitToast = true
+        props.onShowToast(
+          `Truncated after exceeding the ${MAX_NOTE_RAW_LENGTH}-character raw limit`,
+          'warning',
+        )
+      }
+    } else if (countNoteChars(sliced) < MAX_NOTE_RAW_LENGTH) {
+      hasShownRawLimitToast = false
     }
 
     return sliced
-  }
-
-  const handleContentPaste = (
-    e: ClipboardEvent & { currentTarget: HTMLTextAreaElement },
-  ) => {
-    const pastedText = e.clipboardData?.getData('text/plain')
-    if (pastedText === undefined) return
-
-    const { selectionStart, selectionEnd } = e.currentTarget
-    const currentContent = content()
-    const before = currentContent.slice(
-      0,
-      selectionStart ?? currentContent.length,
-    )
-    const after = currentContent.slice(selectionEnd ?? currentContent.length)
-    const nextRaw = `${before}${pastedText}${after}`
-
-    if (countNoteChars(nextRaw) > MAX_NOTE_RAW_LENGTH) {
-      setPasteTruncatedNotice(true)
-    } else if (countNoteChars(nextRaw) <= MAX_NOTE_RAW_LENGTH) {
-      setPasteTruncatedNotice(false)
-    }
   }
 
   const handleColorChange = (newColor: NoteColor) => {
@@ -575,7 +493,6 @@ export function CardWriteModal(rawProps: CardWriteModalProps) {
 
   const handleAttachImageFile = async (file: File) => {
     if (isProcessingImage()) return
-    setImageError(null)
     setIsProcessingImage(true)
     try {
       const webpBlob = await processImageToWebp(file)
@@ -583,11 +500,13 @@ export function CardWriteModal(rawProps: CardWriteModalProps) {
       await props.imageStore.save(newId, webpBlob)
       setImageId(newId)
     } catch (e) {
-      setImageError(
+      props.onShowToast(
         resolveLocalizedErrorMessage(e, locale(), {
           en: 'Failed to attach image',
           ja: '画像の添付に失敗しました',
         }),
+        'error',
+        { autoDismiss: false },
       )
     } finally {
       setIsProcessingImage(false)
@@ -628,10 +547,7 @@ export function CardWriteModal(rawProps: CardWriteModalProps) {
   }
 
   useModalSubmitShortcut({
-    enabled: () =>
-      canSubmit() &&
-      pendingDiscardAction() === null &&
-      conflictState() === null,
+    enabled: () => canSubmit() && pendingDiscardAction() === null,
     onSubmit: () =>
       isCreateMode() ? handleCreateSubmit() : handleSaveSubmit(),
   })
@@ -639,52 +555,6 @@ export function CardWriteModal(rawProps: CardWriteModalProps) {
   const handleDelete = () => {
     if (!props.note || isSaving()) return
     void runPendingAction({ type: 'delete' })
-  }
-
-  const handleResolveAcceptRemote = async () => {
-    const currentConflict = conflictState()
-    if (!currentConflict) return
-    setIsSaving(true)
-    setTxError(null)
-    try {
-      const { remoteNotes, remoteTags, remoteDecks, remoteRevision } =
-        currentConflict
-      await props.onAcceptRemoteConflict(
-        remoteNotes,
-        remoteTags,
-        remoteRevision,
-        remoteDecks,
-      )
-      setConflictState(null)
-      setBaseRevision(remoteRevision)
-
-      if (props.note) {
-        const refreshed = remoteNotes.find((n) => n.id === props.note!.id)
-        if (!refreshed) {
-          props.onClose()
-          return
-        }
-        setContent(refreshed.content)
-        setColor(refreshed.color ?? 'default')
-        setNextNoteIds(refreshed.next_note_ids)
-        setTagNames(refreshed.tags.map((t) => t.name))
-      }
-    } catch (e) {
-      setTxError(
-        resolveLocalizedErrorMessage(e, locale(), {
-          en: 'Failed to apply latest data',
-          ja: '最新データの反映に失敗しました',
-        }),
-      )
-    } finally {
-      setIsSaving(false)
-    }
-  }
-
-  const handleResolveForceOverwrite = () => {
-    const currentConflict = conflictState()
-    if (!currentConflict || isSaving()) return
-    void runPendingAction(currentConflict.pendingAction, true)
   }
 
   const createdAtLabel = createMemo(() =>
@@ -718,15 +588,8 @@ export function CardWriteModal(rawProps: CardWriteModalProps) {
             />
 
             <CardWriteBanners
-              locale={locale()}
               isCreateMode={isCreateMode()}
               parentNote={props.parentNote}
-              hasConflict={Boolean(conflictState())}
-              isSaving={isSaving()}
-              txError={txError()}
-              onAcceptRemoteConflict={() => void handleResolveAcceptRemote()}
-              onForceOverwriteConflict={handleResolveForceOverwrite}
-              onDismissTxError={() => setTxError(null)}
             />
 
             {/* ボディ＋メタデータ */}
@@ -740,10 +603,7 @@ export function CardWriteModal(rawProps: CardWriteModalProps) {
                     ? `create:${props.parentNote?.id ?? ''}`
                     : `edit:${props.note?.id ?? ''}`
                 }
-                pasteTruncatedNotice={pasteTruncatedNotice()}
                 onContentChange={handleContentChange}
-                onContentPaste={handleContentPaste}
-                onDismissPasteNotice={() => setPasteTruncatedNotice(false)}
               />
 
               {/* メタデータ設定領域 */}
@@ -804,7 +664,6 @@ export function CardWriteModal(rawProps: CardWriteModalProps) {
                   onPreviewImageError={onPreviewImageError}
                   isProcessingImage={isProcessingImage()}
                   isSaving={isSaving()}
-                  imageError={imageError()}
                   onAttachFile={handleAttachImageFile}
                   onRemoveImage={() => setImageId(null)}
                 />

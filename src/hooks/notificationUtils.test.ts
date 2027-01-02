@@ -1,13 +1,16 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
+  buildRepairWarningNotificationKey,
   clearDismissibleNotifications,
   dismissToast,
   enqueueToast,
+  getToastPresentation,
   removeNotificationById,
   removeNotificationByKey,
   upsertNotification,
   type PersistentNotification,
   type ToastItem,
+  type ToastVariant,
 } from './notificationUtils'
 
 describe('notificationUtils', () => {
@@ -38,6 +41,115 @@ describe('notificationUtils', () => {
 
       expect(dismissToast([t1, t2], '1')).toEqual([t2])
     })
+  })
+
+  describe('getToastPresentation', () => {
+    it.each<{
+      variant: ToastVariant
+      autoDismiss: boolean | undefined
+      expected: {
+        autoDismiss: boolean
+        dismissible: boolean
+        pointerEventsAuto: boolean
+        role: 'alert' | 'status'
+      }
+    }>([
+      {
+        variant: 'success',
+        autoDismiss: undefined,
+        expected: {
+          autoDismiss: true,
+          dismissible: false,
+          pointerEventsAuto: false,
+          role: 'status',
+        },
+      },
+      {
+        variant: 'success',
+        autoDismiss: true,
+        expected: {
+          autoDismiss: true,
+          dismissible: false,
+          pointerEventsAuto: false,
+          role: 'status',
+        },
+      },
+      {
+        variant: 'success',
+        autoDismiss: false,
+        expected: {
+          autoDismiss: false,
+          dismissible: true,
+          pointerEventsAuto: true,
+          role: 'status',
+        },
+      },
+      {
+        variant: 'warning',
+        autoDismiss: undefined,
+        expected: {
+          autoDismiss: true,
+          dismissible: true,
+          pointerEventsAuto: true,
+          role: 'status',
+        },
+      },
+      {
+        variant: 'warning',
+        autoDismiss: true,
+        expected: {
+          autoDismiss: true,
+          dismissible: true,
+          pointerEventsAuto: true,
+          role: 'status',
+        },
+      },
+      {
+        variant: 'warning',
+        autoDismiss: false,
+        expected: {
+          autoDismiss: false,
+          dismissible: true,
+          pointerEventsAuto: true,
+          role: 'status',
+        },
+      },
+      {
+        variant: 'error',
+        autoDismiss: undefined,
+        expected: {
+          autoDismiss: true,
+          dismissible: true,
+          pointerEventsAuto: true,
+          role: 'alert',
+        },
+      },
+      {
+        variant: 'error',
+        autoDismiss: true,
+        expected: {
+          autoDismiss: true,
+          dismissible: true,
+          pointerEventsAuto: true,
+          role: 'alert',
+        },
+      },
+      {
+        variant: 'error',
+        autoDismiss: false,
+        expected: {
+          autoDismiss: false,
+          dismissible: true,
+          pointerEventsAuto: true,
+          role: 'alert',
+        },
+      },
+    ])(
+      'variant=$variant, autoDismiss=$autoDismiss の表示・操作仕様を正しく導出する',
+      ({ variant, autoDismiss, expected }) => {
+        expect(getToastPresentation({ variant, autoDismiss })).toEqual(expected)
+      },
+    )
   })
 
   describe('upsertNotification', () => {
@@ -159,6 +271,52 @@ describe('notificationUtils', () => {
 
     it('clearDismissibleNotifications は dismissible=false の通知だけを残す', () => {
       expect(clearDismissibleNotifications([n1, locked, n2])).toEqual([locked])
+    })
+  })
+
+  describe('buildRepairWarningNotificationKey', () => {
+    it('固定プレフィックス repair-warning: を持つ決定論的なキーを返し、異なる警告は全件保持・同一警告は重複排除される', () => {
+      const msg1 = '破損したカードを修復しました (id: a)'
+      const msg2 = '孤立したリンクを解除しました (id: b)'
+
+      const key1a = buildRepairWarningNotificationKey(msg1)
+      const key1b = buildRepairWarningNotificationKey(msg1)
+      const key2 = buildRepairWarningNotificationKey(msg2)
+
+      expect(key1a).toMatch(/^repair-warning:[0-9a-f]{8}$/)
+      expect(key1a).toBe(key1b)
+      expect(key1a).not.toBe(key2)
+
+      let list: PersistentNotification[] = []
+      const r1 = upsertNotification(list, {
+        id: 'w1',
+        key: key1a,
+        message: msg1,
+        variant: 'warning',
+        createdAt: 1,
+      })
+      list = r1.notifications
+      const r2 = upsertNotification(list, {
+        id: 'w2',
+        key: key2,
+        message: msg2,
+        variant: 'warning',
+        createdAt: 2,
+      })
+      list = r2.notifications
+      const r3 = upsertNotification(list, {
+        id: 'w3',
+        key: key1b,
+        message: msg1,
+        variant: 'warning',
+        createdAt: 3,
+      })
+      list = r3.notifications
+
+      expect(r1.changed).toBe(true)
+      expect(r2.changed).toBe(true)
+      expect(r3.changed).toBe(false)
+      expect(list.map((item) => item.message)).toEqual([msg2, msg1])
     })
   })
 })

@@ -102,27 +102,3 @@ export function isImeComposingKeyEvent(
 ): boolean {
   return event.isComposing === true || event.keyCode === 229
 }
-
-/**
- * OS フォント一覧の非同期ロード完了時点でハイライト・スクロールを再同期すべきか判定する。
- * ユーザーが既に検索入力・ハイライト操作済みの場合は上書きしない。
- */
-export function shouldResyncFontPickerHighlight(
-  wasLoading: boolean | undefined,
-  isLoading: boolean | undefined,
-  hasUserInteracted: boolean,
-): boolean {
-  return wasLoading === true && isLoading === false && !hasUserInteracted
-}
-
-/**
- * 非同期の OS フォント一覧取得 IPC 応答を破棄すべきか判定する。
- * unmount 等でキャンセル済み、または後続リクエストが発行済みの場合は `true` を返す。
- */
-export function isStaleFontRequest(
-  cancelled: boolean,
-  requestId: number,
-  latestRequestId: number,
-): boolean {
-  return cancelled || requestId !== latestRequestId
-}

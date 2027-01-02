@@ -7,7 +7,11 @@ import {
   untrack,
 } from 'solid-js'
 import { AlertCircle, AlertTriangle, Check, X } from '@lucide/solid'
-import type { ToastItem, ToastVariant } from '../../hooks/notificationUtils'
+import {
+  getToastPresentation,
+  type ToastItem,
+  type ToastVariant,
+} from '../../hooks/notificationUtils'
 
 interface StatusToastProps {
   toasts: ToastItem[]
@@ -31,12 +35,12 @@ const VARIANT_STYLES: Record<
   },
   warning: {
     container:
-      'pointer-events-auto border border-th-warning-border bg-th-warning-soft text-th-warning-text',
+      'border border-th-warning-border bg-th-warning-soft text-th-warning-text',
     iconColor: 'text-th-warning',
   },
   error: {
     container:
-      'pointer-events-auto border border-th-danger-border bg-th-danger-soft text-th-danger-text',
+      'border border-th-danger-border bg-th-danger-soft text-th-danger-text',
     iconColor: 'text-th-danger',
   },
 }
@@ -125,16 +129,17 @@ export function StatusToast(props: StatusToastProps) {
     <Show when={renderedToasts().length > 0}>
       <div
         aria-live="polite"
-        class="pointer-events-none fixed top-4 left-1/2 z-[70] flex w-[calc(100vw-2rem)] max-w-md -translate-x-1/2 flex-col items-center gap-2"
+        class="pointer-events-none fixed top-4 left-1/2 z-[70] flex w-[calc(100vw-2rem)] max-w-md -translate-x-1/2 flex-col items-center gap-2 md:max-w-xl"
       >
         <For each={renderedToasts()}>
           {(entry) => {
-            const isDismissible = () => entry.toast.variant !== 'success'
+            const presentation = () => getToastPresentation(entry.toast)
             return (
               <div
-                role={entry.toast.variant === 'error' ? 'alert' : 'status'}
+                role={presentation().role}
                 class={[
-                  'flex max-w-full items-center gap-2 rounded-xl px-4 py-2 text-xs font-medium shadow-lg backdrop-blur',
+                  'flex max-w-full items-center gap-2 rounded-xl px-4 py-2 text-xs font-medium shadow-lg backdrop-blur md:text-sm',
+                  presentation().pointerEventsAuto ? 'pointer-events-auto' : '',
                   VARIANT_STYLES[entry.toast.variant].container,
                   entry.exiting
                     ? 'animate-toast-exit pointer-events-none!'
@@ -143,7 +148,7 @@ export function StatusToast(props: StatusToastProps) {
               >
                 <ToastIcon variant={entry.toast.variant} />
                 <span class="min-w-0 break-words">{entry.toast.message}</span>
-                <Show when={isDismissible()}>
+                <Show when={presentation().dismissible}>
                   <button
                     type="button"
                     onClick={() => props.onDismiss(entry.toast.id)}

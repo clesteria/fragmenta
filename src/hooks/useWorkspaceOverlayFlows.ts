@@ -32,7 +32,6 @@ export interface UseWorkspaceOverlayFlowsOptions {
   isTauri?: Accessor<boolean>
   activeWorkspaceId: Accessor<string>
   pendingImport: Accessor<unknown | null>
-  importError: Accessor<unknown | null>
   pendingRemoteMigration: Accessor<unknown | null>
   executeMigrationUploadLocal: (
     onCompleted: (nextActiveId: string) => Promise<void>,
@@ -79,7 +78,6 @@ export function useWorkspaceOverlayFlows(
     options.isDisclaimerModalOpen() ||
     (options.isFontSettingsOpen?.() ?? false) ||
     options.pendingImport() !== null ||
-    options.importError() !== null ||
     options.isWorkspaceModalOpen() ||
     options.pendingWorkspaceMenuAction() !== null ||
     options.lightboxImageId() !== null ||

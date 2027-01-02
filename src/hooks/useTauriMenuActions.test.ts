@@ -111,7 +111,8 @@ describe('useTauriMenuActions', () => {
       overrides?.onExportWorkspace ?? vi.fn().mockResolvedValue(undefined)
     const onExportAllWorkspaces =
       overrides?.onExportAllWorkspaces ?? vi.fn().mockResolvedValue(undefined)
-    const showToast = vi.fn()
+    const pushPersistentNotification = vi.fn()
+    const clearNotificationByKey = vi.fn()
     const modalStack = overrides?.modalStack ?? new ModalStack()
 
     let dispose!: () => void
@@ -134,7 +135,8 @@ describe('useTauriMenuActions', () => {
         onReportImportError,
         onExportWorkspace,
         onExportAllWorkspaces,
-        showToast,
+        pushPersistentNotification,
+        clearNotificationByKey,
         pickImportFile,
         modalStack,
       })
@@ -158,7 +160,8 @@ describe('useTauriMenuActions', () => {
       pickImportFile,
       onExportWorkspace,
       onExportAllWorkspaces,
-      showToast,
+      pushPersistentNotification,
+      clearNotificationByKey,
       modalStack,
       dispose,
     }
@@ -268,13 +271,17 @@ describe('useTauriMenuActions', () => {
     }
   })
 
-  it('エクスポート失敗時は unhandled rejection を防ぎ showToast(error) で通知する', async () => {
+  it('エクスポート失敗時は unhandled rejection を防ぎ常駐通知(export-error)を押し、成功時は clearNotificationByKey を呼ぶ', async () => {
     const ctx = setup({
       locale: 'ja',
-      onExportWorkspace: vi.fn().mockRejectedValue(new Error('disk full')),
+      onExportWorkspace: vi
+        .fn()
+        .mockRejectedValueOnce(new Error('disk full'))
+        .mockResolvedValueOnce(undefined),
       onExportAllWorkspaces: vi
         .fn()
-        .mockRejectedValue(new Error('permission denied')),
+        .mockRejectedValueOnce(new Error('permission denied'))
+        .mockResolvedValueOnce(undefined),
     })
     try {
       await flushAsync()
@@ -282,12 +289,34 @@ describe('useTauriMenuActions', () => {
       bus.emit('export-all-workspaces')
       await flushAsync()
 
-      expect(ctx.showToast).toHaveBeenCalledTimes(2)
-      expect(ctx.showToast).toHaveBeenNthCalledWith(1, 'disk full', 'error')
-      expect(ctx.showToast).toHaveBeenNthCalledWith(
+      expect(ctx.pushPersistentNotification).toHaveBeenCalledTimes(2)
+      expect(ctx.pushPersistentNotification).toHaveBeenNthCalledWith(1, {
+        key: 'export-error',
+        message: 'disk full',
+        variant: 'error',
+        dismissible: true,
+        repeatToastOnUnchanged: true,
+      })
+      expect(ctx.pushPersistentNotification).toHaveBeenNthCalledWith(2, {
+        key: 'export-error',
+        message: 'permission denied',
+        variant: 'error',
+        dismissible: true,
+        repeatToastOnUnchanged: true,
+      })
+      expect(ctx.clearNotificationByKey).not.toHaveBeenCalled()
+
+      bus.emit('export')
+      bus.emit('export-all-workspaces')
+      await flushAsync()
+      expect(ctx.clearNotificationByKey).toHaveBeenCalledTimes(2)
+      expect(ctx.clearNotificationByKey).toHaveBeenNthCalledWith(
+        1,
+        'export-error',
+      )
+      expect(ctx.clearNotificationByKey).toHaveBeenNthCalledWith(
         2,
-        'permission denied',
-        'error',
+        'export-error',
       )
     } finally {
       ctx.dispose()
@@ -411,7 +440,7 @@ describe('useTauriMenuActions', () => {
       bus.emit('import')
       await flushAsync()
       expect(ctx.onReportImportError).toHaveBeenCalledWith(boom)
-      expect(ctx.showToast).not.toHaveBeenCalled()
+      expect(ctx.pushPersistentNotification).not.toHaveBeenCalled()
     } finally {
       ctx.dispose()
     }

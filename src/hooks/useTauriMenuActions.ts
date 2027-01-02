@@ -2,9 +2,11 @@ import { onSettled, type Accessor } from 'solid-js'
 import { resolveLocalizedErrorMessage, type Locale } from '../domain'
 import { pickAndReadImportFile } from '../storage/fileImport'
 import { listenTauriEvent } from '../storage/runtime'
+import type { PushPersistentNotificationOptions } from '../stores/notificationsStore'
 import { defaultModalStack, type ModalStack } from './modalStack'
 
 export const TAURI_MENU_ACTION_EVENT = 'fragmenta://menu-action'
+const EXPORT_ERROR_NOTIFICATION_KEY = 'export-error'
 
 export type TauriMenuAction =
   | 'about'
@@ -31,7 +33,10 @@ export interface UseTauriMenuActionsOptions {
   onReportImportError: (err: unknown) => void
   onExportWorkspace: () => Promise<void>
   onExportAllWorkspaces: () => Promise<void>
-  showToast: (message: string, variant?: 'error') => void
+  pushPersistentNotification: (
+    options: PushPersistentNotificationOptions,
+  ) => void
+  clearNotificationByKey: (key: string) => void
   /** テスト差し替え用のファイル選択・読み込み関数（省略時は `pickAndReadImportFile`） */
   pickImportFile?: () => Promise<File | null>
   /** テスト差し替え用のモーダルスタック（省略時は `defaultModalStack`） */
@@ -96,27 +101,43 @@ export function useTauriMenuActions(options: UseTauriMenuActionsOptions): void {
         ) {
           return
         }
-        void options.onExportWorkspace().catch((err) => {
-          options.showToast(
-            resolveLocalizedErrorMessage(err, options.locale(), {
-              en: 'Failed to export workspace',
-              ja: 'Workspace のエクスポートに失敗しました',
-            }),
-            'error',
-          )
-        })
+        void options
+          .onExportWorkspace()
+          .then(() => {
+            options.clearNotificationByKey(EXPORT_ERROR_NOTIFICATION_KEY)
+          })
+          .catch((err) => {
+            options.pushPersistentNotification({
+              key: EXPORT_ERROR_NOTIFICATION_KEY,
+              message: resolveLocalizedErrorMessage(err, options.locale(), {
+                en: 'Failed to export workspace',
+                ja: 'Workspace のエクスポートに失敗しました',
+              }),
+              variant: 'error',
+              dismissible: true,
+              repeatToastOnUnchanged: true,
+            })
+          })
         return
       case 'export-all-workspaces':
         if (!options.canManageWorkspaces() || options.isExporting()) return
-        void options.onExportAllWorkspaces().catch((err) => {
-          options.showToast(
-            resolveLocalizedErrorMessage(err, options.locale(), {
-              en: 'Failed to export all workspaces',
-              ja: '全 Workspace のエクスポートに失敗しました',
-            }),
-            'error',
-          )
-        })
+        void options
+          .onExportAllWorkspaces()
+          .then(() => {
+            options.clearNotificationByKey(EXPORT_ERROR_NOTIFICATION_KEY)
+          })
+          .catch((err) => {
+            options.pushPersistentNotification({
+              key: EXPORT_ERROR_NOTIFICATION_KEY,
+              message: resolveLocalizedErrorMessage(err, options.locale(), {
+                en: 'Failed to export all workspaces',
+                ja: '全 Workspace のエクスポートに失敗しました',
+              }),
+              variant: 'error',
+              dismissible: true,
+              repeatToastOnUnchanged: true,
+            })
+          })
         return
       case 'font-settings':
         options.onOpenFontSettings?.()

@@ -87,7 +87,8 @@ test.describe('BYOS（S3 / GitLab）モック検証', () => {
       .getByPlaceholder('e.g. https://<account>.r2.cloudflarestorage.com')
       .fill('http://insecure.example.com')
     await settingsDialog.getByRole('button', { name: 'Save changes' }).click()
-    await expect(settingsDialog).toContainText('https://')
+    await expect(page.getByRole('alert')).toContainText('https://')
+    await page.getByRole('button', { name: 'Close notification' }).click()
 
     // 3. 正常な S3 互換設定を入力して保存
     await settingsDialog
@@ -169,22 +170,94 @@ test.describe('BYOS（S3 / GitLab）モック検証', () => {
     await createNote(page, { content: remoteNote })
     await expect(noteCardByText(page, remoteNote)).toBeVisible()
 
-    const syncButton = page.getByRole('button', {
-      name: /Save unsynced changes to S3-compatible/,
+    const actionMenuBtn = page.getByRole('button', {
+      name: 'Display and actions menu',
     })
-    await expect(syncButton).toBeVisible()
-    await syncButton.click()
-    await expect(syncButton).toBeHidden()
+    const actionMenu = page.getByRole('dialog', {
+      name: 'Display and actions menu',
+    })
+    const notificationsItem = actionMenu.getByRole('button', {
+      name: 'Notifications',
+    })
+    const notificationList = page.getByRole('dialog', {
+      name: 'Notification list',
+    })
+    const clickSaveFromNotifications = async () => {
+      await actionMenuBtn.click()
+      await expect(notificationsItem).toBeEnabled()
+      await notificationsItem.click()
+      await expect(notificationList).toBeVisible()
+      await notificationList
+        .getByRole('button', { name: 'Save to remote' })
+        .click()
+      await expect(notificationList).toBeHidden()
+    }
+
+    await clickSaveFromNotifications()
+    // 同期完了後は通知 0 件のため Notifications が disabled に戻る
+    await actionMenuBtn.click()
+    await expect(notificationsItem).toBeDisabled()
+    await page.keyboard.press('Escape')
 
     // 6. PUT 失敗（500）時にエラー通知が表示され、未同期状態が維持されること
     forceNextPutError = true
     const errorNote = 'E2E S3 エラー検証付箋'
     await createNote(page, { content: errorNote })
-    await expect(syncButton).toBeVisible()
-    await syncButton.click()
+    await clickSaveFromNotifications()
 
     await expect(page.getByRole('alert').first()).toBeVisible()
-    await expect(syncButton).toBeVisible()
+    await actionMenuBtn.click()
+    await expect(notificationsItem).toBeEnabled()
+    await notificationsItem.click()
+    await expect(
+      notificationList.getByRole('button', { name: 'Save to remote' }),
+    ).toBeVisible()
+
+    // Notification list 表示中に背後のカードをホバーしても、重なり領域では Notification list が前面に維持されること
+    const overlapTarget = await page.evaluate(() => {
+      const dialog = document.querySelector(
+        '[role="dialog"][aria-label="Notification list"]',
+      )
+      if (!dialog) return null
+      const dRect = dialog.getBoundingClientRect()
+      const cards = Array.from(document.querySelectorAll('main article'))
+      for (const card of cards) {
+        const cRect = card.getBoundingClientRect()
+        const left = Math.max(dRect.left, cRect.left)
+        const right = Math.min(dRect.right, cRect.right)
+        const top = Math.max(dRect.top, cRect.top)
+        const bottom = Math.min(dRect.bottom, cRect.bottom)
+        if (right - left <= 2 || bottom - top <= 2) continue
+        // カードが通知パネルの外にも露出している位置をホバー対象に選ぶ
+        const hoverX = cRect.left + cRect.width / 2
+        const hoverY =
+          cRect.bottom > dRect.bottom + 4
+            ? Math.min(cRect.bottom - 4, dRect.bottom + 20)
+            : top + (bottom - top) / 2
+        return {
+          hoverX,
+          hoverY,
+          checkX: left + (right - left) / 2,
+          checkY: top + (bottom - top) / 2,
+        }
+      }
+      return null
+    })
+    expect(overlapTarget).not.toBeNull()
+    if (overlapTarget) {
+      await page.mouse.move(overlapTarget.hoverX, overlapTarget.hoverY)
+      const isCoveredByNotificationList = await page.evaluate(
+        ({ checkX, checkY }) => {
+          const dialog = document.querySelector(
+            '[role="dialog"][aria-label="Notification list"]',
+          )
+          const topEl = document.elementFromPoint(checkX, checkY)
+          return Boolean(dialog && topEl && dialog.contains(topEl))
+        },
+        overlapTarget,
+      )
+      expect(isCoveredByNotificationList).toBe(true)
+    }
   })
 
   test('Connect remote モードで指定した autoSync 設定が接続後ワークスペースへ引き継がれる', async ({
@@ -395,7 +468,8 @@ test.describe('BYOS（S3 / GitLab）モック検証', () => {
       .getByPlaceholder('https://gitlab.com')
       .fill('http://invalid-gitlab.example')
     await settingsDialog.getByRole('button', { name: 'Save changes' }).click()
-    await expect(settingsDialog).toContainText('https://')
+    await expect(page.getByRole('alert')).toContainText('https://')
+    await page.getByRole('button', { name: 'Close notification' }).click()
 
     // 3. 公開閲覧用（Client ID 未入力）のモック GitLab 設定を保存
     await settingsDialog

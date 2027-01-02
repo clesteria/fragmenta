@@ -11,6 +11,9 @@ import { saveExportFile, saveExportFilesBatch } from '../storage/fileExport'
 import type { ImageStore } from '../storage/imageStore'
 import type { SnapshotStore } from '../storage/snapshotStore'
 import type { Deck, Note, WorkspaceMeta } from '../types'
+import type { PushPersistentNotificationOptions } from './notificationsStore'
+
+export const IMPORT_ERROR_NOTIFICATION_KEY = 'import-error'
 
 function getDateStamp(): string {
   return new Date().toISOString().slice(0, 10).replace(/-/g, '')
@@ -33,6 +36,10 @@ export interface CreateDataTransferStoreOptions {
   reloadWorkspaces: () => Promise<void>
   reload: () => Promise<void>
   onImportCompleted: () => void
+  pushPersistentNotification: (
+    options: PushPersistentNotificationOptions,
+  ) => void
+  clearNotificationByKey: (key: string) => void
 }
 
 /**
@@ -46,7 +53,6 @@ export function createDataTransferStore(
   )
   const [isImporting, setIsImporting] = createSignal(false)
   const [isExporting, setIsExporting] = createSignal(false)
-  const [importError, setImportError] = createSignal<string | null>(null)
   let exportInFlight = false
 
   const handleExportWorkspaceJsonGz = async () => {
@@ -99,16 +105,23 @@ export function createDataTransferStore(
   }
 
   const reportImportError = (err: unknown) => {
-    setImportError(
-      resolveLocalizedErrorMessage(err, options.locale?.() ?? DEFAULT_LOCALE, {
-        en: 'Failed to read import file',
-        ja: 'インポートファイルの読み込みに失敗しました',
-      }),
-    )
+    options.pushPersistentNotification({
+      key: IMPORT_ERROR_NOTIFICATION_KEY,
+      message: resolveLocalizedErrorMessage(
+        err,
+        options.locale?.() ?? DEFAULT_LOCALE,
+        {
+          en: 'Failed to read import file',
+          ja: 'インポートファイルの読み込みに失敗しました',
+        },
+      ),
+      variant: 'error',
+      dismissible: true,
+      repeatToastOnUnchanged: true,
+    })
   }
 
   const handleSelectImportFile = async (file: File) => {
-    setImportError(null)
     try {
       const buffer = await file.arrayBuffer()
       const {
@@ -189,13 +202,14 @@ export function createDataTransferStore(
     const current = pendingImport()
     if (!current || isImporting()) return
     setIsImporting(true)
-    setImportError(null)
     try {
       await handleImportData(current, target)
+      options.clearNotificationByKey(IMPORT_ERROR_NOTIFICATION_KEY)
       setPendingImport(null)
     } catch (err) {
-      setImportError(
-        resolveLocalizedErrorMessage(
+      options.pushPersistentNotification({
+        key: IMPORT_ERROR_NOTIFICATION_KEY,
+        message: resolveLocalizedErrorMessage(
           err,
           options.locale?.() ?? DEFAULT_LOCALE,
           {
@@ -203,7 +217,10 @@ export function createDataTransferStore(
             ja: 'データのインポートに失敗しました',
           },
         ),
-      )
+        variant: 'error',
+        dismissible: true,
+        repeatToastOnUnchanged: true,
+      })
       setPendingImport(null)
     } finally {
       setIsImporting(false)
@@ -216,22 +233,16 @@ export function createDataTransferStore(
     }
   }
 
-  const clearImportError = () => {
-    setImportError(null)
-  }
-
   return {
     pendingImport,
     isImporting,
     isExporting,
-    importError,
     handleExportWorkspaceJsonGz,
     handleExportAllWorkspacesJsonGz,
     handleSelectImportFile,
     handleConfirmImport,
     handleImportData,
     cancelPendingImport,
-    clearImportError,
     reportImportError,
   }
 }

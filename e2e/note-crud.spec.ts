@@ -7,7 +7,7 @@ import {
 } from './helpers'
 
 test.describe('ノート CRUD と永続化', () => {
-  test('新規作成・リロード永続化・編集・ピン留め・削除・Undo で復元できる', async ({
+  test('新規作成・リロード永続化・編集・ピン留め・削除でき、Undo トーストは表示されない', async ({
     page,
   }) => {
     await gotoApp(page)
@@ -71,16 +71,12 @@ test.describe('ノート CRUD と永続化', () => {
 
     await expect(noteCardByText(page, updatedContent)).toHaveCount(0)
 
-    // 5. Undo トーストから復元できること
-    const undoStatus = page.getByRole('status').filter({ hasText: 'Undo' })
-    await expect(undoStatus).toBeVisible()
-    await undoStatus.getByRole('button', { name: 'Undo' }).click()
-
-    await expect(noteCardByText(page, updatedContent)).toBeVisible()
-
-    // リロード後も復元状態が保持されていること
+    // 5. Undo トーストは表示されず、リロード後も削除状態が永続化されていること
+    await expect(
+      page.getByRole('status').filter({ hasText: 'Undo' }),
+    ).toHaveCount(0)
     await page.reload()
-    await expect(noteCardByText(page, updatedContent)).toBeVisible()
+    await expect(noteCardByText(page, updatedContent)).toHaveCount(0)
   })
 
   test('レンダリング後可視文字数基準でカウント・超過ブロック・生テキスト物理上限が機能する', async ({
@@ -118,20 +114,164 @@ test.describe('ノート CRUD と永続化', () => {
     ).toBeVisible()
     await expect(createButton).toBeDisabled()
 
-    // 2,048文字超過時はハードガードで切り詰められ警告バナーが表示される
+    // 2,048文字超過時はハードガードで切り詰められ警告トーストが表示される（モーダル内に旧バナーは出ない）
     const overRawText = `[x](https://example.com/${'a'.repeat(2030)})`
     await textarea.fill(overRawText)
     const actualVal = await textarea.inputValue()
     expect(Array.from(actualVal).length).toBe(2048)
-    await expect(
-      dialog.getByText(
-        'Truncated after exceeding the 2048-character raw limit',
-      ),
-    ).toBeVisible()
+    const rawLimitNoticeText =
+      'Truncated after exceeding the 2048-character raw limit'
+    const rawLimitToast = page
+      .getByRole('status')
+      .filter({ hasText: rawLimitNoticeText })
+    await expect(rawLimitToast).toHaveCount(1)
+    await expect(dialog.getByText(rawLimitNoticeText)).toHaveCount(0)
 
-    // 2,048文字到達後にさらに文字を追加入力しても 2,048 文字のまま増えないこと
+    // 2,048文字到達後にさらに文字を追加入力しても 2,048 文字のまま増えず、トーストも連打・重複しないこと
     await textarea.pressSequentially('XYZ')
     expect(Array.from(await textarea.inputValue()).length).toBe(2048)
+    await expect(rawLimitToast).toHaveCount(1)
+  })
+
+  test('Card 作成失敗時に手動閉じの error トーストが出て、モーダルは閉じず入力を保持する', async ({
+    page,
+  }) => {
+    await gotoApp(page)
+
+    await page.getByRole('button', { name: 'New card' }).click()
+    const dialog = page.getByRole('dialog', { name: 'New card' })
+    await expect(dialog).toBeVisible()
+
+    const bodyText = 'E2E作成失敗テスト本文'
+    const textarea = dialog.getByPlaceholder(
+      'Enter body in Markdown (max 256 visible characters)...',
+    )
+    await textarea.fill(bodyText)
+
+    // IndexedDB snapshots ストアへの書き込みのみ失敗させる
+    await page.evaluate(() => {
+      const originalPut = IDBObjectStore.prototype.put
+      IDBObjectStore.prototype.put = function (
+        this: IDBObjectStore,
+        ...args: Parameters<IDBObjectStore['put']>
+      ) {
+        if (this.name === 'snapshots') {
+          throw new DOMException(
+            'Simulated write failure',
+            'QuotaExceededError',
+          )
+        }
+        return originalPut.apply(this, args)
+      }
+    })
+
+    await dialog.getByRole('button', { name: 'Create card' }).click()
+
+    const alertToast = page.getByRole('alert')
+    await expect(alertToast).toHaveCount(1)
+    await expect(dialog).toBeVisible()
+    await expect(textarea).toHaveValue(bodyText)
+
+    // 手動閉じ（×）まで自動で消えないこと
+    await page.waitForTimeout(3800)
+    await expect(alertToast).toHaveCount(1)
+    await alertToast.getByRole('button', { name: 'Close notification' }).click()
+    await expect(alertToast).toHaveCount(0)
+  })
+
+  test('画像添付エラー時は手動閉じの error トーストを表示し、previewError のインライン表示は維持される', async ({
+    page,
+  }) => {
+    await gotoApp(page)
+
+    // 1. 不正画像（SVG）添付失敗時の手動閉じ error トースト
+    await page.getByRole('button', { name: 'New card' }).click()
+    const createDialog = page.getByRole('dialog', { name: 'New card' })
+    await expect(createDialog).toBeVisible()
+
+    const fileInput = createDialog.locator('input[type="file"]')
+    await fileInput.setInputFiles({
+      name: 'bad.svg',
+      mimeType: 'image/svg+xml',
+      buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"></svg>'),
+    })
+
+    const alertToast = page.getByRole('alert')
+    await expect(alertToast).toHaveCount(1)
+    await expect(createDialog).toBeVisible()
+
+    // 手動閉じ（×）まで消えないこと
+    await page.waitForTimeout(3800)
+    await expect(alertToast).toHaveCount(1)
+    await alertToast.getByRole('button', { name: 'Close notification' }).click()
+    await expect(alertToast).toHaveCount(0)
+    await page.keyboard.press('Escape')
+    await expect(createDialog).toBeHidden()
+
+    // 2. 存在しない image_id を持つ Card の編集画面で previewError インライン表示が維持されること
+    await page.evaluate(async () => {
+      const now = new Date().toISOString()
+      const db = await new Promise<IDBDatabase>((resolve, reject) => {
+        const req = indexedDB.open('fragmenta_snapshots_v1', 1)
+        req.onupgradeneeded = () => {
+          const d = req.result
+          if (!d.objectStoreNames.contains('snapshots')) {
+            d.createObjectStore('snapshots')
+          }
+        }
+        req.onsuccess = () => resolve(req.result)
+        req.onerror = () => reject(req.error)
+      })
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction('snapshots', 'readwrite')
+        tx.objectStore('snapshots').put(
+          {
+            notes: [
+              {
+                id: 'missing-image-note',
+                user_id: 'local-user',
+                next_note_ids: [],
+                content: 'E2E画像読込失敗カード',
+                color: 'default',
+                is_pinned: false,
+                tags: [],
+                image_id: 'nonexistent-image-id',
+                sort_order: 0,
+                created_at: now,
+                updated_at: now,
+              },
+            ],
+            decks: [],
+            revision: null,
+            updatedAt: now,
+          },
+          'local:deleteme',
+        )
+        tx.oncomplete = () => {
+          db.close()
+          resolve()
+        }
+        tx.onerror = () => {
+          db.close()
+          reject(tx.error)
+        }
+      })
+    })
+
+    await page.reload()
+    const card = noteCardByText(page, 'E2E画像読込失敗カード')
+    await expect(card).toBeVisible()
+    await card.getByText('E2E画像読込失敗カード').click()
+    const focusDialog = page.getByRole('dialog')
+    await expect(focusDialog).toBeVisible()
+    await focusDialog.getByRole('button', { name: 'Edit card' }).click()
+
+    const editDialog = page.getByRole('dialog', { name: 'Edit card' })
+    await expect(editDialog).toBeVisible()
+    await expect(editDialog.getByText('Failed to load image')).toBeVisible()
+    await expect(
+      editDialog.getByRole('button', { name: 'Retry' }),
+    ).toBeVisible()
   })
 
   test('通常クリックでフォーカス表示、長押し・Spaceで選択モード移行、余白クリックで解除でき、カーソル時は単体フルFABが表示される', async ({

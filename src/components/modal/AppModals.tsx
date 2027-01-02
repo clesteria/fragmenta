@@ -2,6 +2,10 @@ import { lazy, Show, Loading, type ComponentProps } from 'solid-js'
 import type { ByosConfig } from '../../byos'
 import type { ImportedData } from '../../domain'
 import type { Locale } from '../../domain/i18n'
+import type {
+  ShowToastOptions,
+  ToastVariant,
+} from '../../hooks/notificationUtils'
 import type { ImageStore } from '../../storage/imageStore'
 import type {
   Deck,
@@ -89,6 +93,11 @@ export type DeckModalState =
 export interface AppModalsProps {
   locale?: Locale
   isReadOnly: boolean
+  onShowToast: (
+    message: string,
+    variant?: ToastVariant,
+    options?: ShowToastOptions,
+  ) => void
   modalState: ModalState
   isFocusModalOpen: boolean
   activeFocusNote: Note | null
@@ -97,7 +106,6 @@ export interface AppModalsProps {
   modalAllNotes: Note[]
   selectedTags: Tag[]
   tags: Tag[]
-  revision: string | null
   imageStore: ImageStore
   getImageBlob: (imageId: string) => Promise<Blob | null>
   onCloseModalState: () => void
@@ -123,12 +131,6 @@ export interface AppModalsProps {
   onCommitDeleteNote: ComponentProps<
     typeof CardWriteModalType
   >['onCommitDelete']
-  onAcceptRemoteConflict: (
-    remoteNotes: Note[],
-    remoteTags: Tag[],
-    remoteRevision: string | null,
-    remoteDecks?: Deck[],
-  ) => Promise<void>
 
   isPublicAuthOpen: boolean
   byosConfig: ByosConfig
@@ -146,11 +148,9 @@ export interface AppModalsProps {
   onCloseDisclaimerModal: () => void
 
   pendingImport: ImportedData | null
-  importError: string | null
   isImporting: boolean
   onConfirmImport: (target: 'local' | 'remote') => void
   onCancelPendingImport: () => void
-  onClearImportError: () => void
 
   workspacesEnabled?: boolean
   isWorkspaceModalOpen: boolean
@@ -234,6 +234,7 @@ export function AppModals(props: AppModalsProps) {
       <Show when={props.isModalOpen}>
         <CardWriteModal
           locale={props.locale}
+          onShowToast={props.onShowToast}
           note={props.modalState?.mode === 'edit' ? props.activeNote : null}
           parentNote={
             props.modalState?.mode === 'create'
@@ -243,7 +244,6 @@ export function AppModals(props: AppModalsProps) {
           defaultTags={props.selectedTags}
           allNotes={props.modalAllNotes}
           allTags={props.tags}
-          currentRevision={props.revision}
           imageStore={props.imageStore}
           loadImageBlob={props.getImageBlob}
           onClose={props.onCloseModalState}
@@ -252,13 +252,13 @@ export function AppModals(props: AppModalsProps) {
           onCommitCreateLinked={props.onCommitCreateLinkedNote}
           onCommitUpdate={props.onCommitUpdateNote}
           onCommitDelete={props.onCommitDeleteNote}
-          onAcceptRemoteConflict={props.onAcceptRemoteConflict}
         />
       </Show>
 
       <Show when={props.isPublicAuthOpen}>
         <PublicAuthModal
           locale={props.locale}
+          onShowToast={props.onShowToast}
           config={props.byosConfig}
           isAuthenticated={props.isAuthenticated}
           onSaveByosConfig={props.onSaveByosConfig}
@@ -282,18 +282,16 @@ export function AppModals(props: AppModalsProps) {
         />
       </Show>
 
-      <Show when={props.pendingImport !== null || props.importError !== null}>
+      <Show when={props.pendingImport !== null}>
         <ImportConfirmModal
           locale={props.locale}
           pendingImport={props.pendingImport}
-          importError={props.importError}
           config={props.byosConfig}
           activeWorkspaceId={props.activeWorkspaceId}
           isAuthenticated={props.isAuthenticated}
           isImporting={props.isImporting}
           onConfirmImport={props.onConfirmImport}
           onCancelPendingImport={props.onCancelPendingImport}
-          onClearImportError={props.onClearImportError}
         />
       </Show>
 
@@ -302,6 +300,7 @@ export function AppModals(props: AppModalsProps) {
       >
         <WorkspaceModal
           locale={props.locale}
+          onShowToast={props.onShowToast}
           workspaces={props.workspaces}
           activeWorkspaceId={props.activeWorkspaceId}
           initialEditWorkspaceId={props.initialEditWorkspaceId}
@@ -325,6 +324,7 @@ export function AppModals(props: AppModalsProps) {
       <Show when={props.isWorkspaceMenuConfirmOpen}>
         <WorkspaceSwitchConfirmModal
           locale={props.locale}
+          onShowToast={props.onShowToast}
           canSync={props.canSyncBeforeSwitch}
           onDiscardAndSwitch={props.onDiscardAndContinueWorkspaceMenu}
           onSyncAndSwitch={props.onSyncAndContinueWorkspaceMenu}
@@ -346,6 +346,7 @@ export function AppModals(props: AppModalsProps) {
         {(dmState) => (
           <DeckModal
             locale={props.locale}
+            onShowToast={props.onShowToast}
             mode={dmState.mode}
             deck={
               dmState.mode === 'edit'

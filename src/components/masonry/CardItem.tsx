@@ -232,7 +232,7 @@ export function CardItem(props: CardItemProps) {
         'group relative z-10 select-none touch-callout-none rounded-sm py-2.5 pr-2.5 pl-4 transition-transform duration-150',
         isStacked() && 'mt-2',
         !disableHoverLift() &&
-          'cursor-pointer hover:z-30 hover:-translate-y-0.5',
+          'cursor-pointer hover:z-20 hover:-translate-y-0.5',
       ]}
     >
       {/* 文字を縮小歪みさせないための背面枠線・背景レイヤー */}

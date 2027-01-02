@@ -1,29 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import type { Deck, DeckConditions, Note, Tag } from '../types'
+import type { Deck, DeckConditions, Tag } from '../types'
 import {
   buildNextDecksAfterSave,
   buildNoteOrderUpdates,
   buildReorderedDecks,
   buildReorderedHeadIds,
-  extractTargetImageIds,
   resolveDeletedTagIds,
   sortDecksByOrder,
 } from './noteStateUtils'
-
-function createNote(id: string, imageId?: string | null): Note {
-  return {
-    id,
-    user_id: 'local',
-    next_note_ids: [],
-    content: `note-${id}`,
-    color: null,
-    is_pinned: false,
-    image_id: imageId ?? null,
-    created_at: '2026-01-01T00:00:00.000Z',
-    updated_at: '2026-01-01T00:00:00.000Z',
-    tags: [],
-  }
-}
 
 function createConditions(
   overrides: Partial<DeckConditions> = {},
@@ -50,28 +34,6 @@ function createDeck(
     conditions,
   }
 }
-
-describe('extractTargetImageIds', () => {
-  const notes: Note[] = [
-    createNote('n1', 'img-a'),
-    createNote('n2', 'img-b'),
-    createNote('n3', 'img-a'),
-    createNote('n4', null),
-  ]
-
-  it('対象 ID が未指定または空配列の場合は空配列を返す', () => {
-    expect(extractTargetImageIds(notes)).toEqual([])
-    expect(extractTargetImageIds(notes, [])).toEqual([])
-  })
-
-  it('対象付箋が参照する画像 ID のみを重複排除して返す', () => {
-    expect(extractTargetImageIds(notes, ['n1', 'n3', 'n4'])).toEqual(['img-a'])
-    expect(extractTargetImageIds(notes, ['n1', 'n2', 'n3'])).toEqual([
-      'img-a',
-      'img-b',
-    ])
-  })
-})
 
 describe('sortDecksByOrder', () => {
   it('sort_order 昇順・未設定末尾・同順位は名前昇順でソートし元配列を変更しない', () => {

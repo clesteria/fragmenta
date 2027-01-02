@@ -21,6 +21,10 @@ import {
   type Locale,
 } from '../../domain/i18n'
 import { useModalEscape, useModalSubmitShortcut } from '../../hooks'
+import type {
+  ShowToastOptions,
+  ToastVariant,
+} from '../../hooks/notificationUtils'
 import type { NoteSortBy, WorkspaceIconKey, WorkspaceMeta } from '../../types'
 import { DialogShell } from '../ui/DialogShell'
 import { FieldInput } from '../ui/FieldInput'
@@ -28,7 +32,6 @@ import { IconButton } from '../ui/IconButton'
 import { ModalHeader } from '../ui/ModalHeader'
 import { ModalOverlay } from '../ui/ModalOverlay'
 import { SelectField, type SelectFieldOption } from '../ui/SelectField'
-import { StatusBanner } from '../ui/StatusBanner'
 import { WORKSPACE_ICONS } from '../workspaceIconOptions'
 import { WorkspaceIcon } from '../workspaceIcons'
 import { ConfirmDialog } from './ConfirmDialog'
@@ -44,6 +47,11 @@ export interface WorkspaceBasicSubmitInput {
 
 interface WorkspaceBasicModalProps {
   locale?: Locale
+  onShowToast: (
+    message: string,
+    variant?: ToastVariant,
+    options?: ShowToastOptions,
+  ) => void
   mode: 'create' | 'edit'
   workspace?: WorkspaceMeta
   onSubmit: (input: WorkspaceBasicSubmitInput) => Promise<void>
@@ -127,7 +135,6 @@ export function WorkspaceBasicModal(props: WorkspaceBasicModalProps) {
   const [readOnlySortBy, setReadOnlySortBy] = createSignal<NoteSortBy | ''>(
     initialReadOnlySortBy,
   )
-  const [formError, setFormError] = createSignal<string | null>(null)
   const [isSubmitting, setIsSubmitting] = createSignal(false)
   const [isConfirmingDiscard, setIsConfirmingDiscard] = createSignal(false)
 
@@ -157,14 +164,15 @@ export function WorkspaceBasicModal(props: WorkspaceBasicModalProps) {
   const handleSubmit = async (e?: SubmitEvent) => {
     e?.preventDefault()
     if (!canSubmit()) return
-    setFormError(null)
     const trimmedName = name().trim()
     if (!trimmedName) {
-      setFormError(
+      props.onShowToast(
         getLocalizedText(locale(), {
           en: 'Please enter a workspace name',
           ja: 'Workspace 名を入力してください',
         }),
+        'error',
+        { autoDismiss: false },
       )
       return
     }
@@ -172,7 +180,7 @@ export function WorkspaceBasicModal(props: WorkspaceBasicModalProps) {
     if (trimmedDateFormat) {
       const formatErr = validateNoteDateFormat(trimmedDateFormat, locale())
       if (formatErr) {
-        setFormError(formatErr)
+        props.onShowToast(formatErr, 'error', { autoDismiss: false })
         return
       }
     }
@@ -180,7 +188,7 @@ export function WorkspaceBasicModal(props: WorkspaceBasicModalProps) {
     if (trimmedFocusDateFormat) {
       const formatErr = validateNoteDateFormat(trimmedFocusDateFormat, locale())
       if (formatErr) {
-        setFormError(formatErr)
+        props.onShowToast(formatErr, 'error', { autoDismiss: false })
         return
       }
     }
@@ -206,7 +214,7 @@ export function WorkspaceBasicModal(props: WorkspaceBasicModalProps) {
         props.onClose()
         return
       }
-      setFormError(
+      props.onShowToast(
         resolveLocalizedErrorMessage(
           err,
           locale(),
@@ -220,6 +228,8 @@ export function WorkspaceBasicModal(props: WorkspaceBasicModalProps) {
                 ja: 'Workspace の更新に失敗しました',
               },
         ),
+        'error',
+        { autoDismiss: false },
       )
     } finally {
       setIsSubmitting(false)
@@ -260,12 +270,6 @@ export function WorkspaceBasicModal(props: WorkspaceBasicModalProps) {
           onSubmit={(e) => void handleSubmit(e)}
           class="max-h-[75vh] space-y-4 overflow-y-auto p-5"
         >
-          <Show when={formError()}>
-            <StatusBanner variant="danger" role="alert">
-              {formError()}
-            </StatusBanner>
-          </Show>
-
           <div>
             <label
               for={nameInputId}

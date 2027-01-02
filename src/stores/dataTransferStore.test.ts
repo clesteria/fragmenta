@@ -15,6 +15,9 @@ const {
   mockExportAllWorkspacesJsonGz,
   mockSaveExportFile,
   mockSaveExportFilesBatch,
+  mockIsGzipBuffer,
+  mockParseImportedWorkspaceJson,
+  mockParseImportedWorkspaceJsonGz,
 } = vi.hoisted(() => ({
   mockRestoreImportedDataToLocal: vi.fn().mockResolvedValue(undefined),
   mockPushImportedDataToRemote: vi.fn(),
@@ -23,6 +26,9 @@ const {
   mockExportAllWorkspacesJsonGz: vi.fn().mockResolvedValue([]),
   mockSaveExportFile: vi.fn().mockResolvedValue(undefined),
   mockSaveExportFilesBatch: vi.fn().mockResolvedValue(undefined),
+  mockIsGzipBuffer: vi.fn().mockReturnValue(false),
+  mockParseImportedWorkspaceJson: vi.fn(),
+  mockParseImportedWorkspaceJsonGz: vi.fn(),
 }))
 
 vi.mock('../repositories/dataTransfer', () => ({
@@ -30,6 +36,9 @@ vi.mock('../repositories/dataTransfer', () => ({
   pushImportedDataToRemote: mockPushImportedDataToRemote,
   buildWorkspaceJsonGzExport: mockBuildWorkspaceJsonGzExport,
   exportAllWorkspacesJsonGz: mockExportAllWorkspacesJsonGz,
+  isGzipBuffer: mockIsGzipBuffer,
+  parseImportedWorkspaceJson: mockParseImportedWorkspaceJson,
+  parseImportedWorkspaceJsonGz: mockParseImportedWorkspaceJsonGz,
 }))
 
 vi.mock('../storage/fileExport', () => ({
@@ -111,6 +120,8 @@ describe('createDataTransferStore', () => {
           reloadWorkspaces,
           reload,
           onImportCompleted: vi.fn(),
+          pushPersistentNotification: vi.fn(),
+          clearNotificationByKey: vi.fn(),
         })
 
         await store.handleImportData(createImportedData(wsB), 'local')
@@ -155,6 +166,8 @@ describe('createDataTransferStore', () => {
           reloadWorkspaces: vi.fn(async () => undefined),
           reload: vi.fn(async () => undefined),
           onImportCompleted: vi.fn(),
+          pushPersistentNotification: vi.fn(),
+          clearNotificationByKey: vi.fn(),
         })
 
         await store.handleImportData(createImportedData(wsA), 'local')
@@ -205,6 +218,8 @@ describe('createDataTransferStore', () => {
           reloadWorkspaces,
           reload,
           onImportCompleted: vi.fn(),
+          pushPersistentNotification: vi.fn(),
+          clearNotificationByKey: vi.fn(),
         })
 
         await store.handleImportData(createImportedData(wsB), 'remote')
@@ -252,6 +267,8 @@ describe('createDataTransferStore', () => {
         reloadWorkspaces: vi.fn(async () => undefined),
         reload: vi.fn(async () => undefined),
         onImportCompleted: vi.fn(),
+        pushPersistentNotification: vi.fn(),
+        clearNotificationByKey: vi.fn(),
       })
     })
 
@@ -302,6 +319,8 @@ describe('createDataTransferStore', () => {
         reloadWorkspaces: vi.fn(async () => undefined),
         reload: vi.fn(async () => undefined),
         onImportCompleted: vi.fn(),
+        pushPersistentNotification: vi.fn(),
+        clearNotificationByKey: vi.fn(),
       })
     })
 
@@ -315,7 +334,9 @@ describe('createDataTransferStore', () => {
     }
   })
 
-  it('reportImportError はロケールに応じて importError を設定し、未知例外はフォールバックする', () => {
+  it('reportImportError はロケールに応じて常駐通知(import-error)を押し、未知例外はフォールバックする', () => {
+    const pushPersistentNotification = vi.fn()
+    const clearNotificationByKey = vi.fn()
     let store!: ReturnType<typeof createDataTransferStore>
     let dispose!: () => void
     createRoot((d) => {
@@ -337,6 +358,8 @@ describe('createDataTransferStore', () => {
         reloadWorkspaces: vi.fn(async () => undefined),
         reload: vi.fn(async () => undefined),
         onImportCompleted: vi.fn(),
+        pushPersistentNotification,
+        clearNotificationByKey,
       })
     })
 
@@ -347,20 +370,81 @@ describe('createDataTransferStore', () => {
           ja: 'インポートファイルがサイズ上限（100 MB）を超えています',
         }),
       )
-      flush()
-      expect(store.importError()).toBe(
-        'インポートファイルがサイズ上限（100 MB）を超えています',
-      )
+      expect(pushPersistentNotification).toHaveBeenNthCalledWith(1, {
+        key: 'import-error',
+        message: 'インポートファイルがサイズ上限（100 MB）を超えています',
+        variant: 'error',
+        dismissible: true,
+        repeatToastOnUnchanged: true,
+      })
 
       store.reportImportError('UNKNOWN_CODE')
-      flush()
-      expect(store.importError()).toBe(
-        'インポートファイルの読み込みに失敗しました',
-      )
+      expect(pushPersistentNotification).toHaveBeenNthCalledWith(2, {
+        key: 'import-error',
+        message: 'インポートファイルの読み込みに失敗しました',
+        variant: 'error',
+        dismissible: true,
+        repeatToastOnUnchanged: true,
+      })
+    } finally {
+      dispose()
+    }
+  })
 
-      store.clearImportError()
-      flush()
-      expect(store.importError()).toBeNull()
+  it('handleConfirmImport は失敗時に常駐通知(import-error)を押し、成功時に clearNotificationByKey(import-error) を呼ぶ', async () => {
+    const pushPersistentNotification = vi.fn()
+    const clearNotificationByKey = vi.fn()
+    let store!: ReturnType<typeof createDataTransferStore>
+    let dispose!: () => void
+    createRoot((d) => {
+      dispose = d
+      store = createDataTransferStore({
+        activeWorkspaceId: () => 'ws-a',
+        activeWorkspace: () => wsA,
+        workspaces: () => [wsA],
+        notes: () => [],
+        decks: () => [],
+        getImageBlob: async () => null,
+        byosConfig: () => getDefaultByosConfig(),
+        snapshotStore: new InMemorySnapshotStore(),
+        imageStore: new InMemoryImageStore(),
+        locale: () => 'ja',
+        getValidToken: async () => null,
+        switchToLocalMode: vi.fn(),
+        selectWorkspace: vi.fn(),
+        reloadWorkspaces: vi.fn(async () => undefined),
+        reload: vi.fn(async () => undefined),
+        onImportCompleted: vi.fn(),
+        pushPersistentNotification,
+        clearNotificationByKey,
+      })
+    })
+
+    try {
+      const jsonFile = new File(['{}'], 'ws-a.json', {
+        type: 'application/json',
+      })
+      mockIsGzipBuffer.mockReturnValue(false)
+      mockParseImportedWorkspaceJson.mockReturnValue(createImportedData(wsA))
+
+      mockRestoreImportedDataToLocal.mockRejectedValueOnce(
+        new Error('write failed'),
+      )
+      await store.handleSelectImportFile(jsonFile)
+      await store.handleConfirmImport('local')
+      expect(pushPersistentNotification).toHaveBeenCalledWith({
+        key: 'import-error',
+        message: 'write failed',
+        variant: 'error',
+        dismissible: true,
+        repeatToastOnUnchanged: true,
+      })
+      expect(clearNotificationByKey).not.toHaveBeenCalled()
+
+      mockRestoreImportedDataToLocal.mockResolvedValueOnce(undefined)
+      await store.handleSelectImportFile(jsonFile)
+      await store.handleConfirmImport('local')
+      expect(clearNotificationByKey).toHaveBeenCalledWith('import-error')
     } finally {
       dispose()
     }
