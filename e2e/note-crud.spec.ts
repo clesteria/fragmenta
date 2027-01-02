@@ -7,7 +7,7 @@ import {
 } from './helpers'
 
 test.describe('ノート CRUD と永続化', () => {
-  test('新規作成・リロード永続化・編集・ピン留め・削除・Undo で復元できる', async ({
+  test('新規作成・リロード永続化・編集・ピン留め・削除でき、Undo トーストは表示されない', async ({
     page,
   }) => {
     await gotoApp(page)
@@ -71,16 +71,12 @@ test.describe('ノート CRUD と永続化', () => {
 
     await expect(noteCardByText(page, updatedContent)).toHaveCount(0)
 
-    // 5. Undo トーストから復元できること
-    const undoStatus = page.getByRole('status').filter({ hasText: 'Undo' })
-    await expect(undoStatus).toBeVisible()
-    await undoStatus.getByRole('button', { name: 'Undo' }).click()
-
-    await expect(noteCardByText(page, updatedContent)).toBeVisible()
-
-    // リロード後も復元状態が保持されていること
+    // 5. Undo トーストは表示されず、リロード後も削除状態が永続化されていること
+    await expect(
+      page.getByRole('status').filter({ hasText: 'Undo' }),
+    ).toHaveCount(0)
     await page.reload()
-    await expect(noteCardByText(page, updatedContent)).toBeVisible()
+    await expect(noteCardByText(page, updatedContent)).toHaveCount(0)
   })
 
   test('レンダリング後可視文字数基準でカウント・超過ブロック・生テキスト物理上限が機能する', async ({

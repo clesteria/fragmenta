@@ -28,14 +28,12 @@ export interface GlobalShortcutHandlers {
   onOpenHelp: () => void
   onSyncPending?: () => void
   onDiscardPending?: () => void
-  onUndo?: () => void
   onClearFilters?: () => void
   onLogicalFocusAction?: (action: LogicalFocusAction) => boolean
 }
 
 export interface GlobalShortcutContext {
   canSyncPending?: boolean
-  canUndo?: boolean
   canClearFilters?: boolean
   canSelectAll?: boolean
   canEditSelected?: boolean
@@ -50,7 +48,6 @@ export interface UseGlobalShortcutsOptions {
   handlers: GlobalShortcutHandlers
   isReadOnly: Accessor<boolean> | boolean
   canSyncPending?: Accessor<boolean> | boolean
-  canUndo?: Accessor<boolean> | boolean
   canClearFilters?: Accessor<boolean> | boolean
   canSelectAll?: Accessor<boolean> | boolean
   canEditSelected?: Accessor<boolean> | boolean
@@ -142,11 +139,6 @@ const GLOBAL_COMMAND_EXECUTORS: Partial<
   'sync.discard': ({ handlers, context }) => {
     if (!context?.canSyncPending) return false
     handlers.onDiscardPending?.()
-    return true
-  },
-  'note.undo': ({ handlers, context }) => {
-    if (!context?.canUndo || !handlers.onUndo) return false
-    handlers.onUndo()
     return true
   },
   'nav.moveRegion': ({ handlers }) =>
@@ -448,7 +440,6 @@ export function useGlobalShortcuts(options: UseGlobalShortcutsOptions): void {
             readBool(options.isReadOnly, false),
             {
               canSyncPending: readBool(options.canSyncPending, false),
-              canUndo: readBool(options.canUndo, false),
               canClearFilters: readBool(options.canClearFilters, false),
               canSelectAll: readBool(options.canSelectAll, true),
               canEditSelected: readBool(options.canEditSelected, false),

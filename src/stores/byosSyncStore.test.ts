@@ -124,7 +124,6 @@ describe('createByosSyncStore (S3 auto sync)', () => {
           isByos: () => true,
           isAuthenticated: () => true,
           isAnyModalOpen: () => false,
-          isDeleteUndoActive: () => false,
           autoSyncEnabled: () => true,
           hasPendingChanges,
           revision: () => 'rev-1',
@@ -157,7 +156,7 @@ describe('createByosSyncStore (S3 auto sync)', () => {
     }
   })
 
-  it('公開 S3・GitLab・autoSync OFF・deleteUndo 中は自動 push されず、deleteUndo 解除後 5 秒で実行される', async () => {
+  it('公開 S3・GitLab・autoSync OFF は自動 push されず、有効条件では 5 秒で実行される', async () => {
     let disposeFn = () => {}
     try {
       const pushPendingChanges = vi.fn(
@@ -178,7 +177,6 @@ describe('createByosSyncStore (S3 auto sync)', () => {
         }),
       )
       const [autoSyncEnabled, setAutoSyncEnabled] = createSignal(true)
-      const [isDeleteUndoActive, setIsDeleteUndoActive] = createSignal(false)
 
       createRoot((dispose) => {
         disposeFn = dispose
@@ -190,7 +188,6 @@ describe('createByosSyncStore (S3 auto sync)', () => {
           isByos: () => true,
           isAuthenticated: () => true,
           isAnyModalOpen: () => false,
-          isDeleteUndoActive,
           autoSyncEnabled,
           hasPendingChanges: () => true,
           revision: () => 'rev-1',
@@ -226,15 +223,8 @@ describe('createByosSyncStore (S3 auto sync)', () => {
       expect(pushPendingChanges).not.toHaveBeenCalled()
       expect(checkRemoteUpdate).toHaveBeenCalledTimes(3)
 
-      // 4. S3 + autoSync ON だが deleteUndo 中は抑止される
+      // 4. S3 + autoSync ON で 5 秒後に自動 push 実行
       setAutoSyncEnabled(true)
-      setIsDeleteUndoActive(true)
-      await vi.advanceTimersByTimeAsync(POLLING_INTERVAL_MS)
-      await flushMicrotasks()
-      expect(pushPendingChanges).not.toHaveBeenCalled()
-
-      // 5. deleteUndo 終了後 5 秒で自動 push 実行
-      setIsDeleteUndoActive(false)
       await vi.advanceTimersByTimeAsync(AUTO_PUSH_DEBOUNCE_MS)
       await flushMicrotasks()
       expect(pushPendingChanges).toHaveBeenCalledTimes(1)
@@ -277,7 +267,6 @@ describe('createByosSyncStore (S3 auto sync)', () => {
           isByos: () => true,
           isAuthenticated: () => true,
           isAnyModalOpen: () => false,
-          isDeleteUndoActive: () => false,
           autoSyncEnabled: () => true,
           hasPendingChanges: () => true,
           revision: () => 'rev-1',
@@ -391,7 +380,6 @@ describe('createByosSyncStore (S3 auto sync)', () => {
           isByos: () => true,
           isAuthenticated: () => true,
           isAnyModalOpen: () => false,
-          isDeleteUndoActive: () => false,
           autoSyncEnabled: () => false,
           hasPendingChanges: () => true,
           revision: () => 'rev-1',
@@ -501,7 +489,6 @@ describe('createByosSyncStore (S3 auto sync)', () => {
           isAuthenticated: () => true,
           isAnyModalOpen: () => false,
           isSyncing,
-          isDeleteUndoActive: () => false,
           autoSyncEnabled: () => true,
           hasPendingChanges: () => true,
           revision: () => 'rev-1',
@@ -564,7 +551,6 @@ describe('createByosSyncStore (S3 auto sync)', () => {
         isAuthenticated: () => true,
         isAnyModalOpen: () => false,
         isSyncing: () => false,
-        isDeleteUndoActive: () => false,
         autoSyncEnabled: () => true,
         hasPendingChanges: () => true,
         revision: () => 'rev-1',
@@ -631,7 +617,6 @@ describe('createByosSyncStore (S3 auto sync)', () => {
           isAuthenticated: () => true,
           isAnyModalOpen: () => false,
           isSyncing: () => false,
-          isDeleteUndoActive: () => false,
           autoSyncEnabled: () => true,
           hasPendingChanges,
           revision: () => 'rev-1',
@@ -735,7 +720,6 @@ describe('createByosSyncStore (S3 auto sync)', () => {
           isAuthenticated: () => true,
           isAnyModalOpen: () => false,
           isSyncing: () => false,
-          isDeleteUndoActive: () => false,
           autoSyncEnabled: () => true,
           hasPendingChanges,
           revision: () => 'rev-1',
@@ -822,7 +806,6 @@ describe('createByosSyncStore (S3 auto sync)', () => {
           isAuthenticated: () => true,
           isAnyModalOpen: () => false,
           isSyncing: () => false,
-          isDeleteUndoActive: () => false,
           autoSyncEnabled,
           hasPendingChanges: () => true,
           revision: () => 'rev-1',
@@ -930,7 +913,6 @@ describe('createByosSyncStore (S3 auto sync)', () => {
           isAuthenticated: () => true,
           isAnyModalOpen: () => false,
           isSyncing: () => false,
-          isDeleteUndoActive: () => false,
           autoSyncEnabled: () => true,
           hasPendingChanges,
           revision: () => 'rev-1',

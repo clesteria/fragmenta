@@ -84,7 +84,7 @@ describe('createFiltersStore', () => {
     }
   })
 
-  it('clearFilters(recordUndo=true) 後に undoClearFilters で条件・検索語を復元でき、dismissFilterUndo で破棄できる', () => {
+  it('clearFilters(includeSearch=true) で条件・検索語をまとめて解除できる', () => {
     let dispose!: () => void
     const store = createRoot((d) => {
       dispose = d
@@ -103,26 +103,11 @@ describe('createFiltersStore', () => {
       flush()
       expect(store.filteredNotes().map((n) => n.id)).toEqual(['n1'])
 
-      store.clearFilters({ includeSearch: true, recordUndo: true })
+      store.clearFilters({ includeSearch: true })
       flush()
       expect(store.selectedTagIds()).toEqual([])
       expect(store.searchQuery()).toBe('')
-      expect(store.filterUndo()).not.toBeNull()
       expect(store.filteredNotes().map((n) => n.id)).toEqual(['n1', 'n2'])
-
-      store.undoClearFilters()
-      flush()
-      expect(store.selectedTagIds()).toEqual(['t1'])
-      expect(store.searchQuery()).toBe('alpha')
-      expect(store.filterUndo()).toBeNull()
-      expect(store.filteredNotes().map((n) => n.id)).toEqual(['n1'])
-
-      store.clearFilters({ includeSearch: true, recordUndo: true })
-      flush()
-      expect(store.filterUndo()).not.toBeNull()
-      store.dismissFilterUndo()
-      flush()
-      expect(store.filterUndo()).toBeNull()
     } finally {
       dispose()
     }
@@ -218,21 +203,16 @@ describe('createFiltersStore', () => {
       expect(store.excludeChained()).toBe(true)
       expect(store.filteredNotes().map((n) => n.id)).toEqual(['n3'])
 
-      store.clearFilters({ recordUndo: true })
+      store.clearFilters()
       flush()
       expect(store.excludeChained()).toBe(false)
       expect(store.filteredNotes().map((n) => n.id)).toEqual(['n1', 'n2', 'n3'])
-
-      store.undoClearFilters()
-      flush()
-      expect(store.excludeChained()).toBe(true)
-      expect(store.filteredNotes().map((n) => n.id)).toEqual(['n3'])
     } finally {
       dispose()
     }
   })
 
-  it('pinnedCount の算出と Pinned フィルタの Include / Exclude / 解除 / Undo が動作する', () => {
+  it('pinnedCount の算出と Pinned フィルタの Include / Exclude / 解除が動作する', () => {
     let dispose!: () => void
     const store = createRoot((d) => {
       dispose = d
@@ -263,16 +243,11 @@ describe('createFiltersStore', () => {
       expect(store.excludePinned()).toBe(true)
       expect(store.filteredNotes().map((n) => n.id)).toEqual(['n1', 'n2'])
 
-      // Undo 復元
-      store.clearFilters({ recordUndo: true })
+      // 全解除
+      store.clearFilters()
       flush()
       expect(store.excludePinned()).toBe(false)
       expect(store.filteredNotes().map((n) => n.id)).toEqual(['p1', 'n1', 'n2'])
-
-      store.undoClearFilters()
-      flush()
-      expect(store.excludePinned()).toBe(true)
-      expect(store.filteredNotes().map((n) => n.id)).toEqual(['n1', 'n2'])
 
       // 個別解除
       store.clearExcludePinned()

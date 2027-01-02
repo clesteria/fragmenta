@@ -23,7 +23,6 @@ import {
   TopActionBar,
   type TopActionBarHandle,
 } from './components/layout/TopActionBar'
-import { UndoToast } from './components/layout/UndoToast'
 import {
   MasonryGrid,
   type MasonryGridHandle,
@@ -58,7 +57,6 @@ import {
   useModalState,
   useNotePermalink,
   useSelectionAndTagManage,
-  useUiFeedbackState,
   useWorkspaceOverlayFlows,
 } from './hooks'
 import { isShareLinkEnabled, resolvePublicWorkspaceEnvConfig } from './byos'
@@ -408,12 +406,6 @@ function App() {
     isByos,
     revision,
     error,
-    deleteUndo,
-    undoDelete,
-    dismissDeleteUndo,
-    filterUndo,
-    undoClearFilters,
-    dismissFilterUndo,
     setSearchQuery,
     reload,
     selectTag,
@@ -707,54 +699,34 @@ function App() {
     clearAllNotifications,
   })
 
-  const { pendingWorkspaceIds, isAutoSyncPausedByAuthError, handleSyncNow } =
-    createByosSyncStore({
-      byosConfig,
-      workspaces,
-      activeWorkspaceId,
-      snapshotStore,
-      isByos,
-      isAuthenticated,
-      isAnyModalOpen,
-      isSyncing,
-      isDeleteUndoActive: () => deleteUndo() !== null,
-      autoSyncEnabled: autoSync,
-      hasPendingChanges,
-      revision,
-      locale,
-      syncFromRemote,
-      checkRemoteUpdate,
-      pushPendingChanges,
-      discardPendingChanges,
-      onRequestDiscardPendingChanges: () => setIsConfirmingDiscard(true),
-      acceptRemoteConflict,
-      pushPersistentNotification,
-      clearNotificationByKey,
-      isNotificationDismissed,
-      resetDismissedNotification,
-    })
+  const { pendingWorkspaceIds, handleSyncNow } = createByosSyncStore({
+    byosConfig,
+    workspaces,
+    activeWorkspaceId,
+    snapshotStore,
+    isByos,
+    isAuthenticated,
+    isAnyModalOpen,
+    isSyncing,
+    autoSyncEnabled: autoSync,
+    hasPendingChanges,
+    revision,
+    locale,
+    syncFromRemote,
+    checkRemoteUpdate,
+    pushPendingChanges,
+    discardPendingChanges,
+    onRequestDiscardPendingChanges: () => setIsConfirmingDiscard(true),
+    acceptRemoteConflict,
+    pushPersistentNotification,
+    clearNotificationByKey,
+    isNotificationDismissed,
+    resetDismissedNotification,
+  })
 
   const linkedNoteIds = createMemo(() =>
     bundleChains() ? undefined : collectLinkedNoteIds(notes()),
   )
-
-  const {
-    activeUndo,
-    showUndoToast,
-    mobileFabPositionClass,
-    currentUndoLabel,
-  } = useUiFeedbackState({
-    isReadOnly,
-    deleteUndo,
-    undoDelete,
-    dismissDeleteUndo,
-    filterUndo,
-    undoClearFilters,
-    dismissFilterUndo,
-    byosConfig,
-    autoSync,
-    isAutoSyncPausedByAuthError,
-  })
 
   const [pendingDeleteCursorNote, setPendingDeleteCursorNote] =
     createSignal<Note | null>(null)
@@ -819,7 +791,6 @@ function App() {
     isManagingTags,
     selectedNoteIds,
     singleSelectedNote,
-    activeUndo,
     isByos,
     hasPendingChanges,
     isSyncing,
@@ -1195,8 +1166,7 @@ function App() {
               onClearExcludedMediaFilter: clearExcludedMediaFilter,
               onRemoveColorFilter: removeColorFilter,
               onRemoveExcludedColorFilter: removeExcludedColorFilter,
-              onClearAll: () =>
-                clearFilters({ includeSearch: true, recordUndo: true }),
+              onClearAll: () => clearFilters({ includeSearch: true }),
             }}
           />
           <div
@@ -1299,7 +1269,6 @@ function App() {
                   allTags={tags()}
                   selectedNotesTags={snapshot.selectedNotesTags}
                   canMove={canReorder()}
-                  hasBottomToast={showUndoToast()}
                   isExiting={isExiting}
                   onClearSelection={handleClearSelection}
                   onAddTag={(tagName) => bulkAddTag(selectedNoteIds(), tagName)}
@@ -1360,8 +1329,7 @@ function App() {
               title="New card (n)"
               aria-label="New card"
               class={[
-                'absolute right-6 z-30 h-12 w-12 items-center justify-center rounded-full bg-th-accent text-th-on-accent shadow-lg transition-[background-color,box-shadow,transform] duration-200 hover:scale-105 hover:bg-th-accent-hover hover:shadow-xl active:scale-95',
-                mobileFabPositionClass(),
+                'absolute right-6 bottom-6 z-30 flex h-12 w-12 items-center justify-center rounded-full bg-th-accent text-th-on-accent shadow-lg transition-[background-color,box-shadow,transform] duration-200 hover:scale-105 hover:bg-th-accent-hover hover:shadow-xl active:scale-95',
                 isExiting
                   ? 'animate-floating-exit pointer-events-none'
                   : 'animate-floating-enter',
@@ -1391,8 +1359,7 @@ function App() {
               {(fabNote) => (
                 <div
                   class={[
-                    'absolute right-6 z-30 flex-col items-end gap-2',
-                    mobileFabPositionClass(),
+                    'absolute right-6 bottom-6 z-30 flex flex-col items-end gap-2',
                     isExiting
                       ? 'animate-floating-exit pointer-events-none'
                       : 'animate-floating-enter',
@@ -1567,20 +1534,6 @@ function App() {
         isShortcutHelpOpen={isShortcutHelpOpen()}
         onCloseShortcutHelp={() => setIsShortcutHelpOpen(false)}
       />
-
-      {/* 下部アクション UI（UndoToast を表示） */}
-      <div class="pointer-events-none fixed inset-x-0 bottom-5 z-40 flex flex-col-reverse items-center gap-2 px-3">
-        <FloatingPresence isOpen={showUndoToast()}>
-          {({ isExiting }) => (
-            <UndoToast
-              label={currentUndoLabel()}
-              isExiting={isExiting}
-              onUndo={() => activeUndo()?.onUndo()}
-              onDismiss={() => activeUndo()?.onDismiss()}
-            />
-          )}
-        </FloatingPresence>
-      </div>
 
       {/* 操作完了・警告・エラーのトースト */}
       <StatusToast toasts={toasts()} onDismiss={dismissToastById} />

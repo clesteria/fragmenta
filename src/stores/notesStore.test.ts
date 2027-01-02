@@ -182,10 +182,6 @@ describe('createNotesStore', () => {
 
             await store.commitDeleteNote('n1')
             expect(store.notes().map((n) => n.id)).toEqual(['n2'])
-            expect(store.deleteUndo()).not.toBeNull()
-
-            await store.undoDelete()
-            expect(store.notes().map((n) => n.id)).toEqual(['n1', 'n2'])
 
             dispose()
             resolve()

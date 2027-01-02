@@ -79,7 +79,7 @@ describe('useGlobalShortcuts helpers', () => {
         { ...baseEvent, key: 'z', metaKey: true },
         false,
       ),
-    ).toBe(true)
+    ).toBe(false)
     expect(
       shouldHandleGlobalShortcut(
         { ...baseEvent, key: 'd', ctrlKey: true },
@@ -114,7 +114,6 @@ describe('useGlobalShortcuts helpers', () => {
       onOpenHelp: vi.fn(),
       onSyncPending: vi.fn(),
       onDiscardPending: vi.fn(),
-      onUndo: vi.fn(),
       onClearFilters: vi.fn(),
     })
 
@@ -122,7 +121,6 @@ describe('useGlobalShortcuts helpers', () => {
     expect(
       dispatchGlobalShortcut('n', writable, false, {
         canSyncPending: true,
-        canUndo: true,
       }),
     ).toBe(true)
     expect(
@@ -159,9 +157,8 @@ describe('useGlobalShortcuts helpers', () => {
     expect(
       dispatchGlobalShortcut('z', writable, false, {
         modKey: true,
-        canUndo: true,
       }),
-    ).toBe(true)
+    ).toBe(false)
     expect(
       dispatchGlobalShortcut('Escape', writable, false, {
         canClearFilters: true,
@@ -209,14 +206,7 @@ describe('useGlobalShortcuts helpers', () => {
     expect(
       dispatchGlobalShortcut('z', writable, false, {
         modKey: true,
-        canUndo: false,
-      }),
-    ).toBe(false)
-    expect(
-      dispatchGlobalShortcut('z', writable, false, {
-        modKey: true,
         shiftKey: true,
-        canUndo: true,
       }),
     ).toBe(false)
     expect(
@@ -236,7 +226,6 @@ describe('useGlobalShortcuts helpers', () => {
     expect(writable.onToggleTheme).toHaveBeenCalledTimes(1)
     expect(writable.onSyncPending).toHaveBeenCalledTimes(1)
     expect(writable.onDiscardPending).toHaveBeenCalledTimes(1)
-    expect(writable.onUndo).toHaveBeenCalledTimes(1)
     expect(writable.onClearFilters).toHaveBeenCalledTimes(1)
     expect(writable.onFocusSearch).toHaveBeenCalledTimes(1)
     expect(writable.onToggleSidebar).toHaveBeenCalledTimes(1)
@@ -269,13 +258,6 @@ describe('useGlobalShortcuts helpers', () => {
     expect(
       dispatchGlobalShortcut('z', readOnly, true, {
         modKey: true,
-        canUndo: true,
-      }),
-    ).toBe(true)
-    expect(
-      dispatchGlobalShortcut('z', readOnly, true, {
-        modKey: true,
-        canUndo: false,
       }),
     ).toBe(false)
     expect(dispatchGlobalShortcut('C', readOnly, true)).toBe(true)
@@ -328,7 +310,6 @@ describe('useGlobalShortcuts helpers', () => {
     expect(readOnly.onSelectAllNotes).not.toHaveBeenCalled()
     expect(readOnly.onSyncPending).not.toHaveBeenCalled()
     expect(readOnly.onDiscardPending).not.toHaveBeenCalled()
-    expect(readOnly.onUndo).toHaveBeenCalledTimes(1)
     expect(readOnly.onToggleBundleChains).toHaveBeenCalledTimes(1)
     expect(readOnly.onToggleLayoutMode).toHaveBeenCalledTimes(1)
     expect(readOnly.onToggleTheme).toHaveBeenCalledTimes(1)
@@ -621,7 +602,7 @@ describe('useGlobalShortcuts helpers', () => {
       ),
     )
     expect(MOD_ALLOWED_KEYS).toEqual(expected)
-    expect(MOD_ALLOWED_KEYS).toEqual(new Set(['a', 's', 'd', 'z']))
+    expect(MOD_ALLOWED_KEYS).toEqual(new Set(['a', 's', 'd']))
   })
 
   it('Escape は cancel が false のときのみ onClearFilters へフォールバックする', () => {
@@ -674,6 +655,11 @@ describe('useGlobalShortcuts helpers', () => {
     expect(formatShortcutKeys('note.copyBody')).toBe('y, y')
     expect(formatShortcutKeys('editor.submit')).toBe('Cmd / Ctrl + Enter')
     expect(formatShortcutKeys('global.cancel')).toBe('Escape')
+
+    const helpCommandIds = SHORTCUT_HELP_GROUPS.flatMap((group) =>
+      group.entries.map((entry) => entry.commandId),
+    )
+    expect(helpCommandIds).not.toContain('note.undo')
 
     for (const group of SHORTCUT_HELP_GROUPS) {
       for (const entry of group.entries) {

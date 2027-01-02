@@ -21,7 +21,6 @@ import {
 } from './logicalFocus'
 import { findNextSidebarItemId } from './sidebarFocus'
 import { useGlobalShortcuts } from './useGlobalShortcuts'
-import type { ActiveUndoInfo } from './useUiFeedbackState'
 
 export interface UseGridFocusAndShortcutsOptions {
   notes: Accessor<Note[]>
@@ -37,7 +36,6 @@ export interface UseGridFocusAndShortcutsOptions {
   isManagingTags: Accessor<boolean>
   selectedNoteIds: Accessor<string[]>
   singleSelectedNote: Accessor<Note | null>
-  activeUndo: Accessor<ActiveUndoInfo | null>
   isByos: Accessor<boolean>
   hasPendingChanges: Accessor<boolean>
   isSyncing: Accessor<boolean>
@@ -76,10 +74,7 @@ export interface UseGridFocusAndShortcutsOptions {
   onToggleBundleChains: () => void
   onToggleLayoutMode: () => void
   onSyncNow: () => Promise<void>
-  onClearFilters: (options?: {
-    includeSearch?: boolean
-    recordUndo?: boolean
-  }) => void
+  onClearFilters: (options?: { includeSearch?: boolean }) => void
   getMasonryGridHandle: () => MasonryGridHandle | undefined
   getTopActionBarHandle: () => TopActionBarHandle | undefined
   getBulkActionBarHandle: () => BulkActionBarHandle | undefined
@@ -532,7 +527,6 @@ export function useGridFocusAndShortcuts(
       options.hasPendingChanges() &&
       !options.isSyncing() &&
       !options.isReadOnly(),
-    canUndo: () => Boolean(options.activeUndo()),
     canClearFilters: () =>
       options.selectedNoteIds().length === 0 &&
       (hasBreadcrumbFilters() || options.searchQuery().trim().length > 0),
@@ -579,9 +573,7 @@ export function useGridFocusAndShortcuts(
         ),
       onSyncPending: () => void options.onSyncNow(),
       onDiscardPending: () => options.setIsConfirmingDiscard(true),
-      onUndo: () => options.activeUndo()?.onUndo(),
-      onClearFilters: () =>
-        options.onClearFilters({ includeSearch: true, recordUndo: true }),
+      onClearFilters: () => options.onClearFilters({ includeSearch: true }),
       onFocusSearch: () => options.getTopActionBarHandle()?.focusSearch(),
       onToggleSidebar: () => {
         openedSidebarByTab = false

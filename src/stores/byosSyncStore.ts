@@ -52,7 +52,6 @@ export interface CreateByosSyncStoreOptions {
   isAuthenticated: Accessor<boolean>
   isAnyModalOpen: Accessor<boolean>
   isSyncing?: Accessor<boolean>
-  isDeleteUndoActive?: Accessor<boolean>
   autoSyncEnabled?: Accessor<boolean>
   hasPendingChanges: Accessor<boolean>
   revision: Accessor<string | null>
@@ -248,7 +247,7 @@ export function createByosSyncStore(options: CreateByosSyncStoreOptions) {
     if (!visible || !isOnline()) return false
     if (guardOptions.checkInFlight && isPushInFlight) return false
     if (options.isSyncing?.()) return false
-    if (options.isDeleteUndoActive?.() || options.isAnyModalOpen()) return false
+    if (options.isAnyModalOpen()) return false
     return true
   }
 
