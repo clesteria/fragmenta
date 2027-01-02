@@ -408,9 +408,13 @@ describe('createByosSyncStore (S3 auto sync)', () => {
       )
       const pushedOpts = pushPersistentNotification.mock.calls.at(-1)?.[0]
       expect(pushedOpts.actions).toHaveLength(2)
+      expect(pushedOpts.actions[0].label).toBe('Save to remote')
+      expect(pushedOpts.actions[0].variant).toBe('primary')
+      expect(pushedOpts.actions[1].label).toBe('Discard local')
+      expect(pushedOpts.actions[1].variant).toBe('danger-soft')
 
-      // 2. Load latest アクション実行 → acceptRemoteConflict 後に通知クリア
-      pushedOpts.actions[0].onClick()
+      // 2. Discard local（リモート優先）アクション実行 → acceptRemoteConflict 後に通知クリア
+      pushedOpts.actions[1].onClick()
       await flushMicrotasks()
       expect(acceptRemoteConflict).toHaveBeenCalledWith([], [], 'rev-remote', [
         {
@@ -444,13 +448,13 @@ describe('createByosSyncStore (S3 auto sync)', () => {
         SYNC_CONFLICT_NOTIFICATION_KEY,
       )
 
-      // 4. 再競合後、Overwrite with local アクションで forceOverwrite 実行・解決
+      // 4. 再競合後、Save to remote（ローカル優先）アクションで forceOverwrite 実行・解決
       clearNotificationByKey.mockClear()
       await syncStore.handleSyncNow()
       await flushMicrotasks()
       const overwriteOpts = pushPersistentNotification.mock.calls.at(-1)?.[0]
       conflictOnPush = false
-      overwriteOpts.actions[1].onClick()
+      overwriteOpts.actions[0].onClick()
       await flushMicrotasks()
       expect(pushPendingChanges).toHaveBeenLastCalledWith({
         forceOverwrite: true,
@@ -655,6 +659,10 @@ describe('createByosSyncStore (S3 auto sync)', () => {
       )
       const transientOpts = pushPersistentNotification.mock.calls.at(-1)?.[0]
       expect(transientOpts.actions).toHaveLength(2)
+      expect(transientOpts.actions[0].label).toBe('Save to remote')
+      expect(transientOpts.actions[0].variant).toBe('primary')
+      expect(transientOpts.actions[1].label).toBe('Discard local')
+      expect(transientOpts.actions[1].variant).toBe('danger-soft')
 
       // 3 回目の失敗では通知を連打しない
       await vi.advanceTimersByTimeAsync(POLLING_INTERVAL_MS)
@@ -751,6 +759,10 @@ describe('createByosSyncStore (S3 auto sync)', () => {
       )
       const authOpts = pushPersistentNotification.mock.calls.at(-1)?.[0]
       expect(authOpts.actions).toHaveLength(2)
+      expect(authOpts.actions[0].label).toBe('Save to remote')
+      expect(authOpts.actions[0].variant).toBe('primary')
+      expect(authOpts.actions[1].label).toBe('Discard local')
+      expect(authOpts.actions[1].variant).toBe('danger-soft')
 
       authOpts.actions[1].onClick()
       await flushMicrotasks()
@@ -1050,10 +1062,10 @@ describe('createByosSyncStore (S3 auto sync)', () => {
         title: 'Unsynced changes',
       })
       expect(initialOpts.actions).toHaveLength(2)
-      expect(initialOpts.actions[0].label).toBe('Save')
-      expect(initialOpts.actions[0].variant).toBe('secondary')
-      expect(initialOpts.actions[1].label).toBe('Discard')
-      expect(initialOpts.actions[1].variant).toBe('warning')
+      expect(initialOpts.actions[0].label).toBe('Save to remote')
+      expect(initialOpts.actions[0].variant).toBe('primary')
+      expect(initialOpts.actions[1].label).toBe('Discard local')
+      expect(initialOpts.actions[1].variant).toBe('danger-soft')
 
       // isSyncing 連動
       expect(initialOpts.actions[0].disabled()).toBe(false)
@@ -1167,6 +1179,131 @@ describe('createByosSyncStore (S3 auto sync)', () => {
           key: S3_AUTO_SYNC_TRANSIENT_NOTIFICATION_KEY,
         }),
       )
+    } finally {
+      disposeFn?.()
+    }
+  })
+
+  it('discardPendingChanges 未指定時は認証・一時エラー通知のアクションが Save to remote の 1 件のみになる', async () => {
+    let disposeFn = () => {}
+    try {
+      let behavior: 'transient' | 'auth' = 'auth'
+      const [isSyncing, setIsSyncing] = createSignal(false)
+      const [byosConfig, setByosConfig] = createSignal(makeS3WriteConfig())
+      const pushPersistentNotification = vi.fn()
+
+      createRoot((dispose) => {
+        disposeFn = dispose
+        createByosSyncStore({
+          byosConfig,
+          workspaces: () => [],
+          activeWorkspaceId: () => 'ws-1',
+          snapshotStore: dummySnapshotStore,
+          isByos: () => true,
+          isAuthenticated: () => true,
+          isAnyModalOpen: () => false,
+          isSyncing,
+          autoSyncEnabled: () => true,
+          hasPendingChanges: () => true,
+          revision: () => 'rev-1',
+          syncFromRemote: vi.fn(async () => undefined),
+          checkRemoteUpdate: vi.fn(async () => false),
+          pushPendingChanges: vi.fn(async () => {
+            if (behavior === 'auth') {
+              throw new RemoteAuthError('Access denied')
+            }
+            throw new Error('Network timeout')
+          }),
+          acceptRemoteConflict: vi.fn(async () => undefined),
+          pushPersistentNotification,
+          clearNotificationByKey: vi.fn(),
+          isNotificationDismissed: () => false,
+          resetDismissedNotification: vi.fn(),
+        })
+      })
+
+      // 1. 認証エラー通知: 1 件のみ・isSyncing 連動
+      await vi.advanceTimersByTimeAsync(AUTO_PUSH_DEBOUNCE_MS)
+      await flushMicrotasks()
+      const authOpts = pushPersistentNotification.mock.calls.at(-1)?.[0]
+      expect(authOpts.key).toBe(S3_AUTO_SYNC_AUTH_NOTIFICATION_KEY)
+      expect(authOpts.actions).toHaveLength(1)
+      expect(authOpts.actions[0].label).toBe('Save to remote')
+      expect(authOpts.actions[0].variant).toBe('primary')
+      expect(authOpts.actions[0].disabled()).toBe(false)
+      setIsSyncing(true)
+      flush()
+      expect(authOpts.actions[0].disabled()).toBe(true)
+      setIsSyncing(false)
+      flush()
+
+      // 2. 一時エラー通知: 1 件のみ
+      behavior = 'transient'
+      pushPersistentNotification.mockClear()
+      setByosConfig(makeS3WriteConfig({ s3Region: 'us-west-2' }))
+      await vi.advanceTimersByTimeAsync(AUTO_PUSH_DEBOUNCE_MS)
+      await flushMicrotasks()
+      await vi.advanceTimersByTimeAsync(
+        POLLING_INTERVAL_MS - AUTO_PUSH_DEBOUNCE_MS,
+      )
+      await flushMicrotasks()
+      const transientOpts = pushPersistentNotification.mock.calls.at(-1)?.[0]
+      expect(transientOpts.key).toBe(S3_AUTO_SYNC_TRANSIENT_NOTIFICATION_KEY)
+      expect(transientOpts.actions).toHaveLength(1)
+      expect(transientOpts.actions[0].label).toBe('Save to remote')
+      expect(transientOpts.actions[0].variant).toBe('primary')
+    } finally {
+      disposeFn?.()
+    }
+  })
+
+  it('sync-conflict 通知のアクションも isSyncing 連動で disabled になる', async () => {
+    let disposeFn = () => {}
+    try {
+      const [isSyncing, setIsSyncing] = createSignal(false)
+      const pushPersistentNotification = vi.fn()
+      let syncStore!: ReturnType<typeof createByosSyncStore>
+
+      createRoot((dispose) => {
+        disposeFn = dispose
+        syncStore = createByosSyncStore({
+          byosConfig: () => makeS3WriteConfig(),
+          workspaces: () => [],
+          activeWorkspaceId: () => 'ws-1',
+          snapshotStore: dummySnapshotStore,
+          isByos: () => true,
+          isAuthenticated: () => true,
+          isAnyModalOpen: () => false,
+          isSyncing,
+          autoSyncEnabled: () => false,
+          hasPendingChanges: () => true,
+          revision: () => 'rev-1',
+          syncFromRemote: vi.fn(async () => undefined),
+          checkRemoteUpdate: vi.fn(async () => false),
+          pushPendingChanges: vi.fn(async (): Promise<TransactionResult> => ({
+            status: 'conflict',
+            remoteNotes: [],
+            remoteTags: [],
+            remoteRevision: 'rev-remote',
+          })),
+          acceptRemoteConflict: vi.fn(async () => undefined),
+          pushPersistentNotification,
+          clearNotificationByKey: vi.fn(),
+          isNotificationDismissed: () => false,
+          resetDismissedNotification: vi.fn(),
+        })
+      })
+
+      await syncStore.handleSyncNow()
+      await flushMicrotasks()
+      const conflictOpts = pushPersistentNotification.mock.calls.at(-1)?.[0]
+      expect(conflictOpts.key).toBe(SYNC_CONFLICT_NOTIFICATION_KEY)
+      expect(conflictOpts.actions[0].disabled()).toBe(false)
+      expect(conflictOpts.actions[1].disabled()).toBe(false)
+      setIsSyncing(true)
+      flush()
+      expect(conflictOpts.actions[0].disabled()).toBe(true)
+      expect(conflictOpts.actions[1].disabled()).toBe(true)
     } finally {
       disposeFn?.()
     }

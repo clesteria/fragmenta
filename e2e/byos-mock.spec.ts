@@ -187,7 +187,9 @@ test.describe('BYOS（S3 / GitLab）モック検証', () => {
       await expect(notificationsItem).toBeEnabled()
       await notificationsItem.click()
       await expect(notificationList).toBeVisible()
-      await notificationList.getByRole('button', { name: 'Save' }).click()
+      await notificationList
+        .getByRole('button', { name: 'Save to remote' })
+        .click()
       await expect(notificationList).toBeHidden()
     }
 
@@ -208,8 +210,54 @@ test.describe('BYOS（S3 / GitLab）モック検証', () => {
     await expect(notificationsItem).toBeEnabled()
     await notificationsItem.click()
     await expect(
-      notificationList.getByRole('button', { name: 'Save' }),
+      notificationList.getByRole('button', { name: 'Save to remote' }),
     ).toBeVisible()
+
+    // Notification list 表示中に背後のカードをホバーしても、重なり領域では Notification list が前面に維持されること
+    const overlapTarget = await page.evaluate(() => {
+      const dialog = document.querySelector(
+        '[role="dialog"][aria-label="Notification list"]',
+      )
+      if (!dialog) return null
+      const dRect = dialog.getBoundingClientRect()
+      const cards = Array.from(document.querySelectorAll('main article'))
+      for (const card of cards) {
+        const cRect = card.getBoundingClientRect()
+        const left = Math.max(dRect.left, cRect.left)
+        const right = Math.min(dRect.right, cRect.right)
+        const top = Math.max(dRect.top, cRect.top)
+        const bottom = Math.min(dRect.bottom, cRect.bottom)
+        if (right - left <= 2 || bottom - top <= 2) continue
+        // カードが通知パネルの外にも露出している位置をホバー対象に選ぶ
+        const hoverX = cRect.left + cRect.width / 2
+        const hoverY =
+          cRect.bottom > dRect.bottom + 4
+            ? Math.min(cRect.bottom - 4, dRect.bottom + 20)
+            : top + (bottom - top) / 2
+        return {
+          hoverX,
+          hoverY,
+          checkX: left + (right - left) / 2,
+          checkY: top + (bottom - top) / 2,
+        }
+      }
+      return null
+    })
+    expect(overlapTarget).not.toBeNull()
+    if (overlapTarget) {
+      await page.mouse.move(overlapTarget.hoverX, overlapTarget.hoverY)
+      const isCoveredByNotificationList = await page.evaluate(
+        ({ checkX, checkY }) => {
+          const dialog = document.querySelector(
+            '[role="dialog"][aria-label="Notification list"]',
+          )
+          const topEl = document.elementFromPoint(checkX, checkY)
+          return Boolean(dialog && topEl && dialog.contains(topEl))
+        },
+        overlapTarget,
+      )
+      expect(isCoveredByNotificationList).toBe(true)
+    }
   })
 
   test('Connect remote モードで指定した autoSync 設定が接続後ワークスペースへ引き継がれる', async ({

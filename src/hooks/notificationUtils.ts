@@ -44,7 +44,7 @@ export type PersistentNotificationVariant = 'warning' | 'error'
 
 export interface NotificationAction {
   label: string
-  variant?: 'secondary' | 'warning'
+  variant?: 'primary' | 'secondary' | 'danger-soft' | 'warning'
   disabled?: boolean | (() => boolean)
   onClick: () => void
 }

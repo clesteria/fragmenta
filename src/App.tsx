@@ -1040,7 +1040,7 @@ function App() {
 
       {/* 右メインエリア */}
       <main class="relative flex min-w-0 flex-1 flex-col overflow-hidden">
-        <div class="relative z-20 shrink-0 bg-th-header-bg">
+        <div class="relative z-30 shrink-0 bg-th-header-bg">
           <TopActionBar
             onHandleReady={(handle) => {
               topActionBarHandle = handle

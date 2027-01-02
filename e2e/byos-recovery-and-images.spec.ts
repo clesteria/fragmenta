@@ -321,8 +321,10 @@ test.describe('BYOS 同期競合・認証復旧・画像同期', () => {
     await expect(actionMenu).toBeHidden()
     await expect(notificationList).toBeVisible()
 
-    // 通知一覧内の Save で同期実行 → パネルが閉じ、競合通知が登録される
-    await notificationList.getByRole('button', { name: 'Save' }).click()
+    // 通知一覧内の Save to remote で同期実行 → パネルが閉じ、競合通知が登録される
+    await notificationList
+      .getByRole('button', { name: 'Save to remote' })
+      .click()
     await expect(notificationList).toBeHidden()
 
     await actionMenuBtn.click()
@@ -331,8 +333,8 @@ test.describe('BYOS 同期競合・認証復旧・画像同期', () => {
     await expect(actionMenu).toBeHidden()
     await expect(notificationList).toBeVisible()
 
-    const acceptRemoteBtn = page.getByRole('button', {
-      name: 'Load latest (discard local)',
+    const acceptRemoteBtn = notificationList.getByRole('button', {
+      name: 'Discard local',
     })
     await expect(acceptRemoteBtn).toBeVisible()
 
@@ -365,14 +367,16 @@ test.describe('BYOS 同期競合・認証復旧・画像同期', () => {
     await actionMenuBtn.click()
     await expect(notificationsItem).toBeEnabled()
     await notificationsItem.click()
-    await notificationList.getByRole('button', { name: 'Save' }).click()
+    await notificationList
+      .getByRole('button', { name: 'Save to remote' })
+      .click()
     await expect(notificationList).toBeHidden()
 
     await actionMenuBtn.click()
     await expect(notificationsItem).toBeEnabled()
     await notificationsItem.click()
-    const overwriteBtn = page.getByRole('button', {
-      name: 'Overwrite with local',
+    const overwriteBtn = notificationList.getByRole('button', {
+      name: 'Save to remote',
     })
     await expect(overwriteBtn).toBeVisible()
     await overwriteBtn.click()
@@ -564,7 +568,9 @@ test.describe('BYOS 同期競合・認証復旧・画像同期', () => {
     await expect(notificationsItem).toBeEnabled()
     await notificationsItem.click()
     await expect(notificationList).toBeVisible()
-    const syncButton = notificationList.getByRole('button', { name: 'Save' })
+    const syncButton = notificationList.getByRole('button', {
+      name: 'Save to remote',
+    })
     await expect(syncButton).toBeVisible()
 
     // 2. 401 トークン失効を発生させて同期を試みる
@@ -604,7 +610,9 @@ test.describe('BYOS 同期競合・認証復旧・画像同期', () => {
     await expect(notificationsItem).toBeEnabled()
     await notificationsItem.click()
     await expect(notificationList).toBeVisible()
-    await notificationList.getByRole('button', { name: 'Save' }).click()
+    await notificationList
+      .getByRole('button', { name: 'Save to remote' })
+      .click()
     await expect(notificationList).toBeHidden()
     await expect.poll(() => commitTokenHeader).toBe('Bearer recovered-token-2')
   })
@@ -763,7 +771,9 @@ test.describe('BYOS 同期競合・認証復旧・画像同期', () => {
     await expect(notificationsItem).toBeEnabled()
     await notificationsItem.click()
     await expect(notificationList).toBeVisible()
-    await notificationList.getByRole('button', { name: 'Save' }).click()
+    await notificationList
+      .getByRole('button', { name: 'Save to remote' })
+      .click()
     await expect(notificationList).toBeHidden()
     await expect.poll(() => uploadedImageKey).not.toBeNull()
 

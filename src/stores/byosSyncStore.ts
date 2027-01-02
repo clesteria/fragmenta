@@ -447,8 +447,8 @@ export function createByosSyncStore(options: CreateByosSyncStoreOptions) {
   const buildAutoSyncFailureActions = () => {
     const actions: NonNullable<PushPersistentNotificationOptions['actions']> = [
       {
-        label: 'Sync now',
-        variant: 'secondary',
+        label: 'Save to remote',
+        variant: 'primary',
         disabled: () => Boolean(options.isSyncing?.()),
         onClick: () => {
           void handleSyncNow()
@@ -457,8 +457,8 @@ export function createByosSyncStore(options: CreateByosSyncStoreOptions) {
     ]
     if (options.discardPendingChanges) {
       actions.push({
-        label: 'Discard local changes',
-        variant: 'warning',
+        label: 'Discard local',
+        variant: 'danger-soft',
         disabled: () => Boolean(options.isSyncing?.()),
         onClick: () => {
           void handleDiscardPendingFromNotification()
@@ -531,16 +531,16 @@ export function createByosSyncStore(options: CreateByosSyncStoreOptions) {
           alsoToast: false,
           actions: [
             {
-              label: 'Save',
-              variant: 'secondary',
+              label: 'Save to remote',
+              variant: 'primary',
               disabled: () => Boolean(options.isSyncing?.()),
               onClick: () => {
                 void handleSyncNow()
               },
             },
             {
-              label: 'Discard',
-              variant: 'warning',
+              label: 'Discard local',
+              variant: 'danger-soft',
               disabled: () => Boolean(options.isSyncing?.()),
               onClick: () => {
                 options.onRequestDiscardPendingChanges?.()
@@ -604,19 +604,19 @@ export function createByosSyncStore(options: CreateByosSyncStoreOptions) {
         alsoToast: true,
         actions: [
           {
-            label: 'Load latest (discard local)',
-            variant: 'secondary',
-            disabled: () => Boolean(options.isSyncing?.()),
-            onClick: () => {
-              void handleResolveSyncAcceptRemote()
-            },
-          },
-          {
-            label: 'Overwrite with local',
-            variant: 'warning',
+            label: 'Save to remote',
+            variant: 'primary',
             disabled: () => Boolean(options.isSyncing?.()),
             onClick: () => {
               void handleResolveSyncForceOverwrite()
+            },
+          },
+          {
+            label: 'Discard local',
+            variant: 'danger-soft',
+            disabled: () => Boolean(options.isSyncing?.()),
+            onClick: () => {
+              void handleResolveSyncAcceptRemote()
             },
           },
         ],
